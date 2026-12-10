@@ -729,8 +729,8 @@ func _celebrate(from: int) -> void:
 	_title.queue_redraw()
 	_banner.visible = true
 	_banner.pivot_offset = Vector2(LevelPathKit.W * 0.5, 0.0)
-	_banner.scale = Vector2.ONE * 0.6
-	t.tween_property(_banner, "scale", Vector2.ONE, BANNER_IN_SEC).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner.scale = Vector2.ONE * UiMotion.from_scale(0.6)
+	t.tween_property(_banner, "scale", Vector2.ONE, BANNER_IN_SEC).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	if LevelPathDomain.REWARDS.has(from):
 		(_chests[from] as _Chest).set_state(LevelPathDomain.reward_state_for(from, shown_level, _claimed))
 		_pop((_chests[from] as _Chest).art, HIGHLIGHT, HIGHLIGHT_SEC)
@@ -775,7 +775,7 @@ func _pop(c: Control, peak: float, sec: float) -> void:
 
 
 func _shake(c: Control) -> void:
-	if c == null:
+	if c == null or not UiMotion.fx():
 		return
 	var ch := c.get_parent() as _Chest
 	if ch:
@@ -803,7 +803,7 @@ func _dust(feet: Vector2, count: int) -> void:
 		var dir := -1.0 if i % 2 == 0 else 1.0
 		s.position = feet + Vector2(dir * 40.0, 34.0)
 		s.flip_h = dir > 0.0
-		s.scale = Vector2.ONE * 0.8
+		s.scale = Vector2.ONE * UiMotion.from_scale(0.8)
 		var t := s.create_tween().set_parallel()
 		t.tween_property(s, "position", s.position + Vector2(dir * 46.0, -10.0), 0.36).set_ease(Tween.EASE_OUT)
 		t.tween_property(s, "scale", Vector2.ONE, 0.36)
@@ -817,9 +817,9 @@ func _ring(feet: Vector2) -> void:
 		return
 	var s := _fx_sprite(LevelPathKit.fx_tex("land_ring"))
 	s.position = feet + Vector2(0.0, 40.0)
-	s.scale = Vector2.ONE * 0.6
+	s.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 	var t := s.create_tween().set_parallel()
-	t.tween_property(s, "scale", Vector2.ONE * 1.2, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(s, "scale", Vector2.ONE * UiMotion.peak(1.2), 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(s, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(s.hide)
 
@@ -1000,15 +1000,23 @@ class _Chest extends Control:
 		art.texture = UiLevels.tex("chest/%sready_%s.svg" % ["big_" if big else "", f])
 
 
-## Ispod sanduka: reward_locked → krem pilula (★3 crtež 52 + N · coin 44 + N). reward_ready →
+## Ispod sanduka: reward_locked → krem pilula (T3 crtež 52 + N · coin 44 + N). reward_ready →
 ## ravna RIM pločica sadržaja (h 58, rub 2 ink 18 %, bez sjene — ne liči na dugme; CD C):
-## ★3 disk 46 + ×N · coin 40 + N (34/900). Tap na sanduk ili pločicu otvara popup.
+## T3 disk 46 + ×N · coin 40 + N (34/900). Tap na sanduk ili pločicu otvara popup.
+## FIX-TEL-8d: disk iza cvijeta je u boji rariteta (UiPalette), ne krem.
 class _ChestLabel extends Control:
 	var chest: _Chest
 	var k: float = 1.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func reward_flower() -> String:
+		return GameState.level_path_domain.reward_flower(chest.season_id, chest.n)
+
+	## Boja diska iza cvijeta nagrade — crtanje i testovi.
+	func disc_color() -> Color:
+		return UiPalette.rarity_bg_color(SeedCatalog.rarity(reward_flower()))
 
 	func _draw() -> void:
 		if chest == null:
@@ -1027,8 +1035,9 @@ class _ChestLabel extends Control:
 			var x := rect.position.x + 6.0
 			var cy := rect.get_center().y
 			var disc := Rect2(x, cy - 26.0, 52.0, 52.0)
-			UiHomeV3.draw_panel(self, disc, UiHomeField.ACTIVE_RIM, 26.0, 2.0, Color(0.176, 0.204, 0.212, 0.18))
-			UiPopups.draw_flower(self, disc.get_center(), GameState.level_path_domain.reward_flower(chest.season_id, chest.n), 3, 44.0)
+			var flower := reward_flower()
+			UiHomeV3.draw_panel(self, disc, disc_color(), 26.0, 2.0, UiPalette.rarity_edge_color(SeedCatalog.rarity(flower)))
+			UiPopups.draw_flower(self, disc.get_center(), flower, 3, 44.0)
 			x += 52.0 + 8.0
 			UiHomeV3.draw_text(self, 900, 38, fl, Vector2(x, cy - 19.0), UiHomeField.OUTLINE, 0.0, true)
 			x += UiHomeV3.text_w(900, 38, fl, 0.0, true) + 8.0 + 6.0
@@ -1044,8 +1053,8 @@ class _ChestLabel extends Control:
 		var x := rect.position.x + 6.0
 		var cy := rect.get_center().y
 		var disc := Rect2(x, cy - 23.0, 46.0, 46.0)
-		UiHomeV3.draw_panel(self, disc, UiLevels.CREAM, 23.0)
-		UiPopups.draw_flower(self, disc.get_center(), GameState.level_path_domain.reward_flower(chest.season_id, chest.n), 3, 46.0)
+		UiHomeV3.draw_panel(self, disc, disc_color(), 23.0)
+		UiPopups.draw_flower(self, disc.get_center(), reward_flower(), 3, 46.0)
 		x += 46.0 + 6.0
 		UiHomeV3.draw_text(self, 900, 34, fl, Vector2(x, cy - 17.0), UiLevels.INK, 0.0, true)
 		x += UiHomeV3.text_w(900, 34, fl, 0.0, true) + 6.0 + 6.0

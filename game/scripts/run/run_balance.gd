@@ -26,20 +26,49 @@ static func rarity_weight(rarity: int, rare2_mult: float, rare3_mult: float) -> 
 
 
 ## Tip iz `pool` (paralelno `rarities`), težinski. `roll` ∈ [0, 1).
-static func pick_weighted(pool: Array[String], rarities: Array[int], rare2_mult: float, rare3_mult: float, roll: float) -> String:
+## `boost_type` (sjeme u korpi) nosi težinu × `boost_mult` — pada češće, ali i dalje po svojoj
+## rijetkosti (zlatno ostaje najrjeđe). Korpa (9g): boost_mult = 1 + bonus, uz basket_seed_chance.
+static func pick_weighted(pool: Array[String], rarities: Array[int], rare2_mult: float, rare3_mult: float, roll: float, boost_type: String = "", boost_mult: float = 1.0) -> String:
 	if pool.is_empty():
 		return ""
 	var total := 0.0
 	for i in pool.size():
-		total += rarity_weight(rarities[i] if i < rarities.size() else 1, rare2_mult, rare3_mult)
+		total += _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
 	if total <= 0.0:
 		return pool[mini(int(roll * pool.size()), pool.size() - 1)]
 	var left := roll * total
 	for i in pool.size():
-		left -= rarity_weight(rarities[i] if i < rarities.size() else 1, rare2_mult, rare3_mult)
+		left -= _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
 		if left < 0.0:
 			return pool[i]
 	return pool[pool.size() - 1]
+
+
+static func _w(pool: Array[String], rarities: Array[int], i: int, rare2_mult: float, rare3_mult: float, boost_type: String, boost_mult: float) -> float:
+	var w := rarity_weight(rarities[i] if i < rarities.size() else 1, rare2_mult, rare3_mult)
+	if not boost_type.is_empty() and pool[i] == boost_type:
+		w *= boost_mult
+	return w
+
+
+## Udio tipa `type_id` u `pool` (za provjere i natpis korpe).
+static func type_share(pool: Array[String], rarities: Array[int], type_id: String, rare2_mult: float, rare3_mult: float, boost_type: String = "", boost_mult: float = 1.0) -> float:
+	var total := 0.0
+	var part := 0.0
+	for i in pool.size():
+		var w := _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
+		total += w
+		if pool[i] == type_id:
+			part += w
+	return 0.0 if total <= 0.0 else part / total
+
+
+## FIX-TEL-9g · korpa: izabrano sjeme pada (1 + `bonus`) puta češće nego inače, a ostala sjemena
+## TAČNO kao bez korpe. Dva dijela zajedno: težina izabrane vrste × (1 + bonus) (pick_weighted) i
+## šansa da nagrada bude sjeme × (1 + bonus · `share`), gdje je `share` udio te vrste BEZ korpe.
+## Razliku plaćaju coini (na levelu 10 zlatno sjeme: −0,7 coina na 100 nagrada).
+static func basket_seed_chance(base_chance: float, share: float, bonus: float) -> float:
+	return base_chance * (1.0 + bonus * clampf(share, 0.0, 1.0))
 
 
 ## Udio ★r u `pool` pri datim težinama (za provjere i izvještaj).

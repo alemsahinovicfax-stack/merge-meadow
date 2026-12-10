@@ -56,7 +56,8 @@ var magnet_partner: bool = false:
 			_tween_pose(_rest_scale(), 0.0)
 		_update_ring()
 
-var _mythic: bool = false
+## Raritet vrste (1..3) — boja rima (FIX-TEL-8d).
+var _rarity: int = 1
 var _dragging: bool = false
 var _drag_offset: Vector2 = Vector2.ZERO
 var _being_eaten: bool = false
@@ -96,7 +97,7 @@ func setup(id: int, seed_type: String, at: Vector2, seed_tier: int = 1, lazy_art
 	chip_id = id
 	type_id = seed_type
 	tier = seed_tier
-	_mythic = GameState.is_mythic_seed(seed_type)
+	_rarity = GameState.get_seed_rarity(seed_type)
 	custom_minimum_size = Vector2(CHIP_RADIUS * 2.0, CHIP_RADIUS * 2.0)
 	size = custom_minimum_size
 	pivot_offset = size * 0.5
@@ -170,6 +171,9 @@ func _update_ring() -> void:
 
 
 func _pulse_alpha() -> float:
+	# FIX-TEL-6b: Reduce motion — prsten „spoji me" stoji pun, ne pulsira.
+	if not UiMotion.idle_loops():
+		return 1.0
 	var phase := Time.get_ticks_msec() / 1000.0 * TAU / PULSE_PERIOD
 	return 0.55 + 0.45 * (0.5 + 0.5 * sin(phase))
 
@@ -215,10 +219,10 @@ func play_pour_in(from_center: Vector2, delay: float) -> void:
 		_ensure_art()
 		_art.visible = true)
 	tw.tween_method(_set_fly_offset, _fly_offset, Vector2.ZERO, POUR_SEC).set_trans(
-		Tween.TRANS_BACK
+		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(self, "scale", Vector2.ONE, POUR_SEC).set_trans(
-		Tween.TRANS_BACK
+		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 	# Sjemenka sleti: tihi „tap" (katalog: cooldown 30 ms, najviše 3 glasa — kiša, ne buka).
 	tw.tween_callback(func() -> void: Sfx.play("seed_land"))
@@ -231,11 +235,11 @@ func play_merge_pop() -> void:
 	rotation = 0.0
 	scale = Vector2.ONE
 	_fx_tween = create_tween()
-	_fx_tween.tween_property(self, "scale", Vector2.ONE * MERGE_POP_SCALE, MERGE_POP_SEC * 0.4).set_trans(
+	_fx_tween.tween_property(self, "scale", Vector2.ONE * UiMotion.peak(MERGE_POP_SCALE), MERGE_POP_SEC * 0.4).set_trans(
 		Tween.TRANS_CUBIC
 	).set_ease(Tween.EASE_OUT)
 	_fx_tween.tween_property(self, "scale", Vector2.ONE * _rest_scale(), MERGE_POP_SEC * 0.6).set_trans(
-		Tween.TRANS_BACK
+		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 	create_tween().tween_method(_set_merge_ring, 1.0, 0.0, MERGE_POP_SEC)
 
@@ -246,6 +250,8 @@ func play_wobble() -> void:
 		return
 	_kill_tweens()
 	scale = Vector2.ONE * _rest_scale()
+	if not UiMotion.fx():
+		return
 	_fx_tween = create_tween()
 	for step in WOBBLE_STEPS:
 		_fx_tween.tween_property(self, "rotation", deg_to_rad(step.x), step.y).set_trans(Tween.TRANS_SINE)
@@ -302,7 +308,7 @@ func _process(_delta: float) -> void:
 
 func _draw_art(canvas: CanvasItem) -> void:
 	ArenaChipDraw.draw_chip(
-		canvas, size * 0.5, type_id, tier, _mythic, ArenaChipDraw.Ring.NONE, 1.0, _dragging, _being_eaten
+		canvas, size * 0.5, type_id, tier, _rarity, ArenaChipDraw.Ring.NONE, 1.0, _dragging, _being_eaten
 	)
 
 

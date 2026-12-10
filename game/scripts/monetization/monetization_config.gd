@@ -141,7 +141,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_BOOSTER_LOOT_BURST: {
 		"title": "Loot Burst",
-		"description": "+5 ★3 flowers toward the next free season.",
+		"description": "+5 T3 flowers toward the next free season.",
 		"price_label": "€0.99",
 		# 500 C: casual otključa Frost Orchard 37 % ranije (jedan Burst zatvori manjak ★3); od 1000 C 0 %.
 		"coin_price": 1000,

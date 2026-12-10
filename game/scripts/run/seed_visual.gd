@@ -1,8 +1,9 @@
 extends Node2D
 
 ## Sjemenka na stazi (design_handoff_run_pickups · pickup_fx.json → idle.seed): sjena, zemljica,
-## odrezana sadnica koja se njiše, kapljica rose; ★2 / ★3 dobijaju oreol od latica koji se vrti
-## i iskrice u orbiti — rijetkost se vidi bez brojanja. Sprite2D iz atlasa (+ region teksture
+## odrezana sadnica koja se njiše, kapljica rose; oreol koji se vrti u BOJI rariteta (FIX-TEL-8d:
+## plava 1 — tih, bez iskrica; ljubičasta 2 i zlatna 3 s iskricama u orbiti) — rijetkost se vidi
+## bez brojanja, samo bojom (UiPalette preko PickupArt.rarity_tint). Sprite2D iz atlasa (+ region teksture
 ## cvijeta za sadnicu), samo transformi — ništa se ne crta po frejmu. Parametri se čitaju jednom.
 ## Kolizija ostaje r 26.
 
@@ -31,6 +32,7 @@ var _dew_amp: float = 2.0
 var _dew_w: float = 3.1
 var _halo_at: Vector2 = Vector2.ZERO
 var _halo_rot: float = 0.0
+var _halo_s: float = 1.0
 var _pulse_amp: float = 0.0
 var _pulse_period: float = 1.6
 var _spark_deg_s: float = 0.0
@@ -96,6 +98,10 @@ func _build() -> void:
 		_halo_at = Vector2(float(at[0]), float(at[1]))
 		_halo.position = _halo_at
 		_halo_rot = float(halo.get("rot_deg_s", 40))
+		_halo_s = float(halo.get("s", 1.0))
+		if str(halo.get("tint", "")) == "rarity":
+			_halo.modulate = PickupArt.rarity_tint(str(halo.get("sprite", "halo2")), _rarity)
+		_halo.modulate.a = float(halo.get("a", 1.0))
 		_pulse_amp = float(halo.get("pulse", {}).get("amp", 0.04))
 		_pulse_period = float(halo.get("pulse", {}).get("period", 1.6))
 		var sp: Dictionary = halo.get("sparks", {})
@@ -155,7 +161,7 @@ func _step(t: float) -> void:
 	var tt := t + _ph * 3.0
 	var sway_s := sin(TAU * tt / _sway_period)
 	if _halo != null:
-		var p := 1.0 + _pulse_amp * sin(TAU * tt / _pulse_period)
+		var p := (1.0 + _pulse_amp * sin(TAU * tt / _pulse_period)) * _halo_s
 		_halo.transform = Transform2D(deg_to_rad(_halo_rot * tt), Vector2(p, p), 0.0, _halo_at)
 		if _spin != null:
 			_spin.rotation = deg_to_rad(_spark_deg_s * tt)

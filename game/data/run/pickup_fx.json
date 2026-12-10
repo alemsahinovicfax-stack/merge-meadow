@@ -94,6 +94,16 @@
    16
   ]
  },
+ "rarity_tint": {
+  "note": "FIX-TEL-8d: raritet samo bojom — plava 1, ljubičasta 2, zlatna 3 (UiPalette.rarity_deep_color). Sprite s \"tint\": \"rarity\" dobija modulate = deep / band (glavna boja regiona ispod).",
+  "bands": {
+   "ring_lav": "#D4A5FF",
+   "ring_gold": "#FFD56B",
+   "ring_mint": "#A8E6CF",
+   "halo2": "#D4A5FF",
+   "halo3": "#FFD56B"
+  }
+ },
  "anchors": {
   "C": [
    0,
@@ -2568,7 +2578,7 @@
     },
     {
      "id": "ring",
-     "sprite": "ring_mint",
+     "sprite": "ring_lav",
      "at": "B",
      "t0": 0.24,
      "t1": 0.36,
@@ -2600,7 +2610,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -3070,7 +3081,7 @@
     },
     {
      "id": "ring",
-     "sprite": "ring_mint",
+     "sprite": "ring_lav",
      "at": "B",
      "t0": 0.26,
      "t1": 0.38,
@@ -3102,7 +3113,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -3384,7 +3396,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     },
     {
      "id": "spark0",
@@ -3536,7 +3549,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -3888,7 +3902,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     },
     {
      "id": "stamp",
@@ -3977,7 +3992,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -4273,7 +4289,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     },
     {
      "id": "spark0",
@@ -4425,7 +4442,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -4797,7 +4815,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     },
     {
      "id": "stamp",
@@ -4886,7 +4905,8 @@
         0
        ]
       ]
-     }
+     },
+     "tint": "rarity"
     }
    ],
    "hud": {
@@ -4962,6 +4982,7 @@
    "1": {
     "sprites": [
      "shadow",
+     "halo2",
      "soil",
      "sapling",
      "dew"
@@ -5028,6 +5049,21 @@
     "w": 2.4
    },
    "halo": {
+    "1": {
+     "sprite": "halo2",
+     "at": [
+      0,
+      -36
+     ],
+     "rot_deg_s": 24,
+     "pulse": {
+      "amp": 0.03,
+      "period": 1.8
+     },
+     "s": 0.72,
+     "a": 0.75,
+     "tint": "rarity"
+    },
     "2": {
      "sprite": "halo2",
      "at": [
@@ -5044,7 +5080,8 @@
       "radius": 62,
       "deg_s": 120,
       "s": 0.8
-     }
+     },
+     "tint": "rarity"
     },
     "3": {
      "sprite": "halo3",
@@ -5063,7 +5100,8 @@
       "radius": 70,
       "deg_s": -90,
       "s": 0.9
-     }
+     },
+     "tint": "rarity"
     }
    }
   }

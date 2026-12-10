@@ -123,6 +123,10 @@ func _finish_build() -> void:
 
 
 func _build_next_step() -> void:
+	# FIX-TEL-6c: ne gradi karticu usred skrola / povlačenja (stranica van ekrana je i dalje
+	# „visible in tree", pa to nije uslov). Ulazak u Shop dovrši gradnju odmah (_finish_build).
+	if UiActivity.busy():
+		return
 	if not _build_steps.is_empty():
 		_build_steps.pop_front().call()
 	if _build_steps.is_empty():

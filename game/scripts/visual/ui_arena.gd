@@ -12,7 +12,12 @@ const RIM_EDGE := Color("#CBC2B6")  # warm white, 20 % tamnije
 const GOLD_EDGE := Color("#D6A82F")  # coin gold, 20 % tamnije
 const PEACH_EDGE := Color("#E8A374")  # peach, 20 % tamnije
 const COIN_GOLD := Color("#FFD56B")
-const PULSE_GOLD := Color("#F2D940")
+## FIX-TEL-8d: prsten „spoji me" (puls / partner) više nije zlatan — zlatna je raritet 3. Krem-bijeli
+## prsten s tankim ink obrubom: najdalji od plave / ljubičaste / zlatne rima, a ink obrub ga drži
+## čitljivim i na svijetlim livadama (Country Bloom), ne samo na tamnim (Moonlit, Ember).
+const HINT_RING := Color("#FFF8F0")
+const HINT_RING_INK := Color(0.176, 0.204, 0.212, 0.85)
+const HINT_RING_INK_W := 3.0
 const FLASH := Color("#FFF5D1")
 const CHIP_SHADOW := Color(0.078, 0.125, 0.102, 0.42)
 const CHIP_SHADOW_DRAG := Color(0.078, 0.125, 0.102, 0.34)
@@ -135,14 +140,16 @@ static func spawn_slots(
 	return out
 
 
-## Rim (tijelo sjemenke): T1 krug, T2 zaobljen kvadrat; mythic (★3) = gold.
-static func chip_rim_style(tier: int, mythic: bool) -> StyleBoxFlat:
-	var key := "rim_%d_%s" % [tier, mythic]
+## Rim (tijelo sjemenke): T1 krug, T2 zaobljen kvadrat. FIX-TEL-8d: boja = raritet vrste
+## (UiPalette: plava 1, ljubičasta 2, zlatna 3; rub = deep nijansa); oblik = tier.
+static func chip_rim_style(tier: int, rarity: int) -> StyleBoxFlat:
+	var r := clampi(rarity, 1, 3)
+	var key := "rim_%d_%d" % [tier, r]
 	if _styles.has(key):
 		return _styles[key]
 	var s := _round(_chip_radius(tier))
-	s.bg_color = COIN_GOLD if mythic else UiPalette.WARM_WHITE
-	s.border_color = GOLD_EDGE if mythic else RIM_EDGE
+	s.bg_color = UiPalette.rarity_bg_color(r)
+	s.border_color = UiPalette.rarity_deep_color(r)
 	s.set_border_width_all(RIM_BORDER)
 	_styles[key] = s
 	return s
@@ -184,15 +191,16 @@ static func chip_well_style(tier: int) -> StyleBoxFlat:
 	return s
 
 
-## T2 unutrasnji prsten — razlika T1/T2 i bez boje.
-static func chip_hairline_style(mythic: bool) -> StyleBoxFlat:
-	var key := "hair_%s" % mythic
+## T2 unutrasnji prsten — razlika T1/T2 i bez boje (u deep nijansi rariteta).
+static func chip_hairline_style(rarity: int) -> StyleBoxFlat:
+	var r := clampi(rarity, 1, 3)
+	var key := "hair_%d" % r
 	if _styles.has(key):
 		return _styles[key]
 	var s := _round(T2_HAIRLINE_RADIUS)
 	s.draw_center = false
 	s.set_border_width_all(T2_HAIRLINE_W)
-	s.border_color = GOLD_EDGE if mythic else RIM_EDGE
+	s.border_color = UiPalette.rarity_deep_color(r)
 	_styles[key] = s
 	return s
 

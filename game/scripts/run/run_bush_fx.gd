@@ -2,21 +2,36 @@ class_name RunBushFx
 extends Node2D
 
 ## Run HUD v2 · grm pokupljen (design_handoff_run_hud_v2 § 5): prsten 160 + 6 listova pukne
-## (0,25 s), nagrada iskoči iznad grma pa luči do CoinChip / SeedChip (0,15 s + 0,35 s,
-## luk 140, scale 1 → 0,7, razmak 0,04), čip se kratko poveća (1 → 1,08 → 1, 0,18 s).
-## Najviše 11 spriteova (1 + 6 + ≤ 4), ukupno ~0,6 s. Bez CPUParticles2D.
-## Pool: svi dijelovi se naprave jednom na startu runa (bench: pravljenje 11 čvorova u frejmu
-## pickupa dalo je skok ~3 ms), pa play() samo resetuje i pušta tweenove.
+## (0,25 s), a nagrada se RASPE iznad grma pa luči do CoinChip / SeedChip (FIX-TEL-8a: zajednički
+## ScatterBurst — isti let kao novčić i sjeme na stazi; samo ilustracija: icon_coin ili cvijet
+## te vrste, bez diska). Zadnji komad kratko poveća čip (1 → 1,08 → 1) i javi reward_arrived,
+## tek tada broj na čipu raste. Najviše 1 + 6 + 5 vidljivih dijelova (≤ 12). Bez CPUParticles2D.
+## Pool: prsten i listovi se naprave jednom na startu runa (bench: pravljenje 11 čvorova u frejmu
+## pickupa dalo je skok ~3 ms), komadi su u bazenu ScatterBursta.
+## FIX-TEL-9a: komadi su ISTI crtež koji je virio iz grma — N coina = N komada (1–5), cvijet te
+## vrste (T2 isječak, RewardBush.flower_texture) 1 / 2 komada; prepare učitava oblike sezone i
+## T2 cvjetove u pozadinskom threadu (glavni thread: samo list).
+
+## Nagrada grma je stigla u čip (zadnji komad) — `type_id` prazan za novčiće.
+signal reward_arrived(kind: String, amount: int, type_id: String)
 
 const SEED_FLYERS := 2
 
+
+## Oznaka komada grma u zajedničkom ScatterBurstu (razlikuje ih od pickupa sa staze).
+class BushTag:
+	var kind: String = "coin"
+	var amount: int = 1
+	var type_id: String = ""
+	var pieces: int = 0
+
+
 var ring: Panel
 var leaves: Array[Sprite2D] = []
-var coins: Array[Sprite2D] = []
-var seeds: Array[Node2D] = []
+var scatter: ScatterBurst
 var _tweens: Array[Tween] = []
 var _season := ""
-var _coin_scale := 1.0
+var _live_pieces: int = 0
 
 
 func _init() -> void:
@@ -41,22 +56,18 @@ func _init() -> void:
 		leaf.rotation_degrees = float(UiRun.BUSH_LEAF_ANGLES[i]) + 90.0
 		add_child(leaf)
 		leaves.append(leaf)
-	var coin_tex := UiAssets.get_chrome_icon("icon_coin")
-	if coin_tex != null:
-		_coin_scale = UiRun.BUSH_FLY_SIZE / float(coin_tex.get_width())
-	for i in UiRun.BUSH_MAX_FLY_SPRITES:
-		var coin := Sprite2D.new()
-		coin.name = "Coin%d" % i
-		coin.texture = coin_tex
-		add_child(coin)
-		coins.append(coin)
-	for i in SEED_FLYERS:
-		var disc := RewardBush.SeedDisc.new()
-		disc.name = "Seed%d" % i
-		disc.diameter = UiRun.BUSH_FLY_SIZE
-		add_child(disc)
-		seeds.append(disc)
 	_hide_all()
+
+
+## Zajednički ScatterBurst (run_controller ga pravi u FlyLayeru i dijeli s PickupFx).
+func bind_scatter(s: ScatterBurst) -> void:
+	if scatter == s:
+		return
+	if scatter != null and scatter.piece_arrived.is_connected(_on_piece_arrived):
+		scatter.piece_arrived.disconnect(_on_piece_arrived)
+	scatter = s
+	if scatter != null:
+		scatter.piece_arrived.connect(_on_piece_arrived)
 
 
 static func fly_count(kind: String, amount: int) -> int:
@@ -67,10 +78,6 @@ func _hide_all() -> void:
 	ring.visible = false
 	for n in leaves:
 		n.visible = false
-	for n in coins:
-		n.visible = false
-	for n in seeds:
-		n.visible = false
 
 
 func _kill() -> void:
@@ -80,40 +87,47 @@ func _kill() -> void:
 	_tweens.clear()
 
 
-## Broj vidljivih dijelova (test budžeta ≤ 12).
+## Broj vidljivih dijelova (test budžeta ≤ 12): prsten + listovi + komadi grma u letu.
 func active_parts() -> int:
 	var n := 1 if ring.visible else 0
-	for arr in [leaves, coins, seeds]:
-		for c in arr:
-			if (c as CanvasItem).visible:
-				n += 1
-	return n
+	for c in leaves:
+		if c.visible:
+			n += 1
+	return n + _live_pieces
 
 
-## Na startu runa: učita teksture grma te sezone (listovi + back/front) da prvi grm ne čeka disk.
+## Na startu runa: teksture grma te sezone (svi oblici back / front, list) i T2 cvjetovi koji
+## mogu izaći — oblici i cvjetovi u pozadinskom threadu, da ni start runa ni prvi grm ne čekaju disk.
 func prepare(season_id: String) -> void:
 	if season_id == _season:
 		return
 	_season = season_id
+	RewardBush.warm(season_id)
 	var tex := RewardBush.bush_texture(season_id, "leaf")
 	for leaf in leaves:
 		leaf.texture = tex
-	set_meta("warm", [RewardBush.bush_texture(season_id, "back"), RewardBush.bush_texture(season_id, "front")])
+	# Samo vrste koje mogu izaći (otključane; na čistom saveu Country Bloom = djetelina).
+	var types: Array = GameState.get_active_season_spawn_types() if season_id == GameState.active_season_id \
+		else SeedCatalog.types_for_season(season_id)
+	RewardBush.warm_flowers(types)
 
 
-## `at` = centar grma u trenutku prelaza (HUD prostor). `target` = čip koji dobija nagradu.
-func play(at: Vector2, season_id: String, kind: String, amount: int, target: Control) -> void:
+## `at` = centar grma u trenutku prelaza (lokalno, HUD prostor). `target` = čip koji dobija
+## nagradu; `type_id` = sjeme iz grma (ilustracija komada). Komadi prethodnog grma lete dalje.
+func play(at: Vector2, season_id: String, kind: String, amount: int, target: Control, type_id: String = "") -> void:
 	_kill()
 	_hide_all()
 	prepare(season_id)
-	_play_ring(at)
-	_play_leaves(at)
-	_play_flyers(at, kind, amount, target)
+	# FIX-TEL-6b: Reduce motion — bez prstena i lišća; nagrada i dalje stiže (jedan let).
+	if UiMotion.fx():
+		_play_ring(at)
+		_play_leaves(at)
+	_play_flyers(at, kind, amount, target, type_id)
 
 
 func _play_ring(at: Vector2) -> void:
 	ring.position = at - ring.size * 0.5
-	ring.scale = Vector2.ONE * 0.4
+	ring.scale = Vector2.ONE * UiMotion.from_scale(0.4)
 	ring.modulate.a = 1.0
 	ring.visible = true
 	var tw := create_tween().set_parallel(true)
@@ -140,45 +154,41 @@ func _play_leaves(at: Vector2) -> void:
 		_tweens.append(tw)
 
 
-func _play_flyers(at: Vector2, kind: String, amount: int, target: Control) -> void:
-	var count := fly_count(kind, amount)
-	var pool: Array = coins if kind == "coin" else seeds
-	var base := _coin_scale if kind == "coin" else 1.0
-	var dst := target.get_global_rect().get_center() if target != null else at + Vector2(0, -600)
-	for i in count:
-		var node := pool[i] as Node2D
-		node.position = at
-		node.scale = Vector2.ONE * base
-		node.visible = true
-		var ox := (float(i) - float(count - 1) * 0.5) * 58.0
-		var src := at + Vector2(ox, -UiRun.BUSH_FLY_RISE - float(i % 2) * 34.0)
-		var tw := create_tween()
-		tw.tween_property(node, "position", src, UiRun.BUSH_FLY_DELAY) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(UiRun.BUSH_FLY_STAGGER * float(i))
-		tw.tween_method(_arc.bind(node, src, dst, base), 0.0, 1.0, UiRun.BUSH_FLY_TIME) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		# Svaki komad koji uleti u čip „otkuca" — ton se penje (lanac reward_tick u katalogu).
-		tw.tween_callback(func() -> void: Sfx.play("reward_tick"))
-		if i == count - 1 and target != null:
-			tw.tween_callback(bump_chip.bind(target))
-		tw.tween_callback(node.hide)
-		_tweens.append(tw)
+## Svaki komad koji uleti u čip „otkuca" (reward_tick, ton se penje); zadnji poveća čip.
+func _play_flyers(at: Vector2, kind: String, amount: int, target: Control, type_id: String) -> void:
+	if scatter == null:
+		var own := ScatterBurst.new()
+		add_child(own)
+		own.prewarm(UiRun.BUSH_MAX_FLY_SPRITES)
+		bind_scatter(own)
+	var tag := BushTag.new()
+	tag.kind = kind
+	tag.amount = amount
+	tag.type_id = type_id
+	var coin := kind == "coin"
+	var tex := UiAssets.get_chrome_icon("icon_coin") if coin else RewardBush.flower_texture(type_id)
+	var size := PickupFx.PIECE_COIN if coin else PickupFx.PIECE_SEED
+	tag.pieces = scatter.play(get_global_transform_with_canvas() * at, tex, fly_count(kind, amount), target, size, tag)
+	_live_pieces += tag.pieces
 
 
-func _arc(t: float, node: Node2D, src: Vector2, dst: Vector2, base: float) -> void:
-	var p := src.lerp(dst, t)
-	p.y -= sin(t * PI) * UiRun.BUSH_FLY_ARC
-	node.position = p
-	node.scale = Vector2.ONE * lerpf(1.0, 0.7, t) * base
-
-
-## Čip dobije nagradu: 1 → 1,08 → 1 za 0,18 s.
-static func bump_chip(c: Control) -> void:
-	if not is_instance_valid(c):
+func _on_piece_arrived(tag: Variant, _index: int, last: bool) -> void:
+	if not (tag is BushTag):
 		return
-	c.pivot_offset = c.size * 0.5
-	var half := UiRun.CHIP_BUMP_TIME * 0.5
-	var t := c.create_tween()
-	t.tween_property(c, "scale", Vector2.ONE * UiRun.CHIP_BUMP, half).set_ease(Tween.EASE_OUT)
-	t.tween_property(c, "scale", Vector2.ONE, half).set_ease(Tween.EASE_IN)
+	var b := tag as BushTag
+	if b.pieces > 0:
+		_live_pieces = maxi(0, _live_pieces - 1)
+	if last:
+		reward_arrived.emit(b.kind, b.amount, b.type_id)
+
+
+## Prekine prsten, listove i komade grma (novi run / revive).
+func clear() -> void:
+	_kill()
+	_hide_all()
+	_live_pieces = 0
+
+
+## Čip dobije nagradu: 1 → 1,08 → 1 za 0,18 s (= ScatterBurst.bump_chip).
+static func bump_chip(c: Control) -> void:
+	ScatterBurst.bump_chip(c)

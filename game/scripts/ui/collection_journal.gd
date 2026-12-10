@@ -149,6 +149,9 @@ func _build_tick() -> void:
 	_bg_frame += 1
 	if _bg_frame % (ACTIVE_EVERY_N_FRAMES if _active else BACKGROUND_EVERY_N_FRAMES) != 0:
 		return
+	# FIX-TEL-6c: u pozadini (Journal nije na ekranu) ne gradi red usred skrola druge stranice.
+	if not _active and UiActivity.busy():
+		return
 	var built := 0
 	while not _work.is_empty() and built == 0:
 		var item: Dictionary = _work.pop_front()

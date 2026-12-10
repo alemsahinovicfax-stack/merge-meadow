@@ -46,6 +46,8 @@ class CSpr:
 	var baked_n: int = 0
 	## Alfa se ne mijenja kroz cijeli sprite → modulate se postavi jednom.
 	var alpha_const: bool = true
+	## FIX-TEL-8d: boja rariteta (oreol / prsten sjemena) kao modulate; bijelo = bez tinta.
+	var tint: Color = Color.WHITE
 
 
 class CEvent:
@@ -65,6 +67,7 @@ static var _events: Dictionary = {}
 static var _atlas: Texture2D = null
 static var _regions: Dictionary = {}
 static var _plants: Dictionary = {}
+static var _tints: Dictionary = {}
 
 
 static func data() -> Dictionary:
@@ -168,6 +171,8 @@ static func events() -> Dictionary:
 			sp.at_b = str(d.get("at", "C")) == "B"
 			sp.t0 = float(d.get("t0", 0.0))
 			sp.t1 = float(d.get("t1", 0.0))
+			if str(d.get("tint", "")) == "rarity":
+				sp.tint = rarity_tint(str(d.get("sprite", "")), event_rarity(ev.id))
 			var keys: Dictionary = d.get("keys", {})
 			for k in TRACK_KEYS:
 				sp.tracks.append(compile_track(keys.get(k)))
@@ -175,6 +180,38 @@ static func events() -> Dictionary:
 			ev.sprites.append(sp)
 		_events[ev.id] = ev
 	return _events
+
+
+## Raritet događaja sjemena iz id-a (seed_r2_twin → 2); novčić / nepoznato → 1.
+static func event_rarity(event_id: String) -> int:
+	var m := event_id.find("_r")
+	if not event_id.begins_with("seed") or m < 0 or m + 2 >= event_id.length():
+		return 1
+	return clampi(int(event_id.substr(m + 2, 1)), 1, 3)
+
+
+## FIX-TEL-8d · raritet samo bojom (plava 1 / ljubičasta 2 / zlatna 3, izvor UiPalette): modulate
+## koji glavnu boju regiona atlasa (pickup_fx.json → rarity_tint.bands, npr. lavanda prstena)
+## pretvori u UiPalette.rarity_deep_color(r). Obrub (#2D3436) ostaje taman; svjetlija nijansa
+## istog regiona ostaje svjetlija (množenje čuva sjenčenje). Kešira se po (region, raritet).
+static func rarity_tint(region: String, rarity: int) -> Color:
+	var r := clampi(rarity, 1, 3)
+	var key := "%s:%d" % [region, r]
+	if _tints.has(key):
+		return _tints[key]
+	var bands: Dictionary = data().get("rarity_tint", {}).get("bands", {})
+	var out := Color.WHITE
+	if bands.has(region):
+		var band := Color(str(bands[region]))
+		var deep := UiPalette.rarity_deep_color(r)
+		out = Color(
+			minf(1.0, deep.r / maxf(band.r, 0.01)),
+			minf(1.0, deep.g / maxf(band.g, 0.01)),
+			minf(1.0, deep.b / maxf(band.b, 0.01)),
+			1.0
+		)
+	_tints[key] = out
+	return out
 
 
 static func _bake(sp: CSpr) -> void:

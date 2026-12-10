@@ -29,13 +29,18 @@ const PART_UNLOCK := "unlock"
 const PART_BUY := "buy"
 
 const DISC_BORDER := 4.0
+## FIX-TEL-7a: traka stanja (data["strip"] = [{text, icon}]); ikone su chrome SVG-ovi.
+const STRIP_ICONS := {"coin": "icon_coin", "flower": "icon_flower", "lock": "icon_lock", "special": "icon_special"}
+
 ## B3 pilula štednje (home_season_tabs.json savings_pill_b3).
 const SAVINGS_H := 72.0
 const SAVINGS_FONT := 38.0
 const SAVINGS_ICON := 44
 const SAVINGS_GAP := 16.0
+## Tier T3 cvijeća u tekstu (čip „T3 6 / 40", traka „40 T3 from …").
+const TIER_TEXT := "T3"
 
-## data: season_id, status, premium, roster [{id, name, missing}], coins,
+## data: season_id, status, premium, roster [{id, name, rarity, missing}], coins,
 ## coins_need, stars, stars_need, prev_type, price, buying; v1 bez kupovina pravim novcem još
 ## coin_price (> 0 = tema za coine, `price` je tada broj) i confirm (prvi tap, čeka drugi).
 var data: Dictionary = {}
@@ -63,6 +68,13 @@ var _bar_tween: Tween
 var _ring_k: float = -1.0
 var _buying_anim: bool = false
 var _buy_tween: Tween
+## FIX-TEL-7a: dodatna visina kartice (visok telefon) i raspored po njoj (UiHomeV3.card_fit).
+var extra: float = 0.0
+var _fit: Dictionary = UiHomeV3.card_fit(0.0)
+var _lock := Rect2(UiHomeV3.ROSTER_LOCK)
+var _strip: Array[Rect2] = []
+var _strip_items: Array = []
+var _strip_px: int = UiHomeV3.STRIP_FONT
 
 
 ## Crtez cvijeta u disku kao zaseban cvor — modulate daje siluetu (crno .28) i
@@ -84,6 +96,8 @@ class RosterVeil extends Control:
 
 	var alphas := PackedFloat32Array()
 	var lock_on := false
+	var discs: Array[Rect2] = []
+	var lock_rect := Rect2(UiHomeV3.ROSTER_LOCK)
 
 	func _init() -> void:
 		name = "RosterVeil"
@@ -91,17 +105,17 @@ class RosterVeil extends Control:
 		size = UiHomeV3.CARD_RECT.size
 
 	func _draw() -> void:
-		for i in mini(alphas.size(), UiHomeV3.ROSTER6.size()):
+		for i in mini(alphas.size(), discs.size()):
 			if alphas[i] <= 0.001:
 				continue
-			var inner: Rect2 = (UiHomeV3.ROSTER6[i] as Rect2).grow(-BORDER)
+			var inner: Rect2 = discs[i].grow(-BORDER)
 			draw_circle(
 				inner.get_center(), inner.size.x * 0.5,
 				Color(UiHomeV3.LOCK_VEIL, alphas[i]), true, -1.0, true
 			)
 		if not lock_on:
 			return
-		var b := UiHomeV3.ROSTER_LOCK
+		var b := lock_rect
 		UiHomeV3.draw_panel(self, b, UiHomeV3.CREAM, b.size.x * 0.5, 4.0, UiHomeV3.INK, 6.0, UiHomeV3.ARROW_SHADOW)
 		var tex := UiAssets.get_chrome_icon("icon_lock")
 		if tex:
@@ -122,6 +136,46 @@ func _init() -> void:
 		_veil.append(0.0)
 	_veil_node = RosterVeil.new()
 	add_child(_veil_node)
+
+
+## FIX-TEL-7a: kartica je viša za `e` px (visok telefon) — blok cvijeća se raširi, a dno
+## nosi traku stanja. Zove se svaki frame (HomeV3Card.layout_content), pa radi samo na promjenu.
+func set_extra(e: float) -> void:
+	if is_equal_approx(e, extra):
+		return
+	extra = e
+	_fit = UiHomeV3.card_fit(e)
+	_layout()
+	_apply_veil()
+	queue_redraw()
+
+
+func fit() -> Dictionary:
+	return _fit.duplicate()
+
+
+func has_strip() -> bool:
+	return bool(_fit.get("strip", false)) and not _strip.is_empty()
+
+
+func strip_rects() -> Array[Rect2]:
+	return _strip.duplicate() if has_strip() else ([] as Array[Rect2])
+
+
+func strip_texts() -> PackedStringArray:
+	var out := PackedStringArray()
+	if has_strip():
+		for i in mini(_strip.size(), _strip_items.size()):
+			out.append(str((_strip_items[i] as Dictionary).get("text", "")))
+	return out
+
+
+func strip_font_px() -> int:
+	return _strip_px
+
+
+func lock_rect() -> Rect2:
+	return _lock
 
 
 func configure(d: Dictionary) -> void:
@@ -196,6 +250,9 @@ func _apply_veil() -> void:
 		_arts[i].visible = _slot_used[i] and a < 0.999
 	if _veil_node:
 		_veil_node.alphas = _veil
+		_veil_node.discs = _discs.duplicate()
+		_veil_node.lock_rect = _lock
+		_veil_node.size = size
 		_veil_node.lock_on = status() == ST_LOCKED
 		_veil_node.queue_redraw()
 
@@ -245,6 +302,23 @@ func part_rect(part: String) -> Rect2:
 
 func disc_rects() -> Array[Rect2]:
 	return _discs.duplicate()
+
+
+## Boja diska po cvijetu (redoslijed rostera) — za testove.
+func disc_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	for f in _roster():
+		out.append(_disc_color(f as Dictionary))
+	return out
+
+
+## FIX-TEL-8d: disk iza cvijeta = boja rariteta (plava / ljubičasta / zlatna, UiPalette).
+## Cvijet koji fali: ista boja, providna, uz isprekidan rub.
+func _disc_color(f: Dictionary) -> Color:
+	var c := UiPalette.rarity_bg_color(int(f.get("rarity", 1)))
+	if bool(f.get("missing", false)):
+		c.a = UiHomeV3.MISSING_DISC.a
+	return c
 
 
 func chip_rects() -> Array[Rect2]:
@@ -337,8 +411,11 @@ func savings_text() -> String:
 func _layout() -> void:
 	_discs.clear()
 	var roster := _roster()
+	var grown := extra > 0.0
 	for i in UiHomeV3.ROSTER6.size():
 		var r: Rect2 = UiHomeV3.ROSTER6[i]
+		if grown:
+			r = UiHomeV3.fit_rect(r, _fit)
 		_discs.append(r)
 		var f: Dictionary = roster[i] if i < roster.size() else {}
 		_slot_used[i] = not f.is_empty()
@@ -349,12 +426,15 @@ func _layout() -> void:
 		var miss := bool(f.get("missing", false))
 		art.modulate = UiHomeV3.MISSING_ART if miss else (UiHomeV3.DIM_ART if is_dim() else Color.WHITE)
 		art.queue_redraw()
+	_lock = UiHomeV3.fit_rect(UiHomeV3.ROSTER_LOCK, _fit, false) if grown else Rect2(UiHomeV3.ROSTER_LOCK)
 	var mid := UiHomeV3.STATUS_TOP + UiHomeV3.STATUS_H * 0.5
+	if grown:
+		mid = UiHomeV3.fit_y(mid, _fit)
 	var cx := size.x * 0.5
 	_gate = Rect2(cx - UiHomeV3.OPEN_GATE * 0.5, mid - UiHomeV3.OPEN_GATE * 0.5, UiHomeV3.OPEN_GATE, UiHomeV3.OPEN_GATE)
 	_chips.clear()
 	var coin_w := 4.0 + 24.0 + 60.0 + 14.0 + UiHomeV3.text_w(900, 46, coin_text(), 0.0, true) + 36.0 + 4.0
-	var star_w := 4.0 + 24.0 + 64.0 + 14.0 + _star3_w() + 14.0 \
+	var star_w := 4.0 + 24.0 + 64.0 + 14.0 + _tier3_w() + 14.0 \
 		+ UiHomeV3.text_w(900, 46, star_text(), 0.0, true) + 36.0 + 4.0
 	var row_w := coin_w + UiHomeV3.NEED_GAP + star_w
 	var chip_top := mid - UiHomeV3.NEED_CHIP_H * 0.5
@@ -379,6 +459,90 @@ func _layout() -> void:
 	_owned = Rect2(Vector2(cx - face.x * 0.5, mid - block * 0.5), face)
 	var soon_w := 4.0 + 52.0 + UiHomeV3.text_w(900, 50, "Coming soon") + 52.0 + 4.0
 	_soon = Rect2(cx - soon_w * 0.5, mid - 60.0, soon_w, 120.0)
+	_layout_strip()
+
+
+## Traka stanja: jedan red krem pilula (900 / 34, ink obrub 4) na dnu više kartice. Ne stane →
+## font do 28, pa otpadne zadnja pilula.
+func _layout_strip() -> void:
+	_strip.clear()
+	_strip_items = []
+	if not bool(_fit.get("strip", false)):
+		return
+	var items: Array = data.get("strip", []) as Array
+	var avail := size.x - UiHomeV3.STRIP_SIDE * 2.0
+	while not items.is_empty():
+		for px in range(UiHomeV3.STRIP_FONT, UiHomeV3.STRIP_FONT_MIN - 1, -1):
+			var widths: Array[float] = []
+			var total := UiHomeV3.STRIP_GAP * float(items.size() - 1)
+			for it in items:
+				var w := _strip_pill_w(it as Dictionary, px)
+				widths.append(w)
+				total += w
+			if total <= avail:
+				_strip_px = px
+				_strip_items = items.duplicate()
+				var x := size.x * 0.5 - total * 0.5
+				var y := size.y - UiHomeV3.STRIP_BOTTOM - UiHomeV3.STRIP_H
+				for w in widths:
+					_strip.append(Rect2(x, y, w, UiHomeV3.STRIP_H))
+					x += w + UiHomeV3.STRIP_GAP
+				return
+		items = items.slice(0, items.size() - 1)
+
+
+func _strip_pill_w(it: Dictionary, px: int) -> float:
+	var w := 4.0 + UiHomeV3.STRIP_PAD * 2.0 + 4.0 + _rich_w(str(it.get("text", "")), px)
+	if STRIP_ICONS.has(str(it.get("icon", ""))):
+		w += UiHomeV3.STRIP_ICON + 10.0
+	return w
+
+
+## Tekst trake: „T3" (tier, FIX-TEL-8d — bez zvjezdice) ide u smeđoj STAR_INK, ostalo ink.
+func _rich_tokens(text: String) -> Array:
+	var out: Array = []
+	var at := text.find(TIER_TEXT)
+	if at < 0:
+		return [{"t": text}]
+	if at > 0:
+		out.append({"t": text.substr(0, at)})
+	out.append({"t": TIER_TEXT, "tier_ink": true})
+	var rest := text.substr(at + TIER_TEXT.length())
+	if not rest.is_empty():
+		out.append({"t": rest})
+	return out
+
+
+func _rich_w(text: String, px: int) -> float:
+	var w := 0.0
+	for tok in _rich_tokens(text):
+		w += UiHomeV3.text_w(900, px, str((tok as Dictionary)["t"]))
+	return w
+
+
+func _draw_rich(text: String, pos: Vector2, px: int) -> void:
+	var x := pos.x
+	for tok in _rich_tokens(text):
+		var d := tok as Dictionary
+		var t := str(d["t"])
+		UiHomeV3.draw_text(self, 900, px, t, Vector2(x, pos.y), UiHomeV3.STAR_INK if d.has("tier_ink") else UiHomeV3.INK)
+		x += UiHomeV3.text_w(900, px, t)
+
+
+func _draw_strip() -> void:
+	if not has_strip():
+		return
+	for i in mini(_strip.size(), _strip_items.size()):
+		var r := _strip[i]
+		var it := _strip_items[i] as Dictionary
+		UiHomeV3.draw_panel(self, r, UiHomeV3.CREAM, r.size.y * 0.5, 4.0)
+		var x := r.position.x + 4.0 + UiHomeV3.STRIP_PAD
+		var cy := r.get_center().y
+		var icon := str(it.get("icon", ""))
+		if STRIP_ICONS.has(icon):
+			_icon(str(STRIP_ICONS[icon]), Vector2(x + UiHomeV3.STRIP_ICON * 0.5, cy), UiHomeV3.STRIP_ICON)
+			x += UiHomeV3.STRIP_ICON + 10.0
+		_draw_rich(str(it.get("text", "")), Vector2(x, cy - float(_strip_px) * 0.5), _strip_px)
 
 
 # --- crtanje ---
@@ -397,6 +561,7 @@ func _draw() -> void:
 		sb.draw_center = false
 		draw_style_box(sb, rim)
 	_draw_roster()
+	_draw_strip()
 	match status():
 		ST_OPEN:
 			_draw_gate()
@@ -423,10 +588,12 @@ func _draw_roster() -> void:
 		var r := _discs[i]
 		var shown := _veil[i] <= 0.001
 		if bool(f.get("missing", false)) and shown:
-			draw_style_box(UiStage.box(UiHomeV3.MISSING_DISC, roundi(r.size.x * 0.5)), r)
+			draw_style_box(UiStage.box(_disc_color(f), roundi(r.size.x * 0.5)), r)
 			UiHomeV3.draw_dashed_round_rect(self, r, r.size.x * 0.5, DISC_BORDER, UiHomeV3.INK)
 		else:
-			UiHomeV3.draw_panel(self, r, UiHomeV3.CREAM, r.size.x * 0.5, DISC_BORDER)
+			var fill := _disc_color(f)
+			fill.a = 1.0
+			UiHomeV3.draw_panel(self, r, fill, r.size.x * 0.5, DISC_BORDER)
 		if shown:
 			_draw_name(str(f.get("name", "")), r)
 
@@ -508,8 +675,8 @@ func _draw_needs() -> void:
 	x = s.position.x + 4.0 + 24.0
 	UiHomeV3.draw_flower(self, Vector2(x + 32.0, cy), str(data.get("prev_type", "")), 64.0 * 0.95 / UiHomeV3.ART_FILL)
 	x += 64.0 + 14.0
-	_draw_star3(Vector2(x, cy - 19.0))
-	x += _star3_w() + 14.0
+	_draw_tier3(Vector2(x, cy - 19.0))
+	x += _tier3_w() + 14.0
 	UiHomeV3.draw_text(self, 900, 46, star_text(), Vector2(x, cy - 23.0), UiHomeV3.INK, 0.0, true)
 
 
@@ -574,14 +741,13 @@ func _draw_soon() -> void:
 	UiHomeV3.draw_text(self, 900, 50, "Coming soon", Vector2(b.position.x + 4.0 + 52.0, b.get_center().y - 25.0), UiHomeV3.INK)
 
 
-## "★3" 38/900 #9E6645. Nunito nema ★, pa se zvijezda crta (sirina ~0,8 em).
-func _star3_w() -> float:
-	return 30.0 + UiHomeV3.text_w(900, 38, "3")
+## "T3" 38/900 #9E6645 — tier tekstom (FIX-TEL-8d: bez zvjezdice; tier se ne boji raritetom).
+func _tier3_w() -> float:
+	return UiHomeV3.text_w(900, 38, TIER_TEXT)
 
 
-func _draw_star3(top_left: Vector2) -> void:
-	UiStage.draw_star(self, top_left + Vector2(15.0, 20.0), 15.5, UiHomeV3.STAR_INK)
-	UiHomeV3.draw_text(self, 900, 38, "3", top_left + Vector2(30.0, 0.0), UiHomeV3.STAR_INK)
+func _draw_tier3(top_left: Vector2) -> void:
+	UiHomeV3.draw_text(self, 900, 38, TIER_TEXT, top_left, UiHomeV3.STAR_INK)
 
 
 func _icon(icon_name: String, center: Vector2, side: float, alpha: float = 1.0) -> void:

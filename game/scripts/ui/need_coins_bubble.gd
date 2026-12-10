@@ -63,10 +63,10 @@ func show_need(p_text: String, anchor: Rect2, below: bool = false) -> void:
 	queue_redraw()
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	scale = Vector2.ONE * 0.9
+	scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	if is_inside_tree():
 		_tween = create_tween()
-		_tween.tween_property(self, "scale", Vector2.ONE, T_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "scale", Vector2.ONE, T_IN).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 		_timer.start(LIFE)
 	else:
 		scale = Vector2.ONE

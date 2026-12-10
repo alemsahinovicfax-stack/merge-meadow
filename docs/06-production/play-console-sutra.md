@@ -67,7 +67,7 @@ Store tekst i 8 screenshotova: [[store-listing-en|store-listing-en]], `marketing
 
 ## 4. App content → Data safety
 
-Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save.json`). Jedini SDK koji šalje podatke je **Google Mobile Ads (AdMob)**. v1 nema kupovina — Billing plugin nije u buildu (§ 0). Googleova lista podataka koje AdMob skuplja: [Play data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure).
+Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save.json`). Podatke šalju **Google Mobile Ads (AdMob)** i, od builda 20, **Aptabase** (anonimna statistika igre, RET-01 — bez ID-a, EU server). v1 nema kupovina — Billing plugin nije u buildu (§ 0). Googleova lista podataka koje AdMob skuplja: [Play data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure).
 
 **Opšta pitanja**
 
@@ -81,9 +81,9 @@ Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save
 
 | Kategorija → tip | Zašto | Svrhe (označi) |
 |------------------|-------|----------------|
-| Location → **Approximate location** | AdMob iz IP adrese procjenjuje približnu lokaciju | Advertising or marketing; Fraud prevention, security, and compliance |
-| App activity → **App interactions** | pokretanja, dodiri i pregledi reklama | Advertising or marketing; Analytics |
-| App info and performance → **Diagnostics** | AdMob dijagnostika SDK-a | Analytics; Fraud prevention, security, and compliance |
+| Location → **Approximate location** | AdMob iz IP adrese procjenjuje približnu lokaciju; Aptabase iz IP-a samo zemlju (IP ne čuva) | Advertising or marketing; **Analytics**; Fraud prevention, security, and compliance |
+| App activity → **App interactions** | pokretanja, dodiri i pregledi reklama (AdMob); dani igranja, napredak, runovi, odgledane reklame (Aptabase) | Advertising or marketing; Analytics |
+| App info and performance → **Diagnostics** | AdMob dijagnostika SDK-a; verzija igre, OS i model telefona (Aptabase) | Analytics; Fraud prevention, security, and compliance |
 | Device or other IDs → **Device or other IDs** | advertising ID, app set ID | Advertising or marketing; Analytics; Fraud prevention, security, and compliance |
 
 **Ne označavaj:** ime, kontakte, fotografije, poruke, preciznu lokaciju, zdravlje.
@@ -92,7 +92,9 @@ Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save
 - *Financial info → Purchase history* — **v1: ne označavaj** (nema kupovina ni Billinga; coini iz igre nisu finansijski podatak). *Kad se IAP vrati:* kupovinu obrađuje Google Play, igra token čuva samo lokalno i nikome ga ne šalje → po definiciji nije „collected"; sigurnija varijanta je Collected = Yes, Shared = No, svrha *App functionality*.
 - *Personal info → Email address* — igrač piše podršci iz svoje email aplikacije, ne iz igre → ne označavaj. (Ako jednom dodaš formular za podršku u igri, onda da.)
 
-> Ako kasnije dodaš analitiku, crash reporting ili cloud save → ovaj formular **i** politika se moraju ažurirati.
+> **Build 20 (Aptabase, 2026-12-10):** u formularu promijeni samo *Approximate location* → dodaj svrhu **Analytics**; *App interactions* i *Diagnostics* već imaju Analytics. Aptabase obrađuje podatke za nas (service provider), pa po Googleovoj definiciji to nije „Shared“; „Shared = Yes“ ostaje zbog AdMoba. Novi tipovi podataka se ne dodaju.
+>
+> Ako kasnije dodaš crash reporting ili cloud save → ovaj formular **i** politika se moraju ažurirati.
 
 ## 5. App content → Content rating (IARC upitnik)
 

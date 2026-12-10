@@ -492,9 +492,9 @@ func _show_awake_banner() -> void:
 	_banner.position = hidden
 	_banner.visible = true
 	_banner_tween = create_tween()
-	_banner_tween.tween_property(_banner, "position", home, BANNER_SLIDE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_property(_banner, "position", home, BANNER_SLIDE).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	_banner_tween.tween_interval(BANNER_HOLD)
-	_banner_tween.tween_property(_banner, "position", hidden, BANNER_SLIDE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	_banner_tween.tween_property(_banner, "position", hidden, BANNER_SLIDE).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_IN)
 	_banner_tween.tween_callback(func() -> void: _banner.visible = false)
 
 

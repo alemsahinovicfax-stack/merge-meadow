@@ -6,16 +6,24 @@ extends Node2D
 ##   1. let do Pipa — luk do tačke C (nos / šape), 0,12–0,2 s, quad_in, skala → 0,85;
 ##   2. događaj (coin_n1…n5, seed_r1…r3[_twin]) — sprite-ovi s ključevima x / y / s / sx / sy / r / a,
 ##      sidra C i B prate Pipa svaki frejm; z < 2 ispod Pipa, z ≥ 2 iznad;
-##   3. krem pilula „+1" / „+2" leti do čipa u HUD-u; tek kad stigne, broj na čipu raste.
+##   3. FIX-TEL-8a: nagrada se RASPE pored Pipa i odleti do čipa (ScatterBurst — isti let kao
+##      grm): samo ilustracija (icon_coin / sadnica tog sjemena), bez pilule i pozadine. Novčić u
+##      seriji daje n komada (n = streak, max 5), twin sjeme 2. Broj na čipu raste kad stigne
+##      zadnji komad (reward_arrived).
 ## Svi sprite-ovi su iz bazena (Sprite2D iz jednog atlasa), samo transformi — nijedan _draw po frejmu,
 ## nijedan novi čvor po dodiru kad se bazen zagrije. Ključevi su unaprijed „kompajlirani" u
 ## PackedFloat32Array (PickupArt.events()), pa jedan _process za sve dodire ne čita Dictionary.
 
 signal touch_started(touch: Touch)
-signal pill_arrived(touch: Touch)
+## Zadnji komad rasipanja je stigao u čip (ili je nagrada javljena odmah — budžet / bez čipa).
+signal reward_arrived(touch: Touch)
 
 const UNDER_Z := [0, 1]
-const PILL_LIFT := 40.0
+## Rasipanje kreće malo iznad tačke C (nos / šape), kao nekad pilula.
+const BURST_LIFT := 40.0
+## Veća stranica komada u letu (= novčić iz grma, UiRun.BUSH_FLY_SIZE); sadnica je viša od novčića.
+const PIECE_COIN := 64.0
+const PIECE_SEED := 84.0
 
 
 ## Jedan sprite iz bazena (sloj po z) i šta trenutno nosi.
@@ -26,7 +34,7 @@ class Slot:
 	var base: float = 1.0
 
 
-## Jedan dodir: let, događaj, pilula.
+## Jedan dodir: let, događaj, rasipanje.
 class Touch:
 	var is_coin: bool = true
 	var type_id: String = ""
@@ -38,7 +46,6 @@ class Touch:
 	var tf: float = 0.15
 	var te: float = 0.0
 	var started: bool = false
-	var arrived: bool = false
 	var streak: int = 0
 	var ev_id: String = ""
 	var ev: PickupArt.CEvent = null
@@ -46,19 +53,21 @@ class Touch:
 	var fly: Array = [null, null, null]
 	var sapling: Texture2D = null
 	var bloom: Texture2D = null
-	var pill: PickupPill = null
-	var pill_from: Vector2
+	## Rasipanje pušteno (komada: pieces; 0 = nagrada javljena odmah).
+	var launched: bool = false
+	var pieces: int = 0
 
 
 var player: Node2D
 var fly_layer: Node
 var coin_target: Control
 var seed_target: Control
+## Zajednički ScatterBurst (FlyLayer, iznad HUD-a) — dijele ga pickupi i grm (jedan budžet).
+var scatter: ScatterBurst
 
 var _under: Node2D
 var _layers: Array[Node2D] = []
 var _free: Array = []
-var _free_pills: Array[PickupPill] = []
 var _touches: Array[Touch] = []
 var _clock: float = 0.0
 var _last_coin_te: float = -9.0
@@ -70,28 +79,32 @@ var _fly_tmin: float = 0.12
 var _fly_tmax: float = 0.2
 var _fly_arc: float = 0.22
 var _fly_scale_end: float = 0.85
-var _flight_dur: float = 0.3
-var _flight_s: PackedFloat32Array
-var _flight_a: PackedFloat32Array
 var _streak_window: float = 0.6
 var _streak_max: int = 5
 var _tex_coin: Texture2D
 var _tex_soil: Texture2D
 var _icon_coin: Texture2D
-var _icon_seed: Texture2D
 var _max_sprites: int = 0
 var _live_sprites: int = 0
+var _max_pieces: int = 0
 
 
 ## `under` = prazan Node2D odmah ISPRED Playera u stablu (crta se ispod Pipa); ovaj čvor stoji
-## odmah IZA Playera i iznad Pipa (PipVisual je na z 10).
-func setup(p_player: Node2D, under: Node2D, p_fly_layer: Node, coin: Control, seed: Control) -> void:
+## odmah IZA Playera i iznad Pipa (PipVisual je na z 10). `p_scatter` = zajednički ScatterBurst
+## (null → napravi se vlastiti u `p_fly_layer`).
+func setup(p_player: Node2D, under: Node2D, p_fly_layer: Node, coin: Control, seed: Control, p_scatter: ScatterBurst = null) -> void:
 	player = p_player
 	_under = under
 	z_index = 11
 	fly_layer = p_fly_layer
 	coin_target = coin
 	seed_target = seed
+	scatter = p_scatter
+	if scatter == null and fly_layer != null:
+		scatter = ScatterBurst.new()
+		fly_layer.add_child(scatter)
+	if scatter != null:
+		scatter.piece_arrived.connect(_on_piece_arrived)
 	var d := PickupArt.data()
 	_anchor_c = PickupArt.anchor("C")
 	_anchor_b = PickupArt.anchor("B")
@@ -100,16 +113,11 @@ func setup(p_player: Node2D, under: Node2D, p_fly_layer: Node, coin: Control, se
 	_fly_tmax = float(fly.get("t_max", 0.2))
 	_fly_arc = float(fly.get("arc", 0.22))
 	_fly_scale_end = float(fly.get("scale_end", 0.85))
-	var flight: Dictionary = d.get("hud", {}).get("flight", {})
-	_flight_dur = float(flight.get("dur", 0.3))
-	_flight_s = PickupArt.compile_track(flight.get("s"))
-	_flight_a = PickupArt.compile_track(flight.get("a"))
 	_streak_window = float(d.get("streak", {}).get("window", 0.6))
 	_streak_max = int(d.get("streak", {}).get("max", 5))
 	_tex_coin = PickupArt.tex("coin")
 	_tex_soil = PickupArt.tex("soil")
 	_icon_coin = UiAssets.get_chrome_icon("icon_coin")
-	_icon_seed = UiAssets.get_chrome_icon("icon_seed")
 	PickupArt.events()
 	for z in 6:
 		var parent: Node2D = _under if z in UNDER_Z else self
@@ -120,19 +128,23 @@ func setup(p_player: Node2D, under: Node2D, p_fly_layer: Node, coin: Control, se
 		_free.append([])
 
 
-## Zagrije bazen (prvi dodir u runu ne smije praviti čvorove).
-func prewarm(per_layer: int = 6, pills: int = 4) -> void:
+## Zagrije bazen (prvi dodir u runu ne smije praviti čvorove). `pieces` = komadi rasipanja
+## (zajednički bazen; puni budžet ScatterBurst.MAX_LIVE → nijedan novi čvor ni u najgorem slučaju).
+func prewarm(per_layer: int = 6, pieces: int = ScatterBurst.MAX_LIVE) -> void:
 	for z in 6:
 		for i in per_layer:
 			var s := Sprite2D.new()
 			s.visible = false
 			_layers[z].add_child(s)
 			(_free[z] as Array).append(s)
-	for i in pills:
-		var p := PickupPill.new()
-		p.visible = false
-		fly_layer.add_child(p)
-		_free_pills.append(p)
+	if scatter != null:
+		scatter.prewarm(pieces)
+
+
+## Ilustracija sjemena u letu (sadnica tipa, ista kao na stazi i u poruci) — bez diska.
+static func seed_piece(type_id: String) -> Texture2D:
+	var tex := PickupArt.plant(type_id, 1)
+	return tex if tex != null else UiAssets.get_chrome_icon("icon_seed")
 
 
 func start_coin(at_global: Vector2) -> void:
@@ -160,14 +172,22 @@ func active_touches() -> int:
 	return _touches.size()
 
 
+## Najviše sprite-ova dodira (let + događaj) u jednom frejmu; komadi rasipanja su u max_pieces().
 func max_sprites() -> int:
 	return _max_sprites
 
 
+func max_pieces() -> int:
+	return _max_pieces
+
+
+## Prekine dodire i komade u letu (novi run / revive — brojači se tada ionako resetuju).
 func clear() -> void:
 	for t in _touches:
 		_release_all(t)
 	_touches.clear()
+	if scatter != null:
+		scatter.clear()
 
 
 func _start(t: Touch, at_global: Vector2) -> void:
@@ -201,6 +221,8 @@ func _process(delta: float) -> void:
 			_touches.remove_at(i)
 		i -= 1
 	_max_sprites = maxi(_max_sprites, _live_sprites)
+	if scatter != null:
+		_max_pieces = maxi(_max_pieces, scatter.active_pieces())
 
 
 func _update(t: Touch, pip: Vector2) -> bool:
@@ -255,11 +277,14 @@ func _update(t: Touch, pip: Vector2) -> bool:
 			0.0,
 			pip + (_anchor_b if sp.at_b else _anchor_c) + Vector2(lerpf(b[o0], b[o1], fr), lerpf(b[o0 + 1], b[o1 + 1], fr))
 		)
+		if fresh:
+			slot.node.modulate = sp.tint
 		if not sp.alpha_const or fresh:
 			slot.node.modulate.a = clampf(lerpf(b[o0 + 6], b[o1 + 6], fr), 0.0, 1.0)
 		_live_sprites += 1
-	var arrived := _update_pill(t, e)
-	return arrived and e >= ev.length
+	if not t.launched and e >= ev.hud_t0:
+		_launch_burst(t)
+	return t.launched and e >= ev.length
 
 
 func _begin_event(t: Touch) -> void:
@@ -320,41 +345,28 @@ func _fly_slot(t: Touch, k: int, z: int, tex: Texture2D, plant: bool) -> Slot:
 	return slot
 
 
-## Pilula „+1" od C do čipa (kvadratna kriva, kontrola 260 px iznad). true kad je stigla.
-func _update_pill(t: Touch, e: float) -> bool:
-	if t.arrived:
-		return true
-	var ev := t.ev
-	var tf := e - ev.hud_t0
-	if tf < 0.0:
-		return false
-	var target := coin_target if ev.hud_coin else seed_target
-	if tf >= _flight_dur or fly_layer == null or target == null:
-		if t.pill != null:
-			_release_pill(t.pill)
-			t.pill = null
-		t.arrived = true
-		pill_arrived.emit(t)
-		return true
-	var pill := t.pill
-	if pill == null:
-		pill = _take_pill()
-		t.pill = pill
-		pill.show_pill(_icon_coin if ev.hud_coin else _icon_seed, ev.hud_text)
-		var from_local := player.position + _anchor_c - Vector2(0.0, PILL_LIFT)
-		t.pill_from = get_global_transform_with_canvas() * from_local
-	var x0 := t.pill_from
-	var dst := target.get_global_rect().get_center()
-	var u := tf / _flight_dur
-	u = 2.0 * u * u if u < 0.5 else 1.0 - 2.0 * (1.0 - u) * (1.0 - u)  # quad_inout
-	var ctrl := Vector2(x0.x + 0.25 * (dst.x - x0.x), x0.y - 260.0)
-	var q := (1.0 - u) * (1.0 - u) * x0 + 2.0 * (1.0 - u) * u * ctrl + u * u * dst
-	var s := PickupArt.eval_track(_flight_s, tf, 1.0) * ev.pill_scale
-	pill.position = q - pill.size * 0.5
-	pill.scale = Vector2(s, s)
-	pill.modulate.a = clampf(PickupArt.eval_track(_flight_a, tf, 1.0), 0.0, 1.0)
-	_live_sprites += 1
-	return false
+## Broj komada rasipanja: novčić = streak (1…5), sjeme = količina (twin 2).
+static func piece_count(t: Touch) -> int:
+	return clampi(t.streak, 1, 5) if t.is_coin else clampi(t.amount, 1, 2)
+
+
+## Nagrada se raspe iznad Pipa (tačka C − BURST_LIFT) i odleti do čipa. Ako ScatterBurst nema
+## mjesta (budžet) ili ga nema, nagrada se javi odmah — brojač nikad ne ostane na pola.
+func _launch_burst(t: Touch) -> void:
+	t.launched = true
+	var target := coin_target if t.ev.hud_coin else seed_target
+	if scatter == null:
+		reward_arrived.emit(t)
+		return
+	var at := get_global_transform_with_canvas() * (player.position + _anchor_c - Vector2(0.0, BURST_LIFT))
+	var tex := _icon_coin if t.is_coin else seed_piece(t.type_id)
+	# Zvuk je već bio na dodiru (coin / run_seed) — komadi u letu ne „otkucavaju".
+	t.pieces = scatter.play(at, tex, piece_count(t), target, PIECE_COIN if t.is_coin else PIECE_SEED, t, false)
+
+
+func _on_piece_arrived(tag: Variant, _index: int, last: bool) -> void:
+	if last and tag is Touch:
+		reward_arrived.emit(tag as Touch)
 
 
 func _set_tex(slot: Slot, tex: Texture2D, plant: bool) -> void:
@@ -401,24 +413,3 @@ func _release_all(t: Touch) -> void:
 		if t.fly[k] != null:
 			_release(t.fly[k])
 			t.fly[k] = null
-	if t.pill != null:
-		_release_pill(t.pill)
-		t.pill = null
-
-
-func _take_pill() -> PickupPill:
-	var p: PickupPill
-	if _free_pills.is_empty():
-		p = PickupPill.new()
-		fly_layer.add_child(p)
-	else:
-		p = _free_pills.pop_back()
-	p.visible = true
-	return p
-
-
-func _release_pill(p: PickupPill) -> void:
-	if not is_instance_valid(p):
-		return
-	p.visible = false
-	_free_pills.append(p)

@@ -145,6 +145,9 @@ func is_tappable() -> bool:
 
 
 func shake() -> void:
+	# FIX-TEL-6b: Reduce motion — bez tresenja (zvuk i poruka ostaju).
+	if not UiMotion.fx():
+		return
 	if _shake_tween != null and _shake_tween.is_valid():
 		_shake_tween.kill()
 	_shake_tween = create_tween()
@@ -194,10 +197,10 @@ func _pop() -> void:
 		_pop_tween.kill()
 	pivot_offset = Vector2(size.x * 0.5, UiShopV2.BUTTON_H * 0.5)
 	_pop_tween = create_tween()
-	_pop_tween.tween_property(self, "scale", Vector2.ONE * 1.06, UiShopV2.T_POP * 0.4).set_trans(Tween.TRANS_BACK).set_ease(
+	_pop_tween.tween_property(self, "scale", Vector2.ONE * UiMotion.peak(1.06), UiShopV2.T_POP * 0.4).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(
 		Tween.EASE_OUT
 	)
-	_pop_tween.tween_property(self, "scale", Vector2.ONE, UiShopV2.T_POP * 0.6).set_trans(Tween.TRANS_BACK).set_ease(
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, UiShopV2.T_POP * 0.6).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(
 		Tween.EASE_OUT
 	)
 

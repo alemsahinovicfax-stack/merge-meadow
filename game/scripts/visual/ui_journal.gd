@@ -13,12 +13,10 @@ const INK := Color("#2D3436")              # UiPalette.OUTLINE
 const SUB_INK := Color("#555C5E")          # 6,5:1 na krem
 const CAPTION_INK := Color("#3F4547")      # ≥ 6,2:1 na sve tri rarity boje
 const DISABLED_INK := Color("#5C5C58")     # 5,3:1 na RARITY_BG_LOCKED
-const RARITY_EDGE_1 := Color("#93AAC0")    # RARITY_BG_1 × 0,8
-const RARITY_EDGE_2 := Color("#B39DCC")
-const RARITY_EDGE_3 := Color("#CCBA93")
-const RARITY_EDGE_LOCKED := Color("#B6B6B2")
-const RIM := Color("#FFF8F0")
-const RIM_EDGE := Color("#CBC2B6")
+## FIX-TEL-8d: raritet reda (podloga + rub) dolazi samo iz UiPalette; tier slotovi su
+## neutralni (TIER_FRAME_*) — i kristal T3, njega nosi crtež (natpis „T3“ izbačen, FIX-TEL-9f).
+const RIM := UiPalette.TIER_FRAME_BG
+const RIM_EDGE := UiPalette.TIER_FRAME_EDGE
 const COIN_GOLD := Color("#FFD56B")
 const GOLD_EDGE := Color("#D6A82F")
 const NEW_PINK := Color("#FFCCD5")         # = UiChrome.BADGE_PINK — "novo" svuda
@@ -53,12 +51,10 @@ const AUTO_SCROLL_LEAD := 330   # 1,5 × (ROW_H + ROW_GAP)
 const ROW_W_A := 1032
 const ROW_W_B := 992
 const NAME_FONT := 44
-const STARS_FONT := 34          # 2026-10-12: 32 → 34 (tekst ≥ 34, settings_fixes)
 const CAPTION_FONT := 38
 const CAPTION_LINE := 45
 const CAPTION_MAX_LINES := 2
 const INFO_GAP := 12
-const NAME_STARS_GAP := 16
 const ROW_INNER_GAP := 24       # InfoColumn ↔ TierStrip
 
 # --- TierSlot ---
@@ -193,11 +189,6 @@ static func filled_tiers(state: String) -> int:
 	return 0
 
 
-static func rarity_stars(rarity: int) -> String:
-	var r := clampi(rarity, 1, 3)
-	return "★".repeat(r) + "☆".repeat(3 - r)
-
-
 ## StyleBoxovi reda su nepromjenjivi i dijele se između redova (keš po ključu) —
 ## Journal gradi do 48 redova, a svaki je tražio 5 novih StyleBoxova.
 static var _styles: Dictionary = {}
@@ -216,7 +207,7 @@ static func row_style(rarity: int, locked: bool) -> StyleBoxFlat:
 static func _make_row_style(rarity: int, locked: bool) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = UiPalette.rarity_bg_color(rarity, locked)
-	s.border_color = RARITY_EDGE_LOCKED if locked else [RARITY_EDGE_1, RARITY_EDGE_2, RARITY_EDGE_3][clampi(rarity, 1, 3) - 1]
+	s.border_color = UiPalette.rarity_edge_color(rarity, locked)
 	s.set_border_width_all(3)
 	s.set_corner_radius_all(26)
 	s.content_margin_left = 31.0
@@ -229,7 +220,8 @@ static func _make_row_style(rarity: int, locked: bool) -> StyleBoxFlat:
 	return s
 
 
-## kind: "empty" | "bloom" (T1/T2) | "crystal" (T3)
+## kind: "empty" | "bloom" (T1/T2) | "crystal" (T3). Kristal je isti neutralni krem kao
+## bloom (FIX-TEL-8d: tier se ne boji), samo zaobljen kvadrat (natpis „T3“ izbačen, FIX-TEL-9f).
 static func tier_frame_style(kind: String) -> StyleBoxFlat:
 	return _cached("frame:" + kind, _make_tier_frame_style.bind(kind))
 
@@ -243,8 +235,8 @@ static func _make_tier_frame_style(kind: String) -> StyleBoxFlat:
 			s.set_border_width_all(3)
 			s.set_corner_radius_all(SLOT / 2)
 		"crystal":
-			s.bg_color = COIN_GOLD
-			s.border_color = GOLD_EDGE
+			s.bg_color = RIM
+			s.border_color = RIM_EDGE
 			s.set_border_width_all(3)
 			s.set_corner_radius_all(CRYSTAL_RADIUS)
 		_:

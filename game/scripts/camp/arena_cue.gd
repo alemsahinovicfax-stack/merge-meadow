@@ -44,7 +44,8 @@ func set_tutorial_visible(on: bool) -> void:
 
 ## Prolazna poruka — isti oblačić, sam se gasi. Tekst „Muncher's awake — …" daje dva reda sistema.
 func show_message(text: String, sec: float = MESSAGE_SEC) -> void:
-	if text.is_empty():
+	# FIX-TEL-6e: dok traje lekcija vodiča, oblačić Arene ne ide preko nje.
+	if text.is_empty() or Guide.is_running():
 		return
 	_kill_message_tween()
 	_message_on = true
@@ -71,18 +72,24 @@ static func tutorial_text() -> String:
 	return "%s / %s" % [UiPopups.S_ARENA_TAP, UiPopups.S_ARENA_JOIN]
 
 
+## FIX-TEL-8d: disk iza sjemena = boja rariteta prikazane vrste (UiPalette); disk korpe je
+## neutralan krem (bio coin gold — zlatni disk se čitao kao raritet 3).
 static func tutorial_rows() -> Array:
 	return [
-		{"text": UiPopups.S_ARENA_TAP, "icon": UiPopups.icon("icon_basket"), "disc": UiPopups.COIN_GOLD},
-		{"text": UiPopups.S_ARENA_JOIN, "art": "clover", "tier": 1, "disc": UiPopups.ACTIVE_RIM},
+		{"text": UiPopups.S_ARENA_TAP, "icon": UiPopups.icon("icon_basket"), "disc": UiPopups.ACTIVE_RIM},
+		{"text": UiPopups.S_ARENA_JOIN, "art": "clover", "tier": 1, "disc": _rarity_disc("clover")},
 	]
+
+
+static func _rarity_disc(type_id: String) -> Color:
+	return UiPalette.rarity_bg_color(SeedCatalog.rarity(type_id))
 
 
 static func message_rows(text: String) -> Array:
 	if text.begins_with("Muncher"):
 		return [
 			{"text": UiPopups.S_MUNCHER_AWAKE, "lead": true},
-			{"text": UiPopups.S_MUNCHER_FREEZE, "art": "clover", "tier": 3, "disc": UiPopups.ACTIVE_RIM},
+			{"text": UiPopups.S_MUNCHER_FREEZE, "art": "clover", "tier": 3, "disc": _rarity_disc("clover")},
 		]
 	return [{"text": text, "lead": true}]
 

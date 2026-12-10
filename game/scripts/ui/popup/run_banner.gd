@@ -40,14 +40,14 @@ func pop_in() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	pivot_offset = Vector2(size.x * 0.5, UiPopups.BANNER_H * 0.5)
-	scale = Vector2.ONE * 0.9
+	scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	modulate.a = 0.0
 	if not is_inside_tree():
 		scale = Vector2.ONE
 		modulate.a = 1.0
 		return
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(self, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
 
 

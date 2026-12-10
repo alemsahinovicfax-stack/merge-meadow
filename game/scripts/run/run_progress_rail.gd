@@ -207,10 +207,10 @@ func finish() -> void:
 		flag.scale = Vector2.ONE * UiRun.RAIL_FLAG_FINISH_SCALE
 		flag.rotation_degrees = UiRun.RAIL_FLAG_FINISH_ROT
 		return
-	_flag_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flag_tween = create_tween().set_parallel(true).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	var t := UiRun.RAIL_FLAG_FINISH_TIME
 	_flag_tween.tween_property(flag, "position", up, t)
-	_flag_tween.tween_property(flag, "scale", Vector2.ONE * UiRun.RAIL_FLAG_FINISH_SCALE, t)
+	_flag_tween.tween_property(flag, "scale", Vector2.ONE * UiMotion.peak(UiRun.RAIL_FLAG_FINISH_SCALE), t)
 	_flag_tween.tween_property(flag, "rotation_degrees", UiRun.RAIL_FLAG_FINISH_ROT, t)
 
 

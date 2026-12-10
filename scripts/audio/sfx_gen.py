@@ -397,7 +397,12 @@ def s_run_go():
 
 
 def s_lane():
-    return whoosh(0.13, 1400, 3000, 1.3, seed=107, rise=0.3, fall=0.7)
+    # FIX-TEL-6a (2026-12-08): stari je bio 0,13 s šuma na 1,4–3 kHz — tanak „šššt" koji se uz
+    # muziku runa ne čuje kao potez. Sada mekan „fwip": niži zrak (600 → 1500 Hz, širok filter,
+    # mekan uspon) i ispod njega tih ton koji klizi naviše. Smjer daje pitch u igri (desno više).
+    air = env_swell(bandpass(noise(0.18, 107, "pink"), 600.0, 0.9, 1500.0), 0.35, 0.65)
+    tone = env_adsr(osc(520.0, 0.18, "sine", 760.0), 0.014, 0.05, 0.45, 0.10)
+    return lowpass(mix((air, 0, 1.0), (tone, 0.004, 0.22)), 3200.0)
 
 
 def s_run_seed():
@@ -459,7 +464,7 @@ TARGET = {"ui": -23.0, "soft": -21.0, "game": -18.0, "reward": -16.0, "big": -15
 # Ručne korekcije poslije slušanja / mjerenja pravog miksa (dB): šum sipanja i led su
 # u miksu iz igre bili najglasniji trenuci (audio_smoke + snimak Master busa, 2026-10-14).
 TRIM = {"pour": -3.0, "muncher_thaw": -2.5, "muncher_freeze": -1.0, "seed_land": -2.0,
-        "muncher_chomp": -5.0, "run_seed": -3.0}
+        "muncher_chomp": -5.0, "run_seed": -3.0, "lane": -2.5}
 MAX_DB = -0.5
 
 
@@ -517,7 +522,7 @@ SOUNDS = {
     "pip_cough": (s_pip_cough, "soft", {"cooldown_ms": 600}),
     "pip_blow": (s_pip_blow, "soft", {"cooldown_ms": 600}),
     "run_go": (s_run_go, "game", {"cooldown_ms": 500}),
-    "lane": (s_lane, "ui", {"pitch": [0.92, 1.08], "cooldown_ms": 70}),
+    "lane": (s_lane, "game", {"pitch": [0.97, 1.03], "cooldown_ms": 60}),
     "run_seed": (s_run_seed, "game", {"pitch": [0.97, 1.03], "cooldown_ms": 40, "max": 3, "chain": {"window_ms": 900, "step": 2, "max_steps": 5}}),
     "bush": (s_bush, "game", {"cooldown_ms": 200}),
     "run_hit": (s_run_hit, "game", {"cooldown_ms": 300}),

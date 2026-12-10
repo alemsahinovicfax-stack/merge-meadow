@@ -1,0 +1,473 @@
+class_name GuideOverlay
+extends Control
+
+## FIX-TEL-6e (2026-12-08): jedna lekcija vodiča preko cijelog ekrana (CanvasLayer 95, dijete
+## scene / stranice koja je pokreće — umire s njom).
+##   · scrim (UiPopups.SCRIM) s rupom-reflektorom oko cilja i krem obrubom;
+##   · kartica u stilu oblačića sistema (design_handoff_popups): naslov 52/900, tekst 40/700,
+##     tačkice koraka, „Skip" i „Next" / „Got it" (PopupButton);
+##   · ruka (crtana ovdje): tap, swipe lijevo-desno, prevlačenje A → B. S Reduce motion stoji.
+## Korak (Dictionary):
+##   title, text          — kratko (naslov ≤ 4 riječi, tekst ≤ 2 rečenice)
+##   target: Callable     — vraća Rect2 u koordinatama viewporta (prazan = bez reflektora)
+##   gesture: String      — "", "tap", "swipe", "drag"
+##   drag_to: Callable    — Vector2 kraj prevlačenja (za "drag"; početak je centar targeta)
+##   wait: String         — "button" (Next) ili "action" (čeka action: Callable → bool)
+##   pause: bool          — "button" korak pauzira stablo (igra stoji dok igrač čita)
+##   button: String       — tekst dugmeta (default „Next", zadnji korak „Got it")
+
+signal finished(id: String, skipped: bool)
+
+const LAYER := 95
+const CARD_W := 900.0
+const CARD_PAD := Vector2(44, 40)
+const TITLE_PX := 52
+const BODY_PX := 40
+const GAP := 18.0
+const FOOT_H := 132.0
+const HOLE_PAD := 18.0
+const HOLE_R := 30
+const RING_W := 6
+const EDGE := 32.0
+const SPOT_GAP := 36.0
+const S_NEXT := "Next"
+const S_DONE := "Got it"
+const S_SKIP := "Skip"
+const S_TRY := "Your turn!"
+const HAND_SEC := {"tap": 1.2, "swipe": 2.2, "drag": 1.8}
+
+var id: String = ""
+var steps: Array = []
+var step_i: int = -1
+
+var _layer: CanvasLayer
+var _card: Control
+var _next: PopupButton
+var _skip: Control
+var _t: float = 0.0
+var _hole := Rect2()
+var _card_rect := Rect2()
+var _paused_tree: bool = false
+var _done: bool = false
+
+
+static func start(host: Node, p_id: String, p_steps: Array) -> GuideOverlay:
+	var layer := CanvasLayer.new()
+	layer.name = "GuideLayer"
+	layer.layer = LAYER
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	host.add_child(layer)
+	var o := GuideOverlay.new()
+	o.id = p_id
+	o.steps = p_steps
+	o._layer = layer
+	layer.add_child(o)
+	o._go(0)
+	return o
+
+
+func _init() -> void:
+	name = "GuideOverlay"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_card = Control.new()
+	_card.name = "GuideCard"
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_card.draw.connect(_draw_card)
+	add_child(_card)
+	_next = PopupButton.new()
+	_next.name = "GuideNext"
+	_card.add_child(_next)
+	_next.clicked.connect(_on_next)
+	_skip = _SkipLink.new()
+	_skip.name = "GuideSkip"
+	_card.add_child(_skip)
+	(_skip as _SkipLink).tapped.connect(_on_skip)
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_layout)
+
+
+func is_running() -> bool:
+	return not _done
+
+
+func current() -> Dictionary:
+	return steps[step_i] if step_i >= 0 and step_i < steps.size() else {}
+
+
+func step_title() -> String:
+	return str(current().get("title", ""))
+
+
+func hole() -> Rect2:
+	return _hole
+
+
+func card_rect() -> Rect2:
+	return _card_rect
+
+
+## Test: „Next" kao da je igrač tapnuo.
+func press_next() -> void:
+	_on_next()
+
+
+func skip() -> void:
+	_on_skip()
+
+
+func _go(i: int) -> void:
+	_set_pause(false)
+	step_i = i
+	if step_i >= steps.size():
+		_finish(false)
+		return
+	var s := current()
+	var action := str(s.get("wait", "button")) == "action"
+	# Korak „action": dodir prolazi do igre (kartica i dalje prima svoj Skip).
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if action else Control.MOUSE_FILTER_STOP
+	_next.visible = not action
+	if not action:
+		_next.configure("primary", str(s.get("button", S_DONE if step_i == steps.size() - 1 else S_NEXT)))
+	_skip.visible = step_i < steps.size() - 1 or action
+	_t = 0.0
+	if not action and bool(s.get("pause", false)):
+		_set_pause(true)
+	Sfx.play("ui_toast")
+	_layout()
+	set_process(true)
+	# Prvi korak: cijeli overlay uđe (fade). Sljedeći: scrim ostaje, mijenja se samo kartica.
+	var node: CanvasItem = self if step_i == 0 else _card
+	if UiMotion.on():
+		node.modulate.a = 1.0
+	else:
+		node.modulate.a = 0.0
+		create_tween().tween_property(node, "modulate:a", 1.0, 0.18)
+
+
+func _on_next() -> void:
+	if _done:
+		return
+	Sfx.play("ui_tap")
+	_go(step_i + 1)
+
+
+func _on_skip() -> void:
+	if _done:
+		return
+	Sfx.play("ui_back")
+	_finish(true)
+
+
+func _finish(skipped: bool) -> void:
+	if _done:
+		return
+	_done = true
+	_set_pause(false)
+	Guide.mark(id)
+	if Guide.active == self:
+		Guide.active = null
+	finished.emit(id, skipped)
+	if _layer != null and is_instance_valid(_layer):
+		_layer.queue_free()
+
+
+func _set_pause(on: bool) -> void:
+	if not is_inside_tree():
+		_paused_tree = false
+		return
+	if on and not get_tree().paused:
+		get_tree().paused = true
+		_paused_tree = true
+	elif not on and _paused_tree:
+		get_tree().paused = false
+		_paused_tree = false
+
+
+func _exit_tree() -> void:
+	if _paused_tree and is_inside_tree():
+		get_tree().paused = false
+	_paused_tree = false
+	if Guide.active == self:
+		Guide.active = null
+
+
+func _process(delta: float) -> void:
+	if _done:
+		return
+	_t += delta
+	var s := current()
+	if str(s.get("wait", "button")) == "action":
+		var act: Variant = s.get("action")
+		if act is Callable and (act as Callable).is_valid() and bool((act as Callable).call()):
+			Sfx.play("ui_toggle_on")
+			_go(step_i + 1)
+			return
+	# Cilj se može pomjeriti (skrol, Pip u runu) — reflektor ga prati.
+	var r := _target_rect(s)
+	if not r.is_equal_approx(_hole):
+		_layout()
+	queue_redraw()
+
+
+func _view() -> Vector2:
+	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1080, 1920)
+
+
+func _target_rect(s: Dictionary) -> Rect2:
+	var cb: Variant = s.get("target")
+	if cb is Callable and (cb as Callable).is_valid():
+		var r: Variant = (cb as Callable).call()
+		if r is Rect2:
+			return r
+	return Rect2()
+
+
+func _layout() -> void:
+	if not is_inside_tree() or step_i < 0 or step_i >= steps.size():
+		return
+	var v := _view()
+	position = Vector2.ZERO
+	size = v
+	var s := current()
+	_hole = _target_rect(s)
+	var inset := SafeAreaHelper.get_insets(get_viewport())
+	var w := minf(CARD_W, v.x - EDGE * 2.0)
+	var h := _card_height(s, w)
+	var x := (v.x - w) * 0.5
+	var top_min := inset.x + EDGE
+	var bottom_max := v.y - inset.z - EDGE
+	var y: float
+	if _hole.size == Vector2.ZERO:
+		y = v.y * 0.42 - h * 0.5
+	else:
+		var hr := _hole.grow(HOLE_PAD)
+		var below := hr.end.y + SPOT_GAP
+		var above := hr.position.y - SPOT_GAP - h
+		# Ispod cilja ako stane, inače iznad; ako ni jedno — gdje ima više mjesta.
+		if below + h <= bottom_max and (hr.get_center().y < v.y * 0.55 or above < top_min):
+			y = below
+		elif above >= top_min:
+			y = above
+		else:
+			y = below if (bottom_max - hr.end.y) > (hr.position.y - top_min) else above
+	y = clampf(y, top_min, maxf(top_min, bottom_max - h))
+	_card_rect = Rect2(x, y, w, h)
+	_card.position = _card_rect.position
+	_card.size = _card_rect.size
+	var bw := 300.0
+	_next.custom_minimum_size = Vector2(bw, UiPopups.button_height(false))
+	_next.size = _next.custom_minimum_size
+	_next.position = Vector2(w - CARD_PAD.x - bw, h - CARD_PAD.y - _next.size.y)
+	_skip.size = Vector2(200, 96)
+	_skip.position = Vector2(CARD_PAD.x - 16.0, h - CARD_PAD.y - _next.size.y * 0.5 - 48.0)
+	_card.queue_redraw()
+	queue_redraw()
+
+
+func _text_h(weight: int, px: int, text: String, w: float) -> float:
+	if text.is_empty():
+		return 0.0
+	var f := UiPopups.font(weight, px)
+	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, px).y
+
+
+func _card_height(s: Dictionary, w: float) -> float:
+	var tw := w - CARD_PAD.x * 2.0
+	return CARD_PAD.y + _text_h(900, TITLE_PX, str(s.get("title", "")), tw) + GAP \
+		+ _text_h(700, BODY_PX, str(s.get("text", "")), tw) + GAP + FOOT_H + CARD_PAD.y * 0.5
+
+
+func _draw() -> void:
+	var v := size
+	var col := UiPopups.SCRIM
+	if _hole.size == Vector2.ZERO:
+		draw_rect(Rect2(Vector2.ZERO, v), col)
+	else:
+		var h := _hole.grow(HOLE_PAD)
+		draw_rect(Rect2(0, 0, v.x, maxf(0.0, h.position.y)), col)
+		draw_rect(Rect2(0, h.end.y, v.x, maxf(0.0, v.y - h.end.y)), col)
+		draw_rect(Rect2(0, h.position.y, maxf(0.0, h.position.x), h.size.y), col)
+		draw_rect(Rect2(h.end.x, h.position.y, maxf(0.0, v.x - h.end.x), h.size.y), col)
+		var ring := UiPopups._box(Color.TRANSPARENT, HOLE_R, RING_W, UiPopups.WARM_WHITE)
+		ring.draw_center = false
+		draw_style_box(ring, h)
+	_draw_hand()
+
+
+# ── kartica ──────────────────────────────────────────────────────────────────
+
+func _draw_card() -> void:
+	var s := current()
+	var r := Rect2(Vector2.ZERO, _card.size)
+	var sb := UiPopups._box(UiPopups.WARM_WHITE, 40, 4)
+	sb.shadow_color = UiPopups.DROP
+	sb.shadow_size = 0
+	sb.shadow_offset = Vector2(0, 10)
+	_card.draw_style_box(sb, r)
+	var tw := r.size.x - CARD_PAD.x * 2.0
+	var y := CARD_PAD.y
+	var title := str(s.get("title", ""))
+	var tf := UiPopups.font(900, TITLE_PX)
+	_card.draw_multiline_string(tf, Vector2(CARD_PAD.x, y + tf.get_ascent(TITLE_PX)), title,
+		HORIZONTAL_ALIGNMENT_LEFT, tw, TITLE_PX, -1, UiPopups.OUTLINE)
+	y += _text_h(900, TITLE_PX, title, tw) + GAP
+	var body := str(s.get("text", ""))
+	var bf := UiPopups.font(700, BODY_PX)
+	_card.draw_multiline_string(bf, Vector2(CARD_PAD.x, y + bf.get_ascent(BODY_PX)), body,
+		HORIZONTAL_ALIGNMENT_LEFT, tw, BODY_PX, -1, UiPopups.INK_SOFT)
+	# Tačkice koraka (iznad podnožja, desno od Skip / lijevo od Next).
+	var n := steps.size()
+	if n > 1:
+		var dot := 14.0
+		var gap := 12.0
+		var total := n * dot + (n - 1) * gap
+		# U redu podnožja, između „Skip" i dugmeta (ne preko teksta).
+		var dx := r.size.x * 0.5 - total * 0.5 - 40.0
+		var dy := r.size.y - CARD_PAD.y - UiPopups.button_height(false) * 0.5
+		for i in n:
+			var c := UiPopups.OUTLINE if i == step_i else Color(UiPopups.OUTLINE, 0.22)
+			_card.draw_circle(Vector2(dx + dot * 0.5 + i * (dot + gap), dy), dot * 0.5, c)
+	if str(s.get("wait", "button")) == "action":
+		var px := 44
+		var txt := S_TRY
+		var w := UiPopups.text_w(900, px, txt)
+		var pill := Rect2(r.size.x - CARD_PAD.x - w - 48.0, r.size.y - CARD_PAD.y - 88.0, w + 48.0, 80.0)
+		_card.draw_style_box(UiPopups._box(UiPopups.MINT, 40, 3), pill)
+		UiPopups.draw_text(_card, 900, px, txt, Vector2(pill.position.x + 24.0, pill.get_center().y - px * 0.5), UiPopups.OUTLINE)
+
+
+# ── ruka ─────────────────────────────────────────────────────────────────────
+
+func _hand_tip() -> Vector2:
+	var s := current()
+	var g := str(s.get("gesture", ""))
+	if g.is_empty() or _hole.size == Vector2.ZERO:
+		return Vector2.INF
+	var c := _hole.get_center()
+	var still := UiMotion.on()
+	match g:
+		"tap":
+			return c
+		"swipe":
+			if still:
+				return c
+			var k := fmod(_t, float(HAND_SEC.swipe)) / float(HAND_SEC.swipe)
+			var x := sin(k * TAU) * 190.0
+			return c + Vector2(x, 0.0)
+		"drag":
+			var to: Variant = Vector2.INF
+			var cb: Variant = s.get("drag_to")
+			if cb is Callable and (cb as Callable).is_valid():
+				to = (cb as Callable).call()
+			if not (to is Vector2) or to == Vector2.INF:
+				return c
+			var from: Vector2 = s.get("drag_from").call() if s.get("drag_from") is Callable else c
+			if still:
+				return from
+			var k := fmod(_t, float(HAND_SEC.drag)) / float(HAND_SEC.drag)
+			var e := clampf((k - 0.15) / 0.6, 0.0, 1.0)
+			e = e * e * (3.0 - 2.0 * e)
+			return from.lerp(to as Vector2, e)
+	return c
+
+
+func _draw_hand() -> void:
+	var tip := _hand_tip()
+	if tip == Vector2.INF:
+		return
+	var s := current()
+	var g := str(s.get("gesture", ""))
+	var still := UiMotion.on()
+	var press := 0.0
+	if g == "tap" and not still:
+		var k := fmod(_t, float(HAND_SEC.tap)) / float(HAND_SEC.tap)
+		press = UiLevels.bell(k, 0.25, 0.55)
+	elif g == "drag" and not still:
+		var k2 := fmod(_t, float(HAND_SEC.drag)) / float(HAND_SEC.drag)
+		press = 1.0 if k2 > 0.1 and k2 < 0.8 else 0.0
+	elif g == "swipe" and not still:
+		press = 1.0
+	# Trag / strelice.
+	if g == "swipe":
+		var c := _hole.get_center()
+		_draw_arrow(c + Vector2(-110, 150), c + Vector2(-250, 150))
+		_draw_arrow(c + Vector2(110, 150), c + Vector2(250, 150))
+	elif g == "drag" and s.get("drag_to") is Callable:
+		var to: Vector2 = (s.get("drag_to") as Callable).call()
+		var from: Vector2 = s.get("drag_from").call() if s.get("drag_from") is Callable else _hole.get_center()
+		if to != Vector2.INF:
+			_draw_dashed(from, to)
+			draw_circle(to, 22.0, Color(UiPopups.WARM_WHITE, 0.85))
+			draw_arc(to, 22.0, 0.0, TAU, 32, UiPopups.OUTLINE, 4.0)
+	if press > 0.0:
+		var rr := 30.0 + 26.0 * press
+		draw_arc(tip, rr, 0.0, TAU, 40, Color(UiPopups.WARM_WHITE, 0.9 * press), 6.0)
+	var sc := 1.0 - 0.08 * press
+	_draw_finger(tip, sc)
+
+
+func _draw_finger(tip: Vector2, sc: float) -> void:
+	var ink := UiPopups.OUTLINE
+	var fill := UiPopups.WARM_WHITE
+	var o := tip + Vector2(16, 18) * sc
+	# Kažiprst: kapsula od vrha nadolje-desno.
+	var fw := 44.0 * sc
+	var fl := 104.0 * sc
+	var finger := Rect2(o + Vector2(-fw * 0.5, 0.0), Vector2(fw, fl))
+	var palm := Rect2(o + Vector2(-fw * 0.5 - 6.0 * sc, fl * 0.62), Vector2(fw + 64.0 * sc, 92.0 * sc))
+	draw_style_box(UiPopups._box(fill, int(34.0 * sc), 5, ink), palm)
+	draw_style_box(UiPopups._box(fill, int(fw * 0.5), 5, ink), finger)
+	# Nokat.
+	draw_arc(o + Vector2(0, fw * 0.42), fw * 0.22, PI * 1.1, PI * 1.9, 12, Color(ink, 0.45), 3.0)
+	# Pregibi ostalih prstiju na dlanu.
+	for i in 3:
+		var px := palm.position.x + fw + 6.0 * sc + float(i) * 18.0 * sc
+		draw_line(Vector2(px, palm.position.y + 10.0 * sc), Vector2(px, palm.position.y + 34.0 * sc), Color(ink, 0.5), 3.0)
+
+
+func _draw_arrow(a: Vector2, b: Vector2) -> void:
+	var col := UiPopups.WARM_WHITE
+	draw_line(a, b, col, 10.0)
+	var d := (b - a).normalized()
+	var n := Vector2(-d.y, d.x)
+	draw_colored_polygon(PackedVector2Array([b + d * 22.0, b + n * 22.0, b - n * 22.0]), col)
+
+
+func _draw_dashed(a: Vector2, b: Vector2) -> void:
+	var l := a.distance_to(b)
+	if l < 1.0:
+		return
+	var d := (b - a) / l
+	var x := 0.0
+	while x < l:
+		draw_line(a + d * x, a + d * minf(l, x + 24.0), Color(UiPopups.WARM_WHITE, 0.9), 8.0)
+		x += 40.0
+
+
+class _SkipLink extends Control:
+	signal tapped
+	var _down := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		var pressed := false
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			pressed = (event as InputEventMouseButton).pressed
+		elif event is InputEventScreenTouch:
+			pressed = (event as InputEventScreenTouch).pressed
+		else:
+			return
+		accept_event()
+		if pressed:
+			_down = true
+		elif _down:
+			_down = false
+			tapped.emit()
+
+	func _draw() -> void:
+		UiPopups.draw_text(self, 900, 40, GuideOverlay.S_SKIP, Vector2(16, size.y * 0.5 - 20.0), UiPopups.INK_SOFT)

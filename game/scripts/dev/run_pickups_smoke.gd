@@ -1,14 +1,17 @@
-﻿extends SceneTree
+extends SceneTree
 
 ## design_handoff_run_pickups (dio A): pickupi u runu.
 ##  1. idle: coin = 3 sprite-a (sjena, novčić, iskrica); sjeme ★1 / ★2 / ★3 = broj sprite-ova iz
 ##     pickup_fx.json (oreol + iskrice samo za ★2 / ★3); ništa ne crta po frejmu (_draw);
-##  2. dodir: collect() broji ODMAH, ali broj na čipu raste tek kad pilula stigne; let do Pipa
-##     traje 0,12–0,2 s; događaj počinje poslije leta (touch_started), pa pill_arrived;
+##  2. dodir: collect() broji ODMAH, ali broj na čipu raste tek kad stigne zadnji komad rasipanja;
+##     let do Pipa traje 0,12–0,2 s; događaj počinje poslije leta (touch_started), pa reward_arrived;
+##     FIX-TEL-8a: nema pilule — komadi su goli Sprite2D (icon_coin / sadnica), bez pozadine;
+##     serija novčića daje n komada (max 5), twin sjeme 2; brojevi na kraju runa tačni i kad je
+##     budžet ScatterBursta pun ili run stane usred leta;
 ##  3. niz coina ≤ 0,6 s → coin_n1 … coin_n5, pa ostaje n5; pauza > 0,6 s vraća n1;
-##  4. twin +2 → seed_rX_twin, pilula „+2"; ★3 → pickup_seed_rare;
+##  4. twin +2 → seed_rX_twin, 2 komada; ★3 → pickup_seed_rare;
 ##  5. Pip prioritet: coin ne prekida rare dok traje;
-##  6. budžet: ≤ 8 sprite-ova po dodiru (s pilulom), 3 dodira ≤ 24; poslije svega bazen je prazan
+##  6. budžet: ≤ 8 sprite-ova po dodiru, komadi ≤ ScatterBurst.MAX_LIVE; poslije svega bazen je prazan
 ##     (svi sprite-ovi sakriveni, nema novih čvorova po dodiru kad je bazen zagrijan);
 ##  7. magnet krug: tačkice, vrti se, trzne se pri hvatanju.
 ## Pokretanje: godot --headless --path game -s scripts/dev/run_pickups_smoke.gd
@@ -73,13 +76,15 @@ func _run() -> void:
 	if fx.z_index <= int(player.get_node("PipVisual").z_index):
 		_fail("over layer must draw above Pip (z %d vs %d)" % [fx.z_index, player.get_node("PipVisual").z_index])
 	fx.touch_started.connect(func(t: PickupFx.Touch) -> void: _events.append(t.ev_id))
-	fx.pill_arrived.connect(func(t: PickupFx.Touch) -> void: _arrived.append(t.ev_id))
+	fx.reward_arrived.connect(func(t: PickupFx.Touch) -> void: _arrived.append(t.ev_id))
+	_check_scatter_setup(run, fx)
 	await _check_idle(run)
 	await _check_coin_flow(run, fx, player)
 	await _check_streak(run, fx, player)
 	await _check_seeds(run, fx, player)
 	await _check_priority(run, fx, player)
 	await _check_budget(run, fx, player)
+	await _check_budget_full(run, fx, player)
 	await _check_magnet(run, fx, player)
 	var peak := fx.max_sprites()
 	run.queue_free()
@@ -97,14 +102,15 @@ func _check_data() -> void:
 		if not d["events"].has(id):
 			_fail("pickup_fx.json missing event %s" % id)
 	for ev in d["events"].values():
-		var n := (ev["sprites"] as Array).size() + 1
+		var n := (ev["sprites"] as Array).size()
 		if n > 8:
-			_fail("%s has %d sprites with the pill (budget 8)" % [ev["id"], n])
+			_fail("%s has %d touch sprites (budget 8)" % [ev["id"], n])
 		if float(ev["len"]) > 0.4 + 0.001:
 			_fail("%s lasts %.2f s (budget 0.4)" % [ev["id"], float(ev["len"])])
 	for r in d["regions"]:
 		if PickupArt.tex(str(r)) == null:
 			_fail("atlas region %s does not load" % r)
+	_check_rarity_colors()
 	var anims: Dictionary = {}
 	for a in (JSON.parse_string(FileAccess.get_file_as_string("res://data/pip/animations.json")) as Dictionary)["list"]:
 		anims[str(a["id"])] = a
@@ -115,6 +121,58 @@ func _check_data() -> void:
 			_fail("Pip %s must be an overlay ≤ 0.4 s" % id)
 		elif not is_equal_approx(float(anims[id]["length"]), float(UiRun.PIP_PICKUP_LEN.get(id, -1.0))):
 			_fail("UiRun.PIP_PICKUP_LEN[%s] out of sync with animations.json" % id)
+
+
+## FIX-TEL-8d: raritet samo bojom (UiPalette): prsten / oreol dodira sjemena r1 plava, r2
+## ljubičasta, r3 zlatna — tint × glavna boja regiona = rarity_deep_color(r); novčić ostaje zlatni.
+func _check_rarity_colors() -> void:
+	var bands: Dictionary = PickupArt.data().get("rarity_tint", {}).get("bands", {})
+	var evs := PickupArt.events()
+	for id in evs:
+		var ev: PickupArt.CEvent = evs[id]
+		var r := PickupArt.event_rarity(str(id))
+		for sp in ev.sprites:
+			if sp.id != "ring" and sp.id != "halo":
+				continue
+			var region := ""
+			for k in bands:
+				if sp.tex == PickupArt.tex(str(k)):
+					region = str(k)
+			if str(id).begins_with("coin"):
+				if sp.tint != Color.WHITE:
+					_fail("%s coin ring must not take a rarity tint" % id)
+				continue
+			if region.is_empty():
+				_fail("%s %s has no rarity band" % [id, sp.id])
+				continue
+			var got := Color(bands[region]) * sp.tint
+			if not _color_near(got, UiPalette.rarity_deep_color(r)):
+				_fail("%s %s should be rarity %d color %s, got %s" % [id, sp.id, r, UiPalette.rarity_deep_color(r).to_html(false), got.to_html(false)])
+	if PickupArt.rarity_tint("ring_lav", 1).b <= PickupArt.rarity_tint("ring_lav", 1).r:
+		_fail("rarity 1 tint should read blue")
+
+
+func _color_near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.02 and absf(a.g - b.g) < 0.02 and absf(a.b - b.b) < 0.02
+
+
+## Oreol sjemena na stazi postoji za svaki raritet i nosi boju rariteta (r1 tih, bez iskrica).
+func _check_idle_halo(seeds: Array[Node]) -> void:
+	var bands: Dictionary = PickupArt.data().get("rarity_tint", {}).get("bands", {})
+	var halo_cfg: Dictionary = PickupArt.data()["idle"]["seed"]["halo"]
+	for i in 3:
+		var r := i + 1
+		var halo: Sprite2D = seeds[i].get_node("SeedVisual").get("_halo")
+		if halo == null:
+			_fail("seed ★%d has no rarity halo" % r)
+			continue
+		var band := Color(bands[str(halo_cfg[str(r)]["sprite"])])
+		var got := Color(band.r * halo.modulate.r, band.g * halo.modulate.g, band.b * halo.modulate.b)
+		if not _color_near(got, UiPalette.rarity_deep_color(r)):
+			_fail("seed ★%d halo color %s, want %s" % [r, got.to_html(false), UiPalette.rarity_deep_color(r).to_html(false)])
+	var h1: Sprite2D = seeds[0].get_node("SeedVisual").get("_halo")
+	if h1 != null and (h1.modulate.a > 0.8 or (seeds[0].get_node("SeedVisual").get("_sparks") as Array).size() != 0):
+		_fail("rarity 1 halo should be a subtle cue (faded, no sparks)")
 
 
 func _check_idle(run: Node) -> void:
@@ -139,13 +197,14 @@ func _check_idle(run: Node) -> void:
 		var got := seeds[i].get_node("SeedVisual").find_children("*", "Sprite2D", true, false).size()
 		if got != want:
 			_fail("seed ★%d idle should be %d sprites, got %d" % [i + 1, want, got])
+	_check_idle_halo(seeds)
 	for v in [cv, seeds[0].get_node("SeedVisual")]:
 		for c in (v as Node).get_children():
 			if not (c is Sprite2D):
 				_fail("idle child %s is not a Sprite2D" % c.name)
 	# Idle je živ: novčić se vremenom okrene (frejm coin_edge) a sadnica se njiše.
 	var saw_edge := false
-	var sap: Sprite2D = seeds[0].get_node("SeedVisual").get_child(2) as Sprite2D
+	var sap: Sprite2D = seeds[0].get_node("SeedVisual").get("_sapling") as Sprite2D
 	var r0 := sap.rotation
 	var t_end := Time.get_ticks_msec() + 2000
 	while Time.get_ticks_msec() < t_end:
@@ -190,15 +249,20 @@ func _check_coin_flow(run: Node, fx: PickupFx, player: Node2D) -> void:
 	if int(run.get("coin_count")) != before + 1:
 		_fail("coin must count at collect()")
 	if _label_int(run, "coin_counter_label") != shown:
-		_fail("coin chip must not change before the pill arrives")
+		_fail("coin chip must not change before the reward arrives")
 	await _wait(0.08)
 	if not _events.is_empty():
 		_fail("event started during the magnet flight")
-	await _wait(0.6)
+	await _wait(0.2)
 	if _events != ["coin_n1"]:
 		_fail("single coin should play coin_n1, got %s" % str(_events))
+	var sc: ScatterBurst = fx.scatter
+	if sc.active_pieces() != 1:
+		_fail("single coin should scatter 1 piece, got %d" % sc.active_pieces())
+	_check_bare_pieces(sc, PickupFx.PIECE_COIN)
+	await _wait(ScatterBurst.duration(1) + 0.1)
 	if _arrived != ["coin_n1"]:
-		_fail("pill did not arrive, got %s" % str(_arrived))
+		_fail("coin reward did not arrive, got %s" % str(_arrived))
 	if _label_int(run, "coin_counter_label") != shown + 1:
 		_fail("coin chip should show +1 after arrival")
 	if fx.active_touches() != 0:
@@ -208,10 +272,23 @@ func _check_coin_flow(run: Node, fx: PickupFx, player: Node2D) -> void:
 
 func _check_streak(run: Node, fx: PickupFx, player: Node2D) -> void:
 	_events.clear()
+	# Serija: n komada = streak (1…5), pa ostaje 5.
+	var probe := PickupFx.Touch.new()
+	for k in [[1, 1], [3, 3], [5, 5], [7, 5]]:
+		probe.streak = int(k[0])
+		if PickupFx.piece_count(probe) != int(k[1]):
+			_fail("coin streak %d should scatter %d pieces, got %d" % [k[0], k[1], PickupFx.piece_count(probe)])
+	probe.is_coin = false
+	probe.amount = 2
+	if PickupFx.piece_count(probe) != 2:
+		_fail("twin seed should scatter 2 pieces")
+	fx.set("_max_pieces", 0)
 	for i in 6:
 		_spawn_coin(run, player.position + Vector2(0, -60)).call("collect")
 		await _wait(0.15)
 	await _wait(0.8)
+	if fx.max_pieces() < 5:
+		_fail("coin streak should scatter more pieces (peak %d live)" % fx.max_pieces())
 	var want := ["coin_n1", "coin_n2", "coin_n3", "coin_n4", "coin_n5", "coin_n5"]
 	if _events != want:
 		_fail("coin streak should rise to n5, got %s" % str(_events))
@@ -228,7 +305,10 @@ func _check_seeds(run: Node, fx: PickupFx, player: Node2D) -> void:
 	_arrived.clear()
 	var at := to_global_hack(run, player.position + Vector2(0, -80))
 	fx.start_seed("clover", 3, 2, at)
-	await _wait(0.75)
+	await _wait(0.4)
+	if fx.scatter.active_pieces() != 2:
+		_fail("twin seed should scatter 2 pieces, got %d" % fx.scatter.active_pieces())
+	await _wait(0.35)
 	if _events != ["seed_r3_twin"]:
 		_fail("★3 twin should play seed_r3_twin, got %s" % str(_events))
 	_events.clear()
@@ -244,14 +324,106 @@ func _check_seeds(run: Node, fx: PickupFx, player: Node2D) -> void:
 	if added < 1:
 		_fail("seed must count at collect()")
 	if _label_int(run, "seed_counter_label") != shown:
-		_fail("seed chip must wait for the pill")
+		_fail("seed chip must wait for the scattered pieces")
+	await _wait(0.3)
+	if fx.scatter.active_pieces() != added:
+		_fail("seed +%d should scatter %d pieces, got %d" % [added, added, fx.scatter.active_pieces()])
+	_check_bare_pieces(fx.scatter, PickupFx.PIECE_SEED, PickupFx.seed_piece("clover"))
 	await _wait(0.8)
 	if _label_int(run, "seed_counter_label") != shown + added:
 		_fail("seed chip should rise by %d after arrival" % added)
 	var toasts: PackedStringArray = (run.get("pickup_feed") as Node).call("get_toast_texts")
 	if toasts.is_empty():
 		_fail("seed name toast should pop on arrival")
+	# Poruka „+1 Ime": goli crtež sjemena + tekst s obrubom — bez diska / pozadine / djece.
+	var consts: Dictionary = (load("res://scripts/ui/popup/float_pop.gd") as Script).get_script_constant_map()
+	if consts.has("SEED_DISC") or not consts.has("SEED_ART"):
+		_fail("seed toast should draw only the seed art (no SEED_DISC)")
+	for t in (run.get("pickup_feed") as Node).get_children():
+		if t is FloatPop and (t.get_child_count() > 0 or (t as FloatPop).seed_type.is_empty()):
+			_fail("seed toast must be a bare FloatPop with the seed art")
 	await _wait(0.4)
+
+
+## Komadi rasipanja: samo goli Sprite2D (bez djece, pozadine, pilule); vidljivi nose ilustraciju.
+func _check_bare_pieces(sc: ScatterBurst, size_px: float, tex: Texture2D = null) -> void:
+	var seen := 0
+	for c in sc.get_children():
+		if not (c is Sprite2D):
+			_fail("ScatterBurst child %s is %s, not a bare Sprite2D" % [c.name, c.get_class()])
+			continue
+		if c.get_child_count() != 0:
+			_fail("scatter piece %s has child nodes (background?)" % c.name)
+		var s := c as Sprite2D
+		if not s.visible:
+			continue
+		seen += 1
+		if tex != null and s.texture != tex:
+			_fail("seed piece should be the seed's own art, got %s" % str(s.texture))
+		if tex == null and s.texture != UiAssets.get_chrome_icon("icon_coin"):
+			_fail("coin piece should be icon_coin")
+		var side := maxf(s.texture.get_width(), s.texture.get_height()) * maxf(absf(s.scale.x), absf(s.scale.y))
+		if side > size_px * 1.05:
+			_fail("piece is %.0f px (want ≤ %.0f)" % [side, size_px])
+	if seen == 0:
+		_fail("no visible scatter piece")
+
+
+## Zajednički ScatterBurst u FlyLayeru (iznad HUD-a), dijele ga PickupFx i grm; bazen zagrijan;
+## nijedna pilula ni Control u FlyLayeru od pickupa.
+func _check_scatter_setup(run: Node, fx: PickupFx) -> void:
+	var sc: ScatterBurst = fx.scatter
+	if sc == null:
+		_fail("PickupFx has no ScatterBurst")
+		return
+	if sc != run.get("scatter_fx") or (run.get("bush_fx") as Node).get("scatter") != sc:
+		_fail("pickups and the bush must share one ScatterBurst")
+	if sc.get_parent() != run.get("fly_layer"):
+		_fail("ScatterBurst must live in HUD/FlyLayer")
+	if sc.get_child_count() < ScatterBurst.MAX_LIVE:
+		_fail("ScatterBurst pool not prewarmed (%d < %d)" % [sc.get_child_count(), ScatterBurst.MAX_LIVE])
+	for c in (run.get("fly_layer") as Node).get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("pickup_pill.gd"):
+			_fail("PickupPill still in FlyLayer")
+
+
+## Pun budžet ScatterBursta: nagrada se javi odmah, brojači na čipu i zbir runa ostaju tačni.
+func _check_budget_full(run: Node, fx: PickupFx, player: Node2D) -> void:
+	var sc: ScatterBurst = fx.scatter
+	var coins := int(run.get("coin_count"))
+	var bag := int(run.call("_sum_run_seeds"))
+	var tex := UiAssets.get_chrome_icon("icon_coin")
+	while sc.active_pieces() < ScatterBurst.MAX_LIVE:
+		if sc.play(Vector2(540, 900), tex, ScatterBurst.MAX_PER_BURST, null, 64.0, "filler", false) == 0:
+			break
+	if sc.active_pieces() != ScatterBurst.MAX_LIVE:
+		_fail("could not fill the scatter budget (%d)" % sc.active_pieces())
+	_spawn_coin(run, player.position + Vector2(0, -60)).call("collect")
+	_spawn_seed(run, player.position + Vector2(0, -60), "clover").call("collect")
+	var added := int(run.call("_sum_run_seeds")) - bag
+	if int(run.get("coin_count")) != coins + 1 or added < 1:
+		_fail("full budget: totals must still count at collect()")
+	await _wait(0.5)
+	if int(run.get("_pending_coins")) != 0 or int(run.get("_pending_seeds")) != 0:
+		_fail("full budget: rewards stuck pending (%d coins, %d seeds)" % [run.get("_pending_coins"), run.get("_pending_seeds")])
+	if _label_int(run, "coin_counter_label") != int(run.get("coin_count")):
+		_fail("full budget: coin chip %d ≠ run total %d" % [_label_int(run, "coin_counter_label"), run.get("coin_count")])
+	if _label_int(run, "seed_counter_label") != int(run.call("_sum_run_seeds")):
+		_fail("full budget: seed chip ≠ run total")
+	await _wait(ScatterBurst.duration(ScatterBurst.MAX_PER_BURST) + 0.2)
+	if sc.active_pieces() != 0:
+		_fail("scatter pieces left after the budget run (%d)" % sc.active_pieces())
+	# Run stane usred leta: zbir je već tačan (broji se na collect), a reset (revive) prekine
+	# komade bez gubitka u zbiru.
+	var before := int(run.get("coin_count"))
+	_spawn_coin(run, player.position + Vector2(0, -60)).call("collect")
+	await _wait(0.35)
+	fx.clear()
+	run.set("_pending_coins", 0)
+	if sc.active_pieces() != 0:
+		_fail("PickupFx.clear() must stop the pieces in flight")
+	if int(run.get("coin_count")) != before + 1:
+		_fail("mid-flight clear lost the coin from the run total")
 
 
 func to_global_hack(run: Node, local: Vector2) -> Vector2:
@@ -295,6 +467,7 @@ func _check_budget(run: Node, fx: PickupFx, player: Node2D) -> void:
 		if pass_i == 2:
 			fx.set("_max_sprites", 0)
 		var nodes_before := _count_nodes(fx) + _count_nodes(under)
+		var pieces_before := fx.scatter.get_child_count()
 		for k in 3:
 			fx.start_seed("clover", 3, 2 if k == 0 else 1, at)
 			fx.start_coin(at)
@@ -306,6 +479,8 @@ func _check_budget(run: Node, fx: PickupFx, player: Node2D) -> void:
 		if pass_i == 2:
 			if _count_nodes(fx) + _count_nodes(under) != nodes_before:
 				_fail("warm pool still creates sprites per touch (%d → %d)" % [nodes_before, _count_nodes(fx) + _count_nodes(under)])
+			if fx.scatter.get_child_count() != pieces_before:
+				_fail("warm scatter pool still creates pieces (%d → %d)" % [pieces_before, fx.scatter.get_child_count()])
 			if fx.max_sprites() > 48:
 				_fail("6 concurrent touches used %d sprites (budget 8 each)" % fx.max_sprites())
 	if _count_visible(fx) + _count_visible(under) != 0:

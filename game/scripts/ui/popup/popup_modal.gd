@@ -109,11 +109,11 @@ func open(animated: bool = true) -> void:
 	Sfx.play("ui_open")
 	scrim.modulate.a = 0.0
 	box.pivot_offset = box.size * 0.5
-	box.scale = Vector2.ONE * 0.9
+	box.scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	box.modulate.a = 0.0
 	_tween = create_tween().set_parallel()
 	_tween.tween_property(scrim, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
-	_tween.tween_property(box, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(box, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(box, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
 
 
@@ -130,7 +130,7 @@ func close(animated: bool = true) -> void:
 		return
 	box.pivot_offset = box.size * 0.5
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(box, "scale", Vector2.ONE * 0.96, UiPopups.ANIM.modal_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(box, "scale", Vector2.ONE * UiMotion.peak(0.96), UiPopups.ANIM.modal_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(box, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
 	_tween.tween_property(scrim, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
 	_tween.chain().tween_callback(func() -> void:

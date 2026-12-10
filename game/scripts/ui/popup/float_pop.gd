@@ -2,12 +2,13 @@ class_name FloatPop
 extends Control
 
 ## Pop-up sistem · Leteća poruka (design_handoff_popups § Sistem): broj 64/900 s ink obrubom 10
-## uz coin 58 (ili sjeme u disku 50) i opciono ime 44/900 krem. Zarada je zlatna: iskoči 0,6 → 1
-## (120 ms), odleti do brojača (420 ms) i brojač kratko poskoči 1,08. Potrošnja je roze: pada
+## uz coin 58 (ili goli crtež sjemena 64 — FIX-TEL-8a: bez diska / pozadine) i opciono ime
+## 44/900 krem. Zarada je zlatna: iskoči 0,6 → 1 (120 ms), odleti do brojača (420 ms) i brojač kratko poskoči 1,08. Potrošnja je roze: pada
 ## 60 px i nestaje (600 ms). mouse_filter IGNORE.
 
 const ICON := 58.0
-const SEED_DISC := 50.0
+## Sjeme u poruci (run „+1 Ime"): samo crtež tipa (tier 1) u kvadratu SEED_ART.
+const SEED_ART := 64.0
 const GAP := 8.0
 const NAME_GAP := 14.0
 
@@ -51,7 +52,7 @@ func width() -> float:
 	if icon != null:
 		w += ICON + GAP
 	elif not seed_type.is_empty():
-		w += SEED_DISC + GAP
+		w += SEED_ART + GAP
 	if not seed_name.is_empty():
 		w += NAME_GAP + UiPopups.text_w(900, 44, seed_name)
 	return ceilf(w)
@@ -64,11 +65,8 @@ func _draw() -> void:
 		UiPopups.draw_icon(self, icon, Vector2(x + ICON * 0.5, cy), ICON)
 		x += ICON + GAP
 	elif not seed_type.is_empty():
-		var c := Vector2(x + SEED_DISC * 0.5, cy)
-		draw_circle(c, SEED_DISC * 0.5, UiPopups.OUTLINE)
-		draw_circle(c, SEED_DISC * 0.5 - 4.0, UiPopups.ACTIVE_RIM)
-		UiPopups.draw_flower(self, c, seed_type, 1, SEED_DISC * 1.5)
-		x += SEED_DISC + GAP
+		UiPopups.draw_flower(self, Vector2(x + SEED_ART * 0.5, cy), seed_type, 1, SEED_ART)
+		x += SEED_ART + GAP
 	UiPopups.draw_text_outlined(self, 900, px, text, Vector2(x + UiPopups.POP_STROKE * 0.5, cy - px * 0.5), UiPopups.pop_color(spend))
 	if not seed_name.is_empty():
 		x += UiPopups.text_w(900, px, text) + UiPopups.POP_STROKE + NAME_GAP
@@ -81,11 +79,11 @@ static func earn(parent: Node, from: Vector2, p_text: String, p_icon: Texture2D,
 	var pop := FloatPop.new().setup(p_text, false, p_icon, p_px)
 	parent.add_child(pop)
 	pop.position = from - pop.size * 0.5
-	pop.scale = Vector2.ONE * 0.6
+	pop.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 	var t := pop.create_tween()
-	t.tween_property(pop, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(pop, "scale", Vector2.ONE, 0.12).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	t.tween_property(pop, "position", target - pop.size * 0.5, UiPopups.ANIM.pop_rise).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(pop, "scale", Vector2.ONE * 0.85, UiPopups.ANIM.pop_rise)
+	t.parallel().tween_property(pop, "scale", Vector2.ONE * UiMotion.peak(0.85), UiPopups.ANIM.pop_rise)
 	t.tween_callback(func() -> void:
 		if bump != null and is_instance_valid(bump):
 			FloatPop.bump_control(bump)
@@ -100,9 +98,9 @@ static func hold(parent: Node, center: Vector2, p_text: String, p_icon: Texture2
 	var pop := FloatPop.new().setup(p_text, false, p_icon, p_px)
 	parent.add_child(pop)
 	pop.position = center - pop.size * 0.5
-	pop.scale = Vector2.ONE * 0.6
+	pop.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 	var t := pop.create_tween()
-	t.tween_property(pop, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(pop, "scale", Vector2.ONE, 0.12).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	t.tween_interval(sec)
 	t.tween_property(pop, "modulate:a", 0.0, UiPopups.ANIM.toast_out)
 	t.tween_callback(pop.queue_free)
@@ -124,5 +122,5 @@ static func spend_at(parent: Node, center: Vector2, p_text: String, p_icon: Text
 static func bump_control(c: Control) -> void:
 	c.pivot_offset = c.size * 0.5
 	var t := c.create_tween()
-	t.tween_property(c, "scale", Vector2.ONE * 1.08, 0.09)
+	t.tween_property(c, "scale", Vector2.ONE * UiMotion.peak(1.08), 0.09)
 	t.tween_property(c, "scale", Vector2.ONE, 0.12)

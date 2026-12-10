@@ -2,13 +2,13 @@ class_name CollectionJournalRow
 extends Control
 
 ## BloomRow 1032 x 200. Info lijevo, tri TierSlot desno. Prazan tier je prsten.
-## Nema T1/T2/T3 natpisa ni tamnog wella — biljka sjedi na krem/zlatnom okviru.
+## Nema tamnog wella — biljka sjedi na neutralnom krem okviru (FIX-TEL-8d: tier se ne boji;
+## kristal T3 = zaobljen kvadrat + mali natpis „T3“). Raritet = samo boja reda, bez zvjezdica.
 
 const BloomIcon := preload("res://scripts/ui/collection_bloom_icon.gd")
 
 var _panel: PanelContainer
 var _name: Label
-var _stars: Label
 var _caption: Label
 var _badge: PanelContainer
 var _badge_label: Label
@@ -115,7 +115,7 @@ func _ensure_built() -> void:
 
 	var name_line := HBoxContainer.new()
 	name_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_line.add_theme_constant_override("separation", UiJournal.NAME_STARS_GAP)
+	name_line.add_theme_constant_override("separation", 0)
 	info.add_child(name_line)
 	_name = Label.new()
 	_name.name = "BloomName"
@@ -124,11 +124,6 @@ func _ensure_built() -> void:
 	_name.clip_text = true
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_line.add_child(_name)
-	_stars = Label.new()
-	_stars.name = "RarityStars"
-	_stars.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_stars.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_line.add_child(_stars)
 	var name_rest := Control.new()
 	name_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -173,6 +168,8 @@ func _ensure_built() -> void:
 		_halos.append(halo)
 		_frames.append(frame)
 		_icons.append(icon)
+	# FIX-TEL-9f: natpis „T3“ na trećem slotu izbačen (na zahtjev) — tier se vidi po crtežu i
+	# redoslijedu slotova (1 · 2 · 3), raritet po boji.
 	_layout_slots()
 
 	_badge = PanelContainer.new()
@@ -204,11 +201,9 @@ func _refresh() -> void:
 	if _changed("panel", "%d:%s" % [rarity, locked]):
 		_panel.add_theme_stylebox_override("panel", UiJournal.row_style(rarity, locked))
 	_name.text = str(_entry.get("display_name", "???"))
-	_stars.text = UiJournal.rarity_stars(rarity)
 	_caption.text = UiJournal.caption_for(_entry, show_new)
 	if _changed("ink", str(locked)):
 		UiStage.style(_name, 900, UiJournal.NAME_FONT, ink)
-		UiStage.style(_stars, 800, UiJournal.STARS_FONT, ink)
 	if _changed("caption", "%s:%s" % [locked, show_new]):
 		UiStage.style(_caption, caption_weight, UiJournal.CAPTION_FONT, caption_ink, float(UiJournal.CAPTION_LINE) / float(UiJournal.CAPTION_FONT))
 
@@ -266,9 +261,9 @@ func _layout_slots() -> void:
 		_icons[i].custom_minimum_size = _icons[i].size
 
 
-## Ime stoji uz zvjezdice; ako ne stane, samo se ime reže.
+## Ime zauzima cijelu liniju (zvjezdice rariteta izbačene, FIX-TEL-8d); ako ne stane, reže se.
 func _fit_name() -> void:
-	if _name == null or _stars == null:
+	if _name == null:
 		return
 	var line := _name.get_parent() as Control
 	if line == null or line.size.x < 120.0:
@@ -277,7 +272,7 @@ func _fit_name() -> void:
 	if row_width > 0.0:
 		line_w = row_width - UiJournal.ROW_PAD_X - _strip.custom_minimum_size.x - UiJournal.ROW_INNER_GAP
 	var natural := UiStage.text_w(UiStage.font(900, UiJournal.NAME_FONT), UiJournal.NAME_FONT, _name.text)
-	var max_w := line_w - _stars.get_combined_minimum_size().x - float(UiJournal.NAME_STARS_GAP)
+	var max_w := line_w
 	if max_w < 80.0:
 		return
 	_name.custom_minimum_size.x = minf(natural, max_w)

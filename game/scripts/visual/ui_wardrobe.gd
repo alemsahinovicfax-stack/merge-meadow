@@ -369,7 +369,7 @@ static func tween_field_hop(pip: Control) -> Tween:
 	pip.pivot_offset = Vector2(pip.size.x * 0.5, pip.size.y)
 	var t := pip.create_tween()
 	t.tween_interval(T_APPLY_DELAY)
-	t.tween_property(pip, "scale", Vector2.ONE * FIELD_HOP_SCALE, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(pip, "scale", Vector2.ONE * UiMotion.peak(FIELD_HOP_SCALE), T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(pip, "position:y", pip.position.y - FIELD_HOP_Y, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(pip, "scale", Vector2.ONE, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(pip, "position:y", pip.position.y, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)

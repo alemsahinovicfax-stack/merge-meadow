@@ -37,8 +37,15 @@ const _STATE_ENDED := 1
 const _STATE_PAUSED := 2
 ## Poslije „Keep running": meni je zatvoren, ide 3 → 2 → 1, staza još stoji.
 const _STATE_COUNTDOWN := 3
+## FIX-TEL-6e: lekcija vodiča čeka potez igrača (swipe, izbjegni prepreku) — svijet stoji,
+## Pip se pomjera po stazama.
+const _STATE_GUIDE := 4
+## Pojas ispred Pipa u kojem se pokaže lekcija za coin / sjeme / grm / prepreku (px iznad stopala).
+const GUIDE_AHEAD := Vector2(260.0, 720.0)
 
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
+const LANE_SFX_PITCH_RIGHT := 1.06
+const LANE_SFX_PITCH_LEFT := 0.94
 const TOKEN_SCRIPT := preload("res://scripts/run/run_token.gd")
 const RING_SCRIPT := preload("res://scripts/run/run_ring_fx.gd")
 
@@ -107,6 +114,11 @@ var _next_obstacle_stump: bool = false
 ## `_popup_root` (px baze 1080, skaliran na ekran) iznad HUD-a.
 var _popup_root: Control
 var tutorial_cue: CoachBubble
+## FIX-TEL-6a: zadnja staza za zvuk poteza (desno = viši ton, lijevo = niži).
+var _sfx_lane: int = 1
+## FIX-TEL-6e: smjerovi koje je igrač probao u lekciji run_swipe; prepreka iz lekcije run_obstacle.
+var _guide_dirs: Dictionary = {}
+var _guide_obstacle: Node2D = null
 var pause_overlay: PopupModal
 var keep_button: PopupButton
 var quit_button: PopupButton
@@ -117,6 +129,7 @@ var _banner_shown_at: float = -1.0
 ## Run HUD v2: traka napretka (sakrivena u Endlessu) i nagradni grm.
 var progress_rail: RunProgressRail
 var bush_fx: RunBushFx
+var scatter_fx: ScatterBurst
 var _mode_shown: String = ""
 var _bush: RewardBush
 var _next_bush_at: float = UiRun.BUSH_FIRST_AFTER
@@ -138,10 +151,18 @@ var _best_at_start: float = 0.0
 var _new_best_shown: bool = false
 
 
+## FIX-TEL-6a: mekan „fwip" na svaki potez; smjer se čuje po visini tona.
+func _on_lane_changed(lane: int) -> void:
+	Sfx.play("lane", -1, LANE_SFX_PITCH_RIGHT if lane > _sfx_lane else LANE_SFX_PITCH_LEFT)
+	if _state == _STATE_GUIDE:
+		_guide_dirs["right" if lane > _sfx_lane else "left"] = true
+	_sfx_lane = lane
+
+
 func _ready() -> void:
 	Sfx.music_level("run")
 	player.hit_obstacle.connect(_on_player_hit_obstacle)
-	player.lane_changed.connect(func(_lane: int) -> void: Sfx.play("lane"))
+	player.lane_changed.connect(_on_lane_changed)
 	pause_button.clicked.connect(_on_pause_pressed)
 	_build_popups()
 	keep_button.clicked.connect(_on_keep_running)
@@ -219,6 +240,11 @@ func _build_hud_v2() -> void:
 	top_hud.move_child(progress_rail, 0)
 	bush_fx = RunBushFx.new()
 	fly_layer.add_child(bush_fx)
+	# FIX-TEL-8a: jedno rasipanje nagrade za novčić, sjeme i grm (bazen se grije u _setup_pickup_fx).
+	scatter_fx = ScatterBurst.new()
+	fly_layer.add_child(scatter_fx)
+	bush_fx.bind_scatter(scatter_fx)
+	bush_fx.reward_arrived.connect(_on_bush_reward_arrived)
 	# A1: pločica pojasa iza „Level N" (40 h); B3: Endless čip umjesto reda u istom LevelChipu.
 	band_tag = TextureRect.new()
 	band_tag.name = "BandTag"
@@ -317,6 +343,8 @@ func _reset_common() -> void:
 		_tele["target_sec"] = 0.0 if endless else GameState.get_run_duration()
 	if _pickup_fx != null:
 		_pickup_fx.clear()
+	if bush_fx != null:
+		bush_fx.clear()
 	if not _world_ready:
 		await _wait_for_viewport()
 		if not _world_ready:
@@ -397,12 +425,16 @@ func _process(delta: float) -> void:
 
 
 func _update_tutorial_run_events() -> void:
+	# FIX-TEL-6e: vodič (lekcije s reflektorom) zamjenjuje stari oblačić „Coins for the shop!".
+	if Guide.enabled():
+		if _guide_run_tick():
+			return
+	elif GameState.is_tutorial_run1() and not _coins_callout_done and elapsed >= 20.0:
+		_show_tutorial("Coins for the shop!")
+		_coins_callout_done = true
+		_coins_callout_hide_at = elapsed + 3.0
 	if GameState.is_tutorial_run1():
-		if not _coins_callout_done and elapsed >= 20.0:
-			_show_tutorial("Coins for the shop!")
-			_coins_callout_done = true
-			_coins_callout_hide_at = elapsed + 3.0
-		elif _coins_callout_hide_at > 0.0 and elapsed >= _coins_callout_hide_at:
+		if _coins_callout_hide_at > 0.0 and elapsed >= _coins_callout_hide_at:
 			_hide_tutorial()
 			_coins_callout_hide_at = -1.0
 		if not _guaranteed_seed_done and elapsed >= 30.0:
@@ -413,6 +445,148 @@ func _update_tutorial_run_events() -> void:
 		if not _tutorial_obstacle_done and elapsed >= 25.0 and not _bush_blocks_lane(1, -80.0):
 			_spawn_obstacle_at_lane(1)
 			_tutorial_obstacle_done = true
+
+
+# --- FIX-TEL-6e · lekcije vodiča u runu -----------------------------------------------
+
+## True kad je lekcija upravo krenula (ostatak frejma se preskače).
+func _guide_run_tick() -> bool:
+	if Guide.is_running():
+		return false
+	if Guide.should("run_swipe"):
+		# Poslije najave levela („Level 1 · Stroll"), da se ne preklapaju.
+		if elapsed >= 0.6 and (level_intro == null or not level_intro.is_playing()):
+			_guide_begin_swipe()
+			return true
+		return false
+	var feet := player.global_position
+	if Guide.should("run_obstacle"):
+		var ob := _guide_first_ahead("obstacle", feet, true)
+		if ob != null:
+			_guide_begin_obstacle(ob)
+			return true
+	if Guide.should("run_coins"):
+		var c := _guide_first_coin(feet)
+		if c != null:
+			_guide_tip("run_coins", "Grab coins", "Spend them in the Shop on themes, looks and boosters.", c)
+			return true
+	if Guide.should("run_seeds"):
+		var sd := _guide_first_seed(feet)
+		if sd != null:
+			_guide_tip("run_seeds", "Collect seeds", "Seeds go to your Camp. Merge them into flowers in the Arena.", sd)
+			return true
+	if Guide.should("run_bush") and _bush != null and is_instance_valid(_bush) and not _bush.is_collected():
+		var dy := feet.y - _bush.global_position.y
+		if dy > GUIDE_AHEAD.x and dy < GUIDE_AHEAD.y:
+			_guide_tip("run_bush", "Bushes", "Run through a bush between two lanes for bonus loot.", _bush)
+			return true
+	if Guide.should("run_finish") and not GameState.is_endless_mode() and GameState.get_run_duration() - elapsed <= 8.0 \
+			and GameState.get_run_duration() > 20.0:
+		var g: Control = progress_rail if progress_rail != null and progress_rail.visible else level_chip
+		Guide.start(self, "run_finish", [{
+			"title": "Reach the gate",
+			"text": "Make it to the end to clear the level and move along your path.",
+			"target": func() -> Rect2: return Guide.rect_of(g),
+			"pause": true,
+		}])
+		return true
+	return false
+
+
+func _guide_around(n: Node2D, half: Vector2) -> Callable:
+	return func() -> Rect2:
+		if n == null or not is_instance_valid(n):
+			return Rect2()
+		var c := n.get_global_transform_with_canvas().origin
+		return Rect2(c - half, half * 2.0)
+
+
+func _guide_begin_swipe() -> void:
+	_guide_dirs.clear()
+	_state = _STATE_GUIDE
+	var o := Guide.start(self, "run_swipe", [{
+		"title": "Swipe to move",
+		"text": "Swipe left or right to change lanes. Try both ways!",
+		"target": _guide_around(player, Vector2(170, 150)),
+		"gesture": "swipe",
+		"wait": "action",
+		"action": func() -> bool: return _guide_dirs.has("left") and _guide_dirs.has("right"),
+	}])
+	if o == null:
+		_state = _STATE_RUNNING
+		return
+	o.finished.connect(_guide_resume, CONNECT_ONE_SHOT)
+
+
+func _guide_begin_obstacle(ob: Node2D) -> void:
+	_guide_obstacle = ob
+	_state = _STATE_GUIDE
+	var o := Guide.start(self, "run_obstacle", [{
+		"title": "Dodge!",
+		"text": "Logs and hay end the run. Swipe to a free lane.",
+		"target": func() -> Rect2:
+			var a: Rect2 = _guide_around(ob, Vector2(110, 90)).call()
+			var b: Rect2 = _guide_around(player, Vector2(110, 120)).call()
+			return Guide.union([a, b]),
+		"gesture": "swipe",
+		"wait": "action",
+		"action": func() -> bool:
+			return not is_instance_valid(ob) or _lane_of(ob.global_position.x) != player.lane_index,
+	}])
+	if o == null:
+		_state = _STATE_RUNNING
+		return
+	o.finished.connect(_guide_resume, CONNECT_ONE_SHOT)
+
+
+func _guide_resume(_id: String, _skipped: bool) -> void:
+	if _state == _STATE_GUIDE:
+		_state = _STATE_RUNNING
+	_guide_obstacle = null
+
+
+## Kratka lekcija (Got it): igra stoji (pauzirano stablo) dok igrač čita.
+func _guide_tip(id: String, title: String, text: String, at: Node2D) -> void:
+	Guide.start(self, id, [{
+		"title": title, "text": text,
+		"target": _guide_around(at, Vector2(90, 90)),
+		"pause": true,
+	}])
+
+
+## Prva prepreka ispred Pipa; in_lane = samo u Pipovoj stazi.
+func _guide_first_ahead(group: String, feet: Vector2, in_lane: bool) -> Node2D:
+	for child in world.get_children():
+		if not child.is_in_group(group) or not (child is Node2D):
+			continue
+		var n := child as Node2D
+		var dy := feet.y - n.global_position.y
+		if dy < GUIDE_AHEAD.x or dy > GUIDE_AHEAD.y:
+			continue
+		if in_lane and _lane_of(n.global_position.x) != player.lane_index:
+			continue
+		return n
+	return null
+
+
+func _guide_first_coin(feet: Vector2) -> Node2D:
+	for child in world.get_children():
+		if not child.is_in_group("pickup") or "type_id" in child or not (child is Node2D):
+			continue
+		var dy := feet.y - (child as Node2D).global_position.y
+		if dy > GUIDE_AHEAD.x and dy < GUIDE_AHEAD.y:
+			return child as Node2D
+	return null
+
+
+func _guide_first_seed(feet: Vector2) -> Node2D:
+	for child in world.get_children():
+		if not child.is_in_group("pickup") or not ("type_id" in child) or not (child is Node2D):
+			continue
+		var dy := feet.y - (child as Node2D).global_position.y
+		if dy > GUIDE_AHEAD.x and dy < GUIDE_AHEAD.y:
+			return child as Node2D
+	return null
 
 
 ## R1 · oblačić s repom gore prema brojaču coina (ne pokriva staze ispred Pipa).
@@ -543,6 +717,8 @@ func _play_finish_beat() -> void:
 
 
 func _spill_tokens() -> void:
+	if not UiMotion.fx():
+		return
 	var origin := player.position
 	for i in 5:
 		var token := Node2D.new()
@@ -560,6 +736,9 @@ func _spill_tokens() -> void:
 
 
 func _shake() -> void:
+	# FIX-TEL-6b: Reduce motion — ekran se ne trese (crveni bljesak i zvuk ostaju).
+	if not UiMotion.fx():
+		return
 	var tw := create_tween()
 	var step := UiRun.FAIL_SHAKE / 6.0
 	for i in 6:
@@ -569,6 +748,8 @@ func _shake() -> void:
 
 
 func _spawn_finish_burst() -> void:
+	if not UiMotion.fx():
+		return
 	var ring := Node2D.new()
 	ring.set_script(RING_SCRIPT)
 	ring.ring_color = Color(UiRun.RAIL_FILL.r, UiRun.RAIL_FILL.g, UiRun.RAIL_FILL.b, 0.9)
@@ -1057,11 +1238,9 @@ func _decorate_obstacle(obstacle: Node) -> void:
 		obstacle.call("apply_season_tint")
 
 
+## FIX-TEL-9g: korpa diže šansu za sjeme tačno za dio izabrane vrste (ostala sjemena kao bez korpe).
 func _effective_seed_spawn_chance() -> float:
-	var chance := _pickup_seed_chance
-	if GameState.is_loadout_in_active_season_pool():
-		chance += GameState.LOADOUT_SPAWN_BONUS
-	return minf(chance, 0.85)
+	return minf(GameState.loadout_seed_chance(_pickup_seed_chance, _rare2, _rare3), 0.85)
 
 
 func _pick_seed_type_id() -> String:
@@ -1075,8 +1254,9 @@ func _pip_play(run_id: String) -> void:
 		pv.call("play_event", run_id)
 
 
-## Broji se odmah (kao prije); izgled preuzima PickupFx — let do Pipa, dodir, pilula do čipa.
-## Zvuk i Pip reakcija idu u trenutku dodira (_on_pickup_touch), broj na čipu kad pilula stigne.
+## Broji se odmah (kao prije; kraj runa čita coin_count / seeds_by_type, pa je zbir uvijek tačan);
+## izgled preuzima PickupFx — let do Pipa, dodir, rasipanje do čipa. Zvuk i Pip reakcija idu u
+## trenutku dodira (_on_pickup_touch), broj na čipu kad stigne zadnji komad (_pending_* je samo HUD).
 func _on_coin_collected(at: Vector2) -> void:
 	coin_count += 1
 	RunTelemetry.count(_tele, "coins_collected")
@@ -1118,10 +1298,10 @@ func _setup_pickup_fx() -> void:
 	_pickup_fx.name = "PickupFx"
 	add_child(_pickup_fx)
 	move_child(_pickup_fx, player.get_index() + 1)
-	_pickup_fx.setup(player, under, fly_layer, coin_chip, seed_chip)
+	_pickup_fx.setup(player, under, fly_layer, coin_chip, seed_chip, scatter_fx)
 	_pickup_fx.prewarm()
 	_pickup_fx.touch_started.connect(_on_pickup_touch)
-	_pickup_fx.pill_arrived.connect(_on_pickup_arrived)
+	_pickup_fx.reward_arrived.connect(_on_pickup_arrived)
 	PickupArt.prewarm(GameState.get_active_season_spawn_types())
 	var pv := player.get_node_or_null("PipVisual")
 	if pv != null and pv.has_method("bind_pickup_fx"):
@@ -1144,33 +1324,36 @@ func _pip_pickup(anim: String) -> void:
 	_pip_play(anim)
 
 
+## Zadnji komad rasipanja je u čipu. Odskok čipa ide odloženo (call_deferred), da njegova jačina iz
+## događaja (hud.bump, raste sa serijom) pregazi kratki ScatterBurst.bump_chip istog frejma.
 func _on_pickup_arrived(t: PickupFx.Touch) -> void:
 	if t.is_coin:
 		_pending_coins = maxi(0, _pending_coins - t.amount)
 		_update_hud()
-		_bump_chip(coin_chip, coin_counter_label, t.ev.bump)
+		_bump_chip.call_deferred(coin_chip, coin_counter_label, t.ev.bump)
 	else:
 		_pending_seeds = maxi(0, _pending_seeds - t.amount)
 		_update_hud()
-		_bump_chip(seed_chip, seed_counter_label, t.ev.bump)
+		_bump_chip.call_deferred(seed_chip, seed_counter_label, t.ev.bump)
 		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
 			pickup_feed.push_seed_toast(t.type_id, t.amount)
 
 
 ## hud.bump: čip 1 → bump (0,06 s back_out) → 1 (0,2 s); broj 1,25 → 1 za 0,16 s.
 func _bump_chip(chip: Control, label: Label, bump: float) -> void:
-	if chip == null:
+	if chip == null or not is_instance_valid(chip):
 		return
 	chip.pivot_offset = chip.size * 0.5
-	var old: Tween = chip.get_meta("pickup_bump") if chip.has_meta("pickup_bump") else null
-	if old != null and old.is_valid():
-		old.kill()
+	for key in ["pickup_bump", "scatter_bump"]:
+		var old: Tween = chip.get_meta(key) if chip.has_meta(key) else null
+		if old != null and old.is_valid():
+			old.kill()
 	var tw := chip.create_tween().set_parallel(true)
-	tw.tween_property(chip, "scale", Vector2.ONE * bump, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(chip, "scale", Vector2.ONE, 0.14).set_delay(0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "scale", Vector2.ONE * UiMotion.peak(bump), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "scale", Vector2.ONE, 0.14).set_delay(0.06).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	if label != null:
 		label.pivot_offset = label.size * 0.5
-		label.scale = Vector2.ONE * 1.25
+		label.scale = Vector2.ONE * UiMotion.from_scale(1.25)
 		tw.tween_property(label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	chip.set_meta("pickup_bump", tw)
 
@@ -1195,8 +1378,16 @@ func _update_bush_spawn() -> void:
 	# Oba šava blokirana preprekom — probaj u sljedećem frejmu.
 
 
-func _spawn_bush(seam: int, y: float) -> RewardBush:
-	var reward := UiRun.roll_bush_reward(randf(), randf())
+## FIX-TEL-9a: nagrada se odluči PRI SPAWNU — iznos, vrsta sjemena (korpa +20 % i rariteti levela kroz
+## _pick_seed_type_id / loadout_seed_chance) i izgled grma (`variant`) — pa grm crta baš ono što daje. `forced` (testovi /
+## snimke) zadaje dio nagrade; ono što fali se bira kao u igri.
+func _spawn_bush(seam: int, y: float, forced: Dictionary = {}) -> RewardBush:
+	var reward := forced.duplicate() if not forced.is_empty() else UiRun.roll_bush_reward(randf(), randf(),
+		GameState.loadout_seed_chance(UiRun.bush_seed_chance(), _rare2, _rare3))
+	if str(reward.get("kind", "coin")) != "coin" and str(reward.get("type_id", "")).is_empty():
+		reward["type_id"] = _pick_seed_type_id()
+	if not reward.has("variant"):
+		reward["variant"] = randi()
 	var bush := RewardBush.new().setup(seam, GameState.active_season_id, reward)
 	bush.name = "RewardBush"
 	bush.position = Vector2(UiRun.bush_seam_x(seam, _viewport_size().x), y)
@@ -1234,7 +1425,8 @@ func _lane_of(x: float) -> int:
 	return best
 
 
-## Twin Seeds, korpa i magnet se ne primjenjuju; nagrada ide u isti run bag / coin brojač.
+## Twin Seeds i magnet se ne primjenjuju (korpa djeluje samo na izbor vrste pri spawnu, ×2);
+## nagrada ide u isti run bag / coin brojač.
 func _on_bush_collected(bush: RewardBush) -> void:
 	if _state == _STATE_ENDED:
 		return
@@ -1244,20 +1436,40 @@ func _on_bush_collected(bush: RewardBush) -> void:
 	var kind := bush.reward_kind
 	var amount := bush.reward_amount
 	var target: Control = coin_chip
+	var type_id := ""
+	# FIX-TEL-8a: broji se odmah (zbir runa), a čip raste kad komadi grma stignu (_pending_*);
+	# poruka „+N Ime" iskoči tada, kao za sjeme sa staze.
 	if kind == "coin":
 		coin_count += amount
+		if bush_fx:
+			_pending_coins += amount
 		_pip_play("pickup_coin")
 	else:
-		var type_id := _pick_seed_type_id()
+		# FIX-TEL-9a: baš vrsta koja je virila iz grma (izabrana pri spawnu).
+		type_id = bush.reward_type_id
+		if type_id.is_empty():
+			type_id = _pick_seed_type_id()
 		seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
 		GameState.record_seed_pickup_lifetime(type_id, 1)
 		_pip_play("pickup_seed")
 		target = seed_chip
-		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
+		if bush_fx:
+			_pending_seeds += amount
+		elif pickup_feed and pickup_feed.has_method("push_seed_toast"):
 			pickup_feed.push_seed_toast(type_id, amount)
 	_update_hud()
 	if bush_fx:
-		bush_fx.play(at, bush.season_id, kind, amount, target)
+		bush_fx.play(at, bush.season_id, kind, amount, target, type_id)
+
+
+func _on_bush_reward_arrived(kind: String, amount: int, type_id: String) -> void:
+	if kind == "coin":
+		_pending_coins = maxi(0, _pending_coins - amount)
+	else:
+		_pending_seeds = maxi(0, _pending_seeds - amount)
+		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
+			pickup_feed.push_seed_toast(type_id, amount)
+	_update_hud()
 
 
 func _on_player_hit_obstacle() -> void:

@@ -129,7 +129,15 @@ func _ready() -> void:
 	_animate_in()
 
 
+## Hub (FIX-TEL-6c): da li se skriveni Settings još gradi.
+func is_building() -> bool:
+	return not _steps.is_empty()
+
+
 func _build_next() -> void:
+	# FIX-TEL-6c: skriveni Settings ne gradi usred skrola / povlačenja.
+	if prebuild and not visible and UiActivity.busy():
+		return
 	if not _steps.is_empty():
 		_steps.pop_front().call()
 	if _steps.is_empty() and get_tree().process_frame.is_connected(_build_next):
@@ -145,7 +153,12 @@ func _finish_build() -> void:
 
 # --- gradnja -----------------------------------------------------------------
 
+## FIX-TEL-6d: gornji izrez (kamera) — traka i liste počinju ispod njega.
+var _inset_top: float = 0.0
+
+
 func _build_base() -> void:
+	_inset_top = SafeAreaHelper.get_insets(get_viewport()).x if is_inside_tree() else 0.0
 	var bg := ColorRect.new()
 	bg.name = "Bg"
 	bg.color = UiSettings.PAGE_BG
@@ -199,7 +212,7 @@ func _scroll_body(node_name: String) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.name = node_name
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
-	s.offset_top = float(UiSettings.BAR_H + UiSettings.BAR_RULE_H)
+	s.offset_top = float(UiSettings.BAR_H + UiSettings.BAR_RULE_H) + _inset_top
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	add_child(s)
@@ -229,19 +242,19 @@ func _build_bar() -> void:
 	bar.name = "TopBar"
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.position = Vector2.ZERO
-	bar.size = Vector2(1080, UiSettings.BAR_H)
+	bar.size = Vector2(1080, UiSettings.BAR_H + _inset_top)
 	bar.add_theme_stylebox_override("panel", UiSettings.box(UiSettings.BAR_BG, 0))
 	add_child(bar)
 	var rule := ColorRect.new()
 	rule.name = "Rule"
 	rule.color = UiSettings.BAR_RULE
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.position = Vector2(0, UiSettings.BAR_H)
+	rule.position = Vector2(0, UiSettings.BAR_H + _inset_top)
 	rule.size = Vector2(1080, UiSettings.BAR_RULE_H)
 	add_child(rule)
 	_bar_title = _label(UiSettings.S.title, 900, UiSettings.TITLE_FONT, UiSettings.PAGE_BG)
 	_bar_title.name = "Title"
-	_bar_title.position = Vector2(48, 0)
+	_bar_title.position = Vector2(48, _inset_top)
 	_bar_title.size = Vector2(800, UiSettings.BAR_H)
 	_bar_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(_bar_title)
@@ -635,7 +648,7 @@ func _set_restore(state: int, pop: bool) -> void:
 		var btn := _restore_button.get_parent() as Control
 		btn.pivot_offset = btn.size * 0.5
 		var tw := create_tween()
-		tw.tween_property(btn, "scale", Vector2.ONE * UiSettings.RESULT_POP, UiSettings.RESULT_SEC * 0.5)
+		tw.tween_property(btn, "scale", Vector2.ONE * UiMotion.peak(UiSettings.RESULT_POP), UiSettings.RESULT_SEC * 0.5)
 		tw.tween_property(btn, "scale", Vector2.ONE, UiSettings.RESULT_SEC * 0.5)
 
 
@@ -914,6 +927,7 @@ func _dev_reset_consent() -> void:
 func _dev_reset_tutorial() -> void:
 	GameState.tutorial_complete = false
 	GameState.tutorial_step = GameState.TutorialStep.RUN1
+	GameState.tutorial.guide_reset()
 	GameState.save_player_save()
 	_dev_done("Tutorial starts again")
 
@@ -1055,39 +1069,113 @@ class _Tap:
 		create_tween().tween_property(self, "scale", Vector2.ONE * (press_scale if on else 1.0), UiSettings.PRESS_SEC)
 
 
-## Slider: povlačenje mijenja vrijednost (changed), puštanje sprema (released).
+## Slider: tap bilo gdje na baru postavi vrijednost, povlačenje je mijenja (changed), puštanje
+## sprema (released).
+## FIX-TEL-9f: na telefonu tap na bar nije postavljao vrijednost — moralo se prevlačiti. Dodir se
+## sad hvata u _input (prije GUI-ja, kao TouchScroller / SwipePager), pa ga ni ScrollContainer
+## (na telefonu skrola na dodir) ni swipe huba ne mogu preuzeti; pritisak odmah postavi vrijednost,
+## gesta ostaje sliderova do puštanja. Emulirani miš s telefona se proguta (katalog #60), pravi
+## miš na kompjuteru radi isto kao prst. Zona dodira: cijela visina reda + EDGE_SLOP lijevo/desno.
 class _Slider:
 	extends Control
 
 	signal changed(value: int)
 	signal released
 
+	const EDGE_SLOP := 28.0
+	const MOUSE_POINTER := -1
+
 	var _drag := false
+	var _pointer := -2
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
+	func _input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.pressed:
+				if _drag or not _hit(st.position):
+					return
+				_pointer = st.index
+				_begin(st.position)
+			elif _drag and st.index == _pointer:
+				_end()
+			else:
+				return
+		elif event is InputEventScreenDrag:
+			var sd := event as InputEventScreenDrag
+			if not _drag or sd.index != _pointer:
+				return
+			_move(sd.position)
+		elif event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index != MOUSE_BUTTON_LEFT:
 				return
-			_set_drag(mb.pressed, mb.position.x)
-		elif event is InputEventScreenTouch:
-			var st := event as InputEventScreenTouch
-			_set_drag(st.pressed, st.position.x)
-		elif event is InputEventMouseMotion and _drag:
-			changed.emit(UiSettings.value_from_x((event as InputEventMouseMotion).position.x))
-		elif event is InputEventScreenDrag and _drag:
-			changed.emit(UiSettings.value_from_x((event as InputEventScreenDrag).position.x))
+			if mb.device == InputEvent.DEVICE_ID_EMULATION:
+				# Isti dodir već ide kroz ScreenTouch — samo da ne propadne dalje.
+				if _drag or _hit(mb.position):
+					get_viewport().set_input_as_handled()
+				return
+			if mb.pressed:
+				if _drag or not _hit(mb.position):
+					return
+				_pointer = MOUSE_POINTER
+				_begin(mb.position)
+			elif _drag and _pointer == MOUSE_POINTER:
+				_end()
+			else:
+				return
+		elif event is InputEventMouseMotion:
+			if not _drag or _pointer != MOUSE_POINTER:
+				if _drag and (event as InputEventMouseMotion).device == InputEvent.DEVICE_ID_EMULATION:
+					get_viewport().set_input_as_handled()
+				return
+			_move((event as InputEventMouseMotion).position)
 		else:
 			return
-		accept_event()
+		get_viewport().set_input_as_handled()
 
-	func _set_drag(on: bool, x: float) -> void:
-		if on:
-			_drag = true
-			changed.emit(UiSettings.value_from_x(x))
-		elif _drag:
-			_drag = false
-			released.emit()
+	## GUI dio samo guta ono što je ipak stiglo (da tap ne propadne do onoga iza).
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton or event is InputEventScreenTouch \
+				or event is InputEventMouseMotion or event is InputEventScreenDrag:
+			accept_event()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree() and _drag:
+			_end()
+
+	func is_dragging() -> bool:
+		return _drag
+
+	## Tačka (koordinate viewporta) je na ovom slideru, vidljivom, a ne skrolanom ispod TopBara.
+	func _hit(pos: Vector2) -> bool:
+		if not is_visible_in_tree() or SceneRouter.is_input_blocked():
+			return false
+		var local := get_global_transform_with_canvas().affine_inverse() * pos
+		if not Rect2(-EDGE_SLOP, 0.0, size.x + EDGE_SLOP * 2.0, size.y).has_point(local):
+			return false
+		var p := get_parent()
+		while p != null:
+			if p is ScrollContainer:
+				var sc := p as ScrollContainer
+				var sc_local := sc.get_global_transform_with_canvas().affine_inverse() * pos
+				return Rect2(Vector2.ZERO, sc.size).has_point(sc_local)
+			p = p.get_parent()
+		return true
+
+	func _local_x(pos: Vector2) -> float:
+		return (get_global_transform_with_canvas().affine_inverse() * pos).x
+
+	func _begin(pos: Vector2) -> void:
+		_drag = true
+		changed.emit(UiSettings.value_from_x(_local_x(pos)))
+
+	func _move(pos: Vector2) -> void:
+		changed.emit(UiSettings.value_from_x(_local_x(pos)))
+
+	func _end() -> void:
+		_drag = false
+		_pointer = -2
+		released.emit()

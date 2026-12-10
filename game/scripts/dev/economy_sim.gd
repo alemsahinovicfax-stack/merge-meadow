@@ -25,6 +25,29 @@ extends SceneTree
 ##           --calibrate [--log=C:/put/balance_log.csv]
 ##   Brojke B ostaju iste za isti seed samo kad se pokreću i A i A2 (dijele isti RNG redom).
 
+const FIELD_HARVEST := preload("res://scripts/economy/field_harvest.gd")
+## Berba polja — FIX-TEL-9c (2026-12-10, zadano): BEZ dnevnih stropova. Model po runu (bez RNG-a, da
+## isti seed daje iste runove kao „prije"): svaki run pomakne sva ubrana mjesta jedan korak, mjesto je
+## spremno poslije FIELD_HARVEST.READY koraka; preko noći (novi dan) je cijelo polje spremno. Igrač
+## ubere FIELD_PICK_SHARE od onoga što je moguće (1,0 = bere sve, svaki put kad prođe kroz polje):
+##   berbi po runu = share × izraslih / READY, plus share × izraslih na početku dana.
+## Sjeme: svako mjesto najviše 1 dnevno; uz p berbi mjesta u danu očekivano 1 − (1 − SEED_CHANCE)^p.
+## MM_SIM_FIELD_SHARE=0.5 mijenja share; MM_SIM_FIELD_RULES=caps = stari model 7c / 8b (strop 60 coina,
+## 6 sjemena, 3/4 stropa dnevno) — „prije" na istom kodu. MM_SIM_NO_FIELD=1 = bez berbe,
+## MM_SIM_NO_FIELD_SEEDS=1 = berba bez sjemena (stanje prije FIX-TEL-8b).
+const FIELD_PICK_SHARE := 0.5
+## Tap po cvijetu (sekunde igre) — berba troši malo vremena dana.
+const FIELD_SEC_PER_PICK := 0.5
+## Stari model (MM_SIM_FIELD_RULES=caps): konstante 7c / 8b, kojih u igri više nema.
+const OLD_FIELD_COIN_CAP := 60
+const OLD_FIELD_SEED_CAP := 6
+## Korpa (FIX-TEL-9g): MM_SIM_BASKET=off (bez korpe) | on (zadano: izabrani tip pada +LOADOUT_SEED_BONUS
+## češće, ostala sjemena kao bez korpe — RunBalance.basket_seed_chance, i za grm). Igrač drži u korpi
+## zlatni (rijetkost 3) tip sezone — on otključava sljedeću sezonu (najgori slučaj za tempo).
+## Stari model berbe (caps): dio dnevnog stropa coina koji prosječan igrač ubere (7c) i najviše berbi
+## po izraslom mjestu dnevno.
+const FIELD_DAY_SHARE := 0.75
+const FIELD_PICKS_PER_SPOT := 2
 const BASE_SPEED := 400.0
 const RAMP_EVERY := 15.0
 ## y -80 → Pip (0,82 × 1920): koliko px pickup / prepreka putuje do Pipa.
@@ -72,6 +95,7 @@ var _backup: String = ""
 var _out: PackedStringArray = []
 ## Minuta igre dnevno (1–2 sesije): --day-min za B; dio C ga mijenja kroz --day-mins.
 var _day_min: float = 25.0
+var _basket: String = "on"
 ## Dio C: kad su sve nadogradnje max, igrač se vraća na nepređene levele nižih sezona.
 var _finish_paths: bool = false
 var _a_stats: Dictionary = {}   # {profil: {level: {rate, attempts, to_clear}}}
@@ -100,6 +124,9 @@ func _arg(name: String, fallback: String) -> String:
 
 
 func _main() -> void:
+	var bk_env := OS.get_environment("MM_SIM_BASKET")
+	if bk_env in ["off", "on"]:
+		_basket = bk_env
 	await process_frame
 	_rll = get_root().get_node("RunLevelLibrary")
 	_gs_c = (load("res://scripts/autoload/game_state.gd") as Script).get_script_constant_map()
@@ -128,6 +155,8 @@ func _main() -> void:
 		"po rijetkosti" if _has_weights() else "ravnomjerno (stari)",
 		_profiles_text(),
 	])
+	_line("")
+	_line("Berba polja: %s." % _field_rules_text())
 	_line("")
 	if parts.has("a"):
 		_part_a(runs)
@@ -252,19 +281,38 @@ func _collect_p(prof: Dictionary, v: float, obstacle_chance: float, magnet: int)
 	return clampf(p, 0.0, 0.98)
 
 
-func _pick(pool: Array, rar: Array, cfg: Object) -> String:
+func _pick(pool: Array, rar: Array, cfg: Object, boost: String = "", boost_mult: float = 1.0) -> String:
 	var r2 := _cf(cfg, "rare2_mult", 1.0)
 	var r3 := _cf(cfg, "rare3_mult", 1.0)
 	var total := 0.0
-	for r in rar:
-		total += 1.0 if int(r) <= 1 else (r2 if int(r) == 2 else r3)
+	for i in pool.size():
+		total += _pick_w(int(rar[i]), r2, r3) * (boost_mult if str(pool[i]) == boost else 1.0)
 	var roll := _rng.randf() * total
 	for i in pool.size():
-		var r := int(rar[i])
-		roll -= 1.0 if r <= 1 else (r2 if r == 2 else r3)
+		roll -= _pick_w(int(rar[i]), r2, r3) * (boost_mult if str(pool[i]) == boost else 1.0)
 		if roll < 0.0:
 			return str(pool[i])
 	return str(pool[pool.size() - 1])
+
+
+## Udio tipa `bk` među sjemenima BEZ korpe (za RunBalance.basket_seed_chance); "" = 0.
+func _share(pool: Array, rar: Array, cfg: Object, bk: String) -> float:
+	if bk.is_empty():
+		return 0.0
+	var r2 := _cf(cfg, "rare2_mult", 1.0)
+	var r3 := _cf(cfg, "rare3_mult", 1.0)
+	var total := 0.0
+	var part := 0.0
+	for i in pool.size():
+		var w := _pick_w(int(rar[i]), r2, r3)
+		total += w
+		if str(pool[i]) == bk:
+			part += w
+	return 0.0 if total <= 0.0 else part / total
+
+
+func _pick_w(r: int, r2: float, r3: float) -> float:
+	return 1.0 if r <= 1 else (r2 if r == 2 else r3)
 
 
 ## Vraća {elapsed, failed, coins, seeds {type: n}, obstacles}. Plijen je SIROV (bez Loot Boosta).
@@ -287,6 +335,16 @@ func _sim_run(prof: Dictionary, level: int, endless: bool, up: Dictionary, pool:
 	var magnet := int(up.get("magnet", 0))
 	var stream := _cf(cfg, "obstacle_rate_mult", 1.0) > 1.0
 	var next_obs := _row_gap(cfg, _speed(cfg, 0.0)) if stream else INF
+	var bk := ""
+	var bk_mult := 1.0
+	var bk_bonus := 0.0
+	if _basket != "off":
+		for i in pool.size():
+			if int(rar[i]) >= 3:
+				bk = str(pool[i])
+				break
+		bk_bonus = float(_gs_c.get("LOADOUT_SEED_BONUS", 0.0)) if not bk.is_empty() else 0.0
+		bk_mult = 1.0 + bk_bonus
 	while true:
 		if tier_sec > 0.0 and int(t / tier_sec) != tier:
 			tier = int(t / tier_sec)
@@ -321,11 +379,12 @@ func _sim_run(prof: Dictionary, level: int, endless: bool, up: Dictionary, pool:
 			next_bush += _rng.randf_range(float(_run_c.get("BUSH_GAP_MIN", 8.0)), float(_run_c.get("BUSH_GAP_MAX", 12.0)))
 			if b_arrive >= duration or _rng.randf() >= float(prof.collect) * 0.85:
 				continue
-			var reward: Dictionary = UiRun.roll_bush_reward(_rng.randf(), _rng.randf())
+			var reward: Dictionary = UiRun.roll_bush_reward(_rng.randf(), _rng.randf(),
+				RunBalance.basket_seed_chance(UiRun.bush_seed_chance(), _share(pool, rar, cfg, bk), bk_bonus))
 			if str(reward.kind) == "coin":
 				coins += int(reward.amount)
 			else:
-				var bt := _pick(pool, rar, cfg)
+				var bt := _pick(pool, rar, cfg, bk, bk_mult)
 				seeds[bt] = int(seeds.get(bt, 0)) + int(reward.amount)
 		if _rng.randf() > float(cfg.spawn_chance):
 			continue
@@ -346,9 +405,9 @@ func _sim_run(prof: Dictionary, level: int, endless: bool, up: Dictionary, pool:
 				break
 			continue
 		var p := _collect_p(prof, v, float(cfg.obstacle_chance), magnet)
-		if _rng.randf() < float(cfg.pickup_seed_chance):
+		if _rng.randf() < minf(RunBalance.basket_seed_chance(float(cfg.pickup_seed_chance), _share(pool, rar, cfg, bk), bk_bonus), 0.85):
 			if _rng.randf() < p:
-				var st := _pick(pool, rar, cfg)
+				var st := _pick(pool, rar, cfg, bk, bk_mult)
 				seeds[st] = int(seeds.get(st, 0)) + (2 if _rng.randf() < twin_p else 1)
 		elif _rng.randf() < p:
 			coins += 1
@@ -574,7 +633,9 @@ func _journey(prof: Dictionary, policy: String) -> Dictionary:
 	var st := {
 		"wallet": 0, "bag": {}, "stash": {}, "levels": {}, "claimed": {}, "up": {},
 		"unlocked": 1, "looks": {}, "life": {}, "chain": 0, "sec": 0.0, "runs": 0,
-		"day": 0, "ms": {}, "flow": {},
+		"day": 0, "ms": {}, "flow": {}, "grown": {}, "field_i": 0,
+		# FIX-TEL-9c: berbe mjesta danas ("sezona:mjesto" → očekivani broj), razlomci coina / sjemena.
+		"field_picks": {}, "field_coin_frac": 0.0, "field_seed_frac": {},
 	}
 	for s in _seasons:
 		st.levels[s.id] = 1
@@ -610,6 +671,7 @@ func _journey(prof: Dictionary, policy: String) -> Dictionary:
 			if lv == _endless_unlock_level() or (_endless_unlock_level() == 0 and lv == 1):
 				_mark(st, "%s Endless otključan" % s.id)
 		_daily(st)
+		_field_run(st)
 		_merge_and_sell(st, seeds_n)
 		_claim(st)
 		_shop(st, policy)
@@ -672,9 +734,121 @@ func _daily(st: Dictionary) -> void:
 		st.day = int(st.day) + 1
 		_earn(st, "coin: dnevni poklon", int(_gs_c.get("DAILY_CHEST_COINS", 8)))
 		_earn(st, "coin: arena combo", roundi(float(_arena_c.get("COMBO_COIN_DAILY_CAP", 10)) * 0.5))
+		if _field_on():
+			if _field_caps():
+				# Stari model (7c / 8b): 3/4 dnevnog stropa (polje je na Homeu, ali nije svaki dan puno).
+				var field_coins := roundi(float(OLD_FIELD_COIN_CAP) * FIELD_DAY_SHARE)
+				_earn(st, "coin: berba polja", field_coins)
+				if OS.get_environment("MM_SIM_NO_FIELD_SEEDS") != "1":
+					_field_seeds_caps(st, field_coins)
+			else:
+				# FIX-TEL-9c: preko noći je cijelo polje spremno — prva posjeta dana.
+				st.field_picks = {}
+				_field_harvest(st, _field_share())
 		var chain: Array = _chain_c.get("CHAIN", [])
 		var t := str(chain[_rng.randi() % (int(st.chain) + 1)])
 		st.bag[t] = int(st.bag.get(t, 0)) + int(_gs_c.get("DAILY_CHEST_SEEDS", 3))
+
+
+func _field_on() -> bool:
+	return OS.get_environment("MM_SIM_NO_FIELD") != "1"
+
+
+func _field_caps() -> bool:
+	return OS.get_environment("MM_SIM_FIELD_RULES") == "caps"
+
+
+func _field_share() -> float:
+	var env := OS.get_environment("MM_SIM_FIELD_SHARE")
+	return clampf(float(env), 0.0, 1.0) if env.is_valid_float() else FIELD_PICK_SHARE
+
+
+func _field_rules_text() -> String:
+	if not _field_on():
+		return "isključena (MM_SIM_NO_FIELD)"
+	var seeds := "bez sjemena" if OS.get_environment("MM_SIM_NO_FIELD_SEEDS") == "1" else "sjeme %d %%" % roundi(FIELD_HARVEST.SEED_CHANCE * 100.0)
+	if _field_caps():
+		return "stari model 7c / 8b — strop %d coina i %d sjemena dnevno, ubere se %d %% stropa, %s" % [
+			OLD_FIELD_COIN_CAP, OLD_FIELD_SEED_CAP, roundi(FIELD_DAY_SHARE * 100.0), seeds]
+	return "FIX-TEL-9c — bez stropova, mjesto spremno poslije %d runa (preko noći sve), igrač ubere %d %% mogućeg, %s, najviše 1 po mjestu dnevno" % [
+		FIELD_HARVEST.READY, roundi(_field_share() * 100.0), seeds]
+
+
+## FIX-TEL-9c: poslije svakog runa ubrana mjesta porastu jedan korak → igrač ubere share / READY
+## svakog izraslog mjesta sezone koja se igra.
+func _field_run(st: Dictionary) -> void:
+	if not _field_on() or _field_caps():
+		return
+	_field_harvest(st, _field_share() / float(FIELD_HARVEST.READY))
+
+
+## Očekivana berba: `per_spot` berbi na svakom izraslom mjestu polja sezone koja se igra. Coini po
+## rijetkosti (bez stropa); sjeme mjesta danas: 1 − (1 − šansa)^berbi (najviše 1). Razlomci se
+## skupljaju i isplaćuju cijeli — bez RNG-a, pa isti seed daje iste runove.
+func _field_harvest(st: Dictionary, per_spot: float) -> void:
+	if per_spot <= 0.0:
+		return
+	var s: Dictionary = _seasons[_pick_play_season(st)]
+	var types: Array = s.types
+	var spots: Array = UiSeasons.spots(str(s.id))
+	var seeds_on := OS.get_environment("MM_SIM_NO_FIELD_SEEDS") != "1"
+	var miss := 1.0 - FIELD_HARVEST.SEED_CHANCE
+	var picks_now := 0.0
+	var picks: Dictionary = st.field_picks
+	var frac: Dictionary = st.field_seed_frac
+	for i in spots.size():
+		var t := str(types[clampi(int(spots[i][3]), 0, types.size() - 1)])
+		if not (st.grown as Dictionary).has(t):
+			continue
+		picks_now += per_spot
+		st.field_coin_frac = float(st.field_coin_frac) + per_spot * float(FIELD_HARVEST.coins_for_rarity(SeedCatalog.rarity(t)))
+		if not seeds_on:
+			continue
+		var key := "%s:%d" % [s.id, i]
+		var before := float(picks.get(key, 0.0))
+		picks[key] = before + per_spot
+		frac[t] = float(frac.get(t, 0.0)) + pow(miss, before) - pow(miss, before + per_spot)
+	var coins := int(floor(float(st.field_coin_frac)))
+	if coins > 0:
+		st.field_coin_frac = float(st.field_coin_frac) - float(coins)
+		_earn(st, "coin: berba polja", coins)
+	var seeds := 0
+	for t in frac.keys():
+		var n := int(floor(float(frac[t])))
+		if n <= 0:
+			continue
+		frac[t] = float(frac[t]) - float(n)
+		st.bag[t] = int(st.bag.get(t, 0)) + n
+		_flow(st, "sjeme: berba polja", n)
+		seeds += n
+	st.sec = float(st.sec) + FIELD_SEC_PER_PICK * picks_now + MERGE_SEC_PER_SEED * seeds
+
+
+## Stari model (MM_SIM_FIELD_RULES=caps, FIX-TEL-8b): sjeme uz berbu, bez RNG-a: berbi dnevno =
+## coini berbe / prosjek coina izraslih mjesta, najviše FIELD_PICKS_PER_SPOT po izraslom mjestu;
+## sjemena = berbe × SEED_CHANCE, najviše OLD_FIELD_SEED_CAP. Vrsta ide redom kroz izrasla mjesta
+## polja sezone koja se igra (kit spots: rijetki ★3 ima 3 mjesta, ostali po 2).
+func _field_seeds_caps(st: Dictionary, field_coins: int) -> void:
+	var s: Dictionary = _seasons[_pick_play_season(st)]
+	var types: Array = s.types
+	var grown_spots: Array[String] = []
+	var coin_sum := 0
+	for spec in UiSeasons.spots(str(s.id)):
+		var t := str(types[clampi(int(spec[3]), 0, types.size() - 1)])
+		if (st.grown as Dictionary).has(t):
+			grown_spots.append(t)
+			coin_sum += FIELD_HARVEST.coins_for_rarity(SeedCatalog.rarity(t))
+	if grown_spots.is_empty():
+		return
+	var avg := float(coin_sum) / float(grown_spots.size())
+	var picks := mini(roundi(float(field_coins) / avg), grown_spots.size() * FIELD_PICKS_PER_SPOT)
+	var seeds := mini(OLD_FIELD_SEED_CAP, roundi(float(picks) * FIELD_HARVEST.SEED_CHANCE))
+	for _i in seeds:
+		var t := grown_spots[int(st.field_i) % grown_spots.size()]
+		st.field_i = int(st.field_i) + 1
+		st.bag[t] = int(st.bag.get(t, 0)) + 1
+		_flow(st, "sjeme: berba polja", 1)
+	st.sec = float(st.sec) + MERGE_SEC_PER_SEED * seeds
 
 
 func _merge_and_sell(st: Dictionary, seeds_n: int) -> void:
@@ -688,6 +862,7 @@ func _merge_and_sell(st: Dictionary, seeds_n: int) -> void:
 			continue
 		st.bag[k] = int(st.bag[k]) - groups * 4
 		st.stash[k] = int(st.stash.get(k, 0)) + groups
+		st.grown[k] = true
 		if star3s.has(k):
 			_flow(st, "★3 cvijet: merge", groups)
 	var ex: Dictionary = _gs_c.get("CRYSTAL_EXCHANGE_COINS_BY_RARITY", {1: 5, 2: 10, 3: 20})
@@ -722,6 +897,8 @@ func _claim(st: Dictionary) -> void:
 				(st.claimed[s.id] as Array).append(int(n))
 				var r: Array = rewards[n]
 				st.stash[s.star3] = int(st.stash.get(s.star3, 0)) + int(r[0])
+				if int(r[0]) > 0:
+					st.grown[s.star3] = true
 				_flow(st, "★3 cvijet: Level Path", int(r[0]))
 				_earn(st, "coin: Level Path", int(r[1]))
 

@@ -96,11 +96,14 @@ func set_shape(radius: float, shadow_y: float) -> void:
 	_frame.queue_redraw()
 
 
-## Sadrzaj ostaje 1032 x 1160, centriran po x i prilijepljen uz vrh kartice.
-func layout_content() -> void:
+## Sadrzaj je 1032 x (1160 + extra), centriran po x i prilijepljen uz vrh kartice.
+## FIX-TEL-7a: `extra` = koliko je kartica na biranju viša (visok telefon); sadržaj se
+## po njoj rasporedi (HomeV3CardContent.set_extra) i ostaje isti tokom prelaza u polje.
+func layout_content(extra: float = 0.0) -> void:
 	if content:
 		content.position = Vector2(roundf(size.x * 0.5 - UiHomeV3.CARD_RECT.size.x * 0.5), 0.0)
-		content.size = UiHomeV3.CARD_RECT.size
+		content.size = UiHomeV3.CARD_RECT.size + Vector2(0.0, extra)
+		content.set_extra(extra)
 
 
 func _draw_frame(canvas: CanvasItem) -> void:

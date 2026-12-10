@@ -16,7 +16,7 @@ ai_sažetak: "Copy-paste EN tekst za Google Play i App Store (hook Run. Merge. B
 
 > **D4 deliverable.** Kopiraj polja u Play Console / App Store Connect. Gotova grafika (Claude Design round 3, 2026-10-29) je u `marketing/store/` — vidi § Grafika niže i `marketing/store/README.md`.
 >
-> Činjenice u tekstu prate [[../04-experience/design-drafts/store-assets-cd-brief|store-assets-cd-brief]] §1: 7 livada, 20 levela po livadi = 140, Endless poslije levela 15, bez kupovina pravim novcem, bez energije i tajmera. **Ne pisati** „100 levels", Easy/Normal/Hard, „pets".
+> Činjenice u tekstu prate [[../04-experience/design-drafts/store-assets-cd-brief|store-assets-cd-brief]] §1: 7 livada, 25 levela po livadi = 175 (od FIX-TEL-4, 2026-11-14; slika 05_140_levels.png je zastarjela), Endless poslije levela 15, bez kupovina pravim novcem, bez energije i tajmera. **Ne pisati** „100 levels", Easy/Normal/Hard, „pets".
 
 ## App identity
 
@@ -59,7 +59,7 @@ Every ★3 flower blooms on your home field. Fill the meadow, open chests along 
 
 ✨ LOTS TO EXPLORE
 • 7 meadows, from Country Bloom to Starfall Glade, each its own little world
-• 140 levels with rewards along the way
+• 175 levels with rewards along the way
 • Endless runs in every season — beat your best
 • A Bloom Album to fill and looks for Pip to unlock
 
@@ -93,7 +93,7 @@ Run. Merge. Bloom.
 ### Promotional text (170 znakova, bez reviewa)
 
 ```
-Dash for seeds, merge them into crystal flowers and grow your cozy meadow. 7 meadows, 140 levels and Endless runs. No energy, no timers.
+Dash for seeds, merge them into crystal flowers and grow your cozy meadow. 7 meadows, 175 levels and Endless runs. No energy, no timers.
 ```
 
 ### Description

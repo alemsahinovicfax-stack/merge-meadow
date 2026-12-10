@@ -56,7 +56,7 @@ func set_target(target: Node) -> void:
 		_shown = false
 		_tween = create_tween().set_parallel(true)
 		_tween.tween_property(self, "modulate:a", 0.0, UiShopV2.T_HINT_OUT)
-		_tween.tween_property(self, "scale", Vector2.ONE * 1.2, UiShopV2.T_HINT_OUT)
+		_tween.tween_property(self, "scale", Vector2.ONE * UiMotion.peak(1.2), UiShopV2.T_HINT_OUT)
 		_tween.chain().tween_callback(hide)
 		return
 	_shown = true
@@ -71,10 +71,10 @@ func set_target(target: Node) -> void:
 		return
 	position = goal
 	visible = true
-	scale = Vector2.ONE * 1.35
+	scale = Vector2.ONE * UiMotion.from_scale(1.35)
 	modulate.a = 0.0
 	_tween = create_tween().set_parallel(true)
-	_tween.tween_property(self, "scale", Vector2.ONE, UiShopV2.T_HINT_IN).set_trans(Tween.TRANS_BACK).set_ease(
+	_tween.tween_property(self, "scale", Vector2.ONE, UiShopV2.T_HINT_IN).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(
 		Tween.EASE_OUT
 	)
 	_tween.tween_property(self, "modulate:a", 1.0, UiShopV2.T_HINT_IN)

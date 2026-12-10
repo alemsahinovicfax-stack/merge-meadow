@@ -244,7 +244,9 @@ func try_merge_chips(chip_a: int, chip_b: int, chip_data: Dictionary) -> Diction
 		chip_data.erase(chip_b)
 		chip_data[chip_a] = {"chip_id": chip_a, "type_id": type_id, "tier": new_tier, "pos": center}
 		_owner.discovered_blooms[type_id] = true
-		_owner._mark_collection_journal_new(type_id, new_tier)
+		# FIX-TEL-5: NEW samo kad je tier stvarno nov za tu vrstu (bilo: poslije svakog T3 spajanja).
+		if new_tier > int(_owner.collection_kept_tiers.get(type_id, 0)):
+			_owner._mark_collection_journal_new(type_id, new_tier)
 		return {"ok": true, "to_inbox": false, "new_tier": new_tier, "crystal": true}
 	var center: Vector2 = (a.get("pos", Vector2.ZERO) + b.get("pos", Vector2.ZERO)) * 0.5
 	chip_data.erase(chip_b)

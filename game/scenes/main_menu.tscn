@@ -192,8 +192,15 @@ layout_mode = 2
 text = "Basket seed"
 vertical_alignment = 2
 
+[node name="PickerSubtitle" type="Label" parent="BasketPickerOverlay/PickerPanel/PickerVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+text = "A seed in the basket gives +5% seed chance in this season's runs."
+autowrap_mode = 3
+
 [node name="TitleGap" type="Control" parent="BasketPickerOverlay/PickerPanel/PickerVBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 mouse_filter = 2
 
@@ -285,59 +292,7 @@ mouse_filter = 2
 
 [node name="Cards" type="VBoxContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="MagnetRow" type="PanelContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards"]
-custom_minimum_size = Vector2(0, 264)
-layout_mode = 2
-
-[node name="MagnetInner" type="HBoxContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/MagnetRow"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="MagnetCopy" type="VBoxContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/MagnetRow/MagnetInner"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="MagnetTitle" type="Label" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/MagnetRow/MagnetInner/MagnetCopy"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Magnet"
-
-[node name="MagnetButton" type="Control" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/MagnetRow/MagnetInner"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 132)
-layout_mode = 2
-size_flags_vertical = 4
-script = ExtResource("13_popup_btn")
-
-[node name="LootBoostRow" type="PanelContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards"]
-custom_minimum_size = Vector2(0, 264)
-layout_mode = 2
-
-[node name="LootInner" type="HBoxContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/LootBoostRow"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="LootCopy" type="VBoxContainer" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/LootBoostRow/LootInner"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="LootBoostTitle" type="Label" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/LootBoostRow/LootInner/LootCopy"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Loot Boost"
-
-[node name="LootBoostButton" type="Control" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox/Cards/LootBoostRow/LootInner"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 132)
-layout_mode = 2
-size_flags_vertical = 4
-script = ExtResource("13_popup_btn")
+theme_override_constants/separation = 20
 
 [node name="Spacer" type="Control" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox"]
 layout_mode = 2

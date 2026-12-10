@@ -314,7 +314,7 @@ func _pulse_chips() -> void:
 	for chip in get_chips():
 		chip.pivot_offset = chip.custom_minimum_size * 0.5
 		var t := chip.create_tween()
-		t.tween_property(chip, "scale", Vector2.ONE * 1.12, 0.11)
+		t.tween_property(chip, "scale", Vector2.ONE * UiMotion.peak(1.12), 0.11)
 		t.tween_property(chip, "scale", Vector2.ONE, 0.11)
 
 
@@ -367,10 +367,10 @@ class _EndlessScore extends Control:
 			_stamp.pivot_offset = _stamp.size * 0.5
 			_stamp.rotation_degrees = 12.0
 			add_child(_stamp)
-			_stamp.scale = Vector2.ONE * 0.6
+			_stamp.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 			_stamp.modulate.a = 0.0
 			var t := _stamp.create_tween().set_parallel()
-			t.tween_property(_stamp, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(_stamp, "scale", Vector2.ONE, 0.22).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 			t.tween_property(_stamp, "modulate:a", 1.0, 0.22)
 		queue_redraw()
 

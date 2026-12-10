@@ -69,5 +69,18 @@ func _run() -> void:
 		stage.call("_on_play_pressed")
 		await create_timer(1.6).timeout
 		await _shot("level_path")
+	# FIX-TEL-6d: Settings (preko huba), run HUD i pauza — sve što je sidreno na vrh ekrana.
+	if hub.has_method("_on_settings_pressed"):
+		hub.call("_on_settings_pressed")
+		await create_timer(1.0).timeout
+		await _shot("settings")
+	change_scene_to_file("res://scenes/run/run_scene.tscn")
+	await create_timer(4.5).timeout
+	await _shot("run")
+	var run: Node = current_scene
+	if run != null and run.has_method("_on_pause_pressed"):
+		run.call("_on_pause_pressed")
+		await create_timer(0.8).timeout
+		await _shot("run_pause")
 	print("screen_matrix_capture OK")
 	quit(0)

@@ -85,7 +85,11 @@ func _make_layer(layer_name: String, painter: Callable, parent: Node = null) -> 
 
 func _process(delta: float) -> void:
 	var angle := _pour_tilt
-	if _open:
+	if _open and not UiMotion.idle_loops():
+		# FIX-TEL-6b: Reduce motion — otvorena korpa stoji nagnuta, ne njiše se.
+		position = _base_position
+		angle += OPEN_TILT
+	elif _open:
 		_wiggle_t += delta * WIGGLE_SPEED
 		position = _base_position + Vector2(0.0, sin(_wiggle_t * 1.7) * 4.0)
 		angle += OPEN_TILT + sin(_wiggle_t) * WIGGLE_AMP
@@ -167,7 +171,7 @@ func play_pour() -> void:
 		Tween.TRANS_CUBIC
 	).set_ease(Tween.EASE_OUT)
 	_tilt_tween.tween_method(_set_pour_tilt, tilt, 0.0, POUR_TILT_OUT_SEC).set_trans(
-		Tween.TRANS_BACK
+		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 	if _fly_tween != null and _fly_tween.is_valid():
 		_fly_tween.kill()

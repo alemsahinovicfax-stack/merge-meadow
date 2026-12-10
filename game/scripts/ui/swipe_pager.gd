@@ -159,7 +159,8 @@ func _snap_to_page(animated: bool) -> void:
 	tween.set_ease(Tween.EASE_OUT)
 	tween.set_trans(Tween.TRANS_CUBIC)
 	_snap_tween = tween
-	tween.tween_property(_pages_host, "position:x", target_x, SNAP_DURATION)
+	# FIX-TEL-6b: Reduce motion — kraći prelaz stranica.
+	tween.tween_property(_pages_host, "position:x", target_x, UiMotion.dur(SNAP_DURATION))
 
 
 func _kill_snap_tween() -> void:

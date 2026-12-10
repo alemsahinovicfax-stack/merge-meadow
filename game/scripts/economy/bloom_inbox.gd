@@ -58,8 +58,10 @@ func push(type_id: String, tier: int) -> bool:
 	if inbox.size() >= BLOOM_INBOX_MAX:
 		return false
 	inbox.append({"type_id": type_id, "tier": tier})
+	var known := bool(_owner.discovered_blooms.get(type_id, false))
 	_owner.discovered_blooms[type_id] = true
-	_owner._mark_collection_journal_new(type_id, 1)
+	if not known:
+		_owner._mark_collection_journal_new(type_id, 1)
 	return true
 
 

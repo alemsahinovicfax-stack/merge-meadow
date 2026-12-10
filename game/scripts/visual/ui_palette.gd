@@ -23,9 +23,69 @@ const CORNER_RADIUS_CTA := 26
 
 ## Pastel rarity chip/row backgrounds (Bug-030).
 const RARITY_BG_1 := Color("#B8D4F0")
-const RARITY_BG_2 := Color("#E0C4FF")
-const RARITY_BG_3 := Color("#FFE8B8")
+const RARITY_BG_2 := Color("#DCC2FB")
+## FIX-TEL-8d: zlatna (bila je krem #FFE8B8 = PRICE_BG, pa se nije čitala kao „zlatna“).
+const RARITY_BG_3 := Color("#FFDB80")
 const RARITY_BG_LOCKED := Color("#E4E4E0")
+
+
+## FIX-TEL-8d · raritet SAMO bojom (bez zvjezdica): plava 1, ljubičasta 2, zlatna 3. Ovo je
+## jedini izvor — svaki okvir / podloga / prsten sjemena ili cvijeta pita UiPalette.
+## Zlatna se NE koristi za tier (★3 / kristal / „Flowers“) niti za cijenu, samo za raritet 3.
+## EDGE = rub podloge, DEEP = jača boja (prsten na tamnoj podlozi, tačka, tekst).
+const RARITY_EDGE_1 := Color("#7FA8D4")
+const RARITY_EDGE_2 := Color("#A983D8")
+const RARITY_EDGE_3 := Color("#D9A73A")
+const RARITY_DEEP_1 := Color("#3F86D1")
+const RARITY_DEEP_2 := Color("#8A56D6")
+const RARITY_DEEP_3 := Color("#E0A21C")
+const RARITY_EDGE_LOCKED := Color("#B6B6B2")
+## Engleski nazivi (tooltip / pristupačnost) — na ekranu boja nosi značenje.
+const RARITY_NAMES := ["Common", "Rare", "Epic"]
+
+
+static func rarity_edge_color(rarity: int, locked: bool = false) -> Color:
+	if locked:
+		return RARITY_EDGE_LOCKED
+	match clampi(rarity, 1, 3):
+		2:
+			return RARITY_EDGE_2
+		3:
+			return RARITY_EDGE_3
+		_:
+			return RARITY_EDGE_1
+
+
+static func rarity_deep_color(rarity: int) -> Color:
+	match clampi(rarity, 1, 3):
+		2:
+			return RARITY_DEEP_2
+		3:
+			return RARITY_DEEP_3
+		_:
+			return RARITY_DEEP_1
+
+
+## Neutralni okvir za TIER (kristal / ★3 / „Flowers“ / tier slotovi): tier se nikad ne boji.
+const TIER_FRAME_BG := Color("#FFF8F0")
+const TIER_FRAME_EDGE := Color("#CBC2B6")
+
+
+## Okvir / disk iza ilustracije sjemena ili cvijeta: podloga = boja rariteta.
+## `ink` → tamni rub #2D3436 (naljepnica), inače rub rariteta.
+static func rarity_frame_style(rarity: int, radius: int, border: int = 4, ink: bool = false, locked: bool = false) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = rarity_bg_color(rarity, locked)
+	s.border_color = OUTLINE if ink else rarity_edge_color(rarity, locked)
+	s.set_border_width_all(border)
+	s.set_corner_radius_all(radius)
+	s.corner_detail = 12
+	s.anti_aliasing = true
+	return s
+
+
+static func rarity_name(rarity: int) -> String:
+	return str(RARITY_NAMES[clampi(rarity, 1, 3) - 1])
 
 
 static func rarity_bg_color(rarity: int, locked: bool = false) -> Color:

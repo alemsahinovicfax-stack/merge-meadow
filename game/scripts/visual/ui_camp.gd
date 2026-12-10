@@ -11,7 +11,7 @@ extends RefCounted
 ##   #4A4A4A) — ovdje INK.
 ## - Rubovi panela su OUTLINE @ 16–18 %, ne puni OUTLINE.
 ## - shadow_size 0 u Godotu ne crta sjenu — sjene imaju mali blur.
-## - Okvir cvijeta je coin gold #FFD56B (ne UI gold), brojac taba 60 × 88 · r 14,
+## - Okvir arta je boja rariteta (UiPalette, FIX-TEL-8d), brojac taba 60 × 88 · r 14,
 ##   rub spremnog Unlock dugmeta #BA9D3B.
 ## Pravila nisu mijenjana: tap = 1, drzanje = 10/s; cijena sezone je iz seasons.json.
 
@@ -158,7 +158,6 @@ const PRICE_COIN := 32
 const BADGE_H := 42
 const BADGE_ICON := 28
 const FONT_CHIP_NAME := 38
-const FONT_PIPS := 34
 const FONT_COUNT := 42
 const FONT_PRICE := 42
 const FONT_BADGE := 34
@@ -396,25 +395,8 @@ static func season_tint_edge(season_id: String) -> Color:
 			return season_tint(season_id).darkened(0.24)
 
 
-static func rarity_bg(rarity: int) -> Color:
-	match clampi(rarity, 1, 3):
-		2:
-			return UiPalette.RARITY_BG_2
-		3:
-			return UiPalette.RARITY_BG_3
-		_:
-			return UiPalette.RARITY_BG_1
-
-
-## Rub rarity podloge: ista boja, 20 % tamnije.
-static func rarity_edge(rarity: int) -> Color:
-	return rarity_bg(rarity).darkened(0.2)
-
-
-## "★★☆" — rarity citljiva i bez boje.
-static func pips(rarity: int) -> String:
-	var r := clampi(rarity, 1, 3)
-	return "★".repeat(r) + "☆".repeat(3 - r)
+## FIX-TEL-8d: raritet (podloga chipa, okvir arta, pločice plaćene sezone) ide samo kroz
+## UiPalette.rarity_* — ovdje nema vlastitih nijansi ni zvjezdica.
 
 
 static func alpha(color: Color, a: float) -> Color:
@@ -425,7 +407,7 @@ static var _tight_fonts: Dictionary = {}
 
 
 ## Font s line-heightom kao u mockupu (`font: 900 46px/1`). Default font ima
-## visinu reda ~1,36 em — bez ovoga chip od 176 px ne primi ime + ★ + pillove.
+## visinu reda ~1,36 em — bez ovoga chip od 176 px ne primi ime + red oznake + pillove.
 static func tight_font(font_px: int, embolden: float = HEAVY, line_height: float = 1.0) -> Font:
 	var key := "%d_%.2f_%.2f" % [font_px, embolden, line_height]
 	if _tight_fonts.has(key):
@@ -476,7 +458,7 @@ static func section_style() -> StyleBoxFlat:
 ## (ne node) prema gore — grid zadrzava raspored.
 static func chip_style(state: String, rarity: int, lift: float = 0.0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	var bg := rarity_bg(rarity)
+	var bg := UiPalette.rarity_bg_color(rarity)
 	s.set_corner_radius_all(UiPalette.CORNER_RADIUS_PANEL)
 	var pad := CHIP_PAD
 	match state:
@@ -499,7 +481,7 @@ static func chip_style(state: String, rarity: int, lift: float = 0.0) -> StyleBo
 			_shadow(s, alpha(SHADOW_CHIP, 0.16), 4, 4)
 		_:
 			s.bg_color = bg
-			s.border_color = rarity_edge(rarity)
+			s.border_color = UiPalette.rarity_edge_color(rarity)
 			s.set_border_width_all(CHIP_BORDER)
 			_shadow(s, SHADOW_CHIP, 6, 6)
 	s.set_content_margin_all(pad)
@@ -516,11 +498,17 @@ static func chip_ink(state: String) -> Color:
 	return DISABLED_INK if state == CHIP_DISABLED else INK
 
 
-## Okvir za art. `seed` = krug cream; cvijet = coin gold zaobljen kvadrat.
-static func art_frame_style(seed: bool, side: float, radius: int, border: int = 3) -> StyleBoxFlat:
+## Okvir za art (FIX-TEL-8d): oblik kaže šta je (sjeme = krug, cvijet = zaobljen kvadrat), boja
+## kaže raritet — podloga UiPalette.rarity_bg_color, rub rarity_deep_color (na chipu iste boje
+## rub drži disk čitljivim). `rarity` 0 = bez rariteta (ikona taba) → neutralni krem tiera.
+static func art_frame_style(seed: bool, side: float, radius: int, border: int = 3, rarity: int = 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = UiPalette.WARM_WHITE if seed else COIN_GOLD
-	s.border_color = RIM_EDGE if seed else GOLD_EDGE
+	if rarity > 0:
+		s.bg_color = UiPalette.rarity_bg_color(rarity)
+		s.border_color = UiPalette.rarity_deep_color(rarity)
+	else:
+		s.bg_color = UiPalette.TIER_FRAME_BG
+		s.border_color = UiPalette.TIER_FRAME_EDGE
 	s.set_border_width_all(border)
 	s.set_corner_radius_all(int(side / 2.0) if seed else radius)
 	s.corner_detail = 16
@@ -562,13 +550,18 @@ static func price_pill_style() -> StyleBoxFlat:
 	return s
 
 
-## Badge za rezervisano sezonsko cvijece. `at_floor` = broj je na granici.
-static func reserved_badge_style(season_id: String, at_floor: bool) -> StyleBoxFlat:
+## Badge za rezervisano cvijece. `at_floor` = broj je na granici. `boost` = cuva ga samo boost
+## (FIX-TEL-9e): tint sezone sheeta boostova (ista pilula kao naslov sheeta), ne sljedece sezone.
+static func reserved_badge_style(season_id: String, at_floor: bool, boost: bool = false) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	if at_floor:
 		s.bg_color = UiPalette.PRICE_BG
 		s.border_color = GOLD_EDGE
 		s.set_border_width_all(3)
+	elif boost:
+		s.bg_color = sheet_season_tint(season_id)
+		s.border_color = sheet_season_tint_edge(season_id)
+		s.set_border_width_all(2)
 	else:
 		s.bg_color = season_tint(season_id)
 		s.border_color = season_tint_edge(season_id)
@@ -725,11 +718,38 @@ static func warn_strip_style(stop: bool) -> StyleBoxFlat:
 	return s
 
 
-## Tekst stripa. `season_name` je citljivo ime sezone, ne id.
-static func warn_strip_text(stop: bool, season_name: String, need: int, left: int) -> String:
+## Tekst stripa. `season_name` je citljivo ime onoga ko cuva (sezona, boost ili oboje — vidi
+## reserve_who_text), ne id. `plural` = vise imena („Frost Orchard & Magnet need …").
+static func warn_strip_text(stop: bool, season_name: String, need: int, left: int, plural: bool = false) -> String:
 	if stop:
-		return "Hold stopped · %s keeps %d" % [season_name, need]
-	return "%s needs %d more of these" % [season_name, left]
+		return "Hold stopped · %s %s %d" % [season_name, "keep" if plural else "keeps", need]
+	return "%s %s %d more of these" % [season_name, "need" if plural else "needs", left]
+
+
+## FIX-TEL-9e · imena boostova (kartice sheeta na Homeu i tekstovi rezerve u Campu).
+const BOOST_NAMES := {"magnet": "Magnet", "loot": "Loot Boost", "twin": "Twin Seeds"}
+const S_BOOSTS := "Boosts"
+
+
+static func boost_name(track: String) -> String:
+	return str(BOOST_NAMES.get(track, track.capitalize()))
+
+
+## Ko čuva cvijet: sezona i / ili boostovi. Jedan boost = njegovo ime, dva = „A & B", tri = „Boosts";
+## sezona ide prva („Frost Orchard & Magnet", „Frost Orchard & Boosts"). Vraća [tekst, plural].
+static func reserve_who(season_name: String, tracks: Array) -> Array:
+	var boosts := ""
+	if tracks.size() == 1:
+		boosts = boost_name(str(tracks[0]))
+	elif tracks.size() == 2 and season_name.is_empty():
+		boosts = "%s & %s" % [boost_name(str(tracks[0])), boost_name(str(tracks[1]))]
+	elif tracks.size() >= 2:
+		boosts = S_BOOSTS
+	if season_name.is_empty():
+		return [boosts, tracks.size() >= 2]
+	if boosts.is_empty():
+		return [season_name, false]
+	return ["%s & %s" % [season_name, boosts], true]
 
 
 ## "+N" pop iznad Trade dugmeta, leti do coin chipa u headeru.
@@ -834,11 +854,6 @@ const PAID_WELL_INSET := 6
 const PAID_WELL_RADIUS := 15
 const PAID_WELL := Color("#22342A")
 const PAID_ART := 84
-const PAID_TILE_FRAME := {
-	1: [Color("#FFF8F0"), Color("#CBC2B6")],
-	2: [Color("#A8E6CF"), Color("#7FC9AC")],
-	3: [Color("#FFD56B"), Color("#D6A82F")],
-}
 const PAID_BTN_PRICE := Color("#E8C44A")
 const PAID_BTN_PRICE_EDGE := Color("#BA9D3B")
 const PAID_BTN_BUSY := Color("#FFD56B")
@@ -862,15 +877,9 @@ static func paid_button_style(busy: bool) -> StyleBoxFlat:
 	return s
 
 
+## Okvir cvijeta plaćene sezone = boja rariteta (FIX-TEL-8d; bilo krem / mint / coin gold).
 static func paid_tile_style(rarity: int) -> StyleBoxFlat:
-	var c: Array = PAID_TILE_FRAME.get(clampi(rarity, 1, 3))
-	var s := StyleBoxFlat.new()
-	s.bg_color = c[0]
-	s.border_color = c[1]
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(PAID_TILE_RADIUS)
-	s.anti_aliasing = true
-	return s
+	return UiPalette.rarity_frame_style(rarity, PAID_TILE_RADIUS, 3)
 
 
 static func paid_well_style() -> StyleBoxFlat:
@@ -953,4 +962,55 @@ static func trade_art_empty_style(seed: bool) -> StyleBoxFlat:
 	s.set_border_width_all(4)
 	s.set_corner_radius_all(int(TRADE_ART / 2.0) if seed else 24)
 	s.corner_detail = 16
+	return s
+
+
+# --- FIX-TEL-9d · „fali za boost": oznaka u Campu (čip / duh čip / coin čip gore) ---
+## Prsten oko onoga što fali: zasićena roza iz porodice upozorenja (WARN_PINK), da se ne miješa s
+## peach odabirom ni s bojama rariteta. Na čipu u listi leži NA rubu (skrol reže sve van chipa);
+## oko coin čipa gore stoji MISSING_RING_OUT px van ruba.
+const MISSING_RING := Color("#EF5D7A")
+const MISSING_RING_W := 7
+const MISSING_RING_OUT := 6.0
+## Shake (isti obrazac kao Shop „fali coina", UiCoinPrice.T_SHAKE): −12 / 12 / −8 / 8 / 0.
+const MISSING_SHAKE: Array[float] = [-12.0, 12.0, -8.0, 8.0, 0.0]
+const T_MISSING_SHAKE := 0.32
+## Blink prstena: BLINKS puta (gore / dolje po T_MISSING_BLINK), pa ostane upaljen.
+const MISSING_BLINKS := 3
+const T_MISSING_BLINK := 0.16
+const MISSING_BLINK_LOW := 0.15
+## Koliko oznaka stoji (s) prije nego se sama ugasi; fade izlaza (auto / dodir).
+const T_MISSING_HOLD := 3.2
+const T_MISSING_OUT := 0.2
+const T_MISSING_TAP_OUT := 0.12
+## Duh čip (cvijeta nema u Campu): isprekidan obrub, silueta crteža.
+const GHOST_DASH := 18.0
+const GHOST_GAP := 12.0
+const GHOST_EDGE_W := 4.0
+const GHOST_INK := Color(0.176, 0.204, 0.212, 0.45)
+const GHOST_FILL := Color(0.176, 0.204, 0.212, 0.04)
+const GHOST_SILHOUETTE := Color(0.0, 0.0, 0.0, 0.3)
+
+const S_NEED_MORE := "Need %d more %s"
+const S_NEED_FIRST := "Need %d %s"
+const S_NEED_COINS := "Need %d more coins"
+const S_HINT_MERGE := "Merge its seeds in the Arena"
+const S_HINT_CATCH := "Catch its seeds in runs"
+const S_HINT_TRADE := "Trade spare seeds for coins"
+const S_GHOST_NOTE := "Not in your Camp"
+
+
+## „Need 3 more Barn Tulip" / „Need 5 Barn Tulip" (nema nijednog).
+static func need_flower_text(need: int, have: int, flower_name: String) -> String:
+	return (S_NEED_MORE if have > 0 else S_NEED_FIRST) % [need, flower_name]
+
+
+static func missing_ring_style(radius: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = MISSING_RING
+	s.set_border_width_all(MISSING_RING_W)
+	s.set_corner_radius_all(radius)
+	s.corner_detail = 12
+	s.anti_aliasing = true
 	return s

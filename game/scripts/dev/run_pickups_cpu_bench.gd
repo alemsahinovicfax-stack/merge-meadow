@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 
 ## Dev: CPU cijena skripti pickupa (design_handoff_run_pickups), bez GPU šuma: _process idle
 ## vizuala i PickupFx se zovu ručno, sat je ručni (1/60 s). Laptop jako šeta (termika), zato
@@ -7,6 +7,8 @@
 ##   idle10      — 10 pickupa na stazi (4 coina, 2 × ★1, 2 × ★2, 2 × ★3), µs / frejm
 ##   fx_typical  — 1 coin svakih 0,5 s (magnet L4, normalan run)
 ##   fx_worst    — 3 dodira svakih 0,2 s (★3 twin + ★2 + coin) — 15 / s, ~10 istovremeno
+## FIX-TEL-8a: fx_* uključuju i rasipanje (ScatterBurst tweenovi se ručno guraju custom_step(DT)
+## u istom mjerenju — ranije je tu bila pilula u PickupFx._process).
 ## Headless:  godot --headless --path game -s scripts/dev/run_pickups_cpu_bench.gd
 
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
@@ -70,7 +72,8 @@ func _run() -> void:
 		var arr: Array = _results[k]
 		arr.sort()
 		print("CPU %-11s min %7.1f µs  median %7.1f µs" % [k, float(arr[0]), float(arr[arr.size() / 2])])
-	print("CPU fx peak sprites live: %d" % fx.max_sprites())
+	print("CPU fx peak sprites live: %d (+ scatter pieces %d)" % [fx.max_sprites(), fx.max_pieces()])
+	print("CPU nodes: PickupFx %d, under %d, scatter %d" % [_count(fx), _count(run.get_node("PickupFxUnder")), fx.scatter.get_child_count()])
 	run.queue_free()
 	await _frames(3)
 	CampSmokeUtil.restore_save(self, _backup)
@@ -101,6 +104,7 @@ func _idle(visuals: Array[Node]) -> float:
 
 func _fx(fx: PickupFx, at: Vector2, every: int, worst: bool) -> float:
 	var total := 0
+	var tweens: Array = fx.scatter.get("_tweens")
 	for f in FRAMES:
 		if f % every == 0:
 			if worst:
@@ -109,6 +113,18 @@ func _fx(fx: PickupFx, at: Vector2, every: int, worst: bool) -> float:
 			fx.start_coin(at)
 		var a := Time.get_ticks_usec()
 		fx.call("_process", DT)
+		tweens = fx.scatter.get("_tweens")
+		for t in tweens:
+			var tw := t as Tween
+			if tw != null and tw.is_valid() and tw.is_running():
+				tw.custom_step(DT)
 		total += Time.get_ticks_usec() - a
 	fx.clear()
 	return float(total) / float(FRAMES)
+
+
+func _count(n: Node) -> int:
+	var c := 0
+	for ch in n.get_children():
+		c += 1 + _count(ch)
+	return c

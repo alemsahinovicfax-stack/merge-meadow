@@ -1,6 +1,7 @@
 extends SceneTree
 
-## Bug-023/024 + HOME-13 CHROME-C + HOME-15 DOCK-A — picker T3 / ★3 / footer.
+## Bug-023/024 + HOME-13 CHROME-C + HOME-15 DOCK-A — picker T3 / footer.
+## FIX-TEL-8e: label_text je samo ime vrste (bez zvjezdica — raritet nosi boja ploče).
 
 const SeedUnlockConfig := preload("res://scripts/progression/seed_unlock_config.gd")
 
@@ -70,6 +71,8 @@ func _assert_picker_rows(home: Node) -> String:
 		var label_text := str(child.get("label_text"))
 		if label_text.is_empty() or label_text == "<null>":
 			return "flower row missing label_text"
+		if label_text.find("★") >= 0 or label_text.find("☆") >= 0:
+			return "picker tile must not show stars: %s" % label_text
 		if label_text.findn("Clear") >= 0:
 			return "Clear must not be a PickerList child"
 		# Popups v2: SeedTile — zaključana pločica nosi katanac umjesto crteža.

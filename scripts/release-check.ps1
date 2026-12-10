@@ -12,6 +12,7 @@
 #   2. GUT + svi smoke testovi (tvoj save, pali ponovo na čistom)  (regresije logike)
 #   3. export paketa + smoke testovi IZ PAKETA       (radi u editoru, ne radi u buildu)
 #   4. version code > zadnji u play-uploads.md        (Play odbija isti code)
+#      + project.godot ista verzija, Aptabase ključ postavljen (RET-01)
 #   5. AAB + provjera sadržaja                        (SVG tekst, data JSON, bez test fajlova)
 #   6. lista "provjeri rukom na telefonu"
 
@@ -38,6 +39,19 @@ function Run([string]$script, [string[]]$scriptArgs = @()) {
 # Smoke testovi koji se pokreću IZ PAKETA (ne čitaju ništa iz projekta na disku).
 # (phone_playtest_smoke nije ovdje: cita export_presets.cfg, kojeg u paketu nema.)
 $packSmokes = @("svg_source_smoke", "touch_scroll_smoke", "shop_open_smoke")
+
+# Brze provjere na početku (prije ~20 min testova).
+$presetsEarly = Get-Content (Join-Path $gameDir "export_presets.cfg") -Raw
+$name = ([regex]::Match($presetsEarly, '(?m)^version/name="([^"]+)"')).Groups[1].Value
+$code = ([regex]::Match($presetsEarly, '(?m)^version/code=(\d+)')).Groups[1].Value
+# Analitika i ekran verzije čitaju project.godot (export_presets.cfg nije u paketu) - moraju se slagati.
+$project = Get-Content (Join-Path $gameDir "project.godot") -Raw
+$projName = ([regex]::Match($project, '(?m)^config/version="([^"]+)"')).Groups[1].Value
+$projCode = ([regex]::Match($project, '(?m)^config/version_code=(\d+)')).Groups[1].Value
+if ($projName -ne $name -or $projCode -ne "$code") { Fail "project.godot ima verziju '$projName' code '$projCode', a export '$name' code $code - izjednači config/version i config/version_code u project.godot." }
+# RET-01: prvi produkcijski build mora imati analitiku (prve sedmice se ne mogu izmjeriti naknadno).
+$analytics = Get-Content (Join-Path $gameDir "scripts\autoload\analytics.gd") -Raw
+if (-not [regex]::IsMatch($analytics, '(?m)^const APP_KEY := "A-(EU|US)-[A-Za-z0-9]+"')) { Fail "Nema Aptabase ključa u scripts\autoload\analytics.gd (const APP_KEY) - build bez analitike ne ide na Play." }
 
 # Stari AAB se brise na pocetku pravog prolaza: ako kapija padne, u folderu ne ostaje
 # merge_meadow.aab od ranije koji izgleda kao da je prosao.
@@ -150,6 +164,14 @@ Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
     "Home: s otvorenog Level Patha potez lijevo / desno mijenja stranicu; povratak na Home pokazuje polje",
     "Boosts: level 1 trazi 5 prvog ljubicastog cvijeta, level 2 10 drugog, level 3 i 4 zlatni (2 pa 5)",
     "Boosts: dugme je ljubicasto za ljubicasti cvijet, zlatno za zlatni; portret cvijeta je velik",
+    "Update s builda 14 ili starijeg: igra krece od tutorijala (jednokratni reset); drugi put se NE resetuje",
+    "Home: roza tacka (ceka sanduk) je na uglu Play dugmeta, ne lebdi nasred polja; nema je kad su sanduci uzeti",
+    "Journal: poslije runde Arene NEW je samo na cvijecu koje je stvarno novo",
+    "Run: potez lijevo / desno daje mekan zvuk (desno visi ton)",
+    "Reduce motion ukljucen: nista ne odskace, ne trese se, Pip stoji; prelazi kraci",
+    "Poslije runa odmah skrol u Campu (i Arena -> Camp) - bez zastoja",
+    "Telefon s kamerom u sredini: brojac sjemena, Settings naslov i HUD runa ispod kamere",
+    "Settings > Reset tutorial: lekcije run / Home / Camp (oba taba) / Arena se pokazu i cekaju potez",
     "Level Path: 25 kamenova, peti pojas Blitz 21-25, veliki sanduk i zastavica na 25; sanduci daju novo cvijece",
     "Run: level 20-25 traje 2:00; Endless je gusci (vise prepreka i pickupa) i Pace jace steze",
     "Ormar: skinovi cijeli u slicicama, katanac jasan; Ormar / Boosts / Basket ulaze bez trzaja",

@@ -181,11 +181,10 @@ class _Tiles:
 		var x0 := seeds.get_center().x - span * 0.5
 		for i in types.size():
 			var c := Vector2(x0 + 34.0 + float(i) * 76.0, top + 34.0)
+			# FIX-TEL-8d: disk u boji rariteta sjemena (UiPalette), bez tamnog wella.
 			draw_circle(c, 34.0, UiShopV2.INK)
-			draw_circle(c, 31.0, UiShopV2.DISC)
-			draw_circle(c, 26.0, Color("#16211B"))
-			draw_circle(c, 24.0, Color("#22342A"))
-			CampPlantDraw.draw_cropped_plant(self, c, types[i], 1, 40.0)
+			draw_circle(c, 31.0, UiPalette.rarity_bg_color(SeedCatalog.rarity(types[i])))
+			CampPlantDraw.draw_cropped_plant(self, c, types[i], 1, 48.0)
 		var times := "×%d" % MonetizationConfig.STARTER_PACK_SEEDS_EACH
 		var tw := UiHomeV3.text_w(900, 48, times, 0.0, true)
 		UiHomeV3.draw_text(self, 900, 48, times, Vector2(seeds.get_center().x - tw * 0.5, top + 84.0), UiShopV2.INK, 0.0, true)

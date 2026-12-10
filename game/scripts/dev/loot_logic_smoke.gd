@@ -1,6 +1,6 @@
 extends SceneTree
 
-## C1 revive ne plaća coine dvaput, C2 korpa nije 100 % jednog tipa (+5 % spawn ostaje),
+## C1 revive ne plaća coine dvaput, C2 korpa nije 100 % jednog tipa (+10 % spawn, FIX-TEL-9f),
 ## C4 pauza pokazuje isti kept/was kao finish_run, C6 Loot Burst restore je jednom po tokenu.
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
@@ -317,11 +317,19 @@ func _run() -> void:
 	var chance_off := float(run.call("_effective_seed_spawn_chance"))
 	gs.set("loadout_type_id", loadout)
 	var chance_on := float(run.call("_effective_seed_spawn_chance"))
-	if not is_equal_approx(float(gs.get("LOADOUT_SPAWN_BONUS")), 0.05):
-		_fail("LOADOUT_SPAWN_BONUS should stay 0.05")
+	if not is_equal_approx(float(gs.get("LOADOUT_SEED_BONUS")), 0.20):
+		_fail("LOADOUT_SEED_BONUS should be 0.20 (FIX-TEL-9g)")
 		return
-	if chance_off >= 0.85 or not is_equal_approx(chance_on, chance_off + 0.05):
-		_fail("spawn chance should gain +0.05 with a basket in the pool (off %s on %s)" % [str(chance_off), str(chance_on)])
+	# FIX-TEL-9g: šansa raste samo za dio izabrane vrste (ostala sjemena kao bez korpe).
+	var typed: Array[String] = []
+	var rar: Array[int] = []
+	for t in pool:
+		typed.append(str(t))
+		rar.append(int(gs.call("get_seed_rarity", str(t))))
+	var share := RunBalance.type_share(typed, rar, loadout, float(run.get("_rare2")), float(run.get("_rare3")))
+	var want_on := RunBalance.basket_seed_chance(chance_off, share, 0.20)
+	if chance_off >= 0.85 or chance_on <= chance_off or not is_equal_approx(chance_on, want_on):
+		_fail("spawn chance with a basket should be %s (off %s, share %s), got %s" % [str(want_on), str(chance_off), str(share), str(chance_on)])
 		return
 	gs.set("loadout_type_id", "frost_snowdrop")
 	var chance_out := float(run.call("_effective_seed_spawn_chance"))

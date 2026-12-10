@@ -2,6 +2,9 @@ extends Control
 
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const HomeBasketPickerIcon := preload("res://scripts/ui/home_basket_picker_icon.gd")
+## Preload (ne class_name): nova skripta nije u kešu klasa dok editor ne uradi import.
+const UpgradeCardScript := preload("res://scripts/ui/popup/upgrade_card.gd")
+const UpgradePriceButtonScript := preload("res://scripts/ui/popup/upgrade_price_button.gd")
 
 const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
 const SHEET_PAD := Vector4(24, 24, 24, 28)   # lijevo, gore, desno, dolje (design_handoff_popups)
@@ -9,6 +12,11 @@ const SHEET_PAD := Vector4(24, 24, 24, 28)   # lijevo, gore, desno, dolje (desig
 ## (design_handoff_leveli_endless · B1). Toast na y 1310 stranice, drži 1,6 s.
 const ENDLESS_TOAST_Y := 1310.0
 const ENDLESS_TOAST_HOLD := 1.6
+## FIX-TEL-9d · boost bez resursa → Camp: pauza poslije shakea dugmeta (shake 0,32 s se završi),
+## s Reduce motion (nema shakea) cijela pauza; sheet se zatvori kad Home klizne van ekrana.
+const MISSING_ROUTE_BEAT := 0.14
+const MISSING_ROUTE_RM_WAIT := 0.3
+const MISSING_SHEET_CLOSE_AFTER := 0.35
 
 enum ChestUiState { LOCKED, READY, OPENING, CLAIMED }
 
@@ -25,16 +33,13 @@ enum ChestUiState { LOCKED, READY, OPENING, CLAIMED }
 @onready var upgrades_vbox: VBoxContainer = %UpgradesVBox
 @onready var upgrades_title: Label = %UpgradesTitle
 @onready var upgrades_close_button: PopupButton = %UpgradesCloseButton
-@onready var magnet_title: Label = %MagnetTitle
-@onready var magnet_button: PopupButton = %MagnetButton
-@onready var loot_boost_title: Label = %LootBoostTitle
-@onready var loot_boost_button: PopupButton = %LootBoostButton
 @onready var seasons_row_button: UiClickButton = %SeasonsRowButton
 @onready var endless_play_button: UiClickButton = %EndlessPlayButton
 @onready var stage_hint: HomeStageHint = %StageHint
 @onready var background: ColorRect = $Background
 @onready var basket_picker_overlay: Control = %BasketPickerOverlay
 @onready var picker_panel: PanelContainer = %PickerPanel
+@onready var picker_subtitle: Label = %PickerSubtitle
 @onready var picker_list: GridContainer = %PickerList
 @onready var picker_footer: HBoxContainer = %PickerFooter
 @onready var picker_clear_button: PopupButton = %PickerClearButton
@@ -45,11 +50,14 @@ var _chest_ui_state: ChestUiState = ChestUiState.LOCKED
 var _transition_blocker: Control
 var _basket_locked: bool = false
 var _upgrade_flash_kind: String = ""
-var _magnet_effect: Label
-var _twin_title: Label
-var _twin_button: PopupButton
-var _twin_effect: Label
-var _loot_effect: Label
+## FIX-TEL-9d: jedan prelaz u Camp na čekanju (dupli tap na sivo dugme = samo zvuk + shake).
+var _missing_route_pending: bool = false
+## FIX-TEL-8e · kartice boostova (UpgradeCardScript) po vrsti; grade se iz koda u _build_upgrade_cards.
+var _upgrade_cards: Dictionary = {}
+var magnet_title: Label
+var magnet_button: UpgradePriceButtonScript
+var loot_boost_title: Label
+var loot_boost_button: UpgradePriceButtonScript
 ## H3 · poklon (PopupModal „RewardOverlay"), H2 · oblačić na korpi.
 var reward_overlay: PopupModal
 var _gift_button: PopupButton
@@ -67,7 +75,7 @@ var _unlock_bubble: CoachBubble
 
 
 func _ready() -> void:
-	_ensure_upgrade_extras()
+	_build_upgrade_cards()
 	_ensure_wardrobe()
 	_ensure_transition_blocker()
 	if season_stage:
@@ -104,10 +112,6 @@ func _ready() -> void:
 		if dim:
 			dim.gui_input.connect(_on_picker_dim_gui_input)
 		picker_panel.gui_input.connect(_on_sheet_drag.bind(picker_panel, _close_basket_picker))
-	if magnet_button:
-		magnet_button.clicked.connect(_on_field_magnet_pressed)
-	if loot_boost_button:
-		loot_boost_button.clicked.connect(_on_field_loot_boost_pressed)
 	if field_basket:
 		field_basket.clicked.connect(_on_basket_pressed)
 	_setup_typography()
@@ -125,8 +129,13 @@ func _setup_typography() -> void:
 	_style_sheet(upgrades_panel, upgrades_overlay, UiHomeField.SHEET_UPGRADES_H)
 	_style_sheet_label(picker_panel.get_node("PickerVBox/PickerTitle") as Label, 900, UiPopups.PLATE_TITLE, UiPopups.OUTLINE)
 	_style_sheet_label(upgrades_title, 900, UiPopups.PLATE_TITLE, UiPopups.OUTLINE)
-	_style_sheet_label(magnet_title, 900, 52, UiPopups.OUTLINE)
-	_style_sheet_label(loot_boost_title, 900, 52, UiPopups.OUTLINE)
+	if picker_subtitle:
+		_style_sheet_label(picker_subtitle, 800, 32, UiPopups.INK_SOFT)
+		picker_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# Prelom bez širine lomi riječ po riječ i rasteže sheet — širina = sadržaj sheeta.
+		picker_subtitle.custom_minimum_size.x = 1080.0 - SHEET_PAD.x - SHEET_PAD.z
+		picker_subtitle.add_theme_constant_override("line_spacing", 2)
+		picker_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	picker_clear_button.configure("secondary", UiPopups.S_BASKET_CLEAR, false, UiPopups.icon("icon_basket"))
 	picker_close_button.configure("secondary", UiPopups.S_CLOSE)
 	upgrades_close_button.configure("secondary", UiPopups.S_CLOSE)
@@ -517,23 +526,12 @@ func _refresh_field_upgrades() -> void:
 	_refresh_upgrades_button()
 	if not GameState.home_season_field_open:
 		return
-	_ensure_upgrade_extras()
+	_build_upgrade_cards()
 	_style_upgrade_season_title()
 	var season_id := GameState.upgrade_sheet_season_id()
 	_refresh_upgrade_kept_note(season_id)
-	for spec in [
-		["magnet", magnet_button, magnet_title, _magnet_effect],
-		["loot", loot_boost_button, loot_boost_title, _loot_effect],
-		["twin", _twin_button, _twin_title, _twin_effect],
-	]:
-		# Cvijet na dugmetu prati level: ★2 (prvi, drugi) za level 1 i 2, ★3 za 3 i 4.
-		var level := GameState.get_upgrade_level(str(spec[0]), season_id)
-		_apply_upgrade_card(
-			str(spec[0]), spec[1], spec[2], null, spec[3], null, null,
-			level, UiCamp.UP_LEVELS, "",
-			GameState.upgrade_flower_type(season_id, level),
-			GameState.spendable_upgrade_flowers(season_id, level)
-		)
+	for kind in UPGRADE_KINDS:
+		_apply_upgrade_card(kind, GameState.get_upgrade_level(kind, season_id), season_id)
 
 
 ## Napomena ispod imena sezone (u razmaku TitleGap, bez pomjeranja kartica): kupovina bi
@@ -576,49 +574,61 @@ func get_upgrade_kept_note() -> String:
 	return note.text if note != null and note.visible else ""
 
 
-## H5 · kartica nadogradnje (design_handoff_popups): ime 52 · 4 segmenta 96 × 22 · efekat 40/800;
-## desno dugme koje JE cijena (crtež cvijeta T3 + „×2", „Need N", „✓ Max", „✓ Done").
-func _ensure_upgrade_extras() -> void:
-	_ensure_twin_card()
-	_magnet_effect = _ensure_extra_label(magnet_title, "MagnetEffect", _magnet_effect)
-	_ensure_segment_row(magnet_title, "MagnetSegments")
-	_loot_effect = _ensure_extra_label(loot_boost_title, "LootEffect", _loot_effect)
-	_ensure_segment_row(loot_boost_title, "LootSegments")
-	_twin_effect = _ensure_extra_label(_twin_title, "TwinEffect", _twin_effect)
-	_ensure_segment_row(_twin_title, "TwinSegments")
+## FIX-TEL-8e · kartice boostova: jedna funkcija gradi sve tri (UpgradeCardScript), scena drži samo
+## kontejner „Cards". Imena čvorova ostaju ona koja testovi traže (%MagnetButton, %LootBoostTitle…).
+const UPGRADE_KINDS: Array[String] = ["magnet", "loot", "twin"]
+const UPGRADE_NODE_NAMES := {
+	"magnet": ["MagnetRow", "MagnetTitle", "MagnetButton"],
+	"loot": ["LootBoostRow", "LootBoostTitle", "LootBoostButton"],
+	"twin": ["TwinRow", "TwinTitle", "TwinButton"],
+}
 
 
-func _ensure_twin_card() -> void:
-	if _twin_button != null:
+func _build_upgrade_cards() -> void:
+	if not _upgrade_cards.is_empty() or upgrades_vbox == null:
 		return
-	if upgrades_vbox == null:
+	var cards := upgrades_vbox.get_node_or_null("Cards") as VBoxContainer
+	if cards == null:
 		return
-	var cards := upgrades_vbox.get_node_or_null("Cards")
-	var src := cards.get_node_or_null("LootBoostRow") if cards else null
-	if src == null:
-		return
-	var twin := src.duplicate()
-	twin.name = "TwinRow"
-	_clear_unique_names(twin)
-	cards.add_child(twin)
-	_twin_title = twin.find_child("LootBoostTitle", true, false) as Label
-	if _twin_title:
-		_twin_title.name = "TwinTitle"
-		_twin_title.text = "Twin Seeds"
-		# Kopija može nastati prije _setup_typography — tada nosi zadanu bijelu boju i ime
-		# se ne vidi na krem kartici (playtest 2026-10-08). Stil se zato daje ovdje.
-		_style_sheet_label(_twin_title, 900, 52, UiPopups.OUTLINE)
-	_twin_button = twin.find_child("LootBoostButton", true, false) as PopupButton
-	if _twin_button:
-		_twin_button.name = "TwinButton"
-		if not _twin_button.clicked.is_connected(_on_field_twin_pressed):
-			_twin_button.clicked.connect(_on_field_twin_pressed)
+	cards.add_theme_constant_override("separation", 22)
+	for kind in UPGRADE_KINDS:
+		_build_upgrade_card(kind, cards)
+	var magnet: UpgradeCardScript = _upgrade_cards.get("magnet")
+	var loot: UpgradeCardScript = _upgrade_cards.get("loot")
+	magnet_title = magnet.title
+	magnet_button = magnet.button
+	loot_boost_title = loot.title
+	loot_boost_button = loot.button
 
 
-func _clear_unique_names(node: Node) -> void:
-	node.unique_name_in_owner = false
-	for child in node.get_children():
-		_clear_unique_names(child)
+func _build_upgrade_card(kind: String, host: Container) -> UpgradeCardScript:
+	var names: Array = UPGRADE_NODE_NAMES[kind]
+	var card := UpgradeCardScript.new().setup(kind)
+	card.name = str(names[0])
+	card.title.name = str(names[1])
+	card.button.name = str(names[2])
+	host.add_child(card)
+	# Jedinstvena imena (%MagnetButton …) traže vlasnika — kartica je napravljena u kodu.
+	for n: Node in [card.title, card.button]:
+		n.owner = self
+		n.unique_name_in_owner = true
+	card.buy_pressed.connect(_on_upgrade_buy)
+	_upgrade_cards[kind] = card
+	return card
+
+
+func get_upgrade_card(kind: String) -> UpgradeCardScript:
+	return _upgrade_cards.get(kind) as UpgradeCardScript
+
+
+func _on_upgrade_buy(kind: String) -> void:
+	match kind:
+		"magnet":
+			_on_field_magnet_pressed()
+		"loot":
+			_on_field_loot_boost_pressed()
+		_:
+			_on_field_twin_pressed()
 
 
 func _style_upgrade_season_title() -> void:
@@ -665,129 +675,47 @@ func _season_title_style(season_id: String) -> StyleBoxFlat:
 	return s
 
 
-func _ensure_segment_row(after: Label, row_name: String) -> HBoxContainer:
-	if after == null or after.get_parent() == null:
-		return null
-	var found := after.get_parent().get_node_or_null(row_name) as HBoxContainer
-	if found:
-		return found
-	var row := HBoxContainer.new()
-	row.name = row_name
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 10)
-	for i in UiHomeField.UPGRADE_MAX_LEVEL:
-		var seg := Panel.new()
-		seg.name = "Seg_%d" % i
-		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		seg.custom_minimum_size = Vector2(UiPopups.UPGRADE_SEG)
-		row.add_child(seg)
-	after.get_parent().add_child(row)
-	after.get_parent().move_child(row, after.get_index() + 1)
-	return row
+## Efekat boosta kao [oznaka, sada, poslije]; poslije = "" na max nivou.
+func _effect_parts(kind: String, level: int, max_level: int) -> Array[String]:
+	var nxt := level < max_level
+	match kind:
+		"magnet":
+			return ["Reach",
+				str(int(GameState.get_magnet_radius_for_level(level))),
+				str(int(GameState.get_magnet_radius_for_level(level + 1))) if nxt else ""]
+		"twin":
+			return ["Pairs",
+				"%d%%" % int(round(UiCamp.twin_chance(level) * 100.0)),
+				"%d%%" % int(round(UiCamp.twin_chance(level + 1) * 100.0)) if nxt else ""]
+	return ["Loot",
+		"×%s" % str(UiHomeField.loot_multiplier(level)),
+		"×%s" % str(UiHomeField.loot_multiplier(level + 1)) if nxt else ""]
 
 
-func _paint_segments(title: Label, row_name: String, level: int, flash: bool) -> void:
-	if title == null or title.get_parent() == null:
+## Kartica boosta: nivo, efekat, dugme cijene. Cvijet cijene prati level (★2 prvi, drugi, pa ★3);
+## disk iza njega je boje rariteta tog cvijeta, a dugme je samo peach (može) ili sivo (ne može).
+func _apply_upgrade_card(kind: String, level: int, season_id: String) -> void:
+	var card := get_upgrade_card(kind)
+	if card == null:
 		return
-	var row := title.get_parent().get_node_or_null(row_name) as HBoxContainer
-	if row == null:
-		return
-	for i in row.get_child_count():
-		var seg := row.get_child(i) as Panel
-		if seg:
-			seg.add_theme_stylebox_override("panel", UiPopups.level_segment(i < level, flash and i == level - 1))
-
-
-func _ensure_extra_label(after: Label, extra_name: String, existing: Label) -> Label:
-	if existing:
-		return existing
-	if after == null or after.get_parent() == null:
-		return null
-	var found := after.get_parent().get_node_or_null(extra_name) as Label
-	if found:
-		return found
-	var lab := Label.new()
-	lab.name = extra_name
-	after.get_parent().add_child(lab)
-	after.get_parent().move_child(lab, after.get_index() + 1)
-	return lab
-
-
-func _effect_text(kind: String, level: int, max_level: int) -> String:
-	if kind == "magnet":
-		if level >= max_level:
-			return "Pull %d px" % int(GameState.get_magnet_radius_for_level(max_level))
-		return "Pull %d → %d px" % [
-			int(GameState.get_magnet_radius_for_level(level)),
-			int(GameState.get_magnet_radius_for_level(level + 1)),
-		]
-	if kind == "twin":
-		if level >= max_level:
-			return "Twins %d %%" % int(round(UiCamp.twin_chance(max_level) * 100.0))
-		return "Twins %d %% → %d %%" % [
-			int(round(UiCamp.twin_chance(level) * 100.0)),
-			int(round(UiCamp.twin_chance(level + 1) * 100.0)),
-		]
-	if level >= max_level:
-		return "Loot ×%s" % str(UiHomeField.loot_multiplier(max_level))
-	return "Loot ×%s → ×%s" % [str(UiHomeField.loot_multiplier(level)), str(UiHomeField.loot_multiplier(level + 1))]
-
-
-func _apply_upgrade_card(
-	kind: String,
-	btn: PopupButton,
-	title: Label,
-	_level_lab: Label,
-	effect_lab: Label,
-	_cost_lab: Label,
-	_have_lab: Label,
-	level: int,
-	max_level: int,
-	_effect: String,
-	flower_id: String,
-	have: int
-) -> void:
-	var state := GameState.upgrade_button_state(kind)
-	var maxed := state == UiCamp.UP_MAX
+	var max_level := UiCamp.UP_LEVELS
 	var flash := _upgrade_flash_kind == kind
-	var row: PanelContainer = null
-	if btn and btn.get_parent():
-		row = btn.get_parent().get_parent() as PanelContainer
-	if row:
-		row.custom_minimum_size = Vector2(UiPopups.UPGRADE_CARD)
-		var sb := UiPopups.upgrade_card(flash)
-		sb.content_margin_left = 36.0
-		sb.content_margin_right = 36.0
-		sb.content_margin_top = 24.0
-		sb.content_margin_bottom = 24.0
-		row.add_theme_stylebox_override("panel", sb)
-	if title:
-		title.text = "Magnet" if kind == "magnet" else ("Twin Seeds" if kind == "twin" else "Loot Boost")
-	var seg_name := "MagnetSegments" if kind == "magnet" else ("TwinSegments" if kind == "twin" else "LootSegments")
-	_paint_segments(title, seg_name, level, flash)
-	if effect_lab:
-		effect_lab.text = _effect_text(kind, level, max_level)
-		_style_sheet_label(effect_lab, 800, 40, UiPopups.INK_SOFT)
-	if btn == null:
-		return
-	btn.custom_minimum_size = Vector2(340, 132)
-	btn.art_type = ""
+	var eff := _effect_parts(kind, level, max_level)
+	card.apply(level, max_level, flash, eff[0], eff[1], eff[2])
+	var state := GameState.upgrade_button_state(kind, season_id)
 	if flash:
-		btn.configure("done", UiPopups.S_UPGRADE_DONE)
-	elif maxed:
-		btn.configure("done", UiPopups.S_UPGRADE_MAX)
+		card.button.set_done()
+	elif state == UiCamp.UP_MAX:
+		card.button.set_max()
 	else:
-		var cost := UiCamp.upgrade_coin_cost(level)
-		var can := state == UiCamp.UP_CAN
-		btn.configure("primary" if can else "disabled", "×%d" % UiCamp.upgrade_flower_cost(level))
-		btn.set_art(flower_id, 3, 64.0)
-		btn.coin_text = str(cost)
-		# FIX-TEL-4: boja dugmeta = tier cvijeta kojim se plaća; veliki portret, „×N" iznad coina.
-		btn.tone = "gold" if UiCamp.upgrade_flower_slot(level) >= UiCamp.UP_SLOT_STAR3 else "epic"
-		btn.stacked = true
-		btn.flower_short = state == UiCamp.UP_SHORT_FLOWER or state == UiCamp.UP_SHORT_BOTH
-		btn.coin_short = state == UiCamp.UP_SHORT_COIN or state == UiCamp.UP_SHORT_BOTH
-		btn.queue_redraw()
+		var flower := GameState.upgrade_flower_type(season_id, level)
+		var f_cost := UiCamp.upgrade_flower_cost(level)
+		var c_cost := UiCamp.upgrade_coin_cost(level)
+		var have := GameState.spendable_upgrade_flowers(season_id, level)
+		card.button.set_price(
+			flower, GameState.get_seed_rarity(flower), f_cost, c_cost,
+			f_cost - have, c_cost - int(GameState.wallet_coins)
+		)
 
 
 func _on_field_magnet_pressed() -> void:
@@ -796,7 +724,7 @@ func _on_field_magnet_pressed() -> void:
 	if GameState.try_upgrade_magnet(""):
 		_flash_upgrade("magnet")
 	else:
-		Sfx.play("ui_denied")
+		_deny_upgrade("magnet")
 	_refresh_field_upgrades()
 	_notify_hub_chrome()
 
@@ -807,7 +735,7 @@ func _on_field_loot_boost_pressed() -> void:
 	if GameState.try_upgrade_multiplier(""):
 		_flash_upgrade("loot")
 	else:
-		Sfx.play("ui_denied")
+		_deny_upgrade("loot")
 	_refresh_field_upgrades()
 	_notify_hub_chrome()
 
@@ -818,9 +746,62 @@ func _on_field_twin_pressed() -> void:
 	if GameState.try_upgrade_twin():
 		_flash_upgrade("twin")
 	else:
-		Sfx.play("ui_denied")
+		_deny_upgrade("twin")
 	_refresh_field_upgrades()
 	_notify_hub_chrome()
+
+
+## Sivo dugme ne kupuje: „denied" zvuk + shake dugmeta (red „Need …" već stoji ispod).
+## FIX-TEL-9d: kad se shake završi, hub prebaci u Camp i pokaže šta fali (nikad Shop — Pillar 2).
+func _deny_upgrade(kind: String) -> void:
+	Sfx.play("ui_denied")
+	var card := get_upgrade_card(kind)
+	var shake := 0.0
+	if card != null:
+		shake = card.button.nudge()
+	_route_missing_to_camp(kind, shake)
+
+
+func _meta_hub() -> Node:
+	if not is_inside_tree():
+		return null
+	var hubs := get_tree().get_nodes_in_group("meta_hub")
+	return hubs[0] if not hubs.is_empty() else null
+
+
+## Prelaz u Camp poslije shakea. Otkazuje se ako je igrač u međuvremenu zatvorio sheet, otišao s
+## Homea ili je hub zaključan; bez huba (samostalna scena) ostaje samo zvuk + shake.
+func _route_missing_to_camp(kind: String, shake_sec: float) -> void:
+	if _missing_route_pending:
+		return
+	var hub := _meta_hub()
+	if hub == null or not hub.has_method("show_missing_resources"):
+		return
+	var req := GameState.upgrade_shortfall(kind)
+	if req.is_empty() or (int(req.get("flower_need", 0)) <= 0 and int(req.get("coin_need", 0)) <= 0):
+		return
+	_missing_route_pending = true
+	var wait := shake_sec + MISSING_ROUTE_BEAT if shake_sec > 0.0 else MISSING_ROUTE_RM_WAIT
+	await get_tree().create_timer(wait).timeout
+	_missing_route_pending = false
+	if not is_inside_tree() or upgrades_overlay == null or not upgrades_overlay.visible:
+		return
+	if not GameState.home_season_field_open or not is_instance_valid(hub):
+		return
+	if int(hub.call("current_page_index")) != MetaHubPages.MAIN or bool(hub.call("is_nav_locked")):
+		return
+	# Stanje se moglo promijeniti dok je trajao shake — šta fali računa se ponovo.
+	req = GameState.upgrade_shortfall(kind)
+	if req.is_empty() or (int(req.get("flower_need", 0)) <= 0 and int(req.get("coin_need", 0)) <= 0):
+		return
+	if not bool(hub.call("show_missing_resources", req)):
+		return
+	# Sheet je dio Home stranice — klizne s njom; zatvara se kad je van ekrana (bez animacije).
+	# Ako se igrač u međuvremenu vratio na Home (i možda ponovo otvorio sheet), ne dira se.
+	await get_tree().create_timer(MISSING_SHEET_CLOSE_AFTER).timeout
+	if is_inside_tree() and is_instance_valid(hub) \
+			and int(hub.call("current_page_index")) != MetaHubPages.MAIN:
+		_close_upgrades_sheet()
 
 
 func _flash_upgrade(kind: String) -> void:
@@ -851,6 +832,7 @@ func _refresh_chest_card() -> void:
 	else:
 		_chest_ui_state = ChestUiState.CLAIMED
 	gift_chest.claimable = claimable
+	gift_chest.locked = not GameState.tutorial_complete
 
 
 ## Roze tacka na Gift kartici = poklon ceka (DailyGiftCard u dizajnu).
@@ -893,7 +875,7 @@ func _on_daily_chest_pressed() -> void:
 	card.claimable = false
 	card.pivot_offset = card.size * 0.5
 	var tw := create_tween()
-	tw.tween_property(card, "scale", Vector2(1.05, 1.05), 0.15)
+	tw.tween_property(card, "scale", Vector2(UiMotion.peak(1.05), UiMotion.peak(1.05)), 0.15)
 	tw.tween_property(card, "scale", Vector2.ONE, 0.2)
 	tw.tween_callback(_finish_chest_claim)
 
@@ -925,7 +907,7 @@ func _notify_hub_chrome() -> void:
 
 ## H3 · poklon (design_handoff_popups): modal sa zlatnom pločicom „Daily gift" i nagradom kao
 ## chipovima (coin + crtež sjemena). Dobio manje sjemenki → napomena „Bag almost full". Već otvoren
-## danas → poklon glif 176 + „Back in Nh" i OK. Zatvara se dugmetom ili tapom van.
+## danas → otvoreni sanduk 200 + „Back in Nh" i OK. Zatvara se dugmetom ili tapom van.
 func show_gift_claimed(coins: int, seed_type: String, added: int) -> void:
 	var modal := _ensure_gift_modal()
 	modal.set_title(UiPopups.S_GIFT_TITLE, "reward")
@@ -1017,7 +999,8 @@ func _on_reward_ok_pressed() -> void:
 		reward_overlay.close(true)
 
 
-## „Sutra opet": lavanda poklon 176 (krem traka u krst) + RIM pilula „Back in Nh".
+## „Sutra opet": otvoreni drveni sanduk 200 (HomeGiftCard.texture_for("open"), isti kao pločica
+## Gift; rezerva je stari lavanda poklon 176) + RIM pilula „Back in Nh".
 class _GiftClosed extends Control:
 	var text: String = ""
 
@@ -1026,10 +1009,18 @@ class _GiftClosed extends Control:
 		custom_minimum_size = Vector2(880, 304)
 
 	func _draw() -> void:
-		var g := Rect2((size.x - 176.0) * 0.5, 12.0, 176.0, 176.0)
-		draw_style_box(UiPopups._box(UiPopups.LAVENDER, 40, 4), g)
-		draw_rect(Rect2(g.get_center().x - 16.0, g.position.y + 4.0, 32.0, 168.0), UiPopups.WARM_WHITE)
-		draw_rect(Rect2(g.position.x + 4.0, g.get_center().y - 16.0, 168.0, 32.0), UiPopups.WARM_WHITE)
+		var tex := HomeGiftCard.texture_for("open")
+		if tex != null:
+			# FIX-TEL-8c: isti otvoreni drveni sanduk kao pločica Gift (≈200 × 175, iznad pilule na y 216).
+			var w := 200.0
+			var h := w * HomeGiftCard.CHEST_ASPECT
+			draw_texture_rect(tex, Rect2((size.x - w) * 0.5, 12.0, w, h), false)
+		else:
+			# Rezerva: stari lavanda poklon 176 s krem krstom.
+			var g := Rect2((size.x - 176.0) * 0.5, 12.0, 176.0, 176.0)
+			draw_style_box(UiPopups._box(UiPopups.LAVENDER, 40, 4), g)
+			draw_rect(Rect2(g.get_center().x - 16.0, g.position.y + 4.0, 32.0, 168.0), UiPopups.WARM_WHITE)
+			draw_rect(Rect2(g.position.x + 4.0, g.get_center().y - 16.0, 168.0, 32.0), UiPopups.WARM_WHITE)
 		var tw := UiPopups.text_w(900, 52, text)
 		var chip := Rect2((size.x - tw - 70.0) * 0.5, 216.0, tw + 70.0, 84.0)
 		draw_style_box(UiPopups._box(UiPopups.ACTIVE_RIM, 42, 3, UiPopups.TRAY_EDGE), chip)
@@ -1053,7 +1044,7 @@ func _sync_loadout_to_open_season() -> void:
 		GameState.clear_loadout()
 
 
-## v2: korpa je plocica 180 ispod Gifta; +5 % stoji na njoj, ne samo u pickeru.
+## v2: korpa je plocica 180 ispod Gifta; bonus (+20 %, 9g) stoji na njoj, ne samo u pickeru.
 func _refresh_basket_card() -> void:
 	if field_basket == null:
 		return
@@ -1180,26 +1171,67 @@ func _rebuild_picker_list() -> void:
 		current = ""
 	if picker_clear_button:
 		picker_clear_button.configure("disabled" if current.is_empty() else "secondary", UiPopups.S_BASKET_CLEAR, false, UiPopups.icon("icon_basket"))
+	_refresh_picker_subtitle()
 	if seen.is_empty():
-		var empty := Label.new()
-		empty.name = "BasketEmpty"
-		empty.text = "Seeds you catch in a run show up here"
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# PickerList je mreža s 3 kolone: natpis s prelomom bez širine lomi riječ po riječ
-		# i rasteže sheet (1326 → 1581). Uzima punu širinu sadržaja sheeta.
-		empty.custom_minimum_size.x = 1080.0 - SHEET_PAD.x - SHEET_PAD.z
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UiCamp.style_label(empty, 40, UiCamp.INK)
-		picker_list.add_child(empty)
+		picker_list.add_child(_basket_empty_card())
 		return
 	for type_id in seen:
 		var tile := SeedTile.new().setup(
 			type_id, GameState.get_seed_display_name(type_id), GameState.get_seed_rarity(type_id),
-			false, type_id == current
+			false, type_id == current, UiHomeField.LOADOUT_SEED_BONUS_PCT
 		)
 		tile.clicked.connect(func() -> void: _on_basket_type_picked(type_id))
 		picker_list.add_child(tile)
+
+
+## FIX-TEL-9g · podnaslov kratko kaže pravilo: izabrana vrsta pada +LOADOUT_SEED_BONUS češće nego
+## inače u runovima sezone polja; ostaje dok se ne očisti.
+func _refresh_picker_subtitle() -> void:
+	if picker_subtitle == null:
+		return
+	var def: SeasonDef = GameState.get_season_def(GameState.home_season_field_id)
+	var season_name := def.display_name if def != null else "this season's"
+	picker_subtitle.text = UiPopups.S_BASKET_SUB % [roundi(GameState.LOADOUT_SEED_BONUS * 100.0), season_name]
+
+
+func picker_subtitle_text() -> String:
+	return picker_subtitle.text if picker_subtitle != null else ""
+
+
+## Prazna korpa: krem kartica preko pune širine (3 kolone mreže) — ikona sjemena + uputa.
+## Puna širina sadržaja sheeta, inače natpis s prelomom lomi riječ po riječ (1326 → 1581).
+func _basket_empty_card() -> Control:
+	var card := PanelContainer.new()
+	card.name = "BasketEmpty"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.custom_minimum_size = Vector2(1080.0 - SHEET_PAD.x - SHEET_PAD.z, 300.0)
+	var sb := UiPopups._box(UiPopups.ROW_FILL, 32, 3, UiPopups.TRAY_EDGE)
+	sb.content_margin_left = 40.0
+	sb.content_margin_right = 40.0
+	card.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 18)
+	card.add_child(col)
+	var ico := TextureRect.new()
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ico.texture = UiPopups.icon("icon_seed")
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.custom_minimum_size = Vector2(96, 96)
+	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(ico)
+	var lab := Label.new()
+	lab.name = "EmptyText"
+	lab.text = UiPopups.S_BASKET_EMPTY
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.custom_minimum_size.x = 1080.0 - SHEET_PAD.x - SHEET_PAD.z - 86.0
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_sheet_label(lab, 900, 40, UiPopups.OUTLINE)
+	col.add_child(lab)
+	return card
 
 
 func _fit_picker_panel() -> void:
@@ -1217,7 +1249,7 @@ func _on_basket_clear_picked() -> void:
 
 ## ── Polje v2: cip izraslih, ulaz u nadogradnje, sheet ────────────────────────
 
-## Zlatna tacka = bar jedna nadogradnja se moze kupiti sada.
+## Peach tacka = bar jedna nadogradnja se moze kupiti sada (FIX-TEL-8e: ne zlatna — zlatna je raritet 3).
 func _refresh_upgrades_button() -> void:
 	if upgrades_button == null:
 		return
@@ -1293,7 +1325,7 @@ func _dismiss_sheet(panel: Control, close_fn: Callable) -> void:
 	var dim := overlay.get_node_or_null("Dim") as CanvasItem
 	Sfx.play("ui_close")
 	var t := create_tween().set_parallel()
-	t.tween_property(panel, "position:y", overlay.size.y, UiPopups.ANIM.sheet_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(panel, "position:y", overlay.size.y, UiMotion.dur(UiPopups.ANIM.sheet_out)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	if dim:
 		t.tween_property(dim, "modulate:a", 0.0, UiPopups.ANIM.sheet_out)
 	t.chain().tween_callback(func() -> void:

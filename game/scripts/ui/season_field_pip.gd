@@ -2,6 +2,8 @@ extends Control
 
 ## HOME-14 LIFE-D — Pip na SeasonField. FSM i dalje živi na SeasonField;
 ## ovdje je host za UiPip (design_handoff_pip): hop u profilu, idle / sniff / sleep.
+## FIX-TEL-9c: pivot = stopala (sredina dna) — SeasonField skalira host po dubini (perspektiva),
+## a stopala ostaju na `position + pivot_offset`.
 
 const PIP_SIDE := 190.0
 
@@ -17,6 +19,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(PIP_SIDE, PIP_SIDE)
 	size = custom_minimum_size
+	pivot_offset = Vector2(size.x * 0.5, size.y)
 	z_index = 20
 	_ensure_actor()
 	set_process(true)
@@ -49,8 +52,10 @@ func _ensure_actor() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and actor != null:
-		actor.place_feet_in(self)
+	if what == NOTIFICATION_RESIZED:
+		pivot_offset = Vector2(size.x * 0.5, size.y)
+		if actor != null:
+			actor.place_feet_in(self)
 
 
 func set_pose(pose: String, walking: bool = false, tilt_dir: float = 1.0) -> void:

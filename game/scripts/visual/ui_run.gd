@@ -31,12 +31,8 @@ const COIN_EDGE := UiArena.GOLD_EDGE
 
 const SEED_SIZE := 120                    # kutija odrezane sadnice, bez krem kruga
 const SEED_FLOWER_SIZE := 120
-const SEED_PIP_SIZE := 22                 # rijetkost = BROJ pipa, ne boja
-const SEED_PIP_BORDER := 3
-const SEED_PIP_RADIUS := 78
+const SEED_PIP_RADIUS := 78               # samo plant_frame_fit_smoke; raritet = boja oreola (FIX-TEL-8d)
 const SEED_SHADOW_OFFSET := 70            # ispod baze stabljike; coin ostaje na PICKUP_SHADOW_OFFSET
-const SEED_PIP_R2 := Color("#D4A5FF")
-const SEED_PIP_R3 := Color("#D6A82F")
 
 const PICKUP_SHADOW := Color(0.071, 0.110, 0.086, 0.30)
 const PICKUP_SHADOW_SIZE := Vector2(64, 18)
@@ -125,8 +121,53 @@ const BUSH_HIT := Vector2(120, 160)
 const BUSH_IDLE_ROT_DEG := 5.0
 const BUSH_IDLE_SCALE_Y := 1.04
 const BUSH_IDLE_PERIOD := 0.9
-const BUSH_REWARD_COIN := Rect2(28, 10, 64, 64)
-const BUSH_REWARD_SEED := Rect2(31, 18, 58, 58)
+# FIX-TEL-9a · grm pokazuje TAČNO nagradu (plan-fix-tel-9a-grm): N coina nacrtano, cvijet te vrste
+# (T2) viri iz grma. Koordinate su crteža 120 × 140 (scripts/art/run_bush_gen.py): vrh kupole ~28,
+# prednje grudve počinju na BUSH_FRONT_TOP u svim oblicima, pa nagrada uvijek sjedne isto.
+const BUSH_SHAPES := 3                     # oblika po sezoni (back/front, v0 + _v1 + _v2)
+const BUSH_FRONT_TOP := 76.0
+## Crtež grma je 10 % veći od CD-ovog 120 × 140 (oko pivota, dno ostaje na mjestu) da se N coina
+## i vrsta cvijeta čitaju na telefonu; hitbox (BUSH_HIT) i šav se ne mijenjaju. SVG back / front
+## su importovani sa svg/scale 1,25 pa crtež ostaje oštar.
+const BUSH_ART_SCALE := 1.1
+## Coini 1–5: (x, y, veličina, rotacija°) — gornji red prvi (iza), pa donji (zavučen iza grudvi).
+const BUSH_COIN_LAYOUT := {
+	1: [Vector4(60, 44, 58, 0)],
+	2: [Vector4(41, 50, 50, -8), Vector4(79, 48, 50, 8)],
+	3: [Vector4(60, 32, 46, 0), Vector4(37, 59, 46, -6), Vector4(83, 59, 46, 6)],
+	4: [Vector4(60, 33, 44, 0), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8), Vector4(60, 63, 44, 0)],
+	5: [Vector4(45, 34, 44, -4), Vector4(75, 34, 44, 4), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8),
+		Vector4(60, 63, 44, 0)],
+}
+## Cvijet: kutija u koju stane odrezani T2 crtež; x baze stabljike i nagib (1 ili 2 cvijeta, ista vrsta).
+const BUSH_FLOWER_BOX := Vector2(66, 92)
+const BUSH_FLOWER_BOX_2 := Vector2(56, 80)
+## Niski / široki cvjetovi (lokvanj, bundeva: visina < širina) smiju biti širi — inače su sitni.
+const BUSH_FLOWER_WIDE := 1.3
+const BUSH_FLOWER_WIDE_2 := 1.12
+const BUSH_FLOWER_SLOTS := {
+	1: [Vector3(60, 0, 0)],
+	2: [Vector3(41, 0, -10), Vector3(79, 4, 9)],
+}
+## Koliko visine cvijeta se sakrije iza prednjih grudvi, po obliku (visina / širina isječka):
+## visoki (stabljika) / žbunasti / niski i široki (lokvanj, bundeva) — glava uvijek viri.
+const BUSH_FLOWER_HIDE := Vector3(0.40, 0.28, 0.14)
+const BUSH_FLOWER_HIDE_MIN := 5.0
+## Gdje je glava cvijeta (udio visine od vrha) po istom obliku — tu ide oreol rariteta.
+const BUSH_FLOWER_HEAD := Vector3(0.22, 0.34, 0.5)
+## Raritet iza glave (FIX-TEL-8d: raritet SAMO bojom): ravan disk boje rariteta (UiPalette
+## rarity_bg) s tankim rubom (rarity_edge) — kao podloga cvijeta u Campu / Albumu. Jagged halo sa
+## staze je proban i odbačen: iza glave izgleda kao višak latica (plan-fix-tel-9a-grm § Rezultati).
+const BUSH_FLOWER_HALO := true
+const BUSH_HALO_ALPHA := 0.85
+const BUSH_HALO_SCALE := 0.72
+const BUSH_HALO_RIM := 2.5
+## Blaga razlika po grmu (pri spawnu, deterministično po `variant`): nijansa (modulate ≤ 1),
+## pomak / nagib komada nagrade. Flip lijevo / desno i oblik 0–2 dolaze iz istog broja.
+const BUSH_TINT_VALUE := 0.07
+const BUSH_TINT_WARM := 0.035
+const BUSH_JITTER_PX := 3.0
+const BUSH_JITTER_DEG := 4.0
 const BUSH_BURST_TIME := 0.25
 const BUSH_BURST_RING := 160.0
 const BUSH_BURST_RING_W := 6
@@ -139,7 +180,8 @@ const BUSH_FLY_ARC := 140.0
 const BUSH_FLY_SIZE := 64.0
 const BUSH_FLY_STAGGER := 0.04
 const BUSH_FLY_RISE := 150.0
-const BUSH_MAX_FLY_SPRITES := 4
+## FIX-TEL-9a: N coina u grmu = N komada u letu (bilo max 4). Budžet: prsten 1 + 6 listova + 5 = 12.
+const BUSH_MAX_FLY_SPRITES := 5
 const BUSH_FIRST_AFTER := 6.0
 const BUSH_GAP_MIN := 8.0
 const BUSH_GAP_MAX := 12.0
@@ -241,15 +283,84 @@ static func bush_idle_tween(node: Node2D) -> Tween:
 
 ## Nagrada grma: 60 % coin 3–5, 40 % sjeme 1–2. Twin / korpa / magnet se ne primjenjuju.
 ## `roll`, `amount_roll` ∈ [0, 1).
-static func roll_bush_reward(roll: float, amount_roll: float) -> Dictionary:
-	var coin := roll < BUSH_COIN_WEIGHT
+## `seed_chance` < 0 = 1 − BUSH_COIN_WEIGHT; korpa (9g) ga diže kroz GameState.loadout_seed_chance.
+## Bez korpe isti `roll` daje isto kao prije (sjeme kad roll ≥ 1 − seed_chance).
+static func roll_bush_reward(roll: float, amount_roll: float, seed_chance: float = -1.0) -> Dictionary:
+	var sc := bush_seed_chance() if seed_chance < 0.0 else seed_chance
+	var coin := roll < 1.0 - sc
 	var span: Vector2i = BUSH_COINS if coin else BUSH_SEEDS
 	var n := span.x + mini(int(amount_roll * float(span.y - span.x + 1)), span.y - span.x)
 	return {"kind": "coin" if coin else "seed", "amount": n}
 
 
-static func bush_texture_path(season_id: String, part: String) -> String:
-	return "res://assets/run/bush/bush_%s_%s.svg" % [season_id, part]
+static func bush_seed_chance() -> float:
+	return 1.0 - BUSH_COIN_WEIGHT
+
+
+## `shape` 0 = staro ime fajla (CD), 1 / 2 = `_v1` / `_v2` (run_bush_gen.py). List nema oblika.
+static func bush_texture_path(season_id: String, part: String, shape: int = 0) -> String:
+	var suffix := "" if shape <= 0 or part == "leaf" else "_v%d" % shape
+	return "res://assets/run/bush/bush_%s_%s%s.svg" % [season_id, part, suffix]
+
+
+## Raspored coina u grmu (1–5; više od 5 se crta kao 5 — iznos u čipu je uvijek pun).
+static func bush_coin_layout(n: int) -> Array:
+	return BUSH_COIN_LAYOUT[clampi(n, 1, 5)]
+
+
+## Udio visine cvijeta sakriven iza prednjih grudvi, po obliku odrezanog crteža.
+static func bush_flower_hide(crop_size: Vector2) -> float:
+	var aspect := crop_size.y / maxf(1.0, crop_size.x)
+	if aspect >= 1.3:
+		return BUSH_FLOWER_HIDE.x
+	if aspect >= 1.0:
+		return BUSH_FLOWER_HIDE.y
+	return BUSH_FLOWER_HIDE.z
+
+
+## Centar glave cvijeta u lokalnim koordinatama cvijeta (ishodište = baza stabljike, gore = −y).
+static func bush_flower_head(crop_size: Vector2, size: Vector2) -> Vector2:
+	var aspect := crop_size.y / maxf(1.0, crop_size.x)
+	var frac := BUSH_FLOWER_HEAD.z
+	if aspect >= 1.3:
+		frac = BUSH_FLOWER_HEAD.x
+	elif aspect >= 1.0:
+		frac = BUSH_FLOWER_HEAD.y
+	return Vector2(0.0, -size.y * (1.0 - frac))
+
+
+## Cvijet `index` od `count` (1 / 2): veličina crteža i transformacija čije je ishodište BAZA
+## stabljike (dno-sredina isječka) — crta se u Rect2(-w / 2, -h, w, h). Dno je zavučeno iza
+## prednjih grudvi za `bush_flower_hide` visine (min BUSH_FLOWER_HIDE_MIN), nagib oko baze.
+static func bush_flower_place(crop_size: Vector2, index: int, count: int) -> Dictionary:
+	var two := count >= 2
+	var box := BUSH_FLOWER_BOX_2 if two else BUSH_FLOWER_BOX
+	if crop_size.y < crop_size.x:
+		box.x *= BUSH_FLOWER_WIDE_2 if two else BUSH_FLOWER_WIDE
+	var s := minf(box.x / maxf(1.0, crop_size.x), box.y / maxf(1.0, crop_size.y))
+	var size := crop_size * s
+	var slot: Vector3 = (BUSH_FLOWER_SLOTS[2 if two else 1] as Array)[clampi(index, 0, 1 if two else 0)]
+	var bottom := BUSH_FRONT_TOP + maxf(BUSH_FLOWER_HIDE_MIN, bush_flower_hide(crop_size) * size.y) + slot.y
+	return {"size": size, "xf": Transform2D(deg_to_rad(slot.z), Vector2(slot.x, bottom))}
+
+
+## Blaga razlika po grmu iz jednog broja (spawn): oblik 0–2, flip, nijansa, pomak nagrade.
+## Isti `variant` → isti izgled (testovi, snimke).
+static func bush_look(variant: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(variant)
+	var shape := posmod(variant, BUSH_SHAPES)
+	var flip := posmod(floori(float(variant) / float(BUSH_SHAPES)), 2) == 1
+	var v := 1.0 - rng.randf_range(0.0, BUSH_TINT_VALUE)
+	var warm := rng.randf_range(-BUSH_TINT_WARM, BUSH_TINT_WARM)
+	var tint := Color(v * (1.0 - maxf(0.0, -warm)), v * (1.0 - absf(warm) * 0.4), v * (1.0 - maxf(0.0, warm)), 1.0)
+	return {
+		"shape": shape,
+		"flip": flip,
+		"tint": tint,
+		"nudge": Vector2(rng.randf_range(-BUSH_JITTER_PX, BUSH_JITTER_PX), rng.randf_range(-BUSH_JITTER_PX, 1.0)),
+		"tilt": rng.randf_range(-BUSH_JITTER_DEG, BUSH_JITTER_DEG),
+	}
 
 
 ## Centar lanea. Isto kao run_controller._calculate_lanes(), samo za vizual.
@@ -262,28 +373,6 @@ static func lane_x(index: int, viewport_width: float) -> float:
 static func lane_rect(index: int) -> Rect2:
 	var cx := lane_x(index, 1080.0)
 	return Rect2(cx - LANE_WIDTH * 0.5, 0.0, LANE_WIDTH, 1920.0)
-
-
-## Pozicije pipa rijetkosti na rimu sjemenke (lokalno, centar = Vector2.ZERO).
-## rarity 1 → prazno, 2 → dva pipa, 3 → tri.
-static func seed_pip_positions(rarity: int) -> Array:
-	var angles: Array = []
-	match clampi(rarity, 1, 3):
-		2:
-			angles = [-104.0, -76.0]
-		3:
-			angles = [-118.0, -90.0, -62.0]
-		_:
-			return []
-	var out: Array = []
-	for a in angles:
-		var r := deg_to_rad(float(a))
-		out.append(Vector2(cos(r), sin(r)) * float(SEED_PIP_RADIUS))
-	return out
-
-
-static func seed_pip_color(rarity: int) -> Color:
-	return SEED_PIP_R3 if rarity >= 3 else SEED_PIP_R2
 
 
 ## Boje jednog motiva prepreke: [fill, edge, light].

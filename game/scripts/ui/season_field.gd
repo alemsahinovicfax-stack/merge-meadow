@@ -26,10 +26,45 @@ const PIP_WALK_SPEED := 95.0
 const PIP_WALK_MIN := 2.2
 const PIP_WALK_MAX := 5.5
 const PIP_SNIFF_NEAR := 72.0
-const PIP_SNIFF_WALK_MAX := 2.5
+## FIX-TEL-9c: nasumično njuškanje ide do cvijeta po x i y (i u zadnji red) — duži put.
+const PIP_SNIFF_SPEED := 150.0
+const PIP_SNIFF_WALK_MAX := 4.5
+## FIX-TEL-9c: tap na cvijet → Pip hoda do njega po x i y, kroz prolaze između redova, s
+## perspektivom (manji prema nazad). Brzine su „u svijetu": na ekranu × skala dubine.
+const PIP_VISIT_SPEED := 280.0
+const PIP_VISIT_MIN := 0.35
+const PIP_VISIT_MAX := 2.8
+## Skala Pipa po dubini nikad ispod ovoga (zaštita za neobičan raspored kita).
+const PIP_MIN_SCALE := 0.45
+## Pip ispred svih cvjetova (pojas) — kao do sada, iznad ambijenta (z 10).
+const PIP_Z_FRONT := 20
+## Pola Pipovog tijela i vidljiva polovina cvijeta (dio stranice kutije) — razmak i prolazi.
+const PIP_BODY_HALF := 0.24
+const FLOWER_BODY_HALF := 0.40
+## Stopala do cvijeta: malo ispred njegove baze (px × skala) — Pip se crta ispred tog cvijeta.
+const SLOT_DY := 8.0
+## Novi red kad je razmak baza mjesta veći od ovog dijela visine polja.
+const ROW_SPLIT := 0.05
+## Korak iz reda u prolaz ispred njega (px × skala) i zaobljenje uglova puta.
+const AISLE_STEP := 34.0
+const PATH_CORNER := 28.0
+## Ubrzanje / kočenje na početku i kraju hoda (dio puta) — između je stalna brzina.
+const WALK_RAMP := 0.15
 const PIP_WEIGHT_WALK := 0.50
 const PIP_WEIGHT_SNIFF := 0.25
 const PIP_WEIGHT_SLEEP := 0.25
+
+## Berba (FIX-TEL-7c): tap = pritisak i puštanje unutar TAP_SLOP px i TAP_MS ms.
+const TAP_SLOP := 24.0
+const TAP_MS := 650
+## Pogodak: rect cvijeta proširen za HIT_PAD, najmanje HIT_MIN (izdanak je mali).
+const HIT_PAD := 18.0
+const HIT_MIN := 104.0
+## Faze rasta se provjeravaju dok je polje otvoreno (sat; run ih javi odmah).
+const STAGE_POLL_SEC := 15.0
+const S_SOIL_HINT := "Grow %s to T3 in the Arena"
+## FIX-TEL-9c: nema više „Field coins full today" — berba je bez dnevnog stropa.
+const S_BAG_NOTE := "Basket full"
 
 enum _PipState { NONE, WALK, SNIFF, SLEEP }
 
@@ -60,16 +95,33 @@ var _built_stash: Dictionary = {}
 ## Prvi sloj ambijenta sezone — oblik čestica kad Pip njuši cvijet.
 var _puff_layer: Dictionary = {}
 var _sway_t: float = 0.0
+var _press_pos: Vector2 = Vector2.ZERO
+var _press_ms: int = -1
+var _bubble: NeedCoinsBubble
+var _stage_acc: float = 0.0
+## refresh_growth je našao promjenu rostera usred berbe — gradi kad berba završi.
+var _rebuild_pending: bool = false
+## FIX-TEL-9c: put trenutnog hoda (stopala, px polja) i kumulativna „svjetska" dužina.
+var _walk_pts: PackedVector2Array = PackedVector2Array()
+var _walk_cum: PackedFloat32Array = PackedFloat32Array()
+var _walk_i: int = 0
+## Model dubine (redovi + veličina cvijeća po y) — keš po sezoni i veličini livade.
+var _depth: Dictionary = {}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 	set_process(false)
+	_bubble = NeedCoinsBubble.new()
+	_bubble.name = "FieldBubble"
+	_bubble.top_level = true
+	add_child(_bubble)
 	_ensure_kit_nodes()
 	_hide_pip_and_stop()
 	resized.connect(_on_resized)
 	visibility_changed.connect(_sync_sway)
+	visibility_changed.connect(_sync_harvest)
 
 
 ## Njihanje radi samo na otvorenom polju kita s izraslim cvijećem, bez Reduce motion.
@@ -97,6 +149,198 @@ func _process(delta: float) -> void:
 		(f as SeasonFieldFlower).set_sway(UiSeasons.SWAY_DEG * sin(TAU * (_sway_t - 0.37 * float(i)) / period))
 
 
+func _physics_process(delta: float) -> void:
+	_stage_acc += delta
+	if _stage_acc < STAGE_POLL_SEC:
+		return
+	_stage_acc = 0.0
+	refresh_growth()
+
+
+func _sync_harvest() -> void:
+	var on := _reveal_u >= 1.0 and not _open_season_id.is_empty() and GameState.home_season_field_open \
+		and is_visible_in_tree()
+	if on and not is_harvest_on():
+		# FIX-TEL-8b: bazen rasipanja berbe i sadnice vrsta sezone — prije prvog tapa.
+		var def: SeasonDef = GameState.get_season_def(_open_season_id)
+		var types: Array = def.seed_type_ids.duplicate() if def != null else []
+		get_tree().call_group("meta_hub", "prewarm_harvest_fx", types)
+	mouse_filter = Control.MOUSE_FILTER_PASS if on else Control.MOUSE_FILTER_IGNORE
+	set_physics_process(on)
+	if not on:
+		_press_ms = -1
+		if _bubble:
+			_bubble.hide_now()
+
+
+func is_harvest_on() -> bool:
+	return mouse_filter == Control.MOUSE_FILTER_PASS
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not is_harvest_on():
+		return
+	var pressed := false
+	var released := false
+	var pos := Vector2.ZERO
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		pressed = mb.pressed
+		released = not mb.pressed
+		pos = mb.position
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		pressed = st.pressed
+		released = not st.pressed
+		pos = st.position
+	else:
+		if (event is InputEventMouseMotion or event is InputEventScreenDrag) and _press_ms >= 0:
+			var p: Vector2 = event.position
+			if p.distance_to(_press_pos) > TAP_SLOP:
+				_press_ms = -1
+		return
+	if pressed:
+		_press_pos = pos
+		_press_ms = Time.get_ticks_msec()
+		return
+	if released and _press_ms >= 0:
+		var quick := Time.get_ticks_msec() - _press_ms <= TAP_MS
+		_press_ms = -1
+		if quick and pos.distance_to(_press_pos) <= TAP_SLOP:
+			if tap_at(get_global_transform() * pos):
+				accept_event()
+
+
+## Tap na polje (globalne koordinate platna). Vraća true kad je pogođeno mjesto.
+func tap_at(global_pos: Vector2) -> bool:
+	if not is_harvest_on():
+		return false
+	var kids := get_children()
+	for i in range(kids.size() - 1, -1, -1):
+		var c := kids[i] as Control
+		if c == null or not c.has_meta("spot_index") or c.is_queued_for_deletion():
+			continue
+		var r := c.get_global_rect().grow(HIT_PAD)
+		if r.size.x < HIT_MIN:
+			r = r.grow_individual((HIT_MIN - r.size.x) * 0.5, 0.0, (HIT_MIN - r.size.x) * 0.5, 0.0)
+		if r.size.y < HIT_MIN:
+			r = r.grow_individual(0.0, HIT_MIN - r.size.y, 0.0, 0.0)
+		if not r.has_point(global_pos):
+			continue
+		if c is SeasonFieldFlower:
+			_tap_flower(c as SeasonFieldFlower)
+		else:
+			_tap_soil(c)
+		return true
+	return false
+
+
+func _tap_flower(flower: SeasonFieldFlower) -> void:
+	var spot := int(flower.get_meta("spot_index", -1))
+	if not flower.is_ready_to_pick():
+		flower.play_nudge()
+		Sfx.play("ui_tap")
+		var t := GameState.field_regrow_text(_open_season_id, spot)
+		if not t.is_empty():
+			_show_bubble(t, flower)
+		return
+	var got := GameState.field_pick(_open_season_id, spot, flower.type_id)
+	var coins := int(got.get("coins", -1))
+	if coins < 0:
+		return
+	flower.play_pick()
+	Sfx.play("seed_pick")
+	Sfx.haptic(18)
+	# FIX-TEL-8b: samo faze — brojevi rostera ostaju stari, pa promjena iz Arene (nova vrsta ★3)
+	# i dalje izgradi novo mjesto na sljedećem refresh_growth (ranije ju je berba sakrila).
+	_built_stash["__stages"] = _stages_sig(_open_season_id)
+	var head := _flower_head(flower)
+	var seeds := int(got.get("seeds", 0))
+	if coins > 0 or seeds > 0:
+		get_tree().call_group("meta_hub", "show_harvest_from", head, coins, str(got.get("seed_type", "")), seeds)
+		_bubble.hide_now()
+	if bool(got.get("bag_full", false)) and GameState.field_take_bag_note():
+		_show_bubble(S_BAG_NOTE, flower)
+	_pip_visit(flower)
+
+
+## Glava cvijeta (ekran) — odatle se raspu novčići i sjeme. Cvijet je pri dnu kutije, glava
+## je otprilike na trećini visine od vrha (isto kao čestice njuškanja).
+func _flower_head(flower: Control) -> Vector2:
+	return flower.get_global_transform_with_canvas() * Vector2(flower.size.x * 0.5, flower.size.y * 0.35)
+
+
+func _tap_soil(soil: Control) -> void:
+	var def: SeasonDef = GameState.get_season_def(_open_season_id)
+	if def == null or def.seed_type_ids.is_empty():
+		return
+	var spots := UiSeasons.spots(_open_season_id)
+	var i := int(soil.get_meta("spot_index", -1))
+	if i < 0 or i >= spots.size():
+		return
+	var roster_i := clampi(int((spots[i] as Array)[3]), 0, def.seed_type_ids.size() - 1)
+	var type_id := str(def.seed_type_ids[roster_i])
+	Sfx.play("ui_tap")
+	_show_bubble(S_SOIL_HINT % GameState.get_seed_display_name(type_id), soil)
+
+
+func _show_bubble(text: String, over: Control) -> void:
+	if _bubble == null:
+		return
+	var r := over.get_global_rect()
+	var anchor := Rect2(Vector2(r.get_center().x - 1.0, r.position.y), Vector2(2.0, r.size.y))
+	_bubble.show_need(text, _centered_anchor(anchor, text), r.position.y < 420.0)
+
+
+## NeedCoinsBubble poravna desni rub oblačića s desnim rubom ankera — centriramo ga
+## nad cvijetom (ankerov desni rub = sredina cvijeta + pola širine oblačića).
+func _centered_anchor(anchor: Rect2, text: String) -> Rect2:
+	var w := ceilf(NeedCoinsBubble.PAD_X * 2.0 + UiHomeV3.text_w(900, NeedCoinsBubble.FONT, text, 0.0, true))
+	var cx := anchor.get_center().x
+	return Rect2(Vector2(cx - w * 0.5, anchor.position.y), Vector2(w, anchor.size.y))
+
+
+func get_bubble_text() -> String:
+	return _bubble.get_text() if _bubble else ""
+
+
+## FIX-TEL-9c: Pip ODE do ubranog cvijeta — po x i y (i u zadnji red), kroz prolaze između redova,
+## sve manji prema nazad — stane pored njega i onjuši ga. Novi tap usred hoda ga preusmjeri.
+## Reduce motion: nema šetnje u mirovanju, ali tap je radnja igrača → Pip i dalje ode do cvijeta
+## (hop je u animations.json prigušen), bez naklona i čestica cvijeta, i ostane tamo.
+func _pip_visit(flower: SeasonFieldFlower) -> void:
+	if _pip_hold or meadow_pip == null or not meadow_pip.visible or _open_season_id.is_empty():
+		return
+	_stop_wander()
+	_pip_state = _PipState.SNIFF
+	_last_sniff_id = flower.get_instance_id()
+	var dest := _slot_for_flower(flower, pip_feet())
+	if pip_feet().distance_to(dest) <= PIP_SNIFF_NEAR * depth_scale_at(dest.y):
+		_start_sniff_idle()
+		return
+	_walk_to(dest, PIP_VISIT_SPEED, PIP_VISIT_MIN, PIP_VISIT_MAX, _on_pip_move_finished)
+
+
+## Faze rasta poslije berbe, bez gradnje polja iznova; cvijet koji je upravo spreman izraste.
+func _refresh_stages() -> void:
+	if _open_season_id.is_empty():
+		return
+	for f in _meadow_flowers():
+		var flower := f as SeasonFieldFlower
+		if flower.is_picking():
+			continue
+		var st := GameState.field_spot_stage(_open_season_id, int(flower.get_meta("spot_index", -1)))
+		var tier := 3 if st >= FieldHarvestDomain.READY else st + 1
+		var grey := st == 0
+		if tier == flower.plant_tier and grey == flower.grey:
+			continue
+		flower.set_stage(tier, grey)
+		if tier >= 3 and _reveal_u >= 1.0 and is_visible_in_tree():
+			flower.play_grow()
+
+
 func apply_season(season_id: String) -> void:
 	_open_season_id = season_id
 	_apply_meadow_fill(season_id)
@@ -109,9 +353,39 @@ func apply_season(season_id: String) -> void:
 ## Polje broji IKAD uzgojeno (GameState.star3_grown_count), ne stash: prodaja u Campu i
 ## otključavanje sezone ne vene cvijeće (2026-10-16).
 func refresh_growth() -> void:
-	if _open_season_id.is_empty() or _roster_stash(_open_season_id) == _built_stash:
+	if _open_season_id.is_empty():
+		return
+	var now_stash := _roster_stash(_open_season_id)
+	if now_stash == _built_stash:
+		return
+	var a := now_stash.duplicate()
+	var b := _built_stash.duplicate()
+	a.erase("__stages")
+	b.erase("__stages")
+	if a == b:
+		_built_stash = now_stash
+		_refresh_stages()
+		return
+	# FIX-TEL-8b: nova gradnja usred berbe bi pobrisala animaciju — čeka kraj berbe
+	# (pick_finished). Potpis se ne dira, pa promjena ostaje „viđena" kao nova.
+	if _any_flower_picking():
+		_rebuild_pending = true
 		return
 	_rebuild_flowers(_open_season_id)
+
+
+func _any_flower_picking() -> bool:
+	for f in _meadow_flowers():
+		if (f as SeasonFieldFlower).is_picking():
+			return true
+	return false
+
+
+func _on_flower_pick_finished() -> void:
+	if not _rebuild_pending:
+		return
+	_rebuild_pending = false
+	refresh_growth()
 
 
 func _roster_stash(season_id: String) -> Dictionary:
@@ -121,7 +395,15 @@ func _roster_stash(season_id: String) -> Dictionary:
 		return out
 	for type_id in def.seed_type_ids:
 		out[type_id] = GameState.star3_grown_count(type_id)
+	out["__stages"] = _stages_sig(season_id)
 	return out
+
+
+func _stages_sig(season_id: String) -> String:
+	var stages := ""
+	for i in UiSeasons.spots(season_id).size():
+		stages += str(GameState.field_spot_stage(season_id, i))
+	return stages
 
 
 func get_meadow_spot_count() -> int:
@@ -202,6 +484,7 @@ func apply_reveal(u: float, rect: Rect2 = Rect2()) -> void:
 		c.modulate.a = a
 		_layout_spot(c, lerpf(UiHomeV3.FLOWER_SCALE_FROM, 1.0, k))
 	_sync_sway()
+	_sync_harvest()
 
 
 ## Mjesto u rectu livade: baza = (x %, dno − y %), veličina × k = w / širina polja.
@@ -246,6 +529,43 @@ func pip_feet() -> Vector2:
 		var b := _meadow_bounds().size
 		return Vector2(b.x * base.x / page.x, b.y * base.y / page.y)
 	return meadow_pip.position + Vector2(meadow_pip.size.x * 0.5, meadow_pip.size.y)
+
+
+## FIX-TEL-9c: skala Pipa na livadi (perspektiva; 1 u pojasu ispred cvijeća) — prelazi
+## livada → kartica / Level Path kreću od nje, da Pip iz zadnjeg reda ne „iskoči" na 190 px.
+func pip_scale() -> float:
+	if meadow_pip == null or not meadow_pip.visible:
+		return 1.0
+	return meadow_pip.scale.x
+
+
+## FIX-TEL-9c: skala Pipa kad su mu stopala na y (px livade). Cvijeće je po dubini linearno sve
+## manje (veličina = a·y + b iz rasporeda polja); Pip se smanjuje u istom omjeru, a u svom pojasu
+## (vrh PIP_BASE_ZONE i niže) ostaje 1 — kao do sada.
+func depth_scale_at(feet_y: float) -> float:
+	var m := _depth_model()
+	var a := float(m.get("a", 0.0))
+	var b := float(m.get("b", 0.0))
+	var ref := float(m.get("ref", 0.0))
+	if a <= 0.0 or feet_y >= ref or a * ref + b <= 0.0:
+		return 1.0
+	return clampf((a * feet_y + b) / (a * ref + b), PIP_MIN_SCALE, 1.0)
+
+
+## Veličina cvijeća (px stranice kutije, bez rijetkosti) na dubini y — za testove i sliku.
+func flower_size_at(base_y: float) -> float:
+	var m := _depth_model()
+	return float(m.get("a", 0.0)) * base_y + float(m.get("b", 0.0))
+
+
+## Redovi polja po dubini: [{y_lo, y_hi, y_mid, min_side}] nazad → naprijed (px livade).
+func depth_rows() -> Array:
+	return _depth_model().get("rows", [])
+
+
+## Trenutni put hoda Pipa (stopala, px livade) — prazno kad ne hoda.
+func pip_walk_path() -> PackedVector2Array:
+	return _walk_pts if is_pip_wandering() else PackedVector2Array()
 
 
 ## Ormar · ApplyMoment: Pip skoči u novom skinu + prsten oko stopala.
@@ -293,6 +613,7 @@ func _is_shell_child(child: Node) -> bool:
 		or n == "MeadowPip"
 		or n == "MeadowNote"
 		or n == "MeadowAmbient"
+		or n == "FieldBubble"
 	)
 
 
@@ -340,6 +661,7 @@ func _apply_meadow_fill(season_id: String) -> void:
 func _rebuild_flowers(season_id: String) -> void:
 	clear_flowers()
 	_built_stash = _roster_stash(season_id)
+	_rebuild_pending = false
 	if season_id.is_empty():
 		_hide_pip_and_stop()
 		return
@@ -360,7 +682,10 @@ func _rebuild_flowers(season_id: String) -> void:
 	var fresh: Array[SeasonFieldFlower] = []
 	_spot_count = spots.size()
 	_grown_count = 0
-	for i in _spot_count:
+	_depth = {}
+	# FIX-TEL-9c: djeca idu strogo nazad → naprijed po bazi (y), da Pip među njima stane na
+	# pravo mjesto u stablu (cvijet ispred njega ga prekriva, iza njega ne).
+	for i in _spots_back_to_front(spots):
 		var spec: Array = spots[i]
 		var side := float(spec[2])
 		var roster_i := clampi(int(spec[3]), 0, pool.size() - 1)
@@ -375,9 +700,13 @@ func _rebuild_flowers(season_id: String) -> void:
 			flower.puff_layer = _puff_layer
 			flower.shadow_color = FLOWER_SHADOW_DARK if dark else UiHomeField.FLOWER_SHADOW
 			add_child(flower)
-			flower.setup_spot(type_id, side, 3)
+			var st := GameState.field_spot_stage(season_id, i)
+			flower.setup_spot(type_id, side, 3 if st >= FieldHarvestDomain.READY else st + 1)
+			if st == 0:
+				flower.set_stage(1, true)
 			flower.set_meta("spot_index", i)
 			flower.set_meta("spot_spec", [float(spec[0]), float(spec[1]), side])
+			flower.pick_finished.connect(_on_flower_pick_finished, CONNECT_DEFERRED)
 			_grown_count += 1
 			if not first_build and not seen.has(i):
 				fresh.append(flower)
@@ -431,12 +760,17 @@ func _hide_pip_and_stop() -> void:
 	_set_pip_pose("walk")
 	if meadow_pip:
 		meadow_pip.visible = false
+		meadow_pip.scale = Vector2.ONE
+		meadow_pip.z_index = PIP_Z_FRONT
 
 
 func _stop_wander() -> void:
 	if _wander_tween:
 		_wander_tween.kill()
 		_wander_tween = null
+	_walk_pts = PackedVector2Array()
+	_walk_cum = PackedFloat32Array()
+	_walk_i = 0
 
 
 func _place_pip_home() -> void:
@@ -451,7 +785,429 @@ func _place_pip_home() -> void:
 		bounds.size.x * (base.x / page.x) - _pip_size().x * 0.5,
 		bounds.size.y * (base.y / page.y) - _pip_size().y
 	)
-	meadow_pip.position = _clamp_pip_pos(home)
+	_set_pip_feet(_clamp_pip_pos(home) + _pip_pivot())
+
+
+# --- FIX-TEL-9c: Pip po x i y, perspektiva, put kroz prolaze, dubina crtanja ---
+
+## Stopala Pipa = pivot čvora (sredina dna kutije 190): skala ne pomjera stopala.
+func _pip_pivot() -> Vector2:
+	var sz := _pip_size()
+	return Vector2(sz.x * 0.5, sz.y)
+
+
+## Postavi stopala (px livade) → položaj, skala po dubini i mjesto u stablu među cvijećem.
+func _set_pip_feet(feet: Vector2) -> void:
+	if meadow_pip == null:
+		return
+	var pivot := _pip_pivot()
+	meadow_pip.pivot_offset = pivot
+	meadow_pip.position = feet - pivot
+	var s := depth_scale_at(feet.y)
+	if meadow_pip.scale.x != s:
+		meadow_pip.scale = Vector2(s, s)
+	_sync_pip_order(feet.y)
+
+
+## Pip među cvijećem: z 0 i u stablu tačno prije prvog mjesta čija je baza bliža od njegovih
+## stopala (djeca mjesta su sortirana nazad → naprijed) — cvijet ispred njega ga prekriva, onaj iza
+## ne. Ispred svih (pojas): z PIP_Z_FRONT kao do sada (iznad ambijenta). Pomjera samo kad treba.
+func _sync_pip_order(feet_y: float) -> void:
+	var before: Control = null
+	for child in get_children():
+		if child == meadow_pip or not child.has_meta("spot_index") or child.is_queued_for_deletion():
+			continue
+		var c := child as Control
+		if c != null and _spot_base(c).y > feet_y:
+			before = c
+			break
+	if before == null:
+		meadow_pip.z_index = PIP_Z_FRONT
+		return
+	meadow_pip.z_index = 0
+	var to := before.get_index()
+	var at := meadow_pip.get_index()
+	if at < to:
+		to -= 1
+	if at != to:
+		move_child(meadow_pip, to)
+
+
+## Baza mjesta (sredina dna, px livade) — _layout_spot: position = baza − pivot.
+func _spot_base(c: Control) -> Vector2:
+	return c.position + c.pivot_offset
+
+
+## Rect livade u kojem stoje mjesta (isto kao _layout_spot).
+func _spot_rect() -> Rect2:
+	var bounds := _meadow_bounds()
+	return _meadow_rect if _meadow_rect.size.x >= 8.0 else bounds
+
+
+## Skala rasporeda (rect livade / polje; 1 na otvorenom polju).
+func _layout_k() -> float:
+	return _spot_rect().size.x / maxf(1.0, _meadow_bounds().size.x)
+
+
+## Indeksi mjesta po dubini: zadnji red prvi (veći y % od dna = dalje), pa indeks.
+static func _spots_back_to_front(spots: Array) -> Array[int]:
+	var order: Array[int] = []
+	for i in spots.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ya := float((spots[a] as Array)[1])
+		var yb := float((spots[b] as Array)[1])
+		return ya > yb if not is_equal_approx(ya, yb) else a < b)
+	return order
+
+
+## Model dubine iz rasporeda polja (ne iz konstanti — visoki / niski telefoni): baze mjesta se
+## grupišu u redove (razmak > ROW_SPLIT visine = novi red), a veličina cvijeća po y baze je
+## najmanji kvadrati kroz mjesta s najmanjom veličinom svog reda (rijetki „heroj" je veći zbog
+## rijetkosti, ne dubine). ref = vrh Pipovog pojasa (tu je skala 1).
+func _depth_model() -> Dictionary:
+	var r := _spot_rect()
+	var bounds := _meadow_bounds()
+	var key := "%s|%d|%d|%d|%d" % [_open_season_id, roundi(r.position.y), roundi(r.size.x), roundi(r.size.y), roundi(bounds.size.y)]
+	if str(_depth.get("key", "")) == key:
+		return _depth
+	var spots: Array = UiSeasons.spots(_open_season_id) if not _open_season_id.is_empty() else UiHomeField.MEADOW_SPOTS
+	var k := _layout_k()
+	var pts: Array[Vector2] = []
+	for spec in spots:
+		pts.append(Vector2(r.position.y + r.size.y * (1.0 - float(spec[1]) / 100.0), float(spec[2]) * k))
+	pts.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var rows: Array = []
+	var cur: Array[Vector2] = []
+	for p in pts:
+		if not cur.is_empty() and p.x - cur[cur.size() - 1].x > r.size.y * ROW_SPLIT:
+			rows.append(_depth_row(cur))
+			cur = []
+		cur.append(p)
+	if not cur.is_empty():
+		rows.append(_depth_row(cur))
+	var n := 0.0
+	var sy := 0.0
+	var ss := 0.0
+	var syy := 0.0
+	var sys := 0.0
+	for row in rows:
+		for p in (row["pts"] as Array):
+			var v := p as Vector2
+			if v.y > float(row["min_side"]) + 0.5:
+				continue
+			n += 1.0
+			sy += v.x
+			ss += v.y
+			syy += v.x * v.x
+			sys += v.x * v.y
+	var a := 0.0
+	var b := 0.0
+	var den := n * syy - sy * sy
+	if n >= 2.0 and absf(den) > 0.001:
+		a = (n * sys - sy * ss) / den
+		b = (ss - a * sy) / n
+	var page := Vector2(UiHomeField.PAGE)
+	var ref := bounds.size.y * float(UiHomeField.PIP_BASE_ZONE.position.y) / page.y
+	_depth = {"key": key, "a": maxf(0.0, a), "b": b, "ref": ref, "rows": rows}
+	return _depth
+
+
+static func _depth_row(pts: Array[Vector2]) -> Dictionary:
+	var lo := pts[0].x
+	var hi := pts[pts.size() - 1].x
+	var sum := 0.0
+	var min_side := INF
+	for p in pts:
+		sum += p.x
+		min_side = minf(min_side, p.y)
+	return {"y_lo": lo, "y_hi": hi, "y_mid": sum / float(pts.size()), "min_side": min_side, "pts": pts.duplicate()}
+
+
+## Red u kojem stoje stopala (baze reda ± malo; mjesto pored cvijeta je baza + SLOT_DY), ili -1.
+func _row_index_at(feet_y: float) -> int:
+	var rows := depth_rows()
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		if feet_y >= float(row["y_lo"]) - 14.0 and feet_y <= float(row["y_hi"]) + 22.0:
+			return i
+	return -1
+
+
+## Prolaz ispred reda i: korak naprijed od najbliže baze reda (najviše pola razmaka do sljedećeg
+## reda, a za prednji red do vrha Pipovog pojasa).
+func _aisle_y(i: int) -> float:
+	var rows := depth_rows()
+	var row: Dictionary = rows[i]
+	var hi := float(row["y_hi"])
+	var next_y := float(rows[i + 1]["y_lo"]) if i + 1 < rows.size() else float(_depth_model().get("ref", hi + 80.0))
+	return hi + minf(AISLE_STEP * depth_scale_at(hi), maxf(8.0, (next_y - hi) * 0.45))
+
+
+## Prolaz iza reda i (korak nazad od najdalje baze reda; najviše pola razmaka do reda iza).
+func _aisle_back_y(i: int) -> float:
+	var rows := depth_rows()
+	var lo := float(rows[i]["y_lo"])
+	var step := AISLE_STEP * depth_scale_at(lo)
+	if i > 0:
+		step = minf(step, maxf(8.0, (lo - float(rows[i - 1]["y_hi"])) * 0.45))
+	return lo - step
+
+
+## Uspravna kolona na x kroz red i između y_top i y_bottom je slobodna (nijedan cvijet reda s bazom
+## u tom pojasu nije bliže od pola cvijeta + pola Pipa).
+func _column_free(i: int, x: float, y_top: float, y_bottom: float) -> bool:
+	var row: Dictionary = depth_rows()[i]
+	var pw := float(UiHomeField.PIP_SIZE) * depth_scale_at(float(row["y_mid"])) * PIP_BODY_HALF
+	for f in _meadow_flowers():
+		if f.is_queued_for_deletion():
+			continue
+		var b := _spot_base(f)
+		if b.y < y_top or b.y > y_bottom:
+			continue
+		if absf(b.x - x) < _flower_half(f) + pw:
+			return false
+	return true
+
+
+## Vidljiva polovina cvijeta (★3, bez animacije) — prepreka za put i razmak do Pipa.
+func _flower_half(f: Control) -> float:
+	return f.size.x * _layout_k() * FLOWER_BODY_HALF
+
+
+## Gdje Pip stane da onjuši cvijet: bočno, na dubini cvijeta (malo ispred baze), na strani bližoj
+## `from`; ako je ta strana van livade / pod chromeom / udara susjedni cvijet → druga strana; ako su
+## obje zauzete → malo ispred cvijeta.
+func _slot_for_flower(flower: Control, from: Vector2) -> Vector2:
+	var base := _spot_base(flower)
+	var s := depth_scale_at(base.y)
+	var fw := _flower_half(flower)
+	var pw := float(UiHomeField.PIP_SIZE) * s * PIP_BODY_HALF
+	var off := fw + pw + 6.0 * s
+	var y := base.y + SLOT_DY * s
+	var first := -1.0 if from.x < base.x else 1.0
+	for dir in [first, -first]:
+		var p := Vector2(base.x + float(dir) * off, y)
+		if _slot_free(p, flower, s):
+			return p
+	var w := _meadow_bounds().size.x
+	var half_box := float(UiHomeField.PIP_SIZE) * s * 0.5
+	return Vector2(clampf(base.x + first * fw * 0.5, half_box, w - half_box), base.y + (SLOT_DY + 30.0) * s)
+
+
+## Mjesto za Pipa: kutija unutar livade, ne pod chromeom (KEEPOUT, skaliran kao pojas), ne u
+## drugom cvijetu iste dubine.
+func _slot_free(feet: Vector2, target: Control, s: float) -> bool:
+	var bounds := _meadow_bounds()
+	var box := float(UiHomeField.PIP_SIZE) * s
+	if feet.x - box * 0.5 < 0.0 or feet.x + box * 0.5 > bounds.size.x:
+		return false
+	var rect := Rect2(feet - Vector2(box * 0.5, box), Vector2(box, box))
+	var page := Vector2(UiHomeField.PAGE)
+	var kx := bounds.size.x / page.x
+	var ky := bounds.size.y / page.y
+	for zone in UiHomeField.KEEPOUT:
+		var z := Rect2(zone)
+		if rect.intersects(Rect2(z.position * Vector2(kx, ky), z.size * Vector2(kx, ky))):
+			return false
+	var pw := float(UiHomeField.PIP_SIZE) * s * PIP_BODY_HALF
+	for f in _meadow_flowers():
+		if f == target or f.is_queued_for_deletion():
+			continue
+		var b := _spot_base(f)
+		if absf(b.y - feet.y) < 40.0 * s and absf(b.x - feet.x) < _flower_half(f) + pw:
+			return false
+	return true
+
+
+## x na kojem Pip prelazi red i: slobodan razmak (cvijeće reda prošireno za pola Pipa na toj
+## dubini), tačka najbliža idealnoj liniji.
+func _free_x(i: int, ideal: float) -> float:
+	var row: Dictionary = depth_rows()[i]
+	var s := depth_scale_at(float(row["y_mid"]))
+	var pw := float(UiHomeField.PIP_SIZE) * s * PIP_BODY_HALF + 4.0
+	var lo := float(UiHomeField.PIP_SIZE) * s * 0.5
+	var hi := _meadow_bounds().size.x - lo
+	var blocks: Array[Vector2] = []
+	for f in _meadow_flowers():
+		if f.is_queued_for_deletion():
+			continue
+		var b := _spot_base(f)
+		if b.y < float(row["y_lo"]) - 1.0 or b.y > float(row["y_hi"]) + 1.0:
+			continue
+		var fw := _flower_half(f)
+		blocks.append(Vector2(b.x - fw - pw, b.x + fw + pw))
+	blocks.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var free: Array[Vector2] = []
+	var cursor := lo
+	for blk in blocks:
+		if blk.x > cursor:
+			free.append(Vector2(cursor, minf(blk.x, hi)))
+		cursor = maxf(cursor, blk.y)
+	if cursor < hi:
+		free.append(Vector2(cursor, hi))
+	var best := clampf(ideal, lo, hi)
+	var best_d := INF
+	for iv in free:
+		if iv.y < iv.x:
+			continue
+		var c := clampf(ideal, iv.x, iv.y)
+		if absf(c - ideal) < best_d:
+			best_d = absf(c - ideal)
+			best = c
+	return best
+
+
+## Put stopala od `from` do `to` (px livade): iz reda se izađe u prolaz prema cilju (nazad samo kad je
+## ta kolona slobodna, inače naprijed), u red se ulazi iz prolaza na strani odakle Pip dolazi (isto
+## pravilo), svaki red između se prelazi kroz slobodan razmak; iz pojasa se u polje (i nazad) ide
+## uspravno do prolaza ispred prednjeg reda (pojas je sužen da Pip ne uđe pod Looks). Isti red →
+## korak naprijed, prolazom, pa unutra. Uglovi zaobljeni. Oba kraja u pojasu → prava linija.
+func _plan_path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var rows := depth_rows()
+	var pts: Array[Vector2] = [from]
+	var tail: Array[Vector2] = []
+	var a := from
+	var b := to
+	if not rows.is_empty():
+		var front_y := _aisle_y(rows.size() - 1)
+		var ra := _row_index_at(from.y)
+		var rb := _row_index_at(to.y)
+		if ra >= 0 and rb == ra:
+			a = Vector2(from.x, _aisle_y(ra))
+			b = Vector2(to.x, _aisle_y(ra))
+			pts.append(a)
+			tail.append(b)
+		else:
+			if ra >= 0:
+				var ya := _aisle_y(ra)
+				if to.y < from.y and _column_free(ra, from.x, _aisle_back_y(ra), from.y - 0.5):
+					ya = _aisle_back_y(ra)
+				a = Vector2(from.x, ya)
+				pts.append(a)
+			elif from.y > front_y and to.y < front_y:
+				a = Vector2(from.x, front_y)
+				pts.append(a)
+			if rb >= 0:
+				var yb := _aisle_y(rb)
+				if from.y < to.y and _column_free(rb, to.x, _aisle_back_y(rb), to.y - 0.5):
+					yb = _aisle_back_y(rb)
+				b = Vector2(to.x, yb)
+				tail.append(b)
+			elif to.y > front_y and from.y < front_y:
+				b = Vector2(to.x, front_y)
+				tail.append(b)
+		var lo := minf(a.y, b.y)
+		var hi := maxf(a.y, b.y)
+		var between: Array[int] = []
+		for i in rows.size():
+			if float(rows[i]["y_lo"]) > lo and float(rows[i]["y_hi"]) < hi:
+				between.append(i)
+		var back := a.y > b.y
+		if back:
+			between.reverse()
+		for i in between:
+			var row: Dictionary = rows[i]
+			var f := clampf((float(row["y_mid"]) - a.y) / (b.y - a.y), 0.0, 1.0) if not is_equal_approx(a.y, b.y) else 0.5
+			var x := _free_x(i, lerpf(a.x, b.x, f))
+			var y_front := float(row["y_hi"]) + 10.0
+			var y_back := float(row["y_lo"]) - 10.0
+			pts.append(Vector2(x, y_front if back else y_back))
+			pts.append(Vector2(x, y_back if back else y_front))
+	pts.append_array(tail)
+	pts.append(to)
+	return _round_path(pts)
+
+
+## Bez duplikata, uglovi zaobljeni kvadratnim Bézierom (PATH_CORNER, najviše pola kraćeg kraka).
+static func _round_path(raw: Array[Vector2]) -> PackedVector2Array:
+	var p: Array[Vector2] = []
+	for v in raw:
+		if p.is_empty() or p[p.size() - 1].distance_to(v) > 0.5:
+			p.append(v)
+	var out := PackedVector2Array()
+	if p.is_empty():
+		return out
+	out.append(p[0])
+	for i in range(1, p.size() - 1):
+		var prev := p[i - 1]
+		var c := p[i]
+		var nxt := p[i + 1]
+		var r := minf(PATH_CORNER, minf(prev.distance_to(c), c.distance_to(nxt)) * 0.5)
+		if r < 2.0:
+			out.append(c)
+			continue
+		var p0 := c + (prev - c).normalized() * r
+		var p2 := c + (nxt - c).normalized() * r
+		for k in 5:
+			var t := float(k) / 4.0
+			out.append(p0.lerp(c, t).lerp(c.lerp(p2, t), t))
+	if p.size() > 1:
+		out.append(p[p.size() - 1])
+	return out
+
+
+## Hod do stopala `dest` po planiranom putu; stalna „svjetska" brzina (na ekranu × skala dubine),
+## kratko ubrzanje / kočenje (WALK_RAMP), trajanje u [dmin, dmax].
+func _walk_to(dest: Vector2, speed: float, dmin: float, dmax: float, on_done: Callable) -> void:
+	if meadow_pip == null:
+		_pip_state = _PipState.NONE
+		return
+	var from := pip_feet()
+	var pts := _plan_path(from, dest)
+	_stop_wander()
+	_walk_pts = pts
+	_walk_cum = PackedFloat32Array([0.0])
+	var total := 0.0
+	for i in range(1, pts.size()):
+		var mid := (pts[i - 1].y + pts[i].y) * 0.5
+		total += pts[i - 1].distance_to(pts[i]) / depth_scale_at(mid)
+		_walk_cum.append(total)
+	_walk_i = 0
+	var dir := 1.0
+	for p in pts:
+		if absf(p.x - from.x) > 2.0:
+			dir = signf(p.x - from.x)
+			break
+	_set_pip_pose("walk", true, dir)
+	var duration := clampf(total / maxf(1.0, speed), dmin, dmax)
+	_wander_tween = create_tween()
+	_wander_tween.tween_method(_set_walk_u, 0.0, 1.0, duration)
+	_wander_tween.finished.connect(on_done, CONNECT_ONE_SHOT)
+
+
+## Stalna brzina s mekim kretanjem / kočenjem u prvih i zadnjih WALK_RAMP vremena: brzina raste po
+## (1 − cos) (bez trzaja na startu, kao stari SINE in-out), pa je put u rampi isti kao kod linearne
+## (v·r/2) i srednji dio ide stalnom brzinom v.
+static func _walk_ease(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t >= 1.0:
+		return 1.0
+	if t > 0.5:
+		return 1.0 - _walk_ease(1.0 - t)
+	var r := WALK_RAMP
+	var v := 1.0 / (1.0 - r)
+	if t < r:
+		return v * (t - r / PI * sin(PI * t / r)) * 0.5
+	return v * (r * 0.5 + (t - r))
+
+
+func _set_walk_u(u: float) -> void:
+	if meadow_pip == null or _walk_pts.is_empty():
+		return
+	if _walk_pts.size() == 1:
+		_set_pip_feet(_walk_pts[0])
+		return
+	var total := _walk_cum[_walk_cum.size() - 1]
+	var target := _walk_ease(u) * total
+	if _walk_i >= _walk_cum.size() - 1 or _walk_cum[_walk_i] > target:
+		_walk_i = 0
+	while _walk_i < _walk_cum.size() - 2 and _walk_cum[_walk_i + 1] < target:
+		_walk_i += 1
+	var seg := _walk_cum[_walk_i + 1] - _walk_cum[_walk_i]
+	var t := 0.0 if seg <= 0.0 else clampf((target - _walk_cum[_walk_i]) / seg, 0.0, 1.0)
+	_set_pip_feet(_walk_pts[_walk_i].lerp(_walk_pts[_walk_i + 1], t))
 
 
 ## Pojas u kojem Pip smije stajati — PIP_BASE_ZONE su koordinate NOGU, pa se
@@ -480,8 +1236,14 @@ func _restart_wander() -> void:
 		return
 	meadow_pip.visible = true
 	meadow_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meadow_pip.z_index = 20
+	meadow_pip.z_index = PIP_Z_FRONT
 	_place_pip_home()
+	# FIX-TEL-6b: Reduce motion — Pip stoji kod kuće (ne šeta ni ne njuši cvijeće).
+	if not UiMotion.idle_loops():
+		_pip_state = _PipState.NONE
+		if meadow_pip.has_method("set_pose"):
+			meadow_pip.call("set_pose", "idle", false)
+		return
 	_enter_pip_state(_PipState.WALK)
 
 
@@ -515,7 +1277,14 @@ func _random_safe_pip_pos() -> Vector2:
 	)
 
 
+## Gornji lijevi ugao Pipa (position) kad stoji pored cvijeta (FIX-TEL-9c: po x i y, ne više samo
+## x stegnut u pojas). Testovi ga koriste da postave Pipa tačno uz cvijet.
 func _pip_pos_for_flower(flower: Control) -> Vector2:
+	return _slot_for_flower(flower, pip_feet()) - _pip_pivot()
+
+
+## Šetnja ostaje u pojasu: tačka pojasa ispod cvijeta (kao prije 9c — „pogleda" cvijet odozdo).
+func _band_pos_below(flower: Control) -> Vector2:
 	var dest := flower.position + (flower.size - _pip_size()) * 0.5
 	return _clamp_pip_pos(dest)
 
@@ -537,6 +1306,12 @@ func _enter_pip_state(state: int) -> void:
 func _pick_next_pip_state() -> void:
 	if _open_season_id.is_empty() or meadow_pip == null or not meadow_pip.visible:
 		_hide_pip_and_stop()
+		return
+	# FIX-TEL-9c: Reduce motion — poslije posjete cvijetu Pip ostane gdje je (bez šetnje u mirovanju).
+	if not UiMotion.idle_loops():
+		_stop_wander()
+		_pip_state = _PipState.NONE
+		_set_pip_pose("idle")
 		return
 	_enter_pip_state(_weighted_next_state(_pip_state))
 
@@ -567,6 +1342,8 @@ func _weighted_next_state(current: int) -> int:
 	return options[options.size() - 1]
 
 
+## Odredište šetnje (gornji lijevi ugao) — uvijek u pojasu ispred cvijeća; ako je Pip u polju
+## (poslije njuškanja), put ga vrati kroz prolaze.
 func _pick_walk_dest() -> Vector2:
 	var current := meadow_pip.position
 	var dest: Vector2
@@ -578,7 +1355,7 @@ func _pick_walk_dest() -> Vector2:
 			dest = _random_safe_pip_pos()
 		else:
 			var flower: Control = flowers[randi() % flowers.size()]
-			dest = _pip_pos_for_flower(flower)
+			dest = _band_pos_below(flower)
 	if dest.distance_to(current) >= PIP_MIN_MOVE:
 		return dest
 	for _i in 6:
@@ -588,41 +1365,35 @@ func _pick_walk_dest() -> Vector2:
 	return dest
 
 
+## Stari ulaz (gornji lijevi ugao + trajanje) — sada isti hod po putu (FIX-TEL-9c).
 func _tween_pip_to(dest: Vector2, duration: float, on_done: Callable) -> void:
-	if meadow_pip == null:
-		_pip_state = _PipState.NONE
-		return
-	_stop_wander()
-	meadow_pip.position = _clamp_pip_pos(meadow_pip.position)
-	dest = _clamp_pip_pos(dest)
-	_wander_tween = create_tween()
-	_wander_tween.set_trans(Tween.TRANS_SINE)
-	_wander_tween.set_ease(Tween.EASE_IN_OUT)
-	_wander_tween.tween_property(meadow_pip, "position", dest, duration)
-	_wander_tween.finished.connect(on_done, CONNECT_ONE_SHOT)
+	_walk_to(dest + _pip_pivot(), 1.0, duration, duration, on_done)
 
 
 func _start_walk() -> void:
 	if meadow_pip == null:
 		_pip_state = _PipState.NONE
 		return
-	_set_pip_pose("walk", true)
-	var dest := _pick_walk_dest()
-	var duration := clampf(
-		meadow_pip.position.distance_to(dest) / PIP_WALK_SPEED, PIP_WALK_MIN, PIP_WALK_MAX
-	)
-	_tween_pip_to(dest, duration, _on_pip_move_finished)
+	var dest := _pick_walk_dest() + _pip_pivot()
+	_walk_to(dest, PIP_WALK_SPEED, PIP_WALK_MIN, PIP_WALK_MAX, _on_pip_move_finished)
 
 
 func _pick_sniff_flower() -> Control:
 	var flowers := _meadow_flowers()
 	if flowers.is_empty():
 		return null
-	var others: Array[Control] = []
+	# FIX-TEL-8b: cvijet koji se upravo bere se ne njuši (njuškanje ne smije dirati berbu).
+	var free: Array[Control] = []
 	for flower in flowers:
+		if not (flower as SeasonFieldFlower).is_picking():
+			free.append(flower)
+	if free.is_empty():
+		return null
+	var others: Array[Control] = []
+	for flower in free:
 		if flower.get_instance_id() != _last_sniff_id:
 			others.append(flower)
-	var pool: Array[Control] = others if not others.is_empty() else flowers
+	var pool: Array[Control] = others if not others.is_empty() else free
 	return pool[randi() % pool.size()]
 
 
@@ -635,28 +1406,25 @@ func _start_sniff() -> void:
 		_start_sniff_idle()
 		return
 	_last_sniff_id = flower.get_instance_id()
-	var dest := _pip_pos_for_flower(flower)
-	if meadow_pip.position.distance_to(dest) <= PIP_SNIFF_NEAR:
+	# FIX-TEL-9c: do samog cvijeta (po x i y, i u zadnji red), ne više samo ispod njega u pojasu.
+	var dest := _slot_for_flower(flower, pip_feet())
+	if pip_feet().distance_to(dest) <= PIP_SNIFF_NEAR * depth_scale_at(dest.y):
 		_start_sniff_idle()
 		return
-	var duration := clampf(
-		meadow_pip.position.distance_to(dest) / PIP_WALK_SPEED, 0.8, PIP_SNIFF_WALK_MAX
-	)
-	_set_pip_pose("walk", true)
-	_tween_pip_to(dest, duration, _on_pip_move_finished)
+	_walk_to(dest, PIP_SNIFF_SPEED, 0.8, PIP_SNIFF_WALK_MAX, _on_pip_move_finished)
 
 
+## Pip stoji gdje je stao (FIX-TEL-9c: i u polju — ranije ga je stezanje vraćalo u pojas).
 func _start_sniff_idle() -> void:
 	_stop_wander()
 	_pip_state = _PipState.SNIFF
-	if meadow_pip:
-		meadow_pip.position = _clamp_pip_pos(meadow_pip.position)
-	# Season Kit: Pip njuši (poza + nagib prema cvijetu), cvijet se nakloni i pusti polen.
+	# Season Kit: Pip njuši (poza + nagib prema cvijetu), cvijet se nakloni i pusti polen
+	# (ukras — ne s Reduce motion).
 	var flower := instance_from_id(_last_sniff_id) as SeasonFieldFlower if _last_sniff_id != 0 else null
 	var dir := 1.0
 	if flower != null and is_instance_valid(flower) and meadow_pip:
-		dir = 1.0 if flower.position.x + flower.size.x * 0.5 >= meadow_pip.position.x + meadow_pip.size.x * 0.5 else -1.0
-		if _kit:
+		dir = 1.0 if _spot_base(flower).x >= pip_feet().x else -1.0
+		if _kit and UiMotion.fx():
 			flower.play_sniff()
 	_set_pip_pose("sniff", false, dir)
 	_wander_tween = create_tween()
@@ -666,8 +1434,6 @@ func _start_sniff_idle() -> void:
 
 func _start_sleep() -> void:
 	_stop_wander()
-	if meadow_pip:
-		meadow_pip.position = _clamp_pip_pos(meadow_pip.position)
 	_set_pip_pose("sleep")
 	_wander_tween = create_tween()
 	_wander_tween.tween_interval(randf_range(2.0, 5.0))

@@ -3,9 +3,12 @@ extends Control
 
 ## Korpa u polju sezone (design_handoff_home_field_v2) — plocica 180 x 180 iz iste
 ## porodice kao Gift iznad nje. Tri stanja: zakljucana (lokot) · prazna (sjeme +
-## prsten paznje, jedini loop na ekranu) · izabrano (portret + "+5 %").
+## prsten paznje, jedini loop na ekranu) · izabrano (portret + "+20%", FIX-TEL-9g).
 
 const BASKET_VISUAL := preload("res://scripts/ui/home_basket_visual.gd")
+const LABEL_PX := 44
+const LABEL_MIN_PX := 30
+const PILL_AIR := 12.0
 
 signal clicked
 
@@ -39,11 +42,7 @@ func apply_state(state: String, type_id: String) -> void:
 		"panel", UiHomeField.tile("locked" if state == "locked" else "normal")
 	)
 	var locked := state == "locked"
-	_frame.add_theme_stylebox_override(
-		"panel",
-		UiHomeField.art_frame_locked(UiHomeField.TILE_ICON) if locked
-		else UiHomeField.art_frame(UiHomeField.TILE_ICON)
-	)
+	_frame.add_theme_stylebox_override("panel", _frame_style(state, type_id))
 	_well.visible = not locked
 	_visual.visible = not locked
 	_lock.visible = locked
@@ -52,6 +51,7 @@ func apply_state(state: String, type_id: String) -> void:
 	var chosen := state == "chosen"
 	_pill.visible = chosen
 	_label.text = UiHomeField.basket_label(state)
+	_fit_label(chosen)
 	_label.add_theme_color_override(
 		"font_color", UiHomeField.INK_SOFT if locked else UiHomeField.INK
 	)
@@ -59,8 +59,43 @@ func apply_state(state: String, type_id: String) -> void:
 	queue_redraw()
 
 
+## FIX-TEL-8e · okvir crteža: izabrano = podloga boje RARITETA vrste (UiPalette) s ink rubom;
+## prazno = neutralni krem; zaključano = sivo. Nema više zlatnog okvira ni tamnog bunara za sve.
+func _frame_style(state: String, type_id: String) -> StyleBoxFlat:
+	var radius := 18
+	match state:
+		"locked":
+			return UiHomeField.art_frame_locked(UiHomeField.TILE_ICON)
+		"chosen":
+			return UiPalette.rarity_frame_style(GameState.get_seed_rarity(type_id), radius, 3, true)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UiPalette.TIER_FRAME_BG
+	sb.set_corner_radius_all(radius)
+	sb.set_border_width_all(3)
+	sb.border_color = UiHomeField.STICKER_EDGE
+	sb.corner_detail = 12
+	sb.anti_aliasing = true
+	return sb
+
+
 func get_state() -> String:
 	return _state
+
+
+## FIX-TEL-9g · „+20%" je širi od starog „×2": u piluli se font smanji da ostane bar 12 px zraka
+## sa svake strane (44 → ~38); van pilule („Choose" / „Basket") ostaje 44.
+func _fit_label(in_pill: bool) -> void:
+	var px := LABEL_PX
+	if in_pill:
+		var max_w := _pill.size.x - PILL_AIR * 2.0
+		var font := _label.get_theme_font("font")
+		while px > LABEL_MIN_PX and font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > max_w:
+			px -= 2
+	_label.add_theme_font_size_override("font_size", px)
+
+
+func label_font_px() -> int:
+	return _label.get_theme_font_size("font_size") if _label != null else 0
 
 
 func is_attention_running() -> bool:
@@ -72,6 +107,8 @@ func stop_attention() -> void:
 
 
 func shake() -> void:
+	if not UiMotion.fx():
+		return
 	pivot_offset = size * 0.5
 	var t := create_tween()
 	t.tween_property(self, "position:x", position.x - 10.0, 0.05)
@@ -107,7 +144,8 @@ func _build() -> void:
 	_well = Panel.new()
 	_well.name = "Well"
 	_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_well.add_theme_stylebox_override("panel", UiHomeField.tile_well())
+	# FIX-TEL-8e: bunar je proziran — boju nosi okvir (raritet izabrane vrste / neutralno).
+	_well.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_well.position = Vector2(inset, inset)
 	_well.size = Vector2(frame_side - inset * 2.0, frame_side - inset * 2.0)
 	_frame.add_child(_well)
@@ -144,8 +182,8 @@ func _build() -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.position = Vector2(0.0, 111.0)
 	_label.size = Vector2(UiHomeField.TILE, 52.0)
-	_label.add_theme_font_override("font", UiStage.font(900, 44))
-	_label.add_theme_font_size_override("font_size", 44)
+	_label.add_theme_font_override("font", UiStage.font(900, LABEL_PX))
+	_label.add_theme_font_size_override("font_size", LABEL_PX)
 	add_child(_label)
 
 
@@ -163,6 +201,11 @@ func _set_attention(on: bool) -> void:
 	if _attention and _attention.is_running():
 		return
 	_ring.visible = true
+	# FIX-TEL-6b: Reduce motion — prsten oko prazne korpe stoji, ne pulsira.
+	if not UiMotion.idle_loops():
+		_ring.scale = Vector2.ONE
+		_ring.modulate.a = 0.7
+		return
 	_attention = UiHomeField.tween_attention(_ring)
 
 

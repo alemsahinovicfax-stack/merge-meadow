@@ -4,22 +4,48 @@ extends Area2D
 ## Run HUD v2 · nagradni grm (design_handoff_run_hud_v2): stoji na šavu između dvije staze
 ## (120 široko → viri 25 px u svaku), pokupi se kad Pip PREĐE šav dok je grm u njegovoj visini.
 ## Nije prepreka (nikad ne obara run) i nije „pickup" — magnet ga ne vuče.
-## Tri dijela (back, reward, front) + Area2D; mirovanje = jedan Tween loop na `visual`.
+## FIX-TEL-9a (plan-fix-tel-9a-grm): grm pokazuje TAČNO nagradu — N coina (1–5) ili 1 / 2 cvijeta
+## te vrste (odrezani T2 crtež, isti koji poslije leti u SeedChip). Vrsta je izabrana pri spawnu
+## (run_controller._spawn_bush), pa je crtež = nagrada. Izgled po sezoni (scripts/art/run_bush_gen.py,
+## 3 oblika) + po grmu flip, nijansa i mali pomak nagrade iz `variant` (UiRun.bush_look).
+## Čvorovi: Visual (Node2D na pivotu, idle = jedan Tween loop) → Art (JEDAN crtež: back, nagrada,
+## front; naredbe se keširaju — nema crtanja ni čvorova po frejmu) + CollisionShape2D.
 ## Origin čvora = centar crteža 120 × 140; `visual` stoji na pivotu (60, 124).
 
 signal collected(bush: RewardBush)
 
 const GROUP := "reward_bush"
+const FALLBACK_SEASON := "country_bloom"
+## Crtež cvijeta u grmu: T2 = pun cvijet u bojama vrste (T1 je sadnica, T3 kristal od spajanja).
+const FLOWER_TIER := 2
 
 ## 0 = šav 405 (staze 0 i 1), 1 = šav 675 (staze 1 i 2).
 var seam: int = 0
 var reward_kind: String = "coin"
 var reward_amount: int = 3
+## Vrsta sjemena (prazno za coine) — izabrana pri spawnu, ista se dodijeli pri skupljanju.
+var reward_type_id: String = ""
+## Izgled ovog grma (UiRun.bush_look): oblik 0–2, flip, nijansa, pomak nagrade.
+var variant: int = 0
 var season_id: String = ""
 
 var visual: Node2D
+var art: Node2D
 var _idle: Tween
 var _collected: bool = false
+var _look: Dictionary = {}
+var _back: Texture2D
+var _front: Texture2D
+## Šta se crta između back i front: {kind: "coin" | "flower" | "halo", tex, rect, xf, mod}.
+var _pieces: Array[Dictionary] = []
+
+## Teksture grma (putanja → Texture2D ili null = nema fajla) — spawn ne dira disk; `warm` na
+## startu runa napuni oblike aktivne sezone i izbaci druge sezone.
+static var _tex: Dictionary = {}
+static var _tex_season: String = ""
+## Putanje oblika koje `warm` učitava u pozadinskom threadu (BackgroundLoad) — preuzmu se pri
+## prvom spawnu tog oblika (load_threaded_get; gotovo je davno prije prvog grma).
+static var _pending: Dictionary = {}
 
 
 func setup(p_seam: int, p_season: String, reward: Dictionary) -> RewardBush:
@@ -27,6 +53,8 @@ func setup(p_seam: int, p_season: String, reward: Dictionary) -> RewardBush:
 	season_id = p_season
 	reward_kind = str(reward.get("kind", "coin"))
 	reward_amount = int(reward.get("amount", 3))
+	reward_type_id = "" if reward_kind == "coin" else str(reward.get("type_id", ""))
+	variant = int(reward.get("variant", 0))
 	return self
 
 
@@ -46,42 +74,91 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	var pivot := UiRun.BUSH_PIVOT
+	_look = UiRun.bush_look(variant)
+	var shape := int(_look["shape"])
+	_back = bush_texture(season_id, "back", shape)
+	_front = bush_texture(season_id, "front", shape)
+	_pieces = _reward_pieces()
 	visual = Node2D.new()
 	visual.name = "Visual"
-	visual.position = pivot - UiRun.BUSH_SIZE * 0.5
+	visual.position = UiRun.BUSH_PIVOT - UiRun.BUSH_SIZE * 0.5
 	add_child(visual)
-	visual.add_child(_part("Back", "back"))
-	var reward_node := _reward_art()
-	visual.add_child(reward_node)
-	visual.add_child(_part("Front", "front"))
+	art = Node2D.new()
+	art.name = "Art"
+	art.scale = Vector2.ONE * UiRun.BUSH_ART_SCALE
+	art.position = -UiRun.BUSH_PIVOT * UiRun.BUSH_ART_SCALE
+	art.draw.connect(_draw_art)
+	visual.add_child(art)
 
 
-func _part(node_name: String, part: String) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.name = node_name
-	s.centered = false
-	s.position = -UiRun.BUSH_PIVOT
-	s.texture = bush_texture(season_id, part)
-	return s
+## Jedan crtež: lišće iza (flip / nijansa), nagrada, lišće ispred. Poziva ga Godot samo kad se
+## Art prvi put pojavi (njihanje mijenja transform `visual`, ne traži novo crtanje).
+func _draw_art() -> void:
+	var tint: Color = _look.get("tint", Color.WHITE)
+	var foliage := Transform2D.IDENTITY
+	if bool(_look.get("flip", false)):
+		foliage = Transform2D(Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(UiRun.BUSH_SIZE.x, 0.0))
+	# Teksture lišća su veće od crteža (svg/scale) — uvijek se crtaju u 120 × 140.
+	var box := Rect2(Vector2.ZERO, UiRun.BUSH_SIZE)
+	if _back != null:
+		art.draw_set_transform_matrix(foliage)
+		art.draw_texture_rect(_back, box, false, tint)
+	for p in _pieces:
+		art.draw_set_transform_matrix(p["xf"])
+		if p["tex"] == null:
+			var r := (p["rect"] as Rect2).size.x * 0.5
+			art.draw_circle(Vector2.ZERO, r, p["mod"])
+			art.draw_arc(Vector2.ZERO, r - UiRun.BUSH_HALO_RIM * 0.5, 0.0, TAU, 32, p["rim"], UiRun.BUSH_HALO_RIM, true)
+		else:
+			art.draw_texture_rect(p["tex"], p["rect"], false, p["mod"])
+	if _front != null:
+		art.draw_set_transform_matrix(foliage)
+		art.draw_texture_rect(_front, box, false, tint)
+	art.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _reward_art() -> Node2D:
-	var box := UiRun.BUSH_REWARD_COIN if reward_kind == "coin" else UiRun.BUSH_REWARD_SEED
-	var center := box.get_center() - UiRun.BUSH_PIVOT
+## Komadi nagrade u koordinatama crteža 120 × 140 (UiRun raspored + pomak ovog grma).
+func _reward_pieces() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var nudge: Vector2 = _look.get("nudge", Vector2.ZERO)
+	var tilt := deg_to_rad(float(_look.get("tilt", 0.0)))
 	if reward_kind == "coin":
-		var coin := Sprite2D.new()
-		coin.name = "Reward"
-		coin.texture = UiAssets.get_chrome_icon("icon_coin")
-		coin.position = center
-		if coin.texture != null:
-			coin.scale = Vector2.ONE * (box.size.x / float(coin.texture.get_width()))
-		return coin
-	var disc := SeedDisc.new()
-	disc.name = "Reward"
-	disc.diameter = box.size.x
-	disc.position = center
-	return disc
+		var coin := UiAssets.get_chrome_icon("icon_coin")
+		if coin == null:
+			return out
+		for slot in UiRun.bush_coin_layout(reward_amount):
+			var v: Vector4 = slot
+			var size := Vector2(v.z, v.z)
+			var xf := Transform2D(deg_to_rad(v.w) + tilt * 0.5, Vector2(v.x, v.y) + nudge)
+			out.append({"kind": "coin", "tex": coin, "rect": Rect2(-size * 0.5, size), "xf": xf, "mod": Color.WHITE})
+		return out
+	var tex := flower_texture(reward_type_id)
+	if tex == null:
+		return out
+	var n := clampi(reward_amount, 1, 2)
+	var rarity := SeedCatalog.rarity(reward_type_id)
+	for i in n:
+		var place := UiRun.bush_flower_place(tex.get_size(), i, n)
+		var size: Vector2 = place["size"]
+		var base: Transform2D = place["xf"]
+		var xf := Transform2D(base.get_rotation() + tilt, base.origin + nudge)
+		if UiRun.BUSH_FLOWER_HALO:
+			out.append(_halo_piece(xf, tex.get_size(), size, rarity))
+		out.append({"kind": "flower", "tex": tex, "rect": Rect2(Vector2(-size.x * 0.5, -size.y), size), "xf": xf, "mod": Color.WHITE})
+	return out
+
+
+## FIX-TEL-8d jezik rariteta (samo boja): mali disk iza glave cvijeta u UiPalette.rarity_bg_color
+## s tankim rubom rarity_edge_color (plava / ljubičasta / zlatna, bez zvjezdica). Nazubljeni halo iz
+## atlasa staze je proban i odbačen — iza glave je izgledao kao dodatne latice.
+func _halo_piece(flower_xf: Transform2D, crop: Vector2, size: Vector2, rarity: int) -> Dictionary:
+	var mod := UiPalette.rarity_bg_color(rarity)
+	mod.a = UiRun.BUSH_HALO_ALPHA
+	var rim := UiPalette.rarity_edge_color(rarity)
+	var d := maxf(size.x, size.y * 0.45) * UiRun.BUSH_HALO_SCALE
+	var head := UiRun.bush_flower_head(crop, size)
+	return {"kind": "halo", "tex": null, "rect": Rect2(Vector2(-d, -d) * 0.5, Vector2(d, d)),
+		"xf": flower_xf * Transform2D(0.0, head), "mod": mod, "rim": rim}
 
 
 ## Pip je prešao šav preko grma (player.gd → area_entered).
@@ -101,28 +178,67 @@ func is_collected() -> bool:
 	return _collected
 
 
-static func bush_texture(p_season: String, part: String) -> Texture2D:
-	var path := UiRun.bush_texture_path(p_season, part)
-	if not ResourceLoader.exists(path):
-		path = UiRun.bush_texture_path("country_bloom", part)
+## Šta grm crta kao nagradu (testovi): kopije {kind, tex, rect, xf, mod}; `with_halo` i oreole.
+func drawn_pieces(with_halo: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in _pieces:
+		if with_halo or str(p["kind"]) != "halo":
+			out.append(p.duplicate())
+	return out
+
+
+## Izgled ovog grma (UiRun.bush_look) + teksture lišća koje crta.
+func look() -> Dictionary:
+	var out := _look.duplicate()
+	out["back"] = _back
+	out["front"] = _front
+	return out
+
+
+## Cvijet koji viri iz grma i leti u SeedChip: T2 te vrste, odrezan (PickupArt.plant — isti
+## AtlasTexture kao pickupi, bez get_image). Bez crteža → sadnica / ikona sjemena.
+static func flower_texture(type_id: String) -> Texture2D:
+	var tex := PickupArt.plant(type_id, FLOWER_TIER) if not type_id.is_empty() else null
+	return tex if tex != null else PickupFx.seed_piece(type_id)
+
+
+## `shape` 0–2 (UiRun.BUSH_SHAPES); nema oblika → oblik 0 → Country Bloom.
+static func bush_texture(p_season: String, part: String, shape: int = 0) -> Texture2D:
+	var paths := [UiRun.bush_texture_path(p_season, part, shape), UiRun.bush_texture_path(p_season, part),
+		UiRun.bush_texture_path(FALLBACK_SEASON, part)]
+	for path in paths:
+		if not _tex.has(path):
+			_tex[path] = _load(path)
+		if _tex[path] != null:
+			return _tex[path]
+	return null
+
+
+static func _load(path: String) -> Texture2D:
+	if _pending.has(path):
+		_pending.erase(path)
+		return ResourceLoader.load_threaded_get(path) as Texture2D
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-## Krem disk s ikonom sjemena (nagrada u grmu i sjemenka u letu do SeedChipa). Crta se jednom.
-class SeedDisc:
-	extends Node2D
+## Na startu runa (RunBushFx.prepare): oblici sezone se učitavaju u pozadinskom threadu, list
+## odmah (prsten ga koristi); druga sezona ispadne iz keša (živi grmovi drže svoje teksture).
+## Cvjetovi (T2) sezone: `warm_flowers`.
+static func warm(p_season: String) -> void:
+	if _tex_season != p_season:
+		_tex.clear()
+		_tex_season = p_season
+	for shape in UiRun.BUSH_SHAPES:
+		for part in ["back", "front"]:
+			var path := UiRun.bush_texture_path(p_season, part, shape)
+			if _tex.has(path) or _pending.has(path) or not ResourceLoader.exists(path):
+				continue
+			if BackgroundLoad.request(path):
+				_pending[path] = true
+	bush_texture(p_season, "leaf")
 
-	var diameter: float = 58.0
 
-	func _ready() -> void:
-		var icon := Sprite2D.new()
-		icon.texture = UiAssets.get_chrome_icon("icon_seed")
-		if icon.texture != null:
-			icon.scale = Vector2.ONE * (diameter * 0.69 / float(icon.texture.get_width()))
-		add_child(icon)
-		queue_redraw()
-
-	func _draw() -> void:
-		var r := diameter * 0.5
-		draw_circle(Vector2.ZERO, r, UiRun.CHIP_EDGE)
-		draw_circle(Vector2.ZERO, r - 3.0, UiRun.CHIP_BG)
+## T2 cvjetovi koji mogu izaći iz grma — u pozadinskom threadu (FlowerAssets.prefetch); isječak
+## (PickupArt.plant) se napravi pri prvom spawnu te vrste iz tabele (FlowerCropTable, bez diska).
+static func warm_flowers(type_ids: Array) -> void:
+	FlowerAssets.prefetch(type_ids, FLOWER_TIER)

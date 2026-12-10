@@ -65,6 +65,45 @@ func test_record_through_revive_compares_with_run_start() -> void:
 	assert_almost_eq(_gs.endless_best_sec("country_bloom"), 305.0, 0.001)
 
 
+## FIX-TEL-9h (telefon 2026-12-10): revive nastavlja ISTI run — prvi pad ga je već prebrojao, pa
+## drugi kraj ne smije ponovo pomjeriti polje (cvijeće je izraslo kao poslije 2 runa), statistiku
+## ni brojač Endless runova.
+func test_revive_counts_the_level_run_once() -> void:
+	_gs.tutorial_complete = true
+	_gs.set_active_season("country_bloom")
+	_gs.run_is_endless = false
+	var now := int(Time.get_unix_time_from_system())
+	_gs.field_harvest.pick("country_bloom", 0, 1, now)
+	_gs.begin_fresh_run()
+	var field0: int = _gs.field_harvest.runs_total
+	var act0: int = _gs.activity.total_runs
+	_gs.finish_run({"clover": 2}, 4, true, 30.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "the first fall counts the run")
+	assert_true(_gs._apply_revive_clawback())
+	_gs.finish_run({"clover": 3}, 6, false, 70.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "a revived run is one run for the field")
+	assert_eq(_gs.field_harvest.steps("country_bloom", 0, now), 1, "picked flower grew one step, not two")
+	if _gs._activity_timer != null:
+		assert_eq(_gs.activity.total_runs, act0 + 1, "stats count one run")
+	_gs.begin_fresh_run()
+	_gs.finish_run({}, 1, false, 20.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "the next run counts again")
+
+
+func test_revive_counts_the_endless_run_once() -> void:
+	_gs.tutorial_complete = true
+	_gs.set_active_season("country_bloom")
+	_gs.begin_endless_run()
+	var field0: int = _gs.field_harvest.runs_total
+	var endless0: int = _gs.endless_runs_completed
+	_gs.finish_run({}, 2, true, 90.0, 0)
+	assert_true(_gs._apply_revive_clawback())
+	_gs.finish_run({}, 2, true, 140.0, 0)
+	assert_eq(_gs.endless_runs_completed, endless0 + 1)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 1)
+	assert_almost_eq(_gs.endless_best_sec("country_bloom"), maxf(140.0, _gs.endless_best_sec("country_bloom")), 0.001)
+
+
 func test_revive_below_old_record_is_not_new_best() -> void:
 	_gs.tutorial_complete = true
 	_gs.set_active_season("country_bloom")

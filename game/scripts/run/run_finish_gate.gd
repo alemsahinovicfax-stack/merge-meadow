@@ -91,7 +91,8 @@ func pass_through(fx_parent: Node2D, pip_pos: Vector2) -> void:
 	_tape.visible = false
 	for h in _halves:
 		h.visible = true
-	if _confetti.is_empty() and fx_parent != null:
+	# FIX-TEL-6b: Reduce motion — traka se otvori, bez konfeta, klimanja i poskoka luka.
+	if _confetti.is_empty() and fx_parent != null and UiMotion.fx():
 		for i in UiLevels.FINISH_CONFETTI_N:
 			var c := Sprite2D.new()
 			c.texture = LevelPathKit.fx_tex(str(CONFETTI[i % 3]))
@@ -127,12 +128,13 @@ func _exit_tree() -> void:
 func _apply(u: float) -> void:
 	var tv := UiLevels.out_back(UiLevels.clamp01(u / UiLevels.FINISH_TAPE))
 	var fk := UiLevels.clamp01((u - UiLevels.FINISH_TAPE) / UiLevels.FINISH_FLAP)
-	var flap := sin(fk * PI * 3.0) * (1.0 - fk)
+	var flap := sin(fk * PI * 3.0) * (1.0 - fk) if UiMotion.fx() else 0.0
 	var deg := UiLevels.FINISH_TAPE_DEG * tv + UiLevels.FINISH_FLAP_DEG * flap
 	_halves[0].rotation_degrees = deg
 	# Desna polovina je zrcaljena (scale.x −1), pa isti vizuelni zamah traži suprotan ugao.
 	_halves[1].rotation_degrees = -deg
-	_arch.scale = Vector2(_s, _s * (1.0 + (UiLevels.FINISH_ARCH_BUMP - 1.0) * UiLevels.bell(u, 0.0, UiLevels.FINISH_ARCH)))
+	var bump := UiLevels.bell(u, 0.0, UiLevels.FINISH_ARCH) if UiMotion.fx() else 0.0
+	_arch.scale = Vector2(_s, _s * (1.0 + (UiLevels.FINISH_ARCH_BUMP - 1.0) * bump))
 	var v := UiLevels.clamp01(u / UiLevels.FINISH_CONFETTI)
 	for i in _confetti.size():
 		var c := _confetti[i]

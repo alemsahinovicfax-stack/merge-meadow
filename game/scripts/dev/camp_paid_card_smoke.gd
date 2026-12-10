@@ -131,7 +131,7 @@ func _check_card(card: Control, camp: Node, id: String) -> void:
 	for t in tiles:
 		var r := int(t.get("_rarity"))
 		if r < r_prev:
-			_fail("%s tiles must go ★1 → ★3" % id)
+			_fail("%s tiles must go rarity 1 → 3" % id)
 		r_prev = r
 	# Ništa ne izlazi iz kartice (GL Compat ne reže, katalog #24).
 	var rect := card.get_global_rect()

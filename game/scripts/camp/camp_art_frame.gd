@@ -1,12 +1,15 @@
 class_name CampArtFrame
 extends Control
 
-## Okvir za art u Campu: sjeme = cream krug, cvijet = coin gold zaobljen kvadrat.
+## Okvir za art u Campu: sjeme = krug, cvijet = zaobljen kvadrat; boja = raritet vrste
+## (UiPalette, FIX-TEL-8d). Ikona taba nema raritet → neutralni krem.
 ## Biljka sjedi na okviru (bez tamnog wella) i puni ga odrezanim crtežom.
 
 var seed_shape: bool = true
 var type_id: String = ""
 var tier: int = 1
+## 0 = bez rariteta (ikona taba); inače 1..3 → boja okvira iz UiPalette.
+var rarity: int = 0
 var frame_side: float = UiCamp.CHIP_ART_FRAME
 var frame_radius: int = 26
 var frame_border: int = 3
@@ -36,10 +39,14 @@ func configure_frame(side: float, radius: int, border: int, inset: float, inner_
 	queue_redraw()
 
 
-func set_art(seed: bool, art_type_id: String, art_tier: int) -> void:
+## `art_rarity` 0 = uzmi raritet vrste iz SeedCatalog-a.
+func set_art(seed: bool, art_type_id: String, art_tier: int, art_rarity: int = 0) -> void:
 	seed_shape = seed
 	type_id = art_type_id
 	tier = art_tier
+	rarity = art_rarity
+	if rarity <= 0 and not art_type_id.is_empty():
+		rarity = SeedCatalog.rarity(art_type_id)
 	icon = null
 	queue_redraw()
 
@@ -50,6 +57,7 @@ func set_icon(seed: bool, texture: Texture2D, side: float) -> void:
 	icon = texture
 	icon_size = side
 	type_id = ""
+	rarity = 0
 	well_inset = 0.0
 	queue_redraw()
 
@@ -64,7 +72,7 @@ func _draw() -> void:
 	if icon == null and type_id.is_empty():
 		draw_style_box(UiCamp.trade_art_empty_style(seed_shape), rect)
 		return
-	draw_style_box(UiCamp.art_frame_style(seed_shape, frame_side, frame_radius, frame_border), rect)
+	draw_style_box(UiCamp.art_frame_style(seed_shape, frame_side, frame_radius, frame_border, rarity), rect)
 	if well_inset > 0.0:
 		var well_side := frame_side - well_inset * 2.0
 		draw_style_box(

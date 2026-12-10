@@ -203,6 +203,7 @@ static func prewarm() -> void:
 
 
 func _ready() -> void:
+	add_to_group("ui_pip")
 	data()
 	if follow_equipped:
 		skin = equipped_skin_key()
@@ -513,6 +514,9 @@ func build() -> void:
 	add_child(overlay)
 	body.add_animation_library("", lib)
 	overlay.add_animation_library("", lib)
+	# FIX-TEL-6b: koji god put pokrene petlju mirovanja (play, povratak iz reakcije, nova
+	# skin / pogled), s Reduce motion ona stoji na prvoj pozi.
+	body.animation_started.connect(_on_body_started)
 	if not body.animation_finished.is_connected(_on_body_done):
 		body.animation_finished.connect(_on_body_done)
 	if sk.get("idle_detail") is Dictionary:
@@ -847,9 +851,44 @@ func play(id: String) -> void:
 		body.play(id)
 		if rm and str(a.get("reduce_motion", {}).get("type", "")) == "end":
 			body.seek(float(a["length"]), true)
+		# FIX-TEL-6b: Reduce motion — petlje mirovanja (u animations.json reduce_motion „expr":
+		# idle, card_idle, arena_idle, sleep…) stoje na prvoj pozi; ranije su lice i uši i dalje
+		# radili u krug. Trčanje i skok (damp) i reakcije ostaju — to je igra, ne ukras.
+		if rm and _is_still_loop(id):
+			body.seek(0.0, true)
+			body.pause()
 	if still:
 		body.pause()
 	_sync_skin_layer()
+
+
+func _on_body_started(anim_name: StringName) -> void:
+	if reduce_motion() and _is_still_loop(str(anim_name)):
+		# Deferred: pauza iz samog signala AnimationPlayer poslije prepiše (play još traje).
+		call_deferred("_hold_still_loop")
+
+
+## Settings → Reduce motion promijenjen: petlja mirovanja stane ili nastavi odmah.
+func on_reduce_motion_changed() -> void:
+	if body == null:
+		return
+	if reduce_motion():
+		_hold_still_loop()
+	elif not still and not body.is_playing() and _is_still_loop(str(body.assigned_animation)):
+		# Pauziran AnimationPlayer vraća prazan current_animation — zato assigned_animation.
+		body.play(str(body.assigned_animation))
+
+
+func _hold_still_loop() -> void:
+	if body == null or not reduce_motion() or not _is_still_loop(str(body.assigned_animation)):
+		return
+	body.seek(0.0, true)
+	body.pause()
+
+
+func _is_still_loop(id: String) -> bool:
+	var a: Dictionary = _anims.get(id, {})
+	return bool(a.get("loop", false)) and str(a.get("reduce_motion", {}).get("type", "")) == "expr"
 
 
 func set_loop(id: String) -> void:
@@ -895,6 +934,9 @@ func _on_body_done(id: StringName) -> void:
 		_ensure_anim(loop_id)
 		_base_id = loop_id
 		body.play(loop_id)
+		if reduce_motion() and _is_still_loop(loop_id):
+			body.seek(0.0, true)
+			body.pause()
 		_sync_skin_layer()
 
 

@@ -603,14 +603,14 @@
     "res://assets/audio/sfx/lane.wav"
    ],
    "source": "synth",
-   "cat": "ui",
-   "db": -11.4,
-   "sec": 0.13,
+   "cat": "game",
+   "db": -9.1,
+   "sec": 0.18,
    "pitch": [
-    0.92,
-    1.08
+    0.97,
+    1.03
    ],
-   "cooldown_ms": 70
+   "cooldown_ms": 60
   },
   "run_seed": {
    "files": [

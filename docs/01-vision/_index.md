@@ -15,6 +15,7 @@ tags: [hub, vizija]
 - [[ciljana-publika|ciljana-publika]] — tko igra i koliko dugo
 - [[design-pillars|design-pillars]] — 3–5 nepregovarljivih principa
 - [[konkurencija-i-inspiracija|konkurencija-i-inspiracija]] — referentne igre
+- [[trziste-analiza-2026-12|trziste-analiza-2026-12]] — tržište i konkurencija na Google Playu (2026-12-10): benchmarki, zemlje, realna očekivanja, plan marketinga bez budžeta
 
 ## Povezano
 

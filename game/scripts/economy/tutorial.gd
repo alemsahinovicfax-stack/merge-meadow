@@ -24,6 +24,8 @@ var step: int
 var arena_pest_shown: bool = false
 ## Prvi spoj u Areni urađen (savjet „spoji" se više ne pokazuje).
 var merged: bool = false
+## FIX-TEL-6e (2026-12-08): lekcije vodiča (GuideOverlay) koje je igrač već vidio — svaka jednom.
+var guide_seen: Array[String] = []
 
 ## Untyped on purpose — see cosmetics.gd for why.
 var _owner: Variant
@@ -47,6 +49,12 @@ func apply_from_save(data: Dictionary) -> void:
 	arena_pest_shown = bool(data.get("arena_pest_tutorial_shown", false))
 	# Stari završeni tutorijal je tražio merge — bez ključa znači da je spajao.
 	merged = bool(data.get("first_arena_merge_done", bool(data.get("tutorial_complete", false))))
+	guide_seen.clear()
+	var raw_seen: Variant = data.get("guide_seen", [])
+	if raw_seen is Array:
+		for id in raw_seen:
+			if not guide_seen.has(str(id)):
+				guide_seen.append(str(id))
 
 
 func to_save_dict() -> Dictionary:
@@ -55,7 +63,24 @@ func to_save_dict() -> Dictionary:
 		"tutorial_step": step,
 		"arena_pest_tutorial_shown": arena_pest_shown,
 		"first_arena_merge_done": merged,
+		"guide_seen": guide_seen.duplicate(),
 	}
+
+
+func guide_should(id: String) -> bool:
+	return not id.is_empty() and not guide_seen.has(id)
+
+
+func guide_mark(id: String) -> void:
+	if id.is_empty() or guide_seen.has(id):
+		return
+	guide_seen.append(id)
+	_owner.save_player_save_soon()
+
+
+## Settings → Reset tutorial: lekcije vodiča se opet pokažu.
+func guide_reset() -> void:
+	guide_seen.clear()
 
 
 ## Legacy pre-save-file flags (user://tutorial_flags.json) — only consulted on

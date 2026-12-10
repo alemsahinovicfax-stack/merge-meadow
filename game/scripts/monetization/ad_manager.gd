@@ -6,6 +6,8 @@ extends Node
 
 signal rewarded_completed(placement: String)
 signal rewarded_failed(placement: String, reason: String)
+## Interstitial je upravo prikazan (analitika broji po danu — RET-01).
+signal interstitial_shown(placement: String)
 ## UMP + MobileAds gotovi (samo Android s pluginom). can_request = smiju se tražiti reklame.
 signal ads_ready_changed(can_request: bool)
 
@@ -289,6 +291,7 @@ func show_interstitial(placement: String, on_finished: Callable = Callable()) ->
 			on_finished.call()
 		return
 	pacer.mark_shown(Time.get_ticks_msec())
+	interstitial_shown.emit(placement)
 	Sfx.set_ad_playing(true)
 	var done := func() -> void:
 		Sfx.set_ad_playing(false)

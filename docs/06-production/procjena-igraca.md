@@ -10,7 +10,7 @@ povezano:
   - verzije-nakon-launcha
   - sadrzaj-trajanje-simulacija
   - sigurnost
-ai_sažetak: "RET-01: kako procijeniti i mjeriti koliko ljudi igra (D1/D7/D30, DAU) — formula, benchmarki, ciljevi i stop signali, faze 0–3, lokalni brojač + ekran statistike, kalkulator, trajanje sadržaja, odluka o analitici (preporuka Aptabase dnevni sažetak bez ID-a), rutina poslije launcha."
+ai_sažetak: "RET-01: kako procijeniti i mjeriti koliko ljudi igra (D1/D7/D30, DAU) — formula, benchmarki, ciljevi i stop signali, faze 0–3, lokalni brojač + ekran statistike, kalkulator, trajanje sadržaja, analitika Aptabase (odluka 2026-12-10, build 20: day / return_dN / lijevak bez ID-a), rutina poslije launcha."
 ---
 
 # Procjena igrača — retencija i DAU (RET-01)
@@ -101,28 +101,34 @@ Iz [[../02-design/sadrzaj-trajanje-simulacija|sadrzaj-trajanje-simulacija]] (`ec
 - **Igrači koji ostanu do D30 su upravo oni koji igraju 25+ min dnevno — oni završe sav besplatni sadržaj za ~3–4 sedmice** (average ~27, skilled ~21 dan). Poslije toga ostaju Endless i plaćene sezone.
 - **Zid za casual igrača: leveli 15–20** — prolaz pada sa 7 % (L15) na 0,5–0,8 % (L18–20), ~480 min pokušaja po sezoni samo za te levele. Nadogradnje u modelu ne smanjuju rizik prepreka, pa se zid ne može „kupiti". Ovo je mogući izvor pada D7 / D14 kod casual igrača → BAL-01 i lijevak `level_10 → endless_unlock` (§ 8).
 
-## 8. Odluka o analitici za javni launch
+## 8. Analitika za javni launch — Aptabase (odluka 2026-12-10)
 
-**Status: čeka odluku.** Ne blokira closed test (brojač ga pokriva). Mora biti živa u **prvom produkcijskom buildu** — prve sedmice se ne mogu izmjeriti naknadno; najbolje ubaciti već u zadnji AAB closed testa (politika i Data safety ažurirani prije tog AAB-a).
+**Odluka vlasnika (2026-12-10): Aptabase, u prvom produkcijskom buildu (code 20).** Kod: `game/scripts/autoload/analytics.gd` (slanje, red na disku) + `game/scripts/analytics/analytics_events.gd` (koji događaji). Vlastiti GDScript klijent umjesto `aptabase-godot` addona: addon drži neposlane događaje samo u memoriji i ne šalje na pauzi — Android ubija igru u pozadini, pa bi se gubili baš događaji odlazećih igrača.
 
-| Opcija | Godot 4.7 Android | Privatnost / UMP | Politika + Data safety | Trud |
-|---|---|---|---|---|
-| Bez analitike | — | ništa | ništa | 0 — ali bez retencije poslije launcha |
-| **Aptabase** (GDScript autoload, EU regija, 20 000 događaja / mj besplatno) | Godot 4.2+; Android nije izričito naveden → provjeriti test APK-om | bez ID-a uređaja; prodavac tvrdi da pristanak nije potreban | App interactions, nije vezano za identitet | S–M |
-| Firebase Analytics ([godot-x/firebase](https://github.com/godot-x/firebase) 2.5.0, cilja Godot 4.7, traži Gradle build — već ga imamo) | da | Consent Mode v2 vezati za UMP (privacy-safe start isključen) | Device IDs + App interactions, dijeljeno s Googleom | M |
-| GameAnalytics ([GA-SDK-GODOT](https://github.com/GameAnalytics/GA-SDK-GODOT), GDExtension, Godot 4.5+, Android naveden) | provjeriti na 4.7 | API za pristanak nije dokumentovan | Device IDs | M |
-| Vlastiti endpoint | da | po izboru | po izboru | L + server (OUT: „bez servera u v1") |
+**Šta se šalje** (bez ID-a igrača / uređaja, bez advertising ID-a):
 
-**Preporuka: Aptabase s dnevnim sažetkom bez ID-a** ([aptabase.com/for-godot](https://aptabase.com/for-godot)).
+| Događaj | Kad | Svojstva |
+|---|---|---|
+| `day` | jednom po aktivnom danu (prvo otvaranje tog dana, i poslije ponoći) | `d` dan od instalacije, `c` datum instalacije (kohorta), `lv` pređenih levela u najdaljoj besplatnoj sezoni, `se` ta sezona; sažetak **prethodnog** aktivnog dana: `pd` koji dan, `gap` dana razmaka, `pr` runova, `pm` minuta, `ps` sesija, `pa` odgledanih rewarded, `pi` interstitiala (-1 = nepoznato, poslije dana 30) |
+| `return_d1`, `_d2`, `_d3`, `_d7`, `_d14`, `_d30` | uz `day` na tim danima | `c` |
+| `tutorial_done`, `first_merge`, `level_5`, `level_10`, `level_15` (Endless), `level_25`, `season_2` | jednom po instalaciji, kad se dostigne | `d` dan, `m` minuta igre ukupno |
 
-- Jednom po aktivnom danu jedan događaj `day` sa svojstvima: `d` (dan od instalacije), `c` (datum instalacije = kohorta), `v` (verzija), `r` (runova), `m` (minuta), `lv` (najviši level tog dana), `se` (sezona), `ads` (odgledanih rewarded), `iap` (kupovina). Sve iz istog `ActivityLog`-a (+ dva brojača koja treba dodati: reklame, kupovine).
-- Na dan 0 i lijevak: `first_open`, `tutorial_done`, `first_merge`, `level_5`, `level_10`, `endless_unlock`.
-- **Retencija kohorte** = broj `day` s `d = N` / broj `day` s `d = 0` za isti `c` — bez ikakvog ID-a.
-- Budžet: ~1–2 događaja po aktivnom danu → ispod 20 000 / mj do otprilike 400 DAU.
-- Prije odluke provjeriti: radi li SDK na Androidu (INTERNET dozvola već postoji), može li dashboard grupisati po svojstvu (inače export / API).
-- **Razlika prema Firebaseu:** tačan „level na kojem igrač zadnji put igra" traži ID po instalaciji (Firebase ga ima). Ovdje se vidi raspodjela levela po danu (gdje napredak stane), ne posljednji level po igraču.
-- Pillar 2: analitika ne mijenja igru ni monetizaciju — ne krši ga.
-- Rezerva ako Aptabase ne radi na Androidu: Firebase.
+Sistemska svojstva (svaki događaj): verzija i build (`project.godot` `config/version` + `config/version_code` — kapija provjerava da su isti kao u exportu), OS i verzija, model telefona, jezik, `isDebug`, nasumični broj sesije (novi pri pokretanju i poslije 5 min pauze). Aptabase iz IP-a računa zemlju i ne čuva IP.
+
+**Kako radi:** samo Android s ključem `A-EU-…` / `A-US-…` u `APP_KEY` (editor, PC build iz kapije i headless testovi nikad ne šalju). Red neposlanih događaja je u `user://analytics.json` (max 200) — bez mreže čekaju; 5xx / bez mreže = ponovo za 30 s → 10 min; 4xx = odbačeno. Stari save (closed test) prvi put s analitikom samo označi već dostignute ciljeve lijevka, ne šalje ih.
+
+**Budžet:** 1 događaj po aktivnom danu + par u prvim danima → 20 000 / mj besplatno ≈ do ~500 DAU. Preko limita Aptabase pauzira do idućeg mjeseca (ili $10 / mj za 200 000).
+
+**Čitanje (Aptabase dashboard):**
+- **D1 / D7 / D30 grubo:** broj `return_d1` u periodu ÷ broj `day` s `d = 0` dan ranije (isto za d7 / d30). Tačno po kohorti: filter / export po `c`.
+- **Lijevak:** broj `tutorial_done`, `first_merge`, `level_5` … u odnosu na `day` s `d = 0`.
+- **Zid:** raspodjela `lv` na `day` događajima (gdje broj stane i ne raste).
+- **Minute i runovi po danu:** `pm`, `pr` (samo igrači koji su se vratili — sažetak stiže sa sljedećim danom; zadnji dan odlazećeg igrača se ne vidi, njegov napredak da).
+- Retencija po svojstvu u dashboardu nije provjerena (Aptabase nema javni query API) — ako filter po `d` / `c` ne postoji, CSV export + `retention_forecast.py` (dopisati čitač kad stigne prvi pravi export).
+
+Testovi: GUT `test_analytics_events.gd` (dani, return, lijevak, stari save, reklame, red, odgovori servera, pokvaren fajl) + `analytics_send_smoke` (pravi HTTP do lokalnog servera: zaglavlja, JSON, 500 → čeka na disku, 200 → prazan red, bez servera → čeka).
+
+Pillar 2: analitika ne mijenja igru ni monetizaciju — ne krši ga. Politika privatnosti i Data safety ažurirani 2026-12-10 ([[../05-technical/privacy-policy-draft|privacy-policy-draft]], [[play-console-sutra|play-console-sutra]] § 4).
 
 ## 9. Rutina poslije launcha
 
@@ -133,7 +139,7 @@ Iz [[../02-design/sadrzaj-trajanje-simulacija|sadrzaj-trajanje-simulacija]] (`ec
 **Okidači:**
 - D1 < 20 % ili D7 < 3 % → stop plaćenim instalacijama, popravak prvog iskustva.
 - Igrači koji igraju 25+ min dnevno stignu do kraja besplatnog sadržaja za ~3–4 sedmice (§ 7) → DG-01 Daily Goals i nova sezona (ili cilj u Endlessu) moraju biti spremni **do ~3. sedmice od launcha** ([[verzije-nakon-launcha|verzije-nakon-launcha]]). Kad stignu pravi podaci, ponovi `economy_sim.gd -- --parts=c` s kalibrisanim modelom (`--calibrate`).
-- Lijevak: velik pad između `level_10` i `endless_unlock`, ili mnogo `day` događaja koji stoje na `lv` 15–20 → zid (simulator ga već vidi za casual, § 7) → BAL-01.
+- Lijevak: velik pad između `level_10` i `level_15` (Endless), ili mnogo `day` događaja koji stoje na `lv` 15–20 → zid (simulator ga već vidi za casual, § 7) → BAL-01.
 - D7 dobar, D30 loš → nedostaje dugoročni cilj (sadržaj, kolekcija), ne prvo iskustvo.
 
 ## 10. Alati

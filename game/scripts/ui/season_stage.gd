@@ -45,6 +45,8 @@ var _swap: float = 1.0
 var _dir: int = 0
 var _drag_x: float = 0.0
 var _pip_from: Vector2 = Vector2(UiHomeField.PIP_DEFAULT_BASE)
+## FIX-TEL-9c: skala Pipa na livadi (perspektiva) kad ga je livada predala — prelaz kreće od nje.
+var _pip_from_k: float = 1.0
 var _field_tween: Tween
 var _swap_tween: Tween
 var _snap_tween: Tween
@@ -67,6 +69,8 @@ var _path_u: float = 0.0
 var _path_moving: bool = false
 var _path_tween: Tween
 var _path_from := Vector2.ZERO
+## FIX-TEL-9c: skala Pipa na livadi na startu skoka na put (perspektiva).
+var _path_from_k: float = 1.0
 var _chrome_out: float = 0.0
 var _badge: Control
 var _drag_on: bool = false
@@ -209,14 +213,23 @@ func get_toast_text() -> String:
 	return stage_toast.text if stage_toast and stage_toast.visible else ""
 
 
-## Tri koraka Playa: tudja kartica → "back"; sezona u kojoj se igra → "field";
-## polje otvoreno → "run".
+## Tri koraka Playa: igriva kartica (aktivna ili tuđa otključana / kupljena) → "field"
+## (otvara polje TE sezone); zaključana / nekupljena → "back" („‹ Back to <aktivna>");
+## polje otvoreno → "path" / "run". FIX-TEL-7b (2026-12-09): tuđa otključana je bila „back".
 func play_action() -> String:
 	if GameState.home_season_field_open:
 		if is_level_path_open() or not _uses_level_path():
 			return "run"
 		return "path"
-	return "field" if viewed_id() == GameState.active_season_id else "back"
+	return "back" if _play_is_back(viewed_id()) else "field"
+
+
+## Play kaže „Back to …" samo kad prikazana sezona nije igriva (zaključana Journey,
+## nekupljena ili „uskoro" tema) i nije ona u kojoj se igra.
+func _play_is_back(season_id: String) -> bool:
+	if season_id == GameState.active_season_id:
+		return false
+	return not GameState.is_season_playable(season_id)
 
 
 func show_season(season_id: String, animated: bool = true) -> void:
@@ -274,6 +287,7 @@ func open_season_field(season_id: String = "", animated: bool = true) -> bool:
 	_swap = 1.0
 	_drag_x = 0.0
 	_pip_from = Vector2(UiHomeField.PIP_DEFAULT_BASE)
+	_pip_from_k = 1.0
 	_sync_field_content()
 	_refresh_view()
 	if not animated or not is_inside_tree():
@@ -419,7 +433,59 @@ func _card_data(season_id: String) -> Dictionary:
 		"buying": season_id == _buying_id,
 		# Season Kit: tekst direktno na livadi kartice (imena cvijeća) je boja kita.
 		"ink_field": UiSeasons.ink_field(season_id),
+		# FIX-TEL-7a: traka stanja na dnu više kartice (visok telefon).
+		"strip": _strip_items(def, status, prev),
 	}
+
+
+## Traka stanja sezone (FIX-TEL-7a) — kartica je crta samo na visokom telefonu.
+## Igriva: level puta · livada · Endless rekord. Zaključana Journey: šta treba. Tema koja
+## nije tvoja: koliko novih cvjetova (cijena je već na kartici).
+func _strip_items(def: SeasonDef, status: String, prev: String) -> Array:
+	var out: Array = []
+	match status:
+		HomeV3CardContent.ST_ACTIVE, HomeV3CardContent.ST_OPEN, HomeV3CardContent.ST_OWNED:
+			var lv := GameState.season_level(def.id)
+			if lv > LevelPathDomain.LEVELS:
+				out.append({"text": "Path complete"})
+			else:
+				out.append({"text": "Level %d / %d" % [lv, LevelPathDomain.LEVELS]})
+			var meadow := _meadow_counts(def)
+			out.append({"icon": "flower", "text": "Meadow %d / %d" % [meadow.x, meadow.y]})
+			var best := GameState.endless_best_sec(def.id)
+			if best > 0.0:
+				out.append({"text": "%s %s" % [UiLevels.S_ENDLESS, UiLevels.clock(best)]})
+		HomeV3CardContent.ST_LOCKED:
+			if not prev.is_empty() and def.t3_flowers_required > 0:
+				out.append({"icon": "lock", "text": "%d %s from %s" % [def.t3_flowers_required, HomeV3CardContent.TIER_TEXT, _season_name(prev)]})
+			if def.coins_cost > 0:
+				out.append({"icon": "coin", "text": UiChrome.format_count(def.coins_cost)})
+		HomeV3CardContent.ST_UNLOCK:
+			out.append({"icon": "flower", "text": "%d new flowers" % def.roster.size()})
+			out.append({"text": "Ready to unlock"})
+		HomeV3CardContent.ST_BUY:
+			out.append({"icon": "flower", "text": "%d new flowers" % def.roster.size()})
+			out.append({"icon": "special", "text": "Theme"})
+			out.append({"text": "Not yours yet"})
+		HomeV3CardContent.ST_SOON:
+			out.append({"icon": "flower", "text": "%d new flowers" % def.roster.size()})
+			out.append({"icon": "special", "text": "Theme"})
+	return out
+
+
+## Livada sezone: izraslo / sva mjesta — isti prag kao SeasonField (★3 ikad uzgojeno).
+func _meadow_counts(def: SeasonDef) -> Vector2i:
+	var spots := UiSeasons.spots(def.id)
+	var pool: Array[String] = def.seed_type_ids
+	if pool.is_empty():
+		return Vector2i(0, spots.size())
+	var grown := 0
+	for spec in spots:
+		var row := spec as Array
+		var type_id := str(pool[clampi(int(row[3]), 0, pool.size() - 1)])
+		if GameState.star3_grown_count(type_id) >= int(row[4]):
+			grown += 1
+	return Vector2i(grown, spots.size())
 
 
 ## Svih sest cvjetova sezone (runda 3). Red 1 = trojka iz runde 2: prvi ★1
@@ -436,6 +502,8 @@ func _roster(def: SeasonDef, playable: bool) -> Array:
 			"id": id,
 			"name": str(entry.get("display_name", id)),
 			"missing": playable and not _has_flower(id),
+			# FIX-TEL-8d: disk na kartici je u boji rariteta.
+			"rarity": clampi(int(entry.get("rarity", 1)), 1, 3),
 		}
 		var slot: int = slot_of[clampi(int(entry.get("rarity", 1)), 1, 3)]
 		if (pick[slot] as Dictionary).is_empty():
@@ -498,6 +566,11 @@ func _apply() -> void:
 	var e := UiHomeV3.ease_t(u)
 	var page := size if size.x >= 8.0 else UiHomeV3.PAGE
 	var rect := UiHomeV3.card_rect_at(e, page)
+	# Taller than 16:9 (stretch aspect expand): keep Play, the dots and the field
+	# row the same distance from the nav; the card grows down to the dots
+	# (FIX-TEL-7a). On 1080x1920 extra is 0.
+	var extra_y := UiHomeV3.page_extra(page)
+	var fit := UiHomeV3.card_fit(extra_y)
 	var idle := u <= 0.0
 	var in_field := u >= 1.0
 	var sw := UiHomeV3.ease_t(_swap)
@@ -516,7 +589,7 @@ func _apply() -> void:
 	season_card.size = rect.size
 	season_card.set_shape(rad, lerpf(UiHomeV3.CARD_SHADOW_Y, 0.0, e))
 	season_card.modulate.a = swap_a
-	season_card.layout_content()
+	season_card.layout_content(extra_y)
 	var content_a := 1.0 - UiHomeV3.win(u, UiHomeV3.CONTENT_OUT.x, UiHomeV3.CONTENT_OUT.y)
 	season_card.content.modulate.a = content_a
 	season_card.content.visible = content_a > 0.0
@@ -539,6 +612,12 @@ func _apply() -> void:
 	var ids := tab_ids(_tab)
 	prev_arrow.visible = _idx > 0
 	next_arrow.visible = _idx < ids.size() - 1
+	# Strelice prate red cvijeća na višoj kartici (na 16:9 ostaju na 852).
+	var arrow_y := _card_to_page_y(UiHomeV3.PREV_RECT.get_center().y, fit) - UiHomeV3.ARROW_SIZE * 0.5
+	prev_arrow.position.y = arrow_y
+	next_arrow.position.y = arrow_y
+	if stage_toast:
+		stage_toast.position.y = _card_to_page_y(UiHomeV3.TOAST_RECT.get_center().y, fit) - UiHomeV3.TOAST_RECT.get_center().y
 
 	# Ime: JEDAN objekat, 80 px na kartici → 56 px SeasonLabel.
 	var active_name := _season_name(GameState.active_season_id)
@@ -559,8 +638,10 @@ func _apply() -> void:
 		show_pip = false
 	travel_pip.visible = show_pip
 	if show_pip:
-		var from := Rect2(UiHomeV3.PIP_CARD_POS + Vector2(ox, 0.0), Vector2.ONE * UiHomeV3.PIP_CARD_SIZE)
-		var to := Rect2(UiHomeV3.pip_field_pos(_pip_from), Vector2.ONE * UiHomeV3.PIP_FIELD_SIZE)
+		var pip_y := _card_to_page_y(UiHomeV3.PIP_CARD_POS.y + UiHomeV3.PIP_CARD_SIZE * 0.5, fit) - UiHomeV3.PIP_CARD_SIZE * 0.5
+		var from := Rect2(Vector2(UiHomeV3.PIP_CARD_POS.x + ox, pip_y), Vector2.ONE * UiHomeV3.PIP_CARD_SIZE)
+		var to_side := UiHomeV3.PIP_FIELD_SIZE * _pip_from_k
+		var to := Rect2(_pip_from - Vector2(to_side * 0.5, to_side), Vector2.ONE * to_side)
 		travel_pip.rect = Rect2(from.position.lerp(to.position, e), from.size.lerp(to.size, e))
 		travel_pip.shadow = UiHomeV3.pip_shadow_at(e)
 		travel_pip.modulate.a = swap_a
@@ -568,16 +649,15 @@ func _apply() -> void:
 
 	# Play: JEDAN objekat — na u = 1 je FieldPlayButton.
 	play_button.set_progress(e)
-	# Taller than 16:9 (stretch aspect expand): keep Play, the dots and the field
-	# row the same distance from the nav. On 1080x1920 extra is 0.
-	var extra_y := maxf(0.0, page.y - UiHomeV3.PAGE.y)
 	play_button.position.y += extra_y
 	season_dots.position.y = extra_y
-	var back := idle and id != GameState.active_season_id
+	# FIX-TEL-7b: „‹ Back to <aktivna>" samo na zaključanoj / nekupljenoj kartici; igriva
+	# tuđa kartica ima obični Play (otvara polje te sezone).
+	var back := idle and _play_is_back(id)
 	var act := GameState.active_season_id
 	play_button.set_mode(
 		HomeV3PlayButton.MODE_BACK if back else HomeV3PlayButton.MODE_PLAY,
-		UiHomeV3.ground(act), _signature_type(act)
+		UiHomeV3.ground(act), _season_name(act)
 	)
 	play_button.enabled = not _moving and not _path_moving
 	_apply_badges(idle, id, ox)
@@ -633,15 +713,12 @@ func _season_name(season_id: String) -> String:
 	return def.display_name if def else season_id
 
 
-## Potpisni cvijet sezone (★3) — disk na „Back" dugmetu.
-func _signature_type(season_id: String) -> String:
-	var def: SeasonDef = GameState.get_season_def(season_id)
-	if def == null:
-		return ""
-	for entry in def.roster:
-		if int(entry.get("rarity", 1)) >= 3:
-			return str(entry.get("id", ""))
-	return ""
+## y u px stranice 1633 (kartica kao na 16:9) → y na kartici koja je možda viša.
+func _card_to_page_y(page_y: float, fit: Dictionary) -> float:
+	var local := page_y - UiHomeV3.CARD_RECT.position.y
+	if float(fit.get("extra", 0.0)) > 0.0:
+		local = UiHomeV3.fit_y(local, fit)
+	return UiHomeV3.CARD_RECT.position.y + local
 
 
 # --- prelaz ---
@@ -653,7 +730,7 @@ func _run_field_tween(from_u: float, to_u: float, sec: float, opening: bool) -> 
 	_set_u(from_u)
 	Sfx.play("field_open" if opening else "field_close")
 	_field_tween = create_tween()
-	_field_tween.tween_method(_set_u, from_u, to_u, sec).set_trans(Tween.TRANS_LINEAR)
+	_field_tween.tween_method(_set_u, from_u, to_u, UiMotion.dur(sec)).set_trans(Tween.TRANS_LINEAR)
 	_field_tween.finished.connect(_on_field_tween_finished, CONNECT_ONE_SHOT)
 	_notify_host("on_field_transition_started", opening)
 
@@ -676,6 +753,7 @@ func _finish_close() -> void:
 	if season_field.has_method("dismiss_flowers"):
 		season_field.call("dismiss_flowers")
 	_pip_from = Vector2(UiHomeField.PIP_DEFAULT_BASE)
+	_pip_from_k = 1.0
 	_set_u(0.0)
 	_refresh_view()
 	_notify_host("sync_field_backdrop")
@@ -690,6 +768,7 @@ func _snap_closed() -> void:
 	if season_field.has_method("dismiss_flowers"):
 		season_field.call("dismiss_flowers")
 	_pip_from = Vector2(UiHomeField.PIP_DEFAULT_BASE)
+	_pip_from_k = 1.0
 	_view_season(_home_focus_id())
 	_set_u(0.0)
 	_refresh_view()
@@ -723,6 +802,7 @@ func _hold_pip() -> Vector2:
 	var feet := Vector2(UiHomeField.PIP_DEFAULT_BASE)
 	if season_field.has_method("pip_feet"):
 		feet = season_field.call("pip_feet") as Vector2
+	_pip_from_k = _field_pip_scale()
 	if season_field.has_method("hold_pip"):
 		season_field.call("hold_pip")
 	return feet
@@ -772,7 +852,7 @@ func _swap_to(tab: String, idx: int, dir_override: int = -99) -> void:
 	_apply()
 	Sfx.play("ui_swipe")
 	_swap_tween = create_tween()
-	_swap_tween.tween_method(_set_swap, 0.0, 1.0, UiHomeV3.SWAP_SEC)
+	_swap_tween.tween_method(_set_swap, 0.0, 1.0, UiMotion.dur(UiHomeV3.SWAP_SEC))
 	_swap_tween.finished.connect(func() -> void:
 		_swap_tween = null
 		_swap = 1.0
@@ -877,7 +957,7 @@ func _snap_back() -> void:
 	_snap_tween.tween_method(func(k: float) -> void:
 		_drag_x = from * (1.0 - UiHomeV3.ease_t(k))
 		_apply()
-	, 0.0, 1.0, UiHomeV3.SNAP_SEC)
+	, 0.0, 1.0, UiMotion.dur(UiHomeV3.SNAP_SEC))
 
 
 func _activate_part(part: String) -> void:
@@ -907,7 +987,8 @@ func _on_play_pressed() -> void:
 			if _u >= 1.0:
 				open_level_path()
 		"field":
-			open_season_field(GameState.active_season_id)
+			# Aktivna ili tuđa igriva sezona: polje TE sezone (fokusira je i postaje aktivna).
+			open_season_field(viewed_id())
 		_:
 			focus_playing_season()
 
@@ -1082,12 +1163,12 @@ func _show_toast(text: String) -> void:
 # --- nazad (Android back / Esc) ---
 
 ## „Tap Play to start" only while the button under it really says Play.
-## On another card the same control is „Back" (or the card's coin unlock).
+## On a locked / unbought card the same control is „Back to …" (FIX-TEL-7b).
 func shows_play_hint() -> bool:
 	if _u > 0.0:
 		return false
 	var id := viewed_id()
-	return id == GameState.active_season_id and GameState.is_season_playable(id)
+	return GameState.is_season_playable(id) and not _play_is_back(id)
 
 
 func _is_hub_on_home() -> bool:
@@ -1218,6 +1299,7 @@ func open_level_path(animated: bool = true) -> bool:
 	level_path.show_season(id, int(hop["from"]) if not hop.is_empty() else -1)
 	GameState.level_path_open = true
 	_path_from = _field_pip_feet()
+	_path_from_k = _field_pip_scale()
 	if season_field.has_method("hold_pip"):
 		season_field.call("hold_pip")
 	level_path.visible = true
@@ -1230,7 +1312,7 @@ func open_level_path(animated: bool = true) -> bool:
 	level_path.play_pip("card_jump")
 	_kill_path_tween()
 	_path_tween = create_tween()
-	_path_tween.tween_method(_set_path_u, 0.0, 1.0, LevelPathKit.TO_PATH_SEC)
+	_path_tween.tween_method(_set_path_u, 0.0, 1.0, UiMotion.dur(LevelPathKit.TO_PATH_SEC))
 	_path_tween.tween_callback(_finish_path_open.bind(hop))
 	return true
 
@@ -1242,6 +1324,7 @@ func close_level_path(animated: bool = true) -> void:
 	if level_path.is_busy():
 		return
 	_path_from = Vector2(UiHomeField.PIP_DEFAULT_BASE)
+	_path_from_k = 1.0
 	season_field.visible = true
 	_notify_host("on_level_path_transition", false)
 	if not animated or not is_inside_tree():
@@ -1252,7 +1335,7 @@ func close_level_path(animated: bool = true) -> void:
 	level_path.play_pip("card_jump")
 	_kill_path_tween()
 	_path_tween = create_tween()
-	_path_tween.tween_method(_set_path_u_back, 1.0, 0.0, LevelPathKit.TO_FIELD_SEC)
+	_path_tween.tween_method(_set_path_u_back, 1.0, 0.0, UiMotion.dur(LevelPathKit.TO_FIELD_SEC))
 	_path_tween.tween_callback(_finish_path_close)
 
 
@@ -1272,6 +1355,13 @@ func _field_pip_feet() -> Vector2:
 	if season_field.has_method("pip_feet"):
 		return season_field.call("pip_feet")
 	return Vector2(UiHomeField.PIP_DEFAULT_BASE)
+
+
+## FIX-TEL-9c: Pip na livadi je manji prema nazad (perspektiva); 1 kad nije na livadi.
+func _field_pip_scale() -> float:
+	if season_field.has_method("pip_scale"):
+		return float(season_field.call("pip_scale"))
+	return 1.0
 
 
 func _finish_path_open(hop: Dictionary) -> void:
@@ -1374,7 +1464,7 @@ func _set_path_u_back(u: float) -> void:
 func _travel_pip(q: float, arc: float) -> void:
 	var b := level_path.pip_page_feet() + Vector2(0.0, level_path.position.y)
 	var feet := _path_from.lerp(b, q) - Vector2(0.0, arc * sin(PI * q))
-	var k := lerpf(LevelPathKit.FIELD_PIP_BOX / LevelPathKit.PIP_BOX, 1.0, q)
+	var k := lerpf(LevelPathKit.FIELD_PIP_BOX / LevelPathKit.PIP_BOX * _path_from_k, 1.0, q)
 	level_path.set_pip_travel(feet - Vector2(0.0, level_path.position.y), k)
 
 
@@ -1403,6 +1493,10 @@ func _apply_badges(idle: bool, id: String, ox: float) -> void:
 	elif _u >= 1.0 and not GameState.level_path_open and not _moving and _path_u <= 0.0:
 		if _uses_level_path() and GameState.has_level_reward_ready(GameState.home_season_field_id):
 			var pr := play_button.button_rect()
+			# FIX-TEL-5 (2026-11-21): na visokom telefonu Play je spušten za (visina stranice − 1633);
+			# tačka je ostajala na staroj visini i lebdjela nasred polja, pored Pipa (katalog #76).
+			var field_page := size if size.x >= 8.0 else UiHomeV3.PAGE
+			pr.position.y += maxf(0.0, field_page.y - UiHomeV3.PAGE.y)
 			rect = Rect2(Vector2(pr.end.x - UiHomeField.DOT + 12.0, pr.position.y - 12.0), Vector2.ONE * UiHomeField.DOT)
 			on = true
 	_badge.visible = on

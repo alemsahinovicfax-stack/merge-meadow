@@ -131,11 +131,3 @@ static func rect_points(rect: Rect2) -> PackedVector2Array:
 	])
 
 
-## ★ s pet krakova; `r` = vanjski radius.
-static func draw_star(canvas: CanvasItem, center: Vector2, r: float, color: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 10:
-		var a := -PI * 0.5 + float(i) * PI / 5.0
-		var rr := r if i % 2 == 0 else r * 0.5
-		pts.append(center + Vector2(cos(a), sin(a)) * rr)
-	canvas.draw_colored_polygon(pts, color)

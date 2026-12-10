@@ -33,8 +33,9 @@ static func run(sheet: Control, from_y: float, to_y: float, dur: float, fade: Ca
 	s._fade = fade
 	s._from = from_y
 	s._to = to_y
-	s._dur = maxf(dur, 0.01)
-	s._fade_dur = maxf(fade_dur, 0.01)
+	# FIX-TEL-6b: Reduce motion — kraći ulaz sheeta (Boosts, korpa, Ormar).
+	s._dur = maxf(UiMotion.dur(dur), 0.01)
+	s._fade_dur = maxf(UiMotion.dur(fade_dur), 0.01)
 	sheet.position.y = from_y
 	if fade != null:
 		fade.modulate.a = 0.0

@@ -251,8 +251,10 @@ func _check_bush_rules(run: Node) -> void:
 		_fail("bush at seam 675 should block lanes 1 and 2 within 300 px")
 	if bool(run.call("_bush_blocks_lane", 0, -80.0)) or bool(run.call("_bush_blocks_lane", 2, 300.0)):
 		_fail("bush should not block lane 0 or anything 300+ px away")
-	if b2 == null or b2.get_node_or_null("Visual/Back") == null or b2.get_node_or_null("Visual/Front") == null:
-		_fail("bush should have Back / Reward / Front parts")
+	# FIX-TEL-9a: back, nagrada i front su JEDAN crtež (Visual/Art); teksture lišća moraju postojati.
+	var parts: Dictionary = b2.call("look") if b2 != null else {}
+	if b2 == null or b2.get_node_or_null("Visual/Art") == null or parts.get("back") == null or parts.get("front") == null:
+		_fail("bush should draw back / reward / front (Visual/Art)")
 
 	# Tutorial run 1: nikad.
 	_clear_world(run)
@@ -277,9 +279,7 @@ func _check_bush_cross(run: Node) -> void:
 	_clear_world(run)
 	var player := run.get_node("Player") as Node2D
 	player.call("reset_lane")
-	var bush: Node2D = run.call("_spawn_bush", 0, player.position.y)
-	bush.set("reward_kind", "coin")
-	bush.set("reward_amount", 5)
+	run.call("_spawn_bush", 0, player.position.y, {"kind": "coin", "amount": 5})
 	var coins := int(run.get("coin_count"))
 	var collected := int(run.get("bushes_collected"))
 	await _physics(6)
@@ -302,10 +302,31 @@ func _check_bush_cross(run: Node) -> void:
 	if int(run.get("coin_count")) != coins + 5:
 		_fail("coin bush should add 5 coins (got +%d)" % (int(run.get("coin_count")) - coins))
 	if fx < 8 or fx > 12:
-		_fail("bush burst sprites %d (want ring + 6 leaves + ≤ 4, max 12)" % fx)
+		_fail("bush burst sprites %d (want ring + 6 leaves + ≤ 5, max 12)" % fx)
+	# FIX-TEL-8a: komadi grma idu kroz zajednički ScatterBurst — goli icon_coin, bez diska; čip
+	# raste tek kad stignu, zbir runa je tačan odmah.
+	var sc: Node = run.get("scatter_fx")
+	if sc == null or run.get("bush_fx").get("scatter") != sc:
+		_fail("bush must use the shared ScatterBurst")
+	else:
+		var flying := 0
+		for c in sc.get_children():
+			if not (c is Sprite2D) or c.get_child_count() > 0:
+				_fail("bush piece %s is not a bare Sprite2D" % c.name)
+			elif (c as Sprite2D).visible:
+				flying += 1
+				if (c as Sprite2D).texture != UiAssets.get_chrome_icon("icon_coin"):
+					_fail("coin bush piece should be icon_coin")
+		# FIX-TEL-9a: 5 coina nacrtano u grmu = 5 komada u letu (bilo max 4).
+		if flying != 5:
+			_fail("coin bush ×5 should scatter 5 pieces, got %d" % flying)
+	if int(run.get("_pending_coins")) != 5:
+		_fail("coin chip should wait for the bush pieces (pending %d)" % int(run.get("_pending_coins")))
 	await create_timer(0.8).timeout
 	if _fx_count(run) != 0:
-		_fail("bush fx should clean up after ~0.6 s")
+		_fail("bush fx should clean up after ~0.7 s")
+	if int(run.get("_pending_coins")) != 0 or int((run.get("coin_counter_label") as Label).text) != int(run.get("coin_count")):
+		_fail("coin chip should show the run total after the bush pieces arrive")
 
 
 func _check_bush_magnet(run: Node) -> void:

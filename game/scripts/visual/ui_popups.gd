@@ -154,8 +154,12 @@ static func boost_stamp() -> StyleBoxFlat:
 static func reward_chip() -> StyleBoxFlat:
 	return _box(ROW_FILL, CHIP_H / 2, 3)
 
-static func chip_art_disc() -> StyleBoxFlat:
-	return _box(ACTIVE_RIM, CHIP_ART / 2, 3, TRAY_EDGE)
+## Disk iza sjemena / cvijeta na RewardChipu. FIX-TEL-8d: `rarity` 1–3 → boja rariteta
+## (UiPalette, jedini izvor); 0 = stari neutralni RIM disk.
+static func chip_art_disc(rarity: int = 0) -> StyleBoxFlat:
+	if rarity <= 0:
+		return _box(ACTIVE_RIM, CHIP_ART / 2, 3, TRAY_EDGE)
+	return _box(UiPalette.rarity_bg_color(rarity), CHIP_ART / 2, 3, UiPalette.rarity_edge_color(rarity))
 
 static func double_tag() -> StyleBoxFlat:
 	return _box(COIN_GOLD, 27, 3)
@@ -171,22 +175,32 @@ static func sheet_panel() -> StyleBoxFlat:
 static func sheet_handle() -> StyleBoxFlat:
 	return _box(Color(0.176, 0.204, 0.212, 0.28), HANDLE.y / 2)
 
-## state: open | chosen | locked
+## FIX-TEL-8e · pločica korpe. state: open | chosen | locked. Izabrana = debeli ink rub 6 na
+## bijeloj (ne zlatna / RIM — zlatna je samo raritet 3).
 static func seed_tile(state: String) -> StyleBoxFlat:
 	match state:
-		"chosen": return _box(ACTIVE_RIM, 32, 4)
+		"chosen": return _box(ROW_FILL, 32, 6)
 		"locked": return _box(DISABLED, 32, 3, Color(0.176, 0.204, 0.212, 0.10))
 	return _box(ROW_FILL, 32, 3, TRAY_EDGE)
 
-static func seed_frame(locked: bool) -> StyleBoxFlat:
-	return _box(LOCKED_FRAME, 34, 3, DISABLED_EDGE) if locked else _box(COIN_GOLD, 34, 3)
+## Okvir crteža u pločici korpe: podloga = boja rariteta (UiPalette), zaključana = siva.
+static func seed_frame(locked: bool, rarity: int = 1) -> StyleBoxFlat:
+	if locked:
+		return _box(LOCKED_FRAME, 26, 3, DISABLED_EDGE)
+	return UiPalette.rarity_frame_style(rarity, 26, 3)
 
+## FIX-TEL-8e · kartica boosta: bijela; trenutak kupovine = svijetla mint + ink rub 4 (ne zlatna).
 static func upgrade_card(flash: bool = false) -> StyleBoxFlat:
-	return _box(ACTIVE_RIM, 32, 4) if flash else _box(ROW_FILL, 32, 3, TRAY_EDGE)
+	var sb := _box(Color("e9f8f0"), 32, 4) if flash else _box(ROW_FILL, 32, 3, TRAY_EDGE)
+	sb.content_margin_left = 28.0
+	sb.content_margin_right = 28.0
+	sb.content_margin_top = 26.0
+	sb.content_margin_bottom = 26.0
+	return sb
 
-static func level_segment(filled: bool, flash: bool = false) -> StyleBoxFlat:
+static func level_segment(filled: bool, _flash: bool = false) -> StyleBoxFlat:
 	if filled:
-		return _box(COIN_GOLD if flash else MINT, UPGRADE_SEG.y / 2, 3)
+		return _box(MINT, UPGRADE_SEG.y / 2, 3)
 	return _box(SEGMENT_EMPTY, UPGRADE_SEG.y / 2)
 
 static func need_tile() -> StyleBoxFlat:
@@ -249,36 +263,36 @@ static func pop_color(spend: bool) -> Color:
 # ── Tweenovi ─────────────────────────────────────────────────────────────────
 static func tween_modal_in(panel: Control) -> Tween:
 	panel.pivot_offset = panel.size * 0.5
-	panel.scale = Vector2.ONE * 0.9
+	panel.scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	panel.modulate.a = 0.0
 	var t := panel.create_tween().set_parallel()
-	t.tween_property(panel, "scale", Vector2.ONE, ANIM.modal_in).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(panel, "modulate:a", 1.0, ANIM.modal_in)
+	t.tween_property(panel, "scale", Vector2.ONE, UiMotion.dur(ANIM.modal_in)).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	t.tween_property(panel, "modulate:a", 1.0, UiMotion.dur(ANIM.modal_in))
 	return t
 
 static func tween_sheet_in(sheet: Control, h: int) -> Tween:
 	var y1 := sheet.position.y
 	sheet.position.y = y1 + h
 	var t := sheet.create_tween()
-	t.tween_property(sheet, "position:y", y1, ANIM.sheet_in).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(sheet, "position:y", y1, UiMotion.dur(ANIM.sheet_in)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	return t
 
 static func tween_coach_in(bubble: Control, tail_tip: Vector2) -> Tween:
 	bubble.pivot_offset = tail_tip
-	bubble.scale = Vector2.ONE * 0.85
+	bubble.scale = Vector2.ONE * UiMotion.from_scale(0.85)
 	bubble.modulate.a = 0.0
 	var t := bubble.create_tween().set_parallel()
-	t.tween_property(bubble, "scale", Vector2.ONE, ANIM.coach_in).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(bubble, "modulate:a", 1.0, ANIM.coach_in)
+	t.tween_property(bubble, "scale", Vector2.ONE, UiMotion.dur(ANIM.coach_in)).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	t.tween_property(bubble, "modulate:a", 1.0, UiMotion.dur(ANIM.coach_in))
 	return t
 
 static func tween_toast_in(toast_node: Control) -> Tween:
 	var y1 := toast_node.position.y
-	toast_node.position.y = y1 + 24
+	toast_node.position.y = y1 + UiMotion.shake(24.0)
 	toast_node.modulate.a = 0.0
 	var t := toast_node.create_tween().set_parallel()
-	t.tween_property(toast_node, "position:y", y1, ANIM.toast_in).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(toast_node, "modulate:a", 1.0, ANIM.toast_in)
+	t.tween_property(toast_node, "position:y", y1, UiMotion.dur(ANIM.toast_in)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(toast_node, "modulate:a", 1.0, UiMotion.dur(ANIM.toast_in))
 	return t
 
 ## Nagrada: chipovi iskoče jedan za drugim (nije loop).
@@ -286,10 +300,10 @@ static func tween_reward_reveal(chips: Array) -> void:
 	for i in chips.size():
 		var c: Control = chips[i]
 		c.pivot_offset = c.size * 0.5
-		c.scale = Vector2.ONE * 0.6
+		c.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 		c.modulate.a = 0.0
 		var t := c.create_tween().set_parallel()
-		t.tween_property(c, "scale", Vector2.ONE, ANIM.chip_in).set_delay(i * ANIM.chip_stagger).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(c, "scale", Vector2.ONE, ANIM.chip_in).set_delay(i * ANIM.chip_stagger).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 		t.tween_property(c, "modulate:a", 1.0, ANIM.chip_in).set_delay(i * ANIM.chip_stagger)
 		# Svaka nagrada „pop" na svom redu; ton se penje od prve do zadnje.
 		var step := i
@@ -310,6 +324,12 @@ const S_OK := "OK"
 const S_CLOSE := "Close"
 const S_BASKET_TITLE := "Basket seed"
 const S_BASKET_CLEAR := "Clear"
+## FIX-TEL-9g · pravilo iz koda, kratko: izabrana vrsta pada +LOADOUT_SEED_BONUS češće nego inače
+## (ostala sjemena isto) — samo u runovima sezone polja. Argumenti: postotak, sezona.
+const S_BASKET_SUB := "The basket seed drops %d%% more often than usual in %s runs. It stays until you clear it."
+const S_BASKET_EMPTY := "Seeds you catch in a run show up here"
+## Čip na izabranoj pločici (umjesto „N in bag", koji je izbačen u 9g).
+const S_BASKET_TILE_BONUS := "+%d%%"
 const S_UPGRADES_TITLE := "Upgrades"
 const S_UPGRADE_NEED := "Need %d"
 const S_UPGRADE_MAX := "Max"
@@ -485,6 +505,6 @@ static func back_in_text(now_unix: int = -1) -> String:
 static func tween_modal_out(panel: Control) -> Tween:
 	panel.pivot_offset = panel.size * 0.5
 	var t := panel.create_tween().set_parallel()
-	t.tween_property(panel, "scale", Vector2.ONE * 0.96, ANIM.modal_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	t.tween_property(panel, "modulate:a", 0.0, ANIM.modal_out)
+	t.tween_property(panel, "scale", Vector2.ONE * UiMotion.from_scale(0.96), UiMotion.dur(ANIM.modal_out)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(panel, "modulate:a", 0.0, UiMotion.dur(ANIM.modal_out))
 	return t

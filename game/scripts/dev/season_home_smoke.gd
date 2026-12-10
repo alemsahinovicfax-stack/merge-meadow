@@ -279,8 +279,10 @@ func _run() -> void:
 	if str(gs.get("active_season_id")) != "lantern_meadow":
 		_fail("browsing must not change the active season"); return
 
-	# --- 3. Play = Back vraca karticu na sezonu u kojoj se igra ---
-	await _click((V.PLAY_CARD["rect"] as Rect2).get_center())
+	# --- 3. (FIX-TEL-7b) otkljucana tudja: Play = Play (polje te sezone); povratak kroz focus ---
+	if str(home.call("home_play_action")) != "field" or str(play.get("mode")) != "play":
+		_fail("unlocked other season: Play should open its field"); return
+	stage.call("focus_playing_season")
 	await _settle(stage)
 	if str(stage.call("viewed_id")) != "lantern_meadow" or bool(gs.get("home_season_field_open")):
 		_fail("Back should return to Lantern without opening"); return

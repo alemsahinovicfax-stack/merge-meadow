@@ -134,7 +134,8 @@ const MAGNET_STEP := 48
 const LOOT_MULTIPLIERS := [1.0, 1.25, 1.5, 1.75, 2.0]
 const UPGRADE_MAX_LEVEL := 4
 const UPGRADE_FLOWER_COST := 2
-const LOADOUT_SPAWN_BONUS_PCT := 5
+## FIX-TEL-9g · sjeme u korpi pada +20 % češće (GameState.LOADOUT_SEED_BONUS) — pločica i izbor korpe to pišu.
+const LOADOUT_SEED_BONUS_PCT := 20
 
 
 ## Baza mjesta u px stranice.
@@ -340,13 +341,6 @@ static func loot_effect(level: int) -> String:
 static func level_text(level: int) -> String:
 	return "Lv %d / %d" % [level, UPGRADE_MAX_LEVEL]
 
-## Cijena mora znati ime cvijeta PRIJE tapa — zvati pick_upgrade_flower_type()
-## pri svakom refreshu, ne tek pri trošenju.
-static func cost_text(flower_name: String) -> String:
-	if flower_name.is_empty():
-		return "2 × any ★1 flower"
-	return "%d × %s" % [UPGRADE_FLOWER_COST, flower_name]
-
 ## Natpis na korpi. state: locked | empty | chosen
 static func basket_label(state: String) -> String:
 	match state:
@@ -355,11 +349,7 @@ static func basket_label(state: String) -> String:
 		"empty":
 			return "Choose"
 		_:
-			return "+%d %%" % LOADOUT_SPAWN_BONUS_PCT
-
-static func rarity_pips(rarity: int) -> String:
-	var r := clampi(rarity, 1, 3)
-	return "★".repeat(r) + "☆".repeat(3 - r)
+			return "+%d%%" % LOADOUT_SEED_BONUS_PCT
 
 
 # ── Animacije ────────────────────────────────────────────────────────────────
@@ -378,7 +368,7 @@ static func tween_attention(ring: Control) -> Tween:
 		ring.scale = Vector2.ONE
 		ring.modulate.a = 0.7
 	)
-	t.tween_property(ring, "scale", Vector2.ONE * float(ANIM.attention_scale), ANIM.attention * 0.6) \
+	t.tween_property(ring, "scale", Vector2.ONE * UiMotion.peak(float(ANIM.attention_scale)), ANIM.attention * 0.6) \
 		.set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(ring, "modulate:a", 0.0, ANIM.attention * 0.6).set_ease(Tween.EASE_OUT)
 	t.tween_interval(ANIM.attention * 0.4)

@@ -4,7 +4,8 @@
 #   .\scripts\screen-matrix.ps1 -Only 20x9      # samo jedan omjer
 # Slike: %TEMP%\mm_matrix\<omjer>_<stranica>.png
 
-param([string]$Only = "", [string]$Out = "")
+# FIX-TEL-6d: -SafeTop 110 simulira izrez kamere (px baze) - MM_SAFE_INSETS="110,0,0,0".
+param([string]$Only = "", [string]$Out = "", [int]$SafeTop = 0)
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
@@ -34,6 +35,7 @@ if (Test-Path $userSrc) {
 }
 $env:APPDATA = $appdata
 $env:MM_OUT = $Out
+if ($SafeTop -gt 0) { $env:MM_SAFE_INSETS = "$SafeTop,0,0,0" } else { Remove-Item Env:MM_SAFE_INSETS -ErrorAction SilentlyContinue }
 
 $prevEap = $ErrorActionPreference
 foreach ($tag in $matrix.Keys) {

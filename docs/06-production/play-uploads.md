@@ -20,8 +20,12 @@ ai_sažetak: "Dnevnik uploada na Google Play: jedan red po AAB-u (datum, version
 |-------|------|---------|-------|------------------|--------|
 | 2026-11-10 | 10 | 1.0.1 | internal | Prvi build na telefonu: visok ekran bez crnih traka, zeko u runu. **Bez skinova i Nibbsa** (greske-katalog #63), raspored i dodir #64, #65 | nije postojala |
 | 2026-11-17 (upisano; upload između 14. i 17.) | 14 | 1.0.1 | internal | FIX-TEL-4: 25 levela po sezoni, level najviše 2 min, pragovi sezona 40 / 45 / 50, sanduci Level Patha, Endless jači, Boost dugme u boji tiera. Vlasnik testirao na telefonu: sve u redu | RELEASE OK |
+| 2026-11-21 | 15 | 1.0.1 | internal | FIX-TEL-5: roza tačka na Play dugmetu (visok telefon), Journal NEW samo za novi tier, jednokratni reset napretka (SAVE_RESET_EPOCH 1). Vlasnik potvrdio na telefonu: sve u redu | RELEASE OK |
 
 ## Sljedeći (još nije uploadan)
+
+- **Code 20 · 1.0.1 · interno testiranje → produkcija** — prvo produkcijsko izdanje: FIX-TEL-9 (build 19) + analitika Aptabase (RET-01). RELEASE OK 2026-12-11. Kad ga uploadaš, upiši red u tablicu (i za 16–19 ako su uploadani).
+- **Code 16 · 1.0.1 · internal / zatvoreni test** — FIX-TEL-6: zvuk swipea, jači Reduce motion, Camp bez štekanja poslije runa, safe area (kamera), novi vodič (15 lekcija). Napredak se NE briše. Izvještaj: [[telefon-playtest-1208-izvjestaj|telefon-playtest-1208-izvjestaj]]. Kad ga uploadaš, upiši red u tablicu.
 
 - **Code 13 · 1.0.1 · internal** — (ako je uploadan, upiši i njega u tablicu) FIX-TEL-3: Arena štekanje pri tapu na vreću, Level Path (swipe, gašenje pri odlasku s Homea), Journal ★T1 iz runa, Muncher jači, pragovi sezona 30 / 35 / 40, Boostovi po levelu u T3 cvjetovima. Izvještaj: [[telefon-playtest-1112b-izvjestaj|telefon-playtest-1112b-izvjestaj]]. Kad ga uploadaš, upiši red u tablicu.
 - **Code 12 · 1.0.1 · internal** — (ako je uploadan, upiši i njega u tablicu) FIX-TEL-2: run (kontakt glavom, vjetar ×5, odbrojavanje poslije pauze, Endless Pace 10 s), Home (Ormar, Basket desno, glatki paneli), Camp trejd bez štekanja, Journal „Loading…", Arena cap 200. Izvještaj: [[telefon-playtest-1112-izvjestaj|telefon-playtest-1112-izvjestaj]]. Kad ga uploadaš, upiši red u tablicu.

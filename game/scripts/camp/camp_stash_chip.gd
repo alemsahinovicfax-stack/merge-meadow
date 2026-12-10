@@ -2,12 +2,15 @@ class_name CampStashChip
 extends PanelContainer
 
 ## Seeds / Flowers chip (design_handoff_camp_v2 · CampChip). Jedan za oba:
-## "seed" = T1 iz vrece (cream krug), "flower" = T3 iz stasha (gold kvadrat).
+## "seed" = T1 iz vrece (krug), "flower" = T3 iz stasha (zaobljen kvadrat). FIX-TEL-8d: raritet
+## je samo boja (podloga chipa + okvir arta iz UiPalette), bez zvjezdica.
 ## Tap bira tip za Trade; povlacenje skrola listu.
 
 signal chip_pressed(type_id: String)
 
 const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
+## Najmanji font labele badgea „Kept · N / M" (FIX-TEL-9e, veliki brojevi).
+const BADGE_MIN_PX := 28
 
 var _kind: String = "seed"
 var _type_id: String = ""
@@ -26,10 +29,10 @@ var _have: int = 0
 var _need: int = 0
 var _season_id: String = ""
 var _at_floor: bool = false
+var _boost_reserve: bool = false
 
 var _art: CampArtFrame
 var _name_label: Label
-var _pips_label: Label
 var _merge_mark: PanelContainer
 var _merge_icon: TextureRect
 var _badge: PanelContainer
@@ -116,13 +119,15 @@ func set_selected(on: bool, _animate: bool = false) -> void:
 	_apply_style()
 
 
-## Rezervisano ★3 cvijece za sljedecu besplatnu sezonu (badge + visina 244).
-func set_reserved(on: bool, have: int = 0, need: int = 0, season_id: String = "", at_floor: bool = false) -> void:
+## Rezervisano T3 cvijece: za sljedecu besplatnu sezonu i / ili sljedeci level boostova (FIX-TEL-9e).
+## `boost` = cuva ga samo boost — badge u tintu sezone sheeta (`season_id` je tada sezona sheeta).
+func set_reserved(on: bool, have: int = 0, need: int = 0, season_id: String = "", at_floor: bool = false, boost: bool = false) -> void:
 	_reserved = on
 	_have = have
 	_need = need
 	_season_id = season_id
 	_at_floor = at_floor and on
+	_boost_reserve = boost and on
 	_ensure_children()
 	_apply_badge()
 
@@ -164,15 +169,13 @@ func _ensure_children() -> void:
 	_name_label.custom_minimum_size = Vector2(1, 0)
 	name_block.add_child(_name_label)
 
+	# Red ispod imena nosi samo oznaku „mergeable" (desno); raritet je boja chipa.
 	var pips_row := HBoxContainer.new()
 	pips_row.name = "PipsRow"
 	pips_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pips_row.add_theme_constant_override("separation", 8)
+	pips_row.custom_minimum_size.y = UiCamp.MERGE_MARK.y
 	name_block.add_child(pips_row)
-	_pips_label = Label.new()
-	_pips_label.name = "RarityPips"
-	_pips_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pips_row.add_child(_pips_label)
 	var pips_gap := Control.new()
 	pips_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pips_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -194,7 +197,7 @@ func _ensure_children() -> void:
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge.custom_minimum_size = Vector2(0, UiCamp.BADGE_H)
 	_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	# Badge stoji u redu pipsa — rezervisan chip je i dalje 176 px visok.
+	# Badge stoji ispod imena — rezervisan chip je i dalje 176 px visok.
 	name_block.add_child(_badge)
 	var badge_row := HBoxContainer.new()
 	badge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -280,9 +283,8 @@ func _apply_all() -> void:
 		UiCamp.CHIP_ART_FRAME, UiCamp.CHIP_ART_FRAME_RADIUS, 3, 0.0, 20, 2,
 		UiCamp.CHIP_ART_SEED if seed else UiCamp.CHIP_ART_FLOWER
 	)
-	_art.set_art(seed, _type_id, 1 if seed else 3)
+	_art.set_art(seed, _type_id, 1 if seed else 3, _rarity)
 	_name_label.text = _display_name
-	_pips_label.text = UiCamp.pips(_rarity)
 	_count_label.text = str(_count)
 	_price_label.text = str(_price)
 	_count_icon.texture = (
@@ -294,22 +296,42 @@ func _apply_all() -> void:
 	_apply_style()
 
 
-## Rezervisan chip: badge stoji umjesto pipsa (rezervisano cvijece je uvijek ★3),
+## Rezervisan chip: badge stoji ispod imena (umjesto reda s oznakom „mergeable"),
 ## pa kartica ostaje 176 px kao i svaka druga.
 func _apply_badge() -> void:
 	if _badge == null:
 		return
 	_badge.visible = _reserved
-	_pips_label.visible = not _reserved
+	(_merge_mark.get_parent() as Control).visible = not _reserved
 	if _merge_mark and _reserved:
 		_merge_mark.visible = false
 	custom_minimum_size = Vector2(0, UiCamp.CHIP_H_RESERVED if _reserved else UiCamp.CHIP_SIZE.y)
 	if not _reserved:
 		return
-	_badge.add_theme_stylebox_override("panel", UiCamp.reserved_badge_style(_season_id, _at_floor))
+	_badge.add_theme_stylebox_override("panel", UiCamp.reserved_badge_style(_season_id, _at_floor, _boost_reserve))
 	_badge_icon.texture = UiAssets.get_camp_icon("icon_hold_stop" if _at_floor else "icon_reserved")
 	_badge_label.text = UiCamp.reserved_badge_text(_have, _need, _at_floor)
-	UiCamp.style_label(_badge_label, UiCamp.FONT_BADGE, UiCamp.DARK_INK)
+	_fit_badge_label()
+
+
+## FIX-TEL-9e: labela badgea je imala min. širinu 1 px u badgeu koji se skuplja (SHRINK_BEGIN) —
+## vidio se samo katanac, bez „Kept · 6 / 40". Širina = tekst; font pada 34 → 28 dok ne stane u
+## tijelo chipa (katanac + razmak + padding badgea).
+func _fit_badge_label() -> void:
+	var room := float(UiCamp.CHIP_BODY_W) - UiCamp.BADGE_ICON - 10.0 - 32.0
+	var px := UiCamp.FONT_BADGE
+	var w := 0.0
+	while true:
+		w = UiCamp.tight_font(px).get_string_size(_badge_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if w <= room or px <= BADGE_MIN_PX:
+			break
+		px -= 2
+	UiCamp.style_label(_badge_label, px, UiCamp.DARK_INK)
+	_badge_label.custom_minimum_size.x = ceilf(minf(w, room)) + 2.0
+
+
+func get_badge_label_width() -> float:
+	return _badge_label.size.x if _badge_label != null and _reserved else 0.0
 
 
 func _apply_merge_mark(animate: bool) -> void:
@@ -326,10 +348,10 @@ func _apply_merge_mark(animate: bool) -> void:
 		_merge_mark.scale = Vector2.ONE
 		return
 	_merge_mark.pivot_offset = UiCamp.MERGE_MARK * 0.5
-	_merge_mark.scale = Vector2.ONE * 0.6
+	_merge_mark.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 	var tw := create_tween()
 	tw.tween_property(_merge_mark, "scale", Vector2.ONE, UiCamp.T_MERGE_MARK) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		.set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 
 
 func _apply_style() -> void:
@@ -350,17 +372,38 @@ func _apply_style() -> void:
 	add_theme_stylebox_override("panel", UiCamp.chip_style(_state, _rarity, 0.0))
 	var ink := UiCamp.chip_ink(_state)
 	UiCamp.style_label(_name_label, UiCamp.FONT_CHIP_NAME, ink, UiCamp.HEAVY, 1.05)
-	UiCamp.style_label(_pips_label, UiCamp.FONT_PIPS, ink)
 	UiCamp.style_label(_count_label, UiCamp.FONT_COUNT, ink)
 	_mark.visible = _state == UiCamp.CHIP_SELECTED or _state == UiCamp.CHIP_PRESSED
 	_mark.position = Vector2.ZERO
 	queue_sort()
 
 
+## FIX-TEL-9d: boost traži ovaj cvijet, a nema ga dovoljno — roza prsten (blinka 3×, pa ostaje)
+## + shake. Reduce motion: samo upaljen prsten.
+func play_attention() -> void:
+	_ensure_children()
+	CampMissingFx.ensure_ring(self, UiPalette.CORNER_RADIUS_PANEL)
+	queue_sort()
+	CampMissingFx.blink_in(CampMissingFx.ring_of(self))
+	CampMissingFx.shake(self)
+
+
+func stop_attention(animated: bool = false) -> void:
+	CampMissingFx.stop_shake(self)
+	CampMissingFx.fade_out(CampMissingFx.ring_of(self), animated)
+
+
+func has_attention() -> bool:
+	return CampMissingFx.has_ring(self)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN and _mark != null:
 		# SelectMark ide preko cijelog chipa (inset 0), ne samo sadrzaja.
 		fit_child_in_rect(_mark, Rect2(Vector2.ZERO, size))
+		var ring := get_node_or_null(CampMissingFx.RING_NAME) as Control
+		if ring != null:
+			fit_child_in_rect(ring, Rect2(Vector2.ZERO, size))
 
 
 func _get_scroll() -> ScrollContainer:

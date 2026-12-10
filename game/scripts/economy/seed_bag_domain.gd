@@ -76,8 +76,8 @@ func format_label() -> String:
 		if count <= 0:
 			continue
 		var display_name: String = _owner.get_seed_display_name(type_id)
-		var stars := "★".repeat(_owner.get_seed_rarity(type_id))
-		parts.append("%d %s %s" % [count, display_name, stars])
+		# FIX-TEL-8d: raritet bez zvjezdica (samo debug tekst).
+		parts.append("%d %s (%s)" % [count, display_name, UiPalette.rarity_name(_owner.get_seed_rarity(type_id))])
 	return "Seeds in bag (%d): " % total + ", ".join(parts)
 
 

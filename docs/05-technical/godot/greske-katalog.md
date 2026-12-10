@@ -1099,6 +1099,129 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 
 **Prevencija:** svaku novu provjeru u kapiji probati i namjerno pokvarenim ulazom — kapija koja nikad nije viđena kako pada nije dokazana.
 
+## #76 — oznaka vezana za dugme ostane na staroj visini na visokom telefonu (roza tačka)
+
+**Datum:** 2026-11-21
+
+**Simptom:** u polju Country Blooma roza tačka lebdi nasred livade, pored Pipa; vlasnik je mislio da je greška jer ne stoji ni na čemu.
+
+**Uzrok:** tačka „čeka sanduk na Level Pathu" se crta na uglu `play_button.button_rect()`, a taj pravougaonik je u koordinatama stranice 1080 × 1633. Na višem telefonu `season_stage` spusti Play za `page.y − 1633`, ali tačku nije. Ista vrsta greške kao #64 (konstanta visine stranice).
+
+**Rješenje:** `_apply_badges` dodaje isti pomak. Test `fix_tel5_smoke` provjerava 1920 i 2400.
+
+**Prevencija:** sve što se sidri na element koji `season_stage` pomjera za `extra_y` mora dobiti isti pomak; novi element u polju provjeri na `screen-matrix.ps1`.
+
+## #77 — Journal „NEW" se palio bez provjere da li je tier nov
+
+**Datum:** 2026-11-21
+
+**Simptom:** poslije runde Arene Journal pokazuje NEW na cvijeću koje igrač odavno ima.
+
+**Uzrok:** tri mjesta su zvala `_mark_collection_journal_new` bezuslovno: T3 spajanje u `arena.gd`, `record_star3_in_album` (svaki T3 koji uđe u stash) i `bloom_inbox.push`.
+
+**Rješenje:** NEW samo kad je tier veći od `collection_kept_tiers` (odnosno kad vrsta još nije otkrivena).
+
+**Prevencija:** `_mark_collection_journal_new` se zove samo iza provjere „je li ovo novo"; `fix_tel5_smoke` čuva sva tri puta.
+
+## #78 — scene huba se poslije svakog runa ponovo prevode (štekanje Campa)
+
+**Datum:** 2026-12-08
+
+**Simptom:** poslije runa Camp par sekundi „baš šteka" pri skrolu; prelaz Arena → Camp odmah poslije runa jedan frejm do 4,2 s (prvo učitavanje u procesu).
+
+**Uzrok:** (1) `change_scene` oslobodi skripte koje koristi samo stara scena — `main_menu.gd`, `season_stage.gd`… — pa ih povratak u hub ponovo čita i prevodi (`main_menu.gd` 3,7 s hladno); prelaz na stranicu čiji susjed nije učitan prevodi ga sinhrono. (2) Hub u prvim sekundama gradi Shop (30–80 čvorova po frejmu), Journal, Settings i šalje teksture (5–11 MB) — baš dok igrač skrola; `_poll_background_pages` je pazio samo na pager, a Shop van ekrana je i dalje `is_visible_in_tree()`.
+
+**Rješenje:** `SceneRouter` drži PackedScene huba, stranica, Settingsa, runa i loota cijelu sesiju (+0,1 MB); `UiActivity` (hub `_input`) — pozadinska gradnja čeka 0,65 s mira; run i loot se pripreme u pozadini. Mjerenje: `camp_return_bench` (frejmovi > 33 ms za vrijeme skrola 28–32 → 0–6).
+
+**Prevencija:** novi pozadinski posao u hubu pita `UiActivity.busy()`; „van ekrana" se ne provjerava s `is_visible_in_tree()` (pager drži stranice vidljive).
+
+## #79 — `Window.get_window_safe_area()` ne postoji u Godotu 4.7 (kamera preko brojača)
+
+**Datum:** 2026-12-08
+
+**Simptom:** na telefonima s kamerom u sredini gornjeg ruba kamera prekriva brojač sjemena.
+
+**Uzrok:** `SafeAreaHelper.get_insets()` je provjeravao `window.has_method("get_window_safe_area")` — `false` u Godotu 4.7 — i tada vraćao 0. Safe area od početka nije radila ni na jednom ekranu.
+
+**Rješenje:** `DisplayServer.get_display_safe_area()` + `get_display_cutouts()`, samo na mobilnom; simulacija `MM_SAFE_INSETS` / `debug_override`; `screen-matrix.ps1 -SafeTop 110`. Settings traka sada raste ispod izreza.
+
+**Prevencija:** kod koji zove API preko `has_method` mora imati test koji pokaže da grana stvarno radi (ovdje je tiho padao na nulu). `fix_tel6_smoke` provjerava izrez.
+
+## #80 — Reduce motion: petlje mirovanja Pipa nastavljaju poslije prekidača
+
+**Datum:** 2026-12-08
+
+**Simptom:** s uključenim Reduce motion Pip na polju šeta, a u Areni mu se uši stalno mrdaju; prekidač u Settings ne zaustavi Pipa koji već diše.
+
+**Uzrok:** šetnja polja nije pitala prekidač; petlje „expr" (idle, arena_idle…) su s Reduce motion i dalje animirale lice i uši; `UiSettings.apply` mijenja samo `GameState.reduce_motion`. Pauziran `AnimationPlayer` vraća prazan `current_animation` (treba `assigned_animation`).
+
+**Rješenje:** `UiMotion` za cijelu igru; UiPip pauzira „expr" petlje (i na `animation_started`, deferred), grupa `ui_pip` + `on_reduce_motion_changed`; `reduce_motion_smoke` broji pomjeranja u mirovanju na 8 ekrana.
+
+**Prevencija:** nova animacija pita `UiMotion` (dur / peak / fx / idle_loops); audit mora ostati na 0.
+
+## #81 — osvježavanje stanja preskočeno dok traje sporedna animacija (berba na polju)
+
+**Simptom:** poslije runa ubrani cvijet je ostao sivi izdanak umjesto ★2 pupoljka — ali samo ako je igrač malo prije tapnuo izdanak.
+**Uzrok:** `_refresh_stages()` je preskakao cvijet dok je `is_fx_playing()` (da ne prekine animaciju berbe), a odmah zatim upisao novi „potpis" stanja, pa se cvijet više nikad nije osvježio. Tap na izdanak pokreće kratko klimanje (fx), koje je bilo dovoljno.
+**Rješenje:** preskače se samo prava berba (`is_picking()`, zastavica dok traje naklon + latice); ostale animacije ne blokiraju promjenu faze. Pravilo: kad preskočiš element zbog animacije, ne označavaj stanje kao sinhronizovano — ili blokiraj samo animaciju koja i sama mijenja to stanje. Test: `field_harvest_smoke` (tap na izdanak, pa run).
+
+## #82 — paralelni podagent usred izmjene obori prevođenje cijelog huba
+
+**Simptom:** test polja (`field_harvest_smoke`) pada s „Cannot find member PLAY_BACK_DISC in UiHomeV3" iako polje nema veze s Play dugmetom.
+**Uzrok:** drugi agent je u istom checkoutu bio između dvije izmjene (`ui_home_v3.gd` već bez konstante, `home_v3_play_button.gd` je još koristi). Hub prevodi sve skripte Homea, pa svaki test koji otvara hub pada.
+**Rješenje:** testove koji otvaraju hub pokretati tek kad radnik javi da je gotov; dok čekaš, radi stvari koje ne učitavaju hub (domen, docs, simulator). Radnici neka mijenjaju konstantu i sve njene korisnike u istom koraku.
+
+## #83 — ubrani cvijet ne posivi dok se ne izađe s Homea (stanje postavljeno u callbacku tweena)
+
+**Simptom:** poslije tapa coini stignu, ali cvijet ostane šaren T3 do sljedeće izgradnje polja; češće poslije Arene i kod brzog branja.
+**Uzrok:** `SeasonFieldFlower.play_pick` je sivi T1 postavljao tek u callbacku na kraju tweena. Pip dotrči do ubranog cvijeta → `play_sniff` → `_kill_fx()` ubije tween prije callbacka → GameState i slika se razilaze. Drugi, skriveni bug: `_tap_flower` je prepisivao cijeli `_built_stash` i tako sakrio promjenu rostera iz Arene (novi cvijet se nije izgradio).
+**Rješenje:** logičko stanje (tier / grey) se postavlja odmah; slika (`_shown_*`) ga prati, a svaki prekid ili kraj animacije primijeni logičko stanje. Sniff / grow ne prekidaju berbu, nasumično njuškanje preskače cvijet koji se bere; berba mijenja samo potpis faza, a rebuild usred berbe čeka `pick_finished`.
+**Pravilo:** stanje se nikad ne postavlja u callbacku tweena — animacija samo prikazuje već postavljeno stanje, a `_kill_fx` uvijek ostavlja krajnje stanje. Test: `field_grey_smoke.gd` (na starom kodu pada u 5/5 scenarija).
+
+## #84 — test runner briše `dev_flags.cfg` → debug „test korpa" (100 sjemena) se upali
+
+**Simptom:** pojedinačni Arena/Camp smokeovi (`arena_nav_lock`, `arena_pour_light`, `arena_round_cap`, `camp_hold_floor`, `fixes_1016`) padaju samo kroz izolovani runner, a sami prolaze.
+**Uzrok:** runner čisti `*.cfg` u svom APPDATA slotu, uključujući `dev_flags.cfg`; bez fajla debug build pali `leftover_test_bag` (100 sjemena + forsirano stanje tutorijala).
+**Rješenje:** runner poslije čišćenja upiše `[dev] leftover_test_bag=false`. `smoke-all.ps1` ga već ne kopira (izuzima `dev_flags.cfg`), pa ne pogađa kapiju.
+
+## #85 — dnevni strop koji tiho vraća 0: „cvijeće na polju ne pušta ništa"
+
+**Datum:** 2026-12-10 (FIX-TEL-9c)
+**Simptom:** na telefonu tap na izrasli cvijet ne da ni coin ni sjeme; izgleda kao kvar.
+**Uzrok:** berba je imala dnevne stropove (60 coina, 6 sjemena). Poslije ~4 runa u danu svako branje je vraćalo 0, bez rasipanja, a oblačić „puno za danas" se pokazao samo jednom dnevno. Sintetički dan od 78 branja: 57 praznih (73 %).
+**Rješenje:** stropovi izbačeni (odluka vlasnika): coini uvijek kad cvijet izraste, sjeme 60 % najviše jednom dnevno po mjestu (`field_harvest.seed_days`).
+**Pravilo:** limit koji tiho vrati 0 je na telefonu „pokvarena" funkcija — limit mora biti vidljiv **svaki put**, a smoke mora odigrati više krugova u istom danu (`field_harvest_smoke` sad bere 3 puna polja).
+
+## #86 — `top_level` dijete pod TopBarom huba crta se ispod trake
+
+**Datum:** 2026-12-10 (FIX-TEL-9d)
+**Simptom:** prsten / oblačić oko coin čipa gore (fali resurs) se ne vidi ili je odsječen.
+**Uzrok:** `top_level` dijete ostaje u CanvasItem redoslijedu roditelja; TopBar ima `z_index 1`, pa je dijete ispod. Isti problem ima i postojeći `pulse_coin_chip`.
+**Rješenje:** efekat ide kao dijete huba sa `z_index 2` i prati globalni rect čipa. Usput: Label s `clip_text` i min. širinom 1 u `SHRINK_BEGIN` panelu se skupi na ništa (bedž „Kept · 3 / 5" je pokazivao samo katanac) — min. širina iz širine teksta; `set_anchors_preset(FULL_RECT)` na tek dodanom djetetu ostaje 0×0 — koristi `set_anchors_and_offsets_preset`.
+
+## #87 — grm u runu: sinhrono učitavanje svih tekstura na startu (650–740 ms)
+
+**Datum:** 2026-12-10 (FIX-TEL-9a)
+**Simptom:** prva verzija sezonskog grma je start runa produžila za 0,65–0,74 s (8 sezona × 3 oblika + T2 cvijeće).
+**Uzrok:** `RunBushFx.prepare` je `load()`-ao sve oblike i cvijeće odjednom u glavnom threadu.
+**Rješenje:** oblici i T2 cvijeće idu kroz `BackgroundLoad` / `FlowerAssets.prefetch`, odmah samo list; grm koji se pojavi prije kraja učitavanja čeka thread (prvi grm ionako dolazi poslije odbrojavanja). Usput: Python `hash()` u generatoru arta se mijenja po procesu — za stabilne varijante `zlib.crc32`.
+
+## #88 — slider zvuka: na telefonu tap ne postavi vrijednost (mora se prevlačiti)
+
+**Datum:** 2026-12-10 (FIX-TEL-9f) · **nije potvrđeno na telefonu**
+**Simptom:** u Settingsu tap na bar ne pomjeri vrijednost; prevlačenje radi.
+**Uzrok (vjerovatno):** na kompjuteru tap radi na sve načine (i na starom kodu — `settings_slider_touch_smoke`). Na uređaju s dodirom Godotov `ScrollContainer` skrola na dodir (`is_touchscreen_available`, #65), a swipe huba gleda isti dodir u `_input` — kad bilo ko preuzme gestu, `_gui_input` slidera ostane bez pritiska / puštanja.
+**Rješenje:** `_Slider` hvata dodir u `_input` (prije GUI-ja, kao `TouchScroller` / `SwipePager`): pritisak u zoni slidera odmah postavi vrijednost i označi event obrađenim; gesta ostaje sliderova do puštanja; emulirani miš se proguta (#60).
+**Pravilo:** kontrole koje moraju reagovati na sam pritisak unutar ScrollContainera / swipe huba hvataju dodir prije GUI-ja; headless test ne može imati touchscreen — provjera na telefonu.
+
+## #89 — revive broji run dvaput (polje izraste poslije jednog levela)
+
+**Datum:** 2026-12-10 (FIX-TEL-9h, prijava s telefona)
+**Simptom:** pad → Revive → završi level: cvijeće na Home polju izraste kao poslije 2 runa; „Your stats" broji 2 runa.
+**Uzrok:** `finish_run` se zove na padu (ekran plijena nudi Revive) i ponovo na kraju nastavljenog runa. Revive je vraćao samo coine (`_apply_revive_clawback`), a brojači koje `finish_run` diže (`field_harvest.note_run`, `ActivityLog.note_run`, `endless_runs_completed`) su išli dvaput.
+**Rješenje:** `finish_run` gleda `revive_used_this_run`: ako je ovo kraj poslije Revivea, run je već prebrojan — polje, statistika i Endless brojač se preskaču (vrijeme i napredak se i dalje bilježe). Test: `test_levels_endless.gd` · `test_revive_counts_*_once` (na starom kodu pada).
+**Pravilo:** sve što `finish_run` broji „po runu" mora preživjeti dvostruki poziv preko Revivea — novi brojač ide iza iste provjere i u isti test.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

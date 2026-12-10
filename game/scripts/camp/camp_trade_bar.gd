@@ -9,6 +9,8 @@ extends Control
 
 const FEEDBACK_PX := 72
 const FEEDBACK_COIN_PX := 65.0
+## Najmanji font trake rezerve (FIX-TEL-9e: duža imena „Sezona & Boost").
+const WARN_MIN_PX := 28
 
 @onready var panel: PanelContainer = $TradePanel
 @onready var warning: PanelContainer = %ReservedWarning
@@ -197,7 +199,8 @@ func apply_state(state: String, info: Dictionary) -> void:
 			UiCamp.TRADE_ART, 24, 3, 0.0, 17, 2,
 			UiCamp.TRADE_ART_SEED if seed else UiCamp.TRADE_ART_FLOWER
 		)
-		art.set_art(seed, str(info.get("type_id", "")), 1 if seed else 3)
+		# Okvir u boji rariteta (FIX-TEL-8d); 0 → CampArtFrame ga uzme iz SeedCatalog-a.
+		art.set_art(seed, str(info.get("type_id", "")), 1 if seed else 3, int(info.get("rarity", 0)))
 		art.modulate.a = 1.0
 	UiCamp.style_label(selected_label, UiCamp.FONT_TRADE_LABEL, UiCamp.INK)
 
@@ -208,8 +211,10 @@ func apply_state(state: String, info: Dictionary) -> void:
 		warning.add_theme_stylebox_override("panel", UiCamp.warn_strip_style(stop))
 		warn_icon.texture = UiAssets.get_camp_icon("icon_hold_stop" if stop else "icon_reserved")
 		warn_label.text = UiCamp.warn_strip_text(
-			stop, str(info.get("season_name", "")), int(info.get("need", 0)), int(info.get("left", 0))
+			stop, str(info.get("season_name", "")), int(info.get("need", 0)), int(info.get("left", 0)),
+			bool(info.get("plural", false))
 		)
+		_fit_warn_label()
 		if prev != state:
 			_play_strip_in()
 
@@ -227,6 +232,27 @@ func apply_state(state: String, info: Dictionary) -> void:
 	elif prev == UiCamp.TRADE_HOLD:
 		button.reset_hold_fill(UiCamp.T_HOLD_RESET)
 	_apply_merge_line(merge_text)
+
+
+## FIX-TEL-9e: „Frost Orchard & Loot Boost need 12 more of these" je duže od stare rečenice —
+## font trake se smanji (36 → najmanje WARN_MIN_PX) dok tekst ne stane, tek onda „…".
+func _fit_warn_label() -> void:
+	var avail := warn_label.size.x
+	if avail < 8.0:
+		# Prvi raspored još nije gotov: širina trake = bar − padding panela − strip padding − ikona.
+		avail = maxf(size.x, float(UiCamp.SECTION_INNER_W)) - 2.0 * UiCamp.TRADE_PAD - 36.0 \
+				- float(UiCamp.WARN_ICON) - 12.0
+	var px := UiCamp.FONT_WARN
+	while px > WARN_MIN_PX:
+		var w := UiCamp.tight_font(px).get_string_size(warn_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if w <= avail:
+			break
+		px -= 2
+	UiCamp.style_label(warn_label, px, UiCamp.INK)
+
+
+func warn_font_px() -> int:
+	return warn_label.get_theme_font_size("font_size")
 
 
 ## Jedan tik drzanja: fill je prodani dio gomile, a novcic odleti prema headeru.
@@ -319,7 +345,7 @@ func add_gain(amount: int) -> void:
 		if _feedback_tween:
 			_feedback_tween.kill()
 		feedback.pivot_offset = feedback.size * 0.5
-		feedback.scale = Vector2.ONE * 0.7
+		feedback.scale = Vector2.ONE * UiMotion.from_scale(0.7)
 		_feedback_tween = create_tween()
 		_feedback_tween.tween_property(feedback, "scale", Vector2.ONE, UiCamp.T_TAP_POP) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

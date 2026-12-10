@@ -4,7 +4,8 @@ extends SceneTree
 ## dodira, (B) Camp kartice plaćenih sezona u stanjima price / buying / failed.
 ## BEZ --headless:
 ##   godot --path game --rendering-driver opengl3 -s scripts/dev/run_pickups_capture.gd
-## PNG ide u $MM_OUT (ili %TEMP%/mm_design/pickups/).
+## PNG ide u $MM_OUT (ili %TEMP%/mm_design/pickups/). MM_SKIP_CAMP=1 preskače (B).
+## FIX-TEL-8a: umjesto pilule — rasipanje (p_burst_*), serija novčića n5, grm (novčići / sjeme).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
@@ -49,9 +50,16 @@ func _run() -> void:
 	get_root().add_child(_svp)
 	for season in ["country_bloom", "starfall_glade"]:
 		await _run_shots(season)
-	await _camp_shots()
+	if OS.get_environment("MM_SKIP_CAMP").is_empty():
+		await _camp_shots()
 	CampSmokeUtil.restore_save(self, _backup)
 	quit(0)
+
+
+func _wait_ms(ms: int) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < ms:
+		await process_frame
 
 
 func _run_shots(season: String) -> void:
@@ -104,12 +112,31 @@ func _run_shots(season: String) -> void:
 				await process_frame
 			await _capture("p_touch_%s_%s_%03d" % [season, label, k], crop)
 		await _frames(30)
-	# Pilula u letu do čipa (cijeli ekran).
-	fx.start_seed(str(by_r.get(1, types[0])), 1, 1, at)
-	var t1 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t1 < 330:
-		await process_frame
-	await _capture("p_pill_%s" % season)
+	# Rasipanje u letu do čipa (cijeli ekran): twin sjeme, pa poruka „+2 Ime" kad stigne.
+	fx.start_seed(str(by_r.get(1, types[0])), 1, 2, at)
+	await _wait_ms(400)
+	await _capture("p_burst_seed_%s" % season)
+	await _wait_ms(700)
+	await _capture("p_feed_%s" % season)
+	await _frames(60)
+	# Serija novčića: 5 dodira ≤ 0,6 s → zadnji se raspe u 5 komada.
+	for i in 5:
+		fx.start_coin(at)
+		await _wait_ms(120)
+	await _wait_ms(330)
+	await _capture("p_burst_coin_n5_%s" % season)
+	await _frames(60)
+	# Grm: novčići pa sjeme (isti ScatterBurst).
+	var bush_fx: Node = run.get("bush_fx")
+	var bush_at := Vector2(float(lanes[1]) + 135.0, player.position.y - 260.0)
+	bush_fx.call("play", bush_at, season, "coin", 4, run.get("coin_chip"))
+	await _wait_ms(260)
+	await _capture("p_bush_coin_%s" % season)
+	await _frames(60)
+	bush_fx.call("play", bush_at, season, "seed", 2, run.get("seed_chip"), str(by_r.get(3, types[0])))
+	await _wait_ms(260)
+	await _capture("p_bush_seed_%s" % season)
+	await _frames(60)
 	run.queue_free()
 	await _frames(10)
 

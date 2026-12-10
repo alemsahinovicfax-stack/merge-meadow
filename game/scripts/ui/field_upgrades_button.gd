@@ -3,7 +3,8 @@ extends Control
 
 ## Ulaz u nadogradnje (design_handoff_home_field_v2) — treca plocica iste porodice,
 ## gore desno. Nosi znak ︽ i tri mini trake nivoa (Magnet, Loot, Twin Seeds — Camp v3),
-## pa se napredak vidi prije tapa; zlatna tacka znaci da se nesto moze kupiti sada.
+## pa se napredak vidi prije tapa; peach tacka znaci da se nesto moze kupiti sada.
+## FIX-TEL-8e: nivoi su tackice (kao 4 tacke u sheetu), tacka „moze" je peach — zlatna je samo raritet 3.
 ## Tri reda stanu jer je znak podignut (y 20) a redovi su gusci (korak 18 umjesto 20).
 
 signal clicked
@@ -12,8 +13,10 @@ const GLYPH_BOX := 84.0
 const GLYPH_Y := 20.0
 const ROWS := 3
 const SEGMENTS := 4
-const ROW_Y0 := 112.0
-const ROW_STEP := 18.0
+const ROW_Y0 := 108.0
+const ROW_STEP := 21.0
+const PIP := 17.0
+const PIP_GAP := 8.0
 
 var _magnet_level: int = 0
 var _loot_level: int = 0
@@ -48,7 +51,7 @@ func set_levels(magnet: int, loot: int, twin: int, ready_dot: bool) -> void:
 		for i in segs.size():
 			var seg: Panel = segs[i]
 			seg.add_theme_stylebox_override(
-				"panel", UiHomeField.level_segment(i < level, UiHomeField.LEVEL_SEG.y)
+				"panel", _pip_style(i < level)
 			)
 	if _dot:
 		_dot.visible = ready_dot
@@ -75,7 +78,7 @@ func _build() -> void:
 	_glyph.draw.connect(_draw_chevrons.bind(_glyph))
 	add_child(_glyph)
 
-	var row_w := SEGMENTS * UiHomeField.LEVEL_SEG.x + (SEGMENTS - 1) * UiHomeField.LEVEL_SEG_GAP
+	var row_w := SEGMENTS * PIP + (SEGMENTS - 1) * PIP_GAP
 	var row_x := (float(UiHomeField.TILE) - float(row_w)) * 0.5
 	_rows.clear()
 	for r in ROWS:
@@ -85,10 +88,10 @@ func _build() -> void:
 			seg.name = "Seg_%d_%d" % [r, i]
 			seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			seg.position = Vector2(
-				row_x + i * (UiHomeField.LEVEL_SEG.x + UiHomeField.LEVEL_SEG_GAP),
+				row_x + i * (PIP + PIP_GAP),
 				ROW_Y0 + r * ROW_STEP
 			)
-			seg.size = Vector2(UiHomeField.LEVEL_SEG)
+			seg.size = Vector2(PIP, PIP)
 			add_child(seg)
 			segs.append(seg)
 		_rows.append(segs)
@@ -96,7 +99,7 @@ func _build() -> void:
 	_dot = Panel.new()
 	_dot.name = "UpgradeDot"
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dot.add_theme_stylebox_override("panel", UiHomeField.corner_dot(UiHomeField.COIN_GOLD))
+	_dot.add_theme_stylebox_override("panel", UiHomeField.corner_dot(UiHomeField.PEACH))
 	_dot.size = Vector2(UiHomeField.DOT, UiHomeField.DOT)
 	_dot.position = Vector2(UiHomeField.DOT_OFFSET)
 	_dot.visible = false
@@ -138,3 +141,18 @@ func _on_gui_input(event: InputEvent) -> void:
 	accept_event()
 	Sfx.play("ui_tap")
 	clicked.emit()
+
+
+## Tačka nivoa: puna = mint s ink rubom, prazna = blijedi krug (isti jezik kao kartica u sheetu).
+static func _pip_style(filled: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(int(PIP))
+	sb.corner_detail = 8
+	sb.anti_aliasing = true
+	if filled:
+		sb.bg_color = UiHomeField.MINT
+		sb.set_border_width_all(2)
+		sb.border_color = UiHomeField.STICKER_EDGE
+	else:
+		sb.bg_color = UiHomeField.SEGMENT_EMPTY
+	return sb

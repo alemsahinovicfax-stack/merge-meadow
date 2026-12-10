@@ -81,7 +81,10 @@ const MAGNET_BASE_RADIUS := 40.0
 const MAGNET_RADIUS_PER_LEVEL := 55.0
 
 const LOADOUT_SLOT_COUNT := 1
-const LOADOUT_SPAWN_BONUS := 0.05
+## FIX-TEL-9g (odluka vlasnika 2026-12-10): sjeme u korpi pada 20 % češće nego inače — SAMO ta
+## vrsta; ostala sjemena padaju kao bez korpe (RunBalance.basket_seed_chance). Zamijenilo je
+## 8f / 9f (+10 % šanse za svako sjeme i izabrana vrsta × 2).
+const LOADOUT_SEED_BONUS := 0.20
 
 const COMPANION_PIP := "pip"
 const COMPANION_MOCHI := "mochi"
@@ -105,6 +108,15 @@ const PLAYER_SAVE_PATH := "user://player_save.json"
 const PLAYER_SAVE_TMP_PATH := "user://player_save.json.tmp"
 const PLAYER_SAVE_BAK_PATH := "user://player_save.json.bak"
 const SAVE_VERSION := 12
+## FIX-TEL-5 (2026-11-21, na zahtjev vlasnika): jednokratni reset napretka pri updateu. Save
+## nosi "reset_epoch"; save s manjim brojem (ili bez njega — svi buildovi do code 14) se pri
+## prvom pokretanju briše i igra kreće od tutorijala. Nova instalacija odmah dobije trenutni
+## broj, pa se njoj ništa ne briše. Postavke (settings.cfg) ostaju.
+## PAZI: povećanje ovog broja briše napredak SVIM igračima koji ažuriraju. Poslije javne
+## objave ga ne diraj.
+const SAVE_RESET_EPOCH := 1
+## Samo na telefonu: save na laptopu je razvojni (testovi ga kopiraju). Test ga pali ručno.
+var save_reset_enabled: bool = OS.get_name() == "Android"
 const RETIRED_SEED_TYPE_IDS: Array[String] = ["watermelon"]
 
 var last_seed_bag: Dictionary = {}
@@ -171,6 +183,8 @@ var tutorial: Tutorial
 var seed_bag_domain: SeedBagDomain
 var crystal_stash_domain: CrystalStashDomain
 var bloom_inbox_domain: BloomInboxDomain
+## Berba cvijeća na Home polju (FIX-TEL-7c).
+var field_harvest: FieldHarvestDomain
 var arena_domain: ArenaDomain
 var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
@@ -239,7 +253,7 @@ var last_endless_new_best: bool = false
 ## Rekord sezone prije ovog runa (R5 „Was 4:25" kad je oboren; 0 = nije ga bilo).
 var last_endless_prev_best: float = 0.0
 
-# Jedan slot: type_id iz baga → +LOADOUT_SPAWN_BONUS šanse za sjeme u runu.
+# Jedan slot: type_id iz baga → ta vrsta pada +LOADOUT_SEED_BONUS češće u runovima svoje sezone.
 var loadout_type_id: String = ""
 
 # Najviši indeks u SeedUnlockConfig.CHAIN koji je otključen (0 = samo Clover).
@@ -333,6 +347,7 @@ func _ready() -> void:
 	seed_bag_domain = SeedBagDomain.new(self)
 	crystal_stash_domain = CrystalStashDomain.new(self)
 	bloom_inbox_domain = BloomInboxDomain.new(self)
+	field_harvest = FieldHarvestDomain.new(self)
 	arena_domain = ArenaDomain.new(self)
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
@@ -365,6 +380,9 @@ func load_player_save() -> bool:
 	var parsed: Variant = JSON.parse_string(text)
 	if parsed is Dictionary:
 		_save_unreadable = false
+		if _save_needs_reset(parsed):
+			_wipe_save_for_reset()
+			return false
 		_save_disk_hash = text.hash()
 		return _apply_save_dict(parsed)
 	if FileAccess.file_exists(PLAYER_SAVE_BAK_PATH):
@@ -372,12 +390,28 @@ func load_player_save() -> bool:
 		var bak_parsed: Variant = JSON.parse_string(bak_text)
 		if bak_parsed is Dictionary:
 			_save_unreadable = false
+			if _save_needs_reset(bak_parsed):
+				_wipe_save_for_reset()
+				return false
 			_save_disk_hash = bak_text.hash()
 			push_warning("GameState: live save unreadable — restored backup")
 			return _apply_save_dict(bak_parsed)
 	_save_unreadable = true
 	push_error("GameState: player save unreadable — refusing to overwrite")
 	return false
+
+
+func _save_needs_reset(data: Dictionary) -> bool:
+	return save_reset_enabled and int(data.get("reset_epoch", 0)) < SAVE_RESET_EPOCH
+
+
+## Briše save i njegovu kopiju; igra nastavlja kao nova instalacija (tutorijal).
+func _wipe_save_for_reset() -> void:
+	for path in [PLAYER_SAVE_PATH, PLAYER_SAVE_BAK_PATH, PLAYER_SAVE_TMP_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	_save_disk_hash = 0
+	print("GameState: progress reset for this update (reset_epoch %d)" % SAVE_RESET_EPOCH)
 
 
 ## Arena (sipanje, combo coini, dnevni zadatak, ★3) snima više puta u par sekundi, a save na
@@ -520,11 +554,12 @@ func activity_csv_row() -> String:
 	return activity.csv_row(version, _today_key())
 
 
-func _note_activity_run(played_level: int) -> void:
+## `count_run` false = kraj poslije Revivea (isti run je već prebrojan; vrijeme i napredak se i dalje bilježe).
+func _note_activity_run(played_level: int, count_run: bool = true) -> void:
 	if _activity_timer == null:
 		return
 	var today := _today_key()
-	activity.note_run(today, int(Time.get_unix_time_from_system()), played_level, active_season_id)
+	activity.note_run(today, int(Time.get_unix_time_from_system()), played_level, active_season_id, count_run)
 	var top := highest_unlocked_free_id()
 	var passed := level_path_domain.level_of(top) - 1 if not top.is_empty() else 0
 	activity.note_progress(today, tutorial_complete, is_endless_unlocked(active_season_id), top, passed)
@@ -551,6 +586,7 @@ func _build_save_text() -> String:
 		_tick_activity()
 	var data := {
 		"version": SAVE_VERSION,
+		"reset_epoch": SAVE_RESET_EPOCH,
 		"wallet_coins": wallet_coins,
 		"magnet_level": magnet_level,
 		"multiplier_level": multiplier_level,
@@ -578,6 +614,7 @@ func _build_save_text() -> String:
 	data.merge(seed_bag_domain.to_save_dict())
 	data.merge(crystal_stash_domain.to_save_dict())
 	data.merge(bloom_inbox_domain.to_save_dict())
+	data.merge(field_harvest.to_save_dict())
 	data.merge(arena_domain.to_save_dict())
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
@@ -879,6 +916,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	companions.apply_from_save(data)
 	collection_journal_pending = _parse_string_int_dict(data.get("collection_journal_pending", {}))
 	bloom_inbox_domain.apply_from_save(data)
+	field_harvest.apply_from_save(data)
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
 	activity.apply_from_save(data)
@@ -1109,6 +1147,15 @@ func should_prompt_merge_tutorial() -> bool:
 	return tutorial.should_prompt_merge()
 
 
+## FIX-TEL-6e: lekcije vodiča (GuideOverlay) — svaka jednom.
+func guide_should_show(id: String) -> bool:
+	return tutorial.guide_should(id)
+
+
+func guide_mark_seen(id: String) -> void:
+	tutorial.guide_mark(id)
+
+
 func get_loadout_type() -> String:
 	return loadout_type_id
 
@@ -1117,8 +1164,8 @@ func format_loadout_label() -> String:
 	if loadout_type_id.is_empty():
 		return "Basket: empty (tap to equip)"
 	var name: String = get_seed_display_name(loadout_type_id)
-	var stars := "★".repeat(get_seed_rarity(loadout_type_id))
-	return "Basket: %s %s  (+%.0f%% spawn)" % [name, stars, LOADOUT_SPAWN_BONUS * 100.0]
+	# FIX-TEL-8d: raritet bez zvjezdica (debug tekst).
+	return "Basket: %s (%s)  (+%.0f%% drop)" % [name, UiPalette.rarity_name(get_seed_rarity(loadout_type_id)), LOADOUT_SEED_BONUS * 100.0]
 
 
 ## Set run spawn bias. Unlocked; Home basket may include ★3 (theme spawn bias, Fair F2P).
@@ -1314,22 +1361,45 @@ func is_loadout_in_active_season_pool() -> bool:
 	return get_active_season_spawn_types().has(loadout)
 
 
-## Tip sjemena iz poola aktivne sezone, TEŽINSKI po rijetkosti (RunBalance): ★1 = 1, ★2 / ★3 =
-## težine levela ili Endless stepenice. Korpa ne bira tip — samo +LOADOUT_SPAWN_BONUS na šansu
-## da pickup uopšte bude sjeme.
-func pick_run_seed_type(rare2_mult: float, rare3_mult: float) -> String:
+## Tip sjemena iz poola aktivne sezone, TEŽINSKI po rijetkosti (RunBalance): rijetkost 1 = 1,
+## 2 / 3 = težine levela ili Endless stepenice. Korpa (FIX-TEL-9g): težina izabrane vrste
+## × (1 + LOADOUT_SEED_BONUS), uz loadout_seed_chance — zajedno ta vrsta pada tačno 20 % češće,
+## ostale isto kao bez korpe (samo ako je vrsta u poolu sezone).
+func pick_run_seed_type(rare2_mult: float, rare3_mult: float, use_basket: bool = true) -> String:
 	var pool := get_active_season_spawn_types()
 	if pool.is_empty():
 		return SEED_TYPE_CLOVER
+	var rarities := _seed_rarities(pool)
+	var boost := loadout_boost_type() if use_basket else ""
+	return RunBalance.pick_weighted(pool, rarities, rare2_mult, rare3_mult, randf(), boost, 1.0 + LOADOUT_SEED_BONUS)
+
+
+## Vrsta iz korpe ako djeluje u ovom runu (u poolu aktivne sezone), inače "".
+func loadout_boost_type() -> String:
+	return get_loadout_type() if is_loadout_in_active_season_pool() else ""
+
+
+## FIX-TEL-9g · šansa da nagrada (pickup na stazi ili grm) bude sjeme, s korpom: raste tačno
+## onoliko koliko izabrana vrsta dobija (RunBalance.basket_seed_chance); bez korpe = `base_chance`.
+func loadout_seed_chance(base_chance: float, rare2_mult: float, rare3_mult: float) -> float:
+	var boost := loadout_boost_type()
+	if boost.is_empty():
+		return base_chance
+	var pool := get_active_season_spawn_types()
+	var share := RunBalance.type_share(pool, _seed_rarities(pool), boost, rare2_mult, rare3_mult)
+	return RunBalance.basket_seed_chance(base_chance, share, LOADOUT_SEED_BONUS)
+
+
+func _seed_rarities(pool: Array[String]) -> Array[int]:
 	var rarities: Array[int] = []
 	for type_id in pool:
 		rarities.append(get_seed_rarity(type_id))
-	return RunBalance.pick_weighted(pool, rarities, rare2_mult, rare3_mult, randf())
+	return rarities
 
 
-## Van runa (Loot Burst bez cilja): težine levela 1.
+## Van runa (Loot Burst bez cilja): težine levela 1, bez korpe (korpa djeluje samo u runu).
 func pick_random_run_seed_type() -> String:
-	return pick_run_seed_type(RunBalance.BASE_RARE2, RunBalance.BASE_RARE3)
+	return pick_run_seed_type(RunBalance.BASE_RARE2, RunBalance.BASE_RARE3, false)
 
 
 func has_pending_seed_unlock() -> bool:
@@ -1442,7 +1512,7 @@ func get_almanac_chain_ui_data() -> Array[Dictionary]:
 		if type_id.is_empty():
 			continue
 		var display_name: String = get_seed_display_name(type_id)
-		var stars := "★".repeat(get_seed_rarity(type_id))
+		var stars := UiPalette.rarity_name(get_seed_rarity(type_id))
 		var spawn_unlocked := is_seed_type_unlocked(type_id)
 		var almanac_tier := get_seed_almanac_tier(type_id)
 		var entry: Dictionary = {
@@ -1692,6 +1762,9 @@ func scale_loot_coins(raw_coins: int, mult: float) -> int:
 
 
 func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float, twins: int = 0) -> void:
+	# FIX-TEL-9h: kraj poslije Revivea je kraj ISTOG runa — prvi pad ga je već prebrojao (polje,
+	# statistika, Endless runovi). Bez ovoga je jedan revive pomjerao polje kao 2 runa.
+	var already_counted := revive_used_this_run
 	var mult := get_loot_multiplier()
 	var scaled_coins := scale_loot_coins(raw_coins, mult)
 	var scaled_seeds := scale_loot_seeds(seeds_by_type, mult)
@@ -1728,24 +1801,27 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		last_run_coins = scaled_coins
 	last_loot = sum_seed_bag(last_seed_bag)
 	_add_coins(last_run_coins)
+	if not already_counted:
+		field_harvest.note_run()
 	# Tutorijal run (i onaj koji ga završava) nije level kampanje — Level Path ostaje na 1.
 	var was_tutorial := not tutorial_complete
 	var played_level := 0 if was_tutorial else run_level
 	tutorial.advance_after_run()
 	if was_tutorial:
-		_note_activity_run(played_level)
+		_note_activity_run(played_level, not already_counted)
 		save_player_save()
 		return
 	if run_is_endless:
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
-		endless_runs_completed += 1
+		if not already_counted:
+			endless_runs_completed += 1
 		level_path_domain.record_endless(active_season_id, elapsed)
 		last_endless_new_best = elapsed > last_endless_prev_best
 	elif not last_failed:
 		var step := level_path_domain.advance(active_season_id)
 		if not step.is_empty():
 			level_path_hop = {"season": active_season_id, "from": int(step[0]), "to": int(step[1])}
-	_note_activity_run(played_level)
+	_note_activity_run(played_level, not already_counted)
 	save_player_save()
 
 
@@ -1969,6 +2045,11 @@ func deposit_loot_to_camp() -> int:
 	return deposited
 
 
+## Lokalni datum „YYYY-MM-DD" (ključ dana za ActivityLog, dnevni sanduk, analitiku).
+func today_key() -> String:
+	return _today_key()
+
+
 func _today_key() -> String:
 	var d := Time.get_date_dict_from_system()
 	return "%04d-%02d-%02d" % [int(d.year), int(d.month), int(d.day)]
@@ -2002,6 +2083,66 @@ func claim_daily_chest() -> String:
 			% [DAILY_CHEST_COINS, added, name]
 		)
 	return "Daily chest: +%d coins and +%d %s seeds!" % [DAILY_CHEST_COINS, added, name]
+
+
+# --- Berba na Home polju (FIX-TEL-7c) ---
+
+func field_now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+## 0 = sivi ★1 izdanak, 1 = ★2, FieldHarvestDomain.READY = ★3 spreman za berbu.
+func field_spot_stage(season_id: String, spot: int) -> int:
+	return field_harvest.stage(season_id, spot, field_now())
+
+
+## Bere mjesto: coini idu u novčanik (FIX-TEL-9c: bez dnevnog stropa), a sa šansom
+## FieldHarvestDomain.SEED_CHANCE i 1 sjeme te vrste u korpu (FIX-TEL-8b) — svako mjesto najviše
+## jednom dnevno (9c). Vraća {coins, seed_type, seeds, bag_full}: coins = coini po rijetkosti ili
+## -1 kad mjesto nije spremno (tada ništa); seeds = 0 ili 1; bag_full = sjeme je palo, ali nije
+## stalo u korpu (korpa je danas bez limita — zaštita ostaje).
+func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
+	var now := field_now()
+	var today := _today_key()
+	field_harvest.prune(now, today)
+	var out := {"coins": -1, "seed_type": "", "seeds": 0, "bag_full": false}
+	var coins := field_harvest.pick(season_id, spot, get_seed_rarity(type_id), now)
+	if coins < 0:
+		return out
+	out["coins"] = coins
+	_add_coins(coins)
+	if not type_id.is_empty() and field_harvest.roll_seed(season_id, spot, today):
+		var added := add_seeds_to_bag(type_id, 1)
+		if added > 0:
+			field_harvest.note_seed(season_id, spot, today)
+			out["seed_type"] = type_id
+			out["seeds"] = added
+		else:
+			out["bag_full"] = true
+	save_player_save_soon()
+	return out
+
+
+## Mjesto danas još može pustiti sjeme (FIX-TEL-9c: najviše jednom dnevno po mjestu).
+func field_can_drop_seed(season_id: String, spot: int) -> bool:
+	return field_harvest.can_drop_seed(season_id, spot, _today_key())
+
+
+## Oblačić „Basket full" jednom dnevno (sjeme berbe nije stalo u korpu).
+func field_take_bag_note() -> bool:
+	return field_harvest.take_bag_note(_today_key())
+
+
+## Oblačić za izdanak: „Blooms after 1 run · or 1h 20m".
+func field_regrow_text(season_id: String, spot: int) -> String:
+	var now := field_now()
+	var runs := field_harvest.runs_to_ready(season_id, spot, now)
+	if runs <= 0:
+		return ""
+	var secs := field_harvest.secs_to_next(season_id, spot, now) + (runs - 1) * FieldHarvestDomain.STEP_SEC
+	var mins := maxi(1, int(ceil(float(secs) / 60.0)))
+	var t := "%dh %02dm" % [int(mins / 60), mins % 60] if mins >= 60 else "%dm" % mins
+	return "Blooms after %d run%s · or %s" % [runs, "" if runs == 1 else "s", t]
 
 
 func ensure_arena_daily_task() -> void:
@@ -2269,6 +2410,58 @@ func upgrade_button_state(track: String, season_id: String = "") -> String:
 	return UiCamp.upgrade_state(level, spendable_upgrade_flowers(id, level), wallet_coins)
 
 
+## FIX-TEL-9e: staze boostova sheeta (Home) — redoslijed kartica.
+const UPGRADE_TRACKS: Array[String] = ["magnet", "loot", "twin"]
+
+
+## FIX-TEL-9e: koje staze boostova sezone sheeta traže cvijet `type_id` za SLJEDEĆI level —
+## [{track, level, cost}] u redoslijedu kartica. Staza na max ne traži ništa. Camp ih čuva kao
+## ★3 za sljedeću sezonu (katanac, držanje Trade staje na granici).
+func upgrade_boost_needs(type_id: String, season_id: String = "") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var id := season_id if not season_id.is_empty() else upgrade_sheet_season_id()
+	if id.is_empty() or type_id.is_empty():
+		return out
+	for track in UPGRADE_TRACKS:
+		var level := get_upgrade_level(track, id)
+		if level >= UiCamp.UP_LEVELS or upgrade_flower_type(id, level) != type_id:
+			continue
+		out.append({"track": track, "level": level, "cost": UiCamp.upgrade_flower_cost(level)})
+	return out
+
+
+## FIX-TEL-9e: zbir cvijeća `type_id` za sljedeće levele svih staza (0 = boostovi ga ne traže).
+func upgrade_boost_reserve(type_id: String, season_id: String = "") -> int:
+	var total := 0
+	for need in upgrade_boost_needs(type_id, season_id):
+		total += int(need.get("cost", 0))
+	return total
+
+
+## FIX-TEL-9d: šta fali za sljedeći level staze — cvijet (vrsta, cijena, ima, fali) i coini.
+## `flower_need` / `coin_need` = koliko još (0 = dovoljno). Prazno na max nivou.
+func upgrade_shortfall(track: String, season_id: String = "") -> Dictionary:
+	var id := season_id if not season_id.is_empty() else upgrade_sheet_season_id()
+	var level := get_upgrade_level(track, id)
+	if id.is_empty() or level >= UiCamp.UP_LEVELS:
+		return {}
+	var flower := upgrade_flower_type(id, level)
+	var f_cost := UiCamp.upgrade_flower_cost(level)
+	var c_cost := UiCamp.upgrade_coin_cost(level)
+	var have := spendable_upgrade_flowers(id, level)
+	return {
+		"track": track,
+		"season_id": id,
+		"level": level,
+		"flower_type": flower,
+		"flower_cost": f_cost,
+		"flower_have": have,
+		"flower_need": maxi(0, f_cost - have),
+		"coin_cost": c_cost,
+		"coin_need": maxi(0, c_cost - int(wallet_coins)),
+	}
+
+
 func _try_upgrade_track(track: String) -> bool:
 	var season_id := upgrade_sheet_season_id()
 	if season_id.is_empty():
@@ -2479,7 +2672,10 @@ func record_star3_in_album(type_id: String) -> void:
 	discovered_blooms[type_id] = true
 	var prev_kept := int(collection_kept_tiers.get(type_id, 0))
 	collection_kept_tiers[type_id] = maxi(prev_kept, MAX_MERGE_TIER)
-	_mark_collection_journal_new(type_id, MAX_MERGE_TIER)
+	# FIX-TEL-5 (2026-11-21): NEW samo prvi put kad vrsta stigne do T3. Bilo je bez uslova, pa je
+	# svaka runda Arene ponovo označila NEW za cvijeće koje je igrač odavno imao.
+	if prev_kept < MAX_MERGE_TIER:
+		_mark_collection_journal_new(type_id, MAX_MERGE_TIER)
 
 
 ## Stari saveovi: ★3 iz Loot Bursta je išao samo u stash. Pri učitavanju dobija T3 (i NEW)

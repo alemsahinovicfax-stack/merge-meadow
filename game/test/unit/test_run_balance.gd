@@ -93,3 +93,92 @@ func test_endless_fall_keeps_all_loot_level_fall_keeps_half() -> void:
 	assert_eq(int(_gs.last_seed_bag.get("clover", 0)), 7)
 	assert_true(_gs.last_run_endless)
 	assert_almost_eq(float(_gs.last_endless_sec), 140.0, 0.001)
+
+
+## Sjeme u korpi ima × težinu pri biranju tipa, ali ostaje po svojoj rijetkosti (opšti RunBalance;
+## korpa od 9g koristi × 1,2 — test ispod).
+func test_basket_type_weight_boosts_only_that_type() -> void:
+	var pool: Array[String] = ["a", "b", "c"]
+	var rar: Array[int] = [1, 2, 3]
+	var base := RunBalance.type_share(pool, rar, "c", 0.4, 0.24)
+	var boosted := RunBalance.type_share(pool, rar, "c", 0.4, 0.24, "c", 2.0)
+	assert_almost_eq(base, 0.24 / 1.64, 0.0001)
+	assert_almost_eq(boosted, 0.48 / 1.88, 0.0001)
+	assert_lt(boosted, RunBalance.type_share(pool, rar, "a", 0.4, 0.24, "c", 2.0))
+	assert_almost_eq(RunBalance.type_share(pool, rar, "c", 0.4, 0.24, "x", 2.0), base, 0.0001)
+	# roll tik ispod granice a / b / c (težine 1, 0.4, 0.48 → ukupno 1.88)
+	assert_eq(RunBalance.pick_weighted(pool, rar, 0.4, 0.24, 1.39 / 1.88, "c", 2.0), "b")
+	assert_eq(RunBalance.pick_weighted(pool, rar, 0.4, 0.24, 1.41 / 1.88, "c", 2.0), "c")
+	assert_eq(RunBalance.pick_weighted(pool, rar, 0.4, 0.24, 0.5, "", 2.0), "a")
+
+
+func test_basket_type_picks_more_in_run_but_not_loot_burst() -> void:
+	var pool: Array = _gs.get_active_season_spawn_types()
+	if pool.is_empty():
+		pass_test("no active pool")
+		return
+	var target: String = pool[pool.size() - 1]
+	var keep_loadout: String = _gs.loadout_type_id
+	_gs.loadout_type_id = ""
+	seed(11)
+	var off := 0
+	for i in 4000:
+		if _gs.pick_run_seed_type(0.4, 0.24) == target:
+			off += 1
+	_gs.loadout_type_id = target
+	seed(11)
+	var on := 0
+	var burst := 0
+	for i in 4000:
+		if _gs.pick_run_seed_type(0.4, 0.24) == target:
+			on += 1
+	seed(11)
+	for i in 4000:
+		if _gs.pick_random_run_seed_type() == target:
+			burst += 1
+	_gs.loadout_type_id = keep_loadout
+	var typed: Array[String] = []
+	var rar: Array[int] = []
+	for t in pool:
+		typed.append(str(t))
+		rar.append(_gs.get_seed_rarity(str(t)))
+	var want := RunBalance.type_share(typed, rar, target, 0.4, 0.24, target, 1.0 + GameState.LOADOUT_SEED_BONUS) * 4000.0
+	assert_gt(on, off, "basket type should drop more often (off %d on %d)" % [off, on])
+	assert_almost_eq(float(on), want, 4000.0 * 0.02, "basket share should follow the formula")
+	assert_eq(burst, off, "Loot Burst outside a run ignores the basket")
+
+
+## FIX-TEL-9g: korpa = izabrano sjeme pada tačno 20 % češće po nagradi, ostala sjemena isto kao bez
+## korpe (razliku plaćaju coini).
+func test_basket_plus_20_only_for_that_seed() -> void:
+	var pool: Array[String] = ["a", "b", "c", "d"]
+	var rar: Array[int] = [1, 1, 2, 3]
+	var bonus := GameState.LOADOUT_SEED_BONUS
+	assert_almost_eq(bonus, 0.20, 0.0001)
+	for basket in ["a", "c", "d"]:
+		var base_chance := 0.31
+		var share := RunBalance.type_share(pool, rar, basket, 0.49, 0.48)
+		var chance := RunBalance.basket_seed_chance(base_chance, share, bonus)
+		for t in pool:
+			var before := base_chance * RunBalance.type_share(pool, rar, t, 0.49, 0.48)
+			var after := chance * RunBalance.type_share(pool, rar, t, 0.49, 0.48, basket, 1.0 + bonus)
+			var want := before * (1.2 if t == basket else 1.0)
+			assert_almost_eq(after, want, 0.000001, "basket %s, seed %s per reward" % [basket, t])
+		assert_almost_eq(1.0 - chance, (1.0 - base_chance) - base_chance * share * bonus, 0.000001, "coins pay the difference")
+
+
+func test_loadout_seed_chance_only_with_basket_in_pool() -> void:
+	var pool: Array[String] = _gs.get_active_season_spawn_types()
+	var keep_loadout: String = _gs.loadout_type_id
+	_gs.loadout_type_id = ""
+	assert_almost_eq(_gs.loadout_seed_chance(0.3, 0.49, 0.48), 0.3, 0.000001, "empty basket")
+	_gs.loadout_type_id = "no_such_seed"
+	assert_almost_eq(_gs.loadout_seed_chance(0.3, 0.49, 0.48), 0.3, 0.000001, "basket outside the season")
+	var target: String = pool[pool.size() - 1]
+	_gs.loadout_type_id = target
+	var rar: Array[int] = []
+	for t in pool:
+		rar.append(_gs.get_seed_rarity(t))
+	var share := RunBalance.type_share(pool, rar, target, 0.49, 0.48)
+	assert_almost_eq(_gs.loadout_seed_chance(0.3, 0.49, 0.48), 0.3 * (1.0 + 0.2 * share), 0.000001, "basket in the season")
+	_gs.loadout_type_id = keep_loadout

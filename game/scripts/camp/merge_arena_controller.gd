@@ -278,10 +278,10 @@ func _react_arena_pip(
 	arena_pip.scale = Vector2.ONE
 	_pip_react_tween = create_tween()
 	_pip_react_tween.tween_property(
-		arena_pip, "scale", Vector2(react_scale, react_scale), react_sec * 0.45
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		arena_pip, "scale", Vector2.ONE * UiMotion.peak(react_scale), react_sec * 0.45
+	).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	_pip_react_tween.tween_property(arena_pip, "scale", Vector2.ONE, react_sec * 0.55).set_trans(
-		Tween.TRANS_BACK
+		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 
 
@@ -354,7 +354,7 @@ func _play_clear_field_vfx() -> void:
 		_clear_flash.visible = true
 		_clear_flash.modulate.a = 0.4
 	for chip in _chips:
-		if not is_instance_valid(chip):
+		if not is_instance_valid(chip) or not UiMotion.fx():
 			continue
 		chip.pivot_offset = chip.size * 0.5
 		chip.scale = Vector2.ONE
@@ -514,9 +514,10 @@ func _play_combo_feedback(at: Vector2, t3: bool) -> void:
 	if at == Vector2.INF or playfield == null or not is_inside_tree():
 		return
 	_show_combo_mark(at, bool(step["gold"]), int(step["mark"]))
-	if not t3:
+	# FIX-TEL-6b: Reduce motion — „×N" ostaje (informacija), prstenovi i luk ne.
+	if not t3 and UiMotion.fx():
 		_play_combo_ripple(at, float(step["ring"]))
-	if bool(step["bow"]) and meadow_bg != null:
+	if bool(step["bow"]) and meadow_bg != null and UiMotion.fx():
 		var bg_at := at + playfield.global_position - meadow_bg.global_position
 		meadow_bg.play_bow(bg_at, float(step["ring"]))
 
@@ -551,15 +552,18 @@ func _show_combo_mark(at: Vector2, gold: bool, font_size: int) -> void:
 	_combo_mark.show_mark("×%d" % _combo_count, font_size, UiArenaV2.col(str(cfg["gold" if gold else "fill"])))
 	var from_y := at.y + float(cfg["rise_from"]) - _combo_mark.size.y * 0.5
 	var to_y := at.y + float(cfg["rise_to"]) - _combo_mark.size.y * 0.5
+	if UiMotion.on():
+		# Reduce motion: oznaka stoji na mjestu i samo se ugasi.
+		from_y = to_y
 	_combo_mark.position = Vector2(at.x - _combo_mark.size.x * 0.5, from_y)
-	_combo_mark.scale = Vector2.ZERO
+	_combo_mark.scale = Vector2.ONE * UiMotion.from_scale(0.0)
 	_combo_mark.modulate.a = 1.0
 	_combo_mark.visible = true
 	var pop := float(cfg["pop_in"])
 	var hold := float(cfg["hold"])
 	var fade := float(cfg["fade"])
 	_combo_mark_tween = _combo_mark.create_tween().set_parallel(true)
-	_combo_mark_tween.tween_property(_combo_mark, "scale", Vector2.ONE, pop).set_trans(Tween.TRANS_BACK).set_ease(
+	_combo_mark_tween.tween_property(_combo_mark, "scale", Vector2.ONE, pop).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(
 		Tween.EASE_OUT
 	)
 	_combo_mark_tween.tween_property(_combo_mark, "position:y", to_y, pop + hold + fade).set_trans(
@@ -646,7 +650,8 @@ func _on_combo_coin_arrived(coin: Node, chip: Control, amount: int) -> void:
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ring.top_level = true
 	ring.z_index = 100
-	ring.add_theme_stylebox_override("panel", UiArena.ring_style(999.0, 4.0, UiArena.COIN_GOLD))
+	# FIX-TEL-8d: krem bljesak, ne coin gold — zlatni prsten oko sjemenke se čitao kao raritet 3.
+	ring.add_theme_stylebox_override("panel", UiArena.ring_style(999.0, 4.0, UiArena.FLASH))
 	add_child(ring)
 	_fx_nodes.append(ring)
 	ring.size = chip.size + Vector2.ONE * COMBO_CHIP_RING_GROW * 2.0
@@ -1187,7 +1192,7 @@ func _sync_gate_pulse(open: bool) -> void:
 	if _gate_pulse != null and _gate_pulse.is_valid():
 		return
 	_gate_pulse = _gate_count.create_tween().set_loops()
-	_gate_pulse.tween_property(_gate_count, "scale", Vector2.ONE * GATE_PULSE_SCALE, GATE_PULSE_SEC * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_gate_pulse.tween_property(_gate_count, "scale", Vector2.ONE * UiMotion.peak(GATE_PULSE_SCALE), GATE_PULSE_SEC * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_gate_pulse.tween_property(_gate_count, "scale", Vector2.ONE, GATE_PULSE_SEC * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
@@ -1225,16 +1230,16 @@ func _pop_gate(n: int, open: bool, plate: StyleBoxFlat) -> void:
 	if n_changed:
 		_gate_n.pivot_offset = _gate_n.size * 0.5
 		_gate_n.scale = Vector2.ONE
-		_gate_tween.tween_property(_gate_n, "scale", Vector2.ONE * 1.08, 0.045)
+		_gate_tween.tween_property(_gate_n, "scale", Vector2.ONE * UiMotion.peak(1.08), 0.045)
 		_gate_tween.chain().tween_property(_gate_n, "scale", Vector2.ONE, 0.045)
 	if opened:
 		Sfx.play("gate_open")
 		plate.bg_color = Color("#FFF8F0")
 		_gate_tween.tween_property(plate, "bg_color", UiCamp.MINT, 0.18)
 		_gate_mark.pivot_offset = _gate_mark.size * 0.5
-		_gate_mark.scale = Vector2.ONE * 0.6
+		_gate_mark.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 		var mk := create_tween()
-		mk.tween_property(_gate_mark, "scale", Vector2.ONE * 1.08, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		mk.tween_property(_gate_mark, "scale", Vector2.ONE * UiMotion.peak(1.08), 0.12).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 		mk.tween_property(_gate_mark, "scale", Vector2.ONE, 0.06)
 
 
@@ -1619,6 +1624,10 @@ func _has_near_miss(chip: ArenaSeedChip) -> bool:
 ## (gdje je stajao stash brojac) i nestane. Tweenovi su vezani za ring/ghost.
 func _play_t3_moment(type_id: String, at_local: Vector2) -> void:
 	var origin := at_local + playfield.global_position - global_position
+	if not UiMotion.fx():
+		# Reduce motion: bez prstena — cvijet odmah leti u kut (to je informacija gdje je otišao).
+		_fly_t3_ghost(type_id, origin, 0.0)
+		return
 	var ring := Panel.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ring.z_index = 70
@@ -1631,9 +1640,13 @@ func _play_t3_moment(type_id: String, at_local: Vector2) -> void:
 	add_child(ring)
 	_fx_nodes.append(ring)
 	var ring_tw := ring.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	ring_tw.tween_property(ring, "scale", Vector2.ONE * T3_RING_END, T3_RING_SEC)
+	ring_tw.tween_property(ring, "scale", Vector2.ONE * UiMotion.peak(T3_RING_END), T3_RING_SEC)
 	ring_tw.tween_property(ring, "modulate:a", 0.0, T3_RING_SEC)
 	ring_tw.chain().tween_callback(_free_fx.bind(ring))
+	_fly_t3_ghost(type_id, origin, T3_RING_SEC)
+
+
+func _fly_t3_ghost(type_id: String, origin: Vector2, delay: float) -> void:
 	var ghost := ArenaVacuumFly.new()
 	add_child(ghost)
 	ghost.setup(type_id, GameState.MAX_MERGE_TIER, origin)
@@ -1643,7 +1656,7 @@ func _play_t3_moment(type_id: String, at_local: Vector2) -> void:
 		playfield.size.x - UiArena.CRYSTAL_EXIT_INSET.x, UiArena.CRYSTAL_EXIT_INSET.y
 	)
 	var fly := ghost.create_tween()
-	fly.tween_interval(T3_RING_SEC)
+	fly.tween_interval(maxf(0.001, delay))
 	fly.tween_property(ghost, "position", target - ghost.size * 0.5, T3_FLY_SEC).set_trans(
 		Tween.TRANS_CUBIC
 	).set_ease(Tween.EASE_IN)
@@ -1653,7 +1666,7 @@ func _play_t3_moment(type_id: String, at_local: Vector2) -> void:
 	fly.parallel().tween_property(ghost, "modulate:a", 0.0, T3_FLY_SEC * 0.5).set_delay(T3_FLY_SEC * 0.5)
 	fly.tween_callback(_on_t3_crystal_arrived.bind(ghost))
 	var whoosh := ghost.create_tween()
-	whoosh.tween_interval(T3_RING_SEC)
+	whoosh.tween_interval(maxf(0.001, delay))
 	whoosh.tween_callback(func() -> void: Sfx.play("crystal_fly"))
 
 
@@ -1744,7 +1757,7 @@ func _punch_seed_bag() -> void:
 	_seed_bag.scale = Vector2.ONE
 	_bag_punch_tween = create_tween()
 	_bag_punch_tween.tween_property(
-		_seed_bag, "scale", Vector2(VACUUM_BAG_PUNCH_SCALE, VACUUM_BAG_PUNCH_SCALE), VACUUM_BAG_PUNCH_UP_SEC
+		_seed_bag, "scale", Vector2.ONE * UiMotion.peak(VACUUM_BAG_PUNCH_SCALE), VACUUM_BAG_PUNCH_UP_SEC
 	)
 	_bag_punch_tween.tween_property(_seed_bag, "scale", Vector2.ONE, VACUUM_BAG_PUNCH_DOWN_SEC)
 
@@ -1939,4 +1952,5 @@ func _clear_field_chips() -> void:
 func _update_tutorial_cue() -> void:
 	if _cue == null:
 		return
-	_cue.set_tutorial_visible(GameState.should_prompt_merge_tutorial() and _chips.is_empty())
+	# FIX-TEL-6e: kad igra ima vodič (lekcije arena_pour / arena_merge), stari oblačić šuti.
+	_cue.set_tutorial_visible(GameState.should_prompt_merge_tutorial() and _chips.is_empty() and not Guide.enabled())

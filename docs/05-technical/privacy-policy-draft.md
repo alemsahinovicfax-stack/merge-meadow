@@ -29,12 +29,13 @@ Zato je tekst napisan prema onome što **naša** igra stvarno radi. Za provjeru 
 | Nalog | Nema. Napredak je samo na uređaju (`user://player_save.json`). |
 | Reklame | Google AdMob: advertising ID / IDFA (samo uz ATT dozvolu), app set ID, IP, uređaj, interakcija s reklamama. Personalizovane uz pristanak (EEA / UK / CH), opt-out u SAD-u, *Settings → Privacy choices*. |
 | Kupovine | **Ova verzija ih nema** (v1 samo s reklamama, 2026-10-26 — teme, skinovi i boosteri za coine iz igre, coini se ne prodaju). Sekcija o Google Play / App Store ostaje za buduću verziju: mi ne vidimo podatke kartice; purchase token na uređaju (`granted_purchase_tokens`) protiv dupliranja; *Restore purchases*. |
+| Statistika (od 2026-12-10, build 20) | Aptabase (EU): anonimni događaji — dan od instalacije, datum instalacije, napredak, runovi / minute / reklame po danu, lijevak, verzija, OS, model, jezik, nasumični broj sesije. Bez advertising ID-a, ID-a uređaja i naloga; IP samo za zemlju, ne čuva se. Čuva se do 5 godina. |
 | Podrška | Email i poruka, samo za odgovor, najduže 12 mjeseci. |
-| Ne skupljamo | Lokaciju, kontakte, kameru, mikrofon, vlastitu analitiku; ne prodajemo podatke. |
-| Pravni osnov | Pristanak (personalizacija), ugovor (kupovine — samo ako se nude), legitimni interes (nepersonalizovane reklame, prevencija prevara, podrška). |
+| Ne skupljamo | Preciznu lokaciju, kontakte, kameru, mikrofon; statistika nema ID i ne spaja se s podacima reklama; ne prodajemo podatke. |
+| Pravni osnov | Pristanak (personalizacija), ugovor (kupovine — samo ako se nude), legitimni interes (nepersonalizovane reklame, prevencija prevara, anonimna statistika, podrška). |
 | Prava | Pristup, ispravka, brisanje, prigovor, prenosivost, povlačenje pristanka; odgovor u 30 dana; žalba nadzornom tijelu. |
 | Djeca | Igra za opću publiku, nije namijenjena djeci ispod 13. |
-| Prenos | Google / Apple, SCC i EU–US Data Privacy Framework. |
+| Prenos | Statistika ostaje u EU (Aptabase, Njemačka); Google / Apple, SCC i EU–US Data Privacy Framework. |
 
 ## Mora biti istina u igri prije launcha
 
@@ -52,7 +53,9 @@ Zato je tekst napisan prema onome što **naša** igra stvarno radi. Za provjeru 
   - brisanje: korisnik briše lokalne podatke deinstalacijom.
   - Googleova lista onoga što AdMob SDK prikuplja: *Google Mobile Ads SDK — data disclosure* (developers.google.com).
 - [ ] **Uzrast publike (Play → Target audience):** ako izabereš uzrast ispod 13, igra ulazi u *Families* pravila (samo certificirani ad SDK-ovi, child-directed tretman reklama) i politika se mora promijeniti. Preporuka: **13+**, uz AdMob max ad content rating **G**.
-- [ ] Ako se ikad doda analitika, crash reporting ili cloud save — prvo ažurirati politiku i Data safety.
+- [x] Politika 2026-12-10: analitika Aptabase (RET-01) — sažetak, tabela, § 5–8, 10, 11. Ide uživo tek s pushem na master (GitHub Pages) — **prije** uploada builda 20.
+- [ ] Data safety za Aptabase: [[../06-production/play-console-sutra|play-console-sutra]] § 4 (Approximate location dobija svrhu Analytics; ostalo je već označeno).
+- [ ] Ako se ikad doda crash reporting ili cloud save — prvo ažurirati politiku i Data safety.
 - [ ] Objava: GitHub Pages (repo javan ili GitHub Pro), pa URL u Play Console i App Store Connect.
 
 ## Povezano

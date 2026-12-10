@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 		var k := clampf(_bump_t / BUMP_SEC, 0.0, 1.0)
 		if is_instance_valid(_chip):
 			_chip.pivot_offset = _chip.size * 0.5
-			_chip.scale = Vector2.ONE * (1.0 + BUMP_GROW * sin(PI * k))
+			_chip.scale = Vector2.ONE * (1.0 + UiMotion.shake(BUMP_GROW) * sin(PI * k))
 		if k >= 1.0:
 			_bump_t = -1.0
 			if is_instance_valid(_chip):

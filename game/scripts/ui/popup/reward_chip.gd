@@ -2,7 +2,7 @@ class_name RewardChip
 extends Control
 
 ## Pop-up sistem · RewardChip (design_handoff_popups § Sistem): nagrada kao crtež + broj.
-## Bijela pilula h 132, rub 3 ink. Lijevo coin 84 ili disk 92 (RIM) s crtežom sjemena / cvijeta
+## Bijela pilula h 132, rub 3 ink. Lijevo coin 84 ili disk 92 (boja rariteta) s crtežom sjemena / cvijeta
 ## iz igre; desno broj 56/900. Varijanta „pola": stari broj 40/800 precrtan ispred novog.
 ## Varijanta „×2": zlatni tag na gornjem desnom uglu.
 
@@ -42,6 +42,13 @@ func count_text() -> String:
 	return ("+%d" % count) if sign_plus else str(count)
 
 
+## Raritet sjemena / cvijeta za boju diska (FIX-TEL-8d); coin = 0 (bez diska).
+func art_rarity() -> int:
+	if kind == "coin" or type_id.is_empty():
+		return 0
+	return SeedCatalog.rarity(type_id)
+
+
 func chip_width() -> float:
 	var w := PAD_L + UiPopups.CHIP_ART + GAP
 	if was >= 0:
@@ -59,7 +66,7 @@ func _draw() -> void:
 		UiPopups.draw_icon(self, UiPopups.icon("icon_coin"), art_c, COIN)
 	else:
 		var d := float(UiPopups.CHIP_ART)
-		draw_style_box(UiPopups.chip_art_disc(), Rect2(art_c - Vector2(d, d) * 0.5, Vector2(d, d)))
+		draw_style_box(UiPopups.chip_art_disc(art_rarity()), Rect2(art_c - Vector2(d, d) * 0.5, Vector2(d, d)))
 		UiPopups.draw_flower(self, art_c, type_id, 3 if kind == "flower" else 1, ART_BOX)
 	var x := PAD_L + UiPopups.CHIP_ART + GAP
 	if was >= 0:

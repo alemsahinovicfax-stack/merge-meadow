@@ -30,7 +30,9 @@ const CTRL_UP_BIG := 180.0
 const FLY_END_SCALE := 0.7
 const FLYER := 72.0
 const PUNCH_SEC := 0.12
+## Smeđa tinta natpisa tiera „T3" (neutralna — nije boja rariteta).
 const STAR_INK := Color("7a4a28")
+const TIER_TEXT := "T3"
 ## Mete leta u koordinatama artboarda (header) kad hub ne postoji (testovi).
 const FALLBACK_TARGETS := {"coin": Vector2(66, 70), "flower": Vector2(690, 70)}
 
@@ -96,7 +98,8 @@ func open_for(p_season_id: String, p_n: int) -> void:
 	modal.content.add_child(PopupModal.centered(_hero))
 	_line = _Line.new()
 	_line.text = GameState.get_seed_display_name(flower_type) if not flower_type.is_empty() else ""
-	_line.star = "★%d" % clampi(GameState.get_seed_rarity(flower_type), 1, 3)
+	# FIX-TEL-8d: nagrada je uvijek T3 cvijet — tier tekstom; raritet nosi boja diska na čipu.
+	_line.tier = TIER_TEXT if not flower_type.is_empty() else ""
 	modal.content.add_child(PopupModal.centered(_line))
 	var chips: Array = []
 	if not flower_type.is_empty():
@@ -109,12 +112,19 @@ func open_for(p_season_id: String, p_n: int) -> void:
 	modal.content.add_child(_button)
 	modal.open(true)
 	_tray.reveal()
-	if big:
+	if big and UiMotion.fx():
 		_hero.confetti()
 
 
 func title_text() -> String:
 	return modal.title
+
+
+## Red ispod junaka („Ime T3") — za testove.
+func line_text() -> String:
+	if _line == null:
+		return ""
+	return ("%s %s" % [_line.text, _line.tier]).strip_edges()
 
 
 ## Claim (dugme i smoke testovi): nagrada se upiše odmah, brojači u headeru rastu po dolasku.
@@ -154,8 +164,9 @@ func _chip_starts() -> Dictionary:
 
 
 func _launch(starts: Dictionary) -> void:
-	var fl_n := 5 if big else 3
-	var co_n := 5 if big else 4
+	# FIX-TEL-6b: Reduce motion — po jedan let cvijeta i coina (iznos isti).
+	var fl_n := UiMotion.count(5 if big else 3)
+	var co_n := UiMotion.count(5 if big else 4)
 	var flowers := int(_got.get("flowers", 0))
 	var coins := int(_got.get("coins", 0))
 	var order: Array = []
@@ -331,10 +342,10 @@ class _FlowerArt extends Control:
 		UiPopups.draw_flower(self, size * 0.5, type_id, 3, size.x)
 
 
-## Ime cvijeta + „★3".
+## Ime cvijeta + „T3" (tier tekstom, bez zvjezdice).
 class _Line extends Control:
 	var text: String = ""
-	var star: String = "★3"
+	var tier: String = ""
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -342,10 +353,12 @@ class _Line extends Control:
 
 	func _draw() -> void:
 		var w1 := UiPopups.text_w(900, 48, text)
-		var w2 := UiPopups.text_w(900, 44, star)
-		var x := (size.x - w1 - 14.0 - w2) * 0.5
+		var w2 := UiPopups.text_w(900, 44, tier) if not tier.is_empty() else 0.0
+		var gap := 14.0 if w2 > 0.0 else 0.0
+		var x := (size.x - w1 - gap - w2) * 0.5
 		UiPopups.draw_text(self, 900, 48, text, Vector2(x, 2.0), UiPopups.OUTLINE)
-		UiPopups.draw_text(self, 900, 44, star, Vector2(x + w1 + 14.0, 4.0), LevelPathRewardPopup.STAR_INK)
+		if w2 > 0.0:
+			UiPopups.draw_text(self, 900, 44, tier, Vector2(x + w1 + gap, 4.0), LevelPathRewardPopup.STAR_INK)
 
 
 class _Flyer extends Control:

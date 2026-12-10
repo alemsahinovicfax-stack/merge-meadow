@@ -21,10 +21,10 @@ const PORTRAIT_ART := 96.0
 const STACK_PX := 44
 const STACK_COIN_PX := 36
 const STACK_COIN := 34.0
-const TONE := {
-	"epic": [Color("#D4A5FF"), Color("#EFE0FF"), Color("#B79AD8")],
-	"gold": [Color("#FFD56B"), Color("#FFF0C2"), Color("#D8BC72")],
-}
+## Ton → raritet (FIX-TEL-8d): "epic" = ljubičasta (2), "gold" = zlatna (3); boje daje UiPalette.
+const TONE := {"epic": 2, "gold": 3}
+## Koliko je blijedo dugme (ne može se kupiti) svjetlije od punog.
+const TONE_PALE := 0.55
 
 var kind: String = "secondary"
 var label: String = ""
@@ -37,8 +37,8 @@ var art_size: float = 81.0
 var coin_text: String = ""
 var flower_short: bool = false
 var coin_short: bool = false
-## FIX-TEL-4 (2026-11-14) · dugme Boosta: boja tiera cvijeta kojim se plaća ("epic" = ljubičasti ★2,
-## "gold" = zlatni ★3) i veliki portret cvijeta u krem disku, „×N" iznad coina (stacked).
+## FIX-TEL-4 (2026-11-14) · dugme Boosta: boja RARITETA cvijeta kojim se plaća ("epic" = ljubičasta,
+## "gold" = zlatna; UiPalette od FIX-TEL-8d) i veliki portret cvijeta u krem disku, „×N" iznad coina.
 var tone: String = ""
 var stacked: bool = false
 var check: bool = false
@@ -111,9 +111,13 @@ func _apply_state() -> void:
 	queue_redraw()
 
 
-## Boja tiera: [puno dugme, blijedo (ne može se kupiti), rub blijedog]. Prazno = obično dugme.
+## Boja rariteta: [puno dugme, blijedo (ne može se kupiti), rub blijedog]. Prazno = obično dugme.
 func tone_colors() -> Array:
-	return TONE.get(tone, []) if kind in ["primary", "disabled"] else []
+	if not TONE.has(tone) or not kind in ["primary", "disabled"]:
+		return []
+	var r := int(TONE[tone])
+	var full := UiPalette.rarity_bg_color(r)
+	return [full, full.lerp(Color.WHITE, TONE_PALE), UiPalette.rarity_edge_color(r)]
 
 
 func _stack_widths() -> Vector2:

@@ -13,6 +13,10 @@ const JOURNAL_PREWARM_DELAY_SEC := 0.9
 ## Koliko poslije odlaska s Homea stranica sigurno nije u vidu (SwipePager.SNAP_DURATION 0,28 s).
 const HOME_LEFT_DELAY_SEC := 0.35
 const COIN_POP_POS := Vector2(150, 132)  # design_handoff_shop · CoinSpendPop
+## Berba na polju (FIX-TEL-8b): veličina komada rasipanja (px baze) i bazen.
+const HARVEST_COIN_PX := 64.0
+const HARVEST_SEED_PX := 92.0
+const HARVEST_PREWARM := 12
 
 @onready var swipe_pager: SwipePager = $RootVBox/SwipePager
 @onready var top_bar: MarginContainer = $RootVBox/TopBar
@@ -47,6 +51,17 @@ var _nav_locked: bool = false
 var _current_page: int = MetaHubPagesScript.MAIN
 var _safe_insets: Vector4 = Vector4.ZERO
 var _settings: SettingsScreen = null
+## FIX-TEL-6c: poslije svih stranica i Settingsa, run i loot scena se učitaju u pozadini i ostanu
+## u SceneRouteru — prvi Play u sesiji ne prevodi run skripte u trenutku tapa.
+const PREWARM_SCENES: Array[String] = [
+	"res://scenes/run/run_scene.tscn",
+	"res://scenes/ui/loot_screen.tscn",
+]
+var _prewarm_pending: Array[String] = []
+var _prewarm_started: bool = false
+## Berba (FIX-TEL-8b): rasipanje novčića / sjemena + koliko je još u zraku (brojač čeka).
+var _harvest_burst: ScatterBurst = null
+var _harvest_air: Dictionary = {"coin": 0, "seed": 0}
 
 
 func _ready() -> void:
@@ -74,9 +89,25 @@ func _ready() -> void:
 	refresh_top_bar()
 
 
-func _process(_delta: float) -> void:
+var _guide_acc: float = 0.0
+
+
+func _process(delta: float) -> void:
 	_sync_active_indicator()
 	_poll_background_pages()
+	# FIX-TEL-6e: lekcije vodiča (četiri puta u sekundi dovoljno).
+	_guide_acc += delta
+	if _guide_acc >= 0.25:
+		_guide_acc = 0.0
+		GuideHub.tick(self, _current_page)
+
+
+## FIX-TEL-6c: svaki dodir javlja UiActivity (ne troši event) — pozadinska gradnja čeka mir.
+func _input(event: InputEvent) -> void:
+	UiActivity.note(event)
+	# FIX-TEL-9d: dodir bilo gdje gasi oznaku „fali za boost" (dodir i dalje radi svoje).
+	if _missing_active and _is_press(event):
+		clear_missing_highlight(true)
 
 
 func _queue_background_pages() -> void:
@@ -84,22 +115,32 @@ func _queue_background_pages() -> void:
 		if _pages_loaded[i] or _bg_pages.has(i):
 			continue
 		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
-		if ResourceLoader.exists(path) and BackgroundLoad.request(path):
+		# Već u SceneRouteru (ranije u sesiji): ne treba thread, samo instanciranje u miru.
+		if SceneRouter.is_kept(path):
+			_bg_pages.append(i)
+		elif ResourceLoader.exists(path) and BackgroundLoad.request(path):
 			_bg_pages.append(i)
 
 
-## Jedna gotova stranica po frejmu, samo dok pager stoji (ne usred swipea).
+## Jedna gotova stranica po frejmu, samo dok pager stoji (ne usred swipea) i dok prst miruje
+## (FIX-TEL-6c: UiActivity — ne usred skrola Campa).
 func _poll_background_pages() -> void:
-	if swipe_pager == null or swipe_pager.is_moving():
+	if swipe_pager == null or swipe_pager.is_moving() or UiActivity.busy():
 		return
 	if _bg_pages.is_empty():
 		# Sve stranice su tu: Settings se gradi skriven, dio po frejm (prvo otvaranje bez ~65 ms).
 		if _settings == null and _pages_loaded.count(false) == 0:
 			_settings = SettingsScreen.prebuild_over(self, settings_button.get_global_rect())
 			_settings.closed.connect(_on_settings_closed)
+		elif _settings != null and not _settings.is_building():
+			_poll_scene_prewarm()
 		return
 	for i in _bg_pages:
 		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
+		if SceneRouter.is_kept(path) and not _pages_loaded[i]:
+			_load_page(i)
+			_apply_page_activity(_current_page)
+			return
 		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
@@ -260,6 +301,8 @@ func current_page_index() -> int:
 
 
 func _on_page_changed(index: int) -> void:
+	if _missing_active and index != MetaHubPagesScript.CAMP:
+		clear_missing_highlight(false)
 	if _current_page == MetaHubPagesScript.COLLECTION and index != MetaHubPagesScript.COLLECTION:
 		_notify_journal_left()
 	if _current_page == MetaHubPagesScript.MAIN and index != MetaHubPagesScript.MAIN:
@@ -281,6 +324,24 @@ func _on_page_changed(index: int) -> void:
 
 ## Journal gradi listu dok igrač gleda drugu stranicu (FIX-TEL 2026-11): ulazak zatekne gotove
 ## redove umjesto da ih gradi pred igračem. Odgoda da prelaz stranice prođe bez dodatnog rada.
+## Run i loot scena u pozadinskom threadu, pa u SceneRouter (jedna po jedna, kad je mirno).
+func _poll_scene_prewarm() -> void:
+	if not _prewarm_started:
+		_prewarm_started = true
+		for path in PREWARM_SCENES:
+			if not SceneRouter.is_kept(path) and ResourceLoader.exists(path) and BackgroundLoad.request(path):
+				_prewarm_pending.append(path)
+		return
+	for path in _prewarm_pending:
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			SceneRouter.keep(path, ResourceLoader.load_threaded_get(path) as PackedScene)
+		_prewarm_pending.erase(path)
+		return
+
+
 func _prewarm_journal_soon() -> void:
 	if not is_inside_tree() or _current_page == MetaHubPagesScript.COLLECTION:
 		return
@@ -290,7 +351,7 @@ func _prewarm_journal_soon() -> void:
 func _prewarm_journal() -> void:
 	if _current_page == MetaHubPagesScript.COLLECTION or swipe_pager == null:
 		return
-	if swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving")):
+	if (swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving"))) or UiActivity.busy():
 		_prewarm_journal_soon()
 		return
 	var host: Control = swipe_pager.get_pages_host() as Control
@@ -348,11 +409,11 @@ func _load_page(index: int) -> void:
 		slot.queue_free()
 	var packed: PackedScene = null
 	if _bg_pages.has(index):
-		# Već se učitava u pozadini — preuzmi (čeka samo ono što još nije gotovo).
 		_bg_pages.erase(index)
-		packed = ResourceLoader.load_threaded_get(scene_path) as PackedScene
-	if packed == null:
-		packed = load(scene_path)
+		if not SceneRouter.is_kept(scene_path):
+			# Već se učitava u pozadini — preuzmi (čeka samo ono što još nije gotovo).
+			SceneRouter.keep(scene_path, ResourceLoader.load_threaded_get(scene_path) as PackedScene)
+	packed = SceneRouter.packed(scene_path)
 	var page := packed.instantiate() as Control
 	page.name = "Page_%d" % index
 	page.set_meta("meta_hub_embedded", true)
@@ -581,7 +642,7 @@ func preview_top_counts(coins: int, flowers: int) -> void:
 ## Trzaj chipa na dolasku: scale 1 → 1,12 → 1 / 0,12 s.
 func bump_top_chip(kind: String) -> void:
 	var chip: Control = coin_chip if kind == "coin" else flower_chip if kind == "flower" else seed_chip
-	if chip == null:
+	if chip == null or not UiMotion.fx():
 		return
 	chip.pivot_offset = chip.size * 0.5
 	var tw := chip.create_tween()
@@ -606,7 +667,7 @@ func pulse_coin_chip() -> void:
 		return
 	coin_chip.pivot_offset = coin_chip.size * 0.5
 	var tw := coin_chip.create_tween()
-	tw.tween_property(coin_chip, "scale", Vector2.ONE * 1.06, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(coin_chip, "scale", Vector2.ONE * UiMotion.peak(1.06), 0.12).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	tw.tween_property(coin_chip, "scale", Vector2.ONE, 0.18)
 	# Prsten prati stvarni oblik čipa: isti radius uglova + debljina prstena, tačno oko ruba
 	# (ranije fiksni radius 26 — na čipu drugog radiusa prsten je odstajao u uglovima).
@@ -658,6 +719,59 @@ func show_coin_earn_pop(amount: int) -> void:
 	FloatPop.earn(self, _coin_pop_origin() + Vector2(0, 24), "+%d" % amount, UI_ASSETS.get_chrome_icon("icon_coin"), target, coin_chip)
 
 
+## Berba na polju (FIX-TEL-8b): novčići (komad po coinu, najviše ScatterBurst.MAX_PER_BURST) se
+## raspu oko glave cvijeta i odlete do coin čipa; sjeme te vrste (ilustracija bez pozadine) leti
+## do seed čipa. Brojač se osvježi kad stigne zadnji komad svog rasipanja — do tada pokazuje
+## stanje bez nagrade koja je još u zraku. at_screen = tačka na ekranu (viewport).
+func show_harvest_from(at_screen: Vector2, coins: int, seed_type: String = "", seeds: int = 0) -> void:
+	var burst := _ensure_harvest_burst()
+	if coins > 0:
+		_harvest_air["coin"] = int(_harvest_air["coin"]) + coins
+		_sync_harvest_labels()
+		burst.play(at_screen, UI_ASSETS.get_chrome_icon("icon_coin"), coins, coin_chip, HARVEST_COIN_PX, ["coin", coins])
+	if seeds > 0 and not seed_type.is_empty():
+		_harvest_air["seed"] = int(_harvest_air["seed"]) + seeds
+		_sync_harvest_labels()
+		burst.play(at_screen, PickupArt.plant(seed_type, 1), seeds, seed_chip, HARVEST_SEED_PX, ["seed", seeds])
+
+
+## Polje se otvorilo: bazen komada + odrezane sadnice vrsta sezone (ne u frejmu berbe).
+func prewarm_harvest_fx(type_ids: Array) -> void:
+	_ensure_harvest_burst().prewarm(HARVEST_PREWARM)
+	for id in type_ids:
+		PickupArt.plant(str(id), 1)
+
+
+func get_harvest_burst() -> ScatterBurst:
+	return _harvest_burst
+
+
+## Čvor rasipanja živi u hubu, iznad top bara (zadnje dijete, z 40).
+func _ensure_harvest_burst() -> ScatterBurst:
+	if _harvest_burst == null or not is_instance_valid(_harvest_burst):
+		_harvest_burst = ScatterBurst.new()
+		_harvest_burst.name = "HarvestBurst"
+		add_child(_harvest_burst)
+		_harvest_burst.piece_arrived.connect(_on_harvest_piece)
+	return _harvest_burst
+
+
+func _on_harvest_piece(tag: Variant, _index: int, last: bool) -> void:
+	if not last or not tag is Array or (tag as Array).size() < 2:
+		return
+	var kind := str(tag[0])
+	_harvest_air[kind] = maxi(0, int(_harvest_air.get(kind, 0)) - int(tag[1]))
+	_sync_harvest_labels()
+
+
+## Brojač = stanje minus ono što još leti (više berbi jedna za drugom ne skače unaprijed).
+func _sync_harvest_labels() -> void:
+	if coins_label:
+		coins_label.text = UiChrome.format_count(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
+	if seeds_label:
+		seeds_label.text = UiChrome.format_count(maxi(0, GameState.sum_seed_bag_only() - int(_harvest_air["seed"])))
+
+
 func _coin_pop_origin() -> Vector2:
 	if coin_chip == null:
 		return Vector2(COIN_POP_POS)
@@ -670,3 +784,165 @@ func _coin_pop_origin() -> Vector2:
 func _show_swipe_hint_if_needed() -> void:
 	# Bug-019: caption removed; tab labels already name each page.
 	pass
+
+
+# --- FIX-TEL-9d · boost bez resursa → Camp pokaže šta fali (nikad Shop — Pillar 2) ---
+# Home (main_menu._route_missing_to_camp) poslije shakea dugmeta zove show_missing_resources(req),
+# req = GameState.upgrade_shortfall(track). Camp se pripremi odmah (tab, odabir, duh čip), oznaka
+# kreće kad pager stane; coin čip gore dobija isti prsten + shake + oblačić. Token gasi zastarjele
+# korutine (novi zahtjev, dodir, odlazak sa Campa).
+
+## Najduže čekanje da pager stane (prelaz 0,28 s; lijeno učitan Camp + spor frejm).
+const MISSING_SETTLE_MAX_SEC := 1.5
+
+var _missing_active: bool = false
+var _missing_token: int = 0
+var _missing_req: Dictionary = {}
+var _missing_coin_ring: Panel = null
+var _missing_coin_bubble: CoachBubble = null
+
+
+func show_missing_resources(req: Dictionary) -> bool:
+	if req.is_empty() or _nav_locked or is_settings_open():
+		return false
+	if int(req.get("flower_need", 0)) <= 0 and int(req.get("coin_need", 0)) <= 0:
+		return false
+	clear_missing_highlight(false)
+	_missing_token += 1
+	var token := _missing_token
+	_missing_req = req.duplicate()
+	_missing_active = true
+	go_to_page(MetaHubPagesScript.CAMP)
+	var camp := _missing_camp_page()
+	if camp != null and camp.has_method("prepare_missing_focus"):
+		camp.call("prepare_missing_focus", _missing_req)
+	_run_missing_highlight(token)
+	return true
+
+
+func is_missing_highlight_active() -> bool:
+	return _missing_active
+
+
+## Za testove / slike: hub dio oznake + stanje Campa.
+func missing_highlight_info() -> Dictionary:
+	var camp := _missing_camp_page()
+	var ring_ok := _missing_coin_ring != null and is_instance_valid(_missing_coin_ring)
+	var bubble_ok := _missing_coin_bubble != null and is_instance_valid(_missing_coin_bubble)
+	return {
+		"active": _missing_active,
+		"page": _current_page,
+		"req": _missing_req.duplicate(),
+		"coin_ring": ring_ok and _missing_coin_ring.visible,
+		"coin_ring_rect": _missing_coin_ring.get_global_rect() if ring_ok else Rect2(),
+		"coin_shaking": CampMissingFx.is_shaking(coin_chip),
+		"coin_text": _missing_coin_bubble.text() if bubble_ok else "",
+		"coin_bubble_rect": Rect2(_missing_coin_bubble.position, _missing_coin_bubble.size) if bubble_ok else Rect2(),
+		"camp": camp.call("missing_highlight_state") if camp != null and camp.has_method("missing_highlight_state") else {},
+	}
+
+
+func clear_missing_highlight(animated: bool = false) -> void:
+	_missing_token += 1
+	if not _missing_active and _missing_coin_ring == null and _missing_coin_bubble == null:
+		return
+	_missing_active = false
+	_missing_req = {}
+	var camp := _missing_camp_page()
+	if camp != null and camp.has_method("clear_missing_highlight"):
+		camp.call("clear_missing_highlight", animated)
+	CampMissingFx.stop_shake(coin_chip)
+	for item: Variant in [_missing_coin_ring, _missing_coin_bubble]:
+		if item == null or not is_instance_valid(item):
+			continue
+		var node := item as CanvasItem
+		if animated and node.is_inside_tree():
+			var tw := node.create_tween()
+			tw.tween_property(node, "modulate:a", 0.0, UiCamp.T_MISSING_TAP_OUT)
+			tw.tween_callback(node.queue_free)
+		else:
+			node.queue_free()
+	_missing_coin_ring = null
+	_missing_coin_bubble = null
+
+
+func _run_missing_highlight(token: int) -> void:
+	var t0 := Time.get_ticks_msec()
+	await get_tree().process_frame
+	while token == _missing_token and swipe_pager != null and swipe_pager.is_moving() \
+			and Time.get_ticks_msec() - t0 < int(MISSING_SETTLE_MAX_SEC * 1000.0):
+		await get_tree().process_frame
+	# Jedan frejm za raspored Campa (novi grid / duh čip) poslije stajanja.
+	await get_tree().process_frame
+	if token != _missing_token or _current_page != MetaHubPagesScript.CAMP:
+		return
+	var camp := _missing_camp_page()
+	if camp != null and camp.has_method("play_missing_highlight"):
+		camp.call("play_missing_highlight", _missing_req)
+	if int(_missing_req.get("coin_need", 0)) > 0:
+		_play_missing_coins()
+	await get_tree().create_timer(UiCamp.T_MISSING_HOLD).timeout
+	if token == _missing_token:
+		clear_missing_highlight(true)
+
+
+func _missing_camp_page() -> Control:
+	var host: Control = swipe_pager.get_pages_host() as Control if swipe_pager else null
+	return host.get_node_or_null("Page_%d" % MetaHubPagesScript.CAMP) as Control if host else null
+
+
+## Coin čip gore: prsten MISSING_RING_OUT px oko čipa, shake čipa s prstenom, oblačić ispod:
+## „Need 160 more coins" (+ „Trade spare seeds for coins" kad fale samo coini). Prsten je dijete
+## huba (ne top_level dijete čipa — top_level se crtao ispod neprozirnog top bara i nije se vidio).
+func _play_missing_coins() -> void:
+	if coin_chip == null:
+		return
+	var grow := UiCamp.MISSING_RING_OUT
+	var radius := int(coin_chip.size.y * 0.5)
+	var chip_sb := coin_chip.get_theme_stylebox("panel") as StyleBoxFlat
+	if chip_sb != null:
+		radius = chip_sb.corner_radius_top_left
+	var ring := Panel.new()
+	ring.name = "MissingCoinRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_theme_stylebox_override("panel", UiCamp.missing_ring_style(radius + int(grow)))
+	# TopBar ima z_index 1 (stranice klize ispod njega) — prsten i oblačić idu iznad.
+	ring.z_index = 2
+	add_child(ring)
+	var xf := get_global_transform().affine_inverse()
+	var chip_rect := coin_chip.get_global_rect()
+	var r: Rect2 = xf * chip_rect
+	ring.position = r.position - Vector2(grow, grow)
+	ring.size = r.size + Vector2(grow, grow) * 2.0
+	_missing_coin_ring = ring
+	CampMissingFx.blink_in(ring)
+	CampMissingFx.shake(coin_chip, ring)
+
+	var need := int(_missing_req.get("coin_need", 0))
+	var rows: Array = [{
+		"text": UiCamp.S_NEED_COINS % need,
+		"icon": UiAssets.get_chrome_icon("icon_coin"),
+		"disc": UiPalette.PRICE_BG,
+	}]
+	if int(_missing_req.get("flower_need", 0)) <= 0:
+		rows.append({"text": UiCamp.S_HINT_TRADE, "icon": UiAssets.get_chrome_icon("icon_seed")})
+	var bubble := CoachBubble.new()
+	bubble.name = "MissingCoinBubble"
+	bubble.z_index = 2
+	add_child(bubble)
+	bubble.setup(rows, "up")
+	var tip := Vector2(r.get_center().x, r.end.y + grow + 8.0)
+	bubble.point_at(tip, 0.5, Rect2(Vector2.ZERO, size).grow(-24.0))
+	bubble.pop_in()
+	_missing_coin_bubble = bubble
+
+
+static func _is_press(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		return (event as InputEventScreenTouch).pressed
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		# Telefon: emulirani miš prati svaki dodir (već uhvaćen kao touch); točkić nije dodir.
+		return mb.pressed and mb.device != InputEvent.DEVICE_ID_EMULATION \
+				and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
+	return false

@@ -1,26 +1,27 @@
 class_name ArenaChipBake
 extends Node
 
-## Osnova sjemenke u Areni (SeedBase, sjena, rim, well, T2 hairline, mythic crtice) je 4–6
+## Osnova sjemenke u Areni (SeedBase, sjena, rim, well, T2 hairline) je 4–5
 ## StyleBoxFlat s AA rubom: ~0,6 ms CPU po crtanju (perf 2026-10-09 — posle mergea se prekrta
-## ~25 sjemenki ≈ 16 ms i frejm ispadne). Ovaj čvor svaku varijantu (tier × mythic × drag, 8 ih je)
+## ~25 sjemenki ≈ 16 ms i frejm ispadne). Ovaj čvor svaku varijantu (tier × raritet × drag, 12 ih
+## je; FIX-TEL-8d: rim je u boji rariteta 1..3, ranije samo mythic da / ne)
 ## iscrta jednom u SubViewport i sačuva kao ImageTexture; ArenaChipDraw onda crta jednu teksturu.
 ## Keš je statičan (cijela sesija igre). Dok bake ne završi, crta se stari put (isti izgled).
 
-const PAD := 12.0                                   # SeedBase 4 · mythic crtice grow 7 + pola širine 4
+const PAD := 12.0                                   # SeedBase 4 + rezerva (bez crtica od 8d)
 const DROP := UiArena.CHIP_SHADOW_OFFSET_DRAG      # najdublja sjena (drag) ide ispod recta
-const VARIANTS := 8
+const VARIANTS := 12
 
 static var _cache: Dictionary = {}
 static var _baking: bool = false
 
 
-static func key(tier: int, mythic: bool, dragging: bool) -> String:
-	return "%d_%s_%s" % [tier, mythic, dragging]
+static func key(tier: int, rarity: int, dragging: bool) -> String:
+	return "%d_%d_%s" % [tier, clampi(rarity, 1, 3), dragging]
 
 
-static func get_base(tier: int, mythic: bool, dragging: bool) -> Texture2D:
-	return _cache.get(key(tier, mythic, dragging)) as Texture2D
+static func get_base(tier: int, rarity: int, dragging: bool) -> Texture2D:
+	return _cache.get(key(tier, rarity, dragging)) as Texture2D
 
 
 ## Gornji lijevi ugao teksture = rect sjemenke − origin().
@@ -44,7 +45,7 @@ static func ensure(host: Node) -> void:
 	baker.bake()
 
 
-## Jedna varijanta po frejmu (8 frejmova, svaki ~1 readback) — pri otvaranju Arene, ne u igri.
+## Jedna varijanta po frejmu (12 frejmova, svaki ~1 readback) — pri otvaranju Arene, ne u igri.
 func bake() -> void:
 	_baking = true
 	var side := ArenaSeedChip.CHIP_RADIUS * 2.0
@@ -59,9 +60,9 @@ func bake() -> void:
 	vp.add_child(painter)
 	add_child(vp)
 	for tier in [1, 2]:
-		for mythic in [false, true]:
+		for rarity in [1, 2, 3]:
 			for dragging in [false, true]:
-				painter.variant = [tier, mythic, dragging]
+				painter.variant = [tier, rarity, dragging]
 				painter.queue_redraw()
 				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 				await RenderingServer.frame_post_draw
@@ -70,7 +71,7 @@ func bake() -> void:
 					return
 				var img := vp.get_texture().get_image()
 				if img != null and not img.is_empty():
-					_cache[key(tier, mythic, dragging)] = ImageTexture.create_from_image(img)
+					_cache[key(tier, rarity, dragging)] = ImageTexture.create_from_image(img)
 	_baking = false
 	queue_free()
 
@@ -78,9 +79,9 @@ func bake() -> void:
 class _Painter:
 	extends Control
 
-	var variant: Array = [1, false, false]
+	var variant: Array = [1, 1, false]
 
 	func _draw() -> void:
 		var side := ArenaSeedChip.CHIP_RADIUS * 2.0
 		var rect := Rect2(ArenaChipBake.origin(), Vector2(side, side))
-		ArenaChipDraw.draw_base(self, rect, int(variant[0]), bool(variant[1]), bool(variant[2]))
+		ArenaChipDraw.draw_base(self, rect, int(variant[0]), int(variant[1]), bool(variant[2]))

@@ -149,13 +149,16 @@ func tick(today: String, now: int) -> void:
 
 
 ## Kraj runa. `level` = odigrani level kampanje (0 = tutorijal, Endless = level puta sezone).
-func note_run(today: String, now: int, level: int, season_id: String) -> void:
+## `count_run` false = kraj poslije Revivea (FIX-TEL-9h): isti run, ne broji se drugi put.
+func note_run(today: String, now: int, level: int, season_id: String, count_run: bool = true) -> void:
 	tick(today, now)
-	total_runs += 1
+	if count_run:
+		total_runs += 1
 	var e := _entry(today, true)
 	if e.is_empty():
 		return
-	e["r"] = int(e.r) + 1
+	if count_run:
+		e["r"] = int(e.r) + 1
 	if level >= int(e.lv):
 		e["lv"] = maxi(0, level)
 		e["se"] = season_id

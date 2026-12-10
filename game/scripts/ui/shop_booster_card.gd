@@ -3,7 +3,7 @@ extends ShopCard
 
 ## Shop v2 · BoosterCard.
 ##   merge_hint — jednokratna kupovina: vinjeta Arene 984 x 300 (Country Bloom polje, 5
-##                sjemenki, zlatni puls na istim, MergeHintMark na najbližoj) + „Marks the
+##                sjemenki u boji rariteta, krem puls na istim, MergeHintMark na najbližoj) + „Marks the
 ##                closest match"; kupljen → kartica `#FFF6D6` + „Yours".
 ##   loot_burst — više puta: portret ★3 cvijeta (204) s „+5", katanac + ime sljedeće
 ##                sezone + have / 20 i traka (have puna, +5 isprekidano). Nestaje kad su sve
@@ -133,7 +133,9 @@ class _Overlay:
 			for v in ShopBoosterCard.VIGNETTE:
 				var c := Vector2(float(v[1]) - 4.0, 150.0 - 4.0)
 				var ring := ArenaChipDraw.Ring.PULSE if str(v[2]) == "pulse" else ArenaChipDraw.Ring.NONE
-				ArenaChipDraw.draw_chip(self, c, str(v[0]), 1, false, ring, 1.0, str(v[2]) == "drag")
+				# FIX-TEL-8d: rim u boji stvarnog rariteta vrste (tulip = ljubičasta), kao u Areni.
+				var rarity := SeedCatalog.rarity(str(v[0]))
+				ArenaChipDraw.draw_chip(self, c, str(v[0]), 1, rarity, ring, 1.0, str(v[2]) == "drag")
 			UiShopV2.draw_merge_hint(self, Vector2(516.0 - 4.0, 150.0 - 4.0))
 			ShopCard.draw_frame_masked(self, Rect2(Vector2.ZERO, size), UiShopV2.RADIUS_PREVIEW, UiShopV2.BORDER, fill)
 			return

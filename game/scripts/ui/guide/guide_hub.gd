@@ -1,0 +1,274 @@
+class_name GuideHub
+extends RefCounted
+
+## FIX-TEL-6e (2026-12-08): lekcije vodiča po stranicama huba. Hub zove tick() četiri puta u
+## sekundi; lekcija krene kad je njena stranica na ekranu, sve miruje (pager, prelazi polja i puta,
+## sheetovi, popupi, prst) i lekcija još nije viđena. Tekstovi su kratki (naslov ≤ 4 riječi).
+## Prije kraja tutorijala (dva vođena runa) radi samo uvod na Homeu.
+
+const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+## Koliko stranica mora stajati prije lekcije (s).
+const SETTLE_SEC := 0.6
+
+static var _page_since_ms: int = 0
+static var _last_page: int = -1
+
+
+static func tick(hub: Node, page: int) -> void:
+	if not Guide.enabled() or Guide.is_running() or hub == null or not hub.is_inside_tree():
+		return
+	if page != _last_page:
+		_last_page = page
+		_page_since_ms = Time.get_ticks_msec()
+		return
+	if Time.get_ticks_msec() - _page_since_ms < int(SETTLE_SEC * 1000.0):
+		return
+	if UiActivity.busy() or hub.get_tree().paused or bool(hub.call("is_settings_open")):
+		return
+	if hub.has_method("is_missing_highlight_active") and bool(hub.call("is_missing_highlight_active")):
+		return  # FIX-TEL-9d: Camp upravo pokazuje šta fali za boost — lekcija čeka.
+	var pager: Node = hub.get("swipe_pager")
+	if pager != null and bool(pager.call("is_moving")):
+		return
+	var host: Node = pager.call("get_pages_host") if pager != null else null
+	if host == null:
+		return
+	var p: Node = host.get_node_or_null("Page_%d" % page)
+	if p == null:
+		return
+	match page:
+		MetaHubPages.MAIN:
+			_home(hub, p)
+		MetaHubPages.CAMP:
+			_camp(hub, p)
+		MetaHubPages.ARENA:
+			_arena(hub, p)
+		MetaHubPages.COLLECTION:
+			_single(p, "journal", "Journal", "Every flower you find is saved here. New ones get a NEW tag.")
+		MetaHubPages.SHOP:
+			_single(p, "shop", "Shop", "Spend coins on new themes, looks for Pip and boosters.")
+
+
+static func _tutorial_done() -> bool:
+	return bool(Guide._gs().get("tutorial_complete"))
+
+
+static func _cb_rect(node: Variant, grow: float = 0.0) -> Callable:
+	return func() -> Rect2:
+		var c := node as CanvasItem
+		var r := Guide.rect_of(c)
+		return r.grow(grow) if r.size != Vector2.ZERO or grow > 0.0 and r.position != Vector2.ZERO else r
+
+
+static func _tab_rect(hub: Node, index: int) -> Callable:
+	return func() -> Rect2:
+		var tabs: Array = hub.get("_tabs")
+		return Guide.rect_of(tabs[index]) if index < tabs.size() else Rect2()
+
+
+static func _single(host: Node, id: String, title: String, text: String) -> void:
+	if not _tutorial_done():
+		return
+	Guide.start(host, id, [{"title": title, "text": text, "pause": false}])
+
+
+# ── Home ─────────────────────────────────────────────────────────────────────
+
+static func _home(hub: Node, menu: Node) -> void:
+	var stage: Node = menu.get_node_or_null("%SeasonStage")
+	if stage == null or bool(stage.call("is_busy")):
+		return
+	if menu.get("upgrades_overlay") != null and (menu.get("upgrades_overlay") as Control).visible:
+		return
+	if menu.get("basket_picker_overlay") != null and (menu.get("basket_picker_overlay") as Control).visible:
+		return
+	var ws: Node = menu.get("wardrobe_sheet")
+	if ws != null and is_instance_valid(ws) and bool(ws.call("is_open")):
+		return
+	var gs := Guide._gs()
+	var play: Control = stage.get_node_or_null("%PlayButton")
+	# button_rect() je u koordinatama stranice 1080 × 1633; na višem ekranu je Play niže za
+	# razliku visine (isto kao roza tačka, katalog #76).
+	var play_rect := func() -> Rect2:
+		if play == null:
+			return Rect2()
+		var br: Rect2 = play.call("button_rect")
+		var st := stage as Control
+		br.position.y += maxf(0.0, st.size.y - UiHomeV3.PAGE.y)
+		var xf := st.get_global_transform_with_canvas()
+		return Rect2(xf * br.position, br.size * xf.get_scale())
+	if bool(stage.call("is_level_path_open")):
+		var path: Node = stage.get("level_path")
+		if path == null or (path.get_popup() != null and path.get_popup().is_open()):
+			return
+		Guide.start(menu, "home_path", [{
+			"title": "Level path",
+			"text": "Clear levels to climb. A chest waits every 5 levels.",
+			"target": func() -> Rect2:
+				var ch: Control = path.call("chest_node", 5)
+				var r := Guide.rect_of(ch)
+				var v := menu.get_viewport().get_visible_rect()
+				return r if v.encloses(r) else Rect2(),
+		}])
+		return
+	if bool(gs.get("home_season_field_open")):
+		if not _tutorial_done():
+			return
+		# Berba (FIX-TEL-7c): poslije lekcije polja, jednom, kad bar jedan cvijet čeka.
+		if not bool(gs.call("guide_should_show", "home_field")):
+			_home_pick(menu, stage)
+			return
+		Guide.start(menu, "home_field", [
+			{"title": "Play", "text": "Play the next level on your path.", "target": play_rect, "gesture": "tap"},
+			{"title": "Endless", "text": "Unlocks after level 15. Run as long as you can.",
+				"target": _cb_rect(menu.get("endless_play_button"))},
+			{"title": "Boosts", "text": "Use coins and flowers to make your runs stronger.",
+				"target": _cb_rect(menu.get("upgrades_button"))},
+			{"title": "Choose seeds", "text": "Pick which seeds Pip collects in runs.",
+				"target": _cb_rect(menu.get("field_basket"))},
+			{"title": "Daily gift", "text": "Open a free gift here every day.",
+				"target": _cb_rect(menu.get("gift_chest"))},
+			{"title": "Looks", "text": "Dress Pip up in the looks you unlock.",
+				"target": _cb_rect(menu.get("wardrobe_button"))},
+			{"title": "Pages", "text": "Swipe left or right, or tap a tab: Shop, Journal, Home, Camp and Arena.",
+				"target": _cb_rect(hub.get("nav_panel"))},
+		])
+		return
+	Guide.start(menu, "home_seasons", [
+		{"title": "Welcome!", "text": "Run with Pip, collect seeds and grow a meadow of crystal flowers."},
+		{"title": "Your meadows", "text": "Each season has its own flowers. Swipe the card to see the others.",
+			"target": _cb_rect(stage.get("season_card"))},
+		{"title": "Play", "text": "Tap Play to open this meadow and start running.", "target": play_rect, "gesture": "tap"},
+	])
+
+
+## Prvi spreman cvijet sprijeda (zadnji u redu crtanja) — meta savjeta o berbi.
+static func _home_pick(menu: Node, stage: Node) -> void:
+	var field: Node = stage.get_node_or_null("%SeasonField")
+	if field == null or not bool(field.call("is_harvest_on")):
+		return
+	var ready: Control = null
+	for c in field.get_children():
+		if c is SeasonFieldFlower and (c as SeasonFieldFlower).is_ready_to_pick():
+			ready = c as Control
+	if ready == null:
+		return
+	Guide.start(menu, "home_pick", [{
+		"title": "Pick blooms",
+		"text": "Tap a bloom to pick it for coins, often a seed too. It blooms again after 2 runs.",
+		"target": _cb_rect(ready, 12.0),
+		"gesture": "tap",
+	}])
+
+
+# ── Camp ─────────────────────────────────────────────────────────────────────
+
+static func _camp(hub: Node, camp: Node) -> void:
+	if not _tutorial_done():
+		return
+	var flowers := str(camp.get("_active_tab")) == UiCamp.TAB_FLOWERS
+	if flowers:
+		Guide.start(camp, "camp_flowers", [
+			{"title": "Crystal flowers", "text": "Your T3 flowers from the Arena live here.",
+				"target": _cb_rect(camp.get("stash_scroll"))},
+			{"title": "Kept for later", "text": "Flowers the next season needs are marked and kept safe.",
+				"target": _cb_rect(camp.get("stash_scroll"))},
+			{"title": "Sell or save", "text": "Sell spare flowers for coins, or save them for Boosts.",
+				"target": _cb_rect(camp.get("exchange_bar"))},
+		])
+		return
+	Guide.start(camp, "camp_seeds", [
+		{"title": "Your seeds", "text": "Seeds from your runs land here.", "target": _cb_rect(camp.get("stash_scroll"))},
+		{"title": "Trade", "text": "Tap a seed, then Trade it for coins. Hold to trade fast.",
+			"target": _cb_rect(camp.get("exchange_bar"))},
+		{"title": "Flowers tab", "text": "Crystal flowers you make are on the Flowers tab.",
+			"target": _cb_rect(camp.get("flowers_tab")), "gesture": "tap"},
+		{"title": "Next meadow", "text": "This card shows what unlocks the next season.",
+			"target": _cb_rect(camp.get("season_link_card"))},
+		{"title": "Arena", "text": "Merge your seeds into flowers in the Arena.", "target": _tab_rect(hub, MetaHubPages.ARENA),
+			"gesture": "tap"},
+	])
+
+
+# ── Arena ────────────────────────────────────────────────────────────────────
+
+## Najbliži par iste vrste i tiera (reflektor i ruka ne smiju preko pola polja).
+static func _pair(arena: Node) -> Array:
+	var chips: Array = arena.get("_chips")
+	var best: Array = []
+	var best_d := INF
+	for i in chips.size():
+		var a: Variant = chips[i]
+		if not is_instance_valid(a) or bool(a.call("is_dragging")) or bool(a.call("is_being_eaten")):
+			continue
+		for j in range(i + 1, chips.size()):
+			var b: Variant = chips[j]
+			if not is_instance_valid(b) or bool(b.call("is_dragging")) or bool(b.call("is_being_eaten")):
+				continue
+			if str(a.get("type_id")) != str(b.get("type_id")) or int(a.get("tier")) != int(b.get("tier")):
+				continue
+			var d := (a.call("get_center") as Vector2).distance_to(b.call("get_center") as Vector2)
+			if d < best_d:
+				best_d = d
+				best = [a, b]
+	return best
+
+
+static func _arena(hub: Node, arena: Node) -> void:
+	if not _tutorial_done():
+		return
+	var gs := Guide._gs()
+	var chips: Array = arena.get("_chips")
+	var bag: Control = arena.get("_seed_bag")
+	var tut: Object = gs.get("tutorial")
+	var merged := tut != null and bool(tut.get("merged"))
+	var pest: Node = arena.get("_pest")
+	if pest != null and is_instance_valid(pest) and bool(pest.call("is_active")) and Guide.should("arena_muncher"):
+		var rig: Variant = pest.get("_rig")
+		Guide.start(arena, "arena_muncher", [{
+			"title": "Nibbs!",
+			"text": "He eats seeds on the field. Merge a T3 to freeze him.",
+			"target": func() -> Rect2:
+				var r := Guide.rect_of(rig as CanvasItem)
+				return r.grow(110.0) if r.position != Vector2.ZERO else Rect2(),
+			"pause": true,
+		}])
+		return
+	if chips.is_empty() and bag != null and int(bag.call("get_seed_count")) > 0 and bool(gs.call("arena_gate_open")):
+		Guide.start(arena, "arena_pour", [{
+			"title": "Pour",
+			"text": "Tap the basket to pour your seeds onto the field.",
+			"target": _cb_rect(bag), "gesture": "tap", "wait": "action",
+			"action": func() -> bool: return not (arena.get("_chips") as Array).is_empty(),
+		}])
+		return
+	if not merged and chips.size() >= 2 and not Guide.should("arena_pour") and Guide.should("arena_merge"):
+		var pair := _pair(arena)
+		if pair.is_empty():
+			return
+		var a: Control = pair[0]
+		var b: Control = pair[1]
+		var center := func(c: Control) -> Vector2:
+			return Guide.rect_of(c).get_center() if is_instance_valid(c) else Vector2.INF
+		Guide.start(arena, "arena_merge", [{
+			"title": "Merge",
+			"text": "Drag a seed onto another seed of the same kind.",
+			"target": func() -> Rect2:
+				if not is_instance_valid(a) or not is_instance_valid(b):
+					return Rect2()
+				return Guide.union([Guide.rect_of(a), Guide.rect_of(b)]),
+			"gesture": "drag",
+			"drag_from": func() -> Vector2: return center.call(a),
+			"drag_to": func() -> Vector2: return center.call(b),
+			"wait": "action",
+			"action": func() -> bool:
+				var t: Object = Guide._gs().get("tutorial")
+				return t != null and bool(t.get("merged")),
+		}])
+		return
+	if merged and not Guide.should("arena_merge") and Guide.should("arena_tiers"):
+		Guide.start(arena, "arena_tiers", [{
+			"title": "Grow",
+			"text": "Two seeds make a T2. Two T2 make a T3 crystal flower that blooms on your field.",
+			"pause": true,
+		}])

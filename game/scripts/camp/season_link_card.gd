@@ -129,6 +129,9 @@ class _PriceFace:
 
 	## Fali coina: drhtaj −12 / 12 / −8 / 8 / 0 (0,32 s), kao ShopBuyButton.
 	func shake() -> void:
+		# FIX-TEL-6b: Reduce motion — bez tresenja (zvuk i poruka ostaju).
+		if not UiMotion.fx():
+			return
 		if not is_inside_tree():
 			return
 		var tw := create_tween()

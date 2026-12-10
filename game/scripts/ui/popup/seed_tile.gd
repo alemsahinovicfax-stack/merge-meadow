@@ -1,40 +1,50 @@
 class_name SeedTile
 extends HubPressable
 
-## H4 · pločica u sheetu korpe (design_handoff_popups): 328 × 410, radius 32. Okvir korpe s polja
-## (zlatni 194, rub 3, tamni bunar 168) s pravim crtežom 134 (isti T3 kao korpa na polju), ime
-## 40/900, zvjezdice 38/900 `#7A4A28`. Zaključana: siva pločica, sivi okvir s katancem 80, sivi tekst.
-## Izabrana: RIM pločica, rub 4 ink, mint ✓ 72 na gornjem desnom uglu. Tap = izbor (zaključana ne reaguje).
+## FIX-TEL-8e · pločica u sheetu korpe: 328 × 400, radius 32, bijela s blagim rubom.
+## Gore ploča crteža 292 × 216 u BOJI RARITETA (UiPalette: plava 1 · ljubičasta 2 · zlatna 3) s
+## pravim T3 crtežom 184 (PlantIcon, isti kao korpa na polju); ime 38/900 (do dva reda);
+## FIX-TEL-9g: bez „N in bag" (vlasnik: nepotrebno) — samo izabrana pločica dolje ima mint čip
+## „+20%" (isti kao na korpi na polju). Bez zvjezdica i bez zlatnog okvira za svaku vrstu.
+## Izabrana: debeli ink rub 6 + mint ✓ 64 na uglu ploče + čip bonusa. Zaključana: siva ploča s katancem.
+## Tap = izbor (zaključana ne reaguje).
 
 const PICKER_ICON := preload("res://scripts/ui/home_basket_picker_icon.gd")
-const FRAME_Y := 27.0
-const WELL := 168.0
-const ART := 134.0
-const NAME_TOP := 243.0
-const NAME_MAX_W := 290.0
-const STARS_BOTTOM := 30.0
-const CHECK := 72.0
+const PLATE := Rect2(18, 18, 292, 216)
+const ART := 184.0
+const NAME_TOP := 250.0
+const NAME_PX := 38
+const NAME_MAX_W := 296.0
+const BONUS_PX := 32
+const BONUS_H := 50.0
+const BONUS_PAD := 22.0
+const BONUS_BOTTOM := 22.0
+const CHECK := 64.0
 
 var type_id: String = ""
 var display_name: String = ""
-var stars: int = 1
+var rarity: int = 1
 var locked: bool = false
 var chosen: bool = false
-## Isti tekst kao stari red pickera („Ime ★★") — smoke testovi ga čitaju.
+## Bonus korpe u % na čipu izabrane pločice; 0 = bez čipa.
+var bonus_pct: int = 0
+## Ime vrste (bez zvjezdica) — smoke testovi ga čitaju.
 var label_text: String = ""
 
 var _icon: Control
 
 
-func setup(p_type: String, p_name: String, p_stars: int, p_locked: bool, p_chosen: bool) -> SeedTile:
+func setup(p_type: String, p_name: String, p_rarity: int, p_locked: bool, p_chosen: bool, p_bonus_pct: int = 0) -> SeedTile:
 	type_id = p_type
 	display_name = p_name
-	stars = p_stars
+	rarity = clampi(p_rarity, 1, 3)
 	locked = p_locked
 	chosen = p_chosen and not p_locked
-	label_text = "%s %s" % [p_name, "★".repeat(p_stars)]
+	bonus_pct = maxi(0, p_bonus_pct)
+	label_text = p_name
 	name = "SeedTile_%s" % p_type
 	set_meta("seed_type_id", p_type)
+	set_meta("rarity", rarity)
 	custom_minimum_size = Vector2(UiPopups.SEED_TILE)
 	disabled = locked
 	if _icon == null and not locked:
@@ -52,21 +62,39 @@ func is_locked() -> bool:
 	return locked
 
 
+func is_chosen() -> bool:
+	return chosen
+
+
+## Tekst čipa ispod imena („+20%") — samo na izabranoj pločici; smoke ga čita.
+func bonus_text() -> String:
+	if not chosen or locked or bonus_pct <= 0:
+		return ""
+	return UiPopups.S_BASKET_TILE_BONUS % bonus_pct
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout_icon()
 
 
+func _plate_rect(dy: float = 0.0) -> Rect2:
+	var p := PLATE
+	p.size.x = size.x - PLATE.position.x * 2.0
+	p.position.y += dy
+	return p
+
+
 func _layout_icon() -> void:
 	if _icon == null:
 		return
-	var f := float(UiPopups.SEED_FRAME)
-	var c := Vector2(size.x * 0.5, FRAME_Y + f * 0.5)
-	_icon.position = c - Vector2(ART, ART) * 0.5
+	var dy := 4.0 if is_pressing() and not locked else 0.0
+	_icon.position = _plate_rect(dy).get_center() - Vector2(ART, ART) * 0.5
 	_icon.size = Vector2(ART, ART)
 
 
 func _apply_state() -> void:
+	_layout_icon()
 	queue_redraw()
 
 
@@ -74,25 +102,24 @@ func _draw() -> void:
 	var state := "locked" if locked else ("chosen" if chosen else "open")
 	var dy := 4.0 if is_pressing() and not locked else 0.0
 	draw_style_box(UiPopups.seed_tile(state), Rect2(Vector2(0, dy), size))
-	var f := float(UiPopups.SEED_FRAME)
-	var fr := Rect2((size.x - f) * 0.5, FRAME_Y + dy, f, f)
-	draw_style_box(UiPopups.seed_frame(locked), fr)
+	var plate := _plate_rect(dy)
+	draw_style_box(UiPopups.seed_frame(locked, rarity), plate)
 	if locked:
-		UiPopups.draw_icon(self, UiPopups.icon("icon_lock"), fr.get_center(), 80.0)
-	else:
-		var w := Rect2(fr.get_center() - Vector2(WELL, WELL) * 0.5, Vector2(WELL, WELL))
-		draw_style_box(UiPopups._box(UiPopups.WELL, 24), w)
+		UiPopups.draw_icon(self, UiPopups.icon("icon_lock"), plate.get_center(), 80.0)
 	var ink := UiPopups.INK_SOFT if locked else UiPopups.OUTLINE
-	var lines := UiPopups.wrap_lines(900, 40, display_name, NAME_MAX_W)
-	var y := NAME_TOP + dy + (0.0 if lines.size() > 1 else 21.0)
+	var lines := UiPopups.wrap_lines(900, NAME_PX, display_name, NAME_MAX_W)
+	var y := NAME_TOP + dy + (0.0 if lines.size() > 1 else 20.0)
 	for line in lines:
-		var lw := UiPopups.text_w(900, 40, line)
-		UiPopups.draw_text(self, 900, 40, line, Vector2((size.x - lw) * 0.5, y), ink)
-		y += 42.0
-	var star_text := "★".repeat(stars) + "☆".repeat(maxi(0, 3 - stars))
-	var sw := UiPopups.text_w(900, 38, star_text)
-	UiPopups.draw_text(self, 900, 38, star_text, Vector2((size.x - sw) * 0.5, size.y - STARS_BOTTOM - 38.0 - 14.0 + dy), UiPopups.INK_SOFT if locked else UiPopups.STAR_INK)
+		var lw := UiPopups.text_w(900, NAME_PX, line)
+		UiPopups.draw_text(self, 900, NAME_PX, line, Vector2((size.x - lw) * 0.5, y), ink)
+		y += NAME_PX + 2.0
+	var bonus := bonus_text()
+	if not bonus.is_empty():
+		var tw := UiPopups.text_w(900, BONUS_PX, bonus)
+		var chip := Rect2((size.x - tw) * 0.5 - BONUS_PAD, size.y - BONUS_BOTTOM - BONUS_H + dy, tw + BONUS_PAD * 2.0, BONUS_H)
+		draw_style_box(UiPopups._box(UiPopups.MINT, int(BONUS_H / 2.0), 3), chip)
+		UiPopups.draw_text(self, 900, BONUS_PX, bonus, Vector2(chip.position.x + BONUS_PAD, chip.get_center().y - BONUS_PX * 0.5), UiPopups.OUTLINE)
 	if chosen:
-		var c := Vector2(size.x - 14.0, 26.0 + dy)
+		var c := Vector2(plate.end.x - 14.0, plate.position.y + 14.0)
 		draw_style_box(UiPopups._box(UiPopups.MINT, int(CHECK / 2.0), 4), Rect2(c - Vector2(CHECK, CHECK) * 0.5, Vector2(CHECK, CHECK)))
-		UiPopups.draw_check(self, c, 38.0, UiPopups.OUTLINE, 6.0)
+		UiPopups.draw_check(self, c, 34.0, UiPopups.OUTLINE, 6.0)

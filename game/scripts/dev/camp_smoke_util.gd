@@ -41,7 +41,7 @@ static func restore_save(tree: SceneTree, backup: String) -> void:
 		gs.call("load_player_save")
 
 
-## Chip: art lijevo, ime bez zvjezdica, ★ pips, count pa price pill ("each").
+## Chip: art lijevo, ime bez zvjezdica, bez ★ pipsa (raritet = boja), count pa price pill.
 static func chip_error(chip: Control, kind: String) -> String:
 	if chip == null:
 		return "%s chip missing" % kind
@@ -59,12 +59,13 @@ static func chip_error(chip: Control, kind: String) -> String:
 		return "%s ChipName missing" % kind
 	if name_lab.text.find("★") >= 0:
 		return "%s name must not include stars, got '%s'" % [kind, name_lab.text]
-	var pips := chip.find_child("RarityPips", true, false) as Label
-	var reserved := chip.has_method("is_reserved") and bool(chip.call("is_reserved"))
-	if pips == null or (not reserved and (pips.text.length() != 3 or pips.text.count("★") < 1)):
-		return "%s RarityPips must read like ★★☆, got '%s'" % [kind, pips.text if pips else ""]
-	if reserved and pips.visible:
-		return "%s reserved chip shows the badge instead of pips" % kind
+	# FIX-TEL-8d: raritet je samo boja — nema ★ pipsa ni ikakvog teksta sa zvjezdicom na chipu.
+	if chip.find_child("RarityPips", true, false) != null:
+		return "%s chip must not have RarityPips (rarity is color only)" % kind
+	for lab in chip.find_children("*", "Label", true, false):
+		var t := (lab as Label).text
+		if t.find("★") >= 0 or t.find("☆") >= 0:
+			return "%s chip label '%s' must not show stars" % [kind, t]
 	var count_pill := chip.find_child("CountPill", true, false) as Control
 	var price_pill := chip.find_child("PricePill", true, false) as Control
 	# v2: "each" je obrisan — novcic + broj na zlatnoj pilulici znaci cijenu po komadu.

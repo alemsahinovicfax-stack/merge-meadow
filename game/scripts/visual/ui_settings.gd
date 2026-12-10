@@ -245,7 +245,13 @@ static func apply(values: Dictionary) -> void:
 			AudioServer.set_bus_volume_db(bus, volume_db(int(values[pair[1]]), bool(values[pair[1] + "_mute"])))
 			AudioServer.set_bus_mute(bus, bool(values[pair[1] + "_mute"]) or int(values[pair[1]]) == 0)
 	GameState.vibration_enabled = bool(values.vibration)
+	var rm_was := bool(GameState.reduce_motion)
 	GameState.reduce_motion = bool(values.reduce_motion)   # UiPip čita Pip.reduce_motion iz ovoga
+	# FIX-TEL-6b: prekidač u Settings djeluje odmah i na Pipove koji već dišu.
+	if rm_was != GameState.reduce_motion:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null:
+			tree.call_group("ui_pip", "on_reduce_motion_changed")
 
 
 static func vibrate(ms: int = 30) -> void:

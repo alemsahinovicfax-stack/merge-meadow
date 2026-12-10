@@ -59,6 +59,12 @@ var _trades_since_save: int = 0
 var _hold_repeating: bool = false
 var _hold_sold: int = 0
 var _tab_tween: Tween
+## FIX-TEL-9d · boost bez resursa: šta fali (GameState.upgrade_shortfall), duh čip, oblačić.
+var _missing_req: Dictionary = {}
+var _missing_on: bool = false
+var _missing_token: int = 0
+var _missing_ghost: CampGhostChip = null
+var _missing_bubble: CoachBubble = null
 
 
 func _ready() -> void:
@@ -287,13 +293,18 @@ func _refresh_stash_view() -> void:
 	seed_bag_grid.visible = not flowers
 	crystal_grid.visible = flowers
 	var empty := (flower_types if flowers else seed_types) == 0
-	empty_state.visible = empty
-	stash_scroll.visible = not empty
+	# FIX-TEL-9d: duh čip (cvijeta nema) stoji u listi i kad je tab inače prazan.
+	var ghost := _missing_ghost_row()
+	var ghost_on := ghost != null and flowers
+	if ghost != null:
+		ghost.visible = ghost_on
+	empty_state.visible = empty and not ghost_on
+	stash_scroll.visible = not empty or ghost_on
 	# Nema sta prodati — traka ne stoji prazna ispod praznog taba.
 	exchange_bar.visible = not empty
-	if empty:
+	if empty and not ghost_on:
 		_apply_empty_state(flowers)
-	else:
+	elif not empty:
 		_refresh_trade_bar()
 	_apply_stash_layout()
 
@@ -403,7 +414,8 @@ func _rebuild_crystal_grid() -> void:
 		_selected_crystal_type = str(entries[0].get("type_id", "")) if not entries.is_empty() else ""
 	else:
 		_validate_crystal_selection()
-	var reserve := _reserve_info()
+	# Potpis nosi i rezerve (sezona + boostovi): novi level boosta ili druga sezona sheeta = rebuild.
+	var reserve := _reserve_map()
 	var sig := var_to_str([entries, reserve])
 	if sig == _crystal_grid_sig and crystal_grid.get_child_count() == entries.size():
 		for chip in crystal_grid.get_children():
@@ -463,22 +475,27 @@ func _sync_chip_counts(grid: GridContainer, source: Dictionary) -> void:
 
 # --- Rezervisano ★3 cvijece ---
 
-## Cvijeće u Campu: redoslijed iz stasha (rijetkost, ime), ali rezervisani ★3 tip (alert
-## „treba za sljedeću sezonu") uvijek na kraju liste (2026-10-16, na zahtjev) — prvo se
-## nudi ono što se slobodno prodaje.
+## Cvijeće u Campu: redoslijed iz stasha (rijetkost, ime), ali rezervisani tipovi idu na kraj
+## liste (2026-10-16, na zahtjev) — prvo se nudi ono što se slobodno prodaje. FIX-TEL-9e: prvo
+## cvijeće koje čuvaju boostovi, a ★3 koji čuva sljedeća sezona ostaje zadnji.
 func _crystal_entries() -> Array[Dictionary]:
 	var entries := GameState.get_garden_crystal_entries()
-	var reserved_type := str(_reserve_info().get("type_id", ""))
-	if reserved_type.is_empty():
+	var reserves := _reserve_map()
+	if reserves.is_empty():
 		return entries
 	var out: Array[Dictionary] = []
-	var tail: Array[Dictionary] = []
+	var boost_tail: Array[Dictionary] = []
+	var season_tail: Array[Dictionary] = []
 	for e in entries:
-		if str(e.get("type_id", "")) == reserved_type:
-			tail.append(e)
-		else:
+		var info: Dictionary = reserves.get(str(e.get("type_id", "")), {})
+		if info.is_empty():
 			out.append(e)
-	out.append_array(tail)
+		elif int(info.get("season_need", 0)) > 0:
+			season_tail.append(e)
+		else:
+			boost_tail.append(e)
+	out.append_array(boost_tail)
+	out.append_array(season_tail)
 	return out
 
 
@@ -505,23 +522,74 @@ func _reserve_info() -> Dictionary:
 	}
 
 
+## FIX-TEL-9e: sve rezerve po tipu — ★3 sljedeće sezone + cvijeće koje traže sljedeći leveli
+## boostova sezone sheeta (Magnet / Loot Boost / Twin Seeds). Isti tip kod oba = zbir.
+## Vrijednost: {type_id, need, season_need, season_id, season_name, boost_need, tracks,
+## sheet_season_id, who, plural} — `who` / `plural` idu u traku („Magnet needs 2 more of these").
+func _reserve_map() -> Dictionary:
+	var out := {}
+	var season := _reserve_info()
+	if not season.is_empty():
+		var st := str(season.get("type_id", ""))
+		out[st] = _reserve_entry(st, season, [], 0)
+	var sheet_id := GameState.upgrade_sheet_season_id()
+	var tracks_by_type := {}
+	var need_by_type := {}
+	for track in GameState.UPGRADE_TRACKS:
+		var level := GameState.get_upgrade_level(track, sheet_id)
+		if level >= UiCamp.UP_LEVELS:
+			continue
+		var type_id := GameState.upgrade_flower_type(sheet_id, level)
+		if type_id.is_empty():
+			continue
+		if not tracks_by_type.has(type_id):
+			tracks_by_type[type_id] = []
+			need_by_type[type_id] = 0
+		(tracks_by_type[type_id] as Array).append(track)
+		need_by_type[type_id] = int(need_by_type[type_id]) + UiCamp.upgrade_flower_cost(level)
+	for type_id in tracks_by_type:
+		var base: Dictionary = season if str(season.get("type_id", "")) == str(type_id) else {}
+		var entry := _reserve_entry(str(type_id), base, tracks_by_type[type_id], int(need_by_type[type_id]))
+		entry["sheet_season_id"] = sheet_id
+		out[str(type_id)] = entry
+	return out
+
+
+func _reserve_entry(type_id: String, season: Dictionary, tracks: Array, boost_need: int) -> Dictionary:
+	var season_need := int(season.get("need", 0))
+	var season_name := str(season.get("season_name", ""))
+	var who: Array = UiCamp.reserve_who(season_name, tracks)
+	return {
+		"type_id": type_id,
+		"need": season_need + boost_need,
+		"season_need": season_need,
+		"season_id": str(season.get("season_id", "")),
+		"season_name": season_name,
+		"boost_need": boost_need,
+		"tracks": tracks,
+		"sheet_season_id": "",
+		"who": str(who[0]),
+		"plural": bool(who[1]),
+	}
+
+
 func _reserve_for(type_id: String) -> Dictionary:
 	if not _on_flowers() or type_id.is_empty():
 		return {}
-	var info := _reserve_info()
-	if info.is_empty() or str(info.get("type_id", "")) != type_id:
-		return {}
-	return info
+	return _reserve_map().get(type_id, {})
 
 
-func _apply_reserve_to_chip(chip: CampStashChip, reserve: Dictionary) -> void:
+func _apply_reserve_to_chip(chip: CampStashChip, reserves: Dictionary) -> void:
 	var type_id := chip.get_type_id()
-	if reserve.is_empty() or str(reserve.get("type_id", "")) != type_id:
+	var info: Dictionary = reserves.get(type_id, {})
+	if info.is_empty():
 		chip.set_reserved(false)
 		return
 	var have := int(GameState.garden_crystal_stash.get(type_id, 0))
-	var need := int(reserve.get("need", 0))
-	chip.set_reserved(true, have, need, str(reserve.get("season_id", "")), have == need)
+	var need := int(info.get("need", 0))
+	var boost_only := int(info.get("season_need", 0)) <= 0
+	var tint_id := str(info.get("sheet_season_id", "")) if boost_only else str(info.get("season_id", ""))
+	chip.set_reserved(true, have, need, tint_id, have == need, boost_only)
 
 
 ## Guard prije svakog auto-tika: drzanje ne smije odvesti rezervisani tip ispod granice.
@@ -576,7 +644,9 @@ func _refresh_trade_bar() -> void:
 		if not reserve.is_empty():
 			var need := int(reserve.get("need", 0))
 			info["need"] = need
-			info["season_name"] = str(reserve.get("season_name", ""))
+			# FIX-TEL-9e: ime onoga ko čuva — sezona, boost(ovi) ili oboje.
+			info["season_name"] = str(reserve.get("who", reserve.get("season_name", "")))
+			info["plural"] = bool(reserve.get("plural", false))
 			info["left"] = maxi(need - _count_of(type_id), 0)
 	exchange_bar.apply_state(state, info)
 
@@ -681,7 +751,7 @@ func _refresh_trade_light() -> void:
 		GameState.garden_crystal_stash if flowers else GameState.seed_bag
 	)
 	if flowers:
-		var reserve := _reserve_info()
+		var reserve := _reserve_map()
 		for chip in crystal_grid.get_children():
 			_apply_reserve_to_chip(chip as CampStashChip, reserve)
 	_refresh_chip_selection()
@@ -770,3 +840,210 @@ func _on_play_pressed() -> void:
 	GameState.notify_camp_play()
 	GameState.begin_campaign_run()
 	SceneRouter.change_to(GameState.SCENE_RUN)
+
+
+# --- FIX-TEL-9d · boost bez resursa: Camp pokaže šta fali ---
+# Hub (show_missing_resources) zove prepare_missing_focus odmah pri prelazu (pravi tab, odabran
+# čip / duh čip), pa play_missing_highlight kad pager stane. Gasi se dodirom, odlaskom ili sam.
+
+## Pravi tab bez animacije, odabran cvijet koji fali (Trade bar ga odmah pokaže s rezervom) ili
+## duh čip kad ga nema nijednog. Samo coini → tab Seeds (odatle se najlakše prave coini).
+func prepare_missing_focus(req: Dictionary) -> void:
+	clear_missing_highlight(false)
+	_missing_req = req.duplicate()
+	if exchange_button.is_holding():
+		exchange_button.end_press()
+	var flower := str(req.get("flower_type", ""))
+	var need_flower := int(req.get("flower_need", 0)) > 0 and not flower.is_empty()
+	_active_tab = UiCamp.TAB_FLOWERS if need_flower else UiCamp.TAB_SEEDS
+	# Prelaz stranice je već potrošio „default" odabir (refresh_for_meta_hub) — ovaj ostaje.
+	_force_default_trade_select = false
+	_force_default_crystal_select = false
+	var have := int(GameState.garden_crystal_stash.get(flower, 0))
+	if need_flower and have >= 1:
+		_selected_crystal_type = flower
+	if _tab_tween:
+		_tab_tween.kill()
+	seed_bag_grid.modulate.a = 1.0
+	crystal_grid.modulate.a = 1.0
+	_rebuild_crystal_grid()
+	_refresh_chip_selection()
+	if need_flower and have < 1:
+		_add_missing_ghost(flower, int(req.get("flower_cost", 0)))
+	stash_scroll.scroll_vertical = 0
+	_refresh_stash_view()
+
+
+## Oznaka: skrol do čipa, prsten + shake, oblačić „Need N more <ime>". Coin čip gore radi hub.
+func play_missing_highlight(req: Dictionary = {}) -> void:
+	if _missing_req.is_empty() and not req.is_empty():
+		prepare_missing_focus(req)
+	_missing_token += 1
+	var token := _missing_token
+	_missing_on = true
+	var target := _missing_target()
+	if target == null:
+		return
+	_scroll_missing_into_view(target)
+	# Skrol pomjera listu tek na sljedećem rasporedu — oblačić se mjeri poslije njega.
+	await get_tree().process_frame
+	if token != _missing_token or not is_inside_tree():
+		return
+	target = _missing_target()
+	if target == null:
+		return
+	target.call("play_attention")
+	_show_missing_bubble(target)
+
+
+func clear_missing_highlight(animated: bool = false) -> void:
+	_missing_token += 1
+	var was_on := _missing_on or _missing_ghost != null or _missing_bubble != null
+	_missing_on = false
+	_missing_req = {}
+	if not was_on:
+		return
+	for chip in crystal_grid.get_children():
+		(chip as CampStashChip).stop_attention(animated)
+	if _missing_bubble != null and is_instance_valid(_missing_bubble):
+		_fade_free(_missing_bubble, animated)
+	_missing_bubble = null
+	var row := _missing_ghost_row()
+	_missing_ghost = null
+	if row != null:
+		row.name = "GhostRowGone"
+		if animated and is_inside_tree():
+			var tw := row.create_tween()
+			tw.tween_property(row, "modulate:a", 0.0, UiCamp.T_MISSING_OUT)
+			tw.tween_callback(func() -> void:
+				row.queue_free()
+				if is_inside_tree():
+					_refresh_stash_view.call_deferred()
+			)
+		else:
+			row.get_parent().remove_child(row)
+			row.queue_free()
+			_refresh_stash_view()
+
+
+func is_missing_highlight_on() -> bool:
+	return _missing_on
+
+
+## Za testove / slike: šta oznaka trenutno pokazuje.
+func missing_highlight_state() -> Dictionary:
+	var target := _missing_target()
+	var ghost := _missing_ghost if _missing_ghost != null and is_instance_valid(_missing_ghost) else null
+	var bubble := _missing_bubble if _missing_bubble != null and is_instance_valid(_missing_bubble) else null
+	var xf := get_global_transform().affine_inverse()
+	return {
+		"active": _missing_on,
+		"tab": _active_tab,
+		"selected": _selected_type(),
+		"target_type": str(target.call("get_type_id")) if target != null else "",
+		"target_is_ghost": target != null and target == ghost,
+		"target_rect": xf * target.get_global_rect() if target != null else Rect2(),
+		"ring": target != null and bool(target.call("has_attention")),
+		"shaking": target != null and CampMissingFx.is_shaking(target),
+		"ghost": ghost != null,
+		"ghost_pill": ghost.get_pill_text() if ghost != null else "",
+		"ghost_note": ghost.get_note_text() if ghost != null else "",
+		"bubble_text": bubble.text() if bubble != null else "",
+		"bubble_dir": bubble.dir if bubble != null else "",
+		"bubble_rect": Rect2(bubble.position, bubble.size) if bubble != null else Rect2(),
+		"tab_count": (flowers_tab if _on_flowers() else seeds_tab).get_count_text(),
+	}
+
+
+func _missing_ghost_row() -> Control:
+	var lists := crystal_grid.get_parent()
+	if lists == null:
+		return null
+	return lists.get_node_or_null("GhostRow") as Control
+
+
+func _add_missing_ghost(flower: String, need: int) -> void:
+	var lists := crystal_grid.get_parent() as VBoxContainer
+	if lists == null:
+		return
+	# Red ispod se odmiče kao red grida (GRID_GAP); duh je širok jedan čip.
+	var row := MarginContainer.new()
+	row.name = "GhostRow"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("margin_bottom", UiCamp.GRID_GAP)
+	var ghost := CampGhostChip.new()
+	ghost.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ghost.setup(flower, GameState.get_seed_display_name(flower), need)
+	row.add_child(ghost)
+	lists.add_child(row)
+	lists.move_child(row, crystal_grid.get_index())
+	_missing_ghost = ghost
+
+
+func _missing_target() -> Control:
+	if not _on_flowers():
+		return null
+	if _missing_ghost != null and is_instance_valid(_missing_ghost) and _missing_ghost.is_inside_tree():
+		return _missing_ghost
+	var flower := str(_missing_req.get("flower_type", ""))
+	if flower.is_empty() or int(_missing_req.get("flower_need", 0)) <= 0:
+		return null
+	for chip in crystal_grid.get_children():
+		if not chip.is_queued_for_deletion() and (chip as CampStashChip).get_type_id() == flower:
+			return chip as Control
+	return null
+
+
+## Čip ide pri vrh vidljive liste (ispod njega ima mjesta za oblačić); kratka lista se ne skrola.
+func _scroll_missing_into_view(target: Control) -> void:
+	var lists := crystal_grid.get_parent() as Control
+	if lists == null:
+		return
+	var y := target.get_global_rect().position.y - lists.get_global_rect().position.y
+	var max_scroll := maxi(0, int(lists.size.y - stash_scroll.size.y))
+	stash_scroll.scroll_vertical = clampi(int(y) - UiCamp.GRID_TOP_PAD, 0, max_scroll)
+
+
+func _show_missing_bubble(target: Control) -> void:
+	var flower := str(_missing_req.get("flower_type", ""))
+	var flower_name := GameState.get_seed_display_name(flower)
+	var have := int(_missing_req.get("flower_have", 0))
+	var need := int(_missing_req.get("flower_need", 0))
+	var rows: Array = [{
+		"text": UiCamp.need_flower_text(need, have, flower_name),
+		"art": flower,
+		"tier": 3,
+		"disc": UiPalette.rarity_bg_color(GameState.get_seed_rarity(flower)),
+	}]
+	if target == _missing_ghost:
+		var has_seeds := int(GameState.seed_bag.get(flower, 0)) > 0
+		rows.append({
+			"text": UiCamp.S_HINT_MERGE if has_seeds else UiCamp.S_HINT_CATCH,
+			"icon": UiAssets.get_chrome_icon("tab_arena" if has_seeds else "icon_seed"),
+		})
+	var bubble := CoachBubble.new()
+	bubble.name = "MissingBubble"
+	add_child(bubble)
+	var xf := get_global_transform().affine_inverse()
+	var r: Rect2 = xf * target.get_global_rect()
+	var list_r: Rect2 = xf * stash_scroll.get_global_rect()
+	var bounds := Rect2(Vector2.ZERO, size).grow(-24.0)
+	var gap := 8.0
+	bubble.setup(rows, "up")
+	var below := r.end.y + gap + float(UiPopups.COACH_TAIL.y) + bubble.size.y <= list_r.end.y
+	if below:
+		bubble.point_at(Vector2(r.get_center().x, r.end.y + gap), 0.5, bounds)
+	else:
+		bubble.setup(rows, "down")
+		bubble.point_at(Vector2(r.get_center().x, r.position.y - gap), 0.5, bounds)
+	bubble.pop_in()
+	_missing_bubble = bubble
+
+
+func _fade_free(node: CanvasItem, animated: bool) -> void:
+	if not animated or not node.is_inside_tree():
+		node.queue_free()
+		return
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, UiCamp.T_MISSING_OUT)
+	tw.tween_callback(node.queue_free)

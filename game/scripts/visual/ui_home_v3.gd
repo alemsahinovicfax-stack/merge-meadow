@@ -123,8 +123,38 @@ const PLAY_FIELD := {
 	"rect": Rect2(324, 1461, 432, 140), "border": 3.0, "shadow_y": 8.0, "shadow_a": 0.28,
 	"text": 64.0, "tri_h": 26.0, "tri_w": 42.0, "gap": 22.0, "margin": 6.0,
 }
-const PLAY_BACK_DISC := 104.0
-const PLAY_BACK_LABEL := 66
+## FIX-TEL-7b: „‹ Back to <sezona>" (zaključana / nekupljena tuđa kartica) — dva reda,
+## mali „Back to" i ime aktivne sezone (56 → najmanje 44, pa „…"), chevron lijevo.
+const PLAY_BACK_SMALL := 34.0
+const PLAY_BACK_NAME := 56.0
+const PLAY_BACK_NAME_MIN := 44.0
+const PLAY_BACK_PAD := 40.0
+const PLAY_BACK_CHEV := 22.0
+const PLAY_BACK_CHEV_W := 8.0
+const PLAY_BACK_CHEV_GAP := 20.0
+const PLAY_BACK_LINE_GAP := 4.0
+const S_BACK_TO := "Back to"
+
+# ── FIX-TEL-7a: visok telefon (stranica > 1633) ──────────────────────────────
+## Kartica raste za extra_y (dno prati tačkice); ime ostaje gore, blok cvijeća +
+## statusa (card-local 230–1110) se raširi (razmak ≤ GROW_MAX_SPREAD, diskovi
+## ≤ GROW_MAX_ART) i centrira u prostoru iznad trake stanja. Na 1080 × 1920 sve je
+## kao prije (extra 0 → identitet).
+const GROW_BLOCK_TOP := 230.0
+const GROW_BLOCK_BOTTOM := 1110.0
+const GROW_MAX_ART := 1.12
+const GROW_MAX_SPREAD := 1.2
+## Traka stanja sezone na dnu kartice — samo kad je extra_y ≥ STRIP_MIN_EXTRA.
+const STRIP_MIN_EXTRA := 140.0
+const STRIP_H := 68.0
+const STRIP_FONT := 34
+const STRIP_FONT_MIN := 28
+const STRIP_ICON := 40.0
+const STRIP_GAP := 16.0
+const STRIP_PAD := 26.0
+const STRIP_SIDE := 36.0
+const STRIP_BOTTOM := 40.0
+const STRIP_TOP_GAP := 28.0
 
 # ── Pokret (runda 2) ──────────────────────────────────────────────────────────
 const OPEN_SEC := 0.56
@@ -182,9 +212,39 @@ static func ease_out(k: float) -> float:
 static func win(u: float, a: float, b: float) -> float:
 	return clampf((u - a) / (b - a), 0.0, 1.0)
 
+## Koliko je stranica viša od 1080 × 1633 (stretch aspect expand na visokom telefonu).
+static func page_extra(page: Vector2) -> float:
+	return maxf(0.0, page.y - PAGE.y)
+
+## Kartica na biranju: CARD_RECT, na visokoj stranici viša za page_extra (dno prati tačkice).
+static func card_rect(page: Vector2 = PAGE) -> Rect2:
+	return Rect2(CARD_RECT.position, CARD_RECT.size + Vector2(0.0, page_extra(page)))
+
 static func card_rect_at(e: float, page: Vector2 = PAGE) -> Rect2:
+	var from := card_rect(page)
 	var to := Rect2(Vector2.ZERO, page)
-	return Rect2(CARD_RECT.position.lerp(to.position, e), CARD_RECT.size.lerp(to.size, e))
+	return Rect2(from.position.lerp(to.position, e), from.size.lerp(to.size, e))
+
+## Raspored sadržaja kartice za `extra` px dodatne visine (FIX-TEL-7a):
+## k = skala diska, ky = razmak bloka, dy = pomak bloka, strip = ima traku stanja.
+static func card_fit(extra: float) -> Dictionary:
+	var strip := extra >= STRIP_MIN_EXTRA
+	var reserve := STRIP_TOP_GAP + STRIP_H + STRIP_BOTTOM if strip else 0.0
+	var block := GROW_BLOCK_BOTTOM - GROW_BLOCK_TOP
+	var room := block + maxf(0.0, extra - reserve)
+	var ky := clampf(room / block, 1.0, GROW_MAX_SPREAD)
+	var k := clampf(room / block, 1.0, GROW_MAX_ART)
+	return {"k": k, "ky": ky, "dy": maxf(0.0, room - block * ky) * 0.5, "strip": strip, "extra": extra}
+
+## y unutar kartice (px sadržaja 1032 × 1160) → y na višoj kartici.
+static func fit_y(y: float, fit: Dictionary) -> float:
+	return GROW_BLOCK_TOP + float(fit.get("dy", 0.0)) + (y - GROW_BLOCK_TOP) * float(fit.get("ky", 1.0))
+
+## Disk / kvadrat: centar ide kroz fit_y, strana × k (scale = false: ista veličina).
+static func fit_rect(r: Rect2, fit: Dictionary, scale: bool = true) -> Rect2:
+	var c := Vector2(r.get_center().x, fit_y(r.get_center().y, fit))
+	var s := r.size * (float(fit.get("k", 1.0)) if scale else 1.0)
+	return Rect2(c - s * 0.5, s)
 
 ## Pipova kutija (gornji lijevi ugao) za zadata stopala na polju.
 static func pip_field_pos(feet: Vector2) -> Vector2:

@@ -18,6 +18,14 @@ tags: [hub, produkcija]
 - [[telefon-playtest-1112b-izvjestaj|telefon-playtest-1112b-izvjestaj]] — FIX-TEL-3 izvještaj: Arena štekanje, Level Path, Journal, Muncher, cijene
 - [[plan-telefon-playtest-1114|plan-telefon-playtest-1114]] — FIX-TEL-4: balans i 25 levela (2026-11-14)
 - [[telefon-playtest-1114-izvjestaj|telefon-playtest-1114-izvjestaj]] — FIX-TEL-4 izvještaj: 25 levela, sanduci, pragovi, Endless, Boost dugme
+- [[plan-fix-tel-6|plan-fix-tel-6]] — FIX-TEL-6 glavni plan + 6a zvuk, 6b Reduce motion, 6c Camp štekanje, 6d kamera, 6e tutorijal (2026-12-08)
+- [[telefon-playtest-1208-izvjestaj|telefon-playtest-1208-izvjestaj]] — FIX-TEL-6 izvještaj: mjerenja, lekcije vodiča, šta provjeriti na telefonu
+- [[produkcija-prijava|produkcija-prijava]] — od završenog closed testa do objave: koraci + nacrt EN odgovora za „Apply for production" (2026-12-10)
+- [[aso-google-play|aso-google-play]] — ASO za Google Play: kako Play rangira, lista prije izdanja / prva sedmica / 30 dana, prijedlog naslova i opisa, ključne riječi, In-App Review (2026-12-10)
+- [[plan-fix-tel-9|plan-fix-tel-9]] — FIX-TEL-9: 9a grm s pravom nagradom, 9b brže staze, 9c polje bez stropova + Pip hoda, 9d fali resurs → Camp, 9e Camp čuva za boostove, 9f sitnice (2026-12-10) · izvještaj [[telefon-playtest-1210-izvjestaj|1210]]
+- [[plan-fix-tel-8|plan-fix-tel-8]] — FIX-TEL-8: 8a rasipanje u runu, 8b polje (bug sivila, sjeme uz berbu), 8c dnevni sanduk, 8d raritet samo bojom, 8e boostovi + korpa (2026-12-09) · izvještaj [[telefon-playtest-1209b-izvjestaj|1209b]]
+- [[plan-fix-tel-7|plan-fix-tel-7]] — FIX-TEL-7 Home redizajn: 7a prostor ispod kartica, 7b dugme Back, 7c berba cvijeća na polju, 7d dnevni sanduk (2026-12-09)
+- [[telefon-playtest-1209-izvjestaj|telefon-playtest-1209-izvjestaj]] — FIX-TEL-7 izvještaj: analiza polja, simulacija berbe, šta provjeriti na telefonu
 - [[play-uploads|play-uploads]] — dnevnik uploada na Play (version code); čita ga kapija `release-check.ps1`
 - [[plan-arhitektura-refaktor|plan-arhitektura-refaktor]] — kod arhitektura refaktor (nakon CAMP-06)
 - [[d0-prelaunch-checklist|d0-prelaunch-checklist]] — Faza 1 checklist (prije Play $25)

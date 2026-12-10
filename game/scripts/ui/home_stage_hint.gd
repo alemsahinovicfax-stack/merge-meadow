@@ -19,7 +19,9 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		set_process(is_visible_in_tree())
+		# FIX-TEL-6b: Reduce motion — prsten oko Play stoji (crta se jednom), ne širi se u petlji.
+		set_process(is_visible_in_tree() and UiMotion.idle_loops())
+		queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -61,7 +63,7 @@ func _place_bubble() -> void:
 func _draw() -> void:
 	_ensure_bubble()
 	var k := fmod(_t, UiPopups.ANIM.ring) / UiPopups.ANIM.ring
-	var grow := clampf(k / 0.6, 0.0, 1.0)
+	var grow := clampf(k / 0.6, 0.0, 1.0) if UiMotion.idle_loops() else 0.0
 	var sc := lerpf(1.0, 1.16, grow)
 	var alpha := lerpf(0.7, 0.0, grow)
 	var r := Rect2(target.get_center() - target.size * sc * 0.5, target.size * sc)
