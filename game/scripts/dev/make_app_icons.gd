@@ -1,17 +1,19 @@
 extends SceneTree
 
-## Ikone i splash iz Claude Design mastera (hero Pip v3 s kristalnim božurom) — headless:
+## Ikone i splash iz 3D mastera (Pip s kristalnim božurom, scripts/art/pip_icon_3d.py) — headless:
 ##   godot --headless --path game --script res://scripts/dev/make_app_icons.gd
-## Izvor: marketing/store/design/source/icon/ (512 + adaptivni fg/bg/mono 432, CD round 3).
+## Izvor: marketing/store/design/source/icon3d/ (512 + adaptivni fg/bg/mono 432, GPU render 2026-12-11).
+## Stari 2D master (CD round 3) ostaje u source/icon/ — za povratak promijeni SRC_DIR.
 ## Piše u res://assets/branding/ (launcher, adaptivni slojevi, splash) i
 ## marketing/store/app-icon-512.png (Play store ikona). Poslije: scripts/godot-import.ps1.
 
-const SRC_DIR := "../marketing/store/design/source/icon"
+const SRC_DIR := "../marketing/store/design/source/icon3d"
 const OUT_DIR := "res://assets/branding"
 const STORE_ICON := "../marketing/store/app-icon-512.png"
 
-## Boja Pipove linije (CD ink) — obrub splash značke.
-const OUTLINE := Color("#2D3436")
+## Obrub splash značke: bijeli prsten (3D Pip nema crnu konturu) s tankom toplom ivicom prema kremastoj pozadini splasha.
+const OUTLINE := Color("#FFFFFF")
+const OUTLINE_EDGE := Color("#E4C7B3")
 
 
 func _initialize() -> void:
@@ -24,7 +26,7 @@ func _initialize() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 
-	# Adaptivni slojevi i store ikona idu 1:1 — CD ih je već kadrirao (lice + cvijet u 66 % krugu).
+	# Adaptivni slojevi i store ikona idu 1:1 — render ih je već kadrirao (lice + cvijet u 66 % krugu).
 	_save(fg, OUT_DIR + "/icon_adaptive_fg_432.png")
 	_save(bg, OUT_DIR + "/icon_adaptive_bg_432.png")
 	_save(mono, OUT_DIR + "/icon_mono_432.png")
@@ -71,7 +73,7 @@ func _stamp(dst: Image, src: Image, center: Vector2) -> void:
 	dst.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), at)
 
 
-## Krug s obrubom (ring_px) u boji Pipove konture; van kruga providno, ivica antialias.
+## Krug s obrubom (ring_px, OUTLINE + tanka OUTLINE_EDGE ivica); van kruga providno, ivica antialias.
 func _circle_mask(img: Image, radius: float, ring_px: float) -> void:
 	var c := Vector2(img.get_width(), img.get_height()) * 0.5
 	for y in img.get_height():
@@ -80,6 +82,8 @@ func _circle_mask(img: Image, radius: float, ring_px: float) -> void:
 			var px := img.get_pixel(x, y)
 			if d > radius - ring_px:
 				px = OUTLINE
+			if d > radius - 3.0:
+				px = OUTLINE_EDGE
 			px.a *= clampf(radius - d, 0.0, 1.0)
 			img.set_pixel(x, y, px)
 

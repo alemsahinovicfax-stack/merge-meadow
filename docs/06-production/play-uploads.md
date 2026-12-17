@@ -21,10 +21,11 @@ ai_sažetak: "Dnevnik uploada na Google Play: jedan red po AAB-u (datum, version
 | 2026-11-10 | 10 | 1.0.1 | internal | Prvi build na telefonu: visok ekran bez crnih traka, zeko u runu. **Bez skinova i Nibbsa** (greske-katalog #63), raspored i dodir #64, #65 | nije postojala |
 | 2026-11-17 (upisano; upload između 14. i 17.) | 14 | 1.0.1 | internal | FIX-TEL-4: 25 levela po sezoni, level najviše 2 min, pragovi sezona 40 / 45 / 50, sanduci Level Patha, Endless jači, Boost dugme u boji tiera. Vlasnik testirao na telefonu: sve u redu | RELEASE OK |
 | 2026-11-21 | 15 | 1.0.1 | internal | FIX-TEL-5: roza tačka na Play dugmetu (visok telefon), Journal NEW samo za novi tier, jednokratni reset napretka (SAVE_RESET_EPOCH 1). Vlasnik potvrdio na telefonu: sve u redu | RELEASE OK |
+| 2026-12-11 | 20 | 1.0.1 | **production — OBJAVLJENO 2026-12-17** (poslano 2026-12-11, pregled ~6 dana; upravljano objavljivanje isključeno — za prvo objavljivanje ne radi, izašlo samo po odobrenju) | Prvo produkcijsko izdanje: FIX-TEL-6…9 (builds 16–19) + analitika Aptabase (RET-01, EU, bez ID-a). Play: 46,4 MB za novu instalaciju; 2 žuta upozorenja (nema datoteke za demaskiranje, nema simbola za nativni kod), ne blokiraju | RELEASE OK |
 
 ## Sljedeći (još nije uploadan)
 
-- **Code 20 · 1.0.1 · interno testiranje → produkcija** — prvo produkcijsko izdanje: FIX-TEL-9 (build 19) + analitika Aptabase (RET-01). RELEASE OK 2026-12-11. Kad ga uploadaš, upiši red u tablicu (i za 16–19 ako su uploadani).
+- **Code 21 · 1.0.2 · produkcija (prvo ažuriranje)** — nova 3D ikona u igri (launcher, adaptivna, mono, splash; `ikona-3d-izvjestaj`) + hotfixevi iz prvih dana. Napraviti tek kad je build 20 objavljen.
 - **Code 16 · 1.0.1 · internal / zatvoreni test** — FIX-TEL-6: zvuk swipea, jači Reduce motion, Camp bez štekanja poslije runa, safe area (kamera), novi vodič (15 lekcija). Napredak se NE briše. Izvještaj: [[telefon-playtest-1208-izvjestaj|telefon-playtest-1208-izvjestaj]]. Kad ga uploadaš, upiši red u tablicu.
 
 - **Code 13 · 1.0.1 · internal** — (ako je uploadan, upiši i njega u tablicu) FIX-TEL-3: Arena štekanje pri tapu na vreću, Level Path (swipe, gašenje pri odlasku s Homea), Journal ★T1 iz runa, Muncher jači, pragovi sezona 30 / 35 / 40, Boostovi po levelu u T3 cvjetovima. Izvještaj: [[telefon-playtest-1112b-izvjestaj|telefon-playtest-1112b-izvjestaj]]. Kad ga uploadaš, upiši red u tablicu.

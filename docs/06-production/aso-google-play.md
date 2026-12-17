@@ -19,7 +19,7 @@ ai_sažetak: "ASO plan za Google Play (istraženo 2026-12-10): kako Play rangira
 
 > Roditelj: [[_index|06-production]] · trenutni listing: [[store-listing-en|store-listing-en]] · objava: [[produkcija-prijava|produkcija-prijava]] · Play forme: [[play-console-sutra|play-console-sutra]] · tržište i konkurencija: [[../01-vision/trziste-analiza-2026-12|trziste-analiza-2026-12]]
 >
-> Istraženo 2026-12-10 (Googleova dokumentacija + Play pretraga u US/EN). Ovo je **prijedlog** — `store-listing-en.md` nije mijenjan. Ništa ovdje ne krši Pillar 2: bez plaćenih ili nagrađivanih ocjena, bez lažnih recenzija, bez „limited" ponuda.
+> Istraženo 2026-12-10 (Googleova dokumentacija + Play pretraga u US/EN). 2026-12-11: vlasnik tražio tekst → **paket B** upisan u `store-listing-en.md` i `play-listing-paste.txt` — **uživo na Playu od 2026-12-17** (P2, P3 riješeni u tekstu; P1 screenshot 05 i P4 oznake radi vlasnik u Play Consoleu). Ništa ovdje ne krši Pillar 2: bez plaćenih ili nagrađivanih ocjena, bez lažnih recenzija, bez „limited" ponuda.
 
 ## ⚠️ Prvo pročitaj — ime „Merge Meadow" nije jedinstveno
 

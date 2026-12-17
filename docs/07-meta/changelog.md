@@ -20,6 +20,18 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-17
+
+- **🎉 Merge Meadow je objavljen na Google Playu** (build 20, 1.0.1, produkcija, 177 zemalja + ostatak svijeta): https://play.google.com/store/apps/details?id=com.mergemeadow.game — pregled trajao ~6 dana (poslano 2026-12-11). Na stranici: PEGI 3, „Contains ads“, 8 screenshotova, stari opis.
+- **Play listing paket B uživo** (isti dan, pregled par sati): naslov „Merge Meadow: Cozy Flower Run“, novi kratki i puni opis, 3D ikona, 7 screenshotova (bez 05 „140 levels“).
+- **AdMob povezan s Google Playom** (`com.mergemeadow.game`), pregled aplikacije u toku; **Aptabase** Release prima događaje; testeri skinuti s lista testiranja. Sljedeće: build 21 s 3D ikonom u igri.
+
+## 2026-12-11
+
+- **Build 20 poslan na pregled za produkciju** (Data safety + Analitika; upravljano objavljivanje ostalo isključeno jer ne radi za prvo objavljivanje, pa igra izlazi sama po odobrenju) — `06-production/play-uploads.md`. Nove promjene listinga (3D ikona, paket B) čekaju neposlane dok build 20 ne izađe, jer novo slanje vraća aplikaciju na kraj reda za pregled.
+- **Store listing paket B** (ASO): naslov „Merge Meadow: Cozy Flower Run", novi kratki i puni opis bez zvjezdica, provjeren u kodu — `06-production/store-listing-en.md`, `play-listing-paste.txt`.
+- **Nova 3D ikona** (zahtjev vlasnika): Pip s kristalnim božurom, renderovan iz koda na GPU-u (`scripts/art/pip_icon_3d.py` + `.glsl`), zlatni sat pozadina, krupni kadar; Play 512, adaptivni slojevi, mono za teme i splash značka (bijeli prsten) — izvještaj `04-experience/design-drafts/ikona-3d-izvjestaj.md`. Stari 2D master ostaje u `marketing/store/design/source/icon/`. U igri od builda 21.
+
 ## 2026-12-10
 
 - **FIX-TEL-9 — grm, staze, polje, Camp, sitnice** (plan `06-production/plan-fix-tel-9.md` + 9a–9f, izvještaj `06-production/telefon-playtest-1210-izvjestaj.md`):
