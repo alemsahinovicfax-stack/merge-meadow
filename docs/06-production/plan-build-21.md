@@ -119,7 +119,7 @@ ai_sažetak: "…"
 | # | Pod-plan (napravi) | Šta | Izvor | Zavisi od | Vlasnik | Status |
 |---|---|---|---|---|---|---|
 | P0 | `build-21/P00-osnova.md` | Stanje stabla, puni testovi (GUT + smoke-all na čistom saveu), **commit dosadašnjeg rada** („Build 21 groundwork …“) | ovaj fajl | — | — | ✅ 2026-12-21 (GUT 165/165; smoke 108/117 pod 100 % CPU, 4 vremenska pada → ponovo u P12) |
-| P1 | `build-21/P01-10b-cd-brief.md` | **Samo CD brief** za Camp (sekcije Recommended / Not recommended to sell, crvena tačka, svjetlucanje, „Sell all extra“) → predati vlasniku odmah, da Claude Design radi dok ide ostalo | [[plan-fix-tel-10]] § 10b, g4 | P0 | pokreće CD, vraća zip | ⬜ |
+| P1 | `build-21/P01-10b-cd-brief.md` | **Samo CD brief** za Camp (sekcije Recommended / Not recommended to sell, crvena tačka, svjetlucanje, „Sell all extra“) → predati vlasniku odmah, da Claude Design radi dok ide ostalo | [[plan-fix-tel-10]] § 10b, g4 | P0 | pokreće CD, vraća zip | ✅ 2026-12-21 brief [[camp-sell-cd-brief]] pushan; **čeka vlasnika:** CD prompt iz §8 → zip `design_handoff_camp_sell/` |
 | P2 | `build-21/P02-10f-hitno.md` | 10f: kategorija Game, rupa u snimanju savea, nečitljiv save + poruka (pitanje 11), Auto Backup, dev skripte van AAB-a, simboli, 8 testova neovisnih o saveu, higijena | § 10f | P0 | simboli za build 20 (Play Console) | ⬜ |
 | P3 | `build-21/P03-10a-polje.md` | 10a: polje raste samo od pređenog levela ili 2+ min Endlessa (+ vrijeme, pitanja 1–3) | § 10a | P0 | — | ⬜ |
 | P4 | `build-21/P04-10j-tezina.md` | **10j (novo):** težina Levela 1 = sadašnji Level 5; 1–15 preraspoređeno; 16+ isto ([§ 10j](#10j--težina-1-15)) | ovaj fajl | P0 | — | ⬜ |
