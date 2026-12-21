@@ -195,9 +195,18 @@ func _run() -> void:
 	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	var stage: Node = host.get_node("Page_%d" % MetaHubPages.MAIN).get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
-	o = await _wait_lesson("home_field")
+	# Build 21 (10h T8): kratka lekcija polja — Pages, pa Play (tap na Play pokrene level).
+	o = await _wait_lesson("home_play")
 	if o != null:
-		await _walk(o, "home_field")
+		var hs: Array = o.get("steps")
+		if hs.size() != 2 or str((hs[1] as Dictionary).get("gesture", "")) != "tap":
+			_fail("home_play: 2 steps, the last one taps Play")
+		await _walk(o, "home_play")
+	# Nema lanca lekcija: berba čeka HOME_EXTRA_GAP_SEC poslije prethodne.
+	await _wait(1.2)
+	if _active() != null:
+		_fail("Home lessons must not chain right after home_play (%s)" % str(_active().get("id")))
+	(load("res://scripts/ui/guide/guide_hub.gd") as GDScript).set("_last_home_ms", -1000000)
 	# Berba (7c / 9c): poslije lekcije polja, jednom, savjet na prvom spremnom cvijetu.
 	o = await _wait_lesson("home_pick")
 	if o != null:
@@ -212,6 +221,16 @@ func _run() -> void:
 	if o != null:
 		await _walk(o, "home_path")
 	stage.call("close_level_path", false)
+	# Build 21 (10h T8): kartice od jednog koraka kad postanu bitne — poklon je spreman.
+	(load("res://scripts/ui/guide/guide_hub.gd") as GDScript).set("_last_home_ms", -1000000)
+	o = await _wait_lesson("home_gift")
+	if o != null:
+		if (o.get("steps") as Array).size() != 1:
+			_fail("home_gift should be a single card")
+		await _walk(o, "home_gift")
+	await _wait(1.2)
+	if _active() != null:
+		_fail("single Home cards must not chain (%s)" % str(_active().get("id")))
 	stage.call("close_season_field", false)
 
 	hub.call("go_to_page", MetaHubPages.CAMP, false)
@@ -279,7 +298,7 @@ func _run() -> void:
 		if _active() != null:
 			_fail("lesson %s came back on page %d" % [str(_active().get("id")), p])
 	var saved: Dictionary = (_gs.get("tutorial") as Object).call("to_save_dict")
-	for id in ["home_seasons", "run_swipe", "run_obstacle", "home_field", "home_path", "camp_seeds", "camp_flowers",
+	for id in ["home_seasons", "run_swipe", "run_obstacle", "home_play", "home_gift", "home_path", "camp_seeds", "camp_flowers",
 			"arena_pour", "arena_merge", "arena_tiers", "journal", "shop"]:
 		if not (saved.get("guide_seen", []) as Array).has(id):
 			_fail("%s missing from guide_seen in the save" % id)

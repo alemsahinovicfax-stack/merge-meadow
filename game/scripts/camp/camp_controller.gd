@@ -804,7 +804,6 @@ func _open_current_season_field() -> void:
 	if not GameState.open_home_season_field():
 		GameState.go_to_meta_home()
 		return
-	GameState.notify_camp_play()
 	GameState.go_to_meta_home()
 
 
@@ -837,7 +836,6 @@ func _on_settings_pressed() -> void:
 
 
 func _on_play_pressed() -> void:
-	GameState.notify_camp_play()
 	GameState.begin_campaign_run()
 	SceneRouter.change_to(GameState.SCENE_RUN)
 

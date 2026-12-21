@@ -89,6 +89,12 @@ func _ready() -> void:
 		backend_name = "stub"
 
 
+## Build 21 (10h T12): Googleov prozor za pristanak je otvoren (prvo pokretanje u EU) — lekcije vodiča
+## čekaju da se zatvori (inače krenu ispod njega i igrač ih ne vidi).
+func is_consent_form_open() -> bool:
+	return _ads != null and bool(_ads.get("form_open"))
+
+
 func is_stub_mode() -> bool:
 	return backend == Backend.STUB
 

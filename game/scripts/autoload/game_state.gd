@@ -33,8 +33,6 @@ const GREENHOUSE_SLOT_COUNT := 2
 ## Nekadašnji limit vreće — više NIJE limit (2026-10-16, vreća prima sav plijen). Ostaje kao
 ## referenca „puna korpa" (40 sjemenki = puna gomila u korpi Arene) i za stare testove.
 const SEED_BAG_SOFT_CAP := 40
-## Arena ne krene dok zbroj stogova od 4+ nije barem ovoliko. Tip s 1–3 ne ulazi.
-const ARENA_GATE_MIN := 50
 const ARENA_MERGE_STACK := 4
 ## Dnevni poklon (balans ciklus 1: ranije 8 C + 3 sjemena — nevidljivo uz nove cijene).
 const DAILY_CHEST_COINS := 75
@@ -89,10 +87,6 @@ const LOADOUT_SEED_BONUS := 0.20
 const COMPANION_PIP := "pip"
 const COMPANION_MOCHI := "mochi"
 const MOCHI_UNLOCK_CAMP_LEVEL := 2
-
-const TUTORIAL_RUN1_DURATION := 45.0
-const TUTORIAL_RUN2_DURATION := 60.0
-const POST_TUTORIAL_RUN_DURATION := 60.0
 
 enum TutorialStep { RUN1, CAMP1, RUN2, CAMP_MERGE, FREE }
 
@@ -1192,7 +1186,8 @@ func go_to_collection_journal() -> void:
 	go_to_meta_page(MetaHubPages.COLLECTION)
 
 
-## „To Camp" vodi u Arenu samo kad ima dovoljno za spajanje (vrata, 50 sjemenki — UiCamp.GATE_MIN);
+## „To Camp" vodi u Arenu samo kad ima dovoljno za spajanje (vrata, 50 sjemenki — arena_gate_min();
+## prije prvog spoja 8);
 ## inače u Camp. Ranije je bilo dovoljno 1 sjeme pa je igrač stizao pred zatvorena vrata.
 func should_offer_merge_arena() -> bool:
 	return arena_gate_open()
@@ -1861,14 +1856,9 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
-	# Tutorijal run (i onaj koji ga završava) nije level kampanje — Level Path ostaje na 1.
-	var was_tutorial := not tutorial_complete
-	var played_level := 0 if was_tutorial else run_level
+	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
+	var played_level := run_level
 	tutorial.advance_after_run()
-	if was_tutorial:
-		_note_activity_run(played_level, not already_counted)
-		save_player_save()
-		return
 	if run_is_endless:
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
 		if not already_counted:
@@ -1922,10 +1912,6 @@ func take_endless_unlock_moment(season_id: String) -> bool:
 	return first
 
 
-func uses_run_level_config() -> bool:
-	return tutorial_complete
-
-
 ## Config na startu runa. Endless mijenja stepenice sam (run_controller → get_endless_config_at).
 func get_active_run_level_config():
 	if is_endless_mode():
@@ -1935,31 +1921,17 @@ func get_active_run_level_config():
 
 ## Endless nema tajmer (INF) — traje dok Pip ne udari ili igrač ne izađe.
 func get_run_duration() -> float:
-	if uses_run_level_config():
-		return get_active_run_level_config().duration_sec
-	if tutorial_complete:
-		return POST_TUTORIAL_RUN_DURATION
-	match tutorial_step:
-		TutorialStep.RUN1:
-			return TUTORIAL_RUN1_DURATION
-		TutorialStep.RUN2:
-			return TUTORIAL_RUN2_DURATION
-		_:
-			return POST_TUTORIAL_RUN_DURATION
+	return get_active_run_level_config().duration_sec
 
 
-func obstacles_enabled_for_run() -> bool:
-	if tutorial_complete:
-		return true
-	return tutorial_step >= TutorialStep.RUN2
+## Build 21 (10i): prvi run (tutorijal) igra Level 1 s mirnim početkom (run_controller.CALM_*).
+func is_first_run() -> bool:
+	return not tutorial_complete
 
 
-func is_tutorial_run1() -> bool:
-	return tutorial.is_run1()
-
-
-func is_tutorial_run2() -> bool:
-	return tutorial.is_run2()
+## Prvi spoj u Areni urađen (do tada: vrata Arene manja, Muncher spava, plijen nudi „Next level").
+func has_first_merge() -> bool:
+	return tutorial.merged
 
 
 func loadout_enabled() -> bool:
@@ -1968,18 +1940,6 @@ func loadout_enabled() -> bool:
 
 func show_rewarded_loot_buttons() -> bool:
 	return tutorial_complete
-
-
-func should_highlight_first_bed() -> bool:
-	return should_prompt_merge_tutorial()
-
-
-func notify_camp_play() -> void:
-	if tutorial_complete:
-		return
-	if tutorial_step == TutorialStep.CAMP1:
-		tutorial_step = TutorialStep.RUN2
-		save_player_save()
 
 
 func format_loot_label() -> String:
@@ -2811,7 +2771,23 @@ func mergeable_seed_count() -> int:
 
 
 func arena_gate_open() -> bool:
-	return mergeable_seed_count() >= UiCamp.GATE_MIN
+	return mergeable_seed_count() >= arena_gate_min()
+
+
+## Build 21 (10h T7): vrata Arene — 8 dok prvi spoj nije urađen, poslije 50 (UiCamp.gate_min).
+func arena_gate_min() -> int:
+	return UiCamp.gate_min(tutorial.merged)
+
+
+## Ekran plijena: vrata Arene kad plijen ovog runa (još nije u vreći) uđe u vreću.
+func arena_gate_open_with_loot() -> bool:
+	var bag := seed_bag.duplicate()
+	for type_id in last_seed_bag:
+		bag[type_id] = int(bag.get(type_id, 0)) + int(last_seed_bag[type_id])
+	var counts: Array = []
+	for type_id in bag:
+		counts.append(int(bag[type_id]))
+	return UiCamp.gate_count(counts) >= arena_gate_min()
 
 
 func get_bag_preview_types(limit: int = 3) -> Array[String]:

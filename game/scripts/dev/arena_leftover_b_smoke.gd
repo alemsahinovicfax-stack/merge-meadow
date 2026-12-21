@@ -77,6 +77,8 @@ func _run() -> void:
 		_fail("GameState missing")
 		return
 	var backup := _backup_save()
+	# Vrata 50 (igrač koji je već spajao) — prije prvog spoja su 8 (build 21, 10h T7; arena_first_merge_smoke).
+	(gs.get("tutorial") as Object).set("merged", true)
 	var arena := await _boot_arena(backup)
 	if arena == null:
 		return

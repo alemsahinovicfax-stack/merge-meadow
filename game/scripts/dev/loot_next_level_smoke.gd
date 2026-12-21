@@ -98,14 +98,14 @@ func _run() -> void:
 	if r[0] != UiPopups.S_RETRY:
 		_fail("an Endless run → '%s'" % r[0])
 
-	# Tutorijal: nije level kampanje → „Continue" (natpis čita samo stanje, bez novog runa).
+	# Build 21 (10i): prvi run je Level 1 — pređen → „Next level" (nema više „Continue").
 	_gs.set("run_is_endless", false)
 	_gs.set("last_run_endless", false)
 	_gs.set("last_failed", false)
 	_gs.set("tutorial_complete", false)
 	var loot := current_scene
-	if str(loot.call("get_run_again_label")) != UiPopups.S_CONTINUE:
-		_fail("a tutorial run → '%s'" % str(loot.call("get_run_again_label")))
+	if str(loot.call("get_run_again_label")) != UiPopups.S_NEXT_LEVEL:
+		_fail("first run cleared → '%s' (want Next level)" % str(loot.call("get_run_again_label")))
 	_gs.set("tutorial_complete", true)
 
 	CampSmokeUtil.restore_save(self, _backup)

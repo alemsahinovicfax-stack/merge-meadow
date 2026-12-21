@@ -14,6 +14,8 @@ var _rewarded_waiters: Array[Callable] = []
 var _interstitial_waiters: Array[Callable] = []
 ## Callable referenca drži loadere žive dok plugin ne javi rezultat.
 var _loaders: Array = []
+## Build 21 (10h T12): Googleov prozor za pristanak (UMP) je na ekranu — vodič čeka (GuideHub).
+var form_open: bool = false
 
 
 ## on_done(can_request_ads: bool). debug_eea = test forma kao da je igrač u EU (samo debug build).
@@ -39,7 +41,10 @@ func _on_consent_info_updated(on_done: Callable) -> void:
 	if info.get_is_consent_form_available() and info.get_consent_status() == ConsentInformation.ConsentStatus.REQUIRED:
 		UserMessagingPlatform.load_consent_form(
 			func(form: ConsentForm) -> void:
-				form.show(func(_error: FormError) -> void: _initialize_ads(on_done)),
+				form_open = true
+				form.show(func(_error: FormError) -> void:
+					form_open = false
+					_initialize_ads(on_done)),
 			func(error: FormError) -> void:
 				push_warning("AdMob consent form failed: %s" % (error.message if error else "unknown"))
 				_initialize_ads(on_done)

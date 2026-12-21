@@ -221,13 +221,11 @@ static func chip_style(radius: int = CHIP_RADIUS) -> StyleBoxFlat:
 	return s
 
 
-## Tekst LevelChipa: „Level N", „Endless · 1:23" (preživljeno vrijeme) ili „Practice" (tutorial
-## nema broj). Konačni izgled Endless HUD-a čeka CD (leveli-endless-cd-brief).
-static func mode_text(endless: bool, endless_label: String, uses_level: bool, level: int) -> String:
+## Tekst LevelChipa: „Level N" ili „Endless · 1:23" (preživljeno vrijeme). Build 21 (10i): „Practice"
+## više ne postoji — prvi run je Level 1. Konačni izgled Endless HUD-a čeka CD (leveli-endless-cd-brief).
+static func mode_text(endless: bool, endless_label: String, level: int) -> String:
 	if endless:
 		return "Endless · %s" % endless_label
-	if not uses_level:
-		return "Practice"
 	return "Level %d" % level
 
 

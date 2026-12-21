@@ -18,6 +18,7 @@ class FakeAdsBackend:
 	var on_closed: Callable
 	var on_failed: Callable
 	var interstitial_closed: Callable
+	var form_open: bool = false
 
 	func can_request_ads() -> bool:
 		return true
@@ -145,6 +146,15 @@ func test_no_consent_means_no_ad_and_no_reward() -> void:
 	assert_false(_ads.can_request_rewarded(), "loot screen hides ad buttons")
 	_ads.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT)
 	assert_eq(_events, ["fail:double_loot:no_consent"])
+
+
+## Build 21 (10h T12): vodič ne kreće ispod Googleovog prozora za pristanak.
+func test_consent_form_open_is_reported() -> void:
+	assert_false(_ads.is_consent_form_open())
+	_fake.form_open = true
+	assert_true(_ads.is_consent_form_open(), "guide waits while the UMP form is on screen")
+	_fake.form_open = false
+	assert_false(_ads.is_consent_form_open())
 
 
 func test_pacer_rules() -> void:

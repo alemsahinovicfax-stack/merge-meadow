@@ -866,6 +866,7 @@ func _on_daily_chest_pressed() -> void:
 		return
 	if _chest_ui_state == ChestUiState.LOCKED:
 		Sfx.play("ui_denied")
+		show_gift_locked()
 		return
 	if _chest_ui_state == ChestUiState.CLAIMED:
 		show_gift_tomorrow()
@@ -932,6 +933,19 @@ func show_gift_tomorrow() -> void:
 	var closed := _GiftClosed.new()
 	closed.name = "GiftClosed"
 	closed.text = UiPopups.back_in_text()
+	modal.content.add_child(closed)
+	_attach_gift_button("secondary", UiPopups.S_OK)
+	modal.open(true)
+
+
+## Build 21 (10h T9): zaključan poklon (prvi run još nije odigran) kaže zašto — ranije samo zvuk.
+func show_gift_locked() -> void:
+	var modal := _ensure_gift_modal()
+	modal.set_title(UiPopups.S_GIFT_TITLE, "decision")
+	_clear_gift_content()
+	var closed := _GiftClosed.new()
+	closed.name = "GiftClosed"
+	closed.text = UiPopups.S_HINT_BASKET
 	modal.content.add_child(closed)
 	_attach_gift_button("secondary", UiPopups.S_OK)
 	modal.open(true)

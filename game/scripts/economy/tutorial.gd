@@ -9,15 +9,21 @@
 ## this class owns the actual storage. TutorialStep itself stays declared on
 ## GameState (shared vocabulary both sides reference), not duplicated here.
 ##
-## Tok od 2026-10-22 (playtest „novi igrač"): tutorijal su DVA vođena runa — RUN1 (coini, zagarantovano
-## sjeme) i RUN2 (prva prepreka) — pa je gotov (Level Path, Level 1, korpa). Ranije ga je završavao tek
-## prvi merge u Areni, a Arena traži 50 sjemenki za spajanje (UiCamp.GATE_MIN): poslije runa od 45 s
-## igrač ih ima ~10, pa je tutorijal trajao zauvijek („Practice" na svakom runu, bez levela). CAMP1 je
-## čekao Play baš u Campu — Play na Homeu je ostavljao igrača bez prepreka. CAMP1 / CAMP_MERGE ostaju
-## u enumu samo zbog starih saveova (load ih pomjeri naprijed).
-## Savjet za prvi merge u Areni (should_prompt_merge) dolazi tek kad su vrata Arene otvorena.
+## Build 21 (10i, 2026-12-21, na zahtjev vlasnika): nema Practice runova — prvi run je pravi Level 1
+## (mirni početak u run_controller: prva prepreka ≥ 8 s, prva 3 reda bez parova) i tutorijal je gotov
+## na njegovom kraju (pređen, pad ili izlazak). Lekcije vodiča (GuideOverlay) nose objašnjenja.
+## Ranije (2026-10-22 → build 20): dva vođena runa RUN1 (bez prepreka) i RUN2 (jedna prepreka).
+## `step` se više ne koristi za ponašanje; enum ostaje zbog starih saveova (RUN1 / RUN2 bez `complete`
+## → sljedeći run je Level 1; CAMP_MERGE → gotovo).
+## Savjet za prvi merge u Areni (should_prompt_merge) dolazi tek kad su vrata Arene otvorena; dok prvi
+## spoj nije urađen (`merged`), vrata traže manje (UiCamp.gate_min) i Muncher spava.
 class_name Tutorial
 extends RefCounted
+
+## Build 21 (10h T8): lekcije koje je stari „home_field" već pokazao (GuideHub._home / _home_extra).
+const HOME_LESSONS_IN_OLD_FIELD: Array[String] = [
+	"home_play", "home_gift", "home_basket", "home_boosts", "home_looks", "home_endless",
+]
 
 var complete: bool = false
 var step: int
@@ -55,6 +61,12 @@ func apply_from_save(data: Dictionary) -> void:
 		for id in raw_seen:
 			if not guide_seen.has(str(id)):
 				guide_seen.append(str(id))
+	# Build 21 (10h T8): stara Home lekcija „home_field" (7 kartica) je pokrila i nove kratke lekcije —
+	# ko ju je vidio, ne dobije ih ponovo.
+	if guide_seen.has("home_field"):
+		for extra in HOME_LESSONS_IN_OLD_FIELD:
+			if not guide_seen.has(extra):
+				guide_seen.append(extra)
 
 
 func to_save_dict() -> Dictionary:
@@ -106,29 +118,23 @@ func mark_complete() -> void:
 	_owner.save_player_save()
 
 
-func is_run1() -> bool:
-	return not complete and step == _owner.TutorialStep.RUN1
-
-
-func is_run2() -> bool:
-	return not complete and step == _owner.TutorialStep.RUN2
-
-
 ## Savjet za prvi spoj (Arena, Camp): tek kad igrač ima dovoljno sjemena (vrata Arene otvorena).
 func should_prompt_merge() -> bool:
 	return not merged and _owner.arena_gate_open()
 
 
-## RUN1 → RUN2 → gotovo (FREE). Poziva se iz finish_run i kod pada (prepreka u RUN2 se računa).
+## Build 21 (10i): prvi run (Level 1) završi tutorijal — bilo kakav kraj. Poziva se iz finish_run.
 func advance_after_run() -> void:
-	if complete:
-		return
-	if step == _owner.TutorialStep.RUN1:
-		step = _owner.TutorialStep.RUN2
-	else:
-		mark_complete()
-		return
-	_owner.save_player_save()
+	mark_complete()
+
+
+## Settings → Developer → Reset tutorial: sve kao nov igrač (i prvi spoj, i Muncher poruka, i lekcije).
+func reset_for_dev() -> void:
+	complete = false
+	step = _owner.TutorialStep.RUN1
+	merged = false
+	arena_pest_shown = false
+	guide_seen.clear()
 
 
 ## Prvi spoj u Areni: savjet se gasi; ako je neko spojio prije kraja tutorijala (debug vreća),

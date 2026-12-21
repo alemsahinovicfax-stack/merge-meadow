@@ -1,15 +1,20 @@
 extends SceneTree
 
-## Prvo igranje (playtest 2026-10-22): tutorijal su dva vođena runa, pa Level 1.
-##  1. novi save, Test seeds isključen: RUN1 = „Practice", bez prepreka;
-##  2. „To Camp" s ~10 sjemenki vodi u Camp (Arena tek kad su vrata otvorena — 50 sjemenki);
-##  3. RUN2 (bilo gdje da se pritisne Play) = prva prepreka; poslije njega tutorijal gotov, Level Path
-##     ostaje na 1, sljedeći run je „Level 1" s najavom; korpa i put otključani;
-##  4. s 50+ sjemenki „To Camp" vodi u Arenu i savjet za prvi spoj se pokazuje.
+## Prvo igranje — build 21 (10i, vlasnik: „izbaci practice, ostavi tutorijal na prvom lvlu"):
+##  1. novi save, Test seeds isključen: prvi run je „Level 1" (najava, 60 s, prepreke, bez „Practice");
+##  2. mirni početak: nema reda prepreka prije 8 s, prva 3 reda bez parova; zagarantovano sjeme na 30 s;
+##  3. kraj prvog runa (pređen) završi tutorijal, Level Path ide na 2, korpa otključana;
+##     pad u prvom runu isto završi tutorijal (Level Path ostaje 1);
+##  4. stari save u RUN1 / RUN2 (Practice) → sljedeći run je Level 1;
+##  5. prvi spoj: vrata Arene 8 (dvije gomile po 4), plijen nudi „Next level" dok vrata nisu otvorena;
+##     poslije spoja vrata 50 i „To Camp" glavno kao prije;
+##  6. zaključan poklon objašnjava „Unlocks after your first run".
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/tutorial_flow_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
+const RUN_SCENE := "res://scenes/run/run_scene.tscn"
+const PAUSED := 2
 
 var _backup := ""
 var _flags_backup := ""
@@ -53,14 +58,7 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
-func _run() -> void:
-	await _frames(2)
-	_gs = get_root().get_node("GameState")
-	var dbg = load(DEBUG_GD)
-	_had_flags = FileAccess.file_exists(dbg.DEV_FLAGS_PATH)
-	_flags_backup = FileAccess.get_file_as_string(dbg.DEV_FLAGS_PATH) if _had_flags else ""
-	dbg.set_test_bag_enabled(false)
-	# Novi igrač.
+func _new_player() -> void:
 	_gs.set("tutorial_complete", false)
 	_gs.set("tutorial_step", 0)
 	_gs.get("tutorial").set("merged", false)
@@ -70,61 +68,150 @@ func _run() -> void:
 	_gs.call("reset_seasons_to_s1")
 	_gs.get("debug").set("_leftover_bag_applied", false)
 
-	# 1 · RUN1: Practice, bez prepreka.
+
+func _obstacles() -> int:
+	var n := 0
+	for o in get_nodes_in_group("obstacle"):
+		if not (o as Node).is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func _clear_world(run: Node) -> void:
+	var world := run.get("world") as Node
+	for c in world.get_children():
+		if c.is_in_group("obstacle") or c.is_in_group("pickup") or c.is_in_group("seed") or c.is_in_group("bush"):
+			world.remove_child(c)
+			c.free()
+
+
+func _run() -> void:
+	await _frames(2)
+	_gs = get_root().get_node("GameState")
+	var dbg = load(DEBUG_GD)
+	_had_flags = FileAccess.file_exists(dbg.DEV_FLAGS_PATH)
+	_flags_backup = FileAccess.get_file_as_string(dbg.DEV_FLAGS_PATH) if _had_flags else ""
+	dbg.set_test_bag_enabled(false)
+	_new_player()
+
+	# 1 · Prvi run = Level 1 (bez Practice).
+	if UiRun.mode_text(false, "", 1) != "Level 1":
+		_fail("mode text should be 'Level 1'")
 	_gs.call("begin_campaign_run")
-	change_scene_to_file("res://scenes/run/run_scene.tscn")
+	if absf(float(_gs.call("get_run_duration")) - 60.0) > 0.01 or not bool(_gs.call("is_first_run")):
+		_fail("first run should be Level 1 (60 s), got %.0f s" % float(_gs.call("get_run_duration")))
+	change_scene_to_file(RUN_SCENE)
 	await _frames(12)
 	var run := current_scene
-	run.set("_state", 2)
+	run.set("_state", PAUSED)
 	var lbl := run.get_node("HUD/TopHud/LevelChip/Row/ModeLabel") as Label
-	if lbl.text != "Practice" or bool(_gs.call("obstacles_enabled_for_run")) or not bool(_gs.call("is_tutorial_run1")):
-		_fail("run 1 should be Practice without obstacles (got '%s')" % lbl.text)
-	if (run.get("level_intro") as Object).call("is_playing"):
-		_fail("tutorial run must not show the level intro")
-	_gs.call("finish_run", {"clover": 9}, 12, false, 45.0, 0)
-	if not bool(_gs.call("is_tutorial_run2")) or int(_gs.call("season_level", "country_bloom")) != 1:
-		_fail("after run 1: tutorial run 2 next, Level Path still on 1")
-
-	# 2 · „To Camp" s ~10 sjemenki → Camp, ne Arena.
-	if bool(_gs.call("should_offer_merge_arena")) or bool(_gs.call("should_prompt_merge_tutorial")):
-		_fail("9 clovers must not open the Arena (gate needs 50)")
-	_gs.call("go_to_camp")
-	await _wait(1.5)
-	var hubs := get_nodes_in_group("meta_hub")
-	if hubs.is_empty():
-		_fail("To Camp should land on the hub")
-	else:
-		var page := int(hubs[0].call("current_page_index"))
-		if page != MetaHubPages.CAMP:
-			_fail("To Camp with few seeds should open Camp, got page %d" % page)
-	if bool(_gs.get("tutorial_complete")):
-		_fail("hub / Arena boot must not finish the tutorial (Test seeds off)")
-
-	# 3 · RUN2 s Homea (bez Campa): prepreka, pa kraj tutorijala.
-	_gs.call("begin_campaign_run")
-	if not bool(_gs.call("is_tutorial_run2")) or not bool(_gs.call("obstacles_enabled_for_run")):
-		_fail("run 2 from Home should be the obstacle tutorial run")
-	_gs.call("finish_run", {"clover": 4}, 8, true, 30.0, 0)
-	if not bool(_gs.get("tutorial_complete")):
-		_fail("the tutorial should end after the second run (even after a hit)")
-	if int(_gs.call("season_level", "country_bloom")) != 1 or not _gs.get("level_path_hop").is_empty():
-		_fail("finishing the tutorial must not move the Level Path")
-	if not bool(_gs.call("loadout_enabled")):
-		_fail("basket should unlock with the tutorial")
-
-	# Sljedeći run = Level 1 s najavom.
-	_gs.call("begin_campaign_run")
-	change_scene_to_file("res://scenes/run/run_scene.tscn")
-	await _frames(12)
-	run = current_scene
-	run.set("_state", 2)
-	lbl = run.get_node("HUD/TopHud/LevelChip/Row/ModeLabel") as Label
 	var intro = run.get("level_intro")
 	if lbl.text != "Level 1" or not intro.is_playing() or intro.sub_text() != "Stroll · 1:00":
-		_fail("first run after the tutorial should be 'Level 1' with the intro (got '%s')" % lbl.text)
+		_fail("first run should be 'Level 1' with the level intro (got '%s')" % lbl.text)
+	if not bool(run.call("calm_start")) or not bool(run.call("_obstacle_stream")):
+		_fail("first run should use the level obstacle stream with a calm start")
 
-	# 4 · S 50+ sjemenki → Arena + savjet za prvi spoj.
-	_gs.set("seed_bag", {"clover": 30, "daisy": 24})
-	if not bool(_gs.call("should_offer_merge_arena")) or not bool(_gs.call("should_prompt_merge_tutorial")):
-		_fail("with 54 mergeable seeds To Camp should open the Arena with the merge tip")
+	# 2 · Mirni početak: nijedan red prije 8 s; poslije ide; prva 3 reda bez parova.
+	_clear_world(run)
+	run.set("_obstacle_wait", 0.0)
+	run.set("_rows_spawned", 0)
+	var t := 0.0
+	while t < 7.9:
+		run.set("elapsed", t)
+		run.call("_update_obstacle_stream", 0.1)
+		t += 0.1
+	if _obstacles() > 0 or int(run.get("_rows_spawned")) > 0:
+		_fail("calm start: no obstacle row before 8 s (got %d obstacles)" % _obstacles())
+	while t < 12.0 and int(run.get("_rows_spawned")) == 0:
+		run.set("elapsed", t)
+		run.call("_update_obstacle_stream", 0.1)
+		t += 0.1
+	if int(run.get("_rows_spawned")) == 0 or t < 8.0:
+		_fail("first obstacle row should come right after 8 s (rows %d at %.1f s)" % [int(run.get("_rows_spawned")), t])
+	_clear_world(run)
+	run.set("_rows_spawned", 0)
+	run.set("_pair_chance", 1.0)
+	for i in 3:
+		var before := _obstacles()
+		run.call("_spawn_obstacle_row")
+		if _obstacles() - before != 1:
+			_fail("calm start: row %d should be a single obstacle (got %d)" % [i + 1, _obstacles() - before])
+		_clear_world(run)
+	var b4 := _obstacles()
+	run.call("_spawn_obstacle_row")
+	if _obstacles() - b4 != 2:
+		_fail("row 4 may be a pair again (pair chance 1 → 2 obstacles, got %d)" % (_obstacles() - b4))
+	_clear_world(run)
+	# Zagarantovano sjeme (stari Practice 1) na 30 s, jednom.
+	var seeds0 := get_nodes_in_group("seed").size()
+	var world := run.get("world") as Node
+	var kids0 := world.get_child_count()
+	run.set("elapsed", 29.0)
+	run.call("_update_tutorial_run_events")
+	if world.get_child_count() != kids0:
+		_fail("guaranteed seed should wait until 30 s")
+	run.set("elapsed", 30.5)
+	run.call("_update_tutorial_run_events")
+	run.call("_update_tutorial_run_events")
+	if world.get_child_count() != kids0 + 1:
+		_fail("first run should drop exactly one guaranteed seed at 30 s (children %d → %d, seeds group %d)" % [
+			kids0, world.get_child_count(), seeds0])
+
+	# 3 · Kraj prvog runa (pređen) → tutorijal gotov, Level Path 2, korpa otključana.
+	_gs.call("finish_run", {"clover": 5}, 12, false, 60.0, 0)
+	if not bool(_gs.get("tutorial_complete")):
+		_fail("the tutorial should end after the first run")
+	if int(_gs.call("season_level", "country_bloom")) != 2 or (_gs.get("level_path_hop") as Dictionary).is_empty():
+		_fail("clearing the first run should move the Level Path to 2 (it is a real Level 1)")
+	if not bool(_gs.call("loadout_enabled")):
+		_fail("basket should unlock after the first run")
+	if bool(run.call("calm_start")):
+		_fail("calm start only in the first run")
+
+	# Pad u prvom runu: tutorijal isto gotov, put ostaje na 1.
+	_new_player()
+	_gs.call("begin_campaign_run")
+	_gs.call("finish_run", {"clover": 2}, 4, true, 20.0, 0)
+	if not bool(_gs.get("tutorial_complete")) or int(_gs.call("season_level", "country_bloom")) != 1:
+		_fail("a failed first run also ends the tutorial; Level Path stays on 1")
+
+	# 4 · Stari save usred Practice (RUN1 / RUN2) → sljedeći run je Level 1.
+	for step in [0, 2]:
+		var tut: Object = _gs.get("tutorial")
+		tut.call("apply_from_save", {"tutorial_complete": false, "tutorial_step": step})
+		if bool(_gs.get("tutorial_complete")) or not bool(_gs.call("is_first_run")) \
+				or absf(float(_gs.call("get_run_duration")) - 60.0) > 0.01:
+			_fail("old save in practice step %d should go straight to Level 1" % step)
+
+	# 5 · Prvi spoj: vrata 8, plijen „Next level" dok vrata nisu otvorena.
+	_new_player()
+	_gs.set("tutorial_complete", true)
+	_gs.set("seed_bag", {"clover": 4, "daisy": 3})
+	if int(_gs.call("arena_gate_min")) != 8 or bool(_gs.call("arena_gate_open")):
+		_fail("before the first merge the gate is 8 (7 mergeable-ish seeds → closed)")
+	_gs.set("last_seed_bag", {})
+	_gs.set("last_failed", false)
+	_gs.set("run_is_endless", false)
+	_gs.set("last_run_endless", false)
+	var loot_gd: GDScript = load("res://scripts/ui/loot_screen.gd")
+	var ls: Object = loot_gd.new()
+	if not bool(ls.call("run_is_primary")):
+		_fail("before the first merge and with a closed gate, Next level / Retry should be the main button")
+	_gs.set("last_seed_bag", {"daisy": 1})
+	if not bool(_gs.call("arena_gate_open_with_loot")) or bool(ls.call("run_is_primary")):
+		_fail("loot that opens the gate (4 + 4) should make To Camp the main button")
+	if ls is Node:
+		(ls as Node).free()
+	_gs.set("seed_bag", {"clover": 4, "daisy": 4})
+	if not bool(_gs.call("arena_gate_open")) or not bool(_gs.call("should_offer_merge_arena")):
+		_fail("8 mergeable seeds should open the Arena before the first merge")
+	_gs.get("tutorial").call("notify_merge_completed")
+	if int(_gs.call("arena_gate_min")) != 50 or bool(_gs.call("arena_gate_open")):
+		_fail("after the first merge the gate is 50 again")
+
+	# 6 · Zaključan poklon: tekst stane u čip (880 − 70 px).
+	if UiPopups.text_w(900, 52, UiPopups.S_HINT_BASKET) + 70.0 > 880.0:
+		_fail("'%s' is too wide for the gift chip" % UiPopups.S_HINT_BASKET)
+	if UiPopups.S_HINT_BASKET != "Unlocks after your first run":
+		_fail("basket / gift hint should say 'Unlocks after your first run'")
 	_finish()

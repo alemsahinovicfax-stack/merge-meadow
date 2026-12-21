@@ -85,6 +85,8 @@ const TRADE_H := 152
 const TRADE_H_STRIP := 224             # + ReservedWarning 60 + gap 12
 const MERGE_MIN := 4
 const GATE_MIN := 50
+## Build 21 (10h T7): vrata prije prvog spoja (gate_min).
+const FIRST_GATE_MIN := 8
 ## Najviše sjemenki u jednoj merge rundi (FIX-TEL-2 2026-11-12). Ostatak čeka sljedeću rundu.
 const GATE_MAX := 200
 const MERGE_MARK := Vector2(64, 42)
@@ -276,8 +278,14 @@ static func gate_count(counts: Array) -> int:
 	return n
 
 
-static func gate_open(counts: Array) -> bool:
-	return gate_count(counts) >= GATE_MIN
+static func gate_open(counts: Array, first_merge_done: bool = true) -> bool:
+	return gate_count(counts) >= gate_min(first_merge_done)
+
+
+## Build 21 (10h T7): prva runda Arene (dok prvi spoj nije urađen) traži FIRST_GATE_MIN — dvije gomile
+## po 4, prvi spoj za ~2 runa umjesto 10+ min. Poslije GATE_MIN kao prije. Stanje daje GameState.arena_gate_min().
+static func gate_min(first_merge_done: bool) -> int:
+	return GATE_MIN if first_merge_done else FIRST_GATE_MIN
 
 
 static func merge_mark_style(last: bool = false) -> StyleBoxFlat:

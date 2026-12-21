@@ -124,7 +124,7 @@ ai_sažetak: "…"
 | P3 | `build-21/P03-10a-polje.md` | 10a: polje raste samo od pređenog levela ili 2+ min Endlessa (+ vrijeme, pitanja 1–3) | § 10a | P0 | — | ✅ 2026-12-21 [[P03-10a-polje]] (casual sporiji do Ambera ~10 d — prihod polja je bio od padova) |
 | P4 | `build-21/P04-10j-tezina.md` | **10j (novo):** težina Levela 1 = sadašnji Level 5; 1–15 preraspoređeno; 16+ isto ([§ 10j](#10j--težina-1-15)) | ovaj fajl | P0 | — | ✅ 2026-12-21 [[P04-10j-tezina]] (L1 casual prolaz 89 → 80 %) |
 | P5 | `build-21/P05-10h-tutorijal-analiza.md` | **10h-a (novo):** detaljan pregled, analiza i kritika cijelog tutorijala → izvještaj `build-21/analiza-tutorijala.md` + lista popravki ([§ 10h](#10h--tutorijal-pregled-kritika-prepravke)) | ovaj fajl | P4 | — | ✅ 2026-12-21 [[P05-10h-tutorijal-analiza]] → [[analiza-tutorijala]] (T1–T12 u P6, T13–T15 u P12, T16 build 22) |
-| P6 | `build-21/P06-10i-bez-practice.md` | **10i (novo):** izbaciti 2 Practice runa; tutorijal kreće od Levela 1. Uz to popravke iz P5 koje ne zavise od Campa (npr. **Muncher u Areni miruje dok se ne spoji prvo sjeme**) ([§ 10i](#10i--bez-practice-runova)) | ovaj fajl, P5 | P5 | — | ⬜ |
+| P6 | `build-21/P06-10i-bez-practice.md` | **10i (novo):** izbaciti 2 Practice runa; tutorijal kreće od Levela 1. Uz to popravke iz P5 koje ne zavise od Campa (npr. **Muncher u Areni miruje dok se ne spoji prvo sjeme**) ([§ 10i](#10i--bez-practice-runova)) | ovaj fajl, P5 | P5 | — | ✅ |
 | P7 | `build-21/P07-10d-reklame.md` | Ostatak 10d: backoff, pristanak na povratku, živo „No ad now“, dijagnostika, Aptabase `ad_fail` (+`http_403`), **PG**, `ads-emulator-check.ps1`. Uz to g7: politika privatnosti (PG rečenica + ime, država, email) | § 10d, g7 | P0 | država (ako nije u docs); objava politike je push | ⬜ |
 | P8 | `build-21/P08-10e-berba.md` | 10e: berba na polju glatko (prvo bench, pa popravka) | § 10e | P3 | — | ⬜ |
 | P9 | `build-21/P09-10c-staze.md` | 10c: druga staza uz malo povlačenja | § 10c | P0 | proba na telefonu (može u internom testu) | ⬜ |
@@ -157,6 +157,8 @@ ai_sažetak: "…"
 **P6 / P12 — popravke** po listi iz P5, svaka sa smoke testom. Testovi prolaze cijeli tutorijal od praznog savea: `tutorial_*` / `guide_*` / `arena_*` smoke.
 
 ## 10i — bez Practice runova
+
+> ✅ **Urađeno 2026-12-21 (P6)** — [[P06-10i-bez-practice]]. Vlasnik usred koraka: „izbaci practice, ostavi tutorijal na prvom lvlu“ → sve lekcije Practice runova (i zagarantovano sjeme) su sada u Levelu 1, s mirnim početkom (prve prepreke od 8 s, prva 3 reda bez parova). Uz to iz P5: Nibbs spava do prvog spoja, prva runda Arene 8 sjemenki, tap u reflektoru radi, Home kartice jedna po jedna.
 
 **Zahtjev:**
 > „Želim u potpunosti da izbacim dva practice levela na početku i odmah da tutorijal kreće od prvog levela.“

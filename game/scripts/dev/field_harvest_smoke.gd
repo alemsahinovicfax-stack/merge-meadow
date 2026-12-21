@@ -292,7 +292,8 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 		if int(seeded_spots[spot]) != 1:
 			_fail("spot %d dropped %d seeds in one day (max 1)" % [int(spot), int(seeded_spots[spot])])
 	if int(gs.call("sum_seed_bag_only")) - bag0 != seeds_total:
-		_fail("seed bag must hold every dropped seed")
+		_fail("seed bag must hold every dropped seed (bag %d → %d, dropped %d, bag %s)" % [
+			bag0, int(gs.call("sum_seed_bag_only")), seeds_total, str(gs.get("seed_bag"))])
 	var coins_label := hub.get("coins_label") as Label
 	if coins_label.text != UiChrome.format_count(int(gs.get("wallet_coins"))):
 		_fail("after all bursts the coin counter must show the wallet (%s)" % coins_label.text)

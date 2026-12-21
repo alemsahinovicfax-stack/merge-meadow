@@ -925,9 +925,7 @@ func _dev_reset_consent() -> void:
 
 
 func _dev_reset_tutorial() -> void:
-	GameState.tutorial_complete = false
-	GameState.tutorial_step = GameState.TutorialStep.RUN1
-	GameState.tutorial.guide_reset()
+	GameState.tutorial.reset_for_dev()
 	GameState.save_player_save()
 	_dev_done("Tutorial starts again")
 

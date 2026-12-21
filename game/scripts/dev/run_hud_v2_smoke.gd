@@ -151,10 +151,11 @@ func _check_modes(run: Node) -> void:
 				sec, str(ec.call("clock_text")), lc.size.x, lc.size.y, want])
 	run.set("elapsed", was_elapsed)
 	_gs.set("run_is_endless", false)
+	# Build 21 (10i): nema „Practice" — i prvi run (tutorijal) je „Level N" sa zastavicom i trakom.
 	_gs.set("tutorial_complete", false)
 	m = _mode(run)
-	if m[0] != "Practice" or not m[1] or not m[2]:
-		_fail("tutorial run → %s (want Practice + flag + rail)" % str(m))
+	if not str(m[0]).begins_with("Level ") or not m[1] or not m[2]:
+		_fail("first run → %s (want Level N + flag + rail, no Practice)" % str(m))
 	_gs.set("tutorial_complete", true)
 	_mode(run)
 
@@ -256,7 +257,7 @@ func _check_bush_rules(run: Node) -> void:
 	if b2 == null or b2.get_node_or_null("Visual/Art") == null or parts.get("back") == null or parts.get("front") == null:
 		_fail("bush should draw back / reward / front (Visual/Art)")
 
-	# Tutorial run 1: nikad.
+	# Build 21 (10i): prvi run je Level 1 — grm dolazi kao u svakom levelu (lekcija „Bushes" ga čeka).
 	_clear_world(run)
 	_gs.set("tutorial_complete", false)
 	_gs.set("tutorial_step", 0)
@@ -264,8 +265,8 @@ func _check_bush_rules(run: Node) -> void:
 	run.set("_next_bush_at", 6.0)
 	spawned = int(run.get("bushes_spawned"))
 	run.call("_update_bush_spawn")
-	if int(run.get("bushes_spawned")) != spawned:
-		_fail("bush spawned in tutorial run 1")
+	if int(run.get("bushes_spawned")) != spawned + 1:
+		_fail("first run (Level 1) should get bushes like any level")
 	_gs.set("tutorial_complete", true)
 
 

@@ -26,6 +26,12 @@ const SPAWN_Y := -80.0
 const MIN_ROW_GAP_PX := 366.0
 const MIN_ROW_GAP_SEC := 0.35
 const ROW_GAP_JITTER := Vector2(0.6, 1.4)
+## Build 21 (10h T3): mirni početak prvog runa — prvi red prepreka ne prije ovoga (s; lekcija
+## „Swipe to move" na 0,6 s zaustavi svijet dok igrač ne proba obje strane) i prvi redovi bez parova.
+const CALM_FIRST_ROW_SEC := 8.0
+const CALM_SINGLE_ROWS := 3
+## Prvi run: jedno sjeme (clover) sigurno izađe u slobodnoj stazi na ovoj sekundi (stari Practice 1).
+const GUARANTEED_SEED_SEC := 30.0
 ## Pickup i prepreka se ne stvaraju jedno na drugom u istoj stazi (±px po y).
 const CLEAR_PX := 170.0
 ## Tutorial runovi (bez levela) — level i Endless nose svoj speed_ramp.
@@ -104,16 +110,15 @@ var _clock_shown: int = -1
 ## Telemetrija runa (RunTelemetry, samo debug build): šta je izašlo na stazu i šta je Pip uzeo.
 var _tele: Dictionary = {}
 var _end_reason: String = "finish"
+## Build 21 (10h T3): redova prepreka u ovom runu (prvi run: prva CALM_SINGLE_ROWS bez parova).
+var _rows_spawned: int = 0
+## Prvi run: zagarantovano sjeme (kao stari Practice 1) već izašlo.
 var _guaranteed_seed_done: bool = false
-var _coins_callout_done: bool = false
-var _coins_callout_hide_at: float = -1.0
-var _tutorial_obstacle_done: bool = false
 var _next_obstacle_stump: bool = false
 
 ## Pop-upovi runa (design_handoff_popups): R1 oblačić, R3 pauza, R4 banner. Svi žive u
 ## `_popup_root` (px baze 1080, skaliran na ekran) iznad HUD-a.
 var _popup_root: Control
-var tutorial_cue: CoachBubble
 ## FIX-TEL-6a: zadnja staza za zvuk poteza (desno = viši ton, lijevo = niži).
 var _sfx_lane: int = 1
 ## FIX-TEL-6e: smjerovi koje je igrač probao u lekciji run_swipe; prepreka iz lekcije run_obstacle.
@@ -171,7 +176,6 @@ func _ready() -> void:
 	_apply_hud_styles()
 	_setup_pickup_hud_icons()
 	_setup_pickup_fx()
-	_hide_tutorial()
 	pause_overlay.close(false)
 	fail_flash.visible = false
 	finish_banner.visible = false
@@ -284,10 +288,8 @@ func start_run() -> void:
 	coin_count = 0
 	seeds_by_type = {}
 	twin_count = 0
+	_rows_spawned = 0
 	_guaranteed_seed_done = false
-	_coins_callout_done = false
-	_coins_callout_hide_at = -1.0
-	_tutorial_obstacle_done = false
 	_next_obstacle_stump = false
 	_next_bush_at = UiRun.BUSH_FIRST_AFTER
 	await _reset_common()
@@ -296,7 +298,7 @@ func start_run() -> void:
 
 ## A2 · najava levela (samo level mode; replay levela 20 kaže „Replay").
 func _play_level_intro() -> void:
-	if level_intro == null or GameState.is_endless_mode() or not GameState.uses_run_level_config():
+	if level_intro == null or GameState.is_endless_mode():
 		return
 	var replay := GameState.season_level(GameState.active_season_id) > LevelPathDomain.LEVELS
 	level_intro.play(GameState.run_level, replay, GameState.get_run_duration(), level_chip)
@@ -309,9 +311,8 @@ func _resume_run() -> void:
 	coin_count = GameState.carry_raw_coins
 	seeds_by_type = GameState.carry_raw_seed_bag.duplicate()
 	twin_count = GameState.carry_twins
+	_rows_spawned = CALM_SINGLE_ROWS
 	_guaranteed_seed_done = true
-	_coins_callout_done = true
-	_tutorial_obstacle_done = true
 	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
 	_reset_common()
 
@@ -424,27 +425,16 @@ func _process(delta: float) -> void:
 		_update_hud()
 
 
+## FIX-TEL-6e: lekcije vodiča (reflektor) u runu. Build 21 (10i, vlasnik: „izbaci practice, ostavi
+## tutorijal na prvom lvlu"): sve lekcije iz Practice runova (pokret, Dodge, coini, sjeme, grm, cilj) i
+## zagarantovano sjeme idu u prvi run — Level 1. Van su samo scenarijska prepreka iz RUN2 (Level 1 ima
+## prave, s mirnim početkom) i oblačić „Coins for the shop!" (samo bez vodiča; u igri ga nije bilo).
 func _update_tutorial_run_events() -> void:
-	# FIX-TEL-6e: vodič (lekcije s reflektorom) zamjenjuje stari oblačić „Coins for the shop!".
 	if Guide.enabled():
-		if _guide_run_tick():
-			return
-	elif GameState.is_tutorial_run1() and not _coins_callout_done and elapsed >= 20.0:
-		_show_tutorial("Coins for the shop!")
-		_coins_callout_done = true
-		_coins_callout_hide_at = elapsed + 3.0
-	if GameState.is_tutorial_run1():
-		if _coins_callout_hide_at > 0.0 and elapsed >= _coins_callout_hide_at:
-			_hide_tutorial()
-			_coins_callout_hide_at = -1.0
-		if not _guaranteed_seed_done and elapsed >= 30.0:
-			_spawn_guaranteed_seed(GameState.SEED_TYPE_CLOVER, 1)
-			_guaranteed_seed_done = true
-	elif GameState.is_tutorial_run2():
-		# Fer grm: prepreka čeka dok grm ne ode ±300 px od linije spawna.
-		if not _tutorial_obstacle_done and elapsed >= 25.0 and not _bush_blocks_lane(1, -80.0):
-			_spawn_obstacle_at_lane(1)
-			_tutorial_obstacle_done = true
+		_guide_run_tick()
+	if calm_start() and not _guaranteed_seed_done and elapsed >= GUARANTEED_SEED_SEC:
+		_guaranteed_seed_done = true
+		_spawn_guaranteed_seed(GameState.SEED_TYPE_CLOVER)
 
 
 # --- FIX-TEL-6e · lekcije vodiča u runu -----------------------------------------------
@@ -589,26 +579,6 @@ func _guide_first_seed(feet: Vector2) -> Node2D:
 	return null
 
 
-## R1 · oblačić s repom gore prema brojaču coina (ne pokriva staze ispred Pipa).
-func _show_tutorial(text: String) -> void:
-	tutorial_cue.setup([{"text": text, "icon": UiAssets.get_chrome_icon("icon_coin"), "disc": UiPopups.ACTIVE_RIM}], "up", true)
-	var s := _ui_scale()
-	var chip := Rect2(coin_chip.get_global_rect().position / s, coin_chip.get_global_rect().size / s)
-	var tip := Vector2(chip.get_center().x, chip.end.y + 8.0)
-	tutorial_cue.point_at(tip, 0.8, Rect2(24, 0, 1032, 1920))
-	tutorial_cue.pop_in()
-	Sfx.play("ui_toast")
-
-
-func _hide_tutorial() -> void:
-	if tutorial_cue:
-		tutorial_cue.visible = false
-
-
-func get_tutorial_text() -> String:
-	return tutorial_cue.text() if tutorial_cue and tutorial_cue.visible else ""
-
-
 func is_paused() -> bool:
 	return _state == _STATE_PAUSED
 
@@ -624,7 +594,6 @@ func _end_run(failed: bool) -> void:
 	_state = _STATE_ENDED
 	player.set_input_enabled(false)
 	pause_overlay.close(false)
-	_hide_tutorial()
 	GameState.finish_run(seeds_by_type.duplicate(), coin_count, failed, elapsed, twin_count)
 	RunTelemetry.log_run(_tele, _telemetry_row(failed))
 	_play_end_and_leave(failed)
@@ -825,10 +794,6 @@ func _build_popups() -> void:
 	_popup_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$HUD.add_child(_popup_root)
 	$HUD.move_child(_popup_root, fail_flash.get_index() + 1)
-	tutorial_cue = CoachBubble.new()
-	tutorial_cue.name = "TutorialCue"
-	tutorial_cue.visible = false
-	_popup_root.add_child(tutorial_cue)
 	finish_banner = RunBanner.new()
 	finish_banner.name = "FinishBanner"
 	finish_banner.visible = false
@@ -952,9 +917,15 @@ func _shift_world(delta: float, speed: float) -> void:
 		background.add_scroll(speed * delta)
 
 
-func _spawn_guaranteed_seed(type_id: String, lane: int) -> void:
+## Prvi run: sjeme u stazi bez prepreke i grma u blizini (srednja ako je slobodna).
+func _spawn_guaranteed_seed(type_id: String) -> void:
+	var lane := 1
+	for l in [1, 0, 2]:
+		if not _bush_blocks_lane(l, SPAWN_Y) and not _group_near("obstacle", l, SPAWN_Y):
+			lane = l
+			break
 	var seed := _seed_scene.instantiate()
-	seed.position = Vector2(lane_x_positions[lane], -80.0)
+	seed.position = Vector2(lane_x_positions[lane], SPAWN_Y)
 	if seed.has_method("setup"):
 		seed.setup(type_id, GameState.get_seed_rarity(type_id))
 	seed.collected.connect(_on_seed_collected)
@@ -1000,8 +971,6 @@ func _apply_run_level_config() -> void:
 	_rare2 = RunBalance.BASE_RARE2
 	_rare3 = RunBalance.BASE_RARE3
 	_obstacle_rate_mult = 1.0
-	if not GameState.uses_run_level_config():
-		return
 	if _endless_ramp_active():
 		# Revive nastavlja na stepenici u kojoj je Pip pao.
 		_endless_tier = -1
@@ -1024,9 +993,15 @@ func _apply_cfg(cfg) -> void:
 	_obstacle_rate_mult = cfg.obstacle_rate_mult
 
 
-## Prepreke svojim tokom (levela i Endless kad je obstacle_rate_mult > 1) — tutorijal po starom.
+## Prepreke svojim tokom (levela i Endless kad je obstacle_rate_mult > 1).
 func _obstacle_stream() -> bool:
-	return _obstacle_rate_mult > 1.0 and GameState.obstacles_enabled_for_run()
+	return _obstacle_rate_mult > 1.0
+
+
+## Build 21 (10h T3): prvi run (tutorijal, Level 1 težak kao stari 5) počinje mirno — igrač tek uči
+## pokret. Ostali runovi kao prije.
+func calm_start() -> bool:
+	return GameState.is_first_run() and not GameState.is_endless_mode()
 
 
 ## Redova prepreka u sekundi: isto kao stari tick (spawn × udio prepreka) × obstacle_rate_mult.
@@ -1042,6 +1017,8 @@ func _next_row_gap() -> float:
 
 func _update_obstacle_stream(delta: float) -> void:
 	_obstacle_wait -= delta
+	if calm_start() and elapsed < CALM_FIRST_ROW_SEC:
+		_obstacle_wait = maxf(_obstacle_wait, CALM_FIRST_ROW_SEC - elapsed)
 	if _obstacle_wait > 0.0:
 		return
 	_obstacle_wait = _next_row_gap() if _spawn_obstacle_row() else 0.1
@@ -1058,7 +1035,8 @@ func _spawn_obstacle_row() -> bool:
 	var lane: int = lanes[randi() % lanes.size()]
 	var first := _spawn_obstacle_at_lane(lane)
 	RunTelemetry.count(_tele, "obstacle_rows")
-	if randf() < _pair_chance:
+	_rows_spawned += 1
+	if randf() < _pair_chance and not (calm_start() and _rows_spawned <= CALM_SINGLE_ROWS):
 		var other := RunBalance.pair_lane(lane, randf())
 		if lanes.has(other):
 			var second := _spawn_obstacle_at_lane(other)
@@ -1080,7 +1058,7 @@ func _gust_strength() -> float:
 
 
 func _endless_ramp_active() -> bool:
-	return GameState.is_endless_mode() and GameState.uses_run_level_config()
+	return GameState.is_endless_mode()
 
 
 ## Endless: nova stepenica svakih ENDLESS_TIER_SEC s — brže, gušće, više prepreka i parova.
@@ -1188,8 +1166,7 @@ func _try_spawn() -> void:
 		_spawn_pickup(spawn_pos)
 		return
 	# Fer grm: nema prepreke u susjednim stazama ±300 px od grma — umjesto nje ide pickup.
-	if GameState.obstacles_enabled_for_run() and randf() < _obstacle_chance \
-			and not _bush_blocks_lane(lane, spawn_pos.y):
+	if randf() < _obstacle_chance and not _bush_blocks_lane(lane, spawn_pos.y):
 		var first := _spawn_obstacle_at_lane(lane)
 		RunTelemetry.count(_tele, "obstacle_rows")
 		# Par: druga staza u istom redu — treća uvijek ostaje slobodna.
@@ -1360,9 +1337,9 @@ func _bump_chip(chip: Control, label: Label, bump: float) -> void:
 
 # --- nagradni grm (design_handoff_run_hud_v2 · run_hud_export.json → bush) ---
 
-## Jedan grm na ekranu; prvi tek posle 6 s, pa svakih 8–12 s; nikad u tutorial runu 1.
+## Jedan grm na ekranu; prvi tek posle 6 s, pa svakih 8–12 s.
 func _update_bush_spawn() -> void:
-	if GameState.is_tutorial_run1() or elapsed < _next_bush_at:
+	if elapsed < _next_bush_at:
 		return
 	if _bush != null and is_instance_valid(_bush):
 		return
@@ -1489,7 +1466,8 @@ func _telemetry_row(failed: bool) -> Dictionary:
 	var endless := GameState.is_endless_mode()
 	return {
 		"season": GameState.active_season_id,
-		"mode": "endless" if endless else ("level" if GameState.uses_run_level_config() else "tutorial"),
+		"mode": "endless" if endless else "level",
+		"first_run": GameState.is_first_run(),
 		"elapsed": elapsed,
 		"end": _end_reason if failed else "finish",
 		"magnet": GameState.magnet_level,
@@ -1513,8 +1491,7 @@ func _update_hud() -> void:
 	var endless := GameState.is_endless_mode()
 	_clock_shown = int(elapsed)
 	# Endless: labela je skrivena (čip crta sat sam), pa tekst moda ostaje stalan.
-	var text := UiLevels.S_ENDLESS if endless else UiRun.mode_text(
-		false, "", GameState.uses_run_level_config(), _level_shown)
+	var text := UiLevels.S_ENDLESS if endless else UiRun.mode_text(false, "", _level_shown)
 	var relayout := false
 	if endless and endless_chip:
 		# B3: sat · Pace · Best (ili „New best!" poslije rekorda) — crta se kad se nešto promijeni.
@@ -1545,9 +1522,8 @@ func _apply_mode(text: String, endless: bool) -> void:
 		var pad := UiLevels.HUD_PAD_X if endless else float(UiRun.LEVEL_CHIP_PAD_X)
 		level_chip.add_theme_stylebox_override("panel", _padded(UiRun.chip_style(), pad, 0))
 	if band_tag:
-		var level_mode := not endless and GameState.uses_run_level_config()
-		band_tag.visible = level_mode
-		if level_mode:
+		band_tag.visible = not endless
+		if not endless:
 			var lv := _level_shown
 			band_tag.texture = UiLevels.tag_tex(lv)
 			var ts := UiLevels.tag_size(lv)

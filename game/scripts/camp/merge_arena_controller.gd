@@ -56,7 +56,7 @@ const T3_FLY_SEC := 0.52
 const T3_FLY_END_SCALE := 0.45
 
 ## Jedini tekst koji je ostao u areni — prolazna poruka u oblacicu iznad vrece.
-const CUE_PEST_AWAKE := "Muncher's awake — a T3 freezes it 1s."
+const CUE_PEST_AWAKE := "Nibbs is awake — a T3 freezes him 1s."
 
 @onready var meadow_bg: ArenaMeadowBg = $Bg
 @onready var playfield: Control = $RootVBox/Playfield
@@ -864,12 +864,6 @@ func _on_bag_clicked() -> void:
 		_refresh_bag()
 		return
 	Sfx.play("pour")
-	if GameState.should_show_arena_pest_tutorial():
-		_cue.show_message(CUE_PEST_AWAKE)
-		GameState.mark_arena_pest_tutorial_shown()
-		# Oblačić već kaže „Muncher's awake" — baner munchera bi bio isti tekst dvaput.
-		if _pest:
-			_pest.hide_awake_banner()
 
 
 ## Prvi pour na prazno polje otvara sesiju: hub se zakljuca, lockovi i livada se resetuju.
@@ -963,11 +957,14 @@ func _show_arena_gate() -> void:
 	need_more_overlay.set_title(UiPopups.S_GATE_TITLE)
 	# ModalCount (camp v3): ikona sjemena 84 · N 96/900 · „/ 50" 56 — umjesto obične linije.
 	if need_more_line:
-		need_more_line.text = UiPopups.S_GATE_COUNT % [n, UiCamp.GATE_MIN]
+		need_more_line.text = UiPopups.S_GATE_COUNT % [n, GameState.arena_gate_min()]
 		need_more_line.visible = _modal_count == null
 	if _modal_count:
 		_modal_count.visible = true
 		_modal_count_n.text = str(n)
+		var of := _modal_count.get_node_or_null("Of") as Label
+		if of != null:
+			of.text = "/ %d" % GameState.arena_gate_min()
 	if need_more_note:
 		need_more_note.visible = not small.is_empty()
 		need_more_note.text = UiPopups.S_NEED_LINE
@@ -1053,7 +1050,7 @@ func _build_modal_count(host: Control) -> void:
 	_modal_count.add_child(_modal_count_n)
 	var of := Label.new()
 	of.name = "Of"
-	of.text = "/ %d" % UiCamp.GATE_MIN
+	of.text = "/ %d" % GameState.arena_gate_min()
 	of.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	of.add_theme_font_override("font", UiPopups.font(800, 56))
 	of.add_theme_font_size_override("font_size", 56)
@@ -1128,7 +1125,7 @@ func _build_gate_count(playfield: Node) -> void:
 	_gate_of = Label.new()
 	_gate_of.name = "Of"
 	_gate_of.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_gate_of.text = "/ %d" % UiCamp.GATE_MIN
+	_gate_of.text = "/ %d" % GameState.arena_gate_min()
 	UiCamp.style_label(_gate_of, 40, UiCamp.SUB_INK)
 	row.add_child(_gate_of)
 	_gate_mark = PanelContainer.new()
@@ -1157,11 +1154,12 @@ func _apply_gate_count(show: bool) -> void:
 	if not show:
 		return
 	var n := GameState.mergeable_seed_count()
-	var open := n >= UiCamp.GATE_MIN
+	var gate_min := GameState.arena_gate_min()
+	var open := n >= gate_min
 	# Ispod praga „N / 50" (koliko fali). Od praga naviše „N / 200": toliko staje u jednu rundu
 	# (više od 200 ostaje u vreći), pilula je mint, s oznakom i blagim pulsom = možeš igrati.
 	_gate_n.text = str(mini(n, UiCamp.GATE_MAX) if open else n)
-	_gate_of.text = "/ %d" % (UiCamp.GATE_MAX if open else UiCamp.GATE_MIN)
+	_gate_of.text = "/ %d" % (UiCamp.GATE_MAX if open else gate_min)
 	UiCamp.style_label(_gate_n, 60, UiCamp.INK)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = UiCamp.MINT if open else Color("#FFF8F0")
@@ -1283,13 +1281,26 @@ func _pour_available_seeds() -> int:
 	var spawned := _spawn_poured_chips(pulled)
 	_animate_pour(spawned)
 	_repel_chips_from_bag()
-	if _pest:
-		_pest.on_seeds_poured(not _chips.is_empty())
+	_wake_pest()
 	_resolve_t3_starved_types()
 	_resolve_stranded_t2()
 	_update_tutorial_cue()
 	_refresh_bag()
 	return pulled.size()
+
+
+## Build 21 (10h T2): Muncher (Nibbs) spava dok prvi spoj u Areni nije urađen — igrač uči spajanje na
+## miru (ranije ga je sipanje budilo usred lekcije „Merge" i jeo je sjeme). Prvi spoj ga probudi.
+## Prvo buđenje ikad: oblačić „Nibbs is awake …" (baner bi bio isti tekst dvaput).
+func _wake_pest() -> void:
+	if _pest == null or not GameState.has_first_merge():
+		return
+	_pest.on_seeds_poured(not _chips.is_empty())
+	if _pest.is_active() and GameState.should_show_arena_pest_tutorial():
+		if _cue:
+			_cue.show_message(CUE_PEST_AWAKE)
+		GameState.mark_arena_pest_tutorial_shown()
+		_pest.hide_awake_banner()
 
 
 func _try_auto_refill() -> void:
@@ -1545,9 +1556,12 @@ func _on_chip_released(chip: ArenaSeedChip) -> void:
 	_sync_chip_pos(chip)
 	var partner := _find_snap_partner(chip)
 	if partner != null:
+		var first_merge := not GameState.has_first_merge()
 		var result := GameState.try_merge_arena_chips(chip.chip_id, partner.chip_id, _chip_data)
 		if bool(result.get("ok", false)):
 			_remove_chip(partner)
+			if first_merge:
+				_wake_pest()
 			var new_tier := int(result.get("new_tier", 2))
 			var merged_center := (chip.get_center() + partner.get_center()) * 0.5
 			chip.set_center(merged_center)

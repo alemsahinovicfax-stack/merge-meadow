@@ -42,7 +42,7 @@ func set_tutorial_visible(on: bool) -> void:
 		cue.pop_in()
 
 
-## Prolazna poruka — isti oblačić, sam se gasi. Tekst „Muncher's awake — …" daje dva reda sistema.
+## Prolazna poruka — isti oblačić, sam se gasi. Tekst „Nibbs is awake — …" daje dva reda sistema.
 func show_message(text: String, sec: float = MESSAGE_SEC) -> void:
 	# FIX-TEL-6e: dok traje lekcija vodiča, oblačić Arene ne ide preko nje.
 	if text.is_empty() or Guide.is_running():
@@ -86,7 +86,7 @@ static func _rarity_disc(type_id: String) -> Color:
 
 
 static func message_rows(text: String) -> Array:
-	if text.begins_with("Muncher"):
+	if text.begins_with("Nibbs"):
 		return [
 			{"text": UiPopups.S_MUNCHER_AWAKE, "lead": true},
 			{"text": UiPopups.S_MUNCHER_FREEZE, "art": "clover", "tier": 3, "disc": _rarity_disc("clover")},

@@ -116,13 +116,11 @@ func shows_revive() -> bool:
 
 ## Dugme za novi run (vlasnik 2026-12-17): „Next level" kad je level pređen (sljedeći run je
 ## sljedeći level), „Play again" kad je pređen zadnji level sezone (put završen — Play ponovo igra
-## level 25), „Retry" kad je run pao i u Endlessu (ista trka ponovo). Tutorijal runovi nisu leveli
-## kampanje → „Continue".
+## level 25), „Retry" kad je run pao i u Endlessu (ista trka ponovo). Build 21 (10i): i prvi run je
+## Level 1, pa nema više „Continue".
 func get_run_again_label() -> String:
 	if is_endless() or GameState.last_failed:
 		return UiPopups.S_RETRY
-	if not GameState.tutorial_complete:
-		return UiPopups.S_CONTINUE
 	if GameState.season_level(GameState.active_season_id) >= LevelPathDomain.COMPLETE:
 		return UiPopups.S_PLAY_AGAIN
 	return UiPopups.S_NEXT_LEVEL
@@ -267,10 +265,18 @@ func _apply_buttons() -> void:
 		retry_button.configure("loading", get_run_again_label())
 		camp_button.configure("disabled", UiPopups.S_TO_CAMP, false, UiAssets.get_chrome_icon("tab_camp"))
 		return
-	# Endless: Retry je primarno (nova trka za rekord), To Camp sekundarno.
-	var endless := is_endless()
-	retry_button.configure("disabled" if nav_locked else ("primary" if endless else "secondary"), get_run_again_label())
-	camp_button.configure("disabled" if nav_locked else ("secondary" if endless else "primary"), UiPopups.S_TO_CAMP, false, UiAssets.get_chrome_icon("tab_camp"))
+	var run_first := run_is_primary()
+	retry_button.configure("disabled" if nav_locked else ("primary" if run_first else "secondary"), get_run_again_label())
+	camp_button.configure("disabled" if nav_locked else ("secondary" if run_first else "primary"), UiPopups.S_TO_CAMP, false, UiAssets.get_chrome_icon("tab_camp"))
+
+
+## Glavno dugme: Endless → Retry (nova trka za rekord). Build 21 (10h T6): prije prvog spoja u Areni
+## i dok plijen ne otvori vrata Arene, Camp nema šta ponuditi → „Next level" / „Retry" glavno; čim
+## ima dovoljno za prvi spoj (ili je već spajao), „To Camp" (vodi u Arenu) je glavno kao prije.
+func run_is_primary() -> bool:
+	if is_endless():
+		return true
+	return not GameState.has_first_merge() and not GameState.arena_gate_open_with_loot()
 
 
 func _apply_ad(btn: PopupButton, label: String, state: String, done_label: String) -> void:

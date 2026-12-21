@@ -17,10 +17,12 @@ const BATCH := 25
 const MAX_QUEUE := 200
 const RETURN_DAYS: Array[int] = [1, 2, 3, 7, 14, 30]
 ## Redom kojim ih igrač prolazi; level_N = pređenih levela u prvoj sezoni.
+## Build 21 (10h T12): `tutorial_done` = kraj prvog runa (Level 1; ranije poslije 2 Practice runa),
+## `level_1` = prvi pređen Level 1 — vidi se ko odustane u prvom levelu.
 const MILESTONES: Array[String] = [
-	"tutorial_done", "first_merge", "level_5", "level_10", "level_15", "level_25", "season_2",
+	"tutorial_done", "level_1", "first_merge", "level_5", "level_10", "level_15", "level_25", "season_2",
 ]
-const MILESTONE_LEVELS := {"level_5": 5, "level_10": 10, "level_15": 15, "level_25": 25}
+const MILESTONE_LEVELS := {"level_1": 1, "level_5": 5, "level_10": 10, "level_15": 15, "level_25": 25}
 
 ## Zadnji dan (od instalacije) za koji je `day` stavljen u red; -1 = još nijedan.
 var sent_day: int = -1
@@ -170,6 +172,10 @@ func from_dict(data: Variant) -> void:
 		for name in m:
 			if MILESTONES.has(str(name)):
 				marks[str(name)] = true
+		# Build 21: `level_1` je nov — instalacija koja je već prošla tutorijal ga ne šalje kasno
+		# (pokvario bi lijevak novih igrača).
+		if marks.has("tutorial_done"):
+			marks["level_1"] = true
 	var a: Variant = d.get("ads", {})
 	if a is Dictionary:
 		for k in a:

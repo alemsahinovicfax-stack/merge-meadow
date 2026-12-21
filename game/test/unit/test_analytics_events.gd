@@ -81,15 +81,26 @@ func test_milestones_once_in_order() -> void:
 	var flags := {"tutorial_done": true, "first_merge": false, "level": 0, "season_2": false}
 	assert_eq(_ev.check_milestones(flags, 0, 3, _stamp()), 1)
 	assert_eq(_ev.check_milestones(flags, 0, 4, _stamp()), 0)
+	flags["level"] = 1
+	assert_eq(_ev.check_milestones(flags, 0, 5, _stamp()), 1, "level_1 = first cleared Level 1 (build 21)")
 	flags["first_merge"] = true
 	flags["level"] = 11
 	assert_eq(_ev.check_milestones(flags, 1, 20, _stamp()), 3)
-	assert_eq(_names(), ["tutorial_done", "first_merge", "level_5", "level_10"])
-	assert_eq(_ev.queue[3].props, {"d": 1, "m": 20})
+	assert_eq(_names(), ["tutorial_done", "level_1", "first_merge", "level_5", "level_10"])
+	assert_eq(_ev.queue[4].props, {"d": 1, "m": 20})
 	flags["level"] = 25
 	flags["season_2"] = true
 	_ev.check_milestones(flags, 9, 300, _stamp())
-	assert_eq(_names().slice(4), ["level_15", "level_25", "season_2"])
+	assert_eq(_names().slice(5), ["level_15", "level_25", "season_2"])
+
+
+## Build 21: instalacija s analitikom iz builda 20 (tutorial_done već poslan) ne šalje level_1 kasno.
+func test_level_1_not_sent_late_for_old_installs() -> void:
+	_ev.from_dict({"sent_day": 3, "marks": ["tutorial_done", "first_merge"]})
+	assert_true(_ev.is_marked("level_1"))
+	var flags := {"tutorial_done": true, "first_merge": true, "level": 3, "season_2": false}
+	assert_eq(_ev.check_milestones(flags, 4, 60, _stamp()), 0)
+	assert_true(_ev.queue.is_empty())
 
 
 func test_old_save_backfills_without_sending() -> void:

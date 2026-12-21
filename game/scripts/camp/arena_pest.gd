@@ -34,7 +34,7 @@ const VIEW_MIN_SEC := 0.2
 const BANNER_BELOW_NEST := 112.0
 const BANNER_HOLD := 1.6
 const BANNER_SLIDE := 0.32
-const BANNER_TEXT := "Muncher's awake!"
+const BANNER_TEXT := "Nibbs is awake!"
 const BANNER_PX := 44
 const BANNER_TEXT_MAX_W := 330.0
 

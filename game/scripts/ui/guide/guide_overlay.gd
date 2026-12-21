@@ -15,6 +15,8 @@ extends Control
 ##   wait: String         — "button" (Next) ili "action" (čeka action: Callable → bool)
 ##   pause: bool          — "button" korak pauzira stablo (igra stoji dok igrač čita)
 ##   button: String       — tekst dugmeta (default „Next", zadnji korak „Got it")
+## Build 21 (10h T5): korak „tap" s ciljem — dodir u reflektoru prolazi do dugmeta ispod (Play, cvijet,
+## tab) i ujedno završi korak (zadnji korak = kraj lekcije). Ranije je ruka pokazivala tap koji ne radi.
 
 signal finished(id: String, skipped: bool)
 
@@ -49,6 +51,8 @@ var _hole := Rect2()
 var _card_rect := Rect2()
 var _paused_tree: bool = false
 var _done: bool = false
+## Dodir je počeo u reflektoru (tap-through: pušten u reflektoru = korak gotov).
+var _hole_press: bool = false
 
 
 static func start(host: Node, p_id: String, p_steps: Array) -> GuideOverlay:
@@ -151,6 +155,57 @@ func _on_next() -> void:
 	if _done:
 		return
 	Sfx.play("ui_tap")
+	_go(step_i + 1)
+
+
+## Korak „tap" s ciljem (dugme, ne „action"): dodir u reflektoru ide do cilja ispod.
+func tap_through() -> bool:
+	if _done or step_i < 0 or step_i >= steps.size() or _hole.size == Vector2.ZERO:
+		return false
+	var s := current()
+	return str(s.get("gesture", "")) == "tap" and str(s.get("wait", "button")) != "action"
+
+
+func _tap_hole() -> Rect2:
+	return _hole.grow(HOLE_PAD)
+
+
+func _has_point(point: Vector2) -> bool:
+	if tap_through() and _tap_hole().has_point(point):
+		return false
+	return Rect2(Vector2.ZERO, size).has_point(point)
+
+
+## Vidi dodir prije GUI-ja (ne troši ga): pritisak i puštanje u reflektoru = igrač je tapnuo cilj.
+func _input(event: InputEvent) -> void:
+	if not tap_through():
+		_hole_press = false
+		return
+	var pos: Vector2
+	var pressed: bool
+	if event is InputEventScreenTouch:
+		pos = (event as InputEventScreenTouch).position
+		pressed = (event as InputEventScreenTouch).pressed
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		# Telefon: emulirani miš prati svaki dodir — broji se samo touch.
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		pos = (event as InputEventMouseButton).position
+		pressed = (event as InputEventMouseButton).pressed
+	else:
+		return
+	var inside := _tap_hole().has_point(pos)
+	if pressed:
+		_hole_press = inside
+	elif _hole_press:
+		_hole_press = false
+		if inside:
+			call_deferred("_on_hole_tap")
+
+
+func _on_hole_tap() -> void:
+	if _done:
+		return
 	_go(step_i + 1)
 
 
