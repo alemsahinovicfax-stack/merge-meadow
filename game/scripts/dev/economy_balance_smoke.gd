@@ -94,10 +94,18 @@ func _check_levels() -> void:
 	var l20 = _rll.call("get_level", 20)
 	if float(l1.duration_sec) < 60.0 or float(l20.duration_sec) < 2.0 * float(l1.duration_sec) - 1.0:
 		_fail("levels should run 60 s → 120 s, got %.0f → %.0f" % [l1.duration_sec, l20.duration_sec])
-	# Ciklus 1b (2026-10-22): težina +5 levela — level 1 = stari level 6 (parovi već od 1).
-	if absf(float(l1.scroll_speed_mult) - 1.08) > 0.001 or absf(float(l1.obstacle_chance) - 0.108) > 0.001 \
-			or float(l1.pair_chance) <= 0.0:
-		_fail("level 1 should play like old level 6 (×1.08, 10.8 %% obstacles, first pairs)")
+	# Ciklus 1c (build 21, 10j): level 1 = stari level 5 (ciklus 1b) — brzina ×1.14, ~16 redova prepreka u minuti,
+	# parovi 10.6 %; pickupa u minuti isto kao prije (staro: 60 / 1.3 × 0.65 × 0.892 = 26.8).
+	var l1_rows := 60.0 / float(l1.spawn_interval) * float(l1.spawn_chance) * float(l1.obstacle_chance) \
+			* float(_rll.call("obstacle_rate_mult"))
+	var l1_picks := 60.0 / float(l1.spawn_interval) * float(l1.spawn_chance) * (1.0 - float(l1.obstacle_chance))
+	if absf(float(l1.scroll_speed_mult) - 1.14) > 0.001 or absf(l1_rows - 16.0) > 0.3 \
+			or absf(float(l1.pair_chance) - 0.106) > 0.001 or absf(l1_picks - 26.8) > 0.3:
+		_fail("level 1 should play like old level 5 (×1.14, 16 rows/min, 10.6 %% pairs, 26.8 pickups/min) — got ×%.3f, %.1f rows, %.3f pairs, %.1f pickups" \
+				% [l1.scroll_speed_mult, l1_rows, l1.pair_chance, l1_picks])
+	var l15 = _rll.call("get_level", 15)
+	if absf(float(l15.scroll_speed_mult) - 1.3) > 0.001 or absf(float(l15.obstacle_chance) - 0.3) > 0.001:
+		_fail("level 15 should stay old level 15 (×1.30, 30 %% obstacles)")
 	if float(l20.scroll_speed_mult) <= 1.3 or float(l20.pair_chance) > 0.45 + 1e-6:
 		_fail("level 20 should be past old level 20 (extrapolated), pairs ≤ 45 %%")
 	var mult := float(_rll.call("obstacle_rate_mult"))

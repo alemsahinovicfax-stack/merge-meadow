@@ -25,6 +25,7 @@ Konkretne konstante za feel i balans. [[ekonomija|ekonomija]] = *zašto*; ovaj d
 
 | Konstanta | Vrijednost | Značenje |
 |-----------|-----------|----------|
+| Level 1 → 15 (ciklus 1c, build 21 / 10j) | **Level 1 = stari Level 5** (×1.14 · 16 redova prepreka / min · parovi 10,6 %), 1–15 ravnomjerno do starog 15 (novi n = stari 5 + (n−1)·10/14); pickupa u minuti isto kao prije; 16+ i Endless isto. Sim: prolaz L1 casual 89 → 80 %, average 96 → 89 %, skilled 98 → 95 %; do L15 casual +8 min igre, average +1,6, skilled +0,7 | `levels.json` (tabela: [[P04-10j-tezina]]) |
 | Level 1 → 20 (ciklus 1b) | 60 → 120 s · start 432 → 550 px/s · ubrzanje 2,4 → 3,9 % / 15 s · udio prepreka 10,8 → 37,4 % · parovi 4 → 40 % (od L1) · sjeme 28 → 34 % — težina = stari level N+5 | `levels.json` → `RunLevelLibrary.get_level` |
 | Tok prepreka | redova / min = 60 / spawn_interval × spawn_chance × obstacle_chance × **3** (`obstacle_rate_mult`); razmak ≥ 300 px; L1 ≈ 9, L10 ≈ 27, L20 ≈ 80 prepreka / min | `run_controller._update_obstacle_stream` |
 | Endless | stepenica svakih 20 s (`ENDLESS_TIER_SEC`), težina 60 s ispred sata (`difficulty_offset_sec`), ključevi 0 / 1 / 2 / 3 / 5 / 8 min, poslije +4 % brzine po stepenici; prepreke i parovi ≤ 45 %; prepreke 3× | `levels.json` → `get_endless_config_at` |
