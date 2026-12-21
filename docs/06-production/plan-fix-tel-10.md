@@ -37,6 +37,8 @@ Redoslijed: 10a (mali, zatvara exploit) → **10f** (mali, štiti napredak igra�
 
 ## 10a — polje raste samo od pravih runova
 
+> ✅ **Urađeno 2026-12-21 (build 21, P3)** — pravilo, tekstovi, linija na plijenu, testovi i simulacija: [[P03-10a-polje]].
+
 ### Problem (riječi vlasnika)
 Igrač pokrene level i namjerno pogine na prvoj prepreci; igra to broji kao cijeli run i cvijeće na Home polju izraste. Tako se resursi iz cvijeća „farmaju“ za par sekundi.
 

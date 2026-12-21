@@ -102,6 +102,8 @@ enum EndlessDifficulty { EASY, NORMAL, HARD }
 
 ## Endless se završava samo padom ili izlaskom — plijen ostaje cijeli (ne pola kao u levelu).
 const ENDLESS_KEEPS_FULL_LOOT := true
+## Build 21 (10a): Endless pomjera Home polje tek kad traje bar ovoliko (pad u levelu nikad).
+const FIELD_ENDLESS_MIN_SEC := 120.0
 
 const TUTORIAL_FLAGS_PATH := "user://tutorial_flags.json"
 const PLAYER_SAVE_PATH := "user://player_save.json"
@@ -128,6 +130,9 @@ var last_failed: bool = false
 var last_raw_seed_total: int = 0
 var loot_doubled: bool = false
 var revive_used_this_run: bool = false
+## Build 21 (10a): ovaj run je već pomjerio Home polje (najviše jednom po runu, i kroz Revive).
+## Samo u memoriji — Revive je u istoj sesiji.
+var field_counted_this_run: bool = false
 ## Zadnji kadar runa (R5 · kraj runa se crta preko njega). Samo u memoriji, ne u saveu.
 var last_run_snapshot: Texture2D = null
 
@@ -1851,8 +1856,11 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		last_run_coins = scaled_coins
 	last_loot = sum_seed_bag(last_seed_bag)
 	_add_coins(last_run_coins)
-	if not already_counted:
+	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
+	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
+	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
 		field_harvest.note_run()
+		field_counted_this_run = true
 	# Tutorijal run (i onaj koji ga završava) nije level kampanje — Level Path ostaje na 1.
 	var was_tutorial := not tutorial_complete
 	var played_level := 0 if was_tutorial else run_level
@@ -1873,6 +1881,14 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 			level_path_hop = {"season": active_season_id, "from": int(step[0]), "to": int(step[1])}
 	_note_activity_run(played_level, not already_counted)
 	save_player_save()
+
+
+## Build 21 (10a): run vrijedi za Home polje ako je level pređen ili je Endless trajao
+## FIELD_ENDLESS_MIN_SEC+ (Endless uvijek završi padom / izlaskom, pa se gleda samo vrijeme).
+static func run_counts_for_field(failed: bool, elapsed: float, endless: bool) -> bool:
+	if endless:
+		return elapsed >= FIELD_ENDLESS_MIN_SEC
+	return not failed
 
 
 ## Pad u Endlessu ne prepolovi plijen (ENDLESS_KEEPS_FULL_LOOT); pad u levelu da.
@@ -2018,6 +2034,7 @@ func begin_endless_run(difficulty: int = EndlessDifficulty.NORMAL) -> void:
 func begin_fresh_run() -> void:
 	ensure_loot_in_camp_bag()
 	revive_used_this_run = false
+	field_counted_this_run = false
 	resume_pending = false
 	carry_seed_bag = {}
 	carry_coins = 0
@@ -2183,7 +2200,7 @@ func field_take_bag_note() -> bool:
 	return field_harvest.take_bag_note(_today_key())
 
 
-## Oblačić za izdanak: „Blooms after 1 run · or 1h 20m".
+## Oblačić za izdanak: „Blooms after 1 cleared level · or 1h 20m" (build 21, 10a).
 func field_regrow_text(season_id: String, spot: int) -> String:
 	var now := field_now()
 	var runs := field_harvest.runs_to_ready(season_id, spot, now)
@@ -2192,7 +2209,12 @@ func field_regrow_text(season_id: String, spot: int) -> String:
 	var secs := field_harvest.secs_to_next(season_id, spot, now) + (runs - 1) * FieldHarvestDomain.STEP_SEC
 	var mins := maxi(1, int(ceil(float(secs) / 60.0)))
 	var t := "%dh %02dm" % [int(mins / 60), mins % 60] if mins >= 60 else "%dm" % mins
-	return "Blooms after %d run%s · or %s" % [runs, "" if runs == 1 else "s", t]
+	return "Blooms after %d cleared level%s · or %s" % [runs, "" if runs == 1 else "s", t]
+
+
+## 10a: u sezoni ima ubrano mjesto koje još raste — plijen poslije pada to objasni.
+func field_has_growing_sprout(season_id: String) -> bool:
+	return field_harvest.has_growing(season_id, field_now())
 
 
 func ensure_arena_daily_task() -> void:

@@ -356,6 +356,8 @@ const S_NOTHING_LOST := "Nothing lost"
 const S_RUN_FAILED := "Run Failed"
 const S_RUN_COMPLETE := "Run Complete!"
 const S_KEPT_HALF := "Kept half"
+## Build 21 (10a): plijen poslije pada u levelu kad na Home polju izdanak čeka.
+const S_FIELD_GROW_NOTE := "Fields grow only from cleared levels"
 ## Kraj runa: zlatni pečat desno — nadogradnje se vide (Loot Boost ×1.25 · 2 twins).
 const S_LOOT_BOOST := "Loot Boost ×%s"
 const S_TWIN_ONE := "1 twin"

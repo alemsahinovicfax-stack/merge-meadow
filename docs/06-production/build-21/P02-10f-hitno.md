@@ -104,6 +104,6 @@ GUT + svi smokeovi zeleni (čist save i kopija vlasnikovog savea); preseti 2 / t
 3. Play Console → Merge Meadow → *Test and release* → *Latest releases and bundles* (App bundle explorer) → verzija **20** → kartica *Downloads* → *Native debug symbols* → *Upload* → izaberi mali zip.
 4. Isto za svaki sljedeći build (21 …) — piše na kraju `release-check.ps1`.
 
-**Commit:** COMMIT_HASH
+**Commit:** 1cd3aa2 (Build 21 P2: safe saves, Game category, Auto Backup, lean AAB)
 
 ## Povezano — [[plan-build-21]] · [[_index|← Produkcija]]

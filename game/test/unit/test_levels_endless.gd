@@ -78,16 +78,19 @@ func test_revive_counts_the_level_run_once() -> void:
 	var field0: int = _gs.field_harvest.runs_total
 	var act0: int = _gs.activity.total_runs
 	_gs.finish_run({"clover": 2}, 4, true, 30.0, 0)
-	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "the first fall counts the run")
+	assert_eq(_gs.field_harvest.runs_total, field0, "build 21 (10a): a fall does not grow the field")
 	assert_true(_gs._apply_revive_clawback())
 	_gs.finish_run({"clover": 3}, 6, false, 70.0, 0)
-	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "a revived run is one run for the field")
+	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "the revived run is cleared → counts once")
 	assert_eq(_gs.field_harvest.steps("country_bloom", 0, now), 1, "picked flower grew one step, not two")
 	if _gs._activity_timer != null:
 		assert_eq(_gs.activity.total_runs, act0 + 1, "stats count one run")
 	_gs.begin_fresh_run()
 	_gs.finish_run({}, 1, false, 20.0, 0)
-	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "the next run counts again")
+	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "the next cleared level counts again")
+	_gs.begin_fresh_run()
+	_gs.finish_run({}, 1, true, 5.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "Retry → fall again: still nothing")
 
 
 func test_revive_counts_the_endless_run_once() -> void:
@@ -97,11 +100,28 @@ func test_revive_counts_the_endless_run_once() -> void:
 	var field0: int = _gs.field_harvest.runs_total
 	var endless0: int = _gs.endless_runs_completed
 	_gs.finish_run({}, 2, true, 90.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0, "Endless under 2 min does not grow the field")
 	assert_true(_gs._apply_revive_clawback())
 	_gs.finish_run({}, 2, true, 140.0, 0)
 	assert_eq(_gs.endless_runs_completed, endless0 + 1)
-	assert_eq(_gs.field_harvest.runs_total, field0 + 1)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 1, "the revived run passed 2 min → counts once")
+	# Već prebrojan run (130 s) se poslije Revivea ne broji opet.
+	_gs.begin_endless_run()
+	_gs.finish_run({}, 2, true, 130.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 2)
+	assert_true(_gs._apply_revive_clawback())
+	_gs.finish_run({}, 2, true, 200.0, 0)
+	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "one Endless run is one field step")
 	assert_almost_eq(_gs.endless_best_sec("country_bloom"), maxf(140.0, _gs.endless_best_sec("country_bloom")), 0.001)
+
+
+## Build 21 (10a): pravilo polja — pređen level ili Endless 2+ min; pad u levelu nikad.
+func test_run_counts_for_field_rule() -> void:
+	assert_true(_gs.run_counts_for_field(false, 5.0, false), "cleared level")
+	assert_false(_gs.run_counts_for_field(true, 300.0, false), "a fall in a level never counts")
+	assert_false(_gs.run_counts_for_field(true, 119.9, true), "Endless under 2 min")
+	assert_true(_gs.run_counts_for_field(true, 120.0, true), "Endless 2 min")
+	assert_true(_gs.run_counts_for_field(false, 120.0, true), "Endless quit from pause after 2 min")
 
 
 func test_revive_below_old_record_is_not_new_best() -> void:

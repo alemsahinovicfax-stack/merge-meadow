@@ -87,6 +87,24 @@ func shows_double() -> bool:
 	return shows_ads() and (GameState.has_pending_loot() or GameState.loot_doubled)
 
 
+## Build 21 (10a): pad u levelu ne pomjera Home polje — reci to kad igraču izdanak čeka (inače šum).
+func shows_field_note() -> bool:
+	return is_failed() and GameState.tutorial_complete \
+		and GameState.field_has_growing_sprout(GameState.active_season_id)
+
+
+func _field_note() -> Label:
+	var lab := Label.new()
+	lab.name = "FieldGrowNote"
+	lab.text = UiPopups.S_FIELD_GROW_NOTE
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.add_theme_font_override("font", UiPopups.font(800, 36))
+	lab.add_theme_font_size_override("font_size", 36)
+	lab.add_theme_color_override("font_color", UiPalette.UI_TEXT)
+	return lab
+
+
 func shows_revive() -> bool:
 	return (
 		shows_ads()
@@ -191,6 +209,8 @@ func _build() -> void:
 	tray.stamp_full = endless
 	tray.name = "RewardTray"
 	modal.content.add_child(PopupModal.centered(tray))
+	if shows_field_note():
+		modal.content.add_child(PopupModal.centered(_field_note()))
 	var buttons := VBoxContainer.new()
 	buttons.name = "ModalButtons"
 	buttons.add_theme_constant_override("separation", 24)

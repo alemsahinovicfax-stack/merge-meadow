@@ -157,7 +157,7 @@ static func _home_pick(menu: Node, stage: Node) -> void:
 		return
 	Guide.start(menu, "home_pick", [{
 		"title": "Pick blooms",
-		"text": "Tap a bloom to pick it for coins, often a seed too. It blooms again after 2 runs.",
+		"text": "Tap a bloom to pick it for coins, often a seed too. It blooms again after 2 cleared levels or 2 min in Endless.",
 		"target": _cb_rect(ready, 12.0),
 		"gesture": "tap",
 	}])

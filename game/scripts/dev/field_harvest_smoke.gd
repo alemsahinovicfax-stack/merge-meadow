@@ -378,7 +378,7 @@ func _run() -> void:
 		if int(gs.get("wallet_coins")) != before:
 			_fail("a sprout pays nothing")
 		var txt := str(field.call("get_bubble_text"))
-		if not txt.begins_with("Blooms after 2 runs"):
+		if not txt.begins_with("Blooms after 2 cleared levels"):
 			_fail("sprout bubble: '%s'" % txt)
 		# Dva runa → opet ★3.
 		harvest.note_run()

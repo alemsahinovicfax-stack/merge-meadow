@@ -27,7 +27,8 @@ extends SceneTree
 
 const FIELD_HARVEST := preload("res://scripts/economy/field_harvest.gd")
 ## Berba polja — FIX-TEL-9c (2026-12-10, zadano): BEZ dnevnih stropova. Model po runu (bez RNG-a, da
-## isti seed daje iste runove kao „prije"): svaki run pomakne sva ubrana mjesta jedan korak, mjesto je
+## isti seed daje iste runove kao „prije"): svaki run koji vrijedi (build 21 / 10a: pređen level ili
+## Endless 2+ min) pomakne sva ubrana mjesta jedan korak, mjesto je
 ## spremno poslije FIELD_HARVEST.READY koraka; preko noći (novi dan) je cijelo polje spremno. Igrač
 ## ubere FIELD_PICK_SHARE od onoga što je moguće (1,0 = bere sve, svaki put kad prođe kroz polje):
 ##   berbi po runu = share × izraslih / READY, plus share × izraslih na početku dana.
@@ -671,7 +672,8 @@ func _journey(prof: Dictionary, policy: String) -> Dictionary:
 			if lv == _endless_unlock_level() or (_endless_unlock_level() == 0 and lv == 1):
 				_mark(st, "%s Endless otključan" % s.id)
 		_daily(st)
-		_field_run(st)
+		if _field_counts(bool(res.failed), float(res.elapsed), endless):
+			_field_run(st)
 		_merge_and_sell(st, seeds_n)
 		_claim(st)
 		_shop(st, policy)
@@ -770,12 +772,24 @@ func _field_rules_text() -> String:
 	if _field_caps():
 		return "stari model 7c / 8b — strop %d coina i %d sjemena dnevno, ubere se %d %% stropa, %s" % [
 			OLD_FIELD_COIN_CAP, OLD_FIELD_SEED_CAP, roundi(FIELD_DAY_SHARE * 100.0), seeds]
-	return "FIX-TEL-9c — bez stropova, mjesto spremno poslije %d runa (preko noći sve), igrač ubere %d %% mogućeg, %s, najviše 1 po mjestu dnevno" % [
-		FIELD_HARVEST.READY, roundi(_field_share() * 100.0), seeds]
+	var runs := "svaki run (staro, MM_SIM_FIELD_ALL_RUNS)" if OS.get_environment("MM_SIM_FIELD_ALL_RUNS") == "1" \
+		else "samo pređen level ili Endless 2+ min (10a)"
+	return "FIX-TEL-9c — bez stropova, mjesto spremno poslije %d runa koji vrijede — %s (preko noći sve), igrač ubere %d %% mogućeg, %s, najviše 1 po mjestu dnevno" % [
+		FIELD_HARVEST.READY, runs, roundi(_field_share() * 100.0), seeds]
 
 
-## FIX-TEL-9c: poslije svakog runa ubrana mjesta porastu jedan korak → igrač ubere share / READY
-## svakog izraslog mjesta sezone koja se igra.
+## Build 21 (10a): run pomjera polje samo kad je level pređen ili je Endless trajao
+## FIELD_ENDLESS_MIN_SEC+ (GameState.run_counts_for_field). MM_SIM_FIELD_ALL_RUNS=1 = staro (svaki run).
+func _field_counts(failed: bool, elapsed: float, endless: bool) -> bool:
+	if OS.get_environment("MM_SIM_FIELD_ALL_RUNS") == "1":
+		return true
+	if endless:
+		return elapsed >= float(_gs_c.get("FIELD_ENDLESS_MIN_SEC", 120.0))
+	return not failed
+
+
+## FIX-TEL-9c: poslije runa koji vrijedi (10a) ubrana mjesta porastu jedan korak → igrač ubere
+## share / READY svakog izraslog mjesta sezone koja se igra.
 func _field_run(st: Dictionary) -> void:
 	if not _field_on() or _field_caps():
 		return

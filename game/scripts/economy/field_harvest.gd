@@ -1,8 +1,9 @@
 ## Berba cvijeća na Home polju (FIX-TEL-7c, 2026-12-09). Owned by GameState as `field_harvest`.
 ##
 ## Izrasli ★3 cvijet se bere tapom: coini po rijetkosti (2 / 3 / 5). Ubrano mjesto pamti trenutak
-## i broj runova u tom trenutku; rast je izveden (ništa ne otkucava): korak = 1 završen run ILI
-## STEP_SEC sekundi, zbraja se. Faza 0 = sivi ★1 izdanak, 1 = ★2 pupoljak, READY (2) = ★3, bere se.
+## i broj runova u tom trenutku; rast je izveden (ništa ne otkucava): korak = 1 run koji vrijedi za
+## polje ILI STEP_SEC sekundi, zbraja se. Build 21 (10a): run vrijedi samo kad je level pređen ili je
+## Endless trajao 2+ min (GameState.run_counts_for_field) — pad više ne pomjera polje. Faza 0 = sivi ★1 izdanak, 1 = ★2 pupoljak, READY (2) = ★3, bere se.
 ## FIX-TEL-8b: uz coine berba sa šansom SEED_CHANCE daje 1 sjeme vrste ubranog cvijeta (u korpu).
 ## FIX-TEL-9c (2026-12-10): BEZ dnevnih stropova (vlasnik: „ne želim limite"). Bug „cvijeće ne
 ## pušta ništa" su bili upravo stropovi 7c / 8b (60 coina, 6 sjemena dnevno — poslije ~4 runa u
@@ -22,7 +23,8 @@ const SEED_CHANCE := 0.6
 
 ## season_id → {"spot_index": [pick_unix, runs_total_at_pick]}
 var picked: Dictionary = {}
-## Svi završeni runovi (i pad, i tutorijal) od uvođenja berbe.
+## Runovi koji vrijede za polje (pređen level, Endless 2+ min) od uvođenja berbe. Do builda 21 se
+## brojao svaki kraj runa (i pad) — stari zapisi [pick_unix, runs] ostaju tačni, broj samo sporije raste.
 var runs_total: int = 0
 ## FIX-TEL-9c: season_id → {"spot_index": "YYYY-MM-DD"} — dan kad je mjesto zadnji put pustilo sjeme.
 var seed_days: Dictionary = {}
@@ -130,6 +132,14 @@ func secs_to_next(season_id: String, spot: int, now: int) -> int:
 ## Runova do spremnog (bez sata).
 func runs_to_ready(season_id: String, spot: int, now: int) -> int:
 	return maxi(0, READY - steps(season_id, spot, now))
+
+
+## Ima li sezona ubrano mjesto koje još raste (izdanak / pupoljak) — za liniju na plijenu poslije pada.
+func has_growing(season_id: String, now: int) -> bool:
+	for key in (picked.get(season_id, {}) as Dictionary):
+		if stage(season_id, int(key), now) < READY:
+			return true
+	return false
 
 
 ## Bere spremno mjesto: vraća coine po rijetkosti (uvijek, bez stropa) ili -1 ako nije spremno.
