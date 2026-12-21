@@ -240,6 +240,8 @@ Kad tapka cvijeće na Home polju da pokupi coine i sjeme, animacije i prelaz iz 
 
 ## 10f — hitne tehničke popravke
 
+> ✅ **Urađeno 2026-12-21 (build 21, P2)** — tačke 1–8; detalji, testovi i uputa za simbole build 20: [[P02-10f-hitno]]. Ostaje vlasniku: simboli za build 20 u Play Consoleu; provjera Auto Backupa na telefonu ide u P13.
+
 > Iz [[analiza-poslije-builda-21]] § 0 (provjereno u kodu i u AAB-u builda 20). Igrač ništa ne primijeti osim tačke 4 (napredak preživi novi telefon).
 
 1. **Aplikacija se prijavljuje kao igra.** `export_presets.cfg` l.52 / 553 / 787: `package/app_category=0` (to je *Accessibility*) → `2` (*Game*). Build 20 na Playu ima `appCategory="accessibility"`. Zašto je bitno: Android 16 na tabletima i preklopnim telefonima (najmanja širina ≥ 600 dp) ignoriše zaključanu orijentaciju za aplikacije s target SDK 36 — **osim igara**, a igra se prepoznaje po ovoj kategoriji. Bez popravke igra na tabletu može leći i rastegnuti se; utiče i na Game Mode.

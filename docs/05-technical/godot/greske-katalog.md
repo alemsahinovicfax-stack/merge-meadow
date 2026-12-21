@@ -1254,6 +1254,14 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 **Rješenje:** 2 nove jedinice **bez** kvačice → novi ID-evi u `monetization_config.gd` → build 21; prije uploada emulator mora za `mads/gma` dobiti **200** (emulator je Googleu testni uređaj, pa i prave jedinice vrate testnu reklamu).
 **Pravilo:** (1) AdMob jedinica za direktan SDK: **Partnersko licitiranje NE označavati**. (2) Kad AdMob pokazuje **0 zahtjeva**, ne nagađati fill: pustiti release APK na emulatoru i pročitati odgovor servera u logcatu (`GoogleMobileAdsNetwork … onNetworkResponse`, `AdMob rewarded load failed: …`). (3) Svaka nova ili promijenjena jedinica prolazi provjeru na emulatoru prije Playa.
 
+## #94 — Camp testovi padaju samo s vlasnikovim saveom (Camp sam skoči u Arenu)
+
+**Datum:** 2026-12-21 (build 21, P2 / 10f7)
+**Simptom:** `smoke-all.ps1` bez `-CleanSave` (kopija vlasnikovog savea): 7 `camp_*` smokeova pada („wrong scene“, nema Trade čvorova, istek vremena), `home_layout` traži prazno polje a vidi „Meadow 3 / 13“. S `-CleanSave` svi prolaze.
+**Uzrok:** (1) samostalno učitan `camp.tscn` u `_ready` sam pozove `_on_merge_pressed` kad `should_offer_merge_arena()` i `should_prompt_merge_tutorial()` (vlasnikov save: tutorijal nije završen, `tutorial.merged = false`) → test je već u Areni. (2) `home_layout` je zavisio od toga dokle je igrač stigao (izrasli kristali u `crystal_stash.grown`). (3) `camp_trade_hold` je čitao labelu coina besplatne sezone i kad je skrivena (vlasnik ima sve besplatne sezone → kartica nudi plaćenu). (4) Nasumično pod opterećenjem: Trade dugme s `auto_repeat` ponavlja i u svom `_process` s pravim vremenom frejma; test koji tika ručno (`_tick_repeat`) a između čeka `process_frame` dobije komad viška kad frejm traje > 0,1 s (laptop na 100 % CPU).
+**Rješenje:** `CampSmokeUtil.camp_without_arena_jump()` (u memoriji `tutorial.merged = true`) odmah poslije `backup_save()` u svih 7 Camp smokeova; `home_layout` isprazni `crystal_stash.grown`; labela sezone se provjerava samo kad je vidljiva; `CampSmokeUtil.press_hold(button)` = `begin_press(true)` + `set_process(false)` (ponavljaju samo ručni tikovi). Uz novo učitavanje savea (živi → `.tmp` → `.bak`) `restore_save` i GUT baza brišu i `.bak` / `.tmp` kad save prije testa nije postojao — inače bi ga sljedeće učitavanje „spasilo“.
+**Pravilo:** test na početku postavi svako stanje koje mu treba (tutorijal, polje, sezona), ne oslanja se na to dokle je igrač stigao; novi test pustiti i bez i sa `-CleanSave`. Test koji briše save briše i `.bak` / `.tmp`. Test koji ručno tika vrijeme isključi `_process` čvora kojeg tika.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

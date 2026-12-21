@@ -45,7 +45,7 @@ const ADMOB_TEST_APP_ID_ANDROID := "ca-app-pub-3940256099942544~3347511713"
 const ADMOB_TEST_REWARDED_ANDROID := "ca-app-pub-3940256099942544/5224354917"
 const ADMOB_TEST_INTERSTITIAL_ANDROID := "ca-app-pub-3940256099942544/1033173712"
 
-# --- PRODUCTION IDS (TODO Alem) -------------------------------------------------------------
+# --- PRODUCTION IDS -------------------------------------------------------------
 # AdMob konzola → Apps → Merge Meadow:
 #   1) App ID (ima „~") → ADMOB_APP_ID_ANDROID_PROD **i** project.godot `admob/general/android/app_id`
 #      (Project Settings → AdMob; plugin ga upisuje u AndroidManifest, test_ad_manager provjerava da su

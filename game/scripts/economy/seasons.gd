@@ -25,8 +25,10 @@
 class_name SeasonsDomain
 extends RefCounted
 
-const TEST_LOCK_LAST_SEASONS := true
-const TEST_LOCK_PAID_ID := "ember_fen"
+## Pravi produkcijski lokot (ne test): Ember Fen još nije izdat — vidi se, ali se ne kupuje.
+## Build 21 (10f8): prije se zvalo TEST_LOCK_LAST_SEASONS / TEST_LOCK_PAID_ID.
+const LOCK_UNRELEASED_SEASONS := true
+const UNRELEASED_SEASON_ID := "ember_fen"
 
 var active_id: String = SeasonCatalog.DEFAULT_SEASON_ID
 var focus_season_id: String = SeasonCatalog.DEFAULT_SEASON_ID
@@ -139,9 +141,9 @@ func is_unlocked_free(season_id: String) -> bool:
 
 
 func is_test_locked(season_id: String) -> bool:
-	if not TEST_LOCK_LAST_SEASONS or season_id.is_empty():
+	if not LOCK_UNRELEASED_SEASONS or season_id.is_empty():
 		return false
-	return season_id == TEST_LOCK_PAID_ID
+	return season_id == UNRELEASED_SEASON_ID
 
 
 func is_playable(season_id: String) -> bool:

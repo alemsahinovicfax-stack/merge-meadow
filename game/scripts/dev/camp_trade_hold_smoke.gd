@@ -30,7 +30,9 @@ func _assert_live_chrome(camp: Node, gs: Node) -> String:
 		return "seeds must update mid-hold, label='%s' bag=%s" % [seeds_lbl.text, want_seeds]
 	var link_card := camp.get_node_or_null("%SeasonLinkCard") as CanvasItem
 	var link_coins := camp.get_node_or_null("%SeasonLinkCoins") as Label
-	if link_card and link_card.visible and link_coins:
+	# Samo kad kartica pokazuje besplatnu sezonu (kolona coina vidljiva); sa svim besplatnim
+	# sezonama otključanim kartica nudi plaćenu i ta labela je skrivena.
+	if link_card and link_card.visible and link_coins and link_coins.is_visible_in_tree():
 		var want_link := str(mini(int(gs.get("wallet_coins")), 500))
 		if not link_coins.text.begins_with(want_link):
 			return "season link coins must update mid-hold, label='%s' wallet=%s" % [link_coins.text, want_coins]
@@ -39,6 +41,7 @@ func _assert_live_chrome(camp: Node, gs: Node) -> String:
 
 func _run() -> void:
 	_backup = CampSmokeUtil.backup_save()
+	CampSmokeUtil.camp_without_arena_jump()
 	var err := change_scene_to_file("res://scenes/camp/camp_scene.tscn")
 	if err != OK:
 		_fail("camp load failed %d" % err)
@@ -72,7 +75,7 @@ func _run() -> void:
 		return
 
 	# Tap = tačno jedno sjeme.
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	var bag: Dictionary = gs.get("seed_bag")
 	if int(bag.get("clover", 0)) != 23:
@@ -144,7 +147,7 @@ func _run() -> void:
 	if str(camp.get("_selected_trade_type")) != "clover":
 		_fail("expected clover selected first got %s" % str(camp.get("_selected_trade_type")))
 		return
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	bag = gs.get("seed_bag")
 	if int(bag.get("clover", 0)) != 0:

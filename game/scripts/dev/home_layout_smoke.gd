@@ -60,6 +60,9 @@ func _run() -> void:
 	gs.set("reduce_motion", false)
 	gs.set("wallet_coins", 2400)
 	gs.set("last_daily_chest_day", Time.get_date_string_from_system())
+	# Build 21 (P2, 10f7): „Meadow 0 /" za Frost Orchard ne smije zavisiti od savea igrača
+	# (vlasnikov save ima izraslo cvijeće) — test kreće bez ijednog izraslog ★3.
+	(gs.get("crystal_stash_domain") as RefCounted).set("grown", {})
 	var d: LevelPathDomain = gs.get("level_path_domain")
 	d.reset()
 	d.set_level("country_bloom", 7)

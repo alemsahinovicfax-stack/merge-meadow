@@ -28,6 +28,7 @@ func _fail(msg: String) -> void:
 
 func _run() -> void:
 	_backup = CampSmokeUtil.backup_save()
+	CampSmokeUtil.camp_without_arena_jump()
 	var err := change_scene_to_file("res://scenes/camp/camp_scene.tscn")
 	if err != OK:
 		_fail("camp scene load failed %d" % err)

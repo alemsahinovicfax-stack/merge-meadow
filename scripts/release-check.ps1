@@ -155,8 +155,25 @@ $missing = @($dataWant | Where-Object { $rel = $_; -not ($entries | Where-Object
 if ($missing.Count -gt 0) { Fail "U AAB-u fale data fajlovi: $($missing -join ', ')" }
 $testFiles = @($entries | Where-Object { $_ -match '/assets/(test|addons/gut)/' })
 if ($testFiles.Count -gt 0) { Fail "U AAB-u su test fajlovi ($($testFiles.Count), npr. $($testFiles[0])) - dopuni exclude_filter." }
+# Build 21 (10f5): dev skripte i alati ne idu na Play (APK preset ih zadrzava za testove iz paketa).
+$devFiles = @($entries | Where-Object { $_ -match '/assets/(scripts/dev|tools)/' })
+if ($devFiles.Count -gt 0) { Fail "U AAB-u su dev skripte / alati ($($devFiles.Count), npr. $($devFiles[0])) - exclude_filter AAB preseta mora imati scripts/dev/* i tools/*." }
+# Build 21 (10f1, 10f4): Android mora znati da je ovo IGRA (Android 16 tableti postuju zakljucanu
+# orijentaciju samo za igre) i Auto Backup mora biti ukljucen. AAB manifest je protobuf, pa se
+# cita tekstualni spojeni manifest release varijante koji je Gradle upravo napisao.
+$gradleOut = Join-Path $gameDir "android\build\build\intermediates"
+# Najnoviji release manifest (Gradle ga ne prepise ako se ulazi nisu mijenjali - tada je i dalje tacan).
+$manifests = @(Get-ChildItem $gradleOut -Recurse -Filter "AndroidManifest.xml" -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match 'Release' -and (Get-Content $_.FullName -Raw) -match 'appCategory=' } |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+if ($manifests.Count -eq 0) { Fail "Ne nalazim spojeni Android manifest release builda u $gradleOut - ne mogu provjeriti kategoriju i backup." }
+foreach ($m in $manifests) {
+    $xml = Get-Content $m.FullName -Raw
+    if ($xml -notmatch 'android:appCategory="game"') { Fail "Manifest $($m.FullName) nema appCategory=game - package/app_category=2 u export_presets.cfg." }
+    if ($xml -notmatch 'android:allowBackup="true"') { Fail "Manifest $($m.FullName) nema allowBackup=true - user_data_backup/allow=true u export_presets.cfg." }
+}
 $mb = [math]::Round((Get-Item $aab).Length / 1MB, 1)
-Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova"
+Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup"
 
 Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
 @(
@@ -187,6 +204,12 @@ Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
     "Camp: lista i Trade bar do dna; klikci i drzi Trade - bez stekanja; prag sezone 40 / 45 / 50",
     "Journal: ulazak bez zastoja; skrol do dna - 'Loading' pa redovi",
     "Okreni kroz svih 5 tabova 3 puta - bez zastoja; zatvori i otvori igru - napredak je tu"
+) | ForEach-Object { Write-Host "  [ ] $_" }
+Write-Host ""
+Write-Host "Poslije uploada (Play Console):"
+@(
+    "Simboli za rusenja: Godot_native_debug_symbols.4.7.stable.template_release.android.zip s https://github.com/godotengine/godot/releases/tag/4.7-stable -> scripts\symbols-trim.ps1 -Zip <zip> -> App bundle explorer -> verzija -> Downloads -> Native debug symbols -> Upload",
+    "Red u docs\06-production\play-uploads.md"
 ) | ForEach-Object { Write-Host "  [ ] $_" }
 
 $mins = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)

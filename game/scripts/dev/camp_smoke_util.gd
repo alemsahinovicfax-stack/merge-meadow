@@ -21,15 +21,40 @@ static func backup_save() -> String:
 	return FileAccess.get_file_as_string(SAVE_PATH)
 
 
+## Build 21 (P2, 10f7): samostalna Camp scena sama otvori Arenu kad su vrata otvorena, a prvi
+## spoj još nije urađen (camp_controller._ready → _on_merge_pressed). S kopijom vlasnikovog savea
+## (tutorijal resetovan, puna vreća) testovi Campa su zato završavali u Areni („wrong scene",
+## „Trade nodes missing"). Camp testovi kreću kao igrač koji je već spajao — samo u memoriji;
+## save se vraća na kraju testa.
+static func camp_without_arena_jump() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.get_root().get_node_or_null("GameState") if tree != null else null
+	if gs == null:
+		return
+	var tut: Variant = gs.get("tutorial")
+	if tut != null:
+		tut.set("merged", true)
+
+
+## Pritisak Trade dugmeta (touch) koji ponavljaju SAMO ručni `_tick_repeat` pozivi testa. Bez ovoga
+## dugme ponavlja i u svom `_process` s pravim vremenom frejma — na preopterećenom računaru jedan
+## frejm > 0.1 s proda komad viška i test pada nasumično (build 21, P2).
+static func press_hold(button: Node) -> void:
+	button.call("begin_press", true)
+	button.set_process(false)
+
+
 static func restore_save(tree: SceneTree, backup: String) -> void:
 	# Odgođeni save iz Arene (save_player_save_soon) ne smije poslije prepisati vraćeni save.
 	var pending := tree.get_root().get_node_or_null("GameState")
 	if pending and "_save_soon_pending" in pending:
 		pending.set("_save_soon_pending", false)
 	if backup.is_empty():
-		# Savea nije bilo prije testa — obrisi onaj koji je test napravio.
-		if FileAccess.file_exists(SAVE_PATH):
-			DirAccess.remove_absolute(SAVE_PATH)
+		# Savea nije bilo prije testa — obrisi onaj koji je test napravio. Build 21: i .bak / .tmp,
+		# jer load_player_save bez zivog fajla sada vraca napredak iz njih (10f2).
+		for path in [SAVE_PATH, SAVE_PATH + ".bak", SAVE_PATH + ".tmp"]:
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(path)
 	else:
 		var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 		if f:

@@ -90,6 +90,7 @@ func _expect_warn(text: String, state: String = UiCamp.TRADE_WARN) -> bool:
 
 func _run() -> void:
 	_backup = CampSmokeUtil.backup_save()
+	CampSmokeUtil.camp_without_arena_jump()
 	_gs = get_root().get_node_or_null("GameState")
 	if _gs == null:
 		_fail("GameState missing")
@@ -163,7 +164,7 @@ func _run() -> void:
 		return
 
 	# Tap ispod granice i dalje prodaje 1 (svjestan izbor, kao kod sezone).
-	_button.call("begin_press", true)
+	CampSmokeUtil.press_hold(_button)
 	await process_frame
 	_button.call("end_press")
 	await process_frame
@@ -175,7 +176,7 @@ func _run() -> void:
 
 	# --- 2. Držanje staje na granici boosta ---
 	await _setup({tulip: 8, sunflower: 30}, [0, 1, 1], tulip)
-	_button.call("begin_press", true)
+	CampSmokeUtil.press_hold(_button)
 	await process_frame
 	await _hold(10)
 	if _count(tulip) != 5:
@@ -206,7 +207,7 @@ func _run() -> void:
 		_fail("sunflower is not needed by any boost at levels 0/0/0")
 		return
 	await _setup({tulip: 20}, [0, 0, 0], tulip)
-	_button.call("begin_press", true)
+	CampSmokeUtil.press_hold(_button)
 	await process_frame
 	await _hold(10)
 	if _count(tulip) != 15:
@@ -234,7 +235,7 @@ func _run() -> void:
 		return
 	# Hold staje na zbiru.
 	await _setup({pumpkin: req + 10}, [2, 3, 0], pumpkin)
-	_button.call("begin_press", true)
+	CampSmokeUtil.press_hold(_button)
 	await process_frame
 	await _hold(10)
 	if _count(pumpkin) != req + 7:

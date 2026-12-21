@@ -25,6 +25,8 @@ static func tick(hub: Node, page: int) -> void:
 		return
 	if UiActivity.busy() or hub.get_tree().paused or bool(hub.call("is_settings_open")):
 		return
+	if hub.has_method("is_notice_open") and bool(hub.call("is_notice_open")):
+		return  # Build 21 (10f3): poruka o nečitljivom saveu je otvorena.
 	if hub.has_method("is_missing_highlight_active") and bool(hub.call("is_missing_highlight_active")):
 		return  # FIX-TEL-9d: Camp upravo pokazuje šta fali za boost — lekcija čeka.
 	var pager: Node = hub.get("swipe_pager")

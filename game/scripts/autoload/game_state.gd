@@ -369,36 +369,76 @@ func _ready() -> void:
 	_start_activity()
 
 
+## Build 21 (10f2–3): kandidati redom — živi fajl, pa .tmp (noviji je od .bak: piše se prvi, a
+## ostane samo ako je pisanje prekinuto), pa .bak. Ranije je nedostajući ili prazan živi fajl
+## značio novu igru i .tmp / .bak se nisu ni gledali (napredak izgubljen ako Android ugasi igru
+## između brisanja i preimenovanja). Kad postoji bar jedan neprazan fajl a nijedan nije čitljiv:
+## fajlovi idu u player_save.corrupt-<unix>*.json (ništa se ne briše), igra kreće ispočetka,
+## snima normalno i jednom kaže igraču šta se desilo (save_lost_notice).
 func load_player_save() -> bool:
-	if not FileAccess.file_exists(PLAYER_SAVE_PATH):
-		_save_unreadable = false
-		return false
-	var text := FileAccess.get_file_as_string(PLAYER_SAVE_PATH)
-	if text.strip_edges().is_empty():
-		_save_unreadable = false
-		return false
-	var parsed: Variant = JSON.parse_string(text)
-	if parsed is Dictionary:
+	var unreadable: Array[String] = []
+	for path: String in [PLAYER_SAVE_PATH, PLAYER_SAVE_TMP_PATH, PLAYER_SAVE_BAK_PATH]:
+		if not FileAccess.file_exists(path):
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		if text.strip_edges().is_empty():
+			continue
+		var parsed: Variant = JSON.parse_string(text)
+		if not parsed is Dictionary:
+			unreadable.append(path)
+			continue
 		_save_unreadable = false
 		if _save_needs_reset(parsed):
 			_wipe_save_for_reset()
 			return false
-		_save_disk_hash = text.hash()
-		return _apply_save_dict(parsed)
-	if FileAccess.file_exists(PLAYER_SAVE_BAK_PATH):
-		var bak_text := FileAccess.get_file_as_string(PLAYER_SAVE_BAK_PATH)
-		var bak_parsed: Variant = JSON.parse_string(bak_text)
-		if bak_parsed is Dictionary:
-			_save_unreadable = false
-			if _save_needs_reset(bak_parsed):
-				_wipe_save_for_reset()
-				return false
-			_save_disk_hash = bak_text.hash()
-			push_warning("GameState: live save unreadable — restored backup")
-			return _apply_save_dict(bak_parsed)
-	_save_unreadable = true
-	push_error("GameState: player save unreadable — refusing to overwrite")
+		if path == PLAYER_SAVE_PATH:
+			_save_disk_hash = text.hash()
+			return _apply_save_dict(parsed)
+		push_warning("GameState: live save missing or unreadable — restored %s" % path.get_file())
+		var ok := _apply_save_dict(parsed)
+		# Rezerva odmah postaje živi fajl: inače bi odgođeni save stao na „fajl promijenio neko
+		# drugi" (hash). Pokvaren živi fajl ne prepisuje dobar .bak (_write_save_atomic).
+		if ok and _write_save_atomic(text):
+			_save_disk_hash = text.hash()
+		return ok
+	if not unreadable.is_empty():
+		_quarantine_unreadable_saves(unreadable)
+	else:
+		_save_unreadable = false
 	return false
+
+
+## Nečitljivi fajlovi savea se sklone pod novo ime (corrupt-<unix>), ne brišu se. Ako ni to ne
+## uspije, ostaje stara zaštita: _save_unreadable = igra ne prepisuje fajl.
+func _quarantine_unreadable_saves(paths: Array[String]) -> void:
+	var stamp := int(Time.get_unix_time_from_system())
+	for path in paths:
+		var suffix := ""
+		if path == PLAYER_SAVE_BAK_PATH:
+			suffix = ".bak"
+		elif path == PLAYER_SAVE_TMP_PATH:
+			suffix = ".tmp"
+		var dest := "user://player_save.corrupt-%d%s.json" % [stamp, suffix]
+		if DirAccess.rename_absolute(path, dest) != OK:
+			_save_unreadable = true
+			push_error("GameState: player save unreadable and could not be moved — refusing to overwrite")
+			return
+	_save_unreadable = false
+	_save_disk_hash = 0
+	save_lost_notice = true
+	push_warning("GameState: unreadable save moved to player_save.corrupt-%d*.json — new game" % stamp)
+
+
+## Hub pokaže poruku (jednom) da je save bio nečitljiv i da je počela nova igra.
+func has_save_lost_notice() -> bool:
+	return save_lost_notice
+
+
+func clear_save_lost_notice() -> void:
+	if not save_lost_notice:
+		return
+	save_lost_notice = false
+	save_player_save_soon()
 
 
 func _save_needs_reset(data: Dictionary) -> bool:
@@ -424,8 +464,10 @@ var _save_soon_pending: bool = false
 ## fajl koji je u međuvremenu promijenio neko drugi — smoke test koji vrati svoju kopiju savea
 ## pa izađe (flush na izlazu je inače upisivao testno stanje preko nje, 2026-10-10).
 var _save_disk_hash: int = 0
-## Neprazan fajl koji nije JSON rječnik. Ne tretiraj kao novu igru i ne pregazuj ga.
+## Nečitljiv save koji nije mogao biti sklonjen (corrupt-*). Ne tretiraj kao novu igru i ne pregazuj ga.
 var _save_unreadable: bool = false
+## Build 21 (10f3): save je bio nečitljiv i sklonjen → hub jednom kaže igraču. Ide u save dok se ne pokaže.
+var save_lost_notice: bool = false
 ## Odgođeni save piše u pozadinskoj niti (vidi _on_save_soon_timer). Test ga pali ručno.
 var save_async_enabled: bool = DisplayServer.get_name() != "headless"
 var _save_task: int = -1
@@ -606,6 +648,7 @@ func _build_save_text() -> String:
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
 		"collection_journal_pending": collection_journal_pending.duplicate(),
+		"save_lost_notice": save_lost_notice,
 	}
 	data.merge(cosmetics.to_save_dict())
 	data.merge(boosters.to_save_dict())
@@ -642,15 +685,21 @@ func _write_save_atomic(text: String) -> bool:
 			return false
 		bak.store_string(previous)
 		bak.close()
-	if FileAccess.file_exists(PLAYER_SAVE_PATH):
+	# Build 21 (10f2): prvo rename PREKO postojećeg fajla. Na Androidu (POSIX rename) to je
+	# atomično — živi fajl ne nestane ni na trenutak. Ranije: brisanje pa rename, a pad između
+	# ta dva koraka (Android ugasi igru pri izlasku) ostavljao je samo .tmp i .bak.
+	var renamed := DirAccess.rename_absolute(PLAYER_SAVE_TMP_PATH, PLAYER_SAVE_PATH)
+	if renamed != OK and FileAccess.file_exists(PLAYER_SAVE_PATH):
+		# Sistem gdje rename ne prepisuje postojeći fajl: stari put. Pad između dva koraka više
+		# nije gubitak — load_player_save tada čita .tmp, pa .bak.
 		var removed := DirAccess.remove_absolute(PLAYER_SAVE_PATH)
 		if removed != OK:
 			push_error("GameState: could not replace save (%s)" % removed)
 			return false
-	var renamed := DirAccess.rename_absolute(PLAYER_SAVE_TMP_PATH, PLAYER_SAVE_PATH)
+		renamed = DirAccess.rename_absolute(PLAYER_SAVE_TMP_PATH, PLAYER_SAVE_PATH)
 	if renamed != OK:
 		push_error("GameState: rename %s failed (%s)" % [PLAYER_SAVE_TMP_PATH, renamed])
-		if not previous.is_empty():
+		if not previous.is_empty() and not FileAccess.file_exists(PLAYER_SAVE_PATH):
 			var restore := FileAccess.open(PLAYER_SAVE_PATH, FileAccess.WRITE)
 			if restore != null:
 				restore.store_string(previous)
@@ -915,6 +964,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	arena_domain.apply_from_save(data)
 	companions.apply_from_save(data)
 	collection_journal_pending = _parse_string_int_dict(data.get("collection_journal_pending", {}))
+	save_lost_notice = bool(data.get("save_lost_notice", false))
 	bloom_inbox_domain.apply_from_save(data)
 	field_harvest.apply_from_save(data)
 	seasons_domain.apply_from_save(data)

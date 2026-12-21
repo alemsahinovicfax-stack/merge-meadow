@@ -34,6 +34,7 @@ func _pumpkin(gs: Node) -> int:
 
 func _run() -> void:
 	_backup = CampSmokeUtil.backup_save()
+	CampSmokeUtil.camp_without_arena_jump()
 	var gs := get_root().get_node_or_null("GameState")
 	if gs == null:
 		_fail("GameState missing")
@@ -76,7 +77,7 @@ func _run() -> void:
 
 	# REQ+3 → tap REQ+2 → drzanje REQ+1, REQ → stop (ne REQ-1).
 	var price := int(gs.call("crystal_exchange_coins_for_type", "pumpkin"))
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	await _hold(button, 10)
 	if _pumpkin(gs) != _req:
@@ -110,7 +111,7 @@ func _run() -> void:
 		return
 
 	# Tap prodaje dalje: REQ → REQ-1, stanje warn.
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	button.call("end_press")
 	await process_frame
@@ -126,7 +127,7 @@ func _run() -> void:
 		return
 
 	# Ispod granice drzanje ostaje iskljuceno: pritisak = 1 komad.
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	await _hold(button, 10)
 	if _pumpkin(gs) != _req - 2:
@@ -137,7 +138,7 @@ func _run() -> void:
 
 	# Auto prelaz s nerezervisanog tipa u rezervisani staje na njegovoj granici.
 	camp.call("_on_crystal_chip_pressed", "clover")
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	await _hold(button, 10)
 	button.call("end_press")
@@ -155,7 +156,7 @@ func _run() -> void:
 	camp.set("_force_default_trade_select", true)
 	camp.call("_refresh_garden_card")
 	await process_frame
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	await _hold(button, 5)
 	button.call("end_press")
@@ -178,7 +179,7 @@ func _run() -> void:
 	if bool(_chip(grid, "pumpkin").call("is_reserved")):
 		_fail("no next season → no reserved badge")
 		return
-	button.call("begin_press", true)
+	CampSmokeUtil.press_hold(button)
 	await process_frame
 	await _hold(button, 10)
 	button.call("end_press")

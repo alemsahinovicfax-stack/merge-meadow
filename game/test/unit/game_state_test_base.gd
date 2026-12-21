@@ -32,5 +32,8 @@ func after_each() -> void:
 		var f := FileAccess.open(PLAYER_SAVE_PATH, FileAccess.WRITE)
 		f.store_string(_save_backup)
 		f.close()
-	elif FileAccess.file_exists(PLAYER_SAVE_PATH):
-		DirAccess.remove_absolute(PLAYER_SAVE_PATH)
+	else:
+		# Build 21: bez zivog fajla load_player_save vraca .tmp / .bak — test ih ne smije ostaviti.
+		for path in [PLAYER_SAVE_PATH, PLAYER_SAVE_PATH + ".bak", PLAYER_SAVE_PATH + ".tmp"]:
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(path)

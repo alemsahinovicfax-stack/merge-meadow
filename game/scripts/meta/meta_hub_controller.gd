@@ -246,6 +246,7 @@ func _finish_boot(start: int) -> void:
 	swipe_pager.go_to_page(start, false)
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
+	_show_save_lost_notice()
 
 
 func _ensure_page_slots(host: Control) -> void:
@@ -543,6 +544,56 @@ func _on_settings_closed() -> void:
 
 func is_settings_open() -> bool:
 	return is_instance_valid(_settings) and _settings.is_showing()
+
+
+## Build 21 (10f3, pitanje 11): save je bio nečitljiv → GameState ga je sklonio (corrupt-*) i
+## krenuo ispočetka. Igrač to sazna jednom, ovdje; ključ save_lost_notice ostaje u saveu dok
+## ne tapne OK (Android smije ugasiti igru prije toga).
+const SAVE_LOST_TITLE := "Sorry!"
+const SAVE_LOST_TEXT := "Your saved progress couldn't be read, so a new game was started. Sorry about that!"
+var _save_notice: PopupModal = null
+
+
+func _show_save_lost_notice() -> void:
+	if _save_notice != null or not GameState.has_save_lost_notice():
+		return
+	_save_notice = PopupModal.new()
+	_save_notice.name = "SaveLostNotice"
+	_save_notice.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_notice.z_index = 60
+	add_child(_save_notice)
+	_save_notice.setup(SAVE_LOST_TITLE, "fail")
+	var lab := Label.new()
+	lab.name = "SaveLostText"
+	lab.text = SAVE_LOST_TEXT
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.custom_minimum_size = Vector2(UiPopups.MODAL_W - 96, 0)
+	lab.add_theme_font_override("font", UiPopups.font(800, 44))
+	lab.add_theme_font_size_override("font_size", 44)
+	lab.add_theme_color_override("font_color", UiPalette.OUTLINE)
+	_save_notice.content.add_child(lab)
+	var ok := PopupButton.new()
+	ok.name = "SaveLostOk"
+	ok.configure("primary", "OK")
+	ok.clicked.connect(close_save_lost_notice)
+	_save_notice.content.add_child(ok)
+	_save_notice.open(true)
+
+
+func close_save_lost_notice() -> void:
+	GameState.clear_save_lost_notice()
+	if _save_notice == null:
+		return
+	var modal := _save_notice
+	_save_notice = null
+	modal.closed.connect(modal.queue_free, CONNECT_ONE_SHOT)
+	modal.close(true)
+
+
+## Lekcije vodiča čekaju dok je poruka otvorena.
+func is_notice_open() -> bool:
+	return _save_notice != null and _save_notice.is_open()
 
 
 func _notify_arena_page_active(active: bool) -> void:
