@@ -123,7 +123,7 @@ ai_sažetak: "…"
 | P2 | `build-21/P02-10f-hitno.md` | 10f: kategorija Game, rupa u snimanju savea, nečitljiv save + poruka (pitanje 11), Auto Backup, dev skripte van AAB-a, simboli, 8 testova neovisnih o saveu, higijena | § 10f | P0 | simboli za build 20 (Play Console) | ✅ 2026-12-21 [[P02-10f-hitno]]; **čeka vlasnika:** simboli za build 20 (uputa u § Rezultat pod-plana) |
 | P3 | `build-21/P03-10a-polje.md` | 10a: polje raste samo od pređenog levela ili 2+ min Endlessa (+ vrijeme, pitanja 1–3) | § 10a | P0 | — | ✅ 2026-12-21 [[P03-10a-polje]] (casual sporiji do Ambera ~10 d — prihod polja je bio od padova) |
 | P4 | `build-21/P04-10j-tezina.md` | **10j (novo):** težina Levela 1 = sadašnji Level 5; 1–15 preraspoređeno; 16+ isto ([§ 10j](#10j--težina-1-15)) | ovaj fajl | P0 | — | ✅ 2026-12-21 [[P04-10j-tezina]] (L1 casual prolaz 89 → 80 %) |
-| P5 | `build-21/P05-10h-tutorijal-analiza.md` | **10h-a (novo):** detaljan pregled, analiza i kritika cijelog tutorijala → izvještaj `build-21/analiza-tutorijala.md` + lista popravki ([§ 10h](#10h--tutorijal-pregled-kritika-prepravke)) | ovaj fajl | P4 | — | ⬜ |
+| P5 | `build-21/P05-10h-tutorijal-analiza.md` | **10h-a (novo):** detaljan pregled, analiza i kritika cijelog tutorijala → izvještaj `build-21/analiza-tutorijala.md` + lista popravki ([§ 10h](#10h--tutorijal-pregled-kritika-prepravke)) | ovaj fajl | P4 | — | ✅ 2026-12-21 [[P05-10h-tutorijal-analiza]] → [[analiza-tutorijala]] (T1–T12 u P6, T13–T15 u P12, T16 build 22) |
 | P6 | `build-21/P06-10i-bez-practice.md` | **10i (novo):** izbaciti 2 Practice runa; tutorijal kreće od Levela 1. Uz to popravke iz P5 koje ne zavise od Campa (npr. **Muncher u Areni miruje dok se ne spoji prvo sjeme**) ([§ 10i](#10i--bez-practice-runova)) | ovaj fajl, P5 | P5 | — | ⬜ |
 | P7 | `build-21/P07-10d-reklame.md` | Ostatak 10d: backoff, pristanak na povratku, živo „No ad now“, dijagnostika, Aptabase `ad_fail` (+`http_403`), **PG**, `ads-emulator-check.ps1`. Uz to g7: politika privatnosti (PG rečenica + ime, država, email) | § 10d, g7 | P0 | država (ako nije u docs); objava politike je push | ⬜ |
 | P8 | `build-21/P08-10e-berba.md` | 10e: berba na polju glatko (prvo bench, pa popravka) | § 10e | P3 | — | ⬜ |
@@ -139,6 +139,8 @@ ai_sažetak: "…"
 - Ako nešto čeka vlasnika, preskoči na sljedeći nezavisan korak i upiši „čeka vlasnika: …“ u Status.
 
 ## 10h — tutorijal: pregled, kritika, prepravke
+
+> ✅ **Analiza urađena 2026-12-21 (P5):** [[analiza-tutorijala]] — popravke T1–T12 u P6, T13–T15 u P12, T16 u [[plan-build-22]].
 
 **Zahtjev:**
 > „Želim u buildu još detaljni pregled, analizu, kritiku na tutorijal i prepravke. Na primjer kada u areni teče tutorijal, dio kada igrač treba da spoji dva sjemena, muncher se u tom momentu kreće i jede a ne bi trebao dok se ne spoji prvo sjeme. Tutorijal treba da se prilagodi novom prikazu kampa i novim opcijama.“
