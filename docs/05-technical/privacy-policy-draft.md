@@ -39,10 +39,12 @@ Zato je tekst napisan prema onome što **naša** igra stvarno radi. Za provjeru 
 
 ## Mora biti istina u igri prije launcha
 
-- [ ] **Identitet** — GDPR traži ime (ili firmu) i zemlju onoga ko odgovara za podatke. Na stranici je sada samo „independent developer" + email. Prije store submita dodaj u §1 svoje ime ili ime studija i zemlju (to i Play Console ionako javno prikazuje uz developer račun).
+- [x] **Identitet** (build 21, 2026-12-21, odluka vlasnika — plan-fix-tel-10 pitanje 9) — § 1: „made by Alem Šahinović, an independent developer based in Bosnia and Herzegovina“ + email podrške (isto ime kao developer name na Playu).
+- [x] **Filter reklama PG** (build 21, odluka vlasnika 2026-12-18): `max_ad_content_rating = PG` u `admob_backend.gd`; § 3: „content suitable for general audiences with parental guidance (no mature content)“. Ciljna publika ostaje 13+.
+- [x] **Razlog kad reklama ne stigne** (build 21): Aptabase `ad_fail` (razlog + mjesto + dan) — u tabeli § 2 uz anonimnu statistiku; Data safety se ne mijenja (*Diagnostics → Analytics* već prijavljeno).
 - [x] **Google UMP pristanak** (2026-10-23, LAUNCH-PREP C): `admob_backend.gd` na startu radi `consent_information.update` → forma ako je `REQUIRED` → tek onda `MobileAds.initialize`; reklame se traže samo kad je status `NOT_REQUIRED` / `OBTAINED`. *Privacy choices* zove `AdManager.show_privacy_options()` → UMP *privacy options* forma kad je potrebna, inače ova stranica. Dev: Settings → Developer → „Consent as EU" / „Reset ad consent".
 - [ ] **AdMob → Privacy & messaging:** forma se prikazuje **samo ako u AdMob konzoli postoji poruka** — napravi *European regulations (GDPR)* poruku (i po želji *US state regulations*) za Merge Meadow. Bez toga UMP vrati „nije potrebno" i nema forme ni u EU. (Korisnikov korak — [[../06-production/play-console-sutra|play-console-sutra]] § 8.)
-- [x] Politika 2026-10-23: dodani približna lokacija iz IP-a, dijagnostika, interakcije s igrom, šifrovanje u prenosu, tačan ritam interstitiala, reklame samo za sve uzraste (`max_ad_content_rating = G`), SAD opt-out samo gdje Google poruka važi.
+- [x] Politika 2026-10-23: dodani približna lokacija iz IP-a, dijagnostika, interakcije s igrom, šifrovanje u prenosu, tačan ritam interstitiala, reklame samo za sve uzraste (`max_ad_content_rating = G`; od builda 21 PG — vidi gore), SAD opt-out samo gdje Google poruka važi.
 - [x] Politika 2026-10-26: v1 bez kupovina — sažetak, tabela, § 3 (Remove Ads), § 4 i pravni osnov kažu da ova verzija nema kupovina; tekst o Google Playu / App Storeu ostaje uz napomenu „samo ako se kupovine nude".
 - [ ] **iOS:** ATT prompt prije IDFA (kad dođe iOS build).
 - [ ] **Play Console → Data safety:** gotovi odgovori u [[../06-production/play-console-sutra|play-console-sutra]] § 4 (zamjenjuju listu ispod):

@@ -63,7 +63,7 @@ Store tekst i 8 screenshotova: [[store-listing-en|store-listing-en]], `marketing
 ## 3. App content → Target audience and content
 
 - **Ciljne grupe:** 13–15, 16–17, 18+. **Ne** označavaj ništa ispod 13 — to uvlači igru u *Families* program (posebna pravila za reklame, certificirani ad SDK, strože provjere).
-- **„Could your store listing unintentionally appeal to children?"** — iskreno: crtani stil (Pip) može privući djecu. Ako Google procijeni da igra cilja djecu, tražiće Families pravila. Ako odgovoriš „Yes", objasni: igra nema chat, nema prikupljanja ličnih podataka, reklame su ograničene na sadržaj za sve uzraste (`max_ad_content_rating = G` u kodu) i UMP pristanak je uključen.
+- **„Could your store listing unintentionally appeal to children?"** — iskreno: crtani stil (Pip) može privući djecu. Ako Google procijeni da igra cilja djecu, tražiće Families pravila. Ako odgovoriš „Yes", objasni: igra nema chat, nema prikupljanja ličnih podataka, reklame su ograničene na sadržaj za opću publiku uz roditeljski nadzor, bez sadržaja za odrasle (`max_ad_content_rating = PG` u kodu od builda 21; ranije G) i UMP pristanak je uključen.
 
 ## 4. App content → Data safety
 

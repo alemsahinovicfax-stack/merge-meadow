@@ -51,6 +51,7 @@ var _list_node: VBoxContainer
 ## RET-01: skriveni ekran statistike — 5 dodira na verziju za STATS_TAP_WINDOW s.
 var _stats: ScrollContainer
 var _stats_view: ActivityStatsView
+var _stats_ads: Label
 var _version_taps := 0
 var _version_tap_at := 0.0
 
@@ -206,6 +207,12 @@ func _build_stats_page() -> void:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(sub)
+	# Build 21 (10d): zašto nema reklame — vidi se na telefonu bez kompjutera (pristanak, 403, no fill …).
+	_stats_ads = _label("", 700, UiSettings.SUB_FONT, UiSettings.INK)
+	_stats_ads.name = "StatsAds"
+	_stats_ads.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(_stats_ads)
+	list.add_child(_dev_button("StatsAdsCopy", UiSettings.S.stats_ads_copy, false, _on_stats_ads_copy))
 
 
 func _scroll_body(node_name: String) -> ScrollContainer:
@@ -802,6 +809,7 @@ func _show_stats(on: bool) -> void:
 	if on:
 		_stats_view.refresh(GameState.activity_snapshot(),
 			str(ProjectSettings.get_setting("application/config/version", "0.1.0")))
+		_stats_ads.text = AdManager.diag_text()
 	_credits.visible = false
 	_stats.visible = on
 	_scroll.visible = not on
@@ -816,6 +824,17 @@ func stats_copy_text() -> String:
 
 func _on_stats_copy() -> void:
 	DisplayServer.clipboard_set(stats_copy_text())
+	_toast.show_text(UiSettings.S.stats_copied)
+
+
+## Build 21 (10d): stanje reklama + verzija (zaseban Copy — CSV red `mm1` ostaje isti za retention_forecast).
+func stats_ads_copy_text() -> String:
+	return "Merge Meadow %s\n%s" % [str(ProjectSettings.get_setting("application/config/version", "")),
+		AdManager.diag_text()]
+
+
+func _on_stats_ads_copy() -> void:
+	DisplayServer.clipboard_set(stats_ads_copy_text())
 	_toast.show_text(UiSettings.S.stats_copied)
 
 

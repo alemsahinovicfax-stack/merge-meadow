@@ -19,6 +19,17 @@ class FakeAdsBackend:
 	var on_failed: Callable
 	var interstitial_closed: Callable
 	var form_open: bool = false
+	var starting: bool = false
+	var starts: int = 0
+	var start_done: Callable
+	var last_error: Dictionary = {}
+
+	func start(_debug_eea: bool, on_done: Callable) -> void:
+		starts += 1
+		start_done = on_done
+
+	func consent_label() -> String:
+		return "OK"
 
 	func can_request_ads() -> bool:
 		return true
@@ -60,6 +71,8 @@ class FakeAdsBackend:
 var _ads: Node
 var _fake: FakeAdsBackend
 var _events: Array[String] = []
+var _failures: Array[String] = []
+var _ready_count: int = 0
 var _ads_removed_before: bool
 var _tutorial_before: bool
 var _first_session_before: bool
@@ -78,11 +91,22 @@ func before_each() -> void:
 	_ads._force_android = true
 	_ads.rewarded_completed.connect(_on_done)
 	_ads.rewarded_failed.connect(_on_fail)
+	_failures.clear()
+	_ready_count = 0
+	_ads.ad_failed.connect(_on_ad_failed)
+	_ads.rewarded_ready.connect(_on_ready)
 
 
 func after_each() -> void:
 	_ads.rewarded_completed.disconnect(_on_done)
 	_ads.rewarded_failed.disconnect(_on_fail)
+	_ads.ad_failed.disconnect(_on_ad_failed)
+	_ads.rewarded_ready.disconnect(_on_ready)
+	# Zakazani ponovni pokušaji iz testa ne smiju okinuti kasnije (serijski broj ih poništi).
+	for kind in ["rewarded", "interstitial"]:
+		_ads._retry_attempt[kind] = 0
+		_ads._retry_serial[kind] = int(_ads._retry_serial[kind]) + 1
+	_ads._last_start_msec = -AD_SCRIPT.START_RETRY_GAP_MSEC
 	_ads._ads = null
 	_ads.backend = AD_SCRIPT.Backend.STUB
 	_ads.backend_name = "stub"
@@ -105,6 +129,14 @@ func _on_done(placement: String) -> void:
 
 func _on_fail(placement: String, reason: String) -> void:
 	_events.append("fail:%s:%s" % [placement, reason])
+
+
+func _on_ad_failed(placement: String, reason: String) -> void:
+	_failures.append("%s:%s" % [placement, reason])
+
+
+func _on_ready() -> void:
+	_ready_count += 1
 
 
 func test_reward_route_with_plugin_never_stubs() -> void:
@@ -130,6 +162,7 @@ func test_rewarded_closed_early_gives_nothing() -> void:
 	assert_eq(_events.size(), 0, "waits a moment for a late reward callback")
 	await wait_seconds(AD_SCRIPT.REWARD_GRACE_SEC + 0.2)
 	assert_eq(_events, ["fail:revive:not_earned"])
+	assert_eq(_failures, [], "closing an ad early is the player's choice — not an ad_fail")
 
 
 func test_rewarded_loads_when_missing_and_reports_no_fill() -> void:
@@ -146,6 +179,97 @@ func test_no_consent_means_no_ad_and_no_reward() -> void:
 	assert_false(_ads.can_request_rewarded(), "loot screen hides ad buttons")
 	_ads.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT)
 	assert_eq(_events, ["fail:double_loot:no_consent"])
+
+
+## Build 21 (10d): ponovni pokušaj 30 s → 1 → 2 → 5 min, dalje 5 min (ranije 30 s zauvijek).
+func test_retry_delay_steps() -> void:
+	var got: Array[float] = []
+	for i in 6:
+		got.append(AD_SCRIPT.retry_delay(i))
+	assert_eq(got, [30.0, 60.0, 120.0, 300.0, 300.0, 300.0])
+
+
+func test_preload_failure_backs_off_and_success_resets() -> void:
+	_fake.rewarded_load_ok = false
+	_fake.rewarded_ready = false
+	_ads._preload_rewarded()
+	_ads._preload_rewarded()
+	assert_eq(int(_ads._retry_attempt["rewarded"]), 2, "each failure moves one step further")
+	assert_eq(_failures, ["rewarded:no_fill", "rewarded:no_fill"], "preload failures reach analytics")
+	_fake.rewarded_load_ok = true
+	_ads._retry_now("rewarded")
+	assert_eq(int(_ads._retry_attempt["rewarded"]), 0, "success starts the steps again")
+	assert_eq(_ready_count, 1, "loot screen hears that an ad is ready")
+
+
+func test_resume_retries_failed_loads_now() -> void:
+	_fake.rewarded_load_ok = false
+	_fake.rewarded_ready = false
+	_ads._preload_rewarded()
+	var n := _fake.loads.size()
+	_fake.rewarded_load_ok = true
+	_ads.on_app_resumed()
+	assert_eq(_fake.loads.size(), n + 1, "back in the game → try now, not in 1 min")
+	assert_eq(int(_ads._retry_attempt["rewarded"]), 0)
+	_ads.on_app_resumed()
+	assert_eq(_fake.loads.size(), n + 1, "nothing waiting → no extra request")
+
+
+func test_consent_retry_on_resume_is_rate_limited() -> void:
+	_ads._can_request_ads = false
+	_ads.on_app_resumed()
+	assert_eq(_fake.starts, 1, "start had no consent → UMP + init again on return")
+	_ads.on_app_resumed()
+	assert_eq(_fake.starts, 1, "at most once a minute")
+	_ads._last_start_msec = -AD_SCRIPT.START_RETRY_GAP_MSEC
+	_fake.starting = true
+	_ads.on_app_resumed()
+	assert_eq(_fake.starts, 1, "never while a start is running")
+	_fake.starting = false
+	_ads.ensure_ready()
+	assert_eq(_fake.starts, 2, "loot screen opening also tries")
+	_fake.start_done.call(true)
+	assert_true(_ads.can_request_rewarded(), "consent obtained → ads on")
+	assert_true(_fake.loads.has("rewarded:" + CONFIG.ADMOB_TEST_REWARDED_ANDROID), "and preloaded")
+
+
+func test_request_without_consent_retries_start() -> void:
+	_ads._can_request_ads = false
+	_ads.request_rewarded(CONFIG.PLACEMENT_REVIVE)
+	assert_eq(_events, ["fail:revive:no_consent"])
+	assert_eq(_fake.starts, 1, "tap on No ad · Retry asks for consent again")
+	assert_eq(_failures, ["revive:no_consent"])
+
+
+func test_fail_reason_from_sdk_errors() -> void:
+	assert_eq(AD_SCRIPT.fail_reason(0, "HttpError(responseCode=403, responseMessage=)"), "http_403")
+	assert_eq(AD_SCRIPT.fail_reason(3, "No fill."), "no_fill")
+	assert_eq(AD_SCRIPT.fail_reason(2, "Network error."), "network")
+	assert_eq(AD_SCRIPT.fail_reason(1, "Invalid request."), "invalid_request")
+	assert_eq(AD_SCRIPT.fail_reason(0, "Internal error."), "internal")
+	assert_eq(AD_SCRIPT.fail_reason(9, ""), "code_9")
+
+
+func test_load_failure_reason_comes_from_the_sdk() -> void:
+	_fake.rewarded_ready = false
+	_fake.rewarded_load_ok = false
+	_fake.last_error = {"rewarded": {"code": 0, "msg": "HttpError(responseCode=403, responseMessage=)", "at": 0}}
+	_ads.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT)
+	assert_eq(_events, ["fail:double_loot:http_403"], "the 403 of build 20 would show up by name")
+	assert_eq(_failures, ["double_loot:http_403"])
+
+
+func test_diag_text_for_your_stats() -> void:
+	_fake.rewarded_ready = true
+	_fake.last_error = {"interstitial": {"code": 3, "msg": "No fill.", "at": int(Time.get_unix_time_from_system()) - 125}}
+	var t: String = _ads.diag_text()
+	assert_string_contains(t, "consent OK")
+	assert_string_contains(t, "Rewarded: ready")
+	assert_string_contains(t, "Interstitial: no fill (code 3) · 2 min ago")
+	assert_string_contains(t, "Last error interstitial: No fill.")
+	_ads._can_request_ads = false
+	_fake.rewarded_ready = false
+	assert_string_contains(_ads.diag_text(), "ads off")
 
 
 ## Build 21 (10h T12): vodič ne kreće ispod Googleovog prozora za pristanak.

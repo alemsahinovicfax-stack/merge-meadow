@@ -53,6 +53,9 @@ func _ready() -> void:
 	camp_button.clicked.connect(_on_camp_pressed)
 	AdManager.rewarded_completed.connect(_on_rewarded_completed)
 	AdManager.rewarded_failed.connect(_on_rewarded_failed)
+	AdManager.rewarded_ready.connect(_on_rewarded_ready)
+	# Build 21 (10d): reklame ne rade (pristanak, mreža) → pokušaj sad, ne tek na restartu.
+	AdManager.ensure_ready()
 	if not AdManager.can_request_rewarded():
 		double_state = "none"
 		revive_state = "none"
@@ -66,6 +69,8 @@ func _exit_tree() -> void:
 		AdManager.rewarded_completed.disconnect(_on_rewarded_completed)
 	if AdManager.rewarded_failed.is_connected(_on_rewarded_failed):
 		AdManager.rewarded_failed.disconnect(_on_rewarded_failed)
+	if AdManager.rewarded_ready.is_connected(_on_rewarded_ready):
+		AdManager.rewarded_ready.disconnect(_on_rewarded_ready)
 
 
 # --- stanje ---
@@ -286,6 +291,9 @@ func _apply_ad(btn: PopupButton, label: String, state: String, done_label: Strin
 		"done":
 			btn.configure("done", done_label, true)
 		"none":
+			# Build 21 (10d): živo — tap traži reklamu ponovo (ranije mrtvo „No ad now“).
+			btn.configure("disabled" if nav_locked or retry_loading else "secondary", UiPopups.S_AD_RETRY, true)
+		"off":
 			btn.configure("disabled", UiPopups.S_AD_NONE, true)
 		"dim":
 			btn.configure("disabled", label, true)
@@ -296,7 +304,7 @@ func _apply_ad(btn: PopupButton, label: String, state: String, done_label: Strin
 # --- akcije ---
 
 func _on_double_pressed() -> void:
-	if double_state != "ready" or GameState.loot_doubled or not GameState.has_pending_loot():
+	if not double_state in ["ready", "none"] or GameState.loot_doubled or not GameState.has_pending_loot():
 		return
 	double_state = "loading"
 	_placement_busy = CONFIG.PLACEMENT_DOUBLE_LOOT
@@ -305,7 +313,7 @@ func _on_double_pressed() -> void:
 
 
 func _on_revive_pressed() -> void:
-	if revive_state != "ready" or not shows_revive():
+	if not revive_state in ["ready", "none"] or not shows_revive():
 		return
 	revive_state = "loading"
 	_placement_busy = CONFIG.PLACEMENT_REVIVE
@@ -321,14 +329,27 @@ func _on_rewarded_completed(placement: String) -> void:
 			Sfx.play("loot_double")
 			Sfx.haptic(30)
 		else:
-			double_state = "none"
+			double_state = "off"
 		_build()
 		_pulse_chips()
 	elif placement == CONFIG.PLACEMENT_REVIVE:
 		Sfx.play("revive")
 		if GameState.request_revive():
 			return
-		revive_state = "none"
+		revive_state = "off"
+		_apply_buttons()
+
+
+## Build 21 (10d): reklama stigla unaprijed — „No ad · Retry“ se vrati u Double / Revive.
+func _on_rewarded_ready() -> void:
+	var changed := false
+	if double_state == "none" and not GameState.loot_doubled and GameState.has_pending_loot():
+		double_state = "ready"
+		changed = true
+	if revive_state == "none" and shows_revive():
+		revive_state = "ready"
+		changed = true
+	if changed:
 		_apply_buttons()
 
 

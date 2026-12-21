@@ -125,9 +125,10 @@ ai_sažetak: "…"
 | P4 | `build-21/P04-10j-tezina.md` | **10j (novo):** težina Levela 1 = sadašnji Level 5; 1–15 preraspoređeno; 16+ isto ([§ 10j](#10j--težina-1-15)) | ovaj fajl | P0 | — | ✅ 2026-12-21 [[P04-10j-tezina]] (L1 casual prolaz 89 → 80 %) |
 | P5 | `build-21/P05-10h-tutorijal-analiza.md` | **10h-a (novo):** detaljan pregled, analiza i kritika cijelog tutorijala → izvještaj `build-21/analiza-tutorijala.md` + lista popravki ([§ 10h](#10h--tutorijal-pregled-kritika-prepravke)) | ovaj fajl | P4 | — | ✅ 2026-12-21 [[P05-10h-tutorijal-analiza]] → [[analiza-tutorijala]] (T1–T12 u P6, T13–T15 u P12, T16 build 22) |
 | P6 | `build-21/P06-10i-bez-practice.md` | **10i (novo):** izbaciti 2 Practice runa; tutorijal kreće od Levela 1. Uz to popravke iz P5 koje ne zavise od Campa (npr. **Muncher u Areni miruje dok se ne spoji prvo sjeme**) ([§ 10i](#10i--bez-practice-runova)) | ovaj fajl, P5 | P5 | — | ✅ |
-| P7 | `build-21/P07-10d-reklame.md` | Ostatak 10d: backoff, pristanak na povratku, živo „No ad now“, dijagnostika, Aptabase `ad_fail` (+`http_403`), **PG**, `ads-emulator-check.ps1`. Uz to g7: politika privatnosti (PG rečenica + ime, država, email) | § 10d, g7 | P0 | država (ako nije u docs); objava politike je push | ⬜ |
+| P7 | `build-21/P07-10d-reklame.md` | Ostatak 10d: backoff, pristanak na povratku, živo „No ad now“, dijagnostika, Aptabase `ad_fail` (+`http_403`), **PG**, `ads-emulator-check.ps1`. Uz to g7: politika privatnosti (PG rečenica + ime, država, email) | § 10d, g7 | P0 | država (ako nije u docs); objava politike je push | ✅ 2026-12-21 [[P07-10d-reklame]] (GUT 184/184; politika ide s pushom u P12; emulator vidi pod-plan) |
 | P8 | `build-21/P08-10e-berba.md` | 10e: berba na polju glatko (prvo bench, pa popravka) | § 10e | P3 | — | ⬜ |
 | P9 | `build-21/P09-10c-staze.md` | 10c: druga staza uz malo povlačenja | § 10c | P0 | proba na telefonu (može u internom testu) | ⬜ |
+| P9b | `build-21/P09b-10k-revive.md` | **10k (novo, vlasnik 2026-12-21):** šta se dešava poslije Revive reklame — odgovor vlasniku + nastavak runa: priprema / odbrojavanje, ubrzanje do brzine pri sudaru, sigurna zona ([§ 10k](#10k--nastavak-poslije-revive)) | ovaj fajl | P9 (oba diraju osjećaj runa) | proba na telefonu (interni test) | ⬜ |
 | P10 | `build-21/P10-10b-camp.md` | 10b + g4: Camp sekcije, tačka, svjetlucanje, Sell all extra — **po CD paketu** (benchmark animacija, FPS) | § 10b, P1 | CD zip | zip | ⬜ |
 | P11 | `build-21/P11-10g-dorade.md` | g1 Mochi u Ormaru, g2 Pip reaguje na tap, g3 Rate dugme, g5 Pip gleda sjemenku, g6 Ormar → Shop | § 10g | P0 | — | ⬜ |
 | P12 | `build-21/P12-10h-tutorijal-camp.md` | **10h-b:** tutorijal prilagođen novom Campu i novim opcijama (10b, g1, g4…), ostatak popravki iz P5; završni pregled: GUT + smoke-all, screen-matrix (6 omjera), phone-like-run, FPS bench; push | P5, P10, P11 | P10, P11 | — | ⬜ |
@@ -135,7 +136,7 @@ ai_sažetak: "…"
 
 **Redoslijed je preporuka.**
 - P1 ide rano jer CD paket traje.
-- Dok vlasnik ne vrati zip, rade se P2–P9 i P11; P10 tek kad zip stigne.
+- Dok vlasnik ne vrati zip, rade se P2–P9, P9b i P11; P10 tek kad zip stigne.
 - Ako nešto čeka vlasnika, preskoči na sljedeći nezavisan korak i upiši „čeka vlasnika: …“ u Status.
 
 ## 10h — tutorijal: pregled, kritika, prepravke
@@ -223,6 +224,21 @@ ai_sažetak: "…"
   - bench ili simulacija runa: Level 1 mora biti prelazan bez Practice runova, uz savjete iz P6;
   - `_doc` u `levels.json` dopuniti (ciklus 1c, 2026-12-21).
 
+## 10k — nastavak poslije Revive
+
+**Zahtjev (vlasnik, 2026-12-21):**
+> „Također za build dodaj pitanje i istraživanje i rješenje problema o tome šta se dešava kada igrač pregleda reklamu za revive? Kako ponovo starta igru? Da li se prepreke i loot oko njega u nekom radiusu uklanjaju i kako starta u nastavak, možda da se eksponencijalno ubrzava kroz nekoliko sekundi i dostiže brzinu kojom je išao dok se sudario i ostalo.“
+
+**Danas (brzi pregled, P9b provjerava):**
+- `loot_screen._on_revive_pressed` → reklama → `GameState.request_revive()` (`_apply_revive_clawback`: skine coine isplaćene pri padu, `revive_used_this_run`, `resume_pending`) → `go_to_scene(SCENE_RUN)` — scena runa se učita **ispočetka**.
+- `run_controller._ready` → `_resume_run()` vrati `elapsed`, sirovi plijen i twinove → `_reset_common()` → odmah `_STATE_RUNNING`.
+- Posljedice: **nema odbrojavanja** (pauza ima 3-2-1), **nema zagrijavanja** (`scroll_speed` odmah puna brzina za taj `elapsed`; Endless ista stepenica), **nema zaštite**; svijet prazan (nestane i plijen ispred), prvi red prepreka poslije jednog normalnog razmaka (na kasnim levelima i u Endlessu kratko); nema `run_start` animacije ni `run_go` zvuka; pozadina možda kreće od početka.
+
+**P9b daje:**
+- (a) **odgovor vlasniku** na bosanskom: šta se dešava korak po korak (level i Endless) i šta je loše;
+- (b) **nastavak:** kratka priprema (Pip „oživi“ + odbrojavanje / „Ready?“ u stilu `resume_countdown`), **ubrzanje od niže brzine do brzine pri sudaru kroz ~2–3 s** (ease-in / eksponencijalno, izmjeriti), **sigurna zona** bez prepreka (plijen u njoj — odluka agenta), po potrebi kratka zaštita sa svjetlucanjem; usklađeno: vrijeme levela, cilj (`remaining_distance` / finish gate), Endless rekord; pauza tokom pripreme i ubrzanja; prst na ekranu; Reduce motion; povratak iz reklame (app resume);
+- (c) **testovi:** novi smoke za revive u levelu i Endlessu (nema prepreke u sigurnoj zoni, brzina raste monotono i stigne brzinu sudara za N s, plijen sačuvan, `elapsed` i cilj tačni, jedan revive po runu, pauza tokom ubrzanja); postojeći revive testovi (grep `revive`) prolaze; uputa za probu na telefonu.
+
 ## Kad treba vlasnik
 
 | Kada | Šta | Kako |
@@ -230,7 +246,7 @@ ai_sažetak: "…"
 | P1 | Pokrenuti Claude Design s briefom, vratiti zip | Brief s punim putanjama (CD čita repo samo po tačnoj putanji); poslije paketa `.md` izvještaj na bosanskom i FPS benchmark animacija |
 | P2 | Simboli za build 20 u Play Console | Uputa korak po korak (vlasnik klikće) |
 | P7 | Država za politiku privatnosti | Prvo potraži u docs (Play Console nalog, W-8BEN bilješke); ako nema, pitaj jednom kratko |
-| P9 / P13 | Proba staza i reklama na telefonu | Interni test, uputa šta probati |
+| P9 / P9b / P13 | Proba staza, nastavka poslije Revive i reklama na telefonu | Interni test, uputa šta probati |
 | P13 | Testni uređaj u AdMobu | Vlasnik daje ID uređaja s telefona (ili logcat); agent ga može upisati u AdMob u browseru (`authuser=1`) |
 | P13 | Upload AAB-a i slanje na pregled | Uputa korak po korak; agent ne unosi lozinke |
 

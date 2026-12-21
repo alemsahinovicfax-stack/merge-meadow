@@ -367,6 +367,8 @@ const S_AD_DOUBLE := "Double"
 const S_AD_REVIVE := "Revive"
 const S_AD_DOUBLED := "Doubled"
 const S_AD_NONE := "No ad now"
+## Build 21 (10d): reklama nije stigla, dugme je živo — tap traži ponovo.
+const S_AD_RETRY := "No ad · Retry"
 const S_RETRY := "Retry"
 ## Pređen level: isto dugme vodi na SLJEDEĆI level, pa ne piše „Retry" (FIX-TEL 2026-11).
 ## 2026-12-17: „Next level"; poslije zadnjeg levela sezone „Play again" (build 21: nema više

@@ -16,10 +16,22 @@ var _interstitial_waiters: Array[Callable] = []
 var _loaders: Array = []
 ## Build 21 (10h T12): Googleov prozor za pristanak (UMP) je na ekranu — vodič čeka (GuideHub).
 var form_open: bool = false
+## Build 21 (10d): start radi (UMP / init) — AdManager.retry_start ne pokreće drugi.
+var starting: bool = false
+## MobileAds.initialize samo jednom po pokretanju igre (ponovni start = samo UMP).
+var _initialized: bool = false
+## Build 21 (10d): zadnja greška po formatu ("rewarded" / "interstitial" / "consent") —
+## {"code": int, "msg": String, "at": unix}. AdManager iz nje pravi razlog i red za Your stats.
+var last_error: Dictionary = {}
 
 
 ## on_done(can_request_ads: bool). debug_eea = test forma kao da je igrač u EU (samo debug build).
 func start(debug_eea: bool, on_done: Callable) -> void:
+	starting = true
+	var user_done := on_done
+	on_done = func(ok: bool) -> void:
+		starting = false
+		user_done.call(ok)
 	var params := ConsentRequestParameters.new()
 	params.tag_for_under_age_of_consent = false
 	if debug_eea:
@@ -32,6 +44,7 @@ func start(debug_eea: bool, on_done: Callable) -> void:
 		func(error: FormError) -> void:
 			# Bez mreže: Google dozvoljava reklame ako je pristanak ranije već dat (keš UMP-a).
 			push_warning("AdMob UMP update failed: %s" % (error.message if error else "unknown"))
+			_note_error("consent", error.error_code if error else -1, error.message if error else "unknown")
 			_initialize_ads(on_done)
 	)
 
@@ -47,6 +60,7 @@ func _on_consent_info_updated(on_done: Callable) -> void:
 					_initialize_ads(on_done)),
 			func(error: FormError) -> void:
 				push_warning("AdMob consent form failed: %s" % (error.message if error else "unknown"))
+				_note_error("consent", error.error_code if error else -1, error.message if error else "unknown")
 				_initialize_ads(on_done)
 		)
 		return
@@ -59,18 +73,37 @@ func can_request_ads() -> bool:
 		or status == ConsentInformation.ConsentStatus.OBTAINED
 
 
+## Za Your stats: "OK" (smije), "required" (EU, nema odgovora), "unknown" (UMP nije stigao).
+func consent_label() -> String:
+	match UserMessagingPlatform.consent_information.get_consent_status():
+		ConsentInformation.ConsentStatus.NOT_REQUIRED, ConsentInformation.ConsentStatus.OBTAINED:
+			return "OK"
+		ConsentInformation.ConsentStatus.REQUIRED:
+			return "required"
+	return "unknown"
+
+
+func _note_error(kind: String, code: int, msg: String) -> void:
+	last_error[kind] = {"code": code, "msg": msg, "at": int(Time.get_unix_time_from_system())}
+
+
 func _initialize_ads(on_done: Callable) -> void:
 	if not can_request_ads():
 		on_done.call(false)
 		return
+	if _initialized:
+		on_done.call(true)
+		return
 	var config := RequestConfiguration.new()
-	# Ciljna publika 13+, ali crtani stil privlači i mlađe — samo reklame za sve uzraste (G),
-	# kako preporučuje privacy-policy-draft.md.
-	config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_G
+	# Ciljna publika 13+. Build 21 (10d): G → PG — odluka vlasnika 2026-12-18 („više reklama i više
+	# zarade“); PG = opća publika uz roditeljski nadzor, bez sadržaja za odrasle (T / MA ostaju van).
+	# Politika privatnosti § 3 kaže isto.
+	config.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_PG
 	config.tag_for_under_age_of_consent = RequestConfiguration.TagForUnderAgeOfConsent.FALSE
 	MobileAds.set_request_configuration(config)
 	var listener := OnInitializationCompleteListener.new()
 	listener.on_initialization_complete = func(_status: InitializationStatus) -> void:
+		_initialized = true
 		on_done.call(true)
 	MobileAds.initialize(listener)
 
@@ -109,11 +142,13 @@ func load_rewarded(unit_id: String, on_done: Callable) -> void:
 		_rewarded_loading = false
 		_loaders.erase(loader)
 		_rewarded = ad
+		last_error.erase("rewarded")
 		_notify(_rewarded_waiters, true)
 	cb.on_ad_failed_to_load = func(error: LoadAdError) -> void:
 		_rewarded_loading = false
 		_loaders.erase(loader)
 		push_warning("AdMob rewarded load failed: %s" % (error.message if error else "unknown"))
+		_note_error("rewarded", error.code if error else -1, error.message if error else "unknown")
 		_notify(_rewarded_waiters, false)
 	loader.load(unit_id, AdRequest.new(), cb)
 
@@ -164,11 +199,13 @@ func load_interstitial(unit_id: String, on_done: Callable) -> void:
 		_interstitial_loading = false
 		_loaders.erase(loader)
 		_interstitial = ad
+		last_error.erase("interstitial")
 		_notify(_interstitial_waiters, true)
 	cb.on_ad_failed_to_load = func(error: LoadAdError) -> void:
 		_interstitial_loading = false
 		_loaders.erase(loader)
 		push_warning("AdMob interstitial load failed: %s" % (error.message if error else "unknown"))
+		_note_error("interstitial", error.code if error else -1, error.message if error else "unknown")
 		_notify(_interstitial_waiters, false)
 	loader.load(unit_id, AdRequest.new(), cb)
 

@@ -113,6 +113,25 @@ func test_old_save_backfills_without_sending() -> void:
 	assert_eq(_names(), ["level_15"])
 
 
+## Build 21 (10d): zašto nema reklame — `ad_fail` jednom dnevno po razlogu, preživi restart.
+func test_ad_fail_once_per_day_per_reason() -> void:
+	assert_true(_ev.note_ad_fail("http_403", "rewarded", 3, _stamp()))
+	assert_false(_ev.note_ad_fail("http_403", "double_loot", 3, _stamp()), "same reason same day = once")
+	assert_true(_ev.note_ad_fail("no_fill", "interstitial", 3, _stamp()), "another reason is news")
+	assert_eq(_names(), ["ad_fail", "ad_fail"])
+	assert_eq((_ev.queue[0] as Dictionary).props, {"r": "http_403", "p": "rewarded", "d": 3})
+	var copy := AnalyticsEvents.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(_ev.to_dict())))
+	assert_false(copy.note_ad_fail("http_403", "rewarded", 3, _stamp()), "restart keeps today's list")
+	assert_true(copy.note_ad_fail("http_403", "rewarded", 4, _stamp()), "next day again")
+	assert_false(copy.ad_fails.has("3"), "old days are dropped")
+	assert_false(_ev.note_ad_fail("", "rewarded", 4, _stamp()))
+	assert_false(_ev.note_ad_fail("no_fill", "rewarded", -1, _stamp()), "unknown day sends nothing")
+	var old := AnalyticsEvents.new()
+	old.from_dict({"v": 1, "sent_day": 2, "marks": [], "ads": {}, "queue": []})
+	assert_true(old.note_ad_fail("timeout", "revive", 2, _stamp()), "state file from build 20 has no af")
+
+
 func test_queue_batches_ack_and_cap() -> void:
 	for i in 30:
 		_ev._enqueue("x%d" % i, {}, _stamp())

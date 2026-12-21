@@ -29,6 +29,8 @@ var sent_day: int = -1
 var marks: Dictionary = {}
 ## "dan" → {"a": odgledanih rewarded, "i": prikazanih interstitiala}
 var ads: Dictionary = {}
+## Build 21 (10d): "dan" → [razlozi `ad_fail` već poslani taj dan] — najviše jedan po razlogu dnevno.
+var ad_fails: Dictionary = {}
 ## Gotovi Aptabase događaji (timestamp, sessionId, eventName, systemProps, props).
 var queue: Array = []
 var dropped: int = 0
@@ -134,6 +136,24 @@ func note_ad(kind: String, day: int) -> void:
 	ads[key] = e
 
 
+## Build 21 (10d): reklama nije stigla / nije prikazana → `ad_fail` {r, p, d}, najviše jednom dnevno po
+## razlogu (403 / no_fill / network / timeout / no_consent / show_failed …). true = stavljen u red.
+func note_ad_fail(reason: String, placement: String, day: int, stamp: Dictionary) -> bool:
+	if day < 0 or reason.is_empty():
+		return false
+	var key := str(day)
+	var sent: Array = ad_fails.get(key, [])
+	if sent.has(reason):
+		return false
+	sent.append(reason)
+	ad_fails[key] = sent
+	for k in ad_fails.keys():
+		if int(k) < day:
+			ad_fails.erase(k)
+	_enqueue("ad_fail", {"r": reason, "p": placement, "d": day}, stamp)
+	return true
+
+
 func batch() -> Array:
 	return queue.slice(0, mini(BATCH, queue.size()))
 
@@ -151,6 +171,7 @@ func to_dict() -> Dictionary:
 		"sent_day": sent_day,
 		"marks": marks.keys(),
 		"ads": ads.duplicate(true),
+		"af": ad_fails.duplicate(true),
 		"queue": queue.duplicate(true),
 		"dropped": dropped,
 	}
@@ -161,6 +182,7 @@ func from_dict(data: Variant) -> void:
 	sent_day = -1
 	marks.clear()
 	ads.clear()
+	ad_fails.clear()
 	queue.clear()
 	dropped = 0
 	if not data is Dictionary:
@@ -182,6 +204,14 @@ func from_dict(data: Variant) -> void:
 			var e: Variant = a[k]
 			if str(k).is_valid_int() and e is Dictionary:
 				ads[str(k)] = {"a": maxi(0, _int(e.get("a", 0))), "i": maxi(0, _int(e.get("i", 0)))}
+	var af: Variant = d.get("af", {})
+	if af is Dictionary:
+		for k in af:
+			if str(k).is_valid_int() and af[k] is Array:
+				var reasons: Array = []
+				for r in af[k]:
+					reasons.append(str(r))
+				ad_fails[str(k)] = reasons
 	var q: Variant = d.get("queue", [])
 	if q is Array:
 		for ev in q:

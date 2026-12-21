@@ -10,6 +10,11 @@ signal rewarded_failed(placement: String, reason: String)
 signal interstitial_shown(placement: String)
 ## UMP + MobileAds gotovi (samo Android s pluginom). can_request = smiju se tražiti reklame.
 signal ads_ready_changed(can_request: bool)
+## Build 21 (10d): rewarded reklama je učitana unaprijed — „No ad · Retry“ na plijenu se vrati u Double / Revive.
+signal rewarded_ready
+## Build 21 (10d): reklama nije stigla / nije prikazana — za Aptabase `ad_fail`. placement = double_loot /
+## revive za zahtjev igrača, "rewarded" / "interstitial" za učitavanje unaprijed. reason: fail_reason().
+signal ad_failed(placement: String, reason: String)
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const ADMOB_PLUGIN_CFG := "res://addons/admob/plugin.cfg"
@@ -17,7 +22,13 @@ const ADMOB_BACKEND_SCRIPT := "res://scripts/monetization/admob_backend.gd"
 ## Debug build: dev prekidač „UMP as EEA" (Settings → Developer) da se forma vidi i izvan EU.
 const DEBUG_CFG_PATH := "user://ads_debug.cfg"
 const REWARDED_LOAD_TIMEOUT_SEC := 8.0
-const PRELOAD_RETRY_SEC := 30.0
+## Build 21 (10d): ponovni pokušaj učitavanja s razmakom (ranije 30 s zauvijek); uspjeh i povratak u
+## igru kreću ispočetka.
+const RETRY_STEPS_SEC: Array[float] = [30.0, 60.0, 120.0, 300.0]
+## Ponovni UMP + init (start nije dao pristanak) najviše jednom u ovoliko.
+const START_RETRY_GAP_MSEC := 60000
+## Razlozi koji nisu greška reklame (igrač zatvorio prije kraja, dvostruki tap) — ne idu u ad_fail.
+const NOT_AD_FAILURES: Array[String] = ["not_earned", "busy", "invalid_placement"]
 ## Nagrada ponekad stigne tik poslije „dismissed" — kratko sačekaj prije „nije odgledano".
 const REWARD_GRACE_SEC := 0.5
 
@@ -73,6 +84,12 @@ var _first_session: bool = true
 var _reward_earned: bool = false
 var _reward_serial: int = 0
 var _force_android: bool = false
+## Build 21 (10d): po formatu ("rewarded" / "interstitial") — koji je pokušaj po redu, serijski broj
+## zakazanog pokušaja (povratak u igru ga poništi) i kad je zadnji krenuo.
+var _retry_attempt := {"rewarded": 0, "interstitial": 0}
+var _retry_serial := {"rewarded": 0, "interstitial": 0}
+var _last_try_msec := {"rewarded": 0, "interstitial": 0}
+var _last_start_msec: int = -START_RETRY_GAP_MSEC
 
 
 func _ready() -> void:
@@ -83,6 +100,7 @@ func _ready() -> void:
 		backend_name = "admob_plugin"
 		if not OS.is_debug_build() and CONFIG.ADMOB_REWARDED_ANDROID_PROD.is_empty():
 			push_warning("AdManager: release build uses Google TEST ad units — fill PRODUCTION IDS in monetization_config.gd")
+		_last_start_msec = Time.get_ticks_msec()
 		_ads.call("start", _debug_eea_enabled(), _on_ads_started)
 	else:
 		backend = Backend.STUB
@@ -128,26 +146,189 @@ func _on_ads_started(can_request: bool) -> void:
 
 
 ## Reklama unaprijed, da je spremna kad igrač tapne (na sporom telefonu load traje i 10+ s).
-## Neuspjeh (mreža, no fill) → novi pokušaj za PRELOAD_RETRY_SEC.
+## Neuspjeh (mreža, no fill, 403) → novi pokušaj s razmakom RETRY_STEPS_SEC.
 func _preload_rewarded() -> void:
 	if _ads != null and _can_request_ads:
+		_last_try_msec["rewarded"] = Time.get_ticks_msec()
 		_ads.call("load_rewarded", CONFIG.rewarded_unit_id(), func(ok: bool) -> void:
-			if not ok:
-				_retry_later(_preload_rewarded)
+			if ok:
+				_retry_attempt["rewarded"] = 0
+				rewarded_ready.emit()
+			else:
+				ad_failed.emit("rewarded", _backend_reason("rewarded"))
+				_retry_later("rewarded", _preload_rewarded)
 		)
 
 
 func _preload_interstitial() -> void:
 	if _ads != null and _can_request_ads and not GameState.ads_removed:
+		_last_try_msec["interstitial"] = Time.get_ticks_msec()
 		_ads.call("load_interstitial", CONFIG.interstitial_unit_id(), func(ok: bool) -> void:
-			if not ok:
-				_retry_later(_preload_interstitial)
+			if ok:
+				_retry_attempt["interstitial"] = 0
+			else:
+				ad_failed.emit("interstitial", _backend_reason("interstitial"))
+				_retry_later("interstitial", _preload_interstitial)
 		)
 
 
-func _retry_later(fn: Callable) -> void:
-	if is_inside_tree():
-		get_tree().create_timer(PRELOAD_RETRY_SEC).timeout.connect(fn, CONNECT_ONE_SHOT)
+## Razmak za `attempt`-ti ponovni pokušaj (0 = prvi): 30 s, 1, 2, 5 min, dalje 5 min.
+static func retry_delay(attempt: int) -> float:
+	return RETRY_STEPS_SEC[clampi(attempt, 0, RETRY_STEPS_SEC.size() - 1)]
+
+
+func _retry_later(kind: String, fn: Callable) -> void:
+	if not is_inside_tree():
+		return
+	var delay := retry_delay(int(_retry_attempt[kind]))
+	_retry_attempt[kind] = int(_retry_attempt[kind]) + 1
+	_retry_serial[kind] = int(_retry_serial[kind]) + 1
+	var serial: int = _retry_serial[kind]
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if serial == int(_retry_serial[kind]):
+			fn.call()
+	, CONNECT_ONE_SHOT)
+
+
+## Učitavanje koje je palo (čeka zakazani pokušaj) — pokušaj odmah, razmak ispočetka.
+func _retry_now(kind: String) -> void:
+	if int(_retry_attempt[kind]) <= 0:
+		return
+	_retry_attempt[kind] = 0
+	_retry_serial[kind] = int(_retry_serial[kind]) + 1
+	if kind == "rewarded":
+		_preload_rewarded()
+	else:
+		_preload_interstitial()
+
+
+## Build 21 (10d): start nije dao pristanak (UMP greška, slab internet) → ponovi UMP + init. Najviše
+## jednom u START_RETRY_GAP_MSEC i nikad dok start radi. true = krenulo.
+func retry_start() -> bool:
+	if _ads == null or _can_request_ads or not _ads.has_method("start"):
+		return false
+	if bool(_ads.get("starting")):
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _last_start_msec < START_RETRY_GAP_MSEC:
+		return false
+	_last_start_msec = now
+	_ads.call("start", _debug_eea_enabled(), _on_ads_started)
+	return true
+
+
+## Plijen se otvorio: ako reklame ne rade, probaj sad (pristanak; rewarded koji čeka ≥ 30 s).
+func ensure_ready() -> void:
+	if backend != Backend.ADMOB_PLUGIN:
+		return
+	if not _can_request_ads:
+		retry_start()
+		return
+	if int(_retry_attempt["rewarded"]) > 0 \
+			and Time.get_ticks_msec() - int(_last_try_msec["rewarded"]) >= int(RETRY_STEPS_SEC[0] * 1000.0):
+		_retry_now("rewarded")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and backend == Backend.ADMOB_PLUGIN:
+		on_app_resumed()
+
+
+## Povratak u igru: učitavanja koja čekaju idu odmah; pristanak ponovo, ali ne usred runa (Googleov
+## prozor ne iskače dok Pip trči — plijen ga pokuša).
+func on_app_resumed() -> void:
+	if _can_request_ads:
+		_retry_now("rewarded")
+		_retry_now("interstitial")
+	elif not _in_run():
+		retry_start()
+
+
+func _in_run() -> bool:
+	if not is_inside_tree():
+		return false
+	var scene := get_tree().current_scene
+	return scene != null and scene.scene_file_path == GameState.SCENE_RUN
+
+
+# --- Razlog greške i dijagnostika (Your stats, Aptabase ad_fail) ---
+
+## Kod / poruka greške SDK-a → kratak razlog. HTTP greška (npr. partnersko licitiranje → 403) dolazi
+## kao poruka „HttpError(responseCode=403, …)“.
+static func fail_reason(code: int, message: String) -> String:
+	var rx := RegEx.create_from_string("responseCode=(\\d+)")
+	var m := rx.search(message)
+	if m != null:
+		return "http_%s" % m.get_string(1)
+	match code:
+		3:
+			return "no_fill"
+		2:
+			return "network"
+		1:
+			return "invalid_request"
+		0:
+			return "internal"
+	return "code_%d" % code
+
+
+func _last_error(kind: String) -> Dictionary:
+	if _ads == null:
+		return {}
+	var all: Variant = _ads.get("last_error")
+	if not all is Dictionary:
+		return {}
+	var e: Variant = (all as Dictionary).get(kind, {})
+	return e if e is Dictionary else {}
+
+
+## Bez podataka iz backenda (stari lažni backend u testu) → no_fill, kao prije.
+func _backend_reason(kind: String) -> String:
+	var e := _last_error(kind)
+	if e.is_empty():
+		return "no_fill"
+	return fail_reason(int(e.get("code", -1)), str(e.get("msg", "")))
+
+
+static func _ago(sec: int) -> String:
+	if sec < 60:
+		return "just now"
+	if sec < 3600:
+		return "%d min ago" % (sec / 60)
+	return "%d h ago" % (sec / 3600)
+
+
+func _format_line(kind: String, ready: bool) -> String:
+	if ready:
+		return "ready"
+	var e := _last_error(kind)
+	if e.is_empty():
+		return "loading" if _can_request_ads else "waiting for consent"
+	var ago := int(Time.get_unix_time_from_system()) - int(e.get("at", 0))
+	return "%s (code %d) · %s" % [fail_reason(int(e.get("code", -1)), str(e.get("msg", ""))).replace("_", " "),
+		int(e.get("code", -1)), _ago(maxi(0, ago))]
+
+
+## Build 21 (10d): stanje reklama za skriveni ekran Your stats (Settings → 5 tapova na verziju).
+func diag_text() -> String:
+	if backend != Backend.ADMOB_PLUGIN or _ads == null:
+		return "Ads: test mode (no AdMob on this device)"
+	var consent := str(_ads.call("consent_label")) if _ads.has_method("consent_label") else "?"
+	var lines: Array[String] = [
+		"Ads: AdMob · consent %s%s" % [consent, "" if _can_request_ads else " · ads off"],
+		"Rewarded: " + _format_line("rewarded", bool(_ads.call("has_rewarded"))),
+		"Interstitial: " + ("off (Remove Ads)" if GameState.ads_removed
+			else _format_line("interstitial", bool(_ads.call("has_interstitial")))),
+	]
+	var msg := ""
+	for kind in ["rewarded", "interstitial", "consent"]:
+		var e := _last_error(kind)
+		if not e.is_empty():
+			msg = "%s: %s" % [kind, str(e.get("msg", ""))]
+			break
+	if not msg.is_empty():
+		lines.append("Last error " + msg.left(140))
+	return "\n".join(lines)
 
 
 # --- Rewarded ---
@@ -194,6 +375,7 @@ func _request_stub_rewarded(placement: String) -> void:
 
 func _request_admob_rewarded(placement: String) -> void:
 	if not _can_request_ads:
+		retry_start()
 		_fail_rewarded(placement, "no_consent")
 		return
 	if bool(_ads.call("has_rewarded")):
@@ -204,7 +386,7 @@ func _request_admob_rewarded(placement: String) -> void:
 	get_tree().create_timer(REWARDED_LOAD_TIMEOUT_SEC).timeout.connect(func() -> void:
 		if _busy and serial == _reward_serial and _pending_placement == placement:
 			_reward_serial += 1
-			_fail_rewarded(placement, "no_fill")
+			_fail_rewarded(placement, "timeout")
 	, CONNECT_ONE_SHOT)
 	_ads.call("load_rewarded", CONFIG.rewarded_unit_id(), func(ok: bool) -> void:
 		if not _busy or serial != _reward_serial:
@@ -213,7 +395,7 @@ func _request_admob_rewarded(placement: String) -> void:
 			_show_admob_rewarded(placement)
 		else:
 			_reward_serial += 1
-			_fail_rewarded(placement, "no_fill")
+			_fail_rewarded(placement, _backend_reason("rewarded"))
 	)
 
 
@@ -264,6 +446,8 @@ func _fail_rewarded(placement: String, reason: String) -> void:
 	_busy = false
 	_pending_placement = ""
 	Sfx.set_ad_playing(false)
+	if backend == Backend.ADMOB_PLUGIN and not NOT_AD_FAILURES.has(reason):
+		ad_failed.emit(placement, reason)
 	rewarded_failed.emit(placement, reason)
 
 

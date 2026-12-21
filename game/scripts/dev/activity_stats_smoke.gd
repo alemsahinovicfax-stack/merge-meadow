@@ -89,6 +89,14 @@ func _run() -> void:
 		_fail("strip should show 14 days")
 	if page.find_child("StatsCopy", true, false) == null:
 		_fail("missing Copy button")
+	# Build 21 (10d): stanje reklama (na PC-u stub) + zaseban Copy; CSV red ispod ostaje mm1.
+	var ads := page.find_child("StatsAds", true, false) as Label
+	if ads == null or not ads.text.begins_with("Ads:"):
+		_fail("ads diagnostics row missing: %s" % (ads.text if ads else "none"))
+	if page.find_child("StatsAdsCopy", true, false) == null:
+		_fail("missing Copy ads info button")
+	if not str(screen.call("stats_ads_copy_text")).contains("Ads:"):
+		_fail("Copy ads info text should carry the Ads line")
 	var text := str(screen.call("stats_copy_text"))
 	var cells := text.split(",")
 	if not text.begins_with("mm1,") or cells.size() != 14:

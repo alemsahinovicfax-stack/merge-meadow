@@ -107,7 +107,7 @@ const S := {
 	"stats_tutorial": "Tutorial done", "stats_endless": "Endless unlocked", "stats_merge": "First merge",
 	"stats_on_day": "day %d", "stats_not_yet": "not yet", "stats_play_time": "%d:%02d of play",
 	"stats_yes": "✓", "stats_no": "No", "stats_later": "Later", "stats_unknown": "?",
-	"stats_copy": "Copy for the developer", "stats_copied": "Copied",
+	"stats_copy": "Copy for the developer", "stats_copied": "Copied", "stats_ads_copy": "Copy ads info",
 	"stats_copy_sub": "Copies one line of text. Nothing leaves your phone unless you send it.",
 }
 

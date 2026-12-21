@@ -104,6 +104,7 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 	_poll_timer.start()
 	AdManager.rewarded_completed.connect(func(_p: String) -> void: _note_ad("a"))
 	AdManager.interstitial_shown.connect(func(_p: String) -> void: _note_ad("i"))
+	AdManager.ad_failed.connect(_note_ad_fail)
 	# Igrač s napretkom od prije analitike (closed test): prvi put samo označi dostignuto.
 	_backfill_pending = not existed
 	_check.call_deferred()
@@ -187,6 +188,16 @@ func _note_ad(kind: String) -> void:
 		return
 	events.note_ad(kind, act.day_index(GameState.today_key()))
 	_save_state()
+
+
+## Build 21 (10d): zašto igrač ostaje bez reklame (403, no fill, mreža, pristanak …) — jednom dnevno po razlogu.
+func _note_ad_fail(placement: String, reason: String) -> void:
+	var act: ActivityLog = GameState.activity
+	if act == null or act.first_day.is_empty():
+		return
+	if events.note_ad_fail(reason, placement, act.day_index(GameState.today_key()), _stamp()):
+		_save_state()
+		_schedule_flush(FLUSH_DELAY_SEC)
 
 
 # --- slanje ---------------------------------------------------------------------
