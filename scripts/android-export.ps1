@@ -83,15 +83,40 @@ $env:GRADLE_OPTS = "-Dorg.gradle.daemon=false"
 $log = Join-Path $gameDir "export\android\export_$($Preset.ToLower()).log"
 New-Item -ItemType Directory -Force (Split-Path $log -Parent) | Out-Null
 
+# Dodatni Android resursi koje Godot ne pravi sam (game/android_res, npr. oštar splash u
+# drawable-xxxhdpi; pravi ih make_app_icons.gd). Template je gitignore, pa se kopiraju prije
+# svakog exporta. Svježa instalacija templatea ide u istom pozivu kao export - tada se resursi
+# kopiraju poslije i export se ponovi.
+$extraRes = Join-Path $gameDir "android_res"
+$templateRes = Join-Path $gameDir "android\build\res"
+function Copy-ExtraAndroidRes {
+    Get-ChildItem $extraRes -Directory | ForEach-Object {
+        $dst = Join-Path $templateRes $_.Name
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Copy-Item (Join-Path $_.FullName "*") $dst -Force
+    }
+}
+function Invoke-GodotExport([string[]]$extraArgs) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    # --verbose: bez njega Godot ne ispiše Gradle izlaz, pa pad (exit -1) ostaje bez razloga u logu.
+    & $godot --headless --verbose --path $gameDir @extraArgs $mode $p.Name $outPath 2>&1 |
+        Tee-Object -FilePath $log | Where-Object { $_ -match 'ERROR|error:|FAILED|BUILD|savepack|Export' } | ForEach-Object { Write-Host "  $_" }
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    return $exitCode
+}
+
 Write-Host "[android] $($p.Name) -> $outPath"
 Write-Host "[android] Godot: $godot"
-$prevEap = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-# --verbose: bez njega Godot ne ispiše Gradle izlaz, pa pad (exit -1) ostaje bez razloga u logu.
-& $godot --headless --verbose --path $gameDir @installArgs $mode $p.Name $outPath 2>&1 |
-    Tee-Object -FilePath $log | Where-Object { $_ -match 'ERROR|error:|FAILED|BUILD|savepack|Export' } | ForEach-Object { Write-Host "  $_" }
-$code = $LASTEXITCODE
-$ErrorActionPreference = $prevEap
+if (Test-Path $templateRes) { Copy-ExtraAndroidRes }
+$code = Invoke-GodotExport $installArgs
+if ($code -eq 0 -and $installArgs.Count -gt 0) {
+    Write-Host "[android] Template svježe instaliran - dodajem android_res i ponavljam export"
+    Copy-ExtraAndroidRes
+    if (Test-Path $outPath) { Remove-Item $outPath -Force }
+    $code = Invoke-GodotExport @()
+}
 
 if ($p.Release) {
     Remove-Item Env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -ErrorAction SilentlyContinue
@@ -103,7 +128,36 @@ if ($code -ne 0 -or -not (Test-Path $outPath)) {
 # Cuvar: paket mora nositi SVG tekst koji kod cita (SvgSource). Ako ga nema, build je neupotrebljiv.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($outPath)
-try { $svgSrc = @($zip.Entries | Where-Object { $_.FullName -like "*data/svg_src/*.svgsrc" }).Count } finally { $zip.Dispose() }
+try {
+    $svgSrc = @($zip.Entries | Where-Object { $_.FullName -like "*data/svg_src/*.svgsrc" }).Count
+    # AAB čuva imena resursa; APK (release) ih skraćuje (res/pK.png), pa se tamo traži PNG 1152 px.
+    if ($outPath.EndsWith(".aab")) {
+        $sharpSplash = @($zip.Entries | Where-Object { $_.FullName -like "*res/drawable-xxxhdpi*/splash_icon.*" }).Count
+    } else {
+        $sharpSplash = 0
+        foreach ($e in @($zip.Entries | Where-Object { $_.FullName -like "res/*.png" })) {
+            $hs = $e.Open(); $hdr = New-Object byte[] 24; $null = $hs.Read($hdr, 0, 24); $hs.Dispose()
+            $w = ([int]$hdr[16] -shl 24) -bor ([int]$hdr[17] -shl 16) -bor ([int]$hdr[18] -shl 8) -bor [int]$hdr[19]
+            if ($w -eq 1152) { $sharpSplash++ }
+        }
+    }
+    $cl = $zip.Entries | Where-Object { $_.FullName -like "*assets/_cl_" } | Select-Object -First 1
+    $clText = ""
+    if ($cl) {
+        $ms = New-Object IO.MemoryStream
+        $st = $cl.Open(); $st.CopyTo($ms); $st.Dispose()
+        $clText = [Text.Encoding]::ASCII.GetString($ms.ToArray())
+    }
+} finally { $zip.Dispose() }
+# Ekran pri pokretanju: samo Androidov splash dok se igra ne učita (bez Godotove druge slike),
+# i oštra 3D značka (bez nje telefon razvuče mutnu 432 px sliku).
+if ($sharpSplash -lt 1) {
+    throw "Export nema oštar splash (res/drawable-xxxhdpi/splash_icon) - pokreni make_app_icons.gd i provjeri game\android_res."
+}
+if ($clText -notmatch "--disable_godot_splash") {
+    throw "Export pokazuje dva ekrana pri pokretanju - splash_screen/disable_godot_boot_splash=true u export_presets.cfg."
+}
+Write-Host "[android] Splash: jedan ekran, oštra značka (xxxhdpi)"
 $svgWant = @(Get-ChildItem (Join-Path $gameDir "data\svg_src") -Filter "*.svgsrc" -File -Recurse).Count
 if ($svgSrc -lt $svgWant -or $svgWant -eq 0) {
     throw "Export nema SVG tekst: $svgSrc od $svgWant .svgsrc fajlova u paketu (include_filter *.svgsrc u export_presets.cfg)."

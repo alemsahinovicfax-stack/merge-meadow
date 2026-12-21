@@ -60,6 +60,9 @@ func _run() -> void:
 	if gs == null:
 		_fail("GameState missing")
 		return
+	# Čist save (novi igrač): razvojna test-vreća bi se inače ubacila pri otvaranju Arene i
+	# pregazila vreću testa (sa saveom se ubaci već pri pokretanju) — test drži svoju vreću.
+	gs.set("_debug_leftover_bag_applied", true)
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return

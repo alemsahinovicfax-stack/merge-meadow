@@ -96,12 +96,18 @@ func shows_revive() -> bool:
 	)
 
 
-## Dugme za novi run: „Continue" kad je level pređen (sljedeći run je sljedeći level),
-## „Retry" kad je run pao i u Endlessu (ista trka ponovo).
+## Dugme za novi run (vlasnik 2026-12-17): „Next level" kad je level pređen (sljedeći run je
+## sljedeći level), „Play again" kad je pređen zadnji level sezone (put završen — Play ponovo igra
+## level 25), „Retry" kad je run pao i u Endlessu (ista trka ponovo). Tutorijal runovi nisu leveli
+## kampanje → „Continue".
 func get_run_again_label() -> String:
 	if is_endless() or GameState.last_failed:
 		return UiPopups.S_RETRY
-	return UiPopups.S_CONTINUE
+	if not GameState.tutorial_complete:
+		return UiPopups.S_CONTINUE
+	if GameState.season_level(GameState.active_season_id) >= LevelPathDomain.COMPLETE:
+		return UiPopups.S_PLAY_AGAIN
+	return UiPopups.S_NEXT_LEVEL
 
 
 func get_title() -> String:

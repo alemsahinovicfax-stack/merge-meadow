@@ -38,6 +38,60 @@ var _shown_grey: bool = false
 const TIER_SCALE := {1: 0.72, 2: 0.86, 3: 1.0}
 ## Rast izdanka na kraju berbe.
 const PICK_GROW_SEC := 0.32
+## FIX-HOME-1 (2026-12-17, želja vlasnika): ★3 cvijet spreman za berbu „zove" na tap — topli sjaj
+## iza glave diše, 3 iskrice oko glave trepere, a svakih ~4 s cvijet kratko zaigra (±5°, 1 → 1,06 → 1).
+## Pali ga SeasonField samo dok polje prima tapove (set_ready_cue_allowed). Sjaj i iskrice animira GPU
+## (CUE_*_SHADER; faza iz položaja na ekranu, pa cvjetovi ne trepere u taktu) — 0 CPU po frejmu.
+## Igru i pojavu / nestanak vodi petlja polja (tick_ready, ista kao njihanje).
+## Reduce motion: sjaj i iskrice stoje mirno (bez shadera), bez igre.
+## Mjere su dio stranice mjesta (side); glava je na CUE_HEAD_Y visine kutije (kao _flower_head u polju).
+const CUE_FADE_SEC := 0.35
+const CUE_HEAD_Y := 0.32
+const CUE_GLOW_D := 1.05
+const CUE_GLOW_STILL_A := 0.55
+const CUE_SPARK_R: Array[float] = [0.085, 0.105, 0.075]
+const CUE_SPARK_AT: Array[Vector2] = [Vector2(-0.36, -0.12), Vector2(0.34, -0.24), Vector2(0.27, 0.15)]
+## Razmak faza tri iskrice istog cvijeta (dio ciklusa).
+const CUE_SPARK_OFFSET: Array[float] = [0.0, 0.33, 0.66]
+const CUE_SPARK_STILL := 0.8
+const WIGGLE_EVERY := 4.2
+const WIGGLE_STEP := 0.7
+const WIGGLE_SEC := 0.6
+const WIGGLE_DEG := 5.0
+const WIGGLE_SCALE := 0.06
+## Sjaj i iskrice: topli na svijetlim sezonama, hladni na tamnim.
+const CUE_GLOW_LIGHT := Color("#FFE38A")
+const CUE_GLOW_DARK := Color("#E4E0FF")
+const SPARK_LIGHT := [Color("#FFFBE8"), Color("#D99A1E")]
+const SPARK_DARK := [Color("#FFFFFF"), Color("#8A90E0")]
+## Sjaj diše: 2,4 s, prozirnost 0,38..0,72, veličina 0,94..1,02.
+const CUE_GLOW_SHADER := "shader_type canvas_item;
+varying float v_g;
+void vertex() {
+	vec2 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+	v_g = 0.5 + 0.5 * sin(6.2831853 * (TIME / 2.4 + dot(wp, vec2(0.0023, 0.0041))));
+	VERTEX *= 0.94 + 0.08 * v_g;
+}
+void fragment() {
+	COLOR.a *= mix(0.38, 0.72, v_g);
+}
+"
+## Iskrica treperi: 1,8 s, k = max(0, sin)², skala 0,4..1, prozirnost k, lagano okretanje ±20°.
+const CUE_SPARK_SHADER := "shader_type canvas_item;
+uniform float offset = 0.0;
+varying float v_k;
+void vertex() {
+	vec2 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+	float ph = TIME / 1.8 + dot(wp, vec2(0.0031, 0.0019)) + offset;
+	float k = max(0.0, sin(6.2831853 * ph));
+	v_k = k * k;
+	float a = 0.35 * sin(3.14159265 * ph);
+	VERTEX = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * (VERTEX * (0.4 + 0.6 * v_k));
+}
+void fragment() {
+	COLOR.a *= v_k;
+}
+"
 const GREY_SHADER := "shader_type canvas_item;
 void fragment() {
 	vec4 c = COLOR;
@@ -55,6 +109,37 @@ var _sway: float = 0.0
 var _fx_tween: Tween = null
 var _puff_t: float = -1.0
 var _puff_mesh: Dictionary = {}
+## Znak „spreman" (FIX-HOME-1): polje dozvoli, cvijet je ★3 i nije u berbi.
+var _cue_allowed: bool = false
+var _cue_k: float = 0.0
+var _cue_rot: float = 0.0
+var _cue_s: float = 1.0
+## true = GPU animacija (shaderi); false = mirna slika (Reduce motion).
+var _cue_live: bool = false
+var _cue_glow: Sprite2D = null
+var _cue_sparks: Array[Node2D] = []
+var _spot_i: int = -1
+static var _glow_tex: GradientTexture2D = null
+static var _glow_mat: ShaderMaterial = null
+static var _spark_mats: Array[ShaderMaterial] = []
+
+
+## Iskrica s četiri kraka (kao na ikoni), obrub u stilu crteža; crta se jednom, treperi u shaderu.
+class CueSpark:
+	extends Node2D
+	var r: float = 6.0
+	var fill: Color = Color.WHITE
+	var edge: Color = Color.BLACK
+
+	func _draw() -> void:
+		var pts := PackedVector2Array()
+		for k in 8:
+			var a := -PI * 0.5 + float(k) * PI * 0.25
+			pts.append(Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.32))
+		draw_colored_polygon(pts, fill)
+		var ring := pts.duplicate()
+		ring.append(pts[0])
+		draw_polyline(ring, edge, maxf(1.2, r * 0.2), true)
 
 
 func _ready() -> void:
@@ -96,6 +181,7 @@ func _show_stage() -> void:
 	_shown_tier = plant_tier
 	_shown_grey = grey
 	material = _grey() if _shown_grey else null
+	settle_ready_cue()
 	_apply_xform()
 	queue_redraw()
 
@@ -135,6 +221,8 @@ func play_pick() -> void:
 	_kill_fx()
 	plant_tier = 1
 	grey = true
+	# Znak „spreman" nestaje odmah — preuzimaju naklon i latice.
+	_cue_hide_now()
 	if not UiMotion.fx():
 		_show_stage()
 		return
@@ -259,9 +347,181 @@ func _set_puff(t: float) -> void:
 
 
 func _apply_xform() -> void:
-	var s := _layout_scale * _grow * _bow_s * float(TIER_SCALE.get(_shown_tier, 1.0))
+	var s := _layout_scale * _grow * _bow_s * _cue_s * float(TIER_SCALE.get(_shown_tier, 1.0))
 	scale = Vector2(s, s)
-	rotation = deg_to_rad(_bow_rot + _sway)
+	rotation = deg_to_rad(_bow_rot + _sway + _cue_rot)
+
+
+## --- Znak „spreman za berbu" (FIX-HOME-1) ---
+
+## Polje prima tapove → znak smije da se pokaže; bez tapova nestaje odmah.
+func set_ready_cue_allowed(on: bool) -> void:
+	_cue_allowed = on
+	settle_ready_cue()
+	_apply_xform()
+
+
+func is_ready_cue_wanted() -> bool:
+	return _cue_allowed and is_ready_to_pick() and not _picking and not _shown_grey and _shown_tier >= 3
+
+
+## Vidljiv dio znaka 0..1 (pojava / nestanak) — za polje i testove.
+func get_ready_cue_level() -> float:
+	return _cue_k if _cue_glow != null and _cue_glow.visible else 0.0
+
+
+## Znak animira GPU (shaderi) — false kad stoji mirno (Reduce motion) ili ga nema.
+func is_ready_cue_live() -> bool:
+	return _cue_live and get_ready_cue_level() > 0.0
+
+
+func get_ready_cue_wiggle() -> float:
+	return _cue_rot
+
+
+## Stanje se promijenilo (faza, dozvola, Reduce motion): bez znaka → skloni ga odmah; sa znakom i
+## Reduce motion → mirna slika; inače ga petlja polja (tick_ready) uvede.
+func settle_ready_cue() -> void:
+	if not is_ready_cue_wanted():
+		_cue_hide_now()
+	elif not UiMotion.idle_loops():
+		_cue_still()
+
+
+## Jedan korak petlje polja: njihanje (stepeni) + znak; transformacija se primijeni jednom.
+## t = sat petlje (s). Reduce motion: polje ga ne zove (settle_ready_cue drži mirnu sliku).
+func tick_ready(t: float, delta: float, sway_deg: float) -> void:
+	_sway = sway_deg
+	var want := is_ready_cue_wanted()
+	if want or _cue_k > 0.0:
+		var k := move_toward(_cue_k, 1.0 if want else 0.0, delta / CUE_FADE_SEC)
+		if k <= 0.0:
+			_cue_hide_now()
+		else:
+			_ensure_cue()
+			if not _cue_live or not _cue_glow.visible:
+				_cue_k = k
+				_cue_set_live()
+			elif k != _cue_k:
+				_cue_k = k
+				_cue_apply_alpha()
+			_cue_wiggle(t)
+	_apply_xform()
+
+
+## Kratka igra svakih WIGGLE_EVERY (+ korak po mjestu) s: ±5° koje se smiruje, 1 → 1,06 → 1.
+## Dok traje druga animacija (njuškanje, rast) — ništa.
+func _cue_wiggle(t: float) -> void:
+	_cue_rot = 0.0
+	_cue_s = 1.0
+	if is_fx_playing():
+		return
+	if _spot_i < 0:
+		_spot_i = int(get_meta("spot_index", 0))
+	var u := fposmod(t + 1.3 * float(_spot_i), WIGGLE_EVERY + float(_spot_i % 3) * WIGGLE_STEP)
+	if u < WIGGLE_SEC:
+		var w := u / WIGGLE_SEC
+		_cue_rot = WIGGLE_DEG * sin(w * TAU * 2.0) * (1.0 - w) * _cue_k
+		_cue_s = 1.0 + WIGGLE_SCALE * sin(PI * w) * _cue_k
+
+
+func _cue_set_live() -> void:
+	_cue_live = true
+	_cue_glow.material = _glow_mat
+	_cue_glow.visible = true
+	for j in _cue_sparks.size():
+		var sp := _cue_sparks[j]
+		sp.material = _spark_mats[j]
+		sp.scale = Vector2.ONE
+		sp.rotation = 0.0
+		sp.visible = true
+	_cue_apply_alpha()
+
+
+func _cue_apply_alpha() -> void:
+	_cue_glow.modulate = Color(CUE_GLOW_DARK if dark_kit else CUE_GLOW_LIGHT, _cue_k)
+	for sp in _cue_sparks:
+		sp.modulate = Color(1, 1, 1, _cue_k)
+
+
+## Reduce motion: sjaj i iskrice kao mirna slika (bez shadera, bez igre).
+func _cue_still() -> void:
+	_ensure_cue()
+	_cue_live = false
+	_cue_k = 1.0
+	_cue_rot = 0.0
+	_cue_s = 1.0
+	_cue_glow.material = null
+	_cue_glow.visible = true
+	_cue_glow.modulate = Color(CUE_GLOW_DARK if dark_kit else CUE_GLOW_LIGHT, CUE_GLOW_STILL_A)
+	for sp in _cue_sparks:
+		sp.material = null
+		sp.visible = true
+		sp.modulate = Color(1, 1, 1, CUE_SPARK_STILL)
+		sp.scale = Vector2.ONE * (0.4 + 0.6 * CUE_SPARK_STILL)
+		sp.rotation = 0.0
+
+
+func _cue_hide_now() -> void:
+	_cue_k = 0.0
+	_cue_rot = 0.0
+	_cue_s = 1.0
+	_cue_live = false
+	if _cue_glow == null:
+		return
+	_cue_glow.visible = false
+	for sp in _cue_sparks:
+		sp.visible = false
+
+
+## Sjaj (iza cvijeta) i iskrice (ispred) nastaju tek kad cvijet prvi put zatreba znak;
+## tekstura i materijali su zajednički za sve cvjetove.
+func _ensure_cue() -> void:
+	if _cue_glow != null:
+		return
+	if _glow_tex == null:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+		grad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+		_glow_tex = GradientTexture2D.new()
+		_glow_tex.gradient = grad
+		_glow_tex.width = 128
+		_glow_tex.height = 128
+		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_glow_tex.fill_from = Vector2(0.5, 0.5)
+		_glow_tex.fill_to = Vector2(1.0, 0.5)
+		var gsh := Shader.new()
+		gsh.code = CUE_GLOW_SHADER
+		_glow_mat = ShaderMaterial.new()
+		_glow_mat.shader = gsh
+		var ssh := Shader.new()
+		ssh.code = CUE_SPARK_SHADER
+		_spark_mats.clear()
+		for off in CUE_SPARK_OFFSET:
+			var m := ShaderMaterial.new()
+			m.shader = ssh
+			m.set_shader_parameter("offset", off)
+			_spark_mats.append(m)
+	var head := Vector2(size.x * 0.5, size.y * CUE_HEAD_Y)
+	_cue_glow = Sprite2D.new()
+	_cue_glow.name = "ReadyGlow"
+	_cue_glow.texture = _glow_tex
+	_cue_glow.show_behind_parent = true
+	_cue_glow.position = head
+	_cue_glow.scale = Vector2.ONE * (_side * CUE_GLOW_D / float(_glow_tex.width))
+	_cue_glow.visible = false
+	add_child(_cue_glow)
+	var cols: Array = SPARK_DARK if dark_kit else SPARK_LIGHT
+	for j in CUE_SPARK_AT.size():
+		var sp := CueSpark.new()
+		sp.name = "ReadySpark_%d" % j
+		sp.r = _side * CUE_SPARK_R[j]
+		sp.fill = cols[0]
+		sp.edge = cols[1]
+		sp.position = head + CUE_SPARK_AT[j] * _side
+		sp.visible = false
+		add_child(sp)
+		_cue_sparks.append(sp)
 
 
 func _draw() -> void:

@@ -35,11 +35,19 @@ Vlasnik je 2026-12-11 tražio bolju ikonu: 3D zec koji drži cvijet i liči na P
 |---|---|
 | Renderer (Python + moderngl, skriveni OpenGL kontekst, bez prozora) | `scripts/art/pip_icon_3d.py` |
 | 3D scena (shader: oblici, materijali, svjetla, pozadina) | `scripts/art/pip_icon_3d.glsl` |
-| Master fajlovi (1024, 512, adaptivni fg / bg 432, mono 432) | `marketing/store/design/source/icon3d/` |
+| Master fajlovi (1024, 512, adaptivni fg / bg 432, mono 432, značka 1024) | `marketing/store/design/source/icon3d/` |
 | Play ikona za upload | `marketing/store/app-icon-512.png` |
 | Ikone u igri (launcher, adaptivne, mono, splash) | `game/assets/branding/` (pravi ih `game/scripts/dev/make_app_icons.gd` iz `icon3d/`) |
+| Oštar Android splash (xxxhdpi, 1152 px) | `game/android_res/drawable-xxxhdpi/splash_icon.png` (isti skript; `android-export.ps1` ga kopira u Gradle template) |
 | Pregled stara / nova | `marketing/store/design/review/icon3d_review.png` · stara ikona: `review/app-icon-512_2d_cd.png` |
 | Provjera veličina | `scripts/art/icon_compare_sheet.py`, `scripts/art/icon_review_sheet.py` |
+
+## Ekran pri pokretanju (2026-12-17)
+
+Na buildu 20 vlasnik je vidio dva ekrana: ~1 s taman Androidov ekran s odrezanim starim Pipom, pa svijetli Godotov ekran sa značkom. Od builda 21 je **jedan ekran**: krem pozadina i okrugla 3D značka (zlatna pozadina + Pip s cvijetom, bijeli prsten), koja stoji dok se igra ne učita. Isto je i na starim Androidima (≤ 11) u tamnom modu. Uzrok i rješenje: [[../../05-technical/godot/greske-katalog|greske-katalog]] #90.
+
+- Značka: `icon3d/icon_badge_1024.png` (`pip_icon_3d.py badge --samples 48`, ~75 s) → `make_app_icons.gd` pravi `splash_android_432.png` (Godot export opcija `splash_screen/icon`), `android_res/drawable-xxxhdpi/splash_icon.png` (oštra) i `splash_pip.png` (Godot boot splash, samo desktop).
+- Veličina: Android ikona splasha je 288 dp, a vidi se krug od 192 dp. Značka je 184 dp, oko 47 % širine telefona.
 
 Stari 2D master (Claude Design round 3) ostaje u `marketing/store/design/source/icon/`. **Povratak na staru ikonu:** u `make_app_icons.gd` vrati `SRC_DIR` na `source/icon` i pokreni ga ponovo.
 
@@ -48,7 +56,7 @@ Stari 2D master (Claude Design round 3) ostaje u `marketing/store/design/source/
 ```powershell
 python -m pip install --user numpy pillow moderngl
 python scripts/art/pip_icon_3d.py preview --size 512 --samples 6 --zoom 0.86 --shift -0.02 -0.16 --out probe.png
-python scripts/art/pip_icon_3d.py icons --samples 48
+python scripts/art/pip_icon_3d.py icons --samples 48      # i značka za splash
 & "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe" --headless --rendering-driver opengl3 --path game --script res://scripts/dev/make_app_icons.gd
 .\scripts\godot-import.ps1
 ```

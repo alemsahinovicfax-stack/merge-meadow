@@ -156,9 +156,16 @@ def premultiplied_cover(hdr: np.ndarray) -> np.ndarray:
 	return hdr
 
 
+def render_badge(r: "Renderer", samples: int, variant: int) -> None:
+	"""Splash badge master: the adaptive icon as one picture (background + Pip), 1024 px.
+	make_app_icons.gd cuts the circle out of it for the Android system splash and the boot splash."""
+	hdr = r.render(2048, samples, 0, variant, STORE_ZOOM * ADAPTIVE_ZOOM, STORE_SHIFT)
+	to_image(hdr, 1024).save(os.path.join(ICON_DIR, "icon_badge_1024.png"))
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser()
-	ap.add_argument("what", choices=["preview", "icons", "bg", "char", "mono"])
+	ap.add_argument("what", choices=["preview", "icons", "badge", "bg", "char", "mono"])
 	ap.add_argument("--size", type=int, default=512)
 	ap.add_argument("--samples", type=int, default=8)
 	ap.add_argument("--variant", type=int, default=0)
@@ -206,6 +213,10 @@ def main() -> int:
 		mono = Image.new("RGBA", (432, 432), (255, 255, 255, 0))
 		mono.putalpha(a)
 		mono.save(os.path.join(ICON_DIR, "icon_mono_432.png"))
+		render_badge(r, args.samples, v)
+	elif args.what == "badge":
+		os.makedirs(ICON_DIR, exist_ok=True)
+		render_badge(r, args.samples, args.variant)
 	print("done in %.1f s" % (time.time() - t0))
 	return 0
 

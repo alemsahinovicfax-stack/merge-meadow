@@ -138,15 +138,23 @@ func _sync_sway() -> void:
 	if not on:
 		for f in _meadow_flowers():
 			(f as SeasonFieldFlower).set_sway(0.0)
+			# Reduce motion (ili polje stalo): znak „spreman" postaje mirna slika ili nestaje.
+			(f as SeasonFieldFlower).settle_ready_cue()
 
 
 ## Jedna petlja za sve cvjetove: 3 · sin(2π (t − 0,37 i) / (3 + (i % 5) · 0,5)), pivot = baza.
+## Ista petlja animira znak „spreman za berbu" (FIX-HOME-1: sjaj, iskrice, kratka igra).
 func _process(delta: float) -> void:
+	if GameState.reduce_motion:
+		# Reduce motion uključen u Settingsu dok polje živi: petlja staje, znak postaje mirna slika.
+		_sync_sway()
+		return
 	_sway_t += delta
 	for f in _meadow_flowers():
+		var flower := f as SeasonFieldFlower
 		var i := int(f.get_meta("spot_index", 0))
 		var period := UiSeasons.SWAY_SEC + float(i % 5) * UiSeasons.SWAY_STEP
-		(f as SeasonFieldFlower).set_sway(UiSeasons.SWAY_DEG * sin(TAU * (_sway_t - 0.37 * float(i)) / period))
+		flower.tick_ready(_sway_t, delta, UiSeasons.SWAY_DEG * sin(TAU * (_sway_t - 0.37 * float(i)) / period))
 
 
 func _physics_process(delta: float) -> void:
@@ -166,6 +174,9 @@ func _sync_harvest() -> void:
 		var types: Array = def.seed_type_ids.duplicate() if def != null else []
 		get_tree().call_group("meta_hub", "prewarm_harvest_fx", types)
 	mouse_filter = Control.MOUSE_FILTER_PASS if on else Control.MOUSE_FILTER_IGNORE
+	# FIX-HOME-1: znak „spreman za berbu" samo dok polje prima tapove.
+	for f in _meadow_flowers():
+		(f as SeasonFieldFlower).set_ready_cue_allowed(on)
 	set_physics_process(on)
 	if not on:
 		_press_ms = -1
@@ -706,6 +717,7 @@ func _rebuild_flowers(season_id: String) -> void:
 				flower.set_stage(1, true)
 			flower.set_meta("spot_index", i)
 			flower.set_meta("spot_spec", [float(spec[0]), float(spec[1]), side])
+			flower.set_ready_cue_allowed(is_harvest_on())
 			flower.pick_finished.connect(_on_flower_pick_finished, CONNECT_DEFERRED)
 			_grown_count += 1
 			if not first_build and not seen.has(i):

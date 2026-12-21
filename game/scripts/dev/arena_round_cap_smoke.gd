@@ -38,6 +38,9 @@ func _finish() -> void:
 
 func _run() -> void:
 	var gs := _gs()
+	# Čist save (novi igrač): razvojna test-vreća bi se inače ubacila pri otvaranju Arene i
+	# pregazila vreću testa (sa saveom se ubaci već pri pokretanju) — test drži svoju vreću.
+	gs.set("_debug_leftover_bag_applied", true)
 	gs.set("tutorial_complete", true)
 	gs.set("seed_bag", {"clover": 24, "daisy": 12})
 	if change_scene_to_file("res://scenes/camp/merge_arena.tscn") != OK:

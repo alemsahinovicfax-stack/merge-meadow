@@ -41,6 +41,9 @@ func _with_art(arena: Node) -> int:
 
 func _run() -> void:
 	var gs: Node = root.get_node("GameState")
+	# Čist save (novi igrač): razvojna test-vreća bi se inače ubacila pri otvaranju Arene i
+	# pregazila vreću testa (sa saveom se ubaci već pri pokretanju) — test drži svoju vreću.
+	gs.set("_debug_leftover_bag_applied", true)
 	gs.set("tutorial_complete", true)
 	gs.set("reduce_motion", false)
 	gs.set("seed_bag", {"clover": 60, "daisy": 60, "buttercup": 60, "tulip": 40})

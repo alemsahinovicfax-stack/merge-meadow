@@ -54,6 +54,9 @@ func _run() -> void:
 		push_error("arena_nav_lock_smoke: GameState missing")
 		_quit(1)
 		return
+	# Čist save (novi igrač): razvojna test-vreća bi se inače ubacila pri otvaranju Arene i
+	# pregazila vreću testa (sa saveom se ubaci već pri pokretanju) — test drži svoju vreću.
+	gs.set("_debug_leftover_bag_applied", true)
 	gs.set("seed_bag", {"clover": 50})
 	gs.set("wallet_coins", 10)
 	if hub.has_method("go_to_page"):

@@ -33,13 +33,17 @@ ai_sažetak: "Poing AdMob v5.1.0 u game/addons/admob (od 2026-10-23): admob_back
 
 `game/scripts/monetization/monetization_config.gd`, blok **PRODUCTION IDS (TODO Alem)**:
 
-| Konstanta | Sada | Upiši |
+| Konstanta | Sada (2026-12-21) | Šta je |
 |-----------|------|-------|
-| `ADMOB_APP_ID_ANDROID_PROD` | `""` | App ID (`ca-app-pub-…~…`) — **i** u Project Settings `admob/general/android/app_id` |
-| `ADMOB_REWARDED_ANDROID_PROD` | `""` | Rewarded ad unit (`ca-app-pub-…/…`) |
-| `ADMOB_INTERSTITIAL_ANDROID_PROD` | `""` | Interstitial ad unit |
+| `ADMOB_APP_ID_ANDROID_PROD` | `ca-app-pub-5130939300662754~6507142440` | App ID — **i** u Project Settings `admob/general/android/app_id` |
+| `ADMOB_REWARDED_ANDROID_PROD` | `ca-app-pub-5130939300662754/7206790065` | „Rewarded direct“ — standardna jedinica (build 21+) |
+| `ADMOB_INTERSTITIAL_ANDROID_PROD` | `ca-app-pub-5130939300662754/7733403673` | „Interstitial direct“ — standardna jedinica (build 21+) |
+
+Stare jedinice `…/7270218917` (Nagrađeni) i `…/1774736691` (Međuprostorni) su **partnersko licitiranje** — ne koristiti (build 20 ih ima → 403). U AdMobu → Oglasne jedinice → *Vrsta posluživanja oglasne jedinice*: „Standardno“ = naše, „Partnersko licitiranje“ = stare.
 
 - Debug build **uvijek** koristi test jedinice (`pick_ad_unit`) — svoje reklame ne klikaj.
+- **Nova jedinica u AdMobu: „Partnersko licitiranje“ NE označavati.** S tom kvačicom jedinica radi samo preko tuđe platforme za medijaciju; iz naše igre Google svaki zahtjev odbije s HTTP 403 i AdMob pokaže 0 zahtjeva (build 20, `greske-katalog` #93, [[analiza-reklame-2026-12-21]]). Kvačica se poslije ne može skinuti — samo nova jedinica.
+- Svaka nova ili promijenjena jedinica: prije Playa release APK na emulatoru → `mads/gma` mora vratiti **200** (emulator je testni uređaj, dobije testnu reklamu i na pravoj jedinici).
 - Release s praznim prod ID-em → test reklame + upozorenje (`AdManager` log i `scripts/android-export.ps1`).
 - `test_ad_manager.gd` pada ako se App ID u Project Settings i u configu ne poklapaju.
 - ID-evi **nisu tajni** (stoje u svakom APK-u) → smiju u git ([[sigurnost|sigurnost]]).

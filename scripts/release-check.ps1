@@ -160,6 +160,10 @@ Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez
 
 Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
 @(
+    "Pokretanje: JEDAN krem ekran s 3D Pipom u okrugloj znacki dok se igra ne ucita - bez tamnog ekrana, bez druge slike (probaj i s tamnim modom telefona)",
+    "Ikona na pocetnom ekranu je nova 3D (Pip s cvijetom); u Android temama (mono) silueta zeca",
+    "Home polje: spreman cvijet ima sjaj i iskrice koje trepere i svakih par sekundi zaigra; berba ih gasi odmah; izdanak ih nema",
+    "Kraj runa: predjen level -> dugme 'Next level'; predjen level 25 -> 'Play again'; pad -> 'Retry'",
     "Home: Pip je NOVI (rig), 'Looks' dolje desno, Basket desno ispod Boostova, Level Path do dna ekrana",
     "Home: s otvorenog Level Patha potez lijevo / desno mijenja stranicu; povratak na Home pokazuje polje",
     "Boosts: level 1 trazi 5 prvog ljubicastog cvijeta, level 2 10 drugog, level 3 i 4 zlatni (2 pa 5)",

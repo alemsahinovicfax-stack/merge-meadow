@@ -61,6 +61,11 @@ func _run() -> void:
 	_gs = get_root().get_node("GameState")
 	_gs.set("tutorial_complete", true)
 	_gs.set("skip_debug_season_unlock", true)
+	# Čist save: Frost Orchard je zaključan, pa set_active_season ne bi prošao (test bi ostao u
+	# Country Bloom i čitao pogrešan rekord).
+	var unlocked: Array[String] = _gs.get("unlocked_seasons")
+	if not unlocked.has("frost_orchard"):
+		unlocked.append("frost_orchard")
 	# Settings igrača mogu imati Reduce motion — animacije se provjeravaju s njim isključenim.
 	_gs.set("reduce_motion", false)
 	_check_bands_and_assets()

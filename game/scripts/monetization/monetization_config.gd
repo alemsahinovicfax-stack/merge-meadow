@@ -51,13 +51,17 @@ const ADMOB_TEST_INTERSTITIAL_ANDROID := "ca-app-pub-3940256099942544/1033173712
 #      (Project Settings → AdMob; plugin ga upisuje u AndroidManifest, test_ad_manager provjerava da su
 #      isti). Dok je tamo test ID, plugin postavku ne snima u project.godot — to je normalno.
 #   2) Ad units → Rewarded i Interstitial (imaju „/") → dvije konstante ispod.
+#      Vrsta posluživanja MORA biti „Standardno": „Partnersko licitiranje" pri kreiranju NE označavati —
+#      takvu jedinicu Google iz našeg SDK-a odbije (HTTP 403, 0 zahtjeva; greske-katalog #93).
 # ID-evi nisu tajni (stoje u svakom APK-u), smiju u git. Dok su prazni, i release koristi test reklame
 # (scripts/android-export.ps1 na to upozori) — za Play produkciju moraju biti popunjeni.
 const ADMOB_APP_ID_ANDROID_PROD := "ca-app-pub-5130939300662754~6507142440"
-# AdMob ad unit „Nagrađeni" (Rewarded) — Revive, dupli plijen, ponovni loot.
-const ADMOB_REWARDED_ANDROID_PROD := "ca-app-pub-5130939300662754/7270218917"
-# AdMob ad unit „Međuprostorni" (Interstitial) — između runova.
-const ADMOB_INTERSTITIAL_ANDROID_PROD := "ca-app-pub-5130939300662754/1774736691"
+# AdMob ad unit „Rewarded direct" (Nagrađeni, standardna, 2026-12-21) — Revive, dupli plijen, ponovni loot.
+# (Stara 7270218917 je bila partnersko licitiranje → 403 u buildu 20.)
+const ADMOB_REWARDED_ANDROID_PROD := "ca-app-pub-5130939300662754/7206790065"
+# AdMob ad unit „Interstitial direct" (Međuprostorni, standardna, 2026-12-21) — između runova.
+# (Stara 1774736691 je bila partnersko licitiranje → 403 u buildu 20.)
+const ADMOB_INTERSTITIAL_ANDROID_PROD := "ca-app-pub-5130939300662754/7733403673"
 # ---------------------------------------------------------------------------------------------
 
 

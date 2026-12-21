@@ -1222,6 +1222,38 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 **Rješenje:** `finish_run` gleda `revive_used_this_run`: ako je ovo kraj poslije Revivea, run je već prebrojan — polje, statistika i Endless brojač se preskaču (vrijeme i napredak se i dalje bilježe). Test: `test_levels_endless.gd` · `test_revive_counts_*_once` (na starom kodu pada).
 **Pravilo:** sve što `finish_run` broji „po runu" mora preživjeti dvostruki poziv preko Revivea — novi brojač ide iza iste provjere i u isti test.
 
+## #90 — dva različita ekrana pri pokretanju; prvi taman, Pip odrezan
+
+**Datum:** 2026-12-17 (prijava vlasnika s telefona, build 20)
+**Simptom:** pri pokretanju se ~1 s vidi tamno siv ekran s odrezanim Pipom (stara adaptivna ikona u krugu), pa svijetli Godot boot splash (`splash_pip.png`) dok se igra ne učita.
+**Uzrok:** (1) Android pravi svoj sistemski splash, a poslije njega Godot crta svoj boot splash — dvije slike. (2) Godot u temu splasha upisuje samo `android:windowSplashScreenBackground` (Android 12+). Na Androidu ≤ 11 AndroidX splash čita svoj atribut `windowSplashScreenBackground`, koji je po defaultu `?android:colorBackground` — u tamnom modu taman. (3) Ikona splasha bila je adaptivni foreground (Pip bez pozadine), sistem je reže na krug od 192 dp.
+**Rješenje:** `splash_screen/disable_godot_boot_splash=true` — sistemski splash ostaje dok ne krene glavna petlja (`GodotApp.java` → `setKeepOnScreenCondition`), pa je to jedini ekran. `gradle_build/custom_theme_attributes` = `"[splash]windowSplashScreenBackground": "#fff8f0"` (krem i na starim Androidima, i u tamnom modu). Ikona = okrugla 3D značka 184 dp na platnu 288 dp (`splash_android_432.png`), uz oštru kopiju u `game/android_res/drawable-xxxhdpi/splash_icon.png`, koju `android-export.ps1` kopira u Gradle template. `android-export.ps1` odbija paket bez xxxhdpi splasha i bez `--disable_godot_splash` u `assets/_cl_`.
+**Pravilo:** splash na Androidu se gleda na **dva** telefona: Android 12+ i Android ≤ 11 u tamnom modu. Slika koju Godot stavlja u `drawable/` je mdpi, pa je na telefonu razvučena; oštra verzija mora u `drawable-xxxhdpi`.
+
+## #91 — testovi prolaze sa saveom, a padaju na čistom saveu (razvojna test-vreća)
+
+**Datum:** 2026-12-17 (pregled prije builda 21)
+**Simptom:** `smoke-all.ps1 -CleanSave` → 5 testova pada (`arena_pour_light`, `arena_round_cap`, `arena_nav_lock`, `fixes_1016`, `levels_endless`), i na zadnjem commitu. Bez `-CleanSave` (kopija savea) svih 5 prolazi. U Areni test postavi 36 sjemenki, a pilula pokaže „100 / 200".
+**Uzrok:** (1) Razvojna test-vreća (`GameStateDebug`, `dev_flags.cfg` → `leftover_test_bag`; bez fajla = uključeno, samo debug build) ubaci se jednom po procesu: sa saveom pri pokretanju, **bez savea tek pri otvaranju Arene** (`merge_arena_controller.gd` → `apply_debug_leftover_test_bag()`), pa pregazi vreću koju je test već postavio. (2) `levels_endless`: na čistom saveu je Frost Orchard zaključan, pa `set_active_season("frost_orchard")` tiho ne prođe i test čita rekord pogrešne sezone.
+**Rješenje:** testovi koji sami pune vreću označe test-vreću kao već ubačenu (`gs.set("_debug_leftover_bag_applied", true)`); `levels_endless` prvo otključa sezonu koju koristi. Igra nije mijenjana (u release buildu test-vreće nema).
+**Pravilo:** novi test koji otvara Arenu ili bira sezonu pusti i s `-CleanSave` (novi igrač nema save): `scripts/smoke-all.ps1 -CleanSave -Filter <ime>`. Sezona koju test bira mora biti otključana u samom testu.
+
+## #92 — animacija iz GDScripta na svakom frejmu: 5× skuplja od iste animacije u shaderu
+
+**Datum:** 2026-12-17 (znak „spreman" na Home polju, FIX-HOME-1)
+**Simptom:** prva verzija treperenja (sjaj + 3 iskrice po cvijetu, `modulate` / `scale` / `rotation` postavljani u `_process`) — petlja polja 653 µs po frejmu umjesto 137 µs za 13 cvjetova.
+**Uzrok:** svaka promjena svojstva čvora (`modulate`, `scale`, `rotation`) u GDScriptu na svakom frejmu prolazi kroz pozive u engine i ponovno iscrtavanje; 13 cvjetova × 4 čvora × 3 svojstva = ~150 postavljanja po frejmu.
+**Rješenje:** treperenje i disanje rade `canvas_item` shaderi s `TIME` (faza iz `MODEL_MATRIX` + uniform `offset`), materijali dijeljeni (statični); GDScript mijenja svojstva samo kad se znak pojavi / nestane, a kratka igra cvijeta ide kroz postojeću transformaciju njihanja (jedan `_apply_xform` po frejmu). Rezultat: ~180 vs ~105 µs (≈ 6 µs po cvijetu). Test `field_ready_cue_smoke` mjeri trošak.
+**Pravilo:** stalna (idle) animacija koja se ponavlja na mnogo čvorova ide u shader; GDScript samo za promjene stanja. Uz novu idle animaciju ide i test koji mjeri trošak petlje (najbrže od 5 mjerenja, jer testovi idu paralelno).
+
+## #93 — nijedna reklama na Playu: AdMob jedinice s „Partnersko licitiranje“ (HTTP 403)
+
+**Datum:** 2026-12-21 (build 20 u produkciji od 2026-12-17; analiza [[analiza-reklame-2026-12-21]])
+**Simptom:** na telefonu dugme „Double“ aktivno, poslije tapa „No ad now“; AdMob → izvještaj „AdMob mreža“ za **cijelo vrijeme: 0 zahtjeva**, iako je aplikacija „Spremno · Posluživanje oglasa omogućeno“. Ni testnih reklama.
+**Uzrok:** obje jedinice (Nagrađeni `7270218917`, Međuprostorni `1774736691`) napravljene 2026-11-03 s označenim **„Partnersko licitiranje“** („… na drugoj platformi za medijaciju (a ne u AdMobu)“). Takve jedinice rade samo kroz tuđu platformu za medijaciju; direktan zahtjev iz Google Mobile Ads SDK-a server odbije s **HTTP 403** (`mads/gma` → `{"code":403}`, prazno tijelo) i ne broji ga. Kvačica se poslije kreiranja ne može skinuti. Ranija procjena („no fill, čekati“) bila je pogrešna — no fill daje *zahtjevi > 0*.
+**Rješenje:** 2 nove jedinice **bez** kvačice → novi ID-evi u `monetization_config.gd` → build 21; prije uploada emulator mora za `mads/gma` dobiti **200** (emulator je Googleu testni uređaj, pa i prave jedinice vrate testnu reklamu).
+**Pravilo:** (1) AdMob jedinica za direktan SDK: **Partnersko licitiranje NE označavati**. (2) Kad AdMob pokazuje **0 zahtjeva**, ne nagađati fill: pustiti release APK na emulatoru i pročitati odgovor servera u logcatu (`GoogleMobileAdsNetwork … onNetworkResponse`, `AdMob rewarded load failed: …`). (3) Svaka nova ili promijenjena jedinica prolazi provjeru na emulatoru prije Playa.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
