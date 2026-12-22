@@ -85,10 +85,19 @@ Sve je u `docs/06-production/build-22/boost-auto-merge-slike/`. Na 16:9 (najniž
 
 | Šta | Rezultat |
 |---|---|
-| GUT (svi unit testovi) | _upisuje se poslije zadnjeg prolaza_ |
-| Svi headless smokeovi (`smoke-all.ps1 -CleanSave`) | _upisuje se poslije zadnjeg prolaza_ |
-| `arena_auto_merge_smoke` (nivoi 1–4, pravila 1–9) | OK |
-| `arena_auto_merge_touch_smoke` (pravi dodir prstom) | OK |
+| GUT (svi unit testovi, uključujući 11 novih) | **207 / 207** prije i poslije rebasea na master |
+| Svi headless smokeovi (`smoke-all.ps1 -CleanSave`) prije rebasea | **130 / 130 OK** |
+| Isto poslije rebasea na master (P5, P6, P3b) | **130 / 131** — pada samo `plant_frame_fit_smoke`, i to zbog koda s mastera (vidi dolje), ne zbog Auto Mergea |
+| `arena_auto_merge_smoke` (nivoi 1–4, pravila 1–9, + Journal ★3 nagrada iz P6) | OK (poslije rebasea) |
+| `arena_auto_merge_touch_smoke` (pravi dodir prstom) | OK (poslije rebasea) |
+| `journal_claim_smoke` (P6, s Auto Mergeom u kodu) | OK |
+
+**Nalaz za build 22 (nije s ove grane):**
+- Šta: `plant_frame_fit_smoke` na masteru visi do timeouta.
+- Uzrok: P6 (`f508b9c`) je u `collection_journal_row.gd:311` dodao `GameState.claim_journal_t3`. Smoke radi s `-s` i zove `CollectionJournalRow.new()`, pa se skripta ne kompajlira („Identifier not found: GameState“).
+- Moja grana te fajlove ne dira.
+- Posljedica: `release-check.ps1` za build 22 neće proći dok se to ne popravi.
+- Moguća ispravka: u redu Journala doći do GameStatea preko čvora (`get_node("/root/GameState")`), ili smoke prepraviti da ne pravi red direktno.
 
 Četiri postojeća smokea su prilagođena četvrtoj stazi, svaki s komentarom zašto. Nijedan stari test nije obrisan.
 
@@ -122,7 +131,7 @@ Detalji su u specifikaciji § 6. Na telefonu nije mjereno.
 
 ## Git
 
-- Grana: `claude/boost-auto-merge`
+- Grana: `claude/boost-auto-merge`, rebaseana na lokalni master `6cd1803` (Build 22 P3b). Jedini konflikt bio je u `changelog.md` (oba unosa zadržana). `game_state.gd` se spojio sam.
 - Zadnji commit: hash je u završnoj poruci sesije (commit ne može sadržati svoj hash)
 - Nije pushano i nije spojeno u master.
 
