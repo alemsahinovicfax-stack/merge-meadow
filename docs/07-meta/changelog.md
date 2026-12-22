@@ -22,6 +22,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P8 Run HUD: naljepnice + Pip skače po kamenovima (izmjena 14, smjer D):**
+  - Header: čipovi su naljepnice (level mint, coini zlatni, sjeme zelenkasto, pauza roza), debeli tamni rub, tvrda sjena i bijeli sjaj. Mjesta i veličine ostaju.
+  - Traka napretka (`RunProgressRail`, novi kod): 9 kamenova umjesto cijevi. Pređeni su mint, sljedeći krem s mint rubom, a trenutni pulsira (shader).
+  - Mali Pip cijelim tijelom u skinu koji igrač nosi (ili Mochi) skače s kamena na kamen: čučanj, luk sa stretchom, doskok sa squashom, kamen propadne, prašina. Jedan tween po skoku. Između skokova diše (shader).
+  - Na vrhu je pupoljak koji se u zadnjih 17 % otvori u breskvast cvijet; na kraju Pip skoči do njega, cvijet poskoči i dobije mint prsten.
+  - Reduce motion: meki fade umjesto skoka, bez disanja i pulsa.
+  - FPS naspram stare trake: +0,23 ms mirno, +0,17 ms sa skokom svake sekunde.
+  - Novi `run_progress_stones_smoke`; `run_hud_v2_smoke` prati kamenove. Slike: glavni smjer, frejmovi skoka i dvije varijante za poređenje (staza s trčanjem, maslačak; samo slike). **AAB čeka odobrenje vlasnika.** Pod-plan: `06-production/build-22/P08-hud.md`.
 - **Build 22 — P3b swipe: druga traka 160 px (izmjena 3, dorada):** vlasnik: sa 120 px druga traka i dalje dolazi prelako, a 200 px (prije build 21 P9) je bilo predugo. `CHAIN_PX` 120 → **160 px** (≈ 1,0 cm; lijeva → desna u jednom potezu ≈ 1,4 cm). Prva traka (50 px) i pravilo „prst se mora još pomaknuti poslije slijetanja“ ostaju. Bench: spor potez 1,2–1,3 cm sada daje jednu traku (ranije dvije), 1,5 cm i duži i dalje dvije. `run_lane_swipe_smoke` traži vrijednost strogo između 120 i 200; bench ima tri nova poteza u toj zoni. Pod-plan: `06-production/build-22/P03-swipe-tap.md` § P3b.
 - **Build 22 — P6 Journal bez skrola · ★3 claim (izmjene 8, 16):**
   - Ulazak u Journal uvijek počinje od vrha (`scroll = 0`), pa je sezona na vrhu cijela na ekranu. NEW oznaka, tekst i zvuk ostaju. Izbačen je skrol do novog cvijeta.

@@ -18,9 +18,6 @@ const BLOB := Color(1.0, 0.973, 0.941, 0.05)        # dalji parallax sloj
 
 # --- HUD chip (Run HUD v2 · design_handoff_run_hud_v2) -------------------
 const CHIP_BG := Color("#FFF8F0")
-const CHIP_EDGE := UiArena.RIM_EDGE       # #CBC2B6, rub 3
-const CHIP_SHADOW := Color(0.071, 0.110, 0.086, 0.42)
-const CHIP_RADIUS := 30
 const INK := Color("#2D3436")
 const TOAST_BG := Color(0.086, 0.129, 0.106, 0.78)
 
@@ -89,30 +86,9 @@ const FONT_COUNTER := 56
 const FONT_TOAST := 38
 
 # --- ProgressRail (lijevi pojas x 24–140; staze počinju na 170, kragna na 150) ---
+# Build 22 P8: kamenovi i Pip koji skače — mjere su u RunProgressRail (STONE_*, PIP_*, GOAL_*).
 const RAIL_RECT := Rect2(24, 200, 116, 1540)
-const RAIL_TRACK := Rect2(70, 300, 28, 1400)
-const RAIL_TRACK_RADIUS := 14
-const RAIL_TRACK_RIM := 3
-const RAIL_SHADOW_Y := 5
 const RAIL_FILL := Color("#A8E6CF")
-const RAIL_FILL_LOW := Color("#FFB88C")
-const RAIL_FILL_RADIUS := 9
-const RAIL_LOW_REMAINING := 0.17
-const RAIL_MID_TICK := 4
-const RAIL_START := Rect2(60, 1688, 48, 24)
-const RAIL_FLAG := Rect2(73, 206, 64, 96)
-const RAIL_FLAG_PIVOT := Vector2(11, 92)
-const RAIL_FINISH_RING := Rect2(28, 202, 108, 108)
-const RAIL_FINISH_RING_W := 6
-const RAIL_PIP_SIZE := 92
-const RAIL_PIP_RIM := 4
-const RAIL_PIP_ART := 84
-const RAIL_PIP_CENTER_X := 82.0
-const RAIL_Y_START := 1700.0
-const RAIL_Y_GOAL := 300.0
-const RAIL_FLAG_FINISH_SCALE := 1.18
-const RAIL_FLAG_FINISH_ROT := -6.0
-const RAIL_FLAG_FINISH_TIME := 0.2
 
 # --- RewardBush (šav između staza; pravila: run_hud_export.json → bush) ----
 const BUSH_SIZE := Vector2(120, 140)
@@ -206,19 +182,43 @@ const PAUSE_DIM := Color(22.0 / 255.0, 33.0 / 255.0, 27.0 / 255.0, 0.82)
 const DESIGN_SIZE := Vector2(1080, 1920)
 
 
-## Čip u HUD-u (LevelChip, CoinChip, SeedChip, PauseButton): krem, rub 3 #CBC2B6, r 30,
-## tvrda sjena 0 6 0. Sjena se crta ispod pa ne treba blur.
-static func chip_style(radius: int = CHIP_RADIUS) -> StyleBoxFlat:
+## Build 22 P8 (izmjena 14, smjer D): naljepnice u headeru — svaka svoja boja, debeli tamni rub,
+## tvrda tamna sjena i bijeli sjaj pri vrhu (kao pločice na Homeu). Broj je uvijek na svojoj
+## podlozi, šta god da je ispod u svijetu.
+const STICKER_LEVEL := Color("#A8E6CF")
+const STICKER_COIN := Color("#FFD56B")
+const STICKER_SEED := Color("#CDEBC0")
+const STICKER_PAUSE := Color("#FFCCD5")
+const STICKER_RADIUS := 34
+const STICKER_RIM := 4
+const STICKER_SHADOW := Color(0.176, 0.204, 0.212, 0.9)
+const STICKER_SHADOW_Y := 6
+const STICKER_GLOSS := Color(1, 1, 1, 0.35)
+
+
+static func sticker_style(fill: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = CHIP_BG
-	s.border_color = CHIP_EDGE
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(radius)
+	s.bg_color = fill
+	s.border_color = INK
+	s.set_border_width_all(STICKER_RIM)
+	s.set_corner_radius_all(STICKER_RADIUS)
 	s.corner_detail = 12
-	s.shadow_color = CHIP_SHADOW
-	s.shadow_size = 1                     # 1 = tvrda sjena (0 je ne crta), kao UiPopups._hard_shadow
-	s.shadow_offset = Vector2(0, 6)
+	s.anti_aliasing = true
+	s.shadow_color = STICKER_SHADOW
+	s.shadow_size = 1                     # tvrda sjena, kao chip_style
+	s.shadow_offset = Vector2(0, STICKER_SHADOW_Y)
 	return s
+
+
+## Sjaj naljepnice: bijela traka pri vrhu (crta se u `draw` signalu čipa, ispod ikone i broja).
+static func draw_sticker_gloss(ci: CanvasItem, size: Vector2) -> void:
+	if size.x < 40.0:
+		return
+	var s := StyleBoxFlat.new()
+	s.bg_color = STICKER_GLOSS
+	s.set_corner_radius_all(7)
+	s.anti_aliasing = true
+	ci.draw_style_box(s, Rect2(Vector2(14.0, 9.0), Vector2(size.x - 28.0, 14.0)))
 
 
 ## Tekst LevelChipa: „Level N" ili „Endless · 1:23" (preživljeno vrijeme). Build 21 (10i): „Practice"
@@ -244,22 +244,6 @@ static func has_goal(endless: bool) -> bool:
 
 static func rail_visible(endless: bool) -> bool:
 	return not endless
-
-
-## Gornja ivica ProgressPip kruga (px baze): centar ide 1700 → 300 po elapsed / duration.
-static func rail_pip_y(progress: float) -> float:
-	return lerpf(RAIL_Y_START, RAIL_Y_GOAL, clampf(progress, 0.0, 1.0)) - RAIL_PIP_SIZE * 0.5
-
-
-## Visina punjenja unutar staze (lokalno, bez ruba): 0 na startu, puna staza na 100 %.
-static func rail_fill_height(progress: float) -> float:
-	var inner := RAIL_TRACK.size.y - 2.0 * RAIL_TRACK_RIM
-	return maxf(0.0, roundf(clampf(progress, 0.0, 1.0) * inner) - 2.0 * RAIL_TRACK_RIM)
-
-
-## Mint dok ima vremena; peach kad ostane < 17 % (upozorenje „malo vremena" s prstena).
-static func rail_fill_color(progress: float) -> Color:
-	return RAIL_FILL_LOW if (1.0 - clampf(progress, 0.0, 1.0)) < RAIL_LOW_REMAINING else RAIL_FILL
 
 
 ## Šav između staza `left` i `left + 1` (0 → x 405, 1 → x 675 na 1080).

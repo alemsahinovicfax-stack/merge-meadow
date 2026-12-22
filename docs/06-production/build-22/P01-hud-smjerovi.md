@@ -57,7 +57,7 @@ Kontakt-listovi:
 ## Rezultat
 
 - 2026-12-22: 50 slika (sada + 4 smjera × 5 stanja × 2 omjera) i 6 kontakt-listova. Prozor igre nije bio na ekranu (64×64, van ekrana).
-- Čeka izbor vlasnika → [[P08-hud]].
+- 2026-12-22: vlasnik izabrao **D** — naljepnice odobrene; traku napretka doraditi („Ne sviđa mi se portret.“) → [[P08-hud]].
 
 ## Povezano
 

@@ -166,27 +166,31 @@ func _check_rail(run: Node) -> void:
 	_near("rail y", rail.position.y, UiRun.RAIL_RECT.position.y)
 	if rail.position.x + rail.size.x > float(UiRun.TRACK_LEFT):
 		_fail("rail reaches into the lanes (ends %.1f, lanes from %d)" % [rail.position.x + rail.size.x, UiRun.TRACK_LEFT])
-	var marker := rail.get_node("ProgressPip") as Control
-	var fill := rail.get_node("RailTrack/RailFill") as Control
+	# Build 22 P8: kamenovi + Pip koji skače (detalji u run_progress_stones_smoke).
+	var pip := rail.get_node("ProgressPip") as Node2D
 	var ring := rail.get_node("FinishRing") as CanvasItem
+	var script: GDScript = rail.get_script()
 	rail.call("reset")
 	for p in [0.0, 0.5, 0.9, 1.0]:
 		rail.call("set_progress", p)
-		var cy := rail.position.y + marker.position.y + marker.size.y * 0.5
-		_near("pip center y @%.0f%%" % (p * 100.0), cy, 1700.0 - 1400.0 * p)
-		_near("pip center x", rail.position.x + marker.position.x + marker.size.x * 0.5, UiRun.RAIL_PIP_CENTER_X)
+		var k := int(script.call("stone_for", p))
+		var want: Vector2 = script.call("feet_on", k)
+		if int(rail.call("current_stone")) != k:
+			_fail("rail stone @%.0f%% = %d, want %d" % [p * 100.0, int(rail.call("current_stone")), k])
+		# Skok iz testa ide bez čekanja: na kraju tweena Pip stoji na kamenu k.
+		if not bool(rail.call("is_hopping")):
+			_near("pip feet y @%.0f%%" % (p * 100.0), pip.position.y, want.y)
 		var low := bool(rail.call("is_low"))
 		if low != (p >= 0.9):
-			_fail("rail fill colour @%.0f%% low=%s" % [p * 100.0, str(low)])
-	_near("fill full height", fill.size.y, 1388.0)
+			_fail("rail low @%.0f%% low=%s" % [p * 100.0, str(low)])
 	if ring.visible:
 		_fail("finish ring should wait for finish()")
 	rail.call("finish")
 	if not ring.visible:
 		_fail("finish ring should show at 100 %")
 	rail.call("reset")
-	if ring.visible or not is_zero_approx(fill.size.y):
-		_fail("reset should clear the finish ring and the fill")
+	if ring.visible or int(rail.call("current_stone")) != 0:
+		_fail("reset should clear the finish ring and put Pip on the first stone")
 
 
 ## Dijamanti su izbačeni iz igre (2026-10-09): nema pickupa, popa ni walleta.

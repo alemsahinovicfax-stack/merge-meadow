@@ -926,6 +926,8 @@ func _resume_now() -> void:
 	_state = _STATE_RUNNING
 	gust_fx.set_paused(false)
 	player.set_input_enabled(true)
+	if progress_rail:
+		progress_rail.sync_motion()
 	# Build 21 (10k): kraj pripreme poslije Revive — „kreni" kao na startu runa.
 	if _revive_warm_t == 0.0:
 		Sfx.play("run_go")
@@ -1736,7 +1738,7 @@ func _apply_mode(text: String, endless: bool) -> void:
 	if endless_chip:
 		endless_chip.visible = endless
 		var pad := UiLevels.HUD_PAD_X if endless else float(UiRun.LEVEL_CHIP_PAD_X)
-		level_chip.add_theme_stylebox_override("panel", _padded(UiRun.chip_style(), pad, 0))
+		level_chip.add_theme_stylebox_override("panel", _padded(UiRun.sticker_style(UiRun.STICKER_LEVEL), pad, 0))
 	if band_tag:
 		band_tag.visible = not endless
 		if not endless:
@@ -1813,9 +1815,12 @@ func _place_xy(node: Control, x: float, y: float, size: Vector2) -> void:
 
 func _apply_hud_styles() -> void:
 	var ink := UiRun.INK
-	level_chip.add_theme_stylebox_override("panel", _padded(UiRun.chip_style(), UiRun.LEVEL_CHIP_PAD_X, 0))
-	coin_chip.add_theme_stylebox_override("panel", _padded(UiRun.chip_style(), 4, 0))
-	seed_chip.add_theme_stylebox_override("panel", _padded(UiRun.chip_style(), 4, 0))
+	# Build 22 P8: naljepnice (smjer D) — boja po čipu, sjaj se crta u `draw` signalu čipa.
+	level_chip.add_theme_stylebox_override("panel", _padded(UiRun.sticker_style(UiRun.STICKER_LEVEL), UiRun.LEVEL_CHIP_PAD_X, 0))
+	coin_chip.add_theme_stylebox_override("panel", _padded(UiRun.sticker_style(UiRun.STICKER_COIN), 4, 0))
+	seed_chip.add_theme_stylebox_override("panel", _padded(UiRun.sticker_style(UiRun.STICKER_SEED), 4, 0))
+	for chip: Control in [level_chip, coin_chip, seed_chip]:
+		chip.draw.connect(_draw_chip_gloss.bind(chip))
 	fail_flash.color = Color(UiRun.FAIL.r, UiRun.FAIL.g, UiRun.FAIL.b, 0.26)
 	_style_label(mode_label, UiRun.FONT_LEVEL, ink, HORIZONTAL_ALIGNMENT_LEFT)
 	_style_label(coin_counter_label, UiRun.FONT_COUNTER, ink, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1823,6 +1828,10 @@ func _apply_hud_styles() -> void:
 	for c in [coin_hud_icon, seed_hud_icon]:
 		(c as TextureRect).custom_minimum_size = Vector2(UiRun.CHIP_ICON, UiRun.CHIP_ICON)
 	flag_icon.custom_minimum_size = UiRun.LEVEL_FLAG
+
+
+func _draw_chip_gloss(chip: Control) -> void:
+	UiRun.draw_sticker_gloss(chip, chip.size)
 
 
 func _padded(style: StyleBoxFlat, x: float, y: float) -> StyleBoxFlat:

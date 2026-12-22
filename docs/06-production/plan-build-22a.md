@@ -25,14 +25,14 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 | Korak | Pod-plan | Sadržaj (broj izmjene) | Testovi | Status |
 |---|---|---|---|---|
 | P0 | ovaj plan | Plan, scope, backlog | — | ✅ 2026-12-22 |
-| P1 | `build-22/P01-hud-smjerovi.md` | **14** Run HUD: 3 smjera kao slike (header + rail, više omjera, početak / sredina / kraj, low, Endless) → vlasnik bira | capture van ekrana | ✅ 2026-12-22: smjerovi A / B / C / D na slikama (`build-22/P01-slike/`), preporuka D; **čeka izbor vlasnika** |
+| P1 | `build-22/P01-hud-smjerovi.md` | **14** Run HUD: 3 smjera kao slike (header + rail, više omjera, početak / sredina / kraj, low, Endless) → vlasnik bira | capture van ekrana | ✅ 2026-12-22: smjerovi A / B / C / D na slikama (`build-22/P01-slike/`), preporuka D; vlasnik izabrao **D** (traka napretka doraditi → P8) |
 | P2 | `build-22/P02-shop-camp.md` | **1** Shop iz menija na Looks · **5** Camp: rezerva GORE, višak DOLE, izbor uvijek iz viška · **6** „Sell all“ + ikona coina (i modal) · **7** Seeds tekst bez „sell only when the bag is full“ | shop_open, iap_off, meta_hub_flow, camp_sell_sections, camp_* , guide | ✅ 2026-12-22 |
 | P3 | `build-22/P03-swipe-tap.md` | **3** druga traka u istom potezu traži duži potez · **4** tap lijeva / desna polovina = jedna traka (prekidač u Settings) | run_lane_swipe (pravi touch) §11–§12, settings | ✅ 2026-12-22 · **P3b** dorada: `CHAIN_PX` 200 (prije b21 P9, 1,3 cm) → 120 (P3, 0,8 cm) → **160 px (≈ 1,0 cm)**; lijeva → desna 210 px ≈ 1,4 cm |
 | P4 | `build-22/P04-pauza-zvuk.md` | **2** dugme za zvuk u pauzi → panel s istim kontrolama kao Settings → Sound | novi pause_sound smoke (pravi touch, back) | ✅ 2026-12-22 |
 | P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | ✅ 2026-12-22 |
 | P6 | `build-22/P06-journal.md` | **8** Journal bez skrola do novog cvijeta · **16** ★3 claim tapom na sliku cvijeta | collection_journal, journal_new_snapshot, novi journal_claim (pravi touch) | ✅ 2026-12-22 — lista od vrha; ★3 = 30 / 60 / 120 coina tapom na kristal; efekat je shader (+0,7 ms za 6 redova) |
 | P7 | `build-22/P07-home-tacke.md` | **10** poruka zaključanog Endlessa iznad Pipa · **11** tačka na Basketu · **12** sve tačke iste + tabela · **9** Stats (odluka, bez koda) | novi dots smoke, basket, field_pip_walk | |
-| P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf | čeka P1 |
+| P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf, novi run_progress_stones | Vlasnik izabrao D (naljepnice); traka: Pip cijelim tijelom skače po kamenovima (+0,23 ms naspram stare trake). Kod gotov 2026-12-22, slike u `build-22/P08-slike/` + varijante b / c; **čeka odobrenje vlasnika prije AAB-a** |
 | P9 | `build-22/P09-release.md` | GUT, cijeli smoke-all (čist save), screen-matrix, FPS, `release-check.ps1` → code **22** / **1.0.3**, uputa za upload | release-check | |
 
 **Redoslijed:** P1 ide prvi jer vlasnik bira smjer HUD-a. Dok on gleda slike, rade se P2–P7. P8 tek poslije izbora, P9 zadnji.
