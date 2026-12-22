@@ -85,12 +85,13 @@ Sve je u `docs/06-production/build-22/boost-auto-merge-slike/`. Na 16:9 (najniž
 
 | Šta | Rezultat |
 |---|---|
-| GUT (svi unit testovi, uključujući 11 novih) | **207 / 207** prije i poslije rebasea na master |
+| GUT (svi unit testovi, uključujući 11 novih) | **207 / 207** prije rebasea, poslije P6/P3b i poslije P8 |
 | Svi headless smokeovi (`smoke-all.ps1 -CleanSave`) prije rebasea | **130 / 130 OK** |
 | Isto poslije rebasea na master (P5, P6, P3b) | **130 / 131** — pada samo `plant_frame_fit_smoke`, i to zbog koda s mastera (vidi dolje), ne zbog Auto Mergea |
 | `arena_auto_merge_smoke` (nivoi 1–4, pravila 1–9, + Journal ★3 nagrada iz P6) | OK (poslije rebasea) |
 | `arena_auto_merge_touch_smoke` (pravi dodir prstom) | OK (poslije rebasea) |
 | `journal_claim_smoke` (P6, s Auto Mergeom u kodu) | OK |
+| Poslije rebasea na P8 (`c4ac6e6`): moja 2 smokea, Boosts / Camp smokeovi (`upgrade_sheet_v2`, `camp_boost_reserve`, `boost_missing_to_camp`, `camp_sell_sections`, `boost_price`, `upgrades_per_season`, `loot_boost_twin`, `home_field_overlay`), P8 (`run_hud_v2`, `run_progress_stones`), P6 (`journal_claim`) | **13 / 14 OK**, pada samo `plant_frame_fit_smoke` (isti uzrok s mastera) |
 
 **Nalaz za build 22 (nije s ove grane):**
 - Šta: `plant_frame_fit_smoke` na masteru visi do timeouta.
@@ -131,7 +132,7 @@ Detalji su u specifikaciji § 6. Na telefonu nije mjereno.
 
 ## Git
 
-- Grana: `claude/boost-auto-merge`, rebaseana na lokalni master `6cd1803` (Build 22 P3b). Jedini konflikt bio je u `changelog.md` (oba unosa zadržana). `game_state.gd` se spojio sam.
+- Grana: `claude/boost-auto-merge`, rebaseana na lokalni master `c4ac6e6` (Build 22 P8). Oba puta jedini konflikt bio je u `changelog.md` (svi unosi zadržani). `game_state.gd` se spojio sam.
 - Zadnji commit: hash je u završnoj poruci sesije (commit ne može sadržati svoj hash)
 - Nije pushano i nije spojeno u master.
 
