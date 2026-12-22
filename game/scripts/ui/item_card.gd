@@ -4,8 +4,9 @@ extends WardrobePressable
 ## Ormar · ItemCard (design_handoff_wardrobe/design/ItemCard.dc.html) — JEDNA kartica
 ## za sve slotove i za Default (u Pip slotu je to Classic Pip s oznakom „Free", settings_fixes). 240 x 272, padding 12, ItemPreview 210 x 150,
 ## ime 38/40 (2 reda, balance). Stanja: worn (ACTIVE_RIM + rub 4 + ✓ 60),
-## owned (bijela, rub 3 ROW_EDGE), none (DISABLED + veo s katancem, ne prima tap —
-## samo za stavke drugog izvora: season / event).
+## owned (bijela, rub 3 ROW_EDGE), none (DISABLED + veo s katancem). Pod velom tap prima samo
+## stavka iz Shopa (Sir Pip, Blossom, Sky → Shop na njenu karticu; build 21 · g6); season / event
+## stavke pod velom ne reaguju.
 
 var slot_id: String = ""
 var item_id: String = ""    # "" = Default
@@ -47,6 +48,11 @@ func is_premium() -> bool:
 	return not is_default() and CosmeticCatalog.is_iap_item(item_id)
 
 
+## Build 21 · g6: nekupljen skin koji se prodaje za coine (Blossom, Sky) — tap vodi u Shop.
+func is_shop_locked() -> bool:
+	return state == UiWardrobe.CARD_NONE and not is_default() and CosmeticCatalog.get_coin_cost(item_id) > 0
+
+
 ## slot: zapis slota iz kataloga; item: zapis stavke ({} = Default).
 func setup(slot: Dictionary, item: Dictionary, p_state: String, p_new: bool, pip_recolor: Dictionary, season: String) -> void:
 	slot_id = str(slot.get("id", ""))
@@ -55,8 +61,6 @@ func setup(slot: Dictionary, item: Dictionary, p_state: String, p_new: bool, pip
 	is_new = p_new and state != UiWardrobe.CARD_NONE
 	title = str(item.get("title", "")) if not item.is_empty() else str(slot.get("default_title", "Default"))
 	name = ("DefaultCard" if item.is_empty() else "ItemCard_%s" % item_id)
-	enabled = state != UiWardrobe.CARD_NONE or is_premium()
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
 	if preview == null:
 		_build()
 	var args: Dictionary = slot.get("preview_args", {})
@@ -116,6 +120,8 @@ func _build() -> void:
 
 
 func _sync() -> void:
+	enabled = state != UiWardrobe.CARD_NONE or is_premium() or is_shop_locked()
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
 	if preview == null:
 		return
 	var b := _border()

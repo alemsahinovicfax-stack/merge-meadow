@@ -66,7 +66,16 @@ const S_SOIL_HINT := "Grow %s to T3 in the Arena"
 ## FIX-TEL-9c: nema više „Field coins full today" — berba je bez dnevnog stropa.
 const S_BAG_NOTE := "Basket full"
 
-enum _PipState { NONE, WALK, SNIFF, SLEEP }
+## TAP (build 21 · g2): Pip reaguje na tap igrača i stoji dok klip traje.
+enum _PipState { NONE, WALK, SNIFF, SLEEP, TAP }
+
+## Build 21 · g2: tap na Pipa — niz iz behaviors.json (field.tap: prozor 3 s, giggle → hop →
+## huff → flop, zadnji se ponavlja). Pogodak = tijelo: okvir bez PIP_HIT_SIDE sa strana i
+## PIP_HIT_TOP odozgo. Poslije klipa još PIP_TAP_REST s pa FSM nastavlja.
+const PIP_HIT_SIDE := 0.2
+const PIP_HIT_TOP := 0.1
+const PIP_TAP_REST := 0.3
+const PIP_TAP_SFX := {"tap_giggle": "pip_pop", "tap_hop": "pip_pop", "tap_huff": "pip_thump", "tap_flop": "pip_bonk"}
 
 signal grown_changed(grown: int, total: int)
 
@@ -107,6 +116,9 @@ var _walk_cum: PackedFloat32Array = PackedFloat32Array()
 var _walk_i: int = 0
 ## Model dubine (redovi + veličina cvijeća po y) — keš po sezoni i veličini livade.
 var _depth: Dictionary = {}
+## Build 21 · g2: zadnji korak niza tapa na Pipa i kad je bio (ms).
+var _pip_tap_step: int = -1
+var _pip_tap_ms: int = -1
 
 
 func _ready() -> void:
@@ -224,10 +236,30 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 
 
-## Tap na polje (globalne koordinate platna). Vraća true kad je pogođeno mjesto.
+## Tap na polje (globalne koordinate platna). Vraća true kad je pogođeno mjesto ili Pip.
+## Build 21 · g2: cvijet spreman za berbu ima prednost (berba ne trpi), pa Pip, pa ostalo.
 func tap_at(global_pos: Vector2) -> bool:
 	if not is_harvest_on():
 		return false
+	var hit := _spot_at(global_pos)
+	var flower := hit as SeasonFieldFlower
+	if flower != null and flower.is_ready_to_pick():
+		_tap_flower(flower)
+		return true
+	if _pip_hit(global_pos):
+		_tap_pip()
+		return true
+	if hit == null:
+		return false
+	if flower != null:
+		_tap_flower(flower)
+	else:
+		_tap_soil(hit)
+	return true
+
+
+## Najgornje mjesto (cvijet ili prazna zemlja) pod tačkom, ili null.
+func _spot_at(global_pos: Vector2) -> Control:
 	var kids := get_children()
 	for i in range(kids.size() - 1, -1, -1):
 		var c := kids[i] as Control
@@ -238,14 +270,57 @@ func tap_at(global_pos: Vector2) -> bool:
 			r = r.grow_individual((HIT_MIN - r.size.x) * 0.5, 0.0, (HIT_MIN - r.size.x) * 0.5, 0.0)
 		if r.size.y < HIT_MIN:
 			r = r.grow_individual(0.0, HIT_MIN - r.size.y, 0.0, 0.0)
-		if not r.has_point(global_pos):
-			continue
-		if c is SeasonFieldFlower:
-			_tap_flower(c as SeasonFieldFlower)
-		else:
-			_tap_soil(c)
-		return true
-	return false
+		if r.has_point(global_pos):
+			return c
+	return null
+
+
+## Build 21 · g2: je li tačka na tijelu Pipa (okvir 190 skaliran po dubini, bez rubova).
+func _pip_hit(global_pos: Vector2) -> bool:
+	if _pip_hold or meadow_pip == null or not meadow_pip.visible or _open_season_id.is_empty():
+		return false
+	var r := meadow_pip.get_global_rect()
+	var body := r.grow_individual(-r.size.x * PIP_HIT_SIDE, -r.size.y * PIP_HIT_TOP, -r.size.x * PIP_HIT_SIDE, 0.0)
+	return body.has_point(global_pos)
+
+
+## Build 21 · g2: Pip reaguje na tap. Spava → probudi se (ne broji se). Inače sljedeći korak
+## niza ako je prethodni tap bio unutar prozora, a poslije pauze ispočetka. Stoji dok klip traje.
+func _tap_pip() -> void:
+	var tap: Dictionary = UiPip.behaviors().get("field", {}).get("tap", {})
+	var steps: Array = tap.get("steps", [])
+	var window_ms := int(float(tap.get("window_s", 3.0)) * 1000.0)
+	var now := Time.get_ticks_msec()
+	var anim := ""
+	if _pip_state == _PipState.SLEEP:
+		anim = str(UiPip.behaviors().get("field", {}).get("sleep", {}).get("exit", "wake"))
+		_pip_tap_step = -1
+	elif not steps.is_empty():
+		var in_window := _pip_tap_ms >= 0 and now - _pip_tap_ms <= window_ms
+		_pip_tap_step = mini(_pip_tap_step + 1, steps.size() - 1) if in_window else 0
+		anim = str(steps[_pip_tap_step])
+	_pip_tap_ms = now
+	if anim.is_empty():
+		return
+	_stop_wander()
+	_pip_state = _PipState.TAP
+	_last_sniff_id = 0
+	if _ambient:
+		_ambient.set_calm(false)
+	var length := 1.0
+	if meadow_pip.has_method("play_reaction"):
+		length = float(meadow_pip.call("play_reaction", anim))
+	var sfx := str(PIP_TAP_SFX.get(anim, ""))
+	if not sfx.is_empty():
+		Sfx.play(sfx)
+	_wander_tween = create_tween()
+	_wander_tween.tween_interval(maxf(0.2, length) + PIP_TAP_REST)
+	_wander_tween.finished.connect(_on_pip_idle_finished, CONNECT_ONE_SHOT)
+
+
+## Za smoke testove: zadnja reakcija Pipa na tap (indeks u nizu; -1 = buđenje / nema).
+func pip_tap_step() -> int:
+	return _pip_tap_step
 
 
 func _tap_flower(flower: SeasonFieldFlower) -> void:

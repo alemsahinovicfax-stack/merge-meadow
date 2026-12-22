@@ -92,6 +92,7 @@ const S := {
 	"ads_bought": "Bought on this account", "ads_not": "Not bought",
 	"privacy": "Privacy & help", "privacy_choices": "Privacy choices", "privacy_choices_sub": "How ads may use your data",
 	"privacy_policy": "Privacy policy", "support": "Contact support", "support_sub": "Opens your email app",
+	"rate": "Rate Merge Meadow", "rate_sub": "Tell us what you think on Google Play",
 	"credits": "Credits", "version": "Merge Meadow · Version %s",
 	"dev": "Developer", "dev_tag": "Debug build",
 	"dev_unlock": "Unlock all seasons", "dev_reset_seasons": "Reset seasons",
@@ -126,6 +127,9 @@ enum Restore { IDLE, BUSY, DONE, NONE, FAIL }
 
 const PRIVACY_URL := "https://alemsahinovicfax-stack.github.io/merge-meadow/"
 const SUPPORT_MAIL := "mailto:mergemeadow.support@gmail.com?subject=Merge%20Meadow%20support"
+## Build 21 · g3: ocjena na Playu — Android otvara Play Store aplikaciju, inače (ili ako ne uspije) web.
+const RATE_MARKET := "market://details?id=com.mergemeadow.game"
+const RATE_WEB := "https://play.google.com/store/apps/details?id=com.mergemeadow.game"
 ## Restore bez odgovora prodavnice ovoliko dugo = „Didn't go through".
 const RESTORE_TIMEOUT := 20.0
 const CREDITS: Array = [

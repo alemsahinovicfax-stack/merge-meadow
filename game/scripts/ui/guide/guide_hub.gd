@@ -91,6 +91,7 @@ static func _home(hub: Node, menu: Node) -> void:
 		return
 	var ws: Node = menu.get("wardrobe_sheet")
 	if ws != null and is_instance_valid(ws) and bool(ws.call("is_open")):
+		_wardrobe(ws)
 		return
 	var gs := Guide._gs()
 	var play: Control = stage.get_node_or_null("%PlayButton")
@@ -193,6 +194,19 @@ static func _home_extra(menu: Node) -> void:
 		_last_home_ms = Time.get_ticks_msec()
 
 
+## Build 21 (10h T15): Mochi se bira u Ormaru (g1) — jedna kartica kad je otključan.
+static func _wardrobe(ws: Node) -> void:
+	if not _tutorial_done() or bool(ws.call("is_closing")):
+		return
+	if not bool(Guide._gs().call("is_companion_unlocked", CompanionConfig.ID_MOCHI)):
+		return
+	var pill: Variant = ws.call("runner_pill", CompanionConfig.ID_MOCHI)
+	if not _shown(pill):
+		return
+	Guide.start(ws, "wardrobe_mochi", [{"title": "Mochi", "text": "Mochi can run for you now. Tap here to pick who runs.",
+		"target": _cb_rect(pill, 8.0), "gesture": "tap"}])
+
+
 static func _shown(node: Variant) -> bool:
 	return node is CanvasItem and is_instance_valid(node) and (node as CanvasItem).is_visible_in_tree()
 
@@ -226,7 +240,7 @@ static func _camp(hub: Node, camp: Node) -> void:
 				"target": _cb_rect(camp.get("exchange_bar"))},
 		])
 		return
-	Guide.start(camp, "camp_seeds", [
+	var steps: Array = [
 		{"title": "Your seeds", "text": "Seeds from your runs land here.", "target": _cb_rect(camp.get("stash_scroll"))},
 		{"title": "Trade", "text": "Tap a seed, then Trade it for coins. Hold to trade fast.",
 			"target": _cb_rect(camp.get("exchange_bar"))},
@@ -234,9 +248,12 @@ static func _camp(hub: Node, camp: Node) -> void:
 			"target": _cb_rect(camp.get("flowers_tab")), "gesture": "tap"},
 		{"title": "Next meadow", "text": "This card shows what unlocks the next season.",
 			"target": _cb_rect(camp.get("season_link_card"))},
-		{"title": "Arena", "text": "Merge your seeds into flowers in the Arena.", "target": _tab_rect(hub, MetaHubPages.ARENA),
-			"gesture": "tap"},
-	])
+	]
+	# Build 21 (10h T14): na Arenu se pokazuje samo kad su vrata otvorena (ranije i na zaključan tab).
+	if bool(Guide._gs().call("arena_gate_open")):
+		steps.append({"title": "Arena", "text": "Merge your seeds into flowers in the Arena.",
+			"target": _tab_rect(hub, MetaHubPages.ARENA), "gesture": "tap"})
+	Guide.start(camp, "camp_seeds", steps)
 
 
 # ── Arena ────────────────────────────────────────────────────────────────────

@@ -118,6 +118,12 @@ static func behaviors() -> Dictionary:
 	return _behaviors
 
 
+## Dužina klipa u sekundama (0 kad ga nema) — build 21 · g2: koliko Pip reaguje na tap.
+static func anim_length(id: String) -> float:
+	data()
+	return float(_anims.get(id, {}).get("length", 0.0))
+
+
 static func skin_key_from_cosmetic(cosmetic_id: String) -> String:
 	data()
 	if cosmetic_id.is_empty():

@@ -31,6 +31,8 @@ const ARENA_AUTO_REFILL_AT := 12
 const ARENA_TINT_T3_CAP := 4
 const ARENA_PIP_REACT_SCALE := 1.18
 const ARENA_PIP_REACT_SEC := 0.28
+## Build 21 · g5: Pip gleda sjemenku koju vučeš — nova tačka najviše svakih PIP_LOOK_EVERY s.
+const PIP_LOOK_EVERY := 0.1
 const COMBO_RIPPLE_POOL := 3
 const COMBO_COIN_SIZE := 56.0
 const COMBO_COIN_SEC := 0.5
@@ -99,6 +101,8 @@ var _session_t3_count: int = 0
 var _last_out_by_pest: bool = false
 var _round_toast: PopupToast = null
 var _pip_react_tween: Tween = null
+var _pip_look_t: float = 0.0
+var _pip_looking: bool = false
 var _clear_vfx_done_this_pour: bool = false
 var _clear_vfx_tween: Tween = null
 var _clear_flash: ColorRect = null
@@ -734,6 +738,7 @@ func _clear_pair_pulses() -> void:
 
 func _process(delta: float) -> void:
 	_apply_magnet_pull()
+	_sync_pip_look(delta)
 	if _hint_mark != null or GameState.merge_hint_owned:
 		_update_merge_hint()
 	if _pest:
@@ -819,6 +824,39 @@ func _find_closest_magnet_partner(active: ArenaSeedChip) -> ArenaSeedChip:
 			best_dist = dist
 			best = other
 	return best
+
+
+## Build 21 · g5: dok držiš sjemenku Pip je gleda (glava ±7°, oči — arena.look_at u
+## behaviors.json); pusti → pogled nazad. Ne za Mochija (crtež) ni s Reduce motion (ukras).
+func _sync_pip_look(delta: float) -> void:
+	var actor := _arena_pip_actor()
+	var held := _get_dragging_chip()
+	if held == null or actor == null or not UiMotion.fx():
+		if _pip_looking:
+			_pip_looking = false
+			if actor != null:
+				actor.look_at_point(null)
+		return
+	_pip_look_t -= delta
+	if _pip_looking and _pip_look_t > 0.0:
+		return
+	_pip_look_t = PIP_LOOK_EVERY
+	_pip_looking = true
+	actor.look_at_point(held.get_global_rect().get_center())
+
+
+func _arena_pip_actor() -> UiPip:
+	if arena_pip == null:
+		return null
+	var a: Variant = arena_pip.get("actor")
+	if a is UiPip and (a as UiPip).visible:
+		return a as UiPip
+	return null
+
+
+## Za smoke testove: gleda li Pip trenutno sjemenku.
+func is_pip_looking() -> bool:
+	return _pip_looking
 
 
 func _get_dragging_chip() -> ArenaSeedChip:

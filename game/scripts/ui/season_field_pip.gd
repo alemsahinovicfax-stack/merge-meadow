@@ -102,6 +102,21 @@ func play_apply() -> void:
 	actor.loop_id = "idle"
 
 
+## Build 21 · g2: reakcija na tap (tap_giggle / tap_hop / tap_huff / tap_flop / wake) —
+## licem prema igraču, pa nazad u idle. Vraća dužinu klipa (s).
+func play_reaction(id: String) -> float:
+	_pose = "idle"
+	_walking = false
+	_ensure_actor()
+	if actor == null:
+		return 0.0
+	actor.set_view("front")
+	actor.set_facing(false)
+	actor.play(id)
+	actor.loop_id = "idle"
+	return UiPip.anim_length(id)
+
+
 func is_apply_playing() -> bool:
 	if _apply_playing:
 		return true

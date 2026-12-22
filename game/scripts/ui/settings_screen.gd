@@ -22,6 +22,9 @@ const RIM := 4
 
 ## Mjesto zupčanika u hubu (lokalno u ovom ekranu) — X ide tačno tu.
 var close_rect := Rect2(UiSettings.CLOSE_POS, UiSettings.CLOSE)
+## Otvaranje linkova (politika, podrška, ocjena). Testovi ga zamijene da ne otvaraju pravi
+## preglednik; vraća Error kao OS.shell_open.
+var link_opener: Callable = func(uri: String) -> int: return OS.shell_open(uri)
 var values: Dictionary = {}
 
 var _scroll: ScrollContainer
@@ -709,9 +712,11 @@ func _build_privacy() -> void:
 	list.add_child(rows.get_parent().get_parent().get_parent())
 	rows.add_child(_link_row("PrivacyChoices", UiSettings.S.privacy_choices, UiSettings.S.privacy_choices_sub, "icon_chevron", _on_privacy_choices))
 	rows.add_child(_separator())
-	rows.add_child(_link_row("PrivacyPolicy", UiSettings.S.privacy_policy, "", "icon_external", func() -> void: OS.shell_open(UiSettings.PRIVACY_URL)))
+	rows.add_child(_link_row("PrivacyPolicy", UiSettings.S.privacy_policy, "", "icon_external", func() -> void: link_opener.call(UiSettings.PRIVACY_URL)))
 	rows.add_child(_separator())
-	rows.add_child(_link_row("ContactSupport", UiSettings.S.support, UiSettings.S.support_sub, "icon_external", func() -> void: OS.shell_open(UiSettings.SUPPORT_MAIL)))
+	rows.add_child(_link_row("ContactSupport", UiSettings.S.support, UiSettings.S.support_sub, "icon_external", func() -> void: link_opener.call(UiSettings.SUPPORT_MAIL)))
+	rows.add_child(_separator())
+	rows.add_child(_link_row("Rate", UiSettings.S.rate, UiSettings.S.rate_sub, "icon_external", _on_rate))
 	rows.add_child(_separator())
 	rows.add_child(_link_row("Credits", UiSettings.S.credits, "", "icon_chevron", _show_credits.bind(true)))
 
@@ -752,12 +757,19 @@ func _link_row(node_name: String, title: String, sub: String, icon: String, acti
 	return row
 
 
+## Build 21 · g3: Play Store aplikacija na Androidu; ako je nema (ili nije Android) — web stranica.
+func _on_rate() -> void:
+	if OS.get_name() == "Android" and int(link_opener.call(UiSettings.RATE_MARKET)) == OK:
+		return
+	link_opener.call(UiSettings.RATE_WEB)
+
+
 ## Pristanak za reklame (EU): AdManager ga otvara kad plugin to podržava; do tada politika.
 func _on_privacy_choices() -> void:
 	if AdManager.has_method("show_privacy_options"):
 		AdManager.call("show_privacy_options")
 	else:
-		OS.shell_open(UiSettings.PRIVACY_URL)
+		link_opener.call(UiSettings.PRIVACY_URL)
 
 
 func _build_credits(list: VBoxContainer) -> void:

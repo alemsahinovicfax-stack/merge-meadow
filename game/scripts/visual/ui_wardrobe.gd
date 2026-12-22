@@ -129,6 +129,18 @@ const UNDER_TAG_PAD_X := 16.0
 const UNDER_TAG_GAP   := 4.0
 const TOAST_MANY   := "New looks are on"
 
+# ── Ko trči: Pip | Mochi u redu naslova (build 21 · g1) ─────────────────────────
+## Dvije pilule desno od „Wardrobe" (y 41–121, iznad podnaslova na 125). Aktivna = kao tab
+## (PEACH + rub), druga bijela; zaključan Mochi = DISABLED + katanac. Mint tačka = Mochi
+## otključan, a još ga nisi vidio. Poruka izbora ide u podnaslov RUNNER_MSG_SEC.
+const RUNNER_PILL     := Vector2i(196, 80)
+const RUNNER_GAP      := 12
+const RUNNER_Y        := 41
+const RUNNER_PORTRAIT := 60
+const RUNNER_FONT     := 36
+const RUNNER_LOCK     := 34
+const RUNNER_MSG_SEC  := 3.0
+
 # ── Asseti ────────────────────────────────────────────────────────────────────
 const ICON_DIR       := "res://assets/ui/wardrobe/"
 const ICON_WARDROBE  := "res://assets/ui/wardrobe/icon_wardrobe.svg"

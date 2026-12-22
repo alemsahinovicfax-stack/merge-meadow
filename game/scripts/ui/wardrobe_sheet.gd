@@ -54,6 +54,9 @@ var _tabs_box: HBoxContainer
 var _grid_scroll: ScrollContainer
 var _grid: Control
 var _close: CloseButton
+## Build 21 · g1: Pip | Mochi (ko trči) u redu naslova; poruka izbora u podnaslovu.
+var _runner_pills: Dictionary = {}
+var _sub_msg_tween: Tween
 
 var _drag_on: bool = false
 var _drag_start: float = 0.0
@@ -174,6 +177,11 @@ func _kill_tween() -> void:
 ## Mreža se gradi samo kad se nešto promijenilo (slot, sezona, kupljeno, „new"); inače se
 ## kartice samo usklade s onim što se nosi. Prvi put je obično već izgrađena (`prewarm`).
 func _build_for_open() -> void:
+	_sync_runner_pick()
+	if _sub_msg_tween:
+		_sub_msg_tween.kill()
+		_sub_msg_tween = null
+	_set_sub(UiWardrobe.SUB)
 	_rebuild_tabs()
 	var sig := _grid_signature()
 	if sig == _grid_sig and _grid.get_child_count() > 0:
@@ -307,6 +315,7 @@ func _build() -> void:
 	UiStage.style(_sub, 800, UiWardrobe.SUB_PX, UiWardrobe.INK_SOFT)
 	_sub.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_SUB)
 	_head.add_child(_sub)
+	_build_runner_pick()
 
 	_stage = Control.new()
 	_stage.name = "PreviewStage"
@@ -479,7 +488,7 @@ func _rebuild_grid() -> void:
 			card.position = pos
 			_grid.add_child(card)
 			card.setup(sd, item, state, not cell.is_empty() and GameState.cosmetics.is_new(cell), pip, _season)
-			if card.is_premium():
+			if card.is_premium() or card.is_shop_locked():
 				card.tapped.connect(_on_premium_locked.bind(cell))
 			else:
 				card.tapped.connect(pick.bind(_slot, cell))
@@ -518,6 +527,72 @@ func _refresh_stage() -> void:
 	chips.name_text = CosmeticCatalog.get_title(worn) if not worn.is_empty() else str(sd.get("default_title", ""))
 	chips.where_text = UiWardrobe.where_text(sd.get("applies_to", []), CosmeticCatalog.surfaces())
 	chips.queue_redraw()
+
+
+# ── Ko trči: Pip | Mochi (build 21 · g1) ──────────────────────────────────────
+
+func _build_runner_pick() -> void:
+	var ids := [CompanionConfig.ID_PIP, CompanionConfig.ID_MOCHI]
+	var w := float(UiWardrobe.RUNNER_PILL.x)
+	var x := float(UiHomeField.PAGE.x - UiWardrobe.SHEET_PAD.z) - w * ids.size() - float(UiWardrobe.RUNNER_GAP) * (ids.size() - 1)
+	for id in ids:
+		var pill := RunnerPill.new()
+		pill.name = "RunnerPill_%s" % id
+		pill.companion_id = id
+		pill.position = Vector2(x, float(UiWardrobe.RUNNER_Y))
+		pill.size = Vector2(UiWardrobe.RUNNER_PILL)
+		pill.tapped.connect(_on_runner_tapped.bind(id))
+		_head.add_child(pill)
+		_runner_pills[id] = pill
+		x += w + float(UiWardrobe.RUNNER_GAP)
+
+
+func _sync_runner_pick() -> void:
+	var active := GameState.get_active_companion_id()
+	var mochi_new := GameState.is_companion_unlocked(CompanionConfig.ID_MOCHI) and not bool(GameState.companions.mochi_unlock_seen)
+	for id in _runner_pills:
+		var pill := _runner_pills[id] as RunnerPill
+		pill.active = str(id) == active
+		pill.locked = not GameState.is_companion_unlocked(str(id))
+		pill.dot = str(id) == CompanionConfig.ID_MOCHI and mochi_new
+		pill.tap_sfx = "ui_denied" if pill.locked else "ui_tab"
+		pill.queue_redraw()
+
+
+func _on_runner_tapped(companion_id: String) -> void:
+	if _closing:
+		return
+	var was := GameState.get_active_companion_id()
+	if companion_id == CompanionConfig.ID_MOCHI and GameState.is_companion_unlocked(companion_id):
+		GameState.poll_mochi_unlock_toast()   # gasi „new" tačku (mochi_unlock_seen)
+	var msg := GameState.try_set_active_companion(companion_id)
+	_sync_runner_pick()
+	_flash_sub(msg)
+	if GameState.get_active_companion_id() != was:
+		Sfx.play("wear")
+
+
+## Poruka u podnaslovu RUNNER_MSG_SEC, pa nazad na „Looks only…".
+func _flash_sub(text: String) -> void:
+	if _sub_msg_tween:
+		_sub_msg_tween.kill()
+	_set_sub(text)
+	_sub_msg_tween = create_tween()
+	_sub_msg_tween.tween_interval(UiWardrobe.RUNNER_MSG_SEC)
+	_sub_msg_tween.tween_callback(_set_sub.bind(UiWardrobe.SUB))
+
+
+func _set_sub(text: String) -> void:
+	if _sub:
+		_sub.text = text
+
+
+func runner_pill(companion_id: String) -> WardrobePressable:
+	return _runner_pills.get(companion_id) as WardrobePressable
+
+
+func sub_text() -> String:
+	return _sub.text if _sub else ""
 
 
 # ── Ulaz ──────────────────────────────────────────────────────────────────────
@@ -575,7 +650,8 @@ func _on_shop_link() -> void:
 	shop_requested.emit(_slot, "")
 
 
-## Nekupljen Sir Pip (pod velom): tap vodi u Shop · Looks na njegovu karticu.
+## Nekupljen skin iz Shopa (pod velom — Sir Pip, a od builda 21 · g6 i Blossom / Sky za coine):
+## tap vodi u Shop · Looks na njegovu karticu. Kupljen u međuvremenu → samo ga obuci.
 func _on_premium_locked(item_id: String) -> void:
 	if _closing or GameState.owns_cosmetic(item_id):
 		pick(_slot, item_id)
@@ -661,6 +737,43 @@ class StageChips extends Control:
 			var r2 := Rect2(size.x - inset - w2, inset, w2, float(UiWardrobe.WHERE_CHIP_H))
 			draw_style_box(UiWardrobe.label_chip(16), r2)
 			UiHomeV3.draw_text(self, 800, 36, where_text, Vector2(r2.position.x + 20.0, r2.position.y + (r2.size.y - 36.0) * 0.5), UiWardrobe.STICKER)
+
+
+## RunnerPill (build 21 · g1): portret 60 + ime 36/900; aktivna = PEACH + rub (kao tab),
+## ostale bijele; zaključana = DISABLED, blijed portret + katanac; tačka „new" kao na tabu.
+class RunnerPill extends WardrobePressable:
+	const COMPANION_ASSETS := preload("res://scripts/visual/companion_assets.gd")
+	var companion_id: String = CompanionConfig.ID_PIP
+	var active: bool = false
+	var locked: bool = false
+	var dot: bool = false
+
+	func _ready() -> void:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var box := UiWardrobe.tab(active)
+		if locked:
+			box = UiWardrobe.tab(false).duplicate() as StyleBoxFlat
+			box.bg_color = UiWardrobe.DISABLED
+		draw_style_box(box, r)
+		var side := float(UiWardrobe.RUNNER_PORTRAIT)
+		var c := Vector2(22.0 + side * 0.5, size.y * 0.5)
+		COMPANION_ASSETS.draw_portrait(self, companion_id, c, side)
+		var label := CompanionConfig.display_name(companion_id)
+		var ink := UiWardrobe.INK_SOFT if locked else UiWardrobe.INK
+		var px := float(UiWardrobe.RUNNER_FONT)
+		UiHomeV3.draw_text(self, 900, UiWardrobe.RUNNER_FONT, label, Vector2(22.0 + side + 12.0, (size.y - px) * 0.5), ink)
+		if locked:
+			# veo preko portreta + katanac (kao kartica pod velom)
+			draw_circle(c, side * 0.5, Color(UiWardrobe.DISABLED, 0.55))
+			var lock := UiAssets.get_chrome_icon("icon_lock")
+			if lock != null:
+				var l := float(UiWardrobe.RUNNER_LOCK)
+				draw_texture_rect(lock, Rect2(c - Vector2(l, l) * 0.5, Vector2(l, l)), false)
+		if dot:
+			draw_style_box(UiStage.box(UiWardrobe.MINT, 15, 4, UiWardrobe.INK), Rect2(size.x - 24.0, -8.0, 30.0, 30.0))
 
 
 ## SlotTab: ikona 56 + naslov 40/900; aktivni = PEACH + rub 3 ink (navigacija),

@@ -403,6 +403,9 @@ func _scroll_to_slot(slot: String, item_id: String = "") -> void:
 	var premium: Control = null
 	if not item_id.is_empty():
 		premium = _premium_cards.get(CosmeticCatalog.get_sku(item_id)) as Control
+		# Build 21 · g6: i skin za coine (Blossom, Sky) iz Ormara skrola na svoju karticu.
+		if premium == null:
+			premium = _cosmetic_cards.get(item_id) as Control
 	if premium != null and is_instance_valid(premium):
 		target = premium
 	var y := target.get_global_rect().position.y - box.get_global_rect().position.y

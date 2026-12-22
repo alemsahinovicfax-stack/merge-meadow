@@ -3,6 +3,8 @@ extends SceneTree
 ## Arena bez HUD-a i Done dugmeta (2026-09-24): tap vrece otvara sesiju i cisti pour
 ## lockove, sesija se sama zatvara kad polje ostane prazno (commit, combo 0, swipe
 ## slobodan), a Merge Hint booster svoju poruku dobija u oblacicu iznad vrece.
+## Build 21 · g5: dok se sjemenka drži, Pip u Areni gleda u nju; pusti → pogled nazad;
+## s Reduce motion ne gleda.
 
 const SAVE_PATH := "user://player_save.json"
 
@@ -36,6 +38,50 @@ func _field_chips(arena: Node) -> Array:
 		if "pulse_highlight" in child and "type_id" in child and not child.is_queued_for_deletion():
 			out.append(child)
 	return out
+
+
+## Build 21 · g5: Pip gleda sjemenku koju držiš (najviše 10× u s), pusti → nazad; Reduce motion → ne.
+func _check_pip_look(arena: Node, held: Control, gs: Node) -> void:
+	var pip := arena.get_node_or_null("RootVBox/Playfield/ArenaPip")
+	var actor: Variant = pip.get("actor") if pip != null else null
+	for _i in 40:
+		if actor != null:
+			break
+		await _frames(1)
+		actor = pip.get("actor") if pip != null else null
+	if actor == null:
+		_fail("g5: ArenaPip has no UiPip actor")
+		return
+	var rm_was := bool(gs.get("reduce_motion"))
+	gs.set("reduce_motion", false)
+	held.set("_dragging", true)
+	await _frames(3)
+	var target: Variant = actor.get("look_target")
+	var want: Vector2 = held.get_global_rect().get_center()
+	if not bool(arena.call("is_pip_looking")) or not (target is Vector2) or (target as Vector2).distance_to(want) > 1.0:
+		_fail("g5: Pip should look at the held seed (target %s, seed %s)" % [target, want])
+	# Najviše 10× u sekundi: pomak sjemenke odmah poslije zadnjeg pogleda ne mijenja tačku.
+	held.position += Vector2(120, 0)
+	await _frames(1)
+	if (actor.get("look_target") as Vector2).distance_to(want) > 1.0:
+		_fail("g5: look point should update at most every 0.1 s")
+	await create_timer(0.15).timeout
+	if (actor.get("look_target") as Vector2).distance_to(held.get_global_rect().get_center()) > 1.0:
+		_fail("g5: look point should follow the seed after 0.1 s")
+	held.position -= Vector2(120, 0)
+	held.set("_dragging", false)
+	await _frames(3)
+	if bool(arena.call("is_pip_looking")) or actor.get("look_target") != null:
+		_fail("g5: Pip should look back after the seed is released")
+	gs.set("reduce_motion", true)
+	held.set("_dragging", true)
+	await _frames(3)
+	if bool(arena.call("is_pip_looking")) or actor.get("look_target") != null:
+		_fail("g5: no look with Reduce motion")
+	held.set("_dragging", false)
+	await _frames(2)
+	gs.set("reduce_motion", rm_was)
+	print("arena_session_end_smoke: g5 Pip looks at the held seed")
 
 
 func _backup_save() -> String:
@@ -191,6 +237,10 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	if bool(arena.call("is_merge_hint_visible")):
 		_fail("Merge Hint brackets should be hidden after release")
+		_finish(backup, gs)
+		return
+	await _check_pip_look(arena, held, gs)
+	if _failed:
 		_finish(backup, gs)
 		return
 

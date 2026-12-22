@@ -22,6 +22,16 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 21 — P11 brze dorade (10g):**
+  - **Mochi se opet bira**: pilule Pip | Mochi u Ormaru, izbor se sprema odmah; zaključan Mochi pokaže kako se otključa; mint tačka dok novog Mochija nisi vidio.
+  - **Pip na polju reaguje na tap**: hihot → skok → duri se → padne u nesvijest (prozor 3 s); spava → probudi se. Spreman cvijet ispod prsta ima prednost.
+  - **Settings → „Rate Merge Meadow“**: Play Store aplikacija, rezerva web.
+  - **Pip u Areni gleda sjemenku koju vučeš** (najviše 10× u s, ne s Reduce motion).
+  - **Nekupljen Blossom / Sky u Ormaru vodi u Shop na svoju karticu** (ranije samo Sir Pip).
+  - Uz to iz analize tutorijala:
+    - T14: lekcija Campa pokazuje Arenu samo kad su vrata otvorena;
+    - T15: kartica vodiča za Mochija u Ormaru.
+  - Novi `companion_picker_smoke`, `field_pip_tap_smoke`; dopune `settings_screen_smoke`, `arena_session_end_smoke`, `guide_smoke`.
 - **Build 21 — P9b nastavak poslije Revive (10k, pitanje vlasnika):** poslije reklame Pip ustane (`revive_getup`), odbrojavanje 3-2-1 s isključenim prstom, pa **ubrzanje 0,4 → puna brzina pri padu za 2,5 s** (svijet × k: sat levela i put idu sporije, pa cilj i Endless rekord ostaju tačni), bez novih prepreka dok traje ubrzanje (redoslijed slučajnih brojeva isti), `run_go` zvuk na kraju pripreme; aplikacija u pozadini tokom runa = pauza; korak odbrojavanja ograničen na 0,1 s (zastoj poslije reklame ne pojede broj). Ranije: odmah puna brzina, bez pripreme. Novi `run_revive_resume_smoke` (level, cilj poslije Revive, Endless, pauza usred ubrzanja, drugi pad bez Revive).
 - **Build 21 — P9 staze (10c):** druga staza u istom smjeru uz **~120–150 px** povlačenja (bilo 370–610): `CHAIN_PX` 200 → 70, put prsta tokom skoka se broji, a korak čeka da Pip sleti i okine i kad prst stoji; prst dignut prije slijetanja = jedna staza (brz flick ostaje jedna staza); sidro poslije poteza je tačka praga, pa brzina prsta ne mijenja razmak. Bench `run_lane_swipe_bench` (+4 geste), `run_lane_swipe_smoke` § 11 (drugi korak 108 ms poslije prvog). Na telefonu provjeriti brz flick od ~3 cm koji traje duže od 170 ms (sada dvije staze).
 - **Build 21 — P8 berba (10e):** ubrani cvijet postaje siv izdanak na kraju naklona (**~0,2 s** poslije tapa; ranije ~0,8 s — tek kad latice odlete), latice idu preko u svom sloju i ostaju u boji; cijela berba 0,8 s (bila 1,12 s). Pri otvaranju polja se zagrijavaju izdanak i pupoljak (★1/★2) i sivi shader, bazen rasipanja coina 24 (bio 12). Bench `field_harvest_tap_bench` (2 / 5 / 8 tapova u s, prije / poslije), novi `field_harvest_fast_tap_smoke`; `field_harvest_smoke` više ne pada zbog dev „Test seeds" vreće.

@@ -7,7 +7,9 @@ extends SceneTree
 ##  3. slider Music 30 → bus „Music" = linear_to_db(0,3); mute → bus utišan; unmute vraća 30;
 ##  4. toggle Reduce motion / Vibration mijenja GameState odmah;
 ##  5. Restore purchases (stub) završi u DONE ili NONE, ne ostaje BUSY (samo s kupovinama);
-##  6. zatvaranje sprema user://settings.cfg; Back (ui_cancel) zatvara; Credits → X vraća.
+##  6. zatvaranje sprema user://settings.cfg; Back (ui_cancel) zatvara; Credits → X vraća;
+##  7. build 21 · g3: red „Rate Merge Meadow" (iznad Credits) otvara Play — kroz link_opener,
+##     bez pravog preglednika: van Androida odmah web stranica.
 ## Postavke se vraćaju na kraju (fajl settings.cfg i stanje GameState).
 
 const HEADER_GEAR := "RootVBox/TopBar/Panel/HBox/SettingsButton"
@@ -121,6 +123,31 @@ func _run() -> void:
 		var state := int(screen.get("_restore_state"))
 		if state != UiS.Restore.DONE and state != UiS.Restore.NONE:
 			_fail("restore ended in state %d" % state)
+
+	# 7 — Rate (g3)
+	var opened: Array = []
+	screen.set("link_opener", func(uri: String) -> int:
+		opened.append(uri)
+		return OK)
+	var rate := screen.find_child("LinkRow_Rate", true, false) as Control
+	var credits_row := screen.find_child("LinkRow_Credits", true, false) as Control
+	if rate == null:
+		_fail("g3: no Rate Merge Meadow row")
+	else:
+		if credits_row != null and rate.get_index() >= credits_row.get_index():
+			_fail("g3: Rate row should sit above Credits")
+		rate.emit_signal("tapped")
+		await _frames(1)
+		if opened != [UiS.RATE_WEB]:
+			_fail("g3: Rate opened %s, want the Play web page off Android" % str(opened))
+	# Politika ide kroz isti opener (test nikad ne otvara pravi preglednik).
+	opened.clear()
+	var policy := screen.find_child("LinkRow_PrivacyPolicy", true, false) as Control
+	if policy != null:
+		policy.emit_signal("tapped")
+		await _frames(1)
+		if opened != [UiS.PRIVACY_URL]:
+			_fail("privacy policy row opened %s" % str(opened))
 
 	# Credits ↔ Settings, pa X zatvara i sprema
 	screen.call("_show_credits", true)

@@ -234,10 +234,13 @@ func _run() -> void:
 	stage.call("close_season_field", false)
 
 	hub.call("go_to_page", MetaHubPages.CAMP, false)
+	# Build 21 (10h T14): korak „Arena" samo kad su vrata otvorena.
+	var gate_open := bool(_gs.call("arena_gate_open"))
 	o = await _wait_lesson("camp_seeds")
 	if o != null:
-		if (o.get("steps") as Array).size() != 5:
-			_fail("camp_seeds should have 5 steps")
+		var want_steps := 5 if gate_open else 4
+		if (o.get("steps") as Array).size() != want_steps:
+			_fail("camp_seeds should have %d steps (Arena gate open: %s), has %d" % [want_steps, gate_open, (o.get("steps") as Array).size()])
 		await _walk(o, "camp_seeds")
 	var camp: Node = host.get_node("Page_%d" % MetaHubPages.CAMP)
 	camp.call("_on_tab_pressed", "flowers")
