@@ -65,9 +65,9 @@ var _bg_frame: int = 0
 var _bottom: Control = null
 var _top: Control = null
 var _new_snapshot: Dictionary = {}
-var _scroll_season: int = -1
-var _scroll_row: int = -1
-var _pending_scroll: bool = false
+## Build 22 (izmjena 8): ulazak ne skrola do novog cvijeta — lista uvijek počinje od vrha,
+## pa je sezona na vrhu (aktivna) cijela na ekranu. NEW oznake i zvuk ostaju.
+var _has_new: bool = false
 ## Igrač je na stranici: tek tada skrol do kraja učitava sljedeće tri (posle izlaska
 ## skraćivanje liste pomjeri skrol, a to ne smije odmah vratiti obrisane sezone).
 var _active: bool = false
@@ -82,6 +82,9 @@ func _ready() -> void:
 	back_button.clicked.connect(_on_back_pressed)
 	list_scroll.get_v_scroll_bar().value_changed.connect(_on_scrolled)
 	list_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_grabber())
+	# Build 22: ★3 kristal je dugme u listi (HubPressable pojede emulirani miš) — skrol prstom
+	# preko cijele liste, kao Shop i Settings, pa potez koji počne na kristalu skrola.
+	TouchScroller.attach(list_scroll)
 	list.resized.connect(_update_grabber)
 	grabber.add_theme_stylebox_override("panel", UiJournal.grabber_style())
 	_style_head()
@@ -191,10 +194,6 @@ func _build_tick() -> void:
 	if not _work.is_empty():
 		return
 	_set_building(false)
-	if _pending_scroll:
-		_pending_scroll = false
-		# Skrol tek kad lista ima punu visinu, inace se zaustavi na tadasnjem maksimumu.
-		call_deferred("_scroll_to_new")
 	call_deferred("_maybe_load_more")
 
 
@@ -221,8 +220,7 @@ func _begin_visit() -> void:
 	GameState.mark_collection_journal_viewed()
 	_order = UiJournal.order_seasons(raw, GameState.active_season_id)
 	_new_snapshot.clear()
-	_scroll_season = -1
-	_scroll_row = -1
+	_has_new = false
 	for si in _order.size():
 		var entries: Array = _order[si]["entries"]
 		for ri in entries.size():
@@ -230,25 +228,16 @@ func _begin_visit() -> void:
 			if not bool(entry.get("is_new", false)):
 				continue
 			_new_snapshot[str(entry.get("type_id", ""))] = int(entry.get("new_tier", 0))
-			if _scroll_season < 0:
-				_scroll_season = si
-				_scroll_row = ri
+			_has_new = true
 	_apply_frame()
-	# Prve tri sezone; ako je prvi NEW dalje, onoliko trojki koliko treba da se vidi.
+	# Prve tri sezone; već učitane ostaju (izlazak ih više ne briše).
 	var want := mini(SEASONS_PER_CHUNK, _order.size())
-	if _scroll_season >= 0:
-		want = mini(_order.size(), (_scroll_season / SEASONS_PER_CHUNK + 1) * SEASONS_PER_CHUNK)
-	# Već učitane sezone ostaju (izlazak ih više ne briše).
 	want = maxi(want, mini(_groups.size(), _order.size()))
 	_sync_groups(want)
-	if _scroll_season >= 0:
+	if _has_new:
 		# Novo cvijeće u Albumu: šljokice pri ulasku (jednom po posjeti).
 		Sfx.play("discover")
-		_pending_scroll = _building
-		if not _building:
-			call_deferred("_scroll_to_new")
-	else:
-		list_scroll.scroll_vertical = 0
+	list_scroll.scroll_vertical = 0
 	if is_inside_tree():
 		get_tree().call_group("meta_hub", "refresh_top_bar")
 
@@ -262,8 +251,7 @@ func refresh_for_meta_hub() -> void:
 func on_meta_page_left() -> void:
 	_active = false
 	_new_snapshot.clear()
-	_scroll_season = -1
-	_pending_scroll = false
+	_has_new = false
 	for s in _order:
 		for entry in s["entries"]:
 			entry["is_new"] = false
@@ -472,13 +460,6 @@ func _spacer(h: int) -> Control:
 	pad.custom_minimum_size = Vector2(0, h)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return pad
-
-
-func _scroll_to_new() -> void:
-	if list_scroll == null or _scroll_season < 0:
-		return
-	var y := UiJournal.row_y(_scroll_season, _scroll_row) - UiJournal.AUTO_SCROLL_LEAD
-	list_scroll.scroll_vertical = maxi(0, y)
 
 
 func _clear_list() -> void:

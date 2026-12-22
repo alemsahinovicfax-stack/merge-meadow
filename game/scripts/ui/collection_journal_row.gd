@@ -6,6 +6,10 @@ extends Control
 ## kristal T3 = zaobljen kvadrat + mali natpis „T3“). Raritet = samo boja reda, bez zvjezdica.
 
 const BloomIcon := preload("res://scripts/ui/collection_bloom_icon.gd")
+const ClaimFx := preload("res://scripts/ui/journal_claim_fx.gd")
+
+## Build 22 (izmjena 16): tap na ★3 kristal pokupio nagradu (coini su već u novčaniku).
+signal t3_claimed(type_id: String, coins: int)
 
 var _panel: PanelContainer
 var _name: Label
@@ -28,6 +32,10 @@ var row_width: float = 0.0
 ## (svaki override ponovo računa raspored, a Journal ima do 48 redova).
 var _applied: Dictionary = {}
 var _entry_hash: int = 0
+## ★3 nagrada: efekat preko trećeg kruga i zona za tap (HubPressable — u skrolu okida na
+## puštanje, povlačenje ne okida).
+var _claim_fx: Control
+var _claim_zone: HubPressable
 
 
 func apply(entry: Dictionary) -> void:
@@ -36,6 +44,7 @@ func apply(entry: Dictionary) -> void:
 	var h := entry.hash()
 	if _built and h == _entry_hash:
 		_entry = entry
+		_claim_fx.call("sync_motion")
 		return
 	_entry_hash = h
 	_entry = entry
@@ -73,6 +82,18 @@ func get_type_id() -> String:
 
 func is_new_visible() -> bool:
 	return _badge != null and _badge.visible
+
+
+func is_t3_claim_waiting() -> bool:
+	return _claim_fx != null and bool(_claim_fx.call("is_waiting"))
+
+
+func get_claim_zone() -> Control:
+	return _claim_zone
+
+
+func get_claim_fx() -> Control:
+	return _claim_fx
 
 
 func empty_slot_count() -> int:
@@ -170,6 +191,17 @@ func _ensure_built() -> void:
 		_icons.append(icon)
 	# FIX-TEL-9f: natpis „T3“ na trećem slotu izbačen (na zahtjev) — tier se vidi po crtežu i
 	# redoslijedu slotova (1 · 2 · 3), raritet po boji.
+	_claim_fx = ClaimFx.new()
+	_claim_fx.name = "T3ClaimFx"
+	_claim_fx.set("slot", _icons[2])
+	_claim_fx.set("radius", float(UiJournal.CRYSTAL_RADIUS))
+	_slot_boxes[2].add_child(_claim_fx)
+	_claim_zone = HubPressable.new()
+	_claim_zone.name = "T3ClaimZone"
+	_claim_zone.tap_sfx = ""
+	_claim_zone.visible = false
+	_slot_boxes[2].add_child(_claim_zone)
+	_claim_zone.clicked.connect(_on_claim_tapped)
 	_layout_slots()
 
 	_badge = PanelContainer.new()
@@ -222,6 +254,12 @@ func _refresh() -> void:
 		if _halos[i].visible and _changed("halo%d" % i, str(crystal)):
 			_halos[i].add_theme_stylebox_override("panel", UiJournal.tier_halo_style(crystal))
 
+	var claim := bool(_entry.get("t3_claimable", false)) and filled >= 3
+	# Pomak faze po vrsti: dva reda koja čekaju ne trepću u istom taktu.
+	_claim_fx.set("phase", float(absi(hash(type_id)) % 997) / 997.0 * 1.9)
+	_claim_fx.call("set_waiting", claim)
+	_claim_zone.visible = claim
+
 	_badge.visible = show_new
 	if show_new:
 		if _changed("badge", "on"):
@@ -259,6 +297,35 @@ func _layout_slots() -> void:
 		_icons[i].position = Vector2((_slot - _art) * 0.5, (_slot - _art) * 0.5)
 		_icons[i].size = Vector2(_art, _art)
 		_icons[i].custom_minimum_size = _icons[i].size
+	_claim_fx.size = Vector2(_slot, _slot)
+	# Zona: krug + oznaka „Tap!" ispod njega (prst je širok).
+	_claim_zone.position = Vector2(-8.0, -8.0)
+	_claim_zone.size = Vector2(_slot + 16.0, _slot + 36.0)
+
+
+## Tap na ★3 kristal: coini u novčanik (GameState), pa prsten / iskre, mali skok kruga i let
+## coina do brojača u headeru. Unos u listi Journala se ažurira na mjestu (isti Dictionary),
+## pa ni izlazak sa stranice ni sljedeći ulazak ne vraćaju „Tap!".
+func _on_claim_tapped() -> void:
+	var type_id := get_type_id()
+	var coins := int(GameState.claim_journal_t3(type_id))
+	if coins <= 0:
+		return
+	Sfx.play("gift")
+	_entry["t3_claimable"] = false
+	_entry_hash = _entry.hash()
+	_claim_zone.visible = false
+	_claim_fx.call("play_burst")
+	_caption.text = UiJournal.caption_for(_entry, bool(_entry.get("is_new", false)))
+	var box := _slot_boxes[2]
+	box.pivot_offset = box.size * 0.5
+	var peak := UiMotion.peak(1.18)
+	if peak > 1.0:
+		var tw := box.create_tween()
+		tw.tween_property(box, "scale", Vector2.ONE * peak, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(box, "scale", Vector2.ONE, 0.2).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	ClaimFx.fly_coins(self, box.get_global_transform_with_canvas() * (box.size * 0.5), coins)
+	t3_claimed.emit(type_id, coins)
 
 
 ## Ime zauzima cijelu liniju (zvjezdice rariteta izbačene, FIX-TEL-8d); ako ne stane, reže se.

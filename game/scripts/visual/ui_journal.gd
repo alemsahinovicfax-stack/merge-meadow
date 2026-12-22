@@ -45,7 +45,6 @@ const LIST_BOTTOM := 24
 const SEASON_NAME_FONT := 40
 const SEASON_COUNT_FONT := 36
 const SEASON_LOCK_ICON := 34
-const AUTO_SCROLL_LEAD := 330   # 1,5 × (ROW_H + ROW_GAP)
 
 # --- BloomRow ---
 const ROW_W_A := 1032
@@ -162,6 +161,8 @@ const CAPTION := {
 	"album_t2": "In your Album (T2 bloom). Merge to T3 for crystal.",
 	"album_t3": "Crystal bloom saved in Album!",
 }
+## Build 22 (izmjena 16): ★3 nagrada čeka tap na kristal.
+const CLAIM_CAPTION := "Tap the crystal for %d coins!"
 const NEW_CAPTION := {
 	1: "New discovery!",
 	2: "New bloom kept in Album!",
@@ -172,6 +173,8 @@ const NEW_CAPTION := {
 static func caption_for(entry: Dictionary, show_new: bool) -> String:
 	var state := str(entry.get("state", "locked"))
 	var new_tier := int(entry.get("new_tier", 0))
+	if state == "album_t3" and bool(entry.get("t3_claimable", false)):
+		return CLAIM_CAPTION % int(entry.get("t3_reward", 0))
 	if show_new and state != "locked" and new_tier > 0:
 		return str(NEW_CAPTION.get(clampi(new_tier, 1, 3), CAPTION[state]))
 	return str(CAPTION.get(state, CAPTION["locked"]))

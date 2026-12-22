@@ -30,7 +30,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 | P3 | `build-22/P03-swipe-tap.md` | **3** druga traka u istom potezu traži duži potez · **4** tap lijeva / desna polovina = jedna traka (prekidač u Settings) | run_lane_swipe (pravi touch) §11–§12, settings | ✅ 2026-12-22 |
 | P4 | `build-22/P04-pauza-zvuk.md` | **2** dugme za zvuk u pauzi → panel s istim kontrolama kao Settings → Sound | novi pause_sound smoke (pravi touch, back) | ✅ 2026-12-22 |
 | P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | ✅ 2026-12-22 |
-| P6 | `build-22/P06-journal.md` | **8** Journal bez skrola do novog cvijeta · **16** ★3 claim tapom na sliku cvijeta | collection_journal, journal_new_snapshot, novi journal_claim (pravi touch) | |
+| P6 | `build-22/P06-journal.md` | **8** Journal bez skrola do novog cvijeta · **16** ★3 claim tapom na sliku cvijeta | collection_journal, journal_new_snapshot, novi journal_claim (pravi touch) | ✅ 2026-12-22 — lista od vrha; ★3 = 30 / 60 / 120 coina tapom na kristal; efekat je shader (+0,7 ms za 6 redova) |
 | P7 | `build-22/P07-home-tacke.md` | **10** poruka zaključanog Endlessa iznad Pipa · **11** tačka na Basketu · **12** sve tačke iste + tabela · **9** Stats (odluka, bez koda) | novi dots smoke, basket, field_pip_walk | |
 | P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf | čeka P1 |
 | P9 | `build-22/P09-release.md` | GUT, cijeli smoke-all (čist save), screen-matrix, FPS, `release-check.ps1` → code **22** / **1.0.3**, uputa za upload | release-check | |

@@ -51,6 +51,9 @@ const EXCHANGE_SEED_COUNT := 1
 const SEED_EXCHANGE_COINS_BY_RARITY := {1: 1, 2: 2, 3: 4}
 ## Coins per crystal/flower traded, keyed by rarity ★1–3.
 const CRYSTAL_EXCHANGE_COINS_BY_RARITY := {1: 5, 2: 10, 3: 20}
+## Build 22 (izmjena 16): jednokratna nagrada za ★3 cvijet u Journalu (tap na sliku) — 6×
+## prodajna vrijednost kristala, po rijetkosti.
+const JOURNAL_T3_COINS_BY_RARITY := {1: 30, 2: 60, 3: 120}
 
 const SEED_TYPE_CLOVER := "clover"
 
@@ -268,6 +271,9 @@ var lifetime_seeds_collected: Dictionary = {}
 var collection_kept_tiers: Dictionary = {}
 var last_daily_chest_day: String = ""
 var collection_journal_pending: Dictionary = {}
+## Build 22: vrste čija je ★3 nagrada u Journalu pokupljena (type_id → true). Stari save bez
+## ključa: svaki ★3 cvijet je odmah spreman za claim.
+var journal_t3_claimed: Dictionary = {}
 
 ## Properties (not plain vars) — see crystal_stash.gd's header for why: the
 ## save dict (to_save_dict/apply_from_save) reads/writes these by the same
@@ -655,6 +661,7 @@ func _build_save_text() -> String:
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
 		"collection_journal_pending": collection_journal_pending.duplicate(),
+		"journal_t3_claimed": journal_t3_claimed.duplicate(),
 		"save_lost_notice": save_lost_notice,
 	}
 	data.merge(cosmetics.to_save_dict())
@@ -972,6 +979,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	arena_domain.apply_from_save(data)
 	companions.apply_from_save(data)
 	collection_journal_pending = _parse_string_int_dict(data.get("collection_journal_pending", {}))
+	journal_t3_claimed = _parse_string_bool_dict(data.get("journal_t3_claimed", {}))
 	save_lost_notice = bool(data.get("save_lost_notice", false))
 	bloom_inbox_domain.apply_from_save(data)
 	field_harvest.apply_from_save(data)
@@ -1718,11 +1726,41 @@ func _mark_collection_journal_new(type_id: String, tier: int) -> void:
 
 
 func has_collection_journal_news() -> bool:
-	return not collection_journal_pending.is_empty()
+	return count_collection_journal_news() > 0
 
 
+## Brojač Journala: nove stvari (NEW) + ★3 nagrade spremne za tap — vrsta se broji jednom.
 func count_collection_journal_news() -> int:
-	return collection_journal_pending.size()
+	var n := collection_journal_pending.size()
+	for type_id in collection_kept_tiers:
+		if is_journal_t3_claimable(str(type_id)) and not collection_journal_pending.has(type_id):
+			n += 1
+	return n
+
+
+## Build 22 (izmjena 16): ★3 cvijet čija nagrada u Journalu još nije pokupljena.
+func is_journal_t3_claimable(type_id: String) -> bool:
+	if type_id.is_empty() or bool(journal_t3_claimed.get(type_id, false)):
+		return false
+	if int(collection_kept_tiers.get(type_id, 0)) < MAX_MERGE_TIER:
+		return false
+	# Samo vrste koje Journal prikazuje (stari save može imati povučene ključeve).
+	return not SeedCatalog.season_id_for(type_id).is_empty()
+
+
+func journal_t3_reward(type_id: String) -> int:
+	return int(JOURNAL_T3_COINS_BY_RARITY.get(clampi(get_seed_rarity(type_id), 1, 3), 30))
+
+
+## Tap na ★3 sliku u Journalu: coini u novčanik, jednom po vrsti. Vraća iznos (0 = ništa).
+func claim_journal_t3(type_id: String) -> int:
+	if not is_journal_t3_claimable(type_id):
+		return 0
+	var coins := journal_t3_reward(type_id)
+	journal_t3_claimed[type_id] = true
+	_add_coins(coins)
+	save_player_save()
+	return coins
 
 
 func mark_collection_journal_viewed() -> void:
@@ -1765,6 +1803,8 @@ func get_collection_journal_entries() -> Array[Dictionary]:
 			"state": state,
 			"is_new": collection_journal_pending.has(type_id),
 			"new_tier": int(collection_journal_pending.get(type_id, 0)),
+			"t3_claimable": is_journal_t3_claimable(type_id),
+			"t3_reward": journal_t3_reward(type_id),
 		})
 	return out
 

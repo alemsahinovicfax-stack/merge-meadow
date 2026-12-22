@@ -1282,6 +1282,25 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Animaciju provjeriti brojačem (npr. „skok pokrenut“), ne stanjem u jednom trenutku. Dorada testova: [[plan-build-22]] § Build 22 Tehnika.
 - Kad kapija padne, prvo pustiti pale testove same (`smoke1.sh` ili `smoke-all.ps1 -Workers 1 -Filter`), pa tek onda tražiti grešku u igri.
 
+## #96 — animacija ★3 u Journalu: +10 ms po frejmu, iako se „ništa ne crta“
+
+**Datum:** 2026-12-22 (build 22, P6 — ★3 claim u Journalu)
+**Simptom:** bench `journal_claim_capture.gd` (`MM_BENCH=1`, 1080×1920, laptop) sa 6 redova čiji ★3 čeka tap:
+- 1. verzija (efekat se crta ispočetka svaki frejm, `queue_redraw` u `_process`): B − A **+4 do +7 ms**;
+- 2. verzija (dijelovi efekta su `Control` nacrtani jednom; u `_process` se mijenjaju samo `scale` / `modulate`, a crtež cvijeta titra kroz `rotation`): B − A **+10 do +12 ms**, dakle gore od prve. Pisanje pivota i rotacije samo kad se mijenjaju nije pomoglo.
+
+**Uzrok:** `Control.set_scale` / `set_rotation` / `set_pivot_offset` zovu `queue_redraw()` (kad se vrijednost promijeni). Zato se `Control` „nacrtan jednom“ kojem se svaki frejm mijenja skala zapravo crta svaki frejm. U Compatibility rendereru svaki `draw_style_box` / `draw_colored_polygon` ponovo pravi GPU bafere (kao #92).
+**Rješenje:**
+- Sjaj, prsten i iskrice su jedan `canvas_item` shader s `TIME` na jednom `ColorRect` po redu (faza po vrsti). GDScript ga dira samo kad se stanje promijeni.
+- Titranje crteža je `Tween` (1,9 s čeka, 0,5 s titra), koji `rotation` piše samo dok titra i samo dok je red na ekranu.
+- Prsten poslije tapa (0,45 s) su `Node2D` dijelovi: `Node2D.scale` / `position` ne crtaju ponovo.
+- Rezultat (10 krugova): A 3,58 / B 4,28 / C 3,97 ms, **B − A +0,7 ms** (animacija sama ~0,3 ms).
+
+**Pravilo:**
+- Animacija koja traje dok igrač gleda ide u shader s `TIME` (kao #92), ne u `_process`.
+- Kad se transform mijenja iz GDScripta svaki frejm, čvor je `Node2D` ili `Sprite2D`, ne `Control` s `_draw`.
+- Svaka nova animacija dobija bench A / B / C (bez / sa / Reduce motion) naizmjenično u istom procesu. Kad laptop dijeli CPU s drugom sesijom, gleda se razlika B − A u istom mjerenju, ne apsolutni ms.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

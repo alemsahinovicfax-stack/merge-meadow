@@ -22,6 +22,13 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P6 Journal bez skrola · ★3 claim (izmjene 8, 16):**
+  - Ulazak u Journal uvijek počinje od vrha (`scroll = 0`), pa je sezona na vrhu cijela na ekranu. NEW oznaka, tekst i zvuk ostaju. Izbačen je skrol do novog cvijeta.
+  - ★3 cvijet u Albumu daje jednom 30 / 60 / 120 coina (po rijetkosti) tapom na kristal (`claim_journal_t3`, save ključ `journal_t3_claimed`; stari save: svaki ★3 je odmah spreman). Tekst reda: „Tap the crystal for N coins!“.
+  - Dok nagrada čeka: zlatni sjaj, prsten, iskrice (jedan shader), oznaka „Tap!“ i titranje cvijeta. Tap: prsten se širi, iskre lete, 5 coina leti do brojača u headeru. Reduce motion: mirna zlatna ivica i jedan coin.
+  - Brojač Journala broji NEW i spremne nagrade. Journal lista skrola prstom i preko kristala (`TouchScroller`).
+  - FPS: 6 redova koji čekaju +0,7 ms po frejmu (ranije verzije +4 do +12 ms; `greske-katalog` #96).
+  - Novi `journal_claim_smoke` (pravi touch) i `journal_claim_capture` (slike i bench). Pod-plan: `06-production/build-22/P06-journal.md`.
 - **Build 22 — P5 pickupi preko Pipa · Revive čuva gornju polovicu (izmjene 13, 15):**
   - Pri skupljanju se pickup (coin, sjeme, cvijet) crta preko cijelog Pipa: `PickupFx` je na z 40 i nijedan sloj nije ispod Pipa. Na stazi pickupi ostaju ispod.
   - Pri padu se pamti sve iznad granice (`snapshot_revive_world`): prepreke s izgledom i parom, coini, sjeme i grm. Poslije Revive se vraćaju na isto mjesto (`restore_revive_world`), a donji dio je prazan.
