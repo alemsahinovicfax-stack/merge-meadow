@@ -4,6 +4,7 @@ extends Control
 ## Korpa u polju sezone (design_handoff_home_field_v2) — plocica 180 x 180 iz iste
 ## porodice kao Gift iznad nje. Tri stanja: zakljucana (lokot) · prazna (sjeme +
 ## prsten paznje, jedini loop na ekranu) · izabrano (portret + "+20%", FIX-TEL-9g).
+## Build 22 P7: tacka (NotifyDot) kad picker nudi vrjednije sjeme koje jos nisi vidio.
 
 const BASKET_VISUAL := preload("res://scripts/ui/home_basket_visual.gd")
 const LABEL_PX := 44
@@ -21,6 +22,7 @@ var _lock: TextureRect = null
 var _pill: PanelContainer = null
 var _label: Label = null
 var _attention: Tween = null
+var _dot: NotifyDot = null
 
 
 func _ready() -> void:
@@ -185,6 +187,22 @@ func _build() -> void:
 	_label.add_theme_font_override("font", UiStage.font(900, LABEL_PX))
 	_label.add_theme_font_size_override("font_size", LABEL_PX)
 	add_child(_label)
+
+	_dot = NotifyDot.attach(self, float(UiHomeField.TILE_RADIUS))
+	_dot.name = "BasketDot"
+
+
+func set_dot(on: bool) -> void:
+	if _dot != null:
+		_dot.set_on(on)
+
+
+func is_dot_visible() -> bool:
+	return _dot != null and _dot.visible
+
+
+func notify_dot() -> NotifyDot:
+	return _dot
 
 
 func _set_attention(on: bool) -> void:

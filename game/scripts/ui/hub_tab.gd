@@ -20,8 +20,9 @@ var _icon: TextureRect = null
 var _badge: PanelContainer = null
 var _badge_label: Label = null
 ## Build 21 (P10): crvena tačka bez broja (Camp: novi višak cvijeća). Broj (pilula) ima prednost.
+## Build 22 P7: tačka je zajednička NotifyDot (diše, pojas preko tile-a, mirna uz Reduce motion).
 var _dot_on: bool = false
-var _dot: Panel = null
+var _dot: NotifyDot = null
 
 
 func _ready() -> void:
@@ -80,7 +81,11 @@ func is_badge_dot_on() -> bool:
 
 
 func badge_dot_rect() -> Rect2:
-	return Rect2(_dot.position, _dot.size) if is_badge_dot_on() else Rect2()
+	return _dot.dot_rect_in_parent() if is_badge_dot_on() else Rect2()
+
+
+func badge_dot() -> NotifyDot:
+	return _dot
 
 
 func _apply_state() -> void:
@@ -134,14 +139,10 @@ func _build() -> void:
 	_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge_label.add_theme_font_size_override("font_size", UiChrome.BADGE_FONT_SIZE)
 	_badge_label.add_theme_font_override("font", UiChrome.heavy_font(UiChrome.EMBOLDEN_800))
-	_badge_label.add_theme_color_override("font_color", UiPalette.OUTLINE)
+	_badge_label.add_theme_color_override("font_color", UiPalette.WARM_WHITE)
 	_badge.add_child(_badge_label)
-	_dot = Panel.new()
+	_dot = NotifyDot.new()
 	_dot.name = "Dot"
-	_dot.visible = false
-	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dot.size = Vector2(UiCamp.FOOTER_DOT, UiCamp.FOOTER_DOT)
-	_dot.add_theme_stylebox_override("panel", UiCamp.notify_dot_style(UiCamp.FOOTER_DOT))
 	add_child(_dot)
 
 
@@ -166,14 +167,9 @@ func _layout() -> void:
 		_badge.position = (
 			tile_pos + Vector2(UiChrome.TAB_TILE_W - badge_size.x, 0.0) + UiChrome.BADGE_OFFSET
 		)
-	if _dot != null and _dot.visible:
-		# Centar tačke = centar gdje bi stajala Journal pilula (44 px, pomak 6, −8).
-		var b := float(UiChrome.BADGE_SIZE)
-		var center := (
-			tile_pos + Vector2(UiChrome.TAB_TILE_W - b, 0.0) + UiChrome.BADGE_OFFSET + Vector2(b, b) * 0.5
-		)
-		_dot.size = Vector2(UiCamp.FOOTER_DOT, UiCamp.FOOTER_DOT)
-		_dot.position = center - _dot.size * 0.5
+	if _dot != null:
+		# Tačka na tile-u po pravilu NotifyDot; centar je na istoj visini kao Journal pilula.
+		_dot.fit(Rect2(tile_pos, Vector2(UiChrome.TAB_TILE_W, UiChrome.TAB_TILE_H)), float(UiChrome.RADIUS))
 
 
 func _refresh_badge() -> void:
@@ -181,6 +177,6 @@ func _refresh_badge() -> void:
 		return
 	_badge.visible = _badge_count > 0
 	if _dot != null:
-		_dot.visible = _dot_on and _badge_count <= 0
+		_dot.set_on(_dot_on and _badge_count <= 0)
 	_badge_label.text = str(_badge_count) if _badge_count <= BADGE_MAX else "%d+" % BADGE_MAX
 	_layout()

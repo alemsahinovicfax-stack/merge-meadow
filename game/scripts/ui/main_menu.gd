@@ -12,6 +12,11 @@ const SHEET_PAD := Vector4(24, 24, 24, 28)   # lijevo, gore, desno, dolje (desig
 ## (design_handoff_leveli_endless · B1). Toast na y 1310 stranice, drži 1,6 s.
 const ENDLESS_TOAST_Y := 1310.0
 const ENDLESS_TOAST_HOLD := 1.6
+## Build 22 P7 (izmjena 10): poruke na polju (toast zaključanog Endlessa, „Endless unlocked!",
+## toast Ormara) crtaju se IZNAD Pipa. FieldOverlay je z 6, a Pip u polju z 20 + dijelovi rig-a
+## do +12 (efektivno ≤ 32) — poruka je bila ispod njegove glave. 6 + 34 = 40: iznad Pipa,
+## ispod sheetova (Basket / Upgrades z 45).
+const FIELD_MSG_Z := 34
 ## FIX-TEL-9d · boost bez resursa → Camp: pauza poslije shakea dugmeta (shake 0,32 s se završi),
 ## s Reduce motion (nema shakea) cijela pauza; sheet se zatvori kad Home klizne van ekrana.
 const MISSING_ROUTE_BEAT := 0.14
@@ -369,6 +374,7 @@ func _show_unlock_bubble() -> void:
 	if _unlock_bubble == null:
 		_unlock_bubble = CoachBubble.new()
 		_unlock_bubble.name = "EndlessUnlockBubble"
+		_unlock_bubble.z_index = FIELD_MSG_Z
 		field_overlay_inner.add_child(_unlock_bubble)
 	_unlock_bubble.setup([{
 		"text": UiLevels.S_UNLOCKED, "icon": UiLevels.tex("endless/rings.svg"), "disc": UiLevels.LAVENDER
@@ -512,6 +518,7 @@ func _show_field_toast(text: String, icon: Texture2D = null, glyph: String = "",
 	if _field_toast == null:
 		_field_toast = ApplyToast.new()
 		_field_toast.name = "FieldToast"
+		_field_toast.z_index = FIELD_MSG_Z
 		field_overlay_inner.add_child(_field_toast)
 	_field_toast.show_text(text, icon, glyph, y, hold)
 
@@ -1066,6 +1073,8 @@ func _refresh_basket_card() -> void:
 	var type_id := GameState.get_loadout_type()
 	var state := "locked" if _basket_locked else ("empty" if type_id.is_empty() else "chosen")
 	field_basket.apply_state(state, type_id)
+	# Build 22 P7: tačka kad picker nudi vrjednije sjeme koje još nisi vidio u korpi.
+	field_basket.set_dot(state == "chosen" and GameState.has_better_basket_seed(GameState.home_season_field_id))
 	# Jedini loop (prsten oko prazne korpe) radi samo na polju, u = 1 — ne u prelazu.
 	if not GameState.home_season_field_open or _stage_transitioning():
 		field_basket.stop_attention()
@@ -1159,6 +1168,8 @@ func _open_basket_picker() -> void:
 	_rebuild_picker_list()
 	_fit_picker_panel()
 	_open_sheet(basket_picker_overlay, picker_panel, UiHomeField.SHEET_BASKET_H)
+	GameState.mark_basket_seen(GameState.home_season_field_id)
+	_refresh_basket_card()
 
 
 func _close_basket_picker() -> void:
@@ -1173,13 +1184,7 @@ func _rebuild_picker_list() -> void:
 		picker_list.remove_child(child)
 		child.queue_free()
 	var current := GameState.get_loadout_type()
-	var seen: Array[String] = []
-	for type_id in SeedCatalog.types_for_season(GameState.home_season_field_id):
-		if int(GameState.lifetime_seeds_collected.get(type_id, 0)) < 1:
-			continue
-		if not GameState.is_seed_type_unlocked(type_id):
-			continue
-		seen.append(type_id)
+	var seen: Array[String] = GameState.get_basket_candidates(GameState.home_season_field_id)
 	if not current.is_empty() and not seen.has(current):
 		GameState.clear_loadout()
 		current = ""
@@ -1397,6 +1402,7 @@ func _ensure_wardrobe() -> void:
 	wardrobe_button.clicked.connect(_open_wardrobe)
 	_apply_toast = ApplyToast.new()
 	_apply_toast.name = "ApplyToast"
+	_apply_toast.z_index = FIELD_MSG_Z
 	field_overlay_inner.add_child(_apply_toast)
 	wardrobe_sheet = WardrobeSheet.new()
 	add_child(wardrobe_sheet)

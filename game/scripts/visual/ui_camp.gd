@@ -1029,22 +1029,21 @@ static func missing_ring_style(radius: int) -> StyleBoxFlat:
 # (§ Odlučeno). Brief: docs/04-experience/design-drafts/camp-sell-cd-brief.md.
 
 ## Crvena za „novo, pogledaj" (topla, uz peach / pink paletu; #E5484D iz briefa je hladniji).
-const NOTIFY_RED := Color("#E8504A")
-const NOTIFY_RING_W := 4
-const TAB_DOT := 36                    # tačka na tabu Flowers
-const TAB_DOT_OVERHANG := 10           # koliko viri van taba (gore i desno)
-const FOOTER_DOT := 30                 # tačka na Campu u footeru (bez broja)
-## Svjetlucanje taba Flowers (shader, TIME): pojas pređe za SWEEP, ciklus PERIOD.
-const SHIMMER_PERIOD := 3.0
-const SHIMMER_SWEEP := 0.6
-const SHIMMER_W := 0.22                # širina pojasa (dio taba)
-## Topli breskvasti odsjaj (boja aktivnog taba): bijeli pojas se na kremastom tabu nije vidio
-## (slike P10) i izbjeljivao je tekst.
-const SHIMMER_COLOR := Color("#FFB88C")  # UiPalette.PEACH
-const SHIMMER_ALPHA := 0.55
-const SHIMMER_SLOPE := 0.36            # ~20°
-const DOT_BREATH := 0.12               # 1 → 1,12 → 1
-const DOT_BREATH_SEC := 1.6
+## Build 22 P7: jedna tačka za cijelu igru — vrijednosti žive u NotifyDot, ovdje su samo imena.
+const NOTIFY_RED := NotifyDot.RED
+const NOTIFY_RING_W := NotifyDot.RING_W
+const TAB_DOT := NotifyDot.SIZE                # tačka na tabu Flowers
+const TAB_DOT_OVERHANG := NotifyDot.OVERHANG   # koliko viri van taba (gore i desno)
+const FOOTER_DOT := NotifyDot.SIZE             # tačka na Campu u footeru (b21: 30)
+## Svjetlucanje (shader, TIME): pojas pređe za SWEEP, ciklus PERIOD.
+const SHIMMER_PERIOD := NotifyDot.SHIMMER_PERIOD
+const SHIMMER_SWEEP := NotifyDot.SHIMMER_SWEEP
+const SHIMMER_W := NotifyDot.SHIMMER_W
+const SHIMMER_COLOR := NotifyDot.SHIMMER_COLOR
+const SHIMMER_ALPHA := NotifyDot.SHIMMER_ALPHA
+const SHIMMER_SLOPE := NotifyDot.SHIMMER_SLOPE
+const DOT_BREATH := NotifyDot.BREATH
+const DOT_BREATH_SEC := NotifyDot.BREATH_SEC
 
 ## Zaglavlje sekcije (puna širina liste).
 const HEAD_MIN_H := 120
@@ -1150,17 +1149,6 @@ static func split_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = alpha(INK, 0.15)
 	s.set_corner_radius_all(1)
-	return s
-
-
-## Crvena tačka (footer; tab je shader s istim bojama).
-static func notify_dot_style(side: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = NOTIFY_RED
-	s.border_color = INK
-	s.set_border_width_all(NOTIFY_RING_W)
-	s.set_corner_radius_all(side / 2)
-	s.anti_aliasing = true
 	return s
 
 

@@ -27,6 +27,9 @@ const Y_TABS := 517.0
 const Y_GRID := 661.0
 const Y_CLOSE := 1166.0
 const GRID_TOP_PAD := 6.0
+## Build 22 P7: tačka (NotifyDot) viri 10 px iznad i desno od taba, a ScrollContainer reže
+## djecu — traka tabova dobija toliko zraka gore i desno (stage završava na 493, traka počinje 503).
+const TAB_DOT_ROOM := 14
 
 var pending: Dictionary = {}
 var _saved: Dictionary = {}
@@ -339,8 +342,8 @@ func _build() -> void:
 
 	_tabs_scroll = ScrollContainer.new()
 	_tabs_scroll.name = "SlotTabs"
-	_tabs_scroll.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_TABS)
-	_tabs_scroll.size = Vector2(UiWardrobe.STAGE.x, UiWardrobe.TAB_H)
+	_tabs_scroll.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_TABS - TAB_DOT_ROOM)
+	_tabs_scroll.size = Vector2(UiWardrobe.STAGE.x, UiWardrobe.TAB_H + TAB_DOT_ROOM)
 	_tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_tabs_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -350,7 +353,13 @@ func _build() -> void:
 	_tabs_box.add_theme_constant_override("separation", UiWardrobe.TAB_GAP)
 	_tabs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tabs_box.custom_minimum_size = Vector2(0, UiWardrobe.TAB_H)
-	_tabs_scroll.add_child(_tabs_box)
+	var tabs_pad := MarginContainer.new()
+	tabs_pad.name = "TabsPad"
+	tabs_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tabs_pad.add_theme_constant_override("margin_top", TAB_DOT_ROOM)
+	tabs_pad.add_theme_constant_override("margin_right", TAB_DOT_ROOM)
+	_tabs_scroll.add_child(tabs_pad)
+	tabs_pad.add_child(_tabs_box)
 
 	_grid_scroll = ScrollContainer.new()
 	_grid_scroll.name = "ItemGrid"
@@ -749,7 +758,13 @@ class RunnerPill extends WardrobePressable:
 	var companion_id: String = CompanionConfig.ID_PIP
 	var active: bool = false
 	var locked: bool = false
-	var dot: bool = false
+	## Build 22 P7: zajednička NotifyDot (b21: mint 30 crtan u _draw).
+	var dot: bool = false:
+		set(value):
+			dot = value
+			if _notify != null:
+				_notify.set_on(value)
+	var _notify: NotifyDot = null
 
 	const PAD_L := 22.0
 	const GAP := 12.0
@@ -761,6 +776,11 @@ class RunnerPill extends WardrobePressable:
 
 	func _ready() -> void:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_notify = NotifyDot.attach(self, float(UiWardrobe.TAB_RADIUS))
+		_notify.set_on(dot)
+
+	func notify_dot() -> NotifyDot:
+		return _notify
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -783,22 +803,30 @@ class RunnerPill extends WardrobePressable:
 			if lock != null:
 				var l := float(UiWardrobe.RUNNER_LOCK)
 				draw_texture_rect(lock, Rect2(c - Vector2(l, l) * 0.5, Vector2(l, l)), false)
-		if dot:
-			draw_style_box(UiStage.box(UiWardrobe.MINT, 15, 4, UiWardrobe.INK), Rect2(size.x - 24.0, -8.0, 30.0, 30.0))
 
 
 ## SlotTab: ikona 56 + naslov 40/900; aktivni = PEACH + rub 3 ink (navigacija),
-## mirni = bijeli + ROW_EDGE. Tačka „new" 36 gore desno.
+## mirni = bijeli + ROW_EDGE. Tačka „new" gore desno (Build 22 P7: zajednička NotifyDot).
 class SlotTab extends WardrobePressable:
 	var slot_id: String = ""
 	var title: String = ""
 	var icon: Texture2D
 	var active: bool = false
-	var dot: bool = false
+	var dot: bool = false:
+		set(value):
+			dot = value
+			if _notify != null:
+				_notify.set_on(value)
+	var _notify: NotifyDot = null
 
 	func _ready() -> void:
 		tap_sfx = "ui_tab"
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_notify = NotifyDot.attach(self, float(UiWardrobe.TAB_RADIUS))
+		_notify.set_on(dot)
+
+	func notify_dot() -> NotifyDot:
+		return _notify
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -813,9 +841,6 @@ class SlotTab extends WardrobePressable:
 			self, 900, UiWardrobe.TAB_FONT, title,
 			Vector2(x + ic + float(UiWardrobe.TAB_INNER_GAP), (size.y - float(UiWardrobe.TAB_FONT)) * 0.5), UiWardrobe.INK
 		)
-		if dot:
-			var d := Rect2(size.x - 28.0, -8.0, 36.0, 36.0)
-			draw_style_box(UiStage.box(UiWardrobe.MINT, 18, 4, UiWardrobe.INK), d)
 
 
 ## ShopLink ćelija mreže (240 x 272, isprekidan rub) — jedini put u Shop iz ormara.

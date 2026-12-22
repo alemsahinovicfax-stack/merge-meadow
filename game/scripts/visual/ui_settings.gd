@@ -259,6 +259,7 @@ static func apply(values: Dictionary) -> void:
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree != null:
 			tree.call_group("ui_pip", "on_reduce_motion_changed")
+			tree.call_group(NotifyDot.GROUP, "on_reduce_motion_changed")
 
 
 static func vibrate(ms: int = 30) -> void:

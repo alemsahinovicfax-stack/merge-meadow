@@ -136,7 +136,7 @@ func _run() -> void:
 			_fail("%d: the card should show the dot while chest 5 waits" % page_h)
 		stage.call("open_season_field", "country_bloom", false)
 		await _frames(8)
-		var badge: Control = stage.get("_badge")
+		var badge: NotifyDot = stage.call("badge_dot")
 		var play: Control = stage.get("play_button")
 		if not bool(stage.call("has_badge")):
 			_fail("%d: the field should show the dot while chest 5 waits" % page_h)
@@ -146,7 +146,8 @@ func _run() -> void:
 			var pr: Rect2 = play.call("button_rect")
 			var extra := float(page_h - 1920)
 			var corner := stage.global_position + Vector2(pr.end.x, pr.position.y + extra)
-			var dot := badge.global_position + badge.size * 0.5
+			# Build 22 P7: tačka je NotifyDot (čvor pokrije cijelo dugme + rub) — mjeri centar tačke.
+			var dot := badge.dot_center_global()
 			if dot.distance_to(corner) > 40.0:
 				_fail("%d: the dot (%s) should sit on the Play button corner (%s)" % [page_h, dot, corner])
 		var out := OS.get_environment("MM_OUT")

@@ -3,7 +3,8 @@ extends Control
 
 ## Ulaz u nadogradnje (design_handoff_home_field_v2) — treca plocica iste porodice,
 ## gore desno. Nosi znak ︽ i tri mini trake nivoa (Magnet, Loot, Twin Seeds — Camp v3),
-## pa se napredak vidi prije tapa; peach tacka znaci da se nesto moze kupiti sada.
+## pa se napredak vidi prije tapa; tacka (Build 22 P7: zajednicka NotifyDot) znaci da se nesto
+## moze kupiti sada.
 ## FIX-TEL-8e: nivoi su tackice (kao 4 tacke u sheetu), tacka „moze" je peach — zlatna je samo raritet 3.
 ## Tri reda stanu jer je znak podignut (y 20) a redovi su gusci (korak 18 umjesto 20).
 
@@ -23,7 +24,7 @@ var _loot_level: int = 0
 var _twin_level: int = 0
 var _dot_on: bool = false
 var _glyph: Panel = null
-var _dot: Panel = null
+var _dot: NotifyDot = null
 var _rows: Array[Array] = []
 
 
@@ -54,11 +55,15 @@ func set_levels(magnet: int, loot: int, twin: int, ready_dot: bool) -> void:
 				"panel", _pip_style(i < level)
 			)
 	if _dot:
-		_dot.visible = ready_dot
+		_dot.set_on(ready_dot)
 
 
 func is_dot_visible() -> bool:
 	return _dot != null and _dot.visible
+
+
+func notify_dot() -> NotifyDot:
+	return _dot
 
 
 func _draw() -> void:
@@ -96,14 +101,8 @@ func _build() -> void:
 			segs.append(seg)
 		_rows.append(segs)
 
-	_dot = Panel.new()
+	_dot = NotifyDot.attach(self, float(UiHomeField.TILE_RADIUS))
 	_dot.name = "UpgradeDot"
-	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dot.add_theme_stylebox_override("panel", UiHomeField.corner_dot(UiHomeField.PEACH))
-	_dot.size = Vector2(UiHomeField.DOT, UiHomeField.DOT)
-	_dot.position = Vector2(UiHomeField.DOT_OFFSET)
-	_dot.visible = false
-	add_child(_dot)
 
 
 ## Dvostruki chevron nagore — panel se ne oslanja na glyph iz fonta.

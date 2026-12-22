@@ -72,7 +72,7 @@ var _path_from := Vector2.ZERO
 ## FIX-TEL-9c: skala Pipa na livadi na startu skoka na put (perspektiva).
 var _path_from_k: float = 1.0
 var _chrome_out: float = 0.0
-var _badge: Control
+var _badge: NotifyDot
 var _drag_on: bool = false
 var _drag_moved: bool = false
 var _drag_start := Vector2.ZERO
@@ -1271,8 +1271,8 @@ func _ensure_level_path() -> void:
 	_reparent_path_popup.call_deferred()
 	level_path.hop_finished.connect(_refresh_view)
 	level_path.endless_unlocked.connect(func(id: String) -> void: _notify_host("on_endless_unlocked", id))
-	_badge = _Badge.new()
-	_badge.visible = false
+	_badge = NotifyDot.new()
+	_badge.name = "PathBadge"
 	travel_layer.add_child(_badge)
 
 
@@ -1477,18 +1477,20 @@ func _path_chrome(c: float, l: float) -> void:
 	_apply_badges(_u <= 0.0, viewed_id(), 0.0)
 
 
-# --- badge (roza tačka 48: neuzeta nagrada puta) ---
+# --- badge (tačka: neuzeta nagrada puta) ---
+# Build 22 P7: zajednička NotifyDot. Na kartici sezone (1032 × 1160) samo tačka, bez pojasa —
+# pojas preko cijele kartice bi bio preglasan i skup; na Play dugmetu tačka + pojas.
 
 func _apply_badges(idle: bool, id: String, ox: float) -> void:
 	if _badge == null:
 		return
 	var on := false
-	var rect := Rect2()
 	if idle:
 		if GameState.is_season_playable(id) and GameState.has_level_reward_ready(id):
 			var page := size if size.x >= 8.0 else UiHomeV3.PAGE
 			var card := UiHomeV3.card_rect_at(0.0, page)
-			rect = Rect2(Vector2(card.end.x - UiHomeField.DOT + 12.0 + ox, card.position.y - 12.0), Vector2.ONE * UiHomeField.DOT)
+			card.position.x += ox
+			_badge.fit(card, UiHomeV3.CARD_RADIUS, false)
 			on = true
 	elif _u >= 1.0 and not GameState.level_path_open and not _moving and _path_u <= 0.0:
 		if _uses_level_path() and GameState.has_level_reward_ready(GameState.home_season_field_id):
@@ -1497,17 +1499,18 @@ func _apply_badges(idle: bool, id: String, ox: float) -> void:
 			# tačka je ostajala na staroj visini i lebdjela nasred polja, pored Pipa (katalog #76).
 			var field_page := size if size.x >= 8.0 else UiHomeV3.PAGE
 			pr.position.y += maxf(0.0, field_page.y - UiHomeV3.PAGE.y)
-			rect = Rect2(Vector2(pr.end.x - UiHomeField.DOT + 12.0, pr.position.y - 12.0), Vector2.ONE * UiHomeField.DOT)
+			_badge.fit(pr, pr.size.y * 0.5, true)
 			on = true
-	_badge.visible = on
-	if on:
-		_badge.position = rect.position
-		_badge.size = rect.size
-		_badge.queue_redraw()
+	if on != _badge.visible:
+		_badge.set_on(on)
 
 
 func has_badge() -> bool:
 	return _badge != null and _badge.visible
+
+
+func badge_dot() -> NotifyDot:
+	return _badge
 
 
 static func _out3(t: float) -> float:
@@ -1516,12 +1519,3 @@ static func _out3(t: float) -> float:
 
 static func _in3(t: float) -> float:
 	return t * t * t
-
-
-class _Badge extends Control:
-	func _init() -> void:
-		name = "PathBadge"
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		draw_style_box(UiHomeField.corner_dot(UiHomeField.PINK), Rect2(Vector2.ZERO, size))

@@ -180,7 +180,7 @@ func _check_badge(hub: Control) -> void:
 	_expect_near(
 		"badge right edge", badge.get_rect().end.x, tile.get_rect().end.x + UI_CHROME.BADGE_OFFSET.x
 	)
-	_expect_near("badge top", badge.get_rect().position.y, tile.get_rect().position.y - 8.0)
+	_expect_near("badge top", badge.get_rect().position.y, tile.get_rect().position.y + UI_CHROME.BADGE_OFFSET.y)
 	journal.call("set_badge_count", 12)
 	if count_label.text != "9+":
 		_fail("badge 12 should read '9+' got '%s'" % count_label.text)

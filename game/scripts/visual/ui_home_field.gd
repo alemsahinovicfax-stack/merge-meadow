@@ -59,6 +59,7 @@ const MIN_NUMBER      := 44
 const MEADOW_BANDS := [0.32, 0.68]
 
 const TILE            := 180
+const TILE_RADIUS     := 32
 const TILE_ICON       := 84
 const GIFT_RECT       := Rect2i(24, 24, 180, 180)
 ## Basket je desno ispod Boostova (FIX-TEL-2 2026-11-12; bio lijevo ispod poklona).
@@ -66,8 +67,6 @@ const BASKET_RECT     := Rect2i(876, 220, 180, 180)
 const UPGRADES_RECT   := Rect2i(876, 24, 180, 180)
 ## Ormar (design_handoff_wardrobe): desna kolona, 16 iznad donjeg reda.
 const WARDROBE_RECT   := Rect2i(876, 1265, 180, 180)
-const DOT             := 48
-const DOT_OFFSET      := Vector2i(-12, -12)
 const LEVEL_SEG       := Vector2i(28, 14)
 const LEVEL_SEG_GAP   := 6
 
@@ -206,17 +205,13 @@ static func pressed_sticker(sb: StyleBoxFlat) -> StyleBoxFlat:
 
 ## Plocica gornje grupe (Gift / Basket / Upgrades). state: normal | locked
 static func tile(state: String = "normal") -> StyleBoxFlat:
-	return sticker(LOCKED_TILE if state == "locked" else STICKER, 32)
+	return sticker(LOCKED_TILE if state == "locked" else STICKER, TILE_RADIUS)
 
 static func tile_icon(fill: Color) -> StyleBoxFlat:
 	return _box(fill, 18, 3, STICKER_EDGE)
 
 static func tile_well() -> StyleBoxFlat:
 	return _box(WELL, 11)
-
-## Tacka na uglu plocice: roze = poklon ceka, zlatna = nadogradnja se moze kupiti.
-static func corner_dot(fill: Color) -> StyleBoxFlat:
-	return _box(fill, 24, 4, STICKER_EDGE)
 
 static func bonus_pill() -> StyleBoxFlat:
 	return _box(MINT, 18, 2, STICKER_EDGE)

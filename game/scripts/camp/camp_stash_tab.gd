@@ -58,6 +58,7 @@ func _sync_notify() -> void:
 		return
 	if _notify == null:
 		_notify = CampTabNotify.new()
+		_notify.name = "TabNotify"
 		add_child(_notify)
 		queue_sort()
 	_notify.set_state(_notify_want and not _active, UiMotion.fx())

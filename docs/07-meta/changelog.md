@@ -22,6 +22,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P7: jedna tačka za cijelu igru, tačka na Basketu, poruka iznad Pipa (izmjene 9–12):**
+  - Nova `NotifyDot` (crvena Ø 36, rub 4, gore desno +10, diše, peach pojas preko elementa, mirna uz Reduce motion; jedan shader, bez `_process`) zamjenjuje 4 boje i 3 veličine tačaka. Mjesta: footer Camp, tab Flowers, kartica sezone (bez pojasa), Play, Upgrades, Gift, Looks, Ormar (tab slota, Mochi) i novi Basket.
+  - Journal brojač ostaje brojač, ali u boji tačke i na istom sidru.
+  - Traka tabova u Ormaru ima 14 px zraka, pa tačka više nije odrezana.
+  - Basket: tačka kad picker nudi sjeme većeg rariteta koje igrač još nije vidio u korpi; otvaranje pickera je gasi (save `basket_seen`, opcion).
+  - Poruke polja (zaključan Endless, „Endless unlocked!", toast Ormara) crtaju se iznad Pipa (z 40 naspram ≤ 32), a ispod sheetova (45).
+  - Stats ostaje skriveno (odluka).
+  - Novi `notify_dots_smoke`; FPS sa 7 tačaka u šumu. Pod-plan: `06-production/build-22/P07-home-tacke.md`.
 - **Build 22 — P8 Run HUD: naljepnice + Pip skače po kamenovima (izmjena 14, smjer D):**
   - Header: čipovi su naljepnice (level mint, coini zlatni, sjeme zelenkasto, pauza roza), debeli tamni rub, tvrda sjena i bijeli sjaj. Mjesta i veličine ostaju.
   - Traka napretka (`RunProgressRail`, novi kod): 9 kamenova umjesto cijevi. Pređeni su mint, sljedeći krem s mint rubom, a trenutni pulsira (shader).

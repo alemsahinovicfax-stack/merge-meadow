@@ -274,6 +274,9 @@ var collection_journal_pending: Dictionary = {}
 ## Build 22: vrste čija je ★3 nagrada u Journalu pokupljena (type_id → true). Stari save bez
 ## ključa: svaki ★3 cvijet je odmah spreman za claim.
 var journal_t3_claimed: Dictionary = {}
+## Build 22 P7 (izmjena 11): vrste koje je igrač vidio u Basket pickeru (type_id → true). Tačka na
+## Basketu gori kad postoji vrjednije sjeme (veći raritet od izabranog) koje još nije vidio.
+var basket_seen: Dictionary = {}
 
 ## Properties (not plain vars) — see crystal_stash.gd's header for why: the
 ## save dict (to_save_dict/apply_from_save) reads/writes these by the same
@@ -662,6 +665,7 @@ func _build_save_text() -> String:
 		"last_daily_chest_day": last_daily_chest_day,
 		"collection_journal_pending": collection_journal_pending.duplicate(),
 		"journal_t3_claimed": journal_t3_claimed.duplicate(),
+		"basket_seen": basket_seen.duplicate(),
 		"save_lost_notice": save_lost_notice,
 	}
 	data.merge(cosmetics.to_save_dict())
@@ -980,6 +984,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	companions.apply_from_save(data)
 	collection_journal_pending = _parse_string_int_dict(data.get("collection_journal_pending", {}))
 	journal_t3_claimed = _parse_string_bool_dict(data.get("journal_t3_claimed", {}))
+	basket_seen = _parse_string_bool_dict(data.get("basket_seen", {}))
 	save_lost_notice = bool(data.get("save_lost_notice", false))
 	bloom_inbox_domain.apply_from_save(data)
 	field_harvest.apply_from_save(data)
@@ -1254,6 +1259,42 @@ func set_loadout_from_bag(type_id: String) -> bool:
 func clear_loadout() -> void:
 	loadout_type_id = ""
 	save_player_save()
+
+
+## Sjeme koje Basket picker nudi na polju `season_id`: vrste sezone koje si skupio i otključao.
+func get_basket_candidates(season_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for type_id in SeedCatalog.types_for_season(season_id):
+		if int(lifetime_seeds_collected.get(type_id, 0)) < 1:
+			continue
+		if not is_seed_type_unlocked(type_id):
+			continue
+		out.append(type_id)
+	return out
+
+
+## Build 22 P7 (izmjena 11): u korpi je sjeme, a picker nudi vrjednije (veći raritet) koje igrač
+## u Basketu još nije vidio. Prazna korpa nema tačku (ima svoj prsten pažnje).
+func has_better_basket_seed(season_id: String) -> bool:
+	var current := get_loadout_type()
+	if current.is_empty() or not loadout_enabled():
+		return false
+	var rarity := get_seed_rarity(current)
+	for type_id in get_basket_candidates(season_id):
+		if get_seed_rarity(type_id) > rarity and not bool(basket_seen.get(type_id, false)):
+			return true
+	return false
+
+
+## Otvoren Basket picker: sve ponuđene vrste su viđene (tačka se gasi do novog vrjednijeg sjemena).
+func mark_basket_seen(season_id: String) -> void:
+	var changed := false
+	for type_id in get_basket_candidates(season_id):
+		if not bool(basket_seen.get(type_id, false)):
+			basket_seen[type_id] = true
+			changed = true
+	if changed:
+		save_player_save()
 
 
 func get_unlocked_loadout_types() -> Array[String]:

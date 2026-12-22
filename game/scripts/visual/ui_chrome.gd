@@ -48,8 +48,9 @@ const INDICATOR_H := 8
 const INDICATOR_TOP := 6
 const BADGE_SIZE := 44
 const BADGE_FONT_SIZE := 26
-## Badge sjedi na gornjem desnom uglu tile-a: 8 px iznad, 6 px izvan desne ivice.
-const BADGE_OFFSET := Vector2(6.0, -8.0)
+## Badge (brojač Journala) sjedi na gornjem desnom uglu tile-a. Build 22 P7: isto sidro kao
+## NotifyDot — desni rub 10 px izvan tile-a, centar 8 px ispod vrha (44 px: vrh 14 px iznad).
+const BADGE_OFFSET := Vector2(10.0, -14.0)
 const LOCK_PILL_H := 64
 const LOCK_PILL_RISE := 36  # px iznad gornjeg ruba footera
 const LOCK_ICON_SIZE := 34
@@ -150,12 +151,14 @@ static func indicator_style(locked: bool) -> StyleBoxFlat:
 	return s
 
 
+## Build 22 P7: brojač ostaje brojač, ali u boji zajedničke tačke (NotifyDot: crvena, rub 4 tinte).
 static func badge_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = BADGE_PINK
+	s.bg_color = NotifyDot.RED
 	s.set_corner_radius_all(BADGE_SIZE / 2)
-	s.set_border_width_all(3)
-	s.border_color = CHROME_DEEP
+	s.set_border_width_all(NotifyDot.RING_W)
+	s.border_color = NotifyDot.INK
+	s.anti_aliasing = true
 	s.content_margin_left = 10.0
 	s.content_margin_right = 10.0
 	s.content_margin_top = 0.0

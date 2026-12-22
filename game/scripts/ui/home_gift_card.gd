@@ -2,7 +2,7 @@ class_name HomeGiftCard
 extends Control
 
 ## DailyGiftCard 180 x 180 u Play redu (SeasonStage.dc.html): cream kartica, sanduk ~108 px,
-## "Gift" i roze tacka dok je poklon spreman.
+## "Gift" i tacka dok je poklon spreman (Build 22 P7: zajednicka NotifyDot, ne roze crtez).
 ## FIX-TEL-7d (2026-12-09): pravi sanduk (SVG, scripts/art/daily_chest_gen.py) u tri stanja —
 ## spreman (blago se njiše), uzet (otvoren, prigušen), zaključan (tutorijal, katanac).
 ## FIX-TEL-8c (2026-12-09): 7d „spreman“ je bio lavanda poklon-kutija — skoro isto kao stari crtež,
@@ -23,6 +23,7 @@ const LABEL_H := 38.0
 ## Njihanje spremnog sanduka: ±4°, puni period 2,4 s. Reduce motion → miran.
 const SWAY_DEG := 4.0
 const SWAY_PERIOD := 2.4
+const CARD_RADIUS := 32
 ## Boje fallback sanduka (iste kao SVG, scripts/art/daily_chest_gen.py).
 const WOOD := Color("#D4874A")
 const WOOD_LID := Color("#E89F5C")
@@ -34,6 +35,8 @@ var claimable: bool = false:
 	set(value):
 		claimable = value
 		_sync_sway()
+		if _dot != null:
+			_dot.set_on(value)
 		queue_redraw()
 
 ## Tutorijal još traje — sanduk s katancem (main_menu: `not GameState.tutorial_complete`).
@@ -52,6 +55,7 @@ var drop: bool = false:
 
 var _sway_t: float = 0.0
 var _angle: float = 0.0
+var _dot: NotifyDot = null
 
 
 func _init() -> void:
@@ -59,6 +63,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	set_process(false)
+	_dot = NotifyDot.attach(self, float(CARD_RADIUS))
+
+
+func notify_dot() -> NotifyDot:
+	return _dot
 
 
 func _notification(what: int) -> void:
@@ -133,7 +142,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	var card := UiStage.box(UiStage.CREAM, 32, 3, UiStage.INK)
+	var card := UiStage.box(UiStage.CREAM, CARD_RADIUS, 3, UiStage.INK)
 	if drop:
 		card.shadow_color = UiHomeField.STICKER_DROP
 		card.shadow_size = 1
@@ -153,9 +162,6 @@ func _draw() -> void:
 		label_top = _draw_fallback_box()
 	var f := UiStage.font(900, 38)
 	UiStage.draw_text_centered(self, f, 38, "Gift", Rect2(0.0, label_top, size.x, LABEL_H), UiStage.INK)
-	if claimable:
-		var dot := Rect2(size.x - 3.0 + 12.0 - 48.0, 3.0 - 12.0, 48.0, 48.0)
-		draw_style_box(UiStage.box(UiStage.PINK, 24, 4, UiStage.PAGE_BG), dot)
 
 
 ## Bez teksture: jednostavan drveni sanduk (tijelo, zaobljen poklopac, zlatni obod); vraća vrh natpisa.

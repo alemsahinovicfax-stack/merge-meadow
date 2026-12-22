@@ -37,7 +37,6 @@ const WARDROBE_ICON      := 66
 const WARDROBE_KEEPOUT   := Rect2i(860, 1249, 212, 212)   # dodati u UiHomeField.KEEPOUT
 const PIP_BASE_ZONE      := Rect2i(151, 1306, 614, 131)   # bilo (151,1306,778,131)
 const PIP_DEFAULT_BASE   := Vector2i(756, 1404)           # nepromijenjeno
-const WARDROBE_DOT_OFFSET := Vector2i(-12, -12)           # gore lijevo, kao UpgradeDot
 
 # ── Sheet ─────────────────────────────────────────────────────────────────────
 const SHEET_H        := 1326          # = UiHomeField.SHEET_BASKET_H → top y 307 na stranici
