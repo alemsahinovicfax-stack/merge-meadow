@@ -61,6 +61,14 @@ func _gestures() -> Array:
 			"strokes": [{"gap": 0, "legs": [[180, 0, 300]], "hold": 30}]},
 		{"name": "spor potez 1 cm sa staze 0 (150 px / 300 ms)", "lane": 0,
 			"strokes": [{"gap": 0, "legs": [[150, 0, 300]], "hold": 30}]},
+		# Build 22 (izmjena 3, dorada): granica druge staze 120 → 160 px — potezi baš u toj zoni,
+		# prst se još miče poslije Pipovog slijetanja (to je „kad drži prst").
+		{"name": "spor potez 1,3 cm sa staze 0 (200 px / 400 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[200, 0, 400]], "hold": 30}]},
+		{"name": "spor potez 1,5 cm sa staze 0 (230 px / 400 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[230, 0, 400]], "hold": 30}]},
+		{"name": "spor potez 1,7 cm sa staze 0 (260 px / 400 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[260, 0, 400]], "hold": 30}]},
 	]
 
 

@@ -4,7 +4,7 @@ status: zatvoreno
 milestone: M8
 tags: [build-22, run, kontrole, swipe]
 povezano: [plan-build-22a, P09-10c-staze]
-ai_sažetak: "Build 22 P3 (izmjene 3, 4): druga traka u istom potezu traži duži potez (CHAIN_PX 120) i pomak prsta poslije slijetanja; Settings → Gameplay „Tap to move“ (default isključen): tap lijevo / desno = jedna traka, ne u HUD-u, vodiču ni pauzi."
+ai_sažetak: "Build 22 P3 (izmjene 3, 4): druga traka u istom potezu traži duži potez (CHAIN_PX 120, P3b dorada 160) i pomak prsta poslije slijetanja; Settings → Gameplay „Tap to move“ (default isključen): tap lijevo / desno = jedna traka, ne u HUD-u, vodiču ni pauzi."
 ---
 
 # P3 — Swipe: druga traka teže · Tap to move
@@ -42,6 +42,34 @@ ai_sažetak: "Build 22 P3 (izmjene 3, 4): druga traka u istom potezu traži duž
 | Swipe pa drži (250 px), sa staze 1 | 1 | 1 |
 | Brz flick 2–3 cm | 1 | 1 |
 | Dug potez 0 → 2 (600 px / 0,35 s) | 2 | 2 (67 / 200 ms) |
+| Prva traka poslije praga | 1–16 ms | 1–16 ms (isto) |
+
+## P3b — dorada (vlasnik, 2026-12-22)
+
+Vlasnik: druga traka i sa 120 px dolazi prelako, ali 200 px (prije build 21 P9 / 10c) je bilo predugo. Treba vrijednost između.
+
+Mjere na telefonu: baza je uvijek 1080 px široka, a telefon je širok ~70 mm, pa je 1 px ≈ 0,065 mm (~15 px = 1 mm). Na užem telefonu (65 mm) cm su ~7 % manji, a na širem (75 mm) ~7 % veći.
+
+| | `CHAIN_PX` (od tačke prve trake) | na telefonu | Lijeva → desna u jednom potezu (50 + `CHAIN_PX`) |
+|---|---|---|---|
+| Prije build 21 P9 (10c) | 200 px | ≈ 1,3 cm | 250 px ≈ 1,6 cm |
+| Build 21 P9 → build 22 P3 | 70 px | ≈ 0,45 cm | 120 px ≈ 0,8 cm |
+| Build 22 P3 (sadašnja) | 120 px | ≈ 0,8 cm | 170 px ≈ 1,1 cm |
+| **Build 22 P3b (nova)** | **160 px** | **≈ 1,0 cm** | **210 px ≈ 1,4 cm** |
+
+- Ostalo iz P3 ostaje: prva traka na 50 px (≈ 3 mm), druga tek kad se prst poslije slijetanja pomakne još ≥ 16 px (prst koji stoji ne daje drugu traku), cik-cak, dva palca, Tap to move.
+- `run_lane_swipe_smoke` sada traži `CHAIN_PX` strogo između 120 i 200 (ranije: 2–3 praga).
+
+Bench (`run_lane_swipe_bench -- --old=` kopija 120 px; isti laptop, isti prolaz):
+
+| Potez (spor, prst se još miče poslije slijetanja) | 120 px | **160 px** |
+|---|---|---|
+| 1,2 cm (180 px / 0,3 s) sa staze 0 | 2 trake (druga na 267 ms) | **1** |
+| 1,3 cm (200 px / 0,4 s) | 2 (317 ms) | **1** |
+| 1,5 cm (230 px / 0,4 s) | 2 (283 ms) | 2 (333 ms) |
+| 1,7 cm (260 px / 0,4 s) | 2 (267 ms) | 2 (300 ms) |
+| 2 cm (300 px / 0,35 s) | 2 (233–250 ms) | 2 (250–317 ms) |
+| Brzi flick 1–3 cm, swipe pa drži, cik-cak, dva flicka, dug potez 0 → 2 | isto | isto |
 | Prva traka poslije praga | 1–16 ms | 1–16 ms (isto) |
 
 ## Testovi

@@ -23,10 +23,10 @@ signal hit_obstacle
 ## širokom ~70 mm. Ispod toga je drhtaj palca ili tap.
 const SWIPE_THRESHOLD := 50.0
 ## Nastavak ISTOG prevlačenja u istom smjeru, mjereno od tačke zadnjeg poteza → još jedna staza
-## (kad Pip sleti). Build 21 (10c): 200 → 70 px. Build 22 (izmjena 3): 70 → 120 px (≈ 7,8 mm) —
-## vlasnik: druga staza je dolazila prelako; lijeva → desna ≈ 170 px. Bench u
-## docs/06-production/build-22/P03-swipe-tap.md.
-const CHAIN_PX := 120.0
+## (kad Pip sleti). Build 21 (10c): 200 → 70 px. Build 22 (izmjena 3): 70 → 120 → **160 px**
+## (≈ 1,0 cm) — vlasnik: druga staza i sa 120 dolazi prelako, a 200 (prije 10c) je bilo predugo;
+## lijeva → desna u jednom potezu ≈ 210 px (1,4 cm). Bench u docs/06-production/build-22/P03-swipe-tap.md.
+const CHAIN_PX := 160.0
 ## Build 22: poslije slijetanja prst mora preći još ovoliko u istu stranu da druga staza okine.
 const LAND_MOVE_PX := 16.0
 ## Build 22 (Tap to move): tap = pušten prst koji se pomakao < TAP_MAX_PX i trajao < TAP_MAX_MS.

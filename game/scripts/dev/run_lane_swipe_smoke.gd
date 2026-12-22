@@ -17,7 +17,7 @@ extends SceneTree
 ##     puta ga promaši), skok 0 → 2 pokupi coin u stazi 1, prepreka u stazi 1 ne obara, teleport ne
 ##     kupi; dva swipea u istom frejmu preko grmova na oba šava (i na 15 FPS) pokupe oba;
 ## 10. lekcija vodiča run_swipe (MM_GUIDE) završi poslije pravog swipea desno i lijevo.
-## 11. Build 22 (izmjena 3) druga staza: CHAIN_PX 2–3 praga; prst pređe prag + CHAIN_PX dok Pip
+## 11. Build 22 (izmjena 3) druga staza: CHAIN_PX između 120 i 200 px (160); prst pređe prag + CHAIN_PX dok Pip
 ##     skače i STOJI → jedna staza (ranije je druga okidala sama pri slijetanju); isti prst se
 ##     poslije slijetanja pomakne ≥ LAND_MOVE_PX → druga staza tek tada (ne prije 0,12 s); pomak
 ##     manji od LAND_MOVE_PX → ništa; prst dignut prije slijetanja → jedna staza; okret ide nazad;
@@ -219,9 +219,10 @@ func _open_run() -> void:
 	_chain = float(consts.get("CHAIN_PX", 200.0))
 	if _lanes.size() != 3:
 		_fail("expected 3 lanes, got %s" % str(_lanes))
-	# Build 22: druga staza traži duži potez — 2 do 3 praga (vlasnik: „swipe je prejak“).
-	if _chain < _threshold * 2.0 or _chain > _threshold * 3.0:
-		_fail("CHAIN_PX %.0f should sit between 2× and 3× the threshold %.0f (build 22)" % [_chain, _threshold])
+	# Build 22: druga staza traži duži potez nego 120 px (P3), a kraći nego 200 px prije build 21 10c
+	# (vlasnik: „između stare i sadašnje“).
+	if _chain <= 120.0 or _chain >= 200.0:
+		_fail("CHAIN_PX %.0f should sit strictly between 120 (build 22 P3) and 200 (before build 21 10c)" % _chain)
 	_gs.set("tap_to_move", false)
 	for conn in _player.get_signal_connection_list("hit_obstacle"):
 		_player.disconnect("hit_obstacle", conn["callable"])

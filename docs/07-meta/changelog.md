@@ -22,6 +22,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P3b swipe: druga traka 160 px (izmjena 3, dorada):** vlasnik: sa 120 px druga traka i dalje dolazi prelako, a 200 px (prije build 21 P9) je bilo predugo. `CHAIN_PX` 120 → **160 px** (≈ 1,0 cm; lijeva → desna u jednom potezu ≈ 1,4 cm). Prva traka (50 px) i pravilo „prst se mora još pomaknuti poslije slijetanja“ ostaju. Bench: spor potez 1,2–1,3 cm sada daje jednu traku (ranije dvije), 1,5 cm i duži i dalje dvije. `run_lane_swipe_smoke` traži vrijednost strogo između 120 i 200; bench ima tri nova poteza u toj zoni. Pod-plan: `06-production/build-22/P03-swipe-tap.md` § P3b.
 - **Build 22 — P6 Journal bez skrola · ★3 claim (izmjene 8, 16):**
   - Ulazak u Journal uvijek počinje od vrha (`scroll = 0`), pa je sezona na vrhu cijela na ekranu. NEW oznaka, tekst i zvuk ostaju. Izbačen je skrol do novog cvijeta.
   - ★3 cvijet u Albumu daje jednom 30 / 60 / 120 coina (po rijetkosti) tapom na kristal (`claim_journal_t3`, save ključ `journal_t3_claimed`; stari save: svaki ★3 je odmah spreman). Tekst reda: „Tap the crystal for N coins!“.
