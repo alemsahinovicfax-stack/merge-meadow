@@ -37,6 +37,15 @@ const CLEAR_PX := 170.0
 ## Tutorial runovi (bez levela) — level i Endless nose svoj speed_ramp.
 const RAMP_STEP := 0.05
 const RAMP_EVERY := RunBalance.RAMP_EVERY
+## Build 21 (10k) nastavak poslije Revive: Pip ustane, odbrojavanje 3 → 2 → 1 (staza stoji), pa staza
+## ubrzava od REVIVE_K0 × brzine pri padu do pune brzine za REVIVE_WARM_SEC (eksponencijalno,
+## k = K0^(1 − t/T)). Dok traje ubrzanje, ne stvaraju se prepreke (sigurna zona; plijen ide normalno).
+## Vrijeme runa (elapsed) teče × k — staza pređe tačno onoliko puta koliko vrijeme kaže, pa cilj
+## levela (remaining_distance) i Endless rekord ostaju tačni (spori sekundi se ne broje kao puni).
+const REVIVE_WARM_SEC := 2.5
+const REVIVE_K0 := 0.4
+## Najveći korak sata odbrojavanja (prvi frejm poslije učitavanja scene zna biti dug).
+const COUNTDOWN_MAX_STEP := 0.1
 
 const _STATE_RUNNING := 0
 const _STATE_ENDED := 1
@@ -115,6 +124,10 @@ var _rows_spawned: int = 0
 ## Prvi run: zagarantovano sjeme (kao stari Practice 1) već izašlo.
 var _guaranteed_seed_done: bool = false
 var _next_obstacle_stump: bool = false
+## Build 21 (10k): sekunde ubrzanja poslije Revive (< 0 = nema ubrzanja).
+var _revive_warm_t: float = -1.0
+## Puna brzina (bez ubrzanja) u ovom frejmu — testovi i pređeni put.
+var _full_speed: float = 0.0
 
 ## Pop-upovi runa (design_handoff_popups): R1 oblačić, R3 pauza, R4 banner. Svi žive u
 ## `_popup_root` (px baze 1080, skaliran na ekran) iznad HUD-a.
@@ -314,10 +327,38 @@ func _resume_run() -> void:
 	_rows_spawned = CALM_SINGLE_ROWS
 	_guaranteed_seed_done = true
 	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
-	_reset_common()
+	await _reset_common()
+	_begin_revive()
+
+
+## Build 21 (10k): Pip ustane, staza stoji dok ide 3 → 2 → 1 (pauza radi i tu), pa ubrzanje.
+## Ulaz je isključen do kraja odbrojavanja — prst koji je ostao na ekranu ne pomjera Pipa.
+func _begin_revive() -> void:
+	_revive_warm_t = 0.0
+	_pip_play("revive_getup")
+	player.set_input_enabled(false)
+	_state = _STATE_COUNTDOWN
+	resume_countdown.start()
+
+
+## Build 21 (10k): faktor brzine staze (1 = puna brzina pri padu).
+func revive_warm_factor() -> float:
+	if _revive_warm_t < 0.0:
+		return 1.0
+	var u := clampf(_revive_warm_t / REVIVE_WARM_SEC, 0.0, 1.0)
+	return pow(REVIVE_K0, 1.0 - u)
+
+
+func is_revive_warming() -> bool:
+	return _revive_warm_t >= 0.0
+
+
+func full_speed() -> float:
+	return _full_speed
 
 
 func _reset_common() -> void:
+	_revive_warm_t = -1.0
 	_pending_coins = 0
 	_pending_seeds = 0
 	_endless_tier = -1
@@ -373,12 +414,21 @@ func _reset_common() -> void:
 
 func _process(delta: float) -> void:
 	if _state == _STATE_COUNTDOWN:
-		if resume_countdown.advance(delta):
+		if resume_countdown.advance(minf(delta, COUNTDOWN_MAX_STEP)):
 			_resume_now()
 		return
 	if _state != _STATE_RUNNING or not _world_ready:
 		return
 
+	# Build 21 (10k): poslije Revive svijet ide × k (staza, vrijeme runa, spawn); Pip i ulaz normalno.
+	var k := 1.0
+	if _revive_warm_t >= 0.0:
+		_revive_warm_t += delta
+		if _revive_warm_t >= REVIVE_WARM_SEC:
+			_revive_warm_t = -1.0
+		else:
+			k = revive_warm_factor()
+	delta *= k
 	elapsed += delta
 	var run_duration := GameState.get_run_duration()
 	if elapsed >= run_duration:
@@ -389,16 +439,18 @@ func _process(delta: float) -> void:
 
 	if _endless_ramp_active():
 		_update_endless_tier()
-		scroll_speed = _scroll_speed_base
+		_full_speed = _scroll_speed_base
 		_check_new_best()
 	else:
 		var ramp_level := int(elapsed / RAMP_EVERY)
-		scroll_speed = _scroll_speed_base * pow(1.0 + _speed_ramp, ramp_level)
+		_full_speed = _scroll_speed_base * pow(1.0 + _speed_ramp, ramp_level)
 		# A3: nalet kad brzina pređe na sljedeću stepenicu (svakih 15 s).
 		if ramp_level > _gust_step:
 			_gust_step = ramp_level
 			gust_fx.play(_ui_scale(), _gust_strength())
-	RunTelemetry.note_speed(_tele, scroll_speed, delta)
+	# scroll_speed = stvarna brzina staze (Pipov galop, nalet, telemetrija); put = puna × vrijeme svijeta.
+	scroll_speed = _full_speed * k
+	RunTelemetry.note_speed(_tele, scroll_speed, delta / k)
 
 	spawn_timer += delta
 	var open := _spawn_reaches_pip(run_duration)
@@ -408,12 +460,12 @@ func _process(delta: float) -> void:
 			_try_spawn()
 	if open:
 		_update_bush_spawn()
-		if _obstacle_stream():
+		if _obstacle_stream() and not is_revive_warming():
 			_update_obstacle_stream(delta)
 	else:
 		_update_finish_gate(delta, run_duration)
 
-	_shift_world(delta, scroll_speed)
+	_shift_world(delta, _full_speed)
 	# A3 nalet: staza skoči prema Pipu (px iz efekta, bez povratka).
 	var surge := gust_fx.surge_step()
 	if surge > 0.0:
@@ -764,6 +816,9 @@ func _resume_now() -> void:
 	_state = _STATE_RUNNING
 	gust_fx.set_paused(false)
 	player.set_input_enabled(true)
+	# Build 21 (10k): kraj pripreme poslije Revive — „kreni" kao na startu runa.
+	if _revive_warm_t == 0.0:
+		Sfx.play("run_go")
 
 
 ## Testovi: preskoči odbrojavanje (isto što i kad istekne).
@@ -781,9 +836,14 @@ func _on_quit_to_camp() -> void:
 
 
 ## Android back na pauzi = Keep running (README § Sistem · Zatvaranje).
+## Build 21 (10k): aplikacija ode u pozadinu (poziv, zaključan ekran, reklama preko igre) usred
+## runa ili odbrojavanja → pauza; povratak ide kroz meni i 3 → 2 → 1, ne pravo u stazu.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _state == _STATE_PAUSED:
 		_on_keep_running()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and _world_ready \
+			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		_on_pause_pressed()
 
 
 # --- pop-upovi ---
@@ -1011,7 +1071,9 @@ func obstacle_rows_per_sec() -> float:
 
 func _next_row_gap() -> float:
 	var base := 1.0 / maxf(obstacle_rows_per_sec(), 0.01)
-	var floor_gap := maxf(MIN_ROW_GAP_SEC, MIN_ROW_GAP_PX / maxf(scroll_speed, 1.0))
+	# Vrijeme svijeta: razmak u px / puna brzina (10k: i dok staza ubrzava poslije Revive).
+	var v := _full_speed if _full_speed > 0.0 else scroll_speed
+	var floor_gap := maxf(MIN_ROW_GAP_SEC, MIN_ROW_GAP_PX / maxf(v, 1.0))
 	return maxf(base * randf_range(ROW_GAP_JITTER.x, ROW_GAP_JITTER.y), floor_gap)
 
 
@@ -1138,7 +1200,7 @@ func _update_finish_gate(delta: float, duration: float) -> void:
 		gate.free()
 		return
 	finish_gate = gate
-	gate.position = Vector2(0.0, player.position.y - remaining_distance(duration) - scroll_speed * delta)
+	gate.position = Vector2(0.0, player.position.y - remaining_distance(duration) - _full_speed * delta)
 	world.add_child(gate)
 
 
@@ -1166,7 +1228,11 @@ func _try_spawn() -> void:
 		_spawn_pickup(spawn_pos)
 		return
 	# Fer grm: nema prepreke u susjednim stazama ±300 px od grma — umjesto nje ide pickup.
-	if randf() < _obstacle_chance and not _bush_blocks_lane(lane, spawn_pos.y):
+	var roll := randf()
+	if roll < _obstacle_chance and is_revive_warming():
+		# Build 21 (10k): sigurna zona poslije Revive — umjesto prepreke ništa (plijen ide svojim udjelom).
+		return
+	if roll < _obstacle_chance and not _bush_blocks_lane(lane, spawn_pos.y):
 		var first := _spawn_obstacle_at_lane(lane)
 		RunTelemetry.count(_tele, "obstacle_rows")
 		# Par: druga staza u istom redu — treća uvijek ostaje slobodna.
