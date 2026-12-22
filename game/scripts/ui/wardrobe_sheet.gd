@@ -533,14 +533,17 @@ func _refresh_stage() -> void:
 
 func _build_runner_pick() -> void:
 	var ids := [CompanionConfig.ID_PIP, CompanionConfig.ID_MOCHI]
+	# Ista širina za obje, po dužem imenu (ne manje od RUNNER_PILL.x) — „Mochi" je izlazio iz 196.
 	var w := float(UiWardrobe.RUNNER_PILL.x)
+	for id in ids:
+		w = maxf(w, RunnerPill.width_for(str(id)))
 	var x := float(UiHomeField.PAGE.x - UiWardrobe.SHEET_PAD.z) - w * ids.size() - float(UiWardrobe.RUNNER_GAP) * (ids.size() - 1)
 	for id in ids:
 		var pill := RunnerPill.new()
 		pill.name = "RunnerPill_%s" % id
 		pill.companion_id = id
 		pill.position = Vector2(x, float(UiWardrobe.RUNNER_Y))
-		pill.size = Vector2(UiWardrobe.RUNNER_PILL)
+		pill.size = Vector2(w, float(UiWardrobe.RUNNER_PILL.y))
 		pill.tapped.connect(_on_runner_tapped.bind(id))
 		_head.add_child(pill)
 		_runner_pills[id] = pill
@@ -748,6 +751,14 @@ class RunnerPill extends WardrobePressable:
 	var locked: bool = false
 	var dot: bool = false
 
+	const PAD_L := 22.0
+	const GAP := 12.0
+	const PAD_R := 26.0
+
+	static func width_for(id: String) -> float:
+		var label := CompanionConfig.display_name(id)
+		return ceilf(PAD_L + float(UiWardrobe.RUNNER_PORTRAIT) + GAP + UiHomeV3.text_w(900, UiWardrobe.RUNNER_FONT, label) + PAD_R)
+
 	func _ready() -> void:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -759,12 +770,12 @@ class RunnerPill extends WardrobePressable:
 			box.bg_color = UiWardrobe.DISABLED
 		draw_style_box(box, r)
 		var side := float(UiWardrobe.RUNNER_PORTRAIT)
-		var c := Vector2(22.0 + side * 0.5, size.y * 0.5)
+		var c := Vector2(PAD_L + side * 0.5, size.y * 0.5)
 		COMPANION_ASSETS.draw_portrait(self, companion_id, c, side)
 		var label := CompanionConfig.display_name(companion_id)
 		var ink := UiWardrobe.INK_SOFT if locked else UiWardrobe.INK
 		var px := float(UiWardrobe.RUNNER_FONT)
-		UiHomeV3.draw_text(self, 900, UiWardrobe.RUNNER_FONT, label, Vector2(22.0 + side + 12.0, (size.y - px) * 0.5), ink)
+		UiHomeV3.draw_text(self, 900, UiWardrobe.RUNNER_FONT, label, Vector2(PAD_L + side + GAP, (size.y - px) * 0.5), ink)
 		if locked:
 			# veo preko portreta + katanac (kao kartica pod velom)
 			draw_circle(c, side * 0.5, Color(UiWardrobe.DISABLED, 0.55))

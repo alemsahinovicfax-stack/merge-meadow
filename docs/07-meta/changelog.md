@@ -22,6 +22,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 21 — P12 završni pregled (bez novog Campa):** GUT 184 / 184; cijeli smoke-all 126 / 126 (`level_path_smoke` padne samo pod opterećenjem, sam prolazi); 6 testova iz exportovanog paketa OK; screen-matrix na 6 omjera, sa novim snimkom Ormara. Matrica je našla bug: „Mochi" je izlazio iz pilule; sad je širina po imenu, uz provjeru u `companion_picker_smoke`. A/B FPS Arene i Ormara (prije / poslije P11) je u šumu. T13 (lekcije novog Campa) čeka P10 / CD zip.
 - **Build 21 — P11 brze dorade (10g):**
   - **Mochi se opet bira**: pilule Pip | Mochi u Ormaru, izbor se sprema odmah; zaključan Mochi pokaže kako se otključa; mint tačka dok novog Mochija nisi vidio.
   - **Pip na polju reaguje na tap**: hihot → skok → duri se → padne u nesvijest (prozor 3 s); spava → probudi se. Spreman cvijet ispod prsta ima prednost.

@@ -121,6 +121,13 @@ func _check_picker() -> void:
 			var tw := UiHomeV3.text_w(900, UiWardrobe.TITLE_PX, UiWardrobe.TITLE)
 			if r.position.x < title.get_global_rect().position.x + tw:
 				_fail("g1: pill %s overlaps the title" % p.name)
+	for id in ["pip", "mochi"]:
+		var pl := _pill(id)
+		var need := float(pl.call("width_for", id))
+		if need > pl.size.x + 0.5:
+			_fail("g1: '%s' does not fit its pill (%.0f > %.0f)" % [id, need, pl.size.x])
+	if absf(pip.size.x - mochi.size.x) > 0.5:
+		_fail("g1: both pills should be the same width")
 	if not bool(pip.get("active")) or bool(mochi.get("active")):
 		_fail("g1: Pip should be the active runner at start")
 	if not bool(mochi.get("locked")) or bool(mochi.get("dot")):

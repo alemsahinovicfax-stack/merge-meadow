@@ -66,6 +66,14 @@ func _run() -> void:
 		stage.call("_on_field_tween_finished")
 		await create_timer(1.4).timeout
 		await _shot("home_field")
+		# Build 21 · g1: Ormar — pilule Pip | Mochi u redu naslova, na svakom omjeru.
+		var ws: Node = page.get("wardrobe_sheet")
+		if ws != null:
+			ws.call("open", sid, false)
+			await create_timer(0.8).timeout
+			await _shot("wardrobe")
+			ws.call("close", false)
+			await create_timer(0.5).timeout
 		stage.call("_on_play_pressed")
 		await create_timer(1.6).timeout
 		await _shot("level_path")
