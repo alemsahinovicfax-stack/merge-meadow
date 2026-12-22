@@ -141,10 +141,24 @@ if ($ParseLog -ne "") {
 
 if (-not (Test-Path $adb)) { throw "adb nije pronadjen: $adb" }
 
+# PowerShell 5.1 + ErrorActionPreference Stop: svaki red koji adb napise na stderr ("daemon not running;
+# starting now") bio bi kraj skripte. Zato adb ide kroz ovo: stderr se baca, vraca se samo stdout.
+function Invoke-Adb {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $adb @args 2>&1 | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
 function Test-EmulatorUp {
-    $dev = & $adb devices 2>$null | Out-String
+    $dev = Invoke-Adb devices | Out-String
     return $dev -match "emulator-\d+\s+device"
 }
+
+Invoke-Adb start-server | Out-Null
 
 # 1) APK - Gradle samo dok emulator NE radi.
 $sources = @($cfgPath, (Join-Path $game "project.godot"), (Join-Path $game "scripts\monetization\admob_backend.gd"),
@@ -177,18 +191,19 @@ $deadline = (Get-Date).AddMinutes(8)
 $boot = ""
 do {
     Start-Sleep -Seconds 5
-    $boot = try { (& $adb shell getprop sys.boot_completed 2>$null | Out-String).Trim() } catch { "" }
+    $boot = (Invoke-Adb shell getprop sys.boot_completed | Out-String).Trim()
 } while ($boot -ne "1" -and (Get-Date) -lt $deadline)
 if ($boot -ne "1") { throw "Emulator se nije digao za 8 min." }
 Start-Sleep -Seconds 20
 
 # 3) Instalacija i pokretanje; logcat od nule.
 Write-Host "[ads] Instaliram APK..."
-& $adb install -r $apk | Out-Host
-if ($LASTEXITCODE -ne 0) { throw "adb install nije uspio ($LASTEXITCODE)" }
-& $adb shell am force-stop $package | Out-Null
-& $adb logcat -c | Out-Null
-& $adb shell am start -n "$package/$launcher" | Out-Null
+$inst = Invoke-Adb install -r $apk | Out-String
+Write-Host $inst.Trim()
+if ($inst -notmatch "Success") { throw "adb install nije uspio" }
+Invoke-Adb shell am force-stop $package | Out-Null
+Invoke-Adb logcat -c | Out-Null
+Invoke-Adb shell am start -n "$package/$launcher" | Out-Null
 Write-Host "[ads] Igra pokrenuta. Cekam zahtjeve za reklamama (do $Minutes min; igra ih trazi odmah pri pokretanju)..."
 
 # 4) Citaj logcat dok obje jedinice nemaju konacan odgovor ili istekne vrijeme.
@@ -199,7 +214,7 @@ $end = (Get-Date).AddMinutes($Minutes)
 $lines = @()
 do {
     Start-Sleep -Seconds 15
-    $lines = & $adb logcat -d -v threadtime 2>$null
+    $lines = Invoke-Adb logcat -d -v threadtime
     $traffic = Read-AdTraffic $lines
     $done = $true
     foreach ($slot in $units.Values) {
@@ -218,7 +233,7 @@ $status = Write-Report $units (Read-AdTraffic $lines) $lines
 # 5) Emulator gasi ako ga je skripta upalila (RAM za Gradle / Godot).
 if ($startedEmu -and -not $KeepEmulator) {
     Write-Host "[ads] Gasim emulator."
-    & $adb emu kill | Out-Null
+    Invoke-Adb emu kill | Out-Null
 }
 
 Write-Host ""

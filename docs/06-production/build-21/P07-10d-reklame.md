@@ -99,5 +99,8 @@ Uzrok (partnersko licitiranje → HTTP 403) je riješen novim jedinicama u P0. O
 - GUT **184/184** (+8 `test_ad_manager`: koraci razmaka, reset, povratak, pristanak 1 / 60 s i ne dok radi, tap bez pristanka, razlozi iz SDK-a, 403 po imenu, red za Your stats; +1 `test_analytics_events`: `ad_fail` jednom dnevno, restart, stari fajl).
 - `smoke-all -CleanSave` (ads / loot / analytics / activity / settings / iap / guide): **15/15**; novi `loot_ad_retry_smoke` OK.
 - Parser skripte na umjetnim logovima: ADS OK / ADS 403 / jedinica bez zahtjeva → tačno.
-- **Emulator:** vidi red ispod (upisuje se poslije pokretanja).
+- **Emulator (2026-12-22, `ads-emulator-check.ps1 -Minutes 8`, Pixel_4_API33, release APK sa novim jedinicama): ADS OK** — Rewarded `…/7206790065` **HTTP 200**, 792 883 B; Interstitial `…/7733403673` **HTTP 200**, 362 535 B (prvi zahtjev ~2 min poslije pokretanja — sporo učitavanje igre na emulatoru; UMP: `gdprApplies 0`, pristanak nije tražen). Nove jedinice dakle **pune reklame** (stare su davale 403 zbog partner biddinga). Log: `game/export/android/ads-check-20261222_000520.log` (gitignore).
+  - Popravka skripte usput: PowerShell 5.1 sa `ErrorActionPreference Stop` je prekidao skriptu na adb poruku „daemon not running“ na stderr → `Invoke-Adb` (stderr se baca, vraća se stdout; `install` provjerava „Success“). Instalacija APK-a od 236 MB na emulator traje ~10 min na ovom laptopu (malo slobodnog RAM-a).
+  - P13 ponavlja provjeru na finalnom buildu (red u planu).
+
 ## Povezano — [[plan-build-21]] · [[plan-fix-tel-10]] · [[analiza-reklame-2026-12-21]] · [[_index|← Produkcija]]
