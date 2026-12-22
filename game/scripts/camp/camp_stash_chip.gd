@@ -44,6 +44,14 @@ var _price_label: Label
 var _count_pill: PanelContainer
 var _price_pill: PanelContainer
 var _mark: Panel
+## Build 21 (P10): čip u sekciji Not recommended to sell — red cilja („for Frost Orchard")
+## umjesto pilula broja i cijene (broj je u bedžu, cijena u Trade baru kad se izabere).
+var _kept_mode: bool = false
+var _target: String = ""
+var _pill_row: HBoxContainer
+var _target_label: Label
+var _flash: Panel
+var _jump_tween: Tween
 ## Stanje + rijetkost za koje su theme overrideovi zadnji put postavljeni.
 var _styled_key: String = ""
 var _merge_styled: bool = false
@@ -89,6 +97,57 @@ func is_selected() -> bool:
 
 func is_reserved() -> bool:
 	return _reserved
+
+
+func is_kept_chip() -> bool:
+	return _kept_mode
+
+
+func get_target_text() -> String:
+	return _target_label.text if _target_label != null and _kept_mode else ""
+
+
+## Sekcija Not recommended to sell: `target` = ko čuva (sezona, boost ili „Boosts").
+func set_kept(on: bool, target: String = "") -> void:
+	_kept_mode = on
+	_target = target
+	_ensure_children()
+	_apply_kept()
+
+
+func _apply_kept() -> void:
+	if _pill_row == null:
+		return
+	_pill_row.visible = not _kept_mode
+	_target_label.visible = _kept_mode
+	_target_label.text = UiCamp.S_TARGET % _target if _kept_mode else ""
+
+
+## Skok izbora (rezerva → višak): 1 → 1,06 → 1 i bijeli bljesak, 0,24 s. Reduce motion: ništa.
+func play_jump() -> void:
+	if not is_inside_tree() or not UiMotion.fx():
+		return
+	_ensure_children()
+	if _jump_tween:
+		_jump_tween.kill()
+	pivot_offset = size * 0.5
+	_flash.visible = true
+	_flash.modulate.a = UiCamp.JUMP_FLASH
+	_jump_tween = create_tween()
+	_jump_tween.set_parallel(true)
+	_jump_tween.tween_method(func(u: float) -> void:
+		scale = Vector2.ONE * (1.0 + (UiCamp.JUMP_SCALE - 1.0) * sin(PI * u))
+	, 0.0, 1.0, UiCamp.T_JUMP).set_trans(Tween.TRANS_SINE)
+	_jump_tween.tween_property(_flash, "modulate:a", 0.0, UiCamp.T_JUMP) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_jump_tween.chain().tween_callback(func() -> void:
+		scale = Vector2.ONE
+		_flash.visible = false
+	)
+
+
+func is_jumping() -> bool:
+	return _jump_tween != null and _jump_tween.is_running()
 
 
 func get_badge_text() -> String:
@@ -220,6 +279,16 @@ func _ensure_children() -> void:
 	pill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill_row.add_theme_constant_override("separation", UiCamp.PILL_GAP)
 	body.add_child(pill_row)
+	_pill_row = pill_row
+	_target_label = Label.new()
+	_target_label.name = "TargetLabel"
+	_target_label.visible = false
+	_target_label.clip_text = true
+	_target_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_target_label.custom_minimum_size = Vector2(1, UiCamp.PILL_H)
+	_target_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiCamp.style_label(_target_label, UiCamp.FONT_TARGET, UiCamp.SUB_INK, UiCamp.HEAVY)
+	body.add_child(_target_label)
 
 	_count_pill = PanelContainer.new()
 	_count_pill.name = "CountPill"
@@ -263,6 +332,15 @@ func _ensure_children() -> void:
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.add_theme_stylebox_override("panel", UiCamp.select_mark_style())
 	add_child(_mark)
+	_flash = Panel.new()
+	_flash.name = "JumpFlash"
+	_flash.visible = false
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color.WHITE
+	fs.set_corner_radius_all(UiPalette.CORNER_RADIUS_PANEL)
+	_flash.add_theme_stylebox_override("panel", fs)
+	add_child(_flash)
 
 
 func _make_icon(side: float) -> TextureRect:
@@ -291,6 +369,7 @@ func _apply_all() -> void:
 		UiAssets.get_chrome_icon("icon_seed") if seed else UiAssets.get_chrome_icon("icon_flower")
 	)
 	UiCamp.style_label(_price_label, UiCamp.FONT_PRICE, UiCamp.INK)
+	_apply_kept()
 	_apply_badge()
 	_apply_merge_mark(false)
 	_apply_style()
@@ -401,6 +480,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN and _mark != null:
 		# SelectMark ide preko cijelog chipa (inset 0), ne samo sadrzaja.
 		fit_child_in_rect(_mark, Rect2(Vector2.ZERO, size))
+		if _flash != null:
+			fit_child_in_rect(_flash, Rect2(Vector2.ZERO, size))
 		var ring := get_node_or_null(CampMissingFx.RING_NAME) as Control
 		if ring != null:
 			fit_child_in_rect(ring, Rect2(Vector2.ZERO, size))

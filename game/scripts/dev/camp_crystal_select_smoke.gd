@@ -62,8 +62,10 @@ func _run() -> void:
 	if camp.get_node_or_null("%MergeShortcut") != null:
 		_fail("Merge shortcut is gone in v2 — the tab row only picks Seeds / Flowers")
 		return
-	if grid.get_child_count() < 3:
-		_fail("CrystalGrid missing chips")
+	# Build 21 (P10): CrystalGrid = Recommended to sell (višak), KeptGrid = Not recommended to sell.
+	var kept_grid := camp.get("kept_grid") as GridContainer
+	if grid.get_child_count() != 2 or kept_grid == null or kept_grid.get_child_count() != 1:
+		_fail("CrystalGrid should hold daisy + clover (extra), KeptGrid pumpkin (kept)")
 		return
 	var first_chip: Node = grid.get_child(0)
 	if str(first_chip.call("get_type_id")) != "daisy":
@@ -81,7 +83,7 @@ func _run() -> void:
 		_fail("default select should be daisy")
 		return
 	var daisy_chip := _chip_by_type(grid, "daisy")
-	var pumpkin_chip := _chip_by_type(grid, "pumpkin")
+	var pumpkin_chip := _chip_by_type(kept_grid, "pumpkin")
 	if _chip_bg(daisy_chip).is_equal_approx(_chip_bg(pumpkin_chip)):
 		_fail("star-1 daisy bg should differ from star-3 pumpkin")
 		return
@@ -92,6 +94,9 @@ func _run() -> void:
 		return
 	if bool(daisy_chip.call("is_reserved")):
 		_fail("daisy is not reserved")
+		return
+	if str(pumpkin_chip.call("get_target_text")) != "for Frost Orchard":
+		_fail("kept pumpkin should read 'for Frost Orchard', got '%s'" % str(pumpkin_chip.call("get_target_text")))
 		return
 
 	gs.set("garden_crystal_stash", {"clover": 2, "daisy": 1})

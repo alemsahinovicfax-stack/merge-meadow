@@ -178,17 +178,21 @@ func _run() -> void:
 	camp.call("refresh_for_meta_hub")
 	for _c2 in 4:
 		await process_frame
+	# Build 21 (P10): slobodno cvijeće gore (CrystalGrid), rezervisano dole (KeptGrid): boostovi
+	# (tulip za Magnet / Loot / Twin L0), pa ★3 sljedeće sezone zadnji.
 	var grid: GridContainer = camp.get("crystal_grid")
-	if grid == null or grid.get_child_count() != 4:
-		_fail("crystal grid should list 4 flowers")
+	var kept_grid: GridContainer = camp.get("kept_grid")
+	if grid == null or grid.get_child_count() != 2 or kept_grid == null or kept_grid.get_child_count() != 2:
+		_fail("flowers should split 2 extra (clover, daisy) + 2 kept (tulip, ★3)")
 		return
-	var last: Node = grid.get_child(grid.get_child_count() - 1)
+	var last: Node = kept_grid.get_child(kept_grid.get_child_count() - 1)
 	if str(last.call("get_type_id")) != reserve_type or not bool(last.call("is_reserved")):
 		_fail("reserved ★3 (%s) must be the last flower, got %s" % [reserve_type, last.call("get_type_id")])
 		return
-	if bool(grid.get_child(0).call("is_reserved")):
-		_fail("first flower must not be the reserved one")
-		return
+	for chip in grid.get_children():
+		if bool(chip.call("is_reserved")):
+			_fail("Recommended to sell never shows a reserved chip (%s)" % str(chip.call("get_type_id")))
+			return
 
 	# ── 4. Polje: ikad uzgojeno, ne stash ─────────────────────────────────────────────────
 	var def: SeasonDef = gs.call("get_season_def", "country_bloom")

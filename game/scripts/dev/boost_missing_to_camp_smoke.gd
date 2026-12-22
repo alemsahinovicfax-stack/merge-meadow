@@ -319,10 +319,12 @@ func _run() -> void:
 	_done()
 
 
+## Build 21 (P10): cvijet koji boost čuva stoji u KeptGrid (Not recommended to sell).
 func _find_chip(camp_page: Node, type_id: String) -> Node:
-	for child in camp_page.get_node("%CrystalGrid").get_children():
-		if str(child.call("get_type_id")) == type_id:
-			return child
+	for grid in [camp_page.get("kept_grid"), camp_page.get_node("%CrystalGrid")]:
+		for child in (grid as Node).get_children():
+			if str(child.call("get_type_id")) == type_id:
+				return child
 	return null
 
 

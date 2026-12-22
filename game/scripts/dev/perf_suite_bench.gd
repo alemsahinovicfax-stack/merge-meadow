@@ -276,6 +276,59 @@ func _hub_suite() -> void:
 				cs["next"] = t + 0.3
 				cs["i"] = int(cs["i"]) + 1
 				camp.call("_on_seed_chip_pressed", types[int(cs["i"]) % types.size()]))
+		# Build 21 (P10): Flowers u dvije sekcije (višak + rezerva), tačka sa svjetlucanjem na tabu
+		# Flowers (shader), Trade držanje na cvijetu (refresh_top_bar + tačka u footeru po trejdu).
+		# Isti koraci rade i na starom Campu (A/B): samo stash, tabovi, skrol, Trade.
+		var flower_ids: Array[String] = SeedCatalog.types_for_season(str(_gs.get("active_season_id")))
+		var stash := {}
+		for i in flower_ids.size():
+			stash[flower_ids[i]] = 6 + i * 7
+		for id in SeedCatalog.all_type_ids().slice(0, 12):
+			if not stash.has(id):
+				stash[id] = 9
+		_gs.set("garden_crystal_stash", stash)
+		var ext_seen: Variant = _gs.get("flower_extra_domain")
+		if ext_seen != null:
+			(ext_seen as Object).set("seen", {})
+		camp.call("_on_tab_pressed", "seeds")
+		camp.call("refresh_for_meta_hub")
+		await _frames(20)
+		await _sample("camp_dot_idle", 5.0)
+		var rm_before := bool(_gs.get("reduce_motion"))
+		_gs.set("reduce_motion", true)
+		camp.call("refresh_for_meta_hub")
+		await _frames(10)
+		await _sample("camp_dot_idle_rm", 5.0)
+		_gs.set("reduce_motion", rm_before)
+		camp.call("_on_tab_pressed", "flowers")
+		camp.call("refresh_for_meta_hub")
+		await _frames(20)
+		var fscroll := camp.get("stash_scroll") as ScrollContainer
+		await _sample("camp_flowers_scroll", 5.0, func(t: float) -> void:
+			var span := maxf(1.0, fscroll.get_v_scroll_bar().max_value - fscroll.size.y)
+			fscroll.scroll_vertical = int((0.5 - 0.5 * cos(t * 1.6)) * span))
+		fscroll.scroll_vertical = 0
+		var trade := camp.get_node("%ExchangeButton")
+		var first_free := ""
+		for id in SeedCatalog.all_type_ids().slice(0, 12):
+			if not flower_ids.has(id):
+				first_free = id
+				break
+		if not first_free.is_empty():
+			_gs.set("garden_crystal_stash", {first_free: 400})
+			camp.call("refresh_for_meta_hub")
+			await _frames(10)
+			camp.call("_on_crystal_chip_pressed", first_free)
+			await _frames(2)
+			trade.call("begin_press", true)
+			trade.set_process(false)
+			var interval := 1.0 / float(trade.get("auto_repeat_rate"))
+			trade.call("_tick_repeat", float(trade.get("auto_repeat_delay")))
+			await _sample("camp_flower_trade_hold", 4.0, func(_t: float) -> void:
+				trade.call("_tick_repeat", interval))
+			trade.call("end_press")
+			trade.set_process(true)
+		_gs.set("garden_crystal_stash", {})
 	for page_scroll in [[MetaHubPages.COLLECTION, "journal_scroll"], [MetaHubPages.SHOP, "shop_scroll"]]:
 		if not _wants(str(page_scroll[1]).split("_")[0]):
 			continue

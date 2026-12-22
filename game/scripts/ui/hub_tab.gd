@@ -19,6 +19,9 @@ var _tile: PanelContainer = null
 var _icon: TextureRect = null
 var _badge: PanelContainer = null
 var _badge_label: Label = null
+## Build 21 (P10): crvena tačka bez broja (Camp: novi višak cvijeća). Broj (pilula) ima prednost.
+var _dot_on: bool = false
+var _dot: Panel = null
 
 
 func _ready() -> void:
@@ -63,6 +66,21 @@ func set_badge_count(count: int) -> void:
 
 func get_badge_count() -> int:
 	return _badge_count
+
+
+func set_badge_dot(on: bool) -> void:
+	if on == _dot_on:
+		return
+	_dot_on = on
+	_refresh_badge()
+
+
+func is_badge_dot_on() -> bool:
+	return _dot != null and _dot.visible
+
+
+func badge_dot_rect() -> Rect2:
+	return Rect2(_dot.position, _dot.size) if is_badge_dot_on() else Rect2()
 
 
 func _apply_state() -> void:
@@ -118,6 +136,13 @@ func _build() -> void:
 	_badge_label.add_theme_font_override("font", UiChrome.heavy_font(UiChrome.EMBOLDEN_800))
 	_badge_label.add_theme_color_override("font_color", UiPalette.OUTLINE)
 	_badge.add_child(_badge_label)
+	_dot = Panel.new()
+	_dot.name = "Dot"
+	_dot.visible = false
+	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dot.size = Vector2(UiCamp.FOOTER_DOT, UiCamp.FOOTER_DOT)
+	_dot.add_theme_stylebox_override("panel", UiCamp.notify_dot_style(UiCamp.FOOTER_DOT))
+	add_child(_dot)
 
 
 func _layout() -> void:
@@ -141,11 +166,21 @@ func _layout() -> void:
 		_badge.position = (
 			tile_pos + Vector2(UiChrome.TAB_TILE_W - badge_size.x, 0.0) + UiChrome.BADGE_OFFSET
 		)
+	if _dot != null and _dot.visible:
+		# Centar tačke = centar gdje bi stajala Journal pilula (44 px, pomak 6, −8).
+		var b := float(UiChrome.BADGE_SIZE)
+		var center := (
+			tile_pos + Vector2(UiChrome.TAB_TILE_W - b, 0.0) + UiChrome.BADGE_OFFSET + Vector2(b, b) * 0.5
+		)
+		_dot.size = Vector2(UiCamp.FOOTER_DOT, UiCamp.FOOTER_DOT)
+		_dot.position = center - _dot.size * 0.5
 
 
 func _refresh_badge() -> void:
 	if _badge == null:
 		return
 	_badge.visible = _badge_count > 0
+	if _dot != null:
+		_dot.visible = _dot_on and _badge_count <= 0
 	_badge_label.text = str(_badge_count) if _badge_count <= BADGE_MAX else "%d+" % BADGE_MAX
 	_layout()

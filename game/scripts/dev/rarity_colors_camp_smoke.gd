@@ -123,7 +123,8 @@ func _run() -> void:
 		_fail("Trade bar art should carry tulip rarity 2")
 	camp.call("_on_tab_pressed", UiCamp.TAB_FLOWERS)
 	await _frames(6)
-	if _check_chips(camp.get("crystal_grid"), "flower") < 3:
+	# Build 21 (P10): cvijeće je u dvije sekcije (višak gore, rezerva dole) — boje važe za obje.
+	if _check_chips(camp.get("crystal_grid"), "flower") + _check_chips(camp.get("kept_grid"), "flower") < 3:
 		_fail("Flowers tab should show clover / tulip / pumpkin chips")
 	_no_star_labels(camp, "Camp Flowers")
 	var tab_style := UiCamp.art_frame_style(false, 72.0, 22, 3)

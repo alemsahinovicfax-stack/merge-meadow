@@ -193,8 +193,13 @@ func _run() -> void:
 	quit(0)
 
 
+## Build 21 (P10): čip rezerve (KeptGrid, bedž „Kept") kad postoji, inače čip viška.
 func _chip(grid: GridContainer, type_id: String) -> Node:
-	for child in grid.get_children():
-		if str(child.call("get_type_id")) == type_id:
-			return child
+	var kept := grid.get_parent().get_node_or_null("KeptGrid") as GridContainer
+	for g in [kept, grid]:
+		if g == null:
+			continue
+		for child in (g as GridContainer).get_children():
+			if str(child.call("get_type_id")) == type_id:
+				return child
 	return null

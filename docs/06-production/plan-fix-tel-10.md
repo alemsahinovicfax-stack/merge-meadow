@@ -81,6 +81,8 @@ Cvijet i dalje treba **2 koraka** → igrač mora **2 puta** preći level ili od
 
 ## 10b — Camp: preporuka za prodaju + crvena tačka
 
+> **Urađeno 2026-12-22 u build 21 P10** (zajedno s g4 Sell all extra), bez CD paketa — [[P10-10b-camp]]. Čeka da vlasnik pogleda slike prije P13.
+
 ### Zahtjev (riječi vlasnika)
 - **Flowers** podijeljen na dva dijela: gore **Recommended to sell**, dole **Not recommended to sell** (cvijeće potrebno za upgrade boostova i za otključavanje nove sezone). Igrač tako zna šta smije, a šta ne smije prodati.
 - **Seeds**: svako sjeme treba za spajanje u Areni (skuplji cvijet) → **jedna lista**, na vrhu piše **Not recommended to sell**.

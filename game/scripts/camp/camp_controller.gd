@@ -65,6 +65,19 @@ var _missing_on: bool = false
 var _missing_token: int = 0
 var _missing_ghost: CampGhostChip = null
 var _missing_bubble: CoachBubble = null
+## Build 21 (P10 / 10b + g4): Flowers = Recommended to sell (CrystalGrid = višak) + Not recommended
+## to sell (KeptGrid = rezerva). Ista vrsta može biti u obje — izbor pamti i sekciju.
+var _selected_crystal_kept: bool = false
+var kept_grid: GridContainer
+var _seeds_head: CampSectionHeader
+var _extra_head: CampSectionHeader
+var _kept_head: CampSectionHeader
+var _extra_empty: Label
+var _kept_split: Control
+var _head_gaps: Dictionary = {}
+var _sell_modal: PopupModal = null
+var _sell_totals: Dictionary = {}
+var _jump_tween: Tween
 
 
 func _ready() -> void:
@@ -113,6 +126,7 @@ func _setup_stash() -> void:
 	empty_cta.clicked.connect(_on_empty_cta_pressed)
 	UiCamp.style_label(empty_title, UiCamp.FONT_EMPTY_TITLE, UiCamp.INK)
 	_ensure_grid_top_pad()
+	_build_sections()
 	stash_scroll.gui_input.connect(_on_scroll_gui_input)
 
 
@@ -206,6 +220,9 @@ func set_meta_hub_mode(enabled: bool) -> void:
 func refresh_for_meta_hub() -> void:
 	_force_default_trade_select = true
 	_force_default_crystal_select = true
+	# Camp se otvara s već otvorenim Flowers: igrač vidi višak — tačka se gasi.
+	if _on_flowers():
+		GameState.mark_flower_extra_seen()
 	_refresh_ui()
 
 
@@ -242,10 +259,6 @@ func _on_flowers() -> bool:
 	return _active_tab == UiCamp.TAB_FLOWERS
 
 
-func _active_grid() -> GridContainer:
-	return crystal_grid if _on_flowers() else seed_bag_grid
-
-
 func _selected_type() -> String:
 	return _selected_crystal_type if _on_flowers() else _selected_trade_type
 
@@ -262,6 +275,9 @@ func _on_tab_pressed(kind: String) -> void:
 		exchange_button.end_press()
 	_active_tab = kind
 	stash_scroll.scroll_vertical = 0
+	if _on_flowers():
+		GameState.mark_flower_extra_seen()
+		_notify_hub_chrome()
 	_refresh_stash_view()
 	_play_tab_change()
 
@@ -269,35 +285,65 @@ func _on_tab_pressed(kind: String) -> void:
 func _play_tab_change() -> void:
 	if not is_inside_tree():
 		return
-	var grid := _active_grid()
 	if _tab_tween:
 		_tab_tween.kill()
-	grid.modulate.a = 0.0
-	grid.position.x = UiCamp.TAB_SLIDE_PX
+	var nodes := _tab_nodes(_on_flowers())
 	_tab_tween = create_tween()
 	_tab_tween.set_parallel(true)
 	_tab_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tab_tween.tween_property(grid, "modulate:a", 1.0, UiCamp.T_TAB_CHANGE)
-	_tab_tween.tween_property(grid, "position:x", 0.0, UiCamp.T_TAB_CHANGE)
+	for n in nodes:
+		var c := n as Control
+		c.modulate.a = 0.0
+		c.position.x = UiCamp.TAB_SLIDE_PX
+		_tab_tween.tween_property(c, "modulate:a", 1.0, UiCamp.T_TAB_CHANGE)
+		_tab_tween.tween_property(c, "position:x", 0.0, UiCamp.T_TAB_CHANGE)
+
+
+## Čvorovi liste jednog taba (zaglavlja, gridovi) — prelaz taba ih pomjera zajedno.
+func _tab_nodes(flowers: bool) -> Array:
+	var out: Array = []
+	var list: Array = (
+		[_extra_head, _head_gaps.get(UiCamp.HEAD_EXTRA), _extra_empty, crystal_grid, _kept_split,
+			_kept_head, _head_gaps.get(UiCamp.HEAD_KEPT), kept_grid]
+		if flowers
+		else [_seeds_head, _head_gaps.get(UiCamp.HEAD_SEEDS), seed_bag_grid]
+	)
+	for n in list:
+		if n != null:
+			out.append(n)
+	return out
 
 
 ## Tabovi, prazno stanje, Trade bar i visina grida — bez rebuilda chipova.
 func _refresh_stash_view() -> void:
 	var flowers := _on_flowers()
 	var seed_types := seed_bag_grid.get_child_count()
-	var flower_types := crystal_grid.get_child_count()
+	var flower_types := _flower_type_count()
 	seeds_tab.set_active(not flowers)
 	flowers_tab.set_active(flowers)
 	seeds_tab.set_count(seed_types)
 	flowers_tab.set_count(flower_types)
-	seed_bag_grid.visible = not flowers
-	crystal_grid.visible = flowers
+	# Build 21 (P10): tačka na tabu Flowers — novi višak koji igrač još nije vidio.
+	flowers_tab.set_notify(GameState.has_new_flower_extra())
 	var empty := (flower_types if flowers else seed_types) == 0
 	# FIX-TEL-9d: duh čip (cvijeta nema) stoji u listi i kad je tab inače prazan.
 	var ghost := _missing_ghost_row()
 	var ghost_on := ghost != null and flowers
 	if ghost != null:
 		ghost.visible = ghost_on
+	var show_flowers := flowers and (not empty or ghost_on)
+	var extra_n := crystal_grid.get_child_count()
+	var kept_on := show_flowers and (kept_grid.get_child_count() > 0 or ghost_on)
+	_set_head_visible(_seeds_head, UiCamp.HEAD_SEEDS, not flowers and not empty)
+	seed_bag_grid.visible = not flowers
+	_set_head_visible(_extra_head, UiCamp.HEAD_EXTRA, show_flowers)
+	_extra_empty.visible = show_flowers and extra_n == 0
+	crystal_grid.visible = flowers and extra_n > 0
+	_kept_split.visible = kept_on
+	_set_head_visible(_kept_head, UiCamp.HEAD_KEPT, kept_on)
+	kept_grid.visible = kept_on
+	if show_flowers:
+		_sync_section_heads()
 	empty_state.visible = empty and not ghost_on
 	stash_scroll.visible = not empty or ghost_on
 	# Nema sta prodati — traka ne stoji prazna ispod praznog taba.
@@ -307,6 +353,42 @@ func _refresh_stash_view() -> void:
 	elif not empty:
 		_refresh_trade_bar()
 	_apply_stash_layout()
+
+
+func _set_head_visible(head: CampSectionHeader, kind: String, on: bool) -> void:
+	head.visible = on
+	var gap := _head_gaps.get(kind) as Control
+	if gap != null:
+		gap.visible = on
+
+
+## Broj vrsta cvijeća (vrsta u obje sekcije se broji jednom).
+func _flower_type_count() -> int:
+	var n := 0
+	for type_id in GameState.garden_crystal_stash:
+		if int(GameState.garden_crystal_stash[type_id]) > 0:
+			n += 1
+	return n
+
+
+## Zbir na Sell all extra i tinta zaglavlja rezerve (sezona prvog čipa rezerve).
+func _sync_section_heads() -> void:
+	var totals := GameState.flower_extra_totals()
+	_extra_head.set_coins(int(totals.get("coins", 0)))
+	var tint := ""
+	var boost := false
+	for chip in kept_grid.get_children():
+		var info: Dictionary = _reserve_map().get((chip as CampStashChip).get_type_id(), {})
+		if info.is_empty():
+			continue
+		boost = int(info.get("season_need", 0)) <= 0
+		tint = str(info.get("sheet_season_id", "")) if boost else str(info.get("season_id", ""))
+		break
+	if tint.is_empty():
+		var next_id := GameState.next_locked_free_id()
+		tint = next_id if not next_id.is_empty() else GameState.active_season_id
+		boost = next_id.is_empty()
+	_kept_head.set_tint(tint, boost)
 
 
 func _apply_empty_state(flowers: bool) -> void:
@@ -353,12 +435,26 @@ func _validate_trade_selection() -> void:
 
 
 func _validate_crystal_selection() -> void:
-	if _selected_crystal_type.is_empty():
+	var type_id := _selected_crystal_type
+	if type_id.is_empty():
 		return
-	if int(GameState.garden_crystal_stash.get(_selected_crystal_type, 0)) >= 1:
+	var have := int(GameState.garden_crystal_stash.get(type_id, 0))
+	if have >= 1:
+		var extra := GameState.flower_extra(type_id)
+		# Prodaja prvo troši višak: rezerva se bira tek kad viška te vrste nema, i obrnuto.
+		_selected_crystal_kept = extra <= 0
 		return
+	var first := _first_crystal_pick()
+	_selected_crystal_type = str(first[0])
+	_selected_crystal_kept = bool(first[1])
+
+
+## [type_id, kept] prvog čipa: prvi višak, pa prva rezerva; ["", false] kad cvijeća nema.
+func _first_crystal_pick() -> Array:
 	var entries := _crystal_entries()
-	_selected_crystal_type = str(entries[0].get("type_id", "")) if not entries.is_empty() else ""
+	if entries.is_empty():
+		return ["", false]
+	return [str(entries[0].get("type_id", "")), bool(entries[0].get("kept", false))]
 
 
 func _next_type_after(entries_before: Array, depleted_type: String, source: Dictionary) -> String:
@@ -408,32 +504,50 @@ func _rebuild_seed_bag_grid() -> void:
 
 
 func _rebuild_crystal_grid() -> void:
-	var entries := _crystal_entries()
+	var extra := GameState.flower_extra_entries()
+	var kept := GameState.flower_kept_entries()
 	if _force_default_crystal_select:
 		_force_default_crystal_select = false
-		_selected_crystal_type = str(entries[0].get("type_id", "")) if not entries.is_empty() else ""
+		var first := _first_crystal_pick()
+		_selected_crystal_type = str(first[0])
+		_selected_crystal_kept = bool(first[1])
 	else:
 		_validate_crystal_selection()
-	# Potpis nosi i rezerve (sezona + boostovi): novi level boosta ili druga sezona sheeta = rebuild.
-	var reserve := _reserve_map()
-	var sig := var_to_str([entries, reserve])
-	if sig == _crystal_grid_sig and crystal_grid.get_child_count() == entries.size():
-		for chip in crystal_grid.get_children():
-			(chip as CampStashChip).set_selected(chip.get_type_id() == _selected_crystal_type)
+	# Potpis nosi i rezerve (sezona + boostovi): novi level boosta ili nova sezona = rebuild.
+	var sig := var_to_str([extra, kept])
+	if (
+		sig == _crystal_grid_sig
+		and crystal_grid.get_child_count() == extra.size()
+		and kept_grid.get_child_count() == kept.size()
+	):
+		_refresh_chip_selection()
 		return
 	_crystal_grid_sig = sig
 	_clear_grid(crystal_grid)
-	for entry in entries:
-		var type_id := str(entry.get("type_id", ""))
-		var chip := CampStashChip.new()
-		crystal_grid.add_child(chip)
-		chip.setup(
-			"flower", type_id, int(entry.get("count", 0)), str(entry.get("display_name", "")),
-			int(entry.get("rarity", 1)), GameState.crystal_exchange_coins_for_type(type_id)
-		)
+	_clear_grid(kept_grid)
+	var reserve := _reserve_map()
+	for entry in extra:
+		var chip := _make_flower_chip(crystal_grid, entry)
 		chip.chip_pressed.connect(_on_crystal_chip_pressed)
-		chip.set_selected(type_id == _selected_crystal_type)
+		chip.set_reserved(false)
+	for entry in kept:
+		var chip := _make_flower_chip(kept_grid, entry)
+		chip.chip_pressed.connect(_on_kept_chip_pressed)
+		var info: Dictionary = reserve.get(str(entry.get("type_id", "")), {})
+		chip.set_kept(true, str(info.get("target", "")))
 		_apply_reserve_to_chip(chip, reserve)
+	_refresh_chip_selection()
+
+
+func _make_flower_chip(grid: GridContainer, entry: Dictionary) -> CampStashChip:
+	var type_id := str(entry.get("type_id", ""))
+	var chip := CampStashChip.new()
+	grid.add_child(chip)
+	chip.setup(
+		"flower", type_id, int(entry.get("count", 0)), str(entry.get("display_name", "")),
+		int(entry.get("rarity", 1)), GameState.crystal_exchange_coins_for_type(type_id)
+	)
+	return chip
 
 
 func _on_seed_chip_pressed(type_id: String) -> void:
@@ -446,19 +560,105 @@ func _on_seed_chip_pressed(type_id: String) -> void:
 
 
 func _on_crystal_chip_pressed(type_id: String) -> void:
+	if GameState.flower_extra(type_id) < 1:
+		return
+	_select_crystal(type_id, false)
+
+
+## Čip rezerve: dok gore ima viška iste vrste, izbor skoči na gornji čip (prodaja prvo troši višak).
+func _on_kept_chip_pressed(type_id: String) -> void:
 	if int(GameState.garden_crystal_stash.get(type_id, 0)) < 1:
 		return
+	if GameState.flower_extra(type_id) > 0:
+		_select_crystal(type_id, false)
+		_jump_to_extra(type_id)
+		return
+	_select_crystal(type_id, true)
+
+
+func _select_crystal(type_id: String, kept: bool) -> void:
 	_selected_crystal_type = type_id
+	_selected_crystal_kept = kept
 	_refresh_chip_selection()
 	_refresh_trade_bar()
 	_apply_stash_layout()
+
+
+func _flower_chip(type_id: String, kept: bool) -> CampStashChip:
+	var grid := kept_grid if kept else crystal_grid
+	if grid == null:
+		return null
+	for chip in grid.get_children():
+		if not chip.is_queued_for_deletion() and (chip as CampStashChip).get_type_id() == type_id:
+			return chip as CampStashChip
+	return null
+
+
+## Skok izbora: lista se pomakne do gornjeg čipa (0,18 s), čip skoči i bljesne (0,24 s).
+## Reduce motion: samo izbor i pomak liste.
+func _jump_to_extra(type_id: String) -> void:
+	var chip := _flower_chip(type_id, false)
+	if chip == null:
+		return
+	var lists := crystal_grid.get_parent() as Control
+	var top := chip.get_global_rect().position.y - lists.get_global_rect().position.y
+	var view := stash_scroll.size.y
+	var cur := float(stash_scroll.scroll_vertical)
+	var want := cur
+	if top < cur + UiCamp.GRID_TOP_PAD:
+		want = top - UiCamp.GRID_TOP_PAD
+	elif top + chip.size.y > cur + view - UiCamp.GRID_TOP_PAD:
+		want = top + chip.size.y - view + UiCamp.GRID_TOP_PAD
+	var max_scroll := maxf(0.0, lists.size.y - view)
+	want = clampf(want, 0.0, max_scroll)
+	if _jump_tween:
+		_jump_tween.kill()
+	if is_equal_approx(want, cur) or not UiMotion.fx() or not is_inside_tree():
+		stash_scroll.scroll_vertical = int(want)
+		chip.play_jump()
+		return
+	_jump_tween = create_tween()
+	_jump_tween.tween_property(stash_scroll, "scroll_vertical", int(want), UiCamp.T_JUMP_SCROLL) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_jump_tween.tween_callback(chip.play_jump)
 
 
 func _refresh_chip_selection() -> void:
 	for chip in seed_bag_grid.get_children():
 		(chip as CampStashChip).set_selected(chip.get_type_id() == _selected_trade_type)
 	for chip in crystal_grid.get_children():
-		(chip as CampStashChip).set_selected(chip.get_type_id() == _selected_crystal_type)
+		(chip as CampStashChip).set_selected(
+			not _selected_crystal_kept and chip.get_type_id() == _selected_crystal_type
+		)
+	if kept_grid != null:
+		for chip in kept_grid.get_children():
+			(chip as CampStashChip).set_selected(
+				_selected_crystal_kept and chip.get_type_id() == _selected_crystal_type
+			)
+
+
+## Build 21 (P10): poslije trejda — višak / rezerva svakog čipa iz stasha; prazan čip izlazi.
+## Novi čipovi ne nastaju (prodaja samo smanjuje), pa nema rebuilda.
+func _sync_crystal_chips() -> void:
+	var reserve := _reserve_map()
+	for child in crystal_grid.get_children():
+		var chip := child as CampStashChip
+		var n := GameState.flower_extra(chip.get_type_id())
+		if n < 1:
+			crystal_grid.remove_child(chip)
+			chip.queue_free()
+		else:
+			chip.set_count(n)
+	for child in kept_grid.get_children():
+		var chip := child as CampStashChip
+		var n := GameState.flower_kept(chip.get_type_id())
+		if n < 1:
+			kept_grid.remove_child(chip)
+			chip.queue_free()
+		else:
+			chip.set_count(n)
+			_apply_reserve_to_chip(chip, reserve)
+	_validate_crystal_selection()
 
 
 ## Tokom trgovanja broj chipova može samo padati — rebuild nije potreban.
@@ -475,102 +675,25 @@ func _sync_chip_counts(grid: GridContainer, source: Dictionary) -> void:
 
 # --- Rezervisano ★3 cvijece ---
 
-## Cvijeće u Campu: redoslijed iz stasha (rijetkost, ime), ali rezervisani tipovi idu na kraj
-## liste (2026-10-16, na zahtjev) — prvo se nudi ono što se slobodno prodaje. FIX-TEL-9e: prvo
-## cvijeće koje čuvaju boostovi, a ★3 koji čuva sljedeća sezona ostaje zadnji.
+## Build 21 (P10): lista čipova Flowers — prvo višak (Recommended to sell, vrijednost pa ime),
+## pa rezerva (Not recommended to sell: boostovi, pa ★3 sljedeće sezone). `kept` kaže sekciju.
 func _crystal_entries() -> Array[Dictionary]:
-	var entries := GameState.get_garden_crystal_entries()
-	var reserves := _reserve_map()
-	if reserves.is_empty():
-		return entries
 	var out: Array[Dictionary] = []
-	var boost_tail: Array[Dictionary] = []
-	var season_tail: Array[Dictionary] = []
-	for e in entries:
-		var info: Dictionary = reserves.get(str(e.get("type_id", "")), {})
-		if info.is_empty():
-			out.append(e)
-		elif int(info.get("season_need", 0)) > 0:
-			season_tail.append(e)
-		else:
-			boost_tail.append(e)
-	out.append_array(boost_tail)
-	out.append_array(season_tail)
+	for e in GameState.flower_extra_entries():
+		var d: Dictionary = e.duplicate()
+		d["kept"] = false
+		out.append(d)
+	for e in GameState.flower_kept_entries():
+		var d: Dictionary = e.duplicate()
+		d["kept"] = true
+		out.append(d)
 	return out
 
 
-## ★3 tip i broj koji sljedeca besplatna sezona trazi (npr. 20 Harvest Pumpkin
-## za Frost Orchard); prazno kad nema sljedece sezone.
-func _reserve_info() -> Dictionary:
-	var next_id := GameState.next_locked_free_id()
-	if next_id.is_empty():
-		return {}
-	var def: SeasonDef = GameState.get_season_def(next_id)
-	if def == null or def.t3_flowers_required <= 0:
-		return {}
-	var prev := GameState.previous_free_id_for(next_id)
-	if prev.is_empty():
-		return {}
-	var type_id := GameState.star3_type_id_for_season(prev)
-	if type_id.is_empty():
-		return {}
-	return {
-		"type_id": type_id,
-		"need": def.t3_flowers_required,
-		"season_id": next_id,
-		"season_name": def.display_name,
-	}
-
-
-## FIX-TEL-9e: sve rezerve po tipu — ★3 sljedeće sezone + cvijeće koje traže sljedeći leveli
-## boostova sezone sheeta (Magnet / Loot Boost / Twin Seeds). Isti tip kod oba = zbir.
-## Vrijednost: {type_id, need, season_need, season_id, season_name, boost_need, tracks,
-## sheet_season_id, who, plural} — `who` / `plural` idu u traku („Magnet needs 2 more of these").
+## Rezerve po vrsti — GameState (FlowerExtraDomain): sljedeći nivo boostova svih otključanih
+## sezona + ★3 sljedeće besplatne sezone. Ranije je ovo bilo ovdje, samo za sezonu sheeta.
 func _reserve_map() -> Dictionary:
-	var out := {}
-	var season := _reserve_info()
-	if not season.is_empty():
-		var st := str(season.get("type_id", ""))
-		out[st] = _reserve_entry(st, season, [], 0)
-	var sheet_id := GameState.upgrade_sheet_season_id()
-	var tracks_by_type := {}
-	var need_by_type := {}
-	for track in GameState.UPGRADE_TRACKS:
-		var level := GameState.get_upgrade_level(track, sheet_id)
-		if level >= UiCamp.UP_LEVELS:
-			continue
-		var type_id := GameState.upgrade_flower_type(sheet_id, level)
-		if type_id.is_empty():
-			continue
-		if not tracks_by_type.has(type_id):
-			tracks_by_type[type_id] = []
-			need_by_type[type_id] = 0
-		(tracks_by_type[type_id] as Array).append(track)
-		need_by_type[type_id] = int(need_by_type[type_id]) + UiCamp.upgrade_flower_cost(level)
-	for type_id in tracks_by_type:
-		var base: Dictionary = season if str(season.get("type_id", "")) == str(type_id) else {}
-		var entry := _reserve_entry(str(type_id), base, tracks_by_type[type_id], int(need_by_type[type_id]))
-		entry["sheet_season_id"] = sheet_id
-		out[str(type_id)] = entry
-	return out
-
-
-func _reserve_entry(type_id: String, season: Dictionary, tracks: Array, boost_need: int) -> Dictionary:
-	var season_need := int(season.get("need", 0))
-	var season_name := str(season.get("season_name", ""))
-	var who: Array = UiCamp.reserve_who(season_name, tracks)
-	return {
-		"type_id": type_id,
-		"need": season_need + boost_need,
-		"season_need": season_need,
-		"season_id": str(season.get("season_id", "")),
-		"season_name": season_name,
-		"boost_need": boost_need,
-		"tracks": tracks,
-		"sheet_season_id": "",
-		"who": str(who[0]),
-		"plural": bool(who[1]),
-	}
+	return GameState.flower_reserve_map()
 
 
 func _reserve_for(type_id: String) -> Dictionary:
@@ -583,6 +706,9 @@ func _apply_reserve_to_chip(chip: CampStashChip, reserves: Dictionary) -> void:
 	var type_id := chip.get_type_id()
 	var info: Dictionary = reserves.get(type_id, {})
 	if info.is_empty():
+		chip.set_reserved(false)
+		return
+	if not chip.is_kept_chip():
 		chip.set_reserved(false)
 		return
 	var have := int(GameState.garden_crystal_stash.get(type_id, 0))
@@ -673,16 +799,46 @@ func _crystal_step() -> bool:
 		return false
 	var crystal_type := _selected_crystal_type
 	if int(GameState.garden_crystal_stash.get(crystal_type, 0)) < 1:
-		var leftover := _crystal_entries()
-		_selected_crystal_type = str(leftover[0].get("type_id", "")) if not leftover.is_empty() else ""
+		var first := _first_crystal_pick()
+		_selected_crystal_type = str(first[0])
+		_selected_crystal_kept = bool(first[1])
 		return false
-	var entries_before: Array = _crystal_entries()
+	var entries_before := _crystal_entries()
+	var idx := -1
+	for i in entries_before.size():
+		if (
+			str(entries_before[i].get("type_id", "")) == crystal_type
+			and bool(entries_before[i].get("kept", false)) == _selected_crystal_kept
+		):
+			idx = i
+			break
 	if not GameState.exchange_garden_crystal(crystal_type, false):
 		return false
-	if int(GameState.garden_crystal_stash.get(crystal_type, 0)) < 1:
-		_selected_crystal_type = _next_type_after(entries_before, crystal_type, GameState.garden_crystal_stash)
+	var have := int(GameState.garden_crystal_stash.get(crystal_type, 0))
+	if have < 1:
+		var nxt := _next_crystal_after(entries_before, idx)
+		_selected_crystal_type = str(nxt[0])
+		_selected_crystal_kept = bool(nxt[1])
+	elif not _selected_crystal_kept and GameState.flower_extra(crystal_type) < 1:
+		# Višak potrošen: izbor ide na čip rezerve iste vrste (Kept granica, rozo upozorenje).
+		_selected_crystal_kept = true
 	_mark_trade_save()
 	return true
+
+
+## Sljedeći čip poslije ispražnjenog (kao _next_type_after, ali po paru vrsta + sekcija).
+func _next_crystal_after(entries_before: Array, idx: int) -> Array:
+	var order: Array = []
+	for i in range(idx + 1, entries_before.size()):
+		order.append(entries_before[i])
+	for i in range(0, maxi(idx, 0)):
+		order.append(entries_before[i])
+	for e in order:
+		var tid := str(e.get("type_id", ""))
+		var kept := bool(e.get("kept", false))
+		if (GameState.flower_kept(tid) if kept else GameState.flower_extra(tid)) >= 1:
+			return [tid, kept]
+	return ["", false]
 
 
 func _on_exchange_pressed() -> void:
@@ -746,14 +902,10 @@ func _on_trade_repeat_blocked() -> void:
 func _refresh_trade_light() -> void:
 	_refresh_wallet_labels()
 	var flowers := _on_flowers()
-	_sync_chip_counts(
-		crystal_grid if flowers else seed_bag_grid,
-		GameState.garden_crystal_stash if flowers else GameState.seed_bag
-	)
+	if not flowers:
+		_sync_chip_counts(seed_bag_grid, GameState.seed_bag)
 	if flowers:
-		var reserve := _reserve_map()
-		for chip in crystal_grid.get_children():
-			_apply_reserve_to_chip(chip as CampStashChip, reserve)
+		_sync_crystal_chips()
 	_refresh_chip_selection()
 	_refresh_stash_view()
 	_refresh_live_chrome()
@@ -819,6 +971,82 @@ func _ensure_grid_top_pad() -> void:
 	lists.move_child(pad, 0)
 
 
+## Build 21 (P10): zaglavlja sekcija, prazan red viška, linija između sekcija i grid rezerve.
+## Sve u StashLists (skrola s čipovima); gridovi iz scene ostaju na mjestu.
+func _build_sections() -> void:
+	var lists := seed_bag_grid.get_parent() as VBoxContainer
+	if lists == null or _extra_head != null:
+		return
+	_seeds_head = CampSectionHeader.new(UiCamp.HEAD_SEEDS)
+	_insert_before(lists, _seeds_head, seed_bag_grid)
+	_insert_before(lists, _head_gap(UiCamp.HEAD_SEEDS), seed_bag_grid)
+	_extra_head = CampSectionHeader.new(UiCamp.HEAD_EXTRA)
+	_extra_head.sell_all_pressed.connect(open_sell_all_confirm)
+	_insert_before(lists, _extra_head, crystal_grid)
+	_insert_before(lists, _head_gap(UiCamp.HEAD_EXTRA), crystal_grid)
+	_extra_empty = Label.new()
+	_extra_empty.name = "ExtraEmpty"
+	_extra_empty.text = UiCamp.S_EXTRA_EMPTY
+	_extra_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_extra_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_extra_empty.custom_minimum_size = Vector2(0, UiCamp.EXTRA_EMPTY_H)
+	_extra_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiCamp.style_label(_extra_empty, UiCamp.FONT_EXTRA_EMPTY, UiCamp.SUB_INK, UiCamp.SEMI)
+	_insert_before(lists, _extra_empty, crystal_grid)
+	_kept_split = Control.new()
+	_kept_split.name = "KeptSplit"
+	_kept_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kept_split.custom_minimum_size = Vector2(0, UiCamp.SPLIT_GAP * 2 + UiCamp.SPLIT_LINE)
+	var line := Panel.new()
+	line.name = "SplitLine"
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_stylebox_override("panel", UiCamp.split_style())
+	line.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	line.offset_top = UiCamp.SPLIT_GAP
+	line.offset_bottom = UiCamp.SPLIT_GAP + UiCamp.SPLIT_LINE
+	_kept_split.add_child(line)
+	lists.add_child(_kept_split)
+	lists.move_child(_kept_split, crystal_grid.get_index() + 1)
+	_kept_head = CampSectionHeader.new(UiCamp.HEAD_KEPT)
+	lists.add_child(_kept_head)
+	lists.move_child(_kept_head, _kept_split.get_index() + 1)
+	var kept_gap := _head_gap(UiCamp.HEAD_KEPT)
+	lists.add_child(kept_gap)
+	lists.move_child(kept_gap, _kept_head.get_index() + 1)
+	kept_grid = GridContainer.new()
+	kept_grid.name = "KeptGrid"
+	kept_grid.columns = UiCamp.GRID_COLS
+	kept_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kept_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kept_grid.add_theme_constant_override("h_separation", UiCamp.GRID_GAP)
+	kept_grid.add_theme_constant_override("v_separation", UiCamp.GRID_GAP)
+	kept_grid.visible = false
+	lists.add_child(kept_grid)
+	lists.move_child(kept_grid, kept_gap.get_index() + 1)
+	for n in [_extra_head, _head_gaps[UiCamp.HEAD_EXTRA], _extra_empty, _kept_split, _kept_head, kept_gap]:
+		(n as Control).visible = false
+	# Dno liste: zadnji red čipova ne lijepi se uz Trade bar kad je lista skrolana do kraja.
+	var bottom := Control.new()
+	bottom.name = "ListBottomPad"
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.custom_minimum_size = Vector2(0, UiCamp.GRID_TOP_PAD)
+	lists.add_child(bottom)
+
+
+func _head_gap(kind: String) -> Control:
+	var gap := Control.new()
+	gap.name = "HeadGap_%s" % kind
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(0, UiCamp.GRID_GAP)
+	_head_gaps[kind] = gap
+	return gap
+
+
+func _insert_before(lists: VBoxContainer, node: Control, before: Control) -> void:
+	lists.add_child(node)
+	lists.move_child(node, before.get_index())
+
+
 func _on_merge_pressed() -> void:
 	GameState.go_to_merge_arena()
 
@@ -860,10 +1088,14 @@ func prepare_missing_focus(req: Dictionary) -> void:
 	var have := int(GameState.garden_crystal_stash.get(flower, 0))
 	if need_flower and have >= 1:
 		_selected_crystal_type = flower
+		_selected_crystal_kept = GameState.flower_extra(flower) < 1
+	if need_flower:
+		GameState.mark_flower_extra_seen()
 	if _tab_tween:
 		_tab_tween.kill()
-	seed_bag_grid.modulate.a = 1.0
-	crystal_grid.modulate.a = 1.0
+	# Prekinut prelaz taba ne smije ostaviti zaglavlje ili grid providne.
+	for n in _tab_nodes(true) + _tab_nodes(false):
+		(n as Control).modulate.a = 1.0
 	_rebuild_crystal_grid()
 	_refresh_chip_selection()
 	if need_flower and have < 1:
@@ -901,8 +1133,9 @@ func clear_missing_highlight(animated: bool = false) -> void:
 	_missing_req = {}
 	if not was_on:
 		return
-	for chip in crystal_grid.get_children():
-		(chip as CampStashChip).stop_attention(animated)
+	for grid in [crystal_grid, kept_grid]:
+		for chip in (grid as GridContainer).get_children():
+			(chip as CampStashChip).stop_attention(animated)
 	if _missing_bubble != null and is_instance_valid(_missing_bubble):
 		_fade_free(_missing_bubble, animated)
 	_missing_bubble = null
@@ -974,7 +1207,8 @@ func _add_missing_ghost(flower: String, need: int) -> void:
 	ghost.setup(flower, GameState.get_seed_display_name(flower), need)
 	row.add_child(ghost)
 	lists.add_child(row)
-	lists.move_child(row, crystal_grid.get_index())
+	# Build 21 (P10): duh čip je cvijeće koje boost čuva — vrh sekcije Not recommended to sell.
+	lists.move_child(row, kept_grid.get_index())
 	_missing_ghost = ghost
 
 
@@ -986,10 +1220,10 @@ func _missing_target() -> Control:
 	var flower := str(_missing_req.get("flower_type", ""))
 	if flower.is_empty() or int(_missing_req.get("flower_need", 0)) <= 0:
 		return null
-	for chip in crystal_grid.get_children():
-		if not chip.is_queued_for_deletion() and (chip as CampStashChip).get_type_id() == flower:
-			return chip as Control
-	return null
+	var chip := _flower_chip(flower, true)
+	if chip == null:
+		chip = _flower_chip(flower, false)
+	return chip
 
 
 ## Čip ide pri vrh vidljive liste (ispod njega ima mjesta za oblačić); kratka lista se ne skrola.
@@ -1045,3 +1279,176 @@ func _fade_free(node: CanvasItem, animated: bool) -> void:
 	var tw := node.create_tween()
 	tw.tween_property(node, "modulate:a", 0.0, UiCamp.T_MISSING_OUT)
 	tw.tween_callback(node.queue_free)
+
+
+# --- Build 21 (P10 / g4) · Sell all extra ---
+# Dugme u zaglavlju Recommended to sell → potvrda (PopupModal, decision) → sav višak u coine,
+# let novčića u header, gornja sekcija prazna. Nikad ne dira rezervu ni Seeds.
+
+func open_sell_all_confirm() -> void:
+	if exchange_button.is_holding():
+		exchange_button.end_press()
+	var totals := GameState.flower_extra_totals()
+	if int(totals.get("coins", 0)) <= 0:
+		return
+	_sell_totals = totals
+	if _sell_modal == null:
+		_build_sell_modal()
+	_sell_modal.set_meta("line", UiCamp.sell_all_line(int(totals.get("flowers", 0)), int(totals.get("kinds", 0))))
+	(_sell_modal.content.get_node("SellAllLine") as Label).text = str(_sell_modal.get_meta("line"))
+	(_sell_modal.content.get_node("SellAllCoins/Amount") as Label).text = "+%s" % UiChrome.format_count(int(totals.get("coins", 0)))
+	_sell_modal.open(true)
+
+
+func is_sell_all_open() -> bool:
+	return _sell_modal != null and _sell_modal.is_open()
+
+
+func sell_all_modal() -> PopupModal:
+	return _sell_modal
+
+
+func _build_sell_modal() -> void:
+	_sell_modal = PopupModal.new()
+	_sell_modal.name = "SellAllConfirm"
+	_sell_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sell_modal.z_index = 60
+	_sell_modal.dismiss_on_scrim = true
+	add_child(_sell_modal)
+	_sell_modal.setup(UiCamp.S_SELL_ALL_TITLE, "decision")
+	var line := Label.new()
+	line.name = "SellAllLine"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_override("font", UiPopups.font(800, 44))
+	line.add_theme_font_size_override("font_size", 44)
+	line.add_theme_color_override("font_color", UiPopups.OUTLINE)
+	_sell_modal.content.add_child(line)
+	var coins := HBoxContainer.new()
+	coins.name = "SellAllCoins"
+	coins.alignment = BoxContainer.ALIGNMENT_CENTER
+	coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coins.add_theme_constant_override("separation", 16)
+	_sell_modal.content.add_child(coins)
+	var icon := TextureRect.new()
+	icon.name = "Coin"
+	icon.custom_minimum_size = Vector2(84, 84)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = UiAssets.get_chrome_icon("icon_coin")
+	coins.add_child(icon)
+	var amount := Label.new()
+	amount.name = "Amount"
+	amount.add_theme_font_override("font", UiPopups.font(900, 72))
+	amount.add_theme_font_size_override("font_size", 72)
+	amount.add_theme_color_override("font_color", UiPopups.OUTLINE)
+	coins.add_child(amount)
+	var note := Label.new()
+	note.name = "SellAllNote"
+	note.text = UiCamp.S_SELL_ALL_NOTE
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_override("font", UiPopups.font(800, 36))
+	note.add_theme_font_size_override("font_size", 36)
+	note.add_theme_color_override("font_color", UiPopups.INK_SOFT)
+	_sell_modal.content.add_child(note)
+	var cancel := PopupButton.new()
+	cancel.name = "SellAllCancel"
+	cancel.configure("secondary", UiCamp.S_CANCEL)
+	cancel.clicked.connect(cancel_sell_all)
+	var sell := PopupButton.new()
+	sell.name = "SellAllSell"
+	sell.configure("primary", UiCamp.S_SELL, false, UiAssets.get_chrome_icon("icon_coin"))
+	sell.clicked.connect(confirm_sell_all)
+	var row := PopupModal.button_row([cancel, sell])
+	row.name = "SellAllButtons"
+	_sell_modal.content.add_child(row)
+
+
+func cancel_sell_all() -> void:
+	if _sell_modal != null and _sell_modal.is_open():
+		_sell_modal.close(true)
+
+
+## Sell: sav višak u coine (GameState), modal se zatvara, novčići lete u header, lista se gradi.
+func confirm_sell_all() -> Dictionary:
+	var from := _sell_all_origin()
+	var res := GameState.sell_all_flower_extra()
+	if _sell_modal != null and _sell_modal.is_open():
+		_sell_modal.close(true)
+	var flowers := int(res.get("flowers", 0))
+	if flowers <= 0:
+		return res
+	Sfx.play("coin")
+	_fly_sell_all_coins(from, mini(flowers, UiCamp.SELL_ALL_COINS_MAX))
+	# Gore više nema ničega: izbor ide na prvi čip rezerve (Trade bar ostaje upotrebljiv).
+	_force_default_crystal_select = true
+	_refresh_ui()
+	return res
+
+
+func _sell_all_origin() -> Vector2:
+	var btn := _extra_head.sell_all_button() if _extra_head != null else null
+	if btn != null and btn.is_inside_tree() and btn.visible:
+		return btn.get_global_rect().get_center()
+	return exchange_button.get_global_rect().get_center()
+
+
+func _fly_sell_all_coins(from: Vector2, count: int) -> void:
+	if not is_inside_tree() or count <= 0:
+		return
+	var hubs := get_tree().get_nodes_in_group("meta_hub")
+	if hubs.is_empty():
+		return
+	var hub: Node = hubs[0]
+	var chip := hub.get("coin_chip") as Control
+	if chip == null or not is_instance_valid(chip):
+		return
+	var stream := CoinStreamFx.on(hub, UiAssets.get_chrome_icon("icon_coin"))
+	stream.launch(from, chip)
+	if count <= 1:
+		return
+	var tw := create_tween()
+	for i in range(1, count):
+		tw.tween_interval(UiCamp.SELL_ALL_COIN_GAP)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(stream) and is_instance_valid(chip):
+				stream.launch(from + Vector2(randf_range(-24.0, 24.0), randf_range(-12.0, 12.0)), chip)
+		)
+
+
+## Za testove / slike: sekcije i njihov sadržaj.
+func sections_state() -> Dictionary:
+	var extra: Array = []
+	for chip in crystal_grid.get_children():
+		extra.append([(chip as CampStashChip).get_type_id(), (chip as CampStashChip).get_count()])
+	var kept: Array = []
+	for chip in kept_grid.get_children():
+		var c := chip as CampStashChip
+		kept.append([c.get_type_id(), c.get_count(), c.get_badge_text(), c.get_target_text()])
+	return {
+		"tab": _active_tab,
+		"extra": extra,
+		"kept": kept,
+		"extra_head": _extra_head.visible,
+		"extra_empty": _extra_empty.visible,
+		"sell_all": _extra_head.is_sell_all_visible(),
+		"sell_all_sub": _extra_head.get_sell_all_sub(),
+		"kept_head": _kept_head.visible,
+		"seeds_head": _seeds_head.visible,
+		"selected": _selected_crystal_type,
+		"selected_kept": _selected_crystal_kept,
+		"flowers_dot": flowers_tab.is_notify_on(),
+		"flowers_shimmer": flowers_tab.is_shimmer_on(),
+	}
+
+
+func section_head(kind: String) -> CampSectionHeader:
+	match kind:
+		UiCamp.HEAD_EXTRA:
+			return _extra_head
+		UiCamp.HEAD_KEPT:
+			return _kept_head
+	return _seeds_head
+
+
+func flower_chip(type_id: String, kept: bool) -> CampStashChip:
+	return _flower_chip(type_id, kept)

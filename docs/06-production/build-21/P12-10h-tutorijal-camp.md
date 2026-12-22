@@ -18,7 +18,7 @@ ai_sažetak: "Build 21 P12 (10h-b): ostatak popravki tutorijala iz P5 (T14 i T15
 
 | # | Popravka ([[analiza-tutorijala]] § 8) | Stanje |
 |---|---|---|
-| T13 | Lekcije Campa iznova za sekcije Recommended / Not recommended to sell, crvenu tačku i Sell all extra | **čeka P10** (CD zip; novi Camp još ne postoji u kodu) |
+| T13 | Lekcije Campa iznova za sekcije Recommended / Not recommended to sell, crvenu tačku i Sell all extra | ✅ urađeno u P10 (2026-12-22, bez CD zipa): `camp_sell` + novi tekst `camp_seeds` — [[P10-10b-camp]] |
 | T14 | Korak „Arena“ u `camp_seeds` samo kad su vrata otvorena | ✅ urađeno uz P11 (`guide_hub.gd`; `guide_smoke` broji 4 ili 5 koraka) |
 | T15 | Kratka lekcija u Ormaru za Mochija | ✅ urađeno uz P11 (`wardrobe_mochi`, test u `companion_picker_smoke`) |
 

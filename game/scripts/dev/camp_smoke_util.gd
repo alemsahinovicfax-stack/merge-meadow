@@ -91,6 +91,17 @@ static func chip_error(chip: Control, kind: String) -> String:
 		var t := (lab as Label).text
 		if t.find("★") >= 0 or t.find("☆") >= 0:
 			return "%s chip label '%s' must not show stars" % [kind, t]
+	if name_lab.global_position.x <= art.global_position.x:
+		return "%s name must sit right of art" % kind
+	# Build 21 (P10): čip rezerve (Not recommended to sell) umjesto pilula nosi „for X".
+	if chip.has_method("is_kept_chip") and bool(chip.call("is_kept_chip")):
+		var target := chip.find_child("TargetLabel", true, false) as Label
+		if target == null or not target.is_visible_in_tree() or not target.text.begins_with("for "):
+			return "%s kept chip must read 'for …' instead of pills" % kind
+		var row := chip.find_child("PillRow", true, false) as Control
+		if row != null and row.is_visible_in_tree():
+			return "%s kept chip hides the count / price pills" % kind
+		return ""
 	var count_pill := chip.find_child("CountPill", true, false) as Control
 	var price_pill := chip.find_child("PricePill", true, false) as Control
 	# v2: "each" je obrisan — novcic + broj na zlatnoj pilulici znaci cijenu po komadu.

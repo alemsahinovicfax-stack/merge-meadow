@@ -19,6 +19,9 @@ var _icon: CampArtFrame
 var _label: Label
 var _count_panel: PanelContainer
 var _count_label: Label
+## Build 21 (P10): crvena tačka + svjetlucanje (samo Flowers, dok tab nije aktivan).
+var _notify: CampTabNotify
+var _notify_want: bool = false
 
 
 func _ready() -> void:
@@ -41,6 +44,36 @@ func set_active(on: bool) -> void:
 		return
 	_active = on
 	_apply()
+	_sync_notify()
+
+
+## Novi višak cvijeća: tačka (+ svjetlucanje bez Reduce motion) dok tab nije aktivan.
+func set_notify(on: bool) -> void:
+	_notify_want = on
+	_sync_notify()
+
+
+func _sync_notify() -> void:
+	if not _notify_want and _notify == null:
+		return
+	if _notify == null:
+		_notify = CampTabNotify.new()
+		add_child(_notify)
+		queue_sort()
+	_notify.set_state(_notify_want and not _active, UiMotion.fx())
+
+
+func is_notify_on() -> bool:
+	return _notify != null and _notify.is_on()
+
+
+func is_shimmer_on() -> bool:
+	return _notify != null and _notify.is_moving()
+
+
+## Tačka u koordinatama taba (Rect2() kad ne gori).
+func notify_dot_rect() -> Rect2:
+	return _notify.dot_rect(size) if is_notify_on() else Rect2()
 
 
 func is_active() -> bool:
@@ -134,6 +167,12 @@ func _fit_label() -> void:
 		px -= 2
 	_label_px = px
 	UiCamp.style_label(_label, px, UiCamp.tab_ink(_active))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SORT_CHILDREN and _notify != null:
+		# Tačka viri van taba — čvor pokrije tab + rub, ne samo sadržaj (PanelContainer ga sabije).
+		_notify.fit_tab(size)
 
 
 func _gui_input(event: InputEvent) -> void:

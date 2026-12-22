@@ -1022,3 +1022,144 @@ static func missing_ring_style(radius: int) -> StyleBoxFlat:
 	s.corner_detail = 12
 	s.anti_aliasing = true
 	return s
+
+
+# --- Build 21 (P10 / 10b + g4): Recommended / Not recommended to sell, tačka, Sell all extra ---
+# Dizajn bez Claude Design paketa: odluke su u docs/06-production/build-21/P10-10b-camp.md
+# (§ Odlučeno). Brief: docs/04-experience/design-drafts/camp-sell-cd-brief.md.
+
+## Crvena za „novo, pogledaj" (topla, uz peach / pink paletu; #E5484D iz briefa je hladniji).
+const NOTIFY_RED := Color("#E8504A")
+const NOTIFY_RING_W := 4
+const TAB_DOT := 36                    # tačka na tabu Flowers
+const TAB_DOT_OVERHANG := 10           # koliko viri van taba (gore i desno)
+const FOOTER_DOT := 30                 # tačka na Campu u footeru (bez broja)
+## Svjetlucanje taba Flowers (shader, TIME): pojas pređe za SWEEP, ciklus PERIOD.
+const SHIMMER_PERIOD := 3.0
+const SHIMMER_SWEEP := 0.6
+const SHIMMER_W := 0.22                # širina pojasa (dio taba)
+## Topli breskvasti odsjaj (boja aktivnog taba): bijeli pojas se na kremastom tabu nije vidio
+## (slike P10) i izbjeljivao je tekst.
+const SHIMMER_COLOR := Color("#FFB88C")  # UiPalette.PEACH
+const SHIMMER_ALPHA := 0.55
+const SHIMMER_SLOPE := 0.36            # ~20°
+const DOT_BREATH := 0.12               # 1 → 1,12 → 1
+const DOT_BREATH_SEC := 1.6
+
+## Zaglavlje sekcije (puna širina liste).
+const HEAD_MIN_H := 120
+const HEAD_RADIUS := 28
+const HEAD_BORDER := 2
+const HEAD_PAD_X := 20
+const HEAD_PAD_Y := 8
+const HEAD_DISC := 72
+const HEAD_DISC_ICON := 44
+const HEAD_GAP := 18
+const HEAD_TEXT_GAP := 4
+const FONT_HEAD_TITLE := 40
+const FONT_HEAD_SUB := 34
+const SPLIT_GAP := 28                  # razmak između sekcija
+const SPLIT_LINE := 2
+const EXTRA_EMPTY_H := 72
+const FONT_EXTRA_EMPTY := 36
+const SELL_ALL_BTN := Vector2(288, 120)
+const FONT_SELL_ALL := 38
+const FONT_SELL_ALL_SUB := 34
+const FONT_TARGET := 34                # „for Frost Orchard" na čipu rezerve
+const HEAD_EXTRA_BG := Color("#DCF1E3")  # MINT 40 % na krem
+const HEAD_SEEDS_DISC := MINT
+
+## Skok izbora (rezerva → višak) i Sell all extra.
+const T_JUMP_SCROLL := 0.18
+const T_JUMP := 0.24
+const JUMP_SCALE := 1.06
+const JUMP_FLASH := 0.45
+const SELL_ALL_COINS_MAX := 6
+const SELL_ALL_COIN_GAP := 0.06
+
+const S_EXTRA_TITLE := "Recommended to sell"
+const S_EXTRA_SUB := "Extra flowers — sell for coins."
+const S_EXTRA_EMPTY := "Nothing extra right now."
+const S_KEPT_TITLE := "Not recommended to sell"
+const S_KEPT_SUB := "Kept for boosts and the next season."
+const S_SEEDS_SUB := "Seeds merge into flowers in the Arena — sell only when the bag is full."
+const S_SELL_ALL := "Sell all extra"
+const S_SELL_ALL_COINS := "+%s coins"
+const S_TARGET := "for %s"
+const S_SELL_ALL_TITLE := "Sell all extra?"
+const S_SELL_ALL_LINE := "%d %s · %d %s"
+const S_SELL_ALL_NOTE := "Kept flowers and seeds stay."
+const S_SELL := "Sell"
+const S_CANCEL := "Cancel"
+
+const HEAD_EXTRA := "extra"
+const HEAD_KEPT := "kept"
+const HEAD_SEEDS := "seeds"
+
+
+static func sell_all_line(flowers: int, kinds: int) -> String:
+	return S_SELL_ALL_LINE % [flowers, "flower" if flowers == 1 else "flowers", kinds, "kind" if kinds == 1 else "kinds"]
+
+
+static func head_style(kind: String, season_id: String = "", boost: bool = false) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	match kind:
+		HEAD_EXTRA:
+			s.bg_color = HEAD_EXTRA_BG
+			s.border_color = MINT_EDGE
+		HEAD_KEPT:
+			# Blaga tinta sezone koja čuva cvijeće (kao bedž rezerve), 60 % na krem.
+			var tint := sheet_season_tint(season_id) if boost else season_tint(season_id)
+			var edge := sheet_season_tint_edge(season_id) if boost else season_tint_edge(season_id)
+			s.bg_color = UiPalette.WARM_WHITE.lerp(tint, 0.6)
+			s.border_color = edge
+		_:
+			s.bg_color = TAB_INACTIVE_BG
+			s.border_color = TAB_INACTIVE_EDGE
+	s.set_border_width_all(HEAD_BORDER)
+	s.set_corner_radius_all(HEAD_RADIUS)
+	s.content_margin_left = HEAD_PAD_X
+	s.content_margin_right = HEAD_PAD_X
+	s.content_margin_top = HEAD_PAD_Y
+	s.content_margin_bottom = HEAD_PAD_Y
+	s.anti_aliasing = true
+	return s
+
+
+static func head_disc_style(kind: String) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	match kind:
+		HEAD_EXTRA:
+			s.bg_color = COIN_GOLD
+		HEAD_SEEDS:
+			s.bg_color = HEAD_SEEDS_DISC
+		_:
+			s.bg_color = UiPalette.WARM_WHITE
+	s.border_color = INK
+	s.set_border_width_all(3)
+	s.set_corner_radius_all(HEAD_DISC / 2)
+	s.anti_aliasing = true
+	return s
+
+
+## Linija između Recommended i Not recommended (INK 15 %).
+static func split_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = alpha(INK, 0.15)
+	s.set_corner_radius_all(1)
+	return s
+
+
+## Crvena tačka (footer; tab je shader s istim bojama).
+static func notify_dot_style(side: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = NOTIFY_RED
+	s.border_color = INK
+	s.set_border_width_all(NOTIFY_RING_W)
+	s.set_corner_radius_all(side / 2)
+	s.anti_aliasing = true
+	return s
+
+
+static func sell_all_style(pressed: bool) -> StyleBoxFlat:
+	return trade_button_style(TRADE_HOLD if pressed else TRADE_IDLE)

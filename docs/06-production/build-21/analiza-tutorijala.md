@@ -147,7 +147,7 @@ Izvor: pregled koda 2026-12-21 (svi fajlovi tutorijala, vodiča, Arene i testova
 
 | # | Popravka | Zašto | Effort |
 |---|---|---|---|
-| T13 | Lekcije Campa iznova za sekcije Recommended / Not recommended to sell, crvenu tačku i Sell all extra (tekst kratak, 1–3 kartice). | stari tekstovi opisuju stari Camp | S |
+| T13 | Lekcije Campa iznova za sekcije Recommended / Not recommended to sell, crvenu tačku i Sell all extra (tekst kratak, 1–3 kartice). ✅ 2026-12-22 u P10: nova lekcija `camp_sell` (1–3 kartice), `camp_seeds` s tekstom o Areni i tački | stari tekstovi opisuju stari Camp | S |
 | T14 | Korak „Arena“ u lekciji Campa samo kad su vrata otvorena. | ne pokazivati zaključan tab | XS |
 | T15 | Kratka lekcija u Ormaru za Mochija (g1) kad se prvi put otvori. | nova opcija | XS |
 

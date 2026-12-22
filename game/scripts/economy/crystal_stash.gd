@@ -76,6 +76,19 @@ func take_one(type_id: String) -> bool:
 	return true
 
 
+## Build 21 (P10 / g4 Sell all extra): uzmi do `count` komada; vraća koliko je uzeto.
+func take_many(type_id: String, count: int) -> int:
+	var have := int(stash.get(type_id, 0))
+	var n := mini(have, count)
+	if n <= 0:
+		return 0
+	if have - n <= 0:
+		stash.erase(type_id)
+	else:
+		stash[type_id] = have - n
+	return n
+
+
 func total() -> int:
 	return _owner.sum_seed_bag(stash)
 

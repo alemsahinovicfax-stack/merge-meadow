@@ -244,9 +244,13 @@ func _run() -> void:
 		await _walk(o, "camp_seeds")
 	var camp: Node = host.get_node("Page_%d" % MetaHubPages.CAMP)
 	camp.call("_on_tab_pressed", "flowers")
-	o = await _wait_lesson("camp_flowers")
+	# Build 21 (10h T13): Flowers ima novu lekciju (Recommended / Not recommended to sell).
+	o = await _wait_lesson("camp_sell")
 	if o != null:
-		await _walk(o, "camp_flowers")
+		var n := (o.get("steps") as Array).size()
+		if n < 1 or n > 3:
+			_fail("camp_sell should have 1–3 cards, has %d" % n)
+		await _walk(o, "camp_sell")
 
 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	o = await _wait_lesson("journal")
@@ -301,7 +305,7 @@ func _run() -> void:
 		if _active() != null:
 			_fail("lesson %s came back on page %d" % [str(_active().get("id")), p])
 	var saved: Dictionary = (_gs.get("tutorial") as Object).call("to_save_dict")
-	for id in ["home_seasons", "run_swipe", "run_obstacle", "home_play", "home_gift", "home_path", "camp_seeds", "camp_flowers",
+	for id in ["home_seasons", "run_swipe", "run_obstacle", "home_play", "home_gift", "home_path", "camp_seeds", "camp_sell",
 			"arena_pour", "arena_merge", "arena_tiers", "journal", "shop"]:
 		if not (saved.get("guide_seen", []) as Array).has(id):
 			_fail("%s missing from guide_seen in the save" % id)

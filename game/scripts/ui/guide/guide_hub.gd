@@ -231,21 +231,19 @@ static func _camp(hub: Node, camp: Node) -> void:
 		return
 	var flowers := str(camp.get("_active_tab")) == UiCamp.TAB_FLOWERS
 	if flowers:
-		Guide.start(camp, "camp_flowers", [
-			{"title": "Crystal flowers", "text": "Your T3 flowers from the Arena live here.",
-				"target": _cb_rect(camp.get("stash_scroll"))},
-			{"title": "Kept for later", "text": "Flowers the next season needs are marked and kept safe.",
-				"target": _cb_rect(camp.get("stash_scroll"))},
-			{"title": "Sell or save", "text": "Sell spare flowers for coins, or save them for Boosts.",
-				"target": _cb_rect(camp.get("exchange_bar"))},
-		])
+		_camp_sell(camp)
 		return
+	# Build 21 (10h T13): sjeme se čuva za Arenu; tačka na tabu Flowers = novi višak za prodaju.
+	var flowers_tab: Node = camp.get("flowers_tab")
+	var dot := flowers_tab != null and bool(flowers_tab.call("is_notify_on"))
 	var steps: Array = [
-		{"title": "Your seeds", "text": "Seeds from your runs land here.", "target": _cb_rect(camp.get("stash_scroll"))},
+		{"title": "Your seeds", "text": "Seeds from your runs land here. Keep them for the Arena.",
+			"target": _cb_rect(camp.get("stash_scroll"))},
 		{"title": "Trade", "text": "Tap a seed, then Trade it for coins. Hold to trade fast.",
 			"target": _cb_rect(camp.get("exchange_bar"))},
-		{"title": "Flowers tab", "text": "Crystal flowers you make are on the Flowers tab.",
-			"target": _cb_rect(camp.get("flowers_tab")), "gesture": "tap"},
+		{"title": "Flowers tab",
+			"text": "A red dot means new extra flowers to sell." if dot else "Crystal flowers you make are on the Flowers tab.",
+			"target": _cb_rect(flowers_tab), "gesture": "tap"},
 		{"title": "Next meadow", "text": "This card shows what unlocks the next season.",
 			"target": _cb_rect(camp.get("season_link_card"))},
 	]
@@ -254,6 +252,28 @@ static func _camp(hub: Node, camp: Node) -> void:
 		steps.append({"title": "Arena", "text": "Merge your seeds into flowers in the Arena.",
 			"target": _tab_rect(hub, MetaHubPages.ARENA), "gesture": "tap"})
 	Guide.start(camp, "camp_seeds", steps)
+
+
+## Build 21 (10h T13): Flowers je podijeljen na Recommended / Not recommended to sell — nova
+## lekcija (novi id, pa je vide i igrači koji su vidjeli staru „camp_flowers"). 1–3 kartice:
+## samo dijelovi koji su na ekranu (rezerva, dugme Sell all extra).
+static func _camp_sell(camp: Node) -> void:
+	var extra_head: Node = camp.call("section_head", UiCamp.HEAD_EXTRA)
+	var kept_head: Node = camp.call("section_head", UiCamp.HEAD_KEPT)
+	if extra_head == null or not (extra_head as CanvasItem).is_visible_in_tree():
+		return
+	var steps: Array = [
+		{"title": "Sell these", "text": "Extra flowers sit on top. Sell them for coins.",
+			"target": _cb_rect(extra_head)},
+	]
+	if kept_head != null and (kept_head as CanvasItem).is_visible_in_tree():
+		steps.append({"title": "Kept safe", "text": "Flowers below are kept for Boosts and the next season.",
+			"target": _cb_rect(kept_head)})
+	var btn: Node = extra_head.call("sell_all_button")
+	if btn != null and (btn as CanvasItem).is_visible_in_tree():
+		steps.append({"title": "Sell all", "text": "Sell every extra flower in one tap. Kept ones stay.",
+			"target": _cb_rect(btn), "gesture": "tap"})
+	Guide.start(camp, "camp_sell", steps)
 
 
 # ── Arena ────────────────────────────────────────────────────────────────────

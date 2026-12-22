@@ -14,6 +14,8 @@ ai_sažetak: "Kratki Claude Design brief (build 21, 10b + g4): Camp Flowers podi
 
 # Camp — „Recommended to sell“, crvena tačka, „Sell all extra“ — Claude Design brief
 
+> **Stanje 2026-12-22:** CD paket nije stigao (vlasnik: „mislim da ima problema sa Claude Design pa probaj sam“). Agent je u P10 sam napravio dizajn po ovom briefu; sve odluke koje je trebao donijeti CD su u [[P10-10b-camp]] § Odlučeno, a slike stanja iz §7 u `docs/06-production/build-21/P10-slike/` (nisu u gitu). Brief ostaje kao specifikacija.
+
 > Četvrta runda Campa. Prethodne: [[camp-cd-brief]], [[camp-v2-cd-brief]], [[camp-v3-cd-brief]] (paket `design_handoff_camp_v3/`). **Sve što ovdje nije spomenuto ostaje kako je u camp v3 i u igri danas.** Kratak zadatak: tri nova elementa na postojećem ekranu, bez novog rasporeda.
 
 ## 0. Kako koristiti ovaj fajl

@@ -709,6 +709,9 @@ func _refresh_tab_badges() -> void:
 	_tabs[MetaHubPagesScript.COLLECTION].set_badge_count(
 		GameState.count_collection_journal_news()
 	)
+	# Build 21 (P10 / 10b): crvena tačka na Campu — novi višak cvijeća (keš u GameState).
+	if _tabs.size() > MetaHubPagesScript.CAMP:
+		_tabs[MetaHubPagesScript.CAMP].set_badge_dot(GameState.has_new_flower_extra())
 
 
 ## Shop javlja potrosnju coina; pop krece ispod coin chipa (design_handoff_shop).

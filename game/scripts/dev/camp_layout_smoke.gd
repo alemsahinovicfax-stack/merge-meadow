@@ -129,7 +129,8 @@ func _run() -> void:
 
 	# 3) Flowers: rezervisan pumpkin (i dalje 176) + stop drzanja (bar 224).
 	camp.call("_on_tab_pressed", "flowers")
-	camp.call("_on_crystal_chip_pressed", "pumpkin")
+	# Build 21 (P10): pumpkin na granici (bez viška) stoji samo u Not recommended to sell.
+	camp.call("_on_kept_chip_pressed", "pumpkin")
 	await _settle()
 	var bar := camp.get_node("%ExchangeBar")
 	if str(bar.call("get_state")) != "holdstop":

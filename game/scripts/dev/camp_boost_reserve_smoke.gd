@@ -5,6 +5,8 @@ extends SceneTree
 ## na granici, ispod granice roza traka „Magnet needs N more of these", tap prodaje dalje. Sezona +
 ## boost se sabiraju i imenuju zajedno. Sjeme se ne zaključava. Postojeća rezerva sezone ostaje ista
 ## (camp_hold_floor_smoke).
+## Build 21 (P10): rezerva boostova važi za SVE otključane sezone (ne samo sezonu sheeta); čip
+## rezerve stoji u KeptGrid (Not recommended to sell), a višak iste vrste u CrystalGrid.
 
 const SID := "country_bloom"
 
@@ -51,16 +53,20 @@ func _set_upgrades(magnet: int, loot: int, twin: int) -> void:
 	row["twin"] = twin
 
 
+## Čip rezerve kad postoji (bedž „Kept"), inače čip viška.
 func _chip(type_id: String) -> Node:
-	for child in _grid.get_children():
-		if str(child.call("get_type_id")) == type_id:
-			return child
+	var kept := _camp.get("kept_grid") as GridContainer
+	for grid in [kept, _grid]:
+		for child in (grid as GridContainer).get_children():
+			if str(child.call("get_type_id")) == type_id:
+				return child
 	return null
 
 
-func _order() -> Array[String]:
+func _order(kept: bool = false) -> Array[String]:
 	var out: Array[String] = []
-	for child in _grid.get_children():
+	var grid := (_camp.get("kept_grid") as GridContainer) if kept else _grid
+	for child in grid.get_children():
 		out.append(str(child.call("get_type_id")))
 	return out
 
@@ -73,7 +79,11 @@ func _setup(stash: Dictionary, levels: Array, select: String) -> void:
 	_camp.set("_force_default_crystal_select", true)
 	_camp.call("_refresh_crystal_card")
 	if not select.is_empty():
-		_camp.call("_on_crystal_chip_pressed", select)
+		# Kao igrač: tap na čip rezerve (skoči na višak iste vrste kad ga ima).
+		if int(_gs.call("flower_extra", select)) > 0:
+			_camp.call("_on_crystal_chip_pressed", select)
+		else:
+			_camp.call("_on_kept_chip_pressed", select)
 	await process_frame
 	await process_frame
 
@@ -154,13 +164,15 @@ func _run() -> void:
 	if str(_button.call("get_title")) != "Trade":
 		_fail("warn keeps the Trade title, got %s" % str(_button.call("get_title")))
 		return
-	# Redoslijed: slobodni, pa boost-rezervisani, pa sezonom rezervisani zadnji.
+	# Build 21 (P10): gore samo višak (Clover; Sunfence 14 < Loot L1 + Twin L1 = 20), dole rezerva:
+	# boost-rezervisani, pa sezonom rezervisani zadnji.
 	var order := _order()
-	if order[0] != "clover" or order[order.size() - 1] != pumpkin:
-		_fail("order must be free → boost → season, got %s" % str(order))
+	if order != ["clover"]:
+		_fail("Recommended to sell must be [clover], got %s" % str(order))
 		return
-	if order.find(tulip) < 1 or order.find(sunflower) < 1:
-		_fail("boost-reserved flowers go after free ones, got %s" % str(order))
+	var kept_order := _order(true)
+	if kept_order != [tulip, sunflower, pumpkin]:
+		_fail("Not recommended to sell must be boost → season, got %s" % str(kept_order))
 		return
 
 	# Tap ispod granice i dalje prodaje 1 (svjestan izbor, kao kod sezone).
@@ -289,18 +301,25 @@ func _run() -> void:
 		_fail("seed trade never warns")
 		return
 
-	# --- 8. Sezona sheeta: otvoreno polje druge sezone mijenja šta se čuva ---
+	# --- 8. Build 21 (P10): rezerva boostova SVIH otključanih sezona (odluka vlasnika) ---
+	# Frost Orchard otključan: Winter Camellia (Frost Magnet L0) i Barn Tulip (Country) oboje čuvani,
+	# bez obzira koje je polje otvoreno.
 	_gs.set("garden_crystal_stash", {tulip: 3, "winter_camellia": 2})
-	_gs.set("home_season_field_open", true)
-	_gs.set("home_season_field_id", "frost_orchard")
+	(_gs.get("seasons_domain").get("unlocked") as Array).append("frost_orchard")
 	_camp.call("_on_tab_pressed", UiCamp.TAB_FLOWERS)
 	_camp.call("_refresh_crystal_card")
 	await process_frame
 	var camellia := _chip("winter_camellia")
-	if camellia == null or not camellia.call("is_reserved") or _chip(tulip).call("is_reserved"):
-		_fail("sheet season Frost Orchard: Winter Camellia locked, Barn Tulip free")
+	if camellia == null or not camellia.call("is_reserved") or not _chip(tulip).call("is_reserved"):
+		_fail("all unlocked seasons: Winter Camellia (Frost) and Barn Tulip (Country) both kept")
 		return
-	_gs.set("home_season_field_open", false)
+	# Zaključana sezona ne čuva ništa.
+	(_gs.get("seasons_domain").get("unlocked") as Array).erase("frost_orchard")
+	_camp.call("_refresh_crystal_card")
+	await process_frame
+	if _chip("winter_camellia").call("is_reserved"):
+		_fail("locked Frost Orchard must not keep Winter Camellia")
+		return
 
 	print("camp_boost_reserve_smoke OK")
 	CampSmokeUtil.restore_save(self, _backup)

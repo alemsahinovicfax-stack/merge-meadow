@@ -187,6 +187,8 @@ var field_harvest: FieldHarvestDomain
 var arena_domain: ArenaDomain
 var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
+## Build 21 (P10 / 10b): višak i rezerva cvijeća za Camp, tačka „novi višak".
+var flower_extra_domain: FlowerExtraDomain
 var save_migrations: SaveMigrations
 var debug: GameStateDebug
 ## RET-01: lokalni brojač aktivnosti (dani, sesije, vrijeme igre) — opcioni ključ "activity".
@@ -350,6 +352,7 @@ func _ready() -> void:
 	arena_domain = ArenaDomain.new(self)
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
+	flower_extra_domain = FlowerExtraDomain.new(self)
 	save_migrations = SaveMigrations.new(self)
 	debug = GameStateDebug.new(self)
 	activity = ActivityLog.new()
@@ -660,6 +663,7 @@ func _build_save_text() -> String:
 	data.merge(arena_domain.to_save_dict())
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
+	data.merge(flower_extra_domain.to_save_dict())
 	data.merge(activity.to_save_dict())
 	return JSON.stringify(data)
 
@@ -968,6 +972,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	field_harvest.apply_from_save(data)
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
+	flower_extra_domain.apply_from_save(data)
 	activity.apply_from_save(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):
@@ -2743,6 +2748,53 @@ func format_garden_crystal_stash_label() -> String:
 
 func first_garden_crystal_type() -> String:
 	return crystal_stash_domain.first_type()
+
+
+# --- Build 21 (P10 / 10b + g4): Recommended / Not recommended to sell ---
+
+## Rezerva po vrsti (sljedeći nivo boostova svih otključanih sezona + ★3 sljedeće sezone).
+func flower_reserve_map() -> Dictionary:
+	return flower_extra_domain.reserve_map()
+
+
+func flower_extra(type_id: String) -> int:
+	return flower_extra_domain.extra(type_id)
+
+
+func flower_kept(type_id: String) -> int:
+	return flower_extra_domain.kept(type_id)
+
+
+func flower_extra_entries() -> Array[Dictionary]:
+	return flower_extra_domain.extra_entries()
+
+
+func flower_kept_entries() -> Array[Dictionary]:
+	return flower_extra_domain.kept_entries()
+
+
+## {coins, flowers, kinds} — šta bi Sell all extra donio.
+func flower_extra_totals() -> Dictionary:
+	return flower_extra_domain.extra_totals()
+
+
+## Sell all extra: sav višak u coine; rezerva i Seeds ostaju. Vraća {coins, flowers, kinds}.
+func sell_all_flower_extra(save: bool = true) -> Dictionary:
+	var res := flower_extra_domain.sell_all()
+	if save and int(res.get("flowers", 0)) > 0:
+		save_player_save_soon()
+	return res
+
+
+## Crvena tačka na tabu Flowers i na Campu u footeru: postoji višak koji igrač još nije vidio.
+func has_new_flower_extra() -> bool:
+	return flower_extra_domain.has_new()
+
+
+## Igrač je vidio Flowers: trenutni višak je „viđen" (snima se s prvim sljedećim saveom).
+func mark_flower_extra_seen() -> void:
+	if flower_extra_domain.mark_seen():
+		save_player_save_soon()
 
 
 func exchange_garden_crystal(type_id: String = "", save: bool = true) -> bool:
