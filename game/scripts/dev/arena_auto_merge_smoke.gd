@@ -402,6 +402,12 @@ func _case_save_mid_flight_t3() -> void:
 	var stash: Dictionary = _gs.get("garden_crystal_stash")
 	var before := int(stash.get("clover", 0))
 	var t3_before := int(_arena.get("_session_t3_count"))
+	# Build 22 P6: ★3 nagrada u Journalu — kreni od „nije pokupljena“ i bez ★3 djeteline u Journalu.
+	var claimed: Dictionary = _gs.get("journal_t3_claimed")
+	claimed.erase("clover")
+	var kept_tiers: Dictionary = _gs.get("collection_kept_tiers")
+	if int(kept_tiers.get("clover", 0)) >= 3:
+		kept_tiers["clover"] = 2
 	_spawn([["clover", 2, Vector2(0.2, 0.25)], ["clover", 2, Vector2(0.8, 0.25)]])
 	var save_before: Dictionary = JSON.parse_string(_gs.call("_build_save_text"))
 	if not _check(await _fire_now(), "6: ★2 pair flies"):
@@ -414,6 +420,7 @@ func _case_save_mid_flight_t3() -> void:
 	_check(str(save_mid.get("collection_kept_tiers", {})) == str(save_before.get("collection_kept_tiers", {})),
 		"6: save mid-flight has the same Journal")
 	_check((_arena.get("_chip_data") as Dictionary).size() == 2, "6: both chips still in chip data mid-flight")
+	_check(not bool(_gs.call("is_journal_t3_claimable", "clover")), "6: no Journal ★3 reward mid-flight")
 	await _step(0.6)
 	_check(not _flying() and _merges() == 1, "6: ★3 landed")
 	_check(int(stash.get("clover", 0)) == before + 1, "6: ★3 goes to the stash once")
@@ -421,6 +428,10 @@ func _case_save_mid_flight_t3() -> void:
 	_check(int((save_after.get("garden_crystal_stash", {}) as Dictionary).get("clover", 0)) == before + 1,
 		"6: save after landing has the ★3")
 	_check(int(_arena.get("_session_t3_count")) == t3_before + 1, "6: round counts the ★3 bloom")
+	# P6: auto ★3 otključa Journal nagradu kao ručni ★3 — i samo jednom po vrsti (nema farmanja).
+	_check(bool(_gs.call("is_journal_t3_claimable", "clover")), "6: auto ★3 unlocks the Journal ★3 reward")
+	_check(int(_gs.call("claim_journal_t3", "clover")) > 0, "6: Journal ★3 reward can be claimed")
+	_check(int(_gs.call("claim_journal_t3", "clover")) == 0, "6: Journal ★3 reward only once per type")
 	for chip in _field():
 		_check(str(chip.get("type_id")) != "clover", "6: both ★2 chips are gone")
 
