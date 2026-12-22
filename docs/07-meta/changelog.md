@@ -22,6 +22,19 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 (1.0.3) — P0 plan:** vlasnik je probao build 21 na telefonu i traži 16 izmjena → [[plan-build-22a]] (P0–P9). Odluke:
+  - Shop iz menija na Looks;
+  - druga traka u istom potezu: `CHAIN_PX` 70 → 120, i prst se mora još micati poslije slijetanja;
+  - „Tap to move“ kao prekidač u Settings, isključen po defaultu;
+  - Camp: rezerva gore, višak dolje;
+  - jedna crvena tačka za cijelu igru;
+  - pickup u trenutku skupljanja preko cijelog Pipa;
+  - Revive čisti samo donju polovicu;
+  - ★3 claim tapom na cvijet (30 / 60 / 120 coina);
+  - Stats ostaje skriven do potvrde reklama;
+  - Run HUD: 3 smjera kao slike, vlasnik bira.
+
+  Stari [[plan-build-22]] je backlog za build 23+. `scope-i-granice` i CHECKPOINT ažurirani.
 - **Build 21 — P13 izdanje 1.0.2 (code 21): RELEASE OK + ADS OK, AAB spreman za upload:**
   - **Verzija:** 21 / 1.0.2 u tri Android preseta i u `project.godot`.
   - **Kapija:** `release-check.ps1` je prvi put pala (`RELEASE BLOCKED`) na 3 testa s mjerenjem vremena. Sami prolaze; pod opterećenjem laptopa padaju (`greske-katalog` #95). Pali testovi se sad ponavljaju s jednim radnikom, a nijedan se ne preskače. Drugi put: GUT 196/196, smoke 120/127 + ponavljanje 7/7 na čistom saveu, 3/3 iz paketa, AAB 69,4 MB → **RELEASE OK** (27,2 min).
@@ -45,6 +58,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 - **Build 21 — P9b nastavak poslije Revive (10k, pitanje vlasnika):** poslije reklame Pip ustane (`revive_getup`), odbrojavanje 3-2-1 s isključenim prstom, pa **ubrzanje 0,4 → puna brzina pri padu za 2,5 s** (svijet × k: sat levela i put idu sporije, pa cilj i Endless rekord ostaju tačni), bez novih prepreka dok traje ubrzanje (redoslijed slučajnih brojeva isti), `run_go` zvuk na kraju pripreme; aplikacija u pozadini tokom runa = pauza; korak odbrojavanja ograničen na 0,1 s (zastoj poslije reklame ne pojede broj). Ranije: odmah puna brzina, bez pripreme. Novi `run_revive_resume_smoke` (level, cilj poslije Revive, Endless, pauza usred ubrzanja, drugi pad bez Revive).
 - **Build 21 — P9 staze (10c):** druga staza u istom smjeru uz **~120–150 px** povlačenja (bilo 370–610): `CHAIN_PX` 200 → 70, put prsta tokom skoka se broji, a korak čeka da Pip sleti i okine i kad prst stoji; prst dignut prije slijetanja = jedna staza (brz flick ostaje jedna staza); sidro poslije poteza je tačka praga, pa brzina prsta ne mijenja razmak. Bench `run_lane_swipe_bench` (+4 geste), `run_lane_swipe_smoke` § 11 (drugi korak 108 ms poslije prvog). Na telefonu provjeriti brz flick od ~3 cm koji traje duže od 170 ms (sada dvije staze).
 - **Build 21 — P8 berba (10e):** ubrani cvijet postaje siv izdanak na kraju naklona (**~0,2 s** poslije tapa; ranije ~0,8 s — tek kad latice odlete), latice idu preko u svom sloju i ostaju u boji; cijela berba 0,8 s (bila 1,12 s). Pri otvaranju polja se zagrijavaju izdanak i pupoljak (★1/★2) i sivi shader, bazen rasipanja coina 24 (bio 12). Bench `field_harvest_tap_bench` (2 / 5 / 8 tapova u s, prije / poslije), novi `field_harvest_fast_tap_smoke`; `field_harvest_smoke` više ne pada zbog dev „Test seeds" vreće.
+- **troskovi-launcha — projekcija prihoda ažurirana** prema trziste-analiza-2026-12: ads-only (v1 bez kupovina), ARPDAU $0.01–0.03, realno **4–8 mjeseci** do prvih ~100 USD (bilo 2–4), eCPM od januara −20–40 %, plaćene instalacije se ne isplate; tabela DAU za $0.01–0.05.
 
 ## 2026-12-21
 

@@ -14,6 +14,8 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 
 # Build 22 i dalje — sve što ne ide u build 21
 
+> **2026-12-22:** build 22 (1.0.3) su vlasnikove izmjene poslije probe builda 21 na telefonu → [[plan-build-22a]]. Ovaj spisak (Daily Goals, ocjena, niz dana…) ostaje **backlog za build 23 i dalje**.
+
 > Vlasnik 2026-12-18: „Daj hitne stvari odmah da planiramo za build 21, kao i stvari koje ti ne bi uzele puno vremena … **ostalo sve zabilježi za sljedeći build**.“
 > Build 21 = [[plan-fix-tel-10]] (10a–10g). Ovdje je **sve ostalo**, poredano po vremenu i vrijednosti. Detalji i dokazi: [[analiza-poslije-builda-21]].
 > Nije implementirano. Prije svakog builda: scope red u [[scope-i-granice]], plan sa testovima, odluke vlasnika.

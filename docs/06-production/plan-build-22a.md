@@ -1,0 +1,71 @@
+---
+type: produkcija
+status: aktivan
+milestone: M8
+tags: [build-22, plan, izmjene, telefon]
+povezano: [plan-build-21, plan-build-22, play-uploads, scope-i-granice, CHECKPOINT]
+ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio poslije probe builda 21 na telefonu — Shop na Looks, zvuk u pauzi, swipe i tap kontrola, Camp sekcije zamijenjene, Sell all s coinom, Journal bez skrola i ★3 claim, tačke ujednačene, tačka na Basketu, Pip i pickupi, Revive čisti donju polovicu, puni redizajn Run HUD-a; koraci P0–P9 s testovima i odlukama."
+---
+
+# Build 22 (1.0.3) — izmjene poslije probe builda 21
+
+> **Vlasnik 2026-12-22:** uploadao je build 21 na interni test, probao ga na telefonu i traži nove izmjene (sređeno u poruci glavne sesije).
+> Stari spisak [[plan-build-22]] (Daily Goals, ocjena, niz dana…) ostaje **backlog za build 23+**.
+> Pod-planovi su u `docs/06-production/build-22/PNN-*.md`. Svaki korak: pod-plan, kod, GUT + smoke (APPDATA = scratch), FPS za svaku novu animaciju, Reduce motion svuda, docs, commit + push.
+
+## Pravila
+
+- Prozor igre se nikad ne pali na ekranu; slike se prave van ekrana (SubViewport, prozor van ekrana kao u P10 builda 21).
+- Godot samo kroz `scripts/godot-*.ps1` ili headless; emulator i Gradle nikad istovremeno.
+- AAB samo kroz `scripts/release-check.ps1`, i tek kad vlasnik odobri novi izgled HUD-a.
+- Commit samo svojih fajlova, eksplicitne putanje. Commit poruka na engleskom.
+
+## Koraci
+
+| Korak | Pod-plan | Sadržaj (broj izmjene) | Testovi | Status |
+|---|---|---|---|---|
+| P0 | ovaj plan | Plan, scope, backlog | — | ✅ 2026-12-22 |
+| P1 | `build-22/P01-hud-smjerovi.md` | **14** Run HUD: 3 smjera kao slike (header + rail, više omjera, početak / sredina / kraj, low, Endless) → vlasnik bira | capture van ekrana | |
+| P2 | `build-22/P02-shop-camp.md` | **1** Shop iz menija na Looks · **5** Camp: rezerva GORE, višak DOLE, izbor uvijek iz viška · **6** „Sell all“ + ikona coina (i modal) · **7** Seeds tekst bez „sell only when the bag is full“ | shop_open, iap_off, meta_hub_flow, camp_sell_sections, camp_* , guide | |
+| P3 | `build-22/P03-swipe-tap.md` | **3** druga traka u istom potezu traži duži potez · **4** tap lijeva / desna polovina = jedna traka (prekidač u Settings) | run_lane_swipe (pravi touch), novi run_tap_lane, settings | |
+| P4 | `build-22/P04-pauza-zvuk.md` | **2** dugme za zvuk u pauzi → panel s istim kontrolama kao Settings → Sound | novi pause_sound smoke (pravi touch, back) | |
+| P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | |
+| P6 | `build-22/P06-journal.md` | **8** Journal bez skrola do novog cvijeta · **16** ★3 claim tapom na sliku cvijeta | collection_journal, journal_new_snapshot, novi journal_claim (pravi touch) | |
+| P7 | `build-22/P07-home-tacke.md` | **10** poruka zaključanog Endlessa iznad Pipa · **11** tačka na Basketu · **12** sve tačke iste + tabela · **9** Stats (odluka, bez koda) | novi dots smoke, basket, field_pip_walk | |
+| P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf | čeka P1 |
+| P9 | `build-22/P09-release.md` | GUT, cijeli smoke-all (čist save), screen-matrix, FPS, `release-check.ps1` → code **22** / **1.0.3**, uputa za upload | release-check | |
+
+**Redoslijed:** P1 ide prvi jer vlasnik bira smjer HUD-a. Dok on gleda slike, rade se P2–P7. P8 tek poslije izbora, P9 zadnji.
+
+## Odluke (glavne; detalji u pod-planovima)
+
+| # | Izmjena | Odluka | Zašto |
+|---|---|---|---|
+| 1 | Shop | Ulaz iz huba (donji meni, swipe) otvara **Looks**. Ulaz iz Ormara („More in Shop“) i dalje Looks sa slotom. Drugih ulaza nema (boost bez resursa vodi u Camp, ne u Shop). | Vlasnikov zahtjev; ostali ulazi zadržavaju svoje ponašanje. |
+| 3 | Swipe | `CHAIN_PX` 70 → **120** (≈ 7,5 mm). Druga traka u istom potezu se ne okida sama kad Pip sleti: prst se poslije slijetanja mora još pomaknuti prema istoj strani (najmanje 16 px). Prva traka (50 px, odmah u potezu) se ne mijenja. | Vlasnik: „kad drži prst, swipe je prejak“. Duži potez je njegov zahtjev. Uslov „prst se još miče“ gasi i slučaj iz builda 21 (brz potez od 3 cm uz zadržan prst dao dvije trake), koji se samom dužinom ne može riješiti. |
+| 4 | Tap kontrola | **Prekidač u Settings → Controls „Tap to move“, po defaultu isključen.** Uključen: tap u lijevu ili desnu polovinu = jedna traka. Tap = pušten prst, pomak < 24 px, kraće od 0,3 s. Ne okida se na dugmetu za pauzu, dok vodič radi, u pauzi i u odbrojavanju. | Bije se sa swipeom: kratak potez < 50 px je sada „ništa“, a kao tap bi pomaknuo Pipa, možda i na suprotnu stranu. Bije se i s dugmetom za pauzu (Player dobija svaki dodir). Postojeći igrači nikad nisu tapkali po ekranu, pa uključen tap ne smije iznenaditi nikoga ko ga nije sam uključio. |
+| 5 | Camp | Redoslijed: Not recommended to sell (gore) → Recommended to sell (dolje, sa Sell all). Izbor: prvo višak; kad se vrsta potroši → sljedeći čip **viška**; tek kad viška nema → prvi čip rezerve (gore). | Vlasnikov zahtjev. |
+| 9 | Stats (5 tapova na verziju) | **Ostaje skriveno u buildu 22, bez izmjene.** Briše se (ili ostaje samo „Copy ads info“) kad prave reklame budu potvrđene u produkciji → [[plan-build-22]]. | Igraču ne treba, slučajno se ne otvori (5 tapova za 3 s), a nama treba za dijagnostiku reklama. |
+| 12 | Tačke | Jedna tačka za cijelu igru: crvena `#E8504A`, Ø 36 px, rub 4 px tinte `#2D3436`, gore desno s prepustom 10 px, „diše“ (1 → 1,12 svakih 1,6 s) u shaderu; svjetlucanje preko elementa kao na tabu Flowers. Reduce motion: tačka mirna, bez svjetlucanja. Brojač Journala ostaje brojač, ali iste boje. | Vlasnik: „sve iste (veličina, boja, shimmer, Reduce motion)“. Crvena je već tačka „novo“ iz builda 21. |
+| 13 | Pip i pickupi | Pickup se u trenutku skupljanja crta **preko cijelog Pipa** (coin, sjeme, cvijet). Na stazi (prije dodira) ostaje ispod Pipa. | Skupljanje je nagrada: igrač treba da je vidi, a ne da mu je glava Pipa pokrije. Ispod tijela bi coin nestao iza Pipa. |
+| 14 | Run HUD | Tri smjera kao slike, vlasnik bira (P1). Broj elemenata i funkcija ostaju; mijenja se izgled. FPS ≤ sadašnjeg + 0,3 ms. | Vlasnik: „baš se fokusiraj“; izbor smjera je njegov. |
+| 15 | Revive | Pri sudaru se pamte prepreke i pickupi iz gornje polovice ekrana. Poslije Revive se vrate na isto mjesto, a donja polovica je prazna. Granica je niža od polovice ako bi brzina pri padu dovela predmet do Pipa za < 1 s (uz ramp 40 % → 100 % za 2,5 s). | Vlasnikov zahtjev uz uslov da ništa ne udari zeca prije nego stigne reagovati. |
+| 16 | ★3 claim | Kad cvijet prvi put dođe do ★3 u Albumu, ćelija u Journalu postaje „pokupi me“ (sjaj, iskrice, titranje). Tap na sliku = jednokratna nagrada **30 / 60 / 120 coina** po rijetkosti (6× prodajna vrijednost kristala). Postojeći ★3 cvjetovi u starim saveovima su odmah spremni za claim. Brojač Journala broji i spremne claimove. Reduce motion: mirna zlatna ivica i oznaka „Tap!“. | „Claima se tapom“ traži nagradu, a danas je nema. Iznos je reda dnevnog sanduka (75), pa ne ruši ekonomiju. Pillar 2 OK, bez reklame. |
+
+## Save
+
+- Novo: `journal_t3_claimed` (vrste kojima je ★3 nagrada pokupljena), `basket_seen` (sjeme viđeno u Basketu, za tačku), `revive_world` (stanje gornje polovice, samo uz `resume_pending`), postavka `tap_to_move` u `settings.cfg`.
+- `SAVE_VERSION` se ne mijenja. Svi ključevi su opcioni, a stari save radi bez njih.
+
+## Šta treba od vlasnika
+
+| Kada | Šta |
+|---|---|
+| P1 | Izbor smjera HUD-a (slike) |
+| P8 | Odobrenje izgleda HUD-a (kontakt-list kao za P10) |
+| P9 | Upload, proba na telefonu (lista u uputi) |
+
+## Povezano
+
+- [[plan-build-21]] · [[plan-build-22]] (backlog) · [[play-uploads]] · [[scope-i-granice]] · [[CHECKPOINT]]
+- [[_index|← Produkcija]]

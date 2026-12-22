@@ -8,7 +8,8 @@ povezano:
   - scope-i-granice
   - play-internal-test
   - ../05-technical/platforme
-ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iOS kad se prikupi ~99 USD; tablica + faze."
+  - trziste-analiza-2026-12
+ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iOS kad se prikupi ~99 USD; tablica + faze. Projekcija prihoda (ažurirano 2026-12-22, ads-only): realno 4–8 mjeseci do prvih ~100 USD."
 ---
 
 # Troškovi launcha i plan objave
@@ -37,7 +38,7 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 | B5 | Store listing copy + screenshotovi | **0** | ✅ pripremljeno | Da (sadržaj) | `store-listing-en.md`, 8× PNG |
 | B6 | Google Play / App Store forme | **0** | Faza 2 / 4 | Da (vrijeme) | Content rating, data safety, app content — bez dodatne naknade |
 | B7 | AdMob integracija | **0** | Prije launcha | Da (monetizacija v1) | Nema upfront fee |
-| B8 | Google Play Billing / IAP setup | **0** | Prije launcha | Da (shop v1) | Nema upfront fee |
+| B8 | Google Play Billing / IAP setup | **0** | Kasnije (nije v1) | Ne u v1 — IAP isključen (Pillar 2), shop prodaje za coine | Nema upfront fee |
 
 ### C — iOS specifično (odgođeno — Faza 4)
 
@@ -130,57 +131,71 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 
 ---
 
-## Projekcija: koliko do prvih ~100 USD? (pretpostavka)
+## Projekcija: koliko do prvih ~100 USD? (procjena)
 
-> **Nije garantija** — solo debut na Play Storeu bez budžeta jako varira. Brojke su usklađene s [[../02-design/monetizacija|monetizacija]] (ARPDAU $0.03–0.15, ~5% casual payer) i planom **Faza 3** (updates + opcionalno CPI test **nakon** launcha).
+> **Ažurirano 2026-12-22** prema [[../01-vision/trziste-analiza-2026-12|trziste-analiza-2026-12]] (§ 5.5–5.7). Stara projekcija (ARPDAU $0.03–0.15, 3–8 kupovina mjesečno, 2–4 mjeseca do 100 $) bila je **preoptimistična**:
+> - **v1 nema kupovina** (Pillar 2, sve se zarađuje coinima), pa je sav prihod od reklama;
+> - ads-only casual igre zarađuju oko **$0.01–0.03 po aktivnom igraču dnevno** (gornja granica $0.05 uz puno igrača iz US/UK/CA/AU).
+>
+> **Nije garancija** — solo debut na Playu bez budžeta jako varira. Prave brojke dolaze iz AdMoba (prihod, eCPM) i Aptabasea (DAU, zemlje, `pa`/`pi`) poslije builda 21, prvog s ispravnim reklamama ([[analiza-reklame-2026-12-21]]).
 
 ### Model (pojednostavljeno)
 
 ```
-Neto prihod / dan ≈ DAU × ARPDAU + IAP_danas
+Neto prihod / dan ≈ DAU × ARPDAU
 
-DAU     = aktivni igrači dnevno (organic + eventualni CPI)
-ARPDAU  = prosjek po aktivnom igraču (oglasi + mali IAP, neto tebi)
-IAP     = rijetki remove ads (€3.99) i starter pack (€1.99), ~85% neto nakon Play provizije
+DAU     = aktivni igrači dnevno (organski; plaćene instalacije se ne isplate — vidi niže)
+ARPDAU  = prihod od reklama po aktivnom igraču dnevno (rewarded ×2 / revive + interstitial između runova)
+          US $0.02–0.06 · UK/CA/AU $0.015–0.04 · IN/ID/PH $0.003–0.01
+          → organski miks iz cijelog svijeta $0.01–0.02, s puno tier-1 igrača $0.02–0.05
 ```
 
-**Zašto je sporo na startu:** prva igra, nema brenda, algoritam te ne poznaje; većina downloada u mjesec 1 dolazi **organski** (sporo) osim ako ne uložiš CPI test (50–100 € kupi instalacije, **ne** direktno $100 u novčaniku — treba monetizirati te igrače).
+**Zašto je sporo na startu:**
+- prva igra, nema brenda, algoritam te ne poznaje;
+- preuzimanja igara na Playu padaju (−7 % u 2025, −12 % u prvoj polovini 2026);
+- **od januara je eCPM 20–40 % niži nego u decembru**, pa decembarske brojke ne treba prenositi na dalje mjesece;
+- AdMob isplaćuje tek od praga (~100 USD), pa između „zaradio sam 100 $“ i novca na računu prođe još 2–4 sedmice.
 
-### Tri scenarija (nakon **D0 polish** launcha, Android only)
+### Tri scenarija (Android, ads-only)
 
-| Scenarij | Instalacije (mjesec 1) | Prosj. DAU (mj. 1–2) | ARPDAU | IAP / mjesec | **Vrijeme do ~100 USD neto** |
-|----------|------------------------|----------------------|--------|--------------|------------------------------|
-| **Pesimistični** | 100–300 organic | 8–20 | $0.04–0.06 | 0–2 kupnje (~0–8 $) | **4–9 mjeseci** |
-| **Realistični** | 400–1 500 organic + dobri reviewi | 25–60 | $0.06–0.10 | 3–8 kupnji (~15–35 $) | **6–14 tjedana** |
-| **Optimistični** | 2 000+ (ASO + CPI test + sretan algoritam) | 80–150 | $0.10–0.15 | 10+ kupnji | **2–4 tjedna** |
+| Scenarij | Instalacije (mjesec 1) | Prosj. DAU (mj. 1–2) | ARPDAU | Prihod / mjesec | **Vrijeme do ~100 USD neto** |
+|----------|------------------------|----------------------|--------|-----------------|------------------------------|
+| **Pesimistični** (bez marketinga) | 50–300 | 5–20 | $0.01–0.02 | ~$2–12 | **8+ mjeseci, vjerovatno više od godinu dana** |
+| **Realistični** (redovan rad: ASO, Reddit, kratki klipovi) | 300–3 000 (najčešće 400–800) | 25–60 | $0.01–0.03 | ~$8–55 | **4–8 mjeseci** |
+| **Optimistični** (Google Play featuring ili viralan klip) | 10 000+ | 100–300+ | $0.02–0.05 | ~$60–450 | **1–2 mjeseca** |
 
-**Centar težine (realistično za Merge Meadow nakon punog D0):** otprilike **2–4 mjeseca** do prvih **100 USD neto**, ako redovito radiš **Fazu 3** (updates, daily chest, balans, 1 mala ASO iteracija). Brže (**6–10 tjedana**) ako retention bude iznad prosjeka (D7 daily chest + fair F2P) i dobiješ **500+** kvalitetnih instalacija u mjesec 1.
+**Centar težine:** **4–8 mjeseci** do prvih **100 USD neto**, uz redovan rad na igri i marketingu (5–8 sati sedmično). Ispod 4 mjeseca samo uz **≥ 60–80 DAU s puno igrača iz US/UK/CA/AU** ili uz featuring. Najveća besplatna šansa je featuring: ocjena ≥ 3.8 i izmjerena retencija u prve 4 sedmice, pa Featuring Nomination (≥ 8 sedmica unaprijed) i Indie Games Corner ([[../01-vision/trziste-analiza-2026-12|trziste-analiza]] § 7).
 
 ### Što u tvojoj igri pomaže / usporava
 
 | Pomaže | Usporava |
 |--------|----------|
-| Hybrid loop (run + kamp) → bolji D7 od čistog runnera | Prvi naslov, nema publike |
-| Rewarded na ×2/revive (Fair F2P, više opt-in) | Rewarded ≠ svaki run — manje impresija nego forced ads |
-| IAP €1.99–3.99 (1 prodaja ≈ 2–3 dana ads-only prihoda) | ~90% baze nikad ne plaća |
-| Launch **nakon** D0 (daily chest, SFX, polish) | Bez UA budžeta na dan 1 — organic je spor |
-| CPI test 50–100 € **u Fazi 3** može ubrzati učenje, ne magiju | Crowded genre (merge + runner) |
+| Jedinstven spoj runner + merge + vrt; nijedna igra na Playu to nema | Prvi naslov, nema publike ni brenda |
+| Fair F2P (bez energije, tajmera, kupovina) — dobar za retenciju i ocjene | Bez kupovina: sav prihod zavisi od broja igrača i reklama |
+| Rewarded na ×2 / revive (igrač bira, više gledanja) | Rewarded ≠ svaki run; interstitial najviše ~1 po sesiji → manje prikaza od prosjeka |
+| Featuring, Reddit / Godot zajednice, kratki klipovi (€0–115 za 6 mjeseci) | Od januara eCPM −20–40 % |
+| Igrači iz US/UK/CA/AU (najveći eCPM) | Casual igrači zapinju oko levela 15–20; sadržaj angažovanima traje 3–4 sedmice |
 
-### Koliko DAU treba? (brza formula)
+### Plaćene instalacije
+
+- **Ne isplate se kao kanal rasta:** instalacija u US košta $1.5–4.8, a igrač za 90 dana donese oko **$0.55** od reklama.
+- **Test od 50–100 €** ima smisla samo kao **provjera retencije**, u jeftinim zemljama s engleskim (Filipini, Malezija). Pokrenuti ga tek kad organski D1 bude ≥ ~25 % i D7 ≥ ~5 %.
+- Ponovo razmotriti tek kad izmjereni prihod po igraču (LTV) pređe cijenu instalacije.
+
+### Koliko DAU treba? (brza formula, samo reklame)
 
 | Avg ARPDAU | DAU za ~100 USD u **60 dana** | DAU za ~100 USD u **90 dana** |
 |------------|-------------------------------|-------------------------------|
+| $0.01 | ~167 | ~111 |
+| $0.02 | ~83 | ~56 |
+| $0.03 | ~56 | ~37 |
 | $0.05 | ~33 | ~22 |
-| $0.08 | ~21 | ~14 |
-| $0.12 | ~14 | ~9 |
-
-*(Samo ads; svaka remove ads kupnja skraćuje rok za ~3–7 dana ovisno o ARPDAU.)*
 
 ### Praktičan zaključak za iOS trigger (~99 USD)
 
-1. **Planiraj 2–4 mjeseca** Android-only rada (updates, ne čekanje pasivno).
-2. **Ne računaj** da će CPI test od 50–100 € sam „donijeti“ 100 $ — to je **marketing trošak**; prihod dolazi od zadržanih igrača.
-3. **Prvi payout** na AdMob/Play često ima **prag ~100 USD** — prvi put kad „stigneš“ na 99 $, možda još čekaš do kraja mjeseca + obrade; računaj **+2–4 tjedna** buffer.
+1. **Planiraj 4–8 mjeseci** Android-only rada (updates, marketing bez budžeta, featuring prijava), ne pasivno čekanje.
+2. **Ne računaj** da će plaćene instalacije donijeti 100 $ — trošak je veći od prihoda po igraču.
+3. **Prvi payout** na AdMobu ima **prag ~100 USD**; kad prvi put stigneš do 99 $, računaj **+2–4 sedmice** do isplate.
 4. **Alternativa:** ako želiš iOS u fiksnom roku (npr. 6 mjeseci), **odvoji 99 USD iz štednje** i iOS tretiraj kao investiciju; prihod s Androida neka bude bonus.
 
 ---
@@ -191,7 +206,7 @@ IAP     = rijetki remove ads (€3.99) i starter pack (€1.99), ~85% neto nakon
 - [x] EN store listing + 8 screenshotova
 - [x] Android debug APK + export pipeline
 - [x] iOS export pipeline (GHA) — **aktivira se u Fazi 4, ne sada**
-- [x] IAP / AdMob hookovi u kodu (production ID-evi tek u Fazi 2)
+- [x] AdMob u kodu s pravim jedinicama (standardne jedinice od builda 21, 2026-12-21); IAP hookovi postoje, ali je IAP u v1 isključen (Pillar 2)
 
 ## Sljedeći korak (operativno)
 
