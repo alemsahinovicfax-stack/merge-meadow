@@ -16,9 +16,12 @@ extends SceneTree
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const DOMAIN := preload("res://scripts/economy/field_harvest.gd")
+const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 
 var _backup := ""
 var _failed := false
+var _had_flags := false
+var _flags_backup := ""
 
 
 func _initialize() -> void:
@@ -306,6 +309,12 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	await process_frame
+	# Build 21: razvojna vreća („Test seeds") dolije korpu (1 → 100) — to je bio „flaky" pad
+	# „seed bag must hold every dropped seed". Isključena za test, vraća se na kraju.
+	var dbg = load(DEBUG_GD)
+	_had_flags = FileAccess.file_exists(dbg.DEV_FLAGS_PATH)
+	_flags_backup = FileAccess.get_file_as_string(dbg.DEV_FLAGS_PATH) if _had_flags else ""
+	dbg.set_test_bag_enabled(false)
 	_check_domain()
 
 	gs.set("tutorial_complete", true)
@@ -455,6 +464,13 @@ func _run() -> void:
 				root.get_texture().get_image().save_png(out.path_join("field_harvest_burst_%d.png" % k))
 			print("captured field_harvest_burst")
 
+	var dbg_end = load(DEBUG_GD)
+	if _had_flags:
+		var f := FileAccess.open(dbg_end.DEV_FLAGS_PATH, FileAccess.WRITE)
+		f.store_string(_flags_backup)
+		f.close()
+	elif FileAccess.file_exists(dbg_end.DEV_FLAGS_PATH):
+		DirAccess.remove_absolute(dbg_end.DEV_FLAGS_PATH)
 	CampSmokeUtil.restore_save(self, _backup)
 	if _failed:
 		print("field_harvest_smoke FAILED")

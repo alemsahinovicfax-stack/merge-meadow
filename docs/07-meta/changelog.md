@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-22
+
+- **Build 21 — P8 berba (10e):** ubrani cvijet postaje siv izdanak na kraju naklona (**~0,2 s** poslije tapa; ranije ~0,8 s — tek kad latice odlete), latice idu preko u svom sloju i ostaju u boji; cijela berba 0,8 s (bila 1,12 s). Pri otvaranju polja se zagrijavaju izdanak i pupoljak (★1/★2) i sivi shader, bazen rasipanja coina 24 (bio 12). Bench `field_harvest_tap_bench` (2 / 5 / 8 tapova u s, prije / poslije), novi `field_harvest_fast_tap_smoke`; `field_harvest_smoke` više ne pada zbog dev „Test seeds" vreće.
+
 ## 2026-12-21
 
 - **Build 21 — P7 reklame (10d) + politika (g7):** reklame se oporavljaju same — ponovni pokušaj 30 s → 1 → 2 → 5 min (ranije 30 s zauvijek), povratak u igru i otvaranje plijena pokušaju odmah, pristanak (UMP) se traži ponovo ako start nije uspio (ranije reklame do restarta ugašene); na plijenu **„No ad · Retry“** je aktivno dugme i vrati se u Double / Revive čim reklama stigne; razlog greške (`http_403`, `no_fill`, `network`, `timeout`, `no_consent` …) se vidi u Your stats (+ Copy ads info) i ide u Aptabase kao `ad_fail` jednom dnevno po razlogu; filter reklama **G → PG** (odluka vlasnika 2026-12-18); politika privatnosti: Alem Šahinović, Bosnia and Herzegovina, PG rečenica, razlog kad reklama ne stigne (objava s pushom); nova `scripts/ads-emulator-check.ps1` (ADS OK / 403 / EMPTY / NONE iz logcata). GUT 184/184, smoke 15/15.

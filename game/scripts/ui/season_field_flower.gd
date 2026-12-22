@@ -38,6 +38,9 @@ var _shown_grey: bool = false
 const TIER_SCALE := {1: 0.72, 2: 0.86, 3: 1.0}
 ## Rast izdanka na kraju berbe.
 const PICK_GROW_SEC := 0.32
+## Build 21 (10e): naklon berbe — na njegovom kraju cvijet postaje siv izdanak (ranije tek poslije
+## latica, 0,8 s: kod brzog tapkanja polje je izgledalo kao da kasni).
+const PICK_BOW_SEC := 0.22
 ## FIX-HOME-1 (2026-12-17, želja vlasnika): ★3 cvijet spreman za berbu „zove" na tap — topli sjaj
 ## iza glave diše, 3 iskrice oko glave trepere, a svakih ~4 s cvijet kratko zaigra (±5°, 1 → 1,06 → 1).
 ## Pali ga SeasonField samo dok polje prima tapove (set_ready_cue_allowed). Sjaj i iskrice animira GPU
@@ -109,6 +112,11 @@ var _sway: float = 0.0
 var _fx_tween: Tween = null
 var _puff_t: float = -1.0
 var _puff_mesh: Dictionary = {}
+## Build 21 (10e): latice u svom sloju — bez sivog shadera izdanka i bez naklona / rasta (drži
+## transformaciju cvijeta s početka animacije), pa idu preko sivog izdanka u boji.
+var _puff_node: PuffLayer = null
+var _puff_xform0: Transform2D = Transform2D.IDENTITY
+static var _grey_warm: bool = false
 ## Znak „spreman" (FIX-HOME-1): polje dozvoli, cvijet je ★3 i nije u berbi.
 var _cue_allowed: bool = false
 var _cue_k: float = 0.0
@@ -122,6 +130,16 @@ var _spot_i: int = -1
 static var _glow_tex: GradientTexture2D = null
 static var _glow_mat: ShaderMaterial = null
 static var _spark_mats: Array[ShaderMaterial] = []
+
+
+## Sloj latica (njuškanje i berba): crta ga cvijet, svoj canvas item bez materijala.
+class PuffLayer:
+	extends Node2D
+	var flower: SeasonFieldFlower = null
+
+	func _draw() -> void:
+		if flower != null and flower._puff_t >= 0.0:
+			flower._draw_puffs(self)
 
 
 ## Iskrica s četiri kraka (kao na ikoni), obrub u stilu crteža; crta se jednom, treperi u shaderu.
@@ -214,7 +232,8 @@ func is_ready_to_pick() -> bool:
 
 
 ## Berba: cvijet je ODMAH logički sivi ★1 izdanak (is_ready_to_pick = false); animacija samo
-## prikaže prelaz — naklon + latice iz glave, pa crtež postane izdanak koji izraste (0 → 1).
+## prikaže prelaz — naklon (0,22 s), pa crtež postane izdanak koji izraste (0 → 1, 0,32 s), a latice
+## iz glave idu preko u svom sloju (0,8 s). Build 21 (10e): izdanak odmah poslije naklona, ne poslije latica.
 ## Prekid animacije (njuškanje, nova gradnja, _kill_fx) uvijek ostavi sivi izdanak.
 ## Reduce motion: odmah izdanak, bez latica.
 func play_pick() -> void:
@@ -227,20 +246,54 @@ func play_pick() -> void:
 		_show_stage()
 		return
 	_picking = true
-	var puff: Dictionary = UiSeasons.SNIFF_PUFF
-	var puff_total := float(puff["sec"]) + float(puff["stagger"]) * (int(puff["n"]) - 1)
+	_puff_xform0 = get_transform()
+	var puff_total := _puff_total()
 	_fx_tween = create_tween().set_parallel()
-	_fx_tween.tween_method(_set_bow, 0.0, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_fx_tween.tween_method(_set_puff, 0.0, puff_total, puff_total)
-	_fx_tween.chain().tween_callback(_show_stage)
-	_fx_tween.chain().tween_method(_set_grow, 0.0, 1.0, PICK_GROW_SEC).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_fx_tween.tween_method(_set_bow, 0.0, 1.0, PICK_BOW_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_fx_tween.tween_callback(_swap_to_sprout).set_delay(PICK_BOW_SEC)
+	_fx_tween.tween_method(_set_grow, 0.0, 1.0, PICK_GROW_SEC).set_delay(PICK_BOW_SEC) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_fx_tween.chain().tween_callback(_end_fx)
 
 
-## Trajanje cijele berbe (za polje i testove).
-static func pick_duration() -> float:
+## Kraj naklona berbe: crtež = logičko stanje (siv izdanak), rast kreće od 0.
+func _swap_to_sprout() -> void:
+	_bow_rot = 0.0
+	_bow_s = 1.0
+	_grow = 0.0
+	_show_stage()
+
+
+static func _puff_total() -> float:
 	var puff: Dictionary = UiSeasons.SNIFF_PUFF
-	return float(puff["sec"]) + float(puff["stagger"]) * (int(puff["n"]) - 1) + PICK_GROW_SEC
+	return float(puff["sec"]) + float(puff["stagger"]) * (int(puff["n"]) - 1)
+
+
+## Trajanje cijele berbe (za polje i testove): latice su najduže (naklon + rast izdanka su kraći).
+static func pick_duration() -> float:
+	return maxf(_puff_total(), PICK_BOW_SEC + PICK_GROW_SEC)
+
+
+## Koliko poslije tapa cvijet na ekranu postane siv izdanak (Reduce motion: odmah).
+static func pick_swap_sec() -> float:
+	return PICK_BOW_SEC if UiMotion.fx() else 0.0
+
+
+## Build 21 (10e): sivi shader se kompajlira na prvo crtanje — jednom po pokretanju, pri otvaranju
+## polja, sićušan (nevidljiv) crtež s tim materijalom, da prvi tap ne plati kompajliranje.
+static func prewarm_grey(host: Node) -> void:
+	if _grey_warm or host == null or not host.is_inside_tree():
+		return
+	_grey_warm = true
+	var r := ColorRect.new()
+	r.name = "GreyShaderWarm"
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.color = Color(1, 1, 1, 0.01)
+	r.size = Vector2(2, 2)
+	r.material = _grey()
+	host.add_child(r)
+	host.get_tree().create_timer(0.2).timeout.connect(r.queue_free)
 
 
 ## Tap na izdanak koji još raste: kratko klimanje ±6°. Reduce motion: ništa.
@@ -300,8 +353,8 @@ func play_sniff() -> void:
 		return
 	_kill_fx()
 	_grow = 1.0
-	var puff: Dictionary = UiSeasons.SNIFF_PUFF
-	var puff_total := float(puff["sec"]) + float(puff["stagger"]) * (int(puff["n"]) - 1)
+	_puff_xform0 = get_transform()
+	var puff_total := _puff_total()
 	_fx_tween = create_tween().set_parallel()
 	_fx_tween.tween_method(_set_bow, 0.0, 1.0, float(UiSeasons.BOW["sec"])).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_fx_tween.tween_method(_set_puff, 0.0, puff_total, puff_total)
@@ -322,6 +375,8 @@ func _end_fx() -> void:
 	_bow_rot = 0.0
 	_bow_s = 1.0
 	_puff_t = -1.0
+	if _puff_node != null:
+		_puff_node.visible = false
 	_grow = 1.0
 	_show_stage()
 	if was_picking:
@@ -343,13 +398,37 @@ func _set_bow(t: float) -> void:
 
 func _set_puff(t: float) -> void:
 	_puff_t = t
-	queue_redraw()
+	if _puff_node == null:
+		_puff_node = PuffLayer.new()
+		_puff_node.name = "Puffs"
+		_puff_node.flower = self
+		add_child(_puff_node)
+	_puff_node.visible = true
+	_sync_puff_xform()
+	_puff_node.queue_redraw()
+
+
+## Sloj latica poništi trenutni naklon / rast / njihanje cvijeta → ostaje gdje je glava bila na početku.
+func _sync_puff_xform() -> void:
+	if _puff_node != null and _puff_t >= 0.0:
+		_puff_node.transform = get_transform().affine_inverse() * _puff_xform0
+
+
+## Sloj latica (testovi): postoji, vidljiv i bez materijala (u boji preko sivog izdanka).
+func is_puff_showing() -> bool:
+	return _puff_node != null and _puff_node.visible and _puff_t >= 0.0
+
+
+func get_puff_layer() -> Node2D:
+	return _puff_node
 
 
 func _apply_xform() -> void:
-	var s := _layout_scale * _grow * _bow_s * _cue_s * float(TIER_SCALE.get(_shown_tier, 1.0))
+	# Najmanje 0,01 (nevidljivo): sloj latica dijeli s ovom skalom (izdanak kreće od 0).
+	var s := maxf(0.01, _layout_scale * _grow * _bow_s * _cue_s * float(TIER_SCALE.get(_shown_tier, 1.0)))
 	scale = Vector2(s, s)
 	rotation = deg_to_rad(_bow_rot + _sway + _cue_rot)
+	_sync_puff_xform()
 
 
 ## --- Znak „spreman za berbu" (FIX-HOME-1) ---
@@ -539,14 +618,12 @@ func _draw() -> void:
 		draw_texture_rect_region(tex, Rect2(Vector2((size.x - dest.x) * 0.5, size.y - dest.y), dest), src)
 	else:
 		PLANT_DRAW.draw_fitted_plant(self, size * 0.5, type_id, _shown_tier, _side)
-	if _puff_t >= 0.0:
-		_draw_puffs()
 
 
 ## SniffPuff (faza 2): 3 oblika prvog sloja ambijenta (14 px, boje [pal[0]] + pal2) iz glave
 ## cvijeta (dno − 0,7 visine), start dx / 2, let (dx, −80), skala 0,6 → 1, alpha 0 → 1 (20 %)
 ## → 0, ease out, razmak 0,05 s. Bez sloja ambijenta: krugovi polena (rub 3).
-func _draw_puffs() -> void:
+func _draw_puffs(ci: CanvasItem) -> void:
 	var puff: Dictionary = UiSeasons.SNIFF_PUFF
 	var dxs: Array = puff["dx"]
 	var sec := float(puff["sec"])
@@ -565,14 +642,14 @@ func _draw_puffs() -> void:
 		var s := lerpf(0.6, 1.0, e)
 		if mesh.is_empty():
 			var r := d * 0.5 * s
-			draw_circle(at, r, Color(cols[0], a))
-			draw_arc(at, r - PUFF_BORDER * 0.5, 0.0, TAU, 16, Color(cols[1], a), PUFF_BORDER, true)
+			ci.draw_circle(at, r, Color(cols[0], a))
+			ci.draw_arc(at, r - PUFF_BORDER * 0.5, 0.0, TAU, 16, Color(cols[1], a), PUFF_BORDER, true)
 			continue
 		var faded := PackedColorArray()
 		for c in mesh["cols"]:
 			faded.append(Color(c, (c as Color).a * a))
 		var pts: PackedVector2Array = Transform2D(0.0, Vector2(s, s), 0.0, at) * (mesh["pts"] as PackedVector2Array)
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), mesh["idx"], pts, faded)
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), mesh["idx"], pts, faded)
 
 
 ## Mreža oblika čestice (14 px, oko 0, 0) — jednom po cvijetu.

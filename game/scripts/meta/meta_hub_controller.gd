@@ -16,7 +16,8 @@ const COIN_POP_POS := Vector2(150, 132)  # design_handoff_shop · CoinSpendPop
 ## Berba na polju (FIX-TEL-8b): veličina komada rasipanja (px baze) i bazen.
 const HARVEST_COIN_PX := 64.0
 const HARVEST_SEED_PX := 92.0
-const HARVEST_PREWARM := 12
+## Build 21 (10e): cijeli MAX_LIVE (24) — brzo tapkanje polja (8 / s) je pravilo 2–5 novih komada u frejmu tapa.
+const HARVEST_PREWARM := ScatterBurst.MAX_LIVE
 
 @onready var swipe_pager: SwipePager = $RootVBox/SwipePager
 @onready var top_bar: MarginContainer = $RootVBox/TopBar
@@ -791,6 +792,10 @@ func prewarm_harvest_fx(type_ids: Array) -> void:
 	_ensure_harvest_burst().prewarm(HARVEST_PREWARM)
 	for id in type_ids:
 		PickupArt.plant(str(id), 1)
+		# Build 21 (10e): izdanak (★1) i pupoljak (★2) — prvi crtež poslije berbe ne učitava teksturu.
+		FlowerAssets.get_texture(str(id), 1)
+		FlowerAssets.get_texture(str(id), 2)
+	SeasonFieldFlower.prewarm_grey(self)
 
 
 func get_harvest_burst() -> ScatterBurst:
