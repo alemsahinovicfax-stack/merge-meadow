@@ -9,6 +9,11 @@ permissions:
 jobs:
   export-ios:
     runs-on: macos-14
+    # `secrets` nije dozvoljen u `if:` koraka (GitHub tada cijeli fajl proglasi neispravnim i
+    # na svaki push prijavi pad od 0 s) — zato idu kroz env posla.
+    env:
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
     defaults:
       run:
         working-directory: game
@@ -23,11 +28,11 @@ jobs:
           include-templates: true
 
       - name: Patch Team ID from secret
-        if: ${{ secrets.IOS_TEAM_ID != '' }}
+        if: ${{ env.IOS_TEAM_ID != '' }}
         run: |
-          sed -i '' 's/YOUR_TEAM_ID/${{ secrets.IOS_TEAM_ID }}/g' export_presets.cfg
-          if [ -n "${{ secrets.IOS_BUNDLE_ID }}" ]; then
-            sed -i '' 's/com.mergemeadow.game/${{ secrets.IOS_BUNDLE_ID }}/g' export_presets.cfg
+          sed -i '' "s/YOUR_TEAM_ID/${IOS_TEAM_ID}/g" export_presets.cfg
+          if [ -n "${IOS_BUNDLE_ID}" ]; then
+            sed -i '' "s/com.mergemeadow.game/${IOS_BUNDLE_ID}/g" export_presets.cfg
           fi
 
       - name: Export iOS Xcode project
