@@ -11,6 +11,9 @@ signal scrim_tapped
 signal closed
 
 const PLATE_LIFT := 52.0
+## Svi modali su u ovoj grupi — Auto Merge u Areni pauzira tajmer dok je bilo koji otvoren
+## (boost-auto-merge.md § pravilo 5).
+const GROUP := "popup_modal"
 
 var title: String = ""
 var tone: String = "decision"
@@ -34,6 +37,7 @@ var _tween: Tween
 
 func _init() -> void:
 	name = "PopupModal"
+	add_to_group(GROUP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrim = ColorRect.new()
 	scrim.name = "PopupScrim"
@@ -94,6 +98,17 @@ func clear_content() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## Ima li otvoren (vidljiv na ekranu) modal bilo gdje u stablu.
+static func any_open(tree: SceneTree) -> bool:
+	if tree == null:
+		return false
+	for node in tree.get_nodes_in_group(GROUP):
+		var modal := node as PopupModal
+		if modal != null and modal.is_open() and modal.is_visible_in_tree():
+			return true
+	return false
 
 
 func open(animated: bool = true) -> void:

@@ -1,7 +1,7 @@
 class_name UpgradeCard
 extends PanelContainer
 
-## FIX-TEL-8e · kartica boosta u sheetu nadogradnji (Magnet / Loot Boost / Twin Seeds).
+## FIX-TEL-8e · kartica boosta u sheetu nadogradnji (Magnet / Loot Boost / Twin Seeds / Auto Merge).
 ## [ikona boosta 120] [ime 50 · opis jednim redom 30 · 4 tačke nivoa + „Lv 2 / 4" · efekat
 ## sada → poslije (nova vrijednost u mint pilulici)] [UpgradePriceButton 300].
 ## Gradi se iz koda (main_menu._build_upgrade_card) — scena drži samo kontejner „Cards".
@@ -24,9 +24,17 @@ const DESCS := {
 	"magnet": "Pulls nearby pickups to Pip",
 	"loot": "More coins & seeds every run",
 	"twin": "A seed can drop as a pair",
+	"automerge": "Merges a matching pair for you",
 }
 ## Podloga ikone po boostu — tople neutralne nijanse, daleko od boja rariteta.
-const ICON_BG := {"magnet": Color("#FDE3DE"), "loot": Color("#F1E6DA"), "twin": Color("#E2F3E8")}
+## Auto Merge: svijetla „povjetarac" tirkizna (boost-auto-merge.md) — ni plava ★1 ni mint Twina.
+const ICON_BG := {
+	"magnet": Color("#FDE3DE"), "loot": Color("#F1E6DA"), "twin": Color("#E2F3E8"),
+	"automerge": Color("#DCF0F0"),
+}
+## Ikona Auto Merge je SVG (isti crtež i u znački Arene) — ostale tri su nacrtane u kodu.
+const AUTO_MERGE_ICON := "icon_auto_merge"
+const AUTO_MERGE_ICON_SIDE := 100.0
 const MAGNET_RED := Color("#E8665A")
 const MAGNET_TIP := Color("#DCE3E8")
 const SACK := Color("#D9A066")
@@ -222,6 +230,8 @@ func _draw_glyph() -> void:
 			_draw_magnet(g, c + Vector2(0, 8))
 		"loot":
 			_draw_sack(g, c + Vector2(-4, 4))
+		"automerge":
+			_draw_auto_merge(g, c)
 		_:
 			_draw_twin(g, c)
 
@@ -278,3 +288,17 @@ func _draw_twin(g: CanvasItem, c: Vector2) -> void:
 		g.draw_set_transform(c + (spec[0] as Vector2), float(spec[1]), Vector2.ONE)
 		g.draw_texture_rect(tex, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), false)
 	g.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Dvije sjemenke u vrtlogu dvije strelice (assets/ui/arena/icon_auto_merge.svg). Bez teksture (test
+## prije importa) — dva kruga i luk, da kartica nikad nije prazna.
+func _draw_auto_merge(g: CanvasItem, c: Vector2) -> void:
+	var tex := UiAssets.get_arena_icon(AUTO_MERGE_ICON)
+	if tex != null:
+		var side := AUTO_MERGE_ICON_SIDE
+		g.draw_texture_rect(tex, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+		return
+	g.draw_arc(c, 40.0, PI * 1.15, PI * 1.8, 20, UiPopups.OUTLINE, 6.0, true)
+	g.draw_arc(c, 40.0, PI * 0.15, PI * 0.8, 20, UiPopups.OUTLINE, 6.0, true)
+	_ring(g, c + Vector2(-16, 4), 15.0, Color("#F2D39B"), UiPopups.OUTLINE, 3.0)
+	_ring(g, c + Vector2(16, 4), 15.0, Color("#F2D39B"), UiPopups.OUTLINE, 3.0)

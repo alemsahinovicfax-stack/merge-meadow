@@ -110,6 +110,9 @@ const UP_FLOWER_SLOT: Array[int] = [0, 1, 2, 2]
 const UP_SLOT_STAR3 := 2
 const UP_COIN_COST: Array[int] = [100, 250, 500, 800]
 const TWIN_STEP := 0.08
+## Boost „Auto Merge“ (build 22, na zahtjev vlasnika): sekunde između dva auto spoja u Areni po
+## nivou (0 = isključeno). docs/06-production/build-22/boost-auto-merge.md
+const AUTO_MERGE_SEC: Array[float] = [0.0, 8.0, 6.0, 4.0, 2.0]
 const UP_CAN := "can"
 const UP_SHORT_FLOWER := "short_flower"
 const UP_SHORT_COIN := "short_coin"
@@ -321,6 +324,11 @@ static func grid_budget_v3(state: String, hero_visible: bool, merge_line: bool) 
 
 static func twin_chance(level: int) -> float:
 	return TWIN_STEP * float(clampi(level, 0, UP_LEVELS))
+
+
+## Interval Auto Merge boosta za nivo (0 = isključeno).
+static func auto_merge_interval(level: int) -> float:
+	return AUTO_MERGE_SEC[clampi(level, 0, AUTO_MERGE_SEC.size() - 1)]
 
 
 ## spendable_flowers = ★3 te sezone minus Kept (nikad < 0).
@@ -735,7 +743,7 @@ static func warn_strip_text(stop: bool, season_name: String, need: int, left: in
 
 
 ## FIX-TEL-9e · imena boostova (kartice sheeta na Homeu i tekstovi rezerve u Campu).
-const BOOST_NAMES := {"magnet": "Magnet", "loot": "Loot Boost", "twin": "Twin Seeds"}
+const BOOST_NAMES := {"magnet": "Magnet", "loot": "Loot Boost", "twin": "Twin Seeds", "automerge": "Auto Merge"}
 const S_BOOSTS := "Boosts"
 
 

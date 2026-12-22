@@ -269,6 +269,14 @@ def s_crystal_fly():
                (sparkle(0.55, 6, 4000, 8000, seed=57, decay=0.05), 0.1, 0.4))
 
 
+def s_auto_merge():
+    """Build 22 Auto Merge: meki povjetarac + mali zvončić dok par leti jedan ka drugom."""
+    breeze = whoosh(0.34, 500, 2600, 1.2, seed=73, rise=0.55, fall=0.45)
+    chime = mix((bell(note_hz("G6"), 0.35, 0.09, 2.0, 0.5), 0.0, 0.6),
+                (bell(note_hz("D7"), 0.35, 0.08, 2.0, 0.45), 0.07, 0.45))
+    return lowpass(mix((breeze, 0, 0.6), (chime, 0.05, 0.5)), 8000)
+
+
 def s_pour():
     """Sjemenke se prospu iz korpe: zrna koja se prorjeđuju + mekan „šuš"."""
     rattle = grains(0.75, 46, 3800, 2.2, seed=59, curve=1.7)
@@ -502,6 +510,7 @@ SOUNDS = {
     "merge": (s_merge, "game", {"pitch": [0.98, 1.02], "cooldown_ms": 40, "max": 3, "chain": {"window_ms": 2500, "step": 1, "max_steps": 9}}),
     "merge_t3": (s_merge_t3, "big", {"cooldown_ms": 200, "duck": [-7.0, 1.0]}),
     "crystal_fly": (s_crystal_fly, "soft", {"cooldown_ms": 200}),
+    "auto_merge": (s_auto_merge, "soft", {"pitch": [0.97, 1.03], "cooldown_ms": 200}),
     "pour": (s_pour, "game", {"pitch": [0.95, 1.05], "cooldown_ms": 400}),
     "seed_land": (s_seed_land, "ui", {"pitch": [0.9, 1.15], "cooldown_ms": 30, "max": 3}),
     "vacuum": (s_vacuum, "soft", {"pitch": [0.93, 1.07], "cooldown_ms": 90, "max": 2}),

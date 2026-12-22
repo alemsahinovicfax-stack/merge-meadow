@@ -22,6 +22,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — boost Auto Merge (zasebna grana `claude/boost-auto-merge`, vlasnik bira build 22 ili 23):**
+  - 4. staza boostova po sezoni (`automerge`): svakih 8 / 6 / 4 / 2 s sam spoji jedan nasumičan par istih sjemenki u Areni. Cijena je ista kao kod ostalih staza.
+  - Pravila 1–9 su u [[06-production/build-22/boost-auto-merge|boost-auto-merge]]: ne dira sjemenku u prstu, Nibbs ne jede sjemenku u letu, combo i RET-01 se ne broje, tajmer pauzira na pozadini, vodiču i popupima, stari save se čita kao nivo 0.
+  - Boosts sheet je visok 1486 (4 kartice). Camp „Kept for Boosts“ čuva cvijeće i za 4. stazu. Izvještaj: [[06-production/build-22/boost-auto-merge-izvjestaj|boost-auto-merge-izvjestaj]].
 - **Build 22 — P8 Run HUD: naljepnice + Pip skače po kamenovima (izmjena 14, smjer D):**
   - Header: čipovi su naljepnice (level mint, coini zlatni, sjeme zelenkasto, pauza roza), debeli tamni rub, tvrda sjena i bijeli sjaj. Mjesta i veličine ostaju.
   - Traka napretka (`RunProgressRail`, novi kod): 9 kamenova umjesto cijevi. Pređeni su mint, sljedeći krem s mint rubom, a trenutni pulsira (shader).

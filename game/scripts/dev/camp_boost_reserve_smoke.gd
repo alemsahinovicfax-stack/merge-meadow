@@ -51,6 +51,9 @@ func _set_upgrades(magnet: int, loot: int, twin: int) -> void:
 	row["magnet"] = magnet
 	row["loot"] = loot
 	row["twin"] = twin
+	# Build 22: Auto Merge na max (ne čuva ništa) — ovaj test mjeri Magnet / Loot / Twin;
+	# rezervu za Auto Merge provjerava test/unit/test_auto_merge.gd.
+	row["automerge"] = 4
 
 
 ## Čip rezerve kad postoji (bedž „Kept"), inače čip viška.

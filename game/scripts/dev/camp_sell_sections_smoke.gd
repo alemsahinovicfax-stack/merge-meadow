@@ -53,6 +53,9 @@ func _set_levels(season_id: String, magnet: int, loot: int, twin: int) -> void:
 	row["magnet"] = magnet
 	row["loot"] = loot
 	row["twin"] = twin
+	# Build 22: Auto Merge na max (ne čuva ništa) — test mjeri Magnet / Loot / Twin; Auto Merge u
+	# rezervi: test/unit/test_auto_merge.gd, test_flower_extra.gd.
+	row["automerge"] = 4
 
 
 func _state() -> Dictionary:

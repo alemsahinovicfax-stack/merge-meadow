@@ -556,7 +556,7 @@ func _refresh_upgrade_kept_note(season_id: String) -> void:
 	var next_id := GameState.next_locked_free_id()
 	if GameState.upgrade_uses_kept_flowers(season_id) and not next_id.is_empty():
 		var star3 := GameState.star3_type_id_for_season(season_id)
-		for track in ["magnet", "loot", "twin"]:
+		for track in GameState.UPGRADE_TRACKS:
 			# Samo nadogradnja koja se plaća ★3 cvijetom dira ono što čeka sljedeća sezona.
 			var level := GameState.get_upgrade_level(track, season_id)
 			if GameState.upgrade_button_state(track, season_id) == UiCamp.UP_CAN \
@@ -576,11 +576,13 @@ func get_upgrade_kept_note() -> String:
 
 ## FIX-TEL-8e · kartice boostova: jedna funkcija gradi sve tri (UpgradeCardScript), scena drži samo
 ## kontejner „Cards". Imena čvorova ostaju ona koja testovi traže (%MagnetButton, %LootBoostTitle…).
-const UPGRADE_KINDS: Array[String] = ["magnet", "loot", "twin"]
+## Build 22: + Auto Merge (boost-auto-merge.md) — redoslijed = GameState.UPGRADE_TRACKS.
+const UPGRADE_KINDS: Array[String] = ["magnet", "loot", "twin", "automerge"]
 const UPGRADE_NODE_NAMES := {
 	"magnet": ["MagnetRow", "MagnetTitle", "MagnetButton"],
 	"loot": ["LootBoostRow", "LootBoostTitle", "LootBoostButton"],
 	"twin": ["TwinRow", "TwinTitle", "TwinButton"],
+	"automerge": ["AutoMergeRow", "AutoMergeTitle", "AutoMergeButton"],
 }
 
 
@@ -627,6 +629,8 @@ func _on_upgrade_buy(kind: String) -> void:
 			_on_field_magnet_pressed()
 		"loot":
 			_on_field_loot_boost_pressed()
+		"automerge":
+			_on_field_automerge_pressed()
 		_:
 			_on_field_twin_pressed()
 
@@ -683,6 +687,10 @@ func _effect_parts(kind: String, level: int, max_level: int) -> Array[String]:
 			return ["Reach",
 				str(int(GameState.get_magnet_radius_for_level(level))),
 				str(int(GameState.get_magnet_radius_for_level(level + 1))) if nxt else ""]
+		"automerge":
+			return ["Timer",
+				_auto_merge_label(level),
+				_auto_merge_label(level + 1) if nxt else ""]
 		"twin":
 			return ["Pairs",
 				"%d%%" % int(round(UiCamp.twin_chance(level) * 100.0)),
@@ -749,6 +757,23 @@ func _on_field_twin_pressed() -> void:
 		_deny_upgrade("twin")
 	_refresh_field_upgrades()
 	_notify_hub_chrome()
+
+
+func _on_field_automerge_pressed() -> void:
+	if not GameState.home_season_field_open:
+		return
+	if GameState.try_upgrade_automerge():
+		_flash_upgrade("automerge")
+	else:
+		_deny_upgrade("automerge")
+	_refresh_field_upgrades()
+	_notify_hub_chrome()
+
+
+## Auto Merge na kartici: „Off" na nivou 0, inače interval („8s").
+static func _auto_merge_label(level: int) -> String:
+	var sec := UiCamp.auto_merge_interval(level)
+	return "Off" if sec <= 0.0 else "%ds" % int(sec)
 
 
 ## Sivo dugme ne kupuje: „denied" zvuk + shake dugmeta (red „Need …" već stoji ispod).
@@ -1272,14 +1297,15 @@ func _refresh_upgrades_button() -> void:
 		return
 	var season_id := GameState.upgrade_sheet_season_id()
 	var ready := false
-	for track in ["magnet", "loot", "twin"]:
+	for track in GameState.UPGRADE_TRACKS:
 		if GameState.upgrade_button_state(track, season_id) == UiCamp.UP_CAN:
 			ready = true
 	upgrades_button.set_levels(
 		GameState.get_upgrade_level("magnet", season_id),
 		GameState.get_upgrade_level("loot", season_id),
 		GameState.get_upgrade_level("twin", season_id),
-		ready
+		ready,
+		GameState.get_upgrade_level("automerge", season_id)
 	)
 
 

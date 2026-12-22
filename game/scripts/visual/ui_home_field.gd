@@ -81,7 +81,8 @@ const ENDLESS_BTN  := Rect2i(774, 1477, 236, 124)
 const PLAY_DISC    := 88
 
 const SHEET_BASKET_H   := 1326
-const SHEET_UPGRADES_H := 1200
+## Build 22: 4. kartica (Auto Merge) = +264 kartica +22 razmak (bilo 1200 za 3).
+const SHEET_UPGRADES_H := 1486
 const PICKER_ROW_H     := 148
 const PICKER_PORTRAIT  := 112
 const UPGRADE_CARD     := Vector2i(1032, 264)

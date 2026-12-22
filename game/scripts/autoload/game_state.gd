@@ -2378,6 +2378,11 @@ func try_upgrade_twin() -> bool:
 	return _try_upgrade_track("twin")
 
 
+## Build 22 · Auto Merge (boost-auto-merge.md): 4. staza sheeta boostova.
+func try_upgrade_automerge() -> bool:
+	return _try_upgrade_track("automerge")
+
+
 func get_loot_multiplier() -> float:
 	return get_loot_multiplier_for_level(multiplier_level)
 
@@ -2415,6 +2420,15 @@ func get_upgrade_level(track: String, season_id: String = "") -> int:
 
 func get_twin_seeds_level() -> int:
 	return int(_upgrade_row(active_season_id).get("twin", 0))
+
+
+## Auto Merge djeluje u Areni aktivne sezone (kao Twin Seeds u runu).
+func get_auto_merge_level() -> int:
+	return clampi(int(_upgrade_row(active_season_id).get("automerge", 0)), 0, UiCamp.UP_LEVELS)
+
+
+func get_auto_merge_interval() -> float:
+	return UiCamp.auto_merge_interval(get_auto_merge_level())
 
 
 ## Kept granica sljedeće sezone, samo za njen ★3. Inače 0.
@@ -2478,7 +2492,7 @@ func upgrade_uses_kept_flowers(season_id: String) -> bool:
 		return false
 	# Samo leveli koji se plaćaju ★3 cvijetom (3 i 4) mogu zadirati u Kept; ★2 leveli ne.
 	var have := int(garden_crystal_stash.get(type_id, 0))
-	for track in ["magnet", "loot", "twin"]:
+	for track in UPGRADE_TRACKS:
 		var level := get_upgrade_level(track, season_id)
 		if level >= UiCamp.UP_LEVELS or upgrade_flower_type(season_id, level) != type_id:
 			continue
@@ -2493,8 +2507,13 @@ func upgrade_button_state(track: String, season_id: String = "") -> String:
 	return UiCamp.upgrade_state(level, spendable_upgrade_flowers(id, level), wallet_coins)
 
 
-## FIX-TEL-9e: staze boostova sheeta (Home) — redoslijed kartica.
-const UPGRADE_TRACKS: Array[String] = ["magnet", "loot", "twin"]
+## FIX-TEL-9e: staze boostova sheeta (Home) — redoslijed kartica. Build 22: + Auto Merge.
+const UPGRADE_TRACKS: Array[String] = ["magnet", "loot", "twin", "automerge"]
+
+
+## Za statičke skripte koje GameState zovu kroz `call` (vodič).
+func upgrade_tracks() -> Array[String]:
+	return UPGRADE_TRACKS
 
 
 ## FIX-TEL-9e: koje staze boostova sezone sheeta traže cvijet `type_id` za SLJEDEĆI level —
@@ -2574,9 +2593,9 @@ func _try_upgrade_track(track: String) -> bool:
 
 func _upgrade_row(season_id: String) -> Dictionary:
 	if season_id.is_empty():
-		return {"magnet": 0, "loot": 0, "twin": 0}
+		return {"magnet": 0, "loot": 0, "twin": 0, "automerge": 0}
 	if not season_upgrades.has(season_id) or not (season_upgrades[season_id] is Dictionary):
-		season_upgrades[season_id] = {"magnet": 0, "loot": 0, "twin": 0}
+		season_upgrades[season_id] = {"magnet": 0, "loot": 0, "twin": 0, "automerge": 0}
 	return season_upgrades[season_id]
 
 
@@ -2603,6 +2622,7 @@ func _export_season_upgrades() -> Dictionary:
 			"magnet": int(row.get("magnet", 0)),
 			"loot": int(row.get("loot", 0)),
 			"twin": int(row.get("twin", 0)),
+			"automerge": int(row.get("automerge", 0)),
 		}
 	return out
 
@@ -2619,6 +2639,8 @@ func _parse_season_upgrades(raw: Variant) -> Dictionary:
 			"magnet": clampi(int(row.get("magnet", 0)), 0, MAGNET_MAX_LEVEL),
 			"loot": clampi(int(row.get("loot", 0)), 0, MULTIPLIER_MAX_LEVEL),
 			"twin": clampi(int(row.get("twin", 0)), 0, UiCamp.UP_LEVELS),
+			# Build 22: save prije Auto Merge nema ključ — čita se kao nivo 0 (bez migracije).
+			"automerge": clampi(int(row.get("automerge", 0)), 0, UiCamp.UP_LEVELS),
 		}
 	return out
 
@@ -2905,9 +2927,10 @@ func spawn_arena_chips_from_bag() -> Array:
 	return pull_seeds_to_arena(ARENA_MAX_CHIPS)
 
 
-func try_merge_arena_chips(chip_a: int, chip_b: int, chip_data: Dictionary) -> Dictionary:
+## `count_activity` false = Auto Merge boost (RET-01 broji samo igračeve spojeve; boost-auto-merge.md § 7).
+func try_merge_arena_chips(chip_a: int, chip_b: int, chip_data: Dictionary, count_activity: bool = true) -> Dictionary:
 	var result := arena_domain.try_merge_chips(chip_a, chip_b, chip_data)
-	if bool(result.get("ok", false)) and _activity_timer != null:
+	if bool(result.get("ok", false)) and count_activity and _activity_timer != null:
 		activity.note_merge(_today_key(), int(Time.get_unix_time_from_system()))
 	return result
 
