@@ -49,6 +49,8 @@ var _closing := false
 var _tween: Tween
 ## Hub ga gradi unaprijed, korak po frejm, kad završi svoje stranice (prebuild_over).
 var prebuild := false
+## Build 22 (izmjena 2): samo sekcija Sound (pauza u runu) — iste kontrole, isti settings.cfg.
+var sound_only := false
 var _steps: Array[Callable] = []
 var _list_node: VBoxContainer
 ## RET-01: skriveni ekran statistike — 5 dodira na verziju za STATS_TAP_WINDOW s.
@@ -72,6 +74,17 @@ static func prebuild_over(host: Control, gear: Rect2) -> SettingsScreen:
 	var screen := (load(SCENE) as PackedScene).instantiate() as SettingsScreen
 	screen.close_rect = Rect2(gear.position - host.global_position, gear.size)
 	screen.prebuild = true
+	host.add_child(screen)
+	return screen
+
+
+## Build 22 (izmjena 2): pauza u runu → „Sound": isti ekran samo sa sekcijom Sound (Music, Sound
+## effects, Vibration). X stoji na `close_at` (lokalno u hostu), Back ga zatvara.
+static func open_sound_over(host: Control, close_at: Rect2) -> SettingsScreen:
+	var screen := (load(SCENE) as PackedScene).instantiate() as SettingsScreen
+	screen.close_rect = close_at
+	screen.sound_only = true
+	screen.name = "SoundSettings"
 	host.add_child(screen)
 	return screen
 
@@ -122,6 +135,8 @@ func _ready() -> void:
 	values = UiSettings.load_settings()
 	_steps = [_build_base, _build_sound, _build_gameplay, _build_purchases, _build_privacy,
 		_build_tail, _build_credits_page, _build_stats_page, _build_bar]
+	if sound_only:
+		_steps = [_build_base, _build_sound, _build_bar]
 	if prebuild:
 		visible = false
 		process_mode = Node.PROCESS_MODE_DISABLED
@@ -262,7 +277,7 @@ func _build_bar() -> void:
 	rule.position = Vector2(0, UiSettings.BAR_H + _inset_top)
 	rule.size = Vector2(1080, UiSettings.BAR_RULE_H)
 	add_child(rule)
-	_bar_title = _label(UiSettings.S.title, 900, UiSettings.TITLE_FONT, UiSettings.PAGE_BG)
+	_bar_title = _label(UiSettings.S.sound if sound_only else UiSettings.S.title, 900, UiSettings.TITLE_FONT, UiSettings.PAGE_BG)
 	_bar_title.name = "Title"
 	_bar_title.position = Vector2(48, _inset_top)
 	_bar_title.size = Vector2(800, UiSettings.BAR_H)
@@ -273,6 +288,9 @@ func _build_bar() -> void:
 	bar.add_child(_close)
 	_close.position = close_rect.position
 	_close.size = close_rect.size
+	if sound_only:
+		# Pauza u runu je niža od zupčanika u hubu: X ostaje iznad pauze (x), ali u traci (y).
+		_close.position.y = _inset_top + (UiSettings.BAR_H - close_rect.size.y) * 0.5
 	_close.set_icon(_icon("icon_close_light"))
 	_close.tap_sfx = ""
 	_close.clicked.connect(_on_close_pressed)
@@ -294,6 +312,8 @@ func _section(title: String, dev: bool = false) -> VBoxContainer:
 	head.add_theme_constant_override("separation", 16)
 	sec.add_child(head)
 	head.add_child(_label(title, 900, UiSettings.SECTION_TITLE_FONT, UiSettings.INK))
+	# Zvuk iz pauze: naslov „Sound" je već u traci — sekcija bez svog naslova.
+	head.visible = not sound_only
 	if dev:
 		var tag := _chip(UiSettings.S.dev_tag, UiSettings.INK, UiSettings.PAGE_BG, 36)
 		tag.name = "DevTag"
@@ -798,6 +818,8 @@ func _build_credits(list: VBoxContainer) -> void:
 
 
 func _show_credits(on: bool) -> void:
+	if _credits == null:
+		return
 	_stats.visible = false
 	_credits.visible = on
 	_scroll.visible = not on
@@ -1022,7 +1044,7 @@ func close() -> void:
 
 
 func _on_close_pressed() -> void:
-	if _credits.visible or _stats.visible:
+	if (_credits != null and _credits.visible) or (_stats != null and _stats.visible):
 		Sfx.play("ui_back")
 		_show_credits(false)
 	else:

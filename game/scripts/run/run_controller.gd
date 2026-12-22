@@ -142,6 +142,9 @@ var _guide_obstacle: Node2D = null
 var pause_overlay: PopupModal
 var keep_button: PopupButton
 var quit_button: PopupButton
+## Build 22 (izmjena 2): pauza → zvuk.
+var sound_button: PopupButton
+var _sound_screen: SettingsScreen
 var finish_banner: RunBanner
 var resume_countdown: RunResumeCountdown
 var _banner_shown_at: float = -1.0
@@ -842,7 +845,9 @@ func _on_quit_to_camp() -> void:
 ## Build 21 (10k): aplikacija ode u pozadinu (poziv, zaključan ekran, reklama preko igre) usred
 ## runa ili odbrojavanja → pauza; povratak ide kroz meni i 3 → 2 → 1, ne pravo u stazu.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _state == _STATE_PAUSED:
+	# Build 22: Back dok je otvoren zvuk zatvara samo njega (SettingsScreen), run ostaje na pauzi.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _state == _STATE_PAUSED \
+			and _sound_screen == null:
 		_on_keep_running()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and _world_ready \
 			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
@@ -872,6 +877,10 @@ func _build_popups() -> void:
 	quit_button = PopupButton.new()
 	quit_button.name = "QuitButton"
 	quit_button.configure("secondary", UiPopups.S_QUIT_TO_CAMP, false, UiPopups.icon("icon_half"))
+	sound_button = PopupButton.new()
+	sound_button.name = "SoundButton"
+	sound_button.configure("secondary", UiPopups.S_SOUND, false, UiPopups.icon("icon_sound"))
+	sound_button.clicked.connect(open_sound_settings)
 	resume_countdown = RunResumeCountdown.new()
 	_popup_root.add_child(resume_countdown)
 	_layout_popup_root()
@@ -898,7 +907,7 @@ func _layout_popup_root() -> void:
 ## R3 · „If you quit": isti kept/was kao finish_run na padu — prvo × loot multiplier, pa ceil 50 %.
 ## Endless: izlazak čuva sve (GameState.keeps_full_loot_on_fail).
 func _fill_pause() -> void:
-	for b in [keep_button, quit_button]:
+	for b in [keep_button, quit_button, sound_button]:
 		if b.get_parent() != null:
 			b.get_parent().remove_child(b)
 	pause_overlay.clear_content()
@@ -936,7 +945,28 @@ func _fill_pause() -> void:
 	col.add_theme_constant_override("separation", 24)
 	col.add_child(keep_button)
 	col.add_child(quit_button)
+	col.add_child(sound_button)
 	pause_overlay.content.add_child(col)
+
+
+## Build 22 (izmjena 2): pauza → Sound — Settings samo sa sekcijom Sound preko pauze; X stoji na
+## mjestu dugmeta pauze. Zatvaranje (X ili Back) vraća na pauzu, run i dalje stoji.
+func open_sound_settings() -> void:
+	if _state != _STATE_PAUSED or is_sound_settings_open():
+		return
+	Sfx.play("ui_open")
+	var s := _ui_scale()
+	var pause_center := pause_button.get_global_rect().get_center() / s
+	var at := Rect2(Vector2(pause_center.x - UiSettings.CLOSE.x * 0.5, 0.0), UiSettings.CLOSE)
+	_sound_screen = SettingsScreen.open_sound_over(_popup_root, at)
+	_sound_screen.closed.connect(func() -> void:
+		if is_instance_valid(_sound_screen):
+			_sound_screen.queue_free()
+		_sound_screen = null)
+
+
+func is_sound_settings_open() -> bool:
+	return _sound_screen != null and is_instance_valid(_sound_screen) and _sound_screen.is_showing()
 
 
 func _show_banner(time_up: bool) -> void:

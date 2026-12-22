@@ -22,6 +22,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P4 pauza → zvuk (izmjena 2):**
+  - U pauzi je treće dugme „Sound“. Otvara SettingsScreen samo sa sekcijom Sound (`open_sound_over`, `sound_only`): Music, Sound effects i Vibration, isti `settings.cfg`.
+  - X je u traci iznad pauze. Back zatvara samo zvuk, a run ostaje na pauzi.
+  - Novi `run_pause_sound_smoke` (pravi touch) i capture `run_pause_sound_capture.gd`.
 - **Build 22 — P3 swipe + tap (izmjene 3, 4):**
   - Druga traka u istom potezu: `CHAIN_PX` 70 → 120, i okida tek kad se prst poslije slijetanja pomakne ≥ 16 px. Korak na čekanju je izbačen, pa prst koji stoji ne daje drugu traku.
   - Settings → Gameplay „Tap to move“ (default isključen, `settings.cfg`): tap lijevo / desno = jedna traka. Ne radi u HUD-u, vodiču, pauzi ni odbrojavanju.

@@ -350,6 +350,8 @@ const S_PAUSED := "Paused"
 const S_IF_YOU_QUIT := "If you quit"
 const S_KEEP_RUNNING := "Keep running"
 const S_QUIT_TO_CAMP := "Quit to Camp"
+## Build 22 (izmjena 2): pauza → zvuk (Music, Sound effects, Vibration kao u Settings).
+const S_SOUND := "Sound"
 const S_TIME := "Time!"
 const S_OUCH := "Ouch!"
 const S_NOTHING_LOST := "Nothing lost"
