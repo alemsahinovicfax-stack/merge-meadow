@@ -77,7 +77,7 @@ Pregled iz § Koraci; rezultat u § Rezultat.
 - T14 i T15: urađeni uz P11.
 - **T13 čeka P10** (lekcije novog Campa uz CD paket).
 
-**Push:** poslije ovog commita (objavljuje i politiku privatnosti iz P7).
+**Push:** 2026-12-22 `8bc4375..8f7847c` (P2–P12). Politika privatnosti je uživo, provjereno na stranici (alemsahinovicfax-stack.github.io/merge-meadow): ime, „Bosnia and Herzegovina“.
 
 ## Povezano
 
