@@ -369,6 +369,9 @@ func _play_clear_field_vfx() -> void:
 	for chip in _chips:
 		if not is_instance_valid(chip) or not UiMotion.fx():
 			continue
+		# Auto Merge (AM-05): zadnji par može nestati dok prst drži sjemenku — ne diraj njen „lift".
+		if chip.is_dragging() or chip.is_auto_flying():
+			continue
 		chip.pivot_offset = chip.size * 0.5
 		chip.scale = Vector2.ONE
 		var chip_tw := create_tween()
@@ -1572,8 +1575,10 @@ func _resolve_overlaps(moved: ArenaSeedChip) -> void:
 ## Razmakne `moved` od ostalih; vraća true ako je išta pomjereno (spawn zna kad da stane).
 ## Bez guranja iz vreće — to radi pozivalac jednom (spawn: _pour_available_seeds).
 func _resolve_overlaps_any(moved: ArenaSeedChip) -> bool:
-	# Auto Merge pravilo 4: razmicanje ne dira sjemenke u letu (ni kao „moved" ni kao „other").
-	if not is_instance_valid(moved) or moved.is_auto_flying():
+	# Auto Merge pravilo 4: razmicanje ne dira sjemenke u letu ni sjemenku u prstu (ni kao „moved" ni
+	# kao „other"). Bug-hunt AM-03 / AM-04: auto spoj sleti (ili stane) tik uz sjemenku koju igrač drži
+	# mirno — razmicanje ju je gurnulo do ~40 px ispod prsta. Držana se razmakne kad je pusti.
+	if not is_instance_valid(moved) or moved.is_auto_flying() or moved.is_dragging():
 		return false
 	var moved_any := false
 	var sep_sq := (CHIP_SEPARATION - 0.5) * (CHIP_SEPARATION - 0.5)
@@ -1581,7 +1586,7 @@ func _resolve_overlaps_any(moved: ArenaSeedChip) -> bool:
 		var moved_center := moved.get_center()
 		var fixed_any := false
 		for other in _chips:
-			if other == moved or not is_instance_valid(other) or other.is_auto_flying():
+			if other == moved or not is_instance_valid(other) or other.is_auto_flying() or other.is_dragging():
 				continue
 			var other_center := other.get_center()
 			# Kvadrat udaljenosti prvo — većina parova je daleko, bez korijena.
@@ -2086,13 +2091,13 @@ func auto_merge_eligible(chip: ArenaSeedChip, held: ArenaSeedChip = null) -> boo
 	if chip == null or not is_instance_valid(chip) or not _chips.has(chip):
 		return false
 	var pest_target: ArenaSeedChip = _pest.get_target_chip() if _pest != null else null
-	return _auto_merge_chip_ok(chip, held, pest_target, get_merge_hint_target())
+	return _auto_merge_chip_ok(chip, _held_group_keys(held), pest_target, get_merge_hint_target())
 
 
-## Lista kandidata: zajedničke stvari (držana sjemenka, meta Nibbsa, meta Hinta) jednom, ne po
+## Lista kandidata: zajedničke stvari (držane grupe, meta Nibbsa, meta Hinta) jednom, ne po
 ## sjemenci — 30 sjemenki je ranije koštalo ~0,6 ms po izboru para (bench, § 6a).
 func auto_merge_candidates() -> Array:
-	var held := _get_dragging_chip()
+	var held := _held_group_keys()
 	var pest_target: ArenaSeedChip = _pest.get_target_chip() if _pest != null else null
 	var hint := get_merge_hint_target()
 	var out: Array = []
@@ -2102,14 +2107,27 @@ func auto_merge_candidates() -> Array:
 	return out
 
 
-func _auto_merge_chip_ok(chip: ArenaSeedChip, held: ArenaSeedChip, pest_target: ArenaSeedChip, hint: Node) -> bool:
+## Pravilo 1h za SVE prste (bug-hunt AM-01): grupe „vrsta:tier" svih sjemenki koje igrač drži.
+## Ranije se gledala samo prva držana (`_get_dragging_chip`), pa je par grupe koju drži drugi prst
+## mogao odletjeti ispred njega.
+func _held_group_keys(extra: ArenaSeedChip = null) -> Dictionary:
+	var keys := {}
+	for chip in _chips:
+		if is_instance_valid(chip) and chip.is_dragging():
+			keys["%s:%d" % [chip.type_id, chip.tier]] = true
+	if extra != null and is_instance_valid(extra):
+		keys["%s:%d" % [extra.type_id, extra.tier]] = true
+	return keys
+
+
+func _auto_merge_chip_ok(chip: ArenaSeedChip, held: Dictionary, pest_target: ArenaSeedChip, hint: Node) -> bool:
 	if chip.tier >= GameState.MAX_MERGE_TIER or chip.is_queued_for_deletion():
 		return false
-	if chip == held or chip == pest_target or chip == hint or chip.magnet_partner:
+	if chip == pest_target or chip == hint or chip.magnet_partner:
 		return false
 	if chip.is_dragging() or chip.is_auto_flying() or chip.is_being_eaten() or chip.is_pouring_in():
 		return false
-	if held != null and chip.type_id == held.type_id and chip.tier == held.tier:
+	if not held.is_empty() and held.has("%s:%d" % [chip.type_id, chip.tier]):
 		return false
 	return true
 
@@ -2184,7 +2202,27 @@ func auto_merge_cancelled(chips: Array, _reason: String) -> void:
 		_resolve_overlaps_any(chip)
 
 
-func _on_auto_flight_started(_a: ArenaSeedChip, _b: ArenaSeedChip, _meet: Vector2) -> void:
+func _on_auto_flight_started(a: ArenaSeedChip, b: ArenaSeedChip, _meet: Vector2) -> void:
+	_raise_chips_for_touch([a, b])
 	Sfx.play("auto_merge")
 	if _auto_badge != null:
 		_auto_badge.pop()
+
+
+## Bug-hunt AM-02: sjemenka u letu je nacrtana iznad ostalih (z 9), ali Godot dodir daje kontroli
+## po redoslijedu u stablu, ne po z_index — prst na sjemenku u letu je hvatao sjemenku ISPOD nje.
+## Par se pomjeri iza zadnje sjemenke u stablu (ne iza ostalih čvorova polja: modal, toast, vodič
+## ostaju iznad), pa dodir ide onome što igrač vidi na vrhu.
+func _raise_chips_for_touch(chips: Array) -> void:
+	if playfield == null:
+		return
+	for raw in chips:
+		var chip := raw as ArenaSeedChip
+		if chip == null or not is_instance_valid(chip) or chip.get_parent() != playfield:
+			continue
+		var top := -1
+		for other in _chips:
+			if is_instance_valid(other) and other.get_parent() == playfield:
+				top = maxi(top, other.get_index())
+		if top > chip.get_index():
+			playfield.move_child(chip, top)
