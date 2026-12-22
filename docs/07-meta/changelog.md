@@ -22,6 +22,13 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P1 Run HUD smjerovi (izmjena 14):** četiri smjera kao slike na pravom kadru runa (start / sredina / kraj / pred kraj / Endless, 16:9 i 20:9), napravljene van ekrana (`run_hud_dirs_capture.gd`, prototipi u `run_hud_dirs.gd`):
+  - A — Livadska traka: tamna traka gore + vodoravna loza;
+  - B — Naljepnice i loza: obojene naljepnice + kratak kolac;
+  - C — Kamenčići: brojevi bez kutija + 9 kamenčića, Pip skače;
+  - D = B + C (preporuka).
+
+  Slike su u `build-22/P01-slike/` (lokalno, nisu u gitu). Čeka se izbor vlasnika.
 - **Build 22 (1.0.3) — P0 plan:** vlasnik je probao build 21 na telefonu i traži 16 izmjena → [[plan-build-22a]] (P0–P9). Odluke:
   - Shop iz menija na Looks;
   - druga traka u istom potezu: `CHAIN_PX` 70 → 120, i prst se mora još micati poslije slijetanja;
