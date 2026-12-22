@@ -44,6 +44,13 @@ const RAMP_EVERY := RunBalance.RAMP_EVERY
 ## levela (remaining_distance) i Endless rekord ostaju tačni (spori sekundi se ne broje kao puni).
 const REVIVE_WARM_SEC := 2.5
 const REVIVE_K0 := 0.4
+## Build 22 (izmjena 15): Revive vraća gornji dio staze na isto mjesto; donji (od pola ekrana) je
+## prazan. Granica ide više kad bi predmet uz brzinu pri padu i ubrzanje stigao do Pipa za manje od
+## REVIVE_MIN_REACH_SEC (od kraja odbrojavanja). REVIVE_REACH_PAD: sudarne zone (prepreka 92,
+## Pip) i nalet (GUST_JOLT_PX), base px.
+const REVIVE_KEEP_RATIO := 0.5
+const REVIVE_MIN_REACH_SEC := 1.0
+const REVIVE_REACH_PAD := 120.0
 ## Najveći korak sata odbrojavanja (prvi frejm poslije učitavanja scene zna biti dug).
 const COUNTDOWN_MAX_STEP := 0.1
 
@@ -334,6 +341,8 @@ func _resume_run() -> void:
 	_guaranteed_seed_done = true
 	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
 	await _reset_common()
+	restore_revive_world(GameState.revive_world)
+	GameState.revive_world = []
 	_begin_revive()
 
 
@@ -357,6 +366,99 @@ func revive_warm_factor() -> float:
 
 func is_revive_warming() -> bool:
 	return _revive_warm_t >= 0.0
+
+
+## Put staze (px) za prvih `sec` sekundi poslije odbrojavanja, uz ubrzanje k = K0^(1 − t/T).
+static func revive_distance(speed: float, sec: float) -> float:
+	var d := 0.0
+	var steps := 120
+	var dt := sec / float(steps)
+	for i in steps:
+		var u := clampf((float(i) + 0.5) * dt / REVIVE_WARM_SEC, 0.0, 1.0)
+		d += speed * pow(REVIVE_K0, 1.0 - u) * dt
+	return d
+
+
+## Build 22: predmeti iznad ove y (manja y) ostaju poslije Revive. Pola ekrana, ili više ako bi
+## predmet sa pola stigao do Pipa za < REVIVE_MIN_REACH_SEC.
+func revive_keep_y(speed: float) -> float:
+	var reach := revive_distance(speed, REVIVE_MIN_REACH_SEC) + REVIVE_REACH_PAD * _ui_scale()
+	return minf(_viewport_size().y * REVIVE_KEEP_RATIO, player.position.y - reach)
+
+
+## Build 22 (izmjena 15): šta je na stazi iznad granice — prepreke (izgled i par), coini, sjeme
+## (vrsta), grm (nagrada i izgled). Pokupljeno, cilj levela i sve ispod granice se ne pamti.
+func snapshot_revive_world() -> Array:
+	var out: Array = []
+	if world == null or player == null:
+		return out
+	var keep_y := revive_keep_y(_full_speed)
+	for child in world.get_children():
+		if child.is_queued_for_deletion() or not (child is Node2D):
+			continue
+		var at := (child as Node2D).position
+		if at.y > keep_y:
+			continue
+		var e := {"x": at.x, "y": at.y}
+		if child is RewardBush:
+			var b := child as RewardBush
+			if b.is_collected():
+				continue
+			e["k"] = "bush"
+			e["seam"] = b.seam
+			e["reward"] = {"kind": b.reward_kind, "amount": b.reward_amount, "type_id": b.reward_type_id, "variant": b.variant}
+		elif child.is_in_group("obstacle"):
+			e["k"] = "obstacle"
+			e["kind"] = str(child.get("kind"))
+			e["pair_kind"] = str(child.get("pair_kind"))
+			e["pair_dx"] = float(child.get("pair_dx"))
+			e["pair_flip"] = bool(child.get("pair_flip"))
+		elif child.is_in_group("seed"):
+			if bool(child.get("_collected")):
+				continue
+			e["k"] = "seed"
+			e["type_id"] = str(child.get("type_id"))
+			e["rarity"] = int(child.get("rarity"))
+		elif child.is_in_group("coin"):
+			if bool(child.get("_collected")):
+				continue
+			e["k"] = "coin"
+		else:
+			continue
+		out.append(e)
+	return out
+
+
+## Vrati sačuvani gornji dio staze (poslije _reset_common, prije odbrojavanja). Ne broji se kao
+## novi spawn (telemetrija ga je već izbrojala).
+func restore_revive_world(items: Array) -> void:
+	for e: Dictionary in items:
+		var at := Vector2(float(e.get("x", 0.0)), float(e.get("y", 0.0)))
+		match str(e.get("k", "")):
+			"obstacle":
+				var ob := _obstacle_scene.instantiate()
+				ob.position = at
+				ob.call("set_kind", str(e.get("kind", "stone")))
+				ob.call("set_pair", str(e.get("pair_kind", "")), float(e.get("pair_dx", 0.0)), bool(e.get("pair_flip", false)))
+				world.add_child(ob)
+			"coin":
+				var coin := _coin_scene.instantiate()
+				coin.position = at
+				coin.collected.connect(_on_coin_collected)
+				world.add_child(coin)
+			"seed":
+				var seed := _seed_scene.instantiate()
+				seed.position = at
+				seed.call("setup", str(e.get("type_id", "clover")), int(e.get("rarity", 1)))
+				seed.collected.connect(_on_seed_collected)
+				world.add_child(seed)
+			"bush":
+				var bush := RewardBush.new().setup(int(e.get("seam", 0)), GameState.active_season_id, e.get("reward", {}))
+				bush.name = "RewardBush"
+				bush.position = at
+				bush.collected.connect(_on_bush_collected)
+				world.add_child(bush)
+				_bush = bush
 
 
 func full_speed() -> float:
@@ -649,6 +751,8 @@ func is_resuming() -> bool:
 func _end_run(failed: bool) -> void:
 	if _state == _STATE_ENDED:
 		return
+	# Build 22: gornji dio staze za Revive — prije bilo čega što mijenja svijet.
+	GameState.revive_world = snapshot_revive_world() if failed else []
 	_state = _STATE_ENDED
 	player.set_input_enabled(false)
 	pause_overlay.close(false)

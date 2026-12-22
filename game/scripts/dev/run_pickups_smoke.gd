@@ -75,6 +75,12 @@ func _run() -> void:
 		_fail("PickupFx must sit right after Player and PickupFxUnder right before it")
 	if fx.z_index <= int(player.get_node("PipVisual").z_index):
 		_fail("over layer must draw above Pip (z %d vs %d)" % [fx.z_index, player.get_node("PipVisual").z_index])
+	# Build 22 (izmjena 13): dodir je iznad CIJELOG Pipa (i glave, očiju, čuperka, skina), ništa ispod.
+	var pip_top := _max_effective_z(player.get_node("PipVisual"))
+	if fx.z_index <= pip_top:
+		_fail("pickup touch must draw above every Pip part (fx z %d, highest Pip part z %d)" % [fx.z_index, pip_top])
+	if run.get_node("PickupFxUnder").get_child_count() != 0:
+		_fail("no pickup layer may sit under Pip any more (build 22)")
 	fx.touch_started.connect(func(t: PickupFx.Touch) -> void: _events.append(t.ev_id))
 	fx.reward_arrived.connect(func(t: PickupFx.Touch) -> void: _arrived.append(t.ev_id))
 	_check_scatter_setup(run, fx)
@@ -450,6 +456,24 @@ func _count_visible(root: Node) -> int:
 			if s is Sprite2D and (s as Sprite2D).visible:
 				n += 1
 	return n
+
+
+## Najveći stvarni z među dijelovima Pipa (z_as_relative se sabira niz stablo).
+func _max_effective_z(n: Node) -> int:
+	var best := -4096
+	if n is CanvasItem:
+		best = _effective_z(n as CanvasItem)
+	for c in n.get_children():
+		best = maxi(best, _max_effective_z(c))
+	return best
+
+
+func _effective_z(ci: CanvasItem) -> int:
+	var z := ci.z_index
+	var p := ci.get_parent()
+	if ci.z_as_relative and p is CanvasItem:
+		z += _effective_z(p as CanvasItem)
+	return z
 
 
 func _count_nodes(root: Node) -> int:

@@ -5,7 +5,9 @@ extends Node2D
 ## čim ga Pip / magnet dotakne (brojanje je odmah, kao prije), a ovaj čvor preuzima njegov izgled:
 ##   1. let do Pipa — luk do tačke C (nos / šape), 0,12–0,2 s, quad_in, skala → 0,85;
 ##   2. događaj (coin_n1…n5, seed_r1…r3[_twin]) — sprite-ovi s ključevima x / y / s / sx / sy / r / a,
-##      sidra C i B prate Pipa svaki frejm; z < 2 ispod Pipa, z ≥ 2 iznad;
+##      sidra C i B prate Pipa svaki frejm; z 0…5 je redoslijed MEĐU njima. Build 22 (izmjena 13):
+##      cijeli dodir (let + događaj) je IZNAD cijelog Pipa (Z_ABOVE_PIP) — ranije je z < 2 išao ispod
+##      Pipa, a „iznad“ (z 11) je i dalje bio ispod glave (z 12+), pa je glava pokrivala coin;
 ##   3. FIX-TEL-8a: nagrada se RASPE pored Pipa i odleti do čipa (ScatterBurst — isti let kao
 ##      grm): samo ilustracija (icon_coin / sadnica tog sjemena), bez pilule i pozadine. Novčić u
 ##      seriji daje n komada (n = streak, max 5), twin sjeme 2. Broj na čipu raste kad stigne
@@ -18,7 +20,11 @@ signal touch_started(touch: Touch)
 ## Zadnji komad rasipanja je stigao u čip (ili je nagrada javljena odmah — budžet / bez čipa).
 signal reward_arrived(touch: Touch)
 
-const UNDER_Z := [0, 1]
+## Build 22: nijedan sloj više nije ispod Pipa (bio [0, 1] — sjeme u letu i zemlja ispod njega).
+const UNDER_Z := []
+## Iznad svakog dijela Pipa (PipVisual z 10 + dijelovi rig-a relativno do ~+16 sa skinom) — test
+## run_pickups_smoke provjerava da je zaista iznad najvišeg.
+const Z_ABOVE_PIP := 40
 ## Rasipanje kreće malo iznad tačke C (nos / šape), kao nekad pilula.
 const BURST_LIFT := 40.0
 ## Veća stranica komada u letu (= novčić iz grma, UiRun.BUSH_FLY_SIZE); sadnica je viša od novčića.
@@ -89,13 +95,13 @@ var _live_sprites: int = 0
 var _max_pieces: int = 0
 
 
-## `under` = prazan Node2D odmah ISPRED Playera u stablu (crta se ispod Pipa); ovaj čvor stoji
-## odmah IZA Playera i iznad Pipa (PipVisual je na z 10). `p_scatter` = zajednički ScatterBurst
+## `under` = prazan Node2D odmah ISPRED Playera u stablu (od build 22 prazan — UNDER_Z); ovaj
+## čvor stoji odmah IZA Playera, na Z_ABOVE_PIP — iznad cijelog Pipa. `p_scatter` = zajednički ScatterBurst
 ## (null → napravi se vlastiti u `p_fly_layer`).
 func setup(p_player: Node2D, under: Node2D, p_fly_layer: Node, coin: Control, seed: Control, p_scatter: ScatterBurst = null) -> void:
 	player = p_player
 	_under = under
-	z_index = 11
+	z_index = Z_ABOVE_PIP
 	fly_layer = p_fly_layer
 	coin_target = coin
 	seed_target = seed

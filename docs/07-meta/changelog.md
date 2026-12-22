@@ -22,6 +22,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P5 pickupi preko Pipa · Revive čuva gornju polovicu (izmjene 13, 15):**
+  - Pri skupljanju se pickup (coin, sjeme, cvijet) crta preko cijelog Pipa: `PickupFx` je na z 40 i nijedan sloj nije ispod Pipa. Na stazi pickupi ostaju ispod.
+  - Pri padu se pamti sve iznad granice (`snapshot_revive_world`): prepreke s izgledom i parom, coini, sjeme i grm. Poslije Revive se vraćaju na isto mjesto (`restore_revive_world`), a donji dio je prazan.
+  - Granica je pola ekrana. Ide više ako bi predmet stigao do Pipa za < 1 s uz ubrzanje (`revive_keep_y`, `revive_distance`).
+  - Snapshot je samo u memoriji (`GameState.revive_world`), ne u saveu.
+  - `run_pickups_smoke` provjerava z naspram cijelog Pipa. `run_revive_resume_smoke` provjerava gornji dio (isto mjesto i izgled), prazan donji dio i ≥ 1 s do Pipa.
 - **Build 22 — P4 pauza → zvuk (izmjena 2):**
   - U pauzi je treće dugme „Sound“. Otvara SettingsScreen samo sa sekcijom Sound (`open_sound_over`, `sound_only`): Music, Sound effects i Vibration, isti `settings.cfg`.
   - X je u traci iznad pauze. Back zatvara samo zvuk, a run ostaje na pauzi.

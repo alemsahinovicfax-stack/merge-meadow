@@ -2,8 +2,11 @@ extends SceneTree
 
 ## Build 21 P9b (10k): nastavak runa poslije Revive reklame — level i Endless, pravi tok:
 ## run → sudar → Loot → nagrada Revive (loot_screen._on_rewarded_completed) → ista run scena iznova.
-##   · priprema: stanje odbrojavanja (3 → 2 → 1), staza stoji, plijen i vrijeme runa sačuvani, svijet
-##     prazan; prst na ekranu ne pomjera Pipa ni tokom ni poslije odbrojavanja; pauza radi i tu;
+##   · priprema: stanje odbrojavanja (3 → 2 → 1), staza stoji, plijen i vrijeme runa sačuvani; prst na
+##     ekranu ne pomjera Pipa ni tokom ni poslije odbrojavanja; pauza radi i tu;
+##   · build 22 (izmjena 15): gornji dio staze (prepreke s izgledom i parom, coin, sjeme, grm) je na
+##     ISTOM mjestu, donji (od granice) prazan; granica čuva ≥ 1 s do Pipa uz ubrzanje (i na velikoj
+##     brzini ide više od pola ekrana);
 ##   · ubrzanje: prva brzina ≈ REVIVE_K0 × brzine pri padu, raste monotono i stigne punu (= brzinu pri
 ##     padu) za REVIVE_WARM_SEC (+ frejm); nijedna prepreka se ne stvori dok traje (sigurna zona);
 ##     vrijeme runa teče × k, a staza pređe tačno puna brzina × vrijeme runa (cilj i rekord tačni);
@@ -19,6 +22,7 @@ const PLACEMENT_REVIVE := "revive"
 var _backup := ""
 var _failed := false
 var _gs: Node
+var _staged_bush_x := 0.0
 
 
 func _initialize() -> void:
@@ -53,12 +57,68 @@ func _await_scene(part: String, limit: float = 8.0) -> Node:
 	return null
 
 
-func _obstacles(run: Node) -> int:
+## Build 22: poznati predmeti na stazi u trenutku pada (bez čekanja frejma — pozicije tačne).
+## stage: [{k, lane, y, …}] — k: obstacle / coin / seed / bush (bush: seam).
+func _stage_world(run: Node, stage: Array) -> void:
+	var world: Node = run.get_node("World")
+	for c in world.get_children():
+		c.queue_free()
+	var lanes: Array = run.get("lane_x_positions")
+	for e: Dictionary in stage:
+		var y := float(e["y"])
+		match str(e["k"]):
+			"obstacle":
+				var ob: Node2D = (run.get("_obstacle_scene") as PackedScene).instantiate()
+				ob.position = Vector2(float(lanes[int(e["lane"])]), y)
+				ob.call("set_kind", str(e.get("kind", "stone")))
+				ob.call("set_pair", str(e.get("pair", "")), float(e.get("dx", 0.0)), bool(e.get("flip", false)))
+				world.add_child(ob)
+			"coin":
+				var coin: Node2D = (run.get("_coin_scene") as PackedScene).instantiate()
+				coin.position = Vector2(float(lanes[int(e["lane"])]), y)
+				world.add_child(coin)
+			"seed":
+				var seed: Node2D = (run.get("_seed_scene") as PackedScene).instantiate()
+				seed.position = Vector2(float(lanes[int(e["lane"])]), y)
+				seed.call("setup", str(e.get("type_id", "clover")), 1)
+				world.add_child(seed)
+			"bush":
+				var bush: Node2D = run.call("_spawn_bush", int(e["seam"]), y, {"kind": "coin", "amount": 4, "variant": 7})
+				_staged_bush_x = bush.position.x
+
+
+## Šta je na stazi (bez onog u brisanju): [k, x, y, izgled], po y.
+func _world_items(run: Node) -> Array:
+	var out: Array = []
+	for c in run.get_node("World").get_children():
+		if c.is_queued_for_deletion() or not (c is Node2D):
+			continue
+		var p := (c as Node2D).position
+		# Grupa, ne class_name: skripta testa se kompajlira prije autoloada (RewardBush zavisi od njih).
+		if c.is_in_group("reward_bush"):
+			out.append(["bush", p.x, p.y, "%s/%d/%d" % [str(c.get("reward_kind")), int(c.get("reward_amount")), int(c.get("variant"))]])
+		elif c.is_in_group("obstacle"):
+			out.append(["obstacle", p.x, p.y, "%s/%s/%.0f/%s" % [str(c.get("kind")), str(c.get("pair_kind")), float(c.get("pair_dx")), str(c.get("pair_flip"))]])
+		elif c.is_in_group("seed"):
+			out.append(["seed", p.x, p.y, str(c.get("type_id"))])
+		elif c.is_in_group("coin"):
+			out.append(["coin", p.x, p.y, ""])
+	return out
+
+
+func _obstacles(run: Node, skip: Dictionary = {}) -> int:
 	var n := 0
 	for c in run.get_node("World").get_children():
-		if c.is_in_group("obstacle") and not c.is_queued_for_deletion():
+		if c.is_in_group("obstacle") and not c.is_queued_for_deletion() and not skip.has(c.get_instance_id()):
 			n += 1
 	return n
+
+
+func _ids(run: Node) -> Dictionary:
+	var out := {}
+	for c in run.get_node("World").get_children():
+		out[c.get_instance_id()] = true
+	return out
 
 
 func _no_hits(run: Node) -> void:
@@ -87,12 +147,14 @@ func _drag(from: Vector2, to: Vector2) -> void:
 
 ## Run do sudara: postavi vrijeme i plijen, sudar, čekaj Loot, pa nagrada Revive (kao poslije reklame).
 ## Vraća [run poslije Revive, brzina pri padu, vrijeme pri padu, coini pri padu].
-func _crash_and_revive(run: Node, at_sec: float, coins: int) -> Array:
+func _crash_and_revive(run: Node, at_sec: float, coins: int, stage: Array = []) -> Array:
 	run.set("elapsed", at_sec)
 	run.set("coin_count", coins)
 	await _frames(3)
 	var crash_speed := float(run.get("scroll_speed"))
 	var crash_sec := float(run.get("elapsed"))
+	if not stage.is_empty():
+		_stage_world(run, stage)
 	run.call("_on_player_hit_obstacle")
 	var loot := await _await_scene("loot")
 	if loot == null:
@@ -128,13 +190,68 @@ func _check_level() -> void:
 		return
 	await _wait(0.6)
 	var dur := float(_gs.call("get_run_duration"))
-	var got := await _crash_and_revive(run, minf(31.0, dur * 0.5), 7)
+	# Build 22: granica za brzinu pri padu, pa predmeti iznad i ispod nje.
+	run.set("elapsed", minf(31.0, dur * 0.5))
+	var w0 := Time.get_ticks_msec()
+	while float(run.call("full_speed")) <= 0.0 and Time.get_ticks_msec() - w0 < 3000:
+		await process_frame
+	await _frames(3)
+	var keep_y := float(run.call("revive_keep_y", float(run.call("full_speed"))))
+	var view_y := (run.call("_viewport_size") as Vector2).y
+	if keep_y > view_y * 0.5 + 0.5:
+		_fail("revive: the kept part must end at half the screen or higher (keep y %.0f, half %.0f)" % [keep_y, view_y * 0.5])
+	var stage := [
+		{"k": "obstacle", "lane": 0, "y": 120.0, "kind": "stump"},
+		{"k": "obstacle", "lane": 1, "y": 260.0, "kind": "stone", "pair": "wide", "dx": 135.0},
+		{"k": "obstacle", "lane": 2, "y": 260.0, "kind": "stone", "pair": "hidden"},
+		{"k": "coin", "lane": 1, "y": 420.0},
+		{"k": "bush", "seam": 0, "y": 560.0},
+		{"k": "seed", "lane": 2, "y": keep_y - 20.0, "type_id": "clover"},
+		{"k": "obstacle", "lane": 1, "y": keep_y + 60.0},
+		{"k": "coin", "lane": 0, "y": keep_y + 200.0},
+		{"k": "seed", "lane": 1, "y": 1300.0},
+	]
+	var got := await _crash_and_revive(run, minf(31.0, dur * 0.5), 7, stage)
 	run = got[0]
 	if run == null:
 		return
 	var crash_speed := float(got[1])
 	var crash_sec := float(got[2])
 	var player: Node2D = run.get("player")
+	var items := _world_items(run)
+	var lanes: Array = run.get("lane_x_positions")
+	var want := [
+		["obstacle", float(lanes[0]), 120.0, "stump//0/false"],
+		["obstacle", float(lanes[1]), 260.0, "stone/wide/135/false"],
+		["obstacle", float(lanes[2]), 260.0, "stone/hidden/0/false"],
+		["coin", float(lanes[1]), 420.0, ""],
+		["bush", _staged_bush_x, 560.0, "coin/4/7"],
+		["seed", float(lanes[2]), keep_y - 20.0, "clover"],
+	]
+	if items.size() != want.size():
+		_fail("revive: kept world should be %d items above y %.0f, got %s" % [want.size(), keep_y, str(items)])
+	for w in want:
+		var found := false
+		for a in items:
+			if str(a[0]) == str(w[0]) and absf(float(a[1]) - float(w[1])) < 0.01 and absf(float(a[2]) - float(w[2])) < 0.01 and str(a[3]) == str(w[3]):
+				found = true
+		if not found:
+			_fail("revive: missing %s (same place and look) in %s" % [str(w), str(items)])
+	for a in items:
+		if float(a[2]) > keep_y + 0.01:
+			_fail("revive: %s is below the kept line %.0f" % [str(a), keep_y])
+	# Fer: od granice do Pipa ≥ 1 s uz ubrzanje; na velikoj brzini granica ide gore.
+	if crash_speed < 100.0:
+		_fail("revive: crash speed %.0f px/s — the 1 s check would prove nothing" % crash_speed)
+	var reach := float(run.call("revive_distance", crash_speed, 1.0)) + float(run.get_script().get_script_constant_map()["REVIVE_REACH_PAD"])
+	if player.position.y - keep_y < reach:
+		_fail("revive: from the kept line Pip is reached in < 1 s (%.0f px, 1 s = %.0f px)" % [player.position.y - keep_y, reach])
+	var fast := 2200.0
+	var keep_fast := float(run.call("revive_keep_y", fast))
+	if keep_fast >= view_y * 0.5 or player.position.y - keep_fast < float(run.call("revive_distance", fast, 1.0)):
+		_fail("revive: at %.0f px/s the kept line must move up (%.0f) to keep ≥ 1 s" % [fast, keep_fast])
+	print("run_revive_resume_smoke: kept line y %.0f (half %.0f), 1 s at %.0f px/s = %.0f px; at %.0f px/s → y %.0f" % [
+		keep_y, view_y * 0.5, crash_speed, reach, fast, keep_fast])
 	# Priprema.
 	if int(run.get("_state")) != 3:
 		_fail("level revive: should open in the countdown state (state %d)" % int(run.get("_state")))
@@ -145,8 +262,6 @@ func _check_level() -> void:
 		_fail("level revive: run time %.2f, crash at %.2f" % [float(run.get("elapsed")), crash_sec])
 	if int(run.get("coin_count")) != int(got[3]):
 		_fail("level revive: coins %d, had %d" % [int(run.get("coin_count")), int(got[3])])
-	if _obstacles(run) != 0:
-		_fail("level revive: the world should start empty")
 	# Prst na ekranu tokom odbrojavanja i poslije: nema poteza.
 	var lane0 := int(player.get("lane_index"))
 	var finger := Vector2(540, 1400)
@@ -204,13 +319,15 @@ func _check_ramp(run: Node, crash_speed: float, label: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var full_at := -1
 	var spawned := 0
+	# Build 22: vraćeni gornji dio staze nije novi spawn.
+	var restored := _ids(run)
 	while Time.get_ticks_msec() - t0 < int((warm + 0.6) * 1000.0):
 		await process_frame
 		if int(run.get("_state")) != 0:
 			break
 		var s := float(run.get("scroll_speed"))
 		speeds.append(s)
-		spawned = maxi(spawned, _obstacles(run))
+		spawned = maxi(spawned, _obstacles(run, restored))
 		if full_at < 0 and not bool(run.call("is_revive_warming")):
 			full_at = Time.get_ticks_msec() - t0
 	if speeds.is_empty():
@@ -298,6 +415,7 @@ func _check_endless() -> void:
 	if run == null:
 		return
 	var crash_speed := float(got[1])
+	var restored_e := _ids(run)
 	run.call("skip_resume_countdown")
 	await _frames(2)
 	if int(run.get("_endless_tier")) != tier:
@@ -317,7 +435,7 @@ func _check_endless() -> void:
 	var t0 := Time.get_ticks_msec()
 	var spawned := 0
 	while bool(run.call("is_revive_warming")) and Time.get_ticks_msec() - t0 < 4000:
-		spawned = maxi(spawned, _obstacles(run))
+		spawned = maxi(spawned, _obstacles(run, restored_e))
 		await process_frame
 	await _frames(2)
 	var full := float(run.call("full_speed"))

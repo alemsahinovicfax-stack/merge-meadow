@@ -29,7 +29,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 | P2 | `build-22/P02-shop-camp.md` | **1** Shop iz menija na Looks · **5** Camp: rezerva GORE, višak DOLE, izbor uvijek iz viška · **6** „Sell all“ + ikona coina (i modal) · **7** Seeds tekst bez „sell only when the bag is full“ | shop_open, iap_off, meta_hub_flow, camp_sell_sections, camp_* , guide | ✅ 2026-12-22 |
 | P3 | `build-22/P03-swipe-tap.md` | **3** druga traka u istom potezu traži duži potez · **4** tap lijeva / desna polovina = jedna traka (prekidač u Settings) | run_lane_swipe (pravi touch) §11–§12, settings | ✅ 2026-12-22 |
 | P4 | `build-22/P04-pauza-zvuk.md` | **2** dugme za zvuk u pauzi → panel s istim kontrolama kao Settings → Sound | novi pause_sound smoke (pravi touch, back) | ✅ 2026-12-22 |
-| P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | |
+| P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | ✅ 2026-12-22 |
 | P6 | `build-22/P06-journal.md` | **8** Journal bez skrola do novog cvijeta · **16** ★3 claim tapom na sliku cvijeta | collection_journal, journal_new_snapshot, novi journal_claim (pravi touch) | |
 | P7 | `build-22/P07-home-tacke.md` | **10** poruka zaključanog Endlessa iznad Pipa · **11** tačka na Basketu · **12** sve tačke iste + tabela · **9** Stats (odluka, bez koda) | novi dots smoke, basket, field_pip_walk | |
 | P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf | čeka P1 |
@@ -54,7 +54,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 
 ## Save
 
-- Novo: `journal_t3_claimed` (vrste kojima je ★3 nagrada pokupljena), `basket_seen` (sjeme viđeno u Basketu, za tačku), `revive_world` (stanje gornje polovice, samo uz `resume_pending`), postavka `tap_to_move` u `settings.cfg`.
+- Novo: `journal_t3_claimed` (vrste kojima je ★3 nagrada pokupljena), `basket_seen` (sjeme viđeno u Basketu, za tačku), ~~`revive_world`~~ (P5: samo u memoriji, kao `resume_pending` — Revive ide odmah poslije pada), postavka `tap_to_move` u `settings.cfg`.
 - `SAVE_VERSION` se ne mijenja. Svi ključevi su opcioni, a stari save radi bez njih.
 
 ## Šta treba od vlasnika

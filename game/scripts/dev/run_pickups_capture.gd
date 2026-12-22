@@ -18,6 +18,10 @@ var _gs: Node
 
 
 func _initialize() -> void:
+	# Prozor je samo nosač renderera: van ekrana (build 22 — prozor igre se ne pali na ekranu).
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_size(Vector2i(64, 64))
+	DisplayServer.window_set_position(Vector2i(-12000, -12000))
 	call_deferred("_run")
 
 

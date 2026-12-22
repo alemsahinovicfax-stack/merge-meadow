@@ -156,6 +156,9 @@ var carry_twins: int = 0
 var last_loot_multiplier: float = 1.0
 var last_run_twins: int = 0
 var carry_elapsed: float = 0.0
+## Build 22 (izmjena 15): gornji dio staze u trenutku pada (prepreke, coini, sjeme, grm) — Revive ih
+## vrati na isto mjesto. Samo u memoriji, kao resume_pending (Revive je odmah poslije pada).
+var revive_world: Array = []
 var carry_orbs: int = 0
 var carry_seeds: int = 0
 
@@ -2003,6 +2006,7 @@ func begin_fresh_run() -> void:
 	revive_used_this_run = false
 	field_counted_this_run = false
 	resume_pending = false
+	revive_world = []
 	carry_seed_bag = {}
 	carry_coins = 0
 	carry_raw_seed_bag = {}
