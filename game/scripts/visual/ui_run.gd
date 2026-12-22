@@ -85,8 +85,8 @@ const FONT_LEVEL_ENDLESS := 42
 const FONT_COUNTER := 56
 const FONT_TOAST := 38
 
-# --- ProgressRail (lijevi pojas x 24–140; staze počinju na 170, kragna na 150) ---
-# Build 22 P8: kamenovi i Pip koji skače — mjere su u RunProgressRail (STONE_*, PIP_*, GOAL_*).
+# --- ProgressRail (lijevi pojas x 24–150, tamni pojas do 168; staze počinju na 170, kragna na 150) ---
+# Build 22 P8 ciklus 2: kamenovi, Pip koji skače, cvijet kroz faze — mjere u RunProgressRail.
 const RAIL_RECT := Rect2(24, 200, 116, 1540)
 const RAIL_FILL := Color("#A8E6CF")
 

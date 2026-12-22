@@ -1,17 +1,24 @@
 class_name RunProgressRail
 extends Control
 
-## Build 22 P8 (izmjena 14, smjer D): traka napretka = 9 kamenova u lijevom pojasu (x 24–140)
-## i mali Pip CIJELIM TIJELOM u nošenom skinu (ili Mochi) koji skače s kamena na kamen.
-##   · kamen k = progress 0, 1/8 … 1; pređeni kamenovi su mint, sljedeći je cilj (krem + mint rub),
-##     ostali providni; trenutni lagano pulsira (prsten u shaderu);
-##   · skok (HOP_SEC): čučanj → luk sa stretchom → doskok sa squashom, kamen malo propadne,
-##     digne se prašina — jedan Tween po skoku, nula posla između skokova;
-##   · između skokova Pip lagano diše (shader s TIME, ishodište su stopala);
-##   · na vrhu je cilj: pupoljak koji se u zadnjih 17 % otvori u breskvast cvijet; na 100 % cvijet
-##     poskoči i dobije mint prsten;
-##   · Reduce motion: bez luka, disanja i pulsa — Pip se mekim fadeom pojavi na sljedećem kamenu.
-## Sve mjere su px baze 1080 × 1920, lokalno od UiRun.RAIL_RECT (traka se skalira s _ui_scale).
+## Build 22 P8 (izmjena 14, smjer D) — traka napretka, CIKLUS 2 („puni upgrade“, 2026-12-22).
+## Lijevi pojas: 9 toplih riječnih kamenova (pijesak / taupe / sivo-smeđe, tekstura, odsjaj,
+## busen trave) i Pip cijelim tijelom (nošeni skin ili Mochi), ~1,5× veći nego u ciklusu 1, s
+## tamnim obrubom i mekom sjenom, koji skače s kamena na kamen. Iza trake je mekani tamni pojas
+## (gradijent bez ivica). Na vrhu je humka s cvijetom koji raste kroz SVE faze:
+## sjeme → klica → listići → pupoljak → pupoljak se otvara (pred kraj, breskvasto) → pun cvijet.
+##   · skok (HOP_SEC): čučanj → luk sa stretchom i nagibom → doskok sa squashom; kamen propadne i
+##     zanjiše se, digne se prašina; na kamenu koji Pip napusti nikne mahovina s cvjetićem;
+##   · između skokova: disanje, treptaj i mrdanje ušima (shader Pipa, TIME); trenutni kamen ima
+##     topli sjaj koji pulsira (breskvast pred kraj); cvijet se lagano njiše;
+##   · nova faza cvijeta = mali „pop“ s iskricama kad Pip doskoči;
+##   · kraj (finish): Pip skoči do cvijeta, cvijet procvjeta, latice i iskrice, zlatni prsten;
+##   · Reduce motion: bez luka, popova, čestica i shader animacija — Pip se mekim fadeom
+##     premjesti, faze i kraj se samo zamijene.
+## Performanse: sva umjetnost (kamenovi, oznake, humka + 7 sličica cvijeta, prašina, latice,
+## iskrice, sjena, sjaj) se nacrta JEDNOM u atlas (SubViewport, UPDATE_ONCE). Po frejmu traka crta
+## nekoliko tekstura (atlas sprajtovi se batchaju), nijedan _process: skok / pop / prasak su tweenovi.
+## Mjere su px baze 1080 × 1920 (globalno); lokalno = minus UiRun.RAIL_RECT.position.
 ## U Endlessu je sakrivena (nema cilja).
 
 const FLAG_TEX := "res://assets/run/progress/progress_flag.svg"
@@ -20,91 +27,270 @@ const STONES := 9
 const JUMPS := STONES - 1
 ## Srednji i zadnji kamen su veći (pola puta, cilj).
 const MID_STONE := 4
-## Centri kamenova (globalno u bazi): dno 1120 → vrh 416, cik-cak ±10 oko x 82.
-const STONE_X := 82.0
-const STONE_ZIG := 10.0
-const STONE_Y0 := 1120.0
-const STONE_GAP := 88.0
-const STONE_RX := 36.0
-const STONE_RX_BIG := 44.0
-const STONE_RY := 0.62
-## Pip: okvir SVG-a 256 px, stopala na 238 / 256 (pip_idle.svg). Okvir 100 px → Pip ~85 px visok.
-const PIP_FRAME := 100.0
+## Centri kamenova (globalno): dno y 1440 → vrh 576, cik-cak x 64 / 106 (parni lijevo).
+const STONE_X := 85.0
+const STONE_ZIG := 21.0
+const STONE_Y0 := 1440.0
+const STONE_GAP := 108.0
+const STONE_RX := 32.0
+const STONE_RX_BIG := 38.0
+const STONE_RY := 0.6
+## Pip: okvir SVG-a 256 px, stopala na 238 / 256 (pip_idle.svg). Okvir 150 → Pip ~127 px visok.
+const PIP_FRAME := 150.0
 const PIP_FEET := 238.0 / 256.0
+## Tamni obrub oko Pipa (px baze).
+const PIP_OUTLINE := 2.6
 ## Mochi (proceduralan): visina 52 · s, stopala na +26 · s od centra.
-const MOCHI_SCALE := 1.6
-## Stopala stoje malo ispod vrha elipse kamena (izgleda kao da stoji NA kamenu).
+const MOCHI_SCALE := 2.4
+## Stopala stoje malo iznad centra kamena (izgleda kao da stoji NA kamenu).
 const FEET_ON_STONE := 0.3
-## Cilj: cvijet iznad zadnjeg kamena.
-const GOAL_STEM := 140.0
-const GOAL_R := 30.0
-const PETALS := 5
+## Cilj (globalno): stabljika raste iz humke desno iznad zadnjeg kamena; glava cvijeta FLOWER_HEAD
+## iznad podnožja. U finalu Pip doskoči na lijevi dio humke (FINALE_FEET), pored cvijeta.
+const FLOWER_BASE := Vector2(116.0, 462.0)
+const FLOWER_HEAD := Vector2(0.0, -128.0)
+const MOUND := Vector2(-16.0, 10.0)
+const FINALE_FEET := Vector2(54.0, 466.0)
+const GOAL_R := 40.0
+
+## Faze cvijeta (logičke) = sličice u atlasu; FRAME_OPENING je međukorak pupoljak → otvoren.
+const SEED := 0
+const SPROUT := 1
+const LEAVES := 2
+const BUD := 3
+const OPEN := 4
+const FULL := 5
+const FRAME_OPENING := 6
+const FLOWER_FRAMES := 7
+const PHASE_NAMES := ["seed", "sprout", "leaves", "bud", "open", "full", "opening"]
+## Vrh biljke po sličici (od podnožja stabljike) — odatle iskrice pri popu.
+const FRAME_TIP := [Vector2(0, -14), Vector2(0, -40), Vector2(-2, -80), Vector2(0, -144),
+	Vector2(0, -150), Vector2(0, -128), Vector2(0, -144)]
+
 ## Skok.
-const HOP_SEC := 0.42
-const HOP_ARC := 60.0
-const HOP_CROUCH := 0.16
-const HOP_LAND := 0.78
-const DIP_PX := 7.0
-const DUST := 5
-const OPEN_SEC := 0.45
+const HOP_SEC := 0.5
+const HOP_ARC := 72.0
+const HOP_CROUCH := 0.2
+const HOP_LAND := 0.76
+const HOP_LEAN := 0.16
+const DIP_PX := 8.0
+const WOBBLE := 0.11
+const DUST := 6
+## Pop faze cvijeta i iskrice.
+const POP_UP := 0.12
+const POP_DOWN := 0.24
+const TWINKLE_SEC := 0.5
+## Kraj.
+const FINALE_SEC := 0.56
+const FINALE_ARC := 96.0
+const BLOOM_SEC := 0.9
+const BURST_PETALS := 8
+const SPARKS := 5
 const FADE_OUT := 0.12
 const FADE_IN := 0.18
 const LOW_REMAINING := 0.17
 
+## Tamni pojas iza trake (globalno): x 0 … BAND_RIGHT, y BAND_TOP … BAND_BOTTOM, meki rubovi.
+const BAND_RIGHT := 168.0
+const BAND_TOP := 200.0
+const BAND_BOTTOM := 1700.0
+const BAND_ALPHA := 0.4
+const BAND_COLOR := Color("#10201A")
+
 const INK := Color("#2D3436")
 const CREAM := Color("#FFF8F0")
-const MINT := Color("#A8E6CF")
-const MINT_DEEP := Color("#5FBF98")
 const PEACH := Color("#FFB88C")
+const PEACH_LIGHT := Color("#FFDCC4")
+const PEACH_DEEP := Color("#E8875E")
 const GOLD := Color("#FFD56B")
+const GOLD_DEEP := Color("#E0A43C")
 const LEAF := Color("#7FC79B")
+const LEAF_LIGHT := Color("#B4E3A6")
 const LEAF_DEEP := Color("#4E9C6C")
+const STEM := Color("#5FA36F")
+const SOIL_TOP := Color("#A57D5B")
+const SOIL_DARK := Color("#7A5A43")
+const SOIL_HOLE := Color("#5B4232")
+const SEED_COL := Color("#B07A52")
+const SEED_HI := Color("#DDB088")
+const MOSS := Color("#8CC98E")
+const MOSS_LIGHT := Color("#B7E2A9")
+const MOSS_DARK := Color("#5E9E6A")
+const DUST_COL := Color("#EFE3CF")
+## Kamenovi: [osnova, sjena, odsjaj, tamne pjege, svijetle pjege] — pijesak, taupe, sivo-smeđe.
+const STONE_PAL := [
+	[Color("#D9C4A2"), Color("#B09676"), Color("#F5EAD6"), Color("#937B5F"), Color("#F7EFE1")],
+	[Color("#C9B6A1"), Color("#A08C79"), Color("#EFE6DA"), Color("#83705E"), Color("#F1E9DE")],
+	[Color("#BFB6A7"), Color("#958C7F"), Color("#EAE5DC"), Color("#7B7367"), Color("#F2EEE7")],
+]
 
-## Disanje (Pip) i puls (prsten trenutnog kamena): canvas_item shaderi s TIME, nula GDScripta.
-const BREATHE_CODE := """
+## Atlas (bazne jedinice; u px × ART). Kamen i: 5 u redu; oznake; sitni sprajtovi; 7 sličica cvijeta.
+const ART := 1.25
+const ATLAS_PX := Vector2i(1088, 512)
+const CELL_STONE := Vector2(112.0, 88.0)
+const ORG_STONE := Vector2(56.0, 46.0)
+const CELL_MARK := Vector2(40.0, 36.0)
+const ORG_MARK := Vector2(20.0, 24.0)
+const MARK_AT := Vector2(560.0, 0.0)
+const MARKS := 3
+const CELL_FLOWER := Vector2(124.0, 214.0)
+const ORG_FLOWER := Vector2(70.0, 182.0)
+const FLOWER_AT := Vector2(0.0, 192.0)
+const SPR_DUST := Rect2(560, 40, 26, 26)
+const SPR_PETAL := Rect2(590, 40, 32, 22)
+const SPR_SPARK := Rect2(626, 40, 32, 32)
+const SPR_SHADOW := Rect2(560, 76, 76, 24)
+const SPR_GLOW := Rect2(560, 104, 128, 84)
+
+## Atlas sprajtovi: atlas je render target (premultiplied alpha) → premul blend.
+const ATLAS_CODE := """
 shader_type canvas_item;
-uniform float motion = 1.0;
+render_mode blend_premul_alpha;
+varying vec4 tint;
 void vertex() {
-	float s = motion * (0.5 + 0.5 * sin(TIME * 6.2831853 / 1.7));
-	VERTEX.y *= 1.0 + 0.04 * s;
-	VERTEX.x *= 1.0 - 0.025 * s;
-}
-"""
-const PULSE_CODE := """
-shader_type canvas_item;
-uniform float motion = 1.0;
-varying float pulse;
-void vertex() {
-	pulse = motion * (0.5 + 0.5 * sin(TIME * 6.2831853 / 1.4));
-	VERTEX *= 1.0 + 0.10 * pulse;
+	tint = COLOR;
 }
 void fragment() {
-	COLOR.a *= motion > 0.5 ? 0.45 + 0.55 * (1.0 - pulse) : 0.8;
+	vec4 t = texture(TEXTURE, UV);
+	COLOR = vec4(t.rgb * tint.rgb * tint.a, t.a * tint.a);
+}
+"""
+## Sjaj ispod trenutnog kamena: puls (skala + jačina).
+const PULSE_CODE := """
+shader_type canvas_item;
+render_mode blend_premul_alpha;
+uniform float motion = 1.0;
+varying vec4 tint;
+varying float pulse;
+void vertex() {
+	tint = COLOR;
+	pulse = motion * (0.5 + 0.5 * sin(TIME * 6.2831853 / 1.6));
+	VERTEX *= 1.0 + 0.12 * pulse;
+}
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	float a = tint.a * (motion > 0.5 ? 0.62 + 0.38 * pulse : 0.85);
+	COLOR = vec4(t.rgb * tint.rgb * a, t.a * a);
+}
+"""
+## Cvijet se lagano njiše (vrh više, humka ne).
+const SWAY_CODE := """
+shader_type canvas_item;
+render_mode blend_premul_alpha;
+uniform float motion = 1.0;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+	float h = max(-VERTEX.y, 0.0);
+	VERTEX.x += motion * sin(TIME * 6.2831853 / 2.6) * 0.035 * h;
+}
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	COLOR = vec4(t.rgb * tint.rgb * tint.a, t.a * tint.a);
+}
+"""
+## Pip: disanje (vertex, ishodište = stopala), mrdanje ušima (gornji dio UV-a), treptaj (oči iz
+## pip_idle.svg — samo recolor skinovi, pečeni skin ima svoj crtež), tamni obrub (8 uzoraka alfe).
+## t_override ≥ 0 zamrzne vrijeme (slike); motion 0 = Reduce motion (sve stoji).
+const PIP_CODE := """
+shader_type canvas_item;
+uniform float motion = 1.0;
+uniform float use_tex = 1.0;
+uniform float blink_ok = 1.0;
+uniform float outline_uv = 0.017;
+uniform float t_override = -1.0;
+uniform vec4 ink : source_color = vec4(0.176, 0.204, 0.212, 0.92);
+varying vec4 tint;
+varying float twitch;
+varying float blink;
+void vertex() {
+	tint = COLOR;
+	float tm = t_override >= 0.0 ? t_override : TIME;
+	float s = motion * (0.5 + 0.5 * sin(tm * 6.2831853 / 1.8));
+	VERTEX.y *= 1.0 + 0.035 * s;
+	VERTEX.x *= 1.0 - 0.02 * s;
+	float e = mod(tm + 1.3, 4.6);
+	twitch = motion * (e < 0.45 ? sin(e / 0.45 * 12.566371) * (1.0 - e / 0.45) : 0.0);
+	float b = mod(tm, 3.7);
+	bool twice = mod(floor(tm / 3.7), 3.0) < 0.5;
+	blink = motion * blink_ok * ((b < 0.12 || (twice && b > 0.3 && b < 0.4)) ? 1.0 : 0.0);
+}
+vec4 over(vec4 top, vec4 bottom) {
+	float a = top.a + bottom.a * (1.0 - top.a);
+	vec3 rgb = a > 0.0001 ? (top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / a : vec3(0.0);
+	return vec4(rgb, a);
+}
+void fragment() {
+	if (use_tex < 0.5) {
+		COLOR = texture(TEXTURE, UV) * tint;
+	} else {
+		vec2 uv = UV;
+		float top = clamp((0.40 - uv.y) / 0.40, 0.0, 1.0);
+		uv.x += twitch * 0.07 * top * top;
+		vec4 c = texture(TEXTURE, uv);
+		if (blink > 0.5) {
+			for (int i = 0; i < 2; i++) {
+				vec2 eye = i == 0 ? vec2(0.4297, 0.4375) : vec2(0.5781, 0.4375);
+				vec2 d = (uv - eye) / vec2(0.052, 0.056);
+				if (dot(d, d) < 1.0) {
+					c = texture(TEXTURE, vec2(0.5, 0.345));
+					float ly = eye.y + 0.012 * (1.0 - d.x * d.x);
+					if (abs(uv.y - ly) < 0.0075 && abs(d.x) < 0.9) {
+						c = vec4(ink.rgb, 1.0);
+					}
+				}
+			}
+		}
+		float r = outline_uv;
+		float q = r * 0.7071;
+		float a = texture(TEXTURE, uv + vec2(r, 0.0)).a;
+		a = max(a, texture(TEXTURE, uv + vec2(-r, 0.0)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(0.0, r)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(0.0, -r)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(q, q)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(-q, q)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(q, -q)).a);
+		a = max(a, texture(TEXTURE, uv + vec2(-q, -q)).a);
+		COLOR = over(c, vec4(ink.rgb, ink.a * a)) * tint;
+	}
 }
 """
 
-static var _breathe_shader: Shader
+static var _atlas_shader: Shader
 static var _pulse_shader: Shader
+static var _sway_shader: Shader
+static var _pip_shader: Shader
 
 var hopper: Node2D
 var finish_ring: Panel
 var goal: Node2D
 
-var _stones: Array[_Stone] = []
-var _dust: Array[_Dust] = []
-var _pulse: _Pulse
-var _pip_mat: ShaderMaterial
+var _art_vp: SubViewport
+var _atlas: Texture2D
+var _atlas_mat: ShaderMaterial
 var _pulse_mat: ShaderMaterial
+var _sway_mat: ShaderMaterial
+var _pip_mat: ShaderMaterial
+var _glow: _Sprite
+var _shadow: _Sprite
+var _stones: Array[_Stone] = []
+var _dust: Array[_Sprite] = []
+var _petals: Array[_Sprite] = []
+var _sparks: Array[_Sprite] = []
 var _progress: float = -1.0
 var _stone: int = 0
 var _low: bool = false
 var _finished: bool = false
+var _phase: int = SEED
 var _hop: Tween
 var _goal_tween: Tween
 var _hops: int = 0
 var _hop_from: Vector2
 var _hop_to: Vector2
+## Kamen doskoka (-1 = humka u finalu) i kamen s kojeg Pip skače (na njemu nikne oznaka).
 var _hop_stone: int = 0
+var _hop_lift: int = -1
+var _hop_arc: float = HOP_ARC
+var _twinkle_from: Vector2
 
 
 func _init() -> void:
@@ -112,70 +298,134 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = UiRun.RAIL_RECT.position
 	size = UiRun.RAIL_RECT.size
-	if _breathe_shader == null:
-		_breathe_shader = Shader.new()
-		_breathe_shader.code = BREATHE_CODE
-		_pulse_shader = Shader.new()
-		_pulse_shader.code = PULSE_CODE
+	_ensure_shaders()
 	_build()
 
 
+static func _ensure_shaders() -> void:
+	if _atlas_shader != null:
+		return
+	_atlas_shader = Shader.new()
+	_atlas_shader.code = ATLAS_CODE
+	_pulse_shader = Shader.new()
+	_pulse_shader.code = PULSE_CODE
+	_sway_shader = Shader.new()
+	_sway_shader.code = SWAY_CODE
+	_pip_shader = Shader.new()
+	_pip_shader.code = PIP_CODE
+
+
 func _build() -> void:
+	# Atlas: nacrta se jednom (prvi frejm), poslije se samo čita.
+	_art_vp = SubViewport.new()
+	_art_vp.name = "RailArt"
+	_art_vp.size = ATLAS_PX
+	_art_vp.transparent_bg = true
+	_art_vp.disable_3d = true
+	_art_vp.gui_disable_input = true
+	_art_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	_art_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_art_vp.add_child(_ArtPainter.new())
+	add_child(_art_vp)
+	_atlas = _art_vp.get_texture()
+	_atlas_mat = _material(_atlas_shader)
+	_pulse_mat = _material(_pulse_shader)
+	_sway_mat = _material(_sway_shader)
+	_pip_mat = _material(_pip_shader)
+
+	var band := _Band.new()
+	band.name = "RailBand"
+	add_child(band)
+
+	_glow = _sprite("StonePulse", SPR_GLOW, _pulse_mat)
+
 	for i in STONES:
 		var st := _Stone.new()
 		st.name = "Stone%d" % i
+		st.setup(_atlas, stone_cell(i), ORG_STONE)
+		st.material = _atlas_mat
 		st.rx = stone_rx(i)
 		st.position = stone_center(i)
 		st.base_y = st.position.y
+		var m := _Sprite.new()
+		m.name = "Mark"
+		m.setup(_atlas, mark_cell(i % MARKS), ORG_MARK)
+		m.use_parent_material = true
+		var inward := 1.0 if i % 2 == 0 else -1.0
+		m.position = Vector2(inward * st.rx * 0.42, -st.rx * STONE_RY * 0.62)
+		m.visible = false
+		st.add_child(m)
+		st.mark = m
 		_stones.append(st)
 		add_child(st)
-	_pulse = _Pulse.new()
-	_pulse.name = "StonePulse"
-	_pulse_mat = ShaderMaterial.new()
-	_pulse_mat.shader = _pulse_shader
-	_pulse.material = _pulse_mat
-	add_child(_pulse)
-	move_child(_pulse, 0)
+
+	var g := _Goal.new()
+	g.name = "Goal"
+	g.setup(_atlas, flower_cell(SEED), ORG_FLOWER)
+	g.material = _sway_mat
+	g.position = flower_base()
+	goal = g
+	add_child(g)
 
 	finish_ring = Panel.new()
 	finish_ring.name = "FinishRing"
 	finish_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ring_side := (GOAL_R + 24.0) * 2.0
+	var ring_side := (GOAL_R + 14.0) * 2.0
 	finish_ring.size = Vector2.ONE * ring_side
 	finish_ring.position = goal_center() - finish_ring.size * 0.5
 	var rs := StyleBoxFlat.new()
 	rs.draw_center = false
-	rs.border_color = UiRun.RAIL_FILL
-	rs.set_border_width_all(6)
+	rs.border_color = Color(GOLD, 0.9)
+	rs.set_border_width_all(5)
 	rs.set_corner_radius_all(int(ring_side * 0.5))
 	rs.corner_detail = 16
+	rs.anti_aliasing = true
 	finish_ring.add_theme_stylebox_override("panel", rs)
 	finish_ring.visible = false
 	add_child(finish_ring)
 
-	goal = _Goal.new()
-	goal.name = "Goal"
-	goal.position = goal_center()
-	add_child(goal)
-
+	_shadow = _sprite("PipShadow", SPR_SHADOW, _atlas_mat)
 	for i in DUST:
-		var d := _Dust.new()
+		var d := _sprite("Dust%d" % i, SPR_DUST, _atlas_mat)
 		d.visible = false
 		_dust.append(d)
-		add_child(d)
 
-	hopper = _Hopper.new()
-	hopper.name = "ProgressPip"
-	(hopper as _Hopper).companion_id = GameState.get_active_companion_id()
-	_pip_mat = ShaderMaterial.new()
-	_pip_mat.shader = _breathe_shader
-	hopper.material = _pip_mat
-	add_child(hopper)
+	var h := _Hopper.new()
+	h.name = "ProgressPip"
+	h.companion_id = GameState.get_active_companion_id()
+	h.material = _pip_mat
+	h.configure(_pip_mat)
+	hopper = h
+	add_child(h)
+
+	for i in BURST_PETALS:
+		var p := _sprite("Petal%d" % i, SPR_PETAL, _atlas_mat)
+		p.visible = false
+		_petals.append(p)
+	for i in SPARKS:
+		var s := _sprite("Spark%d" % i, SPR_SPARK, _atlas_mat)
+		s.visible = false
+		_sparks.append(s)
+
+
+func _material(shader: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	return m
+
+
+func _sprite(node_name: String, cell: Rect2, mat: Material) -> _Sprite:
+	var s := _Sprite.new()
+	s.name = node_name
+	s.setup(_atlas, cell, cell.size * 0.5)
+	s.material = mat
+	add_child(s)
+	return s
 
 
 ## Centar kamena i (lokalno u traci).
 static func stone_center(i: int) -> Vector2:
-	var zig := STONE_ZIG if i % 2 == 0 else -STONE_ZIG
+	var zig := -STONE_ZIG if i % 2 == 0 else STONE_ZIG
 	return Vector2(STONE_X + zig, STONE_Y0 - STONE_GAP * float(i)) - UiRun.RAIL_RECT.position
 
 
@@ -188,8 +438,19 @@ static func feet_on(i: int) -> Vector2:
 	return stone_center(i) - Vector2(0.0, stone_rx(i) * STONE_RY * FEET_ON_STONE)
 
 
+## Podnožje stabljike (lokalno).
+static func flower_base() -> Vector2:
+	return FLOWER_BASE - UiRun.RAIL_RECT.position
+
+
+## Glava cvijeta (lokalno) — odatle prsten „Time!".
 static func goal_center() -> Vector2:
-	return stone_center(STONES - 1) - Vector2(0.0, GOAL_STEM)
+	return flower_base() + FLOWER_HEAD
+
+
+## Gdje Pip stoji poslije finala (lokalno).
+static func finale_feet() -> Vector2:
+	return FINALE_FEET - UiRun.RAIL_RECT.position
 
 
 ## Kamen na kojem Pip stoji za dati napredak (0 … 8).
@@ -197,19 +458,52 @@ static func stone_for(progress: float) -> int:
 	return clampi(int(floor(clampf(progress, 0.0, 1.0) * float(JUMPS) + 0.0001)), 0, JUMPS)
 
 
-## Novi run: Pip na prvom kamenu, kamenovi ispočetka, pupoljak zatvoren.
+## Faza cvijeta: kamenovi 0–1 sjeme, 2–3 klica, 4–5 listići, 6–7 pupoljak; pred kraj se otvara;
+## pun cvijet tek na finish().
+static func phase_for(stone: int, low: bool, finished: bool) -> int:
+	if finished:
+		return FULL
+	if low:
+		return OPEN
+	if stone >= 6:
+		return BUD
+	if stone >= 4:
+		return LEAVES
+	if stone >= 2:
+		return SPROUT
+	return SEED
+
+
+## Ćelije atlasa (bazne jedinice).
+static func stone_cell(i: int) -> Rect2:
+	return Rect2(Vector2(float(i % 5) * CELL_STONE.x, float(i / 5) * CELL_STONE.y), CELL_STONE)
+
+
+static func mark_cell(m: int) -> Rect2:
+	return Rect2(MARK_AT + Vector2(float(m) * CELL_MARK.x, 0.0), CELL_MARK)
+
+
+static func flower_cell(f: int) -> Rect2:
+	return Rect2(FLOWER_AT + Vector2(float(f) * CELL_FLOWER.x, 0.0), CELL_FLOWER)
+
+
+## Novi run: Pip na prvom kamenu, kamenovi ispočetka, sjeme u humci.
 func reset() -> void:
 	_finished = false
 	_kill(_hop)
-	_kill(_goal_tween)
+	_stop_goal_fx()
 	finish_ring.visible = false
+	finish_ring.modulate.a = 1.0
 	_low = false
-	(goal as _Goal).set_open(0.0)
+	_phase = SEED
+	(goal as _Goal).set_frame(SEED)
 	goal.scale = Vector2.ONE
+	_hide_fx()
 	_progress = -1.0
 	_place(0)
 	_hops = 0
 	_apply_motion()
+	_sync_glow()
 	set_progress(0.0)
 
 
@@ -218,20 +512,25 @@ func set_progress(p: float) -> void:
 	if is_equal_approx(v, _progress):
 		return
 	_progress = v
+	if _finished:
+		return
 	var k := stone_for(v)
+	var hopped := false
 	if k != _stone:
 		_apply_motion()
 		if k == _stone + 1 and is_visible_in_tree():
 			_jump_to(k)
+			hopped = not UiMotion.on()
 		else:
 			_place(k)
 	var low := 1.0 - v < LOW_REMAINING
 	if low != _low:
 		_low = low
-		_open_goal(low)
+		_sync_glow()
+	_sync_phase(hopped)
 
 
-## Reduce motion se promijenio (pauza → Settings): disanje i puls stanu / krenu odmah.
+## Reduce motion se promijenio (pauza → Settings): disanje, uši, sjaj i njihanje stanu / krenu.
 func sync_motion() -> void:
 	_apply_motion()
 
@@ -248,6 +547,15 @@ func current_stone() -> int:
 	return _stone
 
 
+## Logička faza cvijeta (SEED … FULL) i sličica koja se sad crta (testovi, slike).
+func flower_phase() -> int:
+	return _phase
+
+
+func flower_frame() -> int:
+	return (goal as _Goal).frame
+
+
 ## Broj skokova od zadnjeg reset() (testovi).
 func hop_count() -> int:
 	return _hops
@@ -257,20 +565,72 @@ func is_hopping() -> bool:
 	return _hop != null and _hop.is_valid() and _hop.is_running()
 
 
-## 100 %: Pip na zadnjem kamenu, cvijet poskoči (1,18) i dobije mint prsten.
+func is_finished() -> bool:
+	return _finished
+
+
+## Atlas umjetnosti (testovi).
+func art_viewport() -> SubViewport:
+	return _art_vp
+
+
+## 100 %: Pip skoči s kamena do cvijeta, cvijet procvjeta (pop), latice i iskrice, zlatni prsten.
+## Reduce motion: Pip se fadeom premjesti pored cvijeta, cvijet je odmah pun, bez čestica.
 func finish() -> void:
-	set_progress(1.0)
 	if _finished:
 		return
+	var was := _stone
+	set_progress(1.0)
+	var lift := was if is_hopping() else _stone
 	_finished = true
+	_kill(_hop)
+	_stop_goal_fx()
+	var from := hopper.position
+	_stone = JUMPS
+	for st in _stones:
+		st.position.y = st.base_y
+		st.rotation = 0.0
+	_refresh_stones()
+	_set_dust(-1.0)
+	_sync_glow()
+	_phase = FULL
 	finish_ring.visible = true
-	(goal as _Goal).set_open(1.0)
-	_kill(_goal_tween)
-	if UiMotion.on():
+	hopper.scale = Vector2.ONE
+	hopper.rotation = 0.0
+	if UiMotion.on() or not is_visible_in_tree():
+		finish_ring.modulate.a = 1.0
+		(goal as _Goal).set_frame(FULL)
+		goal.scale = Vector2.ONE
+		_glow_to_goal()
+		if not is_visible_in_tree():
+			hopper.modulate.a = 1.0
+			_stand(finale_feet())
+			return
+		_hop = create_tween()
+		_hop.tween_property(hopper, "modulate:a", 0.0, FADE_OUT)
+		_hop.tween_callback(func() -> void: _stand(finale_feet()))
+		_hop.tween_property(hopper, "modulate:a", 1.0, FADE_IN)
 		return
-	_goal_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_goal_tween.tween_property(goal, "scale", Vector2.ONE * 1.18, 0.16)
-	_goal_tween.tween_property(goal, "scale", Vector2.ONE, 0.2)
+	finish_ring.modulate.a = 0.0
+	_hop_from = from
+	_hop_to = finale_feet()
+	_hop_stone = -1
+	_hop_lift = lift
+	_hop_arc = FINALE_ARC
+	_hop = create_tween()
+	_hop.tween_method(_hop_at, 0.0, 1.0, FINALE_SEC)
+	_hop.tween_callback(func() -> void: _stand(finale_feet()))
+	_goal_tween = create_tween()
+	_goal_tween.tween_interval(maxf(FINALE_SEC * HOP_LAND - POP_UP, 0.0))
+	_goal_tween.tween_property(goal, "scale", Vector2(0.9, 1.3), POP_UP) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_goal_tween.tween_callback(func() -> void:
+		(goal as _Goal).set_frame(FULL)
+		_glow_to_goal()
+	)
+	_goal_tween.tween_property(goal, "scale", Vector2.ONE, 0.36) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_goal_tween.parallel().tween_method(_bloom_at, 0.0, 1.0, BLOOM_SEC)
 
 
 ## Centar cvijeta (globalno) — odatle kreće prsten „Time!".
@@ -284,59 +644,132 @@ func hop_pose(from_stone: int, t: float) -> void:
 	_hop_from = feet_on(from_stone)
 	_hop_to = feet_on(to_stone)
 	_hop_stone = to_stone
+	_hop_lift = from_stone
+	_hop_arc = HOP_ARC
+	_stones[from_stone].mark.visible = true
 	_hop_at(t)
+
+
+## Finale u tački t (skok sa zadnjeg kamena do cvijeta) i prasak u tački u — za slike.
+func finale_pose(t: float) -> void:
+	_hop_from = feet_on(JUMPS)
+	_hop_to = finale_feet()
+	_hop_stone = -1
+	_hop_lift = JUMPS
+	_hop_arc = FINALE_ARC
+	_stones[JUMPS].mark.visible = true
+	_hop_at(t)
+
+
+func bloom_pose(u: float) -> void:
+	(goal as _Goal).set_frame(FULL)
+	goal.scale = Vector2.ONE * (1.0 + 0.12 * sin(clampf(u * 2.0, 0.0, 1.0) * PI))
+	_glow_to_goal()
+	finish_ring.visible = true
+	_bloom_at(u)
+
+
+## Sličica cvijeta direktno (traka svih faza na slikama).
+func show_frame(f: int) -> void:
+	(goal as _Goal).set_frame(f)
+	goal.scale = Vector2.ONE
+
+
+## Shader Pipa u zamrznutom trenutku (slike treptaja / ušiju); -1 = pravo vrijeme.
+func freeze_pip_time(t: float) -> void:
+	_pip_mat.set_shader_parameter("t_override", t)
 
 
 func _jump_to(k: int) -> void:
 	_kill(_hop)
+	# Prekinut doskok ne smije ostaviti kamen spušten / nakrivljen ni prašinu u zraku.
+	for st in _stones:
+		st.position.y = st.base_y
+		st.rotation = 0.0
+	_set_dust(-1.0)
 	var from := _stone
 	_stone = k
 	_hops += 1
 	_refresh_stones()
 	if UiMotion.on():
-		_pulse.position = _stones[k].position
+		_glow_on(k)
 		_hop = create_tween()
 		_hop.tween_property(hopper, "modulate:a", 0.0, FADE_OUT)
-		_hop.tween_callback(func() -> void: hopper.position = feet_on(k))
+		_hop.tween_callback(func() -> void: _stand(feet_on(k)))
 		_hop.tween_property(hopper, "modulate:a", 1.0, FADE_IN)
 		return
 	_hop_from = feet_on(from)
 	_hop_to = feet_on(k)
 	_hop_stone = k
+	_hop_lift = from
+	_hop_arc = HOP_ARC
 	_hop = create_tween()
 	_hop.tween_method(_hop_at, 0.0, 1.0, HOP_SEC)
 	_hop.tween_callback(_end_hop)
 
 
-## t < HOP_CROUCH: čučanj na mjestu; do HOP_LAND: luk (stretch); poslije: doskok (squash), kamen
-## propadne pa se vrati, prašina se raširi i nestane.
+## t < HOP_CROUCH: čučanj (kamen ispod malo popusti); do HOP_LAND: luk sa stretchom i nagibom,
+## sjena ostaje na tlu i smanji se; poslije: doskok (squash pa mali odskok), kamen propadne i
+## zanjiše se, prašina. Oznaka na kamenu s kojeg je skočio nikne (pop) dok je Pip u zraku.
 func _hop_at(t: float) -> void:
-	var land := _stones[_hop_stone]
+	var land: _Stone = _stones[_hop_stone] if _hop_stone >= 0 else null
+	var lift: _Stone = _stones[_hop_lift] if _hop_lift >= 0 else null
+	var dir := signf(_hop_to.x - _hop_from.x)
 	hopper.modulate.a = 1.0
+	_mark_pop(lift, t)
+	if land != null and land != lift:
+		land.position.y = land.base_y
+		land.rotation = 0.0
 	if t < HOP_CROUCH:
 		var c := sin(t / HOP_CROUCH * PI * 0.5)
 		hopper.position = _hop_from
-		hopper.scale = Vector2(1.0 + 0.12 * c, 1.0 - 0.14 * c)
+		hopper.rotation = -dir * 0.06 * c
+		hopper.scale = Vector2(1.0 + 0.14 * c, 1.0 - 0.18 * c)
+		if lift != null:
+			lift.position.y = lift.base_y + 2.5 * c
+		_put_shadow(_hop_from, 0.0)
 		_set_dust(-1.0)
-		land.position.y = land.base_y
 		return
+	if lift != null and lift != land:
+		lift.position.y = lift.base_y
 	if t < HOP_LAND:
 		var u := (t - HOP_CROUCH) / (HOP_LAND - HOP_CROUCH)
 		var e := u * u * (3.0 - 2.0 * u)
-		hopper.position = _hop_from.lerp(_hop_to, e) - Vector2(0.0, HOP_ARC * sin(u * PI))
-		var stretch := sin(u * PI)
-		hopper.scale = Vector2(1.0 - 0.08 * stretch, 1.0 + 0.12 * stretch)
-		_pulse.position = _stones[_hop_stone].position
+		var ground := _hop_from.lerp(_hop_to, e)
+		hopper.position = ground - Vector2(0.0, _hop_arc * sin(u * PI))
+		var st := absf(cos(u * PI)) * (1.0 if u < 0.5 else 0.55)
+		hopper.scale = Vector2(1.0 - 0.10 * st, 1.0 + 0.16 * st)
+		hopper.rotation = dir * HOP_LEAN * sin(u * PI)
+		_put_shadow(ground, sin(u * PI))
 		_set_dust(-1.0)
-		land.position.y = land.base_y
 		return
 	var w := (t - HOP_LAND) / (1.0 - HOP_LAND)
-	var sq := sin(clampf(w, 0.0, 1.0) * PI) * (1.0 - w * 0.4)
-	var dip := sin(clampf(w, 0.0, 1.0) * PI) * DIP_PX
-	land.position.y = land.base_y + dip
+	var sq := sin(clampf(w * 1.5, 0.0, 1.0) * PI)
+	var settle := sin(clampf((w - 0.6) / 0.4, 0.0, 1.0) * PI)
+	var dip := sin(clampf(w, 0.0, 1.0) * PI) * DIP_PX if land != null else 0.0
+	if land != null:
+		land.position.y = land.base_y + dip
+		land.rotation = -dir * WOBBLE * sin(w * PI * 3.0) * (1.0 - w)
+		_glow_on(_hop_stone)
 	hopper.position = _hop_to + Vector2(0.0, dip)
-	hopper.scale = Vector2(1.0 + 0.14 * sq, 1.0 - 0.16 * sq)
+	hopper.rotation = 0.0
+	hopper.scale = Vector2(1.0 + 0.18 * sq - 0.04 * settle, 1.0 - 0.2 * sq + 0.06 * settle)
+	_put_shadow(_hop_to + Vector2(0.0, dip), 0.0)
 	_set_dust(w)
+
+
+## Oznaka (mahovina + cvjetić) na kamenu s kojeg Pip skače: 0 u čučnju, pa pop 0 → 1,25 → 1.
+func _mark_pop(lift: _Stone, t: float) -> void:
+	if lift == null or not lift.mark.visible:
+		return
+	var u := clampf((t - HOP_CROUCH) / 0.36, 0.0, 1.0)
+	var s := 0.0
+	if u < 0.55:
+		var a := u / 0.55
+		s = 1.25 * (1.0 - (1.0 - a) * (1.0 - a))
+	else:
+		s = lerpf(1.25, 1.0, (u - 0.55) / 0.45)
+	lift.mark.scale = Vector2.ONE * s
 
 
 func _end_hop() -> void:
@@ -349,30 +782,42 @@ func _set_dust(w: float) -> void:
 		for d in _dust:
 			d.visible = false
 		return
-	var at := _hop_to
 	for i in DUST:
 		var d := _dust[i]
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var spread := (0.35 + 0.2 * float(i)) * side
+		var k := float(i / 2)
 		d.visible = true
-		d.position = at + Vector2(spread * 46.0 * w, -10.0 * w - 4.0 * float(i % 3) * w)
-		d.scale = Vector2.ONE * (0.6 + 0.6 * w)
-		d.modulate.a = 0.85 * (1.0 - w)
+		d.position = _hop_to + Vector2(side * (22.0 + 12.0 * k + 34.0 * w * (0.7 + 0.3 * k)),
+			4.0 - (8.0 + 6.0 * k) * w)
+		d.scale = Vector2.ONE * (0.8 + 0.6 * w) * (1.0 - 0.16 * k)
+		d.modulate.a = 0.9 * (1.0 - w)
+
+
+func _put_shadow(feet: Vector2, height: float) -> void:
+	_shadow.position = feet + Vector2(0.0, 2.0)
+	_shadow.scale = Vector2.ONE * (1.0 - 0.45 * height)
+	_shadow.modulate.a = 1.0 - 0.5 * height
+
+
+## Pip miruje na tački (bez animacije).
+func _stand(feet: Vector2) -> void:
+	hopper.position = feet
+	hopper.scale = Vector2.ONE
+	hopper.rotation = 0.0
+	_put_shadow(feet, 0.0)
+	_set_dust(-1.0)
 
 
 ## Bez animacije: Pip na kamenu k.
 func _place(k: int) -> void:
 	_kill(_hop)
 	_stone = k
-	hopper.position = feet_on(k)
-	hopper.scale = Vector2.ONE
+	_stand(feet_on(k))
 	hopper.modulate.a = 1.0
 	for st in _stones:
 		st.position.y = st.base_y
-	_set_dust(-1.0)
-	_pulse.position = _stones[k].position
-	_pulse.rx = _stones[k].rx
-	_pulse.queue_redraw()
+		st.rotation = 0.0
+	_glow_on(k)
 	_refresh_stones()
 
 
@@ -384,33 +829,137 @@ func _refresh_stones() -> void:
 		elif i == _stone + 1:
 			state = _Stone.NEXT
 		_stones[i].set_state(state)
-	if _pulse.rx != _stones[_stone].rx:
-		_pulse.rx = _stones[_stone].rx
-		_pulse.queue_redraw()
+		_stones[i].mark.visible = i < _stone or (_finished and i == JUMPS)
+		_stones[i].mark.scale = Vector2.ONE
 
 
-func _open_goal(open: bool) -> void:
-	_kill(_goal_tween)
+func _glow_on(k: int) -> void:
+	_glow.position = Vector2(_stones[k].position.x, _stones[k].base_y + 3.0)
+	_glow.scale = Vector2.ONE * stone_rx(k) / STONE_RX
+
+
+func _glow_to_goal() -> void:
+	_glow.position = flower_base() + MOUND
+	_glow.scale = Vector2.ONE * 1.45
+
+
+func _sync_glow() -> void:
+	_glow.modulate = Color(PEACH, 1.0) if _low or _finished else Color(GOLD, 1.0)
+
+
+## Nova faza cvijeta: pop (stretch → zamjena sličice → nazad s mekim odskokom) + iskrice na vrhu.
+## Kad je faza došla sa skokom, pop čeka doskok. Pred kraj: pupoljak → međukorak → otvoren.
+## Reduce motion, skriven HUD ili preskok više faza: samo zamjena.
+func _sync_phase(after_hop: bool) -> void:
+	var want := phase_for(_stone, _low, _finished)
+	if want == _phase:
+		return
+	var from := _phase
+	_phase = want
 	var g := goal as _Goal
-	if not open:
-		g.set_open(0.0)
+	_stop_goal_fx()
+	if UiMotion.on() or not is_visible_in_tree() or want != from + 1:
+		g.set_frame(want)
+		goal.scale = Vector2.ONE
 		return
-	if UiMotion.on() or not is_visible_in_tree():
-		g.set_open(1.0)
+	_goal_tween = create_tween()
+	if after_hop:
+		_goal_tween.tween_interval(HOP_SEC * HOP_LAND)
+	_pop(_goal_tween, FRAME_OPENING if want == OPEN else want, 1.0)
+	if want == OPEN:
+		_pop(_goal_tween, OPEN, 0.7)
+
+
+## Prekida pop / prasak cvijeta; iskrice i latice iz prekinutog tweena ne smiju ostati vidljive.
+func _stop_goal_fx() -> void:
+	_kill(_goal_tween)
+	for s in _sparks:
+		s.visible = false
+	for p in _petals:
+		p.visible = false
+
+
+func _pop(tw: Tween, frame: int, strength: float) -> void:
+	tw.tween_property(goal, "scale", Vector2(1.0 - 0.06 * strength, 1.0 + 0.2 * strength), POP_UP) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		(goal as _Goal).set_frame(frame)
+		_twinkle_from = goal.position + (FRAME_TIP[frame] as Vector2)
+	)
+	tw.tween_property(goal, "scale", Vector2.ONE, POP_DOWN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(_twinkle_at, 0.0, 1.0, TWINKLE_SEC)
+
+
+## Tri iskrice oko vrha biljke pri popu faze.
+func _twinkle_at(u: float) -> void:
+	if not UiMotion.fx():
 		return
-	_goal_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_goal_tween.tween_method(g.set_open, 0.0, 1.0, OPEN_SEC)
+	for j in 3:
+		var s := _sparks[j]
+		var a := -PI * 0.5 + (float(j) - 1.0) * 1.05
+		var w := clampf((u - 0.1 * float(j)) / 0.7, 0.0, 1.0)
+		s.visible = w > 0.0 and w < 1.0
+		s.position = _twinkle_from + Vector2(cos(a), sin(a)) * (12.0 + 22.0 * w)
+		s.scale = Vector2.ONE * sin(w * PI) * 0.75
+		s.rotation = w * 1.2
+		s.modulate.a = 1.0
+
+
+## Prasak na kraju: latice lete od glave cvijeta i padaju, iskrice zatitraju, prsten se pojavi.
+func _bloom_at(u: float) -> void:
+	finish_ring.modulate.a = clampf(u * 3.0, 0.0, 1.0)
+	if not UiMotion.fx():
+		for p in _petals:
+			p.visible = false
+		return
+	var head := goal_center()
+	var e := 1.0 - pow(1.0 - u, 2.2)
+	# Lepeza od gore-lijevo preko vrha i desno do dole: dole-lijevo je Pipovo lice, tamo ne leti
+	# ništa. Vodoravno uže (0,72), da latice ne odu u lijevu stazu.
+	for i in BURST_PETALS:
+		var p := _petals[i]
+		var a := -PI * 0.95 + PI * 1.55 * float(i) / float(BURST_PETALS - 1)
+		p.visible = u < 1.0
+		p.position = head + Vector2(cos(a) * 0.72, sin(a)) * (16.0 + 52.0 * e) + Vector2(0.0, 40.0 * u * u)
+		p.rotation = a + u * 3.2 * (1.0 if i % 2 == 0 else -1.0)
+		p.scale = Vector2.ONE * (1.05 - 0.75 * u * u)
+		p.modulate.a = 1.0 - smoothstep(0.55, 1.0, u)
+	for j in SPARKS:
+		var s := _sparks[j]
+		var a2 := -PI * 0.5 + TAU * float(j) / float(SPARKS)
+		var w := clampf((u - 0.08 * float(j)) / 0.55, 0.0, 1.0)
+		s.visible = w > 0.0 and w < 1.0
+		s.position = head + Vector2(cos(a2), sin(a2)) * (34.0 + 22.0 * w)
+		s.scale = Vector2.ONE * sin(w * PI) * 0.95
+		s.rotation = w * 1.6
+		s.modulate.a = 1.0
+
+
+func _hide_fx() -> void:
+	for d in _dust:
+		d.visible = false
+	for p in _petals:
+		p.visible = false
+	for s in _sparks:
+		s.visible = false
 
 
 func _apply_motion() -> void:
 	var m := 0.0 if UiMotion.on() else 1.0
 	_pip_mat.set_shader_parameter("motion", m)
 	_pulse_mat.set_shader_parameter("motion", m)
+	_sway_mat.set_shader_parameter("motion", m)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
-		_apply_motion()
+	match what:
+		NOTIFICATION_VISIBILITY_CHANGED:
+			if is_visible_in_tree():
+				_apply_motion()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			# Ako je GL kontekst izgubljen u pozadini, atlas se nacrta ponovo (jedan frejm).
+			if _art_vp != null:
+				_art_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 static func _kill(t: Tween) -> void:
@@ -418,67 +967,451 @@ static func _kill(t: Tween) -> void:
 		t.kill()
 
 
-## Kamen: elipsa s tvrdom sjenom. Crta se samo kad mu se promijeni stanje.
-class _Stone:
+# --- crtanje atlasa (jednom) ----------------------------------------------------------------
+
+static func _ellipse(c: Vector2, rx: float, ry: float, rot: float = 0.0, n: int = 28) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var cs := cos(rot)
+	var sn := sin(rot)
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		var p := Vector2(cos(a) * rx, sin(a) * ry)
+		pts.append(c + Vector2(p.x * cs - p.y * sn, p.x * sn + p.y * cs))
+	return pts
+
+
+static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := pts.duplicate()
+	out.append(pts[0])
+	return out
+
+
+static func _moved(pts: PackedVector2Array, scale_v: Vector2, offset: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p * scale_v + offset)
+	return out
+
+
+static func _shape(ci: CanvasItem, pts: PackedVector2Array, fill: Color, line_w: float,
+		line_col: Color = INK) -> void:
+	ci.draw_colored_polygon(pts, fill)
+	if line_w > 0.0:
+		ci.draw_polyline(_closed(pts), line_col, line_w, true)
+
+
+## Meki radijalni gradijent (centar → 55 % → rub) kao trouglovi s bojama vrhova.
+static func _radial(ci: CanvasItem, c: Vector2, rx: float, ry: float, inner: Color, mid: Color, outer: Color) -> void:
+	var n := 36
+	var pts := PackedVector2Array([c])
+	var cols := PackedColorArray([inner])
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		pts.append(c + Vector2(cos(a) * rx * 0.55, sin(a) * ry * 0.55))
+		cols.append(mid)
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+		cols.append(outer)
+	var idx := PackedInt32Array()
+	for k in n:
+		var a1 := 1 + k
+		var b1 := 1 + (k + 1) % n
+		idx.append_array([0, a1, b1])
+		idx.append_array([a1, n + a1, b1])
+		idx.append_array([b1, n + a1, n + b1])
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
+
+
+static func _leaf_pts(at: Vector2, angle: float, length: float, width: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var cs := cos(angle)
+	var sn := sin(angle)
+	for i in 13:
+		var t := float(i) / 12.0 * PI
+		var p := Vector2(length * 0.5 - cos(t) * length * 0.5, sin(t) * width * 0.5)
+		pts.append(at + Vector2(p.x * cs - p.y * sn, p.x * sn + p.y * cs))
+	for i in range(11, 0, -1):
+		var t := float(i) / 12.0 * PI
+		var p := Vector2(length * 0.5 - cos(t) * length * 0.5, -sin(t) * width * 0.5)
+		pts.append(at + Vector2(p.x * cs - p.y * sn, p.x * sn + p.y * cs))
+	return pts
+
+
+static func _leaf(ci: CanvasItem, at: Vector2, angle: float, length: float, width: float, col: Color) -> void:
+	_shape(ci, _leaf_pts(at, angle, length, width), col, 2.2)
+	var tip := at + Vector2(cos(angle), sin(angle)) * length * 0.78
+	ci.draw_line(at + Vector2(cos(angle), sin(angle)) * 3.0, tip, LEAF_DEEP, 1.6, true)
+
+
+static func _bezier(a: Vector2, b: Vector2, c: Vector2, n: int = 16) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		var t := float(i) / float(n)
+		pts.append(a.lerp(b, t).lerp(b.lerp(c, t), t))
+	return pts
+
+
+static func _stem(ci: CanvasItem, pts: PackedVector2Array, w: float) -> void:
+	ci.draw_polyline(pts, INK, w + 3.2, true)
+	ci.draw_polyline(pts, STEM, w, true)
+
+
+## Busen trave: vlati kao uski trouglovi s obrubom; side = -1 lijevo / 1 desno.
+## Svaka vlat: [udaljenost od centra, dužina, nagib, boja 0 / 1].
+static func _blades(ci: CanvasItem, base: Vector2, side: float, blades: Array) -> void:
+	for b in blades:
+		var bp := base + Vector2(side * float(b[0]), 0.0)
+		var tip := bp + Vector2(side * float(b[1]) * float(b[2]), -float(b[1]))
+		var pts := PackedVector2Array([bp - Vector2(3.2, 0.0), tip, bp + Vector2(3.2, 0.0)])
+		ci.draw_colored_polygon(pts, LEAF if int(b[3]) == 0 else LEAF_DEEP)
+		ci.draw_polyline(_closed(pts), INK, 1.6, true)
+
+
+static func stone_shape(i: int, rx: float, ry: float) -> PackedVector2Array:
+	var p1 := float((i * 37) % 17) / 17.0 * TAU
+	var p2 := float((i * 53) % 13) / 13.0 * TAU
+	var pts := PackedVector2Array()
+	for k in 40:
+		var a := TAU * float(k) / 40.0
+		var r := 1.0 + 0.055 * sin(2.0 * a + p1) + 0.035 * sin(3.0 * a + p2)
+		var y := sin(a) * ry * r
+		if y > 0.0:
+			y *= 0.92
+		pts.append(Vector2(cos(a) * rx * r, y))
+	return pts
+
+
+## Riječni kamen i: sjena, tamnija donja strana, svjetliji vrh, odsjaj, pjege, ponekad pukotina,
+## obrub, busen trave na vanjskoj strani (parni kamenovi su lijevo → trava lijevo).
+static func paint_stone(ci: CanvasItem, i: int) -> void:
+	var rx := stone_rx(i)
+	var ry := rx * STONE_RY
+	var pal: Array = STONE_PAL[i % STONE_PAL.size()]
+	var pts := stone_shape(i, rx, ry)
+	var side := -1.0 if i % 2 == 0 else 1.0
+	_blades(ci, Vector2(0.0, ry * 0.35), side, [[rx * 0.86, 17.0, 0.55, 1], [rx * 0.98, 12.0, 0.8, 0]])
+	ci.draw_colored_polygon(_moved(pts, Vector2.ONE, Vector2(1.0, 6.0)), Color(INK, 0.55))
+	ci.draw_colored_polygon(pts, pal[1])
+	ci.draw_colored_polygon(_moved(pts, Vector2(0.92, 0.8), Vector2(-1.0, -ry * 0.16)), pal[0])
+	ci.draw_colored_polygon(_ellipse(Vector2(-rx * 0.3, -ry * 0.46), rx * 0.38, ry * 0.24, -0.18), Color(pal[2], 0.9))
+	ci.draw_circle(Vector2(rx * 0.16, -ry * 0.62), rx * 0.07, Color(pal[2], 0.8))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 * (i + 3)
+	for k in 6:
+		var p := Vector2(rng.randf_range(-0.62, 0.62) * rx, rng.randf_range(-0.3, 0.55) * ry)
+		var col: Color = Color(pal[3], 0.7) if k % 2 == 0 else Color(pal[4], 0.9)
+		ci.draw_circle(p, rng.randf_range(1.2, 2.3), col)
+	if i % 3 == 1:
+		ci.draw_polyline(PackedVector2Array([Vector2(rx * 0.12, -ry * 0.12), Vector2(rx * 0.3, ry * 0.1),
+			Vector2(rx * 0.26, ry * 0.34)]), Color(pal[3], 0.75), 1.5, true)
+	ci.draw_polyline(_closed(pts), INK, 3.0, true)
+	_blades(ci, Vector2(0.0, ry * 0.55), side, [[rx * 0.7, 14.0, 0.3, 0], [rx * 0.82, 20.0, 0.45, 1],
+		[rx * 0.95, 13.0, 0.75, 0]])
+
+
+static func _tiny_flower(ci: CanvasItem, c: Vector2, col: Color, r: float) -> void:
+	for k in 5:
+		var a := TAU * float(k) / 5.0 - PI * 0.5
+		ci.draw_circle(c + Vector2(cos(a), sin(a)) * r * 1.05, r + 1.3, INK)
+	for k in 5:
+		var a := TAU * float(k) / 5.0 - PI * 0.5
+		ci.draw_circle(c + Vector2(cos(a), sin(a)) * r * 1.05, r, col)
+	ci.draw_circle(c, r * 0.62 + 1.1, INK)
+	ci.draw_circle(c, r * 0.62, GOLD)
+
+
+## Oznaka pređenog kamena: jastučić mahovine s cvjetićem (krem / breskva / oba).
+static func paint_mark(ci: CanvasItem, m: int) -> void:
+	_shape(ci, _ellipse(Vector2(0.0, 3.0), 15.0, 7.0, -0.08), MOSS, 1.8)
+	ci.draw_colored_polygon(_ellipse(Vector2(-2.0, 1.0), 10.0, 3.6, -0.08), MOSS_LIGHT)
+	for p in [Vector2(-8.0, 5.0), Vector2(5.0, 6.0), Vector2(9.0, 2.0)]:
+		ci.draw_circle(p, 1.4, MOSS_DARK)
+	if m == 2:
+		ci.draw_line(Vector2(-6.0, 1.0), Vector2(-6.0, -4.0), LEAF_DEEP, 1.6, true)
+		ci.draw_line(Vector2(7.0, 1.0), Vector2(7.0, -6.0), LEAF_DEEP, 1.6, true)
+		_tiny_flower(ci, Vector2(-6.0, -6.0), CREAM, 3.0)
+		_tiny_flower(ci, Vector2(7.0, -8.0), PEACH, 3.4)
+	else:
+		ci.draw_line(Vector2(1.0, 1.0), Vector2(2.0, -5.0), LEAF_DEEP, 1.8, true)
+		_tiny_flower(ci, Vector2(2.0, -8.0), CREAM if m == 0 else PEACH, 4.0)
+
+
+## Humka (ishodište = podnožje stabljike; centar humke = MOUND).
+static func paint_mound(ci: CanvasItem) -> void:
+	var c := MOUND
+	_blades(ci, c + Vector2(0.0, -2.0), -1.0, [[30.0, 16.0, 0.4, 1], [38.0, 12.0, 0.7, 0]])
+	_blades(ci, c + Vector2(0.0, -2.0), 1.0, [[30.0, 14.0, 0.5, 0], [38.0, 11.0, 0.8, 1]])
+	var body := _ellipse(c, 46.0, 17.0, 0.0, 36)
+	ci.draw_colored_polygon(_moved(body, Vector2.ONE, Vector2(1.0, 5.0)), Color(INK, 0.55))
+	ci.draw_colored_polygon(body, SOIL_DARK)
+	ci.draw_colored_polygon(_moved(_ellipse(Vector2.ZERO, 46.0, 17.0, 0.0, 36), Vector2(0.94, 0.7), c + Vector2(0.0, -4.0)), SOIL_TOP)
+	for p in [Vector2(-22.0, 2.0), Vector2(6.0, 5.0), Vector2(-34.0, 7.0), Vector2(18.0, -2.0)]:
+		ci.draw_circle(c + p, 1.6, Color(SOIL_DARK, 0.9))
+	ci.draw_polyline(_closed(body), INK, 2.8, true)
+	var pal: Array = STONE_PAL[1]
+	_shape(ci, _ellipse(c + Vector2(-27.0, 6.0), 5.5, 3.6, 0.2), pal[0], 1.5)
+	_shape(ci, _ellipse(c + Vector2(22.0, 9.0), 4.2, 3.0, -0.3), (STONE_PAL[2] as Array)[0], 1.4)
+	_blades(ci, c + Vector2(0.0, 10.0), -1.0, [[36.0, 13.0, 0.5, 0], [24.0, 9.0, 0.3, 1]])
+	_blades(ci, c + Vector2(0.0, 12.0), 1.0, [[33.0, 12.0, 0.6, 1]])
+
+
+## Prednji rub rupice (prekrije dno sjemena / stabljike).
+static func _lip(ci: CanvasItem) -> void:
+	var lip := PackedVector2Array()
+	for k in 13:
+		var a := PI * float(k) / 12.0
+		lip.append(Vector2(cos(a) * 15.0, -1.0 + sin(a) * 6.0))
+	ci.draw_colored_polygon(lip, SOIL_TOP)
+	var arc := PackedVector2Array()
+	for k in 11:
+		var a := PI * (0.12 + 0.76 * float(k) / 10.0)
+		arc.append(Vector2(cos(a) * 15.0, -1.0 + sin(a) * 6.0))
+	ci.draw_polyline(arc, Color(INK, 0.7), 1.8, true)
+
+
+static func _hole(ci: CanvasItem) -> void:
+	ci.draw_colored_polygon(_ellipse(Vector2(0.0, -1.0), 13.0, 5.0), SOIL_HOLE)
+
+
+static func _stem_leaves(ci: CanvasItem) -> void:
+	_stem(ci, _bezier(Vector2.ZERO, Vector2(9.0, -62.0), Vector2(0.0, -116.0)), 4.4)
+	_leaf(ci, Vector2(3.0, -24.0), PI + 0.45, 40.0, 15.0, LEAF)
+	_leaf(ci, Vector2(5.0, -46.0), -0.4, 36.0, 14.0, LEAF)
+	_leaf(ci, Vector2(5.0, -78.0), PI + 0.6, 26.0, 10.0, LEAF_LIGHT)
+
+
+static func _petal(ci: CanvasItem, c: Vector2, rx: float, ry: float, rot: float, inner: bool) -> void:
+	_shape(ci, _ellipse(c, rx, ry, rot, 24), PEACH, 2.2)
+	if inner:
+		ci.draw_colored_polygon(_ellipse(c + Vector2(0.0, 2.0).rotated(rot), rx * 0.5, ry * 0.55, rot, 18), PEACH_LIGHT)
+
+
+## Sličica cvijeta f (SEED … FULL, FRAME_OPENING) na humci.
+static func paint_flower_frame(ci: CanvasItem, f: int) -> void:
+	paint_mound(ci)
+	match f:
+		SEED:
+			_hole(ci)
+			_shape(ci, _ellipse(Vector2(0.0, -7.0), 7.5, 10.5, 0.45), SEED_COL, 2.2)
+			ci.draw_colored_polygon(_ellipse(Vector2(-2.6, -11.0), 2.4, 4.0, 0.45), SEED_HI)
+			_lip(ci)
+			ci.draw_circle(Vector2(-19.0, -3.0), 2.0, SOIL_DARK)
+			ci.draw_circle(Vector2(18.0, -2.0), 1.6, SOIL_DARK)
+		SPROUT:
+			_hole(ci)
+			_shape(ci, _ellipse(Vector2(-7.0, -4.0), 5.0, 3.2, 0.5, 16), SEED_COL, 1.6)
+			_shape(ci, _ellipse(Vector2(7.0, -4.0), 5.0, 3.2, -0.5, 16), SEED_COL, 1.6)
+			_stem(ci, _bezier(Vector2.ZERO, Vector2(-5.0, -18.0), Vector2(2.0, -34.0)), 3.6)
+			_leaf(ci, Vector2(1.0, -34.0), PI + 0.35, 19.0, 12.0, LEAF_LIGHT)
+			_leaf(ci, Vector2(2.0, -35.0), -0.3, 18.0, 11.0, LEAF_LIGHT)
+			_lip(ci)
+		LEAVES:
+			_stem(ci, _bezier(Vector2.ZERO, Vector2(7.0, -38.0), Vector2(-2.0, -74.0)), 4.2)
+			_leaf(ci, Vector2(2.0, -22.0), PI + 0.5, 34.0, 14.0, LEAF)
+			_leaf(ci, Vector2(3.0, -40.0), -0.45, 30.0, 12.0, LEAF)
+			_leaf(ci, Vector2(-2.0, -74.0), PI + 0.9, 17.0, 9.0, LEAF_LIGHT)
+			_leaf(ci, Vector2(-2.0, -74.0), -0.8, 15.0, 8.0, LEAF_LIGHT)
+			_lip(ci)
+		BUD:
+			_stem_leaves(ci)
+			_lip(ci)
+			_shape(ci, _ellipse(Vector2(0.0, -141.0), 6.0, 7.0), PEACH, 2.0)
+			_shape(ci, _ellipse(Vector2(0.0, -127.0), 11.5, 17.0), LEAF, 2.4)
+			ci.draw_polyline(_bezier(Vector2(0.0, -112.0), Vector2(-7.0, -124.0), Vector2(-4.0, -139.0), 10), LEAF_DEEP, 1.8, true)
+			ci.draw_polyline(_bezier(Vector2(0.0, -112.0), Vector2(7.0, -124.0), Vector2(4.0, -139.0), 10), LEAF_DEEP, 1.8, true)
+			ci.draw_circle(Vector2(-4.0, -132.0), 2.4, Color(1, 1, 1, 0.4))
+		FRAME_OPENING:
+			_stem_leaves(ci)
+			_lip(ci)
+			_petal(ci, Vector2(-6.0, -134.0), 7.5, 13.0, -0.35, false)
+			_petal(ci, Vector2(6.0, -134.0), 7.5, 13.0, 0.35, false)
+			_petal(ci, Vector2(0.0, -138.0), 7.5, 14.0, 0.0, true)
+			_leaf(ci, Vector2(0.0, -117.0), -PI * 0.5 - 0.95, 17.0, 8.0, LEAF)
+			_leaf(ci, Vector2(0.0, -117.0), -PI * 0.5 + 0.95, 17.0, 8.0, LEAF)
+			_shape(ci, _ellipse(Vector2(0.0, -116.0), 8.0, 5.0), LEAF_DEEP, 2.0)
+		OPEN:
+			_stem_leaves(ci)
+			_lip(ci)
+			_leaf(ci, Vector2(0.0, -114.0), -PI * 0.5 - 1.6, 18.0, 8.0, LEAF)
+			_leaf(ci, Vector2(0.0, -114.0), -PI * 0.5 + 1.6, 18.0, 8.0, LEAF)
+			_petal(ci, Vector2(-13.0, -136.0), 10.0, 17.0, -0.6, true)
+			_petal(ci, Vector2(13.0, -136.0), 10.0, 17.0, 0.6, true)
+			_petal(ci, Vector2(0.0, -144.0), 10.0, 16.0, 0.0, true)
+			ci.draw_circle(Vector2(0.0, -128.0), 9.8, INK)
+			ci.draw_circle(Vector2(0.0, -128.0), 8.0, GOLD)
+			_petal(ci, Vector2(-7.0, -121.0), 10.0, 13.0, -0.3, false)
+			_petal(ci, Vector2(7.0, -121.0), 10.0, 13.0, 0.3, false)
+		FULL:
+			_stem_leaves(ci)
+			_lip(ci)
+			var head := FLOWER_HEAD
+			# Latice jedna po jedna (obrub svake se vidi preko prethodne), redom od donje desne.
+			for k in 6:
+				var a := TAU * float(k) / 6.0 + PI * 0.5
+				var pc := head + Vector2(cos(a), sin(a)) * 21.0
+				_shape(ci, _ellipse(pc, 12.6, 19.0, a + PI * 0.5, 26), PEACH, 2.4)
+				ci.draw_colored_polygon(_ellipse(head + Vector2(cos(a), sin(a)) * 18.0, 6.0, 10.0, a + PI * 0.5, 16), PEACH_LIGHT)
+			ci.draw_circle(head, 15.4, INK)
+			ci.draw_circle(head, 13.0, GOLD)
+			for k in 6:
+				var a := TAU * float(k) / 6.0
+				ci.draw_circle(head + Vector2(cos(a), sin(a)) * 7.0, 1.8, GOLD_DEEP)
+			ci.draw_circle(head + Vector2(-4.0, -4.0), 3.4, Color(1, 1, 1, 0.7))
+
+
+static func paint_dust(ci: CanvasItem) -> void:
+	ci.draw_circle(Vector2.ZERO, 10.0, DUST_COL)
+	ci.draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 24, Color(INK, 0.35), 2.0, true)
+	ci.draw_circle(Vector2(-3.0, -3.0), 3.0, Color(1, 1, 1, 0.6))
+
+
+## Latica u obliku kapi (šiljak desno), topli tamnobreskvast obrub: dok blijedi ne posivi kao INK.
+static func paint_petal(ci: CanvasItem) -> void:
+	var pts := PackedVector2Array()
+	for k in 24:
+		var a := TAU * float(k) / 24.0
+		var c := cos(a)
+		var s := sin(a)
+		var tip := pow(maxf(c, 0.0), 3.0)
+		pts.append(Vector2(c * (11.0 + 4.0 * tip), s * 7.6 * (1.0 - 0.75 * tip)))
+	_shape(ci, pts, PEACH, 1.8, PEACH_DEEP)
+	ci.draw_colored_polygon(_ellipse(Vector2(-2.5, -1.4), 6.4, 3.2, 0.0, 16), PEACH_LIGHT)
+
+
+static func paint_spark(ci: CanvasItem) -> void:
+	var pts := PackedVector2Array()
+	for k in 8:
+		var a := float(k) * PI * 0.25 - PI * 0.5
+		var r := 13.0 if k % 2 == 0 else 4.6
+		pts.append(Vector2(cos(a), sin(a)) * r)
+	_shape(ci, pts, GOLD, 1.6)
+	ci.draw_circle(Vector2.ZERO, 2.6, Color(1, 1, 1, 0.95))
+
+
+# --- čvorovi ----------------------------------------------------------------------------------
+
+## Crta cijeli atlas jednom (unutar SubViewporta RailArt).
+class _ArtPainter:
 	extends Node2D
+
+	func _draw() -> void:
+		var art := RunProgressRail.ART
+		var sc := Vector2(art, art)
+		for i in RunProgressRail.STONES:
+			var cell := RunProgressRail.stone_cell(i)
+			draw_set_transform((cell.position + RunProgressRail.ORG_STONE) * art, 0.0, sc)
+			RunProgressRail.paint_stone(self, i)
+		for m in RunProgressRail.MARKS:
+			var cell := RunProgressRail.mark_cell(m)
+			draw_set_transform((cell.position + RunProgressRail.ORG_MARK) * art, 0.0, sc)
+			RunProgressRail.paint_mark(self, m)
+		for f in RunProgressRail.FLOWER_FRAMES:
+			var cell := RunProgressRail.flower_cell(f)
+			draw_set_transform((cell.position + RunProgressRail.ORG_FLOWER) * art, 0.0, sc)
+			RunProgressRail.paint_flower_frame(self, f)
+		draw_set_transform(RunProgressRail.SPR_DUST.get_center() * art, 0.0, sc)
+		RunProgressRail.paint_dust(self)
+		draw_set_transform(RunProgressRail.SPR_PETAL.get_center() * art, 0.0, sc)
+		RunProgressRail.paint_petal(self)
+		draw_set_transform(RunProgressRail.SPR_SPARK.get_center() * art, 0.0, sc)
+		RunProgressRail.paint_spark(self)
+		draw_set_transform(RunProgressRail.SPR_SHADOW.get_center() * art, 0.0, sc)
+		RunProgressRail._radial(self, Vector2.ZERO, 34.0, 10.0, Color(RunProgressRail.INK, 0.5),
+			Color(RunProgressRail.INK, 0.3), Color(RunProgressRail.INK, 0.0))
+		draw_set_transform(RunProgressRail.SPR_GLOW.get_center() * art, 0.0, sc)
+		RunProgressRail._radial(self, Vector2.ZERO, 60.0, 38.0, Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.45),
+			Color(1, 1, 1, 0.0))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Jedan sprajt iz atlasa; crta se jednom (animacija mijenja samo transform i prozirnost).
+class _Sprite:
+	extends Node2D
+
+	var tex: Texture2D
+	var src := Rect2()
+	var org := Vector2.ZERO
+
+	func setup(t: Texture2D, cell: Rect2, origin: Vector2) -> void:
+		tex = t
+		src = cell
+		org = origin
+		queue_redraw()
+
+	func _draw() -> void:
+		if tex == null:
+			return
+		var a := RunProgressRail.ART
+		draw_texture_rect_region(tex, Rect2(-org, src.size), Rect2(src.position * a, src.size * a))
+
+
+## Kamen: stanje mijenja samo self_modulate (budući prigušeni); oznaka je dijete (Mark).
+class _Stone:
+	extends _Sprite
 
 	const AHEAD := 0
 	const NEXT := 1
 	const DONE := 2
 
-	var rx: float = 36.0
+	var rx: float = 32.0
 	var base_y: float = 0.0
 	var state: int = -1
+	var mark: Node2D
 
 	func set_state(s: int) -> void:
 		if s == state:
 			return
 		state = s
+		match s:
+			DONE:
+				self_modulate = Color.WHITE
+			NEXT:
+				self_modulate = Color(0.93, 0.91, 0.89, 1.0)
+			_:
+				self_modulate = Color(0.76, 0.74, 0.72, 0.8)
+
+
+## Cilj: humka + sličica faze cvijeta.
+class _Goal:
+	extends _Sprite
+
+	var frame: int = -1
+
+	func set_frame(f: int) -> void:
+		if f == frame:
+			return
+		frame = f
+		src = RunProgressRail.flower_cell(f)
+		queue_redraw()
+
+
+## Tamni pojas iza trake: mala tekstura (32 × 128) s profilom alfe, razvučena (linearni filter →
+## bez ivica). Tekstura živi s čvorom (statička bi ostala neoslobođena na izlazu).
+class _Band:
+	extends Node2D
+
+	var _tex: ImageTexture
+
+	func _ready() -> void:
 		queue_redraw()
 
 	func _draw() -> void:
-		var ry := rx * RunProgressRail.STONE_RY
-		var pts := PackedVector2Array()
-		var sh := PackedVector2Array()
-		for k in 28:
-			var a := TAU * float(k) / 28.0
-			pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-			sh.append(Vector2(cos(a) * rx, sin(a) * ry + 7.0))
-		var fill := Color(RunProgressRail.CREAM, 0.30)
-		var rim := Color(RunProgressRail.CREAM, 0.75)
-		var shadow := Color(RunProgressRail.INK, 0.35)
-		match state:
-			DONE:
-				fill = RunProgressRail.MINT
-				rim = RunProgressRail.INK
-				shadow = Color(RunProgressRail.INK, 0.75)
-			NEXT:
-				fill = Color(RunProgressRail.CREAM, 0.85)
-				rim = RunProgressRail.MINT_DEEP
-				shadow = Color(RunProgressRail.INK, 0.55)
-		draw_colored_polygon(sh, shadow)
-		draw_colored_polygon(pts, fill)
-		var closed := pts.duplicate()
-		closed.append(pts[0])
-		draw_polyline(closed, rim, 4.0, true)
-		if state == DONE:
-			draw_colored_polygon(PackedVector2Array([Vector2(-rx * 0.5, -rx * 0.28), Vector2(rx * 0.1, -rx * 0.42),
-				Vector2(rx * 0.2, -rx * 0.3), Vector2(-rx * 0.4, -rx * 0.16)]), Color(1, 1, 1, 0.45))
-
-
-## Prsten oko trenutnog kamena; puls (skala + prozirnost) radi shader.
-class _Pulse:
-	extends Node2D
-
-	var rx: float = 36.0
-
-	func _draw() -> void:
-		var r := rx + 9.0
-		var pts := PackedVector2Array()
-		for k in 33:
-			var a := TAU * float(k) / 32.0
-			pts.append(Vector2(cos(a) * r, sin(a) * r * RunProgressRail.STONE_RY))
-		draw_polyline(pts, RunProgressRail.MINT, 6.0, true)
+		if _tex == null:
+			var w := 32
+			var h := 128
+			var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+			for y in h:
+				var v := float(y) / float(h - 1)
+				var fy := smoothstep(0.0, 0.08, v) * (1.0 - smoothstep(0.86, 1.0, v))
+				for x in w:
+					var u := float(x) / float(w - 1)
+					var fx := 1.0 - smoothstep(0.55, 1.0, u)
+					img.set_pixel(x, y, Color(RunProgressRail.BAND_COLOR, RunProgressRail.BAND_ALPHA * fx * fy))
+			_tex = ImageTexture.create_from_image(img)
+		var o := UiRun.RAIL_RECT.position
+		draw_texture_rect(_tex, Rect2(-o.x, RunProgressRail.BAND_TOP - o.y,
+			RunProgressRail.BAND_RIGHT, RunProgressRail.BAND_BOTTOM - RunProgressRail.BAND_TOP), false)
 
 
 ## Pip (nošeni skin) ili Mochi cijelim tijelom; ishodište = stopala. Crta se jednom.
@@ -486,14 +1419,23 @@ class _Hopper:
 	extends Node2D
 
 	var companion_id: String = ""
+	var tex: Texture2D
 
-	func _ready() -> void:
+	func configure(mat: ShaderMaterial) -> void:
+		tex = null
+		if companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP:
+			tex = PipAssets.get_texture()
+		var blink := 0.0
+		if tex != null:
+			var skin := PipAssets.equipped_skin()
+			if skin.is_empty() or not CosmeticCatalog.get_recolor(skin).is_empty():
+				blink = 1.0
+		mat.set_shader_parameter("use_tex", 1.0 if tex != null else 0.0)
+		mat.set_shader_parameter("blink_ok", blink)
+		mat.set_shader_parameter("outline_uv", RunProgressRail.PIP_OUTLINE / RunProgressRail.PIP_FRAME)
 		queue_redraw()
 
 	func _draw() -> void:
-		var tex: Texture2D = null
-		if companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP:
-			tex = PipAssets.get_texture()
 		if tex != null:
 			var f := RunProgressRail.PIP_FRAME
 			draw_texture_rect(tex, Rect2(-f * 0.5, -f * RunProgressRail.PIP_FEET, f, f), false)
@@ -503,79 +1445,3 @@ class _Hopper:
 			MochiDraw.draw_mochi(self, Vector2(0.0, -26.0 * s), s)
 		else:
 			PipDraw.draw_pip(self, Vector2(0.0, -26.0 * s), s)
-
-
-## Cilj: stabljika s pupoljkom; set_open(0 … 1) ga otvori u breskvast cvijet (crta ponovo samo dok
-## se otvara — 0,45 s).
-class _Goal:
-	extends Node2D
-
-	var open: float = -1.0
-
-	func set_open(v: float) -> void:
-		var c := clampf(v, 0.0, 1.0)
-		if is_equal_approx(c, open):
-			return
-		open = c
-		queue_redraw()
-
-	func _draw() -> void:
-		var stem_bottom := Vector2(0.0, RunProgressRail.GOAL_STEM - 30.0)
-		draw_line(stem_bottom, Vector2(0.0, 10.0), RunProgressRail.INK, 9.0, true)
-		draw_line(stem_bottom, Vector2(0.0, 10.0), RunProgressRail.LEAF_DEEP, 5.0, true)
-		_leaf(Vector2(0.0, 44.0), -0.7)
-		_leaf(Vector2(0.0, 30.0), PI + 0.7)
-		var r := RunProgressRail.GOAL_R
-		var o := maxf(open, 0.0)
-		if o <= 0.01:
-			# Pupoljak: zelena čaška, breskvasti vrh koji viri.
-			var bud := PackedVector2Array()
-			for k in 25:
-				var a := PI * float(k) / 24.0
-				bud.append(Vector2(cos(a) * 16.0, -sin(a) * 26.0))
-			draw_colored_polygon(bud, RunProgressRail.PEACH)
-			var cl := bud.duplicate()
-			cl.append(bud[0])
-			draw_polyline(cl, RunProgressRail.INK, 3.0, true)
-			draw_circle(Vector2(0.0, 2.0), 15.0, RunProgressRail.INK)
-			draw_circle(Vector2(0.0, 2.0), 12.0, RunProgressRail.LEAF)
-			return
-		var pr := r * (0.45 + 0.45 * o)
-		var dist := r * (0.25 + 0.55 * o)
-		for i in RunProgressRail.PETALS:
-			var a := TAU * float(i) / float(RunProgressRail.PETALS) - PI * 0.5
-			var pc := Vector2(cos(a), sin(a)) * dist
-			draw_circle(pc, pr + 3.0, RunProgressRail.INK)
-		for i in RunProgressRail.PETALS:
-			var a := TAU * float(i) / float(RunProgressRail.PETALS) - PI * 0.5
-			var pc := Vector2(cos(a), sin(a)) * dist
-			draw_circle(pc, pr, RunProgressRail.PEACH)
-			draw_circle(pc - Vector2(0.0, pr * 0.3), pr * 0.35, Color(1, 1, 1, 0.35))
-		draw_circle(Vector2.ZERO, r * 0.42 + 3.0, RunProgressRail.INK)
-		draw_circle(Vector2.ZERO, r * 0.42, RunProgressRail.GOLD)
-
-	func _leaf(at: Vector2, angle: float) -> void:
-		var pts := PackedVector2Array()
-		var length := 30.0
-		for i in 13:
-			var t := float(i) / 12.0 * PI
-			pts.append(Vector2(length * 0.5 - cos(t) * length * 0.5, sin(t) * length * 0.24))
-		for i in range(12, -1, -1):
-			var t := float(i) / 12.0 * PI
-			pts.append(Vector2(length * 0.5 - cos(t) * length * 0.5, -sin(t) * length * 0.24))
-		draw_set_transform(at, angle, Vector2.ONE)
-		draw_colored_polygon(pts, RunProgressRail.LEAF)
-		draw_polyline(pts, RunProgressRail.INK, 2.5, true)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-## Oblačić prašine pri doskoku. Crta se jednom; skok mijenja samo transform i prozirnost.
-class _Dust:
-	extends Node2D
-
-	func _ready() -> void:
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 8.0, Color("#E8DCC8"))
-		draw_arc(Vector2.ZERO, 8.0, 0.0, TAU, 16, Color(RunProgressRail.INK, 0.35), 2.0, true)

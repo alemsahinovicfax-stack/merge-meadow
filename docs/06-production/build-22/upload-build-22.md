@@ -71,7 +71,7 @@ Isto kao za build 21:
 | 11 | Home: **Basket** | Crvena tačka kad imaš uhvaćeno sjeme većeg rariteta od onog u korpi. Otvoriš korpu → tačka nestane |
 | 12 | Svuda | Sve tačke su iste: crvene, gore desno, „dišu", a preko pločice svake 3 s pređe breskvasti odsjaj (Camp, Gift, Upgrades, Looks, Play, Ormar). Uz Reduce motion stoje mirno |
 | 13 | Run: coin / sjeme / cvijet | U trenutku skupljanja se vidi **preko** Pipa, ne iza glave |
-| 14 | Run: gore i lijevo | Naljepnice (level, coini, sjeme, pauza). Lijevo mali Pip u tvom skinu skače s kamena na kamen; na vrhu je cvijet koji se pred kraj otvori. Uz Reduce motion Pip se samo mekano premjesti |
+| 14 | Run: gore i lijevo | Naljepnice (level, coini, sjeme, pauza). Lijevo je tamniji pojas; Pip u tvom skinu (veći, s obrubom) skače po toplim kamenovima, a na pređenim nikne cvjetić. Između skokova diše, trepće i mrda ušima. Cvijet na vrhu raste: sjeme → klica → listići → pupoljak → otvara se. Na kraju Pip skoči do cvijeta, cvijet procvjeta i latice se rasprše. Uz Reduce motion sve stoji, a Pip se samo mekano premjesti |
 | 15 | Run: padni → Revive | Gornji dio staze ostane isti (prepreke, coini), a donji je prazan. Ništa ne udari Pipa odmah po nastavku |
 | 16 | Journal: cvijet sa ★3 | Kristal svjetluca i titra uz „Tap!". Tap → coini lete u novčanik (30 / 60 / 120 po rijetkosti). Uz Reduce motion: mirna zlatna ivica i „Tap!" |
 
@@ -85,11 +85,11 @@ Isto kao za build 21:
 
 Simboli za rušenja (po želji): isti zip kao za 20 i 21 (Godot 4.7-stable), koraci u [[upload-build-21]] § 6. Upload ih za verziju **22**.
 
-## 6. Release notes (copy-paste, engleski, 454 znaka)
+## 6. Release notes (copy-paste, engleski, 470 znakova)
 
 ```
 What's new in 1.0.3:
-• A new run screen: sticker counters, and Pip hops stone to stone toward the finish flower.
+• A new run screen: sticker counters, and Pip hops stone to stone as a flower grows to bloom at the finish.
 • Tap a 3-star flower in the Journal to collect bonus coins.
 • New Tap to move option (Settings > Gameplay) and a calmer two-lane swipe.
 • Sound controls in the pause menu.
@@ -98,7 +98,6 @@ What's new in 1.0.3:
 • Many small fixes.
 ```
 
-Ako za traku izabereš varijantu b (staza) ili c (maslačak), agent prilagodi prvu tačku.
 
 ## 7. Poslije uploada javi
 

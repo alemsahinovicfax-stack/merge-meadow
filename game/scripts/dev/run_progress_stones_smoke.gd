@@ -1,15 +1,20 @@
 extends SceneTree
 
-## Build 22 P8 (izmjena 14, smjer D): traka napretka = kamenovi + Pip cijelim tijelom koji skače.
-##  1. reset: Pip na kamenu 0, kamen 0 pređen, kamen 1 = cilj (NEXT), ostali ispred; pupoljak zatvoren.
-##  2. jedan kamen naprijed = JEDAN skok: luk (Pip > 20 px iznad kamena), stretch u zraku, doskok
-##     (kamen propadne, prašina), pa Pip stoji na novom kamenu; kamen se vrati, prašina nestane.
-##  3. bez _process: traka i djeca ne rade ništa između skokova (disanje i puls su shaderi).
-##  4. preskok više kamenova (npr. Revive / test) = bez skoka, Pip odmah na kamenu.
-##  5. zadnjih 17 %: pupoljak se otvori (tween), finish(): prsten + Pip na zadnjem kamenu.
-##  6. Reduce motion: bez luka (Pip nikad iznad kamena), meki fade, disanje i puls stoje (motion 0);
-##     prekidač usred runa važi poslije sync_motion().
-##  7. sve lijevo od staza (x < TRACK_LEFT).
+## Build 22 P8 (izmjena 14, smjer D) — traka napretka, ciklus 2: topli kamenovi, tamni pojas,
+## veći Pip, cvijet kroz sve faze, finale.
+##  1. reset: Pip na kamenu 0, kamen 0 pređen, kamen 1 = NEXT, ostali ispred; sjeme u humci,
+##     nijedna oznaka; atlas (SubViewport RailArt) postoji; pojas iza trake postoji.
+##  2. jedan kamen naprijed = JEDAN skok: čučanj, luk (> 20 px iznad kamena) sa stretchom i nagibom,
+##     sjena na tlu se smanji, doskok (kamen propadne i zanjiše se, prašina), na kamenu 0 nikne
+##     oznaka (pop > 1,1 pa 1); poslije Pip stoji na novom kamenu, sve se vrati.
+##  3. bez _process: traka i djeca ne rade ništa između skokova (disanje, uši, sjaj su shaderi).
+##  4. faze: kamen 2 = klica (pop poslije doskoka + iskrice), preskok više kamenova = bez skoka,
+##     kamen 4 = listići, 6 = pupoljak; zadnjih 17 % = otvara se (međusličica → otvoren), sjaj breskva.
+##  5. finish(): Pip skoči do cvijeta (luk), pun cvijet, latice i iskrice pa nestanu, zlatni prsten.
+##  6. sve lijevo od staza (x < TRACK_LEFT).
+##  6b. prekidi: novi skok usred doskoka vrati kamen ravno; preskok usred popa sakrije iskrice.
+##  7. Reduce motion: shaderi stoje (motion 0), bez luka i squasha (meki fade), bez popa i čestica;
+##     faze i kraj se samo zamijene; prekidač usred runa važi poslije sync_motion().
 ## Tipovi se ne spominju statički (RunProgressRail zavisi od GameState autoloada).
 
 var _backup := ""
@@ -51,8 +56,16 @@ func _run() -> void:
 	var pip := rail.get_node("ProgressPip") as Node2D
 	var goal := rail.get_node("Goal") as Node2D
 	var ring := rail.get_node("FinishRing") as CanvasItem
+	var shadow := rail.get_node("PipShadow") as Node2D
+	var glow := rail.get_node("StonePulse") as CanvasItem
 	var jumps := int(script.get("JUMPS"))
-	var hop_sec := float(script.get("HOP_SEC"))
+	var c_seed := int(script.get("SEED"))
+	var c_sprout := int(script.get("SPROUT"))
+	var c_leaves := int(script.get("LEAVES"))
+	var c_bud := int(script.get("BUD"))
+	var c_open := int(script.get("OPEN"))
+	var c_full := int(script.get("FULL"))
+	var c_opening := int(script.get("FRAME_OPENING"))
 
 	# 1. reset
 	rail.call("reset")
@@ -61,12 +74,20 @@ func _run() -> void:
 		_fail("reset: stone %d hops %d" % [int(rail.call("current_stone")), int(rail.call("hop_count"))])
 	_near_v("reset feet", pip.position, script.call("feet_on", 0))
 	_check_states(rail, 0)
-	if float(goal.get("open")) > 0.0:
-		_fail("bud should be closed at the start")
+	if int(rail.call("flower_phase")) != c_seed or int(rail.call("flower_frame")) != c_seed:
+		_fail("reset: the flower should be a seed")
+	if _marks_on(rail) != 0:
+		_fail("reset: no stone marks yet")
+	var vp := rail.call("art_viewport") as SubViewport
+	if vp == null or vp.size != (script.get("ATLAS_PX") as Vector2i) or not vp.transparent_bg:
+		_fail("atlas SubViewport RailArt missing or wrong size")
+	if rail.get_node_or_null("RailBand") == null:
+		_fail("dark band behind the rail missing")
 
 	# 2. jedan skok
 	var feet1: Vector2 = script.call("feet_on", 1)
 	var stone1 := rail.get_node("Stone1") as Node2D
+	var mark0 := rail.get_node("Stone0/Mark") as Node2D
 	var base1 := stone1.position.y
 	var p1 := 1.0 / float(jumps) + 0.01
 	rail.call("set_progress", p1)
@@ -74,89 +95,183 @@ func _run() -> void:
 		_fail("one stone ahead should start exactly one hop")
 	var top_y := 1e9
 	var max_stretch := 0.0
+	var min_squash := 9.0
+	var max_lean := 0.0
 	var max_dip := 0.0
+	var max_wobble := 0.0
+	var min_shadow := 9.0
+	var max_mark := 0.0
 	var dust_seen := false
 	var t0 := Time.get_ticks_msec()
 	while bool(rail.call("is_hopping")) and Time.get_ticks_msec() - t0 < 2000:
 		top_y = minf(top_y, pip.position.y)
 		max_stretch = maxf(max_stretch, pip.scale.y)
+		min_squash = minf(min_squash, pip.scale.y)
+		max_lean = maxf(max_lean, absf(pip.rotation))
 		max_dip = maxf(max_dip, stone1.position.y - base1)
-		for c in rail.get_children():
-			if c.get_class() == "Node2D" and c.name.begins_with("@") and (c as CanvasItem).visible and c != pip:
+		max_wobble = maxf(max_wobble, absf(stone1.rotation))
+		min_shadow = minf(min_shadow, shadow.scale.x)
+		if mark0.visible:
+			max_mark = maxf(max_mark, mark0.scale.x)
+		for i in 6:
+			if (rail.get_node("Dust%d" % i) as CanvasItem).visible:
 				dust_seen = true
 		await process_frame
 	if top_y > feet1.y - 20.0:
 		_fail("hop should arc above the stone (top %.1f, feet %.1f)" % [top_y, feet1.y])
-	if max_stretch < 1.05:
-		_fail("hop should stretch in the air (max scale.y %.2f)" % max_stretch)
-	if max_dip < 2.0:
-		_fail("landing stone should dip (max %.1f px)" % max_dip)
+	if max_stretch < 1.05 or min_squash > 0.92:
+		_fail("hop should squash and stretch (scale.y %.2f … %.2f)" % [min_squash, max_stretch])
+	if max_lean < 0.05:
+		_fail("Pip should lean into the jump (max %.2f rad)" % max_lean)
+	if max_dip < 2.0 or max_wobble < 0.02:
+		_fail("landing stone should dip and wobble (dip %.1f px, wobble %.3f rad)" % [max_dip, max_wobble])
+	if min_shadow > 0.8:
+		_fail("shadow should shrink while Pip is in the air (min %.2f)" % min_shadow)
 	if not dust_seen:
 		_fail("landing should kick up dust")
+	if max_mark < 1.1:
+		_fail("the stone Pip left should sprout a mark with a pop (max scale %.2f)" % max_mark)
 	await _frames(2)
 	_near_v("after hop feet", pip.position, feet1)
-	if not is_equal_approx(stone1.position.y, base1):
-		_fail("stone should spring back (%.1f vs %.1f)" % [stone1.position.y, base1])
-	if not pip.scale.is_equal_approx(Vector2.ONE):
-		_fail("Pip scale back to 1 after landing, got %s" % str(pip.scale))
+	if not is_equal_approx(stone1.position.y, base1) or not is_zero_approx(stone1.rotation):
+		_fail("stone should spring back (%.1f vs %.1f, rot %.3f)" % [stone1.position.y, base1, stone1.rotation])
+	if not pip.scale.is_equal_approx(Vector2.ONE) or not is_zero_approx(pip.rotation):
+		_fail("Pip back to rest after landing, got scale %s rot %.3f" % [str(pip.scale), pip.rotation])
+	if not mark0.visible or not mark0.scale.is_equal_approx(Vector2.ONE):
+		_fail("mark on stone 0 should stay at scale 1")
 	_check_states(rail, 1)
-	print("run_progress_stones_smoke: hop top %.0f (feet %.0f) stretch %.2f dip %.1f" % [top_y, feet1.y, max_stretch, max_dip])
+	print("run_progress_stones_smoke: hop top %.0f (feet %.0f) stretch %.2f squash %.2f lean %.2f dip %.1f wobble %.3f" % [
+		top_y, feet1.y, max_stretch, min_squash, max_lean, max_dip, max_wobble])
 
 	# 3. ništa po frejmu između skokova
 	if _any_processing(rail):
 		_fail("rail must not run _process between hops")
-	# Isti kamen, sitan napredak: bez novog skoka.
 	rail.call("set_progress", p1 + 0.02)
 	if bool(rail.call("is_hopping")) or int(rail.call("hop_count")) != 1:
 		_fail("progress within a stone must not hop")
 
-	# 4. preskok više kamenova
+	# 4. faze cvijeta
+	rail.call("set_progress", 2.0 / float(jumps) + 0.01)
+	if int(rail.call("flower_phase")) != c_sprout:
+		_fail("stone 2 → sprout (phase %d)" % int(rail.call("flower_phase")))
+	if int(rail.call("flower_frame")) != c_seed:
+		_fail("the sprout pop should wait for the landing")
+	var max_pop := 0.0
+	var spark_seen := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1300:
+		max_pop = maxf(max_pop, goal.scale.y)
+		if (rail.get_node("Spark0") as CanvasItem).visible:
+			spark_seen = true
+		await process_frame
+	if max_pop < 1.08 or int(rail.call("flower_frame")) != c_sprout or not goal.scale.is_equal_approx(Vector2.ONE):
+		_fail("sprout: pop (max %.2f) then frame %d at scale %s" % [max_pop, int(rail.call("flower_frame")), str(goal.scale)])
+	if not spark_seen:
+		_fail("phase pop should twinkle")
 	rail.call("set_progress", 0.6)
 	var k6 := int(script.call("stone_for", 0.6))
-	if bool(rail.call("is_hopping")) or int(rail.call("hop_count")) != 1 or int(rail.call("current_stone")) != k6:
+	if bool(rail.call("is_hopping")) or int(rail.call("hop_count")) != 2 or int(rail.call("current_stone")) != k6:
 		_fail("jumping several stones should place Pip without a hop (stone %d)" % int(rail.call("current_stone")))
 	_near_v("skip feet", pip.position, script.call("feet_on", k6))
 	_check_states(rail, k6)
-
-	# 5. low + finish
+	if _marks_on(rail) != k6:
+		_fail("every passed stone should carry a mark (%d / %d)" % [_marks_on(rail), k6])
+	await _wait(0.6)
+	if int(rail.call("flower_frame")) != c_leaves:
+		_fail("stone 4 → leaves (frame %d)" % int(rail.call("flower_frame")))
 	rail.call("set_progress", 0.8)
-	await _wait(hop_sec + 0.1)
-	if bool(rail.call("is_low")) or float(goal.get("open")) > 0.0:
-		_fail("80 %: not low yet, bud closed")
+	await _wait(0.6)
+	if bool(rail.call("is_low")) or int(rail.call("flower_frame")) != c_bud:
+		_fail("80 %%: not low yet, bud (frame %d)" % int(rail.call("flower_frame")))
+	var gold := glow.modulate
 	rail.call("set_progress", 0.86)
-	await _wait(0.7)
-	if not bool(rail.call("is_low")) or float(goal.get("open")) < 0.99:
-		_fail("86 %%: low and the flower open (open %.2f)" % float(goal.get("open")))
+	if not bool(rail.call("is_low")) or int(rail.call("flower_phase")) != c_open:
+		_fail("86 %: low, the bud opens")
+	var opening_seen := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1600:
+		if int(rail.call("flower_frame")) == c_opening:
+			opening_seen = true
+		await process_frame
+	if not opening_seen or int(rail.call("flower_frame")) != c_open:
+		_fail("bud → opening → open (seen %s, frame %d)" % [str(opening_seen), int(rail.call("flower_frame"))])
+	if glow.modulate.is_equal_approx(gold) or glow.modulate.b < gold.b:
+		_fail("low: the stone glow should turn peach (%s)" % str(glow.modulate))
 	if ring.visible:
 		_fail("finish ring waits for finish()")
+
+	# 5. finish
+	var ffeet: Vector2 = script.call("finale_feet")
 	rail.call("finish")
-	await _wait(hop_sec + 0.3)
-	if not ring.visible or int(rail.call("current_stone")) != jumps:
-		_fail("finish: ring + Pip on the last stone (stone %d)" % int(rail.call("current_stone")))
-	_near_v("finish feet", pip.position, script.call("feet_on", jumps))
+	if not ring.visible or int(rail.call("flower_phase")) != c_full:
+		_fail("finish: ring + full flower phase at once")
+	top_y = 1e9
+	var petal_seen := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1500:
+		top_y = minf(top_y, pip.position.y)
+		if (rail.get_node("Petal0") as CanvasItem).visible:
+			petal_seen = true
+		await process_frame
+	if top_y > ffeet.y - 40.0:
+		_fail("finale: Pip should leap to the flower (top %.0f, feet %.0f)" % [top_y, ffeet.y])
+	_near_v("finale feet", pip.position, ffeet)
+	if not petal_seen:
+		_fail("finale: petals should burst")
+	for i in 8:
+		if (rail.get_node("Petal%d" % i) as CanvasItem).visible:
+			_fail("finale: petal %d should be gone after the burst" % i)
+	if int(rail.call("flower_frame")) != c_full or ring.modulate.a < 0.99 or int(rail.call("current_stone")) != jumps:
+		_fail("finale: full flower %d, ring alpha %.2f, stone %d" % [int(rail.call("flower_frame")), ring.modulate.a, int(rail.call("current_stone"))])
+	if not (rail.get_node("Stone%d/Mark" % jumps) as CanvasItem).visible:
+		_fail("finale: the last stone gets its mark too")
 	var gc := rail.call("flag_center") as Vector2
-	if not rail.get_global_rect().grow(40.0).has_point(gc):
+	if not rail.get_global_rect().grow(60.0).has_point(gc):
 		_fail("flag_center %s should sit on the rail" % str(gc))
 
-	# 7. lijevo od staza
+	# 6. lijevo od staza
 	var right := 0.0
 	for i in jumps + 1:
 		var c: Vector2 = script.call("stone_center", i)
-		right = maxf(right, rail.position.x + c.x + float(script.call("stone_rx", i)) + 12.0)
-	right = maxf(right, rail.position.x + (script.call("goal_center") as Vector2).x + float(script.get("GOAL_R")) * 1.3)
-	right = maxf(right, rail.position.x + feet1.x + float(script.get("PIP_FRAME")) * 0.3)
+		right = maxf(right, rail.position.x + c.x + float(script.call("stone_rx", i)) + 14.0)
+		var f: Vector2 = script.call("feet_on", i)
+		right = maxf(right, rail.position.x + f.x + float(script.get("PIP_FRAME")) * 0.3)
+	right = maxf(right, rail.position.x + (script.call("goal_center") as Vector2).x + float(script.get("GOAL_R")))
+	right = maxf(right, float(script.get("BAND_RIGHT")))
 	if right > float(UiRun.TRACK_LEFT):
 		_fail("rail art reaches into the lanes (%.0f > %d)" % [right, UiRun.TRACK_LEFT])
 
-	# 6. Reduce motion
+	# 6b. prekidi
+	rail.call("reset")
+	await _frames(2)
+	rail.call("set_progress", p1)
+	await _wait(float(script.get("HOP_SEC")) * 0.85)
+	rail.call("set_progress", 2.0 / float(jumps) + 0.01)
+	if not is_zero_approx(stone1.rotation) or not is_equal_approx(stone1.position.y, base1):
+		_fail("a new hop must straighten the stone it interrupts (rot %.3f)" % stone1.rotation)
+	var spark_on := false
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1500 and not spark_on:
+		spark_on = (rail.get_node("Spark0") as CanvasItem).visible
+		await process_frame
+	if not spark_on:
+		_fail("interrupt setup: the sprout pop should twinkle")
+	rail.call("set_progress", 0.8)
+	for j in 5:
+		if (rail.get_node("Spark%d" % j) as CanvasItem).visible:
+			_fail("a skip mid-pop must hide spark %d" % j)
+	if int(rail.call("flower_frame")) != c_bud or not goal.scale.is_equal_approx(Vector2.ONE):
+		_fail("a skip mid-pop shows the new phase at once (frame %d)" % int(rail.call("flower_frame")))
+
+	# 7. Reduce motion
 	_gs.set("reduce_motion", true)
 	rail.call("sync_motion")
 	rail.call("reset")
 	await _frames(2)
-	var pip_mat := pip.material as ShaderMaterial
-	var pulse_mat := (rail.get_node("StonePulse") as CanvasItem).material as ShaderMaterial
-	if float(pip_mat.get_shader_parameter("motion")) != 0.0 or float(pulse_mat.get_shader_parameter("motion")) != 0.0:
-		_fail("Reduce motion: breathing and pulse must stop")
+	for path in ["ProgressPip", "StonePulse", "Goal"]:
+		var mat := (rail.get_node(path) as CanvasItem).material as ShaderMaterial
+		if float(mat.get_shader_parameter("motion")) != 0.0:
+			_fail("Reduce motion: %s shader must stop" % path)
 	var feet_rm: Vector2 = script.call("feet_on", 1)
 	rail.call("set_progress", p1)
 	var lowest_a := 1.0
@@ -167,6 +282,9 @@ func _run() -> void:
 		highest = minf(highest, pip.position.y)
 		if not pip.scale.is_equal_approx(Vector2.ONE):
 			_fail("Reduce motion: no squash / stretch")
+		for i in 6:
+			if (rail.get_node("Dust%d" % i) as CanvasItem).visible:
+				_fail("Reduce motion: no dust")
 		await process_frame
 	if highest < minf(feet_rm.y, (script.call("feet_on", 0) as Vector2).y) - 1.0:
 		_fail("Reduce motion: Pip must not arc (top %.1f)" % highest)
@@ -176,14 +294,33 @@ func _run() -> void:
 	_near_v("RM feet", pip.position, feet_rm)
 	if pip.modulate.a < 0.99:
 		_fail("Reduce motion: Pip fully visible after the fade")
+	rail.call("set_progress", 2.0 / float(jumps) + 0.01)
+	await _frames(1)
+	if int(rail.call("flower_frame")) != c_sprout or not goal.scale.is_equal_approx(Vector2.ONE):
+		_fail("Reduce motion: the sprout appears at once, no pop")
 	rail.call("set_progress", 0.86)
 	await _frames(2)
-	if float(goal.get("open")) < 0.99:
-		_fail("Reduce motion: flower opens at once")
+	if int(rail.call("flower_frame")) != c_open:
+		_fail("Reduce motion: the flower opens at once")
+	rail.call("finish")
+	await _frames(1)
+	if int(rail.call("flower_frame")) != c_full or ring.modulate.a < 0.99:
+		_fail("Reduce motion: full flower and ring at once")
+	highest = 1e9
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 600:
+		highest = minf(highest, pip.position.y)
+		for i in 8:
+			if (rail.get_node("Petal%d" % i) as CanvasItem).visible:
+				_fail("Reduce motion: no petal burst")
+		await process_frame
+	_near_v("RM finale feet", pip.position, ffeet)
+	if highest < minf(ffeet.y, (script.call("feet_on", jumps) as Vector2).y) - 1.0:
+		_fail("Reduce motion: no leap at the end (top %.1f)" % highest)
 	_gs.set("reduce_motion", false)
 	rail.call("sync_motion")
-	if float(pip_mat.get_shader_parameter("motion")) != 1.0:
-		_fail("sync_motion: breathing back on")
+	if float((pip.material as ShaderMaterial).get_shader_parameter("motion")) != 1.0:
+		_fail("sync_motion: Pip shader back on")
 
 	run.queue_free()
 	await _frames(3)
@@ -199,6 +336,14 @@ func _run() -> void:
 func _near_v(what: String, got: Vector2, want: Vector2) -> void:
 	if got.distance_to(want) > 1.5:
 		_fail("%s: got %s want %s" % [what, str(got), str(want)])
+
+
+func _marks_on(rail: Control) -> int:
+	var n := 0
+	for i in int((rail.get_script() as GDScript).get("STONES")):
+		if (rail.get_node("Stone%d/Mark" % i) as CanvasItem).visible:
+			n += 1
+	return n
 
 
 func _check_states(rail: Control, k: int) -> void:

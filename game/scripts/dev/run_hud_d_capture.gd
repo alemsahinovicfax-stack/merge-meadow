@@ -2,13 +2,18 @@ extends SceneTree
 
 ## Build 22 P8 (izmjena 14): slike PRAVOG Run HUD-a poslije redizajna (smjer D: naljepnice + kamenovi,
 ## Pip cijelim tijelom skače) za odobrenje vlasnika, i dvije varijante trake za poređenje.
+## Ciklus 2 (2026-12-22): topli kamenovi, tamni pojas, veći Pip, cvijet kroz sve faze, finale.
 ##   MM_PART=main   — 5 stanja (početak, sredina, pred kraj, kraj, Endless) × 16:9 i 20:9 → d2_<h>_<stanje>.png
-##   MM_PART=frames — skok u 5 frejmova + Reduce motion fade u 3 (krupno) → jump_<i>.png, rm_<i>.png
+##   MM_PART=frames — skok u 6 frejmova, Reduce motion fade, finale (skok do cvijeta + prasak),
+##                    mirovanje (disanje / treptaj / uši, zamrznuto vrijeme shadera) → jump_*, rm_*, fin_*, idle_*
+##   MM_PART=phases — sve sličice cvijeta (sjeme … pun cvijet) krupno → phase_<f>.png
+##   MM_PART=atlas  — atlas umjetnosti trake → atlas.png
 ##   MM_PART=vars   — varijante b (staza) i c (maslačak): sredina 16:9 + 5 frejmova pokreta
 ##   MM_PART=bench  — FPS: run pauziran, napredak raste svaki frejm kao u igri (level od 90 s).
 ##                    A bez trake / O stara traka (MM_OLD_RAIL = putanja do kopije stare skripte bez
-##                    class_name) / B nova miruje (disanje, puls) / C nova, skok svake sekunde /
-##                    D nova + Reduce motion; naizmjenično, MM_ROUNDS krugova
+##                    class_name) / P traka iz ciklusa 1 (MM_C1_RAIL, isto) / B nova miruje (disanje,
+##                    puls, njihanje) / C nova, skok svake sekunde / D nova + Reduce motion;
+##                    naizmjenično, MM_ROUNDS krugova
 ## Prozor je samo nosač renderera (van ekrana). Pokretanje BEZ --headless.
 
 var _backup := ""
@@ -81,7 +86,7 @@ func _main() -> void:
 			var run := await _start_run(bool(st[1]), float(st[2]))
 			if str(st[0]) == "end":
 				(run.get("progress_rail") as Control).call("finish")
-				await create_timer(0.8).timeout
+				await create_timer(1.4).timeout
 			await _frames(4)
 			await _capture("d2_%s_%s.png" % [wh[1], st[0]])
 
@@ -90,12 +95,43 @@ func _frames_part() -> void:
 	_svp.size = Vector2i(1080, 1920)
 	var run := await _start_run(false, 0.40)
 	var rail := run.get("progress_rail") as Control
-	var crop := Rect2i(0, 640, 300, 420)
-	var ts := [0.0, 0.12, 0.42, 0.62, 0.86]
+	var crop := Rect2i(0, 760, 210, 420)
+	rail.call("freeze_pip_time", 2.0)
+	var ts := [0.0, 0.16, 0.3, 0.48, 0.7, 0.84]
 	for i in ts.size():
 		rail.call("hop_pose", 3, float(ts[i]))
 		await _frames(2)
 		await _capture("jump_%d.png" % i, crop)
+	# Mirovanje: obično / treptaj / uši (zamrznuto vrijeme shadera Pipa).
+	rail.call("reset")
+	rail.call("set_progress", 0.40)
+	await create_timer(0.3).timeout
+	var idle_crop := Rect2i(20, 940, 170, 210)
+	for pair in [["idle_0.png", 2.0], ["idle_1.png", 0.05], ["idle_2.png", 3.36]]:
+		rail.call("freeze_pip_time", float(pair[1]))
+		await _frames(3)
+		await _capture(str(pair[0]), idle_crop)
+	rail.call("freeze_pip_time", 2.0)
+	# Finale: skok sa zadnjeg kamena do cvijeta, pa prasak.
+	rail.call("reset")
+	rail.call("set_progress", 0.999)
+	rail.call("set_progress", 1.0)
+	await create_timer(0.6).timeout
+	var fin_crop := Rect2i(0, 230, 210, 420)
+	var fi := 0
+	for t in [0.1, 0.45, 0.8]:
+		rail.call("finale_pose", float(t))
+		await _frames(2)
+		await _capture("fin_%d.png" % fi, fin_crop)
+		fi += 1
+	rail.call("finale_pose", 1.0)
+	for u in [0.12, 0.35, 0.7]:
+		rail.call("bloom_pose", float(u))
+		await _frames(2)
+		await _capture("fin_%d.png" % fi, fin_crop)
+		fi += 1
+	rail.call("bloom_pose", 1.0)
+	rail.call("freeze_pip_time", -1.0)
 	rail.call("set_progress", 0.40)
 	rail.call("reset")
 	rail.call("set_progress", 0.40)
@@ -110,6 +146,26 @@ func _frames_part() -> void:
 		pip.modulate.a = float(poses[i][1])
 		await _frames(2)
 		await _capture("rm_%d.png" % i, crop)
+
+
+func _phases_part() -> void:
+	_svp.size = Vector2i(1080, 1920)
+	var run := await _start_run(false, 0.03)
+	var rail := run.get("progress_rail") as Control
+	for f in [0, 1, 2, 3, 6, 4, 5]:
+		rail.call("show_frame", f)
+		await _frames(3)
+		await _capture("phase_%d.png" % f, Rect2i(20, 230, 160, 280))
+
+
+func _atlas_part() -> void:
+	_svp.size = Vector2i(1080, 1920)
+	var run := await _start_run(false, 0.5)
+	var rail := run.get("progress_rail") as Control
+	var vp := rail.call("art_viewport") as SubViewport
+	await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png(_out.path_join("atlas.png"))
+	print("captured atlas.png")
 
 
 func _vars_part() -> void:
@@ -156,20 +212,15 @@ func _bench() -> void:
 	_svp.size = Vector2i(1080, 1920)
 	var run := await _start_run(false, 0.3)
 	var rail := run.get("progress_rail") as Control
-	var old: Control = null
-	var old_path := OS.get_environment("MM_OLD_RAIL")
-	if not old_path.is_empty():
-		var s := GDScript.new()
-		s.source_code = FileAccess.get_file_as_string(old_path)
-		if s.reload() == OK:
-			old = s.new() as Control
-			rail.get_parent().add_child(old)
-			rail.get_parent().move_child(old, 0)
-			old.position = rail.position
-			old.scale = rail.scale
-			old.call("reset")
+	var old := _load_rail_copy(rail, "MM_OLD_RAIL")
+	var c1 := _load_rail_copy(rail, "MM_C1_RAIL")
 	var rounds := int(OS.get_environment("MM_ROUNDS")) if OS.has_environment("MM_ROUNDS") else 5
-	var modes := ["A", "O", "B", "C", "D"] if old != null else ["A", "B", "C", "D"]
+	var modes := ["A"]
+	if old != null:
+		modes.append("O")
+	if c1 != null:
+		modes.append("P")
+	modes.append_array(["B", "C", "D"])
 	var acc := {}
 	for m in modes:
 		acc[m] = []
@@ -179,12 +230,16 @@ func _bench() -> void:
 			rail.visible = mode == "B" or mode == "C" or mode == "D"
 			if old != null:
 				old.visible = mode == "O"
+			if c1 != null:
+				c1.visible = mode == "P"
 			rail.call("reset")
 			rail.call("sync_motion")
 			rail.call("set_progress", 0.3)
 			await _frames(10)
 			if mode == "O":
 				(acc[mode] as Array).append_array(await _sample(2.0, old))
+			elif mode == "P":
+				(acc[mode] as Array).append_array(await _sample(2.0, c1))
 			elif mode == "C" or mode == "D":
 				# Skok svake sekunde (u igri: jedan skok na 7–15 s) — gornja granica troška.
 				var times: Array = []
@@ -198,7 +253,8 @@ func _bench() -> void:
 			else:
 				(acc[mode] as Array).append_array(await _sample(2.0, rail if mode == "B" else null))
 	_gs.set("reduce_motion", false)
-	var names := {"A": "A rail hidden", "O": "O OLD rail (tube + head)", "B": "B rail idle (breathe+pulse)",
+	var names := {"A": "A rail hidden", "O": "O OLD rail (tube + head)", "P": "P cycle-1 rail (P8)",
+		"B": "B rail idle (breathe+pulse)",
 		"C": "C hop every 1 s", "D": "D Reduce motion + fades"}
 	for mode in modes:
 		var times: Array = acc[mode]
@@ -209,6 +265,26 @@ func _bench() -> void:
 			sum += float(x)
 		print("run_rail_bench %-30s median %.3f ms · avg %.3f ms · p95 %.3f ms · frames %d" % [
 			names[mode], float(times[n / 2]) / 1000.0, sum / 1000.0 / n, float(times[int(n * 0.95)]) / 1000.0, n])
+
+
+## Kopija druge trake (bez class_name) iz fajla u env varijabli; sakrivena dok je mod ne pokaže.
+func _load_rail_copy(rail: Control, env: String) -> Control:
+	var path := OS.get_environment(env)
+	if path.is_empty():
+		return null
+	var s := GDScript.new()
+	s.source_code = FileAccess.get_file_as_string(path)
+	if s.reload() != OK:
+		push_error("rail copy %s did not compile" % path)
+		return null
+	var c := s.new() as Control
+	rail.get_parent().add_child(c)
+	rail.get_parent().move_child(c, 0)
+	c.position = rail.position
+	c.scale = rail.scale
+	c.call("reset")
+	c.visible = false
+	return c
 
 
 func _run() -> void:
@@ -234,6 +310,10 @@ func _run() -> void:
 				await _frames_part()
 			"vars":
 				await _vars_part()
+			"phases":
+				await _phases_part()
+			"atlas":
+				await _atlas_part()
 			"bench":
 				await _bench()
 	CampSmokeUtil.restore_save(self, _backup)

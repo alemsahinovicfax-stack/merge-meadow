@@ -29,7 +29,7 @@ ai_sažetak: "Build 22 P9: verzija 22 / 1.0.3 na svih pet mjesta, GUT i cijeli s
 | Izmjena | Animacija | Trošak | Gdje |
 |---|---|---|---|
 | 16 | ★3 claim u Journalu (sjaj, iskrice, titranje) | +0,7 ms za 6 redova koji čekaju claim | [[P06-journal]] |
-| 14 | Traka napretka: Pip skače, diše, kamen pulsira | +0,23 ms mirno, +0,17 ms sa skokom svake sekunde (naspram stare trake) | [[P08-hud]] |
+| 14 | Traka napretka, ciklus 2: Pip skače (prašina, kamen se zanjiše), diše, trepće, mrda ušima, sjaj kamena, cvijet se njiše i raste, finale s laticama | ≤ +0,15 ms (medijan) naspram stare trake u dva mjerenja; jeftinije od ciklusa 1 (atlas) | [[P08-hud]] |
 | 12 | Tačke: disanje + pojas (7 na ekranu) | u šumu (+0,04 ms prosjek) | [[P07-home-tacke]] |
 | 2 | Panel zvuka u pauzi | nema stalne animacije | [[P04-pauza-zvuk]] |
 

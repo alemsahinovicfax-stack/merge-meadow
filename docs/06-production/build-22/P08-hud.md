@@ -4,7 +4,7 @@ status: aktivan
 milestone: M8
 tags: [build-22, run, hud, animacija]
 povezano: [plan-build-22a, P01-hud-smjerovi]
-ai_sažetak: "Build 22 P8 (izmjena 14): Run HUD po smjeru D — naljepnice u headeru (level mint, coini zlatni, sjeme zelenkasto, pauza roza) i nova traka napretka: 9 kamenova, mali Pip cijelim tijelom u nošenom skinu skače s kamena na kamen (luk, squash/stretch, kamen propadne, prašina), diše između skokova, na vrhu se pred kraj otvori breskvast cvijet; Reduce motion = meki fade. Varijante b (staza, trčanje) i c (maslačak) samo kao slike. Čeka odobrenje vlasnika prije AAB-a."
+ai_sažetak: "Build 22 P8 (izmjena 14): Run HUD po smjeru D — naljepnice u headeru i traka napretka na kojoj Pip u nošenom skinu skače po 9 kamenova. Ciklus 2 (vlasnik odobrio smjer): topli riječni kamenovi s oznakama, tamni pojas, Pip 1,5× s obrubom, cvijet kroz 6 faza, bogatiji skok, treptaj/uši, finale s laticama; sve iz atlasa (FPS ≤ stara traka + 0,15 ms). Reduce motion = fade. Čeka odobrenje vlasnika prije AAB-a."
 ---
 
 # P8 — Run HUD: naljepnice + Pip skače po kamenovima
@@ -67,13 +67,78 @@ ai_sažetak: "Build 22 P8 (izmjena 14): Run HUD po smjeru D — naljepnice u hea
 - `sheet_pokret.png`: skok u 5 frejmova, Reduce motion fade, varijanta b (trčanje), varijanta c (maslačak).
 - `sheet_poredjenje.png`: glavni / b / c, sredina i pred kraj.
 
+## Ciklus 2 — „puni upgrade“ trake (2026-12-22)
+
+Vlasnik je odobrio glavni smjer (Pip skače po kamenovima). Header s naljepnicama ostaje kakav jeste, a traka dobija drugi ciklus.
+
+Njegove riječi (sređene):
+- puno bolji izgled kamenja, Pipa i animacija, i više animacija;
+- sve faze cvijeta;
+- Pip veći;
+- „ako hoćeš“, malo zatamni pozadinu tog dijela;
+- kamenje ne mora biti mint, bitno je da se Pip dobro vidi.
+
+### Odluke (ciklus 2)
+
+| # | Odluka | Zašto |
+|---|---|---|
+| C1 | **Pip 1,5× veći** (okvir 150 px, ~127 px visok), tamni obrub 2,6 px oko cijelog lika (shader, 8 uzoraka alfe), meka sjena ispod stopala koja ostaje na tlu i smanji se dok je Pip u zraku. Ostaje u nošenom skinu (Mochi se crta proceduralno, 2,4×). | Pip mora „iskočiti“: mint na toplom kamenu i tamnom pojasu + obrub. |
+| C2 | **Tamni pojas** iza trake: `#10201A`, do 40 % alfe, lijevo do ruba ekrana, desno se meko gasi od x ~95 do 168 (staze počinju na 170), gore i dolje dugi prelaz. Tekstura 32 × 128 razvučena linearnim filterom → bez ijedne ivice. | Bolje se vide traka i Pip, a ne izgleda kao kutija i ne dira lijevu stazu. |
+| C3 | **Topli riječni kamenovi** (pijesak / taupe / sivo-smeđe naizmjenično, 9 različitih oblika): tamnija donja strana, svjetliji vrh, odsjaj, pjege, ponekad pukotina, tamni obrub i tvrda sjena (jezik naljepnica), busen trave na vanjskoj strani. Cik-cak x 64 / 106, y 1440 → 576, razmak 108 (Pip je veći, pa je i razmak veći). | Topla paleta → mint Pip kontrastira; parni lijevo / neparni desno da glava Pipa ne pokrije sljedeći kamen. |
+| C4 | **Stanja kamenova:** pređeni dobije **oznaku** — jastučić mahovine s cvjetićem (krem / breskva / oba), koji nikne s popom dok Pip odskače s njega. Trenutni ima **topli sjaj** ispod (zlatni, puls u shaderu, 1,6 s). Sljedeći je skoro pune boje, dalji su prigušeni (76 %, 80 % alfe). Pred kraj sjaj postaje **breskvast**. | Smjernice roditelja; „low“ signal ostaje breskvast. |
+| C5 | **Cvijet kroz sve faze** na humci (zemlja, kamenčići, trava) desno iznad zadnjeg kamena: kamenovi 0–1 **sjeme**, 2–3 **klica**, 4–5 **listići**, 6–7 **pupoljak**, zadnjih 17 % **otvara se** (međusličica → poluotvoren, breskvast), kraj **pun cvijet**. Svaki prelaz = pop (stretch 1,2 → zamjena sličice → meki odskok) + 3 iskrice na vrhu biljke, tek kad Pip doskoči. Cvijet se stalno lagano njiše (shader, vrh više od humke). | Vlasnik: „sve faze cvijeta“; prelaz se veže za doskok (uzrok → posljedica). |
+| C6 | **Skok** 0,5 s: čučanj (squash 1,14 / 0,82, kamen ispod malo popusti) → odraz (stretch 0,9 / 1,16) → luk 72 px s nagibom u smjeru skoka (±0,16 rad) → spuštanje → doskok (squash 1,18 / 0,8, mali odskok), kamen propadne 8 px i **zanjiše se**, 6 oblačića prašine. Jedan tween po skoku. | Smjernice roditelja (priprema, luk, squash/stretch, prašina, zanjihani kamen). |
+| C7 | **Između skokova** (sve u shaderu Pipa, `TIME`, nula GDScripta): disanje (1,8 s), **treptaj** svakih 3,7 s (svaki treći put dupli), **mrdanje ušima** svakih 4,6 s. Treptaj samo za skinove koji su recolor `pip_idle.svg` (oči su na poznatom mjestu); pečeni skin i Mochi ga nemaju. | „Povremeni treptaj ili mrdanje ušima“ — oba. |
+| C8 | **Kraj:** Pip skoči sa zadnjeg kamena (luk 96 px, 0,56 s) na humku pored cvijeta; pri doskoku cvijet procvjeta (pop 1,3), 8 latica u obliku kapi odleti lepezom (gore i desno, nikad preko Pipovog lica, ne u stazu) i padne, 5 iskrica zatitra, pojavi se **zlatni prsten**; odatle i dalje kreće prsten „Time!“. Ukupno ~0,9 s, prije rezultata. | Smjernice roditelja. |
+| C9 | **Reduce motion** za svaku animaciju: shaderi stoje (disanje, uši, treptaj, sjaj, njihanje), skok = meki fade (0,12 + 0,18 s), faze se samo zamijene, kraj = fade do cvijeta + pun cvijet + prsten, bez latica, iskrica i prašine. | Pravilo igre (UiMotion). |
+| C10 | **Performanse:** sva umjetnost (9 kamenova, 3 oznake, humka + 7 sličica cvijeta, prašina, latica, iskrica, sjena, sjaj) nacrta se **jednom** u atlas (`SubViewport` 1088 × 512, `UPDATE_ONCE`, premultiplied alfa). Po frejmu traka crta samo sprajtove iz atlasa (batch), Pipa i pojas. Kad se aplikacija vrati iz pozadine, atlas se nacrta ponovo (jedan frejm). | Bogatija umjetnost bez troška po frejmu; poligoni se ne batchaju u GL Compat. |
+
+### FPS (ciklus 2)
+
+Isto mjerenje kao za ciklus 1 (`run_hud_d_capture.gd`, `MM_PART=bench`, 6 krugova, laptop AMD iGPU, OpenGL, 1080×1920, bez vsynca). Novi slučaj **P** je traka ciklusa 1 (kopija bez `class_name`), da se vidi i razlika između ciklusa. Dva puna mjerenja (drugo je imalo više šuma u pozadini):
+
+| Slučaj | mjerenje 1: medijan / prosjek | mjerenje 2: medijan / prosjek | naspram stare trake (O), gore |
+|---|---|---|---|
+| A — traka sakrivena | 1,92 / 2,06 ms | 1,94 / 2,26 ms | — |
+| **O — stara traka (build 21)** | 2,15 / 2,29 ms | 2,25 / 2,57 ms | osnova |
+| P — ciklus 1 (P8) | 2,51 / 2,67 ms | 2,80 / 3,16 ms | +0,36 / +0,38 ms |
+| B — ciklus 2 miruje (disanje, treptaj, uši, sjaj, njihanje) | 2,17 / 2,38 ms | 2,06 / 2,34 ms | **+0,02 / +0,09 ms** |
+| C — ciklus 2, skok svake sekunde (u igri: svakih 7–15 s) | 2,25 / 2,37 ms | 2,04 / 2,19 ms | +0,10 / +0,08 ms |
+| D — ciklus 2 + Reduce motion (fade) | 2,30 / 2,55 ms | 1,93 / 2,06 ms | +0,15 / +0,25 ms |
+
+- Cilj (≤ +0,3 ms naspram stare trake) je ispunjen u oba mjerenja; u drugom je ciklus 2 čak ispod stare trake.
+- Ciklus 2 je **jeftiniji od ciklusa 1** (~0,3–0,5 ms), iako ima više umjetnosti i animacija. Razlog: atlas — kamenovi i cvijet su sprajtovi iz jedne teksture (batch), umjesto poligona koji se u GL Compat crtaju jedan po jedan.
+- Curenje teksture / RID-ova na izlazu iz testa postoji i sa trakom iz builda 22 prije ciklusa 2 (isti brojevi u `run_hud_v2_smoke`), pa nije od ciklusa 2.
+
+### Testovi (ciklus 2)
+
+- `run_progress_stones_smoke` prepisan za ciklus 2:
+  - skok: luk, squash/stretch, nagib, kamen propadne i zanjiše se, sjena se smanji, prašina, oznaka nikne s popom;
+  - faze: klica tek poslije doskoka (pop + iskrice), listići, pupoljak, otvaranje preko međusličice, sjaj postaje breskvast;
+  - kraj: skok do cvijeta, latice pa nestanu, pun cvijet, prsten, oznaka i na zadnjem kamenu;
+  - sve lijevo od staza, uključujući tamni pojas;
+  - prekidi: novi skok usred doskoka vrati kamen ravno; preskok faza usred popa sakrije iskrice i odmah pokaže novu fazu;
+  - Reduce motion: sva tri shadera stoje, fade bez luka i prašine, faze i kraj bez popa i latica.
+- Run set (`run_progress_stones`, `run_hud_v2`, `run_redesign`, `levels_endless`, `run_revive_resume`, `run_pause_sound`): 6 / 6. GUT 196 / 196.
+- Cijeli smoke-all na čistom saveu (3 radnika): 129 / 131. Pala su dva testa van runa, oba na tajmingu pod opterećenjem: `field_harvest_fast_tap` (752 ms naspram granice 650) i `fix_tel6` (zagrijavanje scena duže od 25 s). Sami za sebe prolaze oba.
+
+### Slike (ciklus 2, `P08-slike/`, lokalno)
+
+- `sheet_c2_glavni.png`: 5 stanja na 16:9 i 20:9 (cijeli ekran).
+- `sheet_c2_krupno.png`: isto, samo lijevi pojas krupno.
+- `sheet_c2_faze.png`: sve faze cvijeta krupno.
+- `sheet_c2_pokret.png`: skok u 6 frejmova, kraj u 6, mirovanje (obično / treptaj / uši), Reduce motion.
+- `sheet_c2_poredjenje.png`: ciklus 1 → ciklus 2, isti isječak.
+
 ## Šta treba od vlasnika
 
-- Odobrenje glavnog smjera ili izbor varijante b / c (ili izmjene). AAB tek poslije toga.
+- Ciklus 1: vlasnik je odobrio glavni smjer i tražio ciklus 2.
+- Ciklus 2: odobrenje slika. AAB tek poslije toga.
 
 ## Rezultat
 
-- Kod glavnog smjera gotov 2026-12-22; čeka odobrenje.
+- Ciklus 1 gotov 2026-12-22 (odobren smjer).
+- Ciklus 2 gotov 2026-12-22; čeka odobrenje vlasnika.
 
 ## Povezano
 

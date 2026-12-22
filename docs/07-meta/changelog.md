@@ -22,6 +22,16 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P8 ciklus 2: puni upgrade trake napretka (izmjena 14):**
+  - Vlasnik je odobrio smjer (Pip skače po kamenovima) i tražio ciklus 2. Header s naljepnicama ostaje.
+  - Pip je 1,5× veći, ima tamni obrub (shader) i meku sjenu na tlu. Iza trake je tamni pojas bez ivica (do 40 %), koji se gasi prije lijeve staze.
+  - Kamenovi su topli riječni (pijesak / taupe / sivo-smeđi), s odsjajem, pjegama i busenom trave. Pređeni kamen dobije jastučić mahovine s cvjetićem (pop). Trenutni kamen ima topli sjaj (pred kraj breskvast), a dalji kamenovi su prigušeni.
+  - Cvijet raste kroz sve faze: sjeme → klica → listići → pupoljak → otvara se → pun cvijet. Svaki prelaz ima pop i iskrice, i to poslije doskoka.
+  - Skok: priprema, luk s nagibom, squash/stretch, kamen se zanjiše, prašina. Između skokova Pip diše, trepće i mrda ušima (sve u shaderu). Na kraju Pip skoči do cvijeta, cvijet procvjeta, latice i iskrice se rasprše i pojavi se zlatni prsten.
+  - Reduce motion: shaderi stoje, Pip se mekim fadeom premjesti, a faze i kraj se samo zamijene.
+  - Sva umjetnost se nacrta jednom u atlas (`SubViewport`, UPDATE_ONCE); po frejmu se crtaju samo sprajtovi. FPS: ≤ +0,15 ms (medijan) naspram stare trake u dva mjerenja, što je jeftinije od ciklusa 1.
+  - `run_progress_stones_smoke` je prepisan za ciklus 2. Slike `sheet_c2_*` su u `build-22/P08-slike/` (lokalno).
+  - Release notes (prva tačka) i tabela probe u `upload-build-22.md` su prilagođeni. Čeka odobrenje vlasnika prije AAB-a.
 - **Build 22 — P9 priprema (bez AAB-a):**
   - Verzija 22 / 1.0.3 (tri Android preseta + `project.godot`). GUT 196/196; cijeli smoke-all na čistom saveu 129/131, a oba pala su popravljena.
   - `collection_journal_row` / `journal_claim_fx` (P6) više ne zovu autoloade imenom; zona za tap se učitava u runtimeu (`plant_frame_fit_smoke` se nije kompajlirao, katalog #46 dopuna).
