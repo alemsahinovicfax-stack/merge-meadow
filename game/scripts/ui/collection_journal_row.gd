@@ -7,6 +7,7 @@ extends Control
 
 const BloomIcon := preload("res://scripts/ui/collection_bloom_icon.gd")
 const ClaimFx := preload("res://scripts/ui/journal_claim_fx.gd")
+const HUB_PRESSABLE := "res://scripts/ui/hub_pressable.gd"
 
 ## Build 22 (izmjena 16): tap na ★3 kristal pokupio nagradu (coini su već u novčaniku).
 signal t3_claimed(type_id: String, coins: int)
@@ -35,7 +36,9 @@ var _entry_hash: int = 0
 ## ★3 nagrada: efekat preko trećeg kruga i zona za tap (HubPressable — u skrolu okida na
 ## puštanje, povlačenje ne okida).
 var _claim_fx: Control
-var _claim_zone: HubPressable
+## Tip je Control, a skripta se učitava u runtimeu: HubPressable zavisi od SceneRouter (autoload),
+## a red kompajliraju i testovi bez autoloada (plant_frame_fit_smoke).
+var _claim_zone: Control
 
 
 func apply(entry: Dictionary) -> void:
@@ -196,12 +199,12 @@ func _ensure_built() -> void:
 	_claim_fx.set("slot", _icons[2])
 	_claim_fx.set("radius", float(UiJournal.CRYSTAL_RADIUS))
 	_slot_boxes[2].add_child(_claim_fx)
-	_claim_zone = HubPressable.new()
+	_claim_zone = (load(HUB_PRESSABLE) as GDScript).new() as Control
 	_claim_zone.name = "T3ClaimZone"
-	_claim_zone.tap_sfx = ""
+	_claim_zone.set("tap_sfx", "")
 	_claim_zone.visible = false
 	_slot_boxes[2].add_child(_claim_zone)
-	_claim_zone.clicked.connect(_on_claim_tapped)
+	_claim_zone.connect("clicked", _on_claim_tapped)
 	_layout_slots()
 
 	_badge = PanelContainer.new()
@@ -308,10 +311,15 @@ func _layout_slots() -> void:
 ## pa ni izlazak sa stranice ni sljedeći ulazak ne vraćaju „Tap!".
 func _on_claim_tapped() -> void:
 	var type_id := get_type_id()
-	var coins := int(GameState.claim_journal_t3(type_id))
+	# Autoloadi preko /root, ne imenom: red učitavaju i testovi koji ga kompajliraju bez
+	# autoloada (plant_frame_fit_smoke) — ime autoloada bi tamo bilo greška kompajliranja.
+	var gs := get_node_or_null("/root/GameState")
+	var coins := int(gs.call("claim_journal_t3", type_id)) if gs != null else 0
 	if coins <= 0:
 		return
-	Sfx.play("gift")
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.call("play", "gift")
 	_entry["t3_claimable"] = false
 	_entry_hash = _entry.hash()
 	_claim_zone.visible = false

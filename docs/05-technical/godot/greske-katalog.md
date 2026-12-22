@@ -726,6 +726,11 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 
 **Prevencija:** u `scripts/dev/*_smoke.gd` ne tipiziraj varijable klasama iz `scripts/ui/` (sve one diraju `GameState`). Smoke koji ispiše „OK" uz „SCRIPT ERROR" nije prošao — `run_some.ps1` to broji kao FAIL.
 
+**Dopuna 2026-12-22 (build 22 P6 → P9):** isto važi i za UI skriptu koju test **preloada**.
+- `collection_journal_row.gd` je dobila ★3 claim: `var _claim_zone: HubPressable`, `GameState.claim_journal_t3`, `Sfx.play`. Zbog toga je `plant_frame_fit_smoke` (preload reda) pao tek u cijelom smoke-allu, jer uži Journal set nije uključivao taj test.
+- Popravka: zona je `Control` iz `load("res://scripts/ui/hub_pressable.gd")` u runtimeu, a autoloadi idu preko `/root/GameState` i `/root/Sfx`.
+- Pravilo: skripta reda / ćelije koju preloada neki test ne smije imenom zvati autoload ni klasu koja ga zove. Poslije takve izmjene pusti `smoke-all -Filter` s imenom skripte (`grep -l "collection_journal_row" scripts/dev`).
+
 ## #47 — SeasonBackdrop: „Condition vertex_count == 0" kod recepta s linijama
 
 **Datum:** 2026-10-20

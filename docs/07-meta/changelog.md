@@ -22,6 +22,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P9 priprema (bez AAB-a):**
+  - Verzija 22 / 1.0.3 (tri Android preseta + `project.godot`). GUT 196/196; cijeli smoke-all na čistom saveu 129/131, a oba pala su popravljena.
+  - `collection_journal_row` / `journal_claim_fx` (P6) više ne zovu autoloade imenom; zona za tap se učitava u runtimeu (`plant_frame_fit_smoke` se nije kompajlirao, katalog #46 dopuna).
+  - `level_path_smoke` provjerava početak skoka prije prvog frejma (tajming pod opterećenjem, #95).
+  - Uputa za upload `06-production/build-22/upload-build-22.md` (tabela probe za svih 16 izmjena, release notes 454 znaka) i `P09-release.md` (FPS svih novih animacija na jednom mjestu).
+  - `release-check` čeka da vlasnik odobri izgled trake u runu (P8).
 - **Build 22 — P7: jedna tačka za cijelu igru, tačka na Basketu, poruka iznad Pipa (izmjene 9–12):**
   - Nova `NotifyDot` (crvena Ø 36, rub 4, gore desno +10, diše, peach pojas preko elementa, mirna uz Reduce motion; jedan shader, bez `_process`) zamjenjuje 4 boje i 3 veličine tačaka. Mjesta: footer Camp, tab Flowers, kartica sezone (bez pojasa), Play, Upgrades, Gift, Looks, Ormar (tab slota, Mochi) i novi Basket.
   - Journal brojač ostaje brojač, ali u boji tačke i na istom sidru.

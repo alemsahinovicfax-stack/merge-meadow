@@ -333,8 +333,11 @@ static func fly_coins(host: CanvasItem, from_canvas: Vector2, coins: int) -> voi
 	var from := inv * from_canvas
 	var n := UiMotion.count(FLY_COUNT)
 	var sec := UiMotion.dur(FLY_SEC)
-	var state := {"shown": int(GameState.wallet_coins) - coins, "left": n}
-	var flowers := int(GameState.get_garden_crystal_total())
+	# /root/GameState, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
+	var gs := tree.root.get_node_or_null("GameState")
+	var wallet := int(gs.get("wallet_coins")) if gs != null else coins
+	var state := {"shown": wallet - coins, "left": n}
+	var flowers := int(gs.call("get_garden_crystal_total")) if gs != null else 0
 	for i in n:
 		var part := coins / n + (coins - (coins / n) * n if i == n - 1 else 0)
 		var f := _Coin.new()
@@ -359,7 +362,10 @@ static func fly_coins(host: CanvasItem, from_canvas: Vector2, coins: int) -> voi
 			f.queue_free()
 			state["shown"] = int(state["shown"]) + part
 			state["left"] = int(state["left"]) - 1
-			Sfx.play("coin")
+			# /root/Sfx, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
+			var sfx := gs.get_node_or_null("/root/Sfx") if gs != null else null
+			if sfx != null:
+				sfx.call("play", "coin")
 			if hub != null and is_instance_valid(hub):
 				if hub.has_method("preview_top_counts"):
 					hub.call("preview_top_counts", int(state["shown"]), flowers)

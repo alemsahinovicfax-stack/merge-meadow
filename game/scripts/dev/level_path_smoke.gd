@@ -312,7 +312,8 @@ func _check_home() -> void:
 	if (_gs.get("level_path_hop") as Dictionary).is_empty():
 		_fail("finish_run should queue the hop")
 	stage.call("_restore_level_path")
-	await _frames(2)
+	# play_hop odmah postavi Pipa na kamen 7, pa tek poslije kratke pauze skače. Provjera ide
+	# prije ijednog frejma: na opterećenom laptopu 2 frejma traju duže od pauze (katalog #95).
 	if path.stone_state(7) != "current":
 		_fail("hop should start from stone 7")
 	await _wait(1.6)
