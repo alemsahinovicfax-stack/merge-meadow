@@ -82,6 +82,8 @@ const S := {
 	"sound": "Sound", "music": "Music", "sfx": "Sound effects", "vibration": "Vibration", "off": "Off",
 	"gameplay": "Gameplay", "reduce_motion": "Reduce motion",
 	"reduce_motion_sub": "Fewer bounces and sparkles. Pip shows feelings with his face.",
+	"tap_to_move": "Tap to move",
+	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
@@ -142,7 +144,7 @@ const CREDITS: Array = [
 const SETTINGS_PATH := "user://settings.cfg"
 const DEFAULTS := {
 	"music": 80, "music_mute": false, "sfx": 100, "sfx_mute": false,
-	"vibration": true, "reduce_motion": false,
+	"vibration": true, "reduce_motion": false, "tap_to_move": false,
 }
 
 static var _styles: Dictionary = {}
@@ -249,6 +251,7 @@ static func apply(values: Dictionary) -> void:
 			AudioServer.set_bus_volume_db(bus, volume_db(int(values[pair[1]]), bool(values[pair[1] + "_mute"])))
 			AudioServer.set_bus_mute(bus, bool(values[pair[1] + "_mute"]) or int(values[pair[1]]) == 0)
 	GameState.vibration_enabled = bool(values.vibration)
+	GameState.tap_to_move = bool(values.get("tap_to_move", false))
 	var rm_was := bool(GameState.reduce_motion)
 	GameState.reduce_motion = bool(values.reduce_motion)   # UiPip čita Pip.reduce_motion iz ovoga
 	# FIX-TEL-6b: prekidač u Settings djeluje odmah i na Pipove koji već dišu.

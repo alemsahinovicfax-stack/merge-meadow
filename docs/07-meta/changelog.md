@@ -22,6 +22,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P3 swipe + tap (izmjene 3, 4):**
+  - Druga traka u istom potezu: `CHAIN_PX` 70 → 120, i okida tek kad se prst poslije slijetanja pomakne ≥ 16 px. Korak na čekanju je izbačen, pa prst koji stoji ne daje drugu traku.
+  - Settings → Gameplay „Tap to move“ (default isključen, `settings.cfg`): tap lijevo / desno = jedna traka. Ne radi u HUD-u, vodiču, pauzi ni odbrojavanju.
+  - Testovi pravim touch eventima: `run_lane_swipe_smoke` §11–§12, `settings_screen_smoke`.
 - **Build 22 — P2 Shop + Camp (izmjene 1, 5, 6, 7):**
   - Shop iz menija otvara Looks (`UiShopV2.entry_tab`).
   - Camp Flowers: rezerva („Not recommended to sell“) gore, višak dolje. Izbor i prodaja (tap i držanje) idu na sljedeći čip viška; rezerva dolazi na red tek kad viška nema.

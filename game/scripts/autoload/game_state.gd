@@ -226,6 +226,8 @@ var ads_removed: bool = false
 var reduce_motion: bool = false
 ## Settings (user://settings.cfg, ne u saveu napretka): vibracija na merge / pickup.
 var vibration_enabled: bool = true
+## Build 22 (izmjena 4), settings.cfg: tap u lijevu / desnu polovinu ekrana u runu = jedna staza.
+var tap_to_move: bool = false
 var starter_pack_owned: bool = false
 ## Tokeni IAP kupovina koje su već dodijelile potrošni Loot Burst. Opcioni ključ
 ## u saveu — stari save bez njega ostaje prazan (ne diže SAVE_VERSION).

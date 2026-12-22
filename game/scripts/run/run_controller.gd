@@ -48,6 +48,8 @@ const REVIVE_K0 := 0.4
 const COUNTDOWN_MAX_STEP := 0.1
 
 const _STATE_RUNNING := 0
+## Build 22: tap ispod HUD-a — ovoliko px razmaka od dna čipova / pauze (prst je širok).
+const TAP_HUD_PAD := 40.0
 const _STATE_ENDED := 1
 const _STATE_PAUSED := 2
 ## Poslije „Keep running": meni je zatvoren, ide 3 → 2 → 1, staza još stoji.
@@ -181,6 +183,7 @@ func _ready() -> void:
 	Sfx.music_level("run")
 	player.hit_obstacle.connect(_on_player_hit_obstacle)
 	player.lane_changed.connect(_on_lane_changed)
+	player.tap_gate = _tap_allowed
 	pause_button.clicked.connect(_on_pause_pressed)
 	_build_popups()
 	keep_button.clicked.connect(_on_keep_running)
@@ -959,6 +962,19 @@ func _calculate_lanes() -> void:
 		UiRun.lane_x(2, width),
 	]
 	player.setup_lanes(lane_x_positions)
+
+
+## Build 22 (Tap to move): tap pomjera Pipa samo dok run teče, bez vodiča, i ne u pojasu HUD-a
+## gore (pauza, čipovi) — Player dobija svaki dodir prije dugmadi (_input).
+func _tap_allowed(at: Vector2) -> bool:
+	if _state != _STATE_RUNNING or Guide.is_running() or get_tree().paused:
+		return false
+	# Samo header (čipovi, pauza, Endless) — traka napretka je u TopHud, ali nije dugme.
+	var hud_bottom := 0.0
+	for c: Control in [level_chip, coin_chip, seed_chip, pause_button, endless_chip]:
+		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
+			hud_bottom = maxf(hud_bottom, c.get_global_rect().end.y)
+	return at.y > hud_bottom + TAP_HUD_PAD
 
 
 func _clear_world_entities() -> void:

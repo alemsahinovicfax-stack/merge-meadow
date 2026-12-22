@@ -17,10 +17,14 @@ extends SceneTree
 ##     puta ga promaši), skok 0 → 2 pokupi coin u stazi 1, prepreka u stazi 1 ne obara, teleport ne
 ##     kupi; dva swipea u istom frejmu preko grmova na oba šava (i na 15 FPS) pokupe oba;
 ## 10. lekcija vodiča run_swipe (MM_GUIDE) završi poslije pravog swipea desno i lijevo.
-## 11. Build 21 (10c) druga staza uz malo povlačenja: CHAIN_PX blizu praga; prst pređe prag +
-##     CHAIN_PX dok Pip skače i stoji → druga staza TAČNO pri slijetanju (ne prije 0,12 s);
-##     prst dignut prije slijetanja → jedna staza; okret usred čekanja briše korak i ide nazad;
-##     dva prsta — korak na čekanju prvog prsta ne smeta drugom.
+## 11. Build 22 (izmjena 3) druga staza: CHAIN_PX 2–3 praga; prst pređe prag + CHAIN_PX dok Pip
+##     skače i STOJI → jedna staza (ranije je druga okidala sama pri slijetanju); isti prst se
+##     poslije slijetanja pomakne ≥ LAND_MOVE_PX → druga staza tek tada (ne prije 0,12 s); pomak
+##     manji od LAND_MOVE_PX → ništa; prst dignut prije slijetanja → jedna staza; okret ide nazad;
+##     dva prsta — prst koji stoji ne smeta drugom.
+## 12. Build 22 (izmjena 4) Tap to move: isključen (default) → tap ne radi ništa; uključen → tap
+##     lijevo / desno = jedna staza; dug pritisak, pomak ≥ TAP_MAX_PX, tap u HUD-u (pauza), vodič,
+##     pauza → ništa; swipe radi isto i uz uključen tap.
 ##   godot --headless --path game -s res://scripts/dev/run_lane_swipe_smoke.gd
 
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
@@ -188,6 +192,7 @@ func _run_all() -> void:
 	await _check_sweep()
 	# 11 prije 10: lekcija vodiča učita run scenu iznova (novi Pip bez brojača vremena poteza).
 	await _check_chain_on_landing()
+	await _check_tap_to_move()
 	await _check_guide_lesson()
 	_finish()
 
@@ -214,9 +219,10 @@ func _open_run() -> void:
 	_chain = float(consts.get("CHAIN_PX", 200.0))
 	if _lanes.size() != 3:
 		_fail("expected 3 lanes, got %s" % str(_lanes))
-	# 10c: druga staza traži skoro isto malo kao okret (prag) — ne više od dva praga.
-	if _chain > _threshold * 2.0 or _chain < _threshold:
-		_fail("CHAIN_PX %.0f should sit between the threshold %.0f and twice it (10c)" % [_chain, _threshold])
+	# Build 22: druga staza traži duži potez — 2 do 3 praga (vlasnik: „swipe je prejak“).
+	if _chain < _threshold * 2.0 or _chain > _threshold * 3.0:
+		_fail("CHAIN_PX %.0f should sit between 2× and 3× the threshold %.0f (build 22)" % [_chain, _threshold])
+	_gs.set("tap_to_move", false)
 	for conn in _player.get_signal_connection_list("hit_obstacle"):
 		_player.disconnect("hit_obstacle", conn["callable"])
 	_player.connect("hit_obstacle", func() -> void: _hits += 1)
@@ -668,8 +674,9 @@ func _check_chain_on_landing() -> void:
 	var tween_ms := 120
 	var consts: Dictionary = _player.get_script().get_script_constant_map()
 	tween_ms = int(float(consts.get("LANE_TWEEN_DURATION", 0.12)) * 1000.0)
+	var land_move := float(consts.get("LAND_MOVE_PX", 16.0))
 	var far := _threshold + _chain + 15.0
-	# a) prst pređe prag + CHAIN_PX dok Pip skače, pa stoji → druga staza pri slijetanju.
+	# a) prst pređe prag + CHAIN_PX dok Pip skače, pa STOJI → jedna staza (build 22).
 	await _wait(0.2)
 	_set_lane(0)
 	var a := Vector2(300, 1400)
@@ -679,24 +686,30 @@ func _check_chain_on_landing() -> void:
 	_phase = "drag"
 	await _drag(a, a + Vector2(far, -4.0), 3)
 	_phase = "hold"
-	if _moves.size() != 1:
-		_fail("10c: the second lane must wait for the landing (moves %s right after the drag)" % str(_moves))
 	await _wait(0.35)
+	_expect_moves("b22: drag %.0f px during the jump and hold still" % far, [1], ["drag"])
+	# a2) mali pomak poslije slijetanja (manje od LAND_MOVE_PX) → i dalje jedna staza.
+	_phase = "nudge"
+	await _drag(a + Vector2(far, -4.0), a + Vector2(far + land_move - 6.0, -4.0), 2)
+	await _wait(0.1)
+	_expect_moves("b22: nudge %.0f px after the landing" % (land_move - 6.0), [1], ["drag"])
+	# a3) prst se poslije slijetanja pomakne ≥ LAND_MOVE_PX u istu stranu → druga staza, tek tada.
+	_phase = "move"
+	await _drag(a + Vector2(far + land_move - 6.0, -4.0), a + Vector2(far + land_move + 10.0, -4.0), 2)
+	await _wait(0.05)
 	if _move_ms.size() != _moves.size():
-		_fail("10c: move timestamps missing (%d of %d)" % [_move_ms.size(), _moves.size()])
-	if _expect_moves("10c: drag %.0f px and hold" % far, [1, 2], ["drag", "hold"]) and _move_ms.size() == 2:
+		_fail("b22: move timestamps missing (%d of %d)" % [_move_ms.size(), _moves.size()])
+	if _expect_moves("b22: finger moves on after the landing", [1, 2], ["drag", "move"]) and _move_ms.size() == 2:
 		var dt := _move_ms[1] - _move_ms[0]
 		if dt < tween_ms - 20:
-			_fail("10c: second lane %d ms after the first — before the landing (%d ms)" % [dt, tween_ms])
-		elif dt > tween_ms + 150:
-			_fail("10c: second lane %d ms after the first — should fire at the landing (%d ms)" % [dt, tween_ms])
-		print("run_lane_swipe_smoke: 10c second lane %d ms after the first (tween %d ms)" % [dt, tween_ms])
+			_fail("b22: second lane %d ms after the first — before the landing (%d ms)" % [dt, tween_ms])
+		print("run_lane_swipe_smoke: b22 second lane %d ms after the first (tween %d ms)" % [dt, tween_ms])
 	_phase = "release"
-	_touch(a + Vector2(far, -4.0), false)
+	_touch(a + Vector2(far + land_move + 10.0, -4.0), false)
 	await process_frame
 	await _wait(0.2)
 	if absf(_player.position.x - float(_lanes[2])) > 0.5:
-		_fail("10c: Pip should end on lane 2 (x %.1f)" % _player.position.x)
+		_fail("b22: Pip should end on lane 2 (x %.1f)" % _player.position.x)
 
 	# b) isti put, ali prst digne prije slijetanja → jedna staza (brz flick ne preskače dvije).
 	_set_lane(0)
@@ -711,7 +724,7 @@ func _check_chain_on_landing() -> void:
 	await _wait(0.35)
 	_expect_moves("10c: same drag, lifted before the landing", [1], ["drag"])
 
-	# c) okret nazad usred čekanja: korak na čekanju nestaje, Pip ide nazad i tu ostaje.
+	# c) okret nazad (prst prešao daleko pa se vrati): Pip ide nazad i tu ostaje.
 	_set_lane(0)
 	_phase = "press"
 	_touch(a, true)
@@ -727,7 +740,7 @@ func _check_chain_on_landing() -> void:
 	_expect_moves("10c: turn back while the step waits", [1, 0], ["drag", "drag"])
 	await _wait(0.2)
 
-	# d) dva prsta: prst 0 čeka drugu stazu desno, prst 1 drži pa povuče lijevo poslije slijetanja.
+	# d) dva prsta: prst 0 prešao daleko desno pa stoji (nema druge staze), prst 1 povuče lijevo.
 	_set_lane(0)
 	var r := Vector2(800, 1450)
 	_phase = "press"
@@ -744,7 +757,7 @@ func _check_chain_on_landing() -> void:
 	_touch(a + Vector2(far, 0.0), false, 0)
 	_touch(r + Vector2(-(_threshold + 10.0), 0.0), false, 1)
 	await process_frame
-	_expect_moves("10c: two fingers, one waiting", [1, 2, 1], ["drag", "hold", "drag1"])
+	_expect_moves("b22: two fingers, one holding still", [1, 0], ["drag", "drag1"])
 	await _wait(0.2)
 
 	# e) lijeva → desna u jednom potezu ≈ prag + CHAIN_PX (+ malo), sporo, prst ide dalje poslije slijetanja.
@@ -761,6 +774,95 @@ func _check_chain_on_landing() -> void:
 	await process_frame
 	_expect_moves("10c: slow left → right over %.0f px" % far, [1, 2], ["drag", "drag"])
 	await _wait(0.2)
+
+
+# 12 · Build 22 (izmjena 4): Tap to move — pravi InputEventScreenTouch, gate iz run_controllera.
+## Tap: pritisak + puštanje na (skoro) istoj tački. Run je u testu na pauzi (_state 2) — samo za
+## trenutak puštanja se stavlja „teče“ (0), da _tap_allowed vidi pravo stanje runa.
+func _tap(pos: Vector2, hold_sec: float = 0.0, release_at: Vector2 = Vector2.INF, running: bool = true) -> void:
+	_phase = "tap"
+	_touch(pos, true)
+	await process_frame
+	if hold_sec > 0.0:
+		await _wait(hold_sec)
+	var up := pos if release_at == Vector2.INF else release_at
+	if up != pos:
+		await _drag(pos, up, 2)
+	var prev_state := int(_run.get("_state"))
+	if running:
+		_run.set("_state", 0)
+	_touch(up, false)
+	_run.set("_state", prev_state)
+	await process_frame
+
+
+func _check_tap_to_move() -> void:
+	var consts: Dictionary = _player.get_script().get_script_constant_map()
+	var tap_px := float(consts.get("TAP_MAX_PX", 24.0))
+	var tap_ms := int(consts.get("TAP_MAX_MS", 300))
+	var left := Vector2(260, 1300)
+	var right := Vector2(820, 1300)
+	await _wait(0.2)
+	# a) default: isključeno → tap ne pomjera.
+	_gs.set("tap_to_move", false)
+	_set_lane(1)
+	await _tap(left)
+	await _tap(right)
+	_expect_moves("tap: off by default", [])
+	# b) uključeno: lijevo, lijevo (zid), desno, desno.
+	_gs.set("tap_to_move", true)
+	_set_lane(1)
+	await _tap(left)
+	await _wait(0.2)
+	await _tap(left)
+	await _wait(0.2)
+	_expect_moves("tap: left half twice (second into the wall)", [0], ["tap"])
+	_set_lane(1)
+	await _tap(right)
+	await _wait(0.05)
+	await _tap(right)
+	await _wait(0.2)
+	_expect_moves("tap: right half twice", [2], ["tap"])
+	# c) dug pritisak, pomak ≥ TAP_MAX_PX → ništa.
+	_set_lane(1)
+	await _tap(left, float(tap_ms + 80) / 1000.0)
+	await _tap(left, 0.0, left + Vector2(0.0, tap_px + 6.0))
+	_expect_moves("tap: long press / moved finger", [])
+	# d) tap u HUD-u (pauza gore desno) → ne pomjera Pipa.
+	var pause_btn := _run.get("pause_button") as Control
+	_set_lane(1)
+	await _tap(pause_btn.get_global_rect().get_center())
+	_expect_moves("tap: on the pause button", [])
+	if pause_btn.get_global_rect().get_center().y > 400.0:
+		_fail("tap: pause button sits at y %.0f — HUD band check proves nothing" % pause_btn.get_global_rect().get_center().y)
+	# e) run nije u toku (pauza / odbrojavanje) → ništa.
+	_set_lane(1)
+	await _tap(right, 0.0, Vector2.INF, false)
+	_expect_moves("tap: run paused", [])
+	# f) vodič radi (overlay u stablu; ugašen ulaz, da ne guta dodire) → ništa.
+	# load(), ne class_name: skripta testa se kompajlira prije autoloada (katalog — capture P1).
+	var guide_cls: GDScript = load("res://scripts/ui/guide/guide.gd")
+	var fake: Control = load("res://scripts/ui/guide/guide_overlay.gd").new()
+	fake.process_mode = Node.PROCESS_MODE_DISABLED
+	fake.visible = false
+	root.add_child(fake)
+	guide_cls.set("active", fake)
+	_set_lane(1)
+	if not bool(guide_cls.call("is_running")):
+		_fail("tap: fake guide should count as running")
+	await _tap(right)
+	guide_cls.set("active", null)
+	fake.queue_free()
+	await process_frame
+	_expect_moves("tap: guide running", [])
+	# g) swipe i dalje radi uz uključen tap; kratak swipe (35 px) nije ni swipe ni tap.
+	_set_lane(1)
+	await _swipe(Vector2(500, 1400), [Vector2(_threshold + 30.0, 0)], 3)
+	await _wait(0.2)
+	await _swipe(Vector2(500, 1400), [Vector2(-35.0, 0)], 3)
+	await _wait(0.2)
+	_expect_moves("tap on: swipe right, then a 35 px nudge", [2], ["drag"])
+	_gs.set("tap_to_move", false)
 
 
 func _finish() -> void:

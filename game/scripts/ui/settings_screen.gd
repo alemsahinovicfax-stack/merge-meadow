@@ -561,6 +561,8 @@ func _build_gameplay() -> void:
 	var rows := _section(UiSettings.S.gameplay)
 	list.add_child(rows.get_parent().get_parent().get_parent())
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
+	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
+	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
 
 
 # --- Purchases -----------------------------------------------------------------

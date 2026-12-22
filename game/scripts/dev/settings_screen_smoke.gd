@@ -115,6 +115,14 @@ func _run() -> void:
 	screen.call("_on_toggle", "vibration")
 	if bool(gs.get("vibration_enabled")) == vib:
 		_fail("Vibration toggle did not reach GameState")
+	# Build 22 (izmjena 4): Tap to move — red u Gameplay, po defaultu isključen, stiže u GameState.
+	if screen.find_child("ToggleRow_tap_to_move", true, false) == null:
+		_fail("Gameplay should have the Tap to move row")
+	if bool(gs.get("tap_to_move")) or bool((screen.get("values") as Dictionary).get("tap_to_move", true)):
+		_fail("Tap to move must be off by default")
+	screen.call("_on_toggle", "tap_to_move")
+	if not bool(gs.get("tap_to_move")):
+		_fail("Tap to move toggle did not reach GameState")
 
 	# Restore (stub) — samo kad postoji (kupovine pravim novcem uključene)
 	if iap:
@@ -161,7 +169,7 @@ func _run() -> void:
 	if is_instance_valid(screen) and screen.visible:
 		_fail("X did not close Settings")
 	var saved: Dictionary = UiS.load_settings()
-	if int(saved["music"]) != 30 or bool(saved["vibration"]) == vib:
+	if int(saved["music"]) != 30 or bool(saved["vibration"]) == vib or not bool(saved.get("tap_to_move", false)):
 		_fail("settings.cfg not saved on close: %s" % str(saved))
 
 	# Back (ui_cancel) zatvara
