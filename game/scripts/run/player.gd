@@ -5,9 +5,11 @@ extends Area2D
 ## (prije: 66–350 ms od praga do poteza, „sljedeće skakanje malo čeka"; sada ≤ 1 frejm):
 ##  · prst pređe SWIPE_THRESHOLD od sidra, pretežno vodoravno → potez odmah;
 ##  · svaki prst (index dodira) ima svoje sidro → drugi swipe se prima odmah, i s dva palca;
-##  · isti prst, isti smjer: dok Pip još leti na stazu, sidro ide s prstom (ostatak istog flicka
-##    se ne broji); kad sleti, još CHAIN_PX = još jedna staza → brz dug flick = JEDNA staza,
-##    namjerno dugo prevlačenje = više staza;
+##  · isti prst, isti smjer: još CHAIN_PX od tačke zadnjeg poteza = još jedna staza, ali tek kad
+##    Pip sleti (staza po stazu). Build 21 (10c): put tokom skoka se BROJI (sidro stoji na tački
+##    poteza) — ako ga je prst već prešao, korak čeka i okine u trenutku slijetanja (i kad prst
+##    stoji); prst dignut prije slijetanja briše korak → brz flick = JEDNA staza, prst koji ostane
+##    dolje i nastavi = dvije;
 ##  · povratak SWIPE_THRESHOLD od najdalje tačke = potez nazad (cik-cak), odmah;
 ##  · puštanje je samo zadnji uzorak istog poteza (ne okida drugi put); emulirani miš se ignoriše.
 ## Plan i mjerenje: docs/06-production/plan-fix-tel-9b-staze.md (bench run_lane_swipe_bench).
@@ -18,10 +20,11 @@ signal hit_obstacle
 ## px baze — širina je uvijek 1080 (visoki telefon raste samo u visinu) → ≈ 3,3 mm na ekranu
 ## širokom ~70 mm. Ispod toga je drhtaj palca ili tap.
 const SWIPE_THRESHOLD := 50.0
-## Nastavak ISTOG prevlačenja u istom smjeru, mjereno od tačke gdje je prst bio kad je Pip
-## sletio (≈ 1,3 cm) → još jedna staza. Bench: brz flick do 3 cm i spor potez od 2 cm = jedna
-## staza; spor potez od 3 cm ili 4 cm = dvije.
-const CHAIN_PX := 200.0
+## Nastavak ISTOG prevlačenja u istom smjeru, mjereno od tačke zadnjeg poteza → još jedna staza
+## (kad Pip sleti). Build 21 (10c): 200 → 70 px (≈ 4,7 mm) — druga staza traži skoro isto malo
+## kao okret nazad (SWIPE_THRESHOLD); lijeva → desna ≈ 120 px umjesto 370–610. Bench u
+## docs/06-production/build-21/P09-10c-staze.md.
+const CHAIN_PX := 70.0
 ## Pipova animacija lane_left / lane_right je složena na ovaj tween (animations.json).
 const LANE_TWEEN_DURATION := 0.12
 const LANE_COUNT := 3
@@ -45,10 +48,16 @@ class SwipeStroke:
 	var peak: Vector2
 	## Smjer zadnjeg poteza ovog prsta: +1 desno, −1 lijevo, 0 = još nijedan.
 	var dir: int = 0
+	## Zadnji uzorak prsta (korak na čekanju okida s ove tačke).
+	var last: Vector2
+	## Build 21 (10c): prst je prešao CHAIN_PX u istom smjeru dok Pip još skače → sljedeća staza
+	## u trenutku slijetanja, ako je prst i tada dolje i toliko daleko.
+	var pending: bool = false
 
 	func _init(at: Vector2) -> void:
 		anchor = at
 		peak = at
+		last = at
 
 
 var lane_index: int = 1
@@ -79,6 +88,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	# Rezerva za korak na čekanju (glavni put je kraj tweena, _on_landed).
+	if not _strokes.is_empty():
+		_fire_pending()
 	var x := position.x
 	if absf(x - _sweep_from_x) >= SWEEP_MIN_PX:
 		_sweep_collect(_sweep_from_x, x)
@@ -158,6 +170,7 @@ func _apply_lane(animate: bool) -> void:
 	_lane_tween = create_tween()
 	_lane_tween.tween_property(self, "position:x", target_x, LANE_TWEEN_DURATION) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_lane_tween.finished.connect(_fire_pending)
 
 
 ## Jedna staza u smjeru dir (+1 desno, −1 lijevo). U zid — ništa (ni signal, ni zvuk).
@@ -180,25 +193,26 @@ func _stroke_move(pointer: int, at: Vector2) -> void:
 	var s: SwipeStroke = _strokes.get(pointer)
 	if s == null:
 		return
+	s.last = at
 	if s.dir != 0:
 		if (at.x - s.peak.x) * float(s.dir) > 0.0:
 			s.peak = at
-		# Povratak od najdalje tačke = potez nazad (cik-cak bez dizanja prsta).
+		# Povratak od najdalje tačke = potez nazad (cik-cak bez dizanja prsta), odmah i usred skoka;
+		# briše korak na čekanju.
 		var back := (s.peak.x - at.x) * float(s.dir)
 		if back >= SWIPE_THRESHOLD and back >= absf(at.y - s.peak.y):
 			_stroke_step(s, -s.dir, at)
 			return
-		# Pip još leti na stazu: ostatak ISTOG flicka se ne broji — sidro ide s prstom naprijed.
+		# Pip još leti na stazu: put se broji od tačke poteza, ali sljedeća staza čeka slijetanje.
 		if _landing():
-			if (at.x - s.anchor.x) * float(s.dir) > 0.0:
-				s.anchor = at
+			s.pending = _chain_reached(s, at)
 			return
 	var d := at - s.anchor
 	# Prvi potez: prag. Nastavak u istom smjeru (poslije slijetanja): CHAIN_PX.
 	var need := SWIPE_THRESHOLD if s.dir == 0 else CHAIN_PX
 	var dir := 1 if d.x > 0.0 else -1
 	if absf(d.x) >= need and absf(d.x) >= absf(d.y) and (s.dir == 0 or dir == s.dir):
-		_stroke_step(s, dir, at)
+		_stroke_step_forward(s, dir, at, need)
 	elif absf(d.y) >= SWIPE_THRESHOLD and absf(d.y) > absf(d.x):
 		# Pretežno vertikalno — nije potez; sidro klizne za prstom (vodoravni nastavak kreće ispočetka).
 		s.anchor = at
@@ -210,8 +224,38 @@ func _landing() -> bool:
 	return _lane_tween != null and _lane_tween.is_valid() and _lane_tween.is_running()
 
 
+## Prst je od tačke zadnjeg poteza prešao CHAIN_PX u istom smjeru, pretežno vodoravno.
+func _chain_reached(s: SwipeStroke, at: Vector2) -> bool:
+	var d := at - s.anchor
+	return d.x * float(s.dir) >= CHAIN_PX and absf(d.x) >= absf(d.y)
+
+
+## Pip je sletio: korak na čekanju (prst i dalje dolje i dovoljno daleko) → sljedeća staza.
+## Jedna staza po slijetanju — novi skok opet čeka.
+func _fire_pending() -> void:
+	if _landing() or not _input_enabled:
+		return
+	for pointer in _strokes:
+		var s: SwipeStroke = _strokes[pointer]
+		if not s.pending:
+			continue
+		s.pending = false
+		if _chain_reached(s, s.last):
+			_stroke_step_forward(s, s.dir, s.last, CHAIN_PX)
+			return
+
+
+## Potez naprijed: sidro ide na tačku gdje je prst PREŠAO prag (sidro + need), ne na uzorak —
+## brz prst (rijetki uzorci, 40+ px po frejmu) ne plaća više za sljedeću stazu (Build 21, 10c).
+func _stroke_step_forward(s: SwipeStroke, dir: int, at: Vector2, need: float) -> void:
+	var base_x := s.anchor.x
+	_stroke_step(s, dir, at)
+	s.anchor = Vector2(base_x + float(dir) * need, at.y)
+
+
 ## Smjer se pamti i kad je zid (nema staze): povratak iz zida onda okida odmah.
 func _stroke_step(s: SwipeStroke, dir: int, at: Vector2) -> void:
+	s.pending = false
 	s.dir = dir
 	s.anchor = at
 	s.peak = at

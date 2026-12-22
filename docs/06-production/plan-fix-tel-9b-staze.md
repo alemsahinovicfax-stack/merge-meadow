@@ -97,3 +97,5 @@ Smokeovi (izolovani APPDATA): `run_lane_swipe_smoke` OK, `run_redesign_smoke` OK
 - Osjećaj na telefonu: da li je okidanje na 50 px (~3 mm) dovoljno brzo i bez slučajnih poteza.
 - Dugo prevlačenje: spor potez od ~3 cm sa ivične staze sada daje dvije staze (namjerno: „prst ide dalje = Pip ide dalje"). Ako vlasnik to ne želi → `CHAIN_PX` gore (npr. 300) ili ugasiti (vrlo velik broj); brzi flickovi do 3 cm su u svakom slučaju jedna staza.
 - Cik-cak u jednom prevlačenju je nov (prije je davao pogrešan smjer) — provjeriti da povratak prsta na kraju swipea ne pravi neželjen potez nazad (treba ≥ 3 mm unazad).
+
+> **Nastavak (build 21, 10c, 2026-12-21):** `CHAIN_PX` 200 → 70 px, put tokom skoka se broji, druga staza okida pri slijetanju i kad prst stoji — [[build-21/P09-10c-staze|P09-10c-staze]].

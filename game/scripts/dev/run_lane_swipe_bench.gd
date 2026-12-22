@@ -52,6 +52,15 @@ func _gestures() -> Array:
 			"strokes": [{"gap": 0, "legs": [[380, -20, 160]], "hold": 0}]},
 		{"name": "flick 3 cm sa staze 0 (460 px / 180 ms)", "lane": 0,
 			"strokes": [{"gap": 0, "legs": [[460, -20, 180]], "hold": 0}]},
+		# Build 21 (10c): kratko povlačenje za dvije staze i granice jedne staze.
+		{"name": "flick 1,5 cm sa staze 0 (230 px / 110 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[230, -15, 110]], "hold": 0}]},
+		{"name": "povuci 130 px pa drži 150 ms (sa staze 0)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[130, 0, 120]], "hold": 150}]},
+		{"name": "spor potez 1,2 cm sa staze 0 (180 px / 300 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[180, 0, 300]], "hold": 30}]},
+		{"name": "spor potez 1 cm sa staze 0 (150 px / 300 ms)", "lane": 0,
+			"strokes": [{"gap": 0, "legs": [[150, 0, 300]], "hold": 30}]},
 	]
 
 

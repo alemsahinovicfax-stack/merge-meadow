@@ -17,6 +17,10 @@ extends SceneTree
 ##     puta ga promaši), skok 0 → 2 pokupi coin u stazi 1, prepreka u stazi 1 ne obara, teleport ne
 ##     kupi; dva swipea u istom frejmu preko grmova na oba šava (i na 15 FPS) pokupe oba;
 ## 10. lekcija vodiča run_swipe (MM_GUIDE) završi poslije pravog swipea desno i lijevo.
+## 11. Build 21 (10c) druga staza uz malo povlačenja: CHAIN_PX blizu praga; prst pređe prag +
+##     CHAIN_PX dok Pip skače i stoji → druga staza TAČNO pri slijetanju (ne prije 0,12 s);
+##     prst dignut prije slijetanja → jedna staza; okret usred čekanja briše korak i ide nazad;
+##     dva prsta — korak na čekanju prvog prsta ne smeta drugom.
 ##   godot --headless --path game -s res://scripts/dev/run_lane_swipe_smoke.gd
 
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
@@ -31,6 +35,8 @@ var _threshold: float = 50.0
 var _chain: float = 200.0
 ## [staza, faza] za svaki lane_changed; faza = šta je test upravo slao (drag / release / …).
 var _moves: Array = []
+## ms (Time.get_ticks_msec) svakog lane_changed — za „tačno pri slijetanju".
+var _move_ms: Array[int] = []
 var _phase := ""
 var _hits := 0
 ## Prst 0 šalje i emulirani miš prije dodira (Android).
@@ -142,6 +148,7 @@ func _set_lane(lane: int) -> void:
 	_player.call("_apply_lane", false)
 	_run.set("_sfx_lane", lane)
 	_moves.clear()
+	_move_ms.clear()
 	_phase = ""
 
 
@@ -179,6 +186,8 @@ func _run_all() -> void:
 	await _check_mouse()
 	await _check_input_disabled()
 	await _check_sweep()
+	# 11 prije 10: lekcija vodiča učita run scenu iznova (novi Pip bez brojača vremena poteza).
+	await _check_chain_on_landing()
 	await _check_guide_lesson()
 	_finish()
 
@@ -205,12 +214,15 @@ func _open_run() -> void:
 	_chain = float(consts.get("CHAIN_PX", 200.0))
 	if _lanes.size() != 3:
 		_fail("expected 3 lanes, got %s" % str(_lanes))
-	if _chain < _threshold * 3.0:
-		_fail("CHAIN_PX %.0f must be well above the threshold %.0f (a long swipe stays one lane)" % [_chain, _threshold])
+	# 10c: druga staza traži skoro isto malo kao okret (prag) — ne više od dva praga.
+	if _chain > _threshold * 2.0 or _chain < _threshold:
+		_fail("CHAIN_PX %.0f should sit between the threshold %.0f and twice it (10c)" % [_chain, _threshold])
 	for conn in _player.get_signal_connection_list("hit_obstacle"):
 		_player.disconnect("hit_obstacle", conn["callable"])
 	_player.connect("hit_obstacle", func() -> void: _hits += 1)
-	_player.connect("lane_changed", func(lane: int) -> void: _moves.append([lane, _phase]))
+	_player.connect("lane_changed", func(lane: int) -> void:
+		_moves.append([lane, _phase])
+		_move_ms.append(Time.get_ticks_msec()))
 	_clear_world()
 
 
@@ -649,6 +661,106 @@ func _check_guide_lesson() -> void:
 	if float(_run.get("elapsed")) <= e0 + 0.05:
 		_fail("the run should continue after run_swipe")
 	OS.set_environment("MM_GUIDE", "")
+
+
+# 11 · Build 21 (10c): druga staza u istom smjeru uz malo povlačenja, staza po stazu.
+func _check_chain_on_landing() -> void:
+	var tween_ms := 120
+	var consts: Dictionary = _player.get_script().get_script_constant_map()
+	tween_ms = int(float(consts.get("LANE_TWEEN_DURATION", 0.12)) * 1000.0)
+	var far := _threshold + _chain + 15.0
+	# a) prst pređe prag + CHAIN_PX dok Pip skače, pa stoji → druga staza pri slijetanju.
+	await _wait(0.2)
+	_set_lane(0)
+	var a := Vector2(300, 1400)
+	_phase = "press"
+	_touch(a, true)
+	await process_frame
+	_phase = "drag"
+	await _drag(a, a + Vector2(far, -4.0), 3)
+	_phase = "hold"
+	if _moves.size() != 1:
+		_fail("10c: the second lane must wait for the landing (moves %s right after the drag)" % str(_moves))
+	await _wait(0.35)
+	if _move_ms.size() != _moves.size():
+		_fail("10c: move timestamps missing (%d of %d)" % [_move_ms.size(), _moves.size()])
+	if _expect_moves("10c: drag %.0f px and hold" % far, [1, 2], ["drag", "hold"]) and _move_ms.size() == 2:
+		var dt := _move_ms[1] - _move_ms[0]
+		if dt < tween_ms - 20:
+			_fail("10c: second lane %d ms after the first — before the landing (%d ms)" % [dt, tween_ms])
+		elif dt > tween_ms + 150:
+			_fail("10c: second lane %d ms after the first — should fire at the landing (%d ms)" % [dt, tween_ms])
+		print("run_lane_swipe_smoke: 10c second lane %d ms after the first (tween %d ms)" % [dt, tween_ms])
+	_phase = "release"
+	_touch(a + Vector2(far, -4.0), false)
+	await process_frame
+	await _wait(0.2)
+	if absf(_player.position.x - float(_lanes[2])) > 0.5:
+		_fail("10c: Pip should end on lane 2 (x %.1f)" % _player.position.x)
+
+	# b) isti put, ali prst digne prije slijetanja → jedna staza (brz flick ne preskače dvije).
+	_set_lane(0)
+	_phase = "press"
+	_touch(a, true)
+	await process_frame
+	_phase = "drag"
+	await _drag(a, a + Vector2(far, -4.0), 2)
+	_phase = "release"
+	_touch(a + Vector2(far, -4.0), false)
+	await process_frame
+	await _wait(0.35)
+	_expect_moves("10c: same drag, lifted before the landing", [1], ["drag"])
+
+	# c) okret nazad usred čekanja: korak na čekanju nestaje, Pip ide nazad i tu ostaje.
+	_set_lane(0)
+	_phase = "press"
+	_touch(a, true)
+	await process_frame
+	_phase = "drag"
+	await _drag(a, a + Vector2(far + 20.0, 0.0), 2)
+	await _drag(a + Vector2(far + 20.0, 0.0), a + Vector2(far + 20.0 - _threshold - 10.0, 0.0), 1)
+	_phase = "hold"
+	await _wait(0.35)
+	_phase = "release"
+	_touch(a + Vector2(far + 20.0 - _threshold - 10.0, 0.0), false)
+	await process_frame
+	_expect_moves("10c: turn back while the step waits", [1, 0], ["drag", "drag"])
+	await _wait(0.2)
+
+	# d) dva prsta: prst 0 čeka drugu stazu desno, prst 1 drži pa povuče lijevo poslije slijetanja.
+	_set_lane(0)
+	var r := Vector2(800, 1450)
+	_phase = "press"
+	_touch(a, true, 0)
+	_touch(r, true, 1)
+	await process_frame
+	_phase = "drag"
+	await _drag(a, a + Vector2(far, 0.0), 2, 0)
+	_phase = "hold"
+	await _wait(0.35)
+	_phase = "drag1"
+	await _drag(r, r + Vector2(-(_threshold + 10.0), 0.0), 2, 1)
+	_phase = "release"
+	_touch(a + Vector2(far, 0.0), false, 0)
+	_touch(r + Vector2(-(_threshold + 10.0), 0.0), false, 1)
+	await process_frame
+	_expect_moves("10c: two fingers, one waiting", [1, 2, 1], ["drag", "hold", "drag1"])
+	await _wait(0.2)
+
+	# e) lijeva → desna u jednom potezu ≈ prag + CHAIN_PX (+ malo), sporo, prst ide dalje poslije slijetanja.
+	_set_lane(0)
+	_phase = "press"
+	_touch(a, true)
+	await process_frame
+	_phase = "drag"
+	await _drag(a, a + Vector2(_threshold + 5.0, 0.0), 2)
+	await _wait(0.2)
+	await _drag(a + Vector2(_threshold + 5.0, 0.0), a + Vector2(far, 0.0), 3)
+	_phase = "release"
+	_touch(a + Vector2(far, 0.0), false)
+	await process_frame
+	_expect_moves("10c: slow left → right over %.0f px" % far, [1, 2], ["drag", "drag"])
+	await _wait(0.2)
 
 
 func _finish() -> void:
