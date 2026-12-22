@@ -213,7 +213,7 @@ static func _shown(node: Variant) -> bool:
 
 static func _boost_ready(gs: Node) -> bool:
 	var sid := str(gs.call("upgrade_sheet_season_id"))
-	for track in ["magnet", "loot", "twin"]:
+	for track in gs.call("upgrade_tracks"):
 		if str(gs.call("upgrade_button_state", track, sid)) == UiCamp.UP_CAN:
 			return true
 	return false

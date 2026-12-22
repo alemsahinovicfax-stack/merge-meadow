@@ -67,6 +67,10 @@ var _pose_tween: Tween = null
 var _fx_tween: Tween = null
 var _art: _Art = null
 var _ring: _Ring = null
+## Build 22 · Auto Merge: sjemenka leti prema paru (pomjera je ArenaAutoMerge, ne tween).
+var _auto_flying: bool = false
+## Crtež još leti iz korpe (play_pour_in) — Auto Merge je ne bira dok ne sleti.
+var _pouring: bool = false
 
 
 ## Crta sjemenku u svom rectu; let pomjera ovaj čvor, ne crtež.
@@ -154,7 +158,7 @@ func _update_ring() -> void:
 	if _merge_ring > 0.0:
 		kind = ArenaChipDraw.Ring.MERGE
 		alpha = _merge_ring
-	elif magnet_partner:
+	elif magnet_partner or _auto_flying:
 		kind = ArenaChipDraw.Ring.PARTNER
 	elif _pulse_highlight:
 		kind = ArenaChipDraw.Ring.PULSE
@@ -201,12 +205,29 @@ func is_being_eaten() -> bool:
 	return _being_eaten
 
 
+## Auto Merge: let u toku — mint prsten „par" (isti jezik kao Magnet partner).
+func set_auto_flying(on: bool) -> void:
+	if _auto_flying == on:
+		return
+	_auto_flying = on
+	_update_ring()
+
+
+func is_auto_flying() -> bool:
+	return _auto_flying
+
+
+func is_pouring_in() -> bool:
+	return _pouring
+
+
 ## Pour: sjemenka izlijece iz vrece (`from_center`, koordinate roditelja) na svoje mjesto.
 ## Pozicija je odmah konacna — leti samo crtez, pa magnet/Muncher/testovi vide pravo stanje.
 func play_pour_in(from_center: Vector2, delay: float) -> void:
 	if not is_inside_tree():
 		return
 	_fly_offset = from_center - get_center()
+	_pouring = true
 	scale = Vector2.ONE * POUR_START_SCALE
 	_set_fly_offset(_fly_offset)
 	# Crtež se ne gradi (ni čvor, ni crtanje) dok ne dođe red: ~30 sjemenki se raspodijeli
@@ -225,7 +246,9 @@ func play_pour_in(from_center: Vector2, delay: float) -> void:
 		UiMotion.trans(Tween.TRANS_BACK)
 	).set_ease(Tween.EASE_OUT)
 	# Sjemenka sleti: tihi „tap" (katalog: cooldown 30 ms, najviše 3 glasa — kiša, ne buka).
-	tw.tween_callback(func() -> void: Sfx.play("seed_land"))
+	tw.tween_callback(func() -> void:
+		_pouring = false
+		Sfx.play("seed_land"))
 
 
 func play_merge_pop() -> void:

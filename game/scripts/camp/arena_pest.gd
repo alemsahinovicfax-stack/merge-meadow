@@ -150,6 +150,23 @@ func is_active() -> bool:
 	return _state != State.SLEEPING_NEST and _state != State.SLEEPING_SPOT
 
 
+## Build 22 · Auto Merge: sjemenku koju Nibbs cilja ili jede boost ne dira (pravilo 1e / 3).
+func get_target_chip() -> ArenaSeedChip:
+	if _target_chip != null and is_instance_valid(_target_chip):
+		return _target_chip
+	return null
+
+
+## Build 22 · Auto Merge: budan i gladan (budi se, lovi, jede) — ne spava i nije zaleđen.
+func is_awake_hungry() -> bool:
+	return _state == State.WAKE_DELAY or _state == State.HUNTING or _state == State.EATING
+
+
+## Centar Nibbsa (usta) u koordinatama polja.
+func get_center_point() -> Vector2:
+	return _pest_center
+
+
 func tick(delta: float) -> void:
 	match _state:
 		State.SLEEPING_NEST, State.SLEEPING_SPOT:

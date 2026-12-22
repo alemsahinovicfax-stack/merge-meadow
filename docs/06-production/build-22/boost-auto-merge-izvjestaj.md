@@ -1,0 +1,132 @@
+---
+type: produkcija
+status: aktivan
+milestone: M8
+tags: [build-22, boost, arena, auto-merge, izvjestaj]
+povezano: [boost-auto-merge, plan-build-22a, scope-i-granice]
+ai_sažetak: "Izvještaj za vlasnika o boostu Auto Merge: šta je napravljeno, odluke, slike, testovi, FPS, pitanja i izbor build 22 ili 23. Grana claude/boost-auto-merge, nije spojena u master."
+---
+
+# Auto Merge — izvještaj za vlasnika
+
+> Grana **`claude/boost-auto-merge`** (vlastiti worktree). **Nije** spojena u master i nije pushana.
+> Ti biraš hoće li ići u build 22 ili 23. Puna specifikacija (za bug sesiju): [[boost-auto-merge]].
+
+## Šta je napravljeno
+
+Novi, četvrti boost **Auto Merge**. Kupuje se kao Magnet, Loot i Twin Seeds: Home → polje sezone → Boosts, 4. kartica. U Areni sam spoji jedan nasumičan par istih sjemenki:
+
+| Nivo | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Svakih | isključeno | 8 s | 6 s | 4 s | 2 s |
+| Cijena (isti šablon kao ostale staze) | — | 5 × ★2 + 100 coina | 10 × ★2 + 250 | 2 × ★3 + 500 | 5 × ★3 + 800 |
+
+Nivoi su po sezoni, kao i kod ostalih boostova.
+
+**Kako izgleda:**
+1. Obje sjemenke dobiju mint prsten „par“ i čuje se mekan povjetarac.
+2. Kliznu jedna prema drugoj po blagom S-luku (0,32–0,55 s) i malo narastu.
+3. Spoje se isto kao ručni spoj, uz mali vrtlog. ★3 ima isti „T3 trenutak“ kao kad ga sam napraviš.
+4. Mala značka na Pipovom donjem desnom uglu pokazuje prsten koji se puni do sljedećeg auto spoja.
+
+**Reduce motion:** ravan let od 0,30 s, bez rasta, bez vrtloga i bez popa značke. Sjemenke se i dalje pomjeraju, jer je to stanje igre.
+
+## Slike (van ekrana, bez zvuka)
+
+| | |
+|---|---|
+| Arena prije | ![[boost-auto-merge-slike/arena_1_prije.png]] |
+| Značka uz Pipa | ![[boost-auto-merge-slike/arena_znacka.png]] |
+| Par u letu | ![[boost-auto-merge-slike/arena_2_u_letu.png]] · izrez ![[boost-auto-merge-slike/arena_2_u_letu_izrez.png]] |
+| Spoj (vrtlog) | ![[boost-auto-merge-slike/arena_3_spoj_izrez.png]] |
+| Poslije | ![[boost-auto-merge-slike/arena_4_poslije.png]] |
+| Reduce motion u letu | ![[boost-auto-merge-slike/arena_5_u_letu_reduce_motion.png]] |
+| Kartica, nivoi 0–4 | `kartica_auto_l0.png` … `kartica_auto_l4.png` |
+| Cijeli Boosts sheet, 20:9 i 16:9 | `sheet_20x9_auto_l0..l4.png`, `sheet_16x9_auto_l0..l4.png` |
+| Dugme Boosts (4 reda tačkica) | `dugme_boosts_20x9.png`, `dugme_boosts_16x9.png` |
+
+Sve je u `docs/06-production/build-22/boost-auto-merge-slike/`. Na 16:9 (najniži telefon) sve 4 kartice i Close stanu ispod gornje trake.
+
+## Odluke koje sam donio (detalji i razlozi u specifikaciji § 3)
+
+1. **Ime „Auto Merge“**, opis „Merges a matching pair for you“. Ime je poznato iz merge igara, a povjetarac je ostao u ikoni i animaciji.
+2. **Par:** prva sjemenka je nasumična, druga je njoj najbliža iste vrste i tiera (kratak let). ★3 se ne spaja.
+3. **Nikad ne otima igraču:**
+   - ne dira sjemenku koju držiš, ni nijednu iste vrste i tiera;
+   - ne dira Magnet partnera ni metu Merge Hinta;
+   - ako uhvatiš sjemenku usred leta, let se odmah poništi i sjemenka ostane pod prstom;
+   - sljedeći pokušaj je za 1 s.
+4. **Nibbs:**
+   - ne smije pojesti sjemenku koja leti;
+   - auto spoj ne bira sjemenku koju on lovi;
+   - ne bira par koji bi se spojio uz budnog Nibbsa (170 px).
+5. **Tajmer stoji** kad:
+   - je Arena skrivena;
+   - je aplikacija u pozadini;
+   - traje tutorijal ili vodič;
+   - je otvoren bilo koji popup.
+
+   Ako nema para, tajmer stoji pun i spoji čim se par pojavi. Boost se nikad ne troši u prazno.
+6. **Save usred leta:** stanje se mijenja tek pri slijetanju, jednim pozivom. Pozadina ili kraj runde ponište let i ništa se ne spoji.
+7. **Šta se broji:**
+   - Journal, „blooms made“ i dnevni zadaci za T2 i T3 se broje;
+   - **combo se ne broji i ne prekida**, inače bi boost svake 2 s besplatno punio combo coine;
+   - statistika igračeve aktivnosti (RET-01) se ne broji;
+   - nema novog analytics događaja.
+8. **Camp „Kept for Boosts“** automatski čuva cvijeće i za 4. stazu. Po sezoni, sve 4 staze do max traže +5 / +10 / +7 cvjetova i +1 650 coina više nego ranije.
+9. **Stari saveovi** se čitaju kao nivo 0, bez migracije (ima test).
+
+**Pillar 2 (Fair F2P):**
+- boost se plaća samo cvijećem i coinima iz igre;
+- ručno spajanje ostaje besplatno i jednako brzo;
+- nema reklame ni pravog novca.
+
+## Testovi
+
+| Šta | Rezultat |
+|---|---|
+| GUT (svi unit testovi) | _upisuje se poslije zadnjeg prolaza_ |
+| Svi headless smokeovi (`smoke-all.ps1 -CleanSave`) | _upisuje se poslije zadnjeg prolaza_ |
+| `arena_auto_merge_smoke` (nivoi 1–4, pravila 1–9) | OK |
+| `arena_auto_merge_touch_smoke` (pravi dodir prstom) | OK |
+
+Četiri postojeća smokea su prilagođena četvrtoj stazi, svaki s komentarom zašto. Nijedan stari test nije obrisan.
+
+## FPS
+
+Na laptopu, polje s 30 sjemenki, nivo 4:
+- **+0,25 ms po frejmu** u prosjeku (4,30 → 4,55 ms od 16,7 ms koliko ima frejm na 60 FPS);
+- to je unutar šuma između dva mjerenja bez boosta;
+- slijetanje košta ~1,3–1,8 ms jednom po spoju, isto kao ručni spoj.
+
+Poslije prvog mjerenja sam smanjio cijenu:
+
+| Šta | Prije | Poslije |
+|---|---|---|
+| Značka | 15 draw poziva | 5 |
+| Izbor para | ~1 ms | ~0,45 ms |
+
+Detalji su u specifikaciji § 6. Na telefonu nije mjereno.
+
+## Prijedlozi (nisam ih radio)
+
+1. **Sjemenke na polju se ne snimaju.** To je od ranije, nije uvela ova funkcija: ako Android ubije igru usred runde, sjemenke s polja se izgube. Vrijedi posebna stavka.
+2. **Analitika v2:** događaj `boost_buy {track, level}` i dnevni zbir auto spojeva. Bez toga ne znamo koliko se boost kupuje.
+3. **Provjera na telefonu:** jedan prolaz s FPS overlayom na nivou 4 i punim poljem, kad emulator i telefon opet smiju.
+
+## Pitanja za tebe
+
+1. **Build 22 ili 23?** Moja preporuka je **build 23**, osim ako build 22 ionako čeka. Build 22 je već pun tvojih 16 izmjena, a ovo je nova mehanika u Areni koja zaslužuje svoj test na telefonu.
+2. **Combo:** odlučio sam da se auto spoj ne broji u combo (ekonomija). Ako želiš da se broji, to je jedna linija, ali onda treba smanjiti combo coine.
+3. **Cijena:** ista je kao za ostale staze. Ako ti je nivo 4 (svake 2 s) prejak za 5 × ★3 + 800 coina, najlakše je podići samo zadnji nivo ove staze.
+
+## Git
+
+- Grana: `claude/boost-auto-merge`
+- Zadnji commit: hash je u završnoj poruci sesije (commit ne može sadržati svoj hash)
+- Nije pushano i nije spojeno u master.
+
+## Povezano
+
+- [[boost-auto-merge]] — specifikacija i pravila 1–9
+- [[plan-build-22a]] · [[scope-i-granice]]

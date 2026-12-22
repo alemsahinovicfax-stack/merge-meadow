@@ -748,6 +748,20 @@
    "db": -9.9,
    "sec": 0.63,
    "cooldown_ms": 300
+  },
+  "auto_merge": {
+   "files": [
+    "res://assets/audio/sfx/auto_merge.wav"
+   ],
+   "source": "synth",
+   "cat": "soft",
+   "db": -12.4,
+   "sec": 0.47,
+   "pitch": [
+    0.97,
+    1.03
+   ],
+   "cooldown_ms": 200
   }
  },
  "music": {

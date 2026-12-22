@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Auto Merge boost (build 22): dvije sjemenke u vrtlogu dvije strelice. Paleta = icon_seed.svg. -->
+  <path d="M20.7 39 A50 50 0 0 1 99.36 28.64" fill="none" stroke="#2D3436" stroke-width="13" stroke-linecap="round"/>
+  <path d="M20.7 39 A50 50 0 0 1 99.36 28.64" fill="none" stroke="#7FD4A8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M109.3 38.5 L107.1 20.9 L91.6 36.4 Z" fill="#2D3436" stroke="#2D3436" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M107.3 89 A50 50 0 0 1 28.64 99.36" fill="none" stroke="#2D3436" stroke-width="13" stroke-linecap="round"/>
+  <path d="M107.3 89 A50 50 0 0 1 28.64 99.36" fill="none" stroke="#7FD4A8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M18.7 89.5 L20.9 107.1 L36.4 91.6 Z" fill="#2D3436" stroke="#2D3436" stroke-width="5" stroke-linejoin="round"/>
+  <g transform="translate(42 72) rotate(10) scale(0.85)">
+    <path d="M0 -18 V-28" stroke="#2D3436" stroke-width="10" stroke-linecap="round"/>
+    <path d="M0 -18 V-28" stroke="#7FD4A8" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M-1 -24 C-7 -33 -15 -34 -19 -29 C-15 -22 -7 -21 -1 -24 Z" fill="#A8E6CF" stroke="#2D3436" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M1 -26 C6 -35 14 -36 18 -31 C14 -24 7 -23 1 -26 Z" fill="#A8E6CF" stroke="#2D3436" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M0 -18 C15 -13 21 2 17 11 C13 21 -13 21 -17 11 C-21 2 -15 -13 0 -18 Z" fill="#F2D39B" stroke="#2D3436" stroke-width="5.5" stroke-linejoin="round"/>
+    <path d="M1 -11 C-3 -2 -2 8 2 15" fill="none" stroke="#D9B071" stroke-width="3.5" stroke-linecap="round"/>
+    <ellipse cx="-8" cy="2" rx="3.2" ry="6.5" transform="rotate(18 -8 2)" fill="#FFF3D0"/>
+  </g>
+  <g transform="translate(86 72) rotate(-10) scale(0.85)">
+    <path d="M0 -18 V-28" stroke="#2D3436" stroke-width="10" stroke-linecap="round"/>
+    <path d="M0 -18 V-28" stroke="#7FD4A8" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M-1 -26 C-6 -35 -14 -36 -18 -31 C-14 -24 -7 -23 -1 -26 Z" fill="#A8E6CF" stroke="#2D3436" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M1 -24 C7 -33 15 -34 19 -29 C15 -22 7 -21 1 -24 Z" fill="#A8E6CF" stroke="#2D3436" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M0 -18 C15 -13 21 2 17 11 C13 21 -13 21 -17 11 C-21 2 -15 -13 0 -18 Z" fill="#F2D39B" stroke="#2D3436" stroke-width="5.5" stroke-linejoin="round"/>
+    <path d="M-1 -11 C3 -2 2 8 -2 15" fill="none" stroke="#D9B071" stroke-width="3.5" stroke-linecap="round"/>
+    <ellipse cx="-8" cy="2" rx="3.2" ry="6.5" transform="rotate(18 -8 2)" fill="#FFF3D0"/>
+  </g>
+</svg>
