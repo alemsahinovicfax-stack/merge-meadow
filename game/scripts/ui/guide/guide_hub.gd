@@ -256,19 +256,19 @@ static func _camp(hub: Node, camp: Node) -> void:
 
 ## Build 21 (10h T13): Flowers je podijeljen na Recommended / Not recommended to sell — nova
 ## lekcija (novi id, pa je vide i igrači koji su vidjeli staru „camp_flowers"). 1–3 kartice:
-## samo dijelovi koji su na ekranu (rezerva, dugme Sell all extra).
+## samo dijelovi koji su na ekranu (rezerva, dugme Sell all).
 static func _camp_sell(camp: Node) -> void:
 	var extra_head: Node = camp.call("section_head", UiCamp.HEAD_EXTRA)
 	var kept_head: Node = camp.call("section_head", UiCamp.HEAD_KEPT)
 	if extra_head == null or not (extra_head as CanvasItem).is_visible_in_tree():
 		return
-	var steps: Array = [
-		{"title": "Sell these", "text": "Extra flowers sit on top. Sell them for coins.",
-			"target": _cb_rect(extra_head)},
-	]
+	# Build 22: rezerva je gore, višak dolje — lekcija ide istim redom.
+	var steps: Array = []
 	if kept_head != null and (kept_head as CanvasItem).is_visible_in_tree():
-		steps.append({"title": "Kept safe", "text": "Flowers below are kept for Boosts and the next season.",
+		steps.append({"title": "Kept safe", "text": "Flowers on top are kept for Boosts and the next season.",
 			"target": _cb_rect(kept_head)})
+	steps.append({"title": "Sell these", "text": "Extra flowers sit below. Sell them for coins.",
+		"target": _cb_rect(extra_head)})
 	var btn: Node = extra_head.call("sell_all_button")
 	if btn != null and (btn as CanvasItem).is_visible_in_tree():
 		steps.append({"title": "Sell all", "text": "Sell every extra flower in one tap. Kept ones stay.",

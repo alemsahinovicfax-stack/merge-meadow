@@ -128,6 +128,15 @@ const S_TOAST_WEARS := "Pip wears %s"
 const PREMIUM_TAG_POS := Vector2(20, 20)
 
 const TABS: Array[String] = ["seasons", "looks", "boosters", "support"]
+## Build 22 (izmjena 1): Shop iz menija (donji meni / swipe) otvara Looks. Ulaz iz Ormara i dalje
+## ide na Looks sa slotom (show_cosmetic_slot); drugih ulaza nema (boost bez resursa vodi u Camp).
+const ENTRY_TAB := "looks"
+
+
+## Tab na koji se Shop otvara: Looks, osim ako se ne vidi (tada prvi vidljivi).
+static func entry_tab() -> String:
+	var tabs := visible_tabs()
+	return ENTRY_TAB if tabs.has(ENTRY_TAB) else tabs[0]
 
 
 ## Tabovi koje igrač vidi: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1)

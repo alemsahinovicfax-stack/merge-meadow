@@ -9,6 +9,8 @@ var _custom_normal: StyleBoxFlat
 var _custom_pressed: StyleBoxFlat
 var _row_box: HBoxContainer
 var _icon_rect: TextureRect
+var _sub_row: HBoxContainer
+var _sub_icon: TextureRect
 var _text_col: VBoxContainer
 var _title: Label
 var _sub: Label
@@ -79,6 +81,41 @@ func set_text(title: String, sub: String = "") -> void:
 	_title.text = title
 	_sub.text = sub
 	_sub.visible = not sub.is_empty()
+	if _sub_row != null:
+		_sub_row.visible = _sub.visible
+
+
+## Ikona odmah iza donjeg reda (npr. „+120“ + coin, build 22 Sell all). null = bez ikone.
+func set_sub_icon(texture: Texture2D, side: float) -> void:
+	_ensure_camp_content()
+	if _sub == null:
+		return
+	if _sub_row == null:
+		_sub_row = HBoxContainer.new()
+		_sub_row.name = "SubRow"
+		_sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_sub_row.add_theme_constant_override("separation", 6)
+		_sub_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var at := _sub.get_index()
+		_text_col.remove_child(_sub)
+		_text_col.add_child(_sub_row)
+		_text_col.move_child(_sub_row, at)
+		_sub_row.add_child(_sub)
+		_sub_icon = TextureRect.new()
+		_sub_icon.name = "SubIcon"
+		_sub_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_sub_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_sub_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_sub_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sub_row.add_child(_sub_icon)
+	_sub_icon.texture = texture
+	_sub_icon.custom_minimum_size = Vector2(side, side)
+	_sub_icon.visible = texture != null
+	_sub_row.visible = _sub.visible
+
+
+func get_sub_icon() -> TextureRect:
+	return _sub_icon
 
 
 func get_title() -> String:

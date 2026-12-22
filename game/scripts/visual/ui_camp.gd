@@ -1082,11 +1082,14 @@ const S_EXTRA_SUB := "Extra flowers — sell for coins."
 const S_EXTRA_EMPTY := "Nothing extra right now."
 const S_KEPT_TITLE := "Not recommended to sell"
 const S_KEPT_SUB := "Kept for boosts and the next season."
-const S_SEEDS_SUB := "Seeds merge into flowers in the Arena — sell only when the bag is full."
-const S_SELL_ALL := "Sell all extra"
-const S_SELL_ALL_COINS := "+%s coins"
+## Build 22 (izmjena 7): bez „— sell only when the bag is full“.
+const S_SEEDS_SUB := "Seeds merge into flowers in the Arena."
+## Build 22 (izmjena 6): „Sell all“, a umjesto riječi „coins“ ikona coina uz broj.
+const S_SELL_ALL := "Sell all"
+const S_SELL_ALL_COINS := "+%s"
+const SELL_ALL_COIN := 36
 const S_TARGET := "for %s"
-const S_SELL_ALL_TITLE := "Sell all extra?"
+const S_SELL_ALL_TITLE := "Sell all?"
 const S_SELL_ALL_LINE := "%d %s · %d %s"
 const S_SELL_ALL_NOTE := "Kept flowers and seeds stay."
 const S_SELL := "Sell"

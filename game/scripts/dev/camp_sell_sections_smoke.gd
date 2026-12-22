@@ -1,7 +1,9 @@
 extends SceneTree
 
 ## Build 21 (P10 / 10b + g4) — Camp Flowers u dvije sekcije, Seeds sa zaglavljem, crvene tačke,
-## Sell all extra. Stanja iz camp-sell-cd-brief §7:
+## Sell all extra. Build 22 (izmjene 5–7): rezerva GORE, višak DOLE; višak vrste potrošen → sljedeći
+## višak (3b), rezerva tek kad viška nema; „Sell all“ + „+N“ s ikonom coina; Seeds tekst kraći.
+## Stanja iz camp-sell-cd-brief §7:
 ##  1. flowers_split — vrsta u obje sekcije (pumpkin ×10 gore, Kept 40 / 40 dole), samo gore
 ##     (daisy), samo dole (tulip, Magnet); zaglavlja, „+N coins", redoslijed bez preklapanja;
 ##  2. flowers_jump — tap na donji čip dok gore ima viška → izbor gore, čip skoči (Reduce motion: bez);
@@ -165,15 +167,19 @@ func _run() -> void:
 	if not s.extra_head or not s.kept_head or s.seeds_head or s.extra_empty:
 		_fail("split: both flower headers on, seeds header and empty line off: %s" % str(s))
 	var coins := 10 * int(_gs.call("crystal_exchange_coins_for_type", pumpkin)) + 4 * int(_gs.call("crystal_exchange_coins_for_type", "daisy"))
-	if not s.sell_all or s.sell_all_sub != "+%s coins" % UiChrome.format_count(coins):
-		_fail("split: Sell all extra must show '+%d coins', got %s / '%s'" % [coins, str(s.sell_all), s.sell_all_sub])
+	if not s.sell_all or s.sell_all_sub != "+%s" % UiChrome.format_count(coins):
+		_fail("split: Sell all must show '+%d' (coin icon, no word), got %s / '%s'" % [coins, str(s.sell_all), s.sell_all_sub])
+	var sell_btn: Node = extra_head.call("sell_all_button")
+	var sub_icon: TextureRect = sell_btn.call("get_sub_icon") if sell_btn != null else null
+	if sell_btn == null or str(sell_btn.call("get_title")) != "Sell all" or sub_icon == null or not sub_icon.is_visible_in_tree() or sub_icon.texture == null:
+		_fail("split: Sell all button = 'Sell all' + '+N' + visible coin icon")
 	if str(extra_head.call("get_title")) != UiCamp.S_EXTRA_TITLE or str(kept_head.call("get_title")) != UiCamp.S_KEPT_TITLE:
 		_fail("split: header titles wrong")
 	if str(flowers_tab.call("get_count_text")) != "3":
 		_fail("split: Flowers tab counts kinds once (3), got %s" % str(flowers_tab.call("get_count_text")))
 	if s.selected != pumpkin or s.selected_kept:
-		_fail("split: default selection is the first extra chip (pumpkin, top), got %s / %s" % [s.selected, str(s.selected_kept)])
-	_check_order("split", [extra_head, crystal_grid, split, kept_head, kept_grid])
+		_fail("split: default selection is the first extra chip (pumpkin, bottom section), got %s / %s" % [s.selected, str(s.selected_kept)])
+	_check_order("split", [kept_head, kept_grid, split, extra_head, crystal_grid])
 	_check_head_fits(extra_head, "extra header")
 	_check_head_fits(kept_head, "kept header")
 	if s.flowers_dot:
@@ -193,9 +199,20 @@ func _run() -> void:
 	var kept_chip: Node = _camp.call("flower_chip", pumpkin, true)
 	if top_chip == null or not bool(top_chip.call("is_selected")) or bool(kept_chip.call("is_selected")):
 		_fail("jump: the top chip carries the selection ring, the kept one does not")
-	if top_chip != null and not bool(top_chip.call("is_jumping")):
+	# Build 22: brojač skokova umjesto „skače li baš sad“ (pod opterećenjem skok zna završiti
+	# prije provjere — build 21 P13). Čeka se do 3 s na početak, pa do 3 s na kraj.
+	var jumped := false
+	var t0 := Time.get_ticks_msec()
+	while top_chip != null and Time.get_ticks_msec() - t0 < 3000:
+		if int(top_chip.get("jump_count")) >= 1:
+			jumped = true
+			break
+		await _frames(1)
+	if not jumped:
 		_fail("jump: the top chip must pop + flash")
-	await _wait(UiCamp.T_JUMP + 0.1)
+	t0 = Time.get_ticks_msec()
+	while top_chip != null and bool(top_chip.call("is_jumping")) and Time.get_ticks_msec() - t0 < 3000:
+		await _frames(1)
 	if top_chip != null and bool(top_chip.call("is_jumping")):
 		_fail("jump: pop must end after %.2f s" % UiCamp.T_JUMP)
 	# Kept tulip (bez viška): tap ga bira dole.
@@ -206,9 +223,10 @@ func _run() -> void:
 		_fail("jump: kept-only tulip is selected in place, got %s / %s" % [s.selected, str(s.selected_kept)])
 	# Reduce motion: izbor skače, bez popa.
 	_gs.set("reduce_motion", true)
+	var jumps_before := int(top_chip.get("jump_count")) if top_chip != null else 0
 	_camp.call("_on_kept_chip_pressed", pumpkin)
 	await _frames(2)
-	if top_chip != null and bool(top_chip.call("is_jumping")):
+	if top_chip != null and (bool(top_chip.call("is_jumping")) or int(top_chip.get("jump_count")) != jumps_before):
 		_fail("jump: Reduce motion has no pop")
 	if str(_state().selected) != pumpkin or bool(_state().selected_kept):
 		_fail("jump: Reduce motion still moves the selection up")
@@ -239,6 +257,28 @@ func _run() -> void:
 	if str(bar.call("get_state")) != UiCamp.TRADE_WARN or str(bar.call("get_warning_text")) != "Frost Orchard needs 1 more of these":
 		_fail("reserve_sell: selling the reserve keeps the pink warning, got %s / '%s'" % [str(bar.call("get_state")), str(bar.call("get_warning_text"))])
 
+	# --- 3b. build 22: višak vrste potrošen → SLJEDEĆI višak (dolje), ne rezerva iste vrste ---
+	await _flowers({pumpkin: _req + 1, "daisy": 3})
+	_camp.call("_on_crystal_chip_pressed", pumpkin)
+	await _frames(1)
+	CampSmokeUtil.press_hold(button)
+	await _frames(1)
+	button.call("end_press")
+	await _frames(3)
+	s = _state()
+	if s.selected != "daisy" or s.selected_kept:
+		_fail("next_extra: pumpkin extra gone → selection moves to the next EXTRA chip (daisy), got %s / %s" % [s.selected, str(s.selected_kept)])
+	for _i in 3:
+		CampSmokeUtil.press_hold(button)
+		await _frames(1)
+		button.call("end_press")
+		await _frames(3)
+	s = _state()
+	if int((_gs.get("garden_crystal_stash") as Dictionary).get("daisy", 0)) != 0 or not s.extra.is_empty():
+		_fail("next_extra: three taps sell the 3 daisies, got %s" % str(s))
+	if s.selected != pumpkin or not s.selected_kept:
+		_fail("next_extra: no extra left → selection on the first kept chip (top), got %s / %s" % [s.selected, str(s.selected_kept)])
+
 	# --- 4. flowers_nothing_extra ---
 	await _flowers({pumpkin: 12, tulip: 4})
 	s = _state()
@@ -246,7 +286,7 @@ func _run() -> void:
 		_fail("nothing_extra: header + empty line on top, Sell all hidden, 2 kept chips, got %s" % str(s))
 	if s.selected != tulip or not s.selected_kept:
 		_fail("nothing_extra: default selection is the first kept chip, got %s / %s" % [s.selected, str(s.selected_kept)])
-	_check_order("nothing_extra", [extra_head, empty_line, split, kept_head, kept_grid])
+	_check_order("nothing_extra", [kept_head, kept_grid, split, extra_head, empty_line])
 	if bool(_gs.call("has_new_flower_extra")):
 		_fail("nothing_extra: kept flowers never light the dot")
 

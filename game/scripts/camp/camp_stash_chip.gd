@@ -52,6 +52,8 @@ var _pill_row: HBoxContainer
 var _target_label: Label
 var _flash: Panel
 var _jump_tween: Tween
+## Koliko je skokova odsvirano (test: provjera bez oslanjanja na tempo frejmova).
+var jump_count: int = 0
 ## Stanje + rijetkost za koje su theme overrideovi zadnji put postavljeni.
 var _styled_key: String = ""
 var _merge_styled: bool = false
@@ -130,6 +132,7 @@ func play_jump() -> void:
 	_ensure_children()
 	if _jump_tween:
 		_jump_tween.kill()
+	jump_count += 1
 	pivot_offset = size * 0.5
 	_flash.visible = true
 	_flash.modulate.a = UiCamp.JUMP_FLASH

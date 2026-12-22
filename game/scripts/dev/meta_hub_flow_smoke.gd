@@ -118,8 +118,8 @@ func _step() -> void:
 		push_error("meta_hub_flow_smoke: expected 5 cosmetic cards got %d" % cosmetic_cards)
 		_quit(1)
 		return
-	if str(shop.call("active_tab")) != "seasons":
-		push_error("meta_hub_flow_smoke: Shop should open on Seasons")
+	if str(shop.call("active_tab")) != "looks":
+		push_error("meta_hub_flow_smoke: Shop should open on Looks (build 22)")
 		_quit(1)
 		return
 	var coin_icon := hub.get_node_or_null("RootVBox/TopBar/Panel/HBox/CoinChip/HBox/CoinIcon") as TextureRect

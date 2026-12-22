@@ -60,16 +60,16 @@ func _run() -> void:
 		if (t as Control).size.y < 120.0:
 			_fail("tab touch height < 120")
 			return
-	if str(shop.call("active_tab")) != "seasons":
-		_fail("shop should open on Seasons")
+	if str(shop.call("active_tab")) != "looks":
+		_fail("shop should open on Looks (build 22)")
 		return
 	for tab in ["seasons", "looks", "boosters", "support"]:
 		var page := shop.call("page_node", tab) as ScrollContainer
 		if page == null:
 			_fail("missing tab page %s" % tab)
 			return
-		if page.visible != (tab == "seasons"):
-			_fail("only Seasons page should be visible at start (%s)" % tab)
+		if page.visible != (tab == "looks"):
+			_fail("only Looks page should be visible at start (%s)" % tab)
 			return
 
 	# Seasons: 4 kartice, 6 pravih portreta >= 148, jedno dugme ili Coming soon.
@@ -103,7 +103,7 @@ func _run() -> void:
 		_fail("Looks should end with the Wardrobe link")
 		return
 
-	# Tab pamti skrol dok si u Shopu; ulaz iz huba vraća Seasons od vrha.
+	# Tab pamti skrol dok si u Shopu; ulaz iz huba vraća Looks od vrha (build 22).
 	var looks := shop.call("page_node", "looks") as ScrollContainer
 	looks.scroll_vertical = 400
 	shop.call("select_tab", "support", false)
@@ -115,8 +115,8 @@ func _run() -> void:
 		return
 	shop.call("refresh_for_meta_hub")
 	await _frames(3)
-	if str(shop.call("active_tab")) != "seasons" or looks.scroll_vertical != 0:
-		_fail("entering the Shop should reset to Seasons from the top")
+	if str(shop.call("active_tab")) != "looks" or looks.scroll_vertical != 0:
+		_fail("entering the Shop should reset to Looks from the top")
 		return
 	# Ormar · More in Shop → Looks na slotu.
 	shop.call("show_cosmetic_slot", "journal_frame")

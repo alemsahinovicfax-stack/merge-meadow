@@ -26,7 +26,7 @@ var _built: bool = false
 ## Hub gradi Shop dok je igrač na Homeu (perf 2026-10-10): sve kartice u _ready su bile jedan
 ## frejm od ~140 ms. U hubu ide jedan korak (kartica) po frejmu; ulaz i getteri dovrše odmah.
 var _build_steps: Array[Callable] = []
-var _tab: String = "seasons"
+var _tab: String = UiShopV2.ENTRY_TAB
 var _tab_bar: ShopTabBar
 var _pages: Dictionary = {}
 var _contents: Dictionary = {}
@@ -84,7 +84,7 @@ func _build() -> void:
 	for tab_id in UiShopV2.TABS:
 		_make_page(tab_id)
 	if not UiShopV2.visible_tabs().has(_tab):
-		_tab = UiShopV2.visible_tabs()[0]
+		_tab = UiShopV2.entry_tab()
 	_queue_seasons()
 	_queue_looks()
 	_queue_boosters()
@@ -361,8 +361,8 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	)
 
 
-## Ulaz u Shop (hub ga zove kad Shop postane aktivna stranica): Seasons od vrha, osim
-## kad je upravo stigao link iz Ormara.
+## Ulaz u Shop (hub ga zove kad Shop postane aktivna stranica): Looks od vrha (build 22), osim
+## kad je upravo stigao link iz Ormara (Looks + slot).
 func _enter_shop() -> void:
 	_finish_build()
 	_clear_need_pills()
@@ -375,7 +375,7 @@ func _enter_shop() -> void:
 		_scroll_to_slot(slot, _entry_override_item)
 		return
 	_entry_override = ""
-	_show_page(UiShopV2.visible_tabs()[0], false)
+	_show_page(UiShopV2.entry_tab(), false)
 
 
 ## Ormar · „More in Shop": Looks, skrol na zaglavlje slota, zaglavlje bljesne 1,2 s.

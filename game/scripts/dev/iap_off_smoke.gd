@@ -100,10 +100,10 @@ func _check_shop() -> void:
 		labels.append(str(t.get("label")))
 	if labels != ["Seasons", "Looks", "Boosters"]:
 		_fail("shop tabs should be Seasons · Looks · Boosters, got %s" % str(labels))
-	if str(shop.call("active_tab")) != "seasons":
-		_fail("shop should open on Seasons, got %s" % str(shop.call("active_tab")))
+	if str(shop.call("active_tab")) != "looks":
+		_fail("shop should open on Looks, got %s" % str(shop.call("active_tab")))
 	shop.call("select_tab", "support", false)
-	if str(shop.call("active_tab")) != "seasons":
+	if str(shop.call("active_tab")) != "looks":
 		_fail("hidden Support tab must not open")
 	if not shop.find_children("SupportCard_*", "", true, false).is_empty() or shop.find_child("RestoreLink", true, false) != null:
 		_fail("shop still builds Support (Remove Ads / Starter Pack / Restore)")

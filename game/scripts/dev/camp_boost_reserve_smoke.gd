@@ -186,8 +186,24 @@ func _run() -> void:
 	if not _expect_warn("Magnet needs 3 more of these"):
 		return
 
-	# --- 2. Držanje staje na granici boosta ---
+	# --- 2b. Build 22 (izmjena 5): držanje s viška jedne vrste ide na SLJEDEĆI višak (Sunfence),
+	# ne staje na rezervi iste vrste dok drugog viška ima ---
 	await _setup({tulip: 8, sunflower: 30}, [0, 1, 1], tulip)
+	CampSmokeUtil.press_hold(_button)
+	await process_frame
+	await _hold(10)
+	_button.call("end_press")
+	await process_frame
+	if _count(tulip) != 5 or _count(sunflower) >= 30:
+		_fail("hold on tulip extra must move on to the Sunfence extra, tulip=%d sunflower=%d" % [_count(tulip), _count(sunflower)])
+		return
+	if str(_camp.get("_selected_crystal_type")) != sunflower or bool(_camp.get("_selected_crystal_kept")):
+		_fail("after the tulip extra the selection is the Sunfence EXTRA chip, got %s / %s" % [
+			str(_camp.get("_selected_crystal_type")), str(_camp.get("_selected_crystal_kept"))])
+		return
+
+	# --- 2. Držanje staje na granici boosta (nema drugog viška) ---
+	await _setup({tulip: 8, sunflower: 2}, [0, 1, 1], tulip)
 	CampSmokeUtil.press_hold(_button)
 	await process_frame
 	await _hold(10)

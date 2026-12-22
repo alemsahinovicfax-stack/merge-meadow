@@ -58,7 +58,8 @@ func _run() -> void:
 	var kept := "Kept · %d / %d" % [_req, _req]
 
 	gs.set("wallet_coins", 0)
-	gs.set("garden_crystal_stash", {"clover": 2, "pumpkin": _req + 3})
+	# Build 22: bez drugog viška — inače držanje s viška bundeve ide na višak djeteline (izmjena 5).
+	gs.set("garden_crystal_stash", {"pumpkin": _req + 3})
 	camp.call("_on_tab_pressed", "flowers")
 	camp.set("_force_default_crystal_select", true)
 	camp.call("_refresh_crystal_card")
@@ -137,6 +138,11 @@ func _run() -> void:
 	await process_frame
 
 	# Auto prelaz s nerezervisanog tipa u rezervisani staje na njegovoj granici.
+	var stash: Dictionary = (gs.get("garden_crystal_stash") as Dictionary).duplicate()
+	stash["clover"] = 2
+	gs.set("garden_crystal_stash", stash)
+	camp.call("_refresh_crystal_card")
+	await process_frame
 	camp.call("_on_crystal_chip_pressed", "clover")
 	CampSmokeUtil.press_hold(button)
 	await process_frame

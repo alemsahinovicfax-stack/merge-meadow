@@ -441,8 +441,16 @@ func _validate_crystal_selection() -> void:
 	var have := int(GameState.garden_crystal_stash.get(type_id, 0))
 	if have >= 1:
 		var extra := GameState.flower_extra(type_id)
-		# Prodaja prvo troši višak: rezerva se bira tek kad viška te vrste nema, i obrnuto.
-		_selected_crystal_kept = extra <= 0
+		if extra > 0:
+			# Tap na rezervu dok te vrste ima viška: prodaja prvo troši višak.
+			_selected_crystal_kept = false
+			return
+		if _selected_crystal_kept:
+			return
+		# Build 22 (izmjena 5): višak ove vrste je potrošen → sljedeći višak, rezerva tek kad viška nema.
+		var pick := _first_crystal_pick()
+		_selected_crystal_type = str(pick[0])
+		_selected_crystal_kept = bool(pick[1])
 		return
 	var first := _first_crystal_pick()
 	_selected_crystal_type = str(first[0])
@@ -820,24 +828,29 @@ func _crystal_step() -> bool:
 		_selected_crystal_type = str(nxt[0])
 		_selected_crystal_kept = bool(nxt[1])
 	elif not _selected_crystal_kept and GameState.flower_extra(crystal_type) < 1:
-		# Višak potrošen: izbor ide na čip rezerve iste vrste (Kept granica, rozo upozorenje).
-		_selected_crystal_kept = true
+		# Build 22 (izmjena 5): višak ove vrste potrošen → sljedeći čip viška (dolje); rezerva
+		# (gore) tek kad viška više nema nigdje.
+		var nxt := _next_crystal_after(entries_before, idx)
+		_selected_crystal_type = str(nxt[0])
+		_selected_crystal_kept = bool(nxt[1])
 	_mark_trade_save()
 	return true
 
 
 ## Sljedeći čip poslije ispražnjenog (kao _next_type_after, ali po paru vrsta + sekcija).
+## Build 22 (izmjena 5): prvo sljedeći čip VIŠKA (poslije idx, pa ukrug); tek kad viška nema
+## nigdje, rezerva — sljedeća poslije idx (redom: višak pa rezerva, pa je prva rezerva odmah iza viška).
 func _next_crystal_after(entries_before: Array, idx: int) -> Array:
-	var order: Array = []
-	for i in range(idx + 1, entries_before.size()):
-		order.append(entries_before[i])
-	for i in range(0, maxi(idx, 0)):
-		order.append(entries_before[i])
-	for e in order:
-		var tid := str(e.get("type_id", ""))
-		var kept := bool(e.get("kept", false))
-		if (GameState.flower_kept(tid) if kept else GameState.flower_extra(tid)) >= 1:
-			return [tid, kept]
+	var n := entries_before.size()
+	for want_kept in [false, true]:
+		for k in range(1, n + 1):
+			var e: Dictionary = entries_before[(maxi(idx, -1) + k) % n]
+			var kept := bool(e.get("kept", false))
+			if kept != want_kept:
+				continue
+			var tid := str(e.get("type_id", ""))
+			if (GameState.flower_kept(tid) if kept else GameState.flower_extra(tid)) >= 1:
+				return [tid, kept]
 	return ["", false]
 
 
@@ -1023,6 +1036,11 @@ func _build_sections() -> void:
 	kept_grid.visible = false
 	lists.add_child(kept_grid)
 	lists.move_child(kept_grid, kept_gap.get_index() + 1)
+	# Build 22 (izmjena 5): rezerva (Not recommended) GORE, višak (Recommended + Sell all) DOLJE.
+	var at := _extra_head.get_index()
+	for n in [_kept_head, kept_gap, kept_grid, _kept_split]:
+		lists.move_child(n, at)
+		at += 1
 	for n in [_extra_head, _head_gaps[UiCamp.HEAD_EXTRA], _extra_empty, _kept_split, _kept_head, kept_gap]:
 		(n as Control).visible = false
 	# Dno liste: zadnji red čipova ne lijepi se uz Trade bar kad je lista skrolana do kraja.

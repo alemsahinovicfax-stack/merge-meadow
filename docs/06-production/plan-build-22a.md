@@ -26,7 +26,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 |---|---|---|---|---|
 | P0 | ovaj plan | Plan, scope, backlog | — | ✅ 2026-12-22 |
 | P1 | `build-22/P01-hud-smjerovi.md` | **14** Run HUD: 3 smjera kao slike (header + rail, više omjera, početak / sredina / kraj, low, Endless) → vlasnik bira | capture van ekrana | ✅ 2026-12-22: smjerovi A / B / C / D na slikama (`build-22/P01-slike/`), preporuka D; **čeka izbor vlasnika** |
-| P2 | `build-22/P02-shop-camp.md` | **1** Shop iz menija na Looks · **5** Camp: rezerva GORE, višak DOLE, izbor uvijek iz viška · **6** „Sell all“ + ikona coina (i modal) · **7** Seeds tekst bez „sell only when the bag is full“ | shop_open, iap_off, meta_hub_flow, camp_sell_sections, camp_* , guide | |
+| P2 | `build-22/P02-shop-camp.md` | **1** Shop iz menija na Looks · **5** Camp: rezerva GORE, višak DOLE, izbor uvijek iz viška · **6** „Sell all“ + ikona coina (i modal) · **7** Seeds tekst bez „sell only when the bag is full“ | shop_open, iap_off, meta_hub_flow, camp_sell_sections, camp_* , guide | ✅ 2026-12-22 |
 | P3 | `build-22/P03-swipe-tap.md` | **3** druga traka u istom potezu traži duži potez · **4** tap lijeva / desna polovina = jedna traka (prekidač u Settings) | run_lane_swipe (pravi touch), novi run_tap_lane, settings | |
 | P4 | `build-22/P04-pauza-zvuk.md` | **2** dugme za zvuk u pauzi → panel s istim kontrolama kao Settings → Sound | novi pause_sound smoke (pravi touch, back) | |
 | P5 | `build-22/P05-pickupi-revive.md` | **13** pickup u trenutku skupljanja uvijek preko cijelog Pipa · **15** Revive čisti samo donju polovicu, gornja ostaje | run_pickups, run_revive_resume, novi fair-ness test | |

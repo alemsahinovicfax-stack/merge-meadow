@@ -127,6 +127,7 @@ func _apply_button() -> void:
 		return
 	_button.visible = _coins > 0
 	_button.set_text(UiCamp.S_SELL_ALL, UiCamp.S_SELL_ALL_COINS % UiChrome.format_count(_coins))
+	_button.set_sub_icon(UiAssets.get_chrome_icon("icon_coin"), UiCamp.SELL_ALL_COIN)
 
 
 func get_title() -> String:

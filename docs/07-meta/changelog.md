@@ -22,6 +22,13 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 22 — P2 Shop + Camp (izmjene 1, 5, 6, 7):**
+  - Shop iz menija otvara Looks (`UiShopV2.entry_tab`).
+  - Camp Flowers: rezerva („Not recommended to sell“) gore, višak dolje. Izbor i prodaja (tap i držanje) idu na sljedeći čip viška; rezerva dolazi na red tek kad viška nema.
+  - „Sell all“ + „+N“ s ikonom coina; modal „Sell all?“.
+  - Seeds tekst bez „sell only when the bag is full“.
+  - Provjera skoka u testu ide preko brojača (ne zavisi od tempa).
+  - Testovi prilagođeni.
 - **Build 22 — P1 Run HUD smjerovi (izmjena 14):** četiri smjera kao slike na pravom kadru runa (start / sredina / kraj / pred kraj / Endless, 16:9 i 20:9), napravljene van ekrana (`run_hud_dirs_capture.gd`, prototipi u `run_hud_dirs.gd`):
   - A — Livadska traka: tamna traka gore + vodoravna loza;
   - B — Naljepnice i loza: obojene naljepnice + kratak kolac;
