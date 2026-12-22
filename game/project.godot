@@ -15,14 +15,14 @@ general/android/app_id="ca-app-pub-5130939300662754~6507142440"
 [application]
 
 config/name="Merge Meadow"
-config/version="1.0.1"
+config/version="1.0.2"
 run/main_scene="res://scenes/meta/meta_hub.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(1, 0.972549, 0.941176, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/branding/splash_pip.png"
 config/icon="res://assets/branding/icon_512.png"
-config/version_code=20
+config/version_code=21
 
 [autoload]
 

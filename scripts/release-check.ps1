@@ -85,7 +85,10 @@ if ($SkipSmokes) {
         if ($failed.Count -eq 0) { Fail "smoke-all.ps1 je pao bez liste testova." }
         Write-Host "  Ponavljam na cistom saveu: $($failed -join ', ')"
         $filter = "^(" + ($failed -join "|") + ")$"
-        $retryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "smoke-all.ps1") -CleanSave -Workers 2 -Filter $filter 2>&1 | Out-String
+        # Jedan radnik (2026-12-22, P13): testovi s mjerenjem vremena (field_harvest_fast_tap,
+        # field_ready_cue, fix_tel6) na laptopu s 4 jezgre padaju i na cistom saveu kad rade dva
+        # Godota zajedno; sami prolaze. Ponavljanje treba da odvoji pravi pad od opterecenja.
+        $retryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "smoke-all.ps1") -CleanSave -Workers 1 -Filter $filter 2>&1 | Out-String
         Write-Host $retryOut
         if ($LASTEXITCODE -ne 0) {
             $still = @([regex]::Matches($retryOut, '(?m)^\s*FAIL\s+(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)

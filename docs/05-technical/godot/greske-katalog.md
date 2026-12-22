@@ -1262,6 +1262,26 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 **Rješenje:** `CampSmokeUtil.camp_without_arena_jump()` (u memoriji `tutorial.merged = true`) odmah poslije `backup_save()` u svih 7 Camp smokeova; `home_layout` isprazni `crystal_stash.grown`; labela sezone se provjerava samo kad je vidljiva; `CampSmokeUtil.press_hold(button)` = `begin_press(true)` + `set_process(false)` (ponavljaju samo ručni tikovi). Uz novo učitavanje savea (živi → `.tmp` → `.bak`) `restore_save` i GUT baza brišu i `.bak` / `.tmp` kad save prije testa nije postojao — inače bi ga sljedeće učitavanje „spasilo“.
 **Pravilo:** test na početku postavi svako stanje koje mu treba (tutorijal, polje, sezona), ne oslanja se na to dokle je igrač stigao; novi test pustiti i bez i sa `-CleanSave`. Test koji briše save briše i `.bak` / `.tmp`. Test koji ručno tika vrijeme isključi `_process` čvora kojeg tika.
 
+## #95 — kapija pada na testovima s mjerenjem vremena (opterećen laptop), a sami prolaze
+
+**Datum:** 2026-12-22 (build 21, P13)
+**Simptom:** `release-check.ps1` → `RELEASE BLOCKED` jer `field_harvest_fast_tap`, `field_ready_cue` i `fix_tel6` padaju i u ponavljanju na čistom saveu:
+- siv izdanak 1034 ms poslije tapa (granica 650);
+- „MeadowSpot_8 must wiggle at least once in 6 s“;
+- ekrani se ne pripreme „after the hub settles“.
+
+U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the top chip must pop + flash“), `run_lane_swipe` i `level_path`. Svaki od njih sam (`smoke1.sh`) prolazi: šesti tap 461 ms, ostali ~200 ms.
+**Uzrok:**
+- Prvi prolaz vrti 4 Godota na 4 jezgre, a uz to rade Docker Desktop (~3,3 GB) i aplikacije, pa frejm traje stotine ms.
+- Ponavljanje je bilo s `-Workers 2`, pa su se i tamo dva testa s mjerenjem vremena gušila.
+- Provjere u jednom trenutku (npr. `is_jumping()` 0,23 s poslije tapa) promaše animaciju od 0,24 s kad jedan frejm „preskoči“ cijelu animaciju.
+
+**Rješenje:** ponavljanje u kapiji ide s `-Workers 1`. Test i dalje mora proći na čistom saveu, ali bez drugog Godota uz sebe. Drugi prolaz kapije: 7/7 OK, RELEASE OK.
+**Pravilo:**
+- Test s granicom u ms ili „u roku od N s“ mjeri samo sebe. Ponavljanje pada uvijek s jednim radnikom.
+- Animaciju provjeriti brojačem (npr. „skok pokrenut“), ne stanjem u jednom trenutku. Dorada testova: [[plan-build-22]] § Build 22 Tehnika.
+- Kad kapija padne, prvo pustiti pale testove same (`smoke1.sh` ili `smoke-all.ps1 -Workers 1 -Filter`), pa tek onda tražiti grešku u igri.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

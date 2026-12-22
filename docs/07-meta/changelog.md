@@ -22,6 +22,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-22
 
+- **Build 21 — P13 izdanje 1.0.2 (code 21): RELEASE OK + ADS OK, AAB spreman za upload:**
+  - **Verzija:** 21 / 1.0.2 u tri Android preseta i u `project.godot`.
+  - **Kapija:** `release-check.ps1` je prvi put pala (`RELEASE BLOCKED`) na 3 testa s mjerenjem vremena. Sami prolaze; pod opterećenjem laptopa padaju (`greske-katalog` #95). Pali testovi se sad ponavljaju s jednim radnikom, a nijedan se ne preskače. Drugi put: GUT 196/196, smoke 120/127 + ponavljanje 7/7 na čistom saveu, 3/3 iz paketa, AAB 69,4 MB → **RELEASE OK** (27,2 min).
+  - **Reklame:** `ads-emulator-check.ps1 -Rebuild` → **ADS OK** (Rewarded i Interstitial HTTP 200 s reklamom).
+  - **Uputa za vlasnika** `build-21/upload-build-21.md`: AdMob testni uređaj, interni test pa „Promote release“ u produkciju, release notes (459 znakova), šta probati na telefonu, simboli.
+  - **Dnevnik:** red za code 21 čeka pod „Sljedeći“ u `play-uploads` dok AAB ne bude uploadan.
+  - **Build 22:** robusniji testovi s mjerenjem vremena i zastoj šestog tapa berbe → `plan-build-22`.
+  - Pod-plan `build-21/P13-release.md`.
 - **Build 21 — P10 novi Camp (10b + g4 + T13), bez CD paketa:** Flowers je podijeljen na **Recommended to sell** (višak) i **Not recommended to sell** (rezerva: sljedeći nivo boostova svih otključanih sezona + ★3 za sljedeću sezonu). Podjela je po komadima: ista vrsta može biti u obje sekcije, a tap na donji čip dok gore ima viška prebaci izbor gore uz kratak skok. Seeds ima zaglavlje „Not recommended to sell“. Crvena tačka i breskvasto svjetlucanje (shader) su na tabu Flowers, a tačka na Campu u footeru gori samo za **novi** višak (save `camp_flowers_seen`); s Reduce motion ostaje samo tačka. **Sell all extra** ima potvrdu sa zbirom i let novčića i nikad ne dira rezervu ni Seeds. Nova lekcija `camp_sell`, novi tekst `camp_seeds`. Logika je u novom `FlowerExtraDomain`. GUT 196 / 196, novi `camp_sell_sections_smoke`, 9 starih testova prilagođeno. A/B FPS: tačka košta +0,1–0,25 ms, a držanje Trade na cvijetu je brže (10,5 → 7,5 ms). Slike za vlasnika su u `build-21/P10-slike/` (nisu u gitu). P13 čeka vlasnikov pogled.
 - **Build 21 — P12 završni pregled (bez novog Campa):** GUT 184 / 184; cijeli smoke-all 126 / 126 (`level_path_smoke` padne samo pod opterećenjem, sam prolazi); 6 testova iz exportovanog paketa OK; screen-matrix na 6 omjera, sa novim snimkom Ormara. Matrica je našla bug: „Mochi" je izlazio iz pilule; sad je širina po imenu, uz provjeru u `companion_picker_smoke`. A/B FPS Arene i Ormara (prije / poslije P11) je u šumu. T13 (lekcije novog Campa) čeka P10 / CD zip.
 - **Build 21 — P11 brze dorade (10g):**

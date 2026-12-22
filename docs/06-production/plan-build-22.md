@@ -46,6 +46,10 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **Događaji o greškama** (S): jednom dnevno „prošla sesija završila nečisto“, „save vraćen iz backupa“, „save nečitljiv“ (uz 10f3). **Prvo** izmijeniti politiku privatnosti i Data safety.
 - [ ] **Save iz novije verzije igre** (S): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.
 - [ ] **Dev „test vreća“ po defaultu isključena** (S): izazvala greške #84 i #91; uz provjeru testova koji je očekuju.
+- [ ] **Testovi s mjerenjem vremena otporni na opterećenje** (S, iz P13 builda 21, [[greske-katalog]] #95).
+  - `camp_sell_sections` (skok izbora): brojač pokrenutih skokova umjesto `is_jumping()` u jednom trenutku.
+  - `run_lane_swipe` (druga staza 96 ms < 120 ms) i `level_path` („hop from stone 7“): isto, ne oslanjati se na pravo vrijeme frejma.
+  - `field_harvest_fast_tap`: šesti tap je ~460 ms i kad test radi sam, a ostali ~200 ms. Provjeriti šta se tad dešava (prvi komad sjemena ili bazen rasipanja?) i ima li isti zastoj na telefonu.
 
 ---
 
