@@ -47,8 +47,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", UiCamp.trade_bar_style())
 	art.configure_frame(UiCamp.TRADE_ART, 22, 3, 0.0, 15, 2, UiCamp.TRADE_ART_SEED)
 	for label in [selected_label, warn_label]:
-		(label as Label).clip_text = true
-		(label as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTextLayout.ellipsize(label as Label)
 		(label as Label).custom_minimum_size.x = 1.0
 	warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	warn_icon.custom_minimum_size = Vector2(UiCamp.WARN_ICON, UiCamp.WARN_ICON)
@@ -123,8 +122,7 @@ func _build_merge_line() -> void:
 	_merge_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_merge_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_merge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_merge_label.clip_text = true
-	_merge_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTextLayout.ellipsize(_merge_label)
 	_merge_row.add_child(_merge_label)
 	UiCamp.style_label(_merge_label, 36, UiCamp.INK)
 

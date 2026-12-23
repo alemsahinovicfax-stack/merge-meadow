@@ -226,8 +226,7 @@ func _ensure_children() -> void:
 
 	_name_label = Label.new()
 	_name_label.name = "ChipName"
-	_name_label.clip_text = true
-	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTextLayout.ellipsize(_name_label)
 	_name_label.custom_minimum_size = Vector2(1, 0)
 	name_block.add_child(_name_label)
 
@@ -272,8 +271,7 @@ func _ensure_children() -> void:
 	_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_badge_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_badge_label.clip_text = true
-	_badge_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTextLayout.ellipsize(_badge_label)
 	_badge_label.custom_minimum_size = Vector2(1, 0)
 	badge_row.add_child(_badge_label)
 
@@ -286,8 +284,7 @@ func _ensure_children() -> void:
 	_target_label = Label.new()
 	_target_label.name = "TargetLabel"
 	_target_label.visible = false
-	_target_label.clip_text = true
-	_target_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTextLayout.ellipsize(_target_label)
 	_target_label.custom_minimum_size = Vector2(1, UiCamp.PILL_H)
 	_target_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiCamp.style_label(_target_label, UiCamp.FONT_TARGET, UiCamp.SUB_INK, UiCamp.HEAVY)

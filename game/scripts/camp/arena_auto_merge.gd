@@ -9,16 +9,24 @@ extends Node
 ## Pravila (brojevi = § 3 dokumenta):
 ##   1 izbor para — kandidat po `host.auto_merge_eligible(chip)`; A nasumično, B najbliži A-u;
 ##     tačka susreta ne smije biti uz budnog Nibbsa (PEST_CLEARANCE);
-##   2 / 4 igrač uhvati sjemenku u letu → `on_player_grab` poništi let odmah (prije sljedećeg frejma);
+##   2 / 4 Build 22 P12 (vlasnik: „kada animacija krene da je ništa ne može zaustaviti"): let koji
+##     je krenuo se UVIJEK završi spojem. Sjemenka u letu se ne može uhvatiti (dodir na nju ne radi
+##     ništa i ne propada na sjemenku ispod — ArenaSeedChip ga proguta), a hvatanje / spajanje
+##     drugih sjemenki (i iste grupe) ga ne dira. Igračeve sjemenke (i njihove grupe) se i dalje ne
+##     biraju za NOVI let (pravilo 1);
 ##   3 sjemenka u letu nije jestiva (kontroler je izbacuje iz liste za Nibbsa);
-##   5 tajmer teče samo kad je `pause_reason()` prazan; nema para → stoji pun i čeka;
-##   6 za vrijeme leta stanje se ne mijenja; spoj je jedan poziv pri slijetanju, inače `cancel`.
+##   5 tajmer teče samo kad je `pause_reason()` prazan; nema para → stoji pun i čeka. Pauza staje
+##     samo tajmer / novi let — let u toku leti dalje;
+##   6 za vrijeme leta stanje se ne mijenja; spoj je jedan poziv pri slijetanju. Kad stranica Arene
+##     nestane ili igrač ode u Camp usred leta, kontroler zove `finish_now` (par sleti odmah).
+##     `cancel` ostaje samo za izlaz iz stabla (ekran se gasi) i za sjemenku koja je nestala
+##     (odbrana — ne bi se smjelo desiti).
 ##
 ## Kontroler (host) je netipiziran — merge_arena_controller.gd nema class_name.
 
 ## Nema para: nova provjera svakih RECHECK_SEC (ne svaki frejm).
 const RECHECK_SEC := 0.2
-## Poslije poništenog leta (igrač uhvatio sjemenku) sljedeći pokušaj za ovoliko, ne cijeli interval.
+## Poslije poništenog leta (odbrana: sjemenka nestala) sljedeći pokušaj za ovoliko, ne cijeli interval.
 const CANCEL_RETRY_SEC := 1.0
 ## Najveći korak tajmera po frejmu — povratak iz pozadine ne „preskače" spojeve.
 const MAX_STEP_SEC := 0.25
@@ -58,10 +66,14 @@ var _fly_sec: float = FLY_MIN_SEC
 var _arc: float = 0.0
 var _calm: bool = false
 
-## Za testove / analizu: spojeva i poništenja u ovoj rundi, zadnji razlog poništenja.
+## Za testove / analizu: letova, spojeva i poništenja u ovoj rundi, zadnji razlog poništenja.
+var flights_this_round: int = 0
 var merges_this_round: int = 0
 var cancels_this_round: int = 0
 var last_cancel_reason: String = ""
+## P12: letova koje je `finish_now` spustio odmah (stranica nestala, odlazak u Camp) i zadnji razlog.
+var finished_now_this_round: int = 0
+var last_finish_reason: String = ""
 
 
 func setup(host: Variant) -> void:
@@ -80,9 +92,10 @@ func set_seed(value: int) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
+			# P12: let u toku se ne poništava — petlja igre u pozadini stoji, pa par sleti čim se
+			# igrač vrati (korak tajmera ≤ MAX_STEP_SEC). Stanje se za vrijeme leta ne mijenja, pa
+			# ni ubijena aplikacija ne gubi ništa što ručni potez ne bi.
 			_app_paused = true
-			# Android smije ubiti aplikaciju u pozadini — let se poništi, stanje ostaje kakvo je bilo.
-			cancel("background")
 		NOTIFICATION_APPLICATION_RESUMED:
 			_app_paused = false
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -153,9 +166,12 @@ func reset_round() -> void:
 	cancel("round")
 	_t = 0.0
 	_recheck = 0.0
+	flights_this_round = 0
 	merges_this_round = 0
 	cancels_this_round = 0
 	last_cancel_reason = ""
+	finished_now_this_round = 0
+	last_finish_reason = ""
 
 
 ## Razlog pauze izračunat u zadnjem tick-u (isti frejm) — za značku.
@@ -165,21 +181,16 @@ func last_pause_reason() -> String:
 
 func tick(delta: float) -> void:
 	var step := clampf(delta, 0.0, MAX_STEP_SEC)
+	# P12: let koji je krenuo leti do kraja bez obzira na pauzu — pauza staje samo tajmer.
 	if is_flying():
 		_advance_flight(step)
 	var reason := pause_reason()
 	_reason = reason
 	if reason == "off" or reason == "no_round":
 		_t = 0.0
-		if is_flying():
-			cancel(reason)
-		return
-	if reason == "hidden" or reason == "background":
-		if is_flying():
-			cancel(reason)
 		return
 	if not reason.is_empty():
-		# Vodič ili popup: let koji je već krenuo se završi (0,3–0,55 s), novi ne kreće.
+		# Skriveno, pozadina, vodič ili popup: novi let ne kreće.
 		return
 	var sec := interval()
 	_t = minf(_t + step, sec)
@@ -273,6 +284,7 @@ func _start_flight(a: ArenaSeedChip, b: ArenaSeedChip, meet: Vector2) -> void:
 	for chip in [a, b]:
 		chip.set_auto_flying(true)
 		chip.z_index = 9
+	flights_this_round += 1
 	flight_started.emit(a, b, meet)
 
 
@@ -309,6 +321,8 @@ static func _ease(t: float) -> float:
 	return 1.0 - f * f * f * 0.5
 
 
+## Odbrana: sjemenka u letu se ne može uhvatiti ni pojesti (P12, pravilo 3), pa ovo pada samo ako
+## je nešto mimo pravila skinulo sjemenku s polja.
 func _flight_alive() -> bool:
 	for chip in [_a, _b]:
 		if chip == null or not is_instance_valid(chip) or chip.is_queued_for_deletion():
@@ -340,7 +354,24 @@ func _end_flight() -> void:
 	_b = null
 
 
-## Poništi let: obje sjemenke ostanu gdje jesu, ništa se ne spoji (pravilo 6).
+## P12: let u toku sleti ODMAH (spoj kao pri normalnom slijetanju). Kontroler zove kad stranica
+## Arene nestane ili igrač ode u Camp — par se ne prekida, samo preskoči ostatak puta.
+func finish_now(reason: String) -> void:
+	if not is_flying():
+		return
+	if not _flight_alive():
+		cancel("lost")
+		return
+	finished_now_this_round += 1
+	last_finish_reason = reason
+	_fly_t = 1.0
+	_place(_a, _from_a, 1.0, 0.0)
+	_place(_b, _from_b, 1.0, 0.0)
+	_land()
+
+
+## Poništi let: obje sjemenke ostanu gdje jesu, ništa se ne spoji. P12: samo izlaz iz stabla i
+## nestala sjemenka (odbrana) — igrač, Nibbs, pauza i kraj runde ga više ne poništavaju.
 func cancel(reason: String) -> void:
 	if not is_flying():
 		return
@@ -354,16 +385,6 @@ func cancel(reason: String) -> void:
 	if _host != null:
 		_host.call("auto_merge_cancelled", chips, reason)
 	flight_cancelled.emit(reason)
-
-
-## Pravilo 2 / 4: igrač je stavio prst na sjemenku. Let tog para (ili iste grupe) se poništi.
-func on_player_grab(chip: ArenaSeedChip) -> void:
-	if not is_flying() or chip == null:
-		return
-	if chip == _a or chip == _b:
-		cancel("grab")
-	elif chip.type_id == _a.type_id and chip.tier == _a.tier:
-		cancel("held_group")
 
 
 ## Sjemenka nestaje s polja (Nibbs, vacuum, kraj runde) — ako je u letu, let se poništi prvo.

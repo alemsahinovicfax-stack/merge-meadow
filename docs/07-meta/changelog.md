@@ -22,6 +22,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-23
 
+- **Build 22 — P12 (vlasnik poslije druge probe na laptopu, prije uploada; [[P12-automerge-tekst-tacke]]):**
+  - **Auto Merge:** let koji je krenuo se uvijek završi spojem. Ni prst, ni ručni spoj iste vrste, ni Nibbs, ni pauza, ni skrivena stranica, ni „Back to Camp“ ga više ne prekidaju. Sjemenka u letu se ne može uhvatiti: dodir se proguta. Skrivena stranica i Camp spuste par odmah (`finish_now`). Ranije je hvatanje iste vrste poništavalo let, pa je pri brzoj igri animacija „gličovala“ u krug (katalog #102).
+  - **Odsječeni repovi slova:** `clip_text` je izbačen iz cijele igre i zamijenjen s „…“ kroz `UiTextLayout.ellipsize`, uz isti raspored. Tijesni fontovi su rezali repove g, j, p, q, y na Camp chipu, u Trade traci, Journalu i drugdje (katalog #103).
+  - **Lekcija Basketa** kreće tek kad picker nudi bar jedno sjeme.
+  - **Tačke:** tab Home u donjem meniju ima tačku s pojasom dok na Homeu nešto čeka: Basket, Boosts, Gift, berba na polju izabrane sezone, Level Path, Looks. Journal brojač svjetluca kao tačka. Hub osvježava tačke menija jednom u sekundi. FPS: razlika je u šumu.
+  - Testovi: 4 Auto Merge smokea prepisana, uz novi § 5 „brza igra“ pravim dodirom. Novi `home_tab_news_smoke` i `text_clip_audit_smoke` (88 ekrana na 4 veličine); `notify_dots_smoke` ažuriran. GUT: `test_auto_merge_flight` (5), `test_guide_basket_gate` (4), `test_home_news` (6).
 - **Build 22 — P11 (vlasnik poslije probe na laptopu, prije uploada; [[P11-journal-tutorial-sezone]]):**
   - **Journal ★3 claim:** zvuk (`seed_pick` + `gift` + haptika) i isto rasipanje coina kao berba na Homeu; brojač u headeru raste dok coini stižu. Claim je ranije bio nijem: kod je tražio `/root/Sfx`, a autoload je `AudioManager` (katalog #100).
   - **Vodič:** tap na ono na šta reflektor pokazuje završi korak, bez „OK“ prije toga. Koraci s jednim ciljem (Play, cvijet, poklon, Basket, Boosts, Looks, Endless, tabovi Flowers / Arena, Mochi) nemaju Next / Got it, nego oznaku „Your turn!“ i Skip. Područja (traka tabova, lista sjemena, Trade, kartica sezone, staza nivoa) primaju tap i zadrže Next. Sell all je jedan korak na dugme i zadrži Got it. Kad igrač ode na drugu stranicu, lekcija se skloni i kasnije nastavi od istog koraka (ranije je ostajala preko druge stranice, katalog #101).

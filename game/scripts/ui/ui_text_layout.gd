@@ -7,6 +7,17 @@ const UI_PALETTE := preload("res://scripts/visual/ui_palette.gd")
 const UI_CHROME := preload("res://scripts/visual/ui_chrome.gd")
 
 
+## Jednoredni tekst koji ne stane dobije „…" — nikad clip_text. Godot 4 Labelu s overrunom već
+## daje min. širinu 1 (raspored isti kao s clip_text), a clip_text reže crtež na rect Labela: s
+## tijesnim fontovima (UiCamp.tight_font, UiStage.font, UiPopups.font — negativan spacing_top /
+## bottom) to odsiječe repove g j p q y i kvačice velikih slova (build 22 P12, greske-katalog).
+static func ellipsize(label: Label, overrun: TextServer.OverrunBehavior = TextServer.OVERRUN_TRIM_ELLIPSIS) -> void:
+	if label == null:
+		return
+	label.clip_text = false
+	label.text_overrun_behavior = overrun
+
+
 static func ink(label: Label) -> void:
 	if label == null:
 		return
@@ -23,14 +34,12 @@ static func _apply_scroll_wrap(label: Label, font_px: int) -> void:
 
 static func screen_title(label: Label) -> void:
 	label.add_theme_font_size_override("font_size", TYPO.SCREEN_TITLE)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ellipsize(label)
 
 
 static func section_title(label: Label) -> void:
 	label.add_theme_font_size_override("font_size", TYPO.SECTION_TITLE)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ellipsize(label)
 	ink(label)
 
 
@@ -40,8 +49,7 @@ static func section_title_scroll(label: Label) -> void:
 
 static func card_title(label: Label) -> void:
 	label.add_theme_font_size_override("font_size", TYPO.CARD_TITLE)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ellipsize(label)
 	ink(label)
 
 
@@ -77,8 +85,7 @@ static func header_label(label: Label, max_lines: int = 2) -> void:
 
 static func stat_label(label: Label) -> void:
 	label.add_theme_font_size_override("font_size", TYPO.STAT_NUMBER)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ellipsize(label)
 	# Stats live on dark top bars — keep light ink.
 	label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88, 1.0))
 

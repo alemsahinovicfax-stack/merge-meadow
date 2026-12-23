@@ -1759,11 +1759,9 @@ func _layout_level_chip() -> void:
 	# Bez rezanja label nosi punu širinu teksta; tek preko max 464 dobije „…" na fiksnoj širini
 	# (Label s overrunom ima min širinu 0, pa ga ne smijemo ostaviti uključenog).
 	mode_label.custom_minimum_size.x = 0.0
-	mode_label.clip_text = false
-	mode_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	UiTextLayout.ellipsize(mode_label, TextServer.OVERRUN_NO_TRIMMING)
 	if mode_label.get_minimum_size().x > room:
-		mode_label.clip_text = true
-		mode_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTextLayout.ellipsize(mode_label)
 		mode_label.custom_minimum_size.x = room
 	var w := clampf(level_chip.get_combined_minimum_size().x / maxf(s, 0.01),
 		UiRun.LEVEL_CHIP_RECT.size.x, float(UiRun.LEVEL_CHIP_MAX_W))

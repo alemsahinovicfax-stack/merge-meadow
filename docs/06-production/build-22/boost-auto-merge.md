@@ -114,10 +114,11 @@ Brzina: zajedničke stvari (držana sjemenka, meta Nibbsa, meta Hinta) se uzmu j
 
 ### Pravilo 2 — tap na sjemenku koja leti
 
-- Sjemenka koja leti **prima dodir** (pomjera se, ali je njen pravougaonik za dodir uvijek tamo gdje je crtež). Na početku leta par se pomjeri iza zadnje sjemenke u stablu (`_raise_chips_for_touch`): Godot daje dodir po redoslijedu u stablu, ne po `z_index`, pa bi prst inače uhvatio sjemenku ispod leta (bug-hunt AM-02, katalog #97).
-- Pritisak prstom na nju = igrač je **uhvati**: let se **odmah poništi za oba člana para** (`ArenaAutoMerge.cancel("grab")`), uhvaćena sjemenka postaje obično povlačenje ispod prsta (bez skoka — ostaje tačno gdje je bila u trenutku dodira), a druga sjemenka stane tamo gdje je bila i razmakne se od susjeda.
-- Pusti li je igrač odmah (kratak tap), važi obično pravilo puštanja: ako je par bliže od `ARENA_SNAP_DISTANCE` (140 px), spoji se **kao ručni spoj** (broji se u combo); inače se samo spusti.
-- Poslije poništenja sljedeći pokušaj je za **1 s** (ne čeka cijeli interval), a grupa koju igrač drži je i dalje isključena (pravilo 1h).
+> **Build 22 P12 (vlasnik 2026-12-23):** „kada animacija krene da je ništa ne može zaustaviti, ni igrač, ni čudovište“. Let koji je krenuo se **uvijek** završi spojem ([[P12-automerge-tekst-tacke]] § 1). Staro pravilo (prst poništi let) je pravilo prije P12.
+
+- Sjemenka koja leti i dalje **prima dodir**: na početku leta par se pomjeri iza zadnje sjemenke u stablu (`_raise_chips_for_touch`). Godot daje dodir po redoslijedu u stablu, ne po `z_index` (bug-hunt AM-02, katalog #97).
+- Od P12 sjemenka u letu dodir **proguta** (`ArenaSeedChip._gui_input`). Tap ili vučenje ne radi ništa: ne uhvati se ni ona ni sjemenka ispod nje. Let ide dalje i spoji se.
+- Kad par sleti, nova sjemenka je obična i može se uhvatiti.
 
 ### Pravilo 3 — Nibbs na putanji
 
@@ -131,8 +132,8 @@ Brzina: zajedničke stvari (držana sjemenka, meta Nibbsa, meta Hinta) se uzmu j
 ### Pravilo 4 — povlačenje: mehanika nikad ne otima sjeme iz prsta
 
 - Sjemenka koju igrač drži nikad ne postane kandidat (1c), ni njena grupa (1h), ni njen Magnet partner / Merge Hint meta (1g).
-- Uhvati li igrač sjemenku **usred leta**: let se poništi u istom trenutku (`_on_chip_drag_started`), prije sljedećeg frejma — auto spoj više ne pomjera tu sjemenku ni njenog partnera.
-- Počne li igrač vući **bilo koju** sjemenku iste vrste i tiera kao par koji leti, let se poništi (igrač možda cilja jednu od njih).
+- Sjemenka u letu se ne može uhvatiti (pravilo 2, P12), pa mehanika nikad nema sjemenku koja je i u prstu i u letu.
+- P12: počne li igrač vući **bilo koju** drugu sjemenku, i iste vrste i tiera kao par u letu, let ide dalje i spoji se. Ranije se tada let poništavao (`held_group`), a pri brzoj igri se to ponavljalo u krug. Ta grupa se samo ne bira za **novi** let dok je igrač drži (1h). Držana sjemenka ne nudi par u letu kao metu (puls „spoji me“ ga preskače).
 - Sjemenka koja leti ne smije biti Magnet partner ni meta „snap“ spajanja tuđe sjemenke (`_find_snap_partner`, `_find_closest_magnet_partner` je preskaču).
 - Razmicanje sjemenki (`_resolve_overlaps_any`, `_repel_chips_from_bag`) i „vacuum“ pravila (`_resolve_t3_starved_types`, `_resolve_stranded_t2`) ne diraju sjemenku koja leti — let se završi pa tek onda važe.
 - Razmicanje (`_resolve_overlaps_any`) ne dira ni sjemenku **u prstu**: slijetanje ili prekid leta tik uz nju je ne gura ispod prsta; razmakne se kad je igrač pusti (bug-hunt AM-03 / AM-04, katalog #98). Bljesak „Field cleared“ ne skalira sjemenku u prstu ni u letu (AM-05).
@@ -160,12 +161,15 @@ Tajmer (`ArenaAutoMerge._t`) teče samo kad je **sve** ovo tačno (`ArenaAutoMer
 
 - Za vrijeme leta stanje igre se **ne mijenja**: obje sjemenke su i dalje u `_chip_data` sa starim tipom i tierom (samo pozicija se osvježava). Save u bilo kom trenutku leta vidi dvije obične sjemenke.
 - Spoj je **jedan poziv** pri slijetanju (`_apply_merge` → `GameState.try_merge_arena_chips`): tier, Journal, ★3 u stash, dnevni zadatak i `save_player_save_soon` se dese u istom frejmu.
-- Let se **poništi** (sjemenke ostanu gdje jesu, ništa se ne spoji) kad:
-  - aplikacija ode u pozadinu (`NOTIFICATION_APPLICATION_PAUSED`) — GameState tad snima;
-  - stranica Arene postane neaktivna;
-  - runda se završi ili igrač ode u Camp (`_end_session_to_camp`, `_clear_field_chips`);
-  - igrač uhvati člana para (pravilo 2 / 4);
-  - bilo koja od dvije sjemenke nestane iz polja.
+- **P12:** let koji je krenuo se završi spojem i kad:
+  - aplikacija ode u pozadinu: let leti dalje, a ako petlja igre stoji, sleti čim se igrač vrati. Novi let ne kreće;
+  - stranica Arene postane neaktivna: par **sleti odmah** (`ArenaAutoMerge.finish_now("hidden")`);
+  - igrač ode u Camp („Back to Camp“): par prvo sleti (`finish_now("camp")`), pa sjemenke polja idu u vreću;
+  - nivo padne na 0 ili se promijeni sezona: let sleti, pa boost miruje;
+  - igrač dira, vuče ili spaja bilo šta (pravila 2 i 4).
+- Let se **poništi** (sjemenke ostanu, ništa se ne spoji) samo kad:
+  - jedna od dvije sjemenke nestane s polja. To je odbrana i ne bi se smjelo desiti: Nibbs, vacuum i igrač ne mogu dirati sjemenku u letu;
+  - kontroler izlazi iz stabla (ekran se gasi). Sjemenke polja ionako nisu u saveu.
 - Poznato od ranije (nije uvela ova funkcija): sjemenke na polju nisu u saveu; ako Android ubije aplikaciju usred runde, sjemenke na polju se gube. Zapisano kao prijedlog u izvještaju.
 
 ### Pravilo 7 — ostali sistemi
@@ -213,11 +217,11 @@ Tajmer (`ArenaAutoMerge._t`) teče samo kad je **sve** ovo tačno (`ArenaAutoMer
 
 | Fajl | Šta |
 |---|---|
-| `scripts/camp/arena_auto_merge.gd` | `ArenaAutoMerge` (Node, dijete kontrolera — prima `NOTIFICATION_APPLICATION_PAUSED` / `FOCUS_OUT`): tajmer, pauze, izbor para, let, poništenje; brojači runde `merges_this_round`, `cancels_this_round`, `last_cancel_reason` (za testove) |
+| `scripts/camp/arena_auto_merge.gd` | `ArenaAutoMerge` (Node, dijete kontrolera — prima `NOTIFICATION_APPLICATION_PAUSED` / `FOCUS_OUT`): tajmer, pauze, izbor para, let, `finish_now` (P12: par sleti odmah), poništenje (samo „lost“ / „exit“); brojači runde `merges_this_round`, `cancels_this_round`, `last_cancel_reason`, `flights_this_round`, `finished_now_this_round` (za testove) |
 | `scripts/camp/arena_auto_merge_badge.gd` | značka na Pipovom donjem desnom uglu (prsten tajmera); statični dio je jedna tekstura pečena iz SVG teksta (`_bake_base`) |
 | `scripts/camp/arena_auto_merge_fx.gd` | vrtlog na mjestu spoja (jedan čvor, ponovo se koristi); `stop()`, `play_count` za testove |
 | `scripts/camp/merge_arena_controller.gd` | kuke: `_process`, `_on_chip_drag_started`, isključenja (Nibbs, Magnet, snap, Hint, razmicanje, vacuum), zajednički `_apply_merge` za ručni i auto spoj |
-| `scripts/camp/arena_seed_chip.gd` | `is_auto_flying`, `is_pouring_in`, prsten „par“ tokom leta |
+| `scripts/camp/arena_seed_chip.gd` | `is_auto_flying`, `is_pouring_in`, prsten „par“ tokom leta; P12: dodir na sjemenku u letu se proguta |
 | `scripts/camp/arena_pest.gd` | `get_target_chip`, `get_center_point`, `is_awake_hungry()` (budi se / lovi / jede — samo tad Nibbs blokira tačku susreta; zaleđen ili uspavan ne) |
 | `scripts/autoload/game_state.gd` | staza `automerge`, save, `try_upgrade_automerge`, `get_auto_merge_level`, `try_merge_arena_chips(…, count_activity)` |
 | `scripts/visual/ui_camp.gd` | ime, intervali |
@@ -234,10 +238,11 @@ Tajmer (`ArenaAutoMerge._t`) teče samo kad je **sve** ovo tačno (`ArenaAutoMer
 |---|---|
 | `test/unit/test_auto_merge.gd` (GUT, 11 testova) | intervali po nivou i stezanje; 4. staza u redu kartica; nova staza kreće od 0; kupovina sva 4 nivoa po istim cijenama kao ostale staze; nivoi po sezoni; stari save bez ključa → 0; loše vrijednosti; save tam-amo; cijeli stari save; Camp čuva cvijeće za Auto Merge (rezerva 4 × 5, na max 3 × 5); auto spoj ne postavlja `activity.first_merge_sec` |
 | `test/unit/test_flower_extra.gd` (GUT, izmijenjen) | brojevi rezerve za 4 staze (tulip 25 → 20 čuva / 5 višak) + novi assert da Auto Merge L0 i dalje čuva 5 |
-| `scripts/dev/arena_auto_merge_smoke.gd` | nivoi 1–4 (prvi spoj tačno poslije intervala, let 0,32–0,55 s, oba člana „leti“, Journal, tajmer kreće ispočetka), nivo 0; isključenja 1a–1h + ★3; Nibbs (razmak 170 px, nikad ne cilja ni ne pojede sjemenku u letu ni kad ga teleportujemo na nju); nema para → čeka pa spoji; pauze (hidden / background / tutorial / popup / no_round, ponovni pokušaj ≤ 1 s, `_chip_data` dosljedan); save usred leta + T3 atomski (i Journal ★3 nagrada iz P6: nema je usred leta, poslije slijetanja je ima, pokupi se samo jednom); uhvati usred leta (+ grupa koju igrač drži); sjemenka nestane / kraj runde; combo i RET-01 nedirnuti; Reduce motion (0,30 s, bez luka i rasta, bez vrtloga) i FX uključen |
-| `scripts/dev/arena_auto_merge_touch_smoke.gd` | pravi `InputEventScreenTouch` / `ScreenDrag` kroz viewport: uhvati i vuci sjemenku usred leta (let poništen „grab“, sjemenka prati prst < 12 px, grupa ne leti dok se drži, pusti daleko → nema spoja, polje dosljedno); kratak tap na sjemenku u letu (poništenje, novi pokušaj poslije 1 s sleti); drži drugu grupu → par tratinčica se ipak spoji; tap na prazno polje ne dira let |
+| `scripts/dev/arena_auto_merge_smoke.gd` | nivoi 1–4 (prvi spoj tačno poslije intervala, let 0,32–0,55 s, oba člana „leti“, Journal, tajmer kreće ispočetka), nivo 0; isključenja 1a–1h + ★3; Nibbs (razmak 170 px, nikad ne cilja ni ne pojede sjemenku u letu ni kad ga teleportujemo na nju); nema para → čeka pa spoji; pauze (P12: skrivena stranica → par sleti odmah, pozadina → let leti dalje, tajmer stoji, `_chip_data` dosljedan); save usred leta + T3 atomski (i Journal ★3 nagrada iz P6: nema je usred leta, poslije slijetanja je ima, pokupi se samo jednom); P12: pravi dodir na sjemenku u letu ne uhvati ništa, uhvaćena ista grupa ne poništi let, držana grupa ne poleti iznova; sjemenka nestane; povratak u Camp → par sleti odmah; combo i RET-01 nedirnuti; Reduce motion (0,30 s, bez luka i rasta, bez vrtloga) i FX uključen |
+| `scripts/dev/arena_auto_merge_touch_smoke.gd` | pravi `InputEventScreenTouch` / `ScreenDrag` kroz viewport (P12): prst i vučenje po sjemenki u letu ne uhvate ništa i par sleti; kratak tap na sjemenku u letu isto; drži drugu grupu → par tratinčica se ipak spoji; tap na prazno polje ne dira let; **§ 5 brza igra** (nivo 4, 16 s, ručni spojevi iste grupe i tapovi po letu: svaki let koji krene spoji se tačno jednom, 0 poništenja) |
 | `scripts/dev/arena_auto_merge_bughunt_smoke.gd` (bug-hunt) | 22 slučaja s pravim dodirom kao na telefonu: vlasnikova 3 primjera, utrke s ručnim spojem, više prstiju (AM-01), dodir na preklop (AM-02), sjemenka u prstu se ne gura ni ne smanjuje (AM-03 – 05), spori frejmovi i pozadina, stanja polja, ★3 / Journal / dnevni, save usred leta, sezona i nivo usred leta, Reduce motion, cijela runda (cap 200, bez gubitka) — [[boost-auto-merge-bugovi]] |
-| `scripts/dev/arena_auto_merge_hub_smoke.gd` (bug-hunt) | pravi `meta_hub.tscn` i pravo vrijeme: tajmer, pauza stabla, popup i Settings, lekcija vodiča, skrivena stranica, pozadina, Hint i Magnet, promjena scene usred leta |
+| `scripts/dev/arena_auto_merge_hub_smoke.gd` (bug-hunt) | pravi `meta_hub.tscn` i pravo vrijeme: tajmer, pauza stabla, popup i Settings, lekcija vodiča, skrivena stranica (P12: sleti odmah), pozadina (P12: let ide dalje), Hint i Magnet, „Back to Camp“ usred leta (P12: par sleti pa polje ide u vreću), promjena scene usred leta |
+| `test/unit/test_auto_merge_flight.gd` (GUT, 5, P12) | let sleti uz svaki razlog pauze (hidden, background, tutorial, popup, off, no_round), nijedan novi dok traje pauza; `finish_now` sleti odmah; dodir i miš na sjemenku u letu ne hvataju; jedino poništenje je nestala sjemenka |
 | `test/unit/test_auto_merge_bughunt.gd` (GUT, 6, bug-hunt) | Camp „Kept for Boosts“ za 4. stazu, zbir rezerve, `upgrade_shortfall`, kupovina 3 → 4, tačka „boost spreman“, stari i novi redovi |
 | `scripts/dev/arena_auto_merge_bench.gd` | A/B po frejmu (isključeno / L4 / L4 stres / L4 stres + Reduce motion, 3 kruga naizmjenično), CPU raščlamba (frejm bez boosta / frejm leta / frejm slijetanja), draw pozivi značke |
 | `scripts/dev/arena_auto_merge_capture.gd` | slike: Arena prije / značka / u letu / spoj / poslije / Reduce motion; Boosts sheet i kartica na nivoima 0–4 (20:9 i 16:9); dugme Boosts s 4 reda |

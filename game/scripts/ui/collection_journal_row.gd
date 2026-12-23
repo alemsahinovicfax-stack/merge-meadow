@@ -144,8 +144,7 @@ func _ensure_built() -> void:
 	_name = Label.new()
 	_name.name = "BloomName"
 	_name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_name.clip_text = true
+	UiTextLayout.ellipsize(_name)
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_line.add_child(_name)
 	var name_rest := Control.new()

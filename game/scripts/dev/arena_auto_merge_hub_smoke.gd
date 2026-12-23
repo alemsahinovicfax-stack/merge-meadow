@@ -6,8 +6,9 @@ extends SceneTree
 ##   live          pravi _process u hubu: nivo 4, sipanje iz vreće → auto spoj za ~2 s (nijedna pauza ne visi)
 ##   popup         modal „You need more seeds" i Settings preko huba pauziraju tajmer; zatvaranje ga pusti
 ##   guide         lekcija vodiča na ekranu → pauza „tutorial"; kraj lekcije → teče
-##   page_hidden   Arena prestane biti aktivna stranica usred leta → let poništen, sjemenke ostaju
-##   background    NOTIFICATION_APPLICATION_PAUSED kroz cijelo stablo usred leta → poništen; RESUMED → teče
+##   page_hidden   Arena prestane biti aktivna stranica usred leta → par sleti odmah (P12: spoj, ne prekid)
+##   background    NOTIFICATION_APPLICATION_PAUSED kroz cijelo stablo usred leta → let sleti, novi ne kreće (P12)
+##   camp_exit     „Back to Camp" usred leta → par prvo sleti, pa sjemenke idu u vreću (P12)
 ##   hint_magnet   Merge Hint kupljen, prst drži sjemenku: meta Hinta i Magnet partner nikad ne lete
 ##   scene_change  promjena scene usred leta (hub se ugasi) → bez grešaka
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/arena_auto_merge_hub_smoke.gd
@@ -156,7 +157,7 @@ func _run() -> void:
 		_quit()
 		return
 	_auto.call("set_seed", 5)
-	for c in ["live", "tree_paused", "popup", "guide", "page_hidden", "background", "hint_magnet", "scene_change"]:
+	for c in ["live", "tree_paused", "popup", "guide", "page_hidden", "background", "hint_magnet", "camp_exit", "scene_change"]:
 		_case = c
 		await call("_case_" + c)
 	_quit()
@@ -249,15 +250,17 @@ func _case_page_hidden() -> void:
 	if not _check(await _fire_now(), "pair flies"):
 		return
 	await _step(0.15)
+	var m0 := int(_auto.get("merges_this_round"))
 	_hub.call("_notify_arena_page_active", false)
-	_check(not _flying(), "page goes inactive → flight cancelled")
-	_check(_field().size() == 4, "all four seeds still on the field")
-	for chip in c:
+	_check(not _flying() and int(_auto.get("merges_this_round")) == m0 + 1, "page goes inactive → the pair lands at once (P12)")
+	_check(int(_auto.get("cancels_this_round")) == 0, "page change cancels nothing")
+	_check(_field().size() == 3, "three seeds on the field (one T2 + two T1)")
+	for chip in _field():
 		_check(not bool(chip.call("is_auto_flying")), "no seed left marked flying")
 	_hub.call("_notify_arena_page_active", true)
 	_arena.set_process(false)
-	await _step(1.2)
-	_check(_flying() or int(_auto.get("merges_this_round")) > 0, "back on the page → boost retries within ~1 s")
+	await _step(2.2)
+	_check(_flying() or int(_auto.get("merges_this_round")) > m0 + 1, "back on the page → the boost runs again")
 	await _step(0.7)
 
 
@@ -266,10 +269,12 @@ func _case_background() -> void:
 	_spawn([["clover", 1, Vector2(0.06, 0.3)], ["clover", 1, Vector2(0.94, 0.3)], ["clover", 1, Vector2(0.5, 0.8)], ["clover", 1, Vector2(0.2, 0.8)]])
 	if not _check(await _fire_now(), "pair flies"):
 		return
+	var m_bg := int(_auto.get("merges_this_round"))
 	get_root().propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "background", "app paused → flight cancelled")
+	_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "app paused → the flight is not cancelled (P12)")
 	await _step(2.0)
-	_check(str(_auto.call("pause_reason")) == "background" and not _flying(), "nothing runs in background")
+	_check(int(_auto.get("merges_this_round")) == m_bg + 1, "the started flight lands")
+	_check(str(_auto.call("pause_reason")) == "background" and not _flying(), "nothing new runs in background")
 	get_root().propagate_notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	var before := int(_auto.get("merges_this_round"))
 	_arena.call("_process", 600.0)
@@ -307,6 +312,26 @@ func _case_hint_magnet() -> void:
 	_check(int(_auto.get("merges_this_round")) >= 1, "daisies still auto merge")
 	x.call("_end_drag")
 	_gs.set("merge_hint_owned", owned)
+
+
+func _case_camp_exit() -> void:
+	await _reset_field()
+	_spawn([["clover", 1, Vector2(0.06, 0.3)], ["clover", 1, Vector2(0.94, 0.3)], ["daisy", 1, Vector2(0.5, 0.8)], ["daisy", 1, Vector2(0.2, 0.8)]])
+	_auto.call("set_seed", 2)
+	if not _check(await _fire_now(), "pair flies"):
+		return
+	await _step(0.1)
+	var m0 := int(_auto.get("merges_this_round"))
+	_arena.call("_end_session_to_camp")
+	await _frames(3)
+	_check(int(_auto.get("merges_this_round")) == m0 + 1 and str(_auto.get("last_finish_reason")) == "camp",
+		"Back to Camp mid-flight: the pair lands first (P12)")
+	_check(not _flying() and _field().is_empty() and (_arena.get("_chip_data") as Dictionary).is_empty(),
+		"field committed to the bag after the landing")
+	_check(int(_hub.get("_current_page")) == MetaHubPages.CAMP, "hub went to Camp")
+	_hub.call("go_to_page", MetaHubPages.ARENA)
+	await _frames(4)
+	_arena.set_process(false)
 
 
 func _case_scene_change() -> void:

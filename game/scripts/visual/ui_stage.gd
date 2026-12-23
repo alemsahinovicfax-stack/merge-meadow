@@ -24,7 +24,8 @@ static var _fonts: Dictionary = {}
 
 
 ## Nunito u tezini `weight`; visina reda = px * line_height kao CSS `font: W px/LH`,
-## pa je rect Labela i baseline isti kao line box u HTML-u.
+## pa je rect Labela i baseline isti kao line box u HTML-u. Kao u HTML-u, glifovi vire iz
+## reda (repovi g j p q y): Label s ovim fontom NE smije clip_text — UiTextLayout.ellipsize.
 static func font(weight: int, px: int, line_height: float = 1.0, tracking_em: float = 0.0) -> Font:
 	var key := "%d_%d_%.3f_%.3f" % [weight, px, line_height, tracking_em]
 	if _fonts.has(key):

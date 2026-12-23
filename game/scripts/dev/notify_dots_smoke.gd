@@ -212,8 +212,13 @@ func _run() -> void:
 	var bsb := badge.get_theme_stylebox("panel") as StyleBoxFlat
 	if bsb == null or not bsb.bg_color.is_equal_approx(NotifyDot.RED) or bsb.border_width_top != NotifyDot.RING_W:
 		_fail("Journal counter should use the dot's red + ring 4")
-	if tab_dot.is_on():
-		_fail("footer: the counter wins over the dot")
+	# Build 22 P12: brojač pobjeđuje tačku (tačka se ne crta), ali tab svjetluca isto kao tačka.
+	if bool(tab.call("is_badge_dot_on")) or not tab_dot.is_band_only():
+		_fail("footer: the counter wins over the dot (no dot drawn next to the counter)")
+	if not bool(tab.call("is_shimmering")) or not tab_dot.has_shimmer():
+		_fail("footer: a tab with a counter shimmers like the dot (P12)")
+	if tab_dot.get_index() > badge.get_index():
+		_fail("footer: the band runs under the counter, the counter stays on top")
 	var tile := tab.get_node("Tile") as Control
 	var dot_c := NotifyDot.dot_center(tile.size) + tile.position
 	var pill_c := badge.position + badge.size * 0.5

@@ -77,7 +77,12 @@ func set_badge_dot(on: bool) -> void:
 
 
 func is_badge_dot_on() -> bool:
-	return _dot != null and _dot.visible
+	return _dot != null and _dot.visible and not _dot.is_band_only()
+
+
+## P12: tab svjetluca (tačka ili brojač + peach pojas preko tile-a).
+func is_shimmering() -> bool:
+	return _dot != null and _dot.visible and _dot.has_shimmer()
 
 
 func badge_dot_rect() -> Rect2:
@@ -144,6 +149,8 @@ func _build() -> void:
 	_dot = NotifyDot.new()
 	_dot.name = "Dot"
 	add_child(_dot)
+	# P12: pojas ide ISPOD brojača (Journal) — brojač ostaje čitljiv dok pojas prelazi tile.
+	move_child(_dot, _badge.get_index())
 
 
 func _layout() -> void:
@@ -177,6 +184,8 @@ func _refresh_badge() -> void:
 		return
 	_badge.visible = _badge_count > 0
 	if _dot != null:
-		_dot.set_on(_dot_on and _badge_count <= 0)
+		# Build 22 P12: brojač (Journal) dobije isti pojas kao tačka; tačka se ne crta uz brojač.
+		_dot.set_band_only(_badge_count > 0)
+		_dot.set_on(_dot_on or _badge_count > 0)
 	_badge_label.text = str(_badge_count) if _badge_count <= BADGE_MAX else "%d+" % BADGE_MAX
 	_layout()

@@ -1356,6 +1356,31 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Zadnji korak se bilježi već na puštanju prsta (Play / Endless mijenjaju scenu prije odgođenog poziva).
 **Pravilo:** overlay preko više stranica mora znati čiju stranicu pokriva i skloniti se kad ona ode. Test vodiča pravim dodirom mora proći više puta zaredom: dugme koje okida na pritisak pravi trku s periodičnim provjerama.
 
+## #102 — Auto Merge „gličuje“ pri brzoj igri: let se prekida i ponavlja
+
+**Datum:** 2026-12-23 (build 22 P12-1, vlasnik na laptopu: „ako stalno brzo spaja, ta se animacija prekida“)
+**Simptom:** u Areni s Auto Mergeom igrač brzo spaja. Par koji leti stane na pola puta, vrati se u mirovanje, pa poslije ~1 s poleti opet, i tako u krug. Izgleda kao greška u animaciji.
+**Uzrok:** pravilo iz bug-hunta (AM-01): `on_player_grab` je poništavao let kad igrač uhvati sjemenku **iste vrste i tiera** kao par u letu (`held_group`) ili sjemenku u letu (`grab`). Poslije poništenja novi pokušaj je dolazio za 1 s. Polje ima 2–3 vrste, pa brz igrač skoro uvijek dira istu grupu. Pojedinačni testovi su prolazili: svaki slučaj je izgledao razumno. Niko nije testirao **niz** brzih poteza.
+**Rješenje:** let koji je krenuo se uvijek završi (vlasnik: „ništa ga ne može zaustaviti“).
+- Nema `on_player_grab`.
+- Dodir na sjemenku u letu se proguta (`ArenaSeedChip._gui_input`).
+- Pauze (pozadina, popup, vodič, nivo 0) samo zaustave tajmer, a let ide dalje.
+- Skrivena stranica i „Back to Camp“ zovu `finish_now`: par sleti odmah.
+- Jedino poništenje je nestala sjemenka (odbrana).
+- `arena_auto_merge_touch_smoke` § 5: 16 s brze igre pravim dodirom; svaki let koji krene spoji se tačno jednom.
+**Pravilo:** automatska animacija koju igrač vidi ne smije se prekidati na potez igrača bez vidljivog razloga. Zaštita se radi **prije** starta (ne birati), ne poništenjem usred leta. Test za „ne smeta igraču“ mora odigrati niz brzih poteza, ne jedan.
+
+## #103 — rep slova „g“ odsječen u Campu: `clip_text` + tijesan font
+
+**Datum:** 2026-12-23 (build 22 P12-2, slika vlasnika: Camp → Flowers, „Amber Magnolia“)
+**Simptom:** na Camp chipu i u Trade traci „Amber Magnolia“ nema donji dio slova „g“. Isto vrijedi za „Copper Leaf“, oznaku „Kept · 7 / 20“, imena u Journalu, liniju spajanja u Trade traci, traku rezerve i ime sezone na kartici Campa. Odsječeno je na svim omjerima ekrana.
+**Uzrok:** `UiCamp.tight_font` i `UiStage.font` (koji koristi i `UiPopups.font`) imaju negativan `spacing_top` / `spacing_bottom`, da red bude `px × line_height` kao u mockupu. Na 46 px tijesan font ima ascent 41 / descent 5, a pravi 50 / 14. Glifovi zato vire iz recta Labela oko 9 px gore i dole. Label s `clip_text = true` reže crtež na svoj rect, pa repovi g, j, p, q, y nestanu.
+**Rješenje:**
+- Novi `UiTextLayout.ellipsize(label)`: `clip_text = false` + `text_overrun_behavior`. Postavljen je na svih 10 mjesta s `clip_text` i u 4 helpera (`screen_title`, `section_title`, `card_title`, `stat_label`).
+- U Godotu 4.7 Label s overrunom već ima minimalnu širinu 1, s `clip_text` ili bez njega. Raspored je zato isti, a „…“ je piksel-identičan.
+- Novi `text_clip_audit_smoke` hoda po pravom hubu na 4 veličine ekrana: Home, Camp, Arena, Journal, Shop, Settings, Run HUD i pauza (88 ekrana, ~1100 tekstova). Kutija glifa s pravim ascentom / descentom mora stati u clip rect Labela i svakog pretka koji reže. Prije ispravke je pao s 8 odsječenih Labela.
+**Pravilo:** jednoredni tekst se skraćuje overrunom (`UiTextLayout.ellipsize`), nikad `clip_text`, posebno uz `tight_font` / `UiStage.font`. Novi ekran ili popup s tekstom dodaj u `text_clip_audit_smoke`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

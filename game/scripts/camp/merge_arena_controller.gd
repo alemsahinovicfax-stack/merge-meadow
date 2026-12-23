@@ -479,8 +479,9 @@ func set_arena_page_active(active: bool) -> void:
 		_refresh_bag()
 		_sync_hub_nav_lock()
 	else:
+		# P12: par u letu sleti odmah (spoj), ne poništava se.
 		if _auto != null:
-			_auto.cancel("hidden")
+			_auto.finish_now("hidden")
 		_hide_need_more_overlay()
 		_clear_merge_hint()
 		if _pest and not _session_open:
@@ -702,9 +703,8 @@ func _clear_combo() -> void:
 
 
 func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
-	# Auto Merge pravilo 2 / 4: prst ima prednost — let tog para (ili iste grupe) staje odmah.
-	if _auto != null:
-		_auto.on_player_grab(chip)
+	# Auto Merge (build 22 P12): hvatanje druge sjemenke više ne poništava let u toku — let se uvijek
+	# završi. Grupa koju igrač drži se samo ne bira za NOVI let (pravilo 1h).
 	Sfx.play("seed_pick")
 	_set_pair_pulses(chip)
 	_update_merge_hint()
@@ -747,7 +747,10 @@ func _set_pair_pulses(held: ArenaSeedChip) -> void:
 	for other in _chips:
 		if not is_instance_valid(other) or other == held:
 			continue
-		other.pulse_highlight = other.type_id == held.type_id and other.tier == held.tier
+		# Par u letu se spaja sam (P12) — ne nudi ga kao metu držanoj sjemenci.
+		other.pulse_highlight = (
+			other.type_id == held.type_id and other.tier == held.tier and not other.is_auto_flying()
+		)
 
 
 func _clear_pair_pulses() -> void:
@@ -2011,8 +2014,9 @@ func _refresh_bag() -> void:
 
 ## Jedini rucni izlaz koji je ostao — "Back to Camp" iz "You need more seeds" overlaya.
 func _end_session_to_camp() -> void:
+	# P12: par u letu prvo sleti (spoj), pa tek onda sjemenke polja idu u vreću.
 	if _auto != null:
-		_auto.cancel("round")
+		_auto.finish_now("camp")
 	_session_open = false
 	_hide_need_more_overlay()
 	_reset_session_feel()
@@ -2212,7 +2216,8 @@ func _on_auto_flight_started(a: ArenaSeedChip, b: ArenaSeedChip, _meet: Vector2)
 ## Bug-hunt AM-02: sjemenka u letu je nacrtana iznad ostalih (z 9), ali Godot dodir daje kontroli
 ## po redoslijedu u stablu, ne po z_index — prst na sjemenku u letu je hvatao sjemenku ISPOD nje.
 ## Par se pomjeri iza zadnje sjemenke u stablu (ne iza ostalih čvorova polja: modal, toast, vodič
-## ostaju iznad), pa dodir ide onome što igrač vidi na vrhu.
+## ostaju iznad), pa dodir ide onome što igrač vidi na vrhu. P12: sjemenka u letu dodir proguta
+## (ArenaSeedChip._gui_input) — ne hvata se i ne propada na sjemenku ispod.
 func _raise_chips_for_touch(chips: Array) -> void:
 	if playfield == null:
 		return

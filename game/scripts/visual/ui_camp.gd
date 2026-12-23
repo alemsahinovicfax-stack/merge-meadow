@@ -424,6 +424,8 @@ static var _tight_fonts: Dictionary = {}
 
 ## Font s line-heightom kao u mockupu (`font: 900 46px/1`). Default font ima
 ## visinu reda ~1,36 em — bez ovoga chip od 176 px ne primi ime + red oznake + pillove.
+## Glifovi zato vire iz reda (rep „g" ~7 px ispod): Label s ovim fontom NE smije clip_text —
+## skraćivanje ide kroz UiTextLayout.ellipsize (text_clip_audit_smoke).
 static func tight_font(font_px: int, embolden: float = HEAVY, line_height: float = 1.0) -> Font:
 	var key := "%d_%.2f_%.2f" % [font_px, embolden, line_height]
 	if _tight_fonts.has(key):

@@ -190,6 +190,16 @@ static func _home_pick(menu: Node, stage: Node) -> bool:
 	}]) != null
 
 
+## Build 22 P12 (vlasnik: „neka se basket tutorijal prikaže tek onda kada ima neko sjeme da se
+## selektuje"): picker polja nudi bar jednu vrstu (uhvaćena + otključana, sezona polja na Homeu).
+## Bez toga lekcija čeka — picker bi pokazao samo praznu karticu.
+static func _basket_has_choice(gs: Node) -> bool:
+	if gs == null:
+		return false
+	var season := str(gs.get("home_season_field_id"))
+	return not (gs.call("get_basket_candidates", season) as Array).is_empty()
+
+
 ## Build 21 (10h T8): umjesto 7 kartica zaredom (stari „home_field") — po jedna kartica kad stvar
 ## postane bitna, i najviše jedna u HOME_EXTRA_GAP_SEC (bez lanca lekcija). Tap na cilj ga i otvori.
 static func _home_extra(menu: Node) -> void:
@@ -199,7 +209,8 @@ static func _home_extra(menu: Node) -> void:
 	var card: Array = []
 	if Guide.should("home_gift") and bool(menu.call("is_gift_claimable")):
 		card = ["home_gift", "Daily gift", "Open a free gift here every day.", menu.get("gift_chest"), "tap"]
-	elif Guide.should("home_basket") and not bool(menu.get("_basket_locked")) and _shown(menu.get("field_basket")):
+	elif Guide.should("home_basket") and not bool(menu.get("_basket_locked")) and _shown(menu.get("field_basket")) \
+			and _basket_has_choice(gs):
 		card = ["home_basket", "Choose seeds", "Pick which seeds Pip collects in runs.", menu.get("field_basket"), "tap"]
 	elif Guide.should("home_boosts") and _boost_ready(gs) and _shown(menu.get("upgrades_button")):
 		card = ["home_boosts", "Boosts", "Use coins and flowers to make your runs stronger.", menu.get("upgrades_button"), "tap"]

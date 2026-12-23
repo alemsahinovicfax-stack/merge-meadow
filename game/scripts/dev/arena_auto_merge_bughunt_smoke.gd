@@ -4,25 +4,29 @@ extends SceneTree
 ## Svaki slučaj = jedan red tabele. Dodir ide kao na telefonu: emulirani miš (device EMULATION) PRIJE
 ## svog InputEventScreenTouch / ScreenDrag (greske-katalog #60), drugi prst samo touch (index 1).
 ## Tajmer Arene se vrti ručno (`_process(DT)`), pa su vremena tačna.
-##   tap_flying            vlasnik 1: tap na sjemenku u letu — let staje, sjemenka ne skoči, nema spoja
-##   grab_flying_to_partner vlasnik 1: uhvati u letu, odvuci na partnera — ručni spoj (combo 1)
-##   grab_partner          utrka: uhvati drugu iz para dok prva leti; prva stoji dok prst drži
+## Build 22 P12 (vlasnik: „kada animacija krene da je ništa ne može zaustaviti"): let koji je krenuo
+## se uvijek završi spojem; sjemenka u letu se ne može uhvatiti (dodir proguta), pa slučajevi „uhvati
+## u letu" sada provjeravaju da se NIŠTA ne uhvati i da par sleti tačno jednom.
+##   tap_flying            vlasnik 1: tap na sjemenku u letu — ništa se ne uhvati, par sleti (bez comboa)
+##   grab_flying_to_partner vlasnik 1: prst na sjemenku u letu pa vučenje — ništa ne prati prst, par sleti
+##   grab_partner          prst na drugu iz para dok leti — ništa se ne uhvati, par sleti
 ##   same_group_press      utrka: pritisak na treću iste grupe u istom frejmu kad bi let krenuo / usred leta
 ##   drop_and_land         utrka: ručni spoj i slijetanje auto spoja u istom frejmu
 ##   hold_never_stolen     vlasnik 3: 8 s drži sjemenku na nivou 4 — grupa nikad ne leti, sjemenka prati prst
-##   multitouch            dva prsta na dvije grupe — nijedna od njih ne leti (AM-01); treći prst uhvati let
-##   touch_on_overlap      prst na sjemenku u letu koja je preko druge sjemenke — uhvati onu koja leti (AM-02)
+##   multitouch            dva prsta na dvije grupe — nijedna od njih ne leti (AM-01); treći prst na let — ništa
+##   touch_on_overlap      prst na sjemenku u letu koja je preko druge sjemenke — ne uhvati ni jednu (AM-02, P12)
 ##   land_next_to_finger   auto spoj sleti tik uz mirnu sjemenku u prstu — ne gura je (AM-03)
-##   cancel_next_to_finger uhvati sjemenku u letu tik uz drugu — prekid je ne gura (AM-04)
+##   cancel_next_to_finger prst na par skoro spojen — ništa se ne uhvati, par sleti (AM-04 više ne može)
 ##   clear_fx_while_holding auto spoj potroši zadnji par dok prst drži sjemenku — „Field cleared" je ne smanji (AM-05)
 ##   nibbs_path            vlasnik 2: Nibbs na putanji leta, meta i usta na sjemenci u letu — ne jede je
 ##   nibbs_only_pair       Nibbs budan, na polju je samo par koji leti
-##   long_frames           dug frejm / povratak iz pozadine — najviše jedan spoj po frejmu, bez naleta
+##   long_frames           dug frejm / povratak iz pozadine — najviše jedan spoj po frejmu, bez naleta;
+##                         let koji je krenuo prije pozadine sleti (P12)
 ##   field_states          prazno / jedna sjemenka / nijedan par / ★3 par / T1+T2 — čeka, ništa ne leti
 ##   t3_rules              ★3 auto spoj: stash +1, Journal ★3 nagrada jednom, make_t3, combo i RET-01 ne
 ##   save_mid_flight       save + load usred leta i poslije ★3 slijetanja — stash +1 tačno jednom
-##   season_switch         promjena sezone usred leta: nova sezona nivo 0 (poništi) / nivo 2 (sleti, interval 6)
-##   level_change          nivo 4 → 0 usred leta (poništi), kupovina 1 → 2 usred leta (sleti), stari red
+##   season_switch         promjena sezone usred leta: nova sezona nivo 0 / nivo 2 — let sleti (P12), interval 6
+##   level_change          nivo 4 → 0 usred leta (sleti, pa ništa novo — P12), kupovina 1 → 2 usred leta (sleti), stari red
 ##   reduce_motion         ravna linija, bez rasta, 0,30 s
 ##   full_round            cijela runda iz vreće bez igrača (Nibbs spava): nema gubitka ni dupliranja
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/arena_auto_merge_bughunt_smoke.gd
@@ -308,31 +312,16 @@ func _case_tap_flying() -> void:
 	if not _check(_flying(), "still flying after 0.18 s"):
 		return
 	var a: Control = c[0]
-	var b: Control = c[1]
-	var a_at: Vector2 = a.call("get_center")
-	var b_at: Vector2 = b.call("get_center")
 	_press(_screen_of(a))
-	_check(not _flying(), "finger on a flying seed stops the flight at once (before the next frame)")
-	_check(str(_auto.get("last_cancel_reason")) == "grab", "cancel reason grab, got %s" % _auto.get("last_cancel_reason"))
-	_check(bool(a.call("is_dragging")), "tapped seed is in the finger")
-	_check((a.call("get_center") as Vector2).distance_to(a_at) < 1.0, "tapped seed does not jump")
-	_check((b.call("get_center") as Vector2).distance_to(b_at) < 40.0, "partner stays where it was")
+	_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "finger on a flying seed does not stop the flight (P12)")
+	_check(not bool(a.call("is_dragging")), "the flying seed is not grabbed")
 	await _step(DT)
 	_release()
-	_check(not bool(a.call("is_dragging")), "released")
-	var snap: float = _gs.get_script().get_script_constant_map()["ARENA_SNAP_DISTANCE"]
-	var far := (a.call("get_center") as Vector2).distance_to(b.call("get_center")) > snap
-	if far:
-		_check(_count("clover", 1) == 2 and _count("clover", 2) == 0, "short tap far from the partner merges nothing")
-		_check(int(_arena.call("get_combo_count")) == 0, "no combo from a cancelled flight")
-	_consistent("after tap")
-	# Novi pokušaj za ~1 s: par sleti.
-	await _step(1.15)
-	_check(_flying() or _count("clover", 2) == 1, "retry within ~1 s of the cancel")
 	await _step(0.7)
-	_check(not _flying() and _count("clover", 2) == 1 and _count("clover", 1) == 0, "retry lands one clover T2")
-	_check(int(_arena.call("get_combo_count")) == (1 if not far else 0), "auto merge adds no combo")
-	_consistent("after retry")
+	_check(not _flying() and _count("clover", 2) == 1 and _count("clover", 1) == 0, "the tapped pair lands one clover T2")
+	_check(int(_arena.call("get_combo_count")) == 0, "auto merge adds no combo")
+	_check(_merges() == 1, "exactly one auto merge")
+	_consistent("after tap")
 
 
 func _case_grab_flying_to_partner() -> void:
@@ -344,15 +333,14 @@ func _case_grab_flying_to_partner() -> void:
 	var a: Control = c[0]
 	var b: Control = c[1]
 	_press(_screen_of(a))
-	if not _check(not _flying() and bool(a.call("is_dragging")), "grab mid-flight"):
-		return
+	_check(_flying() and not bool(a.call("is_dragging")), "finger on a flying seed grabs nothing (P12)")
 	await _drag_to(_screen_of(b), 0, 14)
-	_check(not _flying(), "nothing flies while the finger holds the pair")
 	_release()
-	_check(_count("clover", 2) == 1 and _count("clover", 1) == 0, "drop on the partner = one manual merge")
-	_check(int(_arena.call("get_combo_count")) == 1, "manual merge counts in combo")
-	_check(_merges() == 0, "auto merge counter untouched")
-	_consistent("after manual merge")
+	await _step(0.7)
+	_check(_count("clover", 2) == 1 and _count("clover", 1) == 0, "the pair lands as one T2")
+	_check(int(_arena.call("get_combo_count")) == 0, "no manual merge, no combo")
+	_check(_merges() == 1, "one auto merge")
+	_consistent("after drag over a flight")
 
 
 func _case_grab_partner() -> void:
@@ -361,20 +349,11 @@ func _case_grab_partner() -> void:
 	if not _check(await _fire_now(), "pair flies"):
 		return
 	await _step(0.15)
-	var a: Control = c[0]
 	var b: Control = c[1]
 	_press(_screen_of(b))
-	_check(not _flying() and bool(b.call("is_dragging")), "grabbing the second seed of the pair stops the flight")
-	var a_at: Vector2 = a.call("get_center")
-	await _drag_to(_pt(Vector2(0.9, 0.85)) + (_screen_of(b) - (b.call("get_center") as Vector2)), 0, 8)
-	var moved := [false]
-	await _step(3.0, func() -> void:
-		if (a.call("get_center") as Vector2).distance_to(a_at) > 0.5:
-			moved[0] = true
-		if bool(a.call("is_auto_flying")) or bool(b.call("is_auto_flying")):
-			moved[0] = true)
-	_check(not moved[0], "while the finger holds one of the pair, the other never moves or flies")
-	_check(bool(b.call("is_dragging")), "seed still in the finger after 3 s")
+	_check(_flying() and not bool(b.call("is_dragging")), "finger on the second seed of the pair grabs nothing (P12)")
+	await _step(0.7)
+	_check(not _flying() and _count("clover", 2) == 1, "the pair lands")
 	_release()
 	_consistent("after release")
 
@@ -390,7 +369,7 @@ func _case_same_group_press() -> void:
 	await _step(DT)
 	_check(not _flying(), "press in the same frame as the timer fires keeps the group on the ground")
 	_release()
-	# Usred leta: prst na treću iste grupe → let staje, ručni spoj s jednom od njih radi.
+	# Usred leta: prst na treću iste grupe → let ide dalje (P12) i sleti; treća ostaje u prstu.
 	if not _check(await _fire_now(), "pair flies after release"):
 		return
 	await _step(0.12)
@@ -402,12 +381,12 @@ func _case_same_group_press() -> void:
 	if not _check(third != null, "third clover found"):
 		return
 	_press(_screen_of(third))
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "held_group", "same group press cancels (held_group)")
-	var target: Control = flying[0]
-	await _drag_to(_screen_of(target), 0, 12)
+	_check(_flying() and bool(third.call("is_dragging")), "same group press keeps the flight (P12), third in the finger")
+	await _step(0.7)
+	_check(not _flying() and _count("clover", 2) == 1 and _count("clover", 1) == 1, "pair landed while the third is held")
+	_check(bool(third.call("is_dragging")), "third still in the finger")
 	_release()
-	_check(_count("clover", 2) == 1 and _count("clover", 1) == 1, "manual merge with a stopped seed of the pair")
-	_consistent("after same-group merge")
+	_consistent("after same-group press")
 
 
 func _case_drop_and_land() -> void:
@@ -491,14 +470,16 @@ func _case_multitouch() -> void:
 					bad.append(tid))
 	_check(bad.is_empty(), "no held group flies with two fingers down (flew: %s)" % ", ".join(bad))
 	_check(_count("tulip", 2) == 1, "the free tulip pair still merges")
-	# Treći prst uhvati sjemenku u letu (samo touch, index 2): let staje.
+	# Treći prst na sjemenku u letu (samo touch, index 2): ništa se ne uhvati, let sleti (P12).
 	var more := _spawn([["tulip", 1, Vector2(0.06, 0.65)], ["tulip", 1, Vector2(0.94, 0.65)]])
 	if _check(await _fire_now(), "second tulip pair flies"):
 		var flying: Array = _auto.call("flight_chips")
 		_check(flying.has(more[0]) or flying.has(more[1]), "the new tulip pair is the one flying")
 		await _step(0.1)
 		_press(_screen_of(flying[0]), 2)
-		_check(not _flying() and bool((flying[0] as Node).call("is_dragging")), "third finger grabs a flying seed and stops the flight")
+		_check(_flying() and not bool((flying[0] as Node).call("is_dragging")), "third finger on a flying seed grabs nothing (P12)")
+		await _step(0.7)
+		_check(not _flying() and _count("tulip", 2) == 2, "the second tulip pair lands")
 		_release(2)
 	_release(1)
 	_release(0)
@@ -516,10 +497,12 @@ func _case_touch_on_overlap() -> void:
 	var a: Control = c[0]
 	under.call("set_center", a.call("get_center"))
 	_press(_screen_of(a))
-	_check(bool(a.call("is_dragging")), "finger on the drawn flying seed grabs it")
-	_check(not bool(under.call("is_dragging")), "the seed drawn under it is not grabbed")
-	_check(not _flying(), "flight stopped")
+	_check(not bool(a.call("is_dragging")), "finger on the drawn flying seed does not grab it (P12)")
+	_check(not bool(under.call("is_dragging")), "the seed drawn under it is not grabbed either (AM-02)")
+	_check(_flying(), "flight goes on")
 	_release()
+	await _step(0.7)
+	_check(_count("clover", 2) == 1, "pair landed")
 
 
 ## Par sleti tik uz sjemenku koju prst drži MIRNO (bez ScreenDrag): razmicanje poslije spoja je
@@ -560,12 +543,12 @@ func _case_cancel_next_to_finger() -> void:
 		guard += 1
 	if not _check(_flying(), "still flying when the pair is 90 px apart"):
 		return
-	var at: Vector2 = a.call("get_center")
 	_press(_screen_of(a))
-	var drift := (a.call("get_center") as Vector2).distance_to(at)
-	_check(drift < 1.0, "grabbed seed is not pushed when its partner stops next to it (moved %.1f px)" % drift)
-	_check(not _flying(), "flight cancelled")
+	_check(_flying() and not bool(a.call("is_dragging")), "finger on a nearly landed pair grabs nothing (P12)")
+	await _step(0.5)
+	_check(not _flying() and _count("clover", 2) == 1 and _merges() == 1, "the pair lands exactly once")
 	_release()
+	_consistent("after press on a landing pair")
 
 
 ## Auto spoj potroši zadnji par na polju dok prst drži sjemenku bez para: „Field cleared" bljesak
@@ -683,14 +666,20 @@ func _case_long_frames() -> void:
 	_check(bad.is_empty(), "long frames: at most one merge per frame (%s)" % ", ".join(bad.slice(0, 3)))
 	# Korak tajmera je najviše 0,25 s po frejmu: 12 dugih frejmova = 3 s igre = jedan spoj (nivo 4, 2 s).
 	_check(_merges() >= 1 and _merges() <= 2, "12 frames of 5 s count as 3 s: one merge, no catch-up burst (got %d)" % _merges())
-	# Pozadina usred leta: let poništen, povratak poslije sat vremena = jedan let, ne nalet.
+	# Pozadina usred leta (P12): let se ne poništi — sleti na prvim frejmovima, ništa novo ne kreće;
+	# povratak poslije sat vremena = jedan let, ne nalet.
 	_fill_timer()
 	await _step(DT)
 	if _check(_flying(), "flight before background"):
+		var m_bg := _merges()
 		_auto.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-		_check(not _flying() and str(_auto.get("last_cancel_reason")) == "background", "background cancels the flight")
+		_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "background does not cancel the flight (P12)")
 		_arena.call("_process", 3600.0)
-		_check(not _flying(), "nothing flies while in background")
+		_arena.call("_process", 3600.0)
+		_arena.call("_process", 3600.0)
+		_check(not _flying() and _merges() == m_bg + 1, "the flight lands (one merge)")
+		_arena.call("_process", 3600.0)
+		_check(not _flying() and _merges() == m_bg + 1, "nothing new flies while in background")
 		_auto.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 		var before := _merges()
 		_arena.call("_process", 3600.0)
@@ -825,9 +814,11 @@ func _case_season_switch() -> void:
 	if not _check(await _fire_now(), "pair flies"):
 		return
 	_gs.set("active_season_id", other)
-	await _step(DT)
-	_check(not _flying() and _count("clover", 1) == 2 and str(_auto.call("pause_reason")) == "off",
-		"season without the boost: flight cancelled, both seeds stay, boost off")
+	await _step(0.7)
+	_check(not _flying() and _count("clover", 2) == 1 and str(_auto.call("pause_reason")) == "off",
+		"season without the boost: the started flight still lands (P12), then the boost is off")
+	await _clear()
+	_spawn([["clover", 1, Vector2(0.06, 0.3)], ["clover", 1, Vector2(0.94, 0.3)]])
 	_gs.set("active_season_id", _season)
 	other_row["automerge"] = 2
 	if not _check(await _fire_now(), "pair flies again"):
@@ -849,11 +840,13 @@ func _case_level_change() -> void:
 		return
 	await _step(0.1)
 	_set_level(0)
-	await _step(DT)
-	_check(not _flying() and _count("clover", 1) == 2, "level 0 mid-flight: flight cancelled, both seeds stay")
-	_check(not (c[0] as Node).call("is_auto_flying") and not (c[1] as Node).call("is_auto_flying"), "no seed stays marked flying")
+	await _step(0.6)
+	_check(not _flying() and _count("clover", 2) == 1 and _merges() == 1, "level 0 mid-flight: the started flight lands (P12)")
+	for chip in _arena.get("_chips"):
+		_check(not bool((chip as Node).call("is_auto_flying")), "no seed stays marked flying")
+	_spawn([["clover", 1, Vector2(0.06, 0.3)], ["clover", 1, Vector2(0.94, 0.3)]])
 	await _step(3.0)
-	_check(not _flying() and _merges() == 0, "level 0: nothing more flies")
+	_check(not _flying() and _merges() == 1, "level 0: nothing more flies")
 	# Kupovina 1 → 2 usred leta (Boosts sheet): let sleti, novi interval 6 s.
 	_set_level(1)
 	_gs.set("wallet_coins", 100000)
@@ -864,7 +857,7 @@ func _case_level_change() -> void:
 		return
 	_check(bool(_gs.call("try_upgrade_automerge")), "upgrade 1 → 2 bought mid-flight")
 	await _step(0.7)
-	_check(_count("clover", 2) == 1, "flight still lands after the purchase")
+	_check(_count("clover", 2) == 2, "flight still lands after the purchase")
 	_check(is_equal_approx(float(_auto.call("interval")), 6.0), "new interval 6 s")
 	# Red sezone bez ključa (stari save) → nivo 0, ništa ne leti.
 	var row: Dictionary = _gs.call("_upgrade_row", _season)

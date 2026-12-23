@@ -331,35 +331,49 @@ func _case_no_pair_waits() -> void:
 func _case_pauses() -> void:
 	await _clear()
 	_set_level(4)
-	var c := _spawn([["clover", 1, Vector2(0.2, 0.25)], ["clover", 1, Vector2(0.8, 0.25)]])
+	# 6 clovera: tri leta (hidden, pozadina, popup) bez sipanja.
+	_spawn([
+		["clover", 1, Vector2(0.15, 0.2)], ["clover", 1, Vector2(0.85, 0.2)], ["clover", 1, Vector2(0.15, 0.5)],
+		["clover", 1, Vector2(0.85, 0.5)], ["clover", 1, Vector2(0.3, 0.75)], ["clover", 1, Vector2(0.7, 0.75)],
+	])
 	var badge: Control = _arena.call("get_auto_merge_badge")
-	# hidden: stranica se ugasi usred leta → let poništen, ništa spojeno.
+	# hidden (P12): stranica se ugasi usred leta → par sleti odmah (spoj), ne poništava se.
 	if not _check(await _fire_now(), "5: flight for the hidden test"):
 		return
+	var pair: Array = _auto.call("flight_chips")
+	var m_hidden := _merges()
 	_arena.call("set_arena_page_active", false)
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "hidden", "5: hidden page cancels the flight")
+	_check(not _flying() and _merges() == m_hidden + 1, "5: hidden page lands the flight at once (P12)")
+	_check(int(_auto.get("cancels_this_round")) == 0, "5: hidden page never cancels (P12)")
+	_check(str(_auto.get("last_finish_reason")) == "hidden", "5: finish reason hidden")
 	_check(str(_auto.call("pause_reason")) == "hidden", "5: pause reason hidden")
-	for chip in c:
-		_check(is_instance_valid(chip) and int(chip.get("tier")) == 1 and not bool(chip.call("is_auto_flying")),
-			"5: chips stay T1 after hidden cancel")
-		var data: Dictionary = (_arena.get("_chip_data") as Dictionary).get(int(chip.get("chip_id")), {})
-		_check((data.get("pos", Vector2.ZERO) as Vector2).distance_to(chip.call("get_center")) < 0.5,
-			"5: chip data position matches the chip after cancel")
+	var survivors := 0
+	for chip in pair:
+		if is_instance_valid(chip) and (_arena.get("_chips") as Array).has(chip):
+			survivors += 1
+			_check(int(chip.get("tier")) == 2 and not bool(chip.call("is_auto_flying")), "5: hidden landing made a T2")
+			var data: Dictionary = (_arena.get("_chip_data") as Dictionary).get(int(chip.get("chip_id")), {})
+			_check(int(data.get("tier", 0)) == 2, "5: chip data has the T2 after the landing")
+			_check((data.get("pos", Vector2.ZERO) as Vector2).distance_to(chip.call("get_center")) < 0.5,
+				"5: chip data position matches the landed chip")
+	_check(survivors == 1, "5: one chip of the pair remains (the merge)")
 	var t_hidden := float(_auto.get("_t"))
 	await _step(3.0)
 	_check(is_equal_approx(float(_auto.get("_t")), t_hidden), "5: timer frozen while hidden")
 	_arena.call("set_arena_page_active", true)
 	_arena.set_process(false)
-	_check(t_hidden >= float(_auto.call("interval")) - AM.CANCEL_RETRY_SEC - 0.001, "5: retry within 1 s")
-	await _step(AM.CANCEL_RETRY_SEC + 0.1)
+	await _step(float(_auto.call("interval")) + 0.1)
 	_check(_flying(), "5: flight again after the page returns")
-	# background (Android pauza aplikacije).
+	# background (P12): Android pauza ne poništava let — par sleti, novi let ne kreće.
+	var m_bg := _merges()
 	_auto.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "background", "5: background cancels the flight")
+	_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "5: background does not cancel the flight (P12)")
 	_check(str(_auto.call("pause_reason")) == "background", "5: pause reason background")
+	await _step(0.7)
+	_check(not _flying() and _merges() == m_bg + 1, "5: flight started before the pause lands")
 	var t_bg := float(_auto.get("_t"))
 	await _step(2.0)
-	_check(is_equal_approx(float(_auto.get("_t")), t_bg), "5: timer frozen in background")
+	_check(is_equal_approx(float(_auto.get("_t")), t_bg) and not _flying(), "5: timer frozen in background")
 	_check(bool(badge.call("is_paused_look")), "5: badge dims while paused")
 	_auto.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	_check(str(_auto.call("pause_reason")).is_empty(), "5: resumed")
@@ -401,7 +415,6 @@ func _case_save_mid_flight_t3() -> void:
 	_set_level(4)
 	var stash: Dictionary = _gs.get("garden_crystal_stash")
 	var before := int(stash.get("clover", 0))
-	var t3_before := int(_arena.get("_session_t3_count"))
 	# Build 22 P6: ★3 nagrada u Journalu — kreni od „nije pokupljena“ i bez ★3 djeteline u Journalu.
 	var claimed: Dictionary = _gs.get("journal_t3_claimed")
 	claimed.erase("clover")
@@ -409,6 +422,8 @@ func _case_save_mid_flight_t3() -> void:
 	if int(kept_tiers.get("clover", 0)) >= 3:
 		kept_tiers["clover"] = 2
 	_spawn([["clover", 2, Vector2(0.2, 0.25)], ["clover", 2, Vector2(0.8, 0.25)]])
+	# Poslije _spawn: nova runda nuluje brojač (ranije je slučaj zavisio od toga da prethodni nije dao ★3).
+	var t3_before := int(_arena.get("_session_t3_count"))
 	var save_before: Dictionary = JSON.parse_string(_gs.call("_build_save_text"))
 	if not _check(await _fire_now(), "6: ★2 pair flies"):
 		return
@@ -436,7 +451,7 @@ func _case_save_mid_flight_t3() -> void:
 		_check(str(chip.get("type_id")) != "clover", "6: both ★2 chips are gone")
 
 
-# ── 6 hvatanje u letu (pravilo 2 / 4) ────────────────────────────────────────
+# ── 6 hvatanje u letu (pravilo 2 / 4, build 22 P12) ─────────────────────────
 
 func _case_grab_mid_flight() -> void:
 	await _clear()
@@ -452,27 +467,22 @@ func _case_grab_mid_flight() -> void:
 	var flying: Array = _auto.call("flight_chips")
 	var a: Node = flying[0]
 	var b: Node = flying[1]
-	a.call("_begin_drag", Vector2(67, 67))
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "grab", "2: grab cancels the flight")
-	_check(bool(a.call("is_dragging")) and not bool(a.call("is_auto_flying")), "4: grabbed chip is the player's")
-	_check(not bool(b.call("is_auto_flying")), "2: partner stops too")
-	_check(float(_auto.get("_t")) >= float(_auto.call("interval")) - AM.CANCEL_RETRY_SEC - 0.001,
-		"2: next try within 1 s")
-	# Dok igrač drži sjemenku, njen par se ne spaja sam.
-	await _step(2.5)
-	_check(not _flying() and _merges() == 0, "4: held chip's group never flies")
-	_check(bool(a.call("is_dragging")), "4: chip still in the finger")
-	a.call("set_center", _pt(Vector2(0.5, 0.38)))
-	a.call("_end_drag")
-	await _frames(2)
-	_check(_merges() == 0, "2: drop far away does not merge")
-	await _step(AM.RECHECK_SEC + 2.0 * DT)
-	_check(_flying(), "2: after the drop the pair may fly again")
+	# P12: dodir na sjemenku u letu je progutan — nema hvatanja, let ide dalje.
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	press.position = Vector2(67, 67)
+	a.call("_gui_input", press)
+	_check(_flying() and not bool(a.call("is_dragging")), "2: a flying seed cannot be grabbed (P12)")
+	_check(bool(a.call("is_auto_flying")) and bool(b.call("is_auto_flying")), "2: both stay in the flight")
+	var m0 := _merges()
 	await _step(0.6)
-	# Treća sjemenka iste grupe uhvaćena usred leta para → let staje (held_group).
+	_check(not _flying() and _merges() == m0 + 1, "2: the flight lands and merges")
+	_check(int(_auto.get("cancels_this_round")) == 0, "2: nothing cancelled the flight")
+	# Treća sjemenka iste grupe uhvaćena usred leta para → let se ipak završi (P12).
 	await _clear()
 	var c := _spawn([
-		["clover", 1, Vector2(0.15, 0.2)], ["clover", 1, Vector2(0.85, 0.2)], ["clover", 1, Vector2(0.5, 0.55)],
+		["clover", 1, Vector2(0.15, 0.2)], ["clover", 1, Vector2(0.85, 0.2)],
+		["clover", 1, Vector2(0.5, 0.55)], ["clover", 1, Vector2(0.5, 0.8)],
 	])
 	_auto.call("set_seed", 3)
 	if not _check(await _fire_now(), "2: flight for the held-group test"):
@@ -482,8 +492,16 @@ func _case_grab_mid_flight() -> void:
 	for chip in c:
 		if not pair.has(chip):
 			third = chip
+			break
 	third.call("_begin_drag", Vector2(67, 67))
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "held_group", "2: same-group grab cancels")
+	_check(_flying(), "2: same-group grab no longer cancels (P12)")
+	var m1 := _merges()
+	await _step(0.6)
+	_check(not _flying() and _merges() == m1 + 1, "2: pair lands while the player holds the same group")
+	_check(bool(third.call("is_dragging")), "4: held chip stays in the finger")
+	# Dok igrač drži sjemenku, njena grupa ne kreće u NOVI let (pravilo 1h ostaje).
+	await _step(2.5)
+	_check(not _flying() and _merges() == m1 + 1, "4: held chip's group never starts a new flight")
 	third.call("_end_drag")
 	await _frames(2)
 
@@ -503,8 +521,12 @@ func _case_lost_and_round_end() -> void:
 	_spawn([["clover", 1, Vector2(0.15, 0.2)], ["clover", 1, Vector2(0.85, 0.2)]])
 	if not _check(await _fire_now(), "6: flight for the round-end test"):
 		return
-	_arena.call("_clear_field_chips")
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "round", "6: round end cancels the flight")
+	# P12: kraj runde / odlazak u Camp ne poništava let — `finish_now` ga spusti odmah (spoj).
+	# Pravi „Back to Camp" kroz hub: arena_auto_merge_hub_smoke.
+	var m_now := _merges()
+	_auto.call("finish_now", "camp")
+	_check(not _flying() and _merges() == m_now + 1 and int(_auto.get("cancels_this_round")) == 0,
+		"6: finish_now lands the flight at once (P12)")
 
 
 # ── 7 combo i statistika (pravilo 7) ─────────────────────────────────────────

@@ -41,6 +41,7 @@ uniform vec2 origin;
 uniform vec2 host_size;
 uniform float radius;
 uniform float shimmer = 1.0;
+uniform float dot_on = 1.0;
 uniform float dot_r;
 uniform float ring_w;
 uniform float overhang;
@@ -83,7 +84,7 @@ void fragment() {
 	float r = dot_r * sc;
 	float rw = ring_w * sc;
 	float dd = length(p - center);
-	float outer = 1.0 - smoothstep(r - 1.0, r, dd);
+	float outer = (1.0 - smoothstep(r - 1.0, r, dd)) * dot_on;
 	float inner = 1.0 - smoothstep(r - rw - 1.0, r - rw, dd);
 	vec3 dot_rgb = mix(ring_color.rgb, dot_color.rgb, inner);
 	COLOR = vec4(mix(band_color.rgb, dot_rgb, outer), outer + band * (1.0 - outer));
@@ -98,6 +99,7 @@ var _host_rect: Rect2 = Rect2(0, 0, -1, -1)
 var _radius: float = -1.0
 var _shimmer: bool = true
 var _origin: Vector2 = Vector2.ZERO
+var _band_only: bool = false
 
 
 func _init() -> void:
@@ -172,6 +174,19 @@ func fit(host_rect: Rect2, radius: float = 0.0, shimmer: bool = true) -> void:
 func set_on(on: bool) -> void:
 	visible = on
 	sync_motion()
+
+
+## Build 22 P12: samo pojas, bez tačke — element već ima svoj znak (Journal tab: brojač). Pojas
+## i dalje staje uz Reduce motion (tada čvor ne crta ništa).
+func set_band_only(on: bool) -> void:
+	if on == _band_only:
+		return
+	_band_only = on
+	_mat.set_shader_parameter("dot_on", 0.0 if on else 1.0)
+
+
+func is_band_only() -> bool:
+	return _band_only
 
 
 ## on = tačka gori; motion = pojas i disanje (false = Reduce motion, samo tačka).

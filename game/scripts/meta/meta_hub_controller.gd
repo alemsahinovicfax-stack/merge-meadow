@@ -1,6 +1,8 @@
 extends Control
 
 const MetaHubPagesScript := preload("res://scripts/meta/meta_hub_pages.gd")
+## Build 22 P12: šta na Homeu čeka igrača (tačka na tabu Home).
+const HomeNewsScript := preload("res://scripts/ui/home_news.gd")
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
@@ -91,6 +93,8 @@ func _ready() -> void:
 
 
 var _guide_acc: float = 0.0
+## P12: tačke donjeg menija koje se mijenjaju same (cvijet izraste, poklon novog dana) — 1 × u sekundi.
+var _badge_acc: float = 0.0
 
 
 func _process(delta: float) -> void:
@@ -101,6 +105,10 @@ func _process(delta: float) -> void:
 	if _guide_acc >= 0.25:
 		_guide_acc = 0.0
 		GuideHub.tick(self, _current_page)
+	_badge_acc += delta
+	if _badge_acc >= 1.0:
+		_badge_acc = 0.0
+		_refresh_tab_badges()
 
 
 ## FIX-TEL-6c: svaki dodir javlja UiActivity (ne troši event) — pozadinska gradnja čeka mir.
@@ -712,6 +720,10 @@ func _refresh_tab_badges() -> void:
 	# Build 21 (P10 / 10b): crvena tačka na Campu — novi višak cvijeća (keš u GameState).
 	if _tabs.size() > MetaHubPagesScript.CAMP:
 		_tabs[MetaHubPagesScript.CAMP].set_badge_dot(GameState.has_new_flower_extra())
+	# Build 22 P12: tačka na Homeu dok tamo nešto čeka (Basket, Boosts, Gift, berba, Level Path,
+	# Looks) — HomeNews, tabela u P12-automerge-tekst-tacke.md.
+	if _tabs.size() > MetaHubPagesScript.MAIN:
+		_tabs[MetaHubPagesScript.MAIN].set_badge_dot(HomeNewsScript.any())
 
 
 ## Shop javlja potrosnju coina; pop krece ispod coin chipa (design_handoff_shop).

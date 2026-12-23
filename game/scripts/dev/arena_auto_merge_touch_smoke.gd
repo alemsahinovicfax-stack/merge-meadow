@@ -2,12 +2,14 @@ extends SceneTree
 
 ## Build 22 · Auto Merge — prst na sjemenci u letu, PRAVI InputEventScreenTouch / ScreenDrag kroz viewport
 ## (boost-auto-merge.md § 3, pravila 2 i 4). Tajmer Arene se vrti ručno (`_process(DT)`).
-##   1  prst na sjemenku u letu: let staje odmah, sjemenka je igračeva i prati prst, par stane gdje je bio;
-##      dok prst drži, nijedna sjemenka te grupe ne leti; puštanje daleko ne spaja ništa;
-##   2  tap (pritisak + puštanje bez pomaka) na sjemenku u letu: let staje, važi obično puštanje,
-##      polje ostaje dosljedno (nema sjemenke u letu, chip data = sjemenke na polju);
+## Build 22 P12 (vlasnik: „kada animacija krene da je ništa ne može zaustaviti"):
+##   1  prst na sjemenku u letu (pritisak + vučenje): ništa se ne uhvati — ni ona ni sjemenka ispod;
+##      par sleti i spoji se;
+##   2  tap (pritisak + puštanje) na sjemenku u letu: let ide dalje i spoji se, polje dosljedno;
 ##   3  igrač drži sjemenku jedne grupe: par druge grupe se sam spoji, držana sjemenka ostaje u prstu;
-##   4  tap na prazno polje usred leta ne mijenja ništa — par sleti i spoji se.
+##   4  tap na prazno polje usred leta ne mijenja ništa — par sleti i spoji se;
+##   5  brza igra na nivou 4: igrač ručno spaja (i istu grupu) i tapka sjemenke u letu za vrijeme
+##      letova — svaki let koji je krenuo sleti tačno jednom, nijedan se ne poništi.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/arena_auto_merge_touch_smoke.gd
 
 const ARENA := "res://scenes/camp/merge_arena.tscn"
@@ -176,6 +178,7 @@ func _run() -> void:
 	await _case_tap_flying()
 	await _case_hold_other_group()
 	await _case_tap_empty_field()
+	await _case_rapid_player()
 	await _clear()
 	_restore_and_quit()
 
@@ -191,27 +194,19 @@ func _case_grab_and_drag() -> void:
 	await _step(0.12)
 	var pair: Array = _auto.call("flight_chips")
 	var a: Control = pair[0]
-	var b: Control = pair[1]
-	var b_mid: Vector2 = b.call("get_center")
 	var press := _screen_of(a)
 	_touch(press, true)
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "grab", "1: finger on a flying seed cancels the flight")
-	_check(bool(a.call("is_dragging")), "1: the seed is the player's")
-	_check(not bool(a.call("is_auto_flying")) and not bool(b.call("is_auto_flying")), "1: both stop flying")
-	await _step(DT * 3.0)
-	_check((b.call("get_center") as Vector2).distance_to(b_mid) < 40.0, "1: partner stays where it was")
+	_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "1: finger on a flying seed keeps the flight (P12)")
+	for chip in all:
+		_check(not bool(chip.call("is_dragging")), "1: nothing is grabbed — not the flying seed, not one under it")
 	var target := _screen_pt(Vector2(0.5, 0.38))
 	await _drag(press, target)
-	var follow := (_screen_of(a)).distance_to(target)
-	_check(follow < 12.0, "1: seed follows the finger (off by %.1f px)" % follow)
-	await _step(3.0)
+	await _step(0.6)
+	_check(not _flying() and _merges() == 1, "1: the pair landed and merged under the finger")
 	for chip in all:
-		_check(not bool(chip.call("is_auto_flying")), "4: no clover flies while one is in the finger")
-	_check(bool(a.call("is_dragging")) and int(a.get("tier")) == 1, "4: held seed untouched")
+		_check(not is_instance_valid(chip) or not bool(chip.call("is_dragging")), "1: dragging the finger moved no seed")
 	_touch(target, false)
 	await _frames(2)
-	_check(not bool(a.call("is_dragging")), "1: released")
-	_check(_merges() == 0, "1: release far away merges nothing")
 	_field_consistent("1")
 
 
@@ -230,16 +225,11 @@ func _case_tap_flying() -> void:
 	_touch(at, true)
 	_touch(at, false)
 	await _frames(2)
-	_check(not _flying() and str(_auto.get("last_cancel_reason")) == "grab", "2: tap stops the flight")
-	_check(not is_instance_valid(a) or not bool(a.call("is_dragging")), "2: tap does not leave a seed in the finger")
-	_check(_merges() == 0, "2: the boost did not merge the tapped pair")
-	_field_consistent("2")
-	# Novi pokušaj stiže za 1 s (ne cijeli interval); let traje najviše 0,55 s.
-	await _step(AM.CANCEL_RETRY_SEC + 0.1)
-	_check(_flying(), "2: the boost tries again after 1 s")
+	_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "2: tap does not stop the flight (P12)")
+	_check(not bool(a.call("is_dragging")), "2: tap does not leave a seed in the finger")
 	await _step(0.6)
-	_check(not _flying() and _merges() == 1, "2: the retry lands")
-	_field_consistent("2 later")
+	_check(not _flying() and _merges() == 1, "2: the tapped pair lands and merges")
+	_field_consistent("2")
 
 
 func _case_hold_other_group() -> void:
@@ -277,3 +267,95 @@ func _case_tap_empty_field() -> void:
 	await _step(0.6)
 	_check(_merges() == 1, "4: pair landed and merged")
 	_field_consistent("4")
+
+
+## Dvije ne-leteće sjemenke iste grupe za ručni spoj; prvo iz grupe para u letu (najteži slučaj).
+func _manual_pair(flying: Array) -> Array:
+	var groups := {}
+	for raw in _arena.get("_chips"):
+		var chip := raw as Control
+		if not is_instance_valid(chip) or chip.is_queued_for_deletion():
+			continue
+		if bool(chip.call("is_auto_flying")) or bool(chip.call("is_dragging")) or int(chip.get("tier")) >= 3:
+			continue
+		var key := "%s:%d" % [str(chip.get("type_id")), int(chip.get("tier"))]
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(chip)
+	var prefer := ""
+	if not flying.is_empty():
+		prefer = "%s:%d" % [str(flying[0].get("type_id")), int(flying[0].get("tier"))]
+	if groups.has(prefer) and (groups[prefer] as Array).size() >= 2:
+		return [(groups[prefer] as Array)[0], (groups[prefer] as Array)[1]]
+	for key in groups:
+		if (groups[key] as Array).size() >= 2:
+			return [(groups[key] as Array)[0], (groups[key] as Array)[1]]
+	return []
+
+
+func _stock_field() -> void:
+	var entries: Array = []
+	for i in 12:
+		var type_id := "clover" if i % 2 == 0 else "daisy"
+		entries.append([type_id, 1, Vector2(0.12 + 0.25 * float(i % 4), 0.14 + 0.24 * float(i / 4))])
+	_spawn(entries)
+
+
+func _case_rapid_player() -> void:
+	await _clear()
+	_auto.call("set_seed", 5)
+	var started: Array[int] = [0]
+	var on_start := func(_a: Variant, _b: Variant, _m: Variant) -> void:
+		started[0] += 1
+	_auto.connect("flight_started", on_start)
+	_stock_field()
+	var during := 0
+	var taps := 0
+	var elapsed := 0.0
+	while elapsed < 16.0:
+		if (_arena.get("_chips") as Array).size() < 10:
+			_stock_field()
+		if not _flying():
+			await _step(DT * 2.0)
+			elapsed += DT * 2.0
+			continue
+		var pair: Array = _auto.call("flight_chips")
+		if taps < 4:
+			var at := _screen_of(pair[0])
+			_touch(at, true)
+			_touch(at, false)
+			taps += 1
+		var move := _manual_pair(pair)
+		if move.is_empty():
+			await _step(DT)
+			elapsed += DT
+			continue
+		var x: Control = move[0]
+		var y: Control = move[1]
+		var from := _screen_of(x)
+		_touch(from, true)
+		if not bool(x.call("is_dragging")):
+			_touch(from, false)
+			await _step(DT)
+			elapsed += DT
+			continue
+		await _drag(from, _screen_of(y), 6)
+		_touch(_screen_of(y), false)
+		await _frames(1)
+		elapsed += DT * 6.0
+		var x_gone := not is_instance_valid(x) or x.is_queued_for_deletion() or not (_arena.get("_chips") as Array).has(x)
+		var y_up := is_instance_valid(y) and int(y.get("tier")) >= 2
+		if x_gone or y_up:
+			during += 1
+	await _step(0.7)
+	_auto.disconnect("flight_started", on_start)
+	print("5: flights %d, merges %d, by hand during flights %d, taps on flying seeds %d" % [started[0], _merges(), during, taps])
+	_check(started[0] >= 5, "5: several flights in 16 s at level 4 (%d)" % started[0])
+	_check(int(_auto.get("flights_this_round")) == started[0], "5: one round (no reset mid-test)")
+	_check(not _flying(), "5: last flight landed")
+	_check(_merges() == started[0], "5: every started flight landed exactly once (%d flights, %d merges)" % [started[0], _merges()])
+	_check(int(_auto.get("cancels_this_round")) == 0, "5: no flight was cancelled (%d)" % int(_auto.get("cancels_this_round")))
+	_check(during >= 4, "5: the player merged by hand during flights (%d)" % during)
+	_check(taps >= 4, "5: the player tapped flying seeds (%d)" % taps)
+	_field_consistent("5")
+

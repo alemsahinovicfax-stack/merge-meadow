@@ -94,8 +94,7 @@ func _ensure_children() -> void:
 	var body_w := UiCamp.CHIP_SIZE.x - body_x - float(UiCamp.CHIP_PAD) - 2.0
 	_name_label = Label.new()
 	_name_label.name = "GhostName"
-	_name_label.clip_text = true
-	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiTextLayout.ellipsize(_name_label)
 	_name_label.position = Vector2(body_x, 14.0)
 	_name_label.size = Vector2(body_w, 48.0)
 	UiCamp.style_label(_name_label, NAME_PX, UiCamp.alpha(UiCamp.INK, 0.62), UiCamp.HEAVY, 1.05)

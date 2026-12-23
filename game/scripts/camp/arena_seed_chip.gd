@@ -295,6 +295,12 @@ func set_being_eaten(on: bool) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	# Auto Merge (build 22 P12): sjemenka u letu se ne može uhvatiti — dodir se proguta (ne propada
+	# na sjemenku ispod), let se završi spojem.
+	if _auto_flying and not _dragging:
+		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton:
+			accept_event()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
