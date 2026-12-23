@@ -125,6 +125,10 @@ var _hint_mark: MergeHintMark = null
 var _geo_frame: int = -1
 var _geo_bounds: Rect2 = Rect2()
 var _geo_keepouts: Array[Rect2] = []
+## Build 22 · boost Auto Merge (boost-auto-merge.md): tajmer + let, značka uz Pipa, vrtlog na spoju.
+var _auto: ArenaAutoMerge = null
+var _auto_badge: ArenaAutoMergeBadge = null
+var _auto_fx: ArenaAutoMergeFx = null
 
 
 func _ready() -> void:
@@ -137,6 +141,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _auto != null:
+		_auto.cancel("exit")
 	_kill_vacuum_flies()
 	_set_hub_nav_locked(false)
 
@@ -182,6 +188,7 @@ func _deferred_boot() -> void:
 	_setup_bag()
 	_setup_pest()
 	_setup_combo_fx()
+	_setup_auto_merge()
 	need_more_overlay.close(false)
 	_layout_playfield_chrome()
 	_apply_season_field()
@@ -239,6 +246,8 @@ func _layout_arena_pip() -> void:
 	arena_pip.pivot_offset = pip_size * 0.5
 	arena_pip.z_index = 4
 	arena_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _auto_badge != null:
+		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size))
 
 
 func _add_session_t3() -> void:
@@ -360,6 +369,9 @@ func _play_clear_field_vfx() -> void:
 	for chip in _chips:
 		if not is_instance_valid(chip) or not UiMotion.fx():
 			continue
+		# Auto Merge (AM-05): zadnji par može nestati dok prst drži sjemenku — ne diraj njen „lift".
+		if chip.is_dragging() or chip.is_auto_flying():
+			continue
 		chip.pivot_offset = chip.size * 0.5
 		chip.scale = Vector2.ONE
 		var chip_tw := create_tween()
@@ -403,6 +415,9 @@ func _get_edible_chips_for_pest() -> Array:
 		if not is_instance_valid(chip):
 			continue
 		if chip.is_dragging():
+			continue
+		# Auto Merge pravilo 3: sjemenka koja leti prema paru nije jestiva.
+		if chip.is_auto_flying():
 			continue
 		if chip.tier <= 2:
 			out.append(chip)
@@ -464,6 +479,8 @@ func set_arena_page_active(active: bool) -> void:
 		_refresh_bag()
 		_sync_hub_nav_lock()
 	else:
+		if _auto != null:
+			_auto.cancel("hidden")
 		_hide_need_more_overlay()
 		_clear_merge_hint()
 		if _pest and not _session_open:
@@ -685,6 +702,9 @@ func _clear_combo() -> void:
 
 
 func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
+	# Auto Merge pravilo 2 / 4: prst ima prednost — let tog para (ili iste grupe) staje odmah.
+	if _auto != null:
+		_auto.on_player_grab(chip)
 	Sfx.play("seed_pick")
 	_set_pair_pulses(chip)
 	_update_merge_hint()
@@ -743,6 +763,7 @@ func _process(delta: float) -> void:
 		_update_merge_hint()
 	if _pest:
 		_pest.tick(delta)
+	_tick_auto_merge(delta)
 	if _combo_window_left > 0.0:
 		_combo_window_left -= delta
 		if _combo_window_left <= 0.0:
@@ -800,7 +821,7 @@ func _is_valid_magnet_partner(active: ArenaSeedChip, partner: ArenaSeedChip) -> 
 		return false
 	if partner == active or not _chips.has(partner):
 		return false
-	if partner.is_dragging() or not _can_merge_chips(active, partner):
+	if partner.is_dragging() or partner.is_auto_flying() or not _can_merge_chips(active, partner):
 		return false
 	if _get_bag_keepout_rect().has_point(partner.get_center()):
 		return false
@@ -813,7 +834,7 @@ func _find_closest_magnet_partner(active: ArenaSeedChip) -> ArenaSeedChip:
 	var best: ArenaSeedChip = null
 	var best_dist := GameState.ARENA_MAGNET_RADIUS
 	for other in _chips:
-		if other == active or other.is_dragging():
+		if other == active or other.is_dragging() or other.is_auto_flying():
 			continue
 		if not _can_merge_chips(active, other):
 			continue
@@ -912,6 +933,8 @@ func _start_session_if_needed() -> void:
 	_session_poured = 0
 	GameState.clear_arena_pour_locks()
 	_reset_session_feel()
+	if _auto != null:
+		_auto.reset_round()
 	if _pest:
 		_pest.reset_to_nest()
 
@@ -924,6 +947,8 @@ func _end_session_if_settled() -> void:
 	if not _chips.is_empty() or not _vacuum_flies.is_empty():
 		return
 	_session_open = false
+	if _auto != null:
+		_auto.cancel("round")
 	GameState.commit_arena_chips_to_bag(_chip_data)
 	_show_round_end()
 	_clear_combo()
@@ -1424,7 +1449,7 @@ func _repel_chips_from_bag() -> void:
 		return
 	var bounds := _playfield_bounds()
 	for chip in _chips:
-		if not is_instance_valid(chip) or chip.is_dragging():
+		if not is_instance_valid(chip) or chip.is_dragging() or chip.is_auto_flying():
 			continue
 		var center := chip.get_center()
 		var moved := false
@@ -1550,7 +1575,10 @@ func _resolve_overlaps(moved: ArenaSeedChip) -> void:
 ## Razmakne `moved` od ostalih; vraća true ako je išta pomjereno (spawn zna kad da stane).
 ## Bez guranja iz vreće — to radi pozivalac jednom (spawn: _pour_available_seeds).
 func _resolve_overlaps_any(moved: ArenaSeedChip) -> bool:
-	if not is_instance_valid(moved):
+	# Auto Merge pravilo 4: razmicanje ne dira sjemenke u letu ni sjemenku u prstu (ni kao „moved" ni
+	# kao „other"). Bug-hunt AM-03 / AM-04: auto spoj sleti (ili stane) tik uz sjemenku koju igrač drži
+	# mirno — razmicanje ju je gurnulo do ~40 px ispod prsta. Držana se razmakne kad je pusti.
+	if not is_instance_valid(moved) or moved.is_auto_flying() or moved.is_dragging():
 		return false
 	var moved_any := false
 	var sep_sq := (CHIP_SEPARATION - 0.5) * (CHIP_SEPARATION - 0.5)
@@ -1558,7 +1586,7 @@ func _resolve_overlaps_any(moved: ArenaSeedChip) -> bool:
 		var moved_center := moved.get_center()
 		var fixed_any := false
 		for other in _chips:
-			if other == moved or not is_instance_valid(other):
+			if other == moved or not is_instance_valid(other) or other.is_auto_flying() or other.is_dragging():
 				continue
 			var other_center := other.get_center()
 			# Kvadrat udaljenosti prvo — većina parova je daleko, bez korijena.
@@ -1594,60 +1622,7 @@ func _on_chip_released(chip: ArenaSeedChip) -> void:
 	_sync_chip_pos(chip)
 	var partner := _find_snap_partner(chip)
 	if partner != null:
-		var first_merge := not GameState.has_first_merge()
-		var result := GameState.try_merge_arena_chips(chip.chip_id, partner.chip_id, _chip_data)
-		if bool(result.get("ok", false)):
-			_remove_chip(partner)
-			if first_merge:
-				_wake_pest()
-			var new_tier := int(result.get("new_tier", 2))
-			var merged_center := (chip.get_center() + partner.get_center()) * 0.5
-			chip.set_center(merged_center)
-			chip.set_tier(new_tier)
-			_chip_data[chip.chip_id] = {
-				"chip_id": chip.chip_id,
-				"type_id": chip.type_id,
-				"tier": new_tier,
-				"pos": merged_center,
-			}
-			register_arena_combo_merge(merged_center, new_tier >= GameState.MAX_MERGE_TIER)
-			if new_tier >= GameState.MAX_MERGE_TIER:
-				Sfx.play("merge_t3")
-				Sfx.haptic(40)
-			else:
-				# Combo penje ton spajanja (pola tona po koraku iz kataloga).
-				Sfx.play("merge", maxi(0, _combo_count - 1))
-			if new_tier == 2:
-				GameState.note_arena_daily_event("merge_t2")
-			elif new_tier >= GameState.MAX_MERGE_TIER:
-				GameState.note_arena_daily_event("make_t3")
-			if new_tier >= GameState.MAX_MERGE_TIER:
-				_add_session_t3()
-				if _pest:
-					_pest.on_t3_created()
-				GameState.stash_garden_crystal(chip.type_id)
-				_play_t3_moment(chip.type_id, merged_center)
-				_remove_chip(chip)
-				_resolve_t3_starved_types()
-				_resolve_stranded_t2()
-				_update_tutorial_cue()
-				_refresh_bag()
-				_try_auto_refill()
-				_resolve_t3_starved_types()
-				_maybe_play_clear_vfx()
-				call_deferred("_end_session_if_settled")
-				return
-			else:
-				chip.play_merge_pop()
-			_resolve_overlaps(chip)
-			_resolve_t3_starved_types()
-			_resolve_stranded_t2()
-			_update_tutorial_cue()
-			_refresh_bag()
-			_try_auto_refill()
-			_resolve_t3_starved_types()
-			_maybe_play_clear_vfx()
-			call_deferred("_end_session_if_settled")
+		if _apply_merge(chip, partner, (chip.get_center() + partner.get_center()) * 0.5, false):
 			return
 	elif _has_near_miss(chip):
 		Sfx.play("seed_wobble")
@@ -1660,6 +1635,64 @@ func _on_chip_released(chip: ArenaSeedChip) -> void:
 	_resolve_stranded_t2()
 	_refresh_bag()
 	call_deferred("_end_session_if_settled")
+
+
+## Spoj para: `keep` ostaje (novi tier na `merged_center`), `gone` nestaje. Isti put za ručni spoj
+## (puštena sjemenka) i Auto Merge (`auto` = true): Journal, ★3 u stash, T3 trenutak, dnevni zadatak,
+## vacuum pravila. Auto spoj ne broji combo (ni coine comboa) i ne ulazi u statistiku aktivnosti
+## (boost-auto-merge.md § pravilo 7). Vraća false ako domena odbije spoj (ništa se ne mijenja).
+func _apply_merge(keep: ArenaSeedChip, gone: ArenaSeedChip, merged_center: Vector2, auto: bool) -> bool:
+	var first_merge := not GameState.has_first_merge()
+	var result := GameState.try_merge_arena_chips(keep.chip_id, gone.chip_id, _chip_data, not auto)
+	if not bool(result.get("ok", false)):
+		return false
+	_last_out_by_pest = false
+	_remove_chip(gone)
+	if first_merge:
+		_wake_pest()
+	var new_tier := int(result.get("new_tier", 2))
+	var t3 := new_tier >= GameState.MAX_MERGE_TIER
+	keep.set_center(merged_center)
+	keep.set_tier(new_tier)
+	_chip_data[keep.chip_id] = {
+		"chip_id": keep.chip_id,
+		"type_id": keep.type_id,
+		"tier": new_tier,
+		"pos": merged_center,
+	}
+	if not auto:
+		register_arena_combo_merge(merged_center, t3)
+	if t3:
+		Sfx.play("merge_t3")
+		Sfx.haptic(40)
+	elif auto:
+		Sfx.play("merge")
+	else:
+		# Combo penje ton spajanja (pola tona po koraku iz kataloga).
+		Sfx.play("merge", maxi(0, _combo_count - 1))
+	if new_tier == 2:
+		GameState.note_arena_daily_event("merge_t2")
+	elif t3:
+		GameState.note_arena_daily_event("make_t3")
+	if t3:
+		_add_session_t3()
+		if _pest:
+			_pest.on_t3_created()
+		GameState.stash_garden_crystal(keep.type_id)
+		_play_t3_moment(keep.type_id, merged_center)
+		_remove_chip(keep)
+	else:
+		keep.play_merge_pop()
+		_resolve_overlaps(keep)
+	_resolve_t3_starved_types()
+	_resolve_stranded_t2()
+	_update_tutorial_cue()
+	_refresh_bag()
+	_try_auto_refill()
+	_resolve_t3_starved_types()
+	_maybe_play_clear_vfx()
+	call_deferred("_end_session_if_settled")
+	return true
 
 
 ## Pusten blizu sjemenke s kojom ne moze (drugi tip ili tier) — wobble kao feedback.
@@ -1736,7 +1769,7 @@ func _find_snap_partner(chip: ArenaSeedChip) -> ArenaSeedChip:
 	var best: ArenaSeedChip = null
 	var best_dist := GameState.ARENA_SNAP_DISTANCE
 	for other in _chips:
-		if other == chip:
+		if other == chip or other.is_auto_flying():
 			continue
 		if other.type_id != chip.type_id or other.tier != chip.tier:
 			continue
@@ -1748,6 +1781,8 @@ func _find_snap_partner(chip: ArenaSeedChip) -> ArenaSeedChip:
 
 
 func _remove_chip(chip: ArenaSeedChip) -> void:
+	if _auto != null:
+		_auto.forget(chip)
 	_chips.erase(chip)
 	_chip_data.erase(chip.chip_id)
 	chip.queue_free()
@@ -1882,7 +1917,7 @@ func _resolve_t3_starved_types() -> void:
 				continue
 			if chip.type_id != id:
 				continue
-			if chip.is_dragging():
+			if chip.is_dragging() or chip.is_auto_flying():
 				continue
 			if chip.tier == 1:
 				idle.append(chip)
@@ -1937,7 +1972,7 @@ func _resolve_stranded_t2() -> void:
 	_vacuum_fly_stagger = 0
 	var snapshot: Array[ArenaSeedChip] = []
 	for chip in _chips:
-		if is_instance_valid(chip) and chip.tier == 2:
+		if is_instance_valid(chip) and chip.tier == 2 and not chip.is_auto_flying():
 			snapshot.append(chip)
 	var recycled_any := false
 	for chip in snapshot:
@@ -1976,6 +2011,8 @@ func _refresh_bag() -> void:
 
 ## Jedini rucni izlaz koji je ostao — "Back to Camp" iz "You need more seeds" overlaya.
 func _end_session_to_camp() -> void:
+	if _auto != null:
+		_auto.cancel("round")
 	_session_open = false
 	_hide_need_more_overlay()
 	_reset_session_feel()
@@ -1992,6 +2029,8 @@ func _end_session_to_camp() -> void:
 
 
 func _clear_field_chips() -> void:
+	if _auto != null:
+		_auto.cancel("round")
 	_kill_vacuum_flies()
 	for chip in _chips:
 		if is_instance_valid(chip):
@@ -2006,3 +2045,184 @@ func _update_tutorial_cue() -> void:
 		return
 	# FIX-TEL-6e: kad igra ima vodič (lekcije arena_pour / arena_merge), stari oblačić šuti.
 	_cue.set_tutorial_visible(GameState.should_prompt_merge_tutorial() and _chips.is_empty() and not Guide.enabled())
+
+
+# ── Build 22 · boost Auto Merge (docs/06-production/build-22/boost-auto-merge.md) ──────────────
+
+func _setup_auto_merge() -> void:
+	if _auto != null or playfield == null:
+		return
+	_auto = ArenaAutoMerge.new()
+	add_child(_auto)
+	_auto.setup(self)
+	_auto.flight_started.connect(_on_auto_flight_started)
+	_auto_badge = ArenaAutoMergeBadge.new()
+	playfield.add_child(_auto_badge)
+	_auto_fx = ArenaAutoMergeFx.new()
+	playfield.add_child(_auto_fx)
+	_layout_arena_pip()
+
+
+func _tick_auto_merge(delta: float) -> void:
+	if _auto == null:
+		return
+	_auto.tick(delta)
+	if _auto_badge == null:
+		return
+	var reason := _auto.last_pause_reason()
+	var show := reason != "off" and reason != "no_round"
+	_auto_badge.set_state(show, _auto.progress(), not reason.is_empty())
+
+
+func get_auto_merge() -> ArenaAutoMerge:
+	return _auto
+
+
+func get_auto_merge_badge() -> ArenaAutoMergeBadge:
+	return _auto_badge
+
+
+func get_auto_merge_fx() -> ArenaAutoMergeFx:
+	return _auto_fx
+
+
+## Pravilo 1: smije li Auto Merge uzeti ovu sjemenku (isključenja 1a–1h).
+func auto_merge_eligible(chip: ArenaSeedChip, held: ArenaSeedChip = null) -> bool:
+	if chip == null or not is_instance_valid(chip) or not _chips.has(chip):
+		return false
+	var pest_target: ArenaSeedChip = _pest.get_target_chip() if _pest != null else null
+	return _auto_merge_chip_ok(chip, _held_group_keys(held), pest_target, get_merge_hint_target())
+
+
+## Lista kandidata: zajedničke stvari (držane grupe, meta Nibbsa, meta Hinta) jednom, ne po
+## sjemenci — 30 sjemenki je ranije koštalo ~0,6 ms po izboru para (bench, § 6a).
+func auto_merge_candidates() -> Array:
+	var held := _held_group_keys()
+	var pest_target: ArenaSeedChip = _pest.get_target_chip() if _pest != null else null
+	var hint := get_merge_hint_target()
+	var out: Array = []
+	for chip in _chips:
+		if is_instance_valid(chip) and _auto_merge_chip_ok(chip, held, pest_target, hint):
+			out.append(chip)
+	return out
+
+
+## Pravilo 1h za SVE prste (bug-hunt AM-01): grupe „vrsta:tier" svih sjemenki koje igrač drži.
+## Ranije se gledala samo prva držana (`_get_dragging_chip`), pa je par grupe koju drži drugi prst
+## mogao odletjeti ispred njega.
+func _held_group_keys(extra: ArenaSeedChip = null) -> Dictionary:
+	var keys := {}
+	for chip in _chips:
+		if is_instance_valid(chip) and chip.is_dragging():
+			keys["%s:%d" % [chip.type_id, chip.tier]] = true
+	if extra != null and is_instance_valid(extra):
+		keys["%s:%d" % [extra.type_id, extra.tier]] = true
+	return keys
+
+
+func _auto_merge_chip_ok(chip: ArenaSeedChip, held: Dictionary, pest_target: ArenaSeedChip, hint: Node) -> bool:
+	if chip.tier >= GameState.MAX_MERGE_TIER or chip.is_queued_for_deletion():
+		return false
+	if chip == pest_target or chip == hint or chip.magnet_partner:
+		return false
+	if chip.is_dragging() or chip.is_auto_flying() or chip.is_being_eaten() or chip.is_pouring_in():
+		return false
+	if not held.is_empty() and held.has("%s:%d" % [chip.type_id, chip.tier]):
+		return false
+	return true
+
+
+func auto_merge_level() -> int:
+	return GameState.get_auto_merge_level()
+
+
+func auto_merge_round_live() -> bool:
+	return _session_open and not _chips.is_empty()
+
+
+func auto_merge_page_visible() -> bool:
+	return _page_active and is_visible_in_tree()
+
+
+## Tutorijal: prvi spoj je uvijek igračev; nijedna lekcija vodiča ne smije biti na ekranu.
+func auto_merge_tutorial_blocks() -> bool:
+	return not GameState.has_first_merge() or Guide.is_running()
+
+
+func auto_merge_popup_open() -> bool:
+	if need_more_overlay != null and need_more_overlay.is_open():
+		return true
+	return PopupModal.any_open(get_tree()) or SettingsScreen.is_open(get_tree())
+
+
+## Centar budnog Nibbsa (lovi / jede / budi se) ili null kad spava ili je zaleđen.
+func auto_merge_pest_center() -> Variant:
+	if _pest == null or not _pest.is_awake_hungry():
+		return null
+	return _pest.get_center_point()
+
+
+## Tačka susreta: unutar polja, van korpe i Pipa (isto pravilo kao za spuštenu sjemenku).
+func auto_merge_settle_point(mid: Vector2) -> Vector2:
+	var bounds := _playfield_bounds()
+	var p := Vector2(clampf(mid.x, bounds.position.x, bounds.end.x), clampf(mid.y, bounds.position.y, bounds.end.y))
+	for zone in _physical_keepouts():
+		if zone.has_point(p):
+			p = _push_out_of(zone, p, bounds)
+	return p
+
+
+func auto_merge_sync_pos(chip: ArenaSeedChip) -> void:
+	if _chip_data.has(chip.chip_id):
+		_chip_data[chip.chip_id]["pos"] = chip.get_center()
+
+
+func auto_merge_has_chip(chip: ArenaSeedChip) -> bool:
+	return _chips.has(chip)
+
+
+func auto_merge_land(a: ArenaSeedChip, b: ArenaSeedChip, meet: Vector2) -> void:
+	if _apply_merge(a, b, meet, true):
+		if _auto_fx != null:
+			_auto_fx.play(meet)
+		return
+	# Domena odbila (ne bi smjelo): sjemenke ostaju, samo se razmaknu.
+	for chip in [a, b]:
+		if is_instance_valid(chip) and _chips.has(chip):
+			_resolve_overlaps(chip)
+
+
+## Poništen let: sjemenke ostaju gdje jesu (stegnute u polje), razmaknu se od susjeda.
+func auto_merge_cancelled(chips: Array, _reason: String) -> void:
+	for raw in chips:
+		var chip := raw as ArenaSeedChip
+		if chip == null or not is_instance_valid(chip) or not _chips.has(chip) or chip.is_dragging():
+			continue
+		_sync_chip_pos(chip)
+		_resolve_overlaps_any(chip)
+
+
+func _on_auto_flight_started(a: ArenaSeedChip, b: ArenaSeedChip, _meet: Vector2) -> void:
+	_raise_chips_for_touch([a, b])
+	Sfx.play("auto_merge")
+	if _auto_badge != null:
+		_auto_badge.pop()
+
+
+## Bug-hunt AM-02: sjemenka u letu je nacrtana iznad ostalih (z 9), ali Godot dodir daje kontroli
+## po redoslijedu u stablu, ne po z_index — prst na sjemenku u letu je hvatao sjemenku ISPOD nje.
+## Par se pomjeri iza zadnje sjemenke u stablu (ne iza ostalih čvorova polja: modal, toast, vodič
+## ostaju iznad), pa dodir ide onome što igrač vidi na vrhu.
+func _raise_chips_for_touch(chips: Array) -> void:
+	if playfield == null:
+		return
+	for raw in chips:
+		var chip := raw as ArenaSeedChip
+		if chip == null or not is_instance_valid(chip) or chip.get_parent() != playfield:
+			continue
+		var top := -1
+		for other in _chips:
+			if is_instance_valid(other) and other.get_parent() == playfield:
+				top = maxi(top, other.get_index())
+		if top > chip.get_index():
+			playfield.move_child(chip, top)

@@ -58,7 +58,7 @@ const CHIP_NUMBER := 56
 const CHIP_WAS := 40
 
 const SHEET_BASKET_H := 1326     # = UiHomeField.SHEET_BASKET_H
-const SHEET_UPGRADES_H := 1200    # = UiHomeField.SHEET_UPGRADES_H · treća kartica Twin Seeds
+const SHEET_UPGRADES_H := 1486    # = UiHomeField.SHEET_UPGRADES_H · Build 22: 4. kartica Auto Merge
 const SHEET_RADIUS := 36
 const SHEET_EDGE := 4            # Ormar 3 → 4 (README § Sistem)
 const HANDLE := Vector2i(120, 12)

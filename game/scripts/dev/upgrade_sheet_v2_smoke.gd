@@ -48,13 +48,14 @@ func _tap(ctrl: Control) -> void:
 	await _frames(3)
 
 
-func _set_levels(magnet: int, loot: int, twin: int) -> void:
+func _set_levels(magnet: int, loot: int, twin: int, auto_merge: int = 0) -> void:
 	_gs.set("magnet_level", magnet)
 	_gs.set("multiplier_level", loot)
 	var row: Dictionary = _gs.call("_upgrade_row", SID)
 	row["magnet"] = magnet
 	row["loot"] = loot
 	row["twin"] = twin
+	row["automerge"] = auto_merge
 
 
 func _run() -> void:
@@ -91,12 +92,12 @@ func _run() -> void:
 	home.call("_open_upgrades_sheet")
 	await create_timer(0.5).timeout
 
-	# 1. Struktura.
+	# 1. Struktura. Build 22: četvrta kartica Auto Merge.
 	var cards := home.get_node("%UpgradesVBox/Cards") as Control
-	if cards.get_child_count() != 3:
-		_fail("Cards should hold exactly 3 boost cards, got %d" % cards.get_child_count())
-	var names := ["MagnetRow", "LootBoostRow", "TwinRow"]
-	for i in mini(3, cards.get_child_count()):
+	if cards.get_child_count() != 4:
+		_fail("Cards should hold exactly 4 boost cards, got %d" % cards.get_child_count())
+	var names := ["MagnetRow", "LootBoostRow", "TwinRow", "AutoMergeRow"]
+	for i in mini(4, cards.get_child_count()):
 		var card := cards.get_child(i)
 		if card.name != names[i]:
 			_fail("card %d should be %s, got %s" % [i, names[i], card.name])
@@ -110,15 +111,16 @@ func _run() -> void:
 			_fail("%s needs a one-line description" % card.name)
 		if card.find_child("BoostIcon", true, false) == null:
 			_fail("%s needs a boost icon" % card.name)
-	for path in ["%MagnetButton", "%LootBoostButton", "%TwinButton", "%MagnetTitle", "%LootBoostTitle", "%TwinTitle"]:
+	for path in ["%MagnetButton", "%LootBoostButton", "%TwinButton", "%AutoMergeButton", "%MagnetTitle", "%LootBoostTitle", "%TwinTitle", "%AutoMergeTitle"]:
 		var n := home.get_node_or_null(path) as Control
 		if n == null or not n.is_visible_in_tree():
 			_fail("%s should exist and be visible" % path)
 	var magnet_btn := home.get_node("%MagnetButton") as Control
 	var loot_btn := home.get_node("%LootBoostButton") as Control
 	var twin_btn := home.get_node("%TwinButton") as Control
+	var auto_btn := home.get_node("%AutoMergeButton") as Control
 	var panel := home.get_node("%UpgradesPanel") as Control
-	for b in [magnet_btn, loot_btn, twin_btn]:
+	for b in [magnet_btn, loot_btn, twin_btn, auto_btn]:
 		if not panel.get_global_rect().grow(1.0).encloses(b.get_global_rect()):
 			_fail("%s should sit inside the sheet" % b.name)
 	if magnet_btn.get_global_rect().size.x < 280.0 or magnet_btn.get_global_rect().size.y < 132.0:
@@ -142,6 +144,15 @@ func _run() -> void:
 		_fail("Loot hint should say 200 coins, got '%s'" % loot_btn.call("hint_text"))
 	if str(twin_btn.get("state")) != "short" or int(twin_btn.get("need_flowers")) != 3 or int(twin_btn.get("need_coins")) != 0:
 		_fail("Twin Lv0 should be short 3 flowers, got %s f%d c%d" % [twin_btn.get("state"), twin_btn.get("need_flowers"), twin_btn.get("need_coins")])
+	if str(auto_btn.get("state")) != "short" or int(auto_btn.get("need_flowers")) != 3 or int(auto_btn.get("need_coins")) != 0:
+		_fail("Auto Merge Lv0 should be short 3 flowers, got %s f%d c%d" % [auto_btn.get("state"), auto_btn.get("need_flowers"), auto_btn.get("need_coins")])
+	var auto_card: Node = home.call("get_upgrade_card", "automerge")
+	if str(auto_card.call("effect_text")).find("Off") < 0 or str(auto_card.call("effect_text")).find("8s") < 0:
+		_fail("Auto Merge Lv0 effect should read Off → 8s, got '%s'" % auto_card.call("effect_text"))
+	# Close ispod zadnje kartice, ne preko nje (sheet je viši za 4. karticu).
+	var close_btn := home.get_node("%UpgradesCloseButton") as Control
+	if close_btn.get_global_rect().position.y < auto_btn.get_global_rect().end.y:
+		_fail("Close button overlaps the Auto Merge card")
 	# Boja dugmeta ne prati tier: PriceButton nema „tone"; disk Loot (★3) i Twin (★2) po raritetu.
 	if loot_btn.get("tone") != null:
 		_fail("price button must not carry a tier tone")
@@ -169,10 +180,10 @@ func _run() -> void:
 		_fail("Done flash should end")
 
 	# Max: sve 4 tačke, dugme Max (ne može se tapnuti), efekat bez „poslije".
-	_set_levels(4, 4, 4)
+	_set_levels(4, 4, 4, 4)
 	home.call("_refresh_field_upgrades")
 	await _frames(2)
-	for b in [magnet_btn, loot_btn, twin_btn]:
+	for b in [magnet_btn, loot_btn, twin_btn, auto_btn]:
 		if str(b.get("state")) != "max" or str(b.get("label")) != "Max" or not bool(b.get("disabled")):
 			_fail("%s at Lv4 should be a disabled Max button" % b.name)
 	if not str(magnet_card.get("effect_next")).is_empty():

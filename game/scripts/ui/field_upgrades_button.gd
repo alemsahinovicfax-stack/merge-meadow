@@ -2,26 +2,29 @@ class_name FieldUpgradesButton
 extends Control
 
 ## Ulaz u nadogradnje (design_handoff_home_field_v2) — treca plocica iste porodice,
-## gore desno. Nosi znak ︽ i tri mini trake nivoa (Magnet, Loot, Twin Seeds — Camp v3),
+## gore desno. Nosi znak ︽ i mini trake nivoa (Magnet, Loot, Twin Seeds, Auto Merge — Camp v3),
 ## pa se napredak vidi prije tapa; tacka (Build 22 P7: zajednicka NotifyDot) znaci da se nesto
 ## moze kupiti sada.
 ## FIX-TEL-8e: nivoi su tackice (kao 4 tacke u sheetu), tacka „moze" je peach — zlatna je samo raritet 3.
 ## Tri reda stanu jer je znak podignut (y 20) a redovi su gusci (korak 18 umjesto 20).
+## Build 22 (Auto Merge, 4. staza): četiri reda — znak 74 na y 14, tačke 15, korak 19 (zadnji red
+## završava na 168 od 180).
 
 signal clicked
 
-const GLYPH_BOX := 84.0
-const GLYPH_Y := 20.0
-const ROWS := 3
+const GLYPH_BOX := 74.0
+const GLYPH_Y := 14.0
+const ROWS := 4
 const SEGMENTS := 4
-const ROW_Y0 := 108.0
-const ROW_STEP := 21.0
-const PIP := 17.0
+const ROW_Y0 := 96.0
+const ROW_STEP := 19.0
+const PIP := 15.0
 const PIP_GAP := 8.0
 
 var _magnet_level: int = 0
 var _loot_level: int = 0
 var _twin_level: int = 0
+var _auto_level: int = 0
 var _dot_on: bool = false
 var _glyph: Panel = null
 var _dot: NotifyDot = null
@@ -36,18 +39,19 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", UiHomeField.tile())
 	_build()
 	gui_input.connect(_on_gui_input)
-	set_levels(_magnet_level, _loot_level, _twin_level, _dot_on)
+	set_levels(_magnet_level, _loot_level, _twin_level, _dot_on, _auto_level)
 
 
-func set_levels(magnet: int, loot: int, twin: int, ready_dot: bool) -> void:
+func set_levels(magnet: int, loot: int, twin: int, ready_dot: bool, auto_merge: int = 0) -> void:
 	_magnet_level = magnet
 	_loot_level = loot
 	_twin_level = twin
+	_auto_level = auto_merge
 	_dot_on = ready_dot
 	if _rows.is_empty():
 		return
 	for r in ROWS:
-		var level: int = [_magnet_level, _loot_level, _twin_level][r]
+		var level: int = [_magnet_level, _loot_level, _twin_level, _auto_level][r]
 		var segs: Array = _rows[r]
 		for i in segs.size():
 			var seg: Panel = segs[i]

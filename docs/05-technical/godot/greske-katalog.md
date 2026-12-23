@@ -1306,6 +1306,22 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Kad se transform mijenja iz GDScripta svaki frejm, čvor je `Node2D` ili `Sprite2D`, ne `Control` s `_draw`.
 - Svaka nova animacija dobija bench A / B / C (bez / sa / Reduce motion) naizmjenično u istom procesu. Kad laptop dijeli CPU s drugom sesijom, gleda se razlika B − A u istom mjerenju, ne apsolutni ms.
 
+## #97 — prst na sjemenci koja leti hvata sjemenku ISPOD nje (dodir ide po stablu, ne po z_index)
+
+**Datum:** 2026-12-22 (build 22, bug-hunt boosta Auto Merge, AM-02)
+**Simptom:** par Auto Mergea leti preko treće sjemenke. Igrač dodirne sjemenku u letu baš iznad te treće: uhvati se donja sjemenka, a let nastavi i spoji par. Na ekranu se vidi gornja (u letu).
+**Uzrok:** sjemenka u letu ima `z_index = 9`, pa se crta iznad ostalih. Godot GUI ne bira kontrolu po `z_index` nego po redoslijedu u stablu (zadnje dijete = prvo dobija dodir). Sjemenka u letu je u stablu bila ranije od one ispod.
+**Rješenje:** `merge_arena_controller._raise_chips_for_touch()` na početku leta pomjeri oba člana para iza zadnje sjemenke u `playfield` (`move_child`), ne iza svih čvorova — modal, toast i vodič ostaju iznad. Test: `arena_auto_merge_bughunt_smoke` slučaj `touch_on_overlap` (pravi `InputEventMouseButton` + `InputEventScreenTouch`).
+**Pravilo:** kad kontrola mora biti „gore" i za dodir, ne samo za crtanje, promijeni joj mjesto u stablu (`move_child`), ne samo `z_index`. Test dodira na preklopljenim kontrolama ide pravim eventom kroz `Viewport.push_input`, ne pozivom `_gui_input`.
+
+## #98 — razmicanje sjemenki gura sjemenku koju igrač drži mirno
+
+**Datum:** 2026-12-22 (build 22, bug-hunt boosta Auto Merge, AM-03 / AM-04)
+**Simptom:** igrač drži sjemenku mirno, prst se ne miče. Auto spoj sleti tik uz nju (ili se let prekine tik uz nju): sjemenka se pomakne **24–39 px** od prsta. Igrač je pusti na drugo mjesto nego što misli.
+**Uzrok:** `_resolve_overlaps_any()` (razmakni sjemenke koje se preklapaju) poslije slijetanja i prekida leta gledao je i sjemenku u prstu, i kao „moved" i kao „other". Bez boosta se ništa ne pojavi pored mirnog prsta, pa greška nije bila vidljiva.
+**Rješenje:** razmicanje preskače sjemenke s `is_dragging()` (kao što već preskače `is_auto_flying()`); sjemenka u prstu se razmakne tek kad je igrač pusti. Isti dan (AM-05): bljesak „Field cleared" (`_play_clear_field_vfx`) ne skalira sjemenku u prstu ni u letu. Testovi: `arena_auto_merge_bughunt_smoke` slučajevi `land_next_to_finger`, `cancel_next_to_finger`, `clear_fx_while_holding`.
+**Pravilo:** svaki kod koji sam pomjera ili skalira sjemenke (razmicanje, bljesak, magnet, sipanje) preskače sjemenku u prstu. Tweenovi idu po stvarnom vremenu: test koji vrti ručni `_process` čeka `create_timer` / `process_frame` prije nego čita `scale`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

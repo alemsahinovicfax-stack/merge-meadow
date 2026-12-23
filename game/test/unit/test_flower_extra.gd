@@ -13,7 +13,7 @@ func before_each() -> void:
 	_gs.reset_seasons_to_s1()
 	_gs.set_active_season(SID)
 	_gs.home_season_field_open = false
-	_set_levels(SID, 0, 0, 0)
+	_set_levels(SID, 0, 0, 0, 0)
 	_gs.garden_crystal_stash = {}
 	_gs.seed_bag = {}
 	_gs.wallet_coins = 0
@@ -28,7 +28,7 @@ func after_each() -> void:
 	super.after_each()
 
 
-func _set_levels(season_id: String, magnet: int, loot: int, twin: int) -> void:
+func _set_levels(season_id: String, magnet: int, loot: int, twin: int, auto_merge: int = 0) -> void:
 	if season_id == _gs.active_season_id:
 		_gs.magnet_level = magnet
 		_gs.multiplier_level = loot
@@ -36,6 +36,7 @@ func _set_levels(season_id: String, magnet: int, loot: int, twin: int) -> void:
 	row["magnet"] = magnet
 	row["loot"] = loot
 	row["twin"] = twin
+	row["automerge"] = auto_merge
 
 
 func _req() -> int:
@@ -61,25 +62,27 @@ func test_flower_nothing_needs_is_all_extra() -> void:
 
 func test_boosts_keep_the_next_level_of_each_track() -> void:
 	var tulip := _slot(SID, 0)
-	_gs.garden_crystal_stash = {tulip: 20}
-	# Magnet L0 + Loot L0 + Twin L0 = 5 + 5 + 5 tulipa.
-	assert_eq(_gs.flower_kept(tulip), 15)
+	_gs.garden_crystal_stash = {tulip: 25}
+	# Build 22: Magnet L0 + Loot L0 + Twin L0 + Auto Merge L0 = 5 + 5 + 5 + 5 tulipa.
+	assert_eq(_gs.flower_kept(tulip), 20)
 	assert_eq(_gs.flower_extra(tulip), 5)
-	_set_levels(SID, 4, 4, 4)
-	assert_eq(_gs.flower_extra(tulip), 20, "maxed boosts keep nothing")
+	_set_levels(SID, 4, 4, 4, 0)
+	assert_eq(_gs.flower_kept(tulip), 5, "Auto Merge L0 still keeps its 5 tulips")
+	_set_levels(SID, 4, 4, 4, 4)
+	assert_eq(_gs.flower_extra(tulip), 25, "maxed boosts keep nothing")
 
 
 func test_boost_reserve_covers_every_unlocked_season() -> void:
 	var tulip := _slot(SID, 0)
 	var frost_first := _slot("frost_orchard", 0)
-	_gs.garden_crystal_stash = {tulip: 15, frost_first: 3}
+	_gs.garden_crystal_stash = {tulip: 20, frost_first: 3}
 	assert_eq(_gs.flower_kept(frost_first), 0, "locked Frost Orchard keeps nothing")
 	(_gs.seasons_domain.unlocked as Array).append("frost_orchard")
-	assert_eq(_gs.flower_kept(frost_first), 3, "unlocked Frost Orchard keeps its Magnet / Loot / Twin flower")
-	assert_eq(_gs.flower_kept(tulip), 15, "Country Bloom still keeps its own, whichever field is open")
+	assert_eq(_gs.flower_kept(frost_first), 3, "unlocked Frost Orchard keeps its Magnet / Loot / Twin / Auto Merge flower")
+	assert_eq(_gs.flower_kept(tulip), 20, "Country Bloom still keeps its own, whichever field is open")
 	_gs.home_season_field_open = true
 	_gs.home_season_field_id = "frost_orchard"
-	assert_eq(_gs.flower_kept(tulip), 15, "the open field does not change the reserve")
+	assert_eq(_gs.flower_kept(tulip), 20, "the open field does not change the reserve")
 
 
 func test_same_flower_for_season_and_boost_adds_up() -> void:
@@ -95,7 +98,7 @@ func test_same_flower_for_season_and_boost_adds_up() -> void:
 
 func test_extra_entries_sorted_by_value_then_name() -> void:
 	var tulip := _slot(SID, 0)
-	_gs.garden_crystal_stash = {"daisy": 2, "clover": 1, tulip: 17, "pumpkin": _req() + 1}
+	_gs.garden_crystal_stash = {"daisy": 2, "clover": 1, tulip: 22, "pumpkin": _req() + 1}
 	var ids: Array = []
 	for e in _gs.flower_extra_entries():
 		ids.append(str(e.get("type_id", "")))
@@ -117,7 +120,7 @@ func test_kept_entries_boosts_first_season_last() -> void:
 
 func test_sell_all_extra_sums_coins_and_never_touches_reserve_or_seeds() -> void:
 	var tulip := _slot(SID, 0)
-	_gs.garden_crystal_stash = {"pumpkin": _req() + 5, tulip: 20, "daisy": 3}
+	_gs.garden_crystal_stash = {"pumpkin": _req() + 5, tulip: 25, "daisy": 3}
 	_gs.seed_bag = {"daisy": 4, tulip: 6}
 	_gs.wallet_coins = 100
 	var totals: Dictionary = _gs.flower_extra_totals()
@@ -133,7 +136,7 @@ func test_sell_all_extra_sums_coins_and_never_touches_reserve_or_seeds() -> void
 	assert_eq(int(res.get("flowers", 0)), 13)
 	assert_eq(int(_gs.wallet_coins), 100 + want)
 	assert_eq(int(_gs.garden_crystal_stash.get("pumpkin", 0)), _req(), "the season floor stays")
-	assert_eq(int(_gs.garden_crystal_stash.get(tulip, 0)), 15, "the boost floor stays")
+	assert_eq(int(_gs.garden_crystal_stash.get(tulip, 0)), 20, "the boost floor stays")
 	assert_false(_gs.garden_crystal_stash.has("daisy"), "free flowers are sold out")
 	assert_eq(_gs.seed_bag, {"daisy": 4, tulip: 6}, "Seeds are never sold")
 	assert_eq(_gs.flower_extra_entries().size(), 0, "nothing extra is left")
