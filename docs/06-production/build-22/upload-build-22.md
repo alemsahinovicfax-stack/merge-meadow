@@ -1,26 +1,29 @@
 ---
 type: produkcija
-status: draft
+status: aktivan
 milestone: M8
 tags: [build-22, release, play, uputa]
 povezano: [P09-release, play-uploads, plan-build-22a, upload-build-21]
-ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Play — gdje je AAB, prvo interni test pa produkcija, release notes za copy-paste, šta probati na telefonu za svih 16 izmjena i šta javiti poslije. AAB se pravi tek kad vlasnik odobri izgled Run HUD-a (P8)."
+ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Play. AAB je prošao kapiju 2026-12-23 (RELEASE OK, 69,5 MB, SHA-256 u § 0). Prvo interni test pa produkcija; release notes za copy-paste (s Auto Mergeom); šta probati na telefonu za 16 izmjena i boost Auto Merge; šta javiti poslije."
 ---
 
 # Upload builda 22 (1.0.3) — uputa
 
 > Za vlasnika. Plan: [[P09-release]] · dnevnik: [[play-uploads]] · prošli put: [[upload-build-21]] · [[_index|← Produkcija]]
 
-> **Stanje:** kod je gotov i testovi prolaze. AAB **još ne postoji**: pravi se tek kad odobriš novi izgled trake u runu (slike u `P08-slike/`). Poslije odobrenja agent pokrene kapiju i ovdje upiše veličinu i vrijeme.
+> **Stanje (2026-12-23):** AAB je napravljen i prošao kapiju (`RELEASE OK`). Odobrio si traku u runu (ciklus 2) i tražio da boost **Auto Merge** uđe u build 22. Oboje je u ovom AAB-u. Spremno za upload na interni test.
 
 ## 0. Šta je spremno
 
 | | |
 |---|---|
-| **AAB** | `C:\Users\Alem\Desktop\Mobilna igra\game\export\android\merge_meadow.aab` *(poslije odobrenja HUD-a)* |
-| Verzija | **1.0.3**, version code **22** |
-| Veličina | *(upisuje se poslije kapije)* |
-| Kapija | `RELEASE OK` (`scripts/release-check.ps1`) *(poslije odobrenja HUD-a)* |
+| **AAB** | `C:\Users\Alem\Desktop\Mobilna igra\game\export\android\merge_meadow.aab` |
+| Verzija | **1.0.3**, version code **22**, paket `com.mergemeadow.game` (pročitano iz manifesta samog AAB-a) |
+| Veličina | **69,5 MB** (72 860 611 bajtova) |
+| SHA-256 | `18D92519EF12D3B787B3B3E0DA1D58C81992A93CE8BC491A9482CE378DB40008` |
+| Napravljen | 2026-12-23 u 17:10, iz commita `e3c698b` (master) |
+| Kapija | `RELEASE OK` (`scripts/release-check.ps1`, 32,6 min): GUT 213 / 213; svi smoke testovi (pali na kopiji tvog savea prolaze na čistom); 3 / 3 testa iz exportovanog paketa; data JSON 16 / 16; bez test fajlova i dev skripti; manifest: igra, Auto Backup |
+| Sadržaj | 16 izmjena builda 22, boost **Auto Merge** (s 5 ispravki iz bug-hunta) i jedna sitna ispravka iz kapije: cvijet na Home polju se ispravi kad uključiš Reduce motion baš dok se „igra" ([[greske-katalog]] #99) |
 | Reklame | iste AdMob jedinice kao build 21; tvoj telefon je već AdMob testni uređaj („Alem telefon"), ne treba ništa novo |
 
 Ne uploadaj nijedan drugi `.aab` iz tog foldera. Na primjer, `merge_meadow_UNCHECKED.aab` nije prošao testove.
@@ -54,7 +57,7 @@ Isto kao za build 21:
 - Tvoj save ostaje. Build 22 ne briše napredak.
 - **Reduce motion** je kod tebe uključen. Na telefonu probaj nove animacije s njim **i** bez njega: *Settings → Gameplay → Reduce motion*.
 
-## 4. Šta probati na telefonu (~15 min), po izmjenama
+## 4. Šta probati na telefonu (~25 min), po izmjenama
 
 | # | Gdje | Šta treba da vidiš |
 |---|---|---|
@@ -75,6 +78,22 @@ Isto kao za build 21:
 | 15 | Run: padni → Revive | Gornji dio staze ostane isti (prepreke, coini), a donji je prazan. Ništa ne udari Pipa odmah po nastavku |
 | 16 | Journal: cvijet sa ★3 | Kristal svjetluca i titra uz „Tap!". Tap → coini lete u novčanik (30 / 60 / 120 po rijetkosti). Uz Reduce motion: mirna zlatna ivica i „Tap!" |
 
+### Novi boost Auto Merge (spojen u build 22 2026-12-23)
+
+Za probu treba barem nivo 1 (Home → polje sezone → Boosts). Što je viši nivo, to je kraći razmak između spojeva i brže se proba. Detalji: [[boost-auto-merge]], greške i testovi: [[boost-auto-merge-bugovi]].
+
+| # | Gdje | Šta treba da vidiš |
+|---|---|---|
+| 17 | Home → polje sezone → **Boosts**, 4. kartica (ispod Twin Seeds) | **Auto Merge**, „Merges a matching pair for you", svijetlo tirkizna kartica. Nivo 1 košta 5 × prvi ★2 cvijet sezone + 100 coina; nivo 4 košta 5 × ★3 + 800 coina |
+| 18 | Arena, Auto Merge nivo ≥ 1 | Svakih 8 / 6 / 4 / 2 s (nivo 1 / 2 / 3 / 4) jedan par istih sjemenki dobije mint prsten, uz mekan zvuk doleti jedna drugoj i spoji se. Mala značka je na Pipovom donjem desnom uglu. Auto spoj ne broji combo. Uz Reduce motion let ide ravno, bez rasta |
+| 19 | Arena: **dva prsta** | Jedan prst drži djetelinu, drugi tratinčicu; čekaj 2–3 razmaka (na nivou 4 oko 6–8 s). Nijedan par tih grupa ne smije odletjeti |
+| 20 | Arena: **tap na sjemenku u letu** dok prelazi preko druge | Uhvati se ona koja leti (gornja), ne ona ispod |
+| 21 | Arena: **drži sjemenku mirno** tik uz par koji slijeće | Sjemenka se ne pomakne ispod prsta |
+| 22 | Arena: drži **zadnju sjemenku bez para** dok auto spoji zadnji par | „Field cleared" bljesne, a sjemenka u prstu ostaje velika |
+| 23 | Arena: nivo 4, **puno polje** (30 sjemenki) | Bez trzanja kad par sleti |
+| 24 | Arena: igra **u pozadinu**, pa povratak poslije par minuta | Najviše jedan spoj odmah, bez rafala |
+| 25 | Arena: **Nibbs** lovi dok boost radi | Nikad ne pojede sjemenku u letu |
+
 ## 5. Produkcija (kad je proba u redu)
 
 1. Play Console → **Internal testing** → release **22 (1.0.3)** → **Promote release → Production**.
@@ -85,15 +104,16 @@ Isto kao za build 21:
 
 Simboli za rušenja (po želji): isti zip kao za 20 i 21 (Godot 4.7-stable), koraci u [[upload-build-21]] § 6. Upload ih za verziju **22**.
 
-## 6. Release notes (copy-paste, engleski, 470 znakova)
+## 6. Release notes (copy-paste, engleski, 494 znaka)
 
 ```
 What's new in 1.0.3:
-• A new run screen: sticker counters, and Pip hops stone to stone as a flower grows to bloom at the finish.
+• New Auto Merge boost: matching Arena seeds merge on their own.
+• A new run screen: Pip hops stone to stone as a flower grows to bloom.
 • Tap a 3-star flower in the Journal to collect bonus coins.
 • New Tap to move option (Settings > Gameplay) and a calmer two-lane swipe.
 • Sound controls in the pause menu.
-• Clearer red dots, including one on the Basket when a better seed is waiting.
+• Clearer red dots, plus one on the Basket when a better seed is waiting.
 • Sell all shows the coins you get, and Revive keeps the track ahead.
 • Many small fixes.
 ```
