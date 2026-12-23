@@ -258,9 +258,12 @@ func sell_all() -> Dictionary:
 
 # --- Tačka „novi višak" ---
 
+## P11-C: samo aktivna sezona — tačka ne svijetli za višak koji se u Campu ne vidi.
 func current_extras() -> Dictionary:
 	var out := {}
 	for type_id in _owner.garden_crystal_stash:
+		if not _owner.in_active_season(str(type_id)):
+			continue
 		var n := extra(str(type_id))
 		if n > 0:
 			out[str(type_id)] = n

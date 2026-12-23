@@ -7,6 +7,8 @@ extends SceneTree
 ## (camp_hold_floor_smoke).
 ## Build 21 (P10): rezerva boostova važi za SVE otključane sezone (ne samo sezonu sheeta); čip
 ## rezerve stoji u KeptGrid (Not recommended to sell), a višak iste vrste u CrystalGrid.
+## Build 22 (P11-C): Camp pokazuje samo cvijeće aktivne sezone — rezerva druge sezone se vidi u
+## Campu te sezone (i dalje čuvana).
 
 const SID := "country_bloom"
 
@@ -322,21 +324,31 @@ func _run() -> void:
 
 	# --- 8. Build 21 (P10): rezerva boostova SVIH otključanih sezona (odluka vlasnika) ---
 	# Frost Orchard otključan: Winter Camellia (Frost Magnet L0) i Barn Tulip (Country) oboje čuvani,
-	# bez obzira koje je polje otvoreno.
+	# bez obzira koje je polje otvoreno. P11-C: svaki se vidi u Campu svoje sezone.
 	_gs.set("garden_crystal_stash", {tulip: 3, "winter_camellia": 2})
 	(_gs.get("seasons_domain").get("unlocked") as Array).append("frost_orchard")
 	_camp.call("_on_tab_pressed", UiCamp.TAB_FLOWERS)
 	_camp.call("_refresh_crystal_card")
 	await process_frame
-	var camellia := _chip("winter_camellia")
-	if camellia == null or not camellia.call("is_reserved") or not _chip(tulip).call("is_reserved"):
-		_fail("all unlocked seasons: Winter Camellia (Frost) and Barn Tulip (Country) both kept")
+	if _chip(tulip) == null or not _chip(tulip).call("is_reserved"):
+		_fail("Country Bloom Camp keeps Barn Tulip")
 		return
+	if _chip("winter_camellia") != null:
+		_fail("P11-C: Country Bloom Camp must not show Frost Orchard flowers")
+		return
+	_gs.call("set_active_season", "frost_orchard")
+	_camp.call("_refresh_crystal_card")
+	await process_frame
+	var camellia := _chip("winter_camellia")
+	if camellia == null or not camellia.call("is_reserved") or _chip(tulip) != null:
+		_fail("all unlocked seasons: Frost Orchard Camp keeps Winter Camellia (and shows no Country Bloom flower)")
+		return
+	_gs.call("set_active_season", SID)
 	# Zaključana sezona ne čuva ništa.
 	(_gs.get("seasons_domain").get("unlocked") as Array).erase("frost_orchard")
 	_camp.call("_refresh_crystal_card")
 	await process_frame
-	if _chip("winter_camellia").call("is_reserved"):
+	if int(_gs.call("flower_kept", "winter_camellia")) != 0:
 		_fail("locked Frost Orchard must not keep Winter Camellia")
 		return
 

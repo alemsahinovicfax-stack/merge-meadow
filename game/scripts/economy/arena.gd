@@ -217,10 +217,12 @@ func _append_pourable_to_queue(queue: Array[String], type_id: String) -> int:
 	return n
 
 
+## P11-C: Arena sipa samo sjeme aktivne sezone (ranije sve sezone u jednoj rundi).
 func _build_pour_queue(_field_type_counts: Dictionary = {}) -> Array[String]:
 	var queue: Array[String] = []
 	for type_id in SeedCatalog.all_type_ids():
-		_append_pourable_to_queue(queue, type_id)
+		if _owner.in_active_season(type_id):
+			_append_pourable_to_queue(queue, type_id)
 	return queue
 
 

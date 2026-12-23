@@ -18,7 +18,12 @@ static var _last_home_ms: int = -1000000
 
 
 static func tick(hub: Node, page: int) -> void:
-	if not Guide.enabled() or Guide.is_running() or hub == null or not hub.is_inside_tree():
+	if hub == null or not hub.is_inside_tree():
+		return
+	if Guide.is_running():
+		_leave_if_off_page(hub, page)
+		return
+	if not Guide.enabled():
 		return
 	if page != _last_page:
 		_last_page = page
@@ -54,6 +59,21 @@ static func tick(hub: Node, page: int) -> void:
 			_single(p, "journal", "Journal", "Every flower you find is saved here. New ones get a NEW tag.")
 		MetaHubPages.SHOP:
 			_single(p, "shop", "Shop", "Spend coins on new themes, looks for Pip and boosters.")
+
+
+## P11-B: lekcija stranice huba, a igrač je na drugoj stranici (tab, swipe, kartica koja vodi
+## drugdje — dodir prolazi do cilja). Ranije je overlay ostajao preko druge stranice.
+static func _leave_if_off_page(hub: Node, page: int) -> void:
+	var o := Guide.active
+	var pager: Node = hub.get("swipe_pager")
+	var pages: Node = pager.call("get_pages_host") if pager != null else null
+	if o == null or pages == null:
+		return
+	var n: Node = o.host()
+	while n != null and n.get_parent() != pages:
+		n = n.get_parent()
+	if n != null and str(n.name) != "Page_%d" % page:
+		o.leave()
 
 
 static func _tutorial_done() -> bool:
@@ -112,6 +132,7 @@ static func _home(hub: Node, menu: Node) -> void:
 		Guide.start(menu, "home_path", [{
 			"title": "Level path",
 			"text": "Clear levels to climb. A chest waits every 5 levels.",
+			"through": true,
 			"target": func() -> Rect2:
 				var ch: Control = path.call("chest_node", 5)
 				var r := Guide.rect_of(ch)
@@ -127,7 +148,7 @@ static func _home(hub: Node, menu: Node) -> void:
 		if bool(gs.call("guide_should_show", "home_play")):
 			if Guide.start(menu, "home_play", [
 				{"title": "Pages", "text": "Swipe left or right, or tap a tab: Shop, Journal, Home, Camp and Arena.",
-					"target": _cb_rect(hub.get("nav_panel"))},
+					"target": _cb_rect(hub.get("nav_panel")), "through": true},
 				{"title": "Play", "text": "Play the next level on your path.", "target": play_rect, "gesture": "tap"},
 			]) != null:
 				_last_home_ms = Time.get_ticks_msec()
@@ -140,7 +161,7 @@ static func _home(hub: Node, menu: Node) -> void:
 	Guide.start(menu, "home_seasons", [
 		{"title": "Welcome!", "text": "Run with Pip, collect seeds and grow a meadow of crystal flowers."},
 		{"title": "Your meadows", "text": "Each season has its own flowers. Swipe the card to see the others.",
-			"target": _cb_rect(stage.get("season_card"))},
+			"target": _cb_rect(stage.get("season_card")), "gesture": "swipe"},
 		{"title": "Play", "text": "Tap Play to open this meadow and start running.", "target": play_rect, "gesture": "tap"},
 	])
 
@@ -186,7 +207,7 @@ static func _home_extra(menu: Node) -> void:
 		card = ["home_looks", "Looks", "Dress Pip up in the looks you unlock.", menu.get("wardrobe_button"), "tap"]
 	elif Guide.should("home_endless") and bool(menu.call("is_endless_unlocked_here")) \
 			and _shown(menu.get("endless_play_button")):
-		card = ["home_endless", "Endless", "Run as long as you can. Your best time is saved.", menu.get("endless_play_button"), ""]
+		card = ["home_endless", "Endless", "Run as long as you can. Your best time is saved.", menu.get("endless_play_button"), "tap"]
 	if card.is_empty():
 		return
 	if Guide.start(menu, str(card[0]), [{"title": card[1], "text": card[2], "target": _cb_rect(card[3]),
@@ -238,14 +259,14 @@ static func _camp(hub: Node, camp: Node) -> void:
 	var dot := flowers_tab != null and bool(flowers_tab.call("is_notify_on"))
 	var steps: Array = [
 		{"title": "Your seeds", "text": "Seeds from your runs land here. Keep them for the Arena.",
-			"target": _cb_rect(camp.get("stash_scroll"))},
+			"target": _cb_rect(camp.get("stash_scroll")), "through": true},
 		{"title": "Trade", "text": "Tap a seed, then Trade it for coins. Hold to trade fast.",
-			"target": _cb_rect(camp.get("exchange_bar"))},
+			"target": _cb_rect(camp.get("exchange_bar")), "through": true},
 		{"title": "Flowers tab",
 			"text": "A red dot means new extra flowers to sell." if dot else "Crystal flowers you make are on the Flowers tab.",
 			"target": _cb_rect(flowers_tab), "gesture": "tap"},
 		{"title": "Next meadow", "text": "This card shows what unlocks the next season.",
-			"target": _cb_rect(camp.get("season_link_card"))},
+			"target": _cb_rect(camp.get("season_link_card")), "through": true},
 	]
 	# Build 21 (10h T14): na Arenu se pokazuje samo kad su vrata otvorena (ranije i na zaključan tab).
 	if bool(Guide._gs().call("arena_gate_open")):
@@ -267,12 +288,15 @@ static func _camp_sell(camp: Node) -> void:
 	if kept_head != null and (kept_head as CanvasItem).is_visible_in_tree():
 		steps.append({"title": "Kept safe", "text": "Flowers on top are kept for Boosts and the next season.",
 			"target": _cb_rect(kept_head)})
-	steps.append({"title": "Sell these", "text": "Extra flowers sit below. Sell them for coins.",
-		"target": _cb_rect(extra_head)})
+	# P11-B: dugme Sell all je u zaglavlju viška — jedan korak na dugme (tap proda; prodaja je
+	# izbor igrača, pa „Got it" ostaje). Bez dugmeta: samo objašnjenje zaglavlja.
 	var btn: Node = extra_head.call("sell_all_button")
 	if btn != null and (btn as CanvasItem).is_visible_in_tree():
-		steps.append({"title": "Sell all", "text": "Sell every extra flower in one tap. Kept ones stay.",
-			"target": _cb_rect(btn), "gesture": "tap"})
+		steps.append({"title": "Sell extras", "text": "Extra flowers sit below. Tap Sell all to sell them for coins. Kept ones stay.",
+			"target": _cb_rect(btn), "gesture": "tap", "next": true})
+	else:
+		steps.append({"title": "Sell these", "text": "Extra flowers sit below. Sell them for coins.",
+			"target": _cb_rect(extra_head)})
 	Guide.start(camp, "camp_sell", steps)
 
 

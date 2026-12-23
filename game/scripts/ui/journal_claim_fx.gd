@@ -362,8 +362,8 @@ static func fly_coins(host: CanvasItem, from_canvas: Vector2, coins: int) -> voi
 			f.queue_free()
 			state["shown"] = int(state["shown"]) + part
 			state["left"] = int(state["left"]) - 1
-			# /root/Sfx, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
-			var sfx := gs.get_node_or_null("/root/Sfx") if gs != null else null
+			# /root/AudioManager, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
+			var sfx := gs.get_node_or_null("/root/AudioManager") if gs != null else null
 			if sfx != null:
 				sfx.call("play", "coin")
 			if hub != null and is_instance_valid(hub):

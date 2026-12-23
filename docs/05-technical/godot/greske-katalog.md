@@ -1337,6 +1337,25 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `settle_ready_cue()` na kraju zove `_apply_xform()`. Test: `field_ready_cue_smoke` sad sam stavi cvijet usred igre (`tick_ready` s `t` u prvih 20 % igre), pa redom kao polje `set_sway(0)` + `settle_ready_cue()`, i traži rotaciju 0 i skalu kao prije. Bez ispravke pada svaki put (rot 0,041, skala 1,035), s ispravkom prolazi.
 **Pravilo:** funkcija koja mijenja dio transformacije (ugao, skalu) i nije zadnja u lancu mora je i primijeniti. Test animacije koji zavisi od trenutka napraviti deterministički: postaviti stanje „usred animacije" ručno, ne čekati da ga sat pogodi.
 
+## #100 — ★3 claim u Journalu bez zvuka: `/root/Sfx` ne postoji
+
+**Datum:** 2026-12-23 (build 22 P11-A, vlasnik na laptopu: „Journal claim nema zvuk ni animaciju kao berba“)
+**Simptom:** tap na spreman ★3 cvijet u Journalu da coine, ali se ništa ne čuje. `journal_claim_smoke` je prolazio: nije slušao zvuk.
+**Uzrok:** `collection_journal_row._on_claim_tapped()` i `JournalClaimFx.fly_coins` su tražili `get_node_or_null("/root/Sfx")`. Autoload zvuka je **`AudioManager`**; `Sfx` je statička klasa (`scripts/visual/sfx.gd`), ne čvor. `get_node_or_null` vrati null bez greške, pa je kod tiho preskočio zvuk. Uz vlasnikov Reduce motion (uključen) bio je i samo jedan coin, pa je claim izgledao „prazno“.
+**Rješenje:** zvuk ide preko `/root/AudioManager` (`seed_pick` + `gift` + haptika), a coini kroz hub `show_harvest_from` (isto rasipanje kao berba). `journal_claim_smoke` sluša signal `AudioManager.played` i traži `gift`, `seed_pick` i `reward_tick`.
+**Pravilo:** zvuk iz koda koji ne smije statički vući autoload: `/root/AudioManager`, nikad `/root/Sfx`. Test koji tvrdi „ima zvuk“ mora slušati `AudioManager.played`.
+
+## #101 — lekcija vodiča ostaje preko druge stranice huba
+
+**Datum:** 2026-12-23 (build 22 P11-B, mapa vodiča)
+**Simptom:** usred Camp ili Home lekcije igrač swipe-a na drugu stranicu (ili tapne tab kroz reflektor). Kartica i scrim ostaju preko Arene ili Shopa, a reflektor prati cilj koji je otišao s ekrana.
+**Uzrok:** `GuideOverlay` blokira samo GUI dodir (`MOUSE_FILTER_STOP`). `SwipePager`, `TouchScroller` i hub slušaju `_input`, pa swipe stranice radi i usred lekcije. Overlay je `CanvasLayer` 95 (`PROCESS_MODE_ALWAYS`) i crta se bez obzira na to koja je stranica na ekranu. `GuideHub.tick` se vraćao čim lekcija radi.
+**Rješenje:** `GuideHub.tick` → `_leave_if_off_page`: kad je stranica lekcije van ekrana, `overlay.leave()` skloni lekciju bez „viđeno“, a `Guide.resume` je nastavi od istog koraka kad se igrač vrati.
+- **Zamka:** dugmad huba (`HubPressable`, tabovi) okidaju na **pritisak** prsta. Stranica ode prije puštanja, pa `tick` (4× u sekundi) može skloniti lekciju prije nego što overlay vidi puštanje. Tada tap na cilj zadnjeg koraka nije bilježio lekciju (`guide_touch_smoke` je padao povremeno).
+- Ako `leave()` stigne dok prst drži cilj, korak je odrađen.
+- Zadnji korak se bilježi već na puštanju prsta (Play / Endless mijenjaju scenu prije odgođenog poziva).
+**Pravilo:** overlay preko više stranica mora znati čiju stranicu pokriva i skloniti se kad ona ode. Test vodiča pravim dodirom mora proći više puta zaredom: dugme koje okida na pritisak pravi trku s periodičnim provjerama.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

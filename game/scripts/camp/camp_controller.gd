@@ -365,8 +365,9 @@ func _set_head_visible(head: CampSectionHeader, kind: String, on: bool) -> void:
 ## Broj vrsta cvijeća (vrsta u obje sekcije se broji jednom).
 func _flower_type_count() -> int:
 	var n := 0
-	for type_id in GameState.garden_crystal_stash:
-		if int(GameState.garden_crystal_stash[type_id]) > 0:
+	var stash := GameState.active_season_stash()
+	for type_id in stash:
+		if int(stash[type_id]) > 0:
 			n += 1
 	return n
 
@@ -936,7 +937,7 @@ func _refresh_wallet_labels() -> void:
 	if coins_label:
 		coins_label.text = "%d" % GameState.wallet_coins
 	if seeds_label:
-		seeds_label.text = "%d" % GameState.sum_seed_bag(GameState.seed_bag)
+		seeds_label.text = "%d" % GameState.sum_seed_bag_only()
 
 
 func _refresh_collection_badge() -> void:

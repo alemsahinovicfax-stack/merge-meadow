@@ -6,10 +6,12 @@ extends SceneTree
 ##      cijela na ekranu (i kad se gradnja redova završi);
 ##   3. ★3 red čeka tap: oznaka, tekst s iznosom, efekat radi, krug zatitra;
 ##   4. povlačenje koje POČNE na kristalu skrola listu i NE daje nagradu;
-##   5. tap na kristal: +30 / 60 / 120 coina po rijetkosti, jednom; 5 coina leti, brojač u
-##      headeru stigne do novčanika; drugi tap ništa; izlazak / povratak ne vraća „Tap!";
+##   5. tap na kristal: +30 / 60 / 120 coina po rijetkosti, jednom; P11-A: zvuk (seed_pick + gift,
+##      „tik" po komadu) i novčići se raspu kao berba (hubov ScatterBurst, 6 komada), brojač u
+##      headeru raste dok slijeću; drugi tap ništa; izlazak / povratak ne vraća „Tap!";
 ##   6. save: ključ `journal_t3_claimed`; stari save bez ključa → ★3 odmah spreman;
-##   7. Reduce motion: mirna verzija (bez petlje i titranja), tap → jedan coin, bez prstena.
+##   7. Reduce motion: mirna verzija (bez petlje i titranja), tap → jedan coin ravno (kao berba),
+##      bez prstena, zvuk ostaje.
 ##   godot --headless --path game -s res://scripts/dev/journal_claim_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -19,6 +21,7 @@ var _gs: Node
 var _hub: Node
 var _journal: Node
 var _claims := 0
+var _heard: Array[String] = []
 
 
 func _initialize() -> void:
@@ -226,7 +229,9 @@ func _run() -> void:
 	scroll.scroll_vertical = 0
 	await _frames(4)
 
-	# 5 · tap
+	# 5 · tap — P11-A: zvuk i rasipanje novčića kao berba na Home polju (hubov ScatterBurst).
+	_heard.clear()
+	root.get_node("AudioManager").connect("played", func(id: String) -> void: _heard.append(id))
 	await _tap(_zone_center(row_a))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a:
 		return _fail("tap should claim once: wallet %d, want %d, claims %d" % [int(_gs.get("wallet_coins")), 100 + want_a, _claims])
@@ -234,16 +239,26 @@ func _run() -> void:
 		return _fail("after the claim the row must stop waiting")
 	if not fx.visible or not fx.is_processing() or bool(fx.call("is_wobbling")):
 		return _fail("the burst should play after the tap (and the wobble stop)")
-	var fly := _flyers(row_a)
-	if fly != 5:
-		return _fail("5 coins should fly, got %d" % fly)
-	await _wait(1.2)
+	if not _heard.has("gift") or not _heard.has("seed_pick"):
+		return _fail("the claim must be heard like a harvest: seed_pick + gift (heard %s)" % str(_heard))
+	var burst: Node = _hub.call("get_harvest_burst")
+	var pieces := int(burst.call("active_pieces")) if burst != null else 0
+	# Konstanta kroz load (ne ime klase): SceneTree skripta se kompajlira prije autoloada (#46).
+	var per_burst := int((load("res://scripts/visual/scatter_burst.gd") as GDScript).get_script_constant_map()["MAX_PER_BURST"])
+	if pieces != per_burst or _flyers(row_a) != 0:
+		return _fail("coins should scatter like the Home harvest: %d pieces (want %d), own flyers %d" % [pieces, per_burst, _flyers(row_a)])
 	var coins_label: Label = _hub.get("coins_label")
+	var mid := coins_label.text.replace(",", "").replace(".", "").replace(" ", "")
+	if mid == str(100 + want_a):
+		return _fail("the header should count up as coins land, not jump at the tap ('%s')" % coins_label.text)
+	await _wait(1.2)
 	var shown := coins_label.text.replace(",", "").replace(".", "").replace(" ", "")
 	if shown != str(100 + want_a):
 		return _fail("header coins should reach the wallet after the flight ('%s', want %d)" % [coins_label.text, 100 + want_a])
-	if _flyers(row_a) != 0 or fx.visible or absf(slot.rotation) > 0.0001:
-		return _fail("after the burst: no flyers, effect hidden, crystal still")
+	if not _heard.has("reward_tick"):
+		return _fail("each landing coin should tick like the harvest (heard %s)" % str(_heard))
+	if int(burst.call("active_pieces")) != 0 or fx.visible or absf(slot.rotation) > 0.0001:
+		return _fail("after the burst: no pieces in the air, effect hidden, crystal still")
 	await _tap(_zone_center(row_a))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a:
 		return _fail("a second tap must not pay again")
@@ -289,10 +304,12 @@ func _run() -> void:
 	await _tap(_zone_center(row_b))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a + want_b:
 		return _fail("Reduce motion: tap should still claim (wallet %d)" % int(_gs.get("wallet_coins")))
-	if _flyers(row_b) != 1:
-		return _fail("Reduce motion: one coin flies, got %d" % _flyers(row_b))
+	if int(burst.call("active_pieces")) != 1 or _flyers(row_b) != 0:
+		return _fail("Reduce motion: one coin flies straight (like the harvest), got %d pieces, %d own" % [int(burst.call("active_pieces")), _flyers(row_b)])
 	if fx_b.visible or fx_b.is_processing():
 		return _fail("Reduce motion: no burst ring")
+	if _heard.count("gift") < 2:
+		return _fail("Reduce motion: the claim is still heard (heard %s)" % str(_heard))
 	await _wait(0.8)
 	if int(_gs.call("count_collection_journal_news")) != 0:
 		return _fail("badge should be 0 after both claims")

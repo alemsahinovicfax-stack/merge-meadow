@@ -987,7 +987,7 @@ func get_round_end_toast() -> PopupToast:
 
 
 func _bag_has_pourable_set() -> bool:
-	var bag: Dictionary = GameState.seed_bag
+	var bag: Dictionary = GameState.active_season_bag()
 	for type_id in bag:
 		if int(bag[type_id]) >= 4 and not GameState.is_arena_pour_locked(str(type_id)):
 			return true

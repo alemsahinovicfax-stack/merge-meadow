@@ -14,9 +14,16 @@ extends Control
 ##   drag_to: Callable    — Vector2 kraj prevlačenja (za "drag"; početak je centar targeta)
 ##   wait: String         — "button" (Next) ili "action" (čeka action: Callable → bool)
 ##   pause: bool          — "button" korak pauzira stablo (igra stoji dok igrač čita)
+##   through: bool        — područje: dodir u reflektoru prolazi, tap završi korak (Next ostaje)
+##   next: bool           — „tap" / „swipe" korak ipak ima Next (tap nešto troši)
 ##   button: String       — tekst dugmeta (default „Next", zadnji korak „Got it")
 ## Build 21 (10h T5): korak „tap" s ciljem — dodir u reflektoru prolazi do dugmeta ispod (Play, cvijet,
 ## tab) i ujedno završi korak (zadnji korak = kraj lekcije). Ranije je ruka pokazivala tap koji ne radi.
+## Build 22 (P11-B, želja vlasnika): korak „tap" / „swipe" s ciljem NEMA dugme Next / Got it — igrač
+## tapne / povuče ono na šta reflektor pokazuje (oznaka „Your turn!", Skip ostaje; `next: true` vrati
+## dugme). `through: true` = područje (lista, tabovi, kartica): dodir prolazi i tap završi korak, Next
+## ostaje. Bez cilja na ekranu dugme se vrati (da se ne zaglavi). Pomjeren prst (skrol) nije tap.
+## Kad igrač ode sa stranice huba, lekcija se skloni i sljedeći put nastavi (GuideHub.tick → leave()).
 
 signal finished(id: String, skipped: bool)
 
@@ -37,6 +44,8 @@ const S_DONE := "Got it"
 const S_SKIP := "Skip"
 const S_TRY := "Your turn!"
 const HAND_SEC := {"tap": 1.2, "swipe": 2.2, "drag": 1.8}
+## Tap u reflektoru: prst se smije pomjeriti najviše ovoliko (inače je skrol / potez, ne tap).
+const TAP_SLOP := 36.0
 
 var id: String = ""
 var steps: Array = []
@@ -53,6 +62,7 @@ var _paused_tree: bool = false
 var _done: bool = false
 ## Dodir je počeo u reflektoru (tap-through: pušten u reflektoru = korak gotov).
 var _hole_press: bool = false
+var _hole_press_at := Vector2.ZERO
 
 
 static func start(host: Node, p_id: String, p_steps: Array) -> GuideOverlay:
@@ -135,7 +145,8 @@ func _go(i: int) -> void:
 	_next.visible = not action
 	if not action:
 		_next.configure("primary", str(s.get("button", S_DONE if step_i == steps.size() - 1 else S_NEXT)))
-	_skip.visible = step_i < steps.size() - 1 or action
+	# P11-B: korak „tap" čeka tap na cilj — Skip je izlaz ako igrač ne želi.
+	_skip.visible = step_i < steps.size() - 1 or action or _wants_action(s)
 	_t = 0.0
 	if not action and bool(s.get("pause", false)):
 		_set_pause(true)
@@ -158,12 +169,61 @@ func _on_next() -> void:
 	_go(step_i + 1)
 
 
-## Korak „tap" s ciljem (dugme, ne „action"): dodir u reflektoru ide do cilja ispod.
+## P11-B: dodir u reflektoru prolazi do cilja ispod: gesta „tap" / „swipe" ili `through: true`
+## (područje: lista, traka tabova, kartica — tap u njemu radi svoje i završi korak).
+func _passes(s: Dictionary) -> bool:
+	if str(s.get("wait", "button")) == "action" or not s.get("target") is Callable:
+		return false
+	var g := str(s.get("gesture", ""))
+	return g == "tap" or g == "swipe" or bool(s.get("through", false))
+
+
+## P11-B: korak bez dugmeta Next / Got it — igrač tapne / povuče ono na šta reflektor pokazuje.
+## `next: true` vrati dugme (tap nešto troši, npr. Sell all — igrač smije i samo pročitati).
+func _wants_action(s: Dictionary) -> bool:
+	var g := str(s.get("gesture", ""))
+	return _passes(s) and (g == "tap" or g == "swipe") and not bool(s.get("next", false))
+
+
+## P11-B: dugme samo kad korak ne čeka radnju na cilju koji je na ekranu (bez cilja se vrati).
+func _sync_next() -> void:
+	var action := str(current().get("wait", "button")) == "action"
+	_next.visible = not action and not waits_for_target_tap()
+
+
+## Korak čeka tap / swipe na cilj: nema dugmeta Next / Got it („Your turn!", Skip ostaje).
+func waits_for_target_tap() -> bool:
+	return tap_through() and _wants_action(current())
+
+
+## Čvor koji je pokrenuo lekciju (stranica huba, sheet, scena).
+func host() -> Node:
+	return _layer.get_parent() if _layer != null and is_instance_valid(_layer) else null
+
+
+## P11-B: igrač je otišao sa stranice lekcije (tab, swipe, kartica koja vodi drugdje). Lekcija
+## se skloni bez „viđeno" i sljedeći put krene od ovog koraka (Guide.resume). Ako je odvede tap na
+## cilj (prst još dolje ili zadnji korak već viđen), korak je odrađen.
+func leave() -> void:
+	if _done:
+		return
+	# Prst je još na cilju: dugme huba (HubPressable) okida na PRITISAK, pa tab / kartica odvede
+	# na drugu stranicu prije puštanja — taj tap je radnja koraka (korak gotov).
+	var by_tap := _hole_press and tap_through()
+	var nxt := step_i + 1 if by_tap else step_i
+	if nxt >= steps.size():
+		_finish(false)
+		return
+	if nxt >= 0:
+		Guide.resume[id] = str((steps[nxt] as Dictionary).get("title", ""))
+	_finish(false, false)
+
+
+## Dodir u reflektoru ide do cilja ispod (tap / swipe / područje; ne „action" — tamo prolazi sve).
 func tap_through() -> bool:
 	if _done or step_i < 0 or step_i >= steps.size() or _hole.size == Vector2.ZERO:
 		return false
-	var s := current()
-	return str(s.get("gesture", "")) == "tap" and str(s.get("wait", "button")) != "action"
+	return _passes(current())
 
 
 func _tap_hole() -> Rect2:
@@ -197,14 +257,25 @@ func _input(event: InputEvent) -> void:
 	var inside := _tap_hole().has_point(pos)
 	if pressed:
 		_hole_press = inside
+		_hole_press_at = pos
 	elif _hole_press:
 		_hole_press = false
-		if inside:
-			call_deferred("_on_hole_tap")
+		var moved := pos.distance_to(_hole_press_at) > TAP_SLOP
+		# Swipe: počeo u reflektoru = radnja (pušten bilo gdje). Tap / područje: pušten u
+		# reflektoru bez pomjeranja (skrol liste nije tap).
+		var swipe := str(current().get("gesture", "")) == "swipe"
+		if (swipe and (moved or inside)) or (not swipe and inside and not moved):
+			# Zadnji korak: viđeno ODMAH — tap može odvesti u drugu scenu (Play, Endless) prije
+			# odgođenog poziva (P11-B). Korak se pomjeri odgođeno, da dodir prvo stigne do cilja.
+			if step_i == steps.size() - 1:
+				Guide.mark(id)
+				Guide.resume.erase(id)
+			call_deferred("_on_hole_tap", step_i)
 
 
-func _on_hole_tap() -> void:
-	if _done:
+## `at` = korak u kojem je tap počeo: dupli događaj (miš + dodir) ne preskače dva koraka.
+func _on_hole_tap(at: int) -> void:
+	if _done or at != step_i:
 		return
 	_go(step_i + 1)
 
@@ -216,12 +287,14 @@ func _on_skip() -> void:
 	_finish(true)
 
 
-func _finish(skipped: bool) -> void:
+func _finish(skipped: bool, mark_seen: bool = true) -> void:
 	if _done:
 		return
 	_done = true
 	_set_pause(false)
-	Guide.mark(id)
+	if mark_seen:
+		Guide.mark(id)
+		Guide.resume.erase(id)
 	if Guide.active == self:
 		Guide.active = null
 	finished.emit(id, skipped)
@@ -318,6 +391,7 @@ func _layout() -> void:
 	_next.position = Vector2(w - CARD_PAD.x - bw, h - CARD_PAD.y - _next.size.y)
 	_skip.size = Vector2(200, 96)
 	_skip.position = Vector2(CARD_PAD.x - 16.0, h - CARD_PAD.y - _next.size.y * 0.5 - 48.0)
+	_sync_next()
 	_card.queue_redraw()
 	queue_redraw()
 
@@ -385,7 +459,7 @@ func _draw_card() -> void:
 		for i in n:
 			var c := UiPopups.OUTLINE if i == step_i else Color(UiPopups.OUTLINE, 0.22)
 			_card.draw_circle(Vector2(dx + dot * 0.5 + i * (dot + gap), dy), dot * 0.5, c)
-	if str(s.get("wait", "button")) == "action":
+	if str(s.get("wait", "button")) == "action" or waits_for_target_tap():
 		var px := 44
 		var txt := S_TRY
 		var w := UiPopups.text_w(900, px, txt)

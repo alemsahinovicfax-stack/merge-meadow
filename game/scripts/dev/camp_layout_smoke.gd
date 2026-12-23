@@ -3,6 +3,7 @@ extends SceneTree
 ## design_handoff_camp_v2 — struktura scene, hub chrome i vertikalni budzet 1633 px:
 ## kartica sezone 318, razmak 20, sekcija UVIJEK 1247 (1585 bez kartice) bez obzira
 ## na broj tipova. Provjerava i da su Merge precica i StackGap obrisani.
+## Build 22 (P11-C): Seeds broji samo sjeme aktivne sezone (20 vrsta iz 4 sezone → 6).
 
 const HUB_PAGE := Vector2(1080.0, 1633.0)
 const TOL := 1.5
@@ -108,23 +109,24 @@ func _run() -> void:
 		_fail("Trade button must be 300 x 120, got %s" % str(button.size))
 		return
 
-	# 2) 20 tipova: sekcija ista, lista skrola.
+	# 2) 20 tipova iz 4 sezone: sekcija ista. Build 22 (P11-C): Camp pokazuje samo sjeme aktivne
+	# sezone (Country Bloom: 6 od 20), pa lista ostaje u prozoru.
 	var twenty := {}
 	for type_id in TWENTY:
 		twenty[type_id] = 1
 	gs.set("seed_bag", twenty)
 	camp.call("refresh_for_meta_hub")
 	await _settle()
-	if str(seeds_tab.call("get_count_text")) != "20":
-		_fail("Seeds tab must count 20 types")
+	var active_n := 0
+	for type_id in TWENTY:
+		if bool(gs.call("in_active_season", type_id)):
+			active_n += 1
+	if active_n >= TWENTY.size() or str(seeds_tab.call("get_count_text")) != str(active_n):
+		_fail("Seeds tab must count only the active season's types (%d), shows %s" % [active_n, str(seeds_tab.call("get_count_text"))])
 		return
 	e = _expect_section(camp, true, "twenty seeds")
 	if not e.is_empty():
 		_fail(e)
-		return
-	var lists := camp.get_node("%StashLists") as Control
-	if lists.size.y <= (camp.get_node("%StashScroll") as Control).size.y:
-		_fail("20 types must overflow the list window (scroll)")
 		return
 
 	# 3) Flowers: rezervisan pumpkin (i dalje 176) + stop drzanja (bar 224).

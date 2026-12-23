@@ -801,6 +801,12 @@ func prewarm_harvest_fx(type_ids: Array) -> void:
 	SeasonFieldFlower.prewarm_grey(self)
 
 
+## Build 22 (P11-A): ★3 claim u Journalu koristi isto rasipanje kao berba — bazen spreman prije
+## prvog tapa (Journal ga zove iz prewarm, dok igrač gleda drugu stranicu).
+func prewarm_reward_burst() -> void:
+	_ensure_harvest_burst().prewarm(HARVEST_PREWARM)
+
+
 func get_harvest_burst() -> ScatterBurst:
 	return _harvest_burst
 

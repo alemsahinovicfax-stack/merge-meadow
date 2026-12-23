@@ -11,6 +11,8 @@ extends RefCounted
 
 static var force_enabled: int = -1
 static var active: GuideOverlay = null
+## P11-B: lekcija prekinuta odlaskom sa stranice → id → naslov koraka od kojeg nastavlja.
+static var resume: Dictionary = {}
 
 
 static func enabled() -> bool:
@@ -49,7 +51,15 @@ static func mark(id: String) -> void:
 static func start(host: Node, id: String, steps: Array) -> GuideOverlay:
 	if not should(id) or host == null or not host.is_inside_tree() or steps.is_empty():
 		return null
-	active = GuideOverlay.start(host, id, steps)
+	var from := 0
+	if resume.has(id):
+		var title := str(resume[id])
+		resume.erase(id)
+		for i in steps.size():
+			if str((steps[i] as Dictionary).get("title", "")) == title:
+				from = i
+				break
+	active = GuideOverlay.start(host, id, steps.slice(from) if from > 0 else steps)
 	return active
 
 

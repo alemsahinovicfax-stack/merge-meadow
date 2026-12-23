@@ -306,9 +306,12 @@ func _layout_slots() -> void:
 	_claim_zone.size = Vector2(_slot + 16.0, _slot + 36.0)
 
 
-## Tap na ★3 kristal: coini u novčanik (GameState), pa prsten / iskre, mali skok kruga i let
-## coina do brojača u headeru. Unos u listi Journala se ažurira na mjestu (isti Dictionary),
-## pa ni izlazak sa stranice ni sljedeći ulazak ne vraćaju „Tap!".
+## Tap na ★3 kristal: coini u novčanik (GameState), pa prsten / iskre, mali skok kruga i
+## rasipanje novčića do brojača u headeru — ISTO kao berba na Home polju (P11-A, želja vlasnika
+## 2026-12-23): hubov ScatterBurst (lepeza, „tik" po komadu, brojač raste, čip poskoči), zvuk i
+## vibracija. Reduce motion: jedan novčić ravno do čipa (kao berba). Bez huba (testovi) stari let.
+## Unos u listi Journala se ažurira na mjestu (isti Dictionary), pa ni izlazak sa stranice ni
+## sljedeći ulazak ne vraćaju „Tap!".
 func _on_claim_tapped() -> void:
 	var type_id := get_type_id()
 	# Autoloadi preko /root, ne imenom: red učitavaju i testovi koji ga kompajliraju bez
@@ -317,9 +320,14 @@ func _on_claim_tapped() -> void:
 	var coins := int(gs.call("claim_journal_t3", type_id)) if gs != null else 0
 	if coins <= 0:
 		return
-	var sfx := get_node_or_null("/root/Sfx")
+	# Autoload zvuka je /root/AudioManager (Sfx je samo statička klasa-omotač). Bilo je
+	# /root/Sfx → null, pa je claim bio potpuno nijem (P11-A, katalog #100).
+	var sfx := get_node_or_null("/root/AudioManager")
 	if sfx != null:
+		# Berba: „seed_pick" + vibracija; ★3 nagrada dobija i zvonce poklona.
+		sfx.call("play", "seed_pick")
 		sfx.call("play", "gift")
+		sfx.call("haptic", 18)
 	_entry["t3_claimable"] = false
 	_entry_hash = _entry.hash()
 	_claim_zone.visible = false
@@ -332,7 +340,12 @@ func _on_claim_tapped() -> void:
 		var tw := box.create_tween()
 		tw.tween_property(box, "scale", Vector2.ONE * peak, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(box, "scale", Vector2.ONE, 0.2).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
-	ClaimFx.fly_coins(self, box.get_global_transform_with_canvas() * (box.size * 0.5), coins)
+	var at := box.get_global_transform_with_canvas() * (box.size * 0.5)
+	var hub := get_tree().get_first_node_in_group("meta_hub")
+	if hub != null and hub.has_method("show_harvest_from"):
+		hub.call("show_harvest_from", at, coins)
+	else:
+		ClaimFx.fly_coins(self, at, coins)
 	t3_claimed.emit(type_id, coins)
 
 

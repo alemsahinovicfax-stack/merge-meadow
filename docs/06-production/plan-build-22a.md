@@ -4,7 +4,7 @@ status: aktivan
 milestone: M8
 tags: [build-22, plan, izmjene, telefon]
 povezano: [plan-build-21, plan-build-22, play-uploads, scope-i-granice, CHECKPOINT]
-ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio poslije probe builda 21 na telefonu — Shop na Looks, zvuk u pauzi, swipe i tap kontrola, Camp sekcije zamijenjene, Sell all s coinom, Journal bez skrola i ★3 claim, tačke ujednačene, tačka na Basketu, Pip i pickupi, Revive čisti donju polovicu, puni redizajn Run HUD-a; plus boost Auto Merge (P10, vlasnik 2026-12-23: ide u build 22); koraci P0–P10 s testovima i odlukama."
+ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio poslije probe builda 21 na telefonu — Shop na Looks, zvuk u pauzi, swipe i tap kontrola, Camp sekcije zamijenjene, Sell all s coinom, Journal bez skrola i ★3 claim, tačke ujednačene, tačka na Basketu, Pip i pickupi, Revive čisti donju polovicu, puni redizajn Run HUD-a; plus boost Auto Merge (P10, vlasnik 2026-12-23: ide u build 22) i P11 (Journal claim sa zvukom, vodič na tap, plijen po sezoni); koraci P0–P11 s testovima i odlukama."
 ---
 
 # Build 22 (1.0.3) — izmjene poslije probe builda 21
@@ -35,6 +35,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 | P8 | `build-22/P08-hud.md` | **14** implementacija smjera koji vlasnik izabere | run_hud_v2, run_redesign, perf, novi run_progress_stones | Vlasnik izabrao D (naljepnice); traka: Pip cijelim tijelom skače po kamenovima. Ciklus 1 odobren kao smjer. **Ciklus 2** (puni upgrade) gotov 2026-12-22: topli kamenovi s oznakama, tamni pojas, Pip 1,5× s obrubom, cvijet kroz 6 faza, skok / treptaj / uši / finale, sve iz atlasa (≤ +0,15 ms naspram stare trake); slike `sheet_c2_*` u `build-22/P08-slike/`; **vlasnik odobrio 2026-12-23** („Odobravam“) |
 | P9 | `build-22/P09-release.md` | GUT, cijeli smoke-all (čist save), screen-matrix, FPS, `release-check.ps1` → code **22** / **1.0.3**, uputa za upload | release-check | Priprema ✅ 2026-12-22: verzija 22 / 1.0.3, GUT, smoke-all (2 pala popravljena), slike van ekrana, FPS tabela, `upload-build-22.md`; HUD odobren 2026-12-23; prvi `release-check` prekinut sleepom laptopa (08:34), drugi zaustavljen jer boost ulazi u build 22 → **`release-check` ponovo na spojenom masteru (P10)** |
 | P10 | `build-22/boost-auto-merge.md`, `build-22/boost-auto-merge-bugovi.md` | **Novi boost Auto Merge** (vlasnik 2026-12-22, posebna sesija): 4. staza boostova, svakih 8 / 6 / 4 / 2 s spoji nasumičan par istih sjemenki u Areni; cijena kao ostale staze. Bug-hunt (posebna sesija): 5 grešaka ispravljeno (AM-01…AM-05) | arena_auto_merge, _touch, _bughunt (22), _hub (8), GUT test_auto_merge + test_auto_merge_bughunt | ✅ spojeno u master 2026-12-23 (vlasnik: „ide odmah u sljedeći build“); GUT 213/213 na čistom saveu |
+| P11 | `build-22/P11-journal-tutorial-sezone.md` | **Vlasnik 2026-12-23 (proba na laptopu, prije uploada):** **A** ★3 claim u Journalu: zvuk i rasipanje coina kao berba na Homeu (bio je nijem, #100) · **B** vodič: tap na ono na šta reflektor pokazuje završi korak (bez Next / Got it na koracima s jednim ciljem; područja primaju tap; odlazak sa stranice skloni lekciju i nastavi je kasnije, #101) · **C** plijen po sezoni: Camp, Arena, header, tačke, Sell all, Trade i dnevni poklon vide samo aktivnu sezonu (bez migracije) | journal_claim (§5, §7), guide_tap_through, novi guide_touch (pravi touch), novi season_inventory, GUT test_season_inventory (10) | ✅ kod + testovi 2026-12-23; čeka probu vlasnika, pa novi `release-check` |
 
 **Redoslijed:** P1 ide prvi jer vlasnik bira smjer HUD-a. Dok on gleda slike, rade se P2–P7. P8 tek poslije izbora, P9 zadnji. P10 (boost) je rađen u posebnim sesijama i spojen prije P9 `release-check`.
 
@@ -65,6 +66,7 @@ ai_sažetak: "Build 22 (1.0.3, code 22): 16 izmjena koje je vlasnik tražio posl
 | P1 | Izbor smjera HUD-a (slike) |
 | P8 | Odobrenje izgleda HUD-a (kontakt-list kao za P10) |
 | P9 | Upload, proba na telefonu (lista u uputi) |
+| P11 | Proba na laptopu (sjeme za jednu sezonu, otvoriti tu sezonu na Homeu), pa OK za novi `release-check` |
 
 ## Povezano
 

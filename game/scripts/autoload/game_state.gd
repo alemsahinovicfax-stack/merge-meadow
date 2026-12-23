@@ -727,8 +727,9 @@ func _write_save_atomic(text: String) -> bool:
 	return true
 
 
+## Sve sezone zajedno (P11-C: header broji samo aktivnu — get_garden_crystal_total).
 func t3_flower_count() -> int:
-	return get_garden_crystal_total()
+	return crystal_stash_domain.total()
 
 
 ## Facade forwards to SeasonsDomain (Stage 4.8) — names/signatures kept
@@ -1348,7 +1349,7 @@ func get_sorted_bag_types(for_greenhouse: bool = false) -> Array[String]:
 	var out: Array[String] = []
 	for type_id in seed_bag:
 		var count := int(seed_bag[type_id])
-		if count <= 0:
+		if count <= 0 or not in_active_season(str(type_id)):
 			continue
 		if is_mythic_seed(str(type_id)) == for_greenhouse:
 			out.append(str(type_id))
@@ -1653,7 +1654,7 @@ func get_almanac_chain_ui_data() -> Array[Dictionary]:
 
 
 func format_shop_resources_line() -> String:
-	var seeds := sum_seed_bag(seed_bag)
+	var seeds := sum_seed_bag_only()
 	return "%d coins  ·  %d seeds in bag" % [wallet_coins, seeds]
 
 
@@ -1705,12 +1706,58 @@ func format_seed_bag_label() -> String:
 	return seed_bag_domain.format_label()
 
 
+## P11-C: samo sjeme aktivne sezone (Camp Seeds, Trade, pregled vreće u Areni).
 func get_seed_bag_entries() -> Array[Dictionary]:
-	return seed_bag_domain.entries()
+	return _active_rows(seed_bag_domain.entries())
 
 
+## P11-C: samo cvijeće aktivne sezone (Camp Flowers: višak, rezerva, Sell all).
 func get_garden_crystal_entries() -> Array[Dictionary]:
-	return crystal_stash_domain.entries()
+	return _active_rows(crystal_stash_domain.entries())
+
+
+# --- P11-C: plijen po sezoni ---
+## Build 22 (P11-C, želja vlasnika 2026-12-23): svaka sezona ima svoj plijen — Camp (Seeds,
+## Flowers, Trade, Sell all, tačke), Arena (sipanje, vrata, brojač vreće), brojači sjemena i
+## cvijeća u headeru i dnevni poklon vide samo sjeme / cvijeće AKTIVNE sezone (one čije je polje
+## igrač otvorio na Homeu). Spremište ostaje jedno (vrsta → broj): svaka vrsta pripada tačno
+## jednoj sezoni (SeedCatalog.season_id_for), pa stari saveovi ne trebaju migraciju — sve
+## skupljeno se pojavi u sezoni kojoj pripada. Coini su zajednički. Otključavanje sljedeće
+## sezone i dalje troši ★3 prethodne sezone (Home kartica čita cijelo spremište).
+## Vrsta bez sezone (star / nepoznat tip) ide u prvu sezonu — da se nikad ne sakrije zauvijek.
+func season_of_type(type_id: String) -> String:
+	var sid := SeedCatalog.season_id_for(type_id)
+	return sid if not sid.is_empty() else SeasonCatalog.DEFAULT_SEASON_ID
+
+
+func in_active_season(type_id: String) -> bool:
+	return season_of_type(type_id) == active_season_id
+
+
+## Vreća sjemena aktivne sezone (kopija; vreća se i dalje mijenja kroz add / take).
+func active_season_bag() -> Dictionary:
+	return _active_only(seed_bag)
+
+
+## Cvijeće (★3 stash) aktivne sezone (kopija).
+func active_season_stash() -> Dictionary:
+	return _active_only(garden_crystal_stash)
+
+
+func _active_only(src: Dictionary) -> Dictionary:
+	var out := {}
+	for type_id in src:
+		if in_active_season(str(type_id)):
+			out[type_id] = src[type_id]
+	return out
+
+
+func _active_rows(rows: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r in rows:
+		if in_active_season(str(r.get("type_id", ""))):
+			out.append(r)
+	return out
 
 
 ## Koliko ★3 ovog tipa je ikad uzgojeno (ne pada prodajom ni otključavanjem) — Home polje.
@@ -2187,7 +2234,8 @@ func claim_daily_chest() -> String:
 		return "Finish the tutorial first."
 	if not can_claim_daily_chest():
 		return "Daily chest already opened today."
-	var pool := get_unlocked_run_spawn_types()
+	# P11-C: sjeme aktivne sezone (ranije uvijek Country Bloom — u drugoj sezoni se nije vidjelo).
+	var pool := get_active_season_spawn_types()
 	if pool.is_empty():
 		pool = [SEED_TYPE_CLOVER]
 	var type_id: String = pool[randi() % pool.size()]
@@ -2309,7 +2357,7 @@ func _bed_array(in_greenhouse: bool) -> Array:
 
 func first_seed_type_in_bag(for_greenhouse: bool = false) -> String:
 	for type_id in seed_bag:
-		if int(seed_bag[type_id]) <= 0:
+		if int(seed_bag[type_id]) <= 0 or not in_active_season(str(type_id)):
 			continue
 		if is_mythic_seed(type_id) == for_greenhouse:
 			return str(type_id)
@@ -2794,7 +2842,7 @@ func _compare_seed_pour_priority(a: String, b: String) -> bool:
 func get_bag_types_by_pour_priority() -> Array[String]:
 	var out: Array[String] = []
 	for type_id in seed_bag:
-		if int(seed_bag.get(type_id, 0)) > 0:
+		if int(seed_bag.get(type_id, 0)) > 0 and in_active_season(str(type_id)):
 			out.append(str(type_id))
 	out.sort_custom(_compare_seed_pour_priority)
 	return out
@@ -2847,8 +2895,9 @@ func _repair_album_from_stash() -> bool:
 	return fixed
 
 
+## P11-C: cvijeće AKTIVNE sezone — broj u headeru (i let nagrade prema njemu).
 func get_garden_crystal_total() -> int:
-	return crystal_stash_domain.total()
+	return sum_seed_bag(active_season_stash())
 
 
 func format_garden_crystal_stash_label() -> String:
@@ -2919,15 +2968,22 @@ func exchange_garden_crystal(type_id: String = "", save: bool = true) -> bool:
 	return true
 
 
+## P11-C: sjeme AKTIVNE sezone (header, brojač vreće i vrata Arene).
 func sum_seed_bag_only() -> int:
+	return sum_seed_bag(active_season_bag())
+
+
+## Sve sezone zajedno (save, razvojni alati).
+func sum_seed_bag_all() -> int:
 	return seed_bag_domain.sum()
 
 
-## Cijeli stog ulazi samo ako ga ima >= 4. Sitni stogovi daju 0.
+## Cijeli stog ulazi samo ako ga ima >= 4. Sitni stogovi daju 0. P11-C: samo aktivna sezona.
 func mergeable_seed_count() -> int:
 	var counts: Array = []
-	for type_id in seed_bag:
-		counts.append(int(seed_bag[type_id]))
+	var bag := active_season_bag()
+	for type_id in bag:
+		counts.append(int(bag[type_id]))
 	return UiCamp.gate_count(counts)
 
 
@@ -2942,9 +2998,10 @@ func arena_gate_min() -> int:
 
 ## Ekran plijena: vrata Arene kad plijen ovog runa (još nije u vreći) uđe u vreću.
 func arena_gate_open_with_loot() -> bool:
-	var bag := seed_bag.duplicate()
+	var bag := active_season_bag()
 	for type_id in last_seed_bag:
-		bag[type_id] = int(bag.get(type_id, 0)) + int(last_seed_bag[type_id])
+		if in_active_season(str(type_id)):
+			bag[type_id] = int(bag.get(type_id, 0)) + int(last_seed_bag[type_id])
 	var counts: Array = []
 	for type_id in bag:
 		counts.append(int(bag[type_id]))

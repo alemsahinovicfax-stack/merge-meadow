@@ -22,6 +22,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-23
 
+- **Build 22 — P11 (vlasnik poslije probe na laptopu, prije uploada; [[P11-journal-tutorial-sezone]]):**
+  - **Journal ★3 claim:** zvuk (`seed_pick` + `gift` + haptika) i isto rasipanje coina kao berba na Homeu; brojač u headeru raste dok coini stižu. Claim je ranije bio nijem: kod je tražio `/root/Sfx`, a autoload je `AudioManager` (katalog #100).
+  - **Vodič:** tap na ono na šta reflektor pokazuje završi korak, bez „OK“ prije toga. Koraci s jednim ciljem (Play, cvijet, poklon, Basket, Boosts, Looks, Endless, tabovi Flowers / Arena, Mochi) nemaju Next / Got it, nego oznaku „Your turn!“ i Skip. Područja (traka tabova, lista sjemena, Trade, kartica sezone, staza nivoa) primaju tap i zadrže Next. Sell all je jedan korak na dugme i zadrži Got it. Kad igrač ode na drugu stranicu, lekcija se skloni i kasnije nastavi od istog koraka (ranije je ostajala preko druge stranice, katalog #101).
+  - **Plijen po sezoni:** Camp (Seeds, Flowers, Trade, Sell all, tačke), Arena (sipanje, vreća, vrata), brojači u headeru i dnevni poklon vide samo sjeme i cvijeće aktivne sezone (polje otvoreno na Homeu). Spremište je jedno, a svaka vrsta pripada jednoj sezoni, pa stari saveovi ne trebaju migraciju. Coini su zajednički. Otključavanje sljedeće sezone i Loot Burst ostaju kao prije.
+  - Testovi: `journal_claim_smoke` (zvuk, rasipanje), `guide_tap_through_smoke` (prošireno), novi `guide_touch_smoke` i `season_inventory_smoke` (pravi hub i pravi dodir), GUT `test_season_inventory` (10). Tri stara testa prilagođena novom pravilu (`camp_layout`, `camp_boost_reserve`, `seed_draw_pour`). GUT 223 i `smoke-all -CleanSave` 137 prolaze.
 - **Build 22 — kapija (release-check) poslije spajanja Auto Mergea:** laptop je bio stalno na punom CPU-u (vlasnikov rad), pa su testovi s rokom padali.
   - `fix_tel6_smoke`: zagrijavanje run / loot scene čeka do 60 s (bilo 25 s). A/B prije i poslije spajanja: isto vrijeme (23–26 s pod opterećenjem), spajanje nije ništa usporilo. Katalog #95.
   - **Ispravka u igri (#99):** kad se Reduce motion uključi baš dok spreman ★3 cvijet na Home polju radi kratku igru, cvijet je ostajao nagnut do 5°. `SeasonFieldFlower.settle_ready_cue()` sad primijeni transformaciju. `field_ready_cue_smoke` to provjerava deterministički (bez ispravke pada svaki put).

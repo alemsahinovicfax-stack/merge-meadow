@@ -204,6 +204,8 @@ func prewarm() -> void:
 		return
 	_order = UiJournal.order_seasons(GameState.get_collection_journal_entries(), GameState.active_season_id)
 	_sync_groups(maxi(mini(SEASONS_PER_CHUNK, _order.size()), mini(_groups.size(), _order.size())))
+	# P11-A: ★3 claim rasipa novčiće kroz hubov ScatterBurst (kao berba) — bazen unaprijed.
+	get_tree().call_group("meta_hub", "prewarm_reward_burst")
 
 
 func _style_head() -> void:
