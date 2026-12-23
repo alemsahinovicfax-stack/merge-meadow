@@ -188,6 +188,21 @@ func _run() -> void:
 			break
 	if absf(float(still[5])) > 0.0 or absf(fl1.rotation) > 0.0001:
 		_fail("Reduce motion: no wiggle, no sway (rot %.4f)" % fl1.rotation)
+	# Reduce motion uključen baš usred kratke igre (isti redoslijed kao SeasonField._sync_sway):
+	# cvijet se mora ispraviti. Bug 2026-12-23 (kapija builda 22, pun CPU): settle_ready_cue je
+	# vraćao ugao igre na 0 bez _apply_xform, pa je cvijet ostajao nagnut do 5° (rot 0,0228).
+	var sc0 := fl1.scale
+	var consts: Dictionary = (fl1.get_script() as Script).get_script_constant_map()
+	var t_mid := float(consts["WIGGLE_SEC"]) * 0.2 - 1.3 * float(int(fl1.get_meta("spot_index", 0)))
+	fl1.call("tick_ready", t_mid, 0.016, 2.0)
+	if absf(float(fl1.call("get_ready_cue_wiggle"))) < 0.5:
+		_fail("setup: the flower should be mid-wiggle (%.2f°)" % float(fl1.call("get_ready_cue_wiggle")))
+	fl1.call("set_sway", 0.0)
+	fl1.call("settle_ready_cue")
+	if absf(fl1.rotation) > 0.0001 or not fl1.scale.is_equal_approx(sc0):
+		_fail("Reduce motion mid-wiggle: the flower must stand straight (rot %.4f, scale %s → %s)" % [fl1.rotation, str(sc0), str(fl1.scale)])
+	if bool(fl1.call("is_ready_cue_live")):
+		_fail("Reduce motion mid-wiggle: the cue goes back to a still picture")
 	gs.set("reduce_motion", false)
 	field.call("_sync_sway")
 	await _wait(2.0)

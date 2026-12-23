@@ -465,6 +465,9 @@ func settle_ready_cue() -> void:
 		_cue_hide_now()
 	elif not UiMotion.idle_loops():
 		_cue_still()
+	# Oba vraćaju ugao / skalu kratke igre na 0 / 1 — primijeni odmah, inače cvijet ostane nagnut
+	# kad Reduce motion stigne usred igre (polje poslije toga ne zove tick_ready; build 22 kapija).
+	_apply_xform()
 
 
 ## Jedan korak petlje polja: njihanje (stepeni) + znak; transformacija se primijeni jednom.

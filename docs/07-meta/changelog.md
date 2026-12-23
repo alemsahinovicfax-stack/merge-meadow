@@ -20,6 +20,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-23
+
+- **Build 22 — kapija (release-check) poslije spajanja Auto Mergea:** laptop je bio stalno na punom CPU-u (vlasnikov rad), pa su testovi s rokom padali.
+  - `fix_tel6_smoke`: zagrijavanje run / loot scene čeka do 60 s (bilo 25 s). A/B prije i poslije spajanja: isto vrijeme (23–26 s pod opterećenjem), spajanje nije ništa usporilo. Katalog #95.
+  - **Ispravka u igri (#99):** kad se Reduce motion uključi baš dok spreman ★3 cvijet na Home polju radi kratku igru, cvijet je ostajao nagnut do 5°. `SeasonFieldFlower.settle_ready_cue()` sad primijeni transformaciju. `field_ready_cue_smoke` to provjerava deterministički (bez ispravke pada svaki put).
+  - `field_harvest_smoke`: čekanje da izdanci izrastu najviše 10 s (bilo 4 s); padao je i bez izmjena (A/B).
+  - Vodič za upload: Auto Merge u release notes (494 znaka) i 9 redova za probu na telefonu (17–25).
+
 ## 2026-12-22
 
 - **Build 22 — P8 ciklus 2: puni upgrade trake napretka (izmjena 14):**

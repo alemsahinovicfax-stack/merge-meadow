@@ -1291,6 +1291,8 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Mjerenje (`prewarm_time.gd` u scratchu, čist save, isti `.godot` keš, naizmjenično): loot scena stigne za **26,1 / 23,3 s** na kodu prije spajanja (12a3e76) i za **24,9 / 24,1 s** poslije (86c5a97). Spajanje nije ništa usporilo; granica od 25 s je bila pretijesna za pun CPU.
 - Rješenje: test čeka **do 60 s** i ispisuje vrijeme (`hub pages + run / loot prewarm in N ms`). Provjerava *da* se scene zagriju, ne koliko brzo. Prave granice iz FIX-TEL-6c (povratak iz runa ≤ 3 s, stranice ≤ 3 s poslije puštanja prsta) ostaju iste.
 - Pravilo: kad test s rokom padne i sam, prije ispravke uporediti isti kod **prije i poslije** izmjene (A/B, naizmjenično). Rok se diže samo kad A/B pokaže da je spor i stari kod.
+- Isti dan: `field_harvest_smoke` („two runs after the last pick the bloom must be ready again") je pao i sam, s ispravkom #99 i bez nje (A/B: FAILED / OK bez, OK / OK s). Čekanje da izdanci izrastu animacijom je bilo najviše 4 s; sad je najviše 10 s (petlja izlazi čim je sve spremno) i ispiše vrijeme kad traje duže od 4 s. `field_harvest_fast_tap` (siv izdanak ≤ 650 ms) se ne dira: to je prava tražnja brzine.
+- Isti dan: `field_ready_cue_smoke` je u kapiji pao i na čistom saveu, ali to nije bio rok nego prava greška (#99).
 
 ## #96 — animacija ★3 u Journalu: +10 ms po frejmu, iako se „ništa ne crta“
 
@@ -1326,6 +1328,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Uzrok:** `_resolve_overlaps_any()` (razmakni sjemenke koje se preklapaju) poslije slijetanja i prekida leta gledao je i sjemenku u prstu, i kao „moved" i kao „other". Bez boosta se ništa ne pojavi pored mirnog prsta, pa greška nije bila vidljiva.
 **Rješenje:** razmicanje preskače sjemenke s `is_dragging()` (kao što već preskače `is_auto_flying()`); sjemenka u prstu se razmakne tek kad je igrač pusti. Isti dan (AM-05): bljesak „Field cleared" (`_play_clear_field_vfx`) ne skalira sjemenku u prstu ni u letu. Testovi: `arena_auto_merge_bughunt_smoke` slučajevi `land_next_to_finger`, `cancel_next_to_finger`, `clear_fx_while_holding`.
 **Pravilo:** svaki kod koji sam pomjera ili skalira sjemenke (razmicanje, bljesak, magnet, sipanje) preskače sjemenku u prstu. Tweenovi idu po stvarnom vremenu: test koji vrti ručni `_process` čeka `create_timer` / `process_frame` prije nego čita `scale`.
+
+## #99 — Reduce motion usred „igre" spremnog cvijeta: cvijet ostane nagnut
+
+**Datum:** 2026-12-23 (build 22, kapija `release-check.ps1`, pun CPU)
+**Simptom:** `field_ready_cue_smoke` pada i u ponavljanju na čistom saveu: „Reduce motion: no wiggle, no sway (rot 0.0228)". Ranije isto, povremeno (rot −0,0537; [[greske-katalog]] #95). Na telefonu: kad igrač uključi Reduce motion baš dok spreman ★3 cvijet na Home polju radi kratku igru (±5°, 1 → 1,06), cvijet ostane nagnut do 5° i malo veći, dok ga nešto drugo ne pomjeri.
+**Uzrok:** `SeasonField._sync_sway()` pri gašenju petlje zove `set_sway(0)` (primijeni transformaciju s **još starim** uglom igre), pa `settle_ready_cue()`. Ta vraća `_cue_rot` na 0 i `_cue_s` na 1 (`_cue_still` / `_cue_hide_now`), ali **ne zove `_apply_xform()`**, a petlja polja poslije toga više ne zove `tick_ready`. Opterećenje je samo pomjerilo trenutak kad test uključi Reduce motion u prozor igre.
+**Rješenje:** `settle_ready_cue()` na kraju zove `_apply_xform()`. Test: `field_ready_cue_smoke` sad sam stavi cvijet usred igre (`tick_ready` s `t` u prvih 20 % igre), pa redom kao polje `set_sway(0)` + `settle_ready_cue()`, i traži rotaciju 0 i skalu kao prije. Bez ispravke pada svaki put (rot 0,041, skala 1,035), s ispravkom prolazi.
+**Pravilo:** funkcija koja mijenja dio transformacije (ugao, skalu) i nije zadnja u lancu mora je i primijeniti. Test animacije koji zavisi od trenutka napraviti deterministički: postaviti stanje „usred animacije" ručno, ne čekati da ga sat pogodi.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

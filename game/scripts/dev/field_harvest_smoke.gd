@@ -238,7 +238,9 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 		harvest.note_run()
 		harvest.note_run()
 		field.call("refresh_growth")
-		# Izdanci izrastu animacijom — čekaj dok svako izraslo mjesto ne prikaže ★3 (najviše 4 s).
+		# Izdanci izrastu animacijom — čekaj dok svako izraslo mjesto ne prikaže ★3 (najviše 10 s;
+		# petlja izlazi čim je sve spremno). Bilo je 4 s: pod punim CPU-om (2026-12-23, kapija
+		# builda 22) test je padao i na kodu bez izmjena (A/B), jer animacije nisu stigle.
 		var grown_spots: Array[int] = []
 		var t_settle := Time.get_ticks_msec()
 		while true:
@@ -252,8 +254,10 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 				grown_spots.append(i)
 				if not bool(g.call("is_ready_to_pick")):
 					all_ready = false
-			if all_ready or Time.get_ticks_msec() - t_settle > 4000:
+			if all_ready or Time.get_ticks_msec() - t_settle > 10000:
 				break
+		if Time.get_ticks_msec() - t_settle > 4000:
+			print("field_harvest_smoke: round %d took %d ms to grow (machine busy)" % [round_i + 1, Time.get_ticks_msec() - t_settle])
 		if round_i == 0:
 			grown_n = grown_spots.size()
 		for i in grown_spots:
