@@ -70,12 +70,15 @@ func _run() -> void:
 	_gs.set("tutorial_complete", true)
 	_gs.set("reduce_motion", false)
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	# Stranice, Settings, pa run i loot u pozadini (laptop: ~10 s; čekaj najviše 25 s).
+	# Stranice, Settings, pa run i loot u pozadini (laptop: ~10 s). Čekaj najviše 60 s: test
+	# provjerava DA se zagriju, ne koliko brzo. Pod punim CPU-om (2026-12-23, 4 jezgre zauzete)
+	# treba 23–26 s i prije i poslije Auto Mergea (A/B), pa je 25 s rušilo kapiju (#95).
 	var tw := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - tw < 25000:
+	while Time.get_ticks_msec() - tw < 60000:
 		await process_frame
 		if bool(router.call("is_kept", "res://scenes/run/run_scene.tscn")) and bool(router.call("is_kept", "res://scenes/ui/loot_screen.tscn")):
 			break
+	print("fix_tel6_smoke: hub pages + run / loot prewarm in %d ms" % (Time.get_ticks_msec() - tw))
 	for path in MetaHubPages.PAGE_SCENES:
 		if not bool(router.call("is_kept", path)):
 			_fail("hub page %s should stay loaded in SceneRouter" % path)

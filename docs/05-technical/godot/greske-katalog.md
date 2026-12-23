@@ -1287,6 +1287,11 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Animaciju provjeriti brojačem (npr. „skok pokrenut“), ne stanjem u jednom trenutku. Dorada testova: [[plan-build-22]] § Build 22 Tehnika.
 - Kad kapija padne, prvo pustiti pale testove same (`smoke1.sh` ili `smoke-all.ps1 -Workers 1 -Filter`), pa tek onda tražiti grešku u igri.
 
+**Dopuna 2026-12-23 (build 22, kapija poslije spajanja Auto Mergea):** `fix_tel6_smoke` je pao i u ponavljanju s jednim radnikom, i sam dva puta zaredom: „run_scene / loot_screen should be kept / prewarmed after the hub settles“. CPU je bio stalno na 99–100 % od drugih programa (Edge, Docker / vmmem 2,4 GB, tuđi Python procesi; 4 logičke jezgre).
+- Mjerenje (`prewarm_time.gd` u scratchu, čist save, isti `.godot` keš, naizmjenično): loot scena stigne za **26,1 / 23,3 s** na kodu prije spajanja (12a3e76) i za **24,9 / 24,1 s** poslije (86c5a97). Spajanje nije ništa usporilo; granica od 25 s je bila pretijesna za pun CPU.
+- Rješenje: test čeka **do 60 s** i ispisuje vrijeme (`hub pages + run / loot prewarm in N ms`). Provjerava *da* se scene zagriju, ne koliko brzo. Prave granice iz FIX-TEL-6c (povratak iz runa ≤ 3 s, stranice ≤ 3 s poslije puštanja prsta) ostaju iste.
+- Pravilo: kad test s rokom padne i sam, prije ispravke uporediti isti kod **prije i poslije** izmjene (A/B, naizmjenično). Rok se diže samo kad A/B pokaže da je spor i stari kod.
+
 ## #96 — animacija ★3 u Journalu: +10 ms po frejmu, iako se „ništa ne crta“
 
 **Datum:** 2026-12-22 (build 22, P6 — ★3 claim u Journalu)
