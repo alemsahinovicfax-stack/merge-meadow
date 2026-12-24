@@ -1410,6 +1410,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `_get_magnet_lock_partner` prvo očisti obrisanu metu (`is_instance_valid` prije poziva).
 **Pravilo:** referenca na čvor koja živi duže od frejma provjerava se `is_instance_valid` **prije** nego što se preda tipiziranom parametru.
 
+## #107 — oblačić s polja prelazi na sljedeću stranicu i ostaje
+
+**Datum:** 2026-12-24 (build 22 P14, vlasnik na laptopu: „pop up poruka za već claimani cvijet se prenosi na sljedeću scenu a ne nestaje“)
+**Simptom:** tap na ubran cvijet na Home polju pokaže „Blooms after 1 cleared level · or 1h 10m“. Kad igrač pređe na Camp (ili drugi tab), oblačić ostane nad Campom i ne nestaje.
+**Uzrok:** `NeedCoinsBubble` na polju je `top_level` (globalna pozicija), pa ne klizi sa stranicom. Hub pauzira stranicu koju igrač napusti (`_apply_page_activity` → `PROCESS_MODE_DISABLED`), pa stane i tajmer od 1,6 s koji gasi oblačić. Isto važi za oblačić na kartici sezone u Campu.
+**Rješenje:** `NeedCoinsBubble._notification(NOTIFICATION_DISABLED)` → `hide_now()`. Hub šalje `page_changed` na početku prelaza, pa oblačić nestane čim stranica krene. GUT `test_need_bubble_page_leave` (4) i `field_harvest_smoke` (tap → Camp → oblačić skriven).
+**Pravilo:** prolazni UI (oblačić, tooltip) koji gasi tajmer mora se ugasiti i kad mu se stranica pauzira, posebno ako je `top_level`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

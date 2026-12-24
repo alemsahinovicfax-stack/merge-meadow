@@ -426,6 +426,20 @@ func _run() -> void:
 		var t2 := str(field.call("get_bubble_text"))
 		if t2 != "Grow %s to T3 in the Arena" % str(gs.call("get_seed_display_name", "sunflower")):
 			_fail("soil bubble: '%s'" % t2)
+		# P14 (vlasnik 2026-12-24): oblačić ne smije preći na sljedeću stranicu. Prije ispravke je
+		# ostajao nad Campom (Home pauziran → tajmer stao); provjera je prije isteka 1,6 s.
+		await _tap(soil.get_global_rect().get_center())
+		if str(field.call("get_bubble_text")).is_empty():
+			_fail("soil bubble must show before leaving Home")
+		hub.call("go_to_page", MetaHubPages.CAMP)
+		await _wait(0.9)
+		var bub := field.get_node_or_null("FieldBubble") as CanvasItem
+		if bub == null or bub.visible:
+			_fail("the field bubble must hide when the player leaves Home (it followed to Camp)")
+		hub.call("go_to_page", MetaHubPages.MAIN)
+		await _wait(1.0)
+		if not bool(field.call("is_harvest_on")):
+			_fail("back on Home the field must take taps again")
 
 	# --- D: FIX-TEL-9c — bez stropa: 3 kruga punog polja PRAVIM tapom (stari kod: od 2. kruga 0) ---
 	await _check_no_cap_taps(gs, hub, field, harvest)

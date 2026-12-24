@@ -116,6 +116,7 @@ Za probu treba barem nivo 1 (Home → polje sezone → Boosts). Što je viši ni
 | 33 | Garderoba: pilula „ko trči" | Glava Pipa u skinu koji nosiš (Sir Pip s kacigom) |
 | 34 | Arena, Auto Merge nivo 4: uhvati sjemenku čim dobije mint prsten | Ostane ti u prstu i ne pomakne se. Spoji se neki drugi par; ako drugog nema, Auto Merge čeka |
 | 35 | Novi save (obriši podatke igre; na laptopu: dev dio Settingsa → Reset tutorial): lekcije vodiča | Reflektor oko onoga na šta vodič pokazuje ima zaobljene uglove i mekan sjaj; oko Pipa u runu i Nibbsa je krug |
+| 36 | Home polje: tap na ubran cvijet („Blooms after …"), pa odmah drugi tab u donjem meniju | Oblačić nestane čim Home krene da klizi; ne pojavi se nad Campom, Shopom ni Journalom |
 
 ## 5. Produkcija (kad je proba u redu)
 

@@ -37,6 +37,13 @@ func _init() -> void:
 	z_index = 20
 
 
+## Build 22 P14: hub pauzira stranicu koju igrač napusti (PROCESS_MODE_DISABLED) — tajmer
+## bi stao, a top_level oblačić ostao bi zauvijek nad sljedećom stranicom. Gasi se odmah.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DISABLED:
+		hide_now()
+
+
 func _ready() -> void:
 	_timer = Timer.new()
 	_timer.one_shot = true

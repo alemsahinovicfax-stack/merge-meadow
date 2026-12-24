@@ -22,6 +22,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-24
 
+- **Build 22 — P14 (vlasnik poslije probe P13 na laptopu):** oblačić „Blooms after … cleared level“ s Home polja više ne prelazi na drugu stranicu i ne ostaje nad Campom. `NeedCoinsBubble` se gasi kad hub pauzira njegovu stranicu (isto i oblačić na kartici sezone u Campu). GUT `test_need_bubble_page_leave` (4), `field_harvest_smoke` provjerava tap → Camp. Katalog #107.
 - **Build 22 — P13 (vlasnik poslije probe na laptopu, prije uploada; [[P13-pip-automerge-reflektor]]):**
   - **Pip svuda novi:** traka napretka u runu nosi `UiPip` rig u opremljenom skinu (i Sir Pip), Garderoba i portreti crtaju glavu novog dizajna. Stari jednodijelni crtež (`pip_idle` / `sniff` / `sleep`, pečeni `pip_blossom` / `pip_sky`), `PipAssets`, `PipDraw`, `CompanionSlot` i mrtav kod obrisani (katalog #105).
   - **Auto Merge ne uzima iz ruke:** izabran par prvo nišani 0,25 s (mint prsten, može se uhvatiti); uhvaćen par se odbaci i bira se drugi, upravo puštena sjemenka je 0,6 s igračeva. Let koji je krenuo i dalje se uvijek završi ([[boost-auto-merge]] pravilo 4b, katalog #104). Usput: obrisana Magnet meta u tipiziranom parametru (#106).
