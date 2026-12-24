@@ -1,9 +1,15 @@
 extends SceneTree
 
 ## ARENA-02 LEFTOVER-D — debug leftover bag freeze 100 T1 once per process.
+## Build 23 (c): test-vreća je po defaultu isključena (bez dev_flags.cfg ništa ne ubaci); test je
+## sam uključi („Test seeds") i na kraju vrati prekidač kakav je bio.
 
 
 const SAVE_PATH := "user://player_save.json"
+const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
+
+var _had_flags := false
+var _flags_backup := ""
 const EXPECTED := {
 	"clover": 19,
 	"daisy": 22,
@@ -37,6 +43,7 @@ func _backup_save() -> String:
 
 
 func _restore_save(backup: String) -> void:
+	_restore_flags()
 	if backup.is_empty():
 		if FileAccess.file_exists(SAVE_PATH):
 			DirAccess.remove_absolute(SAVE_PATH)
@@ -44,6 +51,16 @@ func _restore_save(backup: String) -> void:
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(backup)
+
+
+func _restore_flags() -> void:
+	var dbg = load(DEBUG_GD)
+	if _had_flags:
+		var f := FileAccess.open(dbg.DEV_FLAGS_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(_flags_backup)
+	elif FileAccess.file_exists(dbg.DEV_FLAGS_PATH):
+		DirAccess.remove_absolute(dbg.DEV_FLAGS_PATH)
 
 
 func _bag_n(gs: Node, type_id: String) -> int:
@@ -84,6 +101,20 @@ func _run() -> void:
 		_restore_save(backup)
 		_fail("SAVE_VERSION must stay 12")
 		return
+
+	# Build 23 (c): bez dev_flags.cfg test-vreća je isključena — ništa ne dira.
+	var dbg = load(DEBUG_GD)
+	_had_flags = FileAccess.file_exists(dbg.DEV_FLAGS_PATH)
+	_flags_backup = FileAccess.get_file_as_string(dbg.DEV_FLAGS_PATH) if _had_flags else ""
+	if _had_flags:
+		DirAccess.remove_absolute(dbg.DEV_FLAGS_PATH)
+	gs.set("_debug_leftover_bag_applied", false)
+	gs.set("seed_bag", {"clover": 2})
+	if bool(gs.call("apply_debug_leftover_test_bag")) or _bag_n(gs, "clover") != 2:
+		_restore_save(backup)
+		_fail("without dev_flags.cfg the test bag must be off (bag %s)" % str(gs.get("seed_bag")))
+		return
+	dbg.set_test_bag_enabled(true)
 
 	gs.set("_debug_leftover_bag_applied", false)
 	var applied: bool = bool(gs.call("apply_debug_leftover_test_bag"))
