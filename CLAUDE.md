@@ -120,8 +120,8 @@ Prije pisanja/izmjene koda u `game/` konzultiraj **Godot priručnik**: `docs/05-
 Novi PNG/SVG **nije odmah učitljiv** — `load()` vraća `null` dok Godot ne napravi `.import` + `.godot/imported/*.ctex` (Pip-nevidljiv bug, 2026-07-06, `greske-katalog.md` #6).
 
 1. Pokreni `.\scripts\godot-import.ps1` (ili `godot-run.ps1`, radi import automatski)
-2. Commitaj `*.import` uz raw fajl (npr. `pip_idle.svg.import`)
-3. U kodu: `PipAssets.get_texture()` + fallback na `PipDraw` ako texture null
+2. Commitaj `*.import` uz raw fajl (npr. `pip_hud_classic.svg.import`)
+3. U kodu: provjeri `null` poslije `load()` i imaj rezervu. Pip se crta samo novim dizajnom: `UiPip` rig, `UiPip.hud_texture` za glavu (stari `pip_idle.svg`, `PipAssets` i `PipDraw` obrisani u build 22 P13)
 4. Headless provjera: `ResourceLoader.exists("res://assets/...")` prije playtesta
 
 Figma → igra: korisnik exportuje **PNG** (transparent) u `game/assets/sprites/`, agent importa + wire-a. Detalji: `docs/04-experience/ui-i-art-alati.md`.

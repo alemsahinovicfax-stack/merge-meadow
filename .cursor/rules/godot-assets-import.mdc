@@ -8,4 +8,4 @@ alwaysApply: false
 
 Puna pravila: **`CLAUDE.md`** § "Novi asset u game/assets/ (C2+)" (root repoa, kanonski).
 
-Kratko: `.\scripts\godot-import.ps1` nakon novog assetа, commitaj `*.import` uz raw fajl, `PipAssets.get_texture()` + fallback, headless `ResourceLoader.exists()` provjera prije playtesta.
+Kratko: `.\scripts\godot-import.ps1` nakon novog assetа, commitaj `*.import` uz raw fajl, `null` provjera poslije `load()` + rezerva (Pip = `UiPip` rig / `UiPip.hud_texture`), headless `ResourceLoader.exists()` provjera prije playtesta.
