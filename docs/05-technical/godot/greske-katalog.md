@@ -1418,6 +1418,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `NeedCoinsBubble._notification(NOTIFICATION_DISABLED)` → `hide_now()`. Hub šalje `page_changed` na početku prelaza, pa oblačić nestane čim stranica krene. GUT `test_need_bubble_page_leave` (4) i `field_harvest_smoke` (tap → Camp → oblačić skriven).
 **Pravilo:** prolazni UI (oblačić, tooltip) koji gasi tajmer mora se ugasiti i kad mu se stranica pauzira, posebno ako je `top_level`.
 
+## #108 — smoke ne prevodi: `preload` skripte koja (kroz zavisnosti) zove autoload
+
+**Datum:** 2026-12-24 (build 22 P15, `app_update_smoke`)
+**Simptom:** `SCRIPT ERROR: Compile Error: Identifier not found: GameState` (poslije `… SceneRouter`), pa `Failed to compile depended scripts` i lanac `Nonexistent function '_ready'` / `@disabled_setter` po cijelom hubu. GUT s istim `preload`-om prolazi.
+**Uzrok:** smoke je `extends SceneTree` i pokreće se s `-s`. Njegov `const X := preload("res://scripts/autoload/app_update.gd")` se prevodi **prije** nego što autoloadi postoje kao globalna imena. `app_update.gd` je zvao `GameState` / `Analytics` po imenu, a preko `PopupButton` → `HubPressable` vuče i `SceneRouter`. GUT učitava testove kasnije, kad autoloadi već postoje.
+**Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
+**Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

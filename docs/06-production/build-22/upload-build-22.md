@@ -11,7 +11,9 @@ ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Pla
 
 > Za vlasnika. Plan: [[P09-release]] · dnevnik: [[play-uploads]] · prošli put: [[upload-build-21]] · [[_index|← Produkcija]]
 
-> **Stanje (2026-12-24):** novi AAB je napravljen i prošao kapiju (`RELEASE OK`) poslije tvog „Može, napravi AAB“. U njemu je sve iz builda 22: 16 izmjena, boost **Auto Merge** i četiri runde izmjena poslije probe na laptopu ([[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]], [[P13-pip-automerge-reflektor]], P14 u [[plan-build-22a]] — oblačić s Home polja više ne prelazi na drugu stranicu). AAB od 2026-12-23 (`18D92519…`) je zamijenjen; ne uploaduj ga. Spremno za upload na interni test.
+> **Stanje (2026-12-24, kasnije):** tražio si da ažuriranje s Playa ([[P15-azuriranje]]) ide u ovaj build. **AAB iz § 0 (19:09, `9FA4676A…`) zato više ne ide na Play** — nema P15. Novi AAB pravi `release-check` poslije P15; tada se § 0 osvježi.
+>
+> Prije toga (isti dan): novi AAB je napravljen i prošao kapiju (`RELEASE OK`) poslije tvog „Može, napravi AAB“. U njemu je sve iz builda 22: 16 izmjena, boost **Auto Merge** i četiri runde izmjena poslije probe na laptopu ([[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]], [[P13-pip-automerge-reflektor]], P14 u [[plan-build-22a]] — oblačić s Home polja više ne prelazi na drugu stranicu). AAB od 2026-12-23 (`18D92519…`) je zamijenjen; ne uploaduj ga. Spremno za upload na interni test.
 
 ## 0. Šta je spremno
 
@@ -115,6 +117,12 @@ Za probu treba barem nivo 1 (Home → polje sezone → Boosts). Što je viši ni
 | 34 | Arena, Auto Merge nivo 4: uhvati sjemenku čim dobije mint prsten | Ostane ti u prstu i ne pomakne se. Spoji se neki drugi par; ako drugog nema, Auto Merge čeka |
 | 35 | Novi save (obriši podatke igre; na laptopu: dev dio Settingsa → Reset tutorial): lekcije vodiča | Reflektor oko onoga na šta vodič pokazuje ima zaobljene uglove i mekan sjaj; oko Pipa u runu i Nibbsa je krug |
 | 36 | Home polje: tap na ubran cvijet („Blooms after …"), pa odmah drugi tab u donjem meniju | Oblačić nestane čim Home krene da klizi; ne pojavi se nad Campom, Shopom ni Journalom |
+
+### P15 (ažuriranje s Playa, 2026-12-24)
+
+| # | Gdje | Šta treba da vidiš |
+|---|---|---|
+| 37 | Otvori igru s internetom, pa još jednom u avionskom modu; izađi u pozadinu i vrati se | Igra se otvara i radi normalno, **bez** ikakve poruke o ažuriranju (na Playu nema novije verzije od 22). Pravi Googleov ekran za ažuriranje vidjet ćeš tek kad build 23 bude na internom testu: [[P15-azuriranje]] § Kako vlasnik testira |
 
 ## 5. Produkcija (kad je proba u redu)
 

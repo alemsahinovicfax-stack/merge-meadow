@@ -154,6 +154,18 @@ func note_ad_fail(reason: String, placement: String, day: int, stamp: Dictionary
 	return true
 
 
+## Build 22 P15: Playev ekran za ažuriranje (AppUpdate) — `update_prompt_shown` / `update_accepted` /
+## `update_declined` / `update_blocked` {d: dani od nove verzije}. Bez ličnih podataka. true = u redu.
+const UPDATE_EVENTS: Array[String] = ["update_prompt_shown", "update_accepted", "update_declined", "update_blocked"]
+
+
+func note_update(name: String, props: Dictionary, stamp: Dictionary) -> bool:
+	if not UPDATE_EVENTS.has(name):
+		return false
+	_enqueue(name, {"d": int(props.get("d", 0))}, stamp)
+	return true
+
+
 func batch() -> Array:
 	return queue.slice(0, mini(BATCH, queue.size()))
 

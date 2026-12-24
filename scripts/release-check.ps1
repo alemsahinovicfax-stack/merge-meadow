@@ -175,8 +175,26 @@ foreach ($m in $manifests) {
     if ($xml -notmatch 'android:appCategory="game"') { Fail "Manifest $($m.FullName) nema appCategory=game - package/app_category=2 u export_presets.cfg." }
     if ($xml -notmatch 'android:allowBackup="true"') { Fail "Manifest $($m.FullName) nema allowBackup=true - user_data_backup/allow=true u export_presets.cfg." }
 }
+# Build 22 P15: azuriranje s Playa (AppUpdate) radi samo ako je plugin u buildu - nasa klasa i
+# Googleova biblioteka u dexu, v2 meta-data u manifestu. Bez njega igra radi, ali nikad ne pita za update.
+foreach ($m in $manifests) {
+    if ((Get-Content $m.FullName -Raw) -notmatch 'org\.godotengine\.plugin\.v2\.PlayAppUpdate') { Fail "Manifest $($m.FullName) nema plugin PlayAppUpdate - je li addons/play_app_update ukljucen u project.godot (editor_plugins)?" }
+}
+$dexWant = @("Lcom/mergemeadow/playappupdate/PlayAppUpdatePlugin;", "Lcom/google/android/play/core/appupdate/AppUpdateManagerFactory;")
+$dexFound = @{}
+$zip = [IO.Compression.ZipFile]::OpenRead($aab)
+try {
+    foreach ($e in @($zip.Entries | Where-Object { $_.FullName -match '^base/dex/classes\d*\.dex$' })) {
+        $ms = New-Object IO.MemoryStream
+        $es = $e.Open(); $es.CopyTo($ms); $es.Dispose()
+        $text = [Text.Encoding]::GetEncoding(28591).GetString($ms.ToArray())
+        foreach ($w in $dexWant) { if ($text.Contains($w)) { $dexFound[$w] = $true } }
+    }
+} finally { $zip.Dispose() }
+$dexMissing = @($dexWant | Where-Object { -not $dexFound.ContainsKey($_) })
+if ($dexMissing.Count -gt 0) { Fail "U AAB-u (dex) fali: $($dexMissing -join ', ') - plugin za azuriranje nije u buildu (android-plugins/play_app_update/build.ps1)." }
 $mb = [math]::Round((Get-Item $aab).Length / 1MB, 1)
-Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup"
+Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup; plugin PlayAppUpdate (dex + manifest)"
 
 Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
 @(

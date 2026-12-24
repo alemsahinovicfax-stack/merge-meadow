@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Godot Android plugin v2: Engine.get_singleton("PlayAppUpdate") -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.PlayAppUpdate"
+            android:value="com.mergemeadow.playappupdate.PlayAppUpdatePlugin" />
+    </application>
+
+</manifest>

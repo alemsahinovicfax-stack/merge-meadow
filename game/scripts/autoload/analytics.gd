@@ -200,6 +200,15 @@ func _note_ad_fail(placement: String, reason: String) -> void:
 		_schedule_flush(FLUSH_DELAY_SEC)
 
 
+## Build 22 P15: događaj ažuriranja iz AppUpdate (vidi AnalyticsEvents.UPDATE_EVENTS).
+func note_update(event_name: String, props: Dictionary = {}) -> void:
+	if not _enabled:
+		return
+	if events.note_update(event_name, props, _stamp()):
+		_save_state()
+		_schedule_flush(FLUSH_DELAY_SEC)
+
+
 # --- slanje ---------------------------------------------------------------------
 
 func _schedule_flush(delay: float) -> void:

@@ -256,6 +256,8 @@ func _finish_boot(start: int) -> void:
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
 	_show_save_lost_notice()
+	# P15: ima li nova verzija na Playu (bez plugina / interneta ne radi ništa).
+	AppUpdate.hub_opened()
 
 
 func _ensure_page_slots(host: Control) -> void:
@@ -600,9 +602,9 @@ func close_save_lost_notice() -> void:
 	modal.close(true)
 
 
-## Lekcije vodiča čekaju dok je poruka otvorena.
+## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15).
 func is_notice_open() -> bool:
-	return _save_notice != null and _save_notice.is_open()
+	return (_save_notice != null and _save_notice.is_open()) or AppUpdate.is_blocking()
 
 
 func _notify_arena_page_active(active: bool) -> void:

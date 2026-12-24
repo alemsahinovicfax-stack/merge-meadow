@@ -415,6 +415,28 @@ func _audit_settings() -> void:
 	await _wait(0.6)
 
 
+## Build 22 P15: ekran „Update needed" (AppUpdate s lažnim pluginom) preko huba.
+func _audit_update_screen() -> void:
+	var au := root.get_node("AppUpdate")
+	var fake: Node = load("res://scripts/dev/fake_play_update.gd").new()
+	root.add_child(fake)
+	au.set("safe_check", func() -> bool: return true)
+	au.call("set_backend", fake)
+	au.call("request_check", true)
+	fake.call("answer", 2, true, 9)
+	await _frames(2)
+	fake.call("flow", 1)
+	await _wait(0.6)
+	if au.call("screen") == null:
+		_fail("update screen did not open for the audit")
+	await _audit("update needed")
+	fake.call("fail", -3)
+	au.call("set_backend", null)
+	au.set("safe_check", Callable())
+	fake.queue_free()
+	await _frames(2)
+
+
 func _audit_run() -> void:
 	change_scene_to_file(RUN_SCENE)
 	await _wait_scene(func(sc: Node) -> bool: return sc.has_method("_on_pause_pressed"), 2.0)
@@ -455,6 +477,7 @@ func _run() -> void:
 		await _audit("journal")
 		await _audit_shop()
 		await _audit_settings()
+		await _audit_update_screen()
 		await _audit_run()
 	print("text_clip_audit_smoke: %d screens, %d text nodes checked, %.0f s" % [
 		_screens, _checked, float(Time.get_ticks_msec() - t0) / 1000.0])

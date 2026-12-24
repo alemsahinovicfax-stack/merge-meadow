@@ -34,6 +34,7 @@ AudioManager="*res://scripts/autoload/audio_manager.gd"
 AdManager="*res://scripts/monetization/ad_manager.gd"
 IAPManager="*res://scripts/monetization/iap_manager.gd"
 Analytics="*res://scripts/autoload/analytics.gd"
+AppUpdate="*res://scripts/autoload/app_update.gd"
 
 [display]
 
@@ -46,7 +47,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg")
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/play_app_update/plugin.cfg")
 
 [layer_names]
 
