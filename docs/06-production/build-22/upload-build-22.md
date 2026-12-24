@@ -4,16 +4,14 @@ status: aktivan
 milestone: M8
 tags: [build-22, release, play, uputa]
 povezano: [P09-release, play-uploads, plan-build-22a, upload-build-21]
-ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Play. AAB je prošao kapiju 2026-12-23 (RELEASE OK, 69,5 MB, SHA-256 u § 0). Prvo interni test pa produkcija; release notes za copy-paste (s Auto Mergeom); šta probati na telefonu za 16 izmjena i boost Auto Merge; šta javiti poslije."
+ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Play. AAB je prošao kapiju 2026-12-24 (RELEASE OK, 69,4 MB, SHA-256 u § 0, commit 0be6f26, sadrži P11–P14). Prvo interni test pa produkcija; release notes za copy-paste (470 znakova); šta probati na telefonu za 16 izmjena, boost Auto Merge i P11–P14; šta javiti poslije."
 ---
 
 # Upload builda 22 (1.0.3) — uputa
 
 > Za vlasnika. Plan: [[P09-release]] · dnevnik: [[play-uploads]] · prošli put: [[upload-build-21]] · [[_index|← Produkcija]]
 
-> **Stanje (2026-12-23):** AAB je napravljen i prošao kapiju (`RELEASE OK`). Odobrio si traku u runu (ciklus 2) i tražio da boost **Auto Merge** uđe u build 22. Oboje je u ovom AAB-u. Spremno za upload na interni test.
->
-> **Poslije toga (isti dan):** tri runde izmjena poslije probe na laptopu, [[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]] i [[P13-pip-automerge-reflektor]]. **AAB iz § 0 ih nema.** Novi AAB pravi tek novi `release-check` poslije tvog OK; tada se § 0 osvježi.
+> **Stanje (2026-12-24):** novi AAB je napravljen i prošao kapiju (`RELEASE OK`) poslije tvog „Može, napravi AAB“. U njemu je sve iz builda 22: 16 izmjena, boost **Auto Merge** i četiri runde izmjena poslije probe na laptopu ([[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]], [[P13-pip-automerge-reflektor]], P14 u [[plan-build-22a]] — oblačić s Home polja više ne prelazi na drugu stranicu). AAB od 2026-12-23 (`18D92519…`) je zamijenjen; ne uploaduj ga. Spremno za upload na interni test.
 
 ## 0. Šta je spremno
 
@@ -21,11 +19,11 @@ ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Pla
 |---|---|
 | **AAB** | `C:\Users\Alem\Desktop\Mobilna igra\game\export\android\merge_meadow.aab` |
 | Verzija | **1.0.3**, version code **22**, paket `com.mergemeadow.game` (pročitano iz manifesta samog AAB-a) |
-| Veličina | **69,5 MB** (72 860 611 bajtova) |
-| SHA-256 | `18D92519EF12D3B787B3B3E0DA1D58C81992A93CE8BC491A9482CE378DB40008` |
-| Napravljen | 2026-12-23 u 17:10, iz commita `e3c698b` (master) |
-| Kapija | `RELEASE OK` (`scripts/release-check.ps1`, 32,6 min): GUT 213 / 213; svi smoke testovi (pali na kopiji tvog savea prolaze na čistom); 3 / 3 testa iz exportovanog paketa; data JSON 16 / 16; bez test fajlova i dev skripti; manifest: igra, Auto Backup |
-| Sadržaj | 16 izmjena builda 22, boost **Auto Merge** (s 5 ispravki iz bug-hunta) i jedna sitna ispravka iz kapije: cvijet na Home polju se ispravi kad uključiš Reduce motion baš dok se „igra" ([[greske-katalog]] #99) |
+| Veličina | **69,4 MB** (72 791 949 bajtova) |
+| SHA-256 | `9FA4676ADD75CBA815D6442D20BB33BB70422C19BC9DBFD1FC816743D666912A` |
+| Napravljen | 2026-12-24 u 19:09, iz commita `0be6f26` (master) |
+| Kapija | `RELEASE OK` (`scripts/release-check.ps1`, 50,5 min, laptop pod opterećenjem): GUT 254 / 254; 139 smoke testova — 21 pao na kopiji tvog savea (zavise od napretka, većinom Arena), svih 21 prošlo na čistom saveu; 3 / 3 testa iz exportovanog paketa; SVG tekst 165 / 165; data JSON 16 / 16; bez test fajlova i dev skripti; manifest: igra, Auto Backup |
+| Sadržaj | 16 izmjena builda 22; boost **Auto Merge** (s 5 ispravki iz bug-hunta); cvijet na Home polju i Reduce motion (#99); P11 Journal claim sa zvukom, vodič na tap, plijen po sezoni; P12 Auto Merge let se uvijek završi, repovi slova, lekcija Basketa, tačka na tabu Home; P13 novi Pip na traci runa i u Garderobi, Auto Merge ne uzima sjemenku iz ruke, zaobljen reflektor vodiča; P14 oblačić s Home polja ne prelazi na drugu stranicu |
 | Reklame | iste AdMob jedinice kao build 21; tvoj telefon je već AdMob testni uređaj („Alem telefon"), ne treba ništa novo |
 
 Ne uploadaj nijedan drugi `.aab` iz tog foldera. Na primjer, `merge_meadow_UNCHECKED.aab` nije prošao testove.
@@ -128,17 +126,18 @@ Za probu treba barem nivo 1 (Home → polje sezone → Boosts). Što je viši ni
 
 Simboli za rušenja (po želji): isti zip kao za 20 i 21 (Godot 4.7-stable), koraci u [[upload-build-21]] § 6. Upload ih za verziju **22**.
 
-## 6. Release notes (copy-paste, engleski, 494 znaka)
+## 6. Release notes (copy-paste, engleski, 470 znakova)
 
 ```
 What's new in 1.0.3:
 • New Auto Merge boost: matching Arena seeds merge on their own.
-• A new run screen: Pip hops stone to stone as a flower grows to bloom.
-• Tap a 3-star flower in the Journal to collect bonus coins.
-• New Tap to move option (Settings > Gameplay) and a calmer two-lane swipe.
+• New run screen: Pip hops stones as a flower grows.
+• Each season keeps its own seeds and flowers.
+• Tap a 3-star flower in the Journal for bonus coins.
+• Tap to move option (Settings > Gameplay) and a calmer swipe.
 • Sound controls in the pause menu.
-• Clearer red dots, plus one on the Basket when a better seed is waiting.
-• Sell all shows the coins you get, and Revive keeps the track ahead.
+• Red dots show what's waiting, on the Home tab too.
+• Sell all shows your coins; Revive keeps the track ahead.
 • Many small fixes.
 ```
 
