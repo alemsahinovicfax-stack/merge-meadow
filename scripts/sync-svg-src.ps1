@@ -10,9 +10,9 @@ $ErrorActionPreference = "Stop"
 $gameDir = Get-GameDir
 $mirrorRoot = Join-Path $gameDir "data\svg_src"
 
-# Sve što kod čita kao tekst (SvgSource.read): Pip sprite + poze, Pip rig, Nibbs rig.
+# Sve što kod čita kao tekst (SvgSource.read): Pip rig (dijelovi, skinovi, HUD) i Nibbs rig.
+# Build 22 P13: stari jednodijelni Pip (assets\sprites\pip_*.svg) je obrisan — rig je jedini dizajn.
 $sources = @()
-$sources += Get-ChildItem (Join-Path $gameDir "assets\sprites") -Filter "pip_*.svg" -File
 $sources += Get-ChildItem (Join-Path $gameDir "assets\pip") -Filter "*.svg" -File -Recurse
 $sources += Get-ChildItem (Join-Path $gameDir "assets\muncher") -Filter "*.svg" -File -Recurse
 

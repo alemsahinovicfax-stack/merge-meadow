@@ -4,12 +4,13 @@ extends Control
 ## Build 22 P8 (izmjena 14, smjer D) — traka napretka, CIKLUS 2 („puni upgrade“, 2026-12-22).
 ## Lijevi pojas: 9 toplih riječnih kamenova (pijesak / taupe / sivo-smeđe, tekstura, odsjaj,
 ## busen trave) i Pip cijelim tijelom (nošeni skin ili Mochi), ~1,5× veći nego u ciklusu 1, s
-## tamnim obrubom i mekom sjenom, koji skače s kamena na kamen. Iza trake je mekani tamni pojas
+## mekom sjenom, koji skače s kamena na kamen. Build 22 P13: Pip je novi rig (UiPip, pogled spreda,
+## petlja idle, svaki skin i Sir Pip), ne više stari pip_idle.svg sa shaderom obruba. Iza trake je mekani tamni pojas
 ## (gradijent bez ivica). Na vrhu je humka s cvijetom koji raste kroz SVE faze:
 ## sjeme → klica → listići → pupoljak → pupoljak se otvara (pred kraj, breskvasto) → pun cvijet.
 ##   · skok (HOP_SEC): čučanj → luk sa stretchom i nagibom → doskok sa squashom; kamen propadne i
 ##     zanjiše se, digne se prašina; na kamenu koji Pip napusti nikne mahovina s cvjetićem;
-##   · između skokova: disanje, treptaj i mrdanje ušima (shader Pipa, TIME); trenutni kamen ima
+##   · između skokova: rig diše, trepće i mrda ušima (idle petlja riga); trenutni kamen ima
 ##     topli sjaj koji pulsira (breskvast pred kraj); cvijet se lagano njiše;
 ##   · nova faza cvijeta = mali „pop“ s iskricama kad Pip doskoči;
 ##   · kraj (finish): Pip skoči do cvijeta, cvijet procvjeta, latice i iskrice, zlatni prsten;
@@ -35,11 +36,9 @@ const STONE_GAP := 108.0
 const STONE_RX := 32.0
 const STONE_RX_BIG := 38.0
 const STONE_RY := 0.6
-## Pip: okvir SVG-a 256 px, stopala na 238 / 256 (pip_idle.svg). Okvir 150 → Pip ~127 px visok.
-const PIP_FRAME := 150.0
-const PIP_FEET := 238.0 / 256.0
-## Tamni obrub oko Pipa (px baze).
-const PIP_OUTLINE := 2.6
+## Pip: kutija riga (UiPip box_px, okvir pogleda spreda 256) — ishodište riga su stopala.
+## 140 → Pip ~126 px visok (uši ~230 / 256 okvira), kao stari crtež (~127 px).
+const PIP_FRAME := 140.0
 ## Mochi (proceduralan): visina 52 · s, stopala na +26 · s od centra.
 const MOCHI_SCALE := 2.4
 ## Stopala stoje malo iznad centra kamena (izgleda kao da stoji NA kamenu).
@@ -188,70 +187,17 @@ void fragment() {
 	COLOR = vec4(t.rgb * tint.rgb * tint.a, t.a * tint.a);
 }
 """
-## Pip: disanje (vertex, ishodište = stopala), mrdanje ušima (gornji dio UV-a), treptaj (oči iz
-## pip_idle.svg — samo recolor skinovi, pečeni skin ima svoj crtež), tamni obrub (8 uzoraka alfe).
-## t_override ≥ 0 zamrzne vrijeme (slike); motion 0 = Reduce motion (sve stoji).
+## Mochi (crtež): disanje (vertex, ishodište = stopala). Pip je rig (UiPip) i sam diše / trepće.
+## t_override ≥ 0 zamrzne vrijeme (slike); motion 0 = Reduce motion (stoji).
 const PIP_CODE := """
 shader_type canvas_item;
 uniform float motion = 1.0;
-uniform float use_tex = 1.0;
-uniform float blink_ok = 1.0;
-uniform float outline_uv = 0.017;
 uniform float t_override = -1.0;
-uniform vec4 ink : source_color = vec4(0.176, 0.204, 0.212, 0.92);
-varying vec4 tint;
-varying float twitch;
-varying float blink;
 void vertex() {
-	tint = COLOR;
 	float tm = t_override >= 0.0 ? t_override : TIME;
 	float s = motion * (0.5 + 0.5 * sin(tm * 6.2831853 / 1.8));
 	VERTEX.y *= 1.0 + 0.035 * s;
 	VERTEX.x *= 1.0 - 0.02 * s;
-	float e = mod(tm + 1.3, 4.6);
-	twitch = motion * (e < 0.45 ? sin(e / 0.45 * 12.566371) * (1.0 - e / 0.45) : 0.0);
-	float b = mod(tm, 3.7);
-	bool twice = mod(floor(tm / 3.7), 3.0) < 0.5;
-	blink = motion * blink_ok * ((b < 0.12 || (twice && b > 0.3 && b < 0.4)) ? 1.0 : 0.0);
-}
-vec4 over(vec4 top, vec4 bottom) {
-	float a = top.a + bottom.a * (1.0 - top.a);
-	vec3 rgb = a > 0.0001 ? (top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / a : vec3(0.0);
-	return vec4(rgb, a);
-}
-void fragment() {
-	if (use_tex < 0.5) {
-		COLOR = texture(TEXTURE, UV) * tint;
-	} else {
-		vec2 uv = UV;
-		float top = clamp((0.40 - uv.y) / 0.40, 0.0, 1.0);
-		uv.x += twitch * 0.07 * top * top;
-		vec4 c = texture(TEXTURE, uv);
-		if (blink > 0.5) {
-			for (int i = 0; i < 2; i++) {
-				vec2 eye = i == 0 ? vec2(0.4297, 0.4375) : vec2(0.5781, 0.4375);
-				vec2 d = (uv - eye) / vec2(0.052, 0.056);
-				if (dot(d, d) < 1.0) {
-					c = texture(TEXTURE, vec2(0.5, 0.345));
-					float ly = eye.y + 0.012 * (1.0 - d.x * d.x);
-					if (abs(uv.y - ly) < 0.0075 && abs(d.x) < 0.9) {
-						c = vec4(ink.rgb, 1.0);
-					}
-				}
-			}
-		}
-		float r = outline_uv;
-		float q = r * 0.7071;
-		float a = texture(TEXTURE, uv + vec2(r, 0.0)).a;
-		a = max(a, texture(TEXTURE, uv + vec2(-r, 0.0)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(0.0, r)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(0.0, -r)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(q, q)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(-q, q)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(q, -q)).a);
-		a = max(a, texture(TEXTURE, uv + vec2(-q, -q)).a);
-		COLOR = over(c, vec4(ink.rgb, ink.a * a)) * tint;
-	}
 }
 """
 
@@ -675,9 +621,27 @@ func show_frame(f: int) -> void:
 	goal.scale = Vector2.ONE
 
 
-## Shader Pipa u zamrznutom trenutku (slike treptaja / ušiju); -1 = pravo vrijeme.
+## Pip u zamrznutom trenutku (slike): rig stane na t sekundi svoje petlje, Mochi shader isto;
+## -1 = pravo vrijeme.
 func freeze_pip_time(t: float) -> void:
 	_pip_mat.set_shader_parameter("t_override", t)
+	var a := pip_actor()
+	if a == null or a.body == null or str(a.body.assigned_animation).is_empty():
+		return
+	if t >= 0.0:
+		var anim := a.body.get_animation(a.body.assigned_animation)
+		a.body.pause()
+		a.body.seek(fmod(t, maxf(0.01, anim.length)), true)
+	elif not a.body.is_playing() and not UiPip.reduce_motion():
+		a.body.play()
+
+
+## Rig Pipa na traci (null dok se atlas skina pravi, ili kad trči Mochi).
+func pip_actor() -> UiPip:
+	var h := hopper as _Hopper
+	if h == null or h.actor == null or not h.actor.visible:
+		return null
+	return h.actor
 
 
 func _jump_to(k: int) -> void:
@@ -949,6 +913,9 @@ func _apply_motion() -> void:
 	_pip_mat.set_shader_parameter("motion", m)
 	_pulse_mat.set_shader_parameter("motion", m)
 	_sway_mat.set_shader_parameter("motion", m)
+	var a := pip_actor()
+	if a != null:
+		a.on_reduce_motion_changed()
 
 
 func _notification(what: int) -> void:
@@ -1414,34 +1381,73 @@ class _Band:
 			RunProgressRail.BAND_RIGHT, RunProgressRail.BAND_BOTTOM - RunProgressRail.BAND_TOP), false)
 
 
-## Pip (nošeni skin) ili Mochi cijelim tijelom; ishodište = stopala. Crta se jednom.
+## Pip (novi rig UiPip, pogled spreda, nošeni skin) ili Mochi (crtež) cijelim tijelom;
+## ishodište = stopala. Rig sam diše, trepće i mrda ušima. Sjena je PipShadow trake (ostaje na
+## kamenu dok Pip leti), pa rig svoju ne crta. Build 22 P13 (ranije: pip_idle.svg + shader).
 class _Hopper:
 	extends Node2D
 
 	var companion_id: String = ""
-	var tex: Texture2D
+	var actor: UiPip
+	var _spawning: bool = false
 
-	func configure(mat: ShaderMaterial) -> void:
-		tex = null
-		if companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP:
-			tex = PipAssets.get_texture()
-		var blink := 0.0
-		if tex != null:
-			var skin := PipAssets.equipped_skin()
-			if skin.is_empty() or not CosmeticCatalog.get_recolor(skin).is_empty():
-				blink = 1.0
-		mat.set_shader_parameter("use_tex", 1.0 if tex != null else 0.0)
-		mat.set_shader_parameter("blink_ok", blink)
-		mat.set_shader_parameter("outline_uv", RunProgressRail.PIP_OUTLINE / RunProgressRail.PIP_FRAME)
+	func is_pip() -> bool:
+		return companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP
+
+	func configure(_mat: ShaderMaterial) -> void:
+		if is_pip():
+			_ensure_actor()
+		elif actor != null:
+			actor.visible = false
+		queue_redraw()
+
+	func _ready() -> void:
+		if is_pip():
+			_ensure_actor()
+
+	func _ensure_actor() -> void:
+		if actor != null:
+			actor.visible = true
+			return
+		var key := UiPip.equipped_skin_key()
+		if UiPip.atlas_ready(key):
+			_spawn(key)
+			return
+		UiPip.request_atlas(key)
+		if not _spawning and is_inside_tree():
+			_spawning = true
+			_await_atlas.call_deferred(key)
+
+	func _await_atlas(key: String) -> void:
+		while is_inside_tree() and not UiPip.atlas_ready(key):
+			await get_tree().process_frame
+			UiPip.request_atlas(key)
+		_spawning = false
+		if is_inside_tree() and actor == null and is_pip():
+			_spawn(key)
+
+	func _spawn(key: String) -> void:
+		actor = UiPip.new()
+		actor.name = "Actor"
+		actor.view = "front"
+		actor.box_px = RunProgressRail.PIP_FRAME
+		actor.show_shadow = false
+		actor.follow_equipped = true
+		actor.skin = key
+		add_child(actor)
+		actor.position = Vector2.ZERO
+		actor.set_loop("idle")
 		queue_redraw()
 
 	func _draw() -> void:
-		if tex != null:
-			var f := RunProgressRail.PIP_FRAME
-			draw_texture_rect(tex, Rect2(-f * 0.5, -f * RunProgressRail.PIP_FEET, f, f), false)
-			return
-		var s := RunProgressRail.MOCHI_SCALE
 		if companion_id == CompanionConfig.ID_MOCHI:
+			var s := RunProgressRail.MOCHI_SCALE
 			MochiDraw.draw_mochi(self, Vector2(0.0, -26.0 * s), s)
-		else:
-			PipDraw.draw_pip(self, Vector2(0.0, -26.0 * s), s)
+			return
+		# Rezerva samo ako atlas riga nema nijedan dio (raster pao): glava novog dizajna.
+		if actor == null or UiPip.atlas_has_regions(actor.skin):
+			return
+		var tex := UiPip.hud_texture(UiPip.equipped_skin_key())
+		if tex != null:
+			var f := RunProgressRail.PIP_FRAME * 0.8
+			draw_texture_rect(tex, Rect2(-f * 0.5, -f, f, f), false)

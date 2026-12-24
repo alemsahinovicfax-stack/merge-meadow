@@ -20,6 +20,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-24
+
+- **Build 22 — P13 (vlasnik poslije probe na laptopu, prije uploada; [[P13-pip-automerge-reflektor]]):**
+  - **Pip svuda novi:** traka napretka u runu nosi `UiPip` rig u opremljenom skinu (i Sir Pip), Garderoba i portreti crtaju glavu novog dizajna. Stari jednodijelni crtež (`pip_idle` / `sniff` / `sleep`, pečeni `pip_blossom` / `pip_sky`), `PipAssets`, `PipDraw`, `CompanionSlot` i mrtav kod obrisani (katalog #105).
+  - **Auto Merge ne uzima iz ruke:** izabran par prvo nišani 0,25 s (mint prsten, može se uhvatiti); uhvaćen par se odbaci i bira se drugi, upravo puštena sjemenka je 0,6 s igračeva. Let koji je krenuo i dalje se uvijek završi ([[boost-auto-merge]] pravilo 4b, katalog #104). Usput: obrisana Magnet meta u tipiziranom parametru (#106).
+  - **Reflektor vodiča zaobljen** u svim lekcijama: izrez u zatamnjenju, meki sjaj i obrub istog radijusa; krug / pilula za okrugle ciljeve (Pip u runu, Nibbs, par sjemenki).
+  - Testovi: GUT `test_auto_merge_hand` (6) i `test_guide_spotlight` (6); `arena_auto_merge_touch_smoke` § 6 pravim prstom; `svg_source_smoke` traži da stari crtež ne postoji; `run_progress_stones_smoke` provjerava rig na traci i više ne pada pod opterećenjem. Provjereno i iz exportovanog paketa; FPS trake isti kao prije.
+
 ## 2026-12-23
 
 - **Build 22 — P12 (vlasnik poslije druge probe na laptopu, prije uploada; [[P12-automerge-tekst-tacke]]):**

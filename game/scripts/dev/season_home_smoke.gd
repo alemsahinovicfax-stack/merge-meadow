@@ -18,7 +18,7 @@ const TOL := 1.5
 var _backup := ""
 var _failed := false
 var _page_origin := Vector2.ZERO
-## Ucitano u _run (poslije autoloada) — UiHomeV3 → PipDraw treba GameState.
+## Ucitano u _run (poslije autoloada) — UiHomeV3 treba GameState.
 var V: GDScript
 var PART_GATE := "gate"
 var PART_UNLOCK := "unlock"

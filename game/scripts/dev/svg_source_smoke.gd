@@ -5,15 +5,19 @@ extends SceneTree
 ## (SvgSource.force_mirror), kao na telefonu:
 ##  1. svaka kopija postoji i jednaka je sirovom SVG-u (kad je sirovi tu — iz projekta);
 ##  2. atlas svakog Pip skina ima regione; atlas Nibbsa ima regione;
-##  3. pip_idle + poze imaju tekst; svaki skin s recolorom daje teksturu.
+##  3. svaki Pip skin iz kataloga (recolor ili {"skin"}) ima rig skin i HUD portret novog dizajna;
+##     stari jednodijelni crtež (pip_idle / sniff / sleep, pečeni pip_<skin>.svg) je obrisan (P13).
 ## Radi i iz exportovanog paketa (scripts/phone-like-run.ps1 -Smoke svg_source_smoke).
 ##   godot --headless --path game -s res://scripts/dev/svg_source_smoke.gd
 
 const RAW_DIRS := ["res://assets/pip", "res://assets/muncher"]
-const RAW_FILES := [
+## Build 22 P13: stari dizajn Pipa — ne smije se vratiti (ni fajl ni kopija za export).
+const OLD_DESIGN := [
 	"res://assets/sprites/pip_idle.svg",
 	"res://assets/sprites/pip_sniff.svg",
 	"res://assets/sprites/pip_sleep.svg",
+	"res://assets/ui/wardrobe/pip_blossom.svg",
+	"res://assets/ui/wardrobe/pip_sky.svg",
 ]
 
 
@@ -22,7 +26,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var raws: Array = RAW_FILES.duplicate()
+	for old in OLD_DESIGN:
+		if ResourceLoader.exists(old) or FileAccess.file_exists(SvgSource.mirror_path(old)):
+			return _fail("old Pip design is back: %s" % old)
+	var raws: Array = []
 	for d in RAW_DIRS:
 		_collect(d, raws)
 	var compared := 0
@@ -37,9 +44,6 @@ func _run() -> void:
 		compared += 1
 
 	SvgSource.force_mirror = true
-	for path in RAW_FILES:
-		if SvgSource.read(path).is_empty():
-			return _fail("no SVG text for %s" % path)
 
 	UiPip.data()
 	var skins: Dictionary = UiPip._skins
@@ -58,17 +62,20 @@ func _run() -> void:
 	if (m_atlas.get("regions", {}) as Dictionary).is_empty():
 		return _fail("muncher atlas has no regions")
 
-	if PipAssets.svg_source().is_empty():
-		return _fail("pip_idle SVG text missing")
 	var recolored := 0
 	for id in CosmeticCatalog.all_ids():
-		if CosmeticCatalog.get_recolor(id).is_empty():
+		if CosmeticCatalog.get_slot(id) != CosmeticCatalog.SLOT_PIP_SKIN:
 			continue
-		if PipAssets.texture_for_recolor(CosmeticCatalog.get_recolor(id)) == null:
-			return _fail("skin '%s' recolor gives no texture" % id)
+		var key := UiPip.skin_key_from_look(CosmeticCatalog.get_look(id))
+		if key == "classic" or not skins.has(key):
+			return _fail("Pip skin '%s' has no rig skin (got '%s')" % [id, key])
+		if UiPip.hud_texture(key) == null or UiPip.hud_texture(key) == UiPip.hud_texture("classic"):
+			return _fail("Pip skin '%s' has no HUD portrait of its own" % id)
 		recolored += 1
+	if UiPip.hud_texture("classic") == null:
+		return _fail("classic HUD portrait missing")
 
-	print("svg_source_smoke: copies checked %d, pip skins %d, recolors %d" % [compared, skins.size(), recolored])
+	print("svg_source_smoke: copies checked %d, pip skins %d, catalog skins %d" % [compared, skins.size(), recolored])
 	print("svg_source_smoke OK")
 	quit(0)
 

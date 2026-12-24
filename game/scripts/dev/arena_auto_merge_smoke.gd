@@ -118,6 +118,9 @@ func _fill_timer() -> void:
 func _fire_now() -> bool:
 	_fill_timer()
 	await _step(DT)
+	# P13 · pravilo 4b: izabran par prvo nišani AIM_SEC (miruje, može se uhvatiti), pa leti.
+	if bool(_auto.call("is_aiming")):
+		await _step(float(_auto.get_script().get("AIM_SEC")) + DT)
 	return _flying()
 
 
@@ -192,7 +195,13 @@ func _case_levels() -> void:
 		_check(badge.visible, "L%d: badge shows while the timer runs" % level)
 		_check(absf(float(_auto.call("progress")) - (sec - 0.12) / sec) < 0.03, "L%d: badge progress follows the timer" % level)
 		await _step(0.16)
-		if not _check(_flying(), "L%d: pair flies at %.1f s" % [level, sec]):
+		# P13 · pravilo 4b: na kraju intervala par prvo nišani (mint prsten, miruje), pa leti.
+		if not _check(bool(_auto.call("is_aiming")) and not _flying(), "L%d: pair aims at %.1f s" % [level, sec]):
+			continue
+		for chip in chips:
+			_check(bool(chip.call("is_auto_aimed")), "L%d: both chips show the aim ring" % level)
+		await _step(float(AM.AIM_SEC))
+		if not _check(_flying(), "L%d: pair flies %.2f s after the aim" % [level, float(AM.AIM_SEC)]):
 			continue
 		for chip in chips:
 			_check(bool(chip.call("is_auto_flying")), "L%d: both chips marked flying" % level)
@@ -321,9 +330,9 @@ func _case_no_pair_waits() -> void:
 	var badge: Control = _arena.call("get_auto_merge_badge")
 	_check(is_equal_approx(float(badge.call("get_progress")), 1.0), "5: badge full while waiting")
 	_check(not bool(badge.call("is_paused_look")), "5: waiting is not the paused look")
-	# Par stiže (npr. sipanje): spoj odmah, najkasnije za RECHECK_SEC.
+	# Par stiže (npr. sipanje): izbor odmah (najkasnije za RECHECK_SEC), pa nišan AIM_SEC i let.
 	_arena.call("_spawn_poured_chips", [{"chip_id": 9990, "type_id": "clover", "tier": 1}])
-	await _step(AM.RECHECK_SEC + 2.0 * DT)
+	await _step(AM.RECHECK_SEC + AM.AIM_SEC + 2.0 * DT)
 	_check(_flying(), "5: pair that arrives merges right away")
 	await _step(0.6)
 

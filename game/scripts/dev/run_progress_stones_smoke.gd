@@ -83,6 +83,19 @@ func _run() -> void:
 		_fail("atlas SubViewport RailArt missing or wrong size")
 	if rail.get_node_or_null("RailBand") == null:
 		_fail("dark band behind the rail missing")
+	# Build 22 P13: Pip na traci je novi rig (UiPip) u opremljenom skinu, bez sjene riga (traka ima svoju).
+	var actor: Node2D = null
+	var ta := Time.get_ticks_msec()
+	while actor == null and Time.get_ticks_msec() - ta < 4000:
+		actor = rail.call("pip_actor") as Node2D
+		if actor == null:
+			await process_frame
+	if actor == null:
+		_fail("rail Pip should be the UiPip rig (no actor after 4 s)")
+	else:
+		var want := str(load("res://scripts/visual/ui_pip.gd").call("equipped_skin_key"))
+		if str(actor.get("skin")) != want or bool(actor.get("show_shadow")) or str(actor.get("view")) != "front":
+			_fail("rail Pip: skin %s (want %s), shadow %s, view %s" % [actor.get("skin"), want, str(actor.get("show_shadow")), actor.get("view")])
 
 	# 2. jedan skok
 	var feet1: Vector2 = script.call("feet_on", 1)
@@ -90,6 +103,9 @@ func _run() -> void:
 	var mark0 := rail.get_node("Stone0/Mark") as Node2D
 	var base1 := stone1.position.y
 	var p1 := 1.0 / float(jumps) + 0.01
+	# P13: skok je tween u stvarnom vremenu; uzorak je jednom po frejmu, pa dug frejm (paralelni testovi)
+	# preskoči vrh (dip / pop). Usporeno vrijeme = više uzoraka po skoku, isti oblik.
+	Engine.time_scale = 0.25
 	rail.call("set_progress", p1)
 	if not bool(rail.call("is_hopping")) or int(rail.call("hop_count")) != 1:
 		_fail("one stone ahead should start exactly one hop")
@@ -103,7 +119,7 @@ func _run() -> void:
 	var max_mark := 0.0
 	var dust_seen := false
 	var t0 := Time.get_ticks_msec()
-	while bool(rail.call("is_hopping")) and Time.get_ticks_msec() - t0 < 2000:
+	while bool(rail.call("is_hopping")) and Time.get_ticks_msec() - t0 < 8000:
 		top_y = minf(top_y, pip.position.y)
 		max_stretch = maxf(max_stretch, pip.scale.y)
 		min_squash = minf(min_squash, pip.scale.y)
@@ -117,6 +133,13 @@ func _run() -> void:
 			if (rail.get_node("Dust%d" % i) as CanvasItem).visible:
 				dust_seen = true
 		await process_frame
+	# Marka kamena 0 iskoči i poslije slijetanja — dočekaj kraj popa u istom usporenom vremenu.
+	var tm := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tm < 1200:
+		if mark0.visible:
+			max_mark = maxf(max_mark, mark0.scale.x)
+		await process_frame
+	Engine.time_scale = 1.0
 	if top_y > feet1.y - 20.0:
 		_fail("hop should arc above the stone (top %.1f, feet %.1f)" % [top_y, feet1.y])
 	if max_stretch < 1.05 or min_squash > 0.92:

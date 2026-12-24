@@ -69,6 +69,11 @@ var _art: _Art = null
 var _ring: _Ring = null
 ## Build 22 · Auto Merge: sjemenka leti prema paru (pomjera je ArenaAutoMerge, ne tween).
 var _auto_flying: bool = false
+## P13: par izabran za auto spoj, još miruje (nišan) — isti mint prsten, i dalje se može uhvatiti.
+var _auto_aimed: bool = false
+## P13: zadnji dodir igrača (hvatanje / puštanje) na satu Auto Mergea (ArenaAutoMerge.clock,
+## upisuje kontroler) — Auto Merge ne bira sjemenku „iz ruke".
+var last_touch_t: float = -1000.0
 ## Crtež još leti iz korpe (play_pour_in) — Auto Merge je ne bira dok ne sleti.
 var _pouring: bool = false
 
@@ -158,7 +163,7 @@ func _update_ring() -> void:
 	if _merge_ring > 0.0:
 		kind = ArenaChipDraw.Ring.MERGE
 		alpha = _merge_ring
-	elif magnet_partner or _auto_flying:
+	elif magnet_partner or _auto_flying or _auto_aimed:
 		kind = ArenaChipDraw.Ring.PARTNER
 	elif _pulse_highlight:
 		kind = ArenaChipDraw.Ring.PULSE
@@ -215,6 +220,17 @@ func set_auto_flying(on: bool) -> void:
 
 func is_auto_flying() -> bool:
 	return _auto_flying
+
+
+func set_auto_aimed(on: bool) -> void:
+	if _auto_aimed == on:
+		return
+	_auto_aimed = on
+	_update_ring()
+
+
+func is_auto_aimed() -> bool:
+	return _auto_aimed
 
 
 func is_pouring_in() -> bool:

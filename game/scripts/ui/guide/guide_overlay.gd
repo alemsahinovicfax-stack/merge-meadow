@@ -17,6 +17,9 @@ extends Control
 ##   through: bool        — područje: dodir u reflektoru prolazi, tap završi korak (Next ostaje)
 ##   next: bool           — „tap" / „swipe" korak ipak ima Next (tap nešto troši)
 ##   button: String       — tekst dugmeta (default „Next", zadnji korak „Got it")
+##   round: bool          — jedan okrugao cilj (Pip, Nibbs, stvar u runu): reflektor je krug / pilula
+##   radius: float|Callable — više okruglih stvari (par sjemenki): radijus jedne; ugao izreza je
+##                          koncentričan s njom (pilula preko dijagonalnog para bi je odsjekla)
 ## Build 21 (10h T5): korak „tap" s ciljem — dodir u reflektoru prolazi do dugmeta ispod (Play, cvijet,
 ## tab) i ujedno završi korak (zadnji korak = kraj lekcije). Ranije je ruka pokazivala tap koji ne radi.
 ## Build 22 (P11-B, želja vlasnika): korak „tap" / „swipe" s ciljem NEMA dugme Next / Got it — igrač
@@ -24,6 +27,9 @@ extends Control
 ## dugme). `through: true` = područje (lista, tabovi, kartica): dodir prolazi i tap završi korak, Next
 ## ostaje. Bez cilja na ekranu dugme se vrati (da se ne zaglavi). Pomjeren prst (skrol) nije tap.
 ## Kad igrač ode sa stranice huba, lekcija se skloni i sljedeći put nastavi (GuideHub.tick → leave()).
+## Build 22 P13 (vlasnik: „ukazivanje ima zakrivljene uglove a ne samo da bude flat kvadrat"): izrez u
+## zatamnjenju, meki sjaj i obrub dijele isti radijus (hole_radius): mali cilj je krug / pilula, veći
+## zaobljen pravougaonik do HOLE_R_SAFE (ugao cilja nikad ne ode u mrak), `round` uvijek krug / pilula.
 
 signal finished(id: String, skipped: bool)
 
@@ -36,7 +42,12 @@ const GAP := 18.0
 const FOOT_H := 132.0
 const HOLE_PAD := 18.0
 const HOLE_R := 30
+## P13: najveći radijus koji ne reže pravougaoni cilj: (r − HOLE_PAD)·√2 ≤ r ⇒ r ≤ HOLE_PAD·(2 + √2).
+const HOLE_R_SAFE := 61.0
 const RING_W := 6
+## P13: meki sjaj oko obruba (krem, prema van blijedi do 0).
+const GLOW_W := 30.0
+const GLOW_A := 0.32
 const EDGE := 32.0
 const SPOT_GAP := 36.0
 const S_NEXT := "Next"
@@ -416,14 +427,95 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, v), col)
 	else:
 		var h := _hole.grow(HOLE_PAD)
-		draw_rect(Rect2(0, 0, v.x, maxf(0.0, h.position.y)), col)
-		draw_rect(Rect2(0, h.end.y, v.x, maxf(0.0, v.y - h.end.y)), col)
-		draw_rect(Rect2(0, h.position.y, maxf(0.0, h.position.x), h.size.y), col)
-		draw_rect(Rect2(h.end.x, h.position.y, maxf(0.0, v.x - h.end.x), h.size.y), col)
-		var ring := UiPopups._box(Color.TRANSPARENT, HOLE_R, RING_W, UiPopups.WARM_WHITE)
+		var r := hole_radius(h, bool(current().get("round", false)), _content_radius(current()))
+		var detail := corner_detail(r)
+		_draw_scrim_around(h, r, detail, v, col)
+		_draw_glow(h, r, detail)
+		var ring := UiPopups._box(Color.TRANSPARENT, roundi(r), RING_W, UiPopups.WARM_WHITE)
 		ring.draw_center = false
+		ring.corner_detail = detail
 		draw_style_box(ring, h)
 	_draw_hand()
+
+
+## P13: radijus reflektora za već prošireni izrez `h` (vidi zaglavlje). Krug / pilula = pola kraće strane.
+static func hole_radius(h: Rect2, is_round: bool = false, content_r: float = 0.0) -> float:
+	var half := minf(h.size.x, h.size.y) * 0.5
+	if content_r > 0.0:
+		return minf(half, content_r + HOLE_PAD)
+	return half if is_round else minf(half, HOLE_R_SAFE)
+
+
+func _content_radius(s: Dictionary) -> float:
+	var v: Variant = s.get("radius", 0.0)
+	if v is Callable:
+		v = (v as Callable).call() if (v as Callable).is_valid() else 0.0
+	return float(v) if (v is float or v is int) else 0.0
+
+
+static func corner_detail(r: float) -> int:
+	return clampi(int(r / 5.0), 6, 24)
+
+
+## Tačke zaobljenog pravougaonika redom TL → TR → BR → BL (isti uglovi za svaki radijus, pa se
+## unutrašnja i vanjska kontura sjaja poklapaju tačka po tačka).
+static func rounded_outline(h: Rect2, r: float, detail: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var centers := [Vector2(h.position.x + r, h.position.y + r), Vector2(h.end.x - r, h.position.y + r),
+		h.end - Vector2(r, r), Vector2(h.position.x + r, h.end.y - r)]
+	var starts := [PI, PI * 1.5, 0.0, PI * 0.5]
+	for k in 4:
+		for i in detail + 1:
+			var a: float = float(starts[k]) + PI * 0.5 * float(i) / float(detail)
+			pts.append(centers[k] + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+
+## Zatamnjenje oko izreza: 4 pravougaonika van `h` + 4 ugla od ugla pravougaonika do luka. Luk je
+## pola obruba unutra, pa nazubljeni rub poligona leži ispod (neprozirnog) obruba.
+func _draw_scrim_around(h: Rect2, r: float, detail: int, v: Vector2, col: Color) -> void:
+	draw_rect(Rect2(0, 0, v.x, maxf(0.0, h.position.y)), col)
+	draw_rect(Rect2(0, h.end.y, v.x, maxf(0.0, v.y - h.end.y)), col)
+	draw_rect(Rect2(0, h.position.y, maxf(0.0, h.position.x), h.size.y), col)
+	draw_rect(Rect2(h.end.x, h.position.y, maxf(0.0, v.x - h.end.x), h.size.y), col)
+	if r < 1.0:
+		return
+	var fr := maxf(0.0, r - float(RING_W) * 0.5)
+	var corners := [h.position, Vector2(h.end.x, h.position.y), h.end, Vector2(h.position.x, h.end.y)]
+	var starts := [PI, PI * 1.5, 0.0, PI * 0.5]
+	var signs := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+	for k in 4:
+		var corner: Vector2 = corners[k]
+		var c: Vector2 = corner + (signs[k] as Vector2) * r
+		var a0: float = starts[k]
+		var poly := PackedVector2Array([corner, c + Vector2(cos(a0), sin(a0)) * r])
+		for i in detail + 1:
+			var a := a0 + PI * 0.5 * float(i) / float(detail)
+			poly.append(c + Vector2(cos(a), sin(a)) * fr)
+		poly.append(c + Vector2(cos(a0 + PI * 0.5), sin(a0 + PI * 0.5)) * r)
+		draw_colored_polygon(poly, col)
+
+
+## Meki sjaj: traka od obruba prema van (GLOW_W), krem GLOW_A → 0, isti radijus + širina.
+func _draw_glow(h: Rect2, r: float, detail: int) -> void:
+	var inner := rounded_outline(h, r, detail)
+	var outer := rounded_outline(h.grow(GLOW_W), r + GLOW_W, detail)
+	var n := inner.size()
+	var pts := PackedVector2Array()
+	pts.append_array(inner)
+	pts.append_array(outer)
+	var cols := PackedColorArray()
+	cols.resize(n * 2)
+	var c_in := Color(UiPopups.WARM_WHITE, GLOW_A)
+	var c_out := Color(UiPopups.WARM_WHITE, 0.0)
+	for i in n:
+		cols[i] = c_in
+		cols[n + i] = c_out
+	var idx := PackedInt32Array()
+	for i in n:
+		var j := (i + 1) % n
+		idx.append_array([i, n + i, n + j, i, n + j, j])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols)
 
 
 # ── kartica ──────────────────────────────────────────────────────────────────

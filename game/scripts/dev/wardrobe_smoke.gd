@@ -244,7 +244,6 @@ func _check_screen(slot_id: String) -> void:
 func _check_live_flow() -> void:
 	var field := _stage.get_node("%SeasonField")
 	var pip := field.get_node("MeadowPip")
-	var classic := PipAssets.get_texture("")
 	_w.call("open", "", false)
 	_w.call("select_slot", "pip_skin")
 	await _settle(2)
@@ -264,8 +263,8 @@ func _check_live_flow() -> void:
 	(_w.call("close_button") as Control).call("simulate_tap")
 	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "pip_blossom":
 		_fail("Close did not apply pip_blossom")
-	if PipAssets.get_texture() == classic:
-		_fail("PipAssets still returns the classic texture")
+	if UiPip.equipped_skin_key() != "blossom":
+		_fail("equipped rig skin is '%s', want blossom" % UiPip.equipped_skin_key())
 	await create_timer(0.45).timeout
 	if bool(_w.call("is_open")):
 		_fail("sheet still open after Close")

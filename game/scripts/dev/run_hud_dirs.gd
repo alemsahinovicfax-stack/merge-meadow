@@ -73,7 +73,8 @@ class DirHud:
 	var seed_tex: Texture2D = UiAssets.get_chrome_icon("icon_seed")
 	var pause_tex: Texture2D = load("res://assets/ui/run/icon_pause.svg") as Texture2D
 	var flag_tex: Texture2D = load(RunProgressRail.FLAG_TEX) as Texture2D
-	var pip_tex: Texture2D = load(RunProgressRail.PIP_TEX) as Texture2D
+	# P13: stari pip_idle.svg je obrisan — prototip crta glavu novog dizajna.
+	var pip_tex: Texture2D = UiPip.hud_texture("classic")
 	var band_tex: Texture2D = UiLevels.tag_tex(12)
 
 	func low() -> bool:

@@ -143,6 +143,9 @@ func _fill_timer() -> void:
 func _fire_now() -> bool:
 	_fill_timer()
 	await _step(DT)
+	# P13 · pravilo 4b: izabran par prvo nišani AIM_SEC (miruje, može se uhvatiti), pa leti.
+	if bool(_auto.call("is_aiming")):
+		await _step(float(_auto.get_script().get("AIM_SEC")) + DT)
 	return _flying()
 
 
@@ -668,9 +671,7 @@ func _case_long_frames() -> void:
 	_check(_merges() >= 1 and _merges() <= 2, "12 frames of 5 s count as 3 s: one merge, no catch-up burst (got %d)" % _merges())
 	# Pozadina usred leta (P12): let se ne poništi — sleti na prvim frejmovima, ništa novo ne kreće;
 	# povratak poslije sat vremena = jedan let, ne nalet.
-	_fill_timer()
-	await _step(DT)
-	if _check(_flying(), "flight before background"):
+	if _check(await _fire_now(), "flight before background"):
 		var m_bg := _merges()
 		_auto.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 		_check(_flying() and int(_auto.get("cancels_this_round")) == 0, "background does not cancel the flight (P12)")
@@ -711,7 +712,10 @@ func _case_field_states() -> void:
 	_check(not _flying(), "T1 + T2 of one type is not a pair")
 	_spawn([["clover", 1, Vector2(0.6, 0.5)]])
 	await _step(0.25)
-	_check(_flying(), "pair appears → flies within 0.25 s")
+	# P13 · pravilo 4b: izbor najkasnije za RECHECK_SEC, pa nišan AIM_SEC.
+	_check(bool(_auto.call("is_aiming")) or _flying(), "pair appears → picked within 0.25 s")
+	await _step(float(AM.AIM_SEC) + DT)
+	_check(_flying(), "aim over → the pair flies")
 	await _step(0.7)
 	_check(_count("clover", 2) == 1, "clover pair merged")
 	_check(not is_instance_valid(one[0]) or _count("clover", 1) == 0, "first clover used")

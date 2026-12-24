@@ -33,6 +33,8 @@ const FRAME := {
 @export var still: bool = false
 @export var crop_head: bool = false
 @export var follow_equipped: bool = true
+## false = rig ne crta svoju sjenu (domaćin ima svoju koja ostaje na tlu dok Pip skače — traka runa).
+@export var show_shadow: bool = true
 
 static var _rig: Dictionary = {}
 static var _anims: Dictionary = {}
@@ -166,7 +168,48 @@ static func skin_key_from_recolor(recolor: Dictionary) -> String:
 
 static func equipped_skin_key() -> String:
 	data()
-	return skin_key_from_cosmetic(PipAssets.equipped_skin())
+	return skin_key_from_cosmetic(equipped_cosmetic())
+
+
+## Id opremljene kozmetike Pipa ("" = classic) iz GameState.
+static func equipped_cosmetic() -> String:
+	var gs := _game_state()
+	if gs == null or not gs.has_method("get_equipped_cosmetic"):
+		return ""
+	return str(gs.call("get_equipped_cosmetic", CosmeticCatalog.SLOT_PIP_SKIN))
+
+
+## Zamjena boja (case-insensitive hex) u SVG tekstu dijela — obrub, oči i crtež ostaju.
+static func recolor_svg(svg: String, recolor: Dictionary) -> String:
+	var out := svg
+	for from_hex in recolor:
+		var to_hex := str(recolor[from_hex])
+		var f := str(from_hex)
+		out = out.replace(f.to_upper(), to_hex).replace(f.to_lower(), to_hex)
+	return out
+
+
+## Build 22 P13: portret glave novog dizajna (assets/pip/hud, 88 px, uvezena tekstura — radi i
+## u exportu bez rastera). Mala sličica koja se crta u _draw (Ormar: ko trči) i rezerva kad
+## atlas riga ne uspije. null samo ako ni classic nema fajl.
+const HUD_DIR := "res://assets/pip/hud/pip_hud_%s.svg"
+static var _hud_tex: Dictionary = {}
+
+
+static func hud_texture(key: String) -> Texture2D:
+	if key.is_empty():
+		key = "classic"
+	if _hud_tex.has(key):
+		return _hud_tex[key] as Texture2D
+	var tex: Texture2D = null
+	for k in [key, "classic"]:
+		var path := HUD_DIR % k
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+			if tex != null:
+				break
+	_hud_tex[key] = tex
+	return tex
 
 
 static func pose_for_skin(key: String) -> String:
@@ -376,7 +419,7 @@ static func _raster(key: String) -> Dictionary:
 		if svg.is_empty():
 			continue
 		var img := Image.new()
-		if img.load_svg_from_string(PipAssets.recolor_svg(svg, recolor), RASTER) == OK and not img.is_empty():
+		if img.load_svg_from_string(recolor_svg(svg, recolor), RASTER) == OK and not img.is_empty():
 			imgs[f] = img
 	var order: Array = imgs.keys()
 	order.sort_custom(func(a, b): return imgs[a].get_height() > imgs[b].get_height())
@@ -472,6 +515,8 @@ func build() -> void:
 		nd.z_index = int(gz[nd.name]) if gz.has(nd.name) else _part_z(int(floorf(float(n["z"]))))
 		nd.z_as_relative = true
 		nd.visible = bool(n.get("visible", true))
+		if not show_shadow and nd.name == "shadow":
+			nd.visible = false
 		nd.set_meta("rest", [nd.position, nd.rotation_degrees, nd.scale])
 		nd.set_meta("rig_z", float(n["z"]))
 		var parent_id: Variant = n.get("parent", null)

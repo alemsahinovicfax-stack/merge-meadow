@@ -25,7 +25,6 @@ const CARD_SHADOW := Color(0.102, 0.102, 0.078, 0.26)
 const BTN_SHADOW := Color(0.102, 0.102, 0.078, 0.28)
 const ARROW_SHADOW := Color(0.102, 0.102, 0.078, 0.24)
 const TAB_SHADOW := Color(0.102, 0.102, 0.078, 0.22)
-const PIP_SHADOW := Color(0.102, 0.102, 0.078, 0.14)
 
 # ── Layout stranice ───────────────────────────────────────────────────────────
 const PAGE := Vector2(1080, 1633)
@@ -383,19 +382,6 @@ static func draw_flower(canvas: CanvasItem, center: Vector2, type_id: String, d:
 		return
 	CampPlantDraw.draw_cropped_plant(canvas, center, type_id, 3, d * ART_FILL)
 
-
-## Pip + senka (pill rgba .14) u kutiji `rect`; senka je [left, bottom, w, h].
-static func draw_pip(canvas: CanvasItem, rect: Rect2, shadow: Array) -> void:
-	var sh := Rect2(
-		rect.position.x + float(shadow[0]), rect.end.y - float(shadow[1]) - float(shadow[3]),
-		float(shadow[2]), float(shadow[3])
-	)
-	canvas.draw_style_box(UiStage.box(PIP_SHADOW, roundi(sh.size.y * 0.5)), sh)
-	var tex := PipAssets.get_texture()
-	if tex != null:
-		canvas.draw_texture_rect(tex, rect, false)
-	else:
-		PipDraw.draw_pip(canvas, rect.get_center(), rect.size.x / 56.0)
 
 static func pip_shadow_at(e: float) -> Array:
 	var out: Array = []

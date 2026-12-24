@@ -658,6 +658,7 @@ func _guide_begin_swipe() -> void:
 		"title": "Swipe to move",
 		"text": "Swipe left or right to change lanes. Try both ways!",
 		"target": _guide_around(player, Vector2(170, 150)),
+		"round": true,
 		"gesture": "swipe",
 		"wait": "action",
 		"action": func() -> bool: return _guide_dirs.has("left") and _guide_dirs.has("right"),
@@ -700,6 +701,7 @@ func _guide_tip(id: String, title: String, text: String, at: Node2D) -> void:
 	Guide.start(self, id, [{
 		"title": title, "text": text,
 		"target": _guide_around(at, Vector2(90, 90)),
+		"round": true,
 		"pause": true,
 	}])
 

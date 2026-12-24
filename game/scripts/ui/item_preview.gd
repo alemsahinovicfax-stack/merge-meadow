@@ -4,7 +4,7 @@ extends Control
 ## Ormar · ItemPreview (design_handoff_wardrobe/design/ItemPreview.dc.html).
 ## Ista komponenta za karticu (210 x 150) i pozornicu (1032 x 300). Vrsta pregleda
 ## dolazi iz slot.preview u cosmetics.json:
-##   companion — trake livade aktivne sezone + pravi pip_idle.svg s recolorom
+##   companion — trake livade aktivne sezone + Pip rig (UiPip) u skinu stavke
 ##               (pozornica dodaje 2 cvijeta iz rostera sezone);
 ##   meadow    — tlo i staza runa iz kita sezone × look.tint (kao lane_background), Pip u skinu;
 ##   album     — stranica Bloom Albuma kao u Shopu (okvir / papir / naslov);
@@ -281,7 +281,7 @@ func _draw_companion(r: Rect2) -> void:
 			var f2 := fs * 0.9
 			UiHomeV3.draw_flower(self, r.position + Vector2(w * 0.87 - fs * 0.45 + f2 * 0.5, h * 0.70 - fs * 0.9 + f2 * 0.5), roster[4], f2)
 	var side := roundf(h * (0.80 if stage else 0.84))
-	_draw_creature(r, subject, look.get("recolor", {}), side, h - roundf(h * 0.05), CREATURE_SHADOW)
+	_draw_creature(r, subject, side, h - roundf(h * 0.05), CREATURE_SHADOW)
 
 
 func _roster() -> Array[String]:
@@ -292,15 +292,14 @@ func _roster() -> Array[String]:
 	return out
 
 
-## Lik (Pip SVG s recolorom ili Mochi) sa stopalima na `feet` i sjenkom.
-func _draw_creature(r: Rect2, who: String, recolor: Dictionary, side: float, feet: float, shadow: Color) -> void:
-	var ratio := 0.95 if who == "mochi" else 0.926
+## Mochi (crtež) sa stopalima na `feet` i sjenkom. Pip je uvijek rig (UiPip, sam crta sjenu):
+## dok se atlas skina pravi ne crta se ništa (build 22 P13: stari pip_idle.svg je obrisan).
+func _draw_creature(r: Rect2, who: String, side: float, feet: float, shadow: Color) -> void:
+	if who == "pip":
+		return
+	var ratio := 0.95
 	var cx := r.position.x + r.size.x * 0.5
 	var fy := r.position.y + feet
-	# Pip je uvijek rig (UiPip). Dok se atlas skina pravi u pozadini, ne crta se stari
-	# pip_idle.svg zec (drugi crtež, jedna noga u three_q — prijava 2026-10-12).
-	if who == "pip" and ((actor != null and actor.visible) or _atlas_wait):
-		return
 	var sh := Rect2(cx - side * 0.315, fy - side * 0.075, side * 0.63, side * 0.137)
 	draw_style_box(UiStage.box(shadow, roundi(sh.size.y * 0.5)), sh)
 	var arc := sin(PI * _hop_k)
@@ -310,14 +309,7 @@ func _draw_creature(r: Rect2, who: String, recolor: Dictionary, side: float, fee
 	var top_left := Vector2(cx - side * 0.5, fy - side * ratio)
 	draw_set_transform(pivot + Vector2(0.0, lift), 0.0, Vector2(sc, sc))
 	var local := Rect2(top_left - pivot, Vector2(side, side))
-	if who == "mochi":
-		MochiDraw.draw_mochi(self, local.get_center(), side / 56.0)
-	else:
-		var tex := PipAssets.texture_for_recolor(recolor)
-		if tex != null:
-			draw_texture_rect(tex, local, false)
-		else:
-			PipDraw.draw_pip(self, local.get_center(), side / 56.0)
+	MochiDraw.draw_mochi(self, local.get_center(), side / 56.0)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -361,7 +353,7 @@ func _draw_meadow(r: Rect2) -> void:
 		_tuft(o + Vector2(w * 0.9, h * 0.72), z, c["tuft"])
 		_petal(o + Vector2(w * 0.88, h * 0.22), z, c["petal"])
 	var side := roundf(h * (0.56 if stage else 0.62))
-	_draw_creature(r, "pip", pip_recolor, side, h - roundf(h * 0.06), RUN_SHADOW)
+	_draw_creature(r, "pip", side, h - roundf(h * 0.06), RUN_SHADOW)
 
 
 ## Boje pregleda staze = run sezone (kit: ground / lane) × tint kozmetike — isto što

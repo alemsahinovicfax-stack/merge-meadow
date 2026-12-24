@@ -45,7 +45,8 @@ class Base:
 	extends Control
 	var progress := 0.5
 	var phase := 0.0
-	var pip_tex: Texture2D = PipAssets.get_texture()
+	# P13: stari pip_idle.svg je obrisan — prototip crta glavu novog dizajna.
+	var pip_tex: Texture2D = UiPip.hud_texture(UiPip.equipped_skin_key())
 
 	func low() -> bool:
 		return 1.0 - progress < LOW_REMAINING

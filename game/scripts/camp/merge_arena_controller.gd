@@ -706,6 +706,7 @@ func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
 	# Auto Merge (build 22 P12): hvatanje druge sjemenke više ne poništava let u toku — let se uvijek
 	# završi. Grupa koju igrač drži se samo ne bira za NOVI let (pravilo 1h).
 	Sfx.play("seed_pick")
+	_stamp_touch(chip)
 	_set_pair_pulses(chip)
 	_update_merge_hint()
 
@@ -811,6 +812,10 @@ func _mark_magnet_partner(partner: ArenaSeedChip) -> void:
 
 
 func _get_magnet_lock_partner(active: ArenaSeedChip) -> ArenaSeedChip:
+	# P13: zapamćena meta može nestati (spojena / pojedena) dok igrač drži sjemenku; obrisan objekat
+	# u tipiziranom parametru je SCRIPT ERROR (touch smoke, 1 od 3 pokretanja i na P12 kodu).
+	if not is_instance_valid(_magnet_lock_partner):
+		_magnet_lock_partner = null
 	if _is_valid_magnet_partner(active, _magnet_lock_partner):
 		return _magnet_lock_partner
 	var found := _find_closest_magnet_partner(active)
@@ -1619,6 +1624,7 @@ func _resolve_overlaps_any(moved: ArenaSeedChip) -> bool:
 
 
 func _on_chip_released(chip: ArenaSeedChip) -> void:
+	_stamp_touch(chip)
 	_last_out_by_pest = false
 	_clear_magnet_lock()
 	_clear_pair_pulses()
@@ -2118,9 +2124,9 @@ func _held_group_keys(extra: ArenaSeedChip = null) -> Dictionary:
 	var keys := {}
 	for chip in _chips:
 		if is_instance_valid(chip) and chip.is_dragging():
-			keys["%s:%d" % [chip.type_id, chip.tier]] = true
+			keys[ArenaAutoMerge.group_key(chip)] = true
 	if extra != null and is_instance_valid(extra):
-		keys["%s:%d" % [extra.type_id, extra.tier]] = true
+		keys[ArenaAutoMerge.group_key(extra)] = true
 	return keys
 
 
@@ -2129,11 +2135,21 @@ func _auto_merge_chip_ok(chip: ArenaSeedChip, held: Dictionary, pest_target: Are
 		return false
 	if chip == pest_target or chip == hint or chip.magnet_partner:
 		return false
-	if chip.is_dragging() or chip.is_auto_flying() or chip.is_being_eaten() or chip.is_pouring_in():
+	if chip.is_being_eaten() or chip.is_pouring_in():
 		return false
-	if not held.is_empty() and held.has("%s:%d" % [chip.type_id, chip.tier]):
-		return false
-	return true
+	# Držana, upravo puštena (P13), grupa koju igrač drži, u letu — ArenaAutoMerge.chip_free.
+	return ArenaAutoMerge.chip_free(chip, held, _auto.clock if _auto != null else 0.0)
+
+
+## P13 · pravilo 4b: trenutak dodira na satu Auto Mergea (upravo puštena = još „u ruci").
+func _stamp_touch(chip: ArenaSeedChip) -> void:
+	if _auto != null and is_instance_valid(chip):
+		chip.last_touch_t = _auto.clock
+
+
+## P13: drži li igrač ijednu sjemenku (razlog odbačenog nišana: "grab").
+func auto_merge_player_holds() -> bool:
+	return _get_dragging_chip() != null
 
 
 func auto_merge_level() -> int:

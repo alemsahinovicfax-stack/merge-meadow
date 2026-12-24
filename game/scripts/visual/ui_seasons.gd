@@ -15,12 +15,6 @@ const OBJECT_MIN := 3.0
 const AMBIENT_MAX := 24
 const LOOPS_MAX := 2
 
-## Pip poze na polju (iste boje kao pip_idle.svg, pa skin recolor radi i na njima).
-const PIP_TEX := {
-	"walk": "res://assets/sprites/pip_idle.svg",
-	"sniff": "res://assets/sprites/pip_sniff.svg",
-	"sleep": "res://assets/sprites/pip_sleep.svg",
-}
 const PIP_BOB_SEC := 0.42
 const PIP_BOB_Y := -7.0
 const PIP_BOB_SQUASH := Vector2(0.97, 1.03)

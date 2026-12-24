@@ -18720,11 +18720,6 @@
      236,
      124
     ]
-   },
-   "pip_poses": {
-    "walk": "res://assets/sprites/pip_idle.svg",
-    "sniff": "res://assets/sprites/pip_sniff.svg",
-    "sleep": "res://assets/sprites/pip_sleep.svg"
    }
   },
   "shop": {

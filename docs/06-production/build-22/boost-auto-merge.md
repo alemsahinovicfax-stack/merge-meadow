@@ -100,6 +100,9 @@ Sjemenka je **kandidat** samo ako je sve ovo tačno:
 | f | nije u letu iz korpe (`is_pouring_in()`: crtež još leti iz korpe) | ne spajati sjemenku koja još nije „sletjela“ |
 | g | nije Magnet partner sjemenke koju igrač drži (`magnet_partner`) ni meta Merge Hinta | igrač je cilja |
 | h | nije **iste vrste i tiera** kao **bilo koja** sjemenka koju igrač drži (svi prsti — `_held_group_keys`, bug-hunt AM-01) | ne otimati igraču par koji upravo traži |
+| i | igrač je nije dirao u zadnjih **0,6 s** (`TOUCH_GRACE_SEC`, `chip.last_touch_t` na satu Auto Mergea; P13) | upravo puštena sjemenka je još „u ruci“ |
+
+Sve od c do i je jedno pravilo u kodu: `ArenaAutoMerge.chip_free(chip, held, now)` (zove ga kontroler i GUT test).
 
 Par = dva kandidata **iste vrste i istog tiera** (`_can_merge_chips`). Izbor:
 
@@ -138,6 +141,19 @@ Brzina: zajedničke stvari (držana sjemenka, meta Nibbsa, meta Hinta) se uzmu j
 - Razmicanje sjemenki (`_resolve_overlaps_any`, `_repel_chips_from_bag`) i „vacuum“ pravila (`_resolve_t3_starved_types`, `_resolve_stranded_t2`) ne diraju sjemenku koja leti — let se završi pa tek onda važe.
 - Razmicanje (`_resolve_overlaps_any`) ne dira ni sjemenku **u prstu**: slijetanje ili prekid leta tik uz nju je ne gura ispod prsta; razmakne se kad je igrač pusti (bug-hunt AM-03 / AM-04, katalog #98). Bljesak „Field cleared“ ne skalira sjemenku u prstu ni u letu (AM-05).
 - Poslije slijetanja vacuum pravila važe isto kao poslije ručnog spoja (npr. vrsta koja više ne može do ★3 ode u vreću). To je namjerno: auto spoj ne smije ostaviti polje u stanju koje ručni spoj ne bi ostavio.
+
+#### Pravilo 4b — nišan prije leta (Build 22 P13)
+
+> **Vlasnik 2026-12-24:** „da auto merge ne može iz ruke igrača uzeti sjeme da bi ga spojilo u areni nego da uzme neko drugo“ ([[P13-pip-automerge-reflektor]] § B).
+
+Problem: pritisak prsta odmah počne vučenje, pa držana sjemenka nikad nije bila kandidat. Ali par je kretao **odmah** po izboru: ako je prst stigao koji milisekund poslije starta, P12 je dodir progutao i sjemenka je „otišla iz ruke“.
+
+- Izabran par prvo **nišani 0,25 s** (`AIM_SEC`): mint prsten oko obje sjemenke (isti kao Magnet partner), sjemenke miruju i **mogu se uhvatiti**.
+- Uhvati li igrač jednu od njih ili sjemenku iste grupe, par se **odbaci** (`last_drop_reason = "grab"`) i odmah se bira drugi par bez te grupe. Nema drugog para → tajmer stoji pun i čeka.
+- Isto kad sjemenka nestane ili postane nedostupna (Nibbs, Hint, sipanje): par se odbaci i bira se drugi.
+- Pauza za vrijeme nišana pusti par (ništa se nije pomaklo); poslije pauze bira se iznova.
+- Tek poslije nišana let krene, i onda se **uvijek** završi (pravilo 2 / P12 ostaje).
+- Upravo puštena sjemenka se ne bira 0,6 s (uslov 1i).
 
 ### Pravilo 5 — tajmer
 
@@ -243,6 +259,8 @@ Tajmer (`ArenaAutoMerge._t`) teče samo kad je **sve** ovo tačno (`ArenaAutoMer
 | `scripts/dev/arena_auto_merge_bughunt_smoke.gd` (bug-hunt) | 22 slučaja s pravim dodirom kao na telefonu: vlasnikova 3 primjera, utrke s ručnim spojem, više prstiju (AM-01), dodir na preklop (AM-02), sjemenka u prstu se ne gura ni ne smanjuje (AM-03 – 05), spori frejmovi i pozadina, stanja polja, ★3 / Journal / dnevni, save usred leta, sezona i nivo usred leta, Reduce motion, cijela runda (cap 200, bez gubitka) — [[boost-auto-merge-bugovi]] |
 | `scripts/dev/arena_auto_merge_hub_smoke.gd` (bug-hunt) | pravi `meta_hub.tscn` i pravo vrijeme: tajmer, pauza stabla, popup i Settings, lekcija vodiča, skrivena stranica (P12: sleti odmah), pozadina (P12: let ide dalje), Hint i Magnet, „Back to Camp“ usred leta (P12: par sleti pa polje ide u vreću), promjena scene usred leta |
 | `test/unit/test_auto_merge_flight.gd` (GUT, 5, P12) | let sleti uz svaki razlog pauze (hidden, background, tutorial, popup, off, no_round), nijedan novi dok traje pauza; `finish_now` sleti odmah; dodir i miš na sjemenku u letu ne hvataju; jedino poništenje je nestala sjemenka |
+| `test/unit/test_auto_merge_hand.gd` (GUT, 6, P13) | pravilo 4b: držana sjemenka i njena grupa se nikad ne biraju; nema drugog para → čeka dok ruka nije slobodna; hvatanje sjemenke koja nišani ili njene grupe odbaci par i bira drugi; let koji je krenuo i dalje uvijek sleti; pauza za vrijeme nišana pusti par |
+| `arena_auto_merge_touch_smoke` § 6 (P13) | pravi prst na sjemenku koja nišani: ostane u ruci, ne pomakne se, leti drugi par; jedina grupa u ruci → čeka; upravo puštena se ne bira, poslije 0,6 s opet može |
 | `test/unit/test_auto_merge_bughunt.gd` (GUT, 6, bug-hunt) | Camp „Kept for Boosts“ za 4. stazu, zbir rezerve, `upgrade_shortfall`, kupovina 3 → 4, tačka „boost spreman“, stari i novi redovi |
 | `scripts/dev/arena_auto_merge_bench.gd` | A/B po frejmu (isključeno / L4 / L4 stres / L4 stres + Reduce motion, 3 kruga naizmjenično), CPU raščlamba (frejm bez boosta / frejm leta / frejm slijetanja), draw pozivi značke |
 | `scripts/dev/arena_auto_merge_capture.gd` | slike: Arena prije / značka / u letu / spoj / poslije / Reduce motion; Boosts sheet i kartica na nivoima 0–4 (20:9 i 16:9); dugme Boosts s 4 reda |

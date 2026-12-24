@@ -24,9 +24,3 @@ static func display_name(companion_id: String) -> String:
 
 static func run_scale() -> float:
 	return RUN_DISPLAY_HEIGHT / SOURCE_FRAME_SIZE
-
-
-static func ui_scale_for_side(side: float) -> float:
-	if side < 1.0:
-		return 1.0
-	return side / SOURCE_FRAME_SIZE

@@ -191,7 +191,8 @@ static func items_in_slot(slot_id: String) -> Array[Dictionary]:
 
 # ── Izgled (look) ─────────────────────────────────────────────────────────────
 
-## Mapa zamjene boja za pip_idle.svg ("#A8E6CF" -> "#FFD3DE"); prazna = klasični Pip.
+## Mapa zamjene boja dijelova Pip riga ("#A8E6CF" -> "#FFD3DE", UiPip.skin_key_from_look je
+## pretvara u skin iz skins.json); prazna = klasični Pip ili premium skin ({"skin": key}).
 static func get_recolor(item_id: String) -> Dictionary:
 	if item_id.is_empty():
 		return {}

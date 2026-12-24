@@ -7,6 +7,7 @@ extends GutTest
 
 class FakeHost:
 	extends RefCounted
+	var auto: ArenaAutoMerge
 	var chips: Array = []
 	var level := 4
 	var round_live := true
@@ -31,12 +32,26 @@ class FakeHost:
 	func auto_merge_popup_open() -> bool:
 		return popup
 
+	func _held() -> Dictionary:
+		var keys := {}
+		for chip in chips:
+			if (chip as ArenaSeedChip).is_dragging():
+				keys[ArenaAutoMerge.group_key(chip)] = true
+		return keys
+
 	func auto_merge_candidates() -> Array:
 		var out: Array = []
+		var held := _held()
 		for chip in chips:
-			if not (chip as ArenaSeedChip).is_auto_flying():
+			if ArenaAutoMerge.chip_free(chip, held, auto.clock):
 				out.append(chip)
 		return out
+
+	func auto_merge_eligible(chip: ArenaSeedChip, _extra: ArenaSeedChip = null) -> bool:
+		return chips.has(chip) and ArenaAutoMerge.chip_free(chip, _held(), auto.clock)
+
+	func auto_merge_player_holds() -> bool:
+		return not _held().is_empty()
 
 	func auto_merge_pest_center() -> Variant:
 		return null
@@ -68,6 +83,7 @@ func before_each() -> void:
 	_auto = ArenaAutoMerge.new()
 	add_child_autofree(_auto)
 	_auto.setup(_host)
+	_host.auto = _auto
 	_a = _chip(1, Vector2(100, 300))
 	_b = _chip(2, Vector2(700, 300))
 	_host.chips = [_a, _b]
@@ -81,10 +97,13 @@ func _chip(id: int, at: Vector2) -> ArenaSeedChip:
 	return chip
 
 
+## Tajmer pun → par nišani AIM_SEC (P13) → let.
 func _fly() -> void:
 	_auto._t = _auto.interval()
 	_auto._recheck = 0.0
 	_auto.tick(0.016)
+	assert_true(_auto.is_aiming(), "pair picked, aiming first")
+	_run(ArenaAutoMerge.AIM_SEC)
 	assert_true(_auto.is_flying(), "flight started")
 
 

@@ -372,6 +372,8 @@ static func _arena(hub: Node, arena: Node) -> void:
 					return Rect2()
 				return Guide.union([Guide.rect_of(a), Guide.rect_of(b)]),
 			"gesture": "drag",
+			"radius": func() -> float:
+				return minf(Guide.rect_of(a).size.x, Guide.rect_of(a).size.y) * 0.5 if is_instance_valid(a) else 0.0,
 			"drag_from": func() -> Vector2: return center.call(a),
 			"drag_to": func() -> Vector2: return center.call(b),
 			"wait": "action",
@@ -395,5 +397,6 @@ static func _arena(hub: Node, arena: Node) -> void:
 			"target": func() -> Rect2:
 				var r := Guide.rect_of(rig as CanvasItem)
 				return r.grow(110.0) if r.position != Vector2.ZERO else Rect2(),
+			"round": true,
 			"pause": true,
 		}])

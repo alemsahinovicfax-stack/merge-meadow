@@ -20,7 +20,14 @@ extends Node
 ##   6 za vrijeme leta stanje se ne mijenja; spoj je jedan poziv pri slijetanju. Kad stranica Arene
 ##     nestane ili igrač ode u Camp usred leta, kontroler zove `finish_now` (par sleti odmah).
 ##     `cancel` ostaje samo za izlaz iz stabla (ekran se gasi) i za sjemenku koja je nestala
-##     (odbrana — ne bi se smjelo desiti).
+##     (odbrana — ne bi se smjelo desiti);
+##   4b Build 22 P13 (vlasnik: „auto merge ne može iz ruke igrača uzeti sjeme … nego da uzme neko
+##     drugo"): izabran par prvo NIŠANI `AIM_SEC` — mint prsten, sjemenke miruju i mogu se uhvatiti.
+##     Uhvati li igrač jednu od njih ili sjemenku iste grupe (ili Nibbs / Hint uzme metu), par se
+##     odbaci i odmah se bira drugi bez te grupe; nema drugog → tajmer stoji pun i čeka. Sjemenka
+##     koju je igrač držao u zadnjih `TOUCH_GRACE_SEC` se ne bira (upravo puštena = još „u ruci").
+##     Pauza za vrijeme nišana pusti par (ništa se nije pomaklo). Tek poslije nišana let krene — i
+##     onda se uvijek završi (pravilo 2 / 4).
 ##
 ## Kontroler (host) je netipiziran — merge_arena_controller.gd nema class_name.
 
@@ -42,6 +49,9 @@ const ARC_MAX := 48.0
 const FLY_GROW := 0.06
 ## Tačka susreta mora biti bar ovoliko daleko od budnog Nibbsa (auto spoj ga ne hrani).
 const PEST_CLEARANCE := 170.0
+## P13 · pravilo 4b: nišan prije leta (sjemenke miruju, mogu se uhvatiti) i „upravo u ruci".
+const AIM_SEC := 0.25
+const TOUCH_GRACE_SEC := 0.6
 
 signal flight_started(a: ArenaSeedChip, b: ArenaSeedChip, meet: Vector2)
 signal flight_cancelled(reason: String)
@@ -54,6 +64,8 @@ var _app_paused: bool = false
 ## Razlog pauze iz zadnjeg tick-a — značka ga čita umjesto da ga računa drugi put u istom frejmu.
 var _reason: String = "off"
 var _focus_lost: bool = false
+## P13: sat Auto Mergea (s) — teče s tick-om (isti korak kao let), za TOUCH_GRACE_SEC.
+var clock: float = 0.0
 
 ## Let u toku: prazno = nema leta.
 var _a: ArenaSeedChip = null
@@ -66,6 +78,12 @@ var _fly_sec: float = FLY_MIN_SEC
 var _arc: float = 0.0
 var _calm: bool = false
 
+## Nišan (P13): par izabran, još ne leti — prazno = nema nišana.
+var _aim_a: ArenaSeedChip = null
+var _aim_b: ArenaSeedChip = null
+var _aim_meet: Vector2 = Vector2.ZERO
+var _aim_t: float = 0.0
+
 ## Za testove / analizu: letova, spojeva i poništenja u ovoj rundi, zadnji razlog poništenja.
 var flights_this_round: int = 0
 var merges_this_round: int = 0
@@ -74,6 +92,10 @@ var last_cancel_reason: String = ""
 ## P12: letova koje je `finish_now` spustio odmah (stranica nestala, odlazak u Camp) i zadnji razlog.
 var finished_now_this_round: int = 0
 var last_finish_reason: String = ""
+## P13: nišana odbačenih prije leta (igrač uhvatio, pauza, sjemenka nestala) i zadnji razlog.
+var aims_this_round: int = 0
+var aims_dropped_this_round: int = 0
+var last_drop_reason: String = ""
 
 
 func setup(host: Variant) -> void:
@@ -82,6 +104,22 @@ func setup(host: Variant) -> void:
 	_rng.randomize()
 	# Tick zove kontroler iz svog _process (isti redoslijed kao Magnet / Nibbs); ovdje samo obavještenja.
 	set_process(false)
+
+
+## Pravilo 1h + 4b (P13): sjemenka „u ruci" se ne bira — držana, upravo puštena (TOUCH_GRACE_SEC),
+## iz grupe „vrsta:tier" koju igrač drži bilo kojim prstom (`held_keys`), ili već u letu.
+## Kontroler dodaje Nibbsa, Hint, najviši tier i sipanje (merge_arena_controller._auto_merge_chip_ok).
+## `now` = `clock` (sat Auto Mergea; kontroler upisuje `chip.last_touch_t` pri hvatanju / puštanju).
+static func chip_free(chip: ArenaSeedChip, held_keys: Dictionary, now: float) -> bool:
+	if chip.is_dragging() or chip.is_auto_flying():
+		return false
+	if not held_keys.is_empty() and held_keys.has(group_key(chip)):
+		return false
+	return now - chip.last_touch_t >= TOUCH_GRACE_SEC
+
+
+static func group_key(chip: ArenaSeedChip) -> String:
+	return "%s:%d" % [chip.type_id, chip.tier]
 
 
 ## Testovi: ponovljiv izbor para.
@@ -157,6 +195,19 @@ func flight_chips() -> Array[ArenaSeedChip]:
 	return out
 
 
+## P13: par koji nišani (izabran, još ne leti).
+func is_aiming() -> bool:
+	return _aim_a != null
+
+
+func aim_chips() -> Array[ArenaSeedChip]:
+	var out: Array[ArenaSeedChip] = []
+	if _aim_a != null:
+		out.append(_aim_a)
+		out.append(_aim_b)
+	return out
+
+
 func meet_point() -> Vector2:
 	return _meet
 
@@ -164,6 +215,7 @@ func meet_point() -> Vector2:
 ## Nova runda (prvo sipanje na prazno polje): tajmer od nule.
 func reset_round() -> void:
 	cancel("round")
+	drop_aim("round")
 	_t = 0.0
 	_recheck = 0.0
 	flights_this_round = 0
@@ -172,6 +224,9 @@ func reset_round() -> void:
 	last_cancel_reason = ""
 	finished_now_this_round = 0
 	last_finish_reason = ""
+	aims_this_round = 0
+	aims_dropped_this_round = 0
+	last_drop_reason = ""
 
 
 ## Razlog pauze izračunat u zadnjem tick-u (isti frejm) — za značku.
@@ -181,19 +236,28 @@ func last_pause_reason() -> String:
 
 func tick(delta: float) -> void:
 	var step := clampf(delta, 0.0, MAX_STEP_SEC)
+	clock += step
 	# P12: let koji je krenuo leti do kraja bez obzira na pauzu — pauza staje samo tajmer.
 	if is_flying():
 		_advance_flight(step)
 	var reason := pause_reason()
 	_reason = reason
 	if reason == "off" or reason == "no_round":
+		drop_aim(reason)
 		_t = 0.0
 		return
 	if not reason.is_empty():
-		# Skriveno, pozadina, vodič ili popup: novi let ne kreće.
+		# Skriveno, pozadina, vodič ili popup: novi let ne kreće; nišan se pusti (ništa nije krenulo),
+		# tajmer ostaje pun pa se poslije pauze par bira odmah.
+		if is_aiming():
+			drop_aim(reason)
+			_t = interval()
 		return
 	var sec := interval()
 	_t = minf(_t + step, sec)
+	if is_aiming():
+		_advance_aim(step)
+		return
 	if _t < sec or is_flying():
 		return
 	_recheck -= step
@@ -203,17 +267,80 @@ func tick(delta: float) -> void:
 	try_fire()
 
 
-## Pokušaj spoja odmah (tajmer pun). Vraća true ako je let krenuo.
+## Pokušaj spoja odmah (tajmer pun). Vraća true ako je par izabran — prvo nišani AIM_SEC,
+## pa leti (P13 · pravilo 4b).
 func try_fire() -> bool:
-	if is_flying() or _host == null:
+	if is_flying() or is_aiming() or _host == null:
 		return false
 	var pair := pick_pair()
 	if pair.is_empty():
 		return false
-	_start_flight(pair["a"], pair["b"], pair["meet"])
+	_begin_aim(pair["a"], pair["b"], pair["meet"])
 	_t = 0.0
 	_recheck = 0.0
 	return true
+
+
+func _begin_aim(a: ArenaSeedChip, b: ArenaSeedChip, meet: Vector2) -> void:
+	_aim_a = a
+	_aim_b = b
+	_aim_meet = meet
+	_aim_t = 0.0
+	aims_this_round += 1
+	for chip in [a, b]:
+		chip.set_auto_aimed(true)
+
+
+## Nišan: smije li par i dalje letjeti? Ako ne — odbaci ga i odmah izaberi drugi (bez držane grupe).
+func _advance_aim(step: float) -> void:
+	var why := _aim_problem()
+	if not why.is_empty():
+		drop_aim(why)
+		if not try_fire():
+			# Nema drugog para: tajmer ostaje pun, provjera svakih RECHECK_SEC.
+			_t = interval()
+			_recheck = RECHECK_SEC
+		return
+	_aim_t += step
+	if _aim_t < AIM_SEC:
+		return
+	var a := _aim_a
+	var b := _aim_b
+	var meet := _aim_meet
+	_clear_aim()
+	_start_flight(a, b, meet)
+
+
+## "" = par može letjeti; inače razlog (grab = igrač drži jednu od njih ili istu grupu).
+func _aim_problem() -> String:
+	for chip in [_aim_a, _aim_b]:
+		if chip == null or not is_instance_valid(chip) or chip.is_queued_for_deletion():
+			return "lost"
+		if not bool(_host.call("auto_merge_has_chip", chip)):
+			return "lost"
+		if chip.is_dragging():
+			return "grab"
+	if not bool(_host.call("auto_merge_eligible", _aim_a)) or not bool(_host.call("auto_merge_eligible", _aim_b)):
+		return "grab" if bool(_host.call("auto_merge_player_holds")) else "blocked"
+	return ""
+
+
+## Pusti nišan (ništa se nije pomaklo, ništa se ne spaja).
+func drop_aim(reason: String) -> void:
+	if not is_aiming():
+		return
+	_clear_aim()
+	aims_dropped_this_round += 1
+	last_drop_reason = reason
+
+
+func _clear_aim() -> void:
+	for chip in [_aim_a, _aim_b]:
+		if chip != null and is_instance_valid(chip):
+			chip.set_auto_aimed(false)
+	_aim_a = null
+	_aim_b = null
+	_aim_t = 0.0
 
 
 ## Pravilo 1: {a, b, meet} ili {} kad para nema.
@@ -357,6 +484,8 @@ func _end_flight() -> void:
 ## P12: let u toku sleti ODMAH (spoj kao pri normalnom slijetanju). Kontroler zove kad stranica
 ## Arene nestane ili igrač ode u Camp — par se ne prekida, samo preskoči ostatak puta.
 func finish_now(reason: String) -> void:
+	# Nišan nije let: ništa se nije pomaklo, pa se samo pusti (P13).
+	drop_aim(reason)
 	if not is_flying():
 		return
 	if not _flight_alive():
@@ -373,6 +502,7 @@ func finish_now(reason: String) -> void:
 ## Poništi let: obje sjemenke ostanu gdje jesu, ništa se ne spoji. P12: samo izlaz iz stabla i
 ## nestala sjemenka (odbrana) — igrač, Nibbs, pauza i kraj runde ga više ne poništavaju.
 func cancel(reason: String) -> void:
+	drop_aim(reason)
 	if not is_flying():
 		return
 	var chips := flight_chips()
@@ -389,5 +519,7 @@ func cancel(reason: String) -> void:
 
 ## Sjemenka nestaje s polja (Nibbs, vacuum, kraj runde) — ako je u letu, let se poništi prvo.
 func forget(chip: ArenaSeedChip) -> void:
+	if is_aiming() and (chip == _aim_a or chip == _aim_b):
+		drop_aim("lost")
 	if is_flying() and (chip == _a or chip == _b):
 		cancel("lost")

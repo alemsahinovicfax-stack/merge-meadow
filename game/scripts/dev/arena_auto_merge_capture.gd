@@ -167,6 +167,11 @@ func _arena_shots() -> void:
 	auto.set("_t", float(auto.call("interval")))
 	auto.set("_recheck", 0.0)
 	arena.call("_process", DT)
+	# P13: par prvo nišani (mint prsten, miruje) — snimak nišana, pa do starta leta.
+	await _frames(2)
+	await _capture("arena_2a_nisan")
+	while bool(auto.call("is_aiming")):
+		arena.call("_process", DT)
 	var fly_sec := float(auto.get("_fly_sec"))
 	var steps := int(round(fly_sec * 0.5 / DT))
 	for _i in steps:
@@ -199,6 +204,8 @@ func _arena_shots() -> void:
 	auto.set("_t", float(auto.call("interval")))
 	auto.set("_recheck", 0.0)
 	arena.call("_process", DT)
+	while bool(auto.call("is_aiming")):
+		arena.call("_process", DT)
 	for _i in int(round(0.15 / DT)):
 		arena.call("_process", DT)
 	await _frames(2)

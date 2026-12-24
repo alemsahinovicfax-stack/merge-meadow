@@ -94,6 +94,9 @@ func _fire_now() -> bool:
 	_auto.set("_t", float(_auto.call("interval")))
 	_auto.set("_recheck", 0.0)
 	await _step(DT)
+	# P13 · pravilo 4b: izabran par prvo nišani AIM_SEC (miruje, može se uhvatiti), pa leti.
+	if bool(_auto.call("is_aiming")):
+		await _step(float(_auto.get_script().get("AIM_SEC")) + DT)
 	return _flying()
 
 

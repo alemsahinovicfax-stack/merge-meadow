@@ -13,7 +13,7 @@ ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Pla
 
 > **Stanje (2026-12-23):** AAB je napravljen i prošao kapiju (`RELEASE OK`). Odobrio si traku u runu (ciklus 2) i tražio da boost **Auto Merge** uđe u build 22. Oboje je u ovom AAB-u. Spremno za upload na interni test.
 >
-> **Poslije toga (isti dan):** dvije runde izmjena poslije probe na laptopu, [[P11-journal-tutorial-sezone]] i [[P12-automerge-tekst-tacke]]. **AAB iz § 0 ih nema.** Novi AAB pravi tek novi `release-check` poslije tvog OK; tada se § 0 osvježi.
+> **Poslije toga (isti dan):** tri runde izmjena poslije probe na laptopu, [[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]] i [[P13-pip-automerge-reflektor]]. **AAB iz § 0 ih nema.** Novi AAB pravi tek novi `release-check` poslije tvog OK; tada se § 0 osvježi.
 
 ## 0. Šta je spremno
 
@@ -107,6 +107,15 @@ Za probu treba barem nivo 1 (Home → polje sezone → Boosts). Što je viši ni
 | 29 | Camp → Flowers: dugo ime (npr. Amber Magnolia) | Rep slova „g" se vidi cijeli, i na kartici i u Trade traci |
 | 30 | Novi save: Basket | Lekcija „Choose seeds" se pojavi tek kad uhvatiš prvo sjeme te sezone |
 | 31 | Donji meni: poklon / boost / vrjednije sjeme / cvijeće za berbu | Tab **Home** ima crvenu tačku koja diše i svjetluca. Ugasi se kad to riješiš. Journal brojač ★3 nagrada isto svjetluca |
+
+### P13 (izmjene poslije probe na laptopu, 2026-12-24)
+
+| # | Gdje | Šta treba da vidiš |
+|---|---|---|
+| 32 | Run: traka napretka lijevo, u svakom skinu (Classic, Blossom, Sky, Sir Pip) | Pip je isti kao na Homeu, u skinu koji nosiš; skače s kamena na kamen |
+| 33 | Garderoba: pilula „ko trči" | Glava Pipa u skinu koji nosiš (Sir Pip s kacigom) |
+| 34 | Arena, Auto Merge nivo 4: uhvati sjemenku čim dobije mint prsten | Ostane ti u prstu i ne pomakne se. Spoji se neki drugi par; ako drugog nema, Auto Merge čeka |
+| 35 | Novi save (obriši podatke igre; na laptopu: dev dio Settingsa → Reset tutorial): lekcije vodiča | Reflektor oko onoga na šta vodič pokazuje ima zaobljene uglove i mekan sjaj; oko Pipa u runu i Nibbsa je krug |
 
 ## 5. Produkcija (kad je proba u redu)
 

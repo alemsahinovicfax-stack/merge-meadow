@@ -1381,6 +1381,35 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Novi `text_clip_audit_smoke` hoda po pravom hubu na 4 veličine ekrana: Home, Camp, Arena, Journal, Shop, Settings, Run HUD i pauza (88 ekrana, ~1100 tekstova). Kutija glifa s pravim ascentom / descentom mora stati u clip rect Labela i svakog pretka koji reže. Prije ispravke je pao s 8 odsječenih Labela.
 **Pravilo:** jednoredni tekst se skraćuje overrunom (`UiTextLayout.ellipsize`), nikad `clip_text`, posebno uz `tight_font` / `UiStage.font`. Novi ekran ili popup s tekstom dodaj u `text_clip_audit_smoke`.
 
+## #104 — Auto Merge uzme sjemenku igraču iz ruke
+
+**Datum:** 2026-12-24 (build 22 P13, vlasnik: „da auto merge ne može iz ruke igrača uzeti sjeme da bi ga spojilo u areni nego da uzme neko drugo“)
+**Simptom:** igrač krene prstom na sjemenku, a ona baš tada odleti u auto spoj. Prst ostane prazan.
+**Uzrok:** držana sjemenka nikad nije bila kandidat (pritisak odmah počne vučenje), ali par je kretao **u istom frejmu** kad je izabran. Prst koji stigne koji milisekund kasnije padne na sjemenku u letu, a P12 (#102) taj dodir proguta. Za igrača to je „uzeo mi je iz ruke“. Testovi su provjeravali samo sjemenku koja je već u prstu, ne utrku prsta i starta.
+**Rješenje:**
+- Izabran par prvo **nišani** `AIM_SEC` (0,25 s): mint prsten, sjemenke miruju i mogu se uhvatiti.
+- Uhvati li ih igrač (ili sjemenku iste grupe), par se odbaci i bira se drugi. Nema drugog → čeka.
+- Upravo puštena sjemenka se ne bira `TOUCH_GRACE_SEC` (0,6 s).
+- Jedno pravilo za kontroler i test: `ArenaAutoMerge.chip_free`.
+- GUT `test_auto_merge_hand.gd`, `arena_auto_merge_touch_smoke` § 6 (pravi prst).
+**Pravilo:** automatska radnja nad stvarima koje igrač može dirati mora imati kratku najavu, za koje vrijeme ih igrač još može uzeti. Test „ne smeta igraču“ mora imati i prst koji stigne tačno na start, ne samo prst koji već drži.
+
+## #105 — stari Pip na traci napretka i u Garderobi (Sir Pip kao Classic)
+
+**Datum:** 2026-12-24 (build 22 P13, vlasnik: „pip koji je u runu sa strane na progress traci koristi stari svoj dizajn“)
+**Simptom:** u runu je Pip na traci lijevo stari jednodijelni zec, ne rig s Homea. Sir Pip se tamo, kao i u pilulama Garderobe, vidi kao zeleni Classic.
+**Uzrok:** redizajn Pipa (PIP-01) je zamijenio crtež na polju, Homeu, Shopu, Areni i u runu odozgo. Traka (P8) i `CompanionAssets` su i dalje zvali `PipAssets.get_texture()` sa starim `pip_idle.svg`, a recolor je znao samo Blossom i Sky. Stari fajlovi su ostali u projektu, pa ništa nije puklo i niko nije vidio razliku na testu.
+**Rješenje:** traka nosi `UiPip` rig u opremljenom skinu (bez sjene riga), Garderoba i portreti crtaju glavu novog dizajna (`UiPip.hud_texture`). Stari crtež, `PipAssets`, `PipDraw` i mrtav kod su obrisani. `svg_source_smoke` pada ako se stari crtež vrati, a `run_progress_stones_smoke` provjerava rig i skin na traci.
+**Pravilo:** kad redizajn zamijeni lik, obriši stari crtež u istom koraku. Dok postoji, neko mjesto ga i dalje koristi. Test neka traži da stari fajl NE postoji.
+
+## #106 — obrisana Magnet meta u tipiziranom parametru
+
+**Datum:** 2026-12-24 (build 22 P13, nađeno u `arena_auto_merge_touch_smoke`, 1 od 3 pokretanja, i na P12 kodu)
+**Simptom:** `SCRIPT ERROR: Invalid type in function '_is_valid_magnet_partner' … (previously freed)` dok igrač vuče sjemenku, a zapamćena Magnet meta se u međuvremenu spoji ili nestane.
+**Uzrok:** `_magnet_lock_partner` se pamti između frejmova. Kad sjemenka bude oslobođena, varijabla drži obrisan objekat. Prosljeđivanje u parametar tipa `ArenaSeedChip` je greška prije nego što `is_instance_valid` unutar funkcije stigne da je uhvati.
+**Rješenje:** `_get_magnet_lock_partner` prvo očisti obrisanu metu (`is_instance_valid` prije poziva).
+**Pravilo:** referenca na čvor koja živi duže od frejma provjerava se `is_instance_valid` **prije** nego što se preda tipiziranom parametru.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

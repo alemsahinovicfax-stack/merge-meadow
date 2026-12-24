@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "rule": "new skin = one entry: tokens (7 hex) + overlays[] (+ optional showcase / signature anim ids). Parts are drawn in classic hexes; recolor = PipAssets.recolor_svg(part, classic→skin).",
+ "rule": "new skin = one entry: tokens (7 hex) + overlays[] (+ optional showcase / signature anim ids). Parts are drawn in classic hexes; recolor = UiPip.recolor_svg(part, classic→skin).",
  "token_names": [
   "fur",
   "fur_sh",

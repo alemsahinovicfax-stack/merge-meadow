@@ -83,7 +83,7 @@ Kad dodaš fajl u `game/assets/` (ručno ili iz Figme):
 
 `godot-run.ps1` i `godot-open.ps1` pozivaju import **automatski** prije play/editora.
 
-- Commitaj **`*.import`** uz asset (npr. `pip_idle.svg.import`) — inače `load()` = null na drugom računalu.
+- Commitaj **`*.import`** uz asset (npr. `pip_hud_classic.svg.import`) — inače `load()` = null na drugom računalu. (Stari `pip_idle.svg` i `PipAssets` / `PipDraw` su obrisani u build 22 P13; Pip je samo `UiPip` rig + `UiPip.hud_texture` za glavu.)
 - Vidi [[greske-katalog#6|greske-katalog #6]] (nevidljiv sprite).
 
 ## 3. F5 u editoru
