@@ -11,7 +11,7 @@ ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Pla
 
 > Za vlasnika. Plan: [[P09-release]] · dnevnik: [[play-uploads]] · prošli put: [[upload-build-21]] · [[_index|← Produkcija]]
 
-> **Stanje (2026-12-24, kasnije):** tražio si da ažuriranje s Playa ([[P15-azuriranje]]) ide u ovaj build. **AAB iz § 0 (19:09, `9FA4676A…`) zato više ne ide na Play** — nema P15. Novi AAB pravi `release-check` poslije P15; tada se § 0 osvježi.
+> **Stanje (2026-12-24, 21:34):** novi AAB (§ 0, `BF6078A1…`) je prošao kapiju (`RELEASE OK`) s ažuriranjem s Playa ([[P15-azuriranje]]) koje si tražio. Spremno za upload na interni test. AAB od 19:09 (`9FA4676A…`) je zamijenjen jer u njemu nema P15; ne uploaduj ga. Pravi prozor za ažuriranje vidiš tek kad na Play dođe build 23 (vidi [[P15-azuriranje]] § Kako vlasnik testira pravi prompt).
 >
 > Prije toga (isti dan): novi AAB je napravljen i prošao kapiju (`RELEASE OK`) poslije tvog „Može, napravi AAB“. U njemu je sve iz builda 22: 16 izmjena, boost **Auto Merge** i četiri runde izmjena poslije probe na laptopu ([[P11-journal-tutorial-sezone]], [[P12-automerge-tekst-tacke]], [[P13-pip-automerge-reflektor]], P14 u [[plan-build-22a]] — oblačić s Home polja više ne prelazi na drugu stranicu). AAB od 2026-12-23 (`18D92519…`) je zamijenjen; ne uploaduj ga. Spremno za upload na interni test.
 
@@ -21,11 +21,11 @@ ai_sažetak: "Uputa za vlasnika: upload builda 22 (1.0.3, code 22) na Google Pla
 |---|---|
 | **AAB** | `C:\Users\Alem\Desktop\Mobilna igra\game\export\android\merge_meadow.aab` |
 | Verzija | **1.0.3**, version code **22**, paket `com.mergemeadow.game` (pročitano iz manifesta samog AAB-a) |
-| Veličina | **69,4 MB** (72 791 949 bajtova) |
-| SHA-256 | `9FA4676ADD75CBA815D6442D20BB33BB70422C19BC9DBFD1FC816743D666912A` |
-| Napravljen | 2026-12-24 u 19:09, iz commita `0be6f26` (master) |
-| Kapija | `RELEASE OK` (`scripts/release-check.ps1`, 50,5 min, laptop pod opterećenjem): GUT 254 / 254; 139 smoke testova — 21 pao na kopiji tvog savea (zavise od napretka, većinom Arena), svih 21 prošlo na čistom saveu; 3 / 3 testa iz exportovanog paketa; SVG tekst 165 / 165; data JSON 16 / 16; bez test fajlova i dev skripti; manifest: igra, Auto Backup |
-| Sadržaj | 16 izmjena builda 22; boost **Auto Merge** (s 5 ispravki iz bug-hunta); cvijet na Home polju i Reduce motion (#99); P11 Journal claim sa zvukom, vodič na tap, plijen po sezoni; P12 Auto Merge let se uvijek završi, repovi slova, lekcija Basketa, tačka na tabu Home; P13 novi Pip na traci runa i u Garderobi, Auto Merge ne uzima sjemenku iz ruke, zaobljen reflektor vodiča; P14 oblačić s Home polja ne prelazi na drugu stranicu |
+| Veličina | **69,5 MB** (72 825 337 bajtova) |
+| SHA-256 | `BF6078A171F7DFC7A29BE2F2C41D23AEE18F3B0E056C459F930072290695561F` |
+| Napravljen | 2026-12-24 u 21:34, iz commita `985565b` (master) |
+| Kapija | `RELEASE OK` (`scripts/release-check.ps1`, 30,9 min, laptop pod opterećenjem): GUT 278 / 278; 140 smoke testova — 20 palo na kopiji tvog savea (zavise od napretka, većinom Arena), svih 20 prošlo na čistom saveu; 3 / 3 testa iz exportovanog paketa; SVG tekst 165 / 165; data JSON 16 / 16; bez test fajlova i dev skripti; manifest: igra, Auto Backup; plugin **PlayAppUpdate** u AAB-u (dex + manifest) |
+| Sadržaj | 16 izmjena builda 22; boost **Auto Merge** (s 5 ispravki iz bug-hunta); cvijet na Home polju i Reduce motion (#99); P11 Journal claim sa zvukom, vodič na tap, plijen po sezoni; P12 Auto Merge let se uvijek završi, repovi slova, lekcija Basketa, tačka na tabu Home; P13 novi Pip na traci runa i u Garderobi, Auto Merge ne uzima sjemenku iz ruke, zaobljen reflektor vodiča; P14 oblačić s Home polja ne prelazi na drugu stranicu; **P15 ažuriranje s Google Playa** (prozor za update na hubu, od 3. dana „Update needed“) |
 | Reklame | iste AdMob jedinice kao build 21; tvoj telefon je već AdMob testni uređaj („Alem telefon"), ne treba ništa novo |
 
 Ne uploadaj nijedan drugi `.aab` iz tog foldera. Na primjer, `merge_meadow_UNCHECKED.aab` nije prošao testove.

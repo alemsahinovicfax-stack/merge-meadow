@@ -111,7 +111,7 @@ Promjena važi od sljedećeg builda. Već instalirane verzije zadrže svoj broj.
   - Emulator je ponekad ugasio igru jer su mu, pod 100 % CPU-a laptopa, zastali Googleovi servisi (`ANR in com.google.android.gms.persistent`; ANR-ovi su bili i u System UI, Dialeru i Messages prije nego što je igra krenula). Android tada gasi i aplikacije koje koriste njegov FontsProvider (`depends on provider … in dying proc`). To nije pad igre i nije vezano za plugin.
   - SwiftShader GPU ne može linkovati shadere igre (siv ekran); pravi GPU (`-gpu host`) radi.
 - **Slike** (`P15-slike/`, lokalno, ne commitaju se): `update_needed_1080x1920.png`, `…1080x2160`, `…1080x2400`, `…1440x1920` (ekran „Update needed" preko huba) i `emulator_sideload_hub_bez_poruke.png`.
-- **Kapija:** vidi [[upload-build-22]] § 0.
+- **Kapija:** `RELEASE OK` 2026-12-24 21:34 iz `985565b`, 30,9 min: GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom; `app_update_smoke` je prošao i na kopiji); 3 / 3 iz paketa. U AAB-u: `PlayAppUpdate` (dex + manifest) i `app-update:2.1.0`. AAB 69,5 MB, SHA-256 `BF6078A1…`; detalji u [[upload-build-22]] § 0.
 
 ## Kako vlasnik testira pravi prompt
 
