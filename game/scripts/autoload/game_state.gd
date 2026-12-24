@@ -393,6 +393,8 @@ func _ready() -> void:
 ## snima normalno i jednom kaže igraču šta se desilo (save_lost_notice).
 func load_player_save() -> bool:
 	var unreadable: Array[String] = []
+	save_from_newer = false
+	save_newer_build = 0
 	for path: String in [PLAYER_SAVE_PATH, PLAYER_SAVE_TMP_PATH, PLAYER_SAVE_BAK_PATH]:
 		if not FileAccess.file_exists(path):
 			continue
@@ -407,6 +409,7 @@ func load_player_save() -> bool:
 		if _save_needs_reset(parsed):
 			_wipe_save_for_reset()
 			return false
+		_note_save_origin(parsed, path)
 		if path == PLAYER_SAVE_PATH:
 			_save_disk_hash = text.hash()
 			return _apply_save_dict(parsed)
@@ -414,7 +417,8 @@ func load_player_save() -> bool:
 		var ok := _apply_save_dict(parsed)
 		# Rezerva odmah postaje živi fajl: inače bi odgođeni save stao na „fajl promijenio neko
 		# drugi" (hash). Pokvaren živi fajl ne prepisuje dobar .bak (_write_save_atomic).
-		if ok and _write_save_atomic(text):
+		# Save iz novije verzije se ne piše ni ovdje (build 23 b) — fajlovi ostaju kakvi jesu.
+		if ok and not save_from_newer and _write_save_atomic(text):
 			_save_disk_hash = text.hash()
 		return ok
 	if not unreadable.is_empty():
@@ -443,6 +447,35 @@ func _quarantine_unreadable_saves(paths: Array[String]) -> void:
 	_save_disk_hash = 0
 	save_lost_notice = true
 	push_warning("GameState: unreadable save moved to player_save.corrupt-%d*.json — new game" % stamp)
+
+
+## Build 23 (b): version code ove igre (project.godot `application/config/version_code`; kapija
+## release-check.ps1 drži ga jednakim exportu). Upisuje se u save kao "build".
+static func game_build() -> int:
+	return int(ProjectSettings.get_setting("application/config/version_code", 0))
+
+
+## Save je napisala NOVIJA verzija igre: veći version code ("build") ili veći SAVE_VERSION.
+static func save_dict_is_newer(data: Dictionary) -> bool:
+	return int(data.get("build", 0)) > game_build() or int(data.get("version", 0)) > SAVE_VERSION
+
+
+func _note_save_origin(data: Dictionary, path: String) -> void:
+	if not save_dict_is_newer(data):
+		return
+	save_from_newer = true
+	save_newer_build = int(data.get("build", 0))
+	push_warning("GameState: %s was written by a newer game (build %d, save v%d; this is build %d, save v%d) — loaded read-only, never overwritten" % [
+		path.get_file(), save_newer_build, int(data.get("version", 0)), game_build(), SAVE_VERSION])
+
+
+## Hub kaže igraču (jednom po pokretanju) da je save iz novije verzije i da ažurira igru.
+func has_save_newer_notice() -> bool:
+	return save_from_newer and not save_newer_notice_seen
+
+
+func mark_save_newer_notice_seen() -> void:
+	save_newer_notice_seen = true
 
 
 ## Hub pokaže poruku (jednom) da je save bio nečitljiv i da je počela nova igra.
@@ -484,6 +517,15 @@ var _save_disk_hash: int = 0
 var _save_unreadable: bool = false
 ## Build 21 (10f3): save je bio nečitljiv i sklonjen → hub jednom kaže igraču. Ide u save dok se ne pokaže.
 var save_lost_notice: bool = false
+## Build 23 (b): save je napisala NOVIJA verzija igre (Auto Backup s drugog telefona, vraćena
+## starija verzija, sideload). Učita se, ali se nikad ne prepiše: ova igra ne poznaje njena nova
+## polja i obrisala bi ih. Ništa se ne snima dok igrač ne ažurira; hub mu to kaže.
+var save_from_newer: bool = false
+## Version code igre koja je napisala taj save (0 = noviji samo po SAVE_VERSION).
+var save_newer_build: int = 0
+## Poruka „Update" o novijem saveu je već pokazana u ovom pokretanju (samo u memoriji).
+var save_newer_notice_seen: bool = false
+var _save_newer_warned: bool = false
 ## Odgođeni save piše u pozadinskoj niti (vidi _on_save_soon_timer). Test ga pali ručno.
 var save_async_enabled: bool = DisplayServer.get_name() != "headless"
 var _save_task: int = -1
@@ -639,11 +681,17 @@ func _build_save_text() -> String:
 	if _save_unreadable:
 		push_error("GameState: save blocked — %s is unreadable" % PLAYER_SAVE_PATH)
 		return ""
+	if save_from_newer:
+		if not _save_newer_warned:
+			_save_newer_warned = true
+			push_warning("GameState: save blocked — written by a newer game (build %d), update to save" % save_newer_build)
+		return ""
 	stash_upgrade_levels(active_season_id)
 	if _activity_timer != null:
 		_tick_activity()
 	var data := {
 		"version": SAVE_VERSION,
+		"build": game_build(),
 		"reset_epoch": SAVE_RESET_EPOCH,
 		"wallet_coins": wallet_coins,
 		"magnet_level": magnet_level,

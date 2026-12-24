@@ -437,6 +437,21 @@ func _audit_update_screen() -> void:
 	await _frames(2)
 
 
+## Build 23 (b): poruka „Update the game" (save iz novije verzije) preko huba.
+func _audit_save_newer_notice() -> void:
+	var hub := _hub()
+	_gs.set("save_from_newer", true)
+	_gs.set("save_newer_notice_seen", false)
+	hub.call("_show_save_newer_notice")
+	await _wait(0.6)
+	if hub.get_node_or_null("SaveNewerNotice") == null:
+		_fail("save newer notice did not open for the audit")
+	await _audit("save newer notice")
+	hub.call("close_save_newer_notice")
+	_gs.set("save_from_newer", false)
+	await _wait(0.4)
+
+
 func _audit_run() -> void:
 	change_scene_to_file(RUN_SCENE)
 	await _wait_scene(func(sc: Node) -> bool: return sc.has_method("_on_pause_pressed"), 2.0)
@@ -478,6 +493,7 @@ func _run() -> void:
 		await _audit_shop()
 		await _audit_settings()
 		await _audit_update_screen()
+		await _audit_save_newer_notice()
 		await _audit_run()
 	print("text_clip_audit_smoke: %d screens, %d text nodes checked, %.0f s" % [
 		_screens, _checked, float(Time.get_ticks_msec() - t0) / 1000.0])

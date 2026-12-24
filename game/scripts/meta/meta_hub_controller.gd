@@ -256,6 +256,7 @@ func _finish_boot(start: int) -> void:
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
 	_show_save_lost_notice()
+	_show_save_newer_notice()
 	# P15: ima li nova verzija na Playu (bez plugina / interneta ne radi ništa).
 	AppUpdate.hub_opened()
 
@@ -602,9 +603,71 @@ func close_save_lost_notice() -> void:
 	modal.close(true)
 
 
+## Build 23 (b): save je napisala novija verzija igre (Auto Backup s drugog telefona, vraćena
+## starija verzija). GameState ga je učitao, ali ga ne prepisuje i ništa ne snima — igrač to sazna
+## jednom po pokretanju, uz dugme Update (Play stranica igre). Igra se ne zaključava.
+const SAVE_NEWER_TITLE := "Update the game"
+const SAVE_NEWER_TEXT := "Your progress is from a newer version of Merge Meadow. Update to keep playing. Until then, nothing new is saved."
+const SAVE_NEWER_UPDATE := "Update"
+const SAVE_NEWER_OK := "OK"
+var _newer_notice: PopupModal = null
+## Testovi: otvaranje Play stranice (default OS.shell_open), vraća Error.
+var link_opener: Callable = func(uri: String) -> int: return OS.shell_open(uri)
+
+
+func _show_save_newer_notice() -> void:
+	if _newer_notice != null or not GameState.has_save_newer_notice():
+		return
+	GameState.mark_save_newer_notice_seen()
+	_newer_notice = PopupModal.new()
+	_newer_notice.name = "SaveNewerNotice"
+	_newer_notice.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_newer_notice.z_index = 60
+	add_child(_newer_notice)
+	_newer_notice.setup(SAVE_NEWER_TITLE, "decision")
+	var lab := Label.new()
+	lab.name = "SaveNewerText"
+	lab.text = SAVE_NEWER_TEXT
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.custom_minimum_size = Vector2(UiPopups.MODAL_W - 96, 0)
+	lab.add_theme_font_override("font", UiPopups.font(800, 44))
+	lab.add_theme_font_size_override("font_size", 44)
+	lab.add_theme_color_override("font_color", UiPalette.OUTLINE)
+	_newer_notice.content.add_child(lab)
+	var update := PopupButton.new()
+	update.name = "SaveNewerUpdate"
+	update.configure("primary", SAVE_NEWER_UPDATE)
+	update.clicked.connect(_on_save_newer_update)
+	_newer_notice.content.add_child(update)
+	var ok := PopupButton.new()
+	ok.name = "SaveNewerOk"
+	ok.configure("secondary", SAVE_NEWER_OK)
+	ok.clicked.connect(close_save_newer_notice)
+	_newer_notice.content.add_child(ok)
+	_newer_notice.open(true)
+
+
+## Dugme Update: Play stranica igre (na Androidu aplikacija Play, inače web).
+func _on_save_newer_update() -> void:
+	if OS.get_name() != "Android" or int(link_opener.call(UiSettings.RATE_MARKET)) != OK:
+		link_opener.call(UiSettings.RATE_WEB)
+	close_save_newer_notice()
+
+
+func close_save_newer_notice() -> void:
+	if _newer_notice == null:
+		return
+	var modal := _newer_notice
+	_newer_notice = null
+	modal.closed.connect(modal.queue_free, CONNECT_ONE_SHOT)
+	modal.close(true)
+
+
 ## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15).
 func is_notice_open() -> bool:
-	return (_save_notice != null and _save_notice.is_open()) or AppUpdate.is_blocking()
+	return (_save_notice != null and _save_notice.is_open()) \
+		or (_newer_notice != null and _newer_notice.is_open()) or AppUpdate.is_blocking()
 
 
 func _notify_arena_page_active(active: bool) -> void:
