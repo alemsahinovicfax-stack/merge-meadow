@@ -26,6 +26,10 @@ extends SceneTree
 ##   Brojke B ostaju iste za isti seed samo kad se pokreću i A i A2 (dijele isti RNG redom).
 
 const FIELD_HARVEST := preload("res://scripts/economy/field_harvest.gd")
+## Dnevni poklon — build 23 (G2): niz od 7 dana (DailyGiftDomain.LADDER; igrač u simu igra svaki dan,
+## pa je dan niza = dan putovanja % 7). MM_SIM_GIFT=flat = stari ravni poklon (DAILY_CHEST_* u
+## GameState) — „prije" na istom kodu.
+const DAILY_GIFT := preload("res://scripts/economy/daily_gift.gd")
 ## Berba polja — FIX-TEL-9c (2026-12-10, zadano): BEZ dnevnih stropova. Model po runu (bez RNG-a, da
 ## isti seed daje iste runove kao „prije"): svaki run koji vrijedi (build 21 / 10a: pređen level ili
 ## Endless 2+ min) pomakne sva ubrana mjesta jedan korak, mjesto je
@@ -734,7 +738,8 @@ func _daily(st: Dictionary) -> void:
 	var day := int(float(st.sec) / 60.0 / _day_min)
 	while int(st.day) < day:
 		st.day = int(st.day) + 1
-		_earn(st, "coin: dnevni poklon", int(_gs_c.get("DAILY_CHEST_COINS", 8)))
+		var gift := _daily_gift(int(st.day))
+		_earn(st, "coin: dnevni poklon", int(gift.coins))
 		_earn(st, "coin: arena combo", roundi(float(_arena_c.get("COMBO_COIN_DAILY_CAP", 10)) * 0.5))
 		if _field_on():
 			if _field_caps():
@@ -749,7 +754,14 @@ func _daily(st: Dictionary) -> void:
 				_field_harvest(st, _field_share())
 		var chain: Array = _chain_c.get("CHAIN", [])
 		var t := str(chain[_rng.randi() % (int(st.chain) + 1)])
-		st.bag[t] = int(st.bag.get(t, 0)) + int(_gs_c.get("DAILY_CHEST_SEEDS", 3))
+		st.bag[t] = int(st.bag.get(t, 0)) + int(gift.seeds)
+
+
+## Dan putovanja 1, 2, … → poklon tog dana (niz od 7 dana ili stari ravni, MM_SIM_GIFT=flat).
+func _daily_gift(day: int) -> Dictionary:
+	if OS.get_environment("MM_SIM_GIFT") == "flat":
+		return {"coins": int(_gs_c.get("DAILY_CHEST_COINS", 8)), "seeds": int(_gs_c.get("DAILY_CHEST_SEEDS", 3))}
+	return DAILY_GIFT.ladder_reward(day - 1)
 
 
 func _field_on() -> bool:
@@ -1264,7 +1276,16 @@ func _prices() -> void:
 	for n in rw:
 		rp.append("%d: %d ★3 + %d C" % [n, rw[n][0], rw[n][1]])
 	_line("- Level Path nagrade: " + ", ".join(rp))
-	_line("- Dnevni poklon: %d C + %d sjemena" % [int(_gs_c.get("DAILY_CHEST_COINS", 8)), int(_gs_c.get("DAILY_CHEST_SEEDS", 3))])
+	if OS.get_environment("MM_SIM_GIFT") == "flat":
+		_line("- Dnevni poklon: %d C + %d sjemena (MM_SIM_GIFT=flat)" % [int(_gs_c.get("DAILY_CHEST_COINS", 8)), int(_gs_c.get("DAILY_CHEST_SEEDS", 3))])
+	else:
+		var gc: PackedStringArray = []
+		var gs: PackedStringArray = []
+		for i in DAILY_GIFT.LADDER.size():
+			var g: Dictionary = DAILY_GIFT.ladder_reward(i)
+			gc.append(str(int(g.coins)))
+			gs.append(str(int(g.seeds)))
+		_line("- Dnevni poklon (niz 7 dana): %s C + %s sjemena" % ["/".join(gc), "/".join(gs)])
 
 
 # --- kalibracija iz telemetrije ---

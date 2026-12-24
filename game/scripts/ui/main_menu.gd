@@ -914,22 +914,17 @@ func _on_daily_chest_pressed() -> void:
 
 
 func _finish_chest_claim() -> void:
-	var bag_before: Dictionary = GameState.seed_bag.duplicate()
-	var coins_before := int(GameState.wallet_coins)
-	GameState.claim_daily_chest()
+	# Build 23 (G2): sanduk daje dan niza (1…7) — nagrada i dan dolaze iz GameState.
+	var got: Dictionary = GameState.claim_daily_gift()
 	Sfx.play("gift")
 	Sfx.haptic(30)
 	_chest_ui_state = ChestUiState.CLAIMED
 	_refresh_chest_card()
 	_notify_hub_chrome()
-	var seed_type := ""
-	var added := 0
-	for type_id in GameState.seed_bag:
-		var diff := int(GameState.seed_bag[type_id]) - int(bag_before.get(type_id, 0))
-		if diff > 0:
-			seed_type = str(type_id)
-			added = diff
-	show_gift_claimed(int(GameState.wallet_coins) - coins_before, seed_type, added)
+	if got.is_empty():
+		return
+	show_gift_claimed(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
+		int(got.get("day", 0)), int(got.get("seeds", GameState.DAILY_CHEST_SEEDS)))
 
 
 func _notify_hub_chrome() -> void:
@@ -940,18 +935,21 @@ func _notify_hub_chrome() -> void:
 
 ## H3 · poklon (design_handoff_popups): modal sa zlatnom pločicom „Daily gift" i nagradom kao
 ## chipovima (coin + crtež sjemena). Dobio manje sjemenki → napomena „Bag almost full". Već otvoren
-## danas → otvoreni sanduk 200 + „Back in Nh" i OK. Zatvara se dugmetom ili tapom van.
-func show_gift_claimed(coins: int, seed_type: String, added: int) -> void:
+## danas → otvoreni sanduk 200 + „Tomorrow: Day N" i OK. Zatvara se dugmetom ili tapom van.
+## Build 23 (G2): `day` > 0 → iznad nagrade traka niza od 7 dana (DailyStreakStrip).
+func show_gift_claimed(coins: int, seed_type: String, added: int, day: int = 0, asked: int = -1) -> void:
 	var modal := _ensure_gift_modal()
 	modal.set_title(UiPopups.S_GIFT_TITLE, "reward")
 	_clear_gift_content()
+	if day > 0:
+		modal.content.add_child(PopupModal.centered(_streak_strip(day)))
 	var chips: Array = [RewardChip.new().setup("coin", "", coins)]
 	if not seed_type.is_empty() and added > 0:
 		chips.append(RewardChip.new().setup("seed", seed_type, added))
 	var tray := RewardTray.new().setup(880.0, chips)
 	tray.name = "RewardTray"
 	modal.content.add_child(PopupModal.centered(tray))
-	if added < GameState.DAILY_CHEST_SEEDS:
+	if added < (asked if asked >= 0 else GameState.DAILY_CHEST_SEEDS):
 		modal.content.add_child(_gift_note())
 	_attach_gift_button("primary", UiPopups.S_GIFT_COLLECT)
 	modal.open(true)
@@ -964,8 +962,11 @@ func show_gift_tomorrow() -> void:
 	_clear_gift_content()
 	var closed := _GiftClosed.new()
 	closed.name = "GiftClosed"
-	closed.text = UiPopups.back_in_text()
+	# Build 23 (G2): bez odbrojavanja („Back in 5h") — sljedeći dan niza; niz čeka i kad preskočiš dan.
+	var today_day := GameState.daily_gift_day()
+	closed.text = UiPopups.S_GIFT_NEXT % (today_day % DailyGiftDomain.LADDER.size() + 1)
 	modal.content.add_child(closed)
+	modal.content.add_child(PopupModal.centered(_streak_strip(today_day)))
 	_attach_gift_button("secondary", UiPopups.S_OK)
 	modal.open(true)
 
@@ -1031,6 +1032,20 @@ func _attach_gift_button(kind: String, label: String) -> void:
 	reward_overlay.content.add_child(_gift_button)
 
 
+func _streak_strip(day: int) -> DailyStreakStrip:
+	var strip := DailyStreakStrip.new().setup(day)
+	strip.name = "StreakStrip"
+	return strip
+
+
+## Build 23 (G2): istaknuti dan niza u otvorenom prozoru poklona (0 = nema trake) — testovi.
+func get_gift_streak_day() -> int:
+	if reward_overlay == null:
+		return 0
+	var strip := reward_overlay.content.find_child("StreakStrip", true, false) as DailyStreakStrip
+	return strip.current if strip != null else 0
+
+
 func _gift_note() -> Control:
 	return UiPopups.modal_note(UiPopups.S_GIFT_BAG_FULL)
 
@@ -1046,7 +1061,7 @@ func _on_reward_ok_pressed() -> void:
 
 
 ## „Sutra opet": otvoreni drveni sanduk 200 (HomeGiftCard.texture_for("open"), isti kao pločica
-## Gift; rezerva je stari lavanda poklon 176) + RIM pilula „Back in Nh".
+## Gift; rezerva je stari lavanda poklon 176) + RIM pilula „Tomorrow: Day N" (build 23 · G2; ranije „Back in Nh").
 class _GiftClosed extends Control:
 	var text: String = ""
 

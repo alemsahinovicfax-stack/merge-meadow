@@ -1,0 +1,132 @@
+## Dnevni pokloni (build 23 · G2, 2026-12-24). Owned by GameState as `daily_gift`.
+##
+## G2 niz dana: dnevni sanduk (pločica Gift) raste kroz 7 dana (LADDER). Niz broji dane kad je
+##    poklon UZET, ne kalendarske dane — propušten dan ne kažnjava (MISSED_STEP_BACK = 0: niz stane;
+##    1: padne jedan korak). Poslije 7. dana opet dan 1. „Već uzet danas" i dalje čuva
+##    GameState.last_daily_chest_day (hub, testovi i tačka ga već čitaju).
+##
+## Dan je lokalni ključ „YYYY-MM-DD" (GameState._today_key) — dolazi izvana, pa GUT vrti dane bez
+## čekanja. Razlika dana = ActivityLog.day_number (sat vraćen unazad ne pravi povratak).
+## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
+class_name DailyGiftDomain
+extends RefCounted
+
+const SAVE_KEY := "daily_gift"
+## Dan 1 … 7: coini i sjeme (jedna vrsta aktivne sezone); `rare` = samo vrste ★2 / ★3.
+## Dan 1 = poklon prije niza (75 C + 5), pa niko ne dobija manje nego ranije.
+const LADDER := [
+	{"coins": 75, "seeds": 5},
+	{"coins": 80, "seeds": 5},
+	{"coins": 85, "seeds": 6},
+	{"coins": 90, "seeds": 6},
+	{"coins": 100, "seeds": 7},
+	{"coins": 110, "seeds": 7},
+	{"coins": 150, "seeds": 8, "rare": true},
+]
+## Propušten kalendarski dan između dva poklona: 0 = niz stane (preporuka), 1 = padne jedan korak.
+const MISSED_STEP_BACK := 0
+
+## Indeks SLJEDEĆEG dnevnog poklona u LADDER (0 = dan 1).
+var step: int = 0
+## Dan kad je dnevni sanduk zadnji put uzet (za MISSED_STEP_BACK; „danas uzet" je u GameState).
+var last_claim_day: String = ""
+
+
+func reset() -> void:
+	step = 0
+	last_claim_day = ""
+
+
+## Stari save (prije builda 23) nema ključ → niz kreće od dana 1; `fallback_claim_day`
+## (GameState.last_daily_chest_day) je dan zadnjeg otvorenog sanduka.
+func apply_from_save(data: Dictionary, fallback_claim_day: String = "") -> void:
+	reset()
+	var raw: Variant = data.get(SAVE_KEY, null)
+	if not raw is Dictionary:
+		last_claim_day = _day(fallback_claim_day)
+		return
+	var d := raw as Dictionary
+	step = posmod(_int(d.get("step", 0)), LADDER.size())
+	last_claim_day = _day(d.get("claim", ""))
+
+
+func to_save_dict() -> Dictionary:
+	return {SAVE_KEY: save_value()}
+
+
+## Vrijednost ključa SAVE_KEY (GameState je piše uz `last_daily_chest_day`).
+func save_value() -> Dictionary:
+	return {
+		"step": step,
+		"claim": last_claim_day,
+	}
+
+
+static func _int(v: Variant) -> int:
+	if v is int or v is float:
+		return int(v)
+	if v is String and (v as String).is_valid_int():
+		return int(v)
+	return 0
+
+
+static func _day(v: Variant) -> String:
+	var s := str(v) if (v is String or v is StringName) else ""
+	return s if ActivityLog.day_number(s) >= 0 else ""
+
+
+## Dani od `from` do `to` (oba „YYYY-MM-DD"); -1 kad jedan ne valja.
+static func days_between(from: String, to: String) -> int:
+	var a := ActivityLog.day_number(from)
+	var b := ActivityLog.day_number(to)
+	if a < 0 or b < 0:
+		return -1
+	return b - a
+
+
+# --- G2: niz dana ---
+
+## Korak niza koji bi sanduk dao kad se otvori `today` (0…6) — uzima u obzir MISSED_STEP_BACK.
+func step_for(today: String, step_back: int = MISSED_STEP_BACK) -> int:
+	if step_back <= 0 or last_claim_day.is_empty():
+		return step
+	var gap := days_between(last_claim_day, today)
+	if gap <= 1:
+		return step
+	return maxi(0, step - step_back)
+
+
+## Nagrada niza za korak (0…6): {coins, seeds, rare, day}.
+static func ladder_reward(index: int) -> Dictionary:
+	var i := posmod(index, LADDER.size())
+	var row: Dictionary = LADDER[i]
+	return {
+		"coins": int(row.get("coins", 0)),
+		"seeds": int(row.get("seeds", 0)),
+		"rare": bool(row.get("rare", false)),
+		"day": i + 1,
+	}
+
+
+## Sanduk otvoren `today`: vraća nagradu ovog koraka i pomjeri niz (poslije 7. dana → dan 1).
+func claim_daily(today: String, step_back: int = MISSED_STEP_BACK) -> Dictionary:
+	var i := step_for(today, step_back)
+	var reward := ladder_reward(i)
+	step = (i + 1) % LADDER.size()
+	last_claim_day = today
+	return reward
+
+
+## Prosječan dnevni poklon kroz jednu sedmicu (simulator balansa).
+static func ladder_average_coins() -> float:
+	var sum := 0
+	for row in LADDER:
+		sum += int(row.get("coins", 0))
+	return float(sum) / float(LADDER.size())
+
+
+static func ladder_average_seeds() -> float:
+	var sum := 0
+	for row in LADDER:
+		sum += int(row.get("seeds", 0))
+	return float(sum) / float(LADDER.size())
