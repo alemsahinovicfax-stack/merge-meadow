@@ -180,3 +180,60 @@ func test_old_chest_api_still_works() -> void:
 	assert_string_contains(text, "+75 coins")
 	assert_eq(int(_gs.wallet_coins), 75)
 	assert_eq(_gs.claim_daily_chest(), "Daily chest already opened today.")
+
+
+# --- G4: Pipov dnevni poklon ---
+
+func test_pip_gift_once_a_day() -> void:
+	var d := DailyGiftDomain.new()
+	assert_eq(d.pip_kind(_day(0)), DailyGiftDomain.KIND_DAILY, "Pip holds a gift today")
+	var got := d.claim_pip(_day(0))
+	assert_eq(str(got.kind), DailyGiftDomain.KIND_DAILY)
+	assert_eq(int(got.coins), DailyGiftDomain.PIP_COINS)
+	assert_eq(int(got.seeds), DailyGiftDomain.PIP_SEEDS)
+	assert_eq(d.pip_kind(_day(0)), DailyGiftDomain.KIND_NONE, "taken: nothing until tomorrow")
+	assert_true(d.claim_pip(_day(0)).is_empty(), "second tap the same day gives nothing")
+	assert_eq(d.pip_kind(_day(1)), DailyGiftDomain.KIND_DAILY, "next day Pip has a new one")
+	assert_eq(d.pip_kind("garbage"), DailyGiftDomain.KIND_NONE, "a broken day never pays")
+
+
+func test_pip_gift_survives_save() -> void:
+	var d := DailyGiftDomain.new()
+	d.claim_pip(_day(4))
+	var back := DailyGiftDomain.new()
+	back.apply_from_save(d.to_save_dict())
+	assert_eq(back.pip_day, _day(4))
+	assert_eq(back.pip_kind(_day(4)), DailyGiftDomain.KIND_NONE)
+
+
+func test_claim_pip_gift_pays_into_the_active_season() -> void:
+	_gs.set_active_season(FO)
+	assert_eq(_gs.pip_gift_kind(), "daily")
+	var got: Dictionary = _gs.claim_pip_gift()
+	assert_eq(int(_gs.wallet_coins), DailyGiftDomain.PIP_COINS, "Pip's coins in the wallet")
+	assert_eq(_bag_total(), DailyGiftDomain.PIP_SEEDS, "Pip's seed in the bag")
+	assert_eq(_gs.season_of_type(str(got.get("seed_type", ""))), FO, "seed of the active season")
+	assert_eq(_gs.pip_gift_kind(), "", "taken today")
+	assert_true(_gs.claim_pip_gift().is_empty(), "only once a day")
+	assert_eq(int(_gs.wallet_coins), DailyGiftDomain.PIP_COINS)
+
+
+func test_pip_gift_waits_for_the_tutorial() -> void:
+	_gs.tutorial_complete = false
+	assert_eq(_gs.pip_gift_kind(), "", "no Pip gift during the tutorial")
+	assert_true(_gs.claim_pip_gift().is_empty())
+	assert_eq(int(_gs.wallet_coins), 0)
+
+
+func test_pip_gift_is_separate_from_the_chest() -> void:
+	_gs.claim_pip_gift()
+	assert_true(_gs.can_claim_daily_chest(), "Pip's gift does not open the chest")
+	_gs.claim_daily_gift()
+	_gs.daily_gift.pip_day = ""
+	assert_eq(_gs.pip_gift_kind(), "daily", "the chest does not take Pip's gift")
+
+
+func test_days_ago_counts_calendar_days() -> void:
+	assert_eq(DailyGiftDomain.days_ago("2027-01-01", 1), "2026-12-31")
+	assert_eq(DailyGiftDomain.days_ago("2027-03-01", 1), "2027-02-28")
+	assert_eq(DailyGiftDomain.days_between(DailyGiftDomain.days_ago(_day(10), 4), _day(10)), 4)

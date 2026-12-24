@@ -18,6 +18,8 @@ func before_each() -> void:
 	_gs.home_season_field_id = "country_bloom"
 	_gs.tutorial_complete = true
 	_gs.last_daily_chest_day = _gs._today_key()
+	# Build 23 (G4): Pipov poklon danas već uzet — ne pali tačku u ostalim testovima.
+	_gs.daily_gift.pip_day = _gs._today_key()
 	_gs.wallet_coins = 0
 	_gs.garden_crystal_stash = {}
 	_gs.loadout_type_id = ""
@@ -51,6 +53,17 @@ func test_gift_waits_for_the_tutorial() -> void:
 	_gs.last_daily_chest_day = ""
 	_gs.tutorial_complete = false
 	assert_false(HomeNews.reasons().has("gift"), "no gift dot before the tutorial is done")
+
+
+## Build 23 (G4): Pip drži poklon na polju → tačka dok ga igrač ne uzme (i ne prije tutorijala).
+func test_pip_gift_lights_until_taken() -> void:
+	_gs.daily_gift.pip_day = ""
+	assert_eq(HomeNews.reasons(), ["pip_gift"] as Array[String])
+	_gs.tutorial_complete = false
+	assert_false(HomeNews.reasons().has("pip_gift"), "no Pip gift dot before the tutorial is done")
+	_gs.tutorial_complete = true
+	_gs.claim_pip_gift()
+	assert_false(HomeNews.reasons().has("pip_gift"), "taken: off")
 
 
 func test_boost_lights_while_affordable() -> void:

@@ -5,6 +5,11 @@ extends SceneTree
 ##          sjeme po DailyGiftDomain.LADDER, sjeme aktivne sezone; niz pomjeren za jedan;
 ##       2. drugi tap → „Tomorrow: Day N+1" (bez „Back in Nh"), traka i dalje na današnjem danu;
 ##       3. 7. dan → 150 C i rijetko (★2 / ★3) sjeme; sljedeći dan niza je opet 1.
+##  G4 · 4. Pip na polju drži poklon (oblačić s kutijom, razlog pip_gift) → dodir na Pipa: binky,
+##          +PIP_COINS i PIP_SEEDS sjemena aktivne sezone, oblačić „A gift from Pip!", kutija nestane;
+##       5. sljedeći dodir → stari niz (tap_giggle), bez coina;
+##       6. sutra (pip_day jučer) → kutija opet; dodir na samu kutiju (iznad glave) je isto predaja;
+##       7. tutorijal → nema kutije; polje zatvoreno → nema kutije.
 ## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/daily_gift_smoke.gd
 
@@ -16,6 +21,8 @@ var _failed := false
 var _gs: Node
 var _menu: Node
 var _stage: Node
+var _field: Control
+var _pip: Control
 
 
 func _initialize() -> void:
@@ -113,6 +120,7 @@ func _run() -> void:
 	gift_domain.set("step", 2)
 	await _open_field()
 	await _part_chest(gift_domain)
+	await _part_pip(gift_domain)
 	_done()
 
 
@@ -183,6 +191,144 @@ func _part_chest(gift_domain: Variant) -> void:
 		_fail("G2: after day 7 the next gift is day 1 (step %d)" % int(gift_domain.get("step")))
 	await _close_gift()
 	print("daily_gift_smoke: G2 chest day 3 → day 4 tomorrow, day 7 rare → day 1")
+
+
+# --- G4 · Pipov mali poklon na polju ---
+
+func _anim() -> String:
+	var actor: Variant = _pip.get("actor")
+	if actor == null:
+		return ""
+	var body: AnimationPlayer = actor.get("body")
+	return str(body.current_animation) if body != null else ""
+
+
+## Tačka na tijelu Pipa koju ne pokriva spreman cvijet (inače bi tap brao).
+func _pip_point() -> Vector2:
+	var r := _pip.get_global_rect()
+	var c: Dictionary = _field.get_script().get_script_constant_map()
+	var body := r.grow_individual(-r.size.x * float(c["PIP_HIT_SIDE"]), -r.size.y * float(c["PIP_HIT_TOP"]), -r.size.x * float(c["PIP_HIT_SIDE"]), 0.0)
+	for fy in [0.55, 0.4, 0.7, 0.25, 0.85]:
+		for fx in [0.5, 0.35, 0.65, 0.2, 0.8]:
+			var p := body.position + body.size * Vector2(fx, fy)
+			if not _ready_flower_at(p):
+				return p
+	return Vector2(-1, -1)
+
+
+func _ready_flower_at(p: Vector2) -> bool:
+	var hit: Variant = _field.call("_spot_at", p)
+	return hit != null and hit is SeasonFieldFlower and (hit as SeasonFieldFlower).is_ready_to_pick()
+
+
+## Pip stoji (bez šetnje) da tačka dodira ostane na njemu.
+func _hold_pip() -> void:
+	_field.call("_restart_wander")
+	_field.call("_stop_wander")
+	await _frames(3)
+
+
+func _part_pip(gift_domain: Variant) -> void:
+	_field = _stage.get_node("%SeasonField") as Control
+	_pip = _field.get("meadow_pip") as Control
+	if _pip == null or not _pip.visible or _pip.get("actor") == null:
+		_fail("G4: meadow Pip missing")
+		return
+	var c: Dictionary = _field.get_script().get_script_constant_map()
+	var rest := float(c["PIP_TAP_REST"])
+	var today := str(_gs.call("today_key"))
+
+	# 4 — Pip drži poklon; dodir ga preda.
+	gift_domain.set("pip_day", "")
+	_field.call("sync_pip_gift")
+	await _frames(3)
+	if str(_gs.call("pip_gift_kind")) != "daily":
+		_fail("G4: Pip should hold today's small gift (kind '%s')" % _gs.call("pip_gift_kind"))
+	if str(_field.call("pip_gift_shown")) != "daily":
+		_fail("G4: the gift box above Pip should show (got '%s')" % _field.call("pip_gift_shown"))
+	var bubble: Control = _field.call("pip_gift_bubble")
+	if bubble == null or not bubble.is_visible_in_tree():
+		_fail("G4: the gift bubble should be visible above Pip")
+	elif bubble.get_global_rect().get_center().y > _pip.get_global_rect().position.y + _pip.size.y * 0.4:
+		_fail("G4: the gift bubble should sit above Pip's head")
+	await _hold_pip()
+	var at := _pip_point()
+	if at.x < 0.0:
+		_fail("G4: no free point on Pip's body (ready flowers cover it)")
+		return
+	var coins0 := _wallet()
+	var bag0: Dictionary = (_gs.get("seed_bag") as Dictionary).duplicate()
+	await _touch(at)
+	if _anim() != "binky":
+		_fail("G4: Pip should do a binky when he gives the gift (got '%s')" % _anim())
+	if _wallet() - coins0 != DailyGiftDomain.PIP_COINS:
+		_fail("G4: Pip's gift should pay %d coins (got %d)" % [DailyGiftDomain.PIP_COINS, _wallet() - coins0])
+	var gain := _bag_gain(bag0)
+	if gain.size() != 1 or int(gain.values()[0]) != DailyGiftDomain.PIP_SEEDS:
+		_fail("G4: Pip's gift should add %d seed (got %s)" % [DailyGiftDomain.PIP_SEEDS, gain])
+	elif str(_gs.call("season_of_type", str(gain.keys()[0]))) != SEASON:
+		_fail("G4: Pip's seed should belong to the active season (%s)" % gain.keys()[0])
+	if str(gift_domain.get("pip_day")) != today or str(_gs.call("pip_gift_kind")) != "":
+		_fail("G4: the gift is taken for today")
+	if str(_field.call("get_bubble_text")) != UiPopups.S_PIP_GIFT:
+		_fail("G4: Pip should say '%s' (got '%s')" % [UiPopups.S_PIP_GIFT, _field.call("get_bubble_text")])
+	if bool(_menu.call("is_gift_open")):
+		_fail("G4: the small gift has no window")
+	# Kutija iskoči i nestane (0,22 s) — pod punim CPU-om čeka do 2 s.
+	var t0 := Time.get_ticks_msec()
+	while bubble != null and bubble.visible and Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	if str(_field.call("pip_gift_shown")) != "" or (bubble != null and bubble.visible):
+		_fail("G4: the gift box should be gone after the tap")
+	await _wait(UiPip.anim_length("binky") + rest)
+
+	# 5 — sljedeći dodir: stari niz, bez coina.
+	_field.set("_pip_tap_ms", -1)
+	await _hold_pip()
+	at = _pip_point()
+	coins0 = _wallet()
+	await _touch(at)
+	if _anim() != "tap_giggle":
+		_fail("G4: after the gift a tap starts the old chain (got '%s')" % _anim())
+	if _wallet() != coins0:
+		_fail("G4: only one Pip gift a day (wallet moved by %d)" % (_wallet() - coins0))
+	await _wait(UiPip.anim_length("tap_giggle") + rest)
+
+	# 6 — novi dan: kutija opet, dodir na samu kutiju je predaja.
+	gift_domain.set("pip_day", DailyGiftDomain.days_ago(today, 1))
+	_field.call("sync_pip_gift")
+	await _hold_pip()
+	if str(_field.call("pip_gift_shown")) != "daily":
+		_fail("G4: next day Pip holds a new gift")
+	elif bubble != null:
+		var on_box := bubble.get_global_rect().get_center()
+		if _ready_flower_at(on_box):
+			print("daily_gift_smoke: G4 box tap skipped (a ready flower under the box)")
+		else:
+			coins0 = _wallet()
+			await _touch(on_box)
+			if _wallet() - coins0 != DailyGiftDomain.PIP_COINS:
+				_fail("G4: a tap on the gift box above Pip should hand it over")
+			await _wait(UiPip.anim_length("binky") + rest)
+
+	# 7 — tutorijal i zatvoreno polje: nema kutije.
+	gift_domain.set("pip_day", "")
+	_gs.set("tutorial_complete", false)
+	_field.call("sync_pip_gift")
+	await _frames(2)
+	if str(_field.call("pip_gift_shown")) != "":
+		_fail("G4: no gift box during the tutorial")
+	_gs.set("tutorial_complete", true)
+	_stage.call("close_season_field", false)
+	await _wait(0.6)
+	_field.call("sync_pip_gift")
+	if str(_field.call("pip_gift_shown")) != "":
+		_fail("G4: no gift box while the field is closed")
+	if str(_gs.call("pip_gift_kind")) != "daily":
+		_fail("G4: the gift still waits for the open field")
+	gift_domain.set("pip_day", today)
+	print("daily_gift_smoke: G4 Pip gift +%d C +%d seed, then tap_giggle; box tap; tutorial / closed field" % [
+		DailyGiftDomain.PIP_COINS, DailyGiftDomain.PIP_SEEDS])
 
 
 func _done() -> void:

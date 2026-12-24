@@ -322,6 +322,8 @@ const S_GIFT_BAG_FULL := "Bag almost full"
 const S_GIFT_BACK_IN := "Back in %s"
 ## Build 23 (G2): umjesto odbrojavanja do ponoći — sljedeći dan niza.
 const S_GIFT_NEXT := "Tomorrow: Day %d"
+## Build 23 (G4): oblačić nad Pipom kad preda mali dnevni poklon.
+const S_PIP_GIFT := "A gift from Pip!"
 const S_OK := "OK"
 const S_CLOSE := "Close"
 const S_BASKET_TITLE := "Basket seed"

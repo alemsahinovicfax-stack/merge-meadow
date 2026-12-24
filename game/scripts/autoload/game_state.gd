@@ -271,7 +271,8 @@ var seed_unlock_index: int = 0
 var lifetime_seeds_collected: Dictionary = {}
 var collection_kept_tiers: Dictionary = {}
 var last_daily_chest_day: String = ""
-## Build 23 (G2): niz dnevnog poklona kroz 7 dana — docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
+## Build 23 (G2 niz dnevnog poklona kroz 7 dana, G4 Pipov dnevni poklon) —
+## docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 var daily_gift: DailyGiftDomain = DailyGiftDomain.new()
 var collection_journal_pending: Dictionary = {}
 ## Build 22: vrste čija je ★3 nagrada u Journalu pokupljena (type_id → true). Stari save bez
@@ -2274,6 +2275,30 @@ func _gift_seed_type(rare: bool) -> String:
 		if not rare_pool.is_empty():
 			pool = rare_pool
 	return pool[randi() % pool.size()]
+
+
+## Build 23 (G4): šta Pip na Home polju danas drži — "daily" (mali poklon) ili "" (već uzet,
+## tutorijal još traje).
+func pip_gift_kind() -> String:
+	if not tutorial_complete:
+		return ""
+	return daily_gift.pip_kind(_today_key())
+
+
+## Build 23 (G4): Pip predaje poklon (tap na Pipa na polju). Vraća {} kad nema poklona, inače
+## {kind, coins, seeds (traženo), added, seed_type, rare}.
+func claim_pip_gift() -> Dictionary:
+	if pip_gift_kind().is_empty():
+		return {}
+	var got := daily_gift.claim_pip(_today_key())
+	if got.is_empty():
+		return {}
+	var type_id := _gift_seed_type(bool(got.get("rare", false)))
+	got["added"] = add_seeds_to_bag(type_id, int(got.get("seeds", 0)))
+	got["seed_type"] = type_id
+	_add_coins(int(got.get("coins", 0)))
+	save_player_save()
+	return got
 
 
 func claim_daily_chest() -> String:

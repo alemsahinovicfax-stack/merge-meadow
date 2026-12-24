@@ -1,9 +1,10 @@
-## Dnevni pokloni (build 23 · G2, 2026-12-24). Owned by GameState as `daily_gift`.
+## Dnevni pokloni (build 23 · G2 / G4, 2026-12-24). Owned by GameState as `daily_gift`.
 ##
 ## G2 niz dana: dnevni sanduk (pločica Gift) raste kroz 7 dana (LADDER). Niz broji dane kad je
 ##    poklon UZET, ne kalendarske dane — propušten dan ne kažnjava (MISSED_STEP_BACK = 0: niz stane;
 ##    1: padne jedan korak). Poslije 7. dana opet dan 1. „Već uzet danas" i dalje čuva
 ##    GameState.last_daily_chest_day (hub, testovi i tačka ga već čitaju).
+## G4 Pipov dnevni poklon: prvi tap na Pipa na Home polju u danu daje PIP_* (jednom dnevno).
 ##
 ## Dan je lokalni ključ „YYYY-MM-DD" (GameState._today_key) — dolazi izvana, pa GUT vrti dane bez
 ## čekanja. Razlika dana = ActivityLog.day_number (sat vraćen unazad ne pravi povratak).
@@ -25,16 +26,25 @@ const LADDER := [
 ]
 ## Propušten kalendarski dan između dva poklona: 0 = niz stane (preporuka), 1 = padne jedan korak.
 const MISSED_STEP_BACK := 0
+## G4: mali poklon na prvi tap Pipa u danu.
+const PIP_COINS := 20
+const PIP_SEEDS := 1
+
+const KIND_NONE := ""
+const KIND_DAILY := "daily"
 
 ## Indeks SLJEDEĆEG dnevnog poklona u LADDER (0 = dan 1).
 var step: int = 0
 ## Dan kad je dnevni sanduk zadnji put uzet (za MISSED_STEP_BACK; „danas uzet" je u GameState).
 var last_claim_day: String = ""
+## G4: dan kad je Pipov poklon zadnji put uzet.
+var pip_day: String = ""
 
 
 func reset() -> void:
 	step = 0
 	last_claim_day = ""
+	pip_day = ""
 
 
 ## Stari save (prije builda 23) nema ključ → niz kreće od dana 1; `fallback_claim_day`
@@ -48,6 +58,7 @@ func apply_from_save(data: Dictionary, fallback_claim_day: String = "") -> void:
 	var d := raw as Dictionary
 	step = posmod(_int(d.get("step", 0)), LADDER.size())
 	last_claim_day = _day(d.get("claim", ""))
+	pip_day = _day(d.get("pip", ""))
 
 
 func to_save_dict() -> Dictionary:
@@ -59,6 +70,7 @@ func save_value() -> Dictionary:
 	return {
 		"step": step,
 		"claim": last_claim_day,
+		"pip": pip_day,
 	}
 
 
@@ -82,6 +94,12 @@ static func days_between(from: String, to: String) -> int:
 	if a < 0 or b < 0:
 		return -1
 	return b - a
+
+
+## `day` minus n dana („YYYY-MM-DD"; testovi i smoke vraćaju dane unazad).
+static func days_ago(day: String, n: int) -> String:
+	var unix := int(Time.get_unix_time_from_datetime_string(day + "T12:00:00"))
+	return Time.get_date_string_from_unix_time(unix - n * 86400)
 
 
 # --- G2: niz dana ---
@@ -130,3 +148,22 @@ static func ladder_average_seeds() -> float:
 	for row in LADDER:
 		sum += int(row.get("seeds", 0))
 	return float(sum) / float(LADDER.size())
+
+
+# --- G4: Pipov poklon ---
+
+## Šta Pip danas drži: KIND_DAILY (mali dnevni još nije uzet) ili KIND_NONE. Ne provjerava
+## tutorijal ni polje — to radi GameState.
+func pip_kind(today: String) -> String:
+	if ActivityLog.day_number(today) >= 0 and pip_day != today:
+		return KIND_DAILY
+	return KIND_NONE
+
+
+## Pip predaje poklon: {kind, coins, seeds, rare} ili {} kad nema ničega.
+func claim_pip(today: String) -> Dictionary:
+	var kind := pip_kind(today)
+	if kind == KIND_NONE:
+		return {}
+	pip_day = today
+	return {"kind": kind, "coins": PIP_COINS, "seeds": PIP_SEEDS, "rare": false}

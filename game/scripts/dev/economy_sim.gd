@@ -740,6 +740,9 @@ func _daily(st: Dictionary) -> void:
 		st.day = int(st.day) + 1
 		var gift := _daily_gift(int(st.day))
 		_earn(st, "coin: dnevni poklon", int(gift.coins))
+		# Build 23 (G4): Pipov mali poklon na polju (igrač u simu dolazi svaki dan).
+		if OS.get_environment("MM_SIM_GIFT") != "flat":
+			_earn(st, "coin: Pip poklon", DAILY_GIFT.PIP_COINS)
 		_earn(st, "coin: arena combo", roundi(float(_arena_c.get("COMBO_COIN_DAILY_CAP", 10)) * 0.5))
 		if _field_on():
 			if _field_caps():
@@ -755,6 +758,8 @@ func _daily(st: Dictionary) -> void:
 		var chain: Array = _chain_c.get("CHAIN", [])
 		var t := str(chain[_rng.randi() % (int(st.chain) + 1)])
 		st.bag[t] = int(st.bag.get(t, 0)) + int(gift.seeds)
+		if OS.get_environment("MM_SIM_GIFT") != "flat":
+			st.bag[t] = int(st.bag.get(t, 0)) + DAILY_GIFT.PIP_SEEDS
 
 
 ## Dan putovanja 1, 2, … → poklon tog dana (niz od 7 dana ili stari ravni, MM_SIM_GIFT=flat).
@@ -1285,7 +1290,8 @@ func _prices() -> void:
 			var g: Dictionary = DAILY_GIFT.ladder_reward(i)
 			gc.append(str(int(g.coins)))
 			gs.append(str(int(g.seeds)))
-		_line("- Dnevni poklon (niz 7 dana): %s C + %s sjemena" % ["/".join(gc), "/".join(gs)])
+		_line("- Dnevni poklon (niz 7 dana): %s C + %s sjemena; Pip na polju %d C + %d sjeme dnevno" % [
+			"/".join(gc), "/".join(gs), DAILY_GIFT.PIP_COINS, DAILY_GIFT.PIP_SEEDS])
 
 
 # --- kalibracija iz telemetrije ---
