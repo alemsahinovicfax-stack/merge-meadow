@@ -14,6 +14,9 @@ extends Node2D
 ## levela, nalet na svaku stepenicu brzine, par = jedan predmet preko dvije staze, cilj na kraju
 ## levela; Endless čip (sat · Pace · Best), pilula nove stepenice, novi rekord, pauza „all yours".
 
+## Build 23 (B9): „New seed!" — vrsta još nije u Journalu (pita se prije upisa pickupa).
+const RunNewsScript := preload("res://scripts/run/run_news.gd")
+
 const BASE_SCROLL_SPEED := 400.0
 const SPAWN_INTERVAL := 1.2
 const SPAWN_CHANCE := 0.7
@@ -179,6 +182,8 @@ var _gust_step: int = 0
 var _level_shown: int = 1
 var _best_at_start: float = 0.0
 var _new_best_shown: bool = false
+## Build 23 (B9): nove vrste pokupljene u ovom runu čija poruka još nije iskočila (vrsta → true).
+var _new_seed_types: Dictionary = {}
 
 
 ## FIX-TEL-6a: mekan „fwip" na svaki potez; smjer se čuje po visini tona.
@@ -471,6 +476,7 @@ func _reset_common() -> void:
 	_pending_seeds = 0
 	_endless_tier = -1
 	_clock_shown = -1
+	_new_seed_types = {}
 	_end_reason = "finish"
 	_level_shown = GameState.run_level
 	_gust_step = int(elapsed / RAMP_EVERY)
@@ -1472,6 +1478,7 @@ func _on_seed_collected(type_id: String, at: Vector2) -> void:
 		twin_count += 1
 	seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
 	RunTelemetry.count(_tele, "seeds_collected")
+	_note_new_seed(type_id)
 	# +2 ide u loot prije množitelja. Lanac otključavanja i dalje broji jedan pickup.
 	GameState.record_seed_pickup_lifetime(type_id, 1)
 	if _pickup_fx != null:
@@ -1533,7 +1540,18 @@ func _on_pickup_arrived(t: PickupFx.Touch) -> void:
 		_update_hud()
 		_bump_chip.call_deferred(seed_chip, seed_counter_label, t.ev.bump)
 		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(t.type_id, t.amount)
+			pickup_feed.push_seed_toast(t.type_id, t.amount, _take_new_seed(t.type_id))
+
+
+## B9: pickup vrste koje još nema u Journalu (prije record_seed_pickup_lifetime, koji je upiše).
+func _note_new_seed(type_id: String) -> void:
+	if RunNewsScript.is_new_seed(type_id):
+		_new_seed_types[type_id] = true
+
+
+## B9: prva poruka te vrste u runu nosi „New seed!" (twin i druga sjemenka u letu — obična).
+func _take_new_seed(type_id: String) -> bool:
+	return _new_seed_types.erase(type_id)
 
 
 ## hud.bump: čip 1 → bump (0,06 s back_out) → 1 (0,2 s); broj 1,25 → 1 za 0,16 s.
@@ -1647,13 +1665,14 @@ func _on_bush_collected(bush: RewardBush) -> void:
 		if type_id.is_empty():
 			type_id = _pick_seed_type_id()
 		seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
+		_note_new_seed(type_id)
 		GameState.record_seed_pickup_lifetime(type_id, 1)
 		_pip_play("pickup_seed")
 		target = seed_chip
 		if bush_fx:
 			_pending_seeds += amount
 		elif pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(type_id, amount)
+			pickup_feed.push_seed_toast(type_id, amount, _take_new_seed(type_id))
 	_update_hud()
 	if bush_fx:
 		bush_fx.play(at, bush.season_id, kind, amount, target, type_id)
@@ -1665,7 +1684,7 @@ func _on_bush_reward_arrived(kind: String, amount: int, type_id: String) -> void
 	else:
 		_pending_seeds = maxi(0, _pending_seeds - amount)
 		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(type_id, amount)
+			pickup_feed.push_seed_toast(type_id, amount, _take_new_seed(type_id))
 	_update_hud()
 
 
