@@ -12,6 +12,10 @@ const SCENE_COLLECTION := "res://scenes/ui/collection_journal.tscn"
 ## Ormar (design_handoff_wardrobe): slotovi čiji se izgled promijenio — svaka
 ## površina iz slot.applies_to se osvježi bez restarta.
 signal cosmetics_changed(slots: Array)
+## Build 23 (analitika v2): bilješke za Analytics — samo brojevi i kategorije iz koda.
+## "coins" {n: ±coina, src: izvor / namjena} · "run" {level, season, failed, endless, counted, frontier}
+## · "upgrade" {track, level, season} · "camp_sale" {flowers, seeds}. Vidi AnalyticsEvents.
+signal analytics_note(kind: String, data: Dictionary)
 
 ## Tuned for ArenaSeedChip.DISPLAY_SCALE 1.4 (chip radius 67.2): snap/magnet
 ## scaled 1.4x from the original 100/130.
@@ -392,6 +396,7 @@ func _ready() -> void:
 ## fajlovi idu u player_save.corrupt-<unix>*.json (ništa se ne briše), igra kreće ispočetka,
 ## snima normalno i jednom kaže igraču šta se desilo (save_lost_notice).
 func load_player_save() -> bool:
+	save_load_report = {"restored": "", "unreadable": ""}
 	var unreadable: Array[String] = []
 	save_from_newer = false
 	save_newer_build = 0
@@ -414,6 +419,7 @@ func load_player_save() -> bool:
 			_save_disk_hash = text.hash()
 			return _apply_save_dict(parsed)
 		push_warning("GameState: live save missing or unreadable — restored %s" % path.get_file())
+		save_load_report["restored"] = "tmp" if path == PLAYER_SAVE_TMP_PATH else "bak"
 		var ok := _apply_save_dict(parsed)
 		# Rezerva odmah postaje živi fajl: inače bi odgođeni save stao na „fajl promijenio neko
 		# drugi" (hash). Pokvaren živi fajl ne prepisuje dobar .bak (_write_save_atomic).
@@ -441,11 +447,13 @@ func _quarantine_unreadable_saves(paths: Array[String]) -> void:
 		var dest := "user://player_save.corrupt-%d%s.json" % [stamp, suffix]
 		if DirAccess.rename_absolute(path, dest) != OK:
 			_save_unreadable = true
+			save_load_report["unreadable"] = "blocked"
 			push_error("GameState: player save unreadable and could not be moved — refusing to overwrite")
 			return
 	_save_unreadable = false
 	_save_disk_hash = 0
 	save_lost_notice = true
+	save_load_report["unreadable"] = "quarantined"
 	push_warning("GameState: unreadable save moved to player_save.corrupt-%d*.json — new game" % stamp)
 
 
@@ -526,6 +534,9 @@ var save_newer_build: int = 0
 ## Poruka „Update" o novijem saveu je već pokazana u ovom pokretanju (samo u memoriji).
 var save_newer_notice_seen: bool = false
 var _save_newer_warned: bool = false
+## Build 23 (analitika v2, događaji o greškama): kako je zadnji load_player_save prošao —
+## restored "" / "tmp" / "bak", unreadable "" / "quarantined" / "blocked". Ne ide u save.
+var save_load_report: Dictionary = {"restored": "", "unreadable": ""}
 ## Odgođeni save piše u pozadinskoj niti (vidi _on_save_soon_timer). Test ga pali ručno.
 var save_async_enabled: bool = DisplayServer.get_name() != "headless"
 var _save_task: int = -1
@@ -1710,19 +1721,33 @@ func format_shop_resources_line() -> String:
 ## grants/spends coins should go through these two instead of touching
 ## wallet_coins directly — keeps the coupling in one place ahead of the
 ## eventual Economy class extraction (Stage 3+).
-func _add_coins(amount: int) -> void:
+## Build 23 (analitika v2): `source` / `sink` = odakle coini dolaze / gdje idu
+## (AnalyticsEvents.COIN_SOURCES / COIN_SINKS; nepoznato = "other").
+func _add_coins(amount: int, source: String = "other") -> void:
 	if amount <= 0:
 		return
 	wallet_coins += amount
+	_note_coins(amount, source)
 
 
-func _try_spend_coins(amount: int) -> bool:
+func _try_spend_coins(amount: int, sink: String = "other") -> bool:
 	if amount <= 0:
 		return true
 	if wallet_coins < amount:
 		return false
 	wallet_coins -= amount
+	_note_coins(-amount, sink)
 	return true
+
+
+## Build 23: bilješka za Analytics (signal analytics_note). Bez slušaoca ne radi ništa.
+func note_analytics(kind: String, data: Dictionary) -> void:
+	analytics_note.emit(kind, data)
+
+
+func _note_coins(delta: int, source: String) -> void:
+	if delta != 0:
+		analytics_note.emit("coins", {"n": delta, "src": source})
 
 
 func try_coin_unlock_next_seed() -> String:
@@ -1730,7 +1755,7 @@ func try_coin_unlock_next_seed() -> String:
 		return "All seeds already unlocked."
 	var next_index := seed_unlock_index + 1
 	var cost := SeedUnlockConfig.coin_cost_to_unlock_index(next_index)
-	if not _try_spend_coins(cost):
+	if not _try_spend_coins(cost, "seed"):
 		return "Need %d coins (you have %d)." % [cost, wallet_coins]
 	var next_type := SeedUnlockConfig.get_type_at_index(next_index)
 	var next_name: String = get_seed_display_name(next_type)
@@ -1894,7 +1919,7 @@ func claim_journal_t3(type_id: String) -> int:
 		return 0
 	var coins := journal_t3_reward(type_id)
 	journal_t3_claimed[type_id] = true
-	_add_coins(coins)
+	_add_coins(coins, "journal")
 	save_player_save()
 	return coins
 
@@ -2036,7 +2061,7 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		last_seed_bag = scaled_seeds.duplicate()
 		last_run_coins = scaled_coins
 	last_loot = sum_seed_bag(last_seed_bag)
-	_add_coins(last_run_coins)
+	_add_coins(last_run_coins, "run")
 	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
 	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
 	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
@@ -2044,6 +2069,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		field_counted_this_run = true
 	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
 	var played_level := run_level
+	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
+	var frontier := not run_is_endless and level_path_domain.level_of(active_season_id) == played_level
 	tutorial.advance_after_run()
 	if run_is_endless:
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
@@ -2056,6 +2083,10 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		if not step.is_empty():
 			level_path_hop = {"season": active_season_id, "from": int(step[0]), "to": int(step[1])}
 	_note_activity_run(played_level, not already_counted)
+	note_analytics("run", {
+		"level": played_level, "season": active_season_id, "failed": last_failed,
+		"endless": run_is_endless, "counted": not already_counted, "frontier": frontier,
+	})
 	save_player_save()
 
 
@@ -2203,7 +2234,7 @@ func double_loot_placeholder() -> bool:
 		last_seed_bag[type_id] = int(last_seed_bag[type_id]) * 2
 	last_loot = sum_seed_bag(last_seed_bag)
 	if last_run_coins > 0:
-		_add_coins(last_run_coins)
+		_add_coins(last_run_coins, "ad")
 		last_run_coins *= 2
 	loot_doubled = true
 	save_player_save()
@@ -2224,7 +2255,9 @@ func request_revive() -> bool:
 func _apply_revive_clawback() -> bool:
 	if not last_failed or revive_used_this_run or loot_doubled:
 		return false
+	var clawed := mini(wallet_coins, last_run_coins)
 	wallet_coins = maxi(0, wallet_coins - last_run_coins)
+	_note_coins(-clawed, "run")
 	revive_used_this_run = true
 	resume_pending = true
 	return true
@@ -2288,7 +2321,7 @@ func claim_daily_chest() -> String:
 		pool = [SEED_TYPE_CLOVER]
 	var type_id: String = pool[randi() % pool.size()]
 	var added := add_seeds_to_bag(type_id, DAILY_CHEST_SEEDS)
-	_add_coins(DAILY_CHEST_COINS)
+	_add_coins(DAILY_CHEST_COINS, "chest")
 	last_daily_chest_day = _today_key()
 	save_player_save()
 	var name: String = get_seed_display_name(type_id)
@@ -2325,7 +2358,7 @@ func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 	if coins < 0:
 		return out
 	out["coins"] = coins
-	_add_coins(coins)
+	_add_coins(coins, "field")
 	if not type_id.is_empty() and field_harvest.roll_seed(season_id, spot, today):
 		var added := add_seeds_to_bag(type_id, 1)
 		if added > 0:
@@ -2449,7 +2482,8 @@ func exchange_seeds_from_bag(type_id: String, save: bool = true) -> bool:
 	var coins := seed_exchange_coins_for_take(take, type_id)
 	if not take_seeds_from_bag(type_id, take):
 		return false
-	_add_coins(coins)
+	_add_coins(coins, "camp")
+	note_analytics("camp_sale", {"flowers": 0, "seeds": take})
 	if save:
 		save_player_save()
 	return true
@@ -2716,8 +2750,10 @@ func _try_upgrade_track(track: String) -> bool:
 	else:
 		garden_crystal_stash[type_id] = left
 	wallet_coins -= UiCamp.upgrade_coin_cost(level)
+	_note_coins(-UiCamp.upgrade_coin_cost(level), "upgrade")
 	var row := _upgrade_row(season_id)
 	row[track] = level + 1
+	note_analytics("upgrade", {"track": track, "level": level + 1, "season": season_id})
 	season_upgrades[season_id] = row
 	if season_id == active_season_id:
 		if track == "magnet":
@@ -3010,7 +3046,8 @@ func exchange_garden_crystal(type_id: String = "", save: bool = true) -> bool:
 		return false
 	if not crystal_stash_domain.take_one(type_id):
 		return false
-	_add_coins(crystal_exchange_coins_for_type(type_id))
+	_add_coins(crystal_exchange_coins_for_type(type_id), "camp")
+	note_analytics("camp_sale", {"flowers": 1, "seeds": 0})
 	if save:
 		save_player_save()
 	return true
@@ -3164,6 +3201,7 @@ func record_granted_purchase_token(token: String) -> void:
 func grant_starter_pack() -> void:
 	starter_pack_owned = true
 	wallet_coins += MonetizationConfig.STARTER_PACK_COINS
+	_note_coins(MonetizationConfig.STARTER_PACK_COINS, "other")
 	var skin := MonetizationConfig.STARTER_PACK_COSMETIC
 	if not cosmetics.owns(skin):
 		cosmetics.owned[skin] = true

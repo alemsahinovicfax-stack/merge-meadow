@@ -1428,6 +1428,29 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 
+## #109 — Aptabase tiho baca događaje starije od 24 h (a vrati 200)
+
+**Datum:** 2026-12-24 (build 23, analitika v2; nađeno čitanjem Aptabase servera, `EventBody.IsValid`)
+**Simptom:** igrač bez mreže dan-dva (avion, selo), pa se vrati: red neposlanih događaja ode, server vrati 200, igra ih skine iz reda — a u dashboardu ih nema. Najviše pogađa baš `day` / `return_dN` odlazećih igrača i lijevak prvog dana.
+**Uzrok:** server odbaci događaj čiji je `timestamp` stariji od 1 dana (i sesiju stariju od 7 dana) bez greške u odgovoru. Naš klijent je čuvao originalno vrijeme nastanka.
+**Rješenje:** `AnalyticsEvents.batch(now, session)` događaju starijem od `STALE_SEC` (20 h) da vrijeme slanja i trenutnu sesiju, a stvarno kašnjenje ide u svojstvo `late` (sati). Dan (`d`, `c`) je u svojstvima, pa retencija ostaje tačna. GUT `test_analytics_v2.gd` (stari događaj dobije `late`).
+**Pravilo:** kad servis kaže „200“, ne znači da je sačuvao — pročitaj njegova pravila validacije (vrijeme, veličina, broj svojstava) i testiraj granice.
+
+## #110 — `level_1` se ne šalje igraču koji padne prvi run pa ponovo otvori igru
+
+**Datum:** 2026-12-24 (build 23, analitika v2; nađeno pri pregledu migracije stanja)
+**Simptom:** lijevak `tutorial_done → level_1` pokazuje manje prelaza Level 1 nego što ih stvarno ima.
+**Uzrok:** `AnalyticsEvents.from_dict` je pri **svakom** čitanju `user://analytics.json` označavao `level_1` kao poslan ako je `tutorial_done` označen (migracija za stari save iz builda 20). Novi igrač: prvi run (pad) → `tutorial_done`; zatvori igru; sljedeće otvaranje → `level_1` označen bez slanja.
+**Rješenje:** fajl ima verziju (`v`: 2 od builda 23); migracija (`level_1`, novi `first_fail`) radi samo za stari fajl (`v` < 2). GUT `test_analytics_v2.gd` (migracija samo za stari fajl).
+**Pravilo:** jednokratna migracija uvijek ima uslov verzije fajla — inače se ponavlja pri svakom učitavanju.
+
+## #111 — prvi `--import` u svježem worktreeju visi (AdMob skida binarne fajlove)
+
+**Datum:** 2026-12-24 (build 23, worktree za analitiku v2)
+**Simptom:** `--headless --import` radi 20+ min skoro bez CPU-a; u `.godot/imported` samo font. U izlazu `AdMob Error: Synchronous download failed …`, pa tiho skidanje `ios-template-v4.7.0.zip` s GitHuba.
+**Uzrok:** `addons/admob/internal/services/network/binary_installer.gd` u headless modu skida Android i iOS binarne fajlove kad nema `addons/admob/android/bin/package.gd` / `ios/bin/package.gd`. Oba foldera su gitignored, pa ih novi worktree nema.
+**Rješenje:** prije prvog importa kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta u worktree (gitignored, ne ide u commit); obriši djelimične `addons/admob/downloads/*/*.zip`.
+**Pravilo:** novi worktree dobije samo ono što je u gitu — gitignored zavisnosti (AdMob binarni fajlovi, ključevi) kopiraj prije prvog pokretanja Godota.
 ## #115 — testovi „sačekaj N s pa provjeri" padaju na opterećenom laptopu (ponovljivo s `--frame-delay`)
 
 **Datum:** 2026-12-25 (build 23 (d), [[K1-ocjena-i-tehnika]])

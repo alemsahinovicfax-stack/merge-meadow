@@ -73,7 +73,7 @@ func grant_combo_coins() -> int:
 	if remaining <= 0:
 		return 0
 	var grant := mini(COMBO_COINS, remaining)
-	_owner._add_coins(grant)
+	_owner._add_coins(grant, "arena")
 	combo_coins_granted_today += grant
 	_owner.save_player_save_soon()
 	return grant
@@ -272,7 +272,7 @@ func resolve_leftover_bloom(type_id: String, tier: int) -> String:
 	# FLOW-A — leftover T2 → 2× T1. Arena does not donate/keep.
 	if _owner.add_seeds_to_bag(type_id, 2) > 0:
 		return "recycled"
-	_owner._add_coins(2)
+	_owner._add_coins(2, "arena")
 	return "recycled"
 
 

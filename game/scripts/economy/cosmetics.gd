@@ -60,7 +60,7 @@ func buy_with_coins(cosmetic_id: String) -> String:
 		equip(cosmetic_id)
 		return "%s equipped." % CosmeticCatalog.get_title(cosmetic_id)
 	var cost: int = CosmeticCatalog.get_coin_cost(cosmetic_id)
-	if not _owner._try_spend_coins(cost):
+	if not _owner._try_spend_coins(cost, "look"):
 		return "Need %d coins." % cost
 	owned[cosmetic_id] = true
 	equip(cosmetic_id)

@@ -215,5 +215,5 @@ func claim(season_id: String, n: int) -> Dictionary:
 	if not flower.is_empty():
 		_owner.crystal_stash_domain.add_many(flower, int(r[0]))
 		_owner.record_star3_in_album(flower)
-	_owner._add_coins(int(r[1]))
+	_owner._add_coins(int(r[1]), "path")
 	return {"flower": flower, "flowers": int(r[0]) if not flower.is_empty() else 0, "coins": int(r[1])}

@@ -190,7 +190,7 @@ func unlock_free(season_id: String) -> bool:
 	if not can_unlock_free(season_id):
 		return false
 	var def := SeasonCatalog.get_def(season_id)
-	_owner._try_spend_coins(def.coins_cost)
+	_owner._try_spend_coins(def.coins_cost, "season")
 	spend_star3_flowers_for_unlock(season_id, def.t3_flowers_required)
 	unlocked.append(season_id)
 	set_active(season_id)

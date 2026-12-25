@@ -227,7 +227,7 @@ func buy_with_coins(sku: String) -> String:
 		purchase_failed.emit(sku, "unavailable")
 		return "Not available."
 	var cost := get_coin_price(sku)
-	if not GameState._try_spend_coins(cost):
+	if not GameState._try_spend_coins(cost, _coin_sink(sku)):
 		purchase_failed.emit(sku, "need_coins")
 		return "Need %d coins." % cost
 	last_loot_burst = {}
@@ -556,6 +556,15 @@ func _finish_consumable(sku: String, token: String, from_user_flow: bool) -> voi
 		return
 	_pending_ack_tokens[token] = {"sku": sku, "user": from_user_flow}
 	_billing_client.call("consume_purchase", token)
+
+
+## Build 23 (analitika v2): gdje idu coini kupovine u Shopu (AnalyticsEvents.COIN_SINKS).
+func _coin_sink(sku: String) -> String:
+	if not CONFIG.season_id_for_sku(sku).is_empty():
+		return "season"
+	if not CONFIG.cosmetic_for_sku(sku).is_empty():
+		return "look"
+	return "shop"
 
 
 func _grant_product(sku: String, purchase_token: String = "", from_user_flow: bool = true) -> void:

@@ -95,6 +95,8 @@ Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save
 > **Build 20 (Aptabase, 2026-12-10):** u formularu promijeni samo *Approximate location* → dodaj svrhu **Analytics**; *App interactions* i *Diagnostics* već imaju Analytics. Aptabase obrađuje podatke za nas (service provider), pa po Googleovoj definiciji to nije „Shared“; „Shared = Yes“ ostaje zbog AdMoba. Novi tipovi podataka se ne dodaju.
 >
 > Ako kasnije dodaš crash reporting ili cloud save → ovaj formular **i** politika se moraju ažurirati.
+>
+> **Build 23 (analitika v2, 2026-12-24):** ekonomija, leveli, prihod reklama i tutorijal su već prijavljeni (*App interactions*, *Diagnostics* → Analytics). Događaji o greškama (`err_*`) traže **novi red: App info and performance → Crash logs** — Collected Yes, Shared No, Ephemeral No, Required, svrha **Analytics**. Promijeni ga **zajedno s objavom nove politike**, prije uploada builda koji ima `ERROR_EVENTS_ENABLED = true` (do tada je isključeno i ništa se ne mijenja). Detalji: [[build-23/analitika-v2|analitika-v2]] § 6.
 
 ## 5. App content → Content rating (IARC upitnik)
 

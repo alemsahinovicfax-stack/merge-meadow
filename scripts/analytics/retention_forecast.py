@@ -7,6 +7,9 @@
         --launch 200 --decay 0.9 --floor 5 --days 180 --out prognoza.md --csv dau.csv
     python scripts/analytics/retention_forecast.py cohort --csv testeri.csv --today 2026-11-20
     python scripts/analytics/retention_forecast.py cohort --csv testeri.csv --forecast --installs 20
+    python scripts/analytics/retention_forecast.py aptabase --csv export.csv --out izvjestaj.md
+    python scripts/analytics/retention_forecast.py aptabase --csv export.csv --since 2026-12-17 \\
+        --forecast --installs 20
     python -m unittest discover scripts/analytics
 
 Udio se piše kao 0.25, 0,25, 25% ili 25 (veće od 1 = posto). Ispis je markdown, UTF-8; u fajl ide
@@ -19,14 +22,24 @@ instalaciji za H dana = 1 + Σ R(t), t = 1…H. DAU(d) = Σ instalacije(i)·R(d 
 Red testera (mm1) je dugme Copy na skrivenom ekranu statistike (Settings → 5 dodira na verziju);
 format i značenje polja: game/scripts/economy/activity_log.gd (CSV_HEADER, csv_row). Jedan red po
 testeru (najnoviji). Strategija: docs/06-production/procjena-igraca.md.
+
+`aptabase` čita export iz Aptabase dashboarda (Export → CSV: timestamp, event_name, string_props,
+numeric_props, country_code, app_version …) i ispiše retenciju po kohorti iz `day` događaja, lijevak,
+prihod reklama po zemlji i mjestu, ekonomiju, levele 10–25, tutorijal (T16), greške i budžet
+događaja. Događaji i svojstva: game/scripts/analytics/analytics_events.gd;
+plan: docs/06-production/build-23/analitika-v2.md.
 """
 import argparse
+import ast
 import csv
+import io
+import json
 import math
 import statistics
 import sys
-from dataclasses import dataclass
-from datetime import date
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from itertools import accumulate
 
 Z95 = 1.959963984540054
@@ -434,6 +447,466 @@ def cohort_forecast_lines(ret: dict, schedule: list, schedule_text: str) -> list
     return out
 
 
+# --- Aptabase export (analitika v2, build 23) --------------------------------
+
+APTA_REQUIRED = ("timestamp", "event_name", "string_props", "numeric_props")
+# Iste liste kao game/scripts/analytics/analytics_events.gd.
+FUNNEL = ("tutorial_done", "level_1", "first_merge", "level_5", "level_10", "level_15", "level_25",
+          "season_2")
+COIN_SOURCES = ("run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak",
+                "other")
+COIN_SINKS = ("season", "upgrade", "look", "shop", "seed", "other")
+AD_PLACEMENTS = ("double_loot", "revive", "loot_retry")
+LEVEL_TALLY = range(10, 26)
+ERROR_EVENTS = ("err_unclean", "err_save_restored", "err_save_unreadable")
+PRECISION = {0: "nepoznata", 1: "procjena", 2: "od izdavača", 3: "tačna"}
+APTA_FREE_MONTH = 20000  # besplatni Aptabase: događaja mjesečno
+MAX_WARNINGS = 20
+
+
+@dataclass
+class Event:
+    line: int
+    when: datetime
+    name: str
+    props: dict = field(default_factory=dict)
+    country: str = "??"
+    version: str = "?"
+
+    def num(self, key: str, default: float = 0) -> float:
+        v = self.props.get(key, default)
+        if isinstance(v, bool):
+            return float(v)
+        if isinstance(v, (int, float)):
+            return v
+        try:
+            return float(str(v).replace(",", "."))
+        except ValueError:
+            return default
+
+    def inum(self, key: str, default: int = 0) -> int:
+        return round(self.num(key, default))
+
+    def text(self, key: str) -> str:
+        v = self.props.get(key, "")
+        return "" if v is None else str(v)
+
+
+def parse_props(text: str) -> dict:
+    """Svojstva iz exporta: JSON, ili JSON s jednostrukim navodnicima (Aptabase export zamijeni `"`
+    s `'` u string_props)."""
+    s = (text or "").strip()
+    if not s:
+        return {}
+    v = None
+    for attempt in (s, s.replace("'", '"')):
+        try:
+            v = json.loads(attempt)
+            break
+        except ValueError:
+            continue
+    else:
+        try:
+            v = ast.literal_eval(s)
+        except (ValueError, SyntaxError):
+            raise ValueError(f"svojstva nisu JSON: {s[:40]!r}") from None
+    if not isinstance(v, dict):
+        raise ValueError(f"svojstva nisu objekt: {s[:40]!r}")
+    return v
+
+
+def parse_when(text: str) -> datetime:
+    """`2026-12-20 10:11:12`, `2026-12-20T10:11:12.123Z` … → naivni UTC."""
+    s = (text or "").strip()
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"timestamp nije datum: {s[:30]!r}") from None
+    return d if d.tzinfo is None else d.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def parse_aptabase_text(text: str) -> tuple:
+    """Aptabase CSV export → (događaji po vremenu, upozorenja)."""
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff"), newline=""))
+    fields = [f.strip().lower() for f in (reader.fieldnames or [])]
+    missing = [c for c in APTA_REQUIRED if c not in fields]
+    if missing:
+        return [], [f"nema kolona {', '.join(missing)} — je li ovo Aptabase export (Export → CSV)?"]
+    reader.fieldnames = fields
+    events, warnings = [], []
+    for r in reader:
+        line = reader.line_num
+        name = (r.get("event_name") or "").strip()
+        if not name:
+            warnings.append(f"red {line}: nema event_name — preskočen")
+            continue
+        try:
+            when = parse_when(r.get("timestamp"))
+            props = parse_props(r.get("string_props"))
+            props.update(parse_props(r.get("numeric_props")))
+        except ValueError as e:
+            warnings.append(f"red {line}: {e} — preskočen")
+            continue
+        events.append(Event(line, when, name, props,
+                            (r.get("country_code") or "").strip().upper() or "??",
+                            (r.get("app_version") or "").strip() or "?"))
+    events.sort(key=lambda e: e.when)
+    return events, warnings
+
+
+def read_aptabase(path: str) -> tuple:
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return parse_aptabase_text(f.read())
+
+
+def apta_cohorts(events: list, since: date = None) -> dict:
+    """`day` događaji → {datum instalacije (c): Counter(dan od instalacije (d) → broj)}."""
+    cohorts = defaultdict(Counter)
+    for e in events:
+        if e.name != "day":
+            continue
+        try:
+            c = date.fromisoformat(e.text("c")[:10])
+        except ValueError:
+            continue
+        d = e.inum("d", -1)
+        if d >= 0 and (since is None or c >= since):
+            cohorts[c][d] += 1
+    return dict(cohorts)
+
+
+def _cohort_passed(c: date, n: int, today: date) -> bool:
+    """Dan N kohorte je cijeli prošao (instalacija + N < dan računanja)."""
+    return (today - c).days > n
+
+
+def apta_retention(cohorts: dict, today: date) -> dict:
+    """Dan N → (k, n): `day` s d = N prema `day` s d = 0 u kohortama kojima je dan N prošao. Bez ID-a
+    igrača k se ograniči na n (kohorta s igračima starijim od analitike bi inače prešla 100 %)."""
+    out = {}
+    for n in RETENTION_DAYS:
+        k = m = 0
+        for c, days in cohorts.items():
+            if days[0] and _cohort_passed(c, n, today):
+                k += min(days[n], days[0])
+                m += days[0]
+        out[n] = (k, m)
+    return out
+
+
+def _median(xs: list) -> str:
+    return _stat(statistics.median(xs)) if xs else "—"
+
+
+def _share(k: float, n: float) -> str:
+    return pct(k / n) if n else "—"
+
+
+def _kn(k: int, n: int) -> str:
+    return f"{pct(k / n)} ({k}/{n})" if n else "—"
+
+
+def _ci(k: int, n: int) -> str:
+    lo, hi = wilson(k, n)
+    return f"{num(lo * 100, 1)}–{num(hi * 100, 1)} %"
+
+
+def money(x: float) -> str:
+    return num(x, 4) if abs(x) < 1 else num(x, 2)
+
+
+def _per(x: float, days: int) -> str:
+    return num(x / days, 1) if days else "—"
+
+
+def _apta_overview(events: list, warnings: list, source: str, today: date, since: date) -> list:
+    first, last = events[0].when.date(), events[-1].when.date()
+    span = (last - first).days + 1
+    counts = Counter(e.name for e in events)
+    out = ["# Aptabase izvještaj", "",
+           f"Fajl: `{source}` · događaja: {whole(len(events))} · od {first} do {last} ({span} d) · "
+           f"računa se do: {today}" + (f" · kohorte od {since}" if since else "")
+           + (f" · preskočeno redova: {len(warnings)}" if warnings else ""), ""]
+    if warnings:
+        out += ["**Upozorenja**", ""] + [f"- {w}" for w in warnings[:MAX_WARNINGS]]
+        if len(warnings) > MAX_WARNINGS:
+            out.append(f"- … još {len(warnings) - MAX_WARNINGS}")
+        out.append("")
+    out += ["## Budžet događaja", ""]
+    out += table(["Događaj", "broj", "udio", "dnevno"],
+                 [[f"`{n}`", whole(c), pct(c / len(events)), num(c / span, 1)] for n, c in counts.most_common()])
+    per_day = len(events) / span
+    active = counts["day"]
+    out += ["", f"Prosjek {num(per_day, 1)} događaja dnevno → ~{whole(per_day * 30)} mjesečno (besplatni "
+            f"Aptabase: {whole(APTA_FREE_MONTH)})"
+            + (f"; {num(len(events) / active, 1)} po aktivnom danu igrača (`day`)." if active else "."), ""]
+    return out
+
+
+def _apta_retention(cohorts: dict, ret: dict, today: date) -> list:
+    out = ["## Retencija (kohorta = datum instalacije, iz `day`)", ""]
+    if not any(days[0] for days in cohorts.values()):
+        return out + ["Nema `day` s d = 0 (nove instalacije) — retencija se ne može računati.", ""]
+    out += table(["Dan", "k/n", "udio", "Wilson 95 %"],
+                 [[f"D{n}", f"{k}/{m}", pct(k / m), _ci(k, m)] if m else [f"D{n}", "0/0", "—", "—"]
+                  for n, (k, m) in ret.items()])
+    weeks = defaultdict(Counter)
+    for c, days in cohorts.items():
+        if not days[0]:
+            continue
+        w = weeks[c - timedelta(days=c.weekday())]
+        w["i"] += days[0]
+        for n in RETENTION_DAYS:
+            if _cohort_passed(c, n, today):
+                w[f"k{n}"] += min(days[n], days[0])
+                w[f"n{n}"] += days[0]
+    out += ["", "### Po sedmici instalacije", ""]
+    out += table(["sedmica od", "instalacija"] + [f"D{n}" for n in RETENTION_DAYS],
+                 [[wk.isoformat(), w["i"]] + [_kn(w[f"k{n}"], w[f"n{n}"]) for n in RETENTION_DAYS]
+                  for wk, w in sorted(weeks.items())])
+    skipped = sum(sum(days.values()) for days in cohorts.values() if not days[0])
+    out += ["", "Dan N se broji kad je cijeli prošao (instalacija + N < dan računanja). Bez ID-a igrača: "
+            "k = `day` s d = N, n = `day` s d = 0 iste kohorte (k najviše n)."
+            + (f" Kohorte bez d = 0 (instalirano prije analitike ili prije exporta) preskočene: {skipped} "
+               "`day` događaja; za čist uzorak daj --since." if skipped else ""), ""]
+    return out
+
+
+def _apta_funnel(events: list, installs: int) -> list:
+    by = defaultdict(list)
+    for e in events:
+        if e.name in FUNNEL or e.name == "first_fail":
+            by[e.name].append(e)
+    out = ["## Lijevak (jednom po instalaciji)", ""]
+    out += table(["Korak", "broj", "od instalacija", "medijan dana", "medijan minuta"],
+                 [[f"`{name}`", len(by[name]), _share(len(by[name]), installs),
+                   _median([e.num("d") for e in by[name]]), _median([e.num("m") for e in by[name]])]
+                  for name in FUNNEL + ("first_fail",)])
+    out += ["", f"Instalacija u exportu (`day` s d = 0): {installs}. Korak igrača instaliranog prije početka "
+            "exporta se broji, pa je udio na kratkom exportu gornja granica.", ""]
+    return out
+
+
+def _apta_revenue(summaries: list) -> list:
+    out = ["## Prihod reklama (AdMob paid event, iz `summary`)", ""]
+    rev = defaultdict(lambda: [0, 0.0])
+    prec = Counter()
+    for e in summaries:
+        cur = e.text("rc") or "UNK"
+        had = False
+        for p in AD_PLACEMENTS:
+            n, r = e.inum("n_" + p), e.num("r_" + p)
+            if n or r:
+                rev[(e.country, p, cur)][0] += n
+                rev[(e.country, p, cur)][1] += r / 1e6
+                had = True
+        if had and "rp" in e.props:
+            prec[e.inum("rp")] += 1
+    if not rev:
+        return out + ["Nema prikaza s procjenom zarade (build 23+ s uključenim AdMobom).", ""]
+
+    def row(key: tuple, n: int, r: float) -> list:
+        return list(key) + [n, money(r), money(r / n * 1000) if n else "—"]
+
+    out += table(["Zemlja", "Mjesto", "Valuta", "prikaza", "zarada", "eCPM"],
+                 [row(k, n, r) for k, (n, r) in sorted(rev.items(), key=lambda kv: (-kv[1][1], kv[0]))],
+                 left=3)
+    tot = defaultdict(lambda: [0, 0.0])
+    for (_, p, cur), (n, r) in rev.items():
+        tot[(p, cur)][0] += n
+        tot[(p, cur)][1] += r
+    out += ["", "### Ukupno po mjestu", ""]
+    out += table(["Mjesto", "Valuta", "prikaza", "zarada", "eCPM"],
+                 [row(k, n, r) for k, (n, r) in sorted(tot.items(), key=lambda kv: (-kv[1][1], kv[0]))], left=2)
+    out += ["", "Zarada je Googleova procjena po prikazu (micros / 10⁶ u valuti `rc`; MIX = više valuta u "
+            "jednom zbiru, ne sabiraj ga s drugima). Najslabija preciznost u zbiru: "
+            + ", ".join(f"{PRECISION.get(k, k)} {v}" for k, v in sorted(prec.items()))
+            + ". Tačan obračun je u AdMob izvještaju.", ""]
+    return out
+
+
+def _apta_economy(summaries: list, active_days: int) -> list:
+    out = ["## Ekonomija (coini, iz `summary`)", ""]
+    if not summaries:
+        return out + ["Nema `summary` događaja (build 23+).", ""]
+    earn, spend, camp, bal = Counter(), Counter(), Counter(), []
+    for e in summaries:
+        for k in e.props:
+            if k.startswith("e_") and k[2:] in COIN_SOURCES:
+                earn[k[2:]] += e.num(k)
+            elif k.startswith("s_") and k[2:] in COIN_SINKS:
+                spend[k[2:]] += e.num(k)
+            elif k in ("cf", "cx"):
+                camp[k] += e.num(k)
+        if "bal" in e.props:
+            bal.append(e.num("bal"))
+
+    def rows(c: Counter) -> list:
+        total = sum(c.values())
+        return ([[k, whole(v), _share(v, total), _per(v, active_days)] for k, v in c.most_common()]
+                + [["**ukupno**", whole(total), "", _per(total, active_days)]])
+
+    out += ["### Zarada po izvoru", ""] + table(["Izvor", "coini", "udio", "po aktivnom danu"], rows(earn))
+    out += ["", "### Potrošnja po namjeni", ""] + table(["Namjena", "coini", "udio", "po aktivnom danu"],
+                                                         rows(spend))
+    out += ["", f"Camp: prodano {whole(camp['cf'])} cvjetova i {whole(camp['cx'])} sjemenki. Novčanik pri "
+            f"slanju zbira: medijan {_median(bal)} (n = {len(bal)}). „Po aktivnom danu“ dijeli s brojem `day` "
+            f"događaja ({active_days}) — gruba mjera jer zbir stiže sa zakašnjenjem.", ""]
+    return out
+
+
+def _apta_levels(summaries: list) -> list:
+    out = ["## Leveli 10–25 (BAL-01, iz `summary`)", ""]
+    f, p = Counter(), Counter()
+    for e in summaries:
+        for lv in LEVEL_TALLY:
+            f[lv] += e.inum(f"f{lv}")
+            p[lv] += e.inum(f"p{lv}")
+    rows = [[lv, p[lv], f[lv], pct(p[lv] / (p[lv] + f[lv])), _ci(p[lv], p[lv] + f[lv]),
+             num(f[lv] / p[lv], 1) if p[lv] else "—"] for lv in LEVEL_TALLY if p[lv] + f[lv]]
+    if not rows:
+        return out + ["Nema runova na levelima 10–25.", ""]
+    out += table(["Level", "prelaza", "padova", "prolaz", "Wilson 95 %", "padova po prelazu"], rows)
+    out += ["", "Broji se samo level na kojem igrač stoji (ne ponavljanje pređenog), sve sezone zajedno; "
+            "pad poslije Revivea se ne broji dvaput.", ""]
+    return out
+
+
+def _apta_progress(events: list) -> list:
+    boosts = Counter((e.text("b"), e.inum("lv")) for e in events if e.name == "boost_up")
+    seasons = defaultdict(list)
+    for e in events:
+        if e.name == "season_unlock":
+            seasons[e.text("se")].append(e)
+    out = ["## Boostovi i sezone", ""]
+    out += (table(["Boost", "nivo", "kupljeno"], [[b, lv, n] for (b, lv), n in sorted(boosts.items())])
+            if boosts else ["Nema `boost_up`."])
+    out.append("")
+    out += (table(["Sezona", "otključano", "plaćeno", "medijan dana", "medijan minuta"],
+                  [[se, len(xs), sum(1 for e in xs if e.inum("paid")), _median([e.num("d") for e in xs]),
+                    _median([e.num("m") for e in xs])] for se, xs in sorted(seasons.items())])
+            if seasons else ["Nema `season_unlock`."])
+    return out + [""]
+
+
+def _apta_tutorial(events: list, installs: int) -> list:
+    out = ["## Tutorijal (T16)", "", "### Prvi pad (`first_fail`)", ""]
+    ff = [e for e in events if e.name == "first_fail"]
+    by_level = defaultdict(list)
+    for e in ff:
+        by_level[e.inum("l")].append(e)
+    if ff:
+        out += table(["Level", "igrača", "udio", "medijan runova prije", "medijan minuta"],
+                     [[lv, len(xs), _share(len(xs), len(ff)), _median([e.num("r") for e in xs]),
+                       _median([e.num("m") for e in xs])] for lv, xs in sorted(by_level.items())])
+        out += ["", f"Prvi pad ima {len(ff)} od {installs} instalacija ({_share(len(ff), installs)})."]
+    else:
+        out.append("Nema `first_fail`.")
+
+    out += ["", "### Skip u vodiču (`guide_skip`, jednom po lekciji)", ""]
+    skips = defaultdict(list)
+    for e in events:
+        if e.name == "guide_skip":
+            skips[e.text("g")].append(e)
+    if skips:
+        out += table(["Lekcija", "skipova", "na koraku", "koraka u lekciji"],
+                     [[g, len(xs), " · ".join(f"{st}: {n}" for st, n in
+                                             sorted(Counter(e.inum("st") for e in xs).items())),
+                       _median([e.num("n") for e in xs])]
+                      for g, xs in sorted(skips.items(), key=lambda kv: (-len(kv[1]), kv[0]))])
+    else:
+        out.append("Nema `guide_skip`.")
+
+    out += ["", "### Pristanak (UMP, `consent`)", ""]
+    consent = Counter((e.text("o"), e.inum("ok"), e.inum("f")) for e in events if e.name == "consent")
+    total = sum(consent.values())
+    if consent:
+        out += table(["Ishod", "reklame smiju", "forma prikazana", "broj", "udio"],
+                     [[o, "da" if ok else "ne", "da" if f else "ne", n, _share(n, total)]
+                      for (o, ok, f), n in consent.most_common()], left=3)
+        out += ["", "Šalje se kad se ishod promijeni, pa jedan igrač može imati dva reda (npr. required → obtained)."]
+    else:
+        out.append("Nema `consent`.")
+    return out + [""]
+
+
+def _apta_errors(events: list) -> list:
+    out = ["## Greške (`err_*`)", ""]
+    errs = [e for e in events if e.name in ERROR_EVENTS]
+    if not errs:
+        return out + ["Nema događaja o greškama (šalju se tek kad je ERROR_EVENTS_ENABLED = true).", ""]
+    active = Counter(e.version for e in events if e.name == "day")
+    agg = defaultdict(lambda: [0, 0])
+    for e in errs:
+        agg[(e.name, e.version)][0] += 1
+        agg[(e.name, e.version)][1] += max(1, e.inum("n", 1))
+    out += table(["Greška", "verzija", "dana s greškom", "slučajeva", "na 100 aktivnih dana"],
+                 [[f"`{name}`", ver, days, n, num(100 * days / active[ver], 1) if active[ver] else "—"]
+                  for (name, ver), (days, n) in sorted(agg.items())], left=2)
+    unclean = [e for e in errs if e.name == "err_unclean"]
+    restored = Counter(e.text("src") for e in errs if e.name == "err_save_restored")
+    unreadable = [e for e in errs if e.name == "err_save_unreadable"]
+    notes = []
+    if unclean:
+        notes.append(f"prekid isti build kao prošla sesija {sum(1 for e in unclean if e.inum('sb'))}/{len(unclean)} "
+                     "(ostalo = prekid oko ažuriranja)")
+    if restored:
+        notes.append("save vraćen iz " + ", ".join(f"{k or '?'} {v}" for k, v in sorted(restored.items())))
+    if unreadable:
+        notes.append(f"nečitljiv save sklonjen u karantin {sum(1 for e in unreadable if e.inum('q'))}/{len(unreadable)}")
+    out += ["", "„Dana s greškom“ = događaja (najviše jedan dnevno po vrsti), „slučajeva“ = zbir `n`. "
+            "„Na 100 aktivnih dana“ dijeli s `day` iste verzije."]
+    if notes:
+        out += [""] + [f"- {n}" for n in notes]
+    return out + [""]
+
+
+def _apta_other(events: list) -> list:
+    out = ["## Ostalo", ""]
+    fails = Counter((e.text("r"), e.text("p")) for e in events if e.name == "ad_fail")
+    if fails:
+        out += ["### Reklama nije stigla (`ad_fail`, jednom dnevno po razlogu)", ""]
+        out += table(["Razlog", "mjesto", "dana"], [[r, p or "—", n] for (r, p), n in fails.most_common()], left=2)
+        out.append("")
+    updates = Counter(e.name for e in events if e.name.startswith("update_"))
+    if updates:
+        out += ["### Ažuriranje iz Playa (`update_*`)", ""]
+        out += table(["Događaj", "broj"], [[f"`{n}`", c] for n, c in sorted(updates.items())])
+        out.append("")
+    late = [e for e in events if "late" in e.props]
+    if late:
+        out.append(f"Zakašnjelih događaja (`late`, poslano > 20 h poslije nastanka, vrijeme = slanje): {len(late)}, "
+                   f"medijan kašnjenja {_median([e.num('late') for e in late])} h.")
+    if len(out) == 2:
+        out.append("Nema `ad_fail`, `update_*` ni zakašnjelih događaja.")
+    return out + [""]
+
+
+def aptabase_lines(events: list, warnings: list, source: str, today: date = None,
+                   since: date = None) -> tuple:
+    """Markdown izvještaj iz Aptabase exporta → (linije, retencija za prognozu)."""
+    empty = {n: (0, 0) for n in RETENTION_DAYS}
+    if not events:
+        return (["# Aptabase izvještaj", "", f"Fajl: `{source}`", ""] + [f"- {w}" for w in warnings]
+                + ["", "Nema ispravnih redova."]), empty
+    today = today or events[-1].when.date()
+    cohorts = apta_cohorts(events, since)
+    ret = apta_retention(cohorts, today)
+    installs = sum(1 for e in events if e.name == "day" and e.inum("d", -1) == 0)
+    summaries = [e for e in events if e.name == "summary"]
+    out = _apta_overview(events, warnings, source, today, since)
+    out += _apta_retention(cohorts, ret, today)
+    out += _apta_funnel(events, installs)
+    out += _apta_revenue(summaries)
+    out += _apta_economy(summaries, sum(1 for e in events if e.name == "day"))
+    out += _apta_levels(summaries)
+    out += _apta_progress(events)
+    out += _apta_tutorial(events, installs)
+    out += _apta_errors(events)
+    out += _apta_other(events)
+    return out, ret
+
+
 # --- CLI ---------------------------------------------------------------------
 
 def rate(text: str) -> float:
@@ -511,6 +984,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--forecast", action="store_true", help="prognoza s izmjerenim D1/D7")
     add_install_args(c, required=False)
     c.add_argument("--out", help="zapiši markdown i u ovaj fajl")
+
+    a = sub.add_parser("aptabase", help="izvještaj iz Aptabase CSV exporta (retencija, prihod, ekonomija, "
+                                        "leveli, tutorijal, greške)")
+    a.add_argument("--csv", required=True, help="Aptabase export (Export → CSV)")
+    a.add_argument("--today", type=iso_date, help="računaj do ovog datuma (default: dan zadnjeg događaja)")
+    a.add_argument("--since", type=iso_date, help="retencija samo za kohorte instalirane od ovog datuma")
+    a.add_argument("--forecast", action="store_true", help="prognoza s izmjerenim D1/D7")
+    add_install_args(a, required=False)
+    a.add_argument("--out", help="zapiši markdown i u ovaj fajl")
     return p
 
 
@@ -574,6 +1056,19 @@ def main(argv: list = None) -> None:
             parser.error(f"ne mogu pročitati {args.csv}: {e}")
         lines, ret = cohort_lines(testers, warnings, args.today, args.csv, args.count_copy_day)
         if args.forecast and testers:
+            schedule, text = schedule_from_args(parser, args)
+            lines += cohort_forecast_lines(ret, schedule, text)
+        emit(lines, args.out)
+
+    elif args.cmd == "aptabase":
+        if args.forecast and args.installs is None and args.launch is None:
+            parser.error("--forecast traži --installs N ili --launch N")
+        try:
+            events, warnings = read_aptabase(args.csv)
+        except OSError as e:
+            parser.error(f"ne mogu pročitati {args.csv}: {e}")
+        lines, ret = aptabase_lines(events, warnings, args.csv, args.today, args.since)
+        if args.forecast and events:
             schedule, text = schedule_from_args(parser, args)
             lines += cohort_forecast_lines(ret, schedule, text)
         emit(lines, args.out)
