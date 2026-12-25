@@ -18,6 +18,8 @@ const FIELDS: Array[String] = [
 	"obstacles_spawned", "obstacle_rows", "pairs", "obstacles_passed",
 	"bushes_spawned", "bushes_collected", "avg_speed", "max_speed",
 	"loot_coins", "loot_seeds", "r1", "r2", "r3",
+	# Build 24 (run.md) — na kraju, da stari logovi i --calibrate (čita po imenu) rade.
+	"golden_bush_seen", "golden_bush_taken", "bush_combo_max",
 ]
 
 

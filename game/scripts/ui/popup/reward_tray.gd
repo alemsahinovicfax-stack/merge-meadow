@@ -105,16 +105,19 @@ func _draw() -> void:
 	UiPopups.draw_text(self, 900, 38, boost, Vector2(br.position.x + 22.0, br.get_center().y - 19.0), UiPopups.OUTLINE)
 
 
-## Tekst zlatnog pečata kakav se crta (kraći kad bi udario u lijevi „Kept half").
+## Tekst zlatnog pečata kakav se crta: zadnji dijelovi (· …) otpadaju dok ne stane — između lijevog
+## pečata („Kept half") i desnog ruba, ili (Build 24: „· 1 golden bush") u širinu trake.
 func shown_boost_text() -> String:
 	if boost_text.is_empty():
 		return ""
-	if stamp_text.is_empty():
-		return boost_text
-	var left_w := 31.0 + STAMP_PAD_L + STAMP_ICON + STAMP_GAP + UiPopups.text_w(900, 38, stamp_text) + STAMP_PAD_R
-	var full_w := UiPopups.text_w(900, 38, boost_text) + 44.0
-	if _width - 31.0 - full_w >= left_w + 16.0:
-		return boost_text
+	var left_w := 31.0
+	if not stamp_text.is_empty():
+		left_w = 31.0 + STAMP_PAD_L + STAMP_ICON + STAMP_GAP + UiPopups.text_w(900, 38, stamp_text) + STAMP_PAD_R + 16.0
+	var parts := boost_text.split(" · ")
+	for n in range(parts.size(), 1, -1):
+		var cand := " · ".join(parts.slice(0, n))
+		if _width - 31.0 - (UiPopups.text_w(900, 38, cand) + 44.0) >= left_w:
+			return cand
 	return boost_short
 
 

@@ -39,6 +39,12 @@ const STONE_RY := 0.6
 ## Pip: kutija riga (UiPip box_px, okvir pogleda spreda 256) — ishodište riga su stopala.
 ## 140 → Pip ~126 px visok (uši ~230 / 256 okvira), kao stari crtež (~127 px).
 const PIP_FRAME := 140.0
+## Build 24 (H6): kap znoja uz glavu Pipa na traci (px od stopala; glava je ~0,55–0,95 okvira).
+const BonusFxScript := preload("res://scripts/run/run_bonus_fx.gd")
+const SWEAT_AT := Vector2(34, -106)
+const SWEAT_PX := 24.0
+const SWEAT_FALL := 16.0
+const SWEAT_SEC := 0.8
 ## Mochi (proceduralan): visina 52 · s, stopala na +26 · s od centra.
 const MOCHI_SCALE := 2.4
 ## Stopala stoje malo iznad centra kamena (izgleda kao da stoji NA kamenu).
@@ -208,6 +214,11 @@ static var _pip_shader: Shader
 
 var hopper: Node2D
 var finish_ring: Panel
+## Build 24 (H6): kap znoja uz „Close!" — napravi se pri prvoj brizi, inače sakrivena.
+var _sweat: Sprite2D
+var _sweat_tw: Tween
+## Koliko puta se Pip na traci zabrinuo u ovom runu (testovi).
+var worried_count: int = 0
 var goal: Node2D
 
 var _art_vp: SubViewport
@@ -436,6 +447,11 @@ static func flower_cell(f: int) -> Rect2:
 ## Novi run: Pip na prvom kamenu, kamenovi ispočetka, sjeme u humci.
 func reset() -> void:
 	_finished = false
+	worried_count = 0
+	if _sweat_tw != null and _sweat_tw.is_valid():
+		_sweat_tw.kill()
+	if _sweat != null:
+		_sweat.visible = false
 	_kill(_hop)
 	_stop_goal_fx()
 	finish_ring.visible = false
@@ -634,6 +650,42 @@ func freeze_pip_time(t: float) -> void:
 		a.body.seek(fmod(t, maxf(0.01, anim.length)), true)
 	elif not a.body.is_playing() and not UiPip.reduce_motion():
 		a.body.play()
+
+
+## H6 (build 24): mali Pip na traci se zabrine — `hud_worried` (obrve, mrštenje, mali odskok); `drop`
+## = i kap znoja koja sklizne niz glavu (SWEAT_SEC). Reduce motion: UiPip „expr" — samo lice, bez kapi.
+## Mochi nema lice za to — ništa.
+func worry(drop: bool) -> void:
+	var a := pip_actor()
+	if a == null:
+		return
+	worried_count += 1
+	a.play("hud_worried")
+	if not drop or not UiMotion.fx():
+		return
+	if _sweat == null:
+		_sweat = Sprite2D.new()
+		_sweat.name = "Sweat"
+		_sweat.texture = BonusFxScript.fx_texture("sweat")
+		_sweat.visible = false
+		hopper.add_child(_sweat)
+	if _sweat.texture == null:
+		return
+	var k := SWEAT_PX / float(_sweat.texture.get_height())
+	_sweat.scale = Vector2.ONE * k
+	_sweat.position = SWEAT_AT
+	_sweat.modulate.a = 1.0
+	_sweat.visible = true
+	if _sweat_tw != null and _sweat_tw.is_valid():
+		_sweat_tw.kill()
+	_sweat_tw = create_tween().set_parallel(true)
+	_sweat_tw.tween_property(_sweat, "position:y", SWEAT_AT.y + SWEAT_FALL, SWEAT_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_sweat_tw.tween_property(_sweat, "modulate:a", 0.0, SWEAT_SEC * 0.4).set_delay(SWEAT_SEC * 0.6)
+	_sweat_tw.chain().tween_callback(_sweat.hide)
+
+
+func is_sweat_visible() -> bool:
+	return _sweat != null and _sweat.visible
 
 
 ## Rig Pipa na traci (null dok se atlas skina pravi, ili kad trči Mochi).

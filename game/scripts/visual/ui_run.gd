@@ -106,7 +106,8 @@ const BUSH_FRONT_TOP := 76.0
 ## i vrsta cvijeta čitaju na telefonu; hitbox (BUSH_HIT) i šav se ne mijenjaju. SVG back / front
 ## su importovani sa svg/scale 1,25 pa crtež ostaje oštar.
 const BUSH_ART_SCALE := 1.1
-## Coini 1–5: (x, y, veličina, rotacija°) — gornji red prvi (iza), pa donji (zavučen iza grudvi).
+## Coini 1–8: (x, y, veličina, rotacija°) — gornji red prvi (iza), pa donji (zavučen iza grudvi).
+## Build 24 (B2): 6–8 za kombo grm (3 → 5, 4 → 6, 5 → 8 coina) — crtež je i dalje tačna nagrada.
 const BUSH_COIN_LAYOUT := {
 	1: [Vector4(60, 44, 58, 0)],
 	2: [Vector4(41, 50, 50, -8), Vector4(79, 48, 50, 8)],
@@ -114,6 +115,12 @@ const BUSH_COIN_LAYOUT := {
 	4: [Vector4(60, 33, 44, 0), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8), Vector4(60, 63, 44, 0)],
 	5: [Vector4(45, 34, 44, -4), Vector4(75, 34, 44, 4), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8),
 		Vector4(60, 63, 44, 0)],
+	6: [Vector4(40, 30, 40, -6), Vector4(60, 24, 40, 0), Vector4(80, 30, 40, 6), Vector4(31, 60, 42, -8),
+		Vector4(60, 63, 42, 0), Vector4(89, 60, 42, 8)],
+	7: [Vector4(46, 22, 38, -4), Vector4(74, 22, 38, 4), Vector4(30, 45, 38, -8), Vector4(60, 42, 38, 0),
+		Vector4(90, 45, 38, 8), Vector4(44, 66, 40, -4), Vector4(76, 66, 40, 4)],
+	8: [Vector4(38, 24, 36, -6), Vector4(60, 19, 36, 0), Vector4(82, 24, 36, 6), Vector4(29, 46, 38, -8),
+		Vector4(60, 43, 38, 0), Vector4(91, 46, 38, 8), Vector4(44, 67, 40, -4), Vector4(76, 67, 40, 4)],
 }
 ## Cvijet: kutija u koju stane odrezani T2 crtež; x baze stabljike i nagib (1 ili 2 cvijeta, ista vrsta).
 const BUSH_FLOWER_BOX := Vector2(66, 92)
@@ -285,9 +292,9 @@ static func bush_texture_path(season_id: String, part: String, shape: int = 0) -
 	return "res://assets/run/bush/bush_%s_%s%s.svg" % [season_id, part, suffix]
 
 
-## Raspored coina u grmu (1–5; više od 5 se crta kao 5 — iznos u čipu je uvijek pun).
+## Raspored coina u grmu (1–8; više od 8 se crta kao 8 — iznos u čipu je uvijek pun).
 static func bush_coin_layout(n: int) -> Array:
-	return BUSH_COIN_LAYOUT[clampi(n, 1, 5)]
+	return BUSH_COIN_LAYOUT[clampi(n, 1, 8)]
 
 
 ## Udio visine cvijeta sakriven iza prednjih grudvi, po obliku odrezanog crteža.

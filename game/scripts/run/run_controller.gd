@@ -18,6 +18,17 @@ extends Node2D
 const RunNewsScript := preload("res://scripts/run/run_news.gd")
 ## Build 23 (B15): Endless ciljevi 1:00–5:00 — poruka u feedu kad sat pređe cilj (coini na kraju runa).
 const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
+## Build 24 (docs/06-production/build-24/run.md): zlatni grm, niz grmova, „Close!" i niz korpe —
+## pravila (RunBonus, bez scene) i efekti (RunBonusFx u FlyLayeru).
+const RunBonusScript := preload("res://scripts/run/run_bonus.gd")
+const RunBonusFxScript := preload("res://scripts/run/run_bonus_fx.gd")
+## Zlatni grm se stvori ovoliko sekundi iznad ekrana; dok ne izađe ispod headera, iskra najavljuje šav.
+const GOLDEN_HERALD_SEC := 1.0
+const GOLDEN_HERALD_BELOW := 52.0
+## Grm je promašen kad mu centar prođe ovoliko ispod Pipa (px × UI skala), nepokupljen.
+const BUSH_MISS_PAST := 110.0
+## „Close!": ton poteza viši od običnog.
+const CLOSE_SFX_PITCH := 1.3
 
 const BASE_SCROLL_SPEED := 400.0
 const SPAWN_INTERVAL := 1.2
@@ -189,6 +200,24 @@ var _new_seed_types: Dictionary = {}
 ## Build 23 (B15): ciljevi sezone pređeni prije ovog runa ili već javljeni; sljedeći cilj (s).
 var _goals_done: Array = []
 var _next_goal_sec: float = INF
+## Build 24: stanje bonusa runa (Revive ga nosi kroz GameState.carry_run_bonus) i efekti.
+var bonus_fx: RunBonusFxScript
+var golden_plan: RunBonusScript.GoldenPlan = RunBonusScript.GoldenPlan.new()
+var bush_combo: RunBonusScript.BushCombo = RunBonusScript.BushCombo.new()
+var near_miss: RunBonusScript.NearMiss = RunBonusScript.NearMiss.new()
+var basket_streak: RunBonusScript.BasketStreak = RunBonusScript.BasketStreak.new()
+## Vrsta iz korpe koja djeluje u ovom runu („" = nema) — pita se jednom, na startu.
+var _basket_type: String = ""
+## Grm čiji je promašaj već upisan (instance id; niz se prekida jednom).
+var _bush_judged: int = 0
+## „Close!": sat runa u stvarnim sekundama (bez Revive usporenja, stoji u pauzi), prepreke iz
+## napuštene staze koje se prate od zadnjeg poteza, i potvrda u sljedećem frejmu.
+var _bonus_t: float = 0.0
+var _close_watch: Array[Node2D] = []
+var _close_until: float = -1.0
+var _close_pending: bool = false
+## Koliko je centar prepreke iznad Pipa kad joj kutija sudara dotakne Pipovu (iz kutija; −1 = nije izračunato).
+var _close_dy: float = -1.0
 
 
 ## FIX-TEL-6a: mekan „fwip" na svaki potez; smjer se čuje po visini tona.
@@ -196,6 +225,8 @@ func _on_lane_changed(lane: int) -> void:
 	Sfx.play("lane", -1, LANE_SFX_PITCH_RIGHT if lane > _sfx_lane else LANE_SFX_PITCH_LEFT)
 	if _state == _STATE_GUIDE:
 		_guide_dirs["right" if lane > _sfx_lane else "left"] = true
+	if _state == _STATE_RUNNING:
+		_watch_close(_sfx_lane)
 	_sfx_lane = lane
 
 
@@ -285,6 +316,9 @@ func _build_hud_v2() -> void:
 	fly_layer.add_child(scatter_fx)
 	bush_fx.bind_scatter(scatter_fx)
 	bush_fx.reward_arrived.connect(_on_bush_reward_arrived)
+	# Build 24: naljepnice, iskrice i najava iznad leta nagrade (bazen napravljen jednom).
+	bonus_fx = RunBonusFxScript.new()
+	fly_layer.add_child(bonus_fx)
 	# A1: pločica pojasa iza „Level N" (40 h); B3: Endless čip umjesto reda u istom LevelChipu.
 	band_tag = TextureRect.new()
 	band_tag.name = "BandTag"
@@ -328,6 +362,7 @@ func start_run() -> void:
 	_guaranteed_seed_done = false
 	_next_obstacle_stump = false
 	_next_bush_at = UiRun.BUSH_FIRST_AFTER
+	_start_run_bonus()
 	await _reset_common()
 	_play_level_intro()
 
@@ -350,6 +385,7 @@ func _resume_run() -> void:
 	_rows_spawned = CALM_SINGLE_ROWS
 	_guaranteed_seed_done = true
 	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
+	_restore_run_bonus(GameState.carry_run_bonus)
 	await _reset_common()
 	restore_revive_world(GameState.revive_world)
 	GameState.revive_world = []
@@ -416,7 +452,7 @@ func snapshot_revive_world() -> Array:
 				continue
 			e["k"] = "bush"
 			e["seam"] = b.seam
-			e["reward"] = {"kind": b.reward_kind, "amount": b.reward_amount, "type_id": b.reward_type_id, "variant": b.variant}
+			e["reward"] = b.reward_dict()
 		elif child.is_in_group("obstacle"):
 			e["k"] = "obstacle"
 			e["kind"] = str(child.get("kind"))
@@ -507,6 +543,14 @@ func _reset_common() -> void:
 		_pickup_fx.clear()
 	if bush_fx != null:
 		bush_fx.clear()
+	if bonus_fx != null:
+		bonus_fx.clear()
+		bonus_fx.set_view_width(_viewport_size().x)
+	near_miss.reset()
+	_close_watch.clear()
+	_close_pending = false
+	_bush_judged = 0
+	_basket_type = GameState.loadout_boost_type()
 	if not _world_ready:
 		await _wait_for_viewport()
 		if not _world_ready:
@@ -540,6 +584,11 @@ func _process(delta: float) -> void:
 	if _state != _STATE_RUNNING or not _world_ready:
 		return
 
+	# Build 24: „Close!" potvrđen frejm poslije dodira visine Pipa — run još traje (nije bilo sudara).
+	_bonus_t += delta
+	if _close_pending:
+		_close_pending = false
+		_play_close()
 	# Build 21 (10k): poslije Revive svijet ide × k (staza, vrijeme runa, spawn); Pip i ulaz normalno.
 	var k := 1.0
 	if _revive_warm_t >= 0.0:
@@ -591,6 +640,7 @@ func _process(delta: float) -> void:
 	var surge := gust_fx.surge_step()
 	if surge > 0.0:
 		_shift_world(1.0, surge)
+	_update_run_bonus()
 	# Brojevi u headeru se mijenjaju samo na pickupu; po frejmu ide samo traka. Endless čip
 	# nosi sat — tekst se mijenja jednom u sekundi.
 	_update_rail(run_duration)
@@ -768,6 +818,8 @@ func _end_run(failed: bool) -> void:
 		return
 	# Build 22: gornji dio staze za Revive — prije bilo čega što mijenja svijet.
 	GameState.revive_world = snapshot_revive_world() if failed else []
+	GameState.carry_run_bonus = run_bonus_dict()
+	GameState.last_run_golden = golden_plan.taken
 	_state = _STATE_ENDED
 	player.set_input_enabled(false)
 	pause_overlay.close(false)
@@ -946,6 +998,9 @@ func _resume_now() -> void:
 	# Build 21 (10k): kraj pripreme poslije Revive — „kreni" kao na startu runa.
 	if _revive_warm_t == 0.0:
 		Sfx.play("run_go")
+		# H6 (build 24): mali Pip na traci se zabrine kad run krene poslije Revivea.
+		if progress_rail:
+			progress_rail.worry(false)
 
 
 ## Testovi: preskoči odbrojavanje (isto što i kad istekne).
@@ -1527,6 +1582,9 @@ func _on_seed_collected(type_id: String, at: Vector2) -> void:
 		_pip_play("pickup_seed")
 		Sfx.play("run_seed")
 	_update_hud()
+	# B11: sjeme iz korpe 3 puta zaredom (drugo sjeme sa staze prekida) — bez nagrade.
+	if basket_streak.on_seed(type_id, _basket_type) and bonus_fx != null:
+		bonus_fx.play_basket(pip_hud_position(), RunBonusScript.S_BASKET % RunBalance.BASKET_STREAK, seed_chip)
 
 
 # --- pickupi: dodir sa Pipom (design_handoff_run_pickups) ---
@@ -1614,22 +1672,176 @@ func _bump_chip(chip: Control, label: Label, bump: float) -> void:
 
 # --- nagradni grm (design_handoff_run_hud_v2 · run_hud_export.json → bush) ---
 
-## Jedan grm na ekranu; prvi tek posle 6 s, pa svakih 8–12 s.
+## Jedan grm na ekranu; prvi tek posle 6 s, pa svakih 8–12 s. Build 24 (B1): kad je zlatni na redu,
+## sljedeći grm je zlatni čim na ekranu nema grma (bez čekanja razmaka); stvori se GOLDEN_HERALD_SEC
+## iznad ekrana, da ga iskra ispod headera najavi.
 func _update_bush_spawn() -> void:
-	if elapsed < _next_bush_at:
+	var golden := golden_plan.is_due(elapsed)
+	if elapsed < _next_bush_at and not golden:
 		return
 	if _bush != null and is_instance_valid(_bush):
 		return
 	var y := -80.0
+	if golden:
+		y -= _full_speed * GOLDEN_HERALD_SEC
 	var first := randi() % 2
 	for k in 2:
 		var seam := (first + k) % 2
 		if _obstacle_near_seam(seam, y):
 			continue
-		_spawn_bush(seam, y)
+		_spawn_bush(seam, y, golden_reward() if golden else {})
+		if golden:
+			golden_plan.spawned(elapsed)
 		_next_bush_at = elapsed + randf_range(UiRun.BUSH_GAP_MIN, UiRun.BUSH_GAP_MAX)
 		return
 	# Oba šava blokirana preprekom — probaj u sljedećem frejmu.
+
+
+# --- Build 24 · zlatni grm, niz grmova, „Close!", niz korpe (docs/06-production/build-24/run.md) ---
+
+## Novi run: zlatni grm po rasporedu (level: jedan u 25–50 %, ne u tutorijalu; Endless 45 / 105 …),
+## nizovi od nule.
+func _start_run_bonus() -> void:
+	if GameState.is_endless_mode():
+		golden_plan.start_endless()
+	else:
+		golden_plan.start_level(GameState.get_run_duration(), GameState.is_first_run(), randf())
+	bush_combo = RunBonusScript.BushCombo.new()
+	basket_streak = RunBonusScript.BasketStreak.new()
+	_bonus_t = 0.0
+
+
+## Revive: isti run — raspored zlatnog grma, niz grmova i niz korpe idu dalje.
+func _restore_run_bonus(d: Dictionary) -> void:
+	golden_plan = RunBonusScript.GoldenPlan.new()
+	bush_combo = RunBonusScript.BushCombo.new()
+	basket_streak = RunBonusScript.BasketStreak.new()
+	if d.is_empty():
+		# Stari save bez stanja (ili test): bez novog zlatnog grma u levelu, Endless po rasporedu od sada.
+		if GameState.is_endless_mode():
+			golden_plan.start_endless()
+			while golden_plan.next_at <= elapsed:
+				golden_plan.spawned(elapsed)
+			golden_plan.seen = 0
+		return
+	golden_plan.from_dict(d.get("golden", {}))
+	bush_combo.from_dict(d.get("combo", {}))
+	basket_streak.from_dict(d.get("basket", {}))
+
+
+func run_bonus_dict() -> Dictionary:
+	return {"golden": golden_plan.to_dict(), "combo": bush_combo.to_dict(), "basket": basket_streak.to_dict()}
+
+
+## Po frejmu (poslije pomaka staze): najava zlatnog grma, promašen grm, „Close!".
+func _update_run_bonus() -> void:
+	var b := _bush if _bush != null and is_instance_valid(_bush) and not _bush.is_collected() else null
+	if bonus_fx != null and ((b != null and b.golden) or bonus_fx.is_herald_visible()):
+		var y := _header_bottom() + GOLDEN_HERALD_BELOW * _ui_scale()
+		if b != null and b.golden and b.global_position.y - UiRun.BUSH_SIZE.y * 0.5 < y:
+			bonus_fx.show_herald(Vector2(b.global_position.x, y))
+		else:
+			bonus_fx.hide_herald()
+	# B2: grm prošao ispod Pipa nepokupljen → niz se prekida (jednom po grmu).
+	if b != null and b.get_instance_id() != _bush_judged and b.global_position.y > player.global_position.y + BUSH_MISS_PAST * _ui_scale():
+		_bush_judged = b.get_instance_id()
+		bush_combo.missed()
+	_check_close()
+
+
+## Donji rub headera (čipovi i traka napretka), HUD prostor.
+func _header_bottom() -> float:
+	var y := 0.0
+	for c: Control in [level_chip, coin_chip, seed_chip]:
+		if c != null and c.is_visible_in_tree():
+			y = maxf(y, c.get_global_rect().end.y)
+	return y
+
+
+## Centar Pipa na stazi u HUD prostoru (naljepnice idu iznad njega).
+func pip_hud_position() -> Vector2:
+	return player.global_position if player != null else Vector2(_viewport_size().x * 0.5, _viewport_size().y * 0.7)
+
+
+## B10: Pip je napustio `from_lane` — prate se prepreke u njoj koje stignu do visine Pipa u
+## NEAR_MISS_WINDOW. „Do visine Pipa" = kutija sudara prepreke dotakne Pipovu po visini (tada bi ga
+## udarila); centar prepreke na y Pipa dođe ~120 px kasnije i pri 400–500 px/s gotovo nikad ne bi
+## upao u 0,30 s (run.md · Odluke).
+func _watch_close(from_lane: int) -> void:
+	near_miss.lane_changed(_bonus_t)
+	_close_watch.clear()
+	if world == null or player == null or from_lane < 0:
+		return
+	var line := player.global_position.y - _contact_dy()
+	var reach := maxf(scroll_speed, _full_speed) * RunBalance.NEAR_MISS_WINDOW + 8.0
+	for child in world.get_children():
+		if not child.is_in_group("obstacle") or child.is_queued_for_deletion():
+			continue
+		var ob := child as Node2D
+		var oy := ob.global_position.y
+		if _lane_of(ob.position.x) == from_lane and oy < line and oy >= line - reach:
+			_close_watch.append(ob)
+	_close_until = _bonus_t + RunBalance.NEAR_MISS_WINDOW
+
+
+## Centar prepreke je ovoliko iznad stopala Pipa kad joj kutija sudara dotakne Pipovu odozgo
+## (Pip 56 × 92 na −18, prepreka 64 × 92 na +14 → 124 px). Iz scena, jednom.
+func _contact_dy() -> float:
+	if _close_dy >= 0.0:
+		return _close_dy
+	var pip_top := -64.0
+	var ps := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if ps != null and ps.shape is RectangleShape2D:
+		pip_top = ps.position.y - (ps.shape as RectangleShape2D).size.y * 0.5
+	var ob_bottom := 60.0
+	var probe := _obstacle_scene.instantiate()
+	var os := probe.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if os != null and os.shape is RectangleShape2D:
+		ob_bottom = os.position.y + (os.shape as RectangleShape2D).size.y * 0.5
+	probe.free()
+	_close_dy = ob_bottom - pip_top
+	return _close_dy
+
+
+## Prepreka iz napuštene staze stigla do visine Pipa (dodir kutija) → „Close!" u sljedećem frejmu,
+## ako run i dalje traje.
+func _check_close() -> void:
+	if _close_watch.is_empty():
+		return
+	if _bonus_t > _close_until + 0.05:
+		_close_watch.clear()
+		return
+	var line := player.global_position.y - _contact_dy()
+	for i in range(_close_watch.size() - 1, -1, -1):
+		var ob := _close_watch[i]
+		if not is_instance_valid(ob):
+			_close_watch.remove_at(i)
+			continue
+		var over := ob.global_position.y - line
+		if over >= 0.0:
+			_close_watch.remove_at(i)
+			# Tačan trenutak dodira (ne frejm u kojem je viđen) — spor frejm ne gura ga van prozora.
+			if near_miss.obstacle_reached(_bonus_t - over / maxf(1.0, scroll_speed)):
+				_close_pending = true
+				_close_watch.clear()
+				return
+
+
+func _play_close() -> void:
+	if _state != _STATE_RUNNING:
+		return
+	Sfx.play("lane", -1, CLOSE_SFX_PITCH)
+	if bonus_fx != null:
+		bonus_fx.play_close(pip_hud_position(), RunBonusScript.S_CLOSE)
+	if progress_rail:
+		progress_rail.worry(true)
+
+
+## B1: nagrada zlatnog grma — najrjeđa vrsta u poolu sezone (korpa ne utiče) i 5 coina, kombo ih
+## množi kao obične (crtež i let = nagrada).
+func golden_reward() -> Dictionary:
+	return {"kind": "seed", "amount": RunBalance.GOLDEN_BUSH_SEEDS, "type_id": GameState.golden_bush_seed_type(randf()),
+		"golden": true, "coins": bush_combo.coins_for_next(RunBalance.GOLDEN_BUSH_COINS)}
 
 
 ## FIX-TEL-9a: nagrada se odluči PRI SPAWNU — iznos, vrsta sjemena (korpa +20 % i rariteti levela kroz
@@ -1638,6 +1850,10 @@ func _update_bush_spawn() -> void:
 func _spawn_bush(seam: int, y: float, forced: Dictionary = {}) -> RewardBush:
 	var reward := forced.duplicate() if not forced.is_empty() else UiRun.roll_bush_reward(randf(), randf(),
 		GameState.loadout_seed_chance(UiRun.bush_seed_chance(), _rare2, _rare3))
+	# Build 24 (B2): niz grmova množi coine pri spawnu (crtež = nagrada). Zadan iznos (testovi, snimke)
+	# ostaje kakav je; `base` = iznos prije niza.
+	if str(reward.get("kind", "coin")) == "coin" and (forced.is_empty() or reward.has("base")):
+		reward["amount"] = bush_combo.coins_for_next(int(reward.get("base", reward.get("amount", 3))))
 	if str(reward.get("kind", "coin")) != "coin" and str(reward.get("type_id", "")).is_empty():
 		reward["type_id"] = _pick_seed_type_id()
 	if not reward.has("variant"):
@@ -1649,6 +1865,8 @@ func _spawn_bush(seam: int, y: float, forced: Dictionary = {}) -> RewardBush:
 	world.add_child(bush)
 	_bush = bush
 	bushes_spawned += 1
+	if bush.golden:
+		RunTelemetry.count(_tele, "golden_bush_seen")
 	return bush
 
 
@@ -1685,6 +1903,19 @@ func _on_bush_collected(bush: RewardBush) -> void:
 	if _state == _STATE_ENDED:
 		return
 	bushes_collected += 1
+	# B2: niz grmova (zlatni se broji); naljepnica od drugog zaredom.
+	var streak := bush_combo.collected()
+	RunTelemetry.note_max(_tele, "bush_combo_max", streak)
+	if bush.golden:
+		_collect_golden(bush)
+	else:
+		_collect_bush(bush)
+	var combo := bush_combo.label()
+	if bonus_fx != null and not combo.is_empty():
+		bonus_fx.play_combo(pip_hud_position(), combo)
+
+
+func _collect_bush(bush: RewardBush) -> void:
 	Sfx.play("bush")
 	var at := bush.global_position
 	var kind := bush.reward_kind
@@ -1717,6 +1948,35 @@ func _on_bush_collected(bush: RewardBush) -> void:
 		bush_fx.play(at, bush.season_id, kind, amount, target, type_id)
 
 
+## B1: zlatni grm — sjeme najrjeđe vrste u čip sjemena i coini u čip coina (dva leta), „Golden bush!".
+## Twin i magnet ne važe (kao za obični grm); Loot Boost na kraju runa.
+func _collect_golden(bush: RewardBush) -> void:
+	golden_plan.taken += 1
+	RunTelemetry.count(_tele, "golden_bush_taken")
+	Sfx.play("gift")
+	var at := bush.global_position
+	var amount := bush.reward_amount
+	var coins := bush.bonus_coins
+	var type_id := bush.reward_type_id
+	if type_id.is_empty():
+		type_id = GameState.golden_bush_seed_type(randf())
+	seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
+	coin_count += coins
+	_note_new_seed(type_id)
+	GameState.record_seed_pickup_lifetime(type_id, 1)
+	_pip_play("pickup_seed")
+	if bush_fx:
+		_pending_seeds += amount
+		_pending_coins += coins
+	elif pickup_feed and pickup_feed.has_method("push_seed_toast"):
+		pickup_feed.push_seed_toast(type_id, amount, _take_new_seed(type_id))
+	_update_hud()
+	if bush_fx:
+		bush_fx.play_golden(at, bush.season_id, type_id, amount, seed_chip, coins, coin_chip)
+	if bonus_fx:
+		bonus_fx.play_golden(at, pip_hud_position(), RunBonusScript.S_GOLDEN)
+
+
 func _on_bush_reward_arrived(kind: String, amount: int, type_id: String) -> void:
 	if kind == "coin":
 		_pending_coins = maxi(0, _pending_coins - amount)
@@ -1728,6 +1988,8 @@ func _on_bush_reward_arrived(kind: String, amount: int, type_id: String) -> void
 
 
 func _on_player_hit_obstacle() -> void:
+	near_miss.hit()
+	_close_pending = false
 	if _state == _STATE_RUNNING:
 		Sfx.play("run_hit")
 		Sfx.haptic(60)

@@ -189,6 +189,12 @@ func get_boost_stamp() -> String:
 		parts.append(UiPopups.S_TWIN_ONE)
 	elif twins > 1:
 		parts.append(UiPopups.S_TWINS % twins)
+	# Build 24 (B1): zlatni grm pokupljen u ovom runu (otpada prvi ako pečat ne stane).
+	var golden := GameState.last_run_golden
+	if golden == 1:
+		parts.append(UiPopups.S_GOLDEN_ONE)
+	elif golden > 1:
+		parts.append(UiPopups.S_GOLDEN % golden)
 	return " · ".join(parts)
 
 
