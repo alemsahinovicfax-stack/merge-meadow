@@ -199,6 +199,8 @@ var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
 ## Build 21 (P10 / 10b): višak i rezerva cvijeća za Camp, tačka „novi višak".
 var flower_extra_domain: FlowerExtraDomain
+## Build 24 (J2): Free coins u Shopu i ×2 coini sanduka — prekidači i dnevni brojač.
+var rewarded_spots: RewardedSpots
 var save_migrations: SaveMigrations
 var debug: GameStateDebug
 ## RET-01: lokalni brojač aktivnosti (dani, sesije, vrijeme igre) — opcioni ključ "activity".
@@ -371,6 +373,7 @@ func _ready() -> void:
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
 	flower_extra_domain = FlowerExtraDomain.new(self)
+	rewarded_spots = RewardedSpots.new()
 	save_migrations = SaveMigrations.new(self)
 	debug = GameStateDebug.new(self)
 	activity = ActivityLog.new()
@@ -691,6 +694,7 @@ func _build_save_text() -> String:
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
 	data.merge(flower_extra_domain.to_save_dict())
+	data.merge(rewarded_spots.to_save_dict())
 	data.merge(activity.to_save_dict())
 	return JSON.stringify(data)
 
@@ -869,11 +873,63 @@ func has_level_reward_ready(season_id: String) -> bool:
 
 
 ## Claim nagrade N: ★3 sezone u stash (+ Album) i coini. Vraća {flower, flowers, coins} ili {}.
-func claim_level_reward(season_id: String, n: int) -> Dictionary:
+## `doubled` = igrač je odgledao reklamu „×2 coins" (build 24, J2): coini sanduka još jednom (izvor
+## "ad"), cvijeće isto. Samo kad je prekidač uključen; claim je jednom, pa i ×2 jednom po sanduku.
+func claim_level_reward(season_id: String, n: int, doubled: bool = false) -> Dictionary:
 	var got := level_path_domain.claim(season_id, n)
-	if not got.is_empty():
-		save_player_save()
+	if got.is_empty():
+		return got
+	if doubled and rewarded_spots.chest_double_for(n):
+		var extra := int(got.get("coins", 0))
+		_add_coins(extra, "ad")
+		got["coins"] = extra * 2
+		got["doubled"] = true
+	save_player_save()
 	return got
+
+
+# --- Build 24 (J2): nova rewarded mjesta --------------------------------------------
+
+## Red „Free coins" u Shopu: prekidač uključen i vodič završen (reklama nikad prije kraja vodiča).
+func free_coins_shown() -> bool:
+	return rewarded_spots.free_coins_on and tutorial_complete
+
+
+func free_coins_left() -> int:
+	return rewarded_spots.free_coins_left(_today_key())
+
+
+func free_coins_amount() -> int:
+	return rewarded_spots.free_coins_amount
+
+
+func free_coins_daily() -> int:
+	return rewarded_spots.free_coins_daily
+
+
+## Poziva se samo na AdManager.rewarded_completed("free_coins"): coini u novčanik (izvor "ad"),
+## dnevni brojač, save. 0 = isključeno ili danas iskorišteno — ništa se ne daje.
+func grant_free_coins() -> int:
+	if not free_coins_shown():
+		return 0
+	var amount := rewarded_spots.take_free_coins(_today_key())
+	if amount <= 0:
+		return 0
+	_add_coins(amount, "ad")
+	save_player_save()
+	return amount
+
+
+## „×2 coins" na popupu sanduka Level Patha (n = level sanduka; -1 = bilo koji sanduk).
+func chest_double_shown(n: int = -1) -> bool:
+	if not rewarded_spots.chest_double_on or not tutorial_complete:
+		return false
+	return n < 0 or rewarded_spots.chest_double_for(n)
+
+
+## Ponuda reklame je na ekranu (red spreman u Shopu, ×2 na sanduku) — Analytics broji `o_<mjesto>`.
+func note_ad_offer(placement: String) -> void:
+	analytics_note.emit("ad_offer", {"p": placement})
 
 
 func take_level_path_hop(season_id: String) -> Dictionary:
@@ -1003,6 +1059,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
 	flower_extra_domain.apply_from_save(data)
+	rewarded_spots.apply_from_save(data)
 	activity.apply_from_save(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):

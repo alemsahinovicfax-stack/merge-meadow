@@ -60,6 +60,8 @@ const ROUTE_AVOID := Vector2(84, 54)
 ## strings_en iz reward_popup.json
 const S_TITLE := "Level %d reward!"
 const S_CLAIM := "Claim"
+## Build 24 (J2): sekundarno dugme ispod Claim (iza prekidača chest_double) — reklama udvostruči coine.
+const S_CHEST_DOUBLE := "×2 coins"
 const S_LOCKED := "Finish level %d to claim"
 const S_COMPLETE := "Meadow complete!"
 const S_REPLAY := "Play repeats Level 25"

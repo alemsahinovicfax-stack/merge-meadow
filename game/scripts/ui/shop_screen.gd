@@ -9,6 +9,8 @@ extends Control
 ## v1 bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, 2026-10-26): tabovi
 ## Seasons · Looks · Boosters; teme, Sir Pip i boosteri za coine kao kozmetika (dva tapa na istom
 ## dugmetu, IAPManager.buy_with_coins); bez dovoljno coina pilula „Need N more coins"; nema Supporta.
+## Build 24 (J2): red „Free coins" na vrhu Looks (ShopFreeCoinsRow) — samo kad je prekidač
+## free_coins uključen (data/ads/rewarded_spots.json); nagrada tek na AdManager.rewarded_completed.
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
@@ -44,6 +46,12 @@ var _support_cards: Dictionary = {}
 var _boosters_end: Control
 var _restore: _RestoreLink
 var _toast: _Toast
+## Build 24 (J2): red „Free coins" (null = prekidač isključen pri gradnji) i stanje zahtjeva:
+## ready · loading · none (reklama nije stigla). „done" (danas iskorišteno) se računa iz GameState.
+var _free_coins_row: ShopFreeCoinsRow
+var _free_state: String = "ready"
+## Ponuda je u ovom ulasku u Shop već upisana u analitiku (`o_free_coins`).
+var _free_offer_noted: bool = false
 ## „Need N more coins" iznad dugmeta (jedan po ekranu) i kartica kojoj trenutno pripada.
 var _need_bubble: NeedCoinsBubble
 var _need_card: ShopCard
@@ -194,6 +202,8 @@ func _add_season_card(season_id: String, sku: String) -> void:
 
 
 func _queue_looks() -> void:
+	if GameState.rewarded_spots != null and GameState.rewarded_spots.free_coins_on:
+		_build_steps.append(_add_free_coins_row)
 	for slot in CosmeticCatalog.slots():
 		var slot_id := str(slot.get("id", ""))
 		var items: Array[String] = []
@@ -210,6 +220,112 @@ func _queue_looks() -> void:
 		for iid in items:
 			_build_steps.append(_add_cosmetic_card.bind(slot_id, iid))
 	_build_steps.append(_add_looks_end)
+
+
+## Build 24 (J2): red „Free coins" kao prvi u Looks; signali AdManagera samo dok red postoji.
+func _add_free_coins_row() -> void:
+	_free_coins_row = ShopFreeCoinsRow.new()
+	var box := _contents["looks"] as VBoxContainer
+	box.add_child(_free_coins_row)
+	box.move_child(_free_coins_row, 0)
+	_free_coins_row.clicked.connect(_on_free_coins_pressed)
+	_connect_ad_signals()
+	_sync_free_coins_row()
+
+
+func _connect_ad_signals() -> void:
+	if _free_coins_row == null or AdManager.rewarded_completed.is_connected(_on_rewarded_completed):
+		return
+	AdManager.rewarded_completed.connect(_on_rewarded_completed)
+	AdManager.rewarded_failed.connect(_on_rewarded_failed)
+	AdManager.rewarded_ready.connect(_on_rewarded_ready)
+
+
+func _enter_tree() -> void:
+	_connect_ad_signals()
+
+
+func _exit_tree() -> void:
+	if AdManager.rewarded_completed.is_connected(_on_rewarded_completed):
+		AdManager.rewarded_completed.disconnect(_on_rewarded_completed)
+		AdManager.rewarded_failed.disconnect(_on_rewarded_failed)
+		AdManager.rewarded_ready.disconnect(_on_rewarded_ready)
+
+
+## Stanje reda iz zahtjeva + GameState (danas iskorišteno → done; reklame ne rade → No ad · Retry).
+func _sync_free_coins_row() -> void:
+	if _free_coins_row == null:
+		return
+	_free_coins_row.visible = GameState.free_coins_shown()
+	var left := GameState.free_coins_left()
+	var st := _free_state
+	if st != "loading":
+		if left <= 0:
+			st = "done"
+		elif st == "ready" and not AdManager.can_request_rewarded():
+			st = "none"
+	_free_coins_row.configure(st, GameState.free_coins_amount(), left, GameState.free_coins_daily())
+
+
+func get_free_coins_row() -> ShopFreeCoinsRow:
+	_finish_build()
+	return _free_coins_row
+
+
+func _on_free_coins_pressed() -> void:
+	if _free_coins_row == null or not _free_coins_row.is_tappable() or GameState.free_coins_left() <= 0:
+		return
+	_free_state = "loading"
+	_sync_free_coins_row()
+	AdManager.request_rewarded(CONFIG.PLACEMENT_FREE_COINS)
+
+
+func _on_rewarded_completed(placement: String) -> void:
+	if placement != CONFIG.PLACEMENT_FREE_COINS:
+		return
+	_free_state = "ready"
+	var got := GameState.grant_free_coins()
+	_sync_free_coins_row()
+	if got <= 0 or _free_coins_row == null:
+		return
+	_free_coins_row.flash_reward()
+	Sfx.play("coin")
+	if _hub_embedded and is_inside_tree() and not get_tree().get_nodes_in_group("meta_hub").is_empty():
+		# Postojeći let novčića do coin čipa (kao berba): s pilule „+N" na redu.
+		var at := _free_coins_row.get_global_transform_with_canvas() * Vector2(
+			UiShopV2.CARD_W - 4.0 - ShopFreeCoinsRow.PAD - _free_coins_row.pill_width() * 0.5,
+			ShopFreeCoinsRow.H * 0.5)
+		get_tree().call_group("meta_hub", "show_harvest_from", at, got)
+	else:
+		_notify_hub_chrome()
+
+
+func _on_rewarded_failed(placement: String, reason: String) -> void:
+	if placement != CONFIG.PLACEMENT_FREE_COINS:
+		return
+	# Dupli tap: reklama ovog reda i dalje traje — ne pokazuj „No ad".
+	if reason == "busy" and AdManager.busy_placement() == placement:
+		return
+	_free_state = "none"
+	_sync_free_coins_row()
+
+
+## Reklama stigla unaprijed: „No ad · Retry" se vrati u spreman red.
+func _on_rewarded_ready() -> void:
+	if _free_state == "none":
+		_free_state = "ready"
+		_sync_free_coins_row()
+
+
+## Ponuda na ekranu (Looks, red se može tapnuti) — jednom po ulasku u Shop.
+func _note_free_coins_offer() -> void:
+	if _free_offer_noted or _free_coins_row == null or _tab != "looks":
+		return
+	_sync_free_coins_row()
+	if not _free_coins_row.visible or not _free_coins_row.is_tappable():
+		return
+	_free_offer_noted = true
+	GameState.note_ad_offer(CONFIG.PLACEMENT_FREE_COINS)
 
 
 func _add_slot_group(slot: Dictionary) -> void:
@@ -344,6 +460,8 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	incoming.visible = true
 	incoming.position.x = 0.0
 	incoming.modulate.a = 1.0
+	if tab_id == "looks":
+		_note_free_coins_offer()
 	if not animated or old == tab_id or not is_inside_tree():
 		(_pages[old] as Control).visible = old == tab_id
 		return
@@ -366,6 +484,10 @@ func _show_page(tab_id: String, animated: bool) -> void:
 func _enter_shop() -> void:
 	_finish_build()
 	_clear_need_pills()
+	_free_offer_noted = false
+	if _free_coins_row != null and GameState.free_coins_shown():
+		# Reklame ne rade (pristanak, mreža) → pokušaj sad, kao plijen.
+		AdManager.ensure_ready()
 	for id in _pages:
 		(_pages[id] as ScrollContainer).scroll_vertical = 0
 	if not _entry_override.is_empty() and Time.get_ticks_msec() - _entry_override_at < ENTRY_OVERRIDE_MSEC:
@@ -447,6 +569,7 @@ func refresh_shop() -> void:
 		_boosters_end.visible = GameState.merge_hint_owned and not loot_on
 	for sku in _support_cards:
 		(_support_cards[sku] as ShopSupportCard).apply(_iap_busy_sku(), false, restoring)
+	_sync_free_coins_row()
 	if _restore != null:
 		_restore.visible = not IAPManager.is_stub_mode()
 		_restore.set_busy(restoring)

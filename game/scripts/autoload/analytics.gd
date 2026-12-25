@@ -111,7 +111,11 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 	add_child(_poll_timer)
 	_poll_timer.timeout.connect(_check)
 	_poll_timer.start()
-	AdManager.rewarded_completed.connect(func(_p: String) -> void: _note_ad("a"))
+	AdManager.rewarded_completed.connect(func(p: String) -> void:
+		_note_ad("a")
+		_note_rewarded("w", p)
+	)
+	AdManager.rewarded_requested.connect(func(p: String) -> void: _note_rewarded("q", p))
 	AdManager.interstitial_shown.connect(func(_p: String) -> void: _note_ad("i"))
 	AdManager.ad_failed.connect(_note_ad_fail)
 	AdManager.ad_paid.connect(_on_ad_paid)
@@ -219,6 +223,9 @@ func _note_ad_fail(placement: String, reason: String) -> void:
 	var act: ActivityLog = GameState.activity
 	if act == null or act.first_day.is_empty():
 		return
+	# Build 24 (J2): svaki neuspjeh zahtjeva igrača ide u zbir (`x_<mjesto>`); učitavanje unaprijed
+	# ("rewarded" / "interstitial") nije zahtjev igrača i ne broji se.
+	_note_rewarded("x", placement)
 	if events.note_ad_fail(reason, placement, act.day_index(GameState.today_key()), _stamp()):
 		_save_state()
 		_schedule_flush(FLUSH_DELAY_SEC)
@@ -256,7 +263,7 @@ func _queued() -> void:
 	_schedule_flush(FLUSH_DELAY_SEC)
 
 
-## GameState.analytics_note: coini, kraj runa, upgrade, prodaja u Campu.
+## GameState.analytics_note: coini, kraj runa, upgrade, prodaja u Campu, ponuda reklame (J2).
 func _on_game_note(kind: String, data: Dictionary) -> void:
 	var day := _day()
 	match kind:
@@ -276,7 +283,15 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 			if events.note_boost_up(str(data.get("track", "")), int(data.get("level", 0)),
 					str(data.get("season", "")), day, _stamp()):
 				_queued()
+		"ad_offer":
+			events.note_rewarded("o", str(data.get("p", "")), day)
 	_dirty = true
+
+
+## Build 24 (J2): zahtjev / neuspjeh / nagrada / ponuda po rewarded mjestu (`q_` `x_` `w_` `o_` u zbiru).
+func _note_rewarded(kind: String, placement: String) -> void:
+	if events.note_rewarded(kind, placement, _day()):
+		_dirty = true
 
 
 func _on_ad_paid(placement: String, value_micros: int, currency: String, precision: int) -> void:

@@ -307,6 +307,8 @@ func _setup_state() -> void:
 			unlocked.append(id)
 	_gs.call("set_active_season", SID)
 	_gs.call("mark_tutorial_complete")
+	# Build 24 (J2): Shop se provjerava s redom „Free coins" (kako izgleda kad se mjesta uključe).
+	_gs.get("rewarded_spots").call("set_switches", true, true)
 	_gs.set("home_season_field_open", false)
 	_gs.set("wallet_coins", 2400)
 	_gs.set("seed_bag", BAG.duplicate())
@@ -492,6 +494,7 @@ func _run() -> void:
 
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("reduce_motion", false)
+	_gs.get("rewarded_spots").call("load_config")
 	if _had_cfg:
 		var c := FileAccess.open(SETTINGS_CFG, FileAccess.WRITE)
 		c.store_string(_cfg_backup)

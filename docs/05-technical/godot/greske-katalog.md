@@ -1450,6 +1450,22 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** prije prvog importa kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta u worktree (gitignored, ne ide u commit); obriši djelimične `addons/admob/downloads/*/*.zip`.
 **Pravilo:** novi worktree dobije samo ono što je u gitu — gitignored zavisnosti (AdMob binarni fajlovi, ključevi) kopiraj prije prvog pokretanja Godota.
 
+## #180 — test očekuje „No ad · Retry" poslije reklame koju je igrač sam zatvorio
+
+**Datum:** 2026-12-25 (build 24, J2 rewarded mjesta, `test_ad_placements.gd`)
+**Simptom:** GUT `test_chest_ad_closed_early_keeps_claim` pada: poslije `on_closed` bez `on_earned` dugme je `ready` („×2 coins"), a test očekuje `none` („No ad · Retry").
+**Uzrok:** igra radi ispravno, test je pogrešno pretpostavio tok. Igrač zatvori reklamu prije kraja → `rewarded_failed(p, "not_earned")` postavi `none`, ali `AdManager` odmah učitava sljedeću reklamu (`_preload_rewarded`). Lažni backend je učita uspješno → `rewarded_ready` → ekran vrati ponudu (isto kao plijen od builda 21).
+**Rješenje:** test provjerava `ready`, nedupliran čip i Claim. Poseban test pokriva `none`: lažni backend tada ne učita sljedeću reklamu (`rewarded_load_ok = false`).
+**Pravilo:** u testu rewarded toka svaki neuspjeh prati preload sljedeće reklame. Stanje „No ad" se vidi samo ako i preload padne. Lažni backend podesi za oba koraka.
+
+## #181 — novi smoke ne prevodi, a `smoke-all` javi samo „timeout" poslije 7 min
+
+**Datum:** 2026-12-25 (build 24, J2, `rewarded_spots_smoke`)
+**Simptom:** `smoke-all.ps1 -Filter rewarded_spots` → `FAIL rewarded_spots_smoke (421s) timeout`. Nema poruke o grešci, a smoke je trebao trajati oko minute.
+**Uzrok:** ponovo #108. Smoke je po imenu koristio `UiShopV2` (koji zove `IAPManager`) i `LevelPathRewardPopup` (koji zove `GameState`). SceneTree skripta se prevodi prije autoloadova → `Compile Error` → `_initialize` se nikad ne pozove, nema `quit()`, i proces čeka do timeouta runnera.
+**Rješenje:** te skripte se učitavaju u `_run` (`load(...)`), konstante idu kroz `get_script_constant_map()`, a popup se pravi s `_popup_gd.new()`. Ime `UiPopups` je sigurno (koristi ga i `loot_ad_retry_smoke`).
+**Pravilo:** kad `smoke-all` javi `timeout` za novi smoke, prvo otvori njegov log u `%TEMP%\mm_smokes_*\<ime>.log` i traži `Compile Error`. U novom smokeu nijedno ime klase čija skripta (i preko zavisnosti) zove autoload — vidi #108.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

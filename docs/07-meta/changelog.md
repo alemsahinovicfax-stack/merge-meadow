@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 24 · Dva nova rewarded mjesta J2 (grana `claude/b24-rewarded`):** „Free coins" u Shopu · Looks (40 C po reklami, 3 dnevno, „N / 3 today" = ostalo, „Come back tomorrow") i „×2 coins" ispod Claim na sanduku Level Patha (coini ×2, cvijeće ×1, Claim čeka reklamu). U kodu, oba prekidača u `game/data/ads/rewarded_spots.json` **isključena**. Nagrada samo na odgledanu reklamu; reklama nije stigla → „No ad · Retry", bez nagrade, Claim radi. AdManager odbija isključeno mjesto (`placement_open`), dupli tap = jedna reklama. Analitika: `q_` zahtjev, `x_` nije stigla, `w_` nagrada, `o_` ponuda po mjestu u `summary` (i za Revive / dupli plijen, pa se dolazak mjeri prije uključivanja); čitač dobio sekciju „Rewarded po mjestu" s presudom (data · fix · off · chest · on, prag 70 % / 50 %, ≥ 300 zahtjeva u ≥ 7 dana). Model ekonomije: spec ubrzava besplatne sezone 24–28 % za igrača koji gleda sve → preporuka 2 × 40 i ×2 na sanducima 5–15 (lista u data fajlu). [[06-production/build-24/rewarded-mjesta|rewarded-mjesta]]
+
 ## 2026-12-24
 
 - **Build 23 · Analitika v2 (grana `claude/analytics-v2-a41dcb`):** dnevni `summary` (coini po izvoru / namjeni, Camp, pad / prelaz L10–25, prihod reklama po mjestu iz AdMob paid eventa — dodatak ga već ima, bez izmjene), `boost_up`, `season_unlock`, T16 (`first_fail`, `guide_skip`, `consent`), `err_*` iza `ERROR_EVENTS_ENABLED = false`; zastarjeli događaji dobiju vrijeme slanja + `late` (Aptabase tiho baca starije od 24 h, katalog #109); `level_1` se više ne gubi poslije restarta (#110); `retention_forecast.py aptabase` čita CSV export. Prijedlog teksta politike i Data safety (*Crash logs*) za vlasnika. → [[06-production/build-23/analitika-v2|analitika-v2]]

@@ -13,6 +13,9 @@
 ## `boost_up`, `season_unlock`, tutorijal T16 (`first_fail`, `guide_skip`, `consent`) i događaji o
 ## greškama (`err_*`, iza ERROR_EVENTS_ENABLED). Sva svojstva su brojevi ili kategorije iz fiksnih
 ## lista ispod — nikad slobodan tekst ni ID.
+## Build 24 (J2, docs/06-production/build-24/rewarded-mjesta.md): u `summary` i rewarded po mjestu —
+## `q_` zahtjevi igrača, `x_` reklama nije stigla, `w_` nagrada data, `o_` ponuda na ekranu; iz `q` i
+## `x` se računa koliko reklama stiže (prag za uključivanje novih mjesta).
 class_name AnalyticsEvents
 extends RefCounted
 
@@ -48,7 +51,11 @@ const COIN_SOURCES: Array[String] = [
 	"run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak", "other",
 ]
 const COIN_SINKS: Array[String] = ["season", "upgrade", "look", "shop", "seed", "other"]
-const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry"]
+const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry", "free_coins", "chest_double"]
+## Build 24 (J2): rewarded po mjestu (`<vrsta>_<mjesto>` u zbiru): q = igrač je tražio reklamu,
+## x = reklama nije stigla / nije prikazana (razlog iz ad_fail, ne „zatvorio prije kraja"),
+## w = nagrada data, o = ponuda na ekranu (Free coins red spreman, ×2 na sanduku).
+const AD_TALLY_KINDS: Array[String] = ["q", "x", "w", "o"]
 const BOOST_TRACKS: Array[String] = ["magnet", "loot", "twin", "automerge"]
 const CONSENT_OUTCOMES: Array[String] = ["not_required", "obtained", "required", "unknown"]
 ## Aptabase odbacuje događaj stariji od 24 h (i sesiju stariju od 7 dana) — a vrati 200. Stariji od
@@ -276,6 +283,18 @@ func note_ad_paid(placement: String, value_micros: int, currency: String, precis
 	tally["rp"] = clampi(precision, 0, 3) if not tally.has("rp") else mini(int(tally["rp"]), clampi(precision, 0, 3))
 
 
+## Build 24 (J2): jedan rewarded korak na mjestu (vidi AD_TALLY_KINDS). Interstitial (loot_retry) i
+## nepoznato mjesto se ne broje. true = upisano.
+func note_rewarded(kind: String, placement: String, day: int) -> bool:
+	if day < 0 or not AD_TALLY_KINDS.has(kind):
+		return false
+	var p := _pick(placement, AD_PLACEMENTS)
+	if p == "other" or p == "loot_retry":
+		return false
+	_tally_add("%s_%s" % [kind, p], 1, day)
+	return true
+
+
 func has_tally() -> bool:
 	return not tally.is_empty()
 
@@ -407,6 +426,8 @@ static func summary_key_ok(key: String) -> bool:
 		return COIN_SINKS.has(key.substr(2))
 	if key.begins_with("r_") or key.begins_with("n_"):
 		return AD_PLACEMENTS.has(key.substr(2))
+	if key.length() > 2 and key[1] == "_" and AD_TALLY_KINDS.has(key[0]):
+		return AD_PLACEMENTS.has(key.substr(2)) and key.substr(2) != "loot_retry"
 	if (key.begins_with("f") or key.begins_with("p")) and key.substr(1).is_valid_int():
 		var lv := int(key.substr(1))
 		return lv >= LEVEL_TALLY_FROM and lv <= LEVEL_TALLY_TO

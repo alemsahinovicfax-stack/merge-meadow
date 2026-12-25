@@ -1,19 +1,23 @@
 extends Node
 
 ## Reklame — stub na desktopu / u editoru; Poing AdMob (admob_backend.gd) + UMP pristanak na Androidu.
-## Rewarded (×2 loot, revive) bira igrač i ostaje i poslije Remove Ads (Pillar 2).
+## Rewarded (×2 loot, revive; od builda 24 i Free coins, ×2 sanduka — iza prekidača) bira igrač i
+## ostaje i poslije Remove Ads (Pillar 2).
 ## Interstitial (Retry na loot ekranu) je blago ograničen — InterstitialPacer.
 
 signal rewarded_completed(placement: String)
 signal rewarded_failed(placement: String, reason: String)
+## Build 24 (J2): igrač je tapnuo rewarded dugme i zahtjev je krenuo (mjesto dozvoljeno, nije zauzeto) —
+## Analytics broji zahtjeve po mjestu (`q_<mjesto>`), pa se vidi koliko ih reklama stigne.
+signal rewarded_requested(placement: String)
 ## Interstitial je upravo prikazan (analitika broji po danu — RET-01).
 signal interstitial_shown(placement: String)
 ## UMP + MobileAds gotovi (samo Android s pluginom). can_request = smiju se tražiti reklame.
 signal ads_ready_changed(can_request: bool)
 ## Build 21 (10d): rewarded reklama je učitana unaprijed — „No ad · Retry“ na plijenu se vrati u Double / Revive.
 signal rewarded_ready
-## Build 21 (10d): reklama nije stigla / nije prikazana — za Aptabase `ad_fail`. placement = double_loot /
-## revive za zahtjev igrača, "rewarded" / "interstitial" za učitavanje unaprijed. reason: fail_reason().
+## Build 21 (10d): reklama nije stigla / nije prikazana — za Aptabase `ad_fail`. placement = mjesto iz
+## REWARDED_PLACEMENTS za zahtjev igrača, "rewarded" / "interstitial" za učitavanje unaprijed. reason: fail_reason().
 signal ad_failed(placement: String, reason: String)
 ## Build 23 (analitika v2): AdMob paid event — procijenjena zarada jednog prikaza (mikro jedinice valute)
 ## i mjesto u igri (double_loot / revive / loot_retry). precision: AdValue.PrecisionType (0–3).
@@ -375,6 +379,12 @@ func diag_text() -> String:
 
 # --- Rewarded ---
 
+## Build 24 (J2): mjesto čija reklama upravo traje ("" = nijedna) — dupli tap dobije „busy", a
+## ekran po ovome zna da njegova reklama i dalje ide (ne prikazuje „No ad").
+func busy_placement() -> String:
+	return _pending_placement if _busy else ""
+
+
 func can_request_rewarded() -> bool:
 	if _busy:
 		return false
@@ -383,15 +393,26 @@ func can_request_rewarded() -> bool:
 	return true
 
 
+## Smije li se tražiti reklama za ovo mjesto: stara mjesta uvijek, nova (J2) samo kad im je prekidač
+## uključen (data/ads/rewarded_spots.json) — isključeno mjesto ne daje ni reklamu ni nagradu.
+func placement_open(placement: String) -> bool:
+	if not CONFIG.REWARDED_PLACEMENTS.has(placement):
+		return false
+	if placement == CONFIG.PLACEMENT_DOUBLE_LOOT or placement == CONFIG.PLACEMENT_REVIVE:
+		return true
+	return GameState.rewarded_spots != null and GameState.rewarded_spots.is_on(placement)
+
+
 func request_rewarded(placement: String) -> void:
 	if _busy:
 		rewarded_failed.emit(placement, "busy")
 		return
-	if placement != CONFIG.PLACEMENT_DOUBLE_LOOT and placement != CONFIG.PLACEMENT_REVIVE:
+	if not placement_open(placement):
 		rewarded_failed.emit(placement, "invalid_placement")
 		return
 	_busy = true
 	_pending_placement = placement
+	rewarded_requested.emit(placement)
 	# Muzika stoji dok reklama svira (i stub: 1,2 s „reklame").
 	Sfx.set_ad_playing(true)
 	var route := reward_route(

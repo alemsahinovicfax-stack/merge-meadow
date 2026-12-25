@@ -229,7 +229,9 @@ def apta_fixture() -> str:
         apta_row("2026-12-21T11:00:00.000Z", "summary", {"rc": "USD"},
                  {"d": 1, "bal": 10, "e_run": 200, "s_season": 150, "p12": 1, "f15": 2,
                   "r_double_loot": 30000, "n_double_loot": 1, "r_revive": 5000, "n_revive": 1, "rp": 3,
-                  "late": 30}, country="DE"),
+                  "late": 30, "q_revive": 4, "x_revive": 1, "w_revive": 3, "q_double_loot": 6,
+                  "w_double_loot": 6, "o_chest_double": 5, "q_chest_double": 2, "w_chest_double": 2},
+                 country="DE"),
         apta_row("2026-12-10 09:20:00", "first_fail", numbers={"l": 3, "r": 1, "d": 0, "m": 8}),
         apta_row("2026-12-10 09:30:00", "first_fail", numbers={"l": 3, "r": 2, "d": 0, "m": 12}),
         apta_row("2026-12-20 09:30:00", "first_fail", numbers={"l": 1, "r": 0, "d": 0, "m": 2}),
@@ -326,6 +328,24 @@ class AptabaseReportTest(unittest.TestCase):
         self.assertIn("| double_loot | USD | 3 | 0,0420 | 14,00 |", self.out)
         self.assertIn("| revive | USD | 1 | 0,0050 | 5,00 |", self.out)
         self.assertIn("procjena 1, tačna 1", self.out)
+
+    def test_rewarded_by_placement(self):
+        self.assertIn("## Rewarded po mjestu", self.out)
+        self.assertIn("| revive | — | 4 | 1 | 75,0 % (3/4) · ", self.out)
+        self.assertIn("| double_loot | — | 6 | 0 | 100,0 % (6/6) · ", self.out)
+        self.assertIn("| chest_double | 5 | 2 | 0 | 100,0 % (2/2) · 34,2–100,0 % | 2 | 40,0 % (2/5) |", self.out)
+        self.assertIn("**Presuda (`data`):**", self.out)
+        self.assertNotIn("| free_coins |", self.out)
+
+    def test_rewarded_verdict(self):
+        self.assertEqual(rf.rewarded_verdict(299, 0, 30)[0], "data")
+        self.assertEqual(rf.rewarded_verdict(1000, 0, 6)[0], "data")
+        self.assertEqual(rf.rewarded_verdict(1000, 300, 7)[0], "on")
+        self.assertEqual(rf.rewarded_verdict(1000, 301, 7)[0], "chest")
+        self.assertEqual(rf.rewarded_verdict(1000, 500, 7)[0], "chest")
+        self.assertEqual(rf.rewarded_verdict(1000, 501, 7)[0], "off")
+        self.assertEqual(rf.rewarded_verdict(1000, 0, 30, config_errors=1)[0], "fix")
+        self.assertEqual(rf.rewarded_verdict(10, 50, 7)[0], "data")
 
     def test_economy_levels_and_progress(self):
         self.assertIn("| run | 300 | 85,7 % |", self.out)

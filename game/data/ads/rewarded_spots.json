@@ -1,0 +1,14 @@
+{
+  "_doc": [
+    "Build 24 (J2): two new rewarded spots, OFF until analytics shows that ads arrive.",
+    "free_coins: Shop, Looks tab, row 'Free coins' (amount per ad, daily limit per local day).",
+    "chest_double: Level Path chest popup, '2x coins' under Claim (chest coins only, flowers stay),",
+    "  only on the chests listed in chest_double_levels.",
+    "When and how to switch on: docs/06-production/build-24/rewarded-mjesta.md, part 6."
+  ],
+  "free_coins": false,
+  "chest_double": false,
+  "free_coins_amount": 40,
+  "free_coins_daily": 3,
+  "chest_double_levels": [5, 10, 15, 20, 25]
+}

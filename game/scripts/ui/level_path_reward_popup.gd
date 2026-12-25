@@ -8,6 +8,10 @@ extends Control
 ## FlowerChipa i CoinChipa u headeru. Svaki dolazak doda svoj dio iznosa i trzne chip.
 ## Budžet: 16 sprite-ova / 1,0 s (nagrada 20: 24 / 1,18 s). Scrim pokriva samo stranicu,
 ## pa se let u header vidi.
+## Build 24 (J2, iza prekidača chest_double): ispod Claim sekundarno dugme „×2 coins" s video
+## oznakom (mirnije od Claim). Dok reklama traje, Claim čeka (nagrada se ne smije izgubiti); kad je
+## odgledana, broj coina na čipu se precrta i udvostruči (cvijeće isto), pa ide isti let. Reklama
+## nije stigla → „No ad · Retry", Claim radi kao prije.
 
 signal claimed(n: int)
 signal finished(n: int)
@@ -35,6 +39,9 @@ const STAR_INK := Color("7a4a28")
 const TIER_TEXT := "T3"
 ## Mete leta u koordinatama artboarda (header) kad hub ne postoji (testovi).
 const FALLBACK_TARGETS := {"coin": Vector2(66, 70), "flower": Vector2(690, 70)}
+## Poslije reklame: dupli broj na čipu se vidi ovoliko prije leta (Reduce motion: kraće).
+const DOUBLE_HOLD_SEC := 0.55
+const DOUBLE_HOLD_SEC_CALM := 0.25
 
 var season_id: String = ""
 var n: int = 0
@@ -45,6 +52,9 @@ var modal: PopupModal
 var _hero: _Hero
 var _tray: RewardTray
 var _button: PopupButton
+## Build 24 (J2): „×2 coins" — stanje "" (nema dugmeta) · ready · loading · none · done.
+var _double: PopupButton
+var double_state: String = ""
 var _line: _Line
 var _fly_layer: Control
 var _busy: bool = false
@@ -64,6 +74,9 @@ func _init() -> void:
 	_button = PopupButton.new()
 	_button.name = "ClaimButton"
 	_button.clicked.connect(claim)
+	_double = PopupButton.new()
+	_double.name = "DoubleButton"
+	_double.clicked.connect(_on_double_pressed)
 	_fly_layer = Control.new()
 	_fly_layer.name = "RewardFly"
 	_fly_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -110,6 +123,16 @@ func open_for(p_season_id: String, p_n: int) -> void:
 	modal.content.add_child(PopupModal.centered(_tray))
 	_button.configure("primary", LevelPathKit.S_CLAIM)
 	modal.content.add_child(_button)
+	if _double.get_parent() != null:
+		_double.get_parent().remove_child(_double)
+	double_state = ""
+	if GameState.chest_double_shown(n) and int(r[1]) > 0:
+		_connect_ads()
+		AdManager.ensure_ready()
+		double_state = "ready" if AdManager.can_request_rewarded() else "none"
+		modal.content.add_child(_double)
+		_apply_double()
+		GameState.note_ad_offer(MonetizationConfig.PLACEMENT_CHEST_DOUBLE)
 	modal.open(true)
 	_tray.reveal()
 	if big and UiMotion.fx():
@@ -128,12 +151,16 @@ func line_text() -> String:
 
 
 ## Claim (dugme i smoke testovi): nagrada se upiše odmah, brojači u headeru rastu po dolasku.
-func claim() -> void:
+## `doubled` = poslije odgledane reklame „×2 coins" (samo iz _on_rewarded_completed).
+func claim(doubled: bool = false) -> void:
 	if not modal.visible or _flying > 0 or not _got.is_empty():
+		return
+	# Reklama „×2" upravo traje — Claim čeka njen ishod (inače bi odgledana reklama ostala bez nagrade).
+	if double_state == "loading":
 		return
 	var coins_before := int(GameState.wallet_coins)
 	var flowers_before := int(GameState.get_garden_crystal_total())
-	var got := GameState.claim_level_reward(season_id, n)
+	var got := GameState.claim_level_reward(season_id, n, doubled)
 	if got.is_empty():
 		modal.close(true)
 		_busy = false
@@ -149,6 +176,112 @@ func claim() -> void:
 	var t := create_tween()
 	t.tween_interval(UiPopups.ANIM.modal_out)
 	t.tween_callback(_launch.bind(starts))
+
+
+# --- Build 24 (J2): „×2 coins" ---------------------------------------------------------
+
+func double_button() -> PopupButton:
+	return _double
+
+
+func claim_button() -> PopupButton:
+	return _button
+
+
+func _connect_ads() -> void:
+	if AdManager.rewarded_completed.is_connected(_on_rewarded_completed):
+		return
+	AdManager.rewarded_completed.connect(_on_rewarded_completed)
+	AdManager.rewarded_failed.connect(_on_rewarded_failed)
+	AdManager.rewarded_ready.connect(_on_rewarded_ready)
+
+
+func _exit_tree() -> void:
+	if AdManager.rewarded_completed.is_connected(_on_rewarded_completed):
+		AdManager.rewarded_completed.disconnect(_on_rewarded_completed)
+		AdManager.rewarded_failed.disconnect(_on_rewarded_failed)
+		AdManager.rewarded_ready.disconnect(_on_rewarded_ready)
+
+
+## Dugme po stanju; dok reklama traje, Claim je prigušen.
+func _apply_double() -> void:
+	match double_state:
+		"loading":
+			_double.configure("loading", LevelPathKit.S_CHEST_DOUBLE, true)
+		"none":
+			_double.configure("secondary", UiPopups.S_AD_RETRY, true)
+		"done":
+			_double.configure("done", LevelPathKit.S_CHEST_DOUBLE, true)
+		_:
+			_double.configure("secondary", LevelPathKit.S_CHEST_DOUBLE, true)
+	_button.configure("disabled" if double_state in ["loading", "done"] else "primary", LevelPathKit.S_CLAIM)
+
+
+func _on_double_pressed() -> void:
+	if not double_state in ["ready", "none"] or not modal.visible or not _got.is_empty():
+		return
+	double_state = "loading"
+	_apply_double()
+	AdManager.request_rewarded(MonetizationConfig.PLACEMENT_CHEST_DOUBLE)
+
+
+func _on_rewarded_completed(placement: String) -> void:
+	if placement != MonetizationConfig.PLACEMENT_CHEST_DOUBLE or double_state != "loading":
+		return
+	if not modal.visible or not _got.is_empty():
+		double_state = ""
+		return
+	double_state = "done"
+	_apply_double()
+	_show_doubled_chip()
+	Sfx.play("loot_double")
+	Sfx.haptic(30)
+	var hold := DOUBLE_HOLD_SEC if UiMotion.fx() else DOUBLE_HOLD_SEC_CALM
+	var t := create_tween()
+	t.tween_interval(hold)
+	t.tween_callback(func() -> void:
+		double_state = ""
+		claim(true)
+	)
+
+
+func _on_rewarded_failed(placement: String, reason: String) -> void:
+	if placement != MonetizationConfig.PLACEMENT_CHEST_DOUBLE or double_state != "loading":
+		return
+	# Dupli tap: reklama ovog dugmeta i dalje traje — ne pokazuj „No ad".
+	if reason == "busy" and AdManager.busy_placement() == placement:
+		return
+	double_state = "none"
+	_apply_double()
+
+
+## Reklama stigla unaprijed: „No ad · Retry" → „×2 coins".
+func _on_rewarded_ready() -> void:
+	if double_state == "none":
+		double_state = "ready"
+		_apply_double()
+
+
+## Coin čip: stari broj precrtan, novi dupli i zlatni „×2" (kao plijen); cvijeće isto.
+func _show_doubled_chip() -> void:
+	if _tray == null:
+		return
+	var r: Array = LevelPathDomain.REWARDS[n]
+	var chips: Array = []
+	if not flower_type.is_empty():
+		chips.append(RewardChip.new().setup("flower", flower_type, int(r[0])))
+	chips.append(RewardChip.new().setup("coin", "", int(r[1]) * 2, int(r[1]), true))
+	_tray.setup(880.0, chips)
+
+
+## Broj coina na coin čipu (za testove).
+func shown_coins() -> int:
+	if _tray == null:
+		return 0
+	for chip in _tray.chips:
+		if chip.kind == "coin":
+			return chip.count
+	return 0
 
 
 func _chip_starts() -> Dictionary:

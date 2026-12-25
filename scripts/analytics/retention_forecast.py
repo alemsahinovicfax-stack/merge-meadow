@@ -456,7 +456,18 @@ FUNNEL = ("tutorial_done", "level_1", "first_merge", "level_5", "level_10", "lev
 COIN_SOURCES = ("run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak",
                 "other")
 COIN_SINKS = ("season", "upgrade", "look", "shop", "seed", "other")
-AD_PLACEMENTS = ("double_loot", "revive", "loot_retry")
+AD_PLACEMENTS = ("double_loot", "revive", "loot_retry", "free_coins", "chest_double")
+# Build 24 (J2): igračevi rewarded zahtjevi po mjestu (`q_`/`x_`/`w_`/`o_` u summary).
+REWARDED_PLACEMENTS = ("double_loot", "revive", "free_coins", "chest_double")
+# Mjesta koja postoje od prije J2 — po njima se mjeri dolazak reklame prije uključivanja novih.
+REWARDED_BASE = ("double_loot", "revive")
+# Prag za uključivanje (docs/06-production/build-24/rewarded-mjesta.md § 6).
+REWARDED_MIN_REQUESTS = 300
+REWARDED_MIN_DAYS = 7
+REWARDED_ON = 0.70
+REWARDED_CHEST_ONLY = 0.50
+# ad_fail razlozi koji znače grešku podešavanja AdMoba (katalog #93), ne manjak reklama.
+AD_CONFIG_ERRORS = ("http_403", "invalid_request")
 LEVEL_TALLY = range(10, 26)
 ERROR_EVENTS = ("err_unclean", "err_save_restored", "err_save_unreadable")
 PRECISION = {0: "nepoznata", 1: "procjena", 2: "od izdavača", 3: "tačna"}
@@ -772,6 +783,65 @@ def _apta_levels(summaries: list) -> list:
     return out
 
 
+def rewarded_verdict(q: int, x: int, days: int, config_errors: int = 0) -> tuple:
+    """Presuda za J2 prekidače iz igračevih zahtjeva na postojećim mjestima → (kod, tekst)."""
+    if config_errors:
+        return "fix", ("`ad_fail` ima grešku podešavanja (http_403 / invalid_request) — prvo popraviti AdMob "
+                       "(katalog #93), pa mjeriti ponovo")
+    if q < REWARDED_MIN_REQUESTS or days < REWARDED_MIN_DAYS:
+        return "data", (f"premalo podataka ({q} zahtjeva u {days} dana; treba ≥ {REWARDED_MIN_REQUESTS} "
+                        f"u ≥ {REWARDED_MIN_DAYS} dana) — čekati")
+    fill = 1.0 - min(x, q) / q
+    if fill >= REWARDED_ON:
+        return "on", f"dolazak {pct(fill)} ≥ {pct(REWARDED_ON, 0)} — uključiti oba mjesta"
+    if fill >= REWARDED_CHEST_ONLY:
+        return "chest", (f"dolazak {pct(fill)} (između {pct(REWARDED_CHEST_ONLY, 0)} i {pct(REWARDED_ON, 0)}) "
+                         "— uključiti samo `chest_double`")
+    return "off", f"dolazak {pct(fill)} < {pct(REWARDED_CHEST_ONLY, 0)} — ne uključivati; prvo medijacija (J5)"
+
+
+def _apta_rewarded(summaries: list, events: list) -> list:
+    out = ["## Rewarded po mjestu (J2, iz `summary`)", ""]
+    t = {p: Counter() for p in REWARDED_PLACEMENTS}
+    days = set()
+    for e in summaries:
+        had = False
+        for p in REWARDED_PLACEMENTS:
+            for k in ("q", "x", "w", "o"):
+                v = e.inum(f"{k}_{p}")
+                t[p][k] += v
+                had = had or (k == "q" and v > 0)
+        if had:
+            days.add(e.when.date())
+    if not any(sum(c.values()) for c in t.values()):
+        return out + ["Nema rewarded brojača (`q_`/`x_`/`w_`/`o_` stižu od builda 24).", ""]
+
+    def fill(c: Counter) -> str:
+        return f"{_kn(c['q'] - min(c['x'], c['q']), c['q'])} · {_ci(c['q'] - min(c['x'], c['q']), c['q'])}" \
+            if c["q"] else "—"
+
+    rows = []
+    for p in REWARDED_PLACEMENTS:
+        c = t[p]
+        if not sum(c.values()):
+            continue
+        rows.append([p, c["o"] if p not in REWARDED_BASE else "—", c["q"], c["x"], fill(c), c["w"],
+                     _kn(c["w"], c["o"]) if p not in REWARDED_BASE else "—"])
+    out += table(["Mjesto", "ponuda", "zahtjeva", "nije stigla", "dolazak (Wilson 95 %)", "nagrada",
+                  "prihvat"], rows)
+    q = sum(t[p]["q"] for p in REWARDED_BASE)
+    x = sum(t[p]["x"] for p in REWARDED_BASE)
+    cfg = sum(1 for e in events if e.name == "ad_fail" and e.text("r") in AD_CONFIG_ERRORS)
+    code, text = rewarded_verdict(q, x, len(days), cfg)
+    out += ["", f"**Presuda (`{code}`):** {text}. Mjeri se na Revive i duplom plijenu (postoje i kad su nova "
+            f"mjesta isključena): {_kn(q - min(x, q), q)} zahtjeva dočekalo reklamu, {len(days)} dana s "
+            "podacima.", "",
+            "Zahtjev = igrač je tapnuo; „nije stigla“ = no_fill / mreža / timeout / greška prikaza (zatvaranje "
+            "prije kraja se ne broji); prihvat = nagrada / ponuda na ekranu (samo nova mjesta). Uputstvo: "
+            "`docs/06-production/build-24/rewarded-mjesta.md` § 6.", ""]
+    return out
+
+
 def _apta_progress(events: list) -> list:
     boosts = Counter((e.text("b"), e.inum("lv")) for e in events if e.name == "boost_up")
     seasons = defaultdict(list)
@@ -898,6 +968,7 @@ def aptabase_lines(events: list, warnings: list, source: str, today: date = None
     out += _apta_retention(cohorts, ret, today)
     out += _apta_funnel(events, installs)
     out += _apta_revenue(summaries)
+    out += _apta_rewarded(summaries, events)
     out += _apta_economy(summaries, sum(1 for e in events if e.name == "day"))
     out += _apta_levels(summaries)
     out += _apta_progress(events)
