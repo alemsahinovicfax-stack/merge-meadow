@@ -67,7 +67,7 @@ foreach ($s in @("meta_hub_flow_smoke","loot_camp_nav_smoke","shop_open_smoke","
 }
 ```
 
-Matrica: [[../../06-production/d0-functional-audit|d0-functional-audit]].
+Matrica: [[../../06-production/_archive/d0-functional-audit|d0-functional-audit]] (arhiva).
 
 **Save u testu:** smoke test dijeli `user://player_save.json` s igrom. Zato uzima backup u `_initialize()` (`CampSmokeUtil.backup_save()`) i izlazi samo kroz `_quit(code)`, koji vraća save prije `quit()`. Vidi [[greske-katalog|greske-katalog]] #25.
 
@@ -88,7 +88,7 @@ Kad dodaš fajl u `game/assets/` (ručno ili iz Figme):
 
 ## 3. F5 u editoru
 
-- Emulacija touch mišem je uključena (`emulate_touch_from_mouse`) — vidi [[input-touch|input-touch]].
+- ~~Emulacija touch mišem je uključena (`emulate_touch_from_mouse`)~~ *Ažurirano 2026-12-25:* emulacija je isključena (`GameState._ready()` postavlja `Input.emulate_touch_from_mouse = false`, greška #5); `player.gd` prima miš kao „prst" (`MOUSE_POINTER = -1`), pa swipe mišem radi i bez nje — vidi [[input-touch|input-touch]].
 - **Uvijek drži otvoren Output + Debugger panel** — 90% bugova se tamo prijavi.
 
 ## 4. Export APK (kad testiraš feel)

@@ -55,15 +55,15 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 
 ---
 
-## Build 23 — ~sredina januara 2027 („Major update“ za Featuring)
+## Build 23 — ~sredina januara 2027 (Major update: Ember Fen + store)
 
-**Cilj:** prijava za Featuring Nomination do ~sredine januara (za mart). Zadnja šansa je ~sredina februara (za april).
+**Cilj:** Major update s Ember Fenom, novim screenshotovima i videom. *Ispravka 2026-12-25 (forma provjerena 2026-12-24):* Featuring Nomination **ne prima ažuriranja** („We do not accept requests for the featuring of title updates“). Igra se prijavljuje kao **nova** (do 120 dana od launcha 2026-12-17): poslati **2027-01-18** sa željenim datumom **2027-03-18**, a zadnji dan slanja je 2027-02-19 (za 2027-04-16). Build 23 je argument u prijavi, a ne razlog za nju. Detalji: [[06-production/build-23/featuring-store-paket|featuring-store-paket]] § 1.
 
 - [ ] **E1 Ember Fen, 8. sezona** (S–M): ~90 % gotova. Treba cijena, redoslijed, `"soon": false`, playtest i tekst „8 meadows“ u storeu.
 - [ ] **D3 Sezonski trofej** (S–M): nagrada ili vijenac kad svih 13 mjesta na polju izraste.
 - [ ] **K3 Novi screenshotovi** (M): iz trenutnog builda, sa snimkom „25 levels“, bez starog Home ekrana i ★.
 - [ ] **K2 Video za store** (S–M): 15–30 s.
-- [ ] **K9 Prijava za Featuring**, pitch deck, press kit stranica. Plan za Indie Games Corner (do ~2027-02-25, ocjena ≥ 3.8). Reddit.
+- [ ] **K9 Prijava za Featuring**, pitch deck, press kit stranica, Indie Games Corner, Reddit. *Ispravka 2026-12-25:* Indie Games Corner **do ~2027-01-15**, čim je ocjena ≥ 3.8; nova igra se ističe „1-2 months after the release date“, a 10 sedmica važi samo za igre koje tek izlaze. Paket je gotov kao nacrt ([[06-production/build-23/featuring-store-paket|featuring-store-paket]]), press kit u `marketing/press/`, a koraci za video u [[06-production/build-23/k2-video-movie-maker|k2-video-movie-maker]].
 - [ ] Play kartica „Major update“ (promotivni sadržaj).
 
 ---
@@ -77,8 +77,8 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **B1 Zlatni grm** (S–M): jednom po runu daje sigurnu rijetku sjemenku.
 - [ ] **D2 16 sezonskih Pip interakcija** (M): podaci postoje.
 - [ ] **I1 Pravi zvukovi i muzika** (M): danas je svih 83 zvuka generisano.
-- [ ] **K4 A/B test store listinga** (S): kad bude ~100 posjeta dnevno.
-- [ ] **K5 Njemački store listing** (S–M): prvi korak lokalizacije. Lokalizacija je danas OUT v1, pa treba odluka.
+- [ ] **K4 A/B test store listinga** (S): kad bude ~100 posjeta dnevno. Plan (2026-12-25): [[06-production/build-23/k4-ab-test-plan|k4-ab-test-plan]].
+- [ ] **K5 Njemački store listing** (S–M): prvi korak lokalizacije. Lokalizacija je danas OUT v1, pa treba odluka. Nacrt teksta (2026-12-25): [[06-production/build-23/store-listing-de|store-listing-de]].
 - [ ] **BAL-01** (M): zid na L15–20 po podacima iz analitike v2 i nova simulacija (25 levela, polje, 10a).
 - [ ] **Remote config** (S): JSON na GitHub Pages za učestalost reklama bez novog builda.
 

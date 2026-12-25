@@ -2032,7 +2032,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 - **CHECKPOINT D0** — pre-launch polish prije Play Console; D5/iOS/CPI odgođeni po fazama
 
-- **D0 checklist** — [[../06-production/d0-prelaunch-checklist|d0-prelaunch-checklist]]: gap analiza koda vs v1 IN (~45% gotovo); Blok A–E redoslijed rada
+- **D0 checklist** — [[../06-production/_archive/d0-prelaunch-checklist|d0-prelaunch-checklist]]: gap analiza koda vs v1 IN (~45% gotovo); Blok A–E redoslijed rada
 
 - **Projekcija prihoda** — [[../06-production/troskovi-launcha#Projekcija: koliko do prvih ~100 USD? (pretpostavka)|troskovi-launcha]]: realistično **2–4 mj.** do ~100 USD neto nakon Android launcha
 

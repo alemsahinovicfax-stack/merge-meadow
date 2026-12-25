@@ -1,6 +1,6 @@
 ---
 type: tehnicko
-status: aktivan
+status: out-v1
 milestone: M8
 tags: [tehnicko, godot, iap, billing, monetizacija]
 povezano:
@@ -9,14 +9,16 @@ povezano:
   - admob-setup
   - sigurnost
   - play-console-sutra
-ai_sažetak: "GodotGooglePlayBilling 3.3.0 je u game/addons (od 2026-10-23), za v1 (samo reklame, 2026-10-26) isključen u project.godot; IAPManager ga učitava po putanji (GDScript class_name, ne ClassDB): connect → katalog → purchase → acknowledge/consume → grant, reconnect, pending, restore; proizvodi u Play Consoleu još ne postoje."
+ai_sažetak: "NIJE U UPOTREBI u v1 (samo reklame; kupovine pravim novcem blokirane jer BiH nije merchant zemlja — J1 u plan-build-22). Uputstvo za povratak IAP-a: GodotGooglePlayBilling 3.3.0 je u game/addons (od 2026-10-23), od 2026-10-26 isključen u project.godot; IAPManager ga učitava po putanji (GDScript class_name, ne ClassDB): connect → katalog → purchase → acknowledge/consume → grant, reconnect, pending, restore; proizvodi u Play Consoleu još ne postoje."
 ---
 
 # Google Play Billing setup (Godot 4.7)
 
+> **Stanje 2026-12-25 — NIJE U UPOTREBI.** Igra je uživo (od 2026-12-17) **samo s reklamama**. `IAP_ENABLED := false` (`game/scripts/monetization/monetization_config.gd`), Billing plugin je **isključen** u `project.godot` (uključeni su samo `admob`, `gut` i `play_app_update`), AAB nema dozvolu `BILLING`. Kupovine pravim novcem su blokirane: BiH nije Google Play merchant zemlja (J1 u [[../../06-production/plan-build-22|plan-build-22]], [[../../06-production/play-console-sutra|play-console-sutra]] § 0). Ovaj dokument je **uputstvo za povratak IAP-a** — ostatak opisuje kod koji postoji, ali u v1 ne radi.
+>
 > **Stanje 2026-10-26 (v1 samo s reklamama):** `MonetizationConfig.IAP_ENABLED = false` i plugin je **isključen** u `project.godot` → `[editor_plugins]` (fajlovi ostaju u `addons/`), pa AAB nema `.aar` ni dozvolu `com.android.vending.BILLING`. Stvari iz tabele ispod kupuju se coinima (`IAPManager.buy_with_coins`, isti grant). **Povratak IAP-a:** Project Settings → Plugins → GodotGooglePlayBilling on, `IAP_ENABLED := true`, proizvodi u Play Consoleu, novi AAB.
 >
-> **Stanje 2026-10-23 (LAUNCH-PREP B):** plugin **3.3.0** je instaliran u `game/addons/GodotGooglePlayBilling/` i uključen u `project.godot`. `IAPManager` radi pravi Play tok na Androidu, a stub na desktopu / u editoru. **Netestirano s pravim Playom** — proizvodi u Play Consoleu još ne postoje (vidi [[../../06-production/play-console-sutra|play-console-sutra]] § 0: BiH nije merchant zemlja).
+> ~~**Stanje 2026-10-23 (LAUNCH-PREP B):**~~ *(historija, zamijenjeno stanjem iznad)* plugin **3.3.0** je instaliran u `game/addons/GodotGooglePlayBilling/` i ~~uključen u `project.godot`~~ (isključen od 2026-10-26). `IAPManager` radi pravi Play tok na Androidu, a stub na desktopu / u editoru. **Netestirano s pravim Playom** — proizvodi u Play Consoleu još ne postoje (vidi [[../../06-production/play-console-sutra|play-console-sutra]] § 0: BiH nije merchant zemlja).
 
 ## 1. Plugin
 
@@ -24,7 +26,7 @@ ai_sažetak: "GodotGooglePlayBilling 3.3.0 je u game/addons (od 2026-10-23), za 
 |--|--|
 | Izvor | [godot-google-play-billing 3.3.0](https://github.com/godot-sdk-integrations/godot-google-play-billing/releases/tag/3.3.0) (`godot-google-play-billing.zip`, Billing Library 9.1.0) |
 | Folder | `game/addons/GodotGooglePlayBilling/` — ime je hard-codirano u `export_plugin.gd` |
-| Uključen | `project.godot` → `[editor_plugins]` |
+| Uključen | ~~`project.godot` → `[editor_plugins]`~~ **Ne** (od 2026-10-26). Za povratak: Project Settings → Plugins → GodotGooglePlayBilling on |
 | Export | radi samo s **Gradle buildom** (`gradle_build/use_gradle_build=true` u sva tri Android preseta) |
 
 **Zašto ne `ClassDB`:** od 3.0 `BillingClient` je GDScript `class_name` (`BillingClient.new()`), ne engine klasa. `ClassDB.class_exists("BillingClient")` je uvijek `false` → stari kod je na Androidu ostajao u stubu ([[greske-katalog|greške #54]]). Sada: `ResourceLoader.exists(BILLING_SCRIPT)` → `load(...).new()` → `add_child`.
@@ -54,7 +56,7 @@ Play više nema tip „consumable" na proizvodu — igra odlučuje: `consume_pur
 | `scripts/monetization/iap_manager.gd` | autoload `IAPManager`: BillingClient, katalog, purchase, acknowledge/consume, restore, reconnect |
 | `scripts/monetization/monetization_config.gd` | SKU-ovi, Play product ID-evi, rezervne cijene |
 | `scripts/ui/shop_screen.gd` + `visual/ui_shop_v2.gd` | Shop UI; `status_for(reason)` prevodi razloge neuspjeha |
-| `scripts/ui/settings_screen.gd` | Restore purchases (20 s timeout) |
+| `scripts/ui/settings_screen.gd` | Restore purchases (20 s timeout) — sekcija Purchases se ne gradi dok je `IAP_ENABLED` false |
 | `test/unit/test_iap_billing_flow.gd` | GUT s `FakeBillingClient` (isti signali / metode kao plugin) |
 
 ## 4. Tok

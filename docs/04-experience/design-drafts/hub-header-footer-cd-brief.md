@@ -445,5 +445,5 @@ zadatka navedi odvojeno na kraju, ne u glavnom mockupu.
 - [[../art-direction|art-direction]] — paleta, stil
 - [[../pristupacnost|pristupačnost]] — touch 44 pt, font minimumi
 - [[../../02-design/spec-vertical-slice|spec-vertical-slice]] — § 0 Meta Hub
-- [[../../06-production/d0-functional-audit|d0-functional-audit]] — Bug-014 (brojevi u headeru), Bug-019 (caption uklonjen), Bug-022 (Settings na Home), Bug-027 (snap)
+- [[../../06-production/_archive/d0-functional-audit|d0-functional-audit]] — Bug-014 (brojevi u headeru), Bug-019 (caption uklonjen), Bug-022 (Settings na Home), Bug-027 (snap)
 - [[../../06-production/CHECKPOINT|CHECKPOINT]] — trenutni koraci (ovaj dokument ih ne mijenja)
