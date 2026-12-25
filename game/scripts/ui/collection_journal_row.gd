@@ -39,6 +39,10 @@ var _claim_fx: Control
 ## Tip je Control, a skripta se učitava u runtimeu: HubPressable zavisi od SceneRouter (autoload),
 ## a red kompajliraju i testovi bez autoloada (plant_frame_fit_smoke).
 var _claim_zone: Control
+## Build 24 · E3: bedž „This week“ (sjemenka sedmice) u liniji imena.
+const WEEK_GAP := 12.0
+var _week_gap: Control
+var _week_badge: WeekBadge
 
 
 func apply(entry: Dictionary) -> void:
@@ -147,6 +151,17 @@ func _ensure_built() -> void:
 	UiTextLayout.ellipsize(_name)
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_line.add_child(_name)
+	# Build 24 · E3: bedž „This week“ uz ime sjemenke sedmice.
+	_week_gap = Control.new()
+	_week_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_week_gap.custom_minimum_size = Vector2(WEEK_GAP, 0.0)
+	_week_gap.visible = false
+	name_line.add_child(_week_gap)
+	_week_badge = WeekBadge.new()
+	_week_badge.name = "WeekBadge"
+	_week_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_week_badge.visible = false
+	name_line.add_child(_week_badge)
 	var name_rest := Control.new()
 	name_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -262,6 +277,10 @@ func _refresh() -> void:
 	_claim_fx.call("set_waiting", claim)
 	_claim_zone.visible = claim
 
+	var week := bool(_entry.get("week_seed", false)) and not locked
+	_week_badge.visible = week
+	_week_gap.visible = week
+
 	_badge.visible = show_new
 	if show_new:
 		if _changed("badge", "on"):
@@ -360,6 +379,8 @@ func _fit_name() -> void:
 		line_w = row_width - UiJournal.ROW_PAD_X - _strip.custom_minimum_size.x - UiJournal.ROW_INNER_GAP
 	var natural := UiStage.text_w(UiStage.font(900, UiJournal.NAME_FONT), UiJournal.NAME_FONT, _name.text)
 	var max_w := line_w
+	if _week_badge != null and _week_badge.visible:
+		max_w -= _week_badge.custom_minimum_size.x + WEEK_GAP
 	if max_w < 80.0:
 		return
 	_name.custom_minimum_size.x = minf(natural, max_w)

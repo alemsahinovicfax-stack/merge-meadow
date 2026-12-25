@@ -5,6 +5,11 @@ const ArenaSeedChip := preload("res://scripts/camp/arena_seed_chip.gd")
 const ROUND_END_TOAST_Y := 96.0
 const ROUND_END_HOLD_SEC := 2.4
 const S_ROUND_OVER := "Round over"
+## Build 24 · E3: prvi T3 sjemenke sedmice ove sedmice (naljepnica ispod trake „Round over“).
+const S_WEEKLY_BLOOM := "Weekly bloom! +%d"
+## Ispod obje pilule kraja runde (96 i 212): zadnji T3 runde je često baš sjemenka sedmice.
+const WEEKLY_BLOOM_TOAST_Y := ROUND_END_TOAST_Y + UiPopups.TOAST_STEP * UiPopups.TOAST_MAX
+const WEEKLY_BLOOM_HOLD_SEC := 2.4
 const S_ROUND_BLOOM_ONE := "%d bloom made"
 const S_ROUND_BLOOMS := "%d blooms made"
 const S_ROUND_EATEN := "Nibbs ate the rest"
@@ -106,6 +111,9 @@ var _session_t3_count: int = 0
 ## Zadnje sjeme s polja je pojeo Nibbs (tekst kraja runde).
 var _last_out_by_pest: bool = false
 var _round_toast: PopupToast = null
+var _bloom_toast: PopupToast = null
+## Build 24 · E3 (testovi): koliko je puta u ovoj Areni pao „Weekly bloom“.
+var weekly_blooms: int = 0
 var _pip_react_tween: Tween = null
 var _pip_look_t: float = 0.0
 var _pip_looking: bool = false
@@ -696,6 +704,45 @@ func _on_combo_coin_arrived(coin: Node, chip: Control, amount: int) -> void:
 
 func get_combo_count() -> int:
 	return _combo_count
+
+
+## Build 24 · E3: prvi T3 sjemenke sedmice ove sedmice (bilo koja sezona; ručni spoj ili Auto Merge)
+## → +150 C jednom sedmično ukupno, naljepnica „Weekly bloom! +150“ i let coina u header.
+func _try_weekly_bloom(type_id: String, at: Vector2) -> void:
+	var coins := GameState.try_weekly_bloom(type_id)
+	if coins <= 0:
+		return
+	weekly_blooms += 1
+	if not is_inside_tree():
+		return
+	if GameState.meta_hub_active:
+		get_tree().call_group("meta_hub", "refresh_top_bar")
+	_show_weekly_bloom_toast(coins)
+	if not _fly_combo_coin(at, coins):
+		get_tree().call_group("meta_hub", "show_coin_earn_pop", coins)
+
+
+func _show_weekly_bloom_toast(coins: int) -> void:
+	if playfield == null:
+		return
+	if _bloom_toast == null or not is_instance_valid(_bloom_toast):
+		_bloom_toast = PopupToast.new()
+		_bloom_toast.name = "WeeklyBloomToast"
+		_bloom_toast.z_index = 30
+		playfield.add_child(_bloom_toast)
+	_bloom_toast.setup(WEEKLY_BLOOM_TOAST_Y, WEEKLY_BLOOM_HOLD_SEC, playfield.size.x * 0.5)
+	_bloom_toast.clear()
+	_bloom_toast.show_text(S_WEEKLY_BLOOM % coins, UiAssets.get_chrome_icon("icon_coin"))
+
+
+## Build 24 · E3 (testovi): tekst naljepnice „Weekly bloom“ dok je vidljiva ("" inače).
+func get_weekly_bloom_text() -> String:
+	if _bloom_toast == null or not is_instance_valid(_bloom_toast) or not _bloom_toast.visible:
+		return ""
+	for c in _bloom_toast.get_children():
+		if "text" in c and is_instance_valid(c) and not (c as Node).is_queued_for_deletion():
+			return str(c.get("text"))
+	return ""
 
 
 ## Smoke/hub: sesija traje dok ima sjemenki na polju — dotle je swipe zakljucan.
@@ -1769,6 +1816,7 @@ func _apply_merge(keep: ArenaSeedChip, gone: ArenaSeedChip, merged_center: Vecto
 			_pest.on_t3_created()
 		GameState.stash_garden_crystal(keep.type_id)
 		_play_t3_moment(keep.type_id, merged_center)
+		_try_weekly_bloom(keep.type_id, merged_center)
 		_remove_chip(keep)
 	else:
 		keep.play_merge_pop()

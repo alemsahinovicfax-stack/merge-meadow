@@ -22,6 +22,8 @@ const FILL := Color("#FFE8B8")
 const SHADOW := Color(0.102, 0.102, 0.078, 0.22)
 const LIFE := 1.6
 const T_IN := 0.15
+## Build 24 · E3: tekst s „\n“ ide u više redova (oblačić sjemenke sedmice); svaki sljedeći red +LINE_H.
+const LINE_H := 44.0
 
 var text: String = ""
 ## Koliko oblačić stoji (s); build 24 · C8 pilula zaliha u Areni drži duže objašnjenje 3 s.
@@ -58,16 +60,20 @@ func _ready() -> void:
 func show_need(p_text: String, anchor: Rect2, below: bool = false) -> void:
 	text = p_text
 	_below = below
-	var w := ceilf(PAD_X * 2.0 + UiHomeV3.text_w(900, FONT, text, 0.0, true))
-	size = Vector2(w, H + TAIL_H + SHADOW_Y)
+	var w := 0.0
+	for line in text.split("\n"):
+		w = maxf(w, UiHomeV3.text_w(900, FONT, line, 0.0, true))
+	w = ceilf(PAD_X * 2.0 + w)
+	var body := _body_h()
+	size = Vector2(w, body + TAIL_H + SHADOW_Y)
 	var limit := get_viewport_rect().size.x
 	if not top_level and get_parent() is Control:
 		limit = (get_parent() as Control).size.x
 	var x := clampf(anchor.end.x - w, MARGIN, maxf(MARGIN, limit - MARGIN - w))
-	var y := anchor.end.y + GAP if below else anchor.position.y - GAP - H - TAIL_H
+	var y := anchor.end.y + GAP if below else anchor.position.y - GAP - body - TAIL_H
 	position = Vector2(x, y)
 	_tail_x = clampf(anchor.get_center().x - x, float(RADIUS), w - float(RADIUS))
-	pivot_offset = Vector2(_tail_x, 0.0 if below else H + TAIL_H)
+	pivot_offset = Vector2(_tail_x, 0.0 if below else body + TAIL_H)
 	visible = true
 	queue_redraw()
 	if _tween != null and _tween.is_valid():
@@ -92,12 +98,18 @@ func get_text() -> String:
 	return text if visible else ""
 
 
+## Visina tijela oblačića: jedan red = H (kao prije), svaki sljedeći red + LINE_H.
+func _body_h() -> float:
+	return H + LINE_H * float(maxi(0, text.count("\n")))
+
+
 func _draw() -> void:
 	var top := TAIL_H if _below else 0.0
-	var pill := Rect2(Vector2(0.0, top), Vector2(size.x, H))
+	var body := _body_h()
+	var pill := Rect2(Vector2(0.0, top), Vector2(size.x, body))
 	draw_style_box(UiStage.box(SHADOW, RADIUS), Rect2(pill.position + Vector2(0.0, SHADOW_Y), pill.size))
-	var tip_y := 0.0 if _below else H + TAIL_H
-	var base_y := top + (1.0 if _below else H - 1.0)
+	var tip_y := 0.0 if _below else body + TAIL_H
+	var base_y := top + (1.0 if _below else body - 1.0)
 	var tail := PackedVector2Array([
 		Vector2(_tail_x - TAIL_W * 0.5, base_y), Vector2(_tail_x + TAIL_W * 0.5, base_y), Vector2(_tail_x, tip_y)
 	])
@@ -109,5 +121,8 @@ func _draw() -> void:
 		Vector2(_tail_x, tip_y + (4.5 if _below else -4.5)),
 	])
 	draw_colored_polygon(inner, FILL)
-	var tw := UiHomeV3.text_w(900, FONT, text, 0.0, true)
-	UiHomeV3.draw_text(self, 900, FONT, text, Vector2((size.x - tw) * 0.5, top + (H - FONT) * 0.5), UiCoinPrice.INK, 0.0, true)
+	var lines := text.split("\n")
+	for i in lines.size():
+		var tw := UiHomeV3.text_w(900, FONT, lines[i], 0.0, true)
+		var ty := top + (H - FONT) * 0.5 + LINE_H * float(i)
+		UiHomeV3.draw_text(self, 900, FONT, lines[i], Vector2((size.x - tw) * 0.5, ty), UiCoinPrice.INK, 0.0, true)

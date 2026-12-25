@@ -28,6 +28,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - **C4 vibracija para:** 12 ms kad vučena sjemenka uđe u magnetni krug para (182 px); jednom po partneru u potezu, najviše 4/s, poštuje Vibration (`ArenaPairBuzz`).
   - **C8 pilula zaliha:** tap na `N / 200` / `N / 50` → oblačić 3 s („Up to 200 seeds per round. {N} more wait in your bag.“ / „The Arena opens at 50 seeds. You have {N}.“); ne sipa, ne otvara modal. `NeedCoinsBubble.life_sec`.
   - Testovi: GUT `test_pest_rescue` (5), `test_arena_pair_buzz` (4); smokei pravim dodirom `arena_pest_rescue_smoke`, `arena_pair_buzz_smoke`, `arena_count_tip_smoke`; svi `arena_auto_merge*` zeleni. Slike: `arena_b24_capture.gd`.
+- **Build 24 · Sjemenka sedmice (§ 8.4 / E3, ista grana):** [[06-production/build-24/sjemenka-sedmice|sjemenka-sedmice]]
+  - Po sezoni jedna otključana ★2 / ★3 vrsta (po ISO sedmici, bez servera) pada ×1,5 češće u runu (×1,8 s korpom; grm isto). Šansa sjemena i Loot Burst bez izmjene.
+  - Prvi T3 te vrste u Areni → **+150 C jednom sedmično ukupno** (`Weekly bloom! +150`, let coina). Drugi T3 iste sedmice ništa. Bez odbrojavanja.
+  - Home: naljepnica `This week` ispod korpe (tap → oblačić u tri reda; poslije nagrade mint kvačica). Bedž `This week` u Journalu (otkriven red), `Week` na pločici u pickeru korpe, zlatna iskra na sjemenki u runu.
+  - Kod: `WeeklySeedDomain` (`economy/weekly_seed.gd`, save ključ `weekly_seed`, bez SAVE_VERSION), `RunBalance` dobija `extra_mults`, `NeedCoinsBubble` više redova, `WeeklySeedSticker`, `WeekBadge`.
+  - Testovi: GUT `test_weekly_seed` (9; GUT 296 / 296), smoke `weekly_seed_smoke` pravim dodirom; 21 povezani smoke zelen. Analitika `weekly_bloom` čeka analitiku v2.
 
 ## 2026-12-24
 

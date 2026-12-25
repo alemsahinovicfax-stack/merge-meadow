@@ -288,7 +288,10 @@ func _check_basket(run: Node) -> void:
 	var r3 := float(run.get("_rare3"))
 	var base := RunBalance.type_share(pool, rarities, pick, r2, r3)
 	var bonus := float((_gs.get_script() as GDScript).get_script_constant_map().get("LOADOUT_SEED_BONUS", 0.2))
-	var boosted := RunBalance.type_share(pool, rarities, pick, r2, r3, pick, 1.0 + bonus)
+	# Build 24 · E3: sjemenka sedmice (×1,5) mijenja udio vrste u grmu kao i na stazi.
+	var week: Dictionary = _gs.call("weekly_run_mults")
+	var picked_base := RunBalance.type_share(pool, rarities, pick, r2, r3, "", 1.0, week)
+	var boosted := RunBalance.type_share(pool, rarities, pick, r2, r3, pick, 1.0 + bonus, week)
 	# Šansa da grm da sjeme: bez korpe 1 − BUSH_COIN_WEIGHT, s korpom tačno za dio izabrane vrste.
 	_gs.set("loadout_type_id", "")
 	var sc_off := float(_gs.call("loadout_seed_chance", UiRun.bush_seed_chance(), r2, r3))
@@ -310,7 +313,7 @@ func _check_basket(run: Node) -> void:
 			b.free()
 		run.set("_bush", null)
 		var share := float(hits) / float(BASKET_SPAWNS)
-		var want := boosted if basket else base
+		var want := boosted if basket else picked_base
 		if absf(share - want) > 0.04:
 			_fail("basket %s: %s share %.3f, expected %.3f" % [str(basket), pick, share, want])
 		print("run_bush_v2_smoke: basket=%s %s share %.3f (expected %.3f)" % [str(basket), pick, share, want])
