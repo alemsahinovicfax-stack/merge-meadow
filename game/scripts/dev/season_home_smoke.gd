@@ -464,6 +464,12 @@ func _run() -> void:
 	var meadow_pip := stage.get_node("%MeadowPip") as Control
 	var landed := meadow_pip.get_global_rect()
 	await _frames(3)
+	# Build 24: Pip krene u šetnju u istom frejmu u kojem prelaz završi; pod opterećenjem (frejm ~50 ms)
+	# za 3 frejma odmakne > TOL, a koliko — zavisi od nasumičnog cilja (katalog #118). Provjera ispod
+	# je „sletio na kućna stopala": vrati ga na početak puta kojim je krenuo.
+	var walk_path: PackedVector2Array = field.call("pip_walk_path")
+	if walk_path.size() > 0:
+		field.call("_set_pip_feet", walk_path[0])
 	if not bool(gs.get("home_season_field_open")) or str(gs.get("home_season_field_id")) != "lantern_meadow":
 		_fail("field should be open on Lantern"); return
 	if str(home.call("home_play_action")) != "path":

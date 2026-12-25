@@ -39,6 +39,13 @@ const SAVINGS_ICON := 44
 const SAVINGS_GAP := 16.0
 ## Tier T3 cvijeća u tekstu (čip „T3 6 / 40", traka „40 T3 from …").
 const TIER_TEXT := "T3"
+## Build 24 (§ 8.8 · F2): ispunjen uslov (mint čip) dobije kvačicu 28 px u mint disku 40 (rub tinte 3)
+## na desnom kraju čipa — razlika „ima / fali" ne ovisi samo o boji. Čip je za nju širi.
+const CHECK_DISC := 40.0
+const CHECK_SIZE := 28.0
+const CHECK_GAP := 12.0
+const CHIP_PAD_R := 36.0
+const CHIP_PAD_R_CHECK := 24.0
 
 ## data: season_id, status, premium, roster [{id, name, rarity, missing}], coins,
 ## coins_need, stars, stars_need, prev_type, price, buying; v1 bez kupovina pravim novcem još
@@ -445,9 +452,10 @@ func _layout() -> void:
 	var cx := size.x * 0.5
 	_gate = Rect2(cx - UiHomeV3.OPEN_GATE * 0.5, mid - UiHomeV3.OPEN_GATE * 0.5, UiHomeV3.OPEN_GATE, UiHomeV3.OPEN_GATE)
 	_chips.clear()
-	var coin_w := 4.0 + 24.0 + 60.0 + 14.0 + UiHomeV3.text_w(900, 46, coin_text(), 0.0, true) + 36.0 + 4.0
+	var checks := chip_checks()
+	var coin_w := 4.0 + 24.0 + 60.0 + 14.0 + UiHomeV3.text_w(900, 46, coin_text(), 0.0, true) + _chip_tail(checks[0]) + 4.0
 	var star_w := 4.0 + 24.0 + 64.0 + 14.0 + _tier3_w() + 14.0 \
-		+ UiHomeV3.text_w(900, 46, star_text(), 0.0, true) + 36.0 + 4.0
+		+ UiHomeV3.text_w(900, 46, star_text(), 0.0, true) + _chip_tail(checks[1]) + 4.0
 	var row_w := coin_w + UiHomeV3.NEED_GAP + star_w
 	var chip_top := mid - UiHomeV3.NEED_CHIP_H * 0.5
 	_chips.append(Rect2(cx - row_w * 0.5, chip_top, coin_w, UiHomeV3.NEED_CHIP_H))
@@ -672,6 +680,23 @@ func _draw_gate() -> void:
 	draw_style_box(sb, r)
 
 
+## Koji uslov zaključane sezone je ispunjen: [coini, ★3] (F2 — kvačica u čipu).
+func chip_checks() -> Array[bool]:
+	return [_i("coins") >= _i("coins_need"), _i("stars") >= _i("stars_need")]
+
+
+func _chip_tail(checked: bool) -> float:
+	return CHECK_GAP + CHECK_DISC + CHIP_PAD_R_CHECK if checked else CHIP_PAD_R
+
+
+## Mint disk s kvačicom tinte na kraju ispunjenog čipa.
+func _draw_chip_check(chip: Rect2) -> void:
+	var c := Vector2(chip.end.x - 4.0 - CHIP_PAD_R_CHECK - CHECK_DISC * 0.5, chip.get_center().y)
+	var r := Rect2(c - Vector2(CHECK_DISC, CHECK_DISC) * 0.5, Vector2(CHECK_DISC, CHECK_DISC))
+	UiHomeV3.draw_panel(self, r, UiHomeV3.MINT, CHECK_DISC * 0.5, 3.0)
+	UiPopups.draw_check(self, c, CHECK_SIZE, UiHomeV3.INK, 5.0)
+
+
 func _draw_needs() -> void:
 	var coin_ok := _i("coins") >= _i("coins_need")
 	var star_ok := _i("stars") >= _i("stars_need")
@@ -682,6 +707,8 @@ func _draw_needs() -> void:
 	_icon("icon_coin", Vector2(x + 30.0, cy), 60.0)
 	x += 60.0 + 14.0
 	UiHomeV3.draw_text(self, 900, 46, coin_text(), Vector2(x, cy - 23.0), UiHomeV3.INK, 0.0, true)
+	if coin_ok:
+		_draw_chip_check(c)
 	var s := _chips[1]
 	UiHomeV3.draw_panel(self, s, UiHomeV3.MINT if star_ok else UiHomeV3.CREAM, 60.0, 4.0)
 	x = s.position.x + 4.0 + 24.0
@@ -690,6 +717,8 @@ func _draw_needs() -> void:
 	_draw_tier3(Vector2(x, cy - 19.0))
 	x += _tier3_w() + 14.0
 	UiHomeV3.draw_text(self, 900, 46, star_text(), Vector2(x, cy - 23.0), UiHomeV3.INK, 0.0, true)
+	if star_ok:
+		_draw_chip_check(s)
 
 
 func _draw_unlock() -> void:

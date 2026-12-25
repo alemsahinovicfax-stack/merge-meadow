@@ -11,6 +11,8 @@ const HUB_PRESSABLE := "res://scripts/ui/hub_pressable.gd"
 
 ## Build 22 (izmjena 16): tap na ★3 kristal pokupio nagradu (coini su već u novčaniku).
 signal t3_claimed(type_id: String, coins: int)
+## Build 24 (§ 8.6 · H5): tap na red otkrivenog cvijeta (ne na kristal koji čeka claim) — detalj.
+signal details_requested(type_id: String)
 
 var _panel: PanelContainer
 var _name: Label
@@ -45,6 +47,10 @@ var _week_gap: Control
 var _week_badge: WeekBadge
 ## Build 24 · K10: znak rijetkosti u gornjem lijevom uglu reda (zaključan red ga nema — siv je).
 var _rarity_mark: RarityMark
+## Build 24 (§ 8.6): zona za detalj — cijeli red, PRVO dijete (ispod panela), pa zona claima
+## (dublje u stablu, crta se poslije) pobijedi kad je vidljiva. Isti HubPressable: u skrolu okida
+## na puštanje, povlačenje ne okida. Zaključan red („???") nema detalj.
+var _detail_zone: Control
 
 
 func apply(entry: Dictionary) -> void:
@@ -105,6 +111,10 @@ func get_claim_fx() -> Control:
 	return _claim_fx
 
 
+func get_detail_zone() -> Control:
+	return _detail_zone
+
+
 func empty_slot_count() -> int:
 	var n := 0
 	for icon in _icons:
@@ -121,6 +131,14 @@ func _ensure_built() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = false
+
+	_detail_zone = (load(HUB_PRESSABLE) as GDScript).new() as Control
+	_detail_zone.name = "DetailZone"
+	_detail_zone.set("tap_sfx", "")
+	_detail_zone.visible = false
+	_detail_zone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_detail_zone)
+	_detail_zone.connect("clicked", _on_detail_tapped)
 
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
@@ -285,6 +303,7 @@ func _refresh() -> void:
 	_claim_fx.set("phase", float(absi(hash(type_id)) % 997) / 997.0 * 1.9)
 	_claim_fx.call("set_waiting", claim)
 	_claim_zone.visible = claim
+	_detail_zone.visible = not locked
 
 	var week := bool(_entry.get("week_seed", false)) and not locked
 	_week_badge.visible = week
@@ -374,6 +393,12 @@ func _on_claim_tapped() -> void:
 	else:
 		ClaimFx.fly_coins(self, at, coins)
 	t3_claimed.emit(type_id, coins)
+
+
+func _on_detail_tapped() -> void:
+	if str(_entry.get("state", "locked")) == "locked":
+		return
+	details_requested.emit(get_type_id())
 
 
 ## Ime zauzima cijelu liniju (zvjezdice rariteta izbačene, FIX-TEL-8d); ako ne stane, reže se.

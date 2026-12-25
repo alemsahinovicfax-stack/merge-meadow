@@ -1578,6 +1578,22 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
 **Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
+## #115 — smoke: potez prstom zadan u pikselima prozora, a ne igre
+
+**Datum:** 2026-12-25 (build 24, `journal_detail_smoke`, detalj cvijeta u Journalu)
+**Simptom:** „kratko povlačenje (90 px) treba vratiti sheet“ pada: sheet se zatvori, iako je prag 160 px.
+**Uzrok:** smoke je tačku pretvorio u koordinate prozora (`root.get_final_transform() * p`), pa toj tački dodao `Vector2(0, 90)`. Headless prozor nije 1080 širok, pa je 90 px prozora oko 180 px igre (> 160).
+**Rješenje:** i početak i kraj poteza računaju se u koordinatama igre (kanvas), pa se oba pretvore u prozor (`_screen(c0)`, `_screen(c0 + Vector2(0, 90))`).
+**Pravilo:** u smokeu s pravim dodirom svaka udaljenost (prag povlačenja, swipe) zadaje se u px igre i tek onda pretvara u prozor; nikad ne dodaji pomak tački koja je već u koordinatama prozora.
+
+## #118 — smoke provjerava položaj N frejmova poslije početka hoda
+
+**Datum:** 2026-12-25 (build 24, `season_home_smoke` „meadow Pip should land on the home feet“, pada povremeno i na masteru)
+**Simptom:** pod opterećenjem (više Godot procesa) Pip je 2–3 px od kućnih stopala; tolerancija je 1,5 px. Sam test često prođe.
+**Uzrok:** Pip krene u šetnju u istom frejmu u kojem završi prelaz, a smoke gleda položaj tek poslije 3 frejma. Koliko je odmakao zavisi od trajanja frejma (pod opterećenjem ~50 ms) i od nasumičnog cilja šetnje (duži put = brže na početku).
+**Rješenje:** provjera „sletio na kućna stopala“ gleda početak puta kojim je krenuo (`pip_walk_path()[0]`), ne trenutni položaj.
+**Pravilo:** ne provjeravaj položaj stvari koja se već kreće (tween, hod) poslije čekanja frejmova; provjeri tačku iz koje je krenula ili je zaustavi prije provjere.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
