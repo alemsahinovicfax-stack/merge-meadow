@@ -129,11 +129,15 @@ var _geo_keepouts: Array[Rect2] = []
 var _auto: ArenaAutoMerge = null
 var _auto_badge: ArenaAutoMergeBadge = null
 var _auto_fx: ArenaAutoMergeFx = null
+## Build 24 · C4: vibracija kad vučena sjemenka uđe u magnetni krug para; sat = zbir `delta`.
+var _pair_buzz: ArenaPairBuzz = null
+var _buzz_clock: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
+	_pair_buzz = ArenaPairBuzz.new(func(ms: int) -> void: Sfx.haptic(ms))
 	_cue = ArenaCue.new(self)
 	_build_need_more_overlay()
 	playfield.resized.connect(_layout_playfield_chrome)
@@ -710,6 +714,8 @@ func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
 	_stamp_touch(chip)
 	_set_pair_pulses(chip)
 	_update_merge_hint()
+	if _pair_buzz != null:
+		_pair_buzz.begin_drag()
 
 
 ## Merge Hint (kupljen jednom, Shop v2): dok igrač drži sjemenku, najbliža ista sjemenka
@@ -762,6 +768,7 @@ func _clear_pair_pulses() -> void:
 
 
 func _process(delta: float) -> void:
+	_buzz_clock += delta
 	_apply_magnet_pull()
 	_sync_pip_look(delta)
 	if _hint_mark != null or GameState.merge_hint_owned:
@@ -788,6 +795,9 @@ func _apply_magnet_pull() -> void:
 	_mark_magnet_partner(partner)
 	if partner == null:
 		return
+	# Build 24 · C4: sjemenka je u magnetnom krugu para — 12 ms, jednom po partneru u potezu.
+	if _pair_buzz != null:
+		_pair_buzz.on_partner(partner.get_instance_id(), _buzz_clock)
 	var dist := active.get_center().distance_to(partner.get_center())
 	if dist >= GameState.ARENA_MAGNET_RADIUS or dist < ArenaSeedChip.CHIP_RADIUS * 0.35:
 		return
@@ -2083,6 +2093,11 @@ func _tick_auto_merge(delta: float) -> void:
 	var reason := _auto.last_pause_reason()
 	var show := reason != "off" and reason != "no_round"
 	_auto_badge.set_state(show, _auto.progress(), not reason.is_empty())
+
+
+## Build 24 · C4 (testovi): pravilo i brojač vibracija para.
+func get_pair_buzz() -> ArenaPairBuzz:
+	return _pair_buzz
 
 
 func get_auto_merge() -> ArenaAutoMerge:
