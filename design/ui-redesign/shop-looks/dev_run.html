@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>dev run</title>
+<link rel="stylesheet" href="../kit/tokens.css"><link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="looks.css">
+<style>body{margin:0;background:#222}.grid{display:grid;grid-template-columns:repeat(4,200px);gap:6px;padding:6px}</style>
+</head><body>
+<div class="grid mm" id="g"></div>
+<script src="../kit/kit.js"></script><script src="../kit/gen/pip_data.js"></script><script src="../kit/gen/ui_data.js"></script>
+<script src="../kit/pip.js"></script><script src="gen/looks_data.js"></script><script src="runlane.js"></script>
+<script>
+MM.state("seasons", () => {
+  const g = document.getElementById("g");
+  const tint = MM.param("tint", "") ? MM.param("tint").split(",").map(Number) : null;
+  MM.LOOKS_SEASONS().forEach((s, i) => {
+    const r = new MM.RunLane({ parent: g, width: 200, height: 300, season: s, tint, decor: MM.param("decor", ""), skin: "frost", live: true });
+  });
+});
+MM.state("cycle", () => {
+  const g = document.getElementById("g");
+  new MM.RunLane({ parent: g, width: 381, height: 400, cycle: true, decor: "windmill", skin: "blossom", tint: [1.08,0.94,0.86] });
+});
+MM.boot("seasons");
+</script></body></html>
