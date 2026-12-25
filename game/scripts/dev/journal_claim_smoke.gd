@@ -12,6 +12,9 @@ extends SceneTree
 ##   6. save: ključ `journal_t3_claimed`; stari save bez ključa → ★3 odmah spreman;
 ##   7. Reduce motion: mirna verzija (bez petlje i titranja), tap → jedan coin ravno (kao berba),
 ##      bez prstena, zvuk ostaje.
+## Build 23 (#115): čeka STANJE, ne vrijeme — tap je pritisak i puštanje u istom frejmu, let
+## novčića i prsten se gledaju odmah poslije puštanja (claim je sinhron), titranje kristala se
+## mjeri odvrtanjem tweena (custom_step), a ne uzorkom jednom po frejmu.
 ##   godot --headless --path game -s res://scripts/dev/journal_claim_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -75,6 +78,13 @@ func _tap(pos: Vector2) -> void:
 	await _frames(3)
 
 
+## Tap bez čekanja: pritisak i puštanje u istom frejmu (dugme u skrolu klikne na puštanje,
+## sinhrono) — provjera odmah poslije vidi početak leta, ma koliko frejm trajao.
+func _tap_now(pos: Vector2) -> void:
+	_touch(pos, true)
+	_touch(pos, false)
+
+
 func _rows(n: Node, out: Array) -> void:
 	for child in n.get_children():
 		if child.has_method("is_t3_claim_waiting"):
@@ -118,7 +128,7 @@ func _leave_journal() -> void:
 ## Čekaj da se izgradi prva sezona (redovi se grade po jedan u budžetu frejma).
 func _await_row(type_id: String) -> Node:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 6000:
+	while Time.get_ticks_msec() - t0 < 30000:
 		var r := _row(type_id)
 		if r != null:
 			return r
@@ -168,11 +178,15 @@ func _run() -> void:
 
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		return _fail("hub load failed")
-	await _frames(16)
+	await _frames(2)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		return _fail("hub never loaded")
 	_hub = get_nodes_in_group("meta_hub")[0]
 	await _open_journal()
-	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	_journal = host.get_node("Page_%d" % MetaHubPages.COLLECTION)
+	_journal = await SmokeWait.hub_page(MetaHubPages.COLLECTION, 60.0)
+	if _journal == null:
+		return _fail("Journal page never loaded")
 	var row_a := await _await_row(t_a)
 	if row_a == null:
 		return _fail("row for %s not built" % t_a)
@@ -182,8 +196,10 @@ func _run() -> void:
 	# 2 · bez skrola do novog cvijeta; sezona na vrhu cijela na ekranu
 	var scroll: ScrollContainer = _journal.get("list_scroll")
 	var t0 := Time.get_ticks_msec()
-	while bool(_journal.get("_building")) and Time.get_ticks_msec() - t0 < 8000:
+	while bool(_journal.get("_building")) and Time.get_ticks_msec() - t0 < 30000:
 		await process_frame
+	if bool(_journal.get("_building")):
+		return _fail("Journal rows still building after 30 s")
 	await _frames(6)
 	if scroll.scroll_vertical != 0:
 		return _fail("Journal must not scroll to the new bloom (scroll %d)" % scroll.scroll_vertical)
@@ -204,14 +220,30 @@ func _run() -> void:
 	var cap := str(row_a.call("get_caption_text"))
 	if cap.find(str(want_a)) < 0:
 		return _fail("caption should name the reward %d, got '%s'" % [want_a, cap])
+	# Stanje, ne vrijeme (#115): titranje je tween u petlji (WOBBLE_EVERY 2,4 s, od toga 0,5 s
+	# trzaj). Uzorak jednom po frejmu kroz 2,7 s je na zagušenom laptopu (frejm 200+ ms)
+	# promašio cijeli trzaj (integracija build 23). Zato: tween mora sam ići (vrijeme mu raste),
+	# a jedan cijeli krug petlje se odvrti ručno (custom_step po 20 ms) i mjeri ugao crteža.
 	var slot: Control = fx.get("slot")
+	var wob := fx.get("_wobble") as Tween
+	if wob == null or not wob.is_running():
+		return _fail("the crystal wobble tween should run while the reward waits")
+	var e0 := wob.get_total_elapsed_time()
+	if not await SmokeWait.until(func() -> bool: return wob.get_total_elapsed_time() > e0, 5.0):
+		return _fail("the wobble tween should run on its own (elapsed stuck at %.2f s)" % e0)
+	var cycle := float(fx.get_script().get_script_constant_map()["WOBBLE_EVERY"])
+	var steps := int(ceil(cycle / 0.02)) + 1
 	var max_rot := 0.0
-	var w0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - w0 < 2700:
+	var still := 0
+	for _i in steps:
+		wob.custom_step(0.02)
 		max_rot = maxf(max_rot, absf(slot.rotation))
-		await process_frame
+		if absf(slot.rotation) < 0.0001:
+			still += 1
 	if max_rot < 0.02:
 		return _fail("the crystal should wobble now and then (max %.3f rad)" % max_rot)
+	if float(still) < float(steps) * 0.5:
+		return _fail("the crystal should rest between wobbles (still in %d of %d steps)" % [still, steps])
 	if not bool(_row(t_b).call("is_t3_claim_waiting")) or bool(_row(t_c).call("is_t3_claim_waiting")):
 		return _fail("only ★3 rows wait (t_b yes, t_c T2 no)")
 	row_a.connect("t3_claimed", func(_id: String, _c: int) -> void: _claims += 1)
@@ -222,7 +254,13 @@ func _run() -> void:
 	await process_frame
 	await _drag(start, start + Vector2(0.0, -320.0))
 	_touch(start + Vector2(0.0, -320.0), false)
-	await _wait(1.5)
+	# Stanje, ne vrijeme (#115): lista je krenula, pa se smiri (inercija) — umjesto „1,5 s".
+	await SmokeWait.until(func() -> bool: return scroll.scroll_vertical >= 120, 5.0)
+	var last_scroll: Array = [-1]
+	await SmokeWait.until(func() -> bool:
+		var same := scroll.scroll_vertical == int(last_scroll[0])
+		last_scroll[0] = scroll.scroll_vertical
+		return same, 5.0)
 	if scroll.scroll_vertical < 120:
 		return _fail("a drag that starts on the crystal should scroll the list (scroll %d)" % scroll.scroll_vertical)
 	if int(_gs.get("wallet_coins")) != 100 or _claims != 0 or not bool(row_a.call("is_t3_claim_waiting")):
@@ -233,7 +271,10 @@ func _run() -> void:
 	# 5 · tap — P11-A: zvuk i rasipanje novčića kao berba na Home polju (hubov ScatterBurst).
 	_heard.clear()
 	root.get_node("AudioManager").connect("played", func(id: String) -> void: _heard.append(id))
-	await _tap(_zone_center(row_a))
+	# Stanje, ne vrijeme (#115): provjere ispod idu ODMAH poslije puštanja. Prije su išle 5
+	# frejmova poslije pritiska — na zagušenom laptopu (frejm 200 ms = 1 s) su prvi novčići
+	# (0,56 s) već sletjeli, a prsten (0,45 s) nestao.
+	_tap_now(_zone_center(row_a))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a:
 		return _fail("tap should claim once: wallet %d, want %d, claims %d" % [int(_gs.get("wallet_coins")), 100 + want_a, _claims])
 	if bool(row_a.call("is_t3_claim_waiting")) or (row_a.call("get_claim_zone") as Control).visible:
@@ -256,7 +297,7 @@ func _run() -> void:
 	# 0,25–0,6 s, pa „1,2 s pa provjeri" pod opterećenjem vidi 129 od 130 (integracija build 23).
 	var t_head := Time.get_ticks_msec()
 	await SmokeWait.until(func() -> bool:
-		return coins_label.text.replace(",", "").replace(".", "").replace(" ", "") == str(100 + want_a), 6.0)
+		return coins_label.text.replace(",", "").replace(".", "").replace(" ", "") == str(100 + want_a), 10.0)
 	if SmokeWait.since(t_head) > 1200:
 		print("journal_claim_smoke: header reached the wallet after %d ms" % SmokeWait.since(t_head))
 	var shown := coins_label.text.replace(",", "").replace(".", "").replace(" ", "")
@@ -264,6 +305,8 @@ func _run() -> void:
 		return _fail("header coins should reach the wallet after the flight ('%s', want %d)" % [coins_label.text, 100 + want_a])
 	if not _heard.has("reward_tick"):
 		return _fail("each landing coin should tick like the harvest (heard %s)" % str(_heard))
+	await SmokeWait.until(func() -> bool:
+		return int(burst.call("active_pieces")) == 0 and not fx.visible and absf(slot.rotation) <= 0.0001, 5.0)
 	if int(burst.call("active_pieces")) != 0 or fx.visible or absf(slot.rotation) > 0.0001:
 		return _fail("after the burst: no pieces in the air, effect hidden, crystal still")
 	await _tap(_zone_center(row_a))
@@ -274,7 +317,10 @@ func _run() -> void:
 	await _leave_journal()
 	await _open_journal()
 	await _frames(8)
-	if bool(_row(t_a).call("is_t3_claim_waiting")):
+	var back := await _await_row(t_a)
+	if back == null:
+		return _fail("row for %s missing after coming back" % t_a)
+	if bool(back.call("is_t3_claim_waiting")):
 		return _fail("leaving and coming back must not bring the claim back")
 
 	# 6 · save
@@ -302,13 +348,16 @@ func _run() -> void:
 	# Settings preko huba: Journal se ne napušta, redovi se usklade pri sljedećoj primjeni.
 	_journal.call("refresh_for_meta_hub")
 	await _frames(4)
+	await SmokeWait.until(func() -> bool:
+		return not bool(fx_b.call("is_animating")) and not bool(fx_b.call("is_wobbling")) and not fx_b.is_processing(), 5.0)
 	if bool(fx_b.call("is_animating")) or bool(fx_b.call("is_wobbling")) or fx_b.is_processing() or not fx_b.visible or not bool(row_b.call("is_t3_claim_waiting")):
 		return _fail("Reduce motion: calm gold edge + Tap!, no loop")
 	if absf((fx_b.get("slot") as Control).rotation) > 0.0001:
 		return _fail("Reduce motion: the crystal must not wobble")
 	_claims = 0
 	row_b.connect("t3_claimed", func(_id: String, _c: int) -> void: _claims += 1)
-	await _tap(_zone_center(row_b))
+	# Odmah poslije puštanja (#115): jedan novčić ravno leti samo 0,35 s.
+	_tap_now(_zone_center(row_b))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a + want_b:
 		return _fail("Reduce motion: tap should still claim (wallet %d)" % int(_gs.get("wallet_coins")))
 	if int(burst.call("active_pieces")) != 1 or _flyers(row_b) != 0:
@@ -317,7 +366,7 @@ func _run() -> void:
 		return _fail("Reduce motion: no burst ring")
 	if _heard.count("gift") < 2:
 		return _fail("Reduce motion: the claim is still heard (heard %s)" % str(_heard))
-	await _wait(0.8)
+	await SmokeWait.until(func() -> bool: return int(_gs.call("count_collection_journal_news")) == 0, 5.0)
 	if int(_gs.call("count_collection_journal_news")) != 0:
 		return _fail("badge should be 0 after both claims")
 	_gs.set("reduce_motion", false)
