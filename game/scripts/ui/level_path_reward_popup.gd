@@ -144,11 +144,20 @@ func claim() -> void:
 	_shown = {"coins": coins_before, "flowers": flowers_before}
 	_hub_call("preview_top_counts", [coins_before, flowers_before])
 	claimed.emit(n)
+	_note_review_moment()
 	var starts := _chip_starts()
 	modal.close(true)
 	var t := create_tween()
 	t.tween_interval(UiPopups.ANIM.modal_out)
 	t.tween_callback(_launch.bind(starts))
+
+
+## Build 23 K1: preuzeta nagrada je lijep trenutak za Googleov prozor za ocjenu (kamen 25 =
+## pređena sezona). InAppReview sam provjeri pravila i sačeka da coini slete u header.
+func _note_review_moment() -> void:
+	var review := get_node_or_null("/root/InAppReview")
+	if review != null:
+		review.call("note_moment", "season" if n >= LevelPathDomain.LEVELS else "reward")
 
 
 func _chip_starts() -> Dictionary:
