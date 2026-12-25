@@ -14,6 +14,8 @@ extends SceneTree
 ## S MM_OUT snimi polje s mješavinom faza i rasipanje usred leta (prozor).
 ## Bug sivila (Pip njuši cvijet koji se bere): field_grey_smoke.gd.
 
+## Build 23 (F4): najduže brojanje coina u headeru (CoinCountUp.MAX_SEC).
+const COUNT_UP_SEC := 0.6
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const DOMAIN := preload("res://scripts/economy/field_harvest.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
@@ -301,6 +303,8 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 	if int(gs.call("sum_seed_bag_only")) - bag0 != seeds_total:
 		_fail("seed bag must hold every dropped seed (bag %d → %d, dropped %d, bag %s)" % [
 			bag0, int(gs.call("sum_seed_bag_only")), seeds_total, str(gs.get("seed_bag"))])
+	# Build 23 (F4): header odbroji naviše poslije zadnjeg novčića (najviše CoinCountUp.MAX_SEC).
+	await _wait(COUNT_UP_SEC + 0.1)
 	var coins_label := hub.get("coins_label") as Label
 	if coins_label.text != UiChrome.format_count(int(gs.get("wallet_coins"))):
 		_fail("after all bursts the coin counter must show the wallet (%s)" % coins_label.text)
@@ -371,7 +375,7 @@ func _run() -> void:
 			_fail("seed counter must wait for the seed (shows %s)" % seeds_label.text)
 		if int((gs.get("seed_bag") as Dictionary).get("pumpkin", 0)) != bag_before + 1:
 			_fail("a lucky pick puts one seed of that type in the basket")
-		await _wait(ScatterBurst.duration(5) + 0.3)
+		await _wait(ScatterBurst.duration(5) + 0.3 + COUNT_UP_SEC)
 		if coins_label.text != UiChrome.format_count(int(gs.get("wallet_coins"))):
 			_fail("coin counter after the last coin: %s" % coins_label.text)
 		if seeds_label.text != UiChrome.format_count(int(gs.call("sum_seed_bag_only"))):

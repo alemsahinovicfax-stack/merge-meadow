@@ -7,6 +7,8 @@ const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
 const UI_ASSETS := preload("res://scripts/visual/ui_assets.gd")
+## Build 23 (F4): coini u headeru se odbroje naviše (docs/06-production/build-23/male-stavke.md).
+const CoinCountUpScript := preload("res://scripts/ui/coin_count_up.gd")
 
 ## Settings ekran je D0-P — do tada kratka poruka ispod headera (kao ranije na Home).
 ## Debljina prstena „fali coina" oko čipa u headeru (px baze).
@@ -65,6 +67,13 @@ var _prewarm_started: bool = false
 ## Berba (FIX-TEL-8b): rasipanje novčića / sjemena + koliko je još u zraku (brojač čeka).
 var _harvest_burst: ScatterBurst = null
 var _harvest_air: Dictionary = {"coin": 0, "seed": 0}
+## F4: broj coina koji se vidi (-1 = header još nije napunjen), cilj brojanja i tween. Isključen
+## prekidač = stari skok (FPS A/B bench).
+var coin_count_up_enabled: bool = true
+var _coins_shown: int = -1
+var _coins_target: int = -1
+var _coin_tween: Tween = null
+var _coin_icon_tween: Tween = null
 
 
 func _ready() -> void:
@@ -676,8 +685,7 @@ func _sync_active_indicator() -> void:
 
 
 func refresh_top_bar() -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(GameState.wallet_coins)
+	_show_coins(GameState.wallet_coins)
 	if seeds_label:
 		seeds_label.text = UiChrome.format_count(GameState.sum_seed_bag_only())
 	if flowers_label:
@@ -695,8 +703,7 @@ func top_chip_center(kind: String) -> Variant:
 
 ## Brojač raste po dolasku letača (nagrada je već upisana u GameState).
 func preview_top_counts(coins: int, flowers: int) -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(coins)
+	_show_coins(coins)
 	if flowers_label:
 		flowers_label.text = UiChrome.format_count(flowers)
 
@@ -711,6 +718,61 @@ func bump_top_chip(kind: String) -> void:
 	tw.tween_method(func(u: float) -> void:
 		chip.scale = Vector2.ONE * (1.0 + 0.12 * sin(PI * u))
 	, 0.0, 1.0, 0.12)
+
+
+# --- F4 · brojanje coina u headeru ---
+
+## Svi putevi do broja coina (refresh_top_bar, let nagrade Level Patha, berba) idu ovuda. Rast se
+## odbroji (CoinCountUp: 0,25–0,6 s, ease-out, ikona 1 → 1,08 → 1); novi cilj usred brojanja
+## nastavi od broja koji se vidi. Skok: prvo punjenje, smanjenje (potrošnja ima svoj „−N"),
+## Reduce motion, hub van stabla / sakriven.
+func _show_coins(value: int) -> void:
+	if coins_label == null:
+		return
+	value = maxi(0, value)
+	if value == _coins_target and _coins_shown >= 0:
+		# Isti cilj: brojanje ide dalje; ako je stalo (hub je bio van stabla), dovrši skokom.
+		if _coins_shown != value and not bool(coin_count_state()["counting"]):
+			_set_coins_text(value)
+		return
+	var from := _coins_shown
+	_coins_target = value
+	if _coin_tween != null and _coin_tween.is_valid():
+		_coin_tween.kill()
+	_coin_tween = null
+	if not coin_count_up_enabled or from < 0 or value <= from or not UiMotion.fx() or not is_visible_in_tree():
+		_set_coins_text(value)
+		return
+	_pop_coin_icon()
+	_coin_tween = create_tween()
+	_coin_tween.tween_method(func(k: float) -> void:
+		_set_coins_text(CoinCountUpScript.value_at(from, value, k))
+	, 0.0, 1.0, CoinCountUpScript.duration(value - from))
+
+
+func _set_coins_text(n: int) -> void:
+	if n == _coins_shown:
+		return
+	_coins_shown = n
+	coins_label.text = UiChrome.format_count(n)
+
+
+## Broj koji header trenutno pokazuje i cilj brojanja (testovi, bench).
+func coin_count_state() -> Dictionary:
+	return {
+		"shown": _coins_shown,
+		"target": _coins_target,
+		"counting": _coin_tween != null and _coin_tween.is_valid() and _coin_tween.is_running(),
+	}
+
+
+func _pop_coin_icon() -> void:
+	if coin_icon == null or (_coin_icon_tween != null and _coin_icon_tween.is_valid() and _coin_icon_tween.is_running()):
+		return
+	coin_icon.pivot_offset = coin_icon.size * 0.5
+	_coin_icon_tween = coin_icon.create_tween()
+	_coin_icon_tween.tween_property(coin_icon, "scale", Vector2.ONE * CoinCountUpScript.ICON_PEAK, CoinCountUpScript.ICON_UP_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_coin_icon_tween.tween_property(coin_icon, "scale", Vector2.ONE, CoinCountUpScript.ICON_DOWN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _refresh_tab_badges() -> void:
@@ -845,8 +907,7 @@ func _on_harvest_piece(tag: Variant, _index: int, last: bool) -> void:
 
 ## Brojač = stanje minus ono što još leti (više berbi jedna za drugom ne skače unaprijed).
 func _sync_harvest_labels() -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
+	_show_coins(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
 	if seeds_label:
 		seeds_label.text = UiChrome.format_count(maxi(0, GameState.sum_seed_bag_only() - int(_harvest_air["seed"])))
 
