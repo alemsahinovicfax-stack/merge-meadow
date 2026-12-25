@@ -191,6 +191,18 @@ func _setup_player() -> void:
 	_gs.call("set_active_season", "amber_canopy")
 	_gs.call("mark_tutorial_complete")
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
+	# Build 23 · G4 / G3: Pip na čistom saveu drži poklon (razlog `pip_gift`) — integracija.
+	var gift := _gs.get("daily_gift") as Object
+	gift.set("pip_day", str(_gs.call("_today_key")))
+	gift.set("last_seen_day", str(_gs.call("_today_key")))
+	gift.set("comeback_days", 0)
+	# Build 23 · G1: današnji zadaci već pokupljeni — berba u testu ne smije upaliti razlog `goals`.
+	_gs.call("ensure_daily_goals")
+	var dg := _gs.get("daily_goals") as Object
+	for g in (dg.get("goals") as Array):
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
 	_gs.set("wallet_coins", 10)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("seed_bag", {})

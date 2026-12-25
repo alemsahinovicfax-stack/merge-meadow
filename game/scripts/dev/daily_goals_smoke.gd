@@ -103,10 +103,15 @@ func _reasons() -> Array:
 	return _news.call("reasons")
 
 
-## Ništa drugo na Homeu ne čeka (Gift otvoren, nema coina za Boosts, korpa viđena, polje ubrano) —
-## da je „goals" jedini razlog tačke na tabu Home.
+## Ništa drugo na Homeu ne čeka (Gift otvoren, Pipov poklon uzet, nema coina za Boosts, korpa
+## viđena, polje ubrano) — da je „goals" jedini razlog tačke na tabu Home.
 func _others_off() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
+	# Build 23 · G4 / G3: Pip na čistom saveu drži poklon (razlog `pip_gift`) — integracija.
+	var gift := _gs.get("daily_gift") as Object
+	gift.set("pip_day", str(_gs.call("_today_key")))
+	gift.set("last_seen_day", str(_gs.call("_today_key")))
+	gift.set("comeback_days", 0)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("loadout_type_id", "")
 	(_gs.get("crystal_stash_domain").grown as Dictionary).clear()

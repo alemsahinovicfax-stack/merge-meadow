@@ -1509,6 +1509,16 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 
 Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import` visi na AdMob downloadu, Android export nema template" je isti nalaz kao #111 (i dva unosa #109 sesija G2–G4 i E1/D3). Cijeli tekst, s dijelom o Android templateu, je u #111. Broj ostaje da stare reference vode ovamo.
 
+## #117 — smoke traži tačno određene razloge Home tačke, a druga grana doda novi razlog
+
+**Datum:** 2026-12-25 (integracija build 23, [[06-production/build-23/integracija|integracija]])
+**Simptom:** na integracionoj grani padaju `daily_goals_smoke` („HomeNews should name only 'goals', got ["goals", "pip_gift"]“, „Home tab dot should be off (reasons ["pip_gift"])“) i `ember_fen_smoke` („fresh Ember, nothing to harvest: Home tab dot should be off (reasons ["pip_gift"])“). Na svojim granama su prolazili.
+**Uzrok:** G4 (Pipov poklon) na čistom saveu poslije tutorijala daje razlog `pip_gift`. Grane G1 i E1 / D3 su pravljene od istog mastera i nisu znale za taj razlog, pa ga njihova postavka „ništa drugo na Homeu ne čeka“ ne gasi. Isto bi se desilo sa `goals` kad berba u testu slučajno završi dnevni zadatak „harvest“ (zadaci su nasumični po danu).
+**Rješenje:** postavka testa gasi i Pipov poklon (`daily_gift.pip_day` / `last_seen_day` = danas, `comeback_days` = 0), a testovi koji beru ili spajaju označe današnje zadatke kao pokupljene (`ensure_daily_goals`, pa `p = t`, `c = true`, `bonus_claimed = true`). Urađeno u `daily_goals_smoke`, `ember_fen_smoke`, `meadow_trophy_smoke`.
+**Pravilo:**
+- Novi razlog u `HomeNews.reasons()` (ili tačka na tabu) → potraži sve smokeove koji provjeravaju tačan spisak ili „tačka ugašena“ (`grep -l "reasons\|Home tab dot" game/scripts/dev/*_smoke.gd`) i dodaj gašenje u njihovu postavku.
+- Pri spajanju paralelnih grana pusti sve smokeove koji diraju Home tačku, ne samo smokeove grane koja dodaje razlog.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

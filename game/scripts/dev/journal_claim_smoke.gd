@@ -15,6 +15,7 @@ extends SceneTree
 ##   godot --headless --path game -s res://scripts/dev/journal_claim_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _gs: Node
@@ -251,7 +252,13 @@ func _run() -> void:
 	var mid := coins_label.text.replace(",", "").replace(".", "").replace(" ", "")
 	if mid == str(100 + want_a):
 		return _fail("the header should count up as coins land, not jump at the tap ('%s')" % coins_label.text)
-	await _wait(1.2)
+	# Stanje, ne vrijeme (#115): od builda 23 (F4) header se poslije zadnjeg novčića još odbrojava
+	# 0,25–0,6 s, pa „1,2 s pa provjeri" pod opterećenjem vidi 129 od 130 (integracija build 23).
+	var t_head := Time.get_ticks_msec()
+	await SmokeWait.until(func() -> bool:
+		return coins_label.text.replace(",", "").replace(".", "").replace(" ", "") == str(100 + want_a), 6.0)
+	if SmokeWait.since(t_head) > 1200:
+		print("journal_claim_smoke: header reached the wallet after %d ms" % SmokeWait.since(t_head))
 	var shown := coins_label.text.replace(",", "").replace(".", "").replace(" ", "")
 	if shown != str(100 + want_a):
 		return _fail("header coins should reach the wallet after the flight ('%s', want %d)" % [coins_label.text, 100 + want_a])
