@@ -22,6 +22,20 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · run (grana `claude/b24-run`, čeka spajanje; [[06-production/build-24/run|run]]):**
+  - **B1 zlatni grm:** jedan zagarantovan po levelu, na 25–50 % levela (ne u tutorijalu); u Endlessu prvi na 45 s, pa svakih 60 s. Nagrada: sjeme najrjeđe otključane vrste sezone (nikad zaključan ★3) i 5 coina.
+    - Najava: iskra pod headerom dok je grm iznad ekrana.
+    - Pop: prsten ×1,3, zlatni listovi, 8 iskrica i natpis „Golden bush!“.
+    - Loot pečat „1 golden bush“.
+    - Art je rezerva: paleta `golden` u `run_bush_gen.py` i statičan sjaj, dok ne stigne CD paket.
+  - **B2 kombo grmova:** od drugog grma zaredom coini ×1,5 (4 → 6, 5 → 8), sjeme se ne množi. Natpis „Bush ×2“ / „Bush ×3“. Promašen grm prekida niz; Revive ga čuva.
+  - **B10 + H6:** „Close!“ kad bi prepreka iz napuštene staze udarila Pipa ≤ 0,30 s poslije poteza (dodir kutija sudara; cooldown 2 s; ne poslije udarca). Ide uz to: 6 iskrica, zvuk staze na višem tonu, zabrinut mali Pip na traci i kap znoja. Revive pokazuje samo zabrinuto lice.
+  - **B11:** „Basket ×3!“ kad tri sjemena zaredom pogode korpu iz loadouta; čip sjemena pulsira, mint odsjaj.
+  - Reduce motion: samo natpisi, bez iskrica, pulsa i kapi.
+  - Telemetrija `golden_bush_seen`, `golden_bush_taken` i `bush_combo_max` (na kraju CSV-a).
+  - Testovi: GUT 335 / 335 (34 nova); novi smokeovi `run_golden_bush` i `run_near_miss` (pravi swipe); 11 povezanih smokeova i `text_clip_audit` OK; mutacije padaju.
+  - FPS A/B: pop zlatnog grma košta do +1,4 ms, ostalo ≤ 0,6 ms, a staza i najava nemaju mjerljiv trošak.
+  - Katalog #117 i #119. Odluke za vlasnika (8) su u [[06-production/build-24/run|run]].
 - **Build 23 · male stavke B9 / F4 / C3 / B15 (grana `claude/small-polish-0d1dcf`, čeka spajanje; [[male-stavke]]):**
   - **B9:** poruka sjemena u runu („[sjeme] +1 Ime") dobije zlatni natpis „New seed!" kad igrač prvi put nađe tu vrstu (nije još u Journalu; staza i grm), 2,2 s, zvuk `discover`.
   - **F4:** broj coina u headeru se odbroji naviše (0,25–0,6 s, ease-out, ikona 1 → 1,08 → 1); potrošnja i Reduce motion skoče. FPS A/B: +0,07–0,36 ms po frejmu.

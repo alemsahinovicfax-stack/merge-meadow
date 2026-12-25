@@ -1435,6 +1435,22 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** vrijednost animacije se uzorkuje po frejmu (`await process_frame` u petlji do isteka, zapamti je li viđena međuvrijednost), ne jednim timerom.
 **Pravilo:** timer u smokeu služi za „sačekaj da se završi", nikad za „uhvati sredinu animacije".
 
+## #117 — vremenski prozor provjeren u frejmu kad je prelaz viđen: spor frejm ga izbaci iz prozora
+
+**Datum:** 2026-12-25 (build 24 B10 „Close!“, `run_near_miss_smoke`)
+**Simptom:** „Close!“ (prepreka stigne do Pipa ≤ 0,30 s poslije poteza) u smokeu nekad okine, nekad ne — isti raspored, razlika samo u opterećenju laptopa (0,8 GB slobodnog RAM-a, run 80 s umjesto 50 s).
+**Uzrok:** provjera je uzimala vrijeme frejma u kojem je prepreka viđena PREKO linije. Pri sporom frejmu (0,1 s) prepreka preskoči liniju za cijeli frejm, pa „trenutak dodira“ ispadne do 0,1 s kasnije od stvarnog — van prozora. Na telefonu (16 ms) se rijetko vidi, ali pravilo je isto: odluka zavisi od brzine frejma.
+**Rješenje:** tačan trenutak prelaza = vrijeme frejma − prebačaj / brzina (`over / scroll_speed`), pa se taj trenutak poredi s prozorom (`run_controller._check_close`).
+**Pravilo:** kad pravilo glasi „u roku od X s“, računaj trenutak događaja interpolacijom, ne vrijeme frejma u kojem si ga primijetio. Uz to: smoke ne pokreći ispod 1 GB slobodnog RAM-a (pravilo roja) — spori frejmovi kriju i ovakve greške.
+
+## #119 — natpis u FlyLayeru ispod letećih komada: ScatterBurst ima z 40
+
+**Datum:** 2026-12-25 (build 24 B1 „Golden bush!“, slike `run_bonus_capture`)
+**Simptom:** na slici popa zlatnog grma coini i cvijet koji lete u čipove prekriju natpis „Golden bush!“ (sakriju „G“), iako je `RunBonusFx` dodat u `FlyLayer` POSLIJE `bush_fx` / `scatter_fx`. Smoke (pozicije, broj naljepnica) to ne vidi.
+**Uzrok:** `ScatterBurst` u `_init` postavlja `z_index = 40`, pa se njegovi komadi crtaju iznad svih braće sa z 0, bez obzira na redoslijed djece. Isto važi i unutar `RunBonusFx`: iskrice, kao kasnija djeca, padaju preko natpisa.
+**Rješenje:** `RunBonusFx.FX_Z = 45` (iznad letača), naljepnice relativni `z_index = 1` (iznad svojih iskrica). Smoke provjerava `fx.z_index > scatter.z_index` (mutacija z 30 → pada).
+**Pravilo:** novi sloj efekata u `FlyLayer` — prvo pogledaj `z_index` braće (`grep z_index`), redoslijed djece nije dovoljan. Raspored teksta naspram efekata provjeri na slici, ne samo smokeom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
