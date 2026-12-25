@@ -3,6 +3,7 @@ extends SceneTree
 ## Hub chrome v2 (design_handoff_hub_chrome_v2) — geometrija iz handoffa, ikone bez
 ## labela, FlowerChip, badge, nav lock, Settings toast.
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const UI_CHROME := preload("res://scripts/visual/ui_chrome.gd")
 const UI_PALETTE := preload("res://scripts/visual/ui_palette.gd")
@@ -224,7 +225,7 @@ func _check_settings_toast(hub: Control) -> void:
 	if settings == null:
 		return
 	settings.emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_still(hub)
 	var screen := hub.get_node_or_null("SettingsScreen") as Control
 	if screen == null or not screen.visible:
 		_fail("Settings tap should open SettingsScreen")
@@ -234,7 +235,7 @@ func _check_settings_toast(hub: Control) -> void:
 		_fail("Settings X should sit where the gear is")
 		return
 	close.emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_gone(screen)
 	if is_instance_valid(screen) and screen.visible:
 		_fail("Settings X should close the screen")
 
@@ -247,3 +248,23 @@ func _expect_near(what: String, got: float, want: float) -> void:
 func _fail(msg: String) -> void:
 	_failed = true
 	push_error("hub_chrome_smoke: " + msg)
+
+## Stanje, ne vrijeme (#115): Settings je stao — ulazni tween (0,24 s) je gotov. „0,6 s pa
+## provjeri" je pucalo kad jedan spor frejm pređe i kraj tweena i tajmer.
+func _settings_still(hub: Node) -> Node:
+	var found: Array = [null]
+	await SmokeWait.until(func() -> bool:
+		var s := hub.get_node_or_null("SettingsScreen") as Control
+		found[0] = s
+		if s == null or not s.visible:
+			return false
+		var tw: Variant = s.get("_tween")
+		var moving := tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
+		return not moving and is_equal_approx(s.position.y, 0.0) and s.modulate.a >= 0.999, 10.0)
+	return found[0]
+
+
+## Settings je zatvoren (izlazni tween 0,2 s pa callback).
+func _settings_gone(screen: Node) -> void:
+	await SmokeWait.until(func() -> bool:
+		return not is_instance_valid(screen) or not (screen as Control).visible, 5.0)

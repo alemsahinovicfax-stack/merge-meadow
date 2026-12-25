@@ -12,6 +12,10 @@ extends SceneTree
 ##  7. svaki recolor ključ postoji u pip parts SVG-ima, atlas skina se rasterizuje;
 ##  8. Android back zatvara (i snima) ormar, ne polje; nema riječi „Save".
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
+## Build 23 (#115): zatvaranje ormara (0,28 s) i skok Pipa poslije njega se čekaju kao STANJE —
+## „0,45 s pa provjeri" je pucalo kad jedan spor frejm pređe i kraj animacije i tajmer.
+
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 const DEMO := preload("res://scripts/dev/wardrobe_demo_catalog.gd")
 const PAGE := Vector2(1080.0, 1633.0)
@@ -45,6 +49,12 @@ func _settle(frames: int = 6) -> void:
 		await process_frame
 
 
+## Ormar je do kraja zatvoren (sljedeći open() inače izađe odmah jer je još „otvoren").
+func _closed() -> void:
+	await SmokeWait.until(func() -> bool: return not bool(_w.call("is_open")) and not bool(_w.call("is_closing")), 5.0)
+	await _settle(2)
+
+
 func _run() -> void:
 	_check_catalog()
 	_check_recolor()
@@ -73,7 +83,8 @@ func _run() -> void:
 		_fail("could not open the season field")
 		_finish()
 		return
-	await create_timer(1.2).timeout
+	await _settle(2)
+	await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
 	await _settle(4)
 	_w = _home.get("wardrobe_sheet") as Node
 	if _w == null:
@@ -265,12 +276,16 @@ func _check_live_flow() -> void:
 		_fail("Close did not apply pip_blossom")
 	if UiPip.equipped_skin_key() != "blossom":
 		_fail("equipped rig skin is '%s', want blossom" % UiPip.equipped_skin_key())
-	await create_timer(0.45).timeout
+	# Stanje, ne vrijeme (#115): skok (0,56 s) krene kad se sheet zatvori — gleda se svaki frejm.
+	var hop := {"seen": false}
+	await SmokeWait.until(func() -> bool:
+		hop["seen"] = bool(hop["seen"]) or bool(pip.call("is_apply_playing"))
+		return not bool(_w.call("is_open")) and bool(hop["seen"]), 5.0)
 	if bool(_w.call("is_open")):
 		_fail("sheet still open after Close")
-	if not bool(pip.call("is_apply_playing")):
+	if not bool(hop["seen"]):
 		_fail("ApplyMoment hop did not start")
-	await create_timer(0.7).timeout
+	await SmokeWait.until(func() -> bool: return not bool(pip.call("is_apply_playing")), 5.0)
 
 	_w.call("open", "", false)
 	await _settle(2)
@@ -282,7 +297,7 @@ func _check_live_flow() -> void:
 	(_w.get_node("WardrobeScrim") as Control).gui_input.emit(ev)
 	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "":
 		_fail("scrim tap did not apply Default")
-	await create_timer(0.45).timeout
+	await _closed()
 
 	# Povlačenje: 100 px ostaje, 200 px zatvara.
 	_w.call("open", "", false)
@@ -293,7 +308,7 @@ func _check_live_flow() -> void:
 	_w.call("simulate_drag", 200.0)
 	if not bool(_w.call("is_closing")) and bool(_w.call("is_open")):
 		_fail("drag 200 px did not close the sheet")
-	await create_timer(0.45).timeout
+	await _closed()
 
 	# Slot koji se ne vidi na polju → toast iz slot.toast.
 	_w.call("open", "", false)
@@ -324,7 +339,7 @@ func _check_back() -> void:
 		_fail("back did not close the wardrobe")
 	if not bool(_gs.get("home_season_field_open")):
 		_fail("back closed the field instead of the wardrobe")
-	await create_timer(0.45).timeout
+	await _closed()
 
 
 # ShopLink → Shop · Looks (jedini put u Shop iz ormara); zatvaranje = snimanje.
@@ -342,7 +357,8 @@ func _check_shop_link(hub: Control) -> void:
 		_fail("ShopLink cell missing")
 		return
 	link.call("simulate_tap")
-	await create_timer(1.0).timeout
+	await SmokeWait.until(func() -> bool:
+		return not bool(_w.call("is_open")) and int(hub.call("current_page_index")) == 0, 10.0)
 	if bool(_w.call("is_open")):
 		_fail("ShopLink did not close the wardrobe")
 	if int(hub.call("current_page_index")) != 0:

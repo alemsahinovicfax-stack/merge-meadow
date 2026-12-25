@@ -13,6 +13,7 @@ extends SceneTree
 ## Headless: godot --headless --path game -s res://scripts/dev/rarity_colors_home_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SID := "country_bloom"
 const CHIP := "res://scripts/ui/popup/reward_chip.gd"
 const POPUPS := "res://scripts/visual/ui_popups.gd"
@@ -79,10 +80,26 @@ func _run() -> void:
 	quit(_fails)
 
 
+## Redovi albuma za vrste Country Blooma (sezona ima 6 vrsta).
+func _cb_rows(journal: Node) -> int:
+	var n := 0
+	for row in journal.find_children("*", "CollectionJournalRow", true, false):
+		if found_in_cb(str(row.call("get_type_id"))):
+			n += 1
+	return n
+
+
 func _check_album(hub: Node, host: Node) -> void:
 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
-	await create_timer(1.5).timeout
-	var journal := host.get_node("Page_%d" % MetaHubPages.COLLECTION) as Control
+	# Stanje, ne vrijeme (#115): stranica Journala se učitava u pozadini, a redove gradi jedan po 2
+	# frejma — čekaj stranicu (rok 60 s), pa kraj gradnje sa svih 6 redova sezone (rok 30 s), ne 1,5 s.
+	var page: Node = await SmokeWait.hub_page(MetaHubPages.COLLECTION, 60.0)
+	if page == null:
+		_fail("album: Journal page never loaded")
+		return
+	var journal := page as Control
+	await SmokeWait.until(func() -> bool:
+		return not bool(journal.call("is_building")) and _cb_rows(journal) >= 6, 30.0)
 	var seen := {}
 	var crystals := 0
 	for row in journal.find_children("*", "CollectionJournalRow", true, false):

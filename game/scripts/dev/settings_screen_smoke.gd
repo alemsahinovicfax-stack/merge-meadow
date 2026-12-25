@@ -12,6 +12,7 @@ extends SceneTree
 ##     bez pravog preglednika: van Androida odmah web stranica.
 ## Postavke se vraćaju na kraju (fajl settings.cfg i stanje GameState).
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const HEADER_GEAR := "RootVBox/TopBar/Panel/HBox/SettingsButton"
 ## Bez statičke reference: UiSettings u funkcijama koristi autoload GameState, a -s skripta se
 ## kompajlira prije autoloada.
@@ -52,7 +53,7 @@ func _restore() -> void:
 
 func _open(hub: Node) -> Node:
 	(hub.get_node(HEADER_GEAR) as Control).emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_still(hub)
 	return hub.get_node_or_null("SettingsScreen")
 
 
@@ -165,7 +166,7 @@ func _run() -> void:
 	if (screen.get_node("CreditsPage") as Control).visible:
 		_fail("X on Credits should go back to Settings")
 	close.emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_gone(screen)
 	if is_instance_valid(screen) and screen.visible:
 		_fail("X did not close Settings")
 	var saved: Dictionary = UiS.load_settings()
@@ -178,7 +179,7 @@ func _run() -> void:
 	ev.action = "ui_cancel"
 	ev.pressed = true
 	Input.parse_input_event(ev)
-	await create_timer(0.6).timeout
+	await _settings_gone(screen)
 	if is_instance_valid(screen) and screen.visible:
 		_fail("Back did not close Settings")
 	_finish()
@@ -189,3 +190,23 @@ func _finish() -> void:
 	if _fails == 0:
 		print("settings_screen_smoke OK")
 	quit(_fails)
+
+## Stanje, ne vrijeme (#115): Settings je stao — ulazni tween (0,24 s) je gotov. „0,6 s pa
+## provjeri" je pucalo kad jedan spor frejm pređe i kraj tweena i tajmer.
+func _settings_still(hub: Node) -> Node:
+	var found: Array = [null]
+	await SmokeWait.until(func() -> bool:
+		var s := hub.get_node_or_null("SettingsScreen") as Control
+		found[0] = s
+		if s == null or not s.visible:
+			return false
+		var tw: Variant = s.get("_tween")
+		var moving := tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
+		return not moving and is_equal_approx(s.position.y, 0.0) and s.modulate.a >= 0.999, 10.0)
+	return found[0]
+
+
+## Settings je zatvoren (izlazni tween 0,2 s pa callback).
+func _settings_gone(screen: Node) -> void:
+	await SmokeWait.until(func() -> bool:
+		return not is_instance_valid(screen) or not (screen as Control).visible, 5.0)

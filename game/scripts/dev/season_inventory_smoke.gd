@@ -8,6 +8,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/season_inventory_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 const BAG := {"clover": 12, "daisy": 6, "frost_snowdrop": 9, "ice_crocus": 5}
 const STASH := {"daisy": 4, "frost_snowdrop": 3}
@@ -96,10 +97,20 @@ func _run() -> void:
 	_gs.set("seed_bag", BAG.duplicate())
 	_gs.set("garden_crystal_stash", STASH.duplicate())
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	await _wait(2.5)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub never loaded")
+		_restore_flags()
+		CampSmokeUtil.restore_save(self, _backup)
+		print("season_inventory_smoke FAILED")
+		quit(1)
+		return
+	await process_frame
+	await process_frame
 	var hub: Node = current_scene
 	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var stage: Node = host.get_node("Page_%d" % MetaHubPages.MAIN).get_node("%SeasonStage")
+	var stage: Node = menu.get_node("%SeasonStage")
 
 	stage.call("open_season_field", "country_bloom", false)
 	await _wait(0.8)
@@ -118,13 +129,7 @@ func _run() -> void:
 	if _gs.get("seed_bag") != BAG or _gs.get("garden_crystal_stash") != STASH:
 		_fail("switching seasons must not lose or mix loot (bag %s, stash %s)" % [_gs.get("seed_bag"), _gs.get("garden_crystal_stash")])
 
-	var dbg_end = load(DEBUG_GD)
-	if _had_flags:
-		var f := FileAccess.open(dbg_end.DEV_FLAGS_PATH, FileAccess.WRITE)
-		f.store_string(_flags_backup)
-		f.close()
-	elif FileAccess.file_exists(dbg_end.DEV_FLAGS_PATH):
-		DirAccess.remove_absolute(dbg_end.DEV_FLAGS_PATH)
+	_restore_flags()
 	CampSmokeUtil.restore_save(self, _backup)
 	if _failed:
 		print("season_inventory_smoke FAILED")
@@ -132,3 +137,13 @@ func _run() -> void:
 		return
 	print("season_inventory_smoke OK")
 	quit(0)
+
+
+func _restore_flags() -> void:
+	var dbg_end = load(DEBUG_GD)
+	if _had_flags:
+		var f := FileAccess.open(dbg_end.DEV_FLAGS_PATH, FileAccess.WRITE)
+		f.store_string(_flags_backup)
+		f.close()
+	elif FileAccess.file_exists(dbg_end.DEV_FLAGS_PATH):
+		DirAccess.remove_absolute(dbg_end.DEV_FLAGS_PATH)

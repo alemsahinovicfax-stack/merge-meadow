@@ -7,6 +7,7 @@ extends SceneTree
 ## s Reduce motion ne gleda.
 
 const SAVE_PATH := "user://player_save.json"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _failed: bool = false
 
@@ -61,11 +62,18 @@ func _check_pip_look(arena: Node, held: Control, gs: Node) -> void:
 	if not bool(arena.call("is_pip_looking")) or not (target is Vector2) or (target as Vector2).distance_to(want) > 1.0:
 		_fail("g5: Pip should look at the held seed (target %s, seed %s)" % [target, want])
 	# Najviše 10× u sekundi: pomak sjemenke odmah poslije zadnjeg pogleda ne mijenja tačku.
+	# Stanje, ne vrijeme (#115): frejm od ≥ 0,1 s (opterećen laptop) uvijek osvježi pogled, pa
+	# Arenin sat vozimo ručno malim korakom (pravi _process ugašen, bez await-a između).
+	arena.set_process(false)
+	arena.call("_process", 0.2)  # svjež pogled sada → do sljedećeg osvježenja ostaje tačno 0,1 s
+	want = held.get_global_rect().get_center()
 	held.position += Vector2(120, 0)
-	await _frames(1)
+	arena.call("_process", 1.0 / 60.0)
 	if (actor.get("look_target") as Vector2).distance_to(want) > 1.0:
 		_fail("g5: look point should update at most every 0.1 s")
-	await create_timer(0.15).timeout
+	for _i in 9:  # 0,15 s po 1/60 s
+		arena.call("_process", 1.0 / 60.0)
+	arena.set_process(true)
 	if (actor.get("look_target") as Vector2).distance_to(held.get_global_rect().get_center()) > 1.0:
 		_fail("g5: look point should follow the seed after 0.1 s")
 	held.position -= Vector2(120, 0)
@@ -164,7 +172,9 @@ func _run() -> void:
 		guard += 1
 		await _frames(2)
 	# Zadnje sjemenke odlete natrag u vrecu (~0,4 s) — sesija pada kad slete.
-	await create_timer(1.2).timeout
+	# Stanje, ne vrijeme (#115): čekaj prazno polje i zatvorenu sesiju (let + stagger rastu na sporom frejmu).
+	await SmokeWait.until(func() -> bool:
+		return _field_chips(arena).is_empty() and not bool(arena.call("is_session_open")), 10.0)
 	if not _field_chips(arena).is_empty():
 		_fail("muncher should clear the field")
 		_finish(backup, gs)

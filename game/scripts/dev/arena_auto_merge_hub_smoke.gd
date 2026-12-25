@@ -14,6 +14,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/arena_auto_merge_hub_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DT := 1.0 / 60.0
 
 var _backup := ""
@@ -173,14 +174,11 @@ func _case_live() -> void:
 	await _frames(2)
 	_check(_field().size() > 0, "pour from the bag in the hub")
 	var reasons := {}
-	var flew := false
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 4500:
-		await process_frame
+	# Stanje, ne vrijeme (#115): Auto Merge korača najviše 0,25 s po frejmu, pa ~2 s igre na sporom
+	# frejmu traje mnogo duže od 4,5 s pravog vremena. Čekaj let (rok je gornja granica), razlozi u rječniku.
+	var flew: bool = await SmokeWait.until(func() -> bool:
 		reasons[str(_auto.call("last_pause_reason"))] = true
-		if _flying():
-			flew = true
-			break
+		return _flying(), 20.0)
 	_check(reasons.has(""), "timer runs in the real hub (reasons seen: %s)" % ", ".join(reasons.keys()))
 	_check(flew, "a pair flies in the real hub within ~2 s of game time at level 4")
 	_arena.set_process(false)
@@ -198,7 +196,9 @@ func _case_tree_paused() -> void:
 	await create_timer(0.8, true).timeout
 	_check(_flying() and is_equal_approx(float(_auto.get("_fly_t")), fly_t), "paused tree: the flight does not move")
 	paused = false
-	await create_timer(1.0).timeout
+	# Stanje, ne vrijeme (#115): let korača najviše 0,25 s po frejmu — na sporom frejmu 1 s nije dosta.
+	await SmokeWait.until(func() -> bool:
+		return not _flying() and int(_auto.get("merges_this_round")) >= 1, 5.0)
 	_check(not _flying() and int(_auto.get("merges_this_round")) >= 1, "unpaused: the flight lands")
 	_arena.set_process(false)
 

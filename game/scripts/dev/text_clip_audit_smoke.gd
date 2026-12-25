@@ -18,6 +18,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/text_clip_audit_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 ## Settings na zatvaranju snimi settings.cfg (i Reduce motion iz testa) — vraća se na kraju.
 const SETTINGS_CFG := "user://settings.cfg"
@@ -320,6 +321,16 @@ func _setup_state() -> void:
 		found[tp] = true
 
 
+## Stanje, ne vrijeme (#115): sheet klizi najviše 1/30 s po frejmu (SheetSlide), pa na sporom
+## laptopu poslije „0,6 s" još putuje — tekst koji tada viri ispod ruba stranice bi se brojao
+## kao odsječen. Audit tek kad sheet stane.
+func _sheet_still(home: Node, panel_prop: String) -> void:
+	var panel := home.get(panel_prop) as Control
+	await _wait(0.1)
+	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
+	await _wait(0.1)
+
+
 func _audit_home() -> void:
 	var home := await _go(MetaHubPages.MAIN)
 	var stage: Node = home.get_node("%SeasonStage")
@@ -331,11 +342,11 @@ func _audit_home() -> void:
 	await _wait(0.8)
 	await _audit("home field")
 	home.call("_open_upgrades_sheet")
-	await _wait(0.6)
+	await _sheet_still(home, "upgrades_panel")
 	await _audit("upgrades sheet")
 	home.call("_close_upgrades_sheet")
 	home.call("_open_basket_picker")
-	await _wait(0.6)
+	await _sheet_still(home, "picker_panel")
 	await _audit("basket picker")
 	home.call("_close_basket_picker")
 	# Build 23 · G1: modal Daily goals (Claim, bonus, „New goals tomorrow", red „Added from yesterday").

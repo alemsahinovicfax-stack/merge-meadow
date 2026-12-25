@@ -18,6 +18,7 @@ extends SceneTree
 
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
 const PLACEMENT_REVIVE := "revive"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -46,13 +47,14 @@ func _frames(n: int) -> void:
 
 
 ## Čeka scenu čiji put sadrži `part` (do `limit` s).
-func _await_scene(part: String, limit: float = 8.0) -> Node:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < int(limit * 1000.0):
+## Stanje, ne vrijeme (#115): scena (run / Loot) se pod punim CPU-om učitava i 20+ s — rok 60 s je
+## gornja granica, ne očekivano trajanje.
+func _await_scene(part: String, limit: float = 60.0) -> Node:
+	var ok: bool = await SmokeWait.until(func() -> bool:
 		var cs := current_scene
-		if cs != null and cs.scene_file_path.contains(part) and cs.is_node_ready():
-			return cs
-		await process_frame
+		return cs != null and cs.scene_file_path.contains(part) and cs.is_node_ready(), limit)
+	if ok:
+		return current_scene
 	_fail("scene %s did not open (now %s)" % [part, current_scene.scene_file_path if current_scene else "none"])
 	return null
 
@@ -192,9 +194,8 @@ func _check_level() -> void:
 	var dur := float(_gs.call("get_run_duration"))
 	# Build 22: granica za brzinu pri padu, pa predmeti iznad i ispod nje.
 	run.set("elapsed", minf(31.0, dur * 0.5))
-	var w0 := Time.get_ticks_msec()
-	while float(run.call("full_speed")) <= 0.0 and Time.get_ticks_msec() - w0 < 3000:
-		await process_frame
+	# Stanje, ne vrijeme (#115): staza krene (puna brzina > 0); rok je gornja granica za spor računar.
+	await SmokeWait.until(func() -> bool: return float(run.call("full_speed")) > 0.0, 30.0)
 	await _frames(3)
 	var keep_y := float(run.call("revive_keep_y", float(run.call("full_speed"))))
 	var view_y := (run.call("_viewport_size") as Vector2).y
@@ -282,18 +283,24 @@ func _check_level() -> void:
 	if absf(float(run.get("elapsed")) - t_before) > 0.001:
 		_fail("level revive: run time moved during the countdown / pause")
 	# Kraj odbrojavanja (realno vrijeme), pa ubrzanje.
-	var t0 := Time.get_ticks_msec()
-	while int(run.get("_state")) == 3 and Time.get_ticks_msec() - t0 < 4000:
-		await process_frame
+	# Stanje, ne vrijeme (#115): odbrojavanje ide najviše 0,1 s po frejmu (COUNTDOWN_MAX_STEP) — na
+	# frejmu od 300 ms traje 3× duže od 2,1 s; čekamo stanje, rok je gornja granica.
+	await SmokeWait.until(func() -> bool: return int(run.get("_state")) != 3, 30.0)
 	if int(run.get("_state")) != 0:
 		_fail("level revive: the run should start after the countdown (state %d)" % int(run.get("_state")))
 		return
+	# Stanje, ne vrijeme (#115): ovdje je počeo frejm poslije _resume_now — sat i vrijeme runa od
+	# početka ubrzanja, a prva brzina poslije PRVOG frejma staze (ranije ~6 frejmova kasnije, a pod
+	# opterećenjem je tada ubrzanje već skoro gotovo).
+	var ramp := {"t0": Time.get_ticks_msec(), "e0": float(run.get("elapsed"))}
+	await process_frame
+	ramp["first"] = float(run.get("scroll_speed"))
 	# Isti prst (nije dignut) se pomjeri poslije odbrojavanja — i dalje ništa.
 	await _drag(finger + Vector2(160, 0), finger + Vector2(320, 0))
 	_touch(finger + Vector2(320, 0), false)
 	if int(player.get("lane_index")) != lane0:
 		_fail("level revive: a finger left on the screen must not move Pip after the countdown")
-	await _check_ramp(run, crash_speed, "level")
+	await _check_ramp(run, crash_speed, "level", ramp)
 	# Jedan Revive po runu.
 	run.call("_on_player_hit_obstacle")
 	var loot := await _await_scene("loot")
@@ -305,7 +312,8 @@ func _check_level() -> void:
 
 ## Ubrzanje od pada: monotono, od ≈ K0 do pune (= brzina pri padu) za REVIVE_WARM_SEC; bez prepreka;
 ## vrijeme runa × k; put staze = puna × vrijeme runa.
-func _check_ramp(run: Node, crash_speed: float, label: String) -> void:
+## `ramp` = {t0, e0, first}: sat, vrijeme runa i brzina s početka ubrzanja (prvi frejm staze).
+func _check_ramp(run: Node, crash_speed: float, label: String, ramp: Dictionary) -> void:
 	var consts: Dictionary = run.get_script().get_script_constant_map()
 	var warm := float(consts["REVIVE_WARM_SEC"])
 	var k0 := float(consts["REVIVE_K0"])
@@ -315,7 +323,9 @@ func _check_ramp(run: Node, crash_speed: float, label: String) -> void:
 	marker.position = Vector2(-500.0, -3000.0)
 	var y0 := marker.position.y
 	var e0 := float(run.get("elapsed"))
-	var speeds: Array[float] = []
+	# Stanje, ne vrijeme (#115): prvi uzorak = brzina poslije prvog frejma staze (uzeta odmah na
+	# izlazu iz odbrojavanja), ne prvi frejm ove petlje.
+	var speeds: Array[float] = [float(ramp["first"])]
 	var t0 := Time.get_ticks_msec()
 	var full_at := -1
 	var spawned := 0
@@ -351,9 +361,14 @@ func _check_ramp(run: Node, crash_speed: float, label: String) -> void:
 	if spawned > 0:
 		_fail("%s: %d obstacle(s) spawned during the safe ramp" % [label, spawned])
 	var run_time := float(run.get("elapsed")) - e0
-	var real := float(Time.get_ticks_msec() - t0) / 1000.0
-	if run_time >= real - 0.3:
-		_fail("%s: run time should slow down during the ramp (%.2f run s in %.2f real s)" % [label, run_time, real])
+	# Stanje, ne vrijeme (#115): usporenje se mjeri od POČETKA ubrzanja (ramp t0 / e0) — petlja kreće
+	# ~6 frejmova kasnije, a pod opterećenjem je ubrzanje tada skoro gotovo (k ≈ 1, nema razlike).
+	# Delta prvog frejma staze ulazi u vrijeme runa, a ne u sat (t0 je na njegovom početku) — provjera
+	# je time stroža, ne blaža (gubitak ubrzanja ≈ 0,86 s > 0,3 s + taj frejm).
+	var ramp_run := float(run.get("elapsed")) - float(ramp["e0"])
+	var real := float(Time.get_ticks_msec() - int(ramp["t0"])) / 1000.0
+	if ramp_run >= real - 0.3:
+		_fail("%s: run time should slow down during the ramp (%.2f run s in %.2f real s)" % [label, ramp_run, real])
 	if is_instance_valid(marker):
 		var moved := marker.position.y - y0
 		var want := full * run_time
@@ -380,20 +395,35 @@ func _check_level_finish() -> void:
 	run.call("skip_resume_countdown")
 	var player: Node2D = run.get("player")
 	var gate_gap := -1.0
+	# Stanje, ne vrijeme (#115): uz zadnji razmak pamtimo brzinu i trajanje frejma koji slijedi (vidi niže).
+	var gate_speed := 0.0
+	var gate_dt := 0.0
+	var last_ms := Time.get_ticks_msec()
 	var t0 := Time.get_ticks_msec()
 	while int(run.get("_state")) == 0 and Time.get_ticks_msec() - t0 < 15000:
+		var now_ms := Time.get_ticks_msec()
 		var g: Node2D = run.get("finish_gate")
 		if g != null and is_instance_valid(g):
 			gate_gap = player.position.y - g.position.y
+			gate_speed = float(run.call("full_speed"))
+			# Delta frejma koji upravo počinje: ono što run dobije u _process (process_frame ide prije
+			# čvorova), uz razmak od prošlog uzorka (oba na početku frejma) — veće od dva.
+			gate_dt = maxf(run.get_process_delta_time(), float(now_ms - last_ms) / 1000.0)
+		last_ms = now_ms
 		await process_frame
 	if int(run.get("_state")) != 1:
 		_fail("level finish after Revive: the run did not end")
 		return
 	if bool(_gs.get("last_failed")):
 		_fail("level finish after Revive: should end at the finish, not as a fail")
-	if gate_gap < 0.0 or gate_gap > 60.0:
+	# Stanje, ne vrijeme (#115): zadnji razmak je s početka frejma u kojem vrijeme istekne; u tom frejmu
+	# staza bi prešla brzina × delta, pa je razmak ≤ brzina × delta (run završi prije pomaka). Na 60 FPS
+	# to je ~15 px (stara granica 60 px); pod opterećenjem (frejm 60–380 ms) i 300+ px bez greške.
+	# Granica zato raste s izmjerenim frejmom (+10 % za mjerenje sata), a nikad ispod starih 60 px.
+	var gap_tol := maxf(60.0, gate_speed * gate_dt * 1.1)
+	if gate_gap < 0.0 or gate_gap > gap_tol:
 		_fail("level finish after Revive: the finish line should reach Pip as the time runs out (gap %.0f px)" % gate_gap)
-	print("run_revive_resume_smoke: level finish after Revive, gate gap at the end %.1f px" % gate_gap)
+	print("run_revive_resume_smoke: level finish after Revive, gate gap at the end %.1f px (limit %.0f px, last frame %.0f ms)" % [gate_gap, gap_tol, gate_dt * 1000.0])
 	await _await_scene("loot")
 
 
@@ -421,7 +451,11 @@ func _check_endless() -> void:
 	if int(run.get("_endless_tier")) != tier:
 		_fail("Endless revive: Pace %d, fell on %d" % [int(run.get("_endless_tier")), tier])
 	# Pauza usred ubrzanja: ubrzanje i vrijeme stoje.
-	await _wait(0.6)
+	# Stanje, ne vrijeme (#115): pauza kad sat ubrzanja pređe 0,6 s (faktor k), ne poslije 2 frejma +
+	# tajmera 0,6 s — pod opterećenjem (frejm do 380 ms) to se primiče kraju ubrzanja od 2,5 s.
+	var rc: Dictionary = run.get_script().get_script_constant_map()
+	var k_mid := pow(float(rc["REVIVE_K0"]), 1.0 - 0.6 / float(rc["REVIVE_WARM_SEC"]))
+	await SmokeWait.until(func() -> bool: return float(run.call("revive_warm_factor")) >= k_mid, 10.0)
 	run.call("_on_pause_pressed")
 	var k_paused := float(run.call("revive_warm_factor"))
 	var e_paused := float(run.get("elapsed"))

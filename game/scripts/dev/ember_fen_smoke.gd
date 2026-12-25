@@ -19,6 +19,7 @@ extends SceneTree
 ## S MM_OUT=<folder> (prozor van ekrana, bez --headless) snimi svaki korak puta; MM_TAG = sufiks (npr. 16x9).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 ## home_news.gd zove GameState → učitava se u _run (katalog #108).
 const NEWS := "res://scripts/ui/home_news.gd"
 const HARVEST := "harvest"
@@ -105,12 +106,10 @@ func _home_dot_on() -> bool:
 	return bool((_hub.get("_tabs") as Array)[MetaHubPages.MAIN].call("is_badge_dot_on"))
 
 
+## Stanje, ne vrijeme (#115): tačke taba se osvježe jednom u sekundi (po delti) — rok 8 s, ne 3 s.
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if _home_dot_on() == want:
-			return
-		await process_frame
+	if await SmokeWait.until(func() -> bool: return _home_dot_on() == want, 8.0):
+		return
 	_fail("%s: Home tab dot should be %s (reasons %s)" % [label, "on" if want else "off", _reasons()])
 
 
@@ -222,7 +221,11 @@ func _check_hub() -> void:
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return
-	await _wait(2.0)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub never loaded")
+		return
+	await _frames(2)
 	_hub = get_nodes_in_group("meta_hub")[0]
 	_host = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	await _check_camp()

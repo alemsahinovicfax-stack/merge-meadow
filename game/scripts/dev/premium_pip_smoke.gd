@@ -11,6 +11,7 @@ extends SceneTree
 ## Sve je Play tok (€) → iap_override = 1, jer mora raditi kad se kupovine vrate; v1 kupovina Sir
 ## Pipa za coine je u coin_offers_smoke.
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SKU := "pip_knight"
 const ITEM := "pip_knight"
 
@@ -97,11 +98,18 @@ func _run() -> void:
 		_fail("pip_knight must not get a coin card")
 	var btn: Node = card.call("get_buy_button")
 	btn.emit_signal("clicked")
-	await _frames(2)
-	if str(card.call("get_state")) != "money.busy":
-		_fail("expected money.busy while buying, got %s" % card.call("get_state"))
-	await create_timer(1.3).timeout
-	await _frames(2)
+	# Stanje, ne vrijeme (#115): „busy" traje dok stub ne završi (0,9 s) — gleda se svaki frejm od
+	# klika do kupovine; toast (2 s) se onda gleda čim je kupljeno, ne „1,3 s + 2 frejma".
+	var seen := {"busy": str(card.call("get_state")) == "money.busy", "last": str(card.call("get_state"))}
+	await SmokeWait.until(func() -> bool:
+		seen["last"] = str(card.call("get_state"))
+		seen["busy"] = bool(seen["busy"]) or seen["last"] == "money.busy"
+		return bool(gs.call("owns_cosmetic", ITEM)), 10.0)
+	if not bool(seen["busy"]):
+		_fail("expected money.busy while buying, got %s" % seen["last"])
+	await SmokeWait.until(func() -> bool:
+		return str(card.call("get_state")) == "owned" and bool(card.call("is_worn")) \
+			and str(shop.call("get_toast_text")).contains("Sir Pip"), 5.0)
 
 	# 3 — kupljen i nošen
 	if not bool(gs.call("owns_cosmetic", ITEM)) or str(gs.call("get_equipped_cosmetic", "pip_skin")) != ITEM:

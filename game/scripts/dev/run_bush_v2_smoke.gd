@@ -17,6 +17,7 @@ const SEASONS := [
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen",
 ]
 const BASKET_SPAWNS := 1500
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -233,7 +234,9 @@ func _check_seed_bush(run: Node, amount: int) -> void:
 			_fail("flying piece should be the same flower art that peeked out")
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.9).timeout
+	# Stanje, ne vrijeme (#115): komadi stignu kroz tween (do ~0,8 s); tajmer istog frejma okida prije
+	# tweenova, pa čekamo stanje (rok je gornja granica).
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_seeds")) == 0, 5.0)
 	if int(run.get("_pending_seeds")) != 0:
 		_fail("seed pieces never arrived")
 	var feed: Node = run.get("pickup_feed")
@@ -268,7 +271,8 @@ func _check_coin_bush(run: Node, n: int) -> void:
 			_fail("flying coin piece should be icon_coin")
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.9).timeout
+	# Stanje, ne vrijeme (#115): isto — svih n komada sleti (tween), pa provjera.
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_coins")) == 0, 5.0)
 	if int(run.get("_pending_coins")) != 0:
 		_fail("coin pieces never arrived")
 
@@ -339,7 +343,8 @@ func _check_reduce_motion(run: Node) -> void:
 		_fail("Reduce motion: one piece should fly (got %d)" % _flying(run).size())
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.6).timeout
+	# Stanje, ne vrijeme (#115): jedan komad (0,35 s let) sleti — čekamo stanje, ne tajmer.
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_seeds")) == 0, 5.0)
 	if int(run.get("_pending_seeds")) != 0:
 		_fail("Reduce motion: the bush reward should still arrive")
 	_gs.set("reduce_motion", false)

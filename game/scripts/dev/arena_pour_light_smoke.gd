@@ -7,6 +7,8 @@ extends SceneTree
 ##  · tap na vreću dok je polje puno ne dira ni korpu ni sjemenke;
 ##  · vacuum ostatka ne snima save odmah (odgođeno, u pozadini na telefonu).
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+
 var _backup := ""
 var _failed := false
 var _body_draws := 0
@@ -37,6 +39,13 @@ func _with_art(arena: Node) -> int:
 		if bool(c.call("has_art")):
 			n += 1
 	return n
+
+
+func _any_pouring(arena: Node) -> bool:
+	for c in _chips(arena):
+		if bool(c.call("is_pouring_in")):
+			return true
+	return false
 
 
 func _run() -> void:
@@ -80,8 +89,17 @@ func _run() -> void:
 		if (c as Node).get_child_count() != 0:
 			_fail("a freshly poured chip should be a single node, has %d children" % (c as Node).get_child_count())
 			break
-	await create_timer(0.5).timeout
-	var mid := _with_art(arena)
+	# Stanje, ne vrijeme (#115): crteži stižu kroz 1,16 s (30 × 0,04 s); jedan snimak na 0,5 s na
+	# sporom frejmu promaši sredinu. Gledaj svaki frejm od sipanja: bar jednom mora biti 0 < n < 30.
+	# Staje na prvom takvom frejmu, pa tapovi u koraku 2 i dalje padaju usred leta.
+	var seen := {"mid": -1, "last": 0}
+	await SmokeWait.until(func() -> bool:
+		var k := _with_art(arena)
+		seen["last"] = k
+		if k > 0 and k < 30:
+			seen["mid"] = k
+		return int(seen["mid"]) > 0 or k >= 30, 5.0)
+	var mid := int(seen["mid"]) if int(seen["mid"]) > 0 else int(seen["last"])
 	if mid <= 0 or mid >= 30:
 		_fail("art should arrive one by one during the flight (0.5 s in: %d of 30)" % mid)
 	# 2 · tap usred leta, polje puno: ništa se ne mijenja.
@@ -91,7 +109,9 @@ func _run() -> void:
 		await _frames(2)
 	if _chips(arena).size() != 30:
 		_fail("taps on a full field must not pour")
-	await create_timer(1.6).timeout
+	# Stanje, ne vrijeme (#115): zadnja sjemenka sleti 1,58 s poslije sipanja (1,16 + 0,42); korak
+	# iznad sada staje ranije, pa čekaj da sve imaju crtež i da nijedna više ne leti.
+	await SmokeWait.until(func() -> bool: return _with_art(arena) == 30 and not _any_pouring(arena), 8.0)
 	if _with_art(arena) != 30:
 		_fail("every chip should have its Art after the flight, %d of 30" % _with_art(arena))
 	for c in _chips(arena):

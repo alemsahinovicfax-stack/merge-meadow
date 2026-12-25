@@ -11,6 +11,7 @@ extends SceneTree
 
 const ARENA := "res://scenes/camp/merge_arena.tscn"
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -64,10 +65,10 @@ func _load_arena() -> Node:
 	await _frames(12)
 	var arena := current_scene
 	var pest: Node = arena.get_node("RootVBox/Playfield/MuncherPest")
-	for _i in 120:
-		if pest.call("get_rig") != null:
-			break
-		await process_frame
+	# Stanje, ne vrijeme (#115): rig nastaje kad je Muncher atlas gotov (WorkerThreadPool) — na
+	# opterećenom laptopu duže od 120 frejmova. Veliki rok, i jasna greška ako ne dođe.
+	if not await SmokeWait.until(func() -> bool: return pest.call("get_rig") != null, 60.0):
+		_fail("Nibbs rig never appeared (Muncher atlas not ready after 60 s)")
 	return arena
 
 
@@ -133,7 +134,10 @@ func _run() -> void:
 		_fail("wake bubble should name Nibbs, got '%s'" % txt)
 	if not bool(tut.get("arena_pest_shown")):
 		_fail("the Nibbs message is shown once — flag should be set")
-	await _wait(2.2)
+	# Stanje, ne vrijeme (#115): buđenje (kašnjenje + m_awake 1,4 s) pa lov — čekaj klip lova/jela, ne 2,2 s.
+	await SmokeWait.until(func() -> bool:
+		var c := str(pest.call("get_clip"))
+		return c.begins_with("m_hunt_") or c.begins_with("m_eat_"), 8.0)
 	var clip := str(pest.call("get_clip"))
 	if not (clip.begins_with("m_hunt_") or clip.begins_with("m_eat_")):
 		_fail("after waking Nibbs should hunt, got %s" % clip)

@@ -4,6 +4,7 @@ extends SceneTree
 ## FIX-TEL-8e: label_text je samo ime vrste (bez zvjezdica — raritet nosi boja ploče).
 
 const SeedUnlockConfig := preload("res://scripts/progression/seed_unlock_config.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 
 var _backup: String = ""
@@ -400,7 +401,9 @@ func _run() -> void:
 		close_btn.emit_signal("clicked")
 	elif home.has_method("_close_basket_picker"):
 		home.call("_close_basket_picker")
-	await create_timer(0.45).timeout
+	# Stanje, ne vrijeme (#115): zatvaranje je tween 0,28 s pa callback — „0,45 s" je pucalo kad
+	# jedan spor frejm pređe i kraj tweena i tajmer (tajmeri idu prije tweenova u frejmu).
+	await SmokeWait.until(func() -> bool: return not overlay.visible, 5.0)
 	if overlay.visible:
 		_fail("Close should hide BasketPickerOverlay")
 		return

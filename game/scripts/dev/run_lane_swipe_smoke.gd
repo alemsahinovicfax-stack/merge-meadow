@@ -801,12 +801,16 @@ func _check_chain_on_landing() -> void:
 func _tap(pos: Vector2, hold_sec: float = 0.0, release_at: Vector2 = Vector2.INF, running: bool = true) -> void:
 	_phase = "tap"
 	_touch(pos, true)
-	await process_frame
+	# Stanje, ne vrijeme (#115): player.gd odbija tap ≥ TAP_MAX_MS (300 ms pravog sata), a jedan frejm
+	# pod punim CPU-om traje 60–300 ms → kratak tap = pritisak i puštanje u ISTOM frejmu. Samo dug
+	# pritisak (hold_sec) namjerno čeka.
 	if hold_sec > 0.0:
+		await process_frame
 		await _wait(hold_sec)
 	var up := pos if release_at == Vector2.INF else release_at
 	if up != pos:
-		await _drag(pos, up, 2)
+		# Stanje, ne vrijeme (#115): pomak u istom frejmu — tap pada zbog TAP_MAX_PX, ne zbog sata.
+		await _drag_fast(pos, up, 2, 0, false)
 	var prev_state := int(_run.get("_state"))
 	if running:
 		_run.set("_state", 0)

@@ -13,6 +13,7 @@ extends SceneTree
 ## S MM_OUT=<folder> (prozor van ekrana) snimi polje s vijencem prije i poslije claima.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 ## Skripte koje zovu GameState se učitavaju u _run (katalog #108: -s skripta se prevodi prije autoloada).
 const NEWS := "res://scripts/ui/home_news.gd"
 const BADGE := "res://scripts/ui/meadow_trophy_badge.gd"
@@ -83,11 +84,9 @@ func _home_dot_on() -> bool:
 
 
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if _home_dot_on() == want:
-			return
-		await process_frame
+	# Stanje, ne vrijeme (#115): tačke se osvježe jednom u sekundi (po delti) — rok 8 s, ne 3 s.
+	if await SmokeWait.until(func() -> bool: return _home_dot_on() == want, 8.0):
+		return
 	_fail("%s: Home tab dot should be %s (reasons %s)" % [label, "on" if want else "off", _reasons()])
 
 
@@ -166,10 +165,14 @@ func _run() -> void:
 	_grow(SID, MISSING)
 
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	await _wait(2.5)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	_menu = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if _menu == null:
+		_fail("hub never loaded")
+		_finish()
+		return
+	await _frames(2)
 	_hub = current_scene
-	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	_menu = host.get_node("Page_%d" % MetaHubPages.MAIN)
 	_stage = _menu.get_node("%SeasonStage")
 	_stage.call("open_season_field", SID, false)
 	await _wait(1.2)
@@ -191,22 +194,26 @@ func _run() -> void:
 	# --- B: zadnja vrsta izraste dok je polje otvoreno (povratak iz Arene) ---
 	(_gs.get("crystal_stash_domain").grown as Dictionary)[MISSING] = 1
 	_field().call("refresh_growth")
-	await _frames(2)
+	# Stanje, ne vrijeme (#115): refresh_growth sinhrono pripremi vijenac (alpha 0) i pusti rast
+	# (0,42 s) — provjera odmah, bez frejma (2 frejma pod opterećenjem = rast je već gotov).
 	if not badge.visible or badge.modulate.a > 0.01:
 		_fail("B: the wreath waits invisible while the new blooms grow (visible %s, alpha %.2f)" % [badge.visible, badge.modulate.a])
 	if not bool(_field().call("is_any_flower_growing")):
 		_fail("B: the new %s spots should be growing" % MISSING)
-	var t0 := Time.get_ticks_msec()
-	var saw_pop := false
-	while Time.get_ticks_msec() - t0 < 5000:
-		if badge.is_animating():
-			saw_pop = true
+	# Stanje, ne vrijeme (#115): ulaz (0,45 s) jedan dug frejm može cijelog preskočiti, pa se „ulaz je
+	# bio" čita iz stanja: pop_in ostavi tween u bedžu (_fx_tween), prepare_pop ga obriše. Svaki
+	# frejm s tim tweenom (prvi i dok traje): cvijeće više ne raste. Rok 10 s.
+	var pop := {"seen": false, "growing": false}
+	var watch_pop := func() -> bool:
+		if badge.get("_fx_tween") != null and (not bool(pop["seen"]) or badge.is_animating()):
+			pop["seen"] = true
 			if bool(_field().call("is_any_flower_growing")):
-				_fail("B: the wreath must pop only after the blooms finished growing")
-				break
-		if saw_pop and not badge.is_animating():
-			break
-		await process_frame
+				pop["growing"] = true
+		return bool(pop["seen"]) and not badge.is_animating()
+	await SmokeWait.until(watch_pop, 10.0)
+	var saw_pop := bool(pop["seen"])
+	if bool(pop["growing"]):
+		_fail("B: the wreath must pop only after the blooms finished growing")
 	if not saw_pop:
 		_fail("B: the wreath should pop in once the meadow is full")
 	if not badge.visible or not badge.claimable or absf(badge.modulate.a - 1.0) > 0.01 or badge.scale != Vector2.ONE:
@@ -256,7 +263,9 @@ func _run() -> void:
 		_fail("D: a touch on Claim pays %d, got %d (hovered %s)" % [MeadowTrophyDomain.COINS, gain, str(root.gui_get_hovered_control())])
 	if badge.claimable or badge.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		_fail("D: claimed wreath no longer takes touches")
-	await _wait(0.8)
+	# Stanje, ne vrijeme (#115): odskok claima (0,28 s) je gotov kad bedž više ne animira (pilula ode
+	# na kraju tweena) — rok 5 s, ne 0,8 s.
+	await SmokeWait.until(func() -> bool: return not badge.is_animating(), 5.0)
 	if not badge.visible:
 		_fail("D: the wreath stays after the claim")
 	if absf(badge.size.y - badge.wreath_h()) > 1.0:
@@ -288,19 +297,22 @@ func _run() -> void:
 		_fail("E: Frost Orchard is not full yet")
 	(_gs.get("crystal_stash_domain").grown as Dictionary)["frost_snowdrop"] = 1
 	_field().call("refresh_growth")
-	var t1 := Time.get_ticks_msec()
-	var max_scale := 0.0
-	var popped := false
-	while Time.get_ticks_msec() - t1 < 5000:
-		if badge.is_animating():
-			popped = true
-			max_scale = maxf(max_scale, badge.scale.x)
-			if absf(badge.scale.x - 1.0) > 0.001:
-				_fail("E: Reduce motion — the wreath only fades in (scale %.3f)" % badge.scale.x)
-				break
-		elif popped:
-			break
-		await process_frame
+	# Stanje, ne vrijeme (#115): ulaz s Reduce motion traje 0,25 s — jedan dug frejm ga cijelog
+	# preskoči. „Ulaz je bio" = pop_in ostavio tween (_fx_tween; prepare_pop ga obriše). Skala se gleda
+	# od okidača (prepare_pop postavi početnu skalu sinhrono) i svaki frejm do kraja ulaza. Rok 10 s.
+	var ent := {"popped": false, "max_scale": 0.0, "bad": -1.0}
+	var watch_entry := func() -> bool:
+		if badge.get("_fx_tween") != null:
+			ent["popped"] = true
+		if badge.visible and badge.season_id == "frost_orchard":
+			ent["max_scale"] = maxf(float(ent["max_scale"]), badge.scale.x)
+			if absf(badge.scale.x - 1.0) > 0.001 and float(ent["bad"]) < 0.0:
+				ent["bad"] = badge.scale.x
+		return bool(ent["popped"]) and not badge.is_animating() and badge.visible and badge.season_id == "frost_orchard"
+	await SmokeWait.until(watch_entry, 10.0)
+	var popped := bool(ent["popped"])
+	if float(ent["bad"]) >= 0.0:
+		_fail("E: Reduce motion — the wreath only fades in (scale %.3f)" % float(ent["bad"]))
 	if not popped or not badge.visible or badge.season_id != "frost_orchard":
 		_fail("E: Frost Orchard wreath appears (popped %s, visible %s, season %s)" % [popped, badge.visible, badge.season_id])
 	_gs.set("reduce_motion", false)

@@ -7,8 +7,11 @@ extends SceneTree
 ##     „Need …" red samo kad fali; disk cijene = boja rariteta cvijeta, dugme NIJE po tieru;
 ##  3. pravi dodir (InputEventScreenTouch kroz viewport) na dugme koje može → kupuje (level +1,
 ##     troši cvijeće i coine, kratko „Done"); dodir na sivo dugme ne kupuje.
+## Build 23 (#115): čeka STANJE — sheet do kraja klizanja (SheetSlide ide najviše 1/30 s po frejmu,
+## pa na sporom laptopu traje duže od „0,5 s"), a „Done" (0,4 s) se gleda odmah poslije dodira.
 ## Headless: godot --headless --path game -s res://scripts/dev/upgrade_sheet_v2_smoke.gd
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SID := "country_bloom"
 
 var _backup := ""
@@ -46,6 +49,16 @@ func _tap(ctrl: Control) -> void:
 	await _frames(2)
 	_touch(p, false)
 	await _frames(3)
+
+
+## Dodir bez čekanja: pritisak i puštanje u istom frejmu; kupovina je sinhrona, pa se stanje
+## dugmeta („Done" traje 0,4 s) provjerava odmah — 5 sporih frejmova bi ga preskočilo.
+func _tap_now(ctrl: Control) -> void:
+	var p := ctrl.get_global_rect().get_center()
+	if ctrl.has_method("button_rect"):
+		p = ctrl.get_global_transform() * (ctrl.call("button_rect") as Rect2).get_center()
+	_touch(p, true)
+	_touch(p, false)
 
 
 func _set_levels(magnet: int, loot: int, twin: int, auto_merge: int = 0) -> void:
@@ -90,7 +103,10 @@ func _run() -> void:
 	_gs.set("wallet_coins", 300)
 	_set_levels(1, 2, 0)
 	home.call("_open_upgrades_sheet")
-	await create_timer(0.5).timeout
+	var sheet := home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return sheet == null or not SheetSlide.is_running_on(sheet), 10.0)
+	await _frames(2)
 
 	# 1. Struktura. Build 22: četvrta kartica Auto Merge.
 	var cards := home.get_node("%UpgradesVBox/Cards") as Control
@@ -166,7 +182,7 @@ func _run() -> void:
 		_fail("tap on a short Twin button must not buy")
 	# Dodir na Magnet kupuje.
 	var coins0 := int(_gs.get("wallet_coins"))
-	await _tap(magnet_btn)
+	_tap_now(magnet_btn)
 	if int(_gs.call("get_upgrade_level", "magnet", SID)) != 2:
 		_fail("finger tap on Magnet should buy Lv2, level %d" % int(_gs.call("get_upgrade_level", "magnet", SID)))
 	if int(_gs.get("wallet_coins")) != coins0 - 250:
@@ -175,7 +191,7 @@ func _run() -> void:
 		_fail("Magnet buy should spend 10 of %s" % f1)
 	if str(magnet_btn.get("state")) != "done":
 		_fail("just bought: Magnet button should flash Done, got %s" % magnet_btn.get("state"))
-	await create_timer(0.6).timeout
+	await SmokeWait.until(func() -> bool: return str(magnet_btn.get("state")) != "done", 5.0)
 	if str(magnet_btn.get("state")) == "done":
 		_fail("Done flash should end")
 

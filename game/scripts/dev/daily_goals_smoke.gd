@@ -18,6 +18,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --audio-driver Dummy --path game -s res://scripts/dev/daily_goals_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const NEWS := "res://scripts/ui/home_news.gd"
 const DG := "res://scripts/economy/daily_goals.gd"
 const PANEL := "res://scripts/ui/daily_goals_panel.gd"
@@ -130,34 +131,27 @@ func _fixed(spec: Array) -> void:
 	dg.set("bonus_claimed", false)
 
 
-## Pločica se osvježi sama (1 × u s); čekaj do 3 s da tačka dođe u stanje `want`.
+## Pločica se osvježi sama (1 × u s); čekaj da tačka dođe u stanje `want`.
+## Stanje, ne vrijeme (#115): rok 8 s (bio 3 s) — osvježavanje ide po delti, pod opterećenjem kasni.
 func _expect_tile_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_tile().call("is_dot_visible")) == want and (_tile().call("notify_dot") as CanvasItem).visible == want:
-			return
-		await process_frame
+	var dot_is := func() -> bool:
+		return bool(_tile().call("is_dot_visible")) == want and (_tile().call("notify_dot") as CanvasItem).visible == want
+	if await SmokeWait.until(dot_is, 8.0):
+		return
 	_fail("%s: Goals tile dot should be %s" % [label, "on" if want else "off"])
 
 
+## Stanje, ne vrijeme (#115): rok 8 s (bio 3 s) — tačke taba se osvježe jednom u sekundi (po delti).
 func _expect_tab_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_home_tab().call("is_badge_dot_on")) == want:
-			return
-		await process_frame
+	if await SmokeWait.until(func() -> bool: return bool(_home_tab().call("is_badge_dot_on")) == want, 8.0):
+		return
 	_fail("%s: Home tab dot should be %s (reasons %s)" % [label, "on" if want else "off", _reasons()])
 
 
-## Modal otvoren / zatvoren — čeka do 3 s (spor frejm pod opterećenjem; hub javi odlazak s
-## Homea tek poslije HOME_LEFT_DELAY_SEC).
+## Modal otvoren / zatvoren (spor frejm pod opterećenjem; hub javi odlazak s Homea tek poslije
+## HOME_LEFT_DELAY_SEC). Stanje, ne vrijeme (#115): rok 8 s (bio 3 s).
 func _await_open(want: bool) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_home.call("is_daily_goals_open")) == want:
-			return true
-		await process_frame
-	return false
+	return await SmokeWait.until(func() -> bool: return bool(_home.call("is_daily_goals_open")) == want, 8.0)
 
 
 func _open_by_tap(label: String) -> void:
@@ -190,14 +184,9 @@ func _on_piece_arrived(_tag: Variant, _index: int, last: bool) -> void:
 		_landed_last = true
 
 
-## Čeka zadnji komad leta (do 4 s).
+## Čeka zadnji komad leta. Stanje, ne vrijeme (#115): rok 8 s (bio 4 s), gornja granica za spor laptop.
 func _await_landed() -> bool:
-	var until := Time.get_ticks_msec() + 4000
-	while Time.get_ticks_msec() < until:
-		if _landed_last:
-			return true
-		await process_frame
-	return false
+	return await SmokeWait.until(func() -> bool: return _landed_last, 8.0)
 
 
 func _row_state(slot: int) -> String:
@@ -209,14 +198,24 @@ func _hub_page(index: int) -> Node:
 	return host.get_node("Page_%d" % index)
 
 
-func _enter_home() -> void:
+## Vraća false kad hub nije došao (test tada staje).
+func _enter_home() -> bool:
+	var old: Node = _hub
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	await _wait(2.5)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	# Ponovni ulazak: promjena scene ide odloženo, pa prvo čekaj da stari hub ode iz stabla.
+	if old != null:
+		await SmokeWait.until(func() -> bool: return not is_instance_valid(old) or not old.is_inside_tree(), 30.0)
+	_home = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if _home == null:
+		_fail("hub never loaded")
+		return false
+	await _frames(2)
 	_hub = current_scene
-	_home = _hub_page(MetaHubPages.MAIN)
 	_stage = _home.get_node("%SeasonStage")
 	_stage.call("open_season_field", SID, false)
 	await _wait(1.0)
+	return true
 
 
 func _run() -> void:
@@ -233,7 +232,12 @@ func _run() -> void:
 	_others_off()
 	_gs.connect("daily_goals_event", func(n: String, _p: Dictionary) -> void: _events.append(n))
 	root.get_node("AudioManager").connect("played", func(id: String) -> void: _heard.append(id))
-	await _enter_home()
+	var entered: bool = await _enter_home()
+	if not entered:
+		CampSmokeUtil.restore_save(self, _backup)
+		print("daily_goals_smoke FAILED")
+		quit(1)
+		return
 	_others_off()
 
 	await _step_tile()
@@ -375,8 +379,11 @@ func _step_modal_and_claims() -> void:
 	await _tap((_panel().call("row", 0) as Control).get_global_rect().get_center())
 	if _wallet() != 20:
 		_fail("a second tap must not pay again (wallet %d)" % _wallet())
-	await _wait(1.3)
 	var coins_label: Label = _hub.get("coins_label")
+	# Stanje, ne vrijeme (#115): header se poslije zadnjeg novčića još odbrojava (0,25–0,6 s) — čekaj
+	# broj 20 (rok 5 s), ne 1,3 s.
+	await SmokeWait.until(func() -> bool:
+		return coins_label.text.replace(",", "").replace(".", "").replace(" ", "") == "20", 5.0)
 	if coins_label.text.replace(",", "").replace(".", "").replace(" ", "") != "20":
 		_fail("header coins should reach 20 after the flight ('%s')" % coins_label.text)
 
@@ -441,9 +448,8 @@ func _step_midnight() -> void:
 	dg.set("day", "2000-01-01")
 	_gs.set("wallet_coins", 0)
 	# Pločica sama pogleda (1 × u s) i otvori novi dan.
-	var t0 := Time.get_ticks_msec()
-	while str(dg.get("day")) == "2000-01-01" and Time.get_ticks_msec() - t0 < 3000:
-		await process_frame
+	# Stanje, ne vrijeme (#115): rok 8 s (bio 3 s) — pogled ide po delti, pod opterećenjem kasni.
+	await SmokeWait.until(func() -> bool: return str(dg.get("day")) != "2000-01-01", 8.0)
 	if str(dg.get("day")) != str(_gs.call("_today_key")):
 		_fail("the Home tile should roll the new day by itself")
 	if _wallet() != 40:
@@ -534,7 +540,9 @@ func _step_sizes() -> void:
 		root.size = size
 		_gs.call("_apply_tall_screen")
 		await _frames(2)
-		await _enter_home()
+		var entered: bool = await _enter_home()
+		if not entered:
+			return
 		_fixed([["runs", 2], ["run_coins", 100], ["merge", 10]])
 		var goals: Array = _dg().get("goals")
 		goals[0]["p"] = 2

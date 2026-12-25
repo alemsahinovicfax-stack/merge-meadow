@@ -17,6 +17,10 @@ extends SceneTree
 ##     faze i kraj se samo zamijene; prekidač usred runa važi poslije sync_motion().
 ## Tipovi se ne spominju statički (RunProgressRail zavisi od GameState autoloada).
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Stanje, ne vrijeme (#115): korak ručnog sata tweenova trake (vidi _rail_tweens).
+const RAIL_STEP := 1.0 / 60.0
+
 var _backup := ""
 var _failed := false
 var _gs: Node
@@ -39,6 +43,39 @@ func _frames(n: int) -> void:
 
 func _wait(sec: float) -> void:
 	await create_timer(sec).timeout
+
+
+## Stanje, ne vrijeme (#115): tweenovi trake (_hop = skok / fade / finale, _goal_tween = pop / prasak)
+## koji upravo idu. Test ih vrti ručno (custom_step, RAIL_STEP) ODMAH poslije okidača, bez frejma
+## između (SceneTree ih tada ne dira — obrazac journal_claim_smoke), i uzima uzorak poslije svakog
+## koraka: pop / iskrice / latice / fade traju 0,1–0,5 s, a frejm pod punim CPU-om (60–380 ms) bi
+## uzorkom jednom po frejmu preskočio vrh.
+func _rail_tweens(rail: Control) -> Array[Tween]:
+	var out: Array[Tween] = []
+	for key in ["_hop", "_goal_tween"]:
+		var tw := rail.get(key) as Tween
+		if tw != null and tw.is_valid() and tw.is_running():
+			out.append(tw)
+	return out
+
+
+## Jedan ručni korak (RAIL_STEP) svih tweenova; false kad su svi gotovi (ili ubijeni).
+func _rail_step(tws: Array[Tween]) -> bool:
+	var any := false
+	for tw in tws:
+		if tw.is_valid() and tw.is_running():
+			tw.custom_step(RAIL_STEP)
+			any = true
+	return any
+
+
+## Ručno `sec` sekundi (koraci ≤ RAIL_STEP, zbir tačno `sec`).
+func _rail_advance(tws: Array[Tween], sec: float) -> void:
+	var n := maxi(1, ceili(sec / RAIL_STEP))
+	for _i in n:
+		for tw in tws:
+			if tw.is_valid() and tw.is_running():
+				tw.custom_step(sec / float(n))
 
 
 func _run() -> void:
@@ -84,12 +121,10 @@ func _run() -> void:
 	if rail.get_node_or_null("RailBand") == null:
 		_fail("dark band behind the rail missing")
 	# Build 22 P13: Pip na traci je novi rig (UiPip) u opremljenom skinu, bez sjene riga (traka ima svoju).
-	var actor: Node2D = null
-	var ta := Time.get_ticks_msec()
-	while actor == null and Time.get_ticks_msec() - ta < 4000:
-		actor = rail.call("pip_actor") as Node2D
-		if actor == null:
-			await process_frame
+	# Stanje, ne vrijeme (#115): atlas skina se pravi na radnoj niti — pod punim CPU-om i 10+ s; rok 30 s
+	# je gornja granica (poruka zadržava stari tekst).
+	await SmokeWait.until(func() -> bool: return rail.call("pip_actor") != null, 30.0)
+	var actor := rail.call("pip_actor") as Node2D
 	if actor == null:
 		_fail("rail Pip should be the UiPip rig (no actor after 4 s)")
 	else:
@@ -181,12 +216,14 @@ func _run() -> void:
 		_fail("the sprout pop should wait for the landing")
 	var max_pop := 0.0
 	var spark_seen := false
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1300:
+	# Stanje, ne vrijeme (#115): skok + pop (iznad 1,08 samo ~0,13 s) ručno do kraja, uzorak po koraku.
+	var tws_pop := _rail_tweens(rail)
+	for _i in ceili(1.3 / RAIL_STEP):
 		max_pop = maxf(max_pop, goal.scale.y)
 		if (rail.get_node("Spark0") as CanvasItem).visible:
 			spark_seen = true
-		await process_frame
+		if not _rail_step(tws_pop):
+			break
 	if max_pop < 1.08 or int(rail.call("flower_frame")) != c_sprout or not goal.scale.is_equal_approx(Vector2.ONE):
 		_fail("sprout: pop (max %.2f) then frame %d at scale %s" % [max_pop, int(rail.call("flower_frame")), str(goal.scale)])
 	if not spark_seen:
@@ -211,11 +248,14 @@ func _run() -> void:
 	if not bool(rail.call("is_low")) or int(rail.call("flower_phase")) != c_open:
 		_fail("86 %: low, the bud opens")
 	var opening_seen := false
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1600:
+	# Stanje, ne vrijeme (#115): dva popa (1,24 s) ručno do kraja — tajmerska petlja od 1,6 s je pod
+	# opterećenjem znala stati prije zadnje sličice.
+	var tws_open := _rail_tweens(rail)
+	for _i in ceili(1.6 / RAIL_STEP):
 		if int(rail.call("flower_frame")) == c_opening:
 			opening_seen = true
-		await process_frame
+		if not _rail_step(tws_open):
+			break
 	if not opening_seen or int(rail.call("flower_frame")) != c_open:
 		_fail("bud → opening → open (seen %s, frame %d)" % [str(opening_seen), int(rail.call("flower_frame"))])
 	if glow.modulate.is_equal_approx(gold) or glow.modulate.b < gold.b:
@@ -230,12 +270,15 @@ func _run() -> void:
 		_fail("finish: ring + full flower phase at once")
 	top_y = 1e9
 	var petal_seen := false
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1500:
+	# Stanje, ne vrijeme (#115): finale (skok 0,56 s, prasak do 1,33 s) ručno do kraja — vrh luka i
+	# latice imaju prozor ~0,1–0,2 s, a tajmerska petlja od 1,5 s je znala stati prije kraja praska.
+	var tws_fin := _rail_tweens(rail)
+	for _i in ceili(1.5 / RAIL_STEP):
 		top_y = minf(top_y, pip.position.y)
 		if (rail.get_node("Petal0") as CanvasItem).visible:
 			petal_seen = true
-		await process_frame
+		if not _rail_step(tws_fin):
+			break
 	if top_y > ffeet.y - 40.0:
 		_fail("finale: Pip should leap to the flower (top %.0f, feet %.0f)" % [top_y, ffeet.y])
 	_near_v("finale feet", pip.position, ffeet)
@@ -268,15 +311,19 @@ func _run() -> void:
 	rail.call("reset")
 	await _frames(2)
 	rail.call("set_progress", p1)
-	await _wait(float(script.get("HOP_SEC")) * 0.85)
+	# Stanje, ne vrijeme (#115): skok ručno tačno do 85 % (usred doskoka) — tajmer pod opterećenjem
+	# preleti kraj skoka (0,5 s) i prekid bi se provjeravao na mirnom kamenu (ne dokazuje ništa).
+	_rail_advance(_rail_tweens(rail), float(script.get("HOP_SEC")) * 0.85)
 	rail.call("set_progress", 2.0 / float(jumps) + 0.01)
 	if not is_zero_approx(stone1.rotation) or not is_equal_approx(stone1.position.y, base1):
 		_fail("a new hop must straighten the stone it interrupts (rot %.3f)" % stone1.rotation)
 	var spark_on := false
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1500 and not spark_on:
+	# Stanje, ne vrijeme (#115): ručno do prve iskrice (prozor ~0,35 s), pa preskok odmah — usred popa.
+	var tws_int := _rail_tweens(rail)
+	for _i in ceili(1.5 / RAIL_STEP):
 		spark_on = (rail.get_node("Spark0") as CanvasItem).visible
-		await process_frame
+		if spark_on or not _rail_step(tws_int):
+			break
 	if not spark_on:
 		_fail("interrupt setup: the sprout pop should twinkle")
 	rail.call("set_progress", 0.8)
@@ -299,8 +346,12 @@ func _run() -> void:
 	rail.call("set_progress", p1)
 	var lowest_a := 1.0
 	var highest := 1e9
-	t0 = Time.get_ticks_msec()
-	while bool(rail.call("is_hopping")) and Time.get_ticks_msec() - t0 < 2000:
+	# Stanje, ne vrijeme (#115): fade (0,12 + 0,18 s; alfa < 0,5 samo ~0,15 s) ručno do kraja, uzorak
+	# po koraku — frejm od 300 ms bi ga cijelog preskočio.
+	var tws_rm := _rail_tweens(rail)
+	for _i in ceili(2.0 / RAIL_STEP):
+		if not bool(rail.call("is_hopping")):
+			break
 		lowest_a = minf(lowest_a, pip.modulate.a)
 		highest = minf(highest, pip.position.y)
 		if not pip.scale.is_equal_approx(Vector2.ONE):
@@ -308,7 +359,7 @@ func _run() -> void:
 		for i in 6:
 			if (rail.get_node("Dust%d" % i) as CanvasItem).visible:
 				_fail("Reduce motion: no dust")
-		await process_frame
+		_rail_step(tws_rm)
 	if highest < minf(feet_rm.y, (script.call("feet_on", 0) as Vector2).y) - 1.0:
 		_fail("Reduce motion: Pip must not arc (top %.1f)" % highest)
 	if lowest_a > 0.5:

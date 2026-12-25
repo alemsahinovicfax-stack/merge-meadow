@@ -15,6 +15,7 @@ const AUDIO_BUDGET_KB := 8192
 const SEASONS := ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy",
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen"]
 const LEVELS := ["home", "arena", "run"]
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -153,11 +154,9 @@ func _gd_files(dir_path: String) -> Array[String]:
 func _check_background_load() -> void:
 	var streams: Dictionary = _am.get("_streams")
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 8000:
-		if str(_am.get("_sfx_loading")).is_empty() and (_am.get("_sfx_queue") as Array).is_empty() \
-				and (_am.get("_music_loading") as Array).is_empty():
-			break
-		await process_frame
+	# Stanje, ne vrijeme (#115): jedan fajl po frejmu na niti (63 efekta) — pod punim CPU-om (frejm
+	# 60–300 ms) to je i 20 s; rok 60 s je gornja granica, ne očekivano trajanje.
+	await SmokeWait.until(_background_load_idle, 60.0)
 	var missing := 0
 	for id in _am.call("sound_ids"):
 		for f in (_am.get("_sfx") as Dictionary)[id].get("files", []):
@@ -170,6 +169,24 @@ func _check_background_load() -> void:
 	if not streams.get(boot_music, null) is AudioStream:
 		_fail("boot theme (%s) should be loaded in the background" % boot_id)
 	print("audio_smoke: background load %d ms" % (Time.get_ticks_msec() - t0))
+
+
+## Pozadinsko učitavanje gotovo: nijedan efekat u toku ni u redu, nijedna tema u toku.
+func _background_load_idle() -> bool:
+	return str(_am.get("_sfx_loading")).is_empty() and (_am.get("_sfx_queue") as Array).is_empty() \
+			and (_am.get("_music_loading") as Array).is_empty()
+
+
+## Stanje, ne vrijeme (#115): tween ručno (custom_step, koraci ≤ 1/60 s, zbir tačno `sec`), bez
+## frejma između — tajmer istog frejma okida PRIJE tweenova, a dug frejm (60–380 ms) pređe cijeli duck.
+func _step_tween(tw: Tween, sec: float) -> void:
+	if tw == null:
+		return
+	var n := maxi(1, ceili(sec * 60.0))
+	for _i in n:
+		if not tw.is_valid() or not tw.is_running():
+			return
+		tw.custom_step(sec / float(n))
 
 
 func _check_sfx_rules() -> void:
@@ -244,10 +261,13 @@ func _check_music() -> void:
 	if str(_am.call("current_music")) != ARENA:
 		_fail("music should crossfade to the arena theme")
 	_am.call("duck", -8.0, 0.3)
-	await create_timer(0.08).timeout
+	# Stanje, ne vrijeme (#115): duck (0,06 s dole, 0,15 drži, 0,15 gore) se vrti ručno odmah poslije
+	# poziva — provjera tačno 0,08 s, pa 0,48 s u duck, nezavisno od trajanja frejma.
+	var duck_tw := _am.get("_duck_tween") as Tween
+	_step_tween(duck_tw, 0.08)
 	if float(_am.get("_duck_db")) > -4.0:
 		_fail("duck should lower the music")
-	await create_timer(0.4).timeout
+	_step_tween(duck_tw, 0.4)
 	if float(_am.get("_duck_db")) < -0.5:
 		_fail("duck should come back")
 	_am.call("set_ad_playing", true)

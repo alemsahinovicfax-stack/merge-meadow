@@ -150,8 +150,10 @@ func _run() -> void:
 	await _frames(8)
 	stage.call("open_level_path", false)
 	await _frames(6)
+	# Stanje, ne vrijeme (#115): povratak u ISTOM frejmu — hub gasi put tajmerom HOME_LEFT_DELAY_SEC
+	# (0,35 s, meta_hub_controller), a 2 frejma pod opterećenjem (60–300 ms) ga pređu, pa bi test
+	# provjeravao spor, a ne brz povratak. go_to_page odmah mijenja _current_page (page_changed).
 	hub.call("go_to_page", MetaHubPages.CAMP, false)
-	await _frames(2)
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await create_timer(0.7).timeout
 	if not bool(gs.get("level_path_open")):

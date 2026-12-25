@@ -9,6 +9,7 @@ extends SceneTree
 ## MM_REPORT=1 samo ispiše nalaze (bez pada) — za audit.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const FRAMES := 90
 ## Dio putanje čvora (NodePath) koji smije da se mijenja i s Reduce motion.
 const ALLOW: Array[String] = [
@@ -158,7 +159,15 @@ func _run() -> void:
 	d.reset()
 	d.set_level("country_bloom", 7)
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(3.0)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_failed = true
+		push_error("reduce_motion_smoke: hub never loaded")
+		_restore_all()
+		print("reduce_motion_smoke FAILED")
+		quit(1)
+		return
+	await _frames(2)
 	var hub: Node = current_scene
 	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
@@ -236,6 +245,17 @@ func _run() -> void:
 		_fail("popup box scales (%.3f off 1) with Reduce motion on" % max_dev)
 	modal.queue_free()
 
+	_restore_all()
+	if _failed:
+		print("reduce_motion_smoke FAILED")
+		quit(1)
+		return
+	print("reduce_motion_smoke OK")
+	quit(0)
+
+
+## Vrati Reduce motion, settings.cfg i save (i kad test stane ranije).
+func _restore_all() -> void:
 	_gs.set("reduce_motion", false)
 	if _settings_backup.is_empty():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_CFG))
@@ -244,9 +264,3 @@ func _run() -> void:
 		f.store_string(_settings_backup)
 		f.close()
 	CampSmokeUtil.restore_save(self, _backup)
-	if _failed:
-		print("reduce_motion_smoke FAILED")
-		quit(1)
-		return
-	print("reduce_motion_smoke OK")
-	quit(0)

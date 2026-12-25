@@ -9,6 +9,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --audio-driver Dummy --path game -s res://scripts/dev/arena_tab_news_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 ## arena_news.gd se učitava u _run (load): preload u -s skripti kompajlira GameState prije autoloada.
 const NEWS_PATH := "res://scripts/ui/arena_news.gd"
 var _news: GDScript
@@ -39,13 +40,23 @@ func _arena_tab() -> Node:
 	return (_hub.get("_tabs") as Array)[MetaHubPages.ARENA]
 
 
-## Hub osvježava tačke jednom u sekundi — čeka do 3 s da tačka dođe u stanje `want`.
+## Tačka taba Arena: 1 / 0, ili -1 dok hub i tabovi nisu spremni (bez greške u korutini).
+func _dot_state() -> int:
+	if _hub == null or not is_instance_valid(_hub):
+		return -1
+	var tabs: Variant = _hub.get("_tabs")
+	if not (tabs is Array) or (tabs as Array).size() <= MetaHubPages.ARENA:
+		return -1
+	return 1 if bool((tabs as Array)[MetaHubPages.ARENA].call("is_badge_dot_on")) else 0
+
+
+## Hub osvježava tačke jednom u sekundi — čeka da tačka dođe u stanje `want`.
+## Stanje, ne vrijeme (#115): stranice se grade u pozadini i frejm traje do 300 ms, pa 3 s pravog
+## vremena nije dosta; rok 15 s je gornja granica, ne očekivano trajanje.
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_arena_tab().call("is_badge_dot_on")) == want:
-			return
-		await process_frame
+	var want_state := 1 if want else 0
+	if await SmokeWait.until(func() -> bool: return _dot_state() == want_state, 15.0):
+		return
 	_fail("%s: Arena tab dot should be %s (mergeable %d, bag %s)" % [label, "on" if want else "off",
 		int(_news.call("mergeable")), str(_gs.get("seed_bag"))])
 
@@ -100,7 +111,8 @@ func _run() -> void:
 	_touch(at, true)
 	await _wait(0.08)
 	_touch(at, false)
-	await _wait(1.2)
+	# Stanje, ne vrijeme (#115): prelaz stranice na sporom frejmu traje duže od 1,2 s.
+	await SmokeWait.until(func() -> bool: return int(_hub.call("current_page_index")) == MetaHubPages.ARENA, 10.0)
 	if int(_hub.call("current_page_index")) != MetaHubPages.ARENA:
 		_fail("a finger tap on the Arena tab should open the Arena (page %d)" % int(_hub.call("current_page_index")))
 		_finish()
@@ -109,11 +121,12 @@ func _run() -> void:
 
 	# 4 · Arena uzme sjeme u rundu → < 50 → tačka se gasi.
 	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
+	# Stanje, ne vrijeme (#115): stranica Arene se gradi u pozadini (pod punim CPU-om i 20+ s) —
+	# ručna petlja od 8 s → SmokeWait s velikim rokom, provjera ispod ostaje.
+	await SmokeWait.until(func() -> bool:
+		var p := host.get_node_or_null("Page_%d" % MetaHubPages.ARENA)
+		return p != null and p.has_method("_on_bag_clicked"), 60.0)
 	var arena: Node = host.get_node_or_null("Page_%d" % MetaHubPages.ARENA)
-	var t0 := Time.get_ticks_msec()
-	while (arena == null or not arena.has_method("_on_bag_clicked")) and Time.get_ticks_msec() - t0 < 8000:
-		await process_frame
-		arena = host.get_node_or_null("Page_%d" % MetaHubPages.ARENA)
 	if arena == null or not arena.has_method("_on_bag_clicked"):
 		_fail("Arena page did not load")
 		_finish()

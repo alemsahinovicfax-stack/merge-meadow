@@ -10,7 +10,10 @@ extends SceneTree
 ##  g6. Nekupljen Blossom (coini) pod velom prima tap → Ormar se zatvori, Shop · Looks skrola
 ##      na Blossom karticu (vidljiva u skrolu). Sir Pip i dalje vodi u Shop.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
+## Build 23 (#115): prelaz polja, lekcija vodiča i skrol Shopa se čekaju kao STANJE (Shop stranica
+## se pod opterećenjem učitava duže od „1,2 s", a vodič tika na 0,25 s huba).
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const PAGE_W := 1080.0
 
 var _failed: bool = false
@@ -65,7 +68,8 @@ func _run() -> void:
 		_fail("could not open the season field")
 		_finish()
 		return
-	await create_timer(1.2).timeout
+	await _settle(2)
+	await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
 	await _settle(4)
 	_w = _home.get("wardrobe_sheet") as Node
 	if _w == null:
@@ -142,7 +146,7 @@ func _check_picker() -> void:
 		_fail("g1: unlock hint is wider than the sheet")
 	if str(_gs.call("get_active_companion_id")) != "pip":
 		_fail("g1: locked Mochi must not become the runner")
-	await create_timer(UiWardrobe.RUNNER_MSG_SEC + 0.3).timeout
+	await SmokeWait.until(func() -> bool: return _sub() == UiWardrobe.SUB, UiWardrobe.RUNNER_MSG_SEC + 5.0)
 	if _sub() != UiWardrobe.SUB:
 		_fail("g1: subtitle should come back after %.1f s (is '%s')" % [UiWardrobe.RUNNER_MSG_SEC, _sub()])
 	_w.call("close", false)
@@ -183,13 +187,13 @@ func _check_guide() -> void:
 	seen.erase("wardrobe_mochi")
 	guide.set("force_enabled", 1)
 	_w.call("open", "", false)
-	var got: Control = null
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 4000 and got == null:
-		await process_frame
+	var found: Array = [null]
+	await SmokeWait.until(func() -> bool:
 		var a: Variant = guide.get("active")
 		if a != null and is_instance_valid(a) and str((a as Control).get("id")) == "wardrobe_mochi":
-			got = a
+			found[0] = a
+		return found[0] != null, 15.0)
+	var got: Control = found[0]
 	if got == null:
 		_fail("T15: wardrobe_mochi lesson did not start")
 	else:
@@ -210,6 +214,23 @@ func _check_guide() -> void:
 	print("companion_picker_smoke: T15 Mochi card in the Wardrobe")
 
 
+## Shop (stranica 0) je otvoren i Looks skrol pokazuje Blossom karticu.
+func _shop_shows_blossom(hub: Control) -> bool:
+	if int(hub.call("current_page_index")) != 0:
+		return false
+	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
+	var shop := host.get_node_or_null("Page_0")
+	if shop == null:
+		return false
+	var cards: Variant = shop.get("_cosmetic_cards")
+	var pages: Variant = shop.get("_pages")
+	if not (cards is Dictionary) or not (pages is Dictionary):
+		return false
+	var target := (cards as Dictionary).get("pip_blossom") as Control
+	var scroll := (pages as Dictionary).get("looks") as Control
+	return target != null and scroll != null and scroll.get_global_rect().intersects(target.get_global_rect())
+
+
 # g6 — nekupljen skin za coine vodi u Shop na svoju karticu
 func _check_shop_locked(hub: Control) -> void:
 	var asked: Array = []
@@ -224,7 +245,8 @@ func _check_shop_locked(hub: Control) -> void:
 	if str(card.get("state")) != UiWardrobe.CARD_NONE or not bool(card.get("enabled")):
 		_fail("g6: unowned Blossom should be veiled and tappable")
 	card.call("simulate_tap")
-	await create_timer(1.2).timeout
+	# Stanje, ne vrijeme (#115): Shop stranica se može još učitavati — čeka se da skrol stigne do kartice.
+	await SmokeWait.until(func() -> bool: return _shop_shows_blossom(hub) and not bool(_w.call("is_open")), 30.0)
 	if asked != [["pip_skin", "pip_blossom"]]:
 		_fail("g6: Blossom asked for %s" % str(asked))
 	if bool(_w.call("is_open")):

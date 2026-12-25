@@ -8,6 +8,7 @@ extends SceneTree
 ##  5. X vraća Settings, drugi X zatvara.
 ## Save se vraća na kraju (log je samo u memoriji + kopija savea).
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const HEADER_GEAR := "RootVBox/TopBar/Panel/HBox/SettingsButton"
 
 var _backup := ""
@@ -57,7 +58,7 @@ func _run() -> void:
 	get_root().add_child(hub)
 	await _frames(30)
 	(hub.get_node(HEADER_GEAR) as Control).emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_still(hub)
 	var screen := hub.get_node_or_null("SettingsScreen")
 	if screen == null:
 		_fail("gear did not open SettingsScreen")
@@ -111,7 +112,7 @@ func _run() -> void:
 	if page.visible or not (screen.get_node("ScrollBody") as Control).visible:
 		_fail("X on stats should go back to Settings")
 	close.emit_signal("clicked")
-	await create_timer(0.6).timeout
+	await _settings_gone(screen)
 	if is_instance_valid(screen) and screen.visible:
 		_fail("second X did not close Settings")
 	_finish()
@@ -132,3 +133,23 @@ func _finish() -> void:
 	if _fails == 0:
 		print("activity_stats_smoke OK")
 	quit(_fails)
+
+## Stanje, ne vrijeme (#115): Settings je stao — ulazni tween (0,24 s) je gotov. „0,6 s pa
+## provjeri" je pucalo kad jedan spor frejm pređe i kraj tweena i tajmer.
+func _settings_still(hub: Node) -> Node:
+	var found: Array = [null]
+	await SmokeWait.until(func() -> bool:
+		var s := hub.get_node_or_null("SettingsScreen") as Control
+		found[0] = s
+		if s == null or not s.visible:
+			return false
+		var tw: Variant = s.get("_tween")
+		var moving := tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
+		return not moving and is_equal_approx(s.position.y, 0.0) and s.modulate.a >= 0.999, 10.0)
+	return found[0]
+
+
+## Settings je zatvoren (izlazni tween 0,2 s pa callback).
+func _settings_gone(screen: Node) -> void:
+	await SmokeWait.until(func() -> bool:
+		return not is_instance_valid(screen) or not (screen as Control).visible, 5.0)

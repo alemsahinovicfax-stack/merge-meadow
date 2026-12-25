@@ -12,6 +12,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/tutorial_flow_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
 const PAUSED := 2
@@ -101,7 +102,15 @@ func _run() -> void:
 	if absf(float(_gs.call("get_run_duration")) - 60.0) > 0.01 or not bool(_gs.call("is_first_run")):
 		_fail("first run should be Level 1 (60 s), got %.0f s" % float(_gs.call("get_run_duration")))
 	change_scene_to_file(RUN_SCENE)
-	await _frames(12)
+	# Stanje, ne vrijeme (#115): najava traje 1,18 s pravog vremena (delta) — 12 frejmova pod
+	# opterećenjem (60–300 ms) je preleti. Najava krene u _ready runa; uzorak na početku svakog frejma
+	# je vidi prije njenog prvog _process-a, a provjere ispod idu odmah, u tom istom trenutku.
+	await SmokeWait.until(func() -> bool:
+		var cs := current_scene
+		if cs == null or not cs.has_method("calm_start"):
+			return false
+		var it = cs.get("level_intro")
+		return it != null and bool(it.is_playing()), 30.0)
 	var run := current_scene
 	run.set("_state", PAUSED)
 	var lbl := run.get_node("HUD/TopHud/LevelChip/Row/ModeLabel") as Label

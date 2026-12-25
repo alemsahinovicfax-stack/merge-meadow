@@ -12,6 +12,7 @@ extends SceneTree
 ## Headless: godot --headless --path game -s res://scripts/dev/basket_picker_v2_smoke.gd
 
 const SID := "country_bloom"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _fails := 0
@@ -50,6 +51,14 @@ func _tap(ctrl: Control) -> void:
 	await _frames(2)
 	_touch(p, false)
 	await _frames(3)
+
+
+## Stanje, ne vrijeme (#115): ulazak sheeta (SheetSlide) korača najviše 1/30 s po frejmu, pa na
+## sporom frejmu traje mnogo duže od 0,45 s — pravi dodir na pločicu koja još klizi promaši dugme.
+## Čekaj kraj klizanja, pa još 2 frejma za raspored.
+func _wait_sheet_in(panel: Control) -> void:
+	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
+	await _frames(2)
 
 
 func _tile(list: Node, type_id: String) -> Control:
@@ -95,6 +104,7 @@ func _run() -> void:
 	var overlay := home.get_node("%BasketPickerOverlay") as Control
 	var list := home.get_node("%PickerList") as Node
 	var clear_btn := home.get_node("%PickerClearButton") as Control
+	var picker_panel := home.get_node("%PickerPanel") as Control
 
 	# 4a. Prazno: ništa uhvaćeno ove sezone.
 	home.call("_open_basket_picker")
@@ -127,7 +137,7 @@ func _run() -> void:
 	for id in ["clover", "daisy"]:
 		_gs.call("record_seed_pickup_lifetime", id, 1)
 	home.call("_open_basket_picker")
-	await create_timer(0.45).timeout
+	await _wait_sheet_in(picker_panel)
 	if list.get_child_count() != 2:
 		_fail("picker should list 2 caught seeds, got %d" % list.get_child_count())
 	for c in list.get_children():
@@ -169,7 +179,7 @@ func _run() -> void:
 		if lab.text != "+20%" or not pill.visible or tw > pill.size.x - 20.0:
 			_fail("field basket pill should fit '+20%%' with air: text '%s' %.0f px in pill %.0f" % [lab.text, tw, pill.size.x])
 	home.call("_open_basket_picker")
-	await create_timer(0.45).timeout
+	await _wait_sheet_in(picker_panel)
 	daisy = _tile(list, "daisy")
 	if daisy == null or not bool(daisy.call("is_chosen")):
 		_fail("reopened picker should mark Daisy as chosen")

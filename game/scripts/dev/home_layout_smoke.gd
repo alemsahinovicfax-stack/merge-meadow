@@ -8,7 +8,10 @@ extends SceneTree
 ##  · prelaz kartica → polje → kartica bez skoka (rect na u = 0 i u = 1, i svaki frame).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const TOL := 1.0
+## Stanje, ne vrijeme (#115): koliko px kadar prelaza smije odstupiti od putanje (float32 zaokruživanje).
+const PATH_TOL := 2.0
 
 var _backup := ""
 var _failed := false
@@ -39,11 +42,8 @@ func _rect(c: Control) -> Rect2:
 
 
 func _settle(stage: Node) -> void:
-	for _i in 400:
-		if bool(stage.call("is_busy")):
-			await process_frame
-		else:
-			break
+	# Stanje, ne vrijeme (#115): rok po satu (15 s), ne 400 frejmova (brz headless ih potroši prije kraja).
+	await SmokeWait.until(func() -> bool: return not bool(stage.call("is_busy")), 15.0)
 	await _frames(2)
 
 
@@ -243,31 +243,59 @@ func _check_transition(stage: Control, tag: String) -> void:
 	if not bool(stage.call("open_season_field", "country_bloom", true)):
 		_fail("%s: field did not open" % tag)
 		return
-	var last := idle
-	var max_step := 0.0
-	for _i in 400:
+	# Stanje, ne vrijeme (#115): prelaz je linearan po satu (0,56 s × ~2100 px), pa pod opterećenjem
+	# (frejm 160+ ms) i ispravan prelaz pređe > 600 px u jednom frejmu. Zato se svaki frejm poredi s
+	# putanjom card_rect_at(ease_t(u)) za u koji je stage stvarno nacrtao (transition_u), a „skok" je
+	# dio koraka koji napredak u ne objašnjava. Na 60 fps putanja pređe ≤ ~95 px po frejmu, pa prag od
+	# 600 px hvata isto kao prije; kartica koja na u = 0 kreće s druge visine pada i na putanji (± 2 px).
+	# Petlje imaju rok po satu (15 s), ne 400 frejmova.
+	var seen := {"last": idle, "last_want": r0, "step": 0.0, "jump": 0.0, "off": 0.0, "off_u": 0.0, "off_rect": idle}
+	var t_open := Time.get_ticks_msec()
+	while SmokeWait.since(t_open) < 15000:
 		await process_frame
-		var cur := _rect(clip)
-		max_step = maxf(max_step, maxf(cur.position.distance_to(last.position), cur.end.distance_to(last.end)))
-		last = cur
+		_track_step(stage, _rect(clip), page, seen)
 		if not bool(stage.call("is_field_transitioning")):
 			break
 	if not _near(_rect(clip), Rect2(Vector2.ZERO, page)):
 		_fail("%s: open field should fill the page, got %s" % [tag, _rect(clip)])
 	stage.call("close_season_field", true)
-	for _i in 400:
+	var t_close := Time.get_ticks_msec()
+	while SmokeWait.since(t_close) < 15000:
 		await process_frame
-		var cur2 := _rect(card)
 		if card.visible:
-			max_step = maxf(max_step, maxf(cur2.position.distance_to(last.position), cur2.end.distance_to(last.end)))
-			last = cur2
+			_track_step(stage, _rect(card), page, seen)
 		if not bool(stage.call("is_field_transitioning")):
 			break
 	await _settle(stage)
 	if not _near(_rect(card), idle):
 		_fail("%s: after closing the card should be back at %s, got %s" % [tag, idle, _rect(card)])
+	# Stanje, ne vrijeme (#115): svaki nacrtani frejm prelaza leži na putanji kartica → stranica.
+	if float(seen["off"]) > PATH_TOL:
+		_fail("%s: the card leaves the transition path by %.0f px at u %.2f (%s)" % [
+			tag, float(seen["off"]), float(seen["off_u"]), seen["off_rect"]])
 	# Headless frame je ~1/60 s ili sporiji; 560 ms prelaz × ~2100 px — korak od 600 px bi
-	# bio skok (npr. kartica koja na u = 0 kreće s druge visine).
+	# bio skok (npr. kartica koja na u = 0 kreće s druge visine). Mjeri se korak preko putanje (gore).
+	var max_step := float(seen["jump"])
 	if max_step > 600.0:
 		_fail("%s: the card jumps %.0f px in one frame during the transition" % [tag, max_step])
-	print("  %s transition max step %.0f px" % [tag, max_step])
+	print("  %s transition max step %.0f px (beyond the path %.0f px)" % [tag, float(seen["step"]), max_step])
+
+
+## Stanje, ne vrijeme (#115): jedan nacrtani frejm prelaza — odstupanje od putanje za u ovog
+## frejma i „skok" = korak kartice minus korak putanje između u prošlog i ovog frejma.
+func _track_step(stage: Control, cur: Rect2, page: Vector2, seen: Dictionary) -> void:
+	var u := float(stage.call("transition_u"))
+	var want: Rect2 = V.call("card_rect_at", float(V.call("ease_t", u)), page)
+	var last: Rect2 = seen["last"]
+	var last_want: Rect2 = seen["last_want"]
+	var step := maxf(cur.position.distance_to(last.position), cur.end.distance_to(last.end))
+	var path_step := maxf(want.position.distance_to(last_want.position), want.end.distance_to(last_want.end))
+	seen["step"] = maxf(float(seen["step"]), step)
+	seen["jump"] = maxf(float(seen["jump"]), step - path_step)
+	var off := maxf(cur.position.distance_to(want.position), cur.end.distance_to(want.end))
+	if off > float(seen["off"]):
+		seen["off"] = off
+		seen["off_u"] = u
+		seen["off_rect"] = cur
+	seen["last"] = cur
+	seen["last_want"] = want

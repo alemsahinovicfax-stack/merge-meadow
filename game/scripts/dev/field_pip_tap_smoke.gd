@@ -9,6 +9,7 @@ extends SceneTree
 ##  5. Reduce motion: tap i dalje daje reakciju, a poslije Pip ostaje miran (bez šetnje).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const STEPS := ["tap_giggle", "tap_hop", "tap_huff", "tap_flop"]
 const STATE_SLEEP := 3
 const STATE_TAP := 4
@@ -38,21 +39,44 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
-func _tap(pos: Vector2) -> void:
+## Stanje, ne vrijeme (#115): pritisak i puštanje u istom frejmu (polje broji tap samo do TAP_MS =
+## 650 ms po satu) i bez frejma poslije — reakcija Pipa je sinhrona s puštanjem i čita se odmah
+## (tap_giggle traje 0,7 s; 2 + 2 frejma pod opterećenjem traju i duže).
+func _tap(pos: Vector2, after: int = 0) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	root.push_input(up, true)
-	await _frames(2)
+	await _frames(after)
+
+
+## Stanje, ne vrijeme (#115): „stoji dok reaguje" — stanje odmah poslije tapa (bez frejma), pa svaki
+## frejm do 0,35 s po satu (prvi frejm uvijek). Reakcija + odmor traju ≥ 1,0 s; uzorak iza prozora se
+## ne gleda, pa ni frejm od ~0,6 s ne izađe iz reakcije. Vraća [stanje (prvo koje nije TAP), najveći pomak].
+func _still_while_reacting(field: Control, pip: Control) -> Array:
+	var p0 := pip.position
+	var t0 := Time.get_ticks_msec()
+	var state := int(field.get("_pip_state"))
+	var moved := 0.0
+	var k := 0
+	while state == STATE_TAP:
+		await process_frame
+		if k > 0 and SmokeWait.since(t0) >= 350:
+			break
+		k += 1
+		state = int(field.get("_pip_state"))
+		moved = maxf(moved, pip.position.distance_to(p0))
+		if SmokeWait.since(t0) >= 350:
+			break
+	return [state, moved]
 
 
 func _anim(pip: Control) -> String:
@@ -98,14 +122,22 @@ func _run() -> void:
 	for t in def.seed_type_ids:
 		grown[str(t)] = 1
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub never loaded")
+		_done()
+		return
+	await _frames(2)
 	var stage: Node = menu.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
 	await _wait(1.5)
 	var field: Control = stage.get_node("%SeasonField")
+	# Stanje, ne vrijeme (#115): Pipov rig nastaje tek kad je atlas gotov (pozadinski thread), a tapovi
+	# rade tek kad polje prima dodir — čekaj oboje (rok 60 s), ne samo 1,5 s.
+	await SmokeWait.until(func() -> bool:
+		var p := field.get("meadow_pip") as Control
+		return bool(field.call("is_harvest_on")) and p != null and p.visible and p.get("actor") != null, 60.0)
 	var pip := field.get("meadow_pip") as Control
 	if pip == null or not pip.visible or pip.get("actor") == null:
 		_fail("meadow Pip missing")
@@ -121,15 +153,16 @@ func _run() -> void:
 		return
 
 	# 1 — niz u prozoru
+	# Stanje, ne vrijeme (#115): reakcija se čita odmah poslije tapa; „stoji" kroz prozor od 0,35 s
+	# (_still_while_reacting), pa je razmak tapova ~0,4–0,7 s — niz ostaje u prozoru od 3 s i pod opterećenjem.
 	for i in STEPS.size() + 1:
 		var want: String = STEPS[mini(i, STEPS.size() - 1)]
 		await _tap(at)
 		if _anim(pip) != want:
 			_fail("tap %d: Pip plays '%s', want '%s'" % [i + 1, _anim(pip), want])
-		var p0 := pip.position
-		await _wait(0.35)
-		if int(field.get("_pip_state")) != STATE_TAP or pip.position.distance_to(p0) > 0.5:
-			_fail("tap %d: Pip should stand still while reacting (moved %.1f px)" % [i + 1, pip.position.distance_to(p0)])
+		var still: Array = await _still_while_reacting(field, pip)
+		if int(still[0]) != STATE_TAP or float(still[1]) > 0.5:
+			_fail("tap %d: Pip should stand still while reacting (moved %.1f px)" % [i + 1, float(still[1])])
 	# 2 — poslije pauze ispočetka (prozor istekao)
 	field.set("_pip_tap_ms", Time.get_ticks_msec() - 3500)
 	await _tap(at)
@@ -143,7 +176,10 @@ func _run() -> void:
 	await _tap(at)
 	if _anim(pip) != "wake" or int(field.call("pip_tap_step")) != -1:
 		_fail("sleeping Pip should wake on tap (got '%s', step %d)" % [_anim(pip), int(field.call("pip_tap_step"))])
-	await _wait(UiPip.anim_length("wake") + float(field.get_script().get_script_constant_map()["PIP_TAP_REST"]) + 0.4)
+	# Stanje, ne vrijeme (#115): reakcija (wake + odmor) je gotova kad stanje više nije TAP — rok 10 s,
+	# ne trajanje + 0,4 s.
+	await SmokeWait.until(func() -> bool:
+		return int(field.get("_pip_state")) != STATE_TAP and bool(field.call("is_pip_alive")), 10.0)
 	if int(field.get("_pip_state")) == STATE_TAP or not bool(field.call("is_pip_alive")):
 		_fail("after the reaction Pip should go back to his routine (state %d)" % int(field.get("_pip_state")))
 

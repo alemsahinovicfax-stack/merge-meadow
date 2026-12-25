@@ -6,6 +6,7 @@ extends SceneTree
 ## muncher prolazi sve poze.
 
 const SAVE_PATH := "user://player_save.json"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _failed: bool = false
 
@@ -125,12 +126,16 @@ func _check_arena() -> void:
 	if str(mark.get("text")) != "×5":
 		_fail("combo 5 mark expected")
 		return
-	await create_timer(0.3).timeout
+	# Stanje, ne vrijeme (#115): tajmer ide prije tweena u istom frejmu — na dugom frejmu ulaz
+	# svjetla (0,2 s) još nije ni krenuo kad 0,3 s istekne. Čekaj da svjetlo dođe (prozor je 1,4 s).
+	await SmokeWait.until(func() -> bool: return float(bg.call("get_combo_light_alpha")) >= 0.1, 5.0)
 	var light := float(bg.call("get_combo_light_alpha"))
 	if light < 0.1:
 		_fail("combo 5 light should be ~0.13, got %.3f" % light)
 		return
-	await create_timer(1.8).timeout
+	# Stanje, ne vrijeme (#115): prozor (1,4 s) + gašenje svjetla (0,35 s) — čekaj kraj, ne 1,8 s.
+	await SmokeWait.until(func() -> bool:
+		return int(arena.call("get_combo_count")) == 0 and float(bg.call("get_combo_light_alpha")) <= 0.01, 5.0)
 	if int(arena.call("get_combo_count")) != 0:
 		_fail("combo should clear after window")
 		return
@@ -142,6 +147,9 @@ func _check_arena() -> void:
 	if pest == null:
 		_fail("muncher missing")
 		return
+	# Stanje, ne vrijeme (#115): rig (i klip) nastaje tek kad je Muncher atlas gotov (WorkerThreadPool);
+	# na opterećenom laptopu to traje duže od ~2 s ovog testa. Ako ne dođe, provjera klipa niže pada.
+	await SmokeWait.until(func() -> bool: return pest.call("get_rig") != null, 60.0)
 	if str(pest.call("get_pose_key")) != "sleep":
 		_fail("muncher should sleep in nest")
 		return

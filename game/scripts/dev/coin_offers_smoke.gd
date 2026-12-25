@@ -9,7 +9,10 @@ extends SceneTree
 ##  4. Home · Premium: prvi tap = potvrda, drugi = kupljeno + toast „Yours"; bez coina toast;
 ##  5. Camp kartica plaćene sezone: price → confirm → burst; bez coina short + toast.
 ## Prekidač ide kroz MonetizationConfig.iap_override = 0 (konstanta ostaje netaknuta).
+## Build 23 (#115): kratki znaci (toast 1,4–2 s, „burst" 0,87 s, pilula „Need…" 1,6 s) se gledaju
+## odmah poslije kupovine / tapa — STANJE (kupljeno, tekst postavljen), ne „3–4 frejma".
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const MOONLIT := "season_pack_moonlit_warren"
 const CORAL := "season_pack_coral_tide"
@@ -135,11 +138,15 @@ func _check_shop() -> void:
 		return
 	for i in 2:
 		await _tap(loot.get("buy"))
-		await _tap(loot.get("buy"), 4)
+		await _tap(loot.get("buy"), 4 if i == 0 else 0)
+	await SmokeWait.until(func() -> bool:
+		return int((_gs.get("garden_crystal_stash") as Dictionary).get(flower, 0)) == stash_before + 2 * MonetizationConfig.LOOT_BURST_STAR3, 5.0)
 	var stash_after := int((_gs.get("garden_crystal_stash") as Dictionary).get(flower, 0))
 	if stash_after != stash_before + 2 * MonetizationConfig.LOOT_BURST_STAR3 or int(_gs.get("wallet_coins")) != 0:
 		_fail("two Loot Bursts should add %d ★3 (%d → %d)" % [2 * MonetizationConfig.LOOT_BURST_STAR3, stash_before, stash_after])
 		return
+	await SmokeWait.until(func() -> bool:
+		return str(shop.call("get_toast_text")).begins_with("+%d" % MonetizationConfig.LOOT_BURST_STAR3), 3.0)
 	if not str(shop.call("get_toast_text")).begins_with("+%d" % MonetizationConfig.LOOT_BURST_STAR3):
 		_fail("Loot Burst toast missing (%s)" % shop.call("get_toast_text"))
 	# Sir Pip.
@@ -166,8 +173,8 @@ func _check_shop() -> void:
 		_fail("Coral with 10 coins should be coins.short, got %s" % coral.call("get_state"))
 		return
 	(coral.get("buy") as Node).emit_signal("short_tapped")
-	await _frames(3)
 	var want := NEED % UiChrome.format_count(_price(CORAL) - 10)
+	await SmokeWait.until(func() -> bool: return str(shop.call("get_need_text")) == want, 3.0)
 	if str(shop.call("get_need_text")) != want:
 		_fail("short tap should show '%s', got '%s'" % [want, shop.call("get_need_text")])
 	if str(shop.call("get_confirm_id")) != "" or int(_gs.get("wallet_coins")) != 10 \
@@ -175,7 +182,8 @@ func _check_shop() -> void:
 		_fail("short tap must not arm, spend or grant")
 	var blossom: Node = shop.call("get_cosmetic_card", "pip_blossom")
 	(blossom.call("get_buy_button") as Node).emit_signal("short_tapped")
-	await _frames(3)
+	var want_b := NEED % UiChrome.format_count(CosmeticCatalog.get_coin_cost("pip_blossom") - 10)
+	await SmokeWait.until(func() -> bool: return str(shop.call("get_need_text")) == want_b, 3.0)
 	if str(shop.call("get_need_text")) != NEED % UiChrome.format_count(CosmeticCatalog.get_coin_cost("pip_blossom") - 10):
 		_fail("Looks short tap should show the same bubble, got '%s'" % shop.call("get_need_text"))
 	_gs.set("wallet_coins", _price(CORAL))
@@ -215,18 +223,19 @@ func _check_home() -> void:
 		_fail("first tap on Home should only arm the confirm")
 		return
 	stage.call("press_part", "buy")
-	await _frames(4)
+	await SmokeWait.until(func() -> bool: return (_gs.get("owned_paid_seasons") as Array).has(id), 5.0)
 	if not (_gs.get("owned_paid_seasons") as Array).has(id) or int(_gs.get("wallet_coins")) != 3:
 		_fail("second tap on Home should buy Coral for %d" % price)
 		return
+	await SmokeWait.until(func() -> bool: return str(stage.call("get_toast_text")) == "Yours", 3.0)
 	if str(stage.call("get_toast_text")) != "Yours":
 		_fail("Home should say Yours, got '%s'" % stage.call("get_toast_text"))
 	_gs.set("wallet_coins", 3)
 	stage.call("show_season", "starfall_glade", false)
 	await _frames(3)
 	stage.call("press_part", "buy")
-	await _frames(3)
 	var want := NEED % UiChrome.format_count(_price(STARFALL) - 3)
+	await SmokeWait.until(func() -> bool: return str(stage.call("get_need_text")) == want, 3.0)
 	if str(stage.call("get_need_text")) != want:
 		_fail("Home without coins should show '%s', got '%s'" % [want, stage.call("get_need_text")])
 	if (_gs.get("owned_paid_seasons") as Array).has("starfall_glade") or bool((content.get("data") as Dictionary).get("confirm", false)):
@@ -247,12 +256,18 @@ func _check_camp() -> void:
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return
-	await _frames(20)
+	await _frames(2)
+	# Stanje, ne vrijeme (#115): hub i stranica Kampa se čekaju (pod opterećenjem 20+ s).
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub never loaded")
+		return
 	var hub: Node = get_nodes_in_group("meta_hub")[0]
 	hub.call("go_to_page", MetaHubPages.CAMP, false)
+	var camp: Node = await SmokeWait.hub_page(MetaHubPages.CAMP, 60.0)
+	if camp == null:
+		_fail("Camp page never loaded")
+		return
 	await _frames(12)
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var camp: Node = host.get_node("Page_%d" % MetaHubPages.CAMP)
 	var card: Control = camp.get_node("%SeasonLinkCard")
 	var btn: Node = camp.get_node("%SeasonLinkUnlock")
 	camp.call("refresh_for_meta_hub")
@@ -267,7 +282,8 @@ func _check_camp() -> void:
 	if str(card.call("get_paid_button_state")) != "confirm" or int(_gs.get("wallet_coins")) != price + 1:
 		_fail("first tap in Camp should only arm the confirm")
 		return
-	await _tap(btn)
+	await _tap(btn, 0)
+	await SmokeWait.until(func() -> bool: return (_gs.get("owned_paid_seasons") as Array).has("moonlit_warren"), 5.0)
 	if not (_gs.get("owned_paid_seasons") as Array).has("moonlit_warren") or int(_gs.get("wallet_coins")) != 1:
 		_fail("second tap in Camp should buy Moonlit Warren")
 		return
@@ -283,8 +299,9 @@ func _check_camp() -> void:
 		_fail("Camp without coins should be short, got %s" % card.call("get_paid_button_state"))
 		return
 	var next_def: SeasonDef = SeasonCatalog.get_def(str(card.call("get_season_id")))
-	await _tap(btn)
+	await _tap(btn, 0)
 	var want := NEED % UiChrome.format_count(_price(next_def.iap_product_id))
+	await SmokeWait.until(func() -> bool: return str(card.call("get_need_text")) == want, 3.0)
 	if str(card.call("get_need_text")) != want:
 		_fail("Camp without coins should show '%s', got '%s'" % [want, card.call("get_need_text")])
 	if (_gs.get("owned_paid_seasons") as Array).has(str(card.call("get_season_id"))):

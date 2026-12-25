@@ -18,6 +18,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/daily_gift_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SEASON := "country_bloom"
 
 var _backup := ""
@@ -51,19 +52,21 @@ func _wait(sec: float) -> void:
 
 
 ## Pravi dodir prstom: pritisak i puštanje na istoj tački (kao telefon).
-func _touch(pos: Vector2) -> void:
+## Stanje, ne vrijeme (#115): pritisak i puštanje u istom frejmu (polje broji tap samo do TAP_MS =
+## 650 ms po satu; 2 frejma pod opterećenjem traju i duže) i bez frejma poslije — reakcija Pipa je
+## sinhrona s puštanjem i čita se odmah (tap_giggle traje 0,7 s). Dugmad huba kliknu na pritisak.
+func _touch(pos: Vector2, after: int = 0) -> void:
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
 	down.position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	var up := InputEventScreenTouch.new()
 	up.index = 0
 	up.pressed = false
 	up.position = pos
 	root.push_input(up, true)
-	await _frames(2)
+	await _frames(after)
 
 
 func _wallet() -> int:
@@ -96,18 +99,28 @@ func _close_gift() -> void:
 	await _frames(4)
 
 
-func _open_field() -> void:
+## Vraća false kad hub nije došao (test tada staje).
+func _open_field() -> bool:
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	_menu = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	_menu = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if _menu == null:
+		_fail("hub never loaded")
+		return false
+	await _frames(2)
 	_stage = _menu.get_node("%SeasonStage")
 	_gs.call("set_active_season", SEASON)
 	_stage.call("show_season", SEASON, false)
 	await _wait(0.4)
 	_stage.call("open_season_field", SEASON, false)
 	await _wait(1.5)
+	# Stanje, ne vrijeme (#115): Pipov rig nastaje tek kad je atlas gotov (pozadinski thread), a tapovi
+	# rade tek kad polje prima dodir — čekaj oboje (rok 60 s).
+	var field := _stage.get_node("%SeasonField") as Control
+	await SmokeWait.until(func() -> bool:
+		var p := field.get("meadow_pip") as Control
+		return bool(field.call("is_harvest_on")) and p != null and p.visible and p.get("actor") != null, 60.0)
+	return true
 
 
 func _run() -> void:
@@ -122,7 +135,10 @@ func _run() -> void:
 	var gift_domain: Variant = _gs.get("daily_gift")
 	gift_domain.call("reset")
 	gift_domain.set("step", 2)
-	await _open_field()
+	var opened: bool = await _open_field()
+	if not opened:
+		_done()
+		return
 	await _part_chest(gift_domain)
 	await _part_pip(gift_domain)
 	await _part_comeback(gift_domain)
@@ -282,10 +298,9 @@ func _part_pip(gift_domain: Variant) -> void:
 		_fail("G4: Pip should say '%s' (got '%s')" % [UiPopups.S_PIP_GIFT, _field.call("get_bubble_text")])
 	if bool(_menu.call("is_gift_open")):
 		_fail("G4: the small gift has no window")
-	# Kutija iskoči i nestane (0,22 s) — pod punim CPU-om čeka do 2 s.
-	var t0 := Time.get_ticks_msec()
-	while bubble != null and bubble.visible and Time.get_ticks_msec() - t0 < 2000:
-		await process_frame
+	# Kutija iskoči i nestane (0,22 s) — pod punim CPU-om čeka.
+	# Stanje, ne vrijeme (#115): rok 5 s (bio 2 s), gornja granica za zagušen laptop.
+	await SmokeWait.until(func() -> bool: return bubble == null or not bubble.visible, 5.0)
 	if str(_field.call("pip_gift_shown")) != "" or (bubble != null and bubble.visible):
 		_fail("G4: the gift box should be gone after the tap")
 	await _wait(UiPip.anim_length("binky") + rest)
