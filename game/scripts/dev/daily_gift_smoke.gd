@@ -172,6 +172,9 @@ func _part_chest(gift_domain: Variant) -> void:
 		_fail("G2: no countdown in the gift window (got '%s')" % text)
 	if int(_menu.call("get_gift_streak_day")) != 3:
 		_fail("G2: the strip in the 'tomorrow' window shows today's day 3")
+	if str(_menu.call("get_gift_streak_cell", 3)) != "taken" or str(_menu.call("get_gift_streak_cell", 4)) != "up_next":
+		_fail("G2: 'tomorrow' strip: day 3 taken, day 4 up next (got %s / %s)" % [
+			_menu.call("get_gift_streak_cell", 3), _menu.call("get_gift_streak_cell", 4)])
 	await _close_gift()
 
 	# 3 — 7. dan: 150 C i rijetko sjeme (vrste sezone otključane), pa opet dan 1.

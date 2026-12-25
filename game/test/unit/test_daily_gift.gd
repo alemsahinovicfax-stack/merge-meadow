@@ -332,3 +332,27 @@ func test_daily_player_earns_more_than_a_returning_one() -> void:
 		every3 += float(DailyGiftDomain.ladder_reward(i).coins) + DailyGiftDomain.COMEBACK_COINS
 	every3 /= 7.0 * float(DailyGiftDomain.COMEBACK_GAP_DAYS)
 	assert_gt(daily, every3, "coins per day: daily %.0f > every 3 days %.0f" % [daily, every3])
+
+# --- Izgled: traka niza i strana oblačića ---
+
+func test_streak_strip_tomorrow_marks_today_taken() -> void:
+	var strip := DailyStreakStrip.new().setup(3)
+	assert_eq(strip.cell_state(2), "taken")
+	assert_eq(strip.cell_state(3), "current", "just claimed: today is gold")
+	assert_eq(strip.cell_state(4), "next")
+	strip.setup(3, true)
+	assert_eq(strip.cell_state(3), "taken", "'Tomorrow' window: today is already taken")
+	assert_eq(strip.cell_state(4), "up_next", "tomorrow's day stands out")
+	assert_eq(strip.cell_state(5), "next")
+	strip.setup(7, true)
+	for d in range(1, 8):
+		assert_eq(strip.cell_state(d), "taken", "after day 7 the whole week is taken")
+	strip.free()
+
+
+func test_gift_bubble_moves_left_near_the_right_edge() -> void:
+	assert_false(PipGiftBubble.side_left(0.5, false), "middle: bubble right of the head")
+	assert_false(PipGiftBubble.side_left(0.70, false), "Pip's home spot: still on the right")
+	assert_true(PipGiftBubble.side_left(0.85, false), "near the right edge: bubble on the left")
+	assert_true(PipGiftBubble.side_left(0.70, true), "stays left until Pip is well back (no flicker)")
+	assert_false(PipGiftBubble.side_left(0.5, true))

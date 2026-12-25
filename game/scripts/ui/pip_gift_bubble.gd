@@ -6,6 +6,8 @@ extends Control
 ## Crtež bez teksture (nema importa): bijeli okrugli oblačić s dva kružića prema glavi i kutija s
 ## mašnom — lavanda = mali dnevni poklon (G4), zlatna = „Pip te čeka" (G3, povratak poslije pauze).
 ## Blago se njiše (Reduce motion: miran). Ne hvata dodir — polje odlučuje (SeasonField._pip_hit).
+## Kad Pip priđe desnom rubu polja, oblačić pređe na lijevu stranu glave (da ne izađe s ekrana i ne
+## pokrije pločicu Looks); histereza da ne skače tamo-amo dok Pip hoda.
 ## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 
 const SIDE := 104.0
@@ -14,6 +16,10 @@ const OFFSET := Vector2(112.0, -46.0)
 const BOB_PX := 5.0
 const BOB_PERIOD := 1.6
 const TILT_DEG := 4.0
+## Udio širine polja (sredina Pipa): desno od FLIP_LEFT_AT → oblačić lijevo, lijevo od
+## FLIP_RIGHT_AT → opet desno. Početno mjesto Pipa (~0,70) ostaje s oblačićem desno.
+const FLIP_LEFT_AT := 0.76
+const FLIP_RIGHT_AT := 0.64
 
 const KIND_DAILY := "daily"
 const KIND_COMEBACK := "comeback"
@@ -23,6 +29,8 @@ var _t: float = 0.0
 var _bob: float = 0.0
 var _tilt: float = 0.0
 var _popping: bool = false
+## true = oblačić lijevo od glave (Pip uz desni rub).
+var on_left: bool = false
 
 
 func _init() -> void:
@@ -45,12 +53,34 @@ func set_kind(p_kind: String) -> void:
 	visible = not kind.is_empty()
 	scale = Vector2.ONE
 	modulate.a = 1.0
+	sync_side()
 	_sync_process()
 	queue_redraw()
 
 
 func has_gift() -> bool:
 	return visible and not kind.is_empty() and not _popping
+
+
+## Strana oblačića za Pipa na `rel_x` (0 = lijevi rub polja, 1 = desni), s histerezom.
+static func side_left(rel_x: float, was_left: bool) -> bool:
+	if was_left:
+		return rel_x > FLIP_RIGHT_AT
+	return rel_x > FLIP_LEFT_AT
+
+
+## Prati Pipa: strana oblačića po položaju na polju (zove se i iz SeasonFielda pri sync).
+func sync_side() -> void:
+	var host := get_parent() as Control
+	var field := host.get_parent() as Control if host != null else null
+	if host == null or field == null or field.size.x <= 0.0:
+		return
+	var rel := (host.position.x + host.size.x * host.scale.x * 0.5) / field.size.x
+	var left := side_left(rel, on_left)
+	if left != on_left:
+		on_left = left
+		queue_redraw()
+	position = Vector2(host.size.x - OFFSET.x - SIDE, OFFSET.y) if on_left else OFFSET
 
 
 ## Poklon predan: oblačić iskoči (1 → 1,25) i nestane za 0,22 s (Reduce motion: odmah).
@@ -90,6 +120,8 @@ func _sync_process() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _popping:
+		sync_side()
 	if not UiMotion.idle_loops():
 		if _bob != 0.0 or _tilt != 0.0:
 			_bob = 0.0
@@ -107,9 +139,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var c := Vector2(SIDE * 0.5, SIDE * 0.42 + _bob)
 	var r := SIDE * 0.40
-	# Repić prema glavi Pipa: dva kružića dolje lijevo.
-	_disc(c + Vector2(-r * 0.78, r * 0.98), 9.0)
-	_disc(c + Vector2(-r * 1.12, r * 1.40), 5.5)
+	# Repić prema glavi Pipa: dva kružića dolje (lijevo, ili desno kad je oblačić lijevo od glave).
+	var s := -1.0 if on_left else 1.0
+	_disc(c + Vector2(-r * 0.78 * s, r * 0.98), 9.0)
+	_disc(c + Vector2(-r * 1.12 * s, r * 1.40), 5.5)
 	_disc(c, r)
 	draw_set_transform(c, _tilt, Vector2.ONE)
 	_draw_box(r)

@@ -3,7 +3,9 @@ extends Control
 
 ## Build 23 (G2): traka niza od 7 dana u prozoru „Daily gift" (main_menu). Ćelija po danu: broj
 ## dana gore, coini dole. Uzeti dani ove sedmice = MINT + kvačica, `current` = zlatna (dan koji
-## je upravo / danas uzet), budući = bijeli; 7. dan ima tamniji rub i iskricu (rijetko sjeme).
+## je upravo uzet), budući = bijeli; 7. dan ima tamniji rub i iskricu (rijetko sjeme).
+## Prozor „Tomorrow" (`done`): i današnji dan je uzet (kvačica), a sutrašnji je blijedo zlatan
+## („up_next"); poslije 7. dana su svi uzeti (sutra kreće dan 1).
 ## Bez teksta o vremenu (bez odbrojavanja, Pillar 2).
 ## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 
@@ -17,6 +19,8 @@ const COIN_ICON := 30.0
 
 ## Dan 1…7 koji je istaknut (zlatni); dani prije njega su uzeti ove sedmice.
 var current: int = 1
+## true = prozor „Tomorrow": `current` je danas već uzet.
+var done: bool = false
 
 var _coin_tex: Texture2D = null
 
@@ -26,14 +30,19 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func setup(day: int) -> DailyStreakStrip:
+func setup(day: int, p_done: bool = false) -> DailyStreakStrip:
 	current = clampi(day, 1, DailyGiftDomain.LADDER.size())
+	done = p_done
 	queue_redraw()
 	return self
 
 
-## "taken" / "current" / "next" za dan 1…7 (testovi i crtež).
+## "taken" / "current" / "up_next" / "next" za dan 1…7 (testovi i crtež).
 func cell_state(day: int) -> String:
+	if done:
+		if day <= current:
+			return "taken"
+		return "up_next" if day == current + 1 else "next"
 	if day == current:
 		return "current"
 	if day < current:
@@ -67,6 +76,9 @@ func _draw_cell(day: int) -> void:
 			fill = UiPopups.MINT
 		"current":
 			fill = UiPopups.COIN_GOLD
+			border = 5
+		"up_next":
+			fill = UiPopups.COIN_GOLD.lerp(UiPopups.WARM_WHITE, 0.55)
 			border = 5
 	if big and state == "next":
 		fill = UiPopups.ACTIVE_RIM

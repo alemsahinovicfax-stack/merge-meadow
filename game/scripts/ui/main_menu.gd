@@ -1017,7 +1017,7 @@ func show_gift_tomorrow() -> void:
 	var today_day := GameState.daily_gift_day()
 	closed.text = UiPopups.S_GIFT_NEXT % (today_day % DailyGiftDomain.LADDER.size() + 1)
 	modal.content.add_child(closed)
-	modal.content.add_child(PopupModal.centered(_streak_strip(today_day)))
+	modal.content.add_child(PopupModal.centered(_streak_strip(today_day, true)))
 	_attach_gift_button("secondary", UiPopups.S_OK)
 	modal.open(true)
 
@@ -1089,8 +1089,8 @@ func _attach_gift_button(kind: String, label: String) -> void:
 	reward_overlay.content.add_child(_gift_button)
 
 
-func _streak_strip(day: int) -> DailyStreakStrip:
-	var strip := DailyStreakStrip.new().setup(day)
+func _streak_strip(day: int, done: bool = false) -> DailyStreakStrip:
+	var strip := DailyStreakStrip.new().setup(day, done)
 	strip.name = "StreakStrip"
 	return strip
 
@@ -1101,6 +1101,14 @@ func get_gift_streak_day() -> int:
 		return 0
 	var strip := reward_overlay.content.find_child("StreakStrip", true, false) as DailyStreakStrip
 	return strip.current if strip != null else 0
+
+
+## Za smoke: stanje ćelije dana u traci niza ("taken" / "current" / "up_next" / "next", "" = nema).
+func get_gift_streak_cell(day: int) -> String:
+	if reward_overlay == null:
+		return ""
+	var strip := reward_overlay.content.find_child("StreakStrip", true, false) as DailyStreakStrip
+	return strip.cell_state(day) if strip != null else ""
 
 
 func _gift_note() -> Control:
