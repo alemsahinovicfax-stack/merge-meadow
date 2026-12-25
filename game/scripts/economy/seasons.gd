@@ -25,9 +25,11 @@
 class_name SeasonsDomain
 extends RefCounted
 
-## Pravi produkcijski lokot (ne test): Ember Fen još nije izdat — vidi se, ali se ne kupuje.
+## Pravi produkcijski lokot (ne test) za sezonu koja još nije izdata — vidi se, ali se ne kupuje.
 ## Build 21 (10f8): prije se zvalo TEST_LOCK_LAST_SEASONS / TEST_LOCK_PAID_ID.
-const LOCK_UNRELEASED_SEASONS := true
+## Build 23 (E1, 2026-12-24): Ember Fen izlazi kao 8. sezona — lokot isključen. Za sljedeću
+## sezonu: vrati true, upiši njen ID i stavi "soon": true u njen kit (seasons_kit.json).
+const LOCK_UNRELEASED_SEASONS := false
 const UNRELEASED_SEASON_ID := "ember_fen"
 
 var active_id: String = SeasonCatalog.DEFAULT_SEASON_ID

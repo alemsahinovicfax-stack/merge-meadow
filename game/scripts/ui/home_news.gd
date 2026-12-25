@@ -22,6 +22,8 @@ const LOOKS := "looks"
 ## Build 23 · G1: nagrada dnevnog zadatka (ili bonus) čeka tap na pločici „Goals".
 const GOALS := "goals"
 const PIP_GIFT := "pip_gift"
+## Build 23 · D3: vijenac pune livade čeka claim (build-23/ember-fen-trofej.md).
+const TROPHY := "trophy"
 
 
 static func season() -> String:
@@ -48,6 +50,8 @@ static func reasons() -> Array[String]:
 		out.append(GOALS)
 	if not GameState.pip_gift_kind().is_empty():
 		out.append(PIP_GIFT)
+	if GameState.tutorial_complete and GameState.is_season_playable(sid) and GameState.meadow_trophy_ready(sid):
+		out.append(TROPHY)
 	return out
 
 

@@ -1518,6 +1518,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** prije prvog importa kopiraj oba `bin` foldera iz glavnog checkouta (samo čitanje iz njega) u worktree; import onda završi (~5 min na opterećenom laptopu). Ne commitati ih (gitignore).
 **Pravilo:** novi worktree = prvo kopija `game/addons/admob/android/bin` i `ios/bin`, pa import. Import koji stoji na 0 % CPU-a nije spor nego čeka mrežu — ugasi samo svoj proces.
 
+## #109 — prvi headless `--import` u svježem worktreeju visi na AdMob downloadu
+
+**Datum:** 2026-12-24 (build 23 E1/D3; isto su vidjele i sesije small-polish i dnevni pokloni)
+**Simptom:** `godot --headless --import` u novom worktreeju ne završava. Zadnja linija u logu je `AdMob: Downloading synchronously from https://github.com/poingstudios/…/android-template-v4.7.0.zip`, CPU je skoro 0 %, a zip u `game/addons/admob/downloads/` ostane na nekoliko KB.
+**Uzrok:** `game/addons/admob/android/bin` i `ios/bin` su u `.gitignore`, pa ih svjež worktree nema. AdMob plugin (`internal/services/network/binary_installer.gd`) u headless modu tada sinhrono skida binarne fajlove s GitHuba, a import čeka taj download.
+**Rješenje:** ugasi samo svoj zaglavljeni Godot (proces čija komandna linija sadrži ime tvog worktreeja). Obriši `game/addons/admob/downloads/`. Kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta (iz njega se samo čita). Pokreni import ponovo. Fajlovi su gitignore i ne ulaze u commit.
+**Pravilo:** prije prvog importa u novom worktreeju kopiraj gitignored `bin` foldere AdMob plugina iz glavnog checkouta. Import koji stoji s malo CPU-a i poluskinutim zipom u `downloads/` je ovaj slučaj.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

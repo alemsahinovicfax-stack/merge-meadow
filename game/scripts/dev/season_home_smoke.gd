@@ -368,14 +368,25 @@ func _run() -> void:
 	# boji, bez vela i bez katanca (zlato kaze „nije tvoje").
 	if _veiled(content) != 0 or _arts_drawn(content) != 6 or bool(content.call("has_roster_lock")):
 		_fail("premium on sale: six flowers in colour, no veil, no lock"); return
-	# v1 bez kupovina pravim novcem: teme za coine, Ember (test-zaključan) se ne nudi uopšte;
-	# s kupovinama stoji kao „Coming soon".
+	# v1 bez kupovina pravim novcem: teme za coine. Ember Fen je u igri od build 23 (E1) —
+	# osma livada, ista cijena i dugme kao ostale teme. Dok je neka sezona test-zaključana,
+	# ne nudi se; s kupovinama stoji kao „Coming soon".
+	var ember_locked := bool(_gs().call("is_test_locked_season", "ember_fen"))
 	if not MonetizationConfig.iap_enabled():
-		if (stage.call("tab_ids", "premium") as Array).has("ember_fen"):
-			_fail("v1: Ember Fen stays hidden while it is not in the game"); return
+		if (stage.call("tab_ids", "premium") as Array).has("ember_fen") == ember_locked:
+			_fail("v1: Ember Fen on the Premium tab only when it is in the game"); return
 		if int((content.get("data") as Dictionary).get("coin_price", 0)) <= 0:
 			_fail("v1: Moonlit should carry its coin price"); return
-	else:
+		if not ember_locked:
+			stage.call("show_season", "ember_fen", false)
+			await _frames(2)
+			if str(stage.call("card_status")) != "buy" or (content.call("part_rect", PART_BUY) as Rect2).size != Vector2(360, 132):
+				_fail("v1: Ember Fen should be on sale with the price button, got %s" % stage.call("card_status")); return
+			if int((content.get("data") as Dictionary).get("coin_price", 0)) <= 0:
+				_fail("v1: Ember Fen should carry its coin price"); return
+			if _veiled(content) != 0 or _arts_drawn(content) != 6 or bool(content.call("is_dim")):
+				_fail("v1: Ember Fen on sale shows six flowers in colour, not dimmed"); return
+	elif ember_locked:
 		stage.call("show_season", "ember_fen", false)
 		await _frames(2)
 		if str(stage.call("card_status")) != "soon":
