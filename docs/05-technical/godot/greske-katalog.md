@@ -1440,7 +1440,7 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - `SmokeWait.hub_page(i)` — hub je spreman kad postoji stranica i (do 90 s).
 - `field_ready_cue`: „igra" cvijeta se gleda u vremenu polja (`_sway_t`), a amplituda 2–5° kroz ručno tjeranu petlju polja po 1/60 s (deterministički). Trošak petlje se mjeri do 3 kruga.
 - `run_lane_swipe`: potez „dok Pip skače" šalje sve uzorke u istom frejmu (`_drag_fast`).
-- `field_ready_cue`: tap na cvijet šalje pritisak i puštanje u istom frejmu. Polje broji tap samo do `TAP_MS` (650 ms po satu); pritisak držan 2 frejma je uz jedan zastoj laptopa postao „držanje" → „the tap must pick MeadowSpot_0". (`field_harvest_smoke._tap` drži 2–3 frejma na isti način — nije dirano, kandidat ako počne padati.)
+- `field_ready_cue`: tap na cvijet šalje pritisak i puštanje u istom frejmu. Polje broji tap samo do `TAP_MS` (650 ms po satu); pritisak držan 2 frejma je uz jedan zastoj laptopa postao „držanje" → „the tap must pick MeadowSpot_0". (Isto sad i `field_harvest_smoke._tap` — druga runda niže.)
 - `field_harvest_fast_tap`: granice brzine ostaju (medijan 320, pojedinačno 650 ms), ali bez frejma u kojem je tap pao i frejma u kojem je cvijet posivio (oba zavise od računara); pojedinačna granica ne broji ni jedan najduži frejm između (zastoj).
 **Zamka usput:** `field_ready_cue` je pod opterećenjem visio 15 min — polje je kasnije ponovo izgradilo cvjetove (`_on_resized`), test je zvao obrisan čvor, `SCRIPT ERROR` je zaustavio korutinu i test nikad nije pozvao `quit`. Sad test čeka da isti cvjetovi stoje ≥ 1 s, i čisto padne ako se polje ponovo izgradi.
 **Pravilo:**
@@ -1448,7 +1448,13 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Novi ili izmijenjen smoke s animacijom pusti i s `smoke-all.ps1 -FrameDelayMs 80 -Filter <ime>`.
 - A/B: stari test pod `--frame-delay` pada, novi prolazi; novi s ubačenom greškom i dalje pada.
 - Smoke koji drži reference na čvorove koje igra može ponovo izgraditi: provjeri `is_instance_valid` prije poziva u petlji čekanja — `SCRIPT ERROR` u korutini ne pada, nego visi do roka.
-**Još nisu prepravljeni** (isti obrazac, druge sesije ih vide nestabilnim i na masteru): `season_home_smoke` (Pip „na nogama" 3 frejma poslije), `fix_tel6_smoke`, `boost_missing_to_camp_smoke`, `field_harvest_smoke` (tap držan 2–3 frejma).
+**Druga runda (2026-12-25, isti dan, uz 8–14 tuđih Godota):** prepravljeni i testovi koje su druge sesije vidjele nestabilnim i na čistom masteru:
+- `season_home_smoke`: Pip livade krene hodati (95 px/s) čim ga polje preuzme — stopala se gledaju u trenutku predaje, ne 3 frejma kasnije; veo („disk po disk", 0,54 s) se prati svaki frejm od Unlocka do kraja; prelaz se pauzira odmah poslije klika na Play (dva klika „zaključan unos" pod opterećenjem traju duže od prelaza); „prelaz prekratak" tek kad nema ni 3 frejma ni pola trajanja; hub preko `SmokeWait.hub_page`.
+- `fix_tel6_smoke`: ton „lane" zvuka se čita kad zvuk krene (signal `played`) i od zvuka koji je tek krenuo (pod opterećenjem prethodni potez još svira 0,3 s kasnije — test je čitao njegov ton: „swipe left … got 1.062"); run scena se čeka po stanju; dvije granice brzine (povratak iz runa, stranice za 3 s) rastu s izmjerenom sporošću laptopa (prosječan frejm / 16,7 ms, 1–10×); zagrijavanje run / loot do 150 s (izmjereno 48–73 s).
+- `boost_missing_to_camp_smoke`: „hub još čeka shake" se gleda u trenutku pritiska (4 frejma pod opterećenjem traju duže od shakea 0,32 s); sheet čeka kraj klizanja (`SheetSlide.is_running_on`) umjesto 0,5 s.
+- `field_harvest_smoke`: tap je pritisak i puštanje u istom frejmu (isto kao `field_ready_cue`); let novčića se prati svaki frejm (najviše komada u zraku i šta brojači pokazuju dok lete), rast cvijeta i brojači čekaju stanje; „run" (`note_run` + `refresh_growth`) tek kad nijedan cvijet nije usred berbe — polje preskoči cvijet koji se klanja (0,8 s), pa je test pod opterećenjem padao „one run → coloured T2 bud (tier 1 grey true)". U igri run traje duže od berbe, pa to nije greška igre.
+- `level_path_smoke`: hub (i poslije „runa") preko `SmokeWait.hub_page`; rokovi čekanja 15–25 s (bili 4–8 s; rok je gornja granica, ne usporava prolaz).
+- Provjereno: svih 8 (5 iz ove runde + `home_tab_news`, `season_sync`, `field_ready_cue`) prolazi pod stvarnim opterećenjem, i 5 novih još i uz `-FrameDelayMs 80` (stare verzije: 3 / 5 padaju, `season_home` visi do roka); A/B s ubačenom greškom u igri — vidi [[K1-ocjena-i-tehnika]] § (d2).
 
 ## #116 — svjež worktree: `--import` visi na AdMob downloadu, Android export nema template
 
