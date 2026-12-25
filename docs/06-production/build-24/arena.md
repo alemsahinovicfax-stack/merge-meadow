@@ -82,7 +82,7 @@ Slike: `game/scripts/dev/arena_b24_capture.gd` (van ekrana, bez zvuka) → `docs
 
 | Korak | Commit | Status |
 |---|---|---|
-| Q11 test + ispravka + katalog #110 | `9afe0ca` | gotovo — GUT `test_pest_rescue` na starom kodu pada 2 od 3, smoke pada u slučajevima 1, 3 i 4; s ispravkom sve zeleno |
+| Q11 test + ispravka + katalog #122 | `9afe0ca` | gotovo — GUT `test_pest_rescue` na starom kodu pada 2 od 3, smoke pada u slučajevima 1, 3 i 4; s ispravkom sve zeleno |
 | C2 spas | `9eb76c7` | gotovo |
 | C4 vibracija | `f3430af` | gotovo |
 | C8 pilula | `6b17e49` | gotovo |

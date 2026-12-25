@@ -465,7 +465,7 @@ func _run() -> void:
 	var landed := meadow_pip.get_global_rect()
 	await _frames(3)
 	# Build 24: Pip krene u šetnju u istom frejmu u kojem prelaz završi; pod opterećenjem (frejm ~50 ms)
-	# za 3 frejma odmakne > TOL, a koliko — zavisi od nasumičnog cilja (katalog #118). Provjera ispod
+	# za 3 frejma odmakne > TOL, a koliko — zavisi od nasumičnog cilja (katalog #125). Provjera ispod
 	# je „sletio na kućna stopala": vrati ga na početak puta kojim je krenuo.
 	var walk_path: PackedVector2Array = field.call("pip_walk_path")
 	if walk_path.size() > 0:

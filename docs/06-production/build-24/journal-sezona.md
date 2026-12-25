@@ -151,7 +151,7 @@ Grana `claude/b24-journal-season-a60a0c`: `79bee41` (§ 8.6), `f253604` (§ 8.8)
 - [x] slike na 3 omjera (tabela iznad).
 - [x] cijeli GUT 297 / 297; pun `smoke-all -CleanSave -Workers 2`: 141 / 142. Pao je samo `season_home_smoke` („meadow Pip should land on the home feet"), koji je nestabilan pod opterećenjem i na čistom masteru. Sam ponovo: OK.
 
-Usput: katalog grešaka #115 (potez prstom u smokeu zadan u px prozora umjesto igre).
+Usput: katalog grešaka #124 (potez prstom u smokeu zadan u px prozora umjesto igre).
 
 ## Šta ostaje
 

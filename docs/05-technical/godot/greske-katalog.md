@@ -1527,7 +1527,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Novi razlog u `HomeNews.reasons()` (ili tačka na tabu) → potraži sve smokeove koji provjeravaju tačan spisak ili „tačka ugašena“ (`grep -l "reasons\|Home tab dot" game/scripts/dev/*_smoke.gd`) i dodaj gašenje u njihovu postavku.
 - Pri spajanju paralelnih grana pusti sve smokeove koji diraju Home tačku, ne samo smokeove grane koja dodaje razlog.
 
-## #112 — model `b24_economy_sim` ugasi prepreke kad je `orm` ≤ 1 (lažnih 100 % prolaza)
+## #118 — model `b24_economy_sim` ugasi prepreke kad je `orm` ≤ 1 (lažnih 100 % prolaza)
 
 **Datum:** 2026-12-25 (build 24, kalibracija blaže krive levela 15–25)
 **Simptom:** u kalibraciji blaža kriva × Second wind na L22–25 daje 100 % prolaza (casual i average), a ×0,9 na istom levelu 3–7 %.
@@ -1535,14 +1535,14 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** `b24_level_calib.apply_assist` skalira `obstacle_chance` (isti broj redova u sekundi, `orm` ostaje 3); test `test_second_wind_stacks_and_never_turns_the_stream_off`.
 **Pravilo:** kad se u modelu ili igri nešto „smanjuje množenjem“, provjeri da broj ne prelazi prag koji uključuje drugu granu koda (ovdje `> 1`). Rezultat od tačno 100 % ili 0 % u tabeli koja inače ima šum = prvo traži takav prag.
 
-## #110 — Android plugin ne prevodi: `package androidx.core.app does not exist` uz WorkManager
+## #119 — Android plugin ne prevodi: `package androidx.core.app does not exist` uz WorkManager
 
 **Datum:** 2026-12-25 (build 24 G5, plugin `MeadowNotify`)
 **Simptom:** `android-plugins/meadow_notify/build.ps1` → `:compileReleaseJavaWithJavac FAILED`, `error: package androidx.core.app does not exist` (`NotificationCompat`, `NotificationManagerCompat`, `ActivityCompat`), iako je `androidx.work:work-runtime` u `compileOnly`.
 **Uzrok:** `work-runtime` (2.7.0) objavljuje `androidx.core:core` samo kao **runtime** zavisnost (POM scope `runtime`), pa je na compile classpathu biblioteke nema. U APK-u postoji (AdMob / Godot je donose), ali javac je ne vidi.
 **Rješenje:** u `build.gradle` plugina dodati i `compileOnly "androidx.core:core:1.6.0"` (najniža verzija koju work-runtime 2.7.0 traži; APK svakako dobije noviju preko Godotovog templatea). Ništa se ne pakuje u AAR — igra je dobije kroz `_get_android_dependencies` / postojeće zavisnosti.
 **Pravilo:** Android plugin koji koristi klase iz tranzitivne zavisnosti navodi tu biblioteku eksplicitno kao `compileOnly` — tranzitivne runtime zavisnosti nisu na compile classpathu.
-## #117 — vremenski prozor provjeren u frejmu kad je prelaz viđen: spor frejm ga izbaci iz prozora
+## #120 — vremenski prozor provjeren u frejmu kad je prelaz viđen: spor frejm ga izbaci iz prozora
 
 **Datum:** 2026-12-25 (build 24 B10 „Close!“, `run_near_miss_smoke`)
 **Simptom:** „Close!“ (prepreka stigne do Pipa ≤ 0,30 s poslije poteza) u smokeu nekad okine, nekad ne — isti raspored, razlika samo u opterećenju laptopa (0,8 GB slobodnog RAM-a, run 80 s umjesto 50 s).
@@ -1550,7 +1550,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** tačan trenutak prelaza = vrijeme frejma − prebačaj / brzina (`over / scroll_speed`), pa se taj trenutak poredi s prozorom (`run_controller._check_close`).
 **Pravilo:** kad pravilo glasi „u roku od X s“, računaj trenutak događaja interpolacijom, ne vrijeme frejma u kojem si ga primijetio. Uz to: smoke ne pokreći ispod 1 GB slobodnog RAM-a (pravilo roja) — spori frejmovi kriju i ovakve greške.
 
-## #119 — natpis u FlyLayeru ispod letećih komada: ScatterBurst ima z 40
+## #121 — natpis u FlyLayeru ispod letećih komada: ScatterBurst ima z 40
 
 **Datum:** 2026-12-25 (build 24 B1 „Golden bush!“, slike `run_bonus_capture`)
 **Simptom:** na slici popa zlatnog grma coini i cvijet koji lete u čipove prekriju natpis „Golden bush!“ (sakriju „G“), iako je `RunBonusFx` dodat u `FlyLayer` POSLIJE `bush_fx` / `scatter_fx`. Smoke (pozicije, broj naljepnica) to ne vidi.
@@ -1558,9 +1558,9 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** `RunBonusFx.FX_Z = 45` (iznad letača), naljepnice relativni `z_index = 1` (iznad svojih iskrica). Smoke provjerava `fx.z_index > scatter.z_index` (mutacija z 30 → pada).
 **Pravilo:** novi sloj efekata u `FlyLayer` — prvo pogledaj `z_index` braće (`grep z_index`), redoslijed djece nije dovoljan. Raspored teksta naspram efekata provjeri na slici, ne samo smokeom.
 
-## #110 — Nibbs pojede sjemenku iz prsta igrača
+## #122 — Nibbs pojede sjemenku iz prsta igrača
 
-**Datum:** 2026-12-25 (build 24 · Arena, Q11 iz [[06-production/build-23/dizajn-sljedeci-talas|dizajn-sljedeci-talas]] § 0.2; broj #109 je uzela grana ember-fen)
+**Datum:** 2026-12-25 (build 24 · Arena, Q11 iz [[06-production/build-23/dizajn-sljedeci-talas|dizajn-sljedeci-talas]] § 0.2; integracija build 24: bivši #110)
 **Simptom:** Nibbs krene jesti sjemenku, igrač je uhvati prstom (ima 0,5 s) i odvuče. Sjemenka ipak nestane iz ruke kad jelo istekne. Isto kad igrač drži jedinu preostalu sjemenku: Nibbs dođe do prsta i pojede je.
 **Uzrok:** pravilo „sjemenka u prstu nije hrana“ je postojalo samo pri **izboru** mete (`_get_edible_chips_for_pest`). Jelo (`EATING`) je tajmer koji je tekao dalje bez provjere prsta, a `_pest_eat_chip` je brisao sjemenku bez obzira na to gdje je. Lov je zadržavao staru metu kad je bila jedina hrana, pa je Nibbs počinjao jesti i sjemenku u ruci. Testovi su provjeravali samo da Nibbs ne **bira** sjemenku u prstu, ne i šta se dešava kad je prst uhvati usred jela.
 **Rješenje:**
@@ -1570,15 +1570,15 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - GUT `test_pest_rescue` (pada na starom kodu: 2 od 3), `arena_pest_rescue_smoke` s pravim dodirom.
 **Pravilo:** pravilo „ovo igrač drži“ mora vrijediti za cijelo trajanje radnje (jelo, let, animaciju), ne samo u trenutku izbora mete. Test hvata prst koji stigne **usred** radnje.
 
-## #119 — smoke u Areni: stanje se promijeni samo od sebe, a hub ne mijenja stranicu
+## #123 — smoke u Areni: stanje se promijeni samo od sebe, a hub ne mijenja stranicu
 
-**Datum:** 2026-12-25 (build 24 E3, `weekly_seed_smoke`; #109–#118 su uzele druge grane)
+**Datum:** 2026-12-25 (build 24 E3, `weekly_seed_smoke`; integracija build 24: bivši #119)
 **Simptom:** smoke pripremi vreću i otključane vrste, ode u Arenu i spoji dvije sjemenke prstom, ali spoj ne da očekivani rezultat; `seed_unlock_index` padne s 5 na 4, a vreća ima druge sjemenke. Poslije runde `go_to_page(MAIN)` ne radi ništa: hub ostane na Areni, pa provjere Homea vide staro stanje.
 **Uzrok:** (1) u debug buildu prva posjeta Areni pokrene `GameState.debug.try_apply_leftover_test_bag` (probna vreća: unlock 4 i nova vreća) i pregazi stanje koje je smoke pripremio. (2) Runda u Areni zaključa tabove huba (`set_nav_locked(true)`) dok ima sjemenki na polju; smoke koji obriše polje mimo kontrolera ne prođe kroz kraj runde, pa navigacija ostane zaključana i `go_to_page` se tiho ignoriše.
 **Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
 **Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
-## #115 — smoke: potez prstom zadan u pikselima prozora, a ne igre
+## #124 — smoke: potez prstom zadan u pikselima prozora, a ne igre
 
 **Datum:** 2026-12-25 (build 24, `journal_detail_smoke`, detalj cvijeta u Journalu)
 **Simptom:** „kratko povlačenje (90 px) treba vratiti sheet“ pada: sheet se zatvori, iako je prag 160 px.
@@ -1586,7 +1586,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** i početak i kraj poteza računaju se u koordinatama igre (kanvas), pa se oba pretvore u prozor (`_screen(c0)`, `_screen(c0 + Vector2(0, 90))`).
 **Pravilo:** u smokeu s pravim dodirom svaka udaljenost (prag povlačenja, swipe) zadaje se u px igre i tek onda pretvara u prozor; nikad ne dodaji pomak tački koja je već u koordinatama prozora.
 
-## #118 — smoke provjerava položaj N frejmova poslije početka hoda
+## #125 — smoke provjerava položaj N frejmova poslije početka hoda
 
 **Datum:** 2026-12-25 (build 24, `season_home_smoke` „meadow Pip should land on the home feet“, pada povremeno i na masteru)
 **Simptom:** pod opterećenjem (više Godot procesa) Pip je 2–3 px od kućnih stopala; tolerancija je 1,5 px. Sam test često prođe.
@@ -1594,7 +1594,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** provjera „sletio na kućna stopala“ gleda početak puta kojim je krenuo (`pip_walk_path()[0]`), ne trenutni položaj.
 **Pravilo:** ne provjeravaj položaj stvari koja se već kreće (tween, hod) poslije čekanja frejmova; provjeri tačku iz koje je krenula ili je zaustavi prije provjere.
 
-## #120 — Shop u hubu pravi atlas svakog Pip skina iz Looksa već na Homeu
+## #126 — Shop u hubu pravi atlas svakog Pip skina iz Looksa već na Homeu
 
 **Datum:** 2026-12-25 (build 24 · kozmetika 2, `home_tab_news_smoke`, `cosmetics_2_bench` MM_PART=hub)
 **Simptom:** s 5 novih Pip skinova `home_tab_news_smoke` padne na „Journal: a ★3 reward waiting should show the counter" (baza prolazi). Bench huba: na Homeu, prije ulaska u Shop, 9 atlasa = 48 MB (baza 4 = 20 MB), teksture 98 MB umjesto 60.

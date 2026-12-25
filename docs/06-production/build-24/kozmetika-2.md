@@ -147,7 +147,7 @@ Poslije zamjene: `scripts/sync-svg-src.ps1` (Pip SVG-ovi se čitaju kao tekst), 
 - Smoke `shop_looks_v2_smoke` (pravi touch): NEW i tačka na Looks; tap na pregled pušta potpis (ne kupuje); kupovina dva tapa (oblači skin); „Need N more coins" bez coina; atlas svakog novog skina; ponovni ulazak bez NEW; tačka na Shop tabu huba (gasi se ulaskom u Shop, ne gori u tutorijalu). Boje i ukrase okvira Albuma provjerava GUT, izgled slike u § 9.
 - Postojeći: `wardrobe_smoke`, `premium_pip_smoke`, `svg_source_smoke`, `pip_rig_smoke`, `run_progress_stones_smoke`, `shop_cosmetic_buy_smoke`, `shop_smoke`, `text_clip_audit_smoke` — samo `-Workers 1`.
 - FPS: `cosmetics_2_bench` — run sa svakim skinom naspram Classic (A/B), pregled potpisa u Shopu, nijanse, Album; `MM_PART=hub` mjeri hub (trzanje i memoriju) s paketom 2 i bez njega (`MM_PACK2=0`).
-- Izmijenjeni postojeći smokeovi (broje katalog): `pip_rig` (94 animacije, 9 skinova), `shop_open` i `meta_hub_flow` (15 kartica), `wardrobe` (16 stvari, 19 kartica, 8 pod velom), `economy_balance` (pravilo cijena, § 7 tačka 7), `home_tab_news` (Journal brojač čeka do 3 s, katalog #120).
+- Izmijenjeni postojeći smokeovi (broje katalog): `pip_rig` (94 animacije, 9 skinova), `shop_open` i `meta_hub_flow` (15 kartica), `wardrobe` (16 stvari, 19 kartica, 8 pod velom), `economy_balance` (pravilo cijena, § 7 tačka 7), `home_tab_news` (Journal brojač čeka do 3 s, katalog #126).
 
 ### 6.1 Rezultati (2026-12-25, HP laptop, AMD iGPU, opengl3, prozor 540 × 960 van ekrana, bez vsynca)
 
@@ -174,7 +174,7 @@ Poslije zamjene: `scripts/sync-svg-src.ps1` (Pip SVG-ovi se čitaju kao tekst), 
 | Skrol kroz Looks: frejmovi > 50 ms | 0–4 | 1–2 | 0 (najgori 15 ms) |
 | Gradnja stranica na Homeu (10 s), vrijeme preko 16,7 ms | 473–1158 ms | 1284–1305 ms | 828–1075 ms |
 
-Konačno = lijeno učitavanje atlasa u pregledu Shopa + pakovanje FFDH (§ 5, katalog #120). Gradnja huba šumi ±400 ms između pokretanja; konačna verzija je u rasponu baze.
+Konačno = lijeno učitavanje atlasa u pregledu Shopa + pakovanje FFDH (§ 5, katalog #126). Gradnja huba šumi ±400 ms između pokretanja; konačna verzija je u rasponu baze.
 
 **Slike** (`docs/06-production/build-24/kozmetika-slike/`, nisu u gitu): vidi § 9.
 

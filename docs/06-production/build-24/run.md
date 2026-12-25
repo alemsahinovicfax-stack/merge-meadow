@@ -41,7 +41,7 @@ ai_sažetak: "Build 24 run dio: zlatni grm (jedan po levelu na 25–50 %, Endles
 
 ## 3. Tijesno izbjegavanje (B10) + briga na licu (H6)
 
-- Pip krene u drugu stazu; prepreka u **napuštenoj** stazi stigne do visine Pipa (kutija sudara prepreke dotakne Pipovu po visini — tada bi ga udarila) najviše **0,30 s** od početka poteza → „Close!“. Trenutak dodira se računa tačno (interpolacija), ne po frejmu (katalog #117). Najviše jednom u **2,0 s**. Ne kad Pip udari (run je završen), ne pri Reviveu (svijet i praćenje se brišu).
+- Pip krene u drugu stazu; prepreka u **napuštenoj** stazi stigne do visine Pipa (kutija sudara prepreke dotakne Pipovu po visini — tada bi ga udarila) najviše **0,30 s** od početka poteza → „Close!“. Trenutak dodira se računa tačno (interpolacija), ne po frejmu (katalog #120). Najviše jednom u **2,0 s**. Ne kad Pip udari (run je završen), ne pri Reviveu (svijet i praćenje se brišu).
 - Potvrda frejm kasnije: tek ako run i dalje traje (sudar iz fizike ne stigne poslije poruke).
 - *Efekat:* krug od 6 iskrica oko Pipa 0,4 s; naljepnica **„Close!“** 0,6 s; zvuk `lane` s višim tonom; mali Pip na traci `hud_worried` + kap znoja 0,8 s.
 - *Revive:* mali Pip na traci `hud_worried` kad run krene poslije odbrojavanja.
@@ -141,7 +141,7 @@ Sve je urađeno po preporuci; vlasnik može promijeniti bilo koju stavku.
 - Reduce motion: samo natpisi;
 - loot pečat „2 twins · 1 golden bush“.
 
-Na prvim slikama su coini letjeli **preko** natpisa „Golden bush!“ (sakrili su „G“). Ispravljeno z redoslijedom i provjereno smokeom; katalog #119.
+Na prvim slikama su coini letjeli **preko** natpisa „Golden bush!“ (sakrili su „G“). Ispravljeno z redoslijedom i provjereno smokeom; katalog #121.
 
 ## Povezano
 

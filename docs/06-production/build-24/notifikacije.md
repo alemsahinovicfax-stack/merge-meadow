@@ -127,7 +127,7 @@ Nijedna ne blokira rad; urađeno po preporuci, svaka je jedna konstanta u `Remin
 
 ## Rezultati (2026-12-25)
 
-- **AAR:** `build.ps1` → BUILD SUCCESSFUL (2 min 47 s): `MeadowNotify-release.aar` 8,8 KB, `-debug` 9,3 KB. U AAR-u su obje klase, manifest s v2 meta-data i `POST_NOTIFICATIONS` i ikonica `mm_notify_icon`. Prvi pokušaj je pao jer nije bilo `androidx.core` na compile classpathu ([[greske-katalog]] #110).
+- **AAR:** `build.ps1` → BUILD SUCCESSFUL (2 min 47 s): `MeadowNotify-release.aar` 8,8 KB, `-debug` 9,3 KB. U AAR-u su obje klase, manifest s v2 meta-data i `POST_NOTIFICATIONS` i ikonica `mm_notify_icon`. Prvi pokušaj je pao jer nije bilo `androidx.core` na compile classpathu ([[greske-katalog]] #119).
 - **Debug APK** (`android-export.ps1 -Preset Debug` u worktreeu; template kopiran iz glavnog checkouta jer je folder export templatea prazan): Gradle BUILD SUCCESSFUL, 257 MB. Export je trajao 80 min jer je laptop bio na 100 % CPU-a uz 6–8 Godot procesa drugih sesija; sam Gradle je trajao 7 min 18 s.
   - `aapt2 dump permissions`: jedina nova dozvola je `POST_NOTIFICATIONS`; ostalo je isto kao u buildu 22.
   - Manifest: `org.godotengine.plugin.v2.MeadowNotify` = `com.mergemeadow.meadownotify.MeadowNotifyPlugin`.
