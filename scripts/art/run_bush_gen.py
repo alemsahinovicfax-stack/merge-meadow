@@ -55,6 +55,10 @@ SEASONS = {
                        "edge_kind": "scallop", "bumps": 8, "depth": 3.0},
     "ember_fen": {"fill": "CFD682", "edge": "6C7233", "light": "EEF1BC", "tone": "B6BE64",
                   "edge_kind": "smooth", "bumps": 0, "depth": 0.0},
+    # Build 24 (B1): zlatni grm — ista paleta u svih 8 sezona (tamni ćilibarski rub drži ga čitljivim
+    # i na noćnim sezonama); run_controller ga bira umjesto sezonskog lišća.
+    "golden": {"fill": "FFD25E", "edge": "9A6410", "light": "FFF3C2", "tone": "F2B33A",
+               "edge_kind": "scallop", "bumps": 10, "depth": 2.6},
 }
 
 # Shapes: circles (cx, cy, r) + one rounded base rect (x, y, w, h, rx).
@@ -443,6 +447,10 @@ def back_layer(season, v):
         sgn = -1 if v == 1 else 1
         deco += (f'<path d="M{tx},{ty} l{-12 * sgn},{-6}" stroke="#FFF2BF" stroke-width="2.4" '
                  f'stroke-linecap="round" stroke-opacity="0.8"/>' + sparkle(tx, ty, 3.6, "FFF8DC", "B8963A", 1.2))
+    elif season == "golden":
+        tex = tex_dots(scatter(shape, seed, 13, 6, REWARD_WIN), "FFF6D6", 1.8)
+        for (x, y, s) in [[(12, 70, 6.5), (108, 80, 5.5)], [(10, 80, 5.5), (110, 66, 6.5)], [(12, 86, 6), (108, 76, 6)]][v]:
+            deco += sparkle(x, y, s, "FFFDF2", "B8860B")
     elif season == "ember_fen":
         reeds = [[(26, 74, 44, -8, True), (92, 74, 50, 7, True), (104, 82, 30, 9, False), (14, 86, 28, -7, False)],
                  [(22, 78, 40, -9, False), (96, 70, 52, 6, True), (34, 62, 40, -5, True), (108, 86, 26, 8, False)],
@@ -494,6 +502,10 @@ def front_layer(season, v):
     elif season == "starfall_glade":
         tex = tex_dots(scatter(shape, seed, 11, 5), "B9A6F0", 1.6)
         deco += star5(*[(40, 108, 5.5), (86, 106, 5.5), (32, 108, 5)][v], "FFF2BF", "B8963A")
+    elif season == "golden":
+        tex = tex_dots(scatter(shape, seed, 12, 5), "FFF6D6", 1.7)
+        deco += star5(*[(38, 108, 5.5), (84, 106, 5.5), (30, 108, 5)][v], "FFFDF2", "B8860B")
+        deco += sparkle(*[(84, 112, 4), (40, 114, 4), (78, 110, 4)][v], "FFFDF2", "B8860B", 1.2)
     elif season == "ember_fen":
         tex = tex_grass(scatter(shape, seed, 11, 5), pal["tone"])
         blades = [[(28, 92, 16, -5), (90, 92, 18, 5), (60, 84, 12, 2)],

@@ -169,9 +169,13 @@ var carry_coins: int = 0
 var carry_raw_seed_bag: Dictionary = {}
 var carry_raw_coins: int = 0
 var carry_twins: int = 0
+## Build 24 (run.md): zlatni grm i nizovi (grm, korpa) — Revive nastavlja isti run (RunBonus to_dict).
+var carry_run_bonus: Dictionary = {}
 ## Za pečat na kraju runa: koliki je Loot Boost bio i koliko je sjemenki bilo dvostruko (Twin).
 var last_loot_multiplier: float = 1.0
 var last_run_twins: int = 0
+## Build 24 (B1): koliko je zlatnih grmova pokupljeno u ovom runu (pečat na kraju; Revive zbraja).
+var last_run_golden: int = 0
 var carry_elapsed: float = 0.0
 ## Build 22 (izmjena 15): gornji dio staze u trenutku pada (prepreke, coini, sjeme, grm) — Revive ih
 ## vrati na isto mjesto. Samo u memoriji, kao resume_pending (Revive je odmah poslije pada).
@@ -1572,6 +1576,14 @@ func pick_run_seed_type(rare2_mult: float, rare3_mult: float, use_basket: bool =
 	return RunBalance.pick_weighted(pool, rarities, rare2_mult, rare3_mult, randf(), boost, 1.0 + LOADOUT_SEED_BONUS)
 
 
+## Build 24 (B1): sjeme zlatnog grma — vrsta najveće rijetkosti u poolu sezone (pool = samo
+## otključane, pa ★3 samo kad je otključan); `roll` bira među jednakima. Korpa ne utiče.
+func golden_bush_seed_type(roll: float) -> String:
+	var pool := get_active_season_spawn_types()
+	var pick := RunBalance.rarest_type(pool, _seed_rarities(pool), roll)
+	return SEED_TYPE_CLOVER if pick.is_empty() else pick
+
+
 ## Vrsta iz korpe ako djeluje u ovom runu (u poolu aktivne sezone), inače "".
 func loadout_boost_type() -> String:
 	return get_loadout_type() if is_loadout_in_active_season_pool() else ""
@@ -2301,6 +2313,8 @@ func begin_fresh_run() -> void:
 	carry_raw_seed_bag = {}
 	carry_raw_coins = 0
 	carry_twins = 0
+	carry_run_bonus = {}
+	last_run_golden = 0
 	carry_elapsed = 0.0
 	carry_seeds = 0
 	carry_orbs = 0
