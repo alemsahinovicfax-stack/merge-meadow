@@ -11,8 +11,11 @@ extends SceneTree
 ## otkriva disk po disk.
 ## Runda 4: imena cvijeca se ne preklapaju ni na jednoj od 8 sezona kad su
 ## svih sest prikazana — to je najgori slucaj i stanje nove igre.
+## Build 23: test ceka STANJE, ne vrijeme (greske-katalog #115) — pod opterecenjem frejm traje
+## 100–600 ms, pa prelaz od 0,56 s i veo od 0,54 s stanu u 1–3 frejma.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const TOL := 1.5
 
 var _backup := ""
@@ -52,11 +55,7 @@ func _wait(sec: float) -> void:
 
 
 func _settle(stage: Node) -> void:
-	for _i in 300:
-		if bool(stage.call("is_busy")):
-			await create_timer(0.02).timeout
-		else:
-			break
+	await SmokeWait.until(func() -> bool: return not bool(stage.call("is_busy")), 20.0)
 	await _frames(2)
 
 
@@ -94,7 +93,9 @@ func _page_rect(c: Control) -> Rect2:
 
 
 ## Pravi klik (mis) u koordinatama stranice — ide kroz GUI kao prst.
-func _click(page_pos: Vector2) -> void:
+## `after` frejmova poslije puštanja (0 = odmah — dugme okida na puštanje, pa se prelaz koji
+## klik pokrene može pauzirati prije nego što ga spor frejm završi).
+func _click(page_pos: Vector2, after: int = 2) -> void:
 	var p := page_pos + _page_origin
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
@@ -106,7 +107,7 @@ func _click(page_pos: Vector2) -> void:
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	get_root().push_input(up, true)
-	await _frames(2)
+	await _frames(after)
 
 
 func _drag(from: Vector2, to: Vector2, steps: int = 8) -> void:
@@ -149,6 +150,7 @@ func _run_live(stage: Node, field: Control, card: Control, pip: Control, play: C
 		return "transition did not start"
 	var last: float = -1.0 if opening else 2.0
 	var frames := 0
+	var t0 := Time.get_ticks_msec()
 	while bool(stage.call("is_field_transitioning")) and frames < 600:
 		await process_frame
 		frames += 1
@@ -165,9 +167,12 @@ func _run_live(stage: Node, field: Control, card: Control, pip: Control, play: C
 			return "u %.3f: neither the card nor the meadow is drawn" % u
 		if card.visible and ground.is_visible_in_tree():
 			return "u %.3f: card and meadow bands both drawn (double edges)" % u
+	var took := Time.get_ticks_msec() - t0
 	await _frames(2)
-	if frames < 3:
-		return "transition too short (%d frames)" % frames
+	# Pod opterecenjem prelaz od 0,56 s stane u 2 frejma; prekratak je tek kad nema ni 3 frejma
+	# ni pola trajanja (skok bez prelaza traje jedan frejm).
+	if frames < 3 and took < int(V.OPEN_SEC * 500.0):
+		return "transition too short (%d frames, %d ms)" % [frames, took]
 	return ""
 
 
@@ -194,12 +199,14 @@ func _run() -> void:
 	if err != OK:
 		_fail("hub load failed %d" % err)
 		return
-	await _frames(16)
+	# Stranice huba se ucitavaju u pozadini (pod opterecenjem i 40+ s): ceka stranicu, ne frejmove.
+	var home := await SmokeWait.hub_page(MetaHubPages.MAIN) as Control
+	if home == null:
+		_fail("hub pages did not load"); return
 	var hub: Node = get_nodes_in_group("meta_hub")[0]
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await _frames(12)
 	var swipe: Node = hub.get_node("RootVBox/SwipePager")
-	var home: Control = swipe.call("get_pages_host").get_node("Page_%d" % MetaHubPages.MAIN) as Control
 	var stage: Control = home.get_node("%SeasonStage") as Control
 	_page_origin = home.get_global_rect().position
 	home.call("refresh_for_meta_hub")
@@ -400,16 +407,17 @@ func _run() -> void:
 		_fail("season picker must not run a loop"); return
 
 	# --- 8. prelaz: Play na sezoni u kojoj se igra otvara polje ---
-	await _click((V.PLAY_CARD["rect"] as Rect2).get_center())
+	await _click((V.PLAY_CARD["rect"] as Rect2).get_center(), 0)
 	if not bool(stage.call("is_field_transitioning")):
 		_fail("Play should start the open transition"); return
+	# Pauza odmah: pod opterecenjem dva klika traju duze od prelaza (0,56 s).
+	var tw: Tween = stage.get("_field_tween")
+	tw.pause()
 	# Unos zakljucan dok traje prelaz (runda 1, I3).
 	await _click(V.TABS_RECT.position + Vector2(8 + 508 + 254, 62))
 	await _click((V.NEXT_RECT as Rect2).get_center())
 	if str(stage.call("current_tab")) != "free" or str(stage.call("viewed_id")) != "lantern_meadow":
 		_fail("tabs / arrows must be locked during the transition"); return
-	var tw: Tween = stage.get("_field_tween")
-	tw.pause()
 	var card_surf: Control = card
 	for i in 21:
 		var u := float(i) / 20.0
@@ -440,6 +448,10 @@ func _run() -> void:
 		_fail("old meadow bands (MeadowSky) should be gone"); return
 	tw.kill()
 	stage.call("_on_field_tween_finished")
+	# Pip livade krene cim ga polje preuzme (95 px/s): stopala se gledaju u trenutku predaje, ne
+	# 3 frejma kasnije (pod opterecenjem to je pola sekunde hoda).
+	var meadow_pip := stage.get_node("%MeadowPip") as Control
+	var landed := meadow_pip.get_global_rect()
 	await _frames(3)
 	if not bool(gs.get("home_season_field_open")) or str(gs.get("home_season_field_id")) != "lantern_meadow":
 		_fail("field should be open on Lantern"); return
@@ -447,11 +459,10 @@ func _run() -> void:
 		_fail("field open: Play opens the Level Path (design_handoff_level_path)"); return
 	if not _rect_is(_page_rect(play), V.PLAY_FIELD["rect"]):
 		_fail("field: Play should be FieldPlayButton 432 x 140 at (324, 1461)"); return
-	var meadow_pip := stage.get_node("%MeadowPip") as Control
 	if pip.visible or not meadow_pip.visible:
 		_fail("u = 1: the meadow takes Pip over"); return
-	if not _rect_is(meadow_pip.get_global_rect(), Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))):
-		_fail("meadow Pip should land on the home feet (756, 1404)"); return
+	if not _rect_is(landed, Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))):
+		_fail("meadow Pip should land on the home feet (756, 1404), got %s" % str(landed)); return
 	if not bool(field.call("is_pip_alive")):
 		_fail("Pip should walk once the transition is done"); return
 
@@ -498,20 +509,32 @@ func _run() -> void:
 	if _veiled(content) != 6 or bool(content.call("has_roster_lock")):
 		_fail("unlock state: veil on all six, lock only on the Unlock button"); return
 	stage.call("press_part", PART_UNLOCK)
-	await _frames(2)
+	# Runda 3, R2: veo se dize disk po disk — prvi disk ide prije zadnjeg. Veo traje 0,54 s, a
+	# pod opterecenjem i 2 frejma toliko: gleda se SVAKI frejm od Unlocka do kraja, ne jedan trenutak.
+	var reveal := {"started": false, "first_leads": false, "seen": ""}
+	var sample := func() -> void:
+		if bool(content.call("is_revealing")):
+			reveal["started"] = true
+		var a: PackedFloat32Array = content.call("veil_alphas")
+		reveal["seen"] = str(a)
+		if a.size() >= 6 and a[0] < a[5] and a[0] < 0.999:
+			reveal["first_leads"] = true
+	sample.call()
+	for _i in 2:
+		await process_frame
+		sample.call()
 	if not bool(gs.call("is_season_playable", "amber_canopy")) or str(stage.call("card_status")) != "active":
 		_fail("Unlock should make Amber the playing season"); return
 	if str(stage.call("get_toast_text")) != "Unlocked" or not pip.visible:
 		_fail("Unlock: toast + Pip on the card"); return
-	# Runda 3, R2: veo se dize disk po disk — prvi disk ide prije zadnjeg.
-	if not bool(content.call("is_revealing")):
+	if not bool(reveal["started"]):
 		_fail("Unlock should lift the veil disc by disc"); return
-	await _wait(0.12)
-	var mid: PackedFloat32Array = content.call("veil_alphas")
-	if mid[0] >= mid[5] or mid[0] >= 0.999:
-		_fail("reveal should start at the first disc, got %s" % str(mid)); return
-	await _wait(V.REVEAL_SEC + 6.0 * V.REVEAL_STAGGER + 0.2)
-	if bool(content.call("is_revealing")) or _veiled(content) != 0 or _arts_drawn(content) != 6:
+	var revealed: bool = await SmokeWait.until(func() -> bool:
+		sample.call()
+		return not bool(content.call("is_revealing")) and _veiled(content) == 0 and _arts_drawn(content) == 6, 5.0)
+	if not bool(reveal["first_leads"]):
+		_fail("reveal should start at the first disc, got %s" % str(reveal["seen"])); return
+	if not revealed:
 		_fail("after the reveal all six flowers are visible"); return
 
 	# --- 12. pravi tween (realno vrijeme): invarijante u SVAKOM frameu ---

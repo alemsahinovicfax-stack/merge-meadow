@@ -12,9 +12,12 @@ extends SceneTree
 ##  7. Reduce motion: bez shakea i blinka, prsten i poruka ostaju;
 ##  8. dupli tap = jedan prelaz; zatvoren sheet prije isteka pauze = nema prelaza.
 ## Pravi InputEventScreenTouch kroz viewport (dugme sheeta okida na pritisak).
+## Build 23: čeka STANJE, ne vrijeme (greske-katalog #115) — pod opterećenjem 4 frejma traju duže
+## od shakea (0,32 s), pa se „hub još čeka" gleda u trenutku pritiska.
 
 const SID := "country_bloom"
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _fails := 0
@@ -23,6 +26,8 @@ var _hub: Node
 var _home: Node
 var _pager: Node
 var _pages_seen: Array[int] = []
+## Stranica huba odmah poslije pritiska na boost (prije ijednog frejma).
+var _page_at_press := -1
 
 
 func _initialize() -> void:
@@ -58,11 +63,19 @@ func _tap_at(p: Vector2) -> void:
 	await _frames(2)
 
 
-func _tap_boost(kind: String) -> void:
+func _boost_point(kind: String) -> Vector2:
 	var card: Node = _home.call("get_upgrade_card", kind)
 	var btn := card.get("button") as Control
-	var p := btn.get_global_transform() * (btn.call("button_rect") as Rect2).get_center()
-	await _tap_at(p)
+	return btn.get_global_transform() * (btn.call("button_rect") as Rect2).get_center()
+
+
+func _tap_boost(kind: String) -> void:
+	var p := _boost_point(kind)
+	_touch(p, true)
+	_page_at_press = int(_hub.call("current_page_index"))
+	await _frames(2)
+	_touch(p, false)
+	await _frames(2)
 
 
 func _set_levels(magnet: int, loot: int, twin: int) -> void:
@@ -113,7 +126,10 @@ func _open_sheet(stash: Dictionary, coins: int, levels: Array, seeds: Dictionary
 	_gs.set("seed_bag", seeds.duplicate())
 	_set_levels(int(levels[0]), int(levels[1]), int(levels[2]))
 	_home.call("_open_upgrades_sheet")
-	await _wait(0.5)
+	var panel := _home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
+	await _frames(2)
 	_pages_seen.clear()
 
 
@@ -133,11 +149,12 @@ func _run() -> void:
 		_fail("hub load failed")
 		_done()
 		return
-	await _frames(20)
+	# Stranice huba se učitavaju u pozadini (pod opterećenjem i 40+ s): čeka stranicu, ne frejmove.
+	_home = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	await _frames(4)
 	_hub = current_scene
 	_pager = _hub.get_node("RootVBox/SwipePager")
 	_pager.connect("page_changed", _on_page_changed)
-	_home = _page(MetaHubPages.MAIN)
 	if _home == null or not _hub.has_method("show_missing_resources"):
 		_fail("hub / home missing")
 		_done()
@@ -145,11 +162,7 @@ func _run() -> void:
 	var stage: Node = _home.get_node("%SeasonStage")
 	if not bool(stage.call("open_season_field")):
 		_fail("open Bloom field failed")
-	for _w in 240:
-		if bool(stage.call("is_field_transitioning")):
-			await _wait(0.02)
-		else:
-			break
+	await SmokeWait.until(func() -> bool: return not bool(stage.call("is_field_transitioning")), 20.0)
 	await _frames(2)
 	var tulip := str(_gs.call("season_flower_by_slot", SID, 0))
 	var sunflower := str(_gs.call("season_flower_by_slot", SID, 1))
@@ -161,7 +174,7 @@ func _run() -> void:
 	await _open_sheet({tulip: 2, sunflower: 12, pumpkin: 4}, 300, [1, 2, 0])
 	var t_tap := Time.get_ticks_msec()
 	await _tap_boost("twin")
-	if int(_hub.call("current_page_index")) != MetaHubPages.MAIN:
+	if _page_at_press != MetaHubPages.MAIN:
 		_fail("the hub must wait for the button shake before leaving Home")
 	if not await _await_highlight():
 		_fail("flower-missing highlight never started: %s" % str(_info()))
@@ -190,10 +203,7 @@ func _run() -> void:
 	var bubble_rect: Rect2 = camp.get("bubble_rect", Rect2())
 	if bubble_rect.size.x < 10.0 or bubble_rect.intersects(target_rect.grow(-4.0)):
 		_fail("bubble must sit next to the chip, not on it: bubble %s chip %s" % [bubble_rect, target_rect])
-	for _w in 40:
-		if not overlay.visible:
-			break
-		await _wait(0.05)
+	await SmokeWait.until(func() -> bool: return not overlay.visible, 10.0)
 	if overlay.visible:
 		_fail("the boosts sheet must be closed after the move to Camp")
 	if _pages_seen.has(MetaHubPages.SHOP):
@@ -204,7 +214,8 @@ func _run() -> void:
 	await _tap_at(blank)
 	if bool(_hub.call("is_missing_highlight_active")):
 		_fail("a tap anywhere must dismiss the highlight")
-	await _wait(0.3)
+	await SmokeWait.until(func() -> bool:
+		return not bool(_camp_info().get("ring", false)) and str(_camp_info().get("bubble_text", "")).is_empty(), 5.0)
 	if bool(_camp_info().get("ring", false)) or not str(_camp_info().get("bubble_text", "")).is_empty():
 		_fail("after dismiss: ring off, bubble gone: %s" % str(_camp_info()))
 
@@ -283,19 +294,30 @@ func _run() -> void:
 		_fail("highlight must auto-dismiss after %.1f s" % UiCamp.T_MISSING_HOLD)
 
 	# --- 8a. Dupli tap = jedan prelaz ---
+	# Oba tapa u istom frejmu (dugme okida na pritisak): pod opterećenjem 4 frejma između tapova traju
+	# duže od shakea + pauze, pa bi drugi tap pao na Camp i ugasio oznaku (dodir bilo gdje gasi).
 	await _open_sheet({tulip: 1}, 500, [0, 0, 0])
-	await _tap_boost("magnet")
-	await _tap_boost("magnet")
+	var mp := _boost_point("magnet")
+	for _k in 2:
+		_touch(mp, true)
+		_touch(mp, false)
+	await _frames(2)
 	if not await _await_highlight():
 		_fail("double tap: highlight never started")
 	if _pages_seen.count(MetaHubPages.CAMP) != 1:
 		_fail("double tap must move to Camp once, pages=%s" % str(_pages_seen))
 
 	# --- 8b. Sheet zatvoren prije isteka pauze → ostaje na Homeu ---
+	# Zatvaranje odmah poslije pritiska (u shakeu); pa čeka da pauza prelaza istekne (stanje, ne 0,9 s).
 	await _open_sheet({tulip: 1}, 500, [0, 0, 0])
-	await _tap_boost("magnet")
+	var cp := _boost_point("magnet")
+	_touch(cp, true)
+	_touch(cp, false)
+	if not bool(_home.get("_missing_route_pending")):
+		_fail("the tap on a boost without resources should start the move to Camp")
 	_home.call("_close_upgrades_sheet")
-	await _wait(0.9)
+	await SmokeWait.until(func() -> bool: return not bool(_home.get("_missing_route_pending")), 10.0)
+	await _frames(3)
 	if int(_hub.call("current_page_index")) != MetaHubPages.MAIN or bool(_hub.call("is_missing_highlight_active")):
 		_fail("closing the sheet during the shake cancels the move")
 
