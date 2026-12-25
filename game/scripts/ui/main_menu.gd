@@ -5,6 +5,9 @@ const HomeBasketPickerIcon := preload("res://scripts/ui/home_basket_picker_icon.
 ## Preload (ne class_name): nova skripta nije u kešu klasa dok editor ne uradi import.
 const UpgradeCardScript := preload("res://scripts/ui/popup/upgrade_card.gd")
 const UpgradePriceButtonScript := preload("res://scripts/ui/popup/upgrade_price_button.gd")
+## Build 23 · G1 Daily Goals: pločica „Goals" i sadržaj modala (preload, bez class_name).
+const FieldGoalsButtonScript := preload("res://scripts/ui/field_goals_button.gd")
+const DailyGoalsPanelScript := preload("res://scripts/ui/daily_goals_panel.gd")
 
 const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
 const SHEET_PAD := Vector4(24, 24, 24, 28)   # lijevo, gore, desno, dolje (design_handoff_popups)
@@ -77,11 +80,16 @@ var _field_toast: ApplyToast
 ## Lice Endless dugmeta (zaključano / otključano / rekord) i oblačić „Endless unlocked!".
 var endless_face: EndlessButtonFace
 var _unlock_bubble: CoachBubble
+## Build 23 · G1 Daily Goals: pločica u TopChrome (ispod Gifta) i modal „Daily goals".
+var goals_button: Control
+var goals_overlay: PopupModal
+var _goals_panel: VBoxContainer
 
 
 func _ready() -> void:
 	_build_upgrade_cards()
 	_ensure_wardrobe()
+	_ensure_goals_button()
 	_ensure_transition_blocker()
 	if season_stage:
 		season_stage.connect("play_run_requested", _start_run)
@@ -254,6 +262,7 @@ func _sync_field_hub_swipe_chrome() -> void:
 		basket_picker_overlay,
 		upgrades_overlay,
 		wardrobe_button,
+		goals_button,
 	]:
 		_set_block_hub_swipe(node as Control, open)
 	if season_stage:
@@ -299,8 +308,9 @@ func apply_level_path_chrome(v: Vector2) -> void:
 
 
 ## Hub: igrač je otišao s Homea (stranica je već van vida). Otvoren Level Path se gasi —
-## povratak na Home pokazuje polje, ne put.
+## povratak na Home pokazuje polje, ne put. Modal Daily goals se zatvori (ne prelazi na drugu stranicu).
 func on_meta_page_left() -> void:
+	close_daily_goals(false)
 	if season_stage != null and season_stage.has_method("reset_level_path_for_page_leave"):
 		season_stage.call("reset_level_path_for_page_leave")
 
@@ -457,6 +467,7 @@ func _apply_mode_layout(field_open: bool) -> void:
 	if field_open:
 		_style_field_bottom_row()
 	_refresh_chest_card()
+	_refresh_goals_button()
 	_refresh_tutorial_hint()
 	_refresh_upgrades_button()
 	_refresh_wardrobe_button()
@@ -1076,7 +1087,80 @@ class _GiftClosed extends Control:
 func refresh_for_meta_hub() -> void:
 	_refresh_menu()
 	_refresh_chest_card()
+	_refresh_goals_button()
 	_refresh_basket_card()
+
+
+## ── Daily Goals (build 23 · G1, docs/06-production/build-23/daily-goals.md) ─────
+## Pločica „Goals" u TopChrome (UiHomeField.GOALS_RECT, lijevo ispod Gifta) prati prelaze polja
+## i Level Patha s gornjom grupom. Tap → modal „Daily goals" (PopupModal, ton reward, tap van zatvara).
+
+func _ensure_goals_button() -> void:
+	if goals_button != null or top_chrome == null:
+		return
+	goals_button = FieldGoalsButtonScript.new()
+	top_chrome.add_child(goals_button)
+	goals_button.position = Vector2(UiHomeField.GOALS_RECT.position)
+	goals_button.size = Vector2(UiHomeField.GOALS_RECT.size)
+	goals_button.connect("clicked", _open_daily_goals)
+	_refresh_goals_button()
+
+
+## Vidljiva na polju sezone, tek poslije tutorijala (prvi run).
+func _refresh_goals_button() -> void:
+	if goals_button == null:
+		return
+	goals_button.visible = GameState.home_season_field_open and GameState.daily_goals_active()
+	if goals_button.visible:
+		goals_button.call("refresh")
+
+
+func _ensure_goals_modal() -> PopupModal:
+	if goals_overlay != null:
+		return goals_overlay
+	goals_overlay = PopupModal.new()
+	goals_overlay.name = "GoalsOverlay"
+	goals_overlay.z_index = 40
+	goals_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	goals_overlay.dismiss_on_scrim = true
+	add_child(goals_overlay)
+	goals_overlay.setup(DailyGoalsPanelScript.S_TITLE, "reward")
+	_goals_panel = DailyGoalsPanelScript.new()
+	goals_overlay.content.add_child(_goals_panel)
+	_goals_panel.connect("close_requested", close_daily_goals.bind(true))
+	_goals_panel.connect("claimed", _on_daily_goal_claimed)
+	goals_overlay.closed.connect(_refresh_goals_button)
+	return goals_overlay
+
+
+func _open_daily_goals() -> void:
+	if not GameState.home_season_field_open or not GameState.daily_goals_active():
+		return
+	if _stage_transitioning():
+		return
+	_close_basket_picker()
+	_close_upgrades_sheet()
+	var modal := _ensure_goals_modal()
+	_goals_panel.call("rebuild")
+	modal.open(true)
+	GameState.mark_daily_goals_opened()
+
+
+func close_daily_goals(animated: bool = true) -> void:
+	if goals_overlay != null and goals_overlay.visible:
+		goals_overlay.close(animated)
+
+
+func is_daily_goals_open() -> bool:
+	return goals_overlay != null and goals_overlay.visible
+
+
+func get_goals_panel() -> VBoxContainer:
+	return _goals_panel
+
+
+func _on_daily_goal_claimed(_slot: int, _coins: int, _seeds: int) -> void:
+	_refresh_goals_button()
 
 
 func _sync_loadout_to_open_season() -> void:

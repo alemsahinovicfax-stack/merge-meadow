@@ -338,6 +338,27 @@ func _audit_home() -> void:
 	await _wait(0.6)
 	await _audit("basket picker")
 	home.call("_close_basket_picker")
+	# Build 23 · G1: modal Daily goals (Claim, bonus, „New goals tomorrow", red „Added from yesterday").
+	var dg: Object = _gs.get("daily_goals")
+	_gs.call("ensure_daily_goals")
+	var goals: Array = dg.get("goals")
+	if goals.size() == 3:
+		goals[0]["p"] = int(goals[0]["t"])
+		dg.set("carry", {"coins": 60, "seeds": 3, "type": ""})
+	home.call("_open_daily_goals")
+	await _wait(0.6)
+	await _audit("daily goals")
+	for g in goals:
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
+	var panel: Node = home.call("get_goals_panel")
+	if panel != null:
+		panel.call("sync")
+	await _wait(0.2)
+	await _audit("daily goals all claimed")
+	home.call("close_daily_goals", false)
+	await _wait(0.3)
 	var wardrobe: Node = home.get("wardrobe_sheet")
 	if wardrobe != null:
 		wardrobe.call("open", SID, false)

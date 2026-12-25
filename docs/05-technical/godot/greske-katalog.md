@@ -1481,6 +1481,21 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** ugasi svoj import, kopiraj iz glavnog checkouta (samo čitanje iz njega) `game/addons/admob/android/bin` i `game/addons/admob/ios/bin` u worktree, obriši `game/addons/admob/downloads`, pa ponovo `--import`. Sve je gitignore — ništa ne ide u commit. Poslije importa vrati ~700 `.import` fajlova koje je import prepisao samo zbog kraja reda (`git checkout --`, u grupama od 100 zbog dužine komandne linije).
 **Isto za Android export:** svjež worktree nema ni `game/android` (gitignore), a laptop nema `export_templates/4.7.stable/android_source.zip` — `android-export.ps1` padne s „No export template found … android_source.zip". Glavni checkout ima instaliran template: kopiraj `game/android/.build_version` i `game/android/build` **bez** `build/build` (1,2 GB izlaza Gradlea) i `build/.gradle` (~230 MB ostane). I export pokrene scan editora → opet vrati `.import` šum.
 **Pravilo:** prije prvog importa u novom worktreeu kopiraj AdMob `bin` foldere; prije prvog Android exporta kopiraj `game/android` (bez `build/build`).
+## #112 — unutrašnja klasa ne vidi statičke funkcije vanjske skripte
+
+**Datum:** 2026-12-24 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
+**Simptom:** `Parse Error: Function "goal_title()" not found in base self.` u `class _GoalRow extends Control` unutar panela, pa `Failed to compile depended scripts` za `main_menu.gd` → Home se ne učita, smoke ne može otvoriti modal (lanac `Nonexistent function 'new' in base 'GDScript'`).
+**Uzrok:** GDScript (4.7) iz unutrašnje klase vidi **konstante** vanjske skripte (`W`, `BONUS_SLOT`, `preload` konstante), ali ne i njene **statičke funkcije** po imenu.
+**Rješenje:** red poziva preko instance vanjske skripte koju već drži: `panel.call("goal_title", kind, t)`. (Alternativa: funkcije u zasebnu skriptu pa `preload`.)
+**Pravilo:** u unutrašnjoj klasi zovi vanjske statičke funkcije kvalifikovano (instanca / `preload` skripte), nikad golim imenom. Headless smoke koji učita Home to odmah uhvati.
+
+## #113 — ikona u `_draw` je bijeli pravougaonik (tekstura se oslobodi poslije crtanja)
+
+**Datum:** 2026-12-25 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
+**Simptom:** na slikama modala „Daily goals" ikona zastavice (zadaci Play runs / Last 2 min) je puni bijeli pravougaonik 64×96 u disku; ikone novčića, sjemenke i cvijeta u istim redovima su ispravne. Ista zastavica u `TextureRect` ili u probi s `_draw` crta se normalno. Headless smoke to ne vidi (nema slike).
+**Uzrok:** `draw_texture_rect` / `draw_texture` pamte samo RID teksture, **ne drže referencu** na `Texture2D`. Red je u `_draw` radio `var tex := load(FLAG_TEX)` — čim `_draw` završi, niko ne drži resurs, `RefCounted` se oslobodi, RID nestane i GL Compatibility crta zadanu bijelu teksturu. Ikone iz `UiPopups.icon()` rade jer ih drži njegov keš; proba je radila jer je istu teksturu držao i `TextureRect`.
+**Rješenje:** statički keš u panelu (`static var _tex_cache`) — tekstura živi dok i skripta. GUT `test_kind_icons_stay_alive_after_draw` pušta lokalnu referencu i provjerava `is_instance_id_valid`.
+**Pravilo:** teksturu koju crtaš u `_draw` uvijek drži negdje trajno (član, keš, `UiPopups.icon` / `UiAssets`), nikad samo lokalnu varijablu iz `load()`. Kad ikona ispadne bijela samo na slikama, prvo pitaj ko drži referencu.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

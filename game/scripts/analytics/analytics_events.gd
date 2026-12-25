@@ -230,6 +230,26 @@ func note_review(name: String, props: Dictionary, stamp: Dictionary) -> bool:
 	return true
 
 
+## Build 23 · G1 Daily Goals: `goals_open` {d, n gotovih}, `goal_done` {d, k vrsta, s mjesto 0–2},
+## `goals_bonus` {d}. Najviše 1 / 3 / 1 dnevno (pravila su u DailyGoalsDomain i GameState).
+## Napredak u igri, bez ličnih podataka (politika: „game milestones"). true = u redu.
+const GOAL_EVENTS: Array[String] = ["goals_open", "goal_done", "goals_bonus"]
+
+
+func note_goal(name: String, props: Dictionary, day: int, stamp: Dictionary) -> bool:
+	if not GOAL_EVENTS.has(name) or day < 0:
+		return false
+	var p := {"d": day}
+	match name:
+		"goals_open":
+			p["n"] = clampi(_int(props.get("n", 0)), 0, 3)
+		"goal_done":
+			p["k"] = str(props.get("k", ""))
+			p["s"] = clampi(_int(props.get("s", 0)), 0, 2)
+	_enqueue(name, p, stamp)
+	return true
+
+
 # --- Build 23: zbir (`summary`) -----------------------------------------------------
 
 ## Coini: `delta` > 0 zarada (`e_<izvor>`), < 0 potrošnja (`s_<namjena>`). Izuzetak: negativan `run`

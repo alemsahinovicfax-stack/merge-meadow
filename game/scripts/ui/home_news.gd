@@ -5,7 +5,7 @@ extends RefCounted
 ## docs/06-production/build-22/P12-automerge-tekst-tacke.md.
 ##
 ## Pravilo: tab Home gori dok gori bilo koja tačka na Home polju sezone koju igrač gleda
-## (Basket, Boosts, Gift, Play / Level Path, Looks) ILI na polju te sezone ima izraslih ★3 cvjetova
+## (Basket, Boosts, Gift, Play / Level Path, Looks, Goals — build 23) ILI na polju te sezone ima izraslih ★3 cvjetova
 ## za berbu (polje nema svoju tačku — cvijet se vidi). Sezona = polje otvoreno na Homeu, inače
 ## aktivna sezona (`GameState.upgrade_sheet_season_id`, ista kao Boosts pločica).
 ## Hub zove `reasons()` jednom u sekundi i na svaku promjenu stranice — sve su to čitanja rječnika.
@@ -17,6 +17,8 @@ const GIFT := "gift"
 const HARVEST := "harvest"
 const LEVEL_PATH := "level_path"
 const LOOKS := "looks"
+## Build 23 · G1: nagrada dnevnog zadatka (ili bonus) čeka tap na pločici „Goals".
+const GOALS := "goals"
 
 
 static func season() -> String:
@@ -39,6 +41,8 @@ static func reasons() -> Array[String]:
 		out.append(LEVEL_PATH)
 	if GameState.cosmetics.has_new():
 		out.append(LOOKS)
+	if GameState.has_daily_goal_reward():
+		out.append(GOALS)
 	return out
 
 

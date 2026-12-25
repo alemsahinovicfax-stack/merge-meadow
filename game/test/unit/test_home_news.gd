@@ -27,6 +27,8 @@ func before_each() -> void:
 	_gs.field_harvest.reset()
 	_gs.level_path_domain.reset()
 	_gs.cosmetics.mark_wardrobe_seen()
+	# Build 23 · G1: Daily Goals bez napretka (pravi save može imati nagradu koja čeka).
+	_gs.daily_goals.reset()
 
 
 func after_each() -> void:
@@ -45,6 +47,15 @@ func test_gift_lights_until_opened() -> void:
 	assert_eq(HomeNews.reasons(), ["gift"] as Array[String])
 	_gs.last_daily_chest_day = _gs._today_key()
 	assert_false(HomeNews.any(), "opened today: off")
+
+
+func test_goal_reward_lights_until_claimed() -> void:
+	_gs.ensure_daily_goals()
+	var g: Dictionary = _gs.daily_goals.goals[0]
+	_gs.daily_goals.note(str(g.k), int(g.t))
+	assert_eq(HomeNews.reasons(), ["goals"] as Array[String])
+	_gs.claim_daily_goal(0)
+	assert_false(HomeNews.any(), "claimed: off")
 
 
 func test_gift_waits_for_the_tutorial() -> void:

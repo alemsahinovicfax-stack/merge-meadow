@@ -117,6 +117,7 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 	AdManager.ad_paid.connect(_on_ad_paid)
 	AdManager.consent_result.connect(_on_consent)
 	GameState.analytics_note.connect(_on_game_note)
+	GameState.daily_goals_event.connect(_note_goal)
 	# Igrač s napretkom od prije analitike (closed test): prvi put samo označi dostignuto.
 	_backfill_pending = not existed
 	_note_start_errors.call_deferred()
@@ -240,6 +241,14 @@ func note_review(event_name: String, props: Dictionary = {}) -> void:
 	if events.note_review(event_name, props, _stamp()):
 		_save_state()
 		_schedule_flush(FLUSH_DELAY_SEC)
+
+
+## Build 23 · G1: Daily Goals iz GameState (AnalyticsEvents.GOAL_EVENTS) — dan dodaje ovdje.
+func _note_goal(event_name: String, props: Dictionary) -> void:
+	if not _enabled:
+		return
+	if events.note_goal(event_name, props, _day(), _stamp()):
+		_queued()
 
 
 ## Build 23 (T16): Skip u lekciji vodiča (GuideOverlay) — jednom po lekciji.
