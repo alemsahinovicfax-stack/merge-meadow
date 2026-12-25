@@ -356,6 +356,23 @@ func _audit_home() -> void:
 	await _wait(0.4)
 
 
+## Build 24 (§ 8.6): detalj cvijeta — najduža imena / rečenice sezone (repovi „g" u Magnolia).
+func _audit_journal_detail() -> void:
+	var journal := _page(MetaHubPages.COLLECTION)
+	if journal == null or not journal.has_method("open_flower_detail"):
+		_fail("journal detail: page or open_flower_detail missing")
+		return
+	for tp in ["amber_magnolia", "golden_oak_bloom", "copper_leaf"]:
+		journal.call("open_flower_detail", tp, false)
+		await _frames(3)
+		if not bool(journal.call("is_flower_detail_open")):
+			_fail("journal detail: %s did not open" % tp)
+			continue
+		await _audit("journal_detail_%s" % tp)
+		journal.call("close_flower_detail", false)
+		await _frames(2)
+
+
 func _audit_camp() -> void:
 	var camp := await _go(MetaHubPages.CAMP)
 	camp.call("_on_tab_pressed", UiCamp.TAB_SEEDS)
@@ -475,6 +492,7 @@ func _run() -> void:
 		await _audit("arena")
 		await _go(MetaHubPages.COLLECTION)
 		await _audit("journal")
+		await _audit_journal_detail()
 		await _audit_shop()
 		await _audit_settings()
 		await _audit_update_screen()

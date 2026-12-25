@@ -13,6 +13,8 @@ extends Control
 ##    sezone: grupa se prepozna po sezoni i samo premjesti / osvježi; gradi se samo ono što fali.
 
 const JournalRow := preload("res://scripts/ui/collection_journal_row.gd")
+## Build 24 (§ 8.6 · H5): detalj cvijeta (sheet odozdo) na tap reda otkrivenog cvijeta.
+const FlowerDetailSheet := preload("res://scripts/ui/flower_detail_sheet.gd")
 
 const SEASONS_PER_CHUNK := 3
 ## Rad po frejmu (µs): učitavanje tekstura + gradnja redova; uvijek bar jedan red.
@@ -29,6 +31,13 @@ const ACTIVE_EVERY_N_FRAMES := 2
 const ROW_FADE_SEC := 0.16
 ## Sljedeće tri sezone kreću kad je do kraja učitanog ostalo manje od ovoga (px).
 const LOAD_AHEAD_PX := 400.0
+## Build 24 (§ 8.6 · H7): tagline sezone ispod imena u zaglavlju (seasons.json `tagline`).
+const SEASON_TAGLINE_FONT := 34
+const SEASON_TAGLINE_GAP := 4
+## Zalijepljeno zaglavlje: kad zaglavlje sezone ode iznad prozora, kopija ostaje na vrhu dok se
+## skrola kroz tu sezonu; sljedeća sezona je gura gore. Razmak ispod kopije (px).
+const STICKY_PAD_TOP := 12
+const STICKY_PAD_BOTTOM := 14
 
 @onready var root_vbox: VBoxContainer = %RootVBox
 @onready var page_head: VBoxContainer = %PageHead
@@ -72,6 +81,13 @@ var _has_new: bool = false
 ## skraćivanje liste pomjeri skrol, a to ne smije odmah vratiti obrisane sezone).
 var _active: bool = false
 var _golden: bool = false
+## Build 24 (§ 8.6): detalj cvijeta (lijeno, na prvi tap) i zalijepljeno zaglavlje sezone.
+var _detail: Control = null
+var _sticky: Control = null
+var _sticky_bg: ColorRect = null
+var _sticky_head: Control = null
+var _sticky_key: String = ""
+var _sticky_sid: String = ""
 
 
 func _ready() -> void:
@@ -82,6 +98,9 @@ func _ready() -> void:
 	back_button.clicked.connect(_on_back_pressed)
 	list_scroll.get_v_scroll_bar().value_changed.connect(_on_scrolled)
 	list_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_grabber())
+	list_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_sticky())
+	list.resized.connect(_update_sticky)
+	_build_sticky()
 	# Build 22: ★3 kristal je dugme u listi (HubPressable pojede emulirani miš) — skrol prstom
 	# preko cijele liste, kao Shop i Settings, pa potez koji počne na kristalu skrola.
 	TouchScroller.attach(list_scroll)
@@ -171,6 +190,7 @@ func _build_tick() -> void:
 		for tier in range(1, filled + 1):
 			FlowerAssets.get_texture(str(entry.get("type_id", "")), tier)
 		var row := JournalRow.new()
+		row.details_requested.connect(open_flower_detail)
 		_size_row(row)
 		var group := g["group"] as Node
 		group.add_child(row)
@@ -252,6 +272,7 @@ func refresh_for_meta_hub() -> void:
 ## pa je svaki sljedeći ulazak opet gradio — štekanje); nedovršena gradnja ide dalje u pozadini.
 func on_meta_page_left() -> void:
 	_active = false
+	close_flower_detail(false)
 	_new_snapshot.clear()
 	_has_new = false
 	for s in _order:
@@ -316,6 +337,7 @@ func _sync_groups(want: int) -> void:
 	_place_groups()
 	if _groups.is_empty():
 		_clear_list()
+	_update_sticky.call_deferred()
 
 
 func _new_group(s: Dictionary) -> Dictionary:
@@ -324,7 +346,7 @@ func _new_group(s: Dictionary) -> Dictionary:
 	var group := VBoxContainer.new()
 	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	group.add_theme_constant_override("separation", UiJournal.SEASON_HEADER_GAP)
-	var header := _season_header(str(s["sid"]), s)
+	var header := _season_head(str(s["sid"]), s)
 	group.add_child(header)
 	list.add_child(group)
 	var skel := JournalSkeleton.new()
@@ -332,7 +354,7 @@ func _new_group(s: Dictionary) -> Dictionary:
 	skel.set_left((s["entries"] as Array).size())
 	var g := {
 		"sid": s["sid"], "group": group, "gap": gap, "rows": [], "sig": _season_signature(s),
-		"entries": s["entries"], "count_label": header.get_node_or_null("Count"),
+		"entries": s["entries"], "count_label": header.get_node_or_null("SeasonHeader/Count"),
 		"count_text": _count_text(s), "dead": false, "skel": skel,
 	}
 	for ri in (s["entries"] as Array).size():
@@ -418,6 +440,26 @@ func _maybe_load_more() -> void:
 	var want := mini(_order.size(), _groups.size() + SEASONS_PER_CHUNK)
 	while _groups.size() < want:
 		_add_season(_groups.size())
+
+
+## Zaglavlje sezone u listi (i u zalijepljenoj kopiji): red s imenom / katancem / brojačem, a
+## ispod njega tagline sezone (build 24 · H7).
+func _season_head(season_id: String, count: Dictionary) -> VBoxContainer:
+	var head := VBoxContainer.new()
+	head.name = "SeasonHead"
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", SEASON_TAGLINE_GAP)
+	head.add_child(_season_header(season_id, count))
+	var def := SeasonCatalog.get_def(season_id)
+	var tagline := def.tagline if def != null else ""
+	if not tagline.is_empty():
+		var tag := Label.new()
+		tag.name = "SeasonTagline"
+		tag.text = tagline
+		UiStage.style(tag, 700, SEASON_TAGLINE_FONT, UiJournal.SUB_INK)
+		UiTextLayout.ellipsize(tag)
+		head.add_child(tag)
+	return head
 
 
 func _season_header(season_id: String, count: Dictionary) -> HBoxContainer:
@@ -532,6 +574,7 @@ func _layout_window() -> void:
 			if is_instance_valid(row):
 				_size_row(row)
 	_update_grabber()
+	_update_sticky()
 
 
 func _size_row(row: Node) -> void:
@@ -576,6 +619,130 @@ func _on_back_pressed() -> void:
 func set_meta_hub_mode(enabled: bool) -> void:
 	if back_button:
 		back_button.visible = not enabled
+
+
+# --- Build 24 (§ 8.6 · H5): detalj cvijeta ---
+
+## Tap na red otkrivenog cvijeta (CollectionJournalRow.details_requested) ili test.
+func open_flower_detail(type_id: String, animated: bool = true) -> void:
+	if _detail == null or not is_instance_valid(_detail):
+		_detail = FlowerDetailSheet.new()
+		add_child(_detail)
+	_detail.set("paused_scroller", TouchScroller.attach(list_scroll))
+	_detail.call("open", type_id, animated)
+
+
+func close_flower_detail(animated: bool = true) -> void:
+	if _detail != null and is_instance_valid(_detail) and bool(_detail.call("is_open")):
+		_detail.call("close", animated)
+
+
+func flower_detail() -> Control:
+	return _detail
+
+
+func is_flower_detail_open() -> bool:
+	return _detail != null and is_instance_valid(_detail) and bool(_detail.call("is_open"))
+
+
+## Red cvijeta u listi (testovi); null dok red nije izgrađen.
+func row_for(type_id: String) -> Control:
+	for g in _groups:
+		for row in g["rows"]:
+			if is_instance_valid(row) and (row as CollectionJournalRow).get_type_id() == type_id:
+				return row
+	return null
+
+
+# --- Build 24 (§ 8.6 · H7): zalijepljeno zaglavlje sezone ---
+
+## Ispod Grabbera (z 2, isto dijete stranice ranije u stablu) i ispod poklopaca (z 3): kopija
+## zaglavlja koja izlazi iznad prozora skriva se ispod CapTop-a.
+func _build_sticky() -> void:
+	_sticky = Control.new()
+	_sticky.name = "StickySeasonHead"
+	_sticky.z_index = 2
+	_sticky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sticky.visible = false
+	add_child(_sticky)
+	move_child(_sticky, grabber.get_index())
+	_sticky_bg = ColorRect.new()
+	_sticky_bg.name = "StickyBg"
+	_sticky_bg.color = UiJournal.PAGE_BG
+	_sticky_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sticky.add_child(_sticky_bg)
+
+
+func sticky_season_id() -> String:
+	return _sticky_sid if _sticky != null and _sticky.visible else ""
+
+
+func sticky_node() -> Control:
+	return _sticky
+
+
+## Vrh grupe sezone u koordinatama sadržaja skrola (ne zavisi od skrola — raspored ScrollContainera
+## kasni frejm iza value_changed, pa globalne pozicije ne valjaju).
+func _group_top(g: Dictionary) -> float:
+	return list.position.y + (g["group"] as Control).position.y
+
+
+## Gornja granica sezone za guranje: početak razmaka iznad njenog zaglavlja.
+func _section_top(g: Dictionary) -> float:
+	var gap := g["gap"] as Control
+	if gap != null and is_instance_valid(gap) and gap.visible:
+		return list.position.y + gap.position.y
+	return _group_top(g)
+
+
+func _update_sticky() -> void:
+	if _sticky == null or list == null or list_scroll == null:
+		return
+	var scroll := float(list_scroll.scroll_vertical)
+	var cur := -1
+	for i in _groups.size():
+		var g: Dictionary = _groups[i]
+		if bool(g.get("dead", false)) or not is_instance_valid(g["group"]):
+			continue
+		if _group_top(g) < scroll - 0.5:
+			cur = i
+		else:
+			break
+	if cur < 0:
+		_sticky.visible = false
+		_sticky_sid = ""
+		return
+	var g: Dictionary = _groups[cur]
+	var sid := str(g["sid"])
+	var key := "%s|%s|%s|%s" % [sid, str(g.get("count_text", "")), str(GameState.is_season_playable(sid)), str(_golden)]
+	if key != _sticky_key or _sticky_head == null or not is_instance_valid(_sticky_head):
+		_sticky_key = key
+		if _sticky_head != null and is_instance_valid(_sticky_head):
+			_sticky_head.queue_free()
+		var entry := {}
+		for s in _order:
+			if str(s["sid"]) == sid:
+				entry = s
+				break
+		_sticky_head = _season_head(sid, entry)
+		_sticky.add_child(_sticky_head)
+	_sticky_sid = sid
+	var hole := Rect2(list_scroll.position, list_scroll.size)
+	var head_h := _sticky_head.get_combined_minimum_size().y
+	var h := float(STICKY_PAD_TOP) + head_h + float(STICKY_PAD_BOTTOM)
+	var y := hole.position.y
+	if cur + 1 < _groups.size():
+		var next_rel := _section_top(_groups[cur + 1]) - scroll
+		if next_rel < h:
+			y -= h - next_rel
+	_sticky.position = Vector2(hole.position.x, y)
+	_sticky.size = Vector2(hole.size.x, h)
+	_sticky_bg.position = Vector2.ZERO
+	_sticky_bg.size = _sticky.size
+	var x := float(UiJournal.WIN_LIST_PAD_X)
+	_sticky_head.position = Vector2(x, float(STICKY_PAD_TOP))
+	_sticky_head.size = Vector2(hole.size.x - 2.0 * x, head_h)
+	_sticky.visible = y + h > hole.position.y + 1.0
 
 
 ## Mjesta redova koji se još grade (FIX-TEL-2): blijedi obrisi reda 200 px + tri kruga tiera,

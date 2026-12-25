@@ -77,6 +77,13 @@ var _drag_on: bool = false
 var _drag_moved: bool = false
 var _drag_start := Vector2.ZERO
 var _drag_part: String = ""
+## Build 24 (§ 8.6 · H7): tagline sezone ispod imena na Home polju (seasons.json `tagline`).
+## Samo na polju (na kartici je ispod imena blok cvijeća); dva uravnotežena reda između
+## poklona i Boosts pločice (x 204 … 876).
+const TAGLINE_W := 600.0
+const TAGLINE_PX := 32
+const TAGLINE_GAP := 12.0
+var _tagline: Label
 
 
 func _ready() -> void:
@@ -629,6 +636,7 @@ func _apply() -> void:
 	season_name.offset_x = ox
 	season_name.modulate.a = swap_a * (1.0 - _chrome_out)
 	season_name.queue_redraw()
+	_apply_tagline(id if idle else GameState.active_season_id, e)
 
 	# Pip: JEDAN objekat; na polju ga (u = 1) preuzima livada na istom mjestu.
 	var status := str(season_card.content.data.get("status", ""))
@@ -706,6 +714,45 @@ func _apply_chrome(u: float, rect: Rect2, page: Vector2) -> void:
 		n.modulate.a = c
 		var extra_y := maxf(0.0, page.y - UiHomeV3.PAGE.y)
 		n.position = (_chrome_home[key] as Vector2) + Vector2(sgn * UiHomeV3.FIELD_SIDE_SLIDE * (1.0 - ce), extra_y)
+
+
+## Tagline ispod imena sezone na polju: ulazi u zadnjoj trećini prelaza, odlazi s chromeom puta.
+func _apply_tagline(season_id: String, e: float) -> void:
+	if _tagline == null:
+		if travel_layer == null:
+			return
+		_tagline = Label.new()
+		_tagline.name = "SeasonTagline"
+		UiStage.style(_tagline, 800, TAGLINE_PX, UiHomeV3.INK_DEEP, 1.12)
+		_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tagline.max_lines_visible = 2
+		_tagline.custom_minimum_size.x = TAGLINE_W
+		travel_layer.add_child(_tagline)
+		travel_layer.move_child(_tagline, season_name.get_index() + 1)
+	var def: SeasonDef = GameState.get_season_def(season_id)
+	var text := def.tagline if def != null else ""
+	var a := clampf((e - 0.66) / 0.34, 0.0, 1.0) * (1.0 - _chrome_out)
+	_tagline.visible = a > 0.001 and not text.is_empty()
+	if not _tagline.visible:
+		return
+	if _tagline.text != text:
+		_tagline.text = text
+	_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
+	_tagline.modulate.a = a
+	_tagline.size = Vector2(TAGLINE_W, _tagline.get_minimum_size().y)
+	_tagline.position = Vector2(
+		(UiHomeV3.PAGE.x - TAGLINE_W) * 0.5, UiHomeV3.NAME_FIELD_TOP + UiHomeV3.NAME_FIELD_SIZE + TAGLINE_GAP
+	)
+
+
+## Tagline koji se sada vidi na polju (testovi); "" kad ga nema.
+func tagline_text() -> String:
+	return _tagline.text if _tagline != null and _tagline.is_visible_in_tree() else ""
+
+
+func tagline_node() -> Label:
+	return _tagline
 
 
 func _season_name(season_id: String) -> String:

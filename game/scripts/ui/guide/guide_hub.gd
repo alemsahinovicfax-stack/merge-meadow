@@ -159,7 +159,8 @@ static func _home(hub: Node, menu: Node) -> void:
 		_home_extra(menu)
 		return
 	Guide.start(menu, "home_seasons", [
-		{"title": "Welcome!", "text": "Run with Pip, collect seeds and grow a meadow of crystal flowers."},
+		# Build 24 (§ 8.6 · A2): jedna rečenica svijeta — zašto Pip trči.
+		{"title": "Welcome!", "text": "Help Pip bring color back to the meadow — run, collect seeds, grow crystal flowers."},
 		{"title": "Your meadows", "text": "Each season has its own flowers. Swipe the card to see the others.",
 			"target": _cb_rect(stage.get("season_card")), "gesture": "swipe"},
 		{"title": "Play", "text": "Tap Play to open this meadow and start running.", "target": play_rect, "gesture": "tap"},
