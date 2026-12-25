@@ -43,6 +43,8 @@ var _claim_zone: Control
 const WEEK_GAP := 12.0
 var _week_gap: Control
 var _week_badge: WeekBadge
+## Build 24 · K10: znak rijetkosti u gornjem lijevom uglu reda (zaključan red ga nema — siv je).
+var _rarity_mark: RarityMark
 
 
 func apply(entry: Dictionary) -> void:
@@ -145,6 +147,9 @@ func _ensure_built() -> void:
 	name_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_line.add_theme_constant_override("separation", 0)
 	info.add_child(name_line)
+	# Build 24 · K10: znak rijetkosti ispred imena (u uglu reda bi pokrio prvo slovo imena).
+	_rarity_mark = RarityMark.inline(1, UiPalette.RARITY_MARK_SIZE, WEEK_GAP)
+	name_line.add_child(_rarity_mark)
 	_name = Label.new()
 	_name.name = "BloomName"
 	_name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -167,6 +172,8 @@ func _ensure_built() -> void:
 	name_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_line.add_child(name_rest)
 	name_line.resized.connect(_fit_name)
+	# Prekidač „Rarity shapes“ mijenja širinu znaka → ime se ponovo mjeri.
+	_rarity_mark.minimum_size_changed.connect(_fit_name)
 
 	_caption = Label.new()
 	_caption.name = "RowCaption"
@@ -249,6 +256,8 @@ func _refresh() -> void:
 
 	if _changed("panel", "%d:%s" % [rarity, locked]):
 		_panel.add_theme_stylebox_override("panel", UiJournal.row_style(rarity, locked))
+		_rarity_mark.rarity = rarity
+		_rarity_mark.visible = not locked
 	_name.text = str(_entry.get("display_name", "???"))
 	_caption.text = UiJournal.caption_for(_entry, show_new)
 	if _changed("ink", str(locked)):
@@ -379,6 +388,8 @@ func _fit_name() -> void:
 		line_w = row_width - UiJournal.ROW_PAD_X - _strip.custom_minimum_size.x - UiJournal.ROW_INNER_GAP
 	var natural := UiStage.text_w(UiStage.font(900, UiJournal.NAME_FONT), UiJournal.NAME_FONT, _name.text)
 	var max_w := line_w
+	if _rarity_mark != null and _rarity_mark.visible:
+		max_w -= _rarity_mark.get_combined_minimum_size().x
 	if _week_badge != null and _week_badge.visible:
 		max_w -= _week_badge.custom_minimum_size.x + WEEK_GAP
 	if max_w < 80.0:

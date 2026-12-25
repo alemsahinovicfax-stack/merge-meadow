@@ -583,6 +583,8 @@ func _build_gameplay() -> void:
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
 	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
+	# Build 24 · K10 (Q9): rijetkost i oblikom, ne samo bojom — po defaultu uključeno.
+	rows.add_child(_toggle_row("rarity_shapes", UiSettings.S.rarity_shapes, UiSettings.S.rarity_shapes_sub))
 
 
 # --- Purchases -----------------------------------------------------------------

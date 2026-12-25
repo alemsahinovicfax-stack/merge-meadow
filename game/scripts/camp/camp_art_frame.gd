@@ -19,10 +19,13 @@ var well_border: int = 2
 var art_size: float = UiCamp.CHIP_ART_SEED
 var icon: Texture2D = null
 var icon_size: float = UiCamp.TAB_ICON_ART
+## Build 24 · K10: znak rijetkosti (0 = bez znaka). Sjeme (krug) → na rubu gore lijevo, cvijet → ugao.
+var mark_size: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	_sync_min_size()
 
 
@@ -84,3 +87,6 @@ func _draw() -> void:
 		draw_texture_rect(icon, Rect2(center - half, half * 2.0), false)
 	elif not type_id.is_empty():
 		ArenaChipDraw.draw_flower(self, center, type_id, tier, art_size)
+	if mark_size > 0.0 and rarity > 0 and icon == null:
+		var at := UiPalette.rarity_mark_center_on_disc(rect) if seed_shape else UiPalette.rarity_mark_center_in_rect(rect, mark_size)
+		UiPalette.draw_rarity_mark(self, at, rarity, mark_size)

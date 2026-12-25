@@ -50,6 +50,7 @@ func setup(p_type: String, p_name: String, p_rarity: int, p_locked: bool, p_chos
 	name = "SeedTile_%s" % p_type
 	set_meta("seed_type_id", p_type)
 	set_meta("rarity", rarity)
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	custom_minimum_size = Vector2(UiPopups.SEED_TILE)
 	disabled = locked
 	if _icon == null and not locked:
@@ -115,6 +116,9 @@ func _draw() -> void:
 	draw_style_box(UiPopups.seed_tile(state), Rect2(Vector2(0, dy), size))
 	var plate := _plate_rect(dy)
 	draw_style_box(UiPopups.seed_frame(locked, rarity), plate)
+	if not locked:
+		# Build 24 · K10: znak rijetkosti u gornjem lijevom uglu ploče (crtež je u sredini, ne pokriva ga).
+		UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_in_rect(plate), rarity, UiPalette.RARITY_MARK_SIZE)
 	if locked:
 		UiPopups.draw_icon(self, UiPopups.icon("icon_lock"), plate.get_center(), 80.0)
 	var ink := UiPopups.INK_SOFT if locked else UiPopups.OUTLINE

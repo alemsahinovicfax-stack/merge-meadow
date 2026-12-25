@@ -66,6 +66,9 @@ class _FlowerTile:
 	var _tex: Texture2D
 	var _rarity: int = 1
 
+	func _ready() -> void:
+		add_to_group(UiPalette.RARITY_MARK_GROUP)
+
 	func set_flower(type_id: String, rarity: int) -> void:
 		_rarity = rarity
 		_tex = FlowerAssets.get_texture(type_id, 3) if not type_id.is_empty() else null
@@ -77,6 +80,8 @@ class _FlowerTile:
 		draw_style_box(UiCamp.paid_well_style(), r.grow(-float(UiCamp.PAID_WELL_INSET)))
 		if _tex != null:
 			CampPlantDraw.draw_cropped_texture(self, size * 0.5, _tex, float(UiCamp.PAID_ART))
+			# Build 24 · K10: znak rijetkosti u gornjem lijevom uglu pločice (24 — mala pločica).
+			UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_in_rect(r, UiPalette.RARITY_MARK_SMALL), _rarity, UiPalette.RARITY_MARK_SMALL)
 
 
 ## Sloj iznad cijele kartice (zadnje dijete): „Purchase cancelled" (ili v1 „Need N more coins")
@@ -167,6 +172,7 @@ func _ready() -> void:
 		UiCamp.SEASON_ART_FRAME, UiCamp.SEASON_ART_RADIUS, UiCamp.SEASON_ART_BORDER,
 		0.0, 0, 0, UiCamp.SEASON_ART
 	)
+	flower_art.mark_size = UiPalette.RARITY_MARK_SIZE
 	flower_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	flower_name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	flower_name.clip_text = false

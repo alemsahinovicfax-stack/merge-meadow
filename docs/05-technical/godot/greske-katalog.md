@@ -1425,6 +1425,7 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Uzrok:** smoke je `extends SceneTree` i pokreće se s `-s`. Njegov `const X := preload("res://scripts/autoload/app_update.gd")` se prevodi **prije** nego što autoloadi postoje kao globalna imena. `app_update.gd` je zvao `GameState` / `Analytics` po imenu, a preko `PopupButton` → `HubPressable` vuče i `SceneRouter`. GUT učitava testove kasnije, kad autoloadi već postoje.
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
+**Isto za `class_name` (2026-12-25, build 24 E3 / K10):** `-s` skripta ne smije ni **imenovati** klasu koja koristi autoload — `UiSettings.DEFAULTS` (`ui_settings.gd` zove `GameState`), tip `WeeklySeedSticker` ili `SeedTile` (`HubPressable` → `SceneRouter`). Pukne i sam `GameState._ready` (`Nonexistent function 'load_settings'`), pa svi domeni budu `Nil`. Konstante čitaj sa `load(path).get_script_constant_map()`, čvorove tipiziraj kao `Control` i zovi kroz `get` / `call` / `has_method`.
 
 ## #110 — Nibbs pojede sjemenku iz prsta igrača
 
@@ -1437,6 +1438,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Zaštita u dubinu: `MergeArenaController._pest_eat_chip` odbije sjemenku u prstu.
 - GUT `test_pest_rescue` (pada na starom kodu: 2 od 3), `arena_pest_rescue_smoke` s pravim dodirom.
 **Pravilo:** pravilo „ovo igrač drži“ mora vrijediti za cijelo trajanje radnje (jelo, let, animaciju), ne samo u trenutku izbora mete. Test hvata prst koji stigne **usred** radnje.
+
+## #119 — smoke u Areni: stanje se promijeni samo od sebe, a hub ne mijenja stranicu
+
+**Datum:** 2026-12-25 (build 24 E3, `weekly_seed_smoke`; #109–#118 su uzele druge grane)
+**Simptom:** smoke pripremi vreću i otključane vrste, ode u Arenu i spoji dvije sjemenke prstom, ali spoj ne da očekivani rezultat; `seed_unlock_index` padne s 5 na 4, a vreća ima druge sjemenke. Poslije runde `go_to_page(MAIN)` ne radi ništa: hub ostane na Areni, pa provjere Homea vide staro stanje.
+**Uzrok:** (1) u debug buildu prva posjeta Areni pokrene `GameState.debug.try_apply_leftover_test_bag` (probna vreća: unlock 4 i nova vreća) i pregazi stanje koje je smoke pripremio. (2) Runda u Areni zaključa tabove huba (`set_nav_locked(true)`) dok ima sjemenki na polju; smoke koji obriše polje mimo kontrolera ne prođe kroz kraj runde, pa navigacija ostane zaključana i `go_to_page` se tiho ignoriše.
+**Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
+**Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

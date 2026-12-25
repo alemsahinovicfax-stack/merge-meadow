@@ -34,6 +34,13 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Home: naljepnica `This week` ispod korpe (tap → oblačić u tri reda; poslije nagrade mint kvačica). Bedž `This week` u Journalu (otkriven red), `Week` na pločici u pickeru korpe, zlatna iskra na sjemenki u runu.
   - Kod: `WeeklySeedDomain` (`economy/weekly_seed.gd`, save ključ `weekly_seed`, bez SAVE_VERSION), `RunBalance` dobija `extra_mults`, `NeedCoinsBubble` više redova, `WeeklySeedSticker`, `WeekBadge`.
   - Testovi: GUT `test_weekly_seed` (9; GUT 296 / 296), smoke `weekly_seed_smoke` pravim dodirom; 21 povezani smoke zelen. Analitika `weekly_bloom` čeka analitiku v2.
+- **Build 24 · Rijetkost i oblikom (§ 8.10 / K10, ista grana):** [[06-production/build-24/rijetkost-oblik|rijetkost-oblik]]
+  - Uz boju rijetkosti mali znak: **Common tačka, Rare romb, Epic kristal** (krem obrub, boja `RARITY_DEEP_*`). Gornji lijevi ugao okvira (disk: rub gore lijevo; Journal: ispred imena). Tri rijetkosti se razlikuju i u sivoj slici (plava i ljubičasta imaju kontrast 1,04 : 1).
+  - Mjesta: Camp (Seeds, Flowers, Trade bar, kartica sezone), Journal, Shop portret, čip nagrade, „You need more seeds!“, cijene u Boosts, korpa (polje i picker), Level Path, Home kartica. Ne u Areni i runu.
+  - Settings → Gameplay **Rarity shapes** („Shows a shape next to each rarity color.“), po defaultu uključeno; djeluje odmah.
+  - Kod: jedna funkcija `UiPalette.draw_rarity_mark` (jedan mesh s bojama vrhova po znaku, bez tekstura), prekidač `UiPalette.rarity_shapes`, čvor `RarityMark` (`attach` / `inline`), grupa `rarity_mark` za precrtavanje.
+  - Testovi: GUT `test_rarity_mark` (6; GUT 302 / 302), smoke `rarity_marks_smoke` (sva mjesta, prekidač pravim dodirom); 45 povezanih smokeova zeleno. FPS A/B (2 + 2 prolaza): prosjek frejma +0,09 ms (šum), +1 draw poziv po znaku na ekranu (Home +6, Camp +7). Prva verzija (poligoni + AA linije) je dodavala do +84 draw poziva, pa je zamijenjena jednim meshom.
+  - Katalog: #108 dopunjen (`class_name` koja koristi autoload), #119 (smoke u Areni: probna vreća i zaključani tabovi).
 
 ## 2026-12-24
 

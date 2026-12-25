@@ -23,6 +23,8 @@ var _pill: PanelContainer = null
 var _label: Label = null
 var _attention: Tween = null
 var _dot: NotifyDot = null
+## Build 24 · K10: znak rijetkosti izabrane vrste (gornji lijevi ugao okvira crteža).
+var _rarity_mark: RarityMark = null
 
 
 func _ready() -> void:
@@ -50,6 +52,10 @@ func apply_state(state: String, type_id: String) -> void:
 	_lock.visible = locked
 	if not locked:
 		_visual.call("set_loadout_type", type_id if state == "chosen" else "")
+	if _rarity_mark != null:
+		_rarity_mark.visible = state == "chosen"
+		if state == "chosen":
+			_rarity_mark.rarity = GameState.get_seed_rarity(type_id)
 	var chosen := state == "chosen"
 	_pill.visible = chosen
 	_label.text = UiHomeField.basket_label(state)
@@ -168,6 +174,9 @@ func _build() -> void:
 	_lock.size = Vector2(44, 44)
 	_lock.position = (Vector2(frame_side, frame_side) - _lock.size) * 0.5
 	_frame.add_child(_lock)
+
+	_rarity_mark = RarityMark.attach(_frame, 1, UiPalette.RARITY_MARK_SMALL)
+	_rarity_mark.visible = false
 
 	_pill = PanelContainer.new()
 	_pill.name = "BonusPill"

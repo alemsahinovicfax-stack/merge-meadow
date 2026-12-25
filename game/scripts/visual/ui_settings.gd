@@ -84,6 +84,7 @@ const S := {
 	"reduce_motion_sub": "Fewer bounces and sparkles. Pip shows feelings with his face.",
 	"tap_to_move": "Tap to move",
 	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
+	"rarity_shapes": "Rarity shapes", "rarity_shapes_sub": "Shows a shape next to each rarity color.",
 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
@@ -145,6 +146,8 @@ const SETTINGS_PATH := "user://settings.cfg"
 const DEFAULTS := {
 	"music": 80, "music_mute": false, "sfx": 100, "sfx_mute": false,
 	"vibration": true, "reduce_motion": false, "tap_to_move": false,
+	# Build 24 · K10 (Q9): znak oblika uz boju rijetkosti, po defaultu uključen.
+	"rarity_shapes": true,
 }
 
 static var _styles: Dictionary = {}
@@ -260,6 +263,13 @@ static func apply(values: Dictionary) -> void:
 		if tree != null:
 			tree.call_group("ui_pip", "on_reduce_motion_changed")
 			tree.call_group(NotifyDot.GROUP, "on_reduce_motion_changed")
+	# Build 24 · K10: znak rijetkosti — svaki čvor koji ga crta je u grupi i odmah se precrta.
+	var shapes := bool(values.get("rarity_shapes", true))
+	if shapes != UiPalette.rarity_shapes:
+		UiPalette.rarity_shapes = shapes
+		var tree2 := Engine.get_main_loop() as SceneTree
+		if tree2 != null:
+			tree2.call_group(UiPalette.RARITY_MARK_GROUP, "queue_redraw")
 
 
 static func vibrate(ms: int = 30) -> void:
