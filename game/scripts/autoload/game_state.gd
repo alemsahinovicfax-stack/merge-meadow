@@ -2533,7 +2533,7 @@ func claim_meadow_trophy(season_id: String) -> int:
 	var coins := meadow_trophies.claim(season_id, field_now())
 	if coins <= 0:
 		return 0
-	_add_coins(coins)
+	_add_coins(coins, "field")
 	save_player_save()
 	return coins
 
