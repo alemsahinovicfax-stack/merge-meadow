@@ -8,8 +8,17 @@ extends Control
 ## (tiho, najviše jedan zvuk). Svaki novi klip prvo vrati rekvizite i fx u mirovanje: tap ili
 ## poklon usred sezonske ne ostavlja leptira u zraku. Reduce motion (Q3): hod bez skakutanja —
 ## Pip klizi u mirnoj pozi profila.
+## Build 24 · § 12.5 (D7): hold_seed — poslije runa Pip drži najbolje sjeme u skupljenim šapama.
 
 const PIP_SIDE := 190.0
+const HeldSeed := preload("res://scripts/ui/pip_held_seed.gd")
+## Sjeme u koordinatama `body` (šape su na ±22, −30): iznad šapa, malo preko brade.
+const HOLD_SEED_POS := Vector2(0.0, -42.0)
+## Između glave (z 6) i šapa (z 8): šape prekriju donji dio sjemena.
+const HOLD_SEED_Z := 7
+## Šape skupljene kao kad hvata laticu (sg_petal 1,4–2,4 s): pomak od mirovanja i ugao.
+const HOLD_ARM_SHIFT := Vector2(8.0, -6.0)
+const HOLD_ARM_DEG := 40.0
 
 var actor: UiPip
 var _pose: String = "walk"
@@ -17,6 +26,10 @@ var _walking: bool = false
 var _last_x: float = 0.0
 var _apply_playing: bool = false
 var _spawning: bool = false
+var _held: Node2D = null
+## Sjeme koje Pip treba držati i kad se rig tek pravi (atlas još nije spreman).
+var _hold_want: String = ""
+var _arms_posed: bool = false
 
 
 func _ready() -> void:
@@ -52,7 +65,10 @@ func _ensure_actor() -> void:
 	if actor.body != null and not actor.body.animation_finished.is_connected(_on_actor_done):
 		actor.body.animation_finished.connect(_on_actor_done)
 	_spawning = false
+	var want := _hold_want
 	set_pose(_pose, _walking)
+	if not want.is_empty():
+		hold_seed(want)
 
 
 func _notification(what: int) -> void:
@@ -160,6 +176,63 @@ func visible_props() -> PackedStringArray:
 	return out
 
 
+## Build 24 · § 12.5: Pip drži sjeme (licem prema igraču, šape skupljene). Zove se POSLIJE
+## set_pose("idle"): svaka nova poza / klip (_begin_clip) ga spremi.
+func hold_seed(type_id: String) -> void:
+	_hold_want = type_id
+	_ensure_actor()
+	if actor == null or type_id.is_empty():
+		return
+	var body := actor.nodes.get("body") as Node2D
+	if body == null:
+		return
+	if _held == null or not is_instance_valid(_held) or _held.get_parent() != body:
+		_held = HeldSeed.new()
+		_held.name = "HeldSeed"
+		_held.z_as_relative = true
+		body.add_child(_held)
+	_held.z_index = HOLD_SEED_Z
+	_held.position = HOLD_SEED_POS
+	_held.call("setup", type_id)
+	_pose_arms(true)
+
+
+## Pip spremi sjeme (animated: kratko smanjenje, bez Reduce motiona) i spusti šape.
+func drop_seed(animated: bool = true) -> void:
+	_hold_want = ""
+	if _held != null and is_instance_valid(_held) and bool(_held.get("held")):
+		_held.call("put_away", animated)
+	_pose_arms(false)
+
+
+## Vrsta sjemena koju Pip sad drži ("" = ništa) — za FSM i testove.
+func held_seed_type() -> String:
+	if _held == null or not is_instance_valid(_held) or not bool(_held.get("held")) or not _held.is_visible_in_tree():
+		return ""
+	return str(_held.get("type_id"))
+
+
+## Čvor sjemena u šapama (za testove: položaj na ekranu).
+func held_seed_node() -> Node2D:
+	return _held if _held != null and is_instance_valid(_held) else null
+
+
+func _pose_arms(on: bool) -> void:
+	if actor == null or (not on and not _arms_posed):
+		return
+	_arms_posed = on
+	for id in ["arm_L", "arm_R"]:
+		var arm := actor.nodes.get(id) as Node2D
+		if arm == null:
+			continue
+		var rest: Array = arm.get_meta("rest", [])
+		if rest.size() < 3:
+			continue
+		var side := 1.0 if id == "arm_L" else -1.0
+		arm.position = (rest[0] as Vector2) + (Vector2(HOLD_ARM_SHIFT.x * side, HOLD_ARM_SHIFT.y) if on else Vector2.ZERO)
+		arm.rotation_degrees = float(rest[1]) + (-HOLD_ARM_DEG * side if on else 0.0)
+
+
 static func _is_prop(id: String) -> bool:
 	return id.begins_with("fx_") or id.begins_with("prop") or id == "emote"
 
@@ -169,6 +242,7 @@ static func _is_prop(id: String) -> bool:
 func _begin_clip(db: float, budget: int) -> void:
 	if actor == null:
 		return
+	drop_seed(false)
 	if bool(actor.get("_lib_rm")) != UiPip.reduce_motion():
 		var cur := actor.loop_id
 		actor.build()

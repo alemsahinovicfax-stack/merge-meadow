@@ -22,6 +22,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · Pip drži najbolji plijen (#15, [[06-production/build-24/pip-plijen-motivi|pip-plijen-motivi]]):**
+  - Poslije runa (prošao ili pao) Pip na Home polju drži sjeme najrjeđe vrste iz plijena (rijetkost → broj → ime) u skupljenim šapama, 20 s ili do tapa. Tap: oblačić „Best find: Barn Tulip ×3“, sjeme nestane, pa uobičajena tap reakcija. Plijen bez sjemena → ništa.
+  - Sat teče samo dok je polje na ekranu; berba usred držanja ga prekine pa se držanje nastavi; dok G4 poklon čeka, nalaz čeka. Mochi i vodič: nema držanja. Reduce motion: drži mirno, tap skloni odmah. Ne snima se.
+  - Testovi: GUT `test_pip_best_find` (8, uz § 8.5 ukupno 20 / 20), smoke `field_pip_holds_loot_smoke`, 10 povezanih smokeova i `text_clip_audit_smoke` zeleni. FPS A/B: p95 isti (14,48 ms), prosjek u šumu. Katalog #160–#161.
+
 - **Build 24 · Pip živi na polju (top 10 #5, [[06-production/build-24/pip-polje|pip-polje]]):**
   - Iz `data/pip/behaviors.json` → `field` uvezano na Home polje: idle varijante (Pip stoji 3–7 s pa odigra jednu: periskop, zijevanje, binky…; težine i cooldown), kihanje poslije njuškanja (30 %), divljenje cvijetu koji izraste dok je polje otvoreno (Pip ode do njega) i 2 sezonske interakcije po sezoni s rekvizitom (leptir, pahulja, svitac, list, iskrice, školjka, latica; razmak 14–28 s, cooldown 35–50 s, nikad ista zaredom). Ember Fen čeka E1.
   - Nikad usred hoda, tap reakcije, sna, berbe ni vodiča; tap na Pipa prekida odmah i skloni rekvizit. Zvuk −6 dB, najviše jedan po interakciji. Samo kad je Pip aktivni ljubimac.

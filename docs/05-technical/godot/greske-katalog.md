@@ -1442,6 +1442,22 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** provjera „sletio na kućna stopala“ gleda početak puta kojim je krenuo (`pip_walk_path()[0]`), ne trenutni položaj.
 **Pravilo:** ne provjeravaj položaj stvari koja se već kreće (tween, hod) poslije čekanja frejmova; provjeri tačku iz koje je krenula ili je zaustavi prije provjere.
 
+## #160 — smoke ne prevodi: `class_name` iz igre vuče autoload kroz zavisnosti
+
+**Datum:** 2026-12-25 (build 24 § 12.5, `field_pip_holds_loot_smoke`)
+**Simptom:** `Compile Error: Identifier not found: IAPManager` u `ui_shop_v2.gd`, pa `Failed to compile depended scripts` za `ui_coin_price.gd`, `need_coins_bubble.gd` i sam smoke; smoke se ne pokrene („script error“, 0 provjera).
+**Uzrok:** isto kao #108, ali bez `preload`: smoke je direktno pisao `NeedCoinsBubble.MARGIN`. Ime klase (`class_name`) u `-s` skripti se prevodi prije autoloada, a `NeedCoinsBubble` → `UiCoinPrice` → `UiShopV2` zove `IAPManager` po imenu.
+**Rješenje:** konstante oblačića smoke čita u `_run` iz `load("res://scripts/ui/need_coins_bubble.gd").get_script_constant_map()`.
+**Pravilo:** u SceneTree smokeu se ni `class_name` iz igre ne koristi direktno ako ta klasa (i preko zavisnosti) zove autoload — učitaj skriptu u `_run` (`load`) ili čitaj s čvora u stablu. Klase bez autoloada (`UiHomeV3`, `SeasonCatalog`) su OK.
+
+## #161 — smoke mjeri trajanje igre zidnim satom × time_scale
+
+**Datum:** 2026-12-25 (build 24 § 12.5, `field_pip_holds_loot_smoke`, „hold should end after 20 s“)
+**Simptom:** pod opterećenjem (11 smokeova zaredom, 3 druge sesije s Godotom) držanje je izmjereno kao 32,6 s umjesto 20 s, a tap usred držanja nije pokrenuo reakciju.
+**Uzrok:** smoke je trajanje računao kao stvarno vrijeme × `Engine.time_scale`, a polje broji fizičke frejmove (`_physics_process`, najviše 8 po frejmu) — kad frejm traje 100+ ms, sat polja zaostaje za zidnim satom. Tap je trajao duže od `TAP_MS` (650 ms), pa je bio „dugi pritisak“.
+**Rješenje:** smoke čita sat polja (`pip_life().clock`) prije i poslije i traži 19–21,5 s; tap se ponovi jednom ako je trajao > 600 ms i ništa se nije desilo (kao u `field_harvest_smoke`).
+**Pravilo:** trajanje u igri mjeri satom koji igra stvarno broji, ne zidnim satom; pravi tap u smokeu pod opterećenjem može postati dugi pritisak — provjeri posljedicu i ponovi jednom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

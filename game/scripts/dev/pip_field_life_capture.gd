@@ -81,8 +81,7 @@ func _freeze(anim: String, t: float) -> void:
 	_field.call("_stop_wander")
 	_pip.call("play_life", anim, -80.0)
 	var actor: UiPip = _pip.get("actor")
-	# Ne seek(): klip ima dva ključa `visible` u t = 0 (0 pa 1) i skok uzme prvi — rekvizit bi
-	# ostao skriven. Malim koracima kao u igri, bez frejma između, pa stani.
+	# Malim koracima kao u igri (ključevi i set_frame redom), bez frejma između, pa stani.
 	var done := 0.0
 	while done < t:
 		var dt := minf(1.0 / 60.0, t - done)

@@ -119,6 +119,9 @@ var save_reset_enabled: bool = OS.get_name() == "Android"
 const RETIRED_SEED_TYPE_IDS: Array[String] = ["watermelon"]
 
 var last_seed_bag: Dictionary = {}
+## Build 24 · § 12.5 (D7): najbolje sjeme zadnjeg plijena ({type_id, count, rarity}) — Pip ga drži
+## na Home polju 20 s. Postavi se kad plijen uđe u vreću; polje ga uzme (isprazni). Ne snima se.
+var pip_best_find: Dictionary = {}
 var last_run_coins: int = 0
 var last_raw_coins: int = 0
 var last_loot: int = 0
@@ -2207,6 +2210,7 @@ func take_seed_from_bag(type_id: String) -> bool:
 
 func deposit_loot_to_camp() -> int:
 	var deposited := 0
+	pip_best_find = preload("res://scripts/ui/pip_best_find.gd").pick(last_seed_bag, get_seed_display_name)
 	for type_id in last_seed_bag.keys():
 		var count := int(last_seed_bag.get(type_id, 0))
 		if count > 0:

@@ -62,6 +62,11 @@ const PIP_LIFE_DB := -6.0
 const PIP_LIFE_REST := 0.25
 const PIP_LIFE_LOG_MAX := 64
 const PipFieldLife := preload("res://scripts/ui/pip_field_life.gd")
+## Build 24 · § 12.5 (D7): poslije runa Pip drži najbolje sjeme iz plijena PIP_FIND_SEC sekundi
+## (vrijeme teče samo dok je polje na ekranu) ili do tapa → oblačić „Best find: Barn Tulip ×3".
+## G4 poklon ima prednost: dok Pip drži poklon, ne drži plijen.
+const PIP_FIND_SEC := 20.0
+const PipBestFind := preload("res://scripts/ui/pip_best_find.gd")
 
 ## Berba (FIX-TEL-7c): tap = pritisak i puštanje unutar TAP_SLOP px i TAP_MS ms.
 const TAP_SLOP := 24.0
@@ -76,7 +81,7 @@ const S_SOIL_HINT := "Grow %s to T3 in the Arena"
 const S_BAG_NOTE := "Basket full"
 
 ## TAP (build 21 · g2): Pip reaguje na tap igrača i stoji dok klip traje.
-enum _PipState { NONE, WALK, SNIFF, SLEEP, TAP, IDLE, LIFE }
+enum _PipState { NONE, WALK, SNIFF, SLEEP, TAP, IDLE, LIFE, HOLD }
 
 ## Build 21 · g2: tap na Pipa — niz iz behaviors.json (field.tap: prozor 3 s, giggle → hop →
 ## huff → flop, zadnji se ponavlja). Pogodak = tijelo: okvir bez PIP_HIT_SIDE sa strana i
@@ -108,6 +113,12 @@ var _life_tween: Tween = null
 var _life_log := PackedStringArray()
 var _life_plays: int = 0
 var pip_life_enabled: bool = true
+## Build 24 · § 12.5: sjeme u šapama ({type_id, count, rarity}), koliko još sekundi na ekranu,
+## prekidač za A/B i provjera G4 poklona (testovi je zamijene; nevažeća = GameState).
+var _find: Dictionary = {}
+var _find_left: float = 0.0
+var pip_find_enabled: bool = true
+var pip_gift_check: Callable = Callable()
 var _spot_count: int = 0
 var _grown_count: int = 0
 var _laid_out_size: Vector2 = Vector2.ZERO
@@ -193,6 +204,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_life.clock += delta
+	_tick_find(delta)
 	_stage_acc += delta
 	if _stage_acc < STAGE_POLL_SEC:
 		return
@@ -270,6 +282,7 @@ func tap_at(global_pos: Vector2) -> bool:
 		_tap_flower(flower)
 		return true
 	if _pip_hit(global_pos):
+		_show_find_on_tap()
 		_tap_pip()
 		return true
 	if hit == null:
@@ -885,6 +898,8 @@ func _stop_wander() -> void:
 		_wander_tween = null
 	_kill_life_tween()
 	_life_pending = ""
+	if meadow_pip != null and meadow_pip.has_method("drop_seed"):
+		meadow_pip.call("drop_seed", false)
 	_walk_pts = PackedVector2Array()
 	_walk_cum = PackedFloat32Array()
 	_walk_i = 0
@@ -1355,6 +1370,8 @@ func _restart_wander() -> void:
 	meadow_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meadow_pip.z_index = PIP_Z_FRONT
 	_place_pip_home()
+	if _find_try():
+		return
 	# FIX-TEL-6b: Reduce motion — Pip stoji kod kuće (ne šeta ni ne njuši cvijeće).
 	if not UiMotion.idle_loops():
 		_pip_state = _PipState.NONE
@@ -1428,6 +1445,8 @@ func _enter_pip_state(state: int) -> void:
 func _pick_next_pip_state() -> void:
 	if _open_season_id.is_empty() or meadow_pip == null or not meadow_pip.visible:
 		_hide_pip_and_stop()
+		return
+	if _find_try():
 		return
 	# FIX-TEL-9c: Reduce motion — poslije posjete cvijetu Pip ostane gdje je (bez šetnje u mirovanju).
 	# Build 24 · § 8.5: i dalje stoji (NONE), a tajmer mu povremeno promijeni samo izraz lica.
@@ -1625,9 +1644,17 @@ func _life_allowed() -> bool:
 func _season_life_id() -> String:
 	if GameState.is_test_locked_season(_open_season_id):
 		return ""
-	if GameState.has_method("pip_gift_kind") and not str(GameState.call("pip_gift_kind")).is_empty():
+	if _pip_gift_pending():
 		return ""
 	return _open_season_id
+
+
+## G4 (grana daily-streak): Pip drži poklon (oblačić iznad glave). Na ovoj grani GameState još nema
+## pip_gift_kind → false; poslije spajanja radi sam.
+func _pip_gift_pending() -> bool:
+	if pip_gift_check.is_valid():
+		return bool(pip_gift_check.call())
+	return GameState.has_method("pip_gift_kind") and not str(GameState.call("pip_gift_kind")).is_empty()
 
 
 ## Tačka odluke (kraj hoda / njuškanja / sna / klipa): divljenje → kihanje poslije njuškanja →
@@ -1807,3 +1834,88 @@ func pip_life_clip() -> String:
 	if meadow_pip == null or not meadow_pip.has_method("current_clip"):
 		return ""
 	return str(meadow_pip.call("current_clip"))
+
+
+# --- Build 24 · § 12.5 (D7): Pip drži najbolji plijen ---
+
+## Pip smije držati sjeme: otvoreno polje kita koje prima tapove i vidi se na ekranu, Pip je
+## aktivni ljubimac, nema vodiča ni G4 poklona.
+func _find_allowed() -> bool:
+	if not pip_find_enabled or _pip_hold or not _kit or meadow_pip == null or not meadow_pip.visible:
+		return false
+	if _open_season_id.is_empty() or not is_harvest_on() or not meadow_pip.has_method("hold_seed"):
+		return false
+	if GameState.get_active_companion_id() != GameState.COMPANION_PIP:
+		return false
+	return not Guide.is_running() and not _pip_gift_pending() and _field_on_screen()
+
+
+## Polje je na ekranu (stranica Home u pageru, ne susjedna van ekrana).
+func _field_on_screen() -> bool:
+	if not is_visible_in_tree():
+		return false
+	return get_viewport_rect().has_point(get_global_transform_with_canvas() * (size * 0.5))
+
+
+## Novi nalaz iz GameStatea (poslije runa) ili ostatak prekinutog držanja → Pip drži sjeme.
+func _find_try() -> bool:
+	if not _find_allowed():
+		return false
+	var pending: Dictionary = GameState.pip_best_find
+	if not pending.is_empty():
+		_find = pending.duplicate()
+		_find_left = PIP_FIND_SEC
+		GameState.pip_best_find = {}
+	if _find.is_empty() or _find_left <= 0.0:
+		_find = {}
+		return false
+	_stop_wander()
+	_pip_state = _PipState.HOLD
+	_last_sniff_id = 0
+	_set_pip_pose("idle")
+	meadow_pip.call("hold_seed", str(_find.get("type_id", "")))
+	return true
+
+
+## Svaki fizički frejm (polje otvoreno): držanje odbrojava samo na ekranu. Novi nalaz se pokaže
+## odmah kad Pip stoji ili luta (ne usred njuškanja, sna, tapa, klipa ni divljenja).
+func _tick_find(delta: float) -> void:
+	if _pip_state == _PipState.HOLD:
+		if not _field_on_screen():
+			return
+		_find_left -= delta
+		if _find_left <= 0.0 or not _find_allowed():
+			_end_find(false)
+			_pick_next_pip_state()
+		return
+	if GameState.pip_best_find.is_empty():
+		return
+	if _pip_state == _PipState.NONE or _pip_state == _PipState.IDLE or _pip_state == _PipState.WALK:
+		_find_try()
+
+
+## Kraj držanja: Pip spremi sjeme; na tap i oblačić s nalazom.
+func _end_find(show_bubble: bool) -> void:
+	if meadow_pip != null and meadow_pip.has_method("drop_seed"):
+		meadow_pip.call("drop_seed", true)
+	if show_bubble and not _find.is_empty():
+		_show_bubble(PipBestFind.bubble_text(_find, GameState.get_seed_display_name), meadow_pip)
+	_find = {}
+	_find_left = 0.0
+	if _pip_state == _PipState.HOLD:
+		_pip_state = _PipState.NONE
+
+
+## Tap na Pipa dok drži sjeme: oblačić „Best find: …", pa uobičajena tap reakcija (_tap_pip).
+func _show_find_on_tap() -> void:
+	if _pip_state == _PipState.HOLD and not _find.is_empty():
+		_end_find(true)
+
+
+## Za testove: šta Pip drži ({} = ništa) i koliko još sekundi.
+func pip_find() -> Dictionary:
+	return _find.duplicate() if _pip_state == _PipState.HOLD else {}
+
+
+func pip_find_left() -> float:
+	return _find_left
