@@ -20,6 +20,15 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 24 · Arena (§ 8.9 + Q11, grana `claude/b24-arena-c9892b`, nije u masteru):** [[06-production/build-24/arena|arena]]
+  - **Q11 (greška):** sjemenka koju igrač uhvati dok je Nibbs jede ostaje u prstu — jelo staje u istom frejmu, Nibbs ne počinje jesti sjemenku iz prsta, kontroler je ne briše ni kao zaštita u dubinu. Katalog #110.
+  - **C2 spas:** spašena sjemenka se vrati u pozu pod prstom (puna boja), `pip_pop`, Nibbs „hmph“ i 0,6 s bez mete i bez hoda.
+  - **C4 vibracija para:** 12 ms kad vučena sjemenka uđe u magnetni krug para (182 px); jednom po partneru u potezu, najviše 4/s, poštuje Vibration (`ArenaPairBuzz`).
+  - **C8 pilula zaliha:** tap na `N / 200` / `N / 50` → oblačić 3 s („Up to 200 seeds per round. {N} more wait in your bag.“ / „The Arena opens at 50 seeds. You have {N}.“); ne sipa, ne otvara modal. `NeedCoinsBubble.life_sec`.
+  - Testovi: GUT `test_pest_rescue` (5), `test_arena_pair_buzz` (4); smokei pravim dodirom `arena_pest_rescue_smoke`, `arena_pair_buzz_smoke`, `arena_count_tip_smoke`; svi `arena_auto_merge*` zeleni. Slike: `arena_b24_capture.gd`.
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0
