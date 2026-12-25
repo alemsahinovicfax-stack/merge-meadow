@@ -3,6 +3,8 @@ extends Control
 const MetaHubPagesScript := preload("res://scripts/meta/meta_hub_pages.gd")
 ## Build 22 P12: šta na Homeu čeka igrača (tačka na tabu Home).
 const HomeNewsScript := preload("res://scripts/ui/home_news.gd")
+## Build 23 (C3): tačka na tabu Arena dok aktivna sezona ima ≥ 50 sjemenki za spajanje.
+const ArenaNewsScript := preload("res://scripts/ui/arena_news.gd")
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
@@ -788,6 +790,8 @@ func _refresh_tab_badges() -> void:
 	# Looks) — HomeNews, tabela u P12-automerge-tekst-tacke.md.
 	if _tabs.size() > MetaHubPagesScript.MAIN:
 		_tabs[MetaHubPagesScript.MAIN].set_badge_dot(HomeNewsScript.any())
+	if _tabs.size() > MetaHubPagesScript.ARENA:
+		_tabs[MetaHubPagesScript.ARENA].set_badge_dot(ArenaNewsScript.any())
 
 
 ## Shop javlja potrosnju coina; pop krece ispod coin chipa (design_handoff_shop).
