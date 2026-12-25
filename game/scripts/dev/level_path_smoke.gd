@@ -222,7 +222,10 @@ func _check_home() -> void:
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return
-	await _frames(20)
+	# Stranice huba se učitavaju u pozadini (pod opterećenjem i 40+ s): čeka stranicu, ne 20 frejmova.
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub pages did not load")
+		return
 	var hub: Node = get_nodes_in_group("meta_hub")[0]
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await _frames(8)
@@ -246,7 +249,7 @@ func _check_home() -> void:
 	# pa provjera (pod opterećenjem jedan frejm prebaci rok, katalog #95).
 	var t_open := Time.get_ticks_msec()
 	await SmokeWait.until(func() -> bool:
-		return bool(stage.call("is_level_path_open")) and not bool(stage.call("is_path_transitioning")), 6.0)
+		return bool(stage.call("is_level_path_open")) and not bool(stage.call("is_path_transitioning")), 20.0)
 	var path = stage.get("level_path")
 	if not bool(stage.call("is_level_path_open")) or bool(stage.call("is_path_transitioning")):
 		_fail("path should open (0.56 s transition, waited %d ms)" % SmokeWait.since(t_open))
@@ -286,7 +289,7 @@ func _check_home() -> void:
 		_fail("Pip locator should show when Pip is off screen")
 	path.scroll_to_pip()
 	# Skrol do Pipa (0,36 s) mora završiti prije tapa na sanduk (tap čita trenutni skrol).
-	await SmokeWait.until(func() -> bool: return not path.is_locator_visible() and not path.is_busy(), 4.0)
+	await SmokeWait.until(func() -> bool: return not path.is_locator_visible() and not path.is_busy(), 15.0)
 	if path.is_locator_visible():
 		_fail("locator should hide after scrolling back to Pip")
 	# claim nagrade 5 — dodir ispod sanduka (gdje je bila pilula „Claim", 2026-10-21) otvara popup
@@ -296,7 +299,7 @@ func _check_home() -> void:
 	var ch5: Control = (path.get("_chests") as Dictionary)[5]
 	path.call("_tap", ch5.position + Vector2(ch5.size.x * 0.5, ch5.size.y + 40.0) - Vector2(0.0, float(path.get("_scroll"))))
 	var popup = path.get_popup()
-	await SmokeWait.until(func() -> bool: return popup.is_open(), 4.0)
+	await SmokeWait.until(func() -> bool: return popup.is_open(), 15.0)
 	if not popup.is_open() or popup.title_text() != "Level 5 reward!":
 		_fail("ready reward should open the popup")
 	popup.claim()
@@ -306,7 +309,7 @@ func _check_home() -> void:
 	# poslije claima (katalog #95). Let traje ~1 s; rok je za spor računar.
 	var fly = popup.get_node("RewardFly")
 	var flight: Array = await SmokeWait.peak_until(func() -> int: return fly.get_child_count(), func() -> bool:
-		return not popup.is_busy() and fly.get_child_count() == 0, 6.0)
+		return not popup.is_busy() and fly.get_child_count() == 0, 20.0)
 	if int(flight[0]) > 16:
 		_fail("popup flyers over budget: %d" % int(flight[0]))
 	if int(flight[0]) != 7:
@@ -325,7 +328,7 @@ func _check_home() -> void:
 	if path.stone_state(7) != "current":
 		_fail("hop should start from stone 7")
 	await SmokeWait.until(func() -> bool:
-		return path.stone_state(8) == "current" and path.stone_state(7) == "done" and not path.is_busy(), 6.0)
+		return path.stone_state(8) == "current" and path.stone_state(7) == "done" and not path.is_busy(), 20.0)
 	if path.stone_state(8) != "current" or path.stone_state(7) != "done":
 		_fail("after the hop Pip should stand on 8")
 	if path.fx_sprite_count() > 5:
@@ -335,18 +338,18 @@ func _check_home() -> void:
 	_gs.set("level_path_hop", {"season": "country_bloom", "from": 25, "to": 26})
 	stage.call("_restore_level_path")
 	await SmokeWait.until(func() -> bool:
-		return path.is_banner_visible() and path.title_text().find("25 / 25") >= 0 and not path.is_busy(), 8.0)
+		return path.is_banner_visible() and path.title_text().find("25 / 25") >= 0 and not path.is_busy(), 25.0)
 	if not path.is_banner_visible() or path.title_text().find("25 / 25") < 0:
 		_fail("complete: banner and 25 / 25 expected")
 	if path.chest_state(25) != "reward_ready":
 		_fail("reward 25 should be ready after completing")
 	path.tap_reward(25)
-	await SmokeWait.until(func() -> bool: return popup.is_open(), 4.0)
+	await SmokeWait.until(func() -> bool: return popup.is_open(), 15.0)
 	if not popup.is_open() or popup.title_text() != "Level 25 reward!":
 		_fail("reward 25 popup should be open")
 	popup.claim()
 	flight = await SmokeWait.peak_until(func() -> int: return fly.get_child_count(), func() -> bool:
-		return not popup.is_busy() and fly.get_child_count() == 0, 8.0)
+		return not popup.is_busy() and fly.get_child_count() == 0, 20.0)
 	if int(flight[0]) != 10:
 		_fail("reward 25 should launch 5 + 5 flyers, got %d" % int(flight[0]))
 	if not bool(flight[1]):
@@ -355,7 +358,7 @@ func _check_home() -> void:
 	home.call("_on_seasons_row_pressed")
 	await SmokeWait.until(func() -> bool:
 		return not bool(stage.call("is_level_path_open")) and not bool(_gs.get("level_path_open")) \
-			and top.visible and top.modulate.a >= 0.99, 5.0)
+			and top.visible and top.modulate.a >= 0.99, 15.0)
 	if bool(stage.call("is_level_path_open")) or bool(_gs.get("level_path_open")):
 		_fail("Field button should close the path")
 	if not bool(_gs.get("home_season_field_open")):
@@ -388,7 +391,10 @@ func _check_home() -> void:
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub reload failed")
 		return
-	await _frames(20)
+	await _frames(2)
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub pages did not load after the run")
+		return
 	hub = get_nodes_in_group("meta_hub")[0]
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await _frames(6)
@@ -402,6 +408,6 @@ func _check_home() -> void:
 	if str(home.get_node("%SeasonsRowButton").get("label_text")) != "Field":
 		_fail("after a run the left button should read Field")
 	await SmokeWait.until(func() -> bool:
-		return path.stone_state(3) == "current" and path.stone_state(2) == "done" and not path.is_busy(), 6.0)
+		return path.stone_state(3) == "current" and path.stone_state(2) == "done" and not path.is_busy(), 20.0)
 	if path.stone_state(3) != "current" or path.stone_state(2) != "done":
 		_fail("after a run Pip should have hopped 2 → 3")

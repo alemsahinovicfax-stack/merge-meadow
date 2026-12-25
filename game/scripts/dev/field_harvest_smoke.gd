@@ -13,10 +13,13 @@ extends SceneTree
 ##     sjemena, prune starih dana; polje: 3 kruga punog polja tapom → svaka berba plati i raspe coine.
 ## S MM_OUT snimi polje s mješavinom faza i rasipanje usred leta (prozor).
 ## Bug sivila (Pip njuši cvijet koji se bere): field_grey_smoke.gd.
+## Build 23: čeka STANJE, ne vrijeme (greske-katalog #115). Tap je pritisak i puštanje u istom
+## frejmu (polje broji tap samo do TAP_MS = 650 ms po satu), let novčića se prati svaki frejm.
 
 ## Build 23 (F4): najduže brojanje coina u headeru (CoinCountUp.MAX_SEC).
 const COUNT_UP_SEC := 0.6
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DOMAIN := preload("res://scripts/economy/field_harvest.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 
@@ -164,15 +167,17 @@ func _check_domain() -> void:
 		_fail("broken seed_days / picked in a save load as empty")
 
 
-func _tap(pos: Vector2, drag: Vector2 = Vector2.ZERO) -> void:
+## Tap bez povlačenja: pritisak i puštanje u istom frejmu (pod opterećenjem 2 frejma traju duže od
+## TAP_MS pa bi to bilo „držanje"). Povlačenje ide kroz frejmove (ono ionako ne smije brati).
+func _tap(pos: Vector2, drag: Vector2 = Vector2.ZERO, after: int = 3) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	if drag != Vector2.ZERO:
+		await _frames(2)
 		for k in range(1, 7):
 			var mv := InputEventMouseMotion.new()
 			mv.position = pos + drag * (float(k) / 6.0)
@@ -187,7 +192,16 @@ func _tap(pos: Vector2, drag: Vector2 = Vector2.ZERO) -> void:
 	up.position = pos + drag
 	up.global_position = up.position
 	root.push_input(up, true)
-	await _frames(3)
+	await _frames(after)
+
+
+## „Run" (note_run + refresh_growth) tek kad nijedan cvijet nije usred berbe: polje preskoči cvijet
+## koji se klanja (0,8 s). U igri run traje duže od berbe; pod opterećenjem test bi ga preduhitrio.
+func _runs_after_picks(field: Node, harvest: Variant, runs: int) -> void:
+	await SmokeWait.until(func() -> bool: return not bool(field.call("_any_flower_picking")), 10.0)
+	for _r in runs:
+		harvest.note_run()
+	field.call("refresh_growth")
 
 
 func _flower(field: Node, spot: int) -> Control:
@@ -237,12 +251,11 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 	var bag0 := int(gs.call("sum_seed_bag_only"))
 	var grown_n := 0
 	for round_i in 3:
-		harvest.note_run()
-		harvest.note_run()
-		field.call("refresh_growth")
-		# Izdanci izrastu animacijom — čekaj dok svako izraslo mjesto ne prikaže ★3 (najviše 10 s;
+		await _runs_after_picks(field, harvest, 2)
+		# Izdanci izrastu animacijom — čekaj dok svako izraslo mjesto ne prikaže ★3 (najviše 30 s;
 		# petlja izlazi čim je sve spremno). Bilo je 4 s: pod punim CPU-om (2026-12-23, kapija
-		# builda 22) test je padao i na kodu bez izmjena (A/B), jer animacije nisu stigle.
+		# builda 22) test je padao i na kodu bez izmjena (A/B), jer animacije nisu stigle; 10 s
+		# nije bilo dosta uz 8–14 tuđih Godota (2026-12-25, #115).
 		var grown_spots: Array[int] = []
 		var t_settle := Time.get_ticks_msec()
 		while true:
@@ -256,7 +269,7 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 				grown_spots.append(i)
 				if not bool(g.call("is_ready_to_pick")):
 					all_ready = false
-			if all_ready or Time.get_ticks_msec() - t_settle > 10000:
+			if all_ready or Time.get_ticks_msec() - t_settle > 30000:
 				break
 		if Time.get_ticks_msec() - t_settle > 4000:
 			print("field_harvest_smoke: round %d took %d ms to grow (machine busy)" % [round_i + 1, Time.get_ticks_msec() - t_settle])
@@ -275,12 +288,6 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 			var t_tap := Time.get_ticks_msec()
 			await _tap(at)
 			t_tap = Time.get_ticks_msec() - t_tap
-			# Pod velikim opterećenjem (paralelni testovi) tap duži od TAP_MS je „dugi pritisak" — ponovi jednom.
-			if int(gs.get("wallet_coins")) == w0 and t_tap > 600 and bool(fl.call("is_ready_to_pick")):
-				print("field_harvest_smoke: tap took %d ms (machine busy) — tapping again" % t_tap)
-				t_tap = Time.get_ticks_msec()
-				await _tap(at)
-				t_tap = Time.get_ticks_msec() - t_tap
 			var gain := int(gs.get("wallet_coins")) - w0
 			var want := FieldHarvestDomain.coins_for_rarity(int(gs.call("get_seed_rarity", str(fl.get("type_id")))))
 			if gain != want:
@@ -295,6 +302,12 @@ func _check_no_cap_taps(gs: Node, hub: Node, field: Control, harvest: Variant) -
 			coins_total += gain
 			seeds_total += seeds
 		await _wait(ScatterBurst.duration(ScatterBurst.MAX_PER_BURST) + 0.4)
+	# Zadnji komadi rasipanja slete (pod opterećenjem let traje duže od pauze iznad).
+	var burst_end: Node = hub.call("get_harvest_burst")
+	var coins_end := hub.get("coins_label") as Label
+	await SmokeWait.until(func() -> bool:
+		return (burst_end == null or int(burst_end.call("active_pieces")) == 0) \
+			and coins_end.text == UiChrome.format_count(int(gs.get("wallet_coins"))), 15.0)
 	if grown_n < 10 or picks != grown_n * 3:
 		_fail("no-cap rounds: every grown bloom (%d) picked in each of 3 rounds — got %d picks" % [grown_n, picks])
 	for spot in seeded_spots:
@@ -338,14 +351,20 @@ func _run() -> void:
 		grown[t] = 1
 	# Sunflower nije uzgojen → njegova mjesta su zemlja.
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
+	# Stranice huba se učitavaju u pozadini (pod opterećenjem i 40+ s): čeka stranicu, ne 2,5 s.
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub pages did not load")
+		CampSmokeUtil.restore_save(self, _backup)
+		quit(1)
+		return
+	await _frames(4)
 	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
 	var stage: Node = menu.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
-	await _wait(1.5)
 	var field: Control = stage.get_node("%SeasonField")
+	await SmokeWait.until(func() -> bool: return bool(field.call("is_harvest_on")), 10.0)
+	await _wait(0.5)
 	field.call("_stop_wander")
 	if not bool(field.call("is_harvest_on")):
 		_fail("the open field must take taps")
@@ -360,22 +379,37 @@ func _run() -> void:
 		var bag_before := int((gs.get("seed_bag") as Dictionary).get("pumpkin", 0))
 		var seeds_before := int(gs.call("sum_seed_bag_only"))
 		harvest.seed_roll = func() -> float: return 0.0
-		await _tap(fl.get_global_rect().get_center())
-		# FIX-TEL-8b: nagrada je odmah u GameStateu, a brojači čekaju zadnji komad rasipanja.
 		var coins_label := hub.get("coins_label") as Label
 		var seeds_label := hub.get("seeds_label") as Label
 		var burst: Node = hub.call("get_harvest_burst")
+		await _tap(fl.get_global_rect().get_center(), Vector2.ZERO, 0)
+		# FIX-TEL-8b: nagrada je odmah u GameStateu, a brojači čekaju zadnji komad rasipanja.
+		# Let traje < 1 s, a pod opterećenjem i 3 frejma toliko: prati se SVAKI frejm leta —
+		# najviše komada u zraku, i šta brojači pokazuju dok komadi lete.
+		var fly := {"peak": 0, "coins": "", "seeds": ""}
+		var watch := func() -> bool:
+			var n := int(burst.call("active_pieces")) if burst != null else 0
+			fly["peak"] = maxi(int(fly["peak"]), n)
+			if n > 0 and str(fly["coins"]).is_empty():
+				fly["coins"] = coins_label.text
+				fly["seeds"] = seeds_label.text
+			return int(fly["peak"]) > 0 and n == 0
+		var landed: bool = await SmokeWait.until(watch, 10.0)
 		if burst == null:
 			_fail("the hub must own the harvest ScatterBurst")
-		elif int(burst.call("active_pieces")) < 2:
-			_fail("coins + seed must scatter (live pieces %d)" % int(burst.call("active_pieces")))
-		if coins_label.text != UiChrome.format_count(before):
-			_fail("coin counter must wait for the last coin (shows %s)" % coins_label.text)
-		if seeds_label.text != UiChrome.format_count(seeds_before):
-			_fail("seed counter must wait for the seed (shows %s)" % seeds_label.text)
+		elif int(fly["peak"]) < 2:
+			_fail("coins + seed must scatter (live pieces %d)" % int(fly["peak"]))
+		if str(fly["coins"]) != UiChrome.format_count(before):
+			_fail("coin counter must wait for the last coin (shows %s)" % str(fly["coins"]))
+		if str(fly["seeds"]) != UiChrome.format_count(seeds_before):
+			_fail("seed counter must wait for the seed (shows %s)" % str(fly["seeds"]))
 		if int((gs.get("seed_bag") as Dictionary).get("pumpkin", 0)) != bag_before + 1:
 			_fail("a lucky pick puts one seed of that type in the basket")
-		await _wait(ScatterBurst.duration(5) + 0.3 + COUNT_UP_SEC)
+		if not landed:
+			_fail("the scatter never landed (pieces %d)" % (int(burst.call("active_pieces")) if burst else -1))
+		await SmokeWait.until(func() -> bool:
+			return coins_label.text == UiChrome.format_count(int(gs.get("wallet_coins"))) \
+				and seeds_label.text == UiChrome.format_count(int(gs.call("sum_seed_bag_only"))), 5.0)
 		if coins_label.text != UiChrome.format_count(int(gs.get("wallet_coins"))):
 			_fail("coin counter after the last coin: %s" % coins_label.text)
 		if seeds_label.text != UiChrome.format_count(int(gs.call("sum_seed_bag_only"))):
@@ -383,31 +417,35 @@ func _run() -> void:
 		if burst != null and int(burst.call("active_pieces")) != 0:
 			_fail("all pieces must land")
 		harvest.seed_roll = func() -> float: return 1.0
-		await _wait(0.6)
 		var got := int(gs.get("wallet_coins")) - before
 		if got != 5:
 			_fail("picking a rare bloom pays 5, got %d" % got)
+		await SmokeWait.until(func() -> bool:
+			var g := _flower(field, spot)
+			return g != null and int(g.get("plant_tier")) == 1 and bool(g.get("grey")), 5.0)
 		fl = _flower(field, spot)
 		if fl == null or int(fl.get("plant_tier")) != 1 or not bool(fl.get("grey")):
 			_fail("a picked bloom turns into a grey T1 sprout")
 		# Tap na izdanak: ništa, oblačić.
 		before = int(gs.get("wallet_coins"))
-		await _tap(fl.get_global_rect().get_center())
+		await _tap(fl.get_global_rect().get_center(), Vector2.ZERO, 0)
 		if int(gs.get("wallet_coins")) != before:
 			_fail("a sprout pays nothing")
 		var txt := str(field.call("get_bubble_text"))
 		if not txt.begins_with("Blooms after 2 cleared levels"):
 			_fail("sprout bubble: '%s'" % txt)
 		# Dva runa → opet ★3.
-		harvest.note_run()
-		field.call("refresh_growth")
-		await _wait(0.6)
+		await _runs_after_picks(field, harvest, 1)
+		await SmokeWait.until(func() -> bool:
+			var g := _flower(field, spot)
+			return g != null and int(g.get("plant_tier")) == 2 and not bool(g.get("grey")), 8.0)
 		fl = _flower(field, spot)
 		if int(fl.get("plant_tier")) != 2 or bool(fl.get("grey")):
 			_fail("one run → coloured T2 bud (tier %d grey %s)" % [int(fl.get("plant_tier")), str(fl.get("grey"))])
-		harvest.note_run()
-		field.call("refresh_growth")
-		await _wait(0.8)
+		await _runs_after_picks(field, harvest, 1)
+		await SmokeWait.until(func() -> bool:
+			var g := _flower(field, spot)
+			return g != null and bool(g.call("is_ready_to_pick")), 10.0)
 		fl = _flower(field, spot)
 		if not bool(fl.call("is_ready_to_pick")):
 			_fail("two runs → ready again")
@@ -426,13 +464,13 @@ func _run() -> void:
 	if soil == null:
 		_fail("sunflower spot should be soil")
 	else:
-		await _tap(soil.get_global_rect().get_center())
+		await _tap(soil.get_global_rect().get_center(), Vector2.ZERO, 0)
 		var t2 := str(field.call("get_bubble_text"))
 		if t2 != "Grow %s to T3 in the Arena" % str(gs.call("get_seed_display_name", "sunflower")):
 			_fail("soil bubble: '%s'" % t2)
 		# P14 (vlasnik 2026-12-24): oblačić ne smije preći na sljedeću stranicu. Prije ispravke je
 		# ostajao nad Campom (Home pauziran → tajmer stao); provjera je prije isteka 1,6 s.
-		await _tap(soil.get_global_rect().get_center())
+		await _tap(soil.get_global_rect().get_center(), Vector2.ZERO, 0)
 		if str(field.call("get_bubble_text")).is_empty():
 			_fail("soil bubble must show before leaving Home")
 		hub.call("go_to_page", MetaHubPages.CAMP)
@@ -442,6 +480,7 @@ func _run() -> void:
 			_fail("the field bubble must hide when the player leaves Home (it followed to Camp)")
 		hub.call("go_to_page", MetaHubPages.MAIN)
 		await _wait(1.0)
+		await SmokeWait.until(func() -> bool: return bool(field.call("is_harvest_on")), 10.0)
 		if not bool(field.call("is_harvest_on")):
 			_fail("back on Home the field must take taps again")
 
