@@ -14,6 +14,10 @@
 ## pokaže jednom po sezoni: "season_endless_seen" [id…].
 ## Build 23 (B15): Endless ciljevi (EndlessGoals, 1:00–5:00) pređeni po sezoni:
 ## "season_endless_goals" {id: [60, 120, …]} — svaki cilj daje coine jednom.
+##
+## Build 24 (BAL-01, Second wind): padovi zaredom na kamenu na kojem Pip stoji, po sezoni —
+## "season_fail_streak" {id: {level, fails}}. Prolaz levela briše red; RunLevelLibrary od broja
+## padova računa koliko prepreka otpada (samo kad je Second wind uključen).
 class_name LevelPathDomain
 extends RefCounted
 
@@ -43,6 +47,7 @@ var endless_best: Dictionary = {}
 var endless_seen: Array[String] = []
 ## B15: id sezone → pređeni ciljevi (sekunde, rastuće).
 var endless_goals: Dictionary = {}
+var fail_streak: Dictionary = {}
 
 var _owner: Variant
 
@@ -57,6 +62,7 @@ func apply_from_save(data: Dictionary) -> void:
 	endless_best.clear()
 	endless_seen.clear()
 	endless_goals.clear()
+	fail_streak.clear()
 	var raw_levels: Variant = data.get("season_levels", null)
 	if raw_levels is Dictionary:
 		for id in raw_levels:
@@ -99,6 +105,15 @@ func apply_from_save(data: Dictionary) -> void:
 			list.sort()
 			if not list.is_empty():
 				endless_goals[str(id)] = list
+	var raw_streak: Variant = data.get("season_fail_streak", {})
+	if raw_streak is Dictionary:
+		for id in raw_streak:
+			var row: Variant = raw_streak[id]
+			if row is Dictionary and int(row.get("fails", 0)) > 0:
+				fail_streak[str(id)] = {
+					"level": clampi(int(row.get("level", 1)), 1, LEVELS),
+					"fails": clampi(int(row.get("fails", 0)), 0, 999),
+				}
 
 
 func to_save_dict() -> Dictionary:
@@ -111,6 +126,7 @@ func to_save_dict() -> Dictionary:
 		"season_endless_best": endless_best.duplicate(),
 		"season_endless_seen": endless_seen.duplicate(),
 		"season_endless_goals": _goals_save(),
+		"season_fail_streak": fail_streak.duplicate(true),
 	}
 
 
@@ -127,6 +143,7 @@ func reset() -> void:
 	endless_best.clear()
 	endless_seen.clear()
 	endless_goals.clear()
+	fail_streak.clear()
 
 
 ## 1…25, ili 26 kad je put završen.
@@ -147,6 +164,28 @@ func set_level(season_id: String, level: int) -> void:
 	if season_id.is_empty():
 		return
 	levels[season_id] = clampi(level, 1, COMPLETE)
+
+
+## Build 24 · Second wind: padova zaredom na `level` u sezoni (0 ako je niz na drugom levelu).
+func fail_streak_of(season_id: String, level: int) -> int:
+	var row: Variant = fail_streak.get(season_id, {})
+	if row is Dictionary and int(row.get("level", 0)) == level:
+		return int(row.get("fails", 0))
+	return 0
+
+
+## Pad na kamenu na kojem Pip stoji: +1 (ili 1 ako je niz bio na drugom levelu). Vraća novi broj.
+func note_fail(season_id: String, level: int) -> int:
+	if season_id.is_empty() or level < 1:
+		return 0
+	var n := fail_streak_of(season_id, level) + 1
+	fail_streak[season_id] = {"level": level, "fails": n}
+	return n
+
+
+## Level pređen (ili put promijenjen): niz padova u sezoni počinje ispočetka.
+func clear_fail_streak(season_id: String) -> void:
+	fail_streak.erase(season_id)
 
 
 ## Uspješan kampanjski run: Pip ide na sljedeći kamen. Vraća [from, to] ili [] (već complete).

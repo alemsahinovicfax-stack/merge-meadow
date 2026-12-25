@@ -141,6 +141,9 @@ var revive_used_this_run: bool = false
 ## Build 21 (10a): ovaj run je već pomjerio Home polje (najviše jednom po runu, i kroz Revive).
 ## Samo u memoriji — Revive je u istoj sesiji.
 var field_counted_this_run: bool = false
+## Build 24 · Second wind (BAL-01): koliki dio prepreka otpada u ovom runu (0 = nema). Zaključa se na
+## startu (Play / Retry, begin_fresh_run); Revive nastavlja isti run s istim brojem.
+var run_second_wind_cut: float = 0.0
 ## Zadnji kadar runa (R5 · kraj runa se crta preko njega). Samo u memoriji, ne u saveu.
 var last_run_snapshot: Texture2D = null
 
@@ -2102,6 +2105,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	var played_level := run_level
 	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
 	var frontier := not run_is_endless and level_path_domain.level_of(active_season_id) == played_level
+	if frontier:
+		_note_fail_streak(played_level, last_failed, already_counted)
 	tutorial.advance_after_run()
 	if run_is_endless:
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
@@ -2121,8 +2126,27 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	note_analytics("run", {
 		"level": played_level, "season": active_season_id, "failed": last_failed,
 		"endless": run_is_endless, "counted": not already_counted, "frontier": frontier,
+		"second_wind": frontier and run_second_wind_cut > 0.0,
 	})
 	save_player_save()
+
+
+## Build 24 · Second wind: prvi kraj pokušaja na kamenu na kojem Pip stoji. Pad (ne onaj poslije
+## Revivea — prvi ga je već brojao) produži niz; kad niz stigne do nove stepenice (3 / 6 / 9 padova)
+## → analitika `second_wind` (`on` = prekidač; broji se i kad je isključen). Prolaz briše niz.
+func _note_fail_streak(level: int, failed: bool, after_revive: bool) -> void:
+	if not failed:
+		level_path_domain.clear_fail_streak(active_season_id)
+		return
+	if after_revive:
+		return
+	var fails := level_path_domain.note_fail(active_season_id, level)
+	var step := RunLevelLibrary.second_wind_step(fails)
+	if step > 0 and step > RunLevelLibrary.second_wind_step(fails - 1):
+		note_analytics("second_wind", {
+			"level": level, "fails": fails, "step": step,
+			"on": RunLevelLibrary.second_wind_enabled, "gentle": RunLevelLibrary.gentle_curve_enabled,
+		})
 
 
 ## Build 21 (10a): run vrijedi za Home polje ako je level pređen ili je Endless trajao
@@ -2165,10 +2189,31 @@ func take_endless_unlock_moment(season_id: String) -> bool:
 
 
 ## Config na startu runa. Endless mijenja stepenice sam (run_controller → get_endless_config_at).
+## Build 24: blaža kriva dolazi iz get_level (prekidač u levels.json), Second wind iz ovog runa.
 func get_active_run_level_config():
 	if is_endless_mode():
 		return RunLevelLibrary.get_endless_config_at(0.0)
-	return RunLevelLibrary.get_level(run_level)
+	var cfg = RunLevelLibrary.get_level(run_level)
+	if run_second_wind_cut > 0.0:
+		return RunLevelLibrary.with_second_wind(cfg, run_second_wind_cut)
+	return cfg
+
+
+## Kampanjski run na kamenu na kojem Pip stoji (ne ponavljanje pređenog levela ni Endless).
+func is_frontier_run() -> bool:
+	return not run_is_endless and level_path_domain.level_of(active_season_id) == run_level
+
+
+## Build 24 · Second wind za sljedeći run: od padova zaredom na ovom levelu (0 kad je isključen).
+func second_wind_cut_for_next_run() -> float:
+	if not is_frontier_run():
+		return 0.0
+	return RunLevelLibrary.second_wind_cut(level_path_domain.fail_streak_of(active_season_id, run_level))
+
+
+## Uvod levela pokaže pilulu „Second wind" (samo kad ovaj run ima manje prepreka).
+func is_second_wind_run() -> bool:
+	return run_second_wind_cut > 0.0 and not run_is_endless
 
 
 ## Endless nema tajmer (INF) — traje dok Pip ne udari ili igrač ne izađe.
@@ -2248,6 +2293,7 @@ func begin_fresh_run() -> void:
 	revive_used_this_run = false
 	field_counted_this_run = false
 	daily_goals.start_run()
+	run_second_wind_cut = second_wind_cut_for_next_run()
 	resume_pending = false
 	revive_world = []
 	carry_seed_bag = {}

@@ -458,6 +458,11 @@ COIN_SOURCES = ("run", "ad", "field", "chest", "path", "camp", "arena", "journal
 COIN_SINKS = ("season", "upgrade", "look", "shop", "seed", "other")
 AD_PLACEMENTS = ("double_loot", "revive", "loot_retry")
 LEVEL_TALLY = range(10, 26)
+# Build 24 · BAL-01 (docs/06-production/build-24/tezina-levela.md § 6): kad uključiti pomoć za zid levela.
+# Mjera je „padova po prelazu" (f / p) na kamenu na kojem igrač stoji, svi igrači zajedno.
+WALL_MIN_ENDS = {15: 200, 16: 100, 17: 100, 18: 100, 19: 100, 20: 100}  # najmanje pokušaja po levelu
+WALL_NONE = (3.0, 5.0)   # L15 ≤ 3 i najgori od 16–20 ≤ 5 → nema zida, prekidači ostaju isključeni
+WALL_HARD = (5.0, 8.0)   # L15 > 5 ili najgori od 16–20 > 8 → blaža kriva + Second wind
 ERROR_EVENTS = ("err_unclean", "err_save_restored", "err_save_unreadable")
 PRECISION = {0: "nepoznata", 1: "procjena", 2: "od izdavača", 3: "tačna"}
 APTA_FREE_MONTH = 20000  # besplatni Aptabase: događaja mjesečno
@@ -755,7 +760,32 @@ def _apta_economy(summaries: list, active_days: int) -> list:
     return out
 
 
-def _apta_levels(summaries: list) -> list:
+def level_wall_verdict(f: Counter, p: Counter) -> tuple:
+    """Presuda za pomoć na zidu levela 15–25 → (kod, rečenica). Kod: "data" (premalo pokušaja),
+    "none" (prekidači ostaju isključeni), "second_wind" (samo Second wind), "both" (kriva + Second wind)."""
+    def ratio(lv: int) -> float:
+        return f[lv] / p[lv] if p[lv] else math.inf
+
+    def fmt(x: float) -> str:
+        return "∞" if math.isinf(x) else num(x, 1)
+
+    if f[15] + p[15] < WALL_MIN_ENDS[15]:
+        return "data", (f"Premalo podataka: level 15 ima {f[15] + p[15]} pokušaja, treba "
+                        f"{WALL_MIN_ENDS[15]}. Prekidači ostaju isključeni.")
+    l15 = ratio(15)
+    enough = [lv for lv in range(16, 21) if f[lv] + p[lv] >= WALL_MIN_ENDS[lv]]
+    worst_lv = max(enough, key=ratio) if enough else 0
+    worst = ratio(worst_lv) if worst_lv else 0.0
+    where = (f"L15 {fmt(l15)}, najgori od 16–20 L{worst_lv} {fmt(worst)} padova po prelazu" if worst_lv
+             else f"L15 {fmt(l15)} padova po prelazu (16–20: premalo pokušaja, gleda se samo L15)")
+    if l15 > WALL_HARD[0] or worst > WALL_HARD[1]:
+        return "both", f"Zid: {where} → uključiti blažu krivu i Second wind."
+    if l15 <= WALL_NONE[0] and worst <= WALL_NONE[1]:
+        return "none", f"Nema zida: {where} → prekidači ostaju isključeni."
+    return "second_wind", f"Na granici: {where} → uključiti samo Second wind."
+
+
+def _apta_levels(summaries: list, events: list = ()) -> list:
     out = ["## Leveli 10–25 (BAL-01, iz `summary`)", ""]
     f, p = Counter(), Counter()
     for e in summaries:
@@ -769,6 +799,24 @@ def _apta_levels(summaries: list) -> list:
     out += table(["Level", "prelaza", "padova", "prolaz", "Wilson 95 %", "padova po prelazu"], rows)
     out += ["", "Broji se samo level na kojem igrač stoji (ne ponavljanje pređenog), sve sezone zajedno; "
             "pad poslije Revivea se ne broji dvaput.", ""]
+    # Build 24 · Second wind: `sw` broji i kad je pomoć isključena (koliko često bi pomogla).
+    sw = sum(e.inum("sw") for e in summaries)
+    swr = sum(e.inum("swr") for e in summaries)
+    swp = sum(e.inum("swp") for e in summaries)
+    steps = Counter((e.inum("l"), e.inum("st")) for e in events if e.name == "second_wind")
+    out += ["### Second wind i prag za uključivanje (build 24, tezina-levela § 6)", ""]
+    fails = sum(f.values())
+    out.append(f"- Niz od 3 / 6 / 9 padova zaredom (`sw`): {sw}"
+               + (f" — {num(100 * sw / fails, 1)} na 100 padova." if fails else "."))
+    if swr:
+        out.append(f"- Pokušaja s manje prepreka (`swr`): {swr}, prelaza (`swp`): {swp} "
+                   f"({pct(swp / swr)} po pokušaju).")
+    if steps:
+        out.append("")
+        out += table(["Level", "stepenica 1", "stepenica 2", "stepenica 3"],
+                     [[lv] + [steps[(lv, st)] for st in (1, 2, 3)] for lv in sorted({k[0] for k in steps})])
+    code, text = level_wall_verdict(f, p)
+    out += ["", f"**Presuda ({code}):** {text}", ""]
     return out
 
 
@@ -899,7 +947,7 @@ def aptabase_lines(events: list, warnings: list, source: str, today: date = None
     out += _apta_funnel(events, installs)
     out += _apta_revenue(summaries)
     out += _apta_economy(summaries, sum(1 for e in events if e.name == "day"))
-    out += _apta_levels(summaries)
+    out += _apta_levels(summaries, events)
     out += _apta_progress(events)
     out += _apta_tutorial(events, installs)
     out += _apta_errors(events)

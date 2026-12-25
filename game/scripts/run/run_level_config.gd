@@ -22,6 +22,19 @@ var rare3_mult: float = 1.0
 ## Prepreke idu svojim tokom (ciklus 1b): redova u s = spawn_chance × obstacle_chance /
 ## spawn_interval × obstacle_rate_mult. 1 = stari način (prepreka umjesto pickupa na ticku).
 var obstacle_rate_mult: float = 1.0
+## Build 24 (BAL-01): množi samo tok prepreka (redova u s) — blaža kriva levela 15–25 i Second wind
+## (RunLevelLibrary, levels.json "assist"). Pickupi i plijen ostaju isti. 1 = tabela kakva jeste.
+var obstacle_scale: float = 1.0
+
+
+## Kopija (blaža kriva i Second wind ne smiju mijenjati config iz tabele).
+func copy():
+	var c: RefCounted = get_script().new()
+	for f in ["id", "duration_sec", "scroll_speed_mult", "speed_ramp", "spawn_interval", "spawn_chance",
+			"obstacle_chance", "pair_chance", "pickup_seed_chance", "rare2_mult", "rare3_mult",
+			"obstacle_rate_mult", "obstacle_scale"]:
+		c.set(f, get(f))
+	return c
 
 
 static func from_dict(data: Dictionary, script: GDScript):

@@ -47,6 +47,8 @@ const INTRO_GAP := 22.0
 const INTRO_FLY_TO := Vector2(-300.0, 24.0)
 const INTRO_FLY_SCALE := 0.36
 const S_REPLAY := "Replay"
+## Build 24 · Second wind (BAL-01): pilula uvoda kad pokušaj ima manje prepreka.
+const S_SECOND_WIND := "Second wind · fewer obstacles"
 
 # --- A3 · nalet (bez teksta) -------------------------------------------------------
 const GUST_TOTAL := 0.42

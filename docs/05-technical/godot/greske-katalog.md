@@ -1526,6 +1526,14 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Novi razlog u `HomeNews.reasons()` (ili tačka na tabu) → potraži sve smokeove koji provjeravaju tačan spisak ili „tačka ugašena“ (`grep -l "reasons\|Home tab dot" game/scripts/dev/*_smoke.gd`) i dodaj gašenje u njihovu postavku.
 - Pri spajanju paralelnih grana pusti sve smokeove koji diraju Home tačku, ne samo smokeove grane koja dodaje razlog.
 
+## #112 — model `b24_economy_sim` ugasi prepreke kad je `orm` ≤ 1 (lažnih 100 % prolaza)
+
+**Datum:** 2026-12-25 (build 24, kalibracija blaže krive levela 15–25)
+**Simptom:** u kalibraciji blaža kriva × Second wind na L22–25 daje 100 % prolaza (casual i average), a ×0,9 na istom levelu 3–7 %.
+**Uzrok:** model (kao igra) ima tok prepreka samo kad je `obstacle_rate_mult` > 1 (`stream = orm > 1`), inače nema nijedne prepreke. Kalibracija je smanjivala tok množeći `orm` (3 × 0,40 × 0,8 = 0,96), pa je model isključio tok. Igra to nema: `obstacle_scale` je poseban broj u `obstacle_rows_per_sec()`, a `_obstacle_stream()` gleda samo `obstacle_rate_mult`.
+**Rješenje:** `b24_level_calib.apply_assist` skalira `obstacle_chance` (isti broj redova u sekundi, `orm` ostaje 3); test `test_second_wind_stacks_and_never_turns_the_stream_off`.
+**Pravilo:** kad se u modelu ili igri nešto „smanjuje množenjem“, provjeri da broj ne prelazi prag koji uključuje drugu granu koda (ovdje `> 1`). Rezultat od tačno 100 % ili 0 % u tabeli koja inače ima šum = prvo traži takav prag.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
