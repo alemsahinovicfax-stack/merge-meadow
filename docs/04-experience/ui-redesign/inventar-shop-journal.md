@@ -1,6 +1,6 @@
 ---
 type: iskustvo
-status: draft
+status: aktivan
 milestone: —
 tags: [ui, redizajn, shop, journal, inventar]
 povezano: [vizuelni-snimak-stila, ui-i-art-alati]
@@ -9,20 +9,109 @@ ai_sažetak: Inventar svih elemenata Shopa (i Journala) — šta crta koja skrip
 
 # Inventar Shopa i Journala
 
-Roditelj: [[04-experience/_index|Iskustvo]] · stil: [[vizuelni-snimak-stila]]. Snimci: `snimci/shop/`, `snimci/journal/` (skripta `game/scripts/dev/ui_redesign_capture.gd`, pokretanje `scripts/ui-redesign-capture.ps1`). Oznake `(snimak: …)` još treba zamijeniti pravim imenima fajlova.
+Roditelj: [[04-experience/_index|Iskustvo]] · stil: [[vizuelni-snimak-stila]]. Snimci: `snimci/shop/`, `snimci/journal/` (skripta `game/scripts/dev/ui_redesign_capture.gd`, pokretanje `scripts/ui-redesign-capture.ps1`). Linkovi na snimke su uz svaki element; spisak svih snimaka je odmah ispod.
 
-> Shop i Journal su nacrti iz koda; oznake `(snimak: …)` još treba zamijeniti imenima PNG-ova.
+> Tekst je izvučen iz koda (linije provjerene čitanjem fajlova, stanje commita `a483b75`); snimci su iz iste verzije igre.
 
-# Shop
+## Spisak snimaka
 
----
-type: iskustvo
-status: draft
-milestone: —
-tags: [ui-redesign, shop, inventar]
-povezano: [CHECKPOINT, ui-i-art-alati]
-ai_sažetak: Precizan inventar trenutnog Shop ekrana (build 24, IAP isključen) — raspored, tabovi, kartice, stanja dugmadi, tapovi, stavke, art i ograničenja, s putanjama koda i linijama.
----
+Logički px telefona: **1080×2400** (20:9) i **1080×1920** (16:9); `1080xNNNN` = duga slika cijelog taba / liste (SubViewport naraste za cijeli skrol). Stanja kartica i redova su samo na 20:9 (izgled kartice ne zavisi od omjera). Probni save: Amber Canopy aktivna, 15 000 coina, 13 otkrivenih cvjetova. Snimci su van ekrana, animacije uključene (reduce motion isključen). Ponovo: `.\scripts\ui-redesign-capture.ps1` (vidi zaglavlje skripte).
+
+**Nije snimljeno:** karta „Coming soon" (Ember Fen više nije zaključan, a bez IAP-a se ne pojavljuje); link Restore purchases (skriven bez Play Billing veze — na računaru uvijek); kostur „Loading…" i NEW na ★3.
+
+### Shop
+
+| Snimak | Veličine |
+|---|---|
+| `01_looks_ulaz_vrh` | [1080x1920](snimci/shop/01_looks_ulaz_vrh_1080x1920.png), [1080x2400](snimci/shop/01_looks_ulaz_vrh_1080x2400.png) |
+| `02_looks_skrol_02` | [1080x1920](snimci/shop/02_looks_skrol_02_1080x1920.png), [1080x2400](snimci/shop/02_looks_skrol_02_1080x2400.png) |
+| `02_looks_skrol_03` | [1080x1920](snimci/shop/02_looks_skrol_03_1080x1920.png), [1080x2400](snimci/shop/02_looks_skrol_03_1080x2400.png) |
+| `02_looks_skrol_04` | [1080x1920](snimci/shop/02_looks_skrol_04_1080x1920.png), [1080x2400](snimci/shop/02_looks_skrol_04_1080x2400.png) |
+| `02_looks_skrol_05` | [1080x1920](snimci/shop/02_looks_skrol_05_1080x1920.png), [1080x2400](snimci/shop/02_looks_skrol_05_1080x2400.png) |
+| `02_looks_skrol_06` | [1080x1920](snimci/shop/02_looks_skrol_06_1080x1920.png) |
+| `02_looks_skrol_07` | [1080x1920](snimci/shop/02_looks_skrol_07_1080x1920.png) |
+| `03_seasons_skrol_01` | [1080x1920](snimci/shop/03_seasons_skrol_01_1080x1920.png), [1080x2400](snimci/shop/03_seasons_skrol_01_1080x2400.png) |
+| `03_seasons_skrol_02` | [1080x1920](snimci/shop/03_seasons_skrol_02_1080x1920.png) |
+| `04_boosters_skrol_01` | [1080x1920](snimci/shop/04_boosters_skrol_01_1080x1920.png), [1080x2400](snimci/shop/04_boosters_skrol_01_1080x2400.png) |
+| `05_looks_cijeli_tab` | [1080x9383](snimci/shop/05_looks_cijeli_tab_1080x9383.png) |
+| `06_seasons_cijeli_tab` | [1080x2400](snimci/shop/06_seasons_cijeli_tab_1080x2400.png) |
+| `07_boosters_cijeli_tab` | [1080x2400](snimci/shop/07_boosters_cijeli_tab_1080x2400.png) |
+| `10_looks_kartica_coins_buy` | [1080x2400](snimci/shop/10_looks_kartica_coins_buy_1080x2400.png) |
+| `11_looks_kartica_potvrda_prvi_tap` | [1080x2400](snimci/shop/11_looks_kartica_potvrda_prvi_tap_1080x2400.png) |
+| `12_looks_kartica_drugi_tap_kupljeno_pop` | [1080x2400](snimci/shop/12_looks_kartica_drugi_tap_kupljeno_pop_1080x2400.png) |
+| `13_looks_kartica_poslije_kupovine` | [1080x2400](snimci/shop/13_looks_kartica_poslije_kupovine_1080x2400.png) |
+| `14_looks_yours_i_wearing` | [1080x2400](snimci/shop/14_looks_yours_i_wearing_1080x2400.png) |
+| `15_looks_nema_coina_dugme` | [1080x2400](snimci/shop/15_looks_nema_coina_dugme_1080x2400.png) |
+| `16_looks_nema_coina_tap_oblacic` | [1080x2400](snimci/shop/16_looks_nema_coina_tap_oblacic_1080x2400.png) |
+| `17_looks_tap_na_pregled_potpis_a` | [1080x2400](snimci/shop/17_looks_tap_na_pregled_potpis_a_1080x2400.png) |
+| `18_looks_tap_na_pregled_potpis_b` | [1080x2400](snimci/shop/18_looks_tap_na_pregled_potpis_b_1080x2400.png) |
+| `19_looks_sir_pip_coins_buy` | [1080x2400](snimci/shop/19_looks_sir_pip_coins_buy_1080x2400.png) |
+| `20_looks_sir_pip_potvrda` | [1080x2400](snimci/shop/20_looks_sir_pip_potvrda_1080x2400.png) |
+| `21_looks_sir_pip_yours` | [1080x2400](snimci/shop/21_looks_sir_pip_yours_1080x2400.png) |
+| `22_looks_sir_pip_obuci_toast` | [1080x2400](snimci/shop/22_looks_sir_pip_obuci_toast_1080x2400.png) |
+| `23_looks_livada_wearing` | [1080x2400](snimci/shop/23_looks_livada_wearing_1080x2400.png) |
+| `24_looks_okviri_albuma_wearing` | [1080x2400](snimci/shop/24_looks_okviri_albuma_wearing_1080x2400.png) |
+| `25_looks_kraj_wardrobe_link` | [1080x2400](snimci/shop/25_looks_kraj_wardrobe_link_1080x2400.png) |
+| `30_seasons_play_i_buy` | [1080x2400](snimci/shop/30_seasons_play_i_buy_1080x2400.png) |
+| `31_seasons_potvrda_prvi_tap` | [1080x2400](snimci/shop/31_seasons_potvrda_prvi_tap_1080x2400.png) |
+| `32_seasons_nema_coina` | [1080x2400](snimci/shop/32_seasons_nema_coina_1080x2400.png) |
+| `33_seasons_nema_coina_tap_oblacic` | [1080x2400](snimci/shop/33_seasons_nema_coina_tap_oblacic_1080x2400.png) |
+| `40_boosters_merge_hint_potvrda` | [1080x2400](snimci/shop/40_boosters_merge_hint_potvrda_1080x2400.png) |
+| `41_boosters_nema_coina` | [1080x2400](snimci/shop/41_boosters_nema_coina_1080x2400.png) |
+| `42_boosters_nema_coina_tap_oblacic` | [1080x2400](snimci/shop/42_boosters_nema_coina_tap_oblacic_1080x2400.png) |
+| `43_boosters_merge_hint_owned_all_set` | [1080x2400](snimci/shop/43_boosters_merge_hint_owned_all_set_1080x2400.png) |
+| `44_boosters_merge_hint_i_loot_burst` | [1080x2400](snimci/shop/44_boosters_merge_hint_i_loot_burst_1080x2400.png) |
+| `45_boosters_loot_burst_potvrda` | [1080x2400](snimci/shop/45_boosters_loot_burst_potvrda_1080x2400.png) |
+| `46_boosters_loot_burst_kupljen_toast` | [1080x2400](snimci/shop/46_boosters_loot_burst_kupljen_toast_1080x2400.png) |
+| `47_boosters_merge_hint_owned_loot_burst` | [1080x2400](snimci/shop/47_boosters_merge_hint_owned_loot_burst_1080x2400.png) |
+| `50_iap_support_skrol_01` | [1080x1920](snimci/shop/50_iap_support_skrol_01_1080x1920.png), [1080x2400](snimci/shop/50_iap_support_skrol_01_1080x2400.png) |
+| `51_iap_seasons_vrh` | [1080x1920](snimci/shop/51_iap_seasons_vrh_1080x1920.png), [1080x2400](snimci/shop/51_iap_seasons_vrh_1080x2400.png) |
+| `52_iap_boosters_vrh` | [1080x1920](snimci/shop/52_iap_boosters_vrh_1080x1920.png), [1080x2400](snimci/shop/52_iap_boosters_vrh_1080x2400.png) |
+| `53_iap_looks_sir_pip_euro` | [1080x1920](snimci/shop/53_iap_looks_sir_pip_euro_1080x1920.png), [1080x2400](snimci/shop/53_iap_looks_sir_pip_euro_1080x2400.png) |
+| `54_iap_support_kupljeno` | [1080x2400](snimci/shop/54_iap_support_kupljeno_1080x2400.png) |
+
+### Journal
+
+| Snimak | Veličine |
+|---|---|
+| `01_vrh_probni_save` | [1080x1920](snimci/journal/01_vrh_probni_save_1080x1920.png), [1080x2400](snimci/journal/01_vrh_probni_save_1080x2400.png) |
+| `02_skrol_probni_save_01` | [1080x1920](snimci/journal/02_skrol_probni_save_01_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_01_1080x2400.png) |
+| `02_skrol_probni_save_02` | [1080x1920](snimci/journal/02_skrol_probni_save_02_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_02_1080x2400.png) |
+| `02_skrol_probni_save_03` | [1080x1920](snimci/journal/02_skrol_probni_save_03_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_03_1080x2400.png) |
+| `02_skrol_probni_save_04` | [1080x1920](snimci/journal/02_skrol_probni_save_04_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_04_1080x2400.png) |
+| `02_skrol_probni_save_05` | [1080x1920](snimci/journal/02_skrol_probni_save_05_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_05_1080x2400.png) |
+| `02_skrol_probni_save_06` | [1080x1920](snimci/journal/02_skrol_probni_save_06_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_06_1080x2400.png) |
+| `02_skrol_probni_save_07` | [1080x1920](snimci/journal/02_skrol_probni_save_07_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_07_1080x2400.png) |
+| `02_skrol_probni_save_08` | [1080x1920](snimci/journal/02_skrol_probni_save_08_1080x1920.png), [1080x2400](snimci/journal/02_skrol_probni_save_08_1080x2400.png) |
+| `02_skrol_probni_save_09` | [1080x1920](snimci/journal/02_skrol_probni_save_09_1080x1920.png) |
+| `02_skrol_probni_save_10` | [1080x1920](snimci/journal/02_skrol_probni_save_10_1080x1920.png) |
+| `03_cijela_lista_probni_save` | [1080x12074](snimci/journal/03_cijela_lista_probni_save_1080x12074.png) |
+| `10_zalijepljeno_zaglavlje` | [1080x2400](snimci/journal/10_zalijepljeno_zaglavlje_1080x2400.png) |
+| `11_redovi_t1_t2_t3_ceka_neotkriven` | [1080x2400](snimci/journal/11_redovi_t1_t2_t3_ceka_neotkriven_1080x2400.png) |
+| `12_red_t3_ceka_tap_sjaj` | [1080x2400](snimci/journal/12_red_t3_ceka_tap_sjaj_1080x2400.png) |
+| `13_red_t3_tap_prsten` | [1080x2400](snimci/journal/13_red_t3_tap_prsten_1080x2400.png) |
+| `14_red_t3_coini_lete` | [1080x2400](snimci/journal/14_red_t3_coini_lete_1080x2400.png) |
+| `15_red_t3_poslije_claima` | [1080x2400](snimci/journal/15_red_t3_poslije_claima_1080x2400.png) |
+| `16_red_new_oznaka` | [1080x2400](snimci/journal/16_red_new_oznaka_1080x2400.png) |
+| `17_detalj_otvaranje_animacija` | [1080x2400](snimci/journal/17_detalj_otvaranje_animacija_1080x2400.png) |
+| `18_detalj_cvijeta_t1` | [1080x2400](snimci/journal/18_detalj_cvijeta_t1_1080x2400.png) |
+| `19_detalj_cvijeta_t2` | [1080x2400](snimci/journal/19_detalj_cvijeta_t2_1080x2400.png) |
+| `20_detalj_cvijeta_t3` | [1080x2400](snimci/journal/20_detalj_cvijeta_t3_1080x2400.png) |
+| `21_prazan_journal_vrh` | [1080x2400](snimci/journal/21_prazan_journal_vrh_1080x2400.png) |
+| `22_prazan_journal_cijela_lista` | [1080x12074](snimci/journal/22_prazan_journal_cijela_lista_1080x12074.png) |
+| `23_prvi_cvijet_new` | [1080x2400](snimci/journal/23_prvi_cvijet_new_1080x2400.png) |
+| `24_pun_journal_vrh` | [1080x2400](snimci/journal/24_pun_journal_vrh_1080x2400.png) |
+| `25_pun_journal_cijela_lista` | [1080x12074](snimci/journal/25_pun_journal_cijela_lista_1080x12074.png) |
+| `26_okvir_journal_gold_vrh` | [1080x2400](snimci/journal/26_okvir_journal_gold_vrh_1080x2400.png) |
+| `27_okvir_journal_gold_skrol` | [1080x2400](snimci/journal/27_okvir_journal_gold_skrol_1080x2400.png) |
+| `28_okvir_journal_gold_detalj` | [1080x2400](snimci/journal/28_okvir_journal_gold_detalj_1080x2400.png) |
+| `29_okvir_journal_pressed_vrh` | [1080x2400](snimci/journal/29_okvir_journal_pressed_vrh_1080x2400.png) |
+| `30_okvir_journal_pressed_skrol` | [1080x2400](snimci/journal/30_okvir_journal_pressed_skrol_1080x2400.png) |
+| `31_okvir_journal_pressed_detalj` | [1080x2400](snimci/journal/31_okvir_journal_pressed_detalj_1080x2400.png) |
+| `32_okvir_journal_night_vrh` | [1080x2400](snimci/journal/32_okvir_journal_night_vrh_1080x2400.png) |
+| `33_okvir_journal_night_skrol` | [1080x2400](snimci/journal/33_okvir_journal_night_skrol_1080x2400.png) |
+| `34_okvir_journal_night_detalj` | [1080x2400](snimci/journal/34_okvir_journal_night_detalj_1080x2400.png) |
+
 
 # Shop — inventar trenutnog UI-ja (za redizajn)
 
@@ -48,7 +137,7 @@ ai_sažetak: Precizan inventar trenutnog Shop ekrana (build 24, IAP isključen) 
 | 2d | Plutajući slojevi: oblačić „Need N more coins" (z 21), toast (z 22) | — | `shop_screen.gd:107-115` |
 | 3 | **Hub footer** (5 tabova) | 144 | `meta_hub.tscn` (PageIndicator/NavPanel), `game/scripts/ui/hub_tab.gd` |
 
-(snimak: shop/looks_vrh) · (snimak: shop/seasons_vrh) · (snimak: shop/boosters_vrh)
+(snimak: [01_looks_ulaz_vrh](snimci/shop/01_looks_ulaz_vrh_1080x2400.png), [05_looks_cijeli_tab](snimci/shop/05_looks_cijeli_tab_1080x2400.png)) · (snimak: [03_seasons_skrol_01](snimci/shop/03_seasons_skrol_01_1080x2400.png), [06_seasons_cijeli_tab](snimci/shop/06_seasons_cijeli_tab_1080x2400.png)) · (snimak: [04_boosters_skrol_01](snimci/shop/04_boosters_skrol_01_1080x2400.png), [07_boosters_cijeli_tab](snimci/shop/07_boosters_cijeli_tab_1080x2400.png))
 
 **Hub header — šta se vidi na Shop stranici** (Shop nema svoj TopBar, `meta_hub_controller.gd:463-464`):
 - Traka dusk plum `#2A2233` (`UiChrome.CHROME_DEEP`, `game/scripts/visual/ui_chrome.gd:9`), visina 143.
@@ -203,7 +292,7 @@ Radius = h/2 (60), rub 4, sjena tvrda y +8 `rgba(26,26,20,0.28)`; „ravna" stan
 
 ### 3.1 SeasonPackCard — `game/scripts/ui/season_pack_card.gd`
 
-(snimak: shop/seasons_kartica)
+(snimak: [30_seasons_play_i_buy](snimci/shop/30_seasons_play_i_buy_1080x2400.png), [31_seasons_potvrda_prvi_tap](snimci/shop/31_seasons_potvrda_prvi_tap_1080x2400.png), [32_seasons_nema_coina](snimci/shop/32_seasons_nema_coina_1080x2400.png), [33_seasons_nema_coina_tap_oblacic](snimci/shop/33_seasons_nema_coina_tap_oblacic_1080x2400.png))
 
 **Dimenzije:** 1032 × **364** (+10 sjena) (`SEASON_CARD_H`, `:58`).
 
@@ -232,7 +321,7 @@ Radius = h/2 (60), rub 4, sjena tvrda y +8 `rgba(26,26,20,0.28)`; „ravna" stan
 
 ### 3.2 ShopCosmeticCard — `game/scripts/ui/shop_cosmetic_card.gd`
 
-(snimak: shop/looks_kartica_skin) · (snimak: shop/looks_kartica_meadow) · (snimak: shop/looks_kartica_album)
+(snimak: [10_looks_kartica_coins_buy](snimci/shop/10_looks_kartica_coins_buy_1080x2400.png), [11_looks_kartica_potvrda_prvi_tap](snimci/shop/11_looks_kartica_potvrda_prvi_tap_1080x2400.png), [12_looks_kartica_drugi_tap_kupljeno_pop](snimci/shop/12_looks_kartica_drugi_tap_kupljeno_pop_1080x2400.png), [14_looks_yours_i_wearing](snimci/shop/14_looks_yours_i_wearing_1080x2400.png), [16_looks_nema_coina_tap_oblacic](snimci/shop/16_looks_nema_coina_tap_oblacic_1080x2400.png)) · (snimak: [23_looks_livada_wearing](snimci/shop/23_looks_livada_wearing_1080x2400.png)) · (snimak: [24_looks_okviri_albuma_wearing](snimci/shop/24_looks_okviri_albuma_wearing_1080x2400.png))
 
 **Dimenzije:** 1032 × **488** (+10) = 4 + 20 + 300 + 20 + 120 + 20 + 4 (`:33`).
 
@@ -263,7 +352,7 @@ Napomena: doc-komentar na vrhu fajla (`:4-8`) spominje „Owned" i „bez rečen
 
 ### 3.3 ShopPremiumLookCard (Sir Pip) — `game/scripts/ui/shop_premium_look_card.gd`
 
-(snimak: shop/looks_sir_pip)
+(snimak: [19_looks_sir_pip_coins_buy](snimci/shop/19_looks_sir_pip_coins_buy_1080x2400.png), [20_looks_sir_pip_potvrda](snimci/shop/20_looks_sir_pip_potvrda_1080x2400.png), [21_looks_sir_pip_yours](snimci/shop/21_looks_sir_pip_yours_1080x2400.png), [22_looks_sir_pip_obuci_toast](snimci/shop/22_looks_sir_pip_obuci_toast_1080x2400.png))
 
 **Dimenzije:** 1032 × 488 (+10), isto kao 3.2 (`:35`).
 
@@ -291,7 +380,7 @@ Nakon coin kupovine: `purchase_completed` → `AudioManager` svira `coins_spend`
 
 ### 3.4 ShopBoosterCard — Merge Hint — `game/scripts/ui/shop_booster_card.gd`
 
-(snimak: shop/boosters_merge_hint)
+(snimak: [40_boosters_merge_hint_potvrda](snimci/shop/40_boosters_merge_hint_potvrda_1080x2400.png), [41_boosters_nema_coina](snimci/shop/41_boosters_nema_coina_1080x2400.png), [42_boosters_nema_coina_tap_oblacic](snimci/shop/42_boosters_nema_coina_tap_oblacic_1080x2400.png), [43_boosters_merge_hint_owned_all_set](snimci/shop/43_boosters_merge_hint_owned_all_set_1080x2400.png))
 
 **Dimenzije:** 1032 × 488 (+10) (`setup` `:33-34`).
 
@@ -308,7 +397,7 @@ Nakon coin kupovine: `purchase_completed` → `AudioManager` svira `coins_spend`
 
 ### 3.5 ShopBoosterCard — Loot Burst
 
-(snimak: shop/boosters_loot_burst)
+(snimak: [44_boosters_merge_hint_i_loot_burst](snimci/shop/44_boosters_merge_hint_i_loot_burst_1080x2400.png), [45_boosters_loot_burst_potvrda](snimci/shop/45_boosters_loot_burst_potvrda_1080x2400.png), [46_boosters_loot_burst_kupljen_toast](snimci/shop/46_boosters_loot_burst_kupljen_toast_1080x2400.png))
 
 **Dimenzije:** 1032 × **448** (+10) (vizual 260, `LOOT_H` `:18`).
 
@@ -327,7 +416,7 @@ Nakon coin kupovine: `purchase_completed` → `AudioManager` svira `coins_spend`
 
 ### 3.6 ShopSupportCard — samo s IAP-om (u v1 se ne vidi) — `game/scripts/ui/shop_support_card.gd`
 
-(snimak: shop/support — postoji samo s `IAP_ENABLED = true`)
+(snimak, s `iap_override = 1`: [50_iap_support_skrol_01](snimci/shop/50_iap_support_skrol_01_1080x2400.png), [54_iap_support_kupljeno](snimci/shop/54_iap_support_kupljeno_1080x2400.png))
 
 **Remove Ads:** 1032 × **168** (+10) — samo red; ime „Remove Ads" + „No ads between runs" na x **36** (`:84`); dugme po sadržaju (min 280), € „€3.99". Stanja: money.buy / busy / dim; kupljeno → kartica `#FFF6D6`, „✓ Ads off". Toast „Ads are off".
 
@@ -536,8 +625,6 @@ Naslov u pregledu: `res://assets/ui/title_bloom_album.png` (`ItemPreview.TITLE_P
 16. **Jedini loop** u Shopu je `money.busy` (tri tačke, samo IAP); u v1 nema stalnih animacija osim tačke (shader) i potpisa Pipa na tap.
 
 
-# Journal
-
 # Inventar ekrana: Journal / Bloom Album (stanje build 24, worktree `ui-capture-b98683`)
 
 > Svrha: precizan popis svega što Journal danas crta i radi, za potpuni vizuelni redizajn (dizajner + druga AI sesija).
@@ -587,7 +674,7 @@ Unutar stranice (koordinate stranice, 0 = ispod headera), **default okvir (Plain
 
 Sa bilo kojim kupljenim okvirom (Golden / Pressed / Night) raspored je drugačiji (§ 5.2).
 
-(snimak: journal/vrh_plain)
+(snimak: [01_vrh_probni_save](snimci/journal/01_vrh_probni_save_1080x2400.png))
 
 ### 1.2 Hub oko Journala
 
@@ -626,7 +713,7 @@ Sa bilo kojim kupljenim okvirom (Golden / Pressed / Night) raspored je drugačij
 - **Sljedeće 3 sezone** se dodaju kad je donja ivica vidljivog dijela < 400 px od kraja učitanog sadržaja (`LOAD_AHEAD_PX`, `:33,437-449`), samo dok je igrač na stranici i ništa se ne gradi.
 - **Kostur** (`JournalSkeleton`, `:770-810`): čim se sezona doda, njeno zaglavlje je odmah tu, a ispod stoji kostur pune visine svih redova koji fale (pa se lista ne pomjera). Svaki red kostura: zaobljen pravougaonik 200 px visok, radius 26, ispuna `#2D3436` @4 %, rub 3 px `#2D3436` @10 %; desno tri prstena Ø 120 (ispuna @3 %, rub 3 @8 %), razmak 12, 27 px od desne ivice. U **prvom** redu kostura tekst `Loading` + 0–3 tačke (mijenja se svakih 0,3 s), 40 px težina 800, `#2D3436` @55 %, x = 31. Reduce motion: stoji `Loading...`. Kako se redovi grade, kostur se skraćuje za jedan red.
 
-(snimak: journal/loading_kostur)
+(snimak: nema — kostur „Loading…" traje djelić sekunde dok se sezona gradi)
 
 ### 1.6 Zalijepljeno zaglavlje sezone (sticky, build 24 H7)
 
@@ -635,7 +722,7 @@ Sa bilo kojim kupljenim okvirom (Golden / Pressed / Night) raspored je drugačij
 - z 2: iznad liste, ispod poklopaca, pa dio koji „gurnut" izađe iznad prozora nestane ispod gornjeg poklopca (`:678-687`).
 - Nije vidljiva na samom vrhu liste (prva sezona još nije otišla gore).
 
-(snimak: journal/sticky)
+(snimak: [10_zalijepljeno_zaglavlje](snimci/journal/10_zalijepljeno_zaglavlje_1080x2400.png))
 
 ### 1.7 Z-redoslijed slojeva stranice
 
@@ -759,7 +846,7 @@ Napomene:
 - Zaključan red u boji `DISABLED_INK #5C5C58` (5,3:1 na `#E4E4E0`); obični opis `CAPTION_INK #3F4547` (`ui_journal.gd:14-15`).
 - „Pending" u kodu = `collection_journal_pending` = NEW (nije poseban vizuelni status). Jedini drugi „čeka" status je ★3 nagrada (`t3_claimable`).
 
-(snimak: journal/red_locked) (snimak: journal/red_seen) (snimak: journal/red_t2) (snimak: journal/red_t3) (snimak: journal/red_new_t1) (snimak: journal/red_new_t3)
+(snimak: [11_redovi_t1_t2_t3_ceka_neotkriven](snimci/journal/11_redovi_t1_t2_t3_ceka_neotkriven_1080x2400.png), [22_prazan_journal_cijela_lista](snimci/journal/22_prazan_journal_cijela_lista_1080x2400.png)) (snimak: [11_redovi_t1_t2_t3_ceka_neotkriven](snimci/journal/11_redovi_t1_t2_t3_ceka_neotkriven_1080x2400.png)) (snimak: [11_redovi_t1_t2_t3_ceka_neotkriven](snimci/journal/11_redovi_t1_t2_t3_ceka_neotkriven_1080x2400.png)) (snimak: [11_redovi_t1_t2_t3_ceka_neotkriven](snimci/journal/11_redovi_t1_t2_t3_ceka_neotkriven_1080x2400.png), [15_red_t3_poslije_claima](snimci/journal/15_red_t3_poslije_claima_1080x2400.png)) (snimak: [23_prvi_cvijet_new](snimci/journal/23_prvi_cvijet_new_1080x2400.png), [16_red_new_oznaka](snimci/journal/16_red_new_oznaka_1080x2400.png)) (snimak: NEW na ★3 nije snimljen; NEW na ★1: [16_red_new_oznaka](snimci/journal/16_red_new_oznaka_1080x2400.png))
 
 ### 3.3 ★3 nagrada koja čeka tap (`JournalClaimFx`, build 22)
 
@@ -785,7 +872,7 @@ Fajl `game/scripts/ui/journal_claim_fx.gd`; postavlja ga red (`collection_journa
 6. Reduce motion: bez bursta, bez poskoka, jedan novčić.
 7. Badge na tabu se smanji (nagrada više nije „news").
 
-(snimak: journal/claim_ceka) (snimak: journal/claim_burst) (snimak: journal/claim_poslije)
+(snimak: [12_red_t3_ceka_tap_sjaj](snimci/journal/12_red_t3_ceka_tap_sjaj_1080x2400.png)) (snimak: [13_red_t3_tap_prsten](snimci/journal/13_red_t3_tap_prsten_1080x2400.png), [14_red_t3_coini_lete](snimci/journal/14_red_t3_coini_lete_1080x2400.png)) (snimak: [15_red_t3_poslije_claima](snimci/journal/15_red_t3_poslije_claima_1080x2400.png))
 
 ### 3.4 Tap na red → detalj
 
@@ -834,7 +921,7 @@ Razmak između blokova 22 (`GAP`), bočno 24, gore 64, dolje 28 (`:17-33`).
 
 Detalj ne pokazuje NEW, nagradu ni dugme za claim — claim je samo na redu. Sadržaj se čita svjež iz GameStatea (`_entry_for`, `:223-227`).
 
-(snimak: journal/detalj_t1) (snimak: journal/detalj_t2) (snimak: journal/detalj_t3)
+(snimak: [17_detalj_otvaranje_animacija](snimci/journal/17_detalj_otvaranje_animacija_1080x2400.png), [18_detalj_cvijeta_t1](snimci/journal/18_detalj_cvijeta_t1_1080x2400.png)) (snimak: [19_detalj_cvijeta_t2](snimci/journal/19_detalj_cvijeta_t2_1080x2400.png)) (snimak: [20_detalj_cvijeta_t3](snimci/journal/20_detalj_cvijeta_t3_1080x2400.png))
 
 ### 4.3 Otvaranje / zatvaranje / animacije
 
@@ -885,7 +972,7 @@ Detalj ne pokazuje NEW, nagradu ni dugme za claim — claim je samo na redu. Sad
 - `game/scripts/ui/album_ornaments.gd`: tekstura `res://assets/ui/album/orn_<kind>.svg` → `orn_petals.svg` (Pressed Petals), `orn_stars.svg` (Night Sky); oba postoje (+ `.import`).
 - Crta se u sva 4 ugla **stranice**: 72 × 72 px, 4 px od ivice; izvorni crtež je gornji lijevi ugao (48 × 48 u fajlu), ostali uglovi su zrcaljeni (`:10-13,40-52,61-62`). z 6 (iznad okvira). Bez animacije, bez dodira. Zamjena = novi SVG istog imena.
 
-(snimak: journal/okvir_golden) (snimak: journal/okvir_pressed) (snimak: journal/okvir_night)
+(snimak: [26_okvir_journal_gold_vrh](snimci/journal/26_okvir_journal_gold_vrh_1080x2400.png), [27_okvir_journal_gold_skrol](snimci/journal/27_okvir_journal_gold_skrol_1080x2400.png), [28_okvir_journal_gold_detalj](snimci/journal/28_okvir_journal_gold_detalj_1080x2400.png)) (snimak: [29_okvir_journal_pressed_vrh](snimci/journal/29_okvir_journal_pressed_vrh_1080x2400.png), [30_okvir_journal_pressed_skrol](snimci/journal/30_okvir_journal_pressed_skrol_1080x2400.png), [31_okvir_journal_pressed_detalj](snimci/journal/31_okvir_journal_pressed_detalj_1080x2400.png)) (snimak: [32_okvir_journal_night_vrh](snimci/journal/32_okvir_journal_night_vrh_1080x2400.png), [33_okvir_journal_night_skrol](snimci/journal/33_okvir_journal_night_skrol_1080x2400.png), [34_okvir_journal_night_detalj](snimci/journal/34_okvir_journal_night_detalj_1080x2400.png))
 
 ---
 
@@ -900,7 +987,7 @@ Detalj ne pokazuje NEW, nagradu ni dugme za claim — claim je samo na redu. Sad
 - Nema NEW, nema zvuka, badge na tabu 0. Ništa nije tapabilno osim Clover reda (otvara detalj T1, `Grown: 0`).
 - Grabber: lista je duža od prozora (3 sezone ≈ 3 × ~1450 px), pa je grabber vidljiv.
 
-(snimak: journal/prazno_vrh)
+(snimak: [21_prazan_journal_vrh](snimci/journal/21_prazan_journal_vrh_1080x2400.png), [22_prazan_journal_cijela_lista](snimci/journal/22_prazan_journal_cijela_lista_1080x2400.png))
 
 ### 6.2 Igrač sa svim cvijećem na ★3
 
@@ -910,7 +997,7 @@ Detalj ne pokazuje NEW, nagradu ni dugme za claim — claim je samo na redu. Sad
 - **Poslije claima**: svi redovi mirni, `Crystal bloom saved in Album!`, badge 0. Nema posebnog ekrana/oznake „kompletirano" ni za sezonu ni za Journal.
 - Performanse: shader efekt po redu (≈ 0 CPU po frejmu, `greske-katalog` #92/#96); titranje samo za redove na ekranu.
 
-(snimak: journal/puno_claim_ceka) (snimak: journal/puno_sve_pokupljeno)
+(snimak: pun Journal sa svim ★3 koji čekaju nije snimljen; jedan red koji čeka: [12_red_t3_ceka_tap_sjaj](snimci/journal/12_red_t3_ceka_tap_sjaj_1080x2400.png)) (snimak: [24_pun_journal_vrh](snimci/journal/24_pun_journal_vrh_1080x2400.png), [25_pun_journal_cijela_lista](snimci/journal/25_pun_journal_cijela_lista_1080x2400.png))
 
 ---
 
