@@ -74,6 +74,10 @@ static func reset_presented() -> void:
 ## Sezona i stanje: claimable = nagrada još nije uzeta (pilula + dodir).
 func setup(sid: String, can_claim: bool) -> void:
 	var changed := sid != season_id or can_claim != claimable
+	if sid != season_id:
+		# Druga sezona: ulaz prethodne (prepare_pop, alpha 0) je otkazan — bez ovoga je novi vijenac
+		# ostajao nevidljiv do kraja sesije (greske-katalog #134).
+		_kill_fx()
 	season_id = sid
 	claimable = can_claim
 	_flower = null

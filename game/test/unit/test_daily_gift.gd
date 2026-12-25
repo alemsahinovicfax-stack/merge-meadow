@@ -107,7 +107,7 @@ func test_save_round_trip_and_bad_values() -> void:
 	back.apply_from_save({"daily_gift": {"step": "x"}})
 	assert_eq(back.step, 0)
 	back.apply_from_save({"daily_gift": "junk"}, _day(3))
-	assert_eq(back.step, 0, "old save without the key starts at day 1")
+	assert_eq(back.step, 1, "old save without the key: the old chest was day 1 (#130)")
 	assert_eq(back.last_claim_day, _day(3), "old save: last opened chest day is kept")
 
 
@@ -306,6 +306,29 @@ func test_comeback_survives_save_and_old_saves_use_the_last_chest_day() -> void:
 	fresh.apply_from_save({}, "")
 	fresh.touch(_day(5))
 	assert_false(fresh.has_comeback(), "no history: not a comeback")
+
+
+## greske-katalog #130: stari save (build 20–22) nema ključ niza. Sanduk otvoren u staroj verziji
+## (75 C + 5 = dan 1) je dan 1 niza — inače igrač koji ga je otvorio pa ažurirao isti dan vidi
+## „Tomorrow: Day 1" i traku sa svih 7 dana uzetih (daily_gift_day = 7).
+func test_old_save_chest_counts_as_day_one() -> void:
+	var old := DailyGiftDomain.new()
+	old.apply_from_save({}, _day(1))
+	assert_eq(old.step, 1, "the old chest was day 1 of the streak")
+	assert_eq(DailyGiftDomain.ladder_reward(old.step_for(_day(2))).day, 2, "next chest is day 2")
+	var fresh := DailyGiftDomain.new()
+	fresh.apply_from_save({}, "")
+	assert_eq(fresh.step, 0, "never opened a chest: the streak starts at day 1")
+
+
+func test_old_save_opened_today_shows_day_one_taken() -> void:
+	var today: String = _gs.today_key()
+	var data: Dictionary = JSON.parse_string(_gs._build_save_text())
+	data.erase(DailyGiftDomain.SAVE_KEY)
+	data["last_daily_chest_day"] = today
+	_gs._apply_save_dict(data)
+	assert_false(_gs.can_claim_daily_chest(), "opened today in the old version")
+	assert_eq(_gs.daily_gift_day(), 1, "the strip shows day 1 taken, not the whole week")
 
 
 func test_game_state_comeback_gift() -> void:

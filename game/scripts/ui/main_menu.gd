@@ -873,6 +873,12 @@ func _flash_upgrade(kind: String) -> void:
 	)
 
 
+## #131: povratak u igru (npr. ujutro poslije noći u pozadini) — novi dan upali tačku na Giftu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_refresh_chest_card()
+
+
 func _refresh_chest_card() -> void:
 	if gift_chest == null:
 		return
@@ -921,6 +927,9 @@ func _on_daily_chest_gui_input(event: InputEvent) -> void:
 func _on_daily_chest_pressed() -> void:
 	if _chest_ui_state == ChestUiState.OPENING:
 		return
+	# Stanje pločice se ne osvježava samo od sebe: poslije ponoći (ili noći u pozadini) je i dalje
+	# „uzet", pa je tap pokazivao „Tomorrow: Day N+1" umjesto poklona (greske-katalog #131).
+	_refresh_chest_card()
 	if _chest_ui_state == ChestUiState.LOCKED:
 		Sfx.play("ui_denied")
 		show_gift_locked()
@@ -961,9 +970,24 @@ func _on_pip_gift_given(got: Dictionary) -> void:
 	if str(got.get("kind", "")) != DailyGiftDomain.KIND_COMEBACK:
 		return
 	_notify_hub_chrome()
-	await get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout
+	# Bez `await` na meniju: Play u tih 0,6 s oslobodi meni (veza tajmera tada nestane s njim).
+	get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout.connect(
+		_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT)
+
+
+## „Welcome back!" kad je ekran slobodan. Prozor poklona ili Daily goals je otvoren (ili se sanduk
+## upravo otvara) → čeka da se zatvori. Ranije je prebrisao otvoren prozor poklona: isti PopupModal
+## je dobio novi sadržaj (greske-katalog #133). Nagrada je već u novčaniku — ovo je samo prozor.
+func _show_pip_welcome_when_free(got: Dictionary) -> void:
 	if not is_inside_tree():
 		return
+	if _chest_ui_state == ChestUiState.OPENING:
+		get_tree().create_timer(0.3).timeout.connect(_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT)
+		return
+	for modal: PopupModal in [reward_overlay, goals_overlay]:
+		if modal != null and modal.visible:
+			modal.closed.connect(_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return
 	show_pip_welcome(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
 		int(got.get("seeds", 0)))
 

@@ -420,6 +420,16 @@ func _step_close() -> void:
 	await _open_by_tap("second open")
 	if _events.has("goals_open"):
 		_fail("goals_open is sent once a day, not on every open")
+	# Android Back (greske-katalog #132): zatvara prozor kao tap van, a polje ispod ostaje otvoreno.
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if not await _await_open(false):
+		_fail("Back should close the Daily goals modal")
+	await _wait(0.8)
+	if not bool(_gs.get("home_season_field_open")):
+		_fail("Back with the modal open should not close the season field under it")
+		_stage.call("open_season_field", SID, false)
+		await _wait(1.0)
+	await _open_by_tap("open after Back")
 	_hub.call("go_to_page", MetaHubPages.CAMP, false)
 	if not await _await_open(false):
 		_fail("leaving Home should close the modal")

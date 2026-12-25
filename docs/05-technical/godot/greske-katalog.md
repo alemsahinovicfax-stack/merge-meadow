@@ -1526,6 +1526,46 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Novi razlog u `HomeNews.reasons()` (ili tačka na tabu) → potraži sve smokeove koji provjeravaju tačan spisak ili „tačka ugašena“ (`grep -l "reasons\|Home tab dot" game/scripts/dev/*_smoke.gd`) i dodaj gašenje u njihovu postavku.
 - Pri spajanju paralelnih grana pusti sve smokeove koji diraju Home tačku, ne samo smokeove grane koja dodaje razlog.
 
+## #130 — stari save: sanduk otvoren prije ažuriranja pokaže „svih 7 dana uzeto“
+
+**Datum:** 2026-12-25 (pregled koda build 23, [[06-production/build-23/pregled-koda|pregled-koda]])
+**Simptom:** igrač otvori dnevni sanduk u buildu 22, isti dan ažurira na build 23 i tapne pločicu Gift. Prozor kaže „Tomorrow: Day 1“, a traka niza pokazuje svih 7 dana uzetih, iako je uzeo samo jedan poklon.
+**Uzrok:** stari save nema ključ `daily_gift`, pa `DailyGiftDomain.apply_from_save` ostavi `step = 0` i `last_claim_day` = dan starog sanduka. `GameState.daily_gift_day()` za „danas uzeto“ vraća `posmod(step − 1, 7) + 1` = 7. Korak 0 s današnjim claimom izgleda isto kao „upravo uzet 7. dan“.
+**Rješenje:** stari sanduk (75 C + 5, isto kao dan 1) se računa kao dan 1 niza. Kad ključa nema, a postoji dan starog sanduka, `step = 1`, pa je sljedeći poklon dan 2. Bez ijednog otvorenog sanduka niz i dalje kreće od dana 1. Testovi su `test_old_save_chest_counts_as_day_one` i `test_old_save_opened_today_shows_day_one_taken` (`test_daily_gift.gd`).
+**Pravilo:** kad novi brojač (niz, korak) nastaje iz starog polja savea, provjeri prikaz za stari save na dan ažuriranja. Stanje „0 + datum danas“ mora značiti isto što bi značilo u novoj verziji.
+
+## #131 — poslije ponoći (ili noći u pozadini) tap na Gift kaže „Tomorrow“ umjesto da da poklon
+
+**Datum:** 2026-12-26 (pregled koda build 23, [[06-production/build-23/pregled-koda|pregled-koda]])
+**Simptom:** igrač uzme dnevni sanduk, ostavi igru u pozadini preko noći i ujutro se vrati na isto polje. Home tab ima tačku, a pločica Gift nema. Tap na Gift pokaže „Tomorrow: Day N+1“, a traka označi današnji dan kao uzet. Poklon se može uzeti tek poslije promjene stranice.
+**Uzrok:** `main_menu._chest_ui_state` se računa samo kod promjene stranice, polja ili claima (`_refresh_chest_card`). Ništa ga ne osvježi u ponoć ni kad se aplikacija vrati iz pozadine, a tap je vjerovao starom stanju `CLAIMED`. Staro stanje postoji od ranije, ali build 23 je tom stanju dodao pogrešan dan niza i traku.
+**Rješenje:** `_on_daily_chest_pressed` prvo pozove `_refresh_chest_card()`, a `main_menu._notification(NOTIFICATION_APPLICATION_RESUMED)` osvježi pločicu (tačka). Test je dio „new day“ u `daily_gift_smoke`.
+**Pravilo:** stanje dugmeta koje zavisi od dana provjeri u trenutku tapa i pri povratku iz pozadine (`NOTIFICATION_APPLICATION_RESUMED`), ne samo pri crtanju ekrana.
+
+## #132 — Android Back dok je otvoren prozor na polju zatvori polje, a prozor ostane
+
+**Datum:** 2026-12-26 (pregled koda build 23)
+**Simptom:** na polju sezone otvoren je prozor „Daily goals“ (ili prozor poklona). Back zatvori polje ispod njega, a prozor ostane preko kartica sezona.
+**Uzrok:** `season_stage._try_close_field_on_back` ima izuzetke za Ormar i popup Level Patha, ali ne i za `PopupModal`. `_apply_mode_layout(false)` sakrije pločicu Goals, ali ne zatvori modal.
+**Rješenje:** `_close_modal_on_back()`: ako je otvoren `PopupModal`, Back zatvori onaj koji se zatvara tapom van (`dismiss_on_scrim`), a prozor koji traži odluku ostaje. Polje se tada ne dira. Test je Back u koraku zatvaranja `daily_goals_smoke`.
+**Pravilo:** novi prozor ili sheet na ekranu koji sluša Back → provjeri šta Back radi dok je on otvoren.
+
+## #133 — „Welcome back!“ prebriše otvoren prozor poklona
+
+**Datum:** 2026-12-26 (pregled koda build 23)
+**Simptom:** Pip preda poklon za povratak, a igrač u narednih 0,6 s tapne Gift. Prozor dnevnog poklona se otvori, pa ga „Welcome back!“ odmah prebriše (isti prozor dobije novi sadržaj). Ako u tih 0,6 s igrač tapne Play, u logu se javi greška da je `await` nastavljen na oslobođenom meniju.
+**Uzrok:** `_on_pip_gift_given` je čekao `await create_timer(0.6)` pa pozvao `show_pip_welcome`, a ta funkcija koristi isti `reward_overlay` i briše mu sadržaj. Nije gledao da li je prozor već otvoren.
+**Rješenje:** tajmer je spojen na `_show_pip_welcome_when_free` (`CONNECT_ONE_SHOT`, bez `await`, pa veza nestane s menijem). Ako je otvoren prozor poklona ili Daily goals, čeka njegov `closed`. Ako se sanduk upravo otvara, pokuša ponovo za 0,3 s. Test je `_part_comeback_waits` u `daily_gift_smoke`.
+**Pravilo:** odgođen prozor ne smije dijeliti `PopupModal` s prozorom koji igrač može otvoriti u međuvremenu, ili mora čekati da se taj prozor zatvori. Za odgođen poziv na `Control` koristi tajmer s `connect`, a ne `await` (čvor može biti oslobođen).
+
+## #134 — vijenac ostane nevidljiv kad se u toku njegovog ulaza otvori druga sezona
+
+**Datum:** 2026-12-26 (pregled koda build 23)
+**Simptom:** vijenac pune livade čeka ulaz (prvo izraste cvijeće, do ~2,6 s), a igrač u tom roku otvori polje druge sezone s punom livadom. Vijenac te sezone je nevidljiv do kraja sesije, ali tačke na Homeu i kartici gore.
+**Uzrok:** `prepare_pop()` postavi alpha 0. Stari ulaz odustane jer je sezona druga, a `MeadowTrophyBadge.setup()` za novu sezonu ne vrati alpha. Novi ulaz se ne pokrene ako je sezona već bila „predstavljena“ ili je nagrada uzeta.
+**Rješenje:** `setup()` s drugom sezonom pozove `_kill_fx()` (alpha 1, skala 1). Test je `test_badge_shows_again_when_the_season_changes_during_its_pop` (`test_meadow_trophy.gd`).
+**Pravilo:** čvor koji se dijeli između više sadržaja (sezona) mora vratiti stanje animacije kad mu se sadržaj promijeni.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

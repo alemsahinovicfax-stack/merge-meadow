@@ -1193,8 +1193,28 @@ func _try_close_field_on_back() -> bool:
 		return false
 	if not is_visible_in_tree() or not _is_hub_on_home():
 		return false
+	# Otvoren prozor na polju (Daily goals, poklon): back ga zatvara kao tap van, a polje ostaje.
+	# Ranije se zatvaralo polje, a prozor je ostajao preko kartica sezona (greske-katalog #132).
+	if _close_modal_on_back():
+		return true
 	close_season_field()
 	return true
+
+
+## Back dok je prozor otvoren: zatvori ga ako se zatvara tapom van; prozor koji traži odluku
+## (samo dugmetom) ostaje. true = back je potrošen na prozor, polje se ne dira.
+func _close_modal_on_back() -> bool:
+	if not is_inside_tree():
+		return false
+	var any := false
+	for node in get_tree().get_nodes_in_group(PopupModal.GROUP):
+		var modal := node as PopupModal
+		if modal == null or not modal.is_open() or not modal.is_visible_in_tree():
+			continue
+		any = true
+		if modal.dismiss_on_scrim:
+			modal.close()
+	return any
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -60,15 +60,20 @@ func reset() -> void:
 	comeback_days = 0
 
 
-## Stari save (prije builda 23) nema ključ → niz kreće od dana 1; `fallback_claim_day`
-## (GameState.last_daily_chest_day) je dan zadnjeg otvorenog sanduka i ujedno zadnji viđeni dan
-## (G3), pa i igrač koji se vrati poslije pauze odmah poslije ažuriranja dobije poklon za povratak.
+## Stari save (prije builda 23) nema ključ; `fallback_claim_day` (GameState.last_daily_chest_day)
+## je dan zadnjeg otvorenog sanduka i ujedno zadnji viđeni dan (G3), pa i igrač koji se vrati
+## poslije pauze odmah poslije ažuriranja dobije poklon za povratak. Taj stari sanduk (75 C + 5)
+## je dan 1 niza, pa je sljedeći dan 2; bez otvorenog sanduka niz kreće od dana 1. Ranije je i
+## tada bio korak 0, pa je igrač koji je otvorio sanduk i ažurirao isti dan vidio „svih 7 dana
+## uzeto" (greske-katalog #130).
 func apply_from_save(data: Dictionary, fallback_claim_day: String = "") -> void:
 	reset()
 	var raw: Variant = data.get(SAVE_KEY, null)
 	if not raw is Dictionary:
 		last_claim_day = _day(fallback_claim_day)
 		last_seen_day = last_claim_day
+		if not last_claim_day.is_empty():
+			step = 1
 		return
 	var d := raw as Dictionary
 	step = posmod(_int(d.get("step", 0)), LADDER.size())

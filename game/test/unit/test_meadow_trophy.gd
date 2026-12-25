@@ -154,3 +154,20 @@ func test_trophy_is_small_next_to_the_economy() -> void:
 	assert_eq(seasons, 8, "8 meadows")
 	assert_lte(MeadowTrophyDomain.COINS * seasons, 2500)
 	assert_gte(MeadowTrophyDomain.COINS, 100, "worth a tap")
+
+
+## greske-katalog #134: vijenac jedne sezone čeka ulaz (prepare_pop = alpha 0), a igrač za to vrijeme
+## otvori polje druge sezone. Stari ulaz odustane (druga sezona), pa je novi vijenac ostajao
+## nevidljiv (alpha 0) do kraja sesije, iako tačke na Homeu i kartici gore.
+func test_badge_shows_again_when_the_season_changes_during_its_pop() -> void:
+	var badge := MeadowTrophyBadge.new()
+	badge.setup(SID, true)
+	badge.prepare_pop()
+	assert_almost_eq(badge.modulate.a, 0.0, 0.001, "waiting for its pop: hidden")
+	badge.setup("frost_orchard", false)
+	assert_almost_eq(badge.modulate.a, 1.0, 0.001, "another season's wreath is visible")
+	assert_eq(badge.scale, Vector2.ONE)
+	badge.prepare_pop()
+	badge.setup("frost_orchard", false)
+	assert_almost_eq(badge.modulate.a, 0.0, 0.001, "same season: its own pop is still on the way")
+	badge.free()
