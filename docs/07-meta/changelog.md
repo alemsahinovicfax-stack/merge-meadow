@@ -22,6 +22,13 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · Pip živi na polju (top 10 #5, [[06-production/build-24/pip-polje|pip-polje]]):**
+  - Iz `data/pip/behaviors.json` → `field` uvezano na Home polje: idle varijante (Pip stoji 3–7 s pa odigra jednu: periskop, zijevanje, binky…; težine i cooldown), kihanje poslije njuškanja (30 %), divljenje cvijetu koji izraste dok je polje otvoreno (Pip ode do njega) i 2 sezonske interakcije po sezoni s rekvizitom (leptir, pahulja, svitac, list, iskrice, školjka, latica; razmak 14–28 s, cooldown 35–50 s, nikad ista zaredom). Ember Fen čeka E1.
+  - Nikad usred hoda, tap reakcije, sna, berbe ni vodiča; tap na Pipa prekida odmah i skloni rekvizit. Zvuk −6 dB, najviše jedan po interakciji. Samo kad je Pip aktivni ljubimac.
+  - Reduce motion: Pip stoji i povremeno promijeni samo izraz lica; na tap cvijeta klizi do njega bez skakutanja (Q3).
+  - G4 (Pipov poklon, druga grana): tap ostaje netaknut, spajanje bez konflikta; dok Pip drži poklon nema sezonskih rekvizita.
+  - Testovi: GUT `test_pip_field_life` (12), smoke `field_pip_life_smoke` (pravi tap, ubrzan sat), 14 povezanih smokeova zeleni (`-Workers 1`). FPS A/B na Home polju: −0,12 ms (kao u igri) / −0,52 ms (sezonska za sezonskom) prema isključenom, cilj ≤ +0,3 ms. `season_home_smoke` više ne treperi (provjera početka puta, katalog #118).
+
 - **Build 24 · Journal detalj i sezona spremna (top 10 #6 i #8, [[06-production/build-24/journal-sezona|journal-sezona]]):**
   - **Detalj cvijeta u Journalu (§ 8.6):** tap na red otkrivenog cvijeta otvara sheet: velika slika najvišeg tiera, T1–T3 (neotkriveni tier je silueta), ime, rijetkost, sezona, jedna rečenica (`data/journal/flower_notes.json`, 48 rečenica, čeka odobrenje vlasnika), `Grown: N` i `Found in <Season> runs`. Zatvara se na Close, scrim, povlačenje dolje i Back (Back zatvara sheet, ne Journal). Tap na ★3 koji čeka claim i dalje radi claim.
   - **Tagline sezone:** u zaglavlju sezone u Journalu (zaglavlje sezone ostaje zalijepljeno na vrhu dok se skrola kroz nju) i na Home polju ispod imena sezone. Uvod vodiča: „Help Pip bring color back to the meadow — run, collect seeds, grow crystal flowers.“
