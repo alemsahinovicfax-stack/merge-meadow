@@ -166,6 +166,20 @@ func note_update(name: String, props: Dictionary, stamp: Dictionary) -> bool:
 	return true
 
 
+## Build 23 K1: zamolili smo Play za prozor za ocjenu (InAppReview) — `review_prompt_shown`
+## {m: reward | season}. Play ne kaže je li prozor viđen ni je li igrač ocijenio. Bez ličnih podataka.
+const REVIEW_EVENTS: Array[String] = ["review_prompt_shown"]
+const REVIEW_MOMENTS: Array[String] = ["reward", "season"]
+
+
+func note_review(name: String, props: Dictionary, stamp: Dictionary) -> bool:
+	if not REVIEW_EVENTS.has(name):
+		return false
+	var moment := str(props.get("m", ""))
+	_enqueue(name, {"m": moment if REVIEW_MOMENTS.has(moment) else "other"}, stamp)
+	return true
+
+
 func batch() -> Array:
 	return queue.slice(0, mini(BATCH, queue.size()))
 

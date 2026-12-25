@@ -1,0 +1,42 @@
+// Merge Meadow: Godot 4 Android plugin (v2) for the Google Play In-App Review API.
+// Build with build.ps1 (it copies the AARs into game/addons/play_in_app_review/bin/).
+plugins {
+    // Same Android Gradle Plugin as Godot 4.7's Gradle build template (game/android/build/config.gradle).
+    id 'com.android.library' version '8.6.1'
+}
+
+// Keep in step with the export plugin: game/addons/play_in_app_review/export_plugin.gd.
+def reviewVersion = '2.0.2'
+
+// Godot's library from the installed Android build template. Override with
+// -PgodotLib=<path> (e.g. a worktree without game/android/).
+def godotLib = project.hasProperty('godotLib') ? project.property('godotLib') :
+        '../../game/android/build/libs/release/godot-lib.template_release.aar'
+
+android {
+    namespace 'com.mergemeadow.playinappreview'
+    compileSdk 36
+
+    defaultConfig {
+        // Godot 4.7 export: min_sdk 24, target_sdk 36.
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    // Godot's own library: the game's Gradle template already contains it, so the AAR must not.
+    compileOnly files(godotLib)
+    // Google Play In-App Review. Not bundled: the export plugin asks Gradle for it (_get_android_dependencies).
+    compileOnly "com.google.android.play:review:$reviewVersion"
+}

@@ -209,6 +209,15 @@ func note_update(event_name: String, props: Dictionary = {}) -> void:
 		_schedule_flush(FLUSH_DELAY_SEC)
 
 
+## Build 23 K1: prozor za ocjenu (InAppReview) — samo `review_prompt_shown` {m}.
+func note_review(event_name: String, props: Dictionary = {}) -> void:
+	if not _enabled:
+		return
+	if events.note_review(event_name, props, _stamp()):
+		_save_state()
+		_schedule_flush(FLUSH_DELAY_SEC)
+
+
 # --- slanje ---------------------------------------------------------------------
 
 func _schedule_flush(delay: float) -> void:

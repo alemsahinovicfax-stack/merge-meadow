@@ -96,22 +96,40 @@ func _drag(from: Vector2, to: Vector2, steps: int = 6, index: int = 0) -> void:
 	var prev := from
 	for i in range(1, steps + 1):
 		var p := from.lerp(to, float(i) / float(steps))
-		if _emulate and index == 0:
-			var mm := InputEventMouseMotion.new()
-			mm.device = InputEvent.DEVICE_ID_EMULATION
-			mm.button_mask = MOUSE_BUTTON_MASK_LEFT
-			mm.position = p
-			mm.global_position = p
-			mm.relative = p - prev
-			root.push_input(mm, true)
-		var ev := InputEventScreenDrag.new()
-		ev.index = index
-		ev.position = p
-		ev.relative = p - prev
-		ev.velocity = (p - prev) * 60.0
-		root.push_input(ev, true)
+		_push_drag(prev, p, index)
 		prev = p
 		await process_frame
+
+
+## Isto, ali svi uzorci u ISTOM frejmu (build 23 (d)): potez „dok Pip skače" (tween 0,12 s) ostaje
+## u skoku i kad frejm traje 80–200 ms (pun CPU, katalog #95) — po frejmu bi 3 uzorka trajala duže
+## od skoka i test bi provjeravao drugu situaciju (prst poslije slijetanja). `settle` = jedan frejm
+## na kraju.
+func _drag_fast(from: Vector2, to: Vector2, steps: int = 3, index: int = 0, settle: bool = true) -> void:
+	var prev := from
+	for i in range(1, steps + 1):
+		var p := from.lerp(to, float(i) / float(steps))
+		_push_drag(prev, p, index)
+		prev = p
+	if settle:
+		await process_frame
+
+
+func _push_drag(prev: Vector2, p: Vector2, index: int) -> void:
+	if _emulate and index == 0:
+		var mm := InputEventMouseMotion.new()
+		mm.device = InputEvent.DEVICE_ID_EMULATION
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.position = p
+		mm.global_position = p
+		mm.relative = p - prev
+		root.push_input(mm, true)
+	var ev := InputEventScreenDrag.new()
+	ev.index = index
+	ev.position = p
+	ev.relative = p - prev
+	ev.velocity = (p - prev) * 60.0
+	root.push_input(ev, true)
 
 
 ## Jedan drag uzorak bez čekanja frejma (prst 0, s emuliranim mišem).
@@ -685,7 +703,7 @@ func _check_chain_on_landing() -> void:
 	_touch(a, true)
 	await process_frame
 	_phase = "drag"
-	await _drag(a, a + Vector2(far, -4.0), 3)
+	await _drag_fast(a, a + Vector2(far, -4.0), 3)
 	_phase = "hold"
 	await _wait(0.35)
 	_expect_moves("b22: drag %.0f px during the jump and hold still" % far, [1], ["drag"])
@@ -718,7 +736,7 @@ func _check_chain_on_landing() -> void:
 	_touch(a, true)
 	await process_frame
 	_phase = "drag"
-	await _drag(a, a + Vector2(far, -4.0), 2)
+	await _drag_fast(a, a + Vector2(far, -4.0), 2, 0, false)
 	_phase = "release"
 	_touch(a + Vector2(far, -4.0), false)
 	await process_frame
@@ -731,8 +749,8 @@ func _check_chain_on_landing() -> void:
 	_touch(a, true)
 	await process_frame
 	_phase = "drag"
-	await _drag(a, a + Vector2(far + 20.0, 0.0), 2)
-	await _drag(a + Vector2(far + 20.0, 0.0), a + Vector2(far + 20.0 - _threshold - 10.0, 0.0), 1)
+	await _drag_fast(a, a + Vector2(far + 20.0, 0.0), 2, 0, false)
+	await _drag_fast(a + Vector2(far + 20.0, 0.0), a + Vector2(far + 20.0 - _threshold - 10.0, 0.0), 1)
 	_phase = "hold"
 	await _wait(0.35)
 	_phase = "release"
@@ -749,7 +767,7 @@ func _check_chain_on_landing() -> void:
 	_touch(r, true, 1)
 	await process_frame
 	_phase = "drag"
-	await _drag(a, a + Vector2(far, 0.0), 2, 0)
+	await _drag_fast(a, a + Vector2(far, 0.0), 2, 0)
 	_phase = "hold"
 	await _wait(0.35)
 	_phase = "drag1"

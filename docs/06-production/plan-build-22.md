@@ -32,7 +32,7 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 
 ### Ideje
 - [ ] **G1 Daily Goals (DG-01)** (M): 3 dnevna zadatka i bonus. Polovina backenda već postoji (skriveni Arena dnevni zadatak, `economy/arena.gd`).
-- [ ] **K1 Prozor za ocjenu unutar igre (In-App Review)** (M): poslije lijepog trenutka (npr. pređena sezona). Treba Android plugin. Dugme „Rate“ već ide u build 21 (g3).
+- [x] **K1 Prozor za ocjenu unutar igre (In-App Review)** (M): poslije lijepog trenutka (npr. pređena sezona). Treba Android plugin. Dugme „Rate“ već ide u build 21 (g3). → urađeno 2026-12-25, grana `claude/in-app-review-tech-1e71f2`, [[K1-ocjena-i-tehnika]] (prozor na telefonu tek s internal testa).
 - [ ] **G2 Niz dana** (S–M): dnevni poklon raste kroz 7 dana. Propušten dan ne kažnjava.
 - [ ] **G3 „Pip te čeka“** (S): poklon kad se igrač vrati poslije pauze.
 - [ ] **G4 Mali dnevni poklon na tap Pipa** (S): nastavak g2 iz builda 21.
@@ -46,12 +46,13 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **Analitika v2** (S–M): prihod po državi i mjestu reklame (AdMob paid event), ekonomija (coini zarađeni i potrošeni, kupovine, prodaja u Campu, upgradeovi), pad i prelaz po levelu L10–L25 (za BAL-01), čitač Aptabase CSV-a za `retention_forecast.py`.
   - + **tutorijal (T16 iz [[analiza-tutorijala]])**: prvi pad, Skip lekcije vodiča, ishod pristanka (UMP) — da se vidi gdje novi igrač odustane. Ide uz izmjenu politike privatnosti za događaje o greškama, zato ne u buildu 21 (build 21 dodaje samo prekretnicu `level_1`).
 - [ ] **Događaji o greškama** (S): jednom dnevno „prošla sesija završila nečisto“, „save vraćen iz backupa“, „save nečitljiv“ (uz 10f3). **Prvo** izmijeniti politiku privatnosti i Data safety.
-- [ ] **Save iz novije verzije igre** (S): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.
-- [ ] **Dev „test vreća“ po defaultu isključena** (S): izazvala greške #84 i #91; uz provjeru testova koji je očekuju.
-- [ ] **Testovi s mjerenjem vremena otporni na opterećenje** (S, iz P13 builda 21, [[greske-katalog]] #95).
+- [x] **Save iz novije verzije igre** (S, → [[K1-ocjena-i-tehnika]] (b)): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.
+- [x] **Dev „test vreća“ po defaultu isključena** (S, → [[K1-ocjena-i-tehnika]] (c)): izazvala greške #84 i #91; uz provjeru testova koji je očekuju.
+- [x] **Testovi s mjerenjem vremena otporni na opterećenje** (S, iz P13 builda 21, [[greske-katalog]] #95 → #115, [[K1-ocjena-i-tehnika]] (d)).
   - `camp_sell_sections` (skok izbora): brojač pokrenutih skokova umjesto `is_jumping()` u jednom trenutku.
   - `run_lane_swipe` (druga staza 96 ms < 120 ms) i `level_path` („hop from stone 7“): isto, ne oslanjati se na pravo vrijeme frejma.
   - `field_harvest_fast_tap`: šesti tap je ~460 ms i kad test radi sam, a ostali ~200 ms. Provjeriti šta se tad dešava (prvi komad sjemena ili bazen rasipanja?) i ima li isti zastoj na telefonu.
+    - Build 23 (d): test više ne pada od zastoja (pojedinačna granica bez najdužeg frejma); **uzrok zastoja nije istražen** — ostaje otvoreno.
 
 ---
 

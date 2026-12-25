@@ -5,6 +5,7 @@
 #   .\scripts\smoke-all.ps1 -Filter iap     # samo oni čije ime sadrži "iap"
 #   .\scripts\smoke-all.ps1 -Workers 2 -TimeoutSec 600
 #   .\scripts\smoke-all.ps1 -CleanSave       # prazan save (ne zavisi od tvog napretka)
+#   .\scripts\smoke-all.ps1 -FrameDelayMs 80 # svaki frejm 80 ms duži: opterećen laptop bez pravog tereta
 # Prolaz = exit 0 + "<ime> OK" u ispisu + nema "SCRIPT ERROR" / "Parse Error".
 
 param(
@@ -13,7 +14,10 @@ param(
     [string]$Filter = "",
     # Bez kopije pravog savea: testovi kreću od praznog user:// (kapija release-check.ps1).
     # S kopijom savea dio Camp testova zavisi od toga dokle je igrač stigao.
-    [switch]$CleanSave
+    [switch]$CleanSave,
+    # Build 23 (d): Godot --frame-delay <ms> — svaki frejm spava toliko (kao 100 % CPU, greske-katalog
+    # #95). Test koji čeka stanje mora proći i ovako; test koji čeka fiksno vrijeme pada.
+    [int]$FrameDelayMs = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,7 +57,8 @@ $running = @{}
 $results = New-Object System.Collections.Generic.List[object]
 $started = Get-Date
 
-Write-Host "[smoke] $($smokes.Count) testova, $Workers radnika, log: $runRoot"
+$delayNote = if ($FrameDelayMs -gt 0) { ", frame delay $FrameDelayMs ms" } else { "" }
+Write-Host "[smoke] $($smokes.Count) testova, $Workers radnika$delayNote, log: $runRoot"
 while ($queue.Count -gt 0 -or $running.Count -gt 0) {
     for ($w = 0; $w -lt $Workers; $w++) {
         if ($running.ContainsKey($w) -or $queue.Count -eq 0) { continue }
@@ -66,7 +71,8 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
         $out = Join-Path $runRoot "$($smoke.BaseName).log"
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $godot
-        $psi.Arguments = "--headless --rendering-driver opengl3 --path `"$gameDir`" --script res://scripts/dev/$($smoke.Name)"
+        $delayArg = if ($FrameDelayMs -gt 0) { "--frame-delay $FrameDelayMs " } else { "" }
+        $psi.Arguments = "--headless --rendering-driver opengl3 $delayArg--path `"$gameDir`" --script res://scripts/dev/$($smoke.Name)"
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true

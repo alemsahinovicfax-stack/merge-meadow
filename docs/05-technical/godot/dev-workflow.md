@@ -71,6 +71,8 @@ Matrica: [[../../06-production/d0-functional-audit|d0-functional-audit]].
 
 **Save u testu:** smoke test dijeli `user://player_save.json` s igrom. Zato uzima backup u `_initialize()` (`CampSmokeUtil.backup_save()`) i izlazi samo kroz `_quit(code)`, koji vraća save prije `quit()`. Vidi [[greske-katalog|greske-katalog]] #25.
 
+**Čekaj stanje, ne vrijeme (build 23):** u smokeu nema „sačekaj 0,8 s pa provjeri" — na opterećenom laptopu frejm traje 80–200 ms i takav test pada bez greške u igri. Koristi `const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")`: `await SmokeWait.until(func() -> bool: return <stanje>, rok)`, `peak_until` (brojač animacije), `hub_page(i)` (hub spreman). Novi smoke s animacijom pusti i pod opterećenjem: `.\scripts\smoke-all.ps1 -CleanSave -Workers 1 -FrameDelayMs 80 -Filter <ime>`. Vidi [[greske-katalog|greske-katalog]] #115.
+
 **Desktop prozor (portrait kao telefon):** `project.godot` → `stretch/aspect=keep` + početni prozor 540×960. Viewport ostaje 1080×1920; široki monitor = crne trake lijevo/desno, ne širenje scene.
 
 ## 2b. Import novih asseta (PNG/SVG)

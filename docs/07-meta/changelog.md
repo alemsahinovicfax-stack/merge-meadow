@@ -20,6 +20,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 23 · K1 + tehnika (vlasnik 2026-12-24, grana `claude/in-app-review-tech-1e71f2`, [[06-production/build-23/K1-ocjena-i-tehnika|K1-ocjena-i-tehnika]]):** (a) Googleov prozor za ocjenu poslije preuzete nagrade na Level Pathu (5–25), najviše jednom u 60 dana, nikad prvi dan, poslije poraza ni usred lekcije / Arene; naš plugin `PlayInAppReview` (`android-plugins/play_in_app_review`, Googleov `review:2.0.2`) i autoload `InAppReview`; `release-check` traži plugin u AAB-u. (b) Save iz novije verzije igre (polje `build`) se učita, ali se ništa ne snima; hub kaže „Update the game". (c) Dev test-vreća bez `dev_flags.cfg` isključena (#84, #91). (d) 8 testova s mjerenjem vremena čeka stanje (`SmokeWait`), `smoke-all.ps1 -FrameDelayMs` ponavlja opterećen laptop; katalog #115, #116. Commitovi `b0d7244` (c), `b85be95` (b), `616e6fb` (d), `e1e2e3e` (a). GUT 300 / 300; stari testovi pod `-FrameDelayMs 80` 7 / 8 padaju, novi 8 / 8 prolaze i svaki pada na ubačenoj grešci; debug APK nosi plugin (dex + manifest). Version code nije diran, kapija nije pokretana.
+
+
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0

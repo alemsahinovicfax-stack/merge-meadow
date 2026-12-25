@@ -8,6 +8,7 @@ extends SceneTree
 ## Tipovi RewardBush / RunProgressRail se ne spominju statički (zavise od GameState autoloada).
 
 const TOL := 2.0
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -327,11 +328,20 @@ func _check_bush_cross(run: Node) -> void:
 			_fail("coin bush ×5 should scatter 5 pieces, got %d" % flying)
 	if int(run.get("_pending_coins")) != 5:
 		_fail("coin chip should wait for the bush pieces (pending %d)" % int(run.get("_pending_coins")))
-	await create_timer(0.8).timeout
-	if _fx_count(run) != 0:
-		_fail("bush fx should clean up after ~0.7 s")
-	if int(run.get("_pending_coins")) != 0 or int((run.get("coin_counter_label") as Label).text) != int(run.get("coin_count")):
-		_fail("coin chip should show the run total after the bush pieces arrive")
+	# Build 23 (d): čeka da se burst počisti i komadi slete (~0,7 s), ne fiksnih 0,8 s — pod
+	# opterećenjem jedan frejm od 90 ms prebaci rok (katalog #95). Ako nikad ne slete, i dalje pada.
+	var t_fx := Time.get_ticks_msec()
+	var coin_label := run.get("coin_counter_label") as Label
+	var landed := await SmokeWait.until(func() -> bool:
+		return _fx_count(run) == 0 and int(run.get("_pending_coins")) == 0 \
+			and int(coin_label.text) == int(run.get("coin_count")), 5.0)
+	if not landed:
+		if _fx_count(run) != 0:
+			_fail("bush fx should clean up after ~0.7 s (still %d after %d ms)" % [_fx_count(run), SmokeWait.since(t_fx)])
+		if int(run.get("_pending_coins")) != 0 or int(coin_label.text) != int(run.get("coin_count")):
+			_fail("coin chip should show the run total after the bush pieces arrive")
+	elif SmokeWait.since(t_fx) > 1200:
+		print("run_hud_v2_smoke: bush pieces landed after %d ms (slow frames)" % SmokeWait.since(t_fx))
 
 
 func _check_bush_magnet(run: Node) -> void:
