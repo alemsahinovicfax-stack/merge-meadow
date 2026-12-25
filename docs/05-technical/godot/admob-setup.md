@@ -9,12 +9,14 @@ povezano:
   - sigurnost
   - iap-billing-setup
   - play-console-sutra
-ai_sažetak: "Poing AdMob v5.1.0 u game/addons/admob (od 2026-10-23): admob_backend.gd (UMP → MobileAds → rewarded + interstitial), AdManager pacer (1 na 3 Retry-ja, 3 min, nikad u tutorijalu / prvoj sesiji); test ID-evi dok korisnik ne upiše produkcijske u monetization_config.gd."
+ai_sažetak: "Poing AdMob v5.1.0 u game/addons/admob (od 2026-10-23): admob_backend.gd (UMP → MobileAds → rewarded + interstitial), AdManager pacer (1 na 3 Retry-ja, 3 min, nikad u tutorijalu / prvoj sesiji); pravi App ID i standardne jedinice (2026-12-21) u monetization_config.gd i project.godot, debug build uvijek test jedinice; filter PG (2026-12-18); publisher pub-5130939300662754, app-ads.txt objavljen."
 ---
 
 # AdMob setup (Godot 4.7)
 
-> **Stanje 2026-10-23 (LAUNCH-PREP C):** Poing AdMob **v5.1.0** je u `game/addons/admob/` i uključen. Na Androidu radi prava reklama (Googleove **test** jedinice dok ne upišeš svoje), UMP pristanak i *Privacy choices*. Na desktopu / u editoru ostaje stub (1,2 s „reklame").
+> **Stanje 2026-12-25:** pravi ID-evi su upisani — App ID u `monetization_config.gd` **i** `project.godot` → `[admob]`, a Rewarded i Interstitial su nove **standardne** jedinice od 2026-12-21 (build 21+; stare s „Partnerskim licitiranjem“ davale su HTTP 403 u buildu 20). Release build koristi prave jedinice, debug build uvijek test. Filter je **PG** (odluka 2026-12-18, build 21 P7). Publisher `pub-5130939300662754` (drugi Google nalog), `app-ads.txt` je objavljen na root adresi developer sitea ([[../../06-production/analiza-reklame-2026-12-21|analiza-reklame-2026-12-21]] red 6, [[../../06-production/build-21/P07-10d-reklame|P07-10d-reklame]]).
+>
+> **Stanje 2026-10-23 (LAUNCH-PREP C):** Poing AdMob **v5.1.0** je u `game/addons/admob/` i uključen. Na Androidu radi prava reklama (~~Googleove **test** jedinice dok ne upišeš svoje~~ — vidi stanje iznad), UMP pristanak i *Privacy choices*. Na desktopu / u editoru ostaje stub (1,2 s „reklame").
 
 ## 1. Plugin
 
@@ -25,13 +27,13 @@ ai_sažetak: "Poing AdMob v5.1.0 u game/addons/admob (od 2026-10-23): admob_back
 | Android biblioteka | `addons/admob/android/bin/` iz `android-template-v4.7.0.zip` — **gitignore** (pluginov `.gitignore`); na novom računaru je headless editor sam skine pri prvom importu / exportu |
 | iOS biblioteka | `addons/admob/ios/bin/` — isto, gitignore |
 | Uslov | Gradle build u Android presetu (inače export javi grešku) |
-| App ID | Project Settings → `admob/general/android/app_id` → plugin ga upiše u `AndroidManifest.xml`. Dok je jednak Googleovom test ID-u, plugin ga **ne snima** u `project.godot` (default) |
+| App ID | Project Settings → `admob/general/android/app_id` → plugin ga upiše u `AndroidManifest.xml`. Dok je jednak Googleovom test ID-u, plugin ga **ne snima** u `project.godot` (default). *2026-12-25:* upisan je pravi App ID, pa stoji u `project.godot` → `[admob]` |
 
 **Zašto ne `ClassDB`:** Poing klase (`MobileAds`, `RewardedAdLoader`…) su GDScript `class_name` — `ClassDB.class_exists` ih ne vidi. `AdManager` prepoznaje plugin po `res://addons/admob/plugin.cfg` i na Androidu učitava `admob_backend.gd` po putanji, pa desktop / smoke testovi nikad ne diraju plugin.
 
 ## 2. ID-evi — jedno mjesto
 
-`game/scripts/monetization/monetization_config.gd`, blok **PRODUCTION IDS (TODO Alem)**:
+`game/scripts/monetization/monetization_config.gd`, blok **PRODUCTION IDS** ~~(TODO Alem)~~ (popunjen):
 
 | Konstanta | Sada (2026-12-21) | Šta je |
 |-----------|------|-------|
@@ -50,11 +52,13 @@ Stare jedinice `…/7270218917` (Nagrađeni) i `…/1774736691` (Međuprostorni)
 
 Test ID-evi (Google, javni): App `ca-app-pub-3940256099942544~3347511713`, rewarded `…/5224354917`, interstitial `…/1033173712`.
 
+**Publisher i `app-ads.txt`:** AdMob račun `pub-5130939300662754` je na drugom Google nalogu. `app-ads.txt` (jedan red: `google.com, pub-5130939300662754, DIRECT, f08c47fec0942fa0`, kopija u `docs/06-production/app-ads/app-ads.txt`) stoji na root adresi hostname-a iz Play polja *Developer website*; provjereno 2026-12-21 (HTTP 200) — [[../../06-production/analiza-reklame-2026-12-21|analiza-reklame-2026-12-21]] red 6. Provjera jedinica na emulatoru: `scripts/ads-emulator-check.ps1` (ručni korak u release procesu, build 21 P7; obje jedinice moraju vratiti 200).
+
 ## 3. Tok u igri
 
-1. **Start (Android + plugin):** `admob_backend.start()` → UMP `consent_information.update` → ako je `REQUIRED` i forma postoji → forma → `MobileAds.initialize` (`max_ad_content_rating = G`, ne under-age) → preload 1 rewarded + 1 interstitial.
-2. Reklame se traže samo kad je pristanak `NOT_REQUIRED` ili `OBTAINED`; bez toga loot ekran sakrije ad dugmad (`can_request_rewarded() == false`).
-3. **Rewarded** (×2 loot, revive): učitana → `show`; nije → load (8 s) ili `no_fill`. Preload koji ne uspije ponavlja se za 30 s; zahtjev usred učitavanja čeka isti load. **Nagrada samo na `on_user_earned_reward`**; zatvorena prije kraja → `not_earned` (0,5 s grace za zakašnjeli callback). Muzika pauzirana (`Sfx.set_ad_playing`). Ostaje i poslije Remove Ads (Pillar 2).
+1. **Start (Android + plugin):** `admob_backend.start()` → UMP `consent_information.update` → ako je `REQUIRED` i forma postoji → forma → `MobileAds.initialize` (`max_ad_content_rating = ` ~~`G`~~ **`PG`** od build 21 — odluka vlasnika 2026-12-18; ne under-age) → preload 1 rewarded + 1 interstitial.
+2. Reklame se traže samo kad je pristanak `NOT_REQUIRED` ili `OBTAINED`; bez toga ~~loot ekran sakrije ad dugmad~~ dugme na loot ekranu je „No ad · Retry“ (`can_request_rewarded() == false`). *Ažurirano 2026-12-25 (build 21 P7):* dugme je živo — tap traži reklamu ponovo, a bez pristanka pokrene `AdManager.retry_start()` (UMP + init, najviše jednom u 60 s).
+3. **Rewarded** (×2 loot, revive): učitana → `show`; nije → load (8 s) ili `no_fill`. Preload koji ne uspije ponavlja se ~~za 30 s~~ za 30 → 60 → 120 → 300 s (`RETRY_STEPS_SEC`, build 21 P7; povratak u igru pokuša odmah); zahtjev usred učitavanja čeka isti load. **Nagrada samo na `on_user_earned_reward`**; zatvorena prije kraja → `not_earned` (0,5 s grace za zakašnjeli callback). Muzika pauzirana (`Sfx.set_ad_playing`). Ostaje i poslije Remove Ads (Pillar 2).
 4. **Interstitial** (Retry na loot ekranu) — `AdManager.take_interstitial_turn()` broji Retry i pita `InterstitialPacer`:
    - nikad prije završenog tutorijala ni u sesiji u kojoj je tutorijal završen;
    - najviše 1 na **3 Retry-ja**, najmanje **3 min** razmaka (i od starta igre);

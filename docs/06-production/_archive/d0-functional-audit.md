@@ -1,8 +1,8 @@
 ---
 type: produkcija
-status: aktivan
+status: arhiva
 milestone: M8
-tags: [produkcija, qa, audit, d0, functional]
+tags: [produkcija, qa, audit, d0, functional, arhiva]
 povezano:
   - CHECKPOINT
   - d0-prelaunch-checklist
@@ -13,7 +13,9 @@ ai_sažetak: "Radna matrica D0-F — ekran × očekivano ponašanje × status ×
 
 # D0 — funkcionalni audit
 
-> **Ulaz:** `meta_hub.tscn` (main scene). **Izvor istine:** [[../02-design/spec-vertical-slice|spec-vertical-slice]] + [[../02-design/ekonomija-brojevi|ekonomija-brojevi]].
+> **Arhivirano 2026-12-25** — zamijenjeno sa [[../CHECKPOINT|CHECKPOINT.md]] (trenutni koraci) i [[../testiranje|testiranje]]. Audit prije launcha (zadnje ažuriranje 2026-08-16); igra je izašla 2026-12-17. Bug-006–032 su zatvoreni. Zadržano kao historijski zapis.
+
+> **Ulaz:** `meta_hub.tscn` (main scene). **Izvor istine:** [[../../02-design/spec-vertical-slice|spec-vertical-slice]] + [[../../02-design/ekonomija-brojevi|ekonomija-brojevi]].
 
 Legenda: ✅ OK · 🟡 djelomično / placeholder · ❌ broken · ⏸ odgođeno (D0-P/M)
 
@@ -162,12 +164,12 @@ Predaj igraču bez vođenja. Bilježi:
 - [ ] Nema crasha na Shop swipe
 - [ ] Jedna rečenica: „što je nejasno?“
 
-Rezultat upiši u `changelog.md` + [[../07-meta/otvorena-pitanja|otvorena-pitanja]] ako treba odluka.
+Rezultat upiši u `changelog.md` + [[../../07-meta/otvorena-pitanja|otvorena-pitanja]] ako treba odluka.
 
 ---
 
 ## Povezano
 
 - [[CHECKPOINT#D0-F — Funkcionalnost prije polish (sada)|CHECKPOINT D0-F]]
-- [[../05-technical/godot/greske-katalog|greske-katalog]]
-- [[../05-technical/godot/dev-workflow|dev-workflow]]
+- [[../../05-technical/godot/greske-katalog|greske-katalog]]
+- [[../../05-technical/godot/dev-workflow|dev-workflow]]

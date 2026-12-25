@@ -1,18 +1,20 @@
 ---
 type: produkcija
-status: aktivan
+status: arhiva
 milestone: M8
-tags: [produkcija, launch, checklist, d0, polish]
+tags: [produkcija, launch, checklist, d0, polish, arhiva]
 povezano:
   - CHECKPOINT
   - scope-i-granice
   - troskovi-launcha
   - ideje-roadmap-implementacije
-  - ../02-design/spec-vertical-slice
+  - ../../02-design/spec-vertical-slice
 ai_sažetak: "Checklist Faze 1 — što je gotovo vs što još treba prije Play 25 USD; usklađeno sa scope IN + F8 idejama."
 ---
 
 # D0 — Pre-launch checklist (Faza 1)
+
+> **Arhivirano 2026-12-25** — zamijenjeno sa [[../CHECKPOINT|CHECKPOINT.md]] (trenutni koraci) i [[../troskovi-launcha|troskovi-launcha]] (faze). Checklist prije launcha; igra je izašla na Google Play 2026-12-17 (build 20), samo s reklamama. Statusi su iz jula i oktobra 2026 i nisu ažurirani. Zadržano kao historijski zapis.
 
 > **Cilj:** Sve stavke u tablici **✅** → tek onda [[troskovi-launcha|Faza 2]] (25 USD + Play upload).  
 > **Izvor:** [[scope-i-granice|scope IN]] + [[ideje-roadmap-implementacije|F8 build order]] + stanje koda (`game/`).
@@ -126,7 +128,7 @@ Legenda: ✅ gotovo · 🟡 djelomično · ❌ nedostaje · ⏸ odgođeno (plan)
 
 | # | Stavka | Status | Napomena |
 |---|--------|--------|----------|
-| M1 | AdMob rewarded (×2 loot, revive) | ✅ | 2026-10-23: Poing AdMob v5.1.0 + `admob_backend.gd`; nagrada samo na `on_user_earned_reward`; test jedinice dok nema AdMob naloga ([[../05-technical/godot/admob-setup\|admob-setup]]) |
+| M1 | AdMob rewarded (×2 loot, revive) | ✅ | 2026-10-23: Poing AdMob v5.1.0 + `admob_backend.gd`; nagrada samo na `on_user_earned_reward`; test jedinice dok nema AdMob naloga ([[../../05-technical/godot/admob-setup\|admob-setup]]) |
 | M2 | Interstitial na loot (Retry) | ✅ | 2026-10-23: pravi AdMob + blago ograničenje (`InterstitialPacer`: ne u tutorijalu / prvoj sesiji, 1 na 3 Retry-ja, 3 min) |
 | M3 | IAP (9 proizvoda) | 🟡 | 2026-10-23: GodotGooglePlayBilling 3.3.0 spojen (reconnect, pending, restore, GUT s lažnim klijentom). **Netestirano s Playom** — nema proizvoda u Play Consoleu; **BiH nije merchant zemlja** ([[play-console-sutra\|play-console-sutra]] § 0) |
 | M4 | Offline igra; IAP treba mrežu | ✅ | Dizajn OK |
@@ -221,7 +223,7 @@ Prioritet = **igra radi ispravno i balansirano** prije VFX/visual/sound polish i
 
 | ID | Stavka | Doc |
 |----|--------|-----|
-| MA-01 | Merge Arena (zamjena gredica) | [[../02-design/merge-arena-v1.1\|merge-arena-v1.1]] |
+| MA-01 | Merge Arena (zamjena gredica) | [[../../02-design/merge-arena-v1.1\|merge-arena-v1.1]] |
 | DG-01 | Daily Goals (3 zadatka + bonus) | isti |
 
 Trenutni D0 koristi **meta hub + merge arena + seed bag** — grid kamp zamijenjen u M8.

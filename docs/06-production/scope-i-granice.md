@@ -80,7 +80,7 @@ v1 **launch** scope za Merge Meadow — dovoljno za monetizaciju, realan za solo
 - **Build 23 · Analitika v2** (na zahtjev vlasnika 2026-12-24) — dnevni zbir `summary` (coini po izvoru i namjeni, prodaja u Campu, pad / prelaz levela 10–25 za BAL-01, procijenjeni prihod reklama po mjestu iz AdMob paid eventa; zemlja dolazi od Aptabasea), `boost_up`, `season_unlock`, tutorijal T16 (`first_fail`, `guide_skip`, `consent`), događaji o greškama `err_*` (u kodu, **isključeni** dok vlasnik ne objavi novu politiku i Data safety *Crash logs*), čitač Aptabase CSV exporta (`retention_forecast.py aptabase`). Bez ličnih podataka i slobodnog teksta. [[build-23/analitika-v2|analitika-v2]]
 
 ### Content
-- 20 run levela po sezoni (`levels.json`, ista težina u svakoj sezoni) + Endless rampa (2026-10-21; ranije plan 100 levela)
+- ~~20~~ **25** run levela po sezoni (`levels.json`, ista težina u svakoj sezoni) + Endless rampa (2026-10-21; ranije plan 100 levela) — *Ažurirano 2026-12-25:* 25 od FIX-TEL-4 (2026-11-14), vidi red FIX-TEL-4 gore
 - Level generator — **mjesec 2** (post-launch update, ne launch blocker)
 
 ## v1 — OUT of scope ❌
@@ -97,8 +97,8 @@ v1 **launch** scope za Merge Meadow — dovoljno za monetizaciju, realan za solo
 | Pay-to-continue run (IAP) | Krši Pillar 2 |
 | 3D grafika | Nepotrebno + teže na slabom laptopu |
 | Web build | Nije revenue target |
-| Level generator na launch | Mjesec 2 — launch s 100 + endless |
-| **SEZ-01 sezone / teme** | v1.1+ (P0 freeze) — nije launch blocker |
+| Level generator na launch | Mjesec 2 — launch s ~~100~~ 25 levela po sezoni + endless (*ažurirano 2026-12-25*) |
+| ~~**SEZ-01 sezone / teme**~~ | ~~v1.1+ (P0 freeze) — nije launch blocker~~ *Ažurirano 2026-12-25:* nije više OUT — sezone su izašle s launchom (build 20). U `seasons.json` je 8 sezona: 7 igrivih (4 besplatne + 3 za coine), Ember Fen „Coming soon" (zaključan u `economy/seasons.gd`) |
 | Dijamanti (valuta, rijetki pickup u runu, „+1” pop, ikona) | Izbačeno 2026-10-09 na zahtjev — valuta se nigdje nije trošila. Premium sezone ostaju IAP (zlatni tab / zlatna cijena bez ikone); u v1 se kupuju coinima (2026-10-26) |
 | Kupovine pravim novcem u v1 (Remove Ads, Starter Pack, teme, Sir Pip, boosteri) | BiH nije Google Play merchant zemlja (2026-10-26) — vraća se kad se riješi merchant; do tada sve osim Remove Ads / Starter Packa za coine |
 | Paketi coina, popusti, tajmeri, „limited" ponude | Krši Pillar 2 — coini se samo zarađuju igranjem |

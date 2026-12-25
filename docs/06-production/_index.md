@@ -33,7 +33,7 @@ tags: [hub, produkcija]
 - [[telefon-playtest-1209-izvjestaj|telefon-playtest-1209-izvjestaj]] — FIX-TEL-7 izvještaj: analiza polja, simulacija berbe, šta provjeriti na telefonu
 - [[play-uploads|play-uploads]] — dnevnik uploada na Play (version code); čita ga kapija `release-check.ps1`
 - [[plan-arhitektura-refaktor|plan-arhitektura-refaktor]] — kod arhitektura refaktor (nakon CAMP-06)
-- [[d0-prelaunch-checklist|d0-prelaunch-checklist]] — Faza 1 checklist (prije Play $25)
+- [[_archive/d0-prelaunch-checklist|d0-prelaunch-checklist]] — Faza 1 checklist (prije Play $25), arhiviran 2026-12-25
 - [[troskovi-launcha|troskovi-launcha]] — naknade store + faze objave (Android → iOS)
 - [[procjena-igraca|procjena-igraca]] — koliko će ljudi igrati: retencija, DAU, brojač u igri, kalkulator, odluka o analitici (RET-01)
 - [[testiranje|testiranje]] — playtest prvog iskustva + protokol closed testa

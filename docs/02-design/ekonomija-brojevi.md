@@ -129,7 +129,7 @@ Dupli ★3 skraćuje casual put (★3 mu je bio usko grlo); average i skilled ko
 | Fine-tune shop cijena | pending | nakon 5-min vanjskog playtesta |
 | Vrijeme do prvog mergea (onboarding) | pending | test bez `DEBUG_DEV_RESOURCES` |
 
-> **5-min playtest gate:** koristi checklist u [[../06-production/d0-functional-audit#F4 — Balans bilješke|d0-functional-audit]] prije D0-P.
+> **5-min playtest gate:** koristi checklist u [[../06-production/_archive/d0-functional-audit#F4 — Balans bilješke|d0-functional-audit]] prije D0-P. *(Arhivirano 2026-12-25: D0 je prošao, igra je na Playu od 2026-12-17.)*
 
 ## Kamp / vrt (`game_state.gd`)
 

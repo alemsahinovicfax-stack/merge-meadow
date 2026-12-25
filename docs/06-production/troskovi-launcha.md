@@ -9,12 +9,14 @@ povezano:
   - play-internal-test
   - ../05-technical/platforme
   - trziste-analiza-2026-12
-ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iOS kad se prikupi ~99 USD; tablica + faze. Projekcija prihoda (ažurirano 2026-12-22, ads-only): realno 4–8 mjeseci do prvih ~100 USD."
+ai_sažetak: "Sve naknade i troškovi objave — Android objavljen 2026-12-17 (samo reklame, bez IAP-a); iOS kad se prikupi ~99 USD; tablica + faze. Projekcija prihoda (ažurirano 2026-12-22, ads-only): realno 4–8 mjeseci do prvih ~100 USD."
 ---
 
 # Troškovi launcha i plan objave
 
 > **Strategija (2026-07-11):** Prvo **maksimalni polish + sve v1 ideje**. Tek onda **25 USD** i **Android-only** objava. **iOS** i **99 USD/god** Apple Developer — **tek kad prihod s Androida (ili štednje) pokrije ~99 USD**. Do tada: updates, polish, sadržaj.
+>
+> *Ažurirano 2026-12-25:* Faza 1 i 2 su gotove — Android launch **2026-12-17** (build 20, 1.0.1), **samo s reklamama**, bez kupovina pravim novcem (BiH nije Google Play merchant zemlja, odluka 2026-10-26). Sada je **Faza 3**. Sve o IAP-u ispod važi tek ako se kupovine vrate.
 
 ## Tablica svih troškova
 
@@ -38,7 +40,7 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 | B5 | Store listing copy + screenshotovi | **0** | ✅ pripremljeno | Da (sadržaj) | `store-listing-en.md`, 8× PNG |
 | B6 | Google Play / App Store forme | **0** | Faza 2 / 4 | Da (vrijeme) | Content rating, data safety, app content — bez dodatne naknade |
 | B7 | AdMob integracija | **0** | Prije launcha | Da (monetizacija v1) | Nema upfront fee |
-| B8 | Google Play Billing / IAP setup | **0** | Kasnije (nije v1) | Ne u v1 — IAP isključen (Pillar 2), shop prodaje za coine | Nema upfront fee |
+| B8 | Google Play Billing / IAP setup | **0** | Kasnije (nije v1) | Ne u v1 — IAP isključen (BiH nije merchant zemlja), shop prodaje za coine | Nema upfront fee |
 
 ### C — iOS specifično (odgođeno — Faza 4)
 
@@ -61,7 +63,7 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 
 | # | Stavka | Iznos | Napomena |
 |---|--------|-------|----------|
-| E1 | Google Play provizija na IAP | **~15%** (Small Business / prvi $1M) ili 30% | Odbija se od prodaje |
+| E1 | Google Play provizija na IAP | **~15%** (Small Business / prvi $1M) ili 30% | Odbija se od prodaje; u v1 nema IAP-a |
 | E2 | Apple provizija na IAP | **~15%** (Small Business) ili 30% | Isto |
 | E3 | AdMob | Dio prihoda reklama ide Googleu | Nema upfront |
 
@@ -86,6 +88,8 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 ---
 
 ## Plan faza (ažurirano)
+
+> *Ažurirano 2026-12-25:* Faza 1 i 2 su završene (launch 2026-12-17, bez IAP production ID-eva — IAP je u v1 isključen). Aktivna je Faza 3.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -134,10 +138,12 @@ ai_sažetak: "Sve naknade i troškovi objave — Android kad je igra spremna; iO
 ## Projekcija: koliko do prvih ~100 USD? (procjena)
 
 > **Ažurirano 2026-12-22** prema [[../01-vision/trziste-analiza-2026-12|trziste-analiza-2026-12]] (§ 5.5–5.7). Stara projekcija (ARPDAU $0.03–0.15, 3–8 kupovina mjesečno, 2–4 mjeseca do 100 $) bila je **preoptimistična**:
-> - **v1 nema kupovina** (Pillar 2, sve se zarađuje coinima), pa je sav prihod od reklama;
+> - **v1 nema kupovina** (BiH nije merchant zemlja; sve se zarađuje coinima), pa je sav prihod od reklama;
 > - ads-only casual igre zarađuju oko **$0.01–0.03 po aktivnom igraču dnevno** (gornja granica $0.05 uz puno igrača iz US/UK/CA/AU).
 >
 > **Nije garancija** — solo debut na Playu bez budžeta jako varira. Prave brojke dolaze iz AdMoba (prihod, eCPM) i Aptabasea (DAU, zemlje, `pa`/`pi`) poslije builda 21, prvog s ispravnim reklamama ([[analiza-reklame-2026-12-21]]).
+>
+> *Ažurirano 2026-12-25:* stara projekcija s IAP-om (ARPDAU $0.03–0.15) je zastarjela — ne koristiti je. Kako mjeriti igrače (DAU, D1/D7/D30): [[procjena-igraca|procjena-igraca]].
 
 ### Model (pojednostavljeno)
 
@@ -172,7 +178,7 @@ ARPDAU  = prihod od reklama po aktivnom igraču dnevno (rewarded ×2 / revive + 
 |--------|----------|
 | Jedinstven spoj runner + merge + vrt; nijedna igra na Playu to nema | Prvi naslov, nema publike ni brenda |
 | Fair F2P (bez energije, tajmera, kupovina) — dobar za retenciju i ocjene | Bez kupovina: sav prihod zavisi od broja igrača i reklama |
-| Rewarded na ×2 / revive (igrač bira, više gledanja) | Rewarded ≠ svaki run; interstitial najviše ~1 po sesiji → manje prikaza od prosjeka |
+| Rewarded na ×2 / revive (igrač bira, više gledanja) | Rewarded ≠ svaki run; interstitial samo na Retry, najviše 1 na 3 Retry-ja i ≥ 3 min razmaka, nikad u prvoj sesiji → manje prikaza od prosjeka |
 | Featuring, Reddit / Godot zajednice, kratki klipovi (€0–115 za 6 mjeseci) | Od januara eCPM −20–40 % |
 | Igrači iz US/UK/CA/AU (najveći eCPM) | Casual igrači zapinju oko levela 15–20; sadržaj angažovanima traje 3–4 sedmice |
 
@@ -206,13 +212,15 @@ ARPDAU  = prihod od reklama po aktivnom igraču dnevno (rewarded ×2 / revive + 
 - [x] EN store listing + 8 screenshotova
 - [x] Android debug APK + export pipeline
 - [x] iOS export pipeline (GHA) — **aktivira se u Fazi 4, ne sada**
-- [x] AdMob u kodu s pravim jedinicama (standardne jedinice od builda 21, 2026-12-21); IAP hookovi postoje, ali je IAP u v1 isključen (Pillar 2)
+- [x] AdMob u kodu s pravim jedinicama (standardne jedinice od builda 21, 2026-12-21); IAP hookovi postoje, ali je IAP u v1 isključen (BiH nije merchant zemlja)
 
 ## Sljedeći korak (operativno)
 
-1. **Faza 1** — [[d0-prelaunch-checklist|d0-prelaunch-checklist]] (Blok A→E)
-2. **Ne** otvarati Play Console dok Faza 1 nije gotova
-3. Kad D0 ✅ → **25 USD** → [[play-internal-test|D5 internal test]]
+> *Ažurirano 2026-12-25:* koraci ispod su urađeni (Play nalog plaćen, launch 2026-12-17). Trenutni koraci: [[CHECKPOINT|CHECKPOINT]].
+
+1. ~~**Faza 1** — [[d0-prelaunch-checklist|d0-prelaunch-checklist]] (Blok A→E)~~ (arhivirano)
+2. ~~**Ne** otvarati Play Console dok Faza 1 nije gotova~~
+3. ~~Kad D0 ✅ → **25 USD** → [[play-internal-test|D5 internal test]]~~
 
 ## Povezano
 

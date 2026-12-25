@@ -9,7 +9,7 @@ povezano:
   - ../04-experience/art-direction
   - ../05-technical/privacy-policy-draft
   - store-screenshots
-ai_sažetak: "Copy-paste EN tekst za Google Play (paket B od 2026-12-11: naslov Merge Meadow: Cozy Flower Run, 7 livada, 175 levela, bez energije i kupovina) i App Store; gotovi grafički materijali su u marketing/store/ (Claude Design, 2026-10-29); screenshot 05 ukloniti."
+ai_sažetak: "Copy-paste EN tekst za Google Play (paket B od 2026-12-11: naslov Merge Meadow: Cozy Flower Run, 7 livada, 175 levela, bez energije i kupovina) i App Store; gotovi grafički materijali su u marketing/store/ (Claude Design, 2026-10-29); paket B, 3D ikona i 7 screenshotova (bez 05) uživo od 2026-12-17; novi set od 8 je u build-23/featuring-store-paket § 6."
 ---
 
 # Store listing (EN)
@@ -27,7 +27,7 @@ ai_sažetak: "Copy-paste EN tekst za Google Play (paket B od 2026-12-11: naslov 
 | **Developer name** | Alem Šahinović |
 | **Category** | Games → Casual |
 | **Content rating** | Everyone / PEGI 3 *(nakon upitnika)* |
-| **Privacy policy URL** | *(hostaj [[../05-technical/privacy-policy-draft\|privacy-policy-draft]] prije submita)* |
+| **Privacy policy URL** | ~~*(hostaj [[../05-technical/privacy-policy-draft\|privacy-policy-draft]] prije submita)*~~ *Ažurirano 2026-12-25:* objavljena na GitHub Pagesu (vidi checklist na dnu) |
 
 ---
 
@@ -86,7 +86,7 @@ Kad avionski mod prođe (start, run, Arena, Home, restart bez interneta), red �
 
 ### Grafika i oznake uz ovaj tekst
 
-- **Screenshot 05** (`05_140_levels.png`, „140 levels") **ukloni** iz Playa dok ne napravimo novi kadar s 25 levela — ostaje 7 screenshotova.
+- **Screenshot 05** (`05_140_levels.png`, „140 levels") **ukloni** iz Playa dok ne napravimo novi kadar s 25 levela — ostaje 7 screenshotova. *Ažurirano 2026-12-25:* urađeno 2026-12-17 (CHECKPOINT). Novi kadar `06_levels.png` („25 levels in every meadow") i novih 8 slika: [[featuring-store-paket]] § 6.
 - **Kategorija:** Igre → Casual. **Oznake (do 5):** samo one koje postoje u Playovoj listi i odgovaraju igri — npr. Casual, Merge, Runner, Arcade. Ne: Match 3, Farming, Kids.
 
 <details><summary>Stari tekst (do 2026-12-11)</summary>
@@ -165,8 +165,8 @@ Pregled svega: otvori `marketing/store/design/store_preview.html` u browseru.
 - [x] App icon 512×512 — `marketing/store/app-icon-512.png` (2026-10-29)
 - [x] Developer name upisan (Play Console) — Alem Šahinović (2026-11-03)
 - [x] Naslov + short + full description (paket B) zalijepljeni u Play Console — tekst u `play-listing-paste.txt` (uživo 2026-12-17, s 3D ikonom i 7 screenshotova bez 05)
-- [ ] Screenshot 05 uklonjen s Playa
-- [ ] Content rating upitnik (Play + Apple)
+- [x] Screenshot 05 uklonjen s Playa — 2026-12-17, uz paket B i 3D ikonu (na Playu 7 screenshotova; *ažurirano 2026-12-25*)
+- [ ] Content rating upitnik (Play + Apple) — *Ažurirano 2026-12-25:* Play urađen (listing od 2026-12-17 pokazuje PEGI 3); Apple još nije
 
 ## Povezano
 

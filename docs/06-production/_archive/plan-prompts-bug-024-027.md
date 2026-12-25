@@ -9,7 +9,7 @@ povezano:
 ai_sažetak: "Copy-paste Plan-mode promptovi Bug-024–027 — basket kartica, garden trade, journal tiers, swipe snap."
 ---
 
-> **Arhivirano 2026-09-07** — svih 4 bugova (024–027) ✅ zatvoreno, vidi [[../d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
+> **Arhivirano 2026-09-07** — svih 4 bugova (024–027) ✅ zatvoreno, vidi [[d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
 
 # Plan promptovi — Bug-024 do Bug-027
 
