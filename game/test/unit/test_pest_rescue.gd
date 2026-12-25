@@ -1,0 +1,109 @@
+## Q11 (pregled build 24, dizajn-sljedeci-talas § 0.2): sjemenka koju igrač uhvati dok je Nibbs jede
+## ipak je nestajala iz prsta — jelo od 0,5 s je teklo dalje, a kraj jela ju je brisao bez obzira na
+## prst. Pravilo sada: sjemenka u prstu se nikad ne jede. Uhvaćena usred jela je spašena; uhvaćena
+## dok je Nibbs već stigao do nje (jedina hrana, meta otprije) čeka puštanje.
+## Pravi Nibbs (ArenaPest) i prave sjemenke; lažni domaćin samo drži listu i briše pojedene kao
+## kontroler Arene (_pest_eat_chip). Arena s pravim dodirom: arena_pest_rescue_smoke.
+extends GutTest
+
+
+const DT := 0.016
+const FIELD := Rect2(0, 0, 1080, 1500)
+
+var _pest: ArenaPest
+var _chips: Array = []
+var _eaten: Array = []
+
+
+func before_each() -> void:
+	_chips = []
+	_eaten = []
+	_pest = ArenaPest.new()
+	add_child_autofree(_pest)
+	_pest.setup(_edible, func() -> Rect2: return Rect2(), func() -> Rect2: return FIELD, _eat)
+	_pest.set_nest_position(Vector2(540, 120))
+	_pest.reset_to_nest()
+
+
+## Isto pravilo kao kontroler Arene (_get_edible_chips_for_pest): prst i let nisu hrana.
+func _edible() -> Array:
+	var out: Array = []
+	for chip in _chips:
+		if is_instance_valid(chip) and not chip.is_dragging() and not chip.is_auto_flying() and chip.tier <= 2:
+			out.append(chip)
+	return out
+
+
+func _eat(chip: ArenaSeedChip) -> void:
+	_eaten.append(chip)
+	_chips.erase(chip)
+	chip.queue_free()
+
+
+func _chip(id: int, at: Vector2) -> ArenaSeedChip:
+	var chip := ArenaSeedChip.new()
+	add_child_autofree(chip)
+	chip.setup(id, "clover", at, 1)
+	chip.set_center(at)
+	_chips.append(chip)
+	return chip
+
+
+func _touch(chip: ArenaSeedChip, pressed: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.pressed = pressed
+	ev.position = Vector2(20, 20)
+	chip._gui_input(ev)
+
+
+func _run(sec: float) -> void:
+	for _i in int(ceil(sec / DT)):
+		_pest.tick(DT)
+
+
+## Nibbs lovi, usta na sjemenci: prvi tick počne jelo.
+func _start_eating(chip: ArenaSeedChip) -> void:
+	_pest.set("_state", ArenaPest.State.HUNTING)
+	_pest.set("_pest_center", chip.get_center())
+	_pest.set("_target_reeval", 0.0)
+	_pest.tick(DT)
+
+
+func test_uncaught_seed_is_eaten_as_before() -> void:
+	var a := _chip(1, Vector2(540, 700))
+	_start_eating(a)
+	assert_eq(_pest.get_pose_key(), "eat", "Nibbs starts eating the seed under his mouth")
+	assert_true(a.is_being_eaten(), "the seed shows the eaten look")
+	_run(GameState.ARENA_PEST_EAT_DURATION + 0.1)
+	assert_eq(_eaten.size(), 1, "a seed nobody touches is eaten after 0.5 s")
+
+
+func test_seed_grabbed_while_eaten_survives() -> void:
+	var a := _chip(1, Vector2(540, 700))
+	_start_eating(a)
+	assert_eq(_pest.get_pose_key(), "eat", "eating started")
+	_run(0.2)
+	_touch(a, true)
+	assert_true(a.is_dragging(), "the player holds the seed")
+	_run(1.0)
+	assert_true(_eaten.is_empty(), "the seed in the finger is not eaten (Q11)")
+	assert_true(is_instance_valid(a) and _chips.has(a), "the seed is still on the field")
+	if is_instance_valid(a):
+		assert_false(a.is_being_eaten(), "the eaten look is gone")
+	assert_ne(_pest.get_pose_key(), "eat", "Nibbs stopped eating")
+
+
+func test_held_only_seed_waits_for_release() -> void:
+	# Meta izabrana prije hvatanja; igrač drži jedinu sjemenku i Nibbs stigne do nje.
+	var a := _chip(1, Vector2(540, 700))
+	_pest.set("_state", ArenaPest.State.HUNTING)
+	_pest.set("_pest_center", Vector2(540, 620))
+	_pest.set("_target_chip", a)
+	_pest.set("_target_reeval", 1.0)
+	_touch(a, true)
+	_run(2.0)
+	assert_true(_eaten.is_empty(), "Nibbs reaches a held seed but does not eat it")
+	assert_ne(_pest.get_pose_key(), "eat", "no eating while the seed is in the finger")
+	_touch(a, false)
+	_run(1.6)
+	assert_eq(_eaten.size(), 1, "after the release the normal rules apply again (eaten)")

@@ -425,7 +425,8 @@ func _get_edible_chips_for_pest() -> Array:
 
 
 func _pest_eat_chip(chip: ArenaSeedChip) -> void:
-	if not _chips.has(chip):
+	# Q11 (build 24): sjemenka u prstu se nikad ne briše, ni kad bi Nibbs završio jelo.
+	if not _chips.has(chip) or chip.is_dragging():
 		return
 	_last_out_by_pest = true
 	_remove_chip(chip)

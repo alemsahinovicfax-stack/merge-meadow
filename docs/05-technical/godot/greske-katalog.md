@@ -1426,6 +1426,18 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 
+## #110 — Nibbs pojede sjemenku iz prsta igrača
+
+**Datum:** 2026-12-25 (build 24 · Arena, Q11 iz [[06-production/build-23/dizajn-sljedeci-talas|dizajn-sljedeci-talas]] § 0.2; broj #109 je uzela grana ember-fen)
+**Simptom:** Nibbs krene jesti sjemenku, igrač je uhvati prstom (ima 0,5 s) i odvuče. Sjemenka ipak nestane iz ruke kad jelo istekne. Isto kad igrač drži jedinu preostalu sjemenku: Nibbs dođe do prsta i pojede je.
+**Uzrok:** pravilo „sjemenka u prstu nije hrana“ je postojalo samo pri **izboru** mete (`_get_edible_chips_for_pest`). Jelo (`EATING`) je tajmer koji je tekao dalje bez provjere prsta, a `_pest_eat_chip` je brisao sjemenku bez obzira na to gdje je. Lov je zadržavao staru metu kad je bila jedina hrana, pa je Nibbs počinjao jesti i sjemenku u ruci. Testovi su provjeravali samo da Nibbs ne **bira** sjemenku u prstu, ne i šta se dešava kad je prst uhvati usred jela.
+**Rješenje:**
+- `ArenaPest.tick` u `EATING`: meta u prstu → `_rescue_target` (jelo staje u istom frejmu, sjemenka ostaje igraču).
+- `_tick_hunting`: do mete u prstu Nibbs dođe, ali ne počinje jelo dok je igrač ne pusti.
+- Zaštita u dubinu: `MergeArenaController._pest_eat_chip` odbije sjemenku u prstu.
+- GUT `test_pest_rescue` (pada na starom kodu: 2 od 3), `arena_pest_rescue_smoke` s pravim dodirom.
+**Pravilo:** pravilo „ovo igrač drži“ mora vrijediti za cijelo trajanje radnje (jelo, let, animaciju), ne samo u trenutku izbora mete. Test hvata prst koji stigne **usred** radnje.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

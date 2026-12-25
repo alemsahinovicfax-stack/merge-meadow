@@ -203,12 +203,11 @@ func tick(delta: float) -> void:
 		State.HUNTING:
 			_tick_hunting(delta)
 		State.EATING:
-			_eat_timer -= delta
-			if not _second_bite and _eat_timer <= GameState.ARENA_PEST_EAT_DURATION * 0.5:
-				_second_bite = true
-				Sfx.play("muncher_chomp")
-			if _eat_timer <= 0.0:
-				_finish_eating()
+			# Q11 (build 24): igrač uhvati sjemenku usred jela → spašena, jelo staje u istom frejmu.
+			if _target_in_hand():
+				_rescue_target()
+			else:
+				_tick_eating(delta)
 	_sync_visual(delta)
 
 
@@ -233,6 +232,9 @@ func _tick_hunting(delta: float) -> void:
 	var dir := chip_center - _pest_center
 	var dist := dir.length()
 	if dist <= GameState.ARENA_PEST_EAT_RADIUS:
+		# Q11: sjemenka u prstu se ne jede — Nibbs stoji uz nju dok je igrač ne pusti.
+		if _target_in_hand():
+			return
 		_target_held = false
 		_begin_eating()
 		return
@@ -245,6 +247,15 @@ func _tick_hunting(delta: float) -> void:
 	if next.distance_squared_to(_pest_center) > 0.0001:
 		_dir = (next - _pest_center).normalized()
 	_pest_center = next
+
+
+func _tick_eating(delta: float) -> void:
+	_eat_timer -= delta
+	if not _second_bite and _eat_timer <= GameState.ARENA_PEST_EAT_DURATION * 0.5:
+		_second_bite = true
+		Sfx.play("muncher_chomp")
+	if _eat_timer <= 0.0:
+		_finish_eating()
 
 
 func _begin_eating() -> void:
@@ -269,6 +280,19 @@ func _finish_eating() -> void:
 		_pick_target(true)
 		# Novi lov poslije obroka: klip lova iznova (isti state, novi plijen).
 		_force_clip = true
+
+
+func _target_in_hand() -> bool:
+	return _target_chip != null and is_instance_valid(_target_chip) and _target_chip.is_dragging()
+
+
+## Q11: plijen je uhvaćen usred jela — ostaje igraču, Nibbs nastavlja lov.
+func _rescue_target() -> void:
+	_release_target()
+	_eat_timer = 0.0
+	_state = State.HUNTING
+	_pick_target(true)
+	_force_clip = true
 
 
 func _go_sleep_at_current_spot() -> void:
