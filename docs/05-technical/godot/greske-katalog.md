@@ -1294,6 +1294,8 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Isti dan: `field_harvest_smoke` („two runs after the last pick the bloom must be ready again") je pao i sam, s ispravkom #99 i bez nje (A/B: FAILED / OK bez, OK / OK s). Čekanje da izdanci izrastu animacijom je bilo najviše 4 s; sad je najviše 10 s (petlja izlazi čim je sve spremno) i ispiše vrijeme kad traje duže od 4 s. `field_harvest_fast_tap` (siv izdanak ≤ 650 ms) se ne dira: to je prava tražnja brzine.
 - Isti dan: `field_ready_cue_smoke` je u kapiji pao i na čistom saveu, ali to nije bio rok nego prava greška (#99).
 
+**Dopuna 2026-12-25 (build 23 (d)):** testovi iz ovog unosa i iz builda 22 čekaju stanje, ne vrijeme; opterećenje se ponavlja s `smoke-all.ps1 -FrameDelayMs 80` → #115.
+
 ## #96 — animacija ★3 u Journalu: +10 ms po frejmu, iako se „ništa ne crta“
 
 **Datum:** 2026-12-22 (build 22, P6 — ★3 claim u Journalu)
@@ -1425,6 +1427,37 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Uzrok:** smoke je `extends SceneTree` i pokreće se s `-s`. Njegov `const X := preload("res://scripts/autoload/app_update.gd")` se prevodi **prije** nego što autoloadi postoje kao globalna imena. `app_update.gd` je zvao `GameState` / `Analytics` po imenu, a preko `PopupButton` → `HubPressable` vuče i `SceneRouter`. GUT učitava testove kasnije, kad autoloadi već postoje.
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
+
+## #115 — testovi „sačekaj N s pa provjeri" padaju na opterećenom laptopu (ponovljivo s `--frame-delay`)
+
+**Datum:** 2026-12-25 (build 23 (d), [[K1-ocjena-i-tehnika]])
+**Simptom:** pod punim CPU-om (paralelni testovi drugih sesija, Gradle) padaju `run_hud_v2` („bush fx should clean up after ~0.7 s"), `level_path` („path should be open after 0.56 s"), `home_tab_news` (Journal brojač), `field_ready_cue` („must wiggle at least once in 6 s", trošak petlje), `season_sync` („hub pages did not load"), `run_lane_swipe` („drag during the jump and hold still: lanes [1, 2]") i `field_harvest_fast_tap` (medijan 336 ms > 320). Sami, na mirnom laptopu, prolaze. Druga sesija (G2–G4) je isti dan vidjela `home_tab_news` kako pada 3 / 3 bez ikakve izmjene.
+**Uzrok:** test čeka fiksno vrijeme (`_wait(0.75)`, `create_timer(0.8)`) pa provjeri stanje u jednom trenutku. Kad frejm traje 80–200 ms, animacija od 0,56–0,7 s još nije gotova, hub se učitava 38 s umjesto 2 s, a potez „dok Pip skače" (3 uzorka po frejmu) traje duže od samog skoka (0,12 s) — test onda provjerava drugu situaciju.
+**Ponavljanje bez pravog tereta:** Godot `--frame-delay <ms>` (svaki frejm spava toliko). `scripts/smoke-all.ps1 -FrameDelayMs 80` ga dodaje svakom testu. Stari testovi: 7 / 8 pada; novi: 8 / 8 prolaze (i uz 4–6 tuđih Godota u isto vrijeme).
+**Rješenje** (`game/scripts/dev/smoke_wait.gd`, bez `class_name` — `const SmokeWait := preload(...)`):
+- `SmokeWait.until(uslov, rok)` — čeka stanje; rok je gornja granica za spor računar, ne očekivano trajanje. Greška (stanje nikad ne dođe) i dalje pada, samo poslije roka.
+- `SmokeWait.peak_until(vrijednost, kraj, rok)` — najveći broj viđen do kraja animacije (npr. letači nagrade svi krenu u istom frejmu), umjesto broja „0,3 s poslije".
+- `SmokeWait.hub_page(i)` — hub je spreman kad postoji stranica i (do 90 s).
+- `field_ready_cue`: „igra" cvijeta se gleda u vremenu polja (`_sway_t`), a amplituda 2–5° kroz ručno tjeranu petlju polja po 1/60 s (deterministički). Trošak petlje se mjeri do 3 kruga.
+- `run_lane_swipe`: potez „dok Pip skače" šalje sve uzorke u istom frejmu (`_drag_fast`).
+- `field_ready_cue`: tap na cvijet šalje pritisak i puštanje u istom frejmu. Polje broji tap samo do `TAP_MS` (650 ms po satu); pritisak držan 2 frejma je uz jedan zastoj laptopa postao „držanje" → „the tap must pick MeadowSpot_0". (`field_harvest_smoke._tap` drži 2–3 frejma na isti način — nije dirano, kandidat ako počne padati.)
+- `field_harvest_fast_tap`: granice brzine ostaju (medijan 320, pojedinačno 650 ms), ali bez frejma u kojem je tap pao i frejma u kojem je cvijet posivio (oba zavise od računara); pojedinačna granica ne broji ni jedan najduži frejm između (zastoj).
+**Zamka usput:** `field_ready_cue` je pod opterećenjem visio 15 min — polje je kasnije ponovo izgradilo cvjetove (`_on_resized`), test je zvao obrisan čvor, `SCRIPT ERROR` je zaustavio korutinu i test nikad nije pozvao `quit`. Sad test čeka da isti cvjetovi stoje ≥ 1 s, i čisto padne ako se polje ponovo izgradi.
+**Pravilo:**
+- U smokeu nema „sačekaj N s pa provjeri". Čekaj stanje (`SmokeWait.until`) ili broji događaj; ispiši vrijeme kad traje dugo.
+- Novi ili izmijenjen smoke s animacijom pusti i s `smoke-all.ps1 -FrameDelayMs 80 -Filter <ime>`.
+- A/B: stari test pod `--frame-delay` pada, novi prolazi; novi s ubačenom greškom i dalje pada.
+- Smoke koji drži reference na čvorove koje igra može ponovo izgraditi: provjeri `is_instance_valid` prije poziva u petlji čekanja — `SCRIPT ERROR` u korutini ne pada, nego visi do roka.
+**Još nisu prepravljeni** (isti obrazac, druge sesije ih vide nestabilnim i na masteru): `season_home_smoke` (Pip „na nogama" 3 frejma poslije), `fix_tel6_smoke`, `boost_missing_to_camp_smoke`, `field_harvest_smoke` (tap držan 2–3 frejma).
+
+## #116 — svjež worktree: `--import` visi na AdMob downloadu, Android export nema template
+
+**Datum:** 2026-12-24 (build 23, više paralelnih sesija)
+**Simptom:** `godot --headless --import` u novom worktreeu radi 10–20+ min, CPU skoro 0; u izlazu „AdMob: Downloading synchronously from https://github.com/poingstudios/…" (Android pa iOS template).
+**Uzrok:** `addons/admob/internal/services/network/binary_installer.gd` u headless modu skida binarne fajlove kad nema `addons/admob/android/bin/package.gd` i `addons/admob/ios/bin/package.gd`. Oba foldera su gitignore, pa ih svjež worktree nema (glavni checkout ih ima).
+**Rješenje:** ugasi svoj import, kopiraj iz glavnog checkouta (samo čitanje iz njega) `game/addons/admob/android/bin` i `game/addons/admob/ios/bin` u worktree, obriši `game/addons/admob/downloads`, pa ponovo `--import`. Sve je gitignore — ništa ne ide u commit. Poslije importa vrati ~700 `.import` fajlova koje je import prepisao samo zbog kraja reda (`git checkout --`, u grupama od 100 zbog dužine komandne linije).
+**Isto za Android export:** svjež worktree nema ni `game/android` (gitignore), a laptop nema `export_templates/4.7.stable/android_source.zip` — `android-export.ps1` padne s „No export template found … android_source.zip". Glavni checkout ima instaliran template: kopiraj `game/android/.build_version` i `game/android/build` **bez** `build/build` (1,2 GB izlaza Gradlea) i `build/.gradle` (~230 MB ostane). I export pokrene scan editora → opet vrati `.import` šum.
+**Pravilo:** prije prvog importa u novom worktreeu kopiraj AdMob `bin` foldere; prije prvog Android exporta kopiraj `game/android` (bez `build/build`).
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

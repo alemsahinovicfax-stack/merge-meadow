@@ -70,7 +70,7 @@ func _rebuilt(flowers: Array) -> bool:
 
 
 ## Pritisak i puštanje u istom frejmu: polje prihvata tap samo do TAP_MS (650 ms) po satu, pa
-## pritisak držan 2 frejma pod opterećenjem (zastoj laptopa) bude „držanje", ne tap (katalog #109).
+## pritisak držan 2 frejma pod opterećenjem (zastoj laptopa) bude „držanje", ne tap (katalog #115).
 func _tap(pos: Vector2) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT

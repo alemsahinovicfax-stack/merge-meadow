@@ -67,7 +67,7 @@ Bez plugina (desktop, editor, testovi, iOS) ne radi ništa.
 - Pri učitavanju: `build` u saveu > naš version code **ili** `version` > naš `SAVE_VERSION` → save je **iz novije verzije**:
   - igra ga učita (igrač vidi svoj napredak);
   - igra **ništa ne snima** (ni save, ni `.bak`, ni `.tmp`) — fajl ostaje tačno kakav je, isto kao kod nečitljivog savea;
-  - hub pokaže poruku **„Update Merge Meadow"**: *„Your progress was saved by a newer version of Merge Meadow. Update the game to keep playing — until then, nothing new is saved."* s dugmetima **Update** (Play stranica igre) i **OK**. Pokaže se pri svakom otvaranju huba (jednom po pokretanju).
+  - hub pokaže poruku **„Update the game"**: *„Your progress is from a newer version of Merge Meadow. Update to keep playing. Until then, nothing new is saved."* s dugmetima **Update** (Play stranica igre; na desktopu web stranica) i **OK**. Jednom po pokretanju igre (prvi hub poslije učitavanja).
 - Radi od builda 23 naviše. Build 22 i stariji nemaju ovaj kod (ne mogu se popraviti unazad).
 - Napomena: Android Auto Backup po defaultu (`restoreAnyVersion = false`) i sam odbija vratiti backup iz novije verzije; ovo je druga linija zaštite (prenos s telefona na telefon, vraćanje starije verzije, sideload).
 
@@ -107,7 +107,59 @@ Bez plugina (desktop, editor, testovi, iOS) ne radi ništa.
 
 ## Rezultati
 
-(popunjava se tokom rada)
+Grana `claude/in-app-review-tech-1e71f2`, od `6ebfd5f` (master). Version code / name nisu mijenjani; `release-check.ps1` nije pokretan, AAB nije pravljen.
+
+### (c) Test-vreća — commit `b0d7244`
+- `GameStateDebug.test_bag_enabled()`: bez `dev_flags.cfg` i bez ključa → **false**.
+- GUT `test_dev_flags`: `test_off_by_default_without_file`, `test_off_when_key_missing`, `test_on_applies_once`. `arena_leftover_d_smoke` sam provjeri da bez fajla vreća ne dolazi, pa uključi prekidač i vrati ga.
+- Smoke na čistom saveu (`arena_*`, `fixes_1016`, `levels_endless`, `tutorial_flow`, `guide_smoke`, `settings_screen` …) prolaze.
+
+### (b) Save iz novije verzije — commit `b85be95`
+- Save nosi `"build"` (version code). `GameState.save_dict_is_newer()`: `build` > naš **ili** `version` > `SAVE_VERSION`.
+- Noviji save: učita se, `_build_save_text()` vraća prazno (ništa se ne piše, ni `.bak` ni `.tmp`), `.bak` se ne vraća preko njega; jedna `push_warning`.
+- Hub: `SaveNewerNotice` („Update the game", Update → Play / web, OK), jednom po pokretanju; `text_clip_audit` provjerava i ovaj prozor (96 ekrana, 1130 tekstova OK).
+- **A/B:** bez zabrane pisanja padaju 2 GUT testa; bez straže na `.bak` pada 1; bez poziva poruke na hubu pada `save_newer_notice_smoke`.
+
+### (d) Testovi otporni na opterećenje — commit `616e6fb`, vidi [[greske-katalog]] #115
+- `scripts/smoke-all.ps1 -FrameDelayMs 80` (Godot `--frame-delay`) ponavlja opterećen laptop bez pravog tereta.
+- **Stari testovi pod `-FrameDelayMs 80` (uz 4–6 tuđih Godota i Gradle):** 7 / 8 pada — `run_hud_v2`, `level_path`, `season_sync` (hub), `home_tab_news` (Journal), `field_ready_cue` („wiggle in 6 s" + trošak petlje), `run_lane_swipe` (5 provjera „dok Pip skače"), `field_harvest_fast_tap` (medijan 336 > 320). `camp_sell_sections` prolazi (brojač skokova iz builda 22).
+- **Novi testovi pod `-FrameDelayMs 80`:** 8 / 8 prolaze. Hub je pod opterećenjem trajao 38–66 s (stari rok 40 s, novi 120 s).
+- **A/B s ubačenom greškom u igri (novi testovi, bez frame delaya):** svaki pada na svojoj grešci —
+  - `run_hud_v2`: prsten grma ostane vidljiv → „bush fx should clean up … (still 1 after 5049 ms)";
+  - `level_path`: 2 cvijeta umjesto 3 u letu → „got 6";
+  - `home_tab_news`: brojač Journala ne svjetluca → „should shimmer";
+  - `field_ready_cue`: `WIGGLE_DEG` 0 → „never wiggled" + „must wiggle";
+  - `field_harvest_fast_tap`: naklon 0,8 s → medijan 741 ms, pojedinačno 5 × > 650;
+  - `run_lane_swipe`: druga staza bez pomaka poslije slijetanja (stari bug b22) → „nudge … lanes [1, 2]";
+  - `season_sync`: Settings → reset sezona ne vrati S1 → „[12 dev reset] reset should leave only country_bloom";
+  - `field_ready_cue`, trošak: 300 praznih koraka iz GDScripta po spremnom cvijetu → „the cue costs too much CPU: 435 µs vs 121 µs" (sva 3 kruga).
+- Mjerenje troška u `field_ready_cue` sad uzima najbrži od 25 kratkih uzoraka (40 frejmova petlje) umjesto 5 dugih (200): dug uzorak pod punim CPU-om skoro uvijek uhvati tuđi zastoj.
+- `field_harvest_fast_tap` pod `-FrameDelayMs 80` jednom je dobio zastoj od ~600 ms usred čekanja (tap 8: 1171 ms) — pojedinačna granica sad ne broji najduži frejm između tapa i sivog; medijan ga i dalje broji. Pravi spor naklon (0,8 s) i dalje pada na obje granice.
+- `field_ready_cue` je pod `-FrameDelayMs 80` jednom pao na „the tap must pick MeadowSpot_0": test je držao pritisak 2 frejma, a polje broji tap samo do 650 ms po satu. Pritisak i puštanje sad idu u istom frejmu; poslije toga OK.
+
+### (a) K1 prozor za ocjenu — commit `e1e2e3e`
+- **AAR:** `android-plugins/play_in_app_review/build.ps1 -GodotLib <godot-lib.template_release.aar iz glavnog checkouta>` → `PlayInAppReview-release.aar` (4,2 kB) i `-debug.aar` (4,4 kB) u `game/addons/play_in_app_review/bin/`. Gradle 8.11.1 / AGP 8.6.1 / compileSdk 36 / minSdk 24 / JDK 17, `BUILD SUCCESSFUL` (3 min 46 s).
+- **APK (debug, `android-export.ps1 -Preset Debug`, 2026-12-25):** Gradle je primio AAR i `review:2.0.2` bez ijedne promjene postavki builda (min SDK 24, target 36); `-Pplugins_remote_binaries` ima `app-update:2.1.0` i `review:2.0.2`; `BUILD SUCCESSFUL`, APK 257 MB. U APK-u: `PlayInAppReviewPlugin` i Googleov `ReviewManagerFactory` (dex), `org.godotengine.plugin.v2.PlayInAppReview` → `com.mergemeadow.playinappreview.PlayInAppReviewPlugin` (manifest); P15 plugin i dalje tu. Worktree nije imao Android template — kopiran iz glavnog checkouta ([[greske-katalog]] #116).
+- **GUT** `test_in_app_review`: 15 / 15 (cijeli GUT: 300 / 300).
+- **`in_app_review_smoke`:** OK (pravi hub, pravi popup nagrade, lažni plugin); i `app_update_smoke` i `level_path_smoke` i dalje OK.
+- **A/B:**
+  - Claim više ne javlja trenutak (`_note_review_moment()` izbačen) → smoke pada: „2: Claim must queue a 'reward' moment", „Play was never asked after Claim";
+  - razmak 60 dana ugašen (`< 0 * 86400`) → GUT pada 3 testa (`test_cooldown_days`, `test_cooldown_survives_restart`, `test_asked_is_saved_even_if_play_fails`).
+- **Nije provjereno:** pravi prozor na telefonu. Googleov prozor se pokaže samo za aplikaciju instaliranu s Playa (interni test ili produkcija), i ni tada ne uvijek (kvota). Na emulatoru / APK-u sa strane prozor se ne očekuje (emulator ova sesija nije palila). Provjera na telefonu: vidi § Za vlasnika niže.
+
+### Završna provjera
+- GUT: 300 / 300 (33 skripte).
+- Puni `smoke-all.ps1 -CleanSave -Workers 2` (uz 3–6 tuđih Godota): **141 / 142** za 26,9 min. Pao samo `season_home_smoke` („meadow Pip should land on the home feet"), koji druga sesija (daily-goals) vidi nestabilnim i na čistom masteru `6ebfd5f` (Pip hoda 95 px/s, test dozvoljava 1,5 px poslije 3 frejma); sam ponovljen → OK. Nije na listi (d) — kandidat za isti `SmokeWait` obrazac.
+
+### Nalaz usput (nije ispravljeno)
+GUT preskoči test-skriptu koja se ne može prevesti (npr. greška sintakse u skripti koju test učitava) i ipak ispiše „All tests passed" (`Errors 1`, 32 skripte umjesto 33). `gut-run.ps1` gleda samo „Failing Tests", pa bi kapija to propustila. U čistom runu reda `Errors` nema, pa je provjera `Errors\s+[1-9]` sigurna — prijedlog za zasebnu izmjenu.
+
+### Za vlasnika — provjera na telefonu (poslije uploada builda 23)
+1. Build 23 na **internal test**, instaliran s Playa (ne APK sa strane).
+2. Google račun na telefonu još **nije ocijenio** Merge Meadow (inače Google prozor ne pokaže).
+3. U igri: drugi dan igranja ili kasnije, zadnji run nije poraz, uzmi nagradu na Level Pathu (Claim) i ostani na hubu ~2 s.
+4. Očekivano: Googleov prozor sa zvjezdicama preko igre. Ako ga nema — to je dozvoljeno (Googleova kvota); igra ne pita ponovo 60 dana. Za ponovni pokušaj: drugi Google račun-tester (Clear data u Android postavkama bi obrisao i napredak).
+5. Na internal testu ocjena ne postaje javna.
 
 ## Povezano
 - [[plan-build-22]] · [[P15-azuriranje]] · [[aso-google-play]] · [[greske-katalog]] · [[scope-i-granice]]
