@@ -1602,6 +1602,16 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** async pregled traži atlas tek kad je kartica vertikalno blizu vidljivog dijela skrola (pola ekrana unaprijed; prva provjera poslije 8 frejmova, kad se raspored slegne). Na Homeu 6 atlasa = 28 MB, ostali pri skrolu kroz Looks. Pakovanje atlasa „prvi red u koji stane" (FFDH): Frost 990, Gardener 1022 px. Smoke čeka brojač do 3 s, kao `_expect_dot`.
 **Pravilo:** svaki novi skin = još jedan atlas (4 MB, a 8 MB ako pređe 1024 px). Poslije novog skina pogledaj `BENCH MEM` u `cosmetics_2_bench` (MM_PART=hub). Smoke koji provjerava periodično osvježavanje čeka uslov s rokom, ne fiksno N s.
 
+## #127 — dvije grane stave nešto ispod imena sezone: tagline preko vijenca pune livade
+
+**Datum:** 2026-12-25 (integracija build 24, [[06-production/build-24/integracija|integracija]])
+**Simptom:** na Home polju pune livade drugi red taglinea („pastures") i dio prvog stoje preko lišća vijenca s „Claim 300". Svaka grana za sebe je bila u redu; smokeovi i provjera preklapanja na integraciji nisu ništa javili.
+**Uzrok:** vijenac (build 23 · D3) stoji na fiksnoj visini `MEADOW_TROPHY_TOP` (104) odmah ispod imena. Tagline (build 24 · § 8.6) je ubačen baš tu, između imena i vijenca, u drugom sloju (`SeasonStage.travel_layer`, a vijenac je u `top_chrome` Homea). Provjera preklapanja je gledala samo dugmad Homea, ne tekst.
+**Rješenje:** `SeasonStage.tagline_bottom_in(space, sid)` vrati donju ivicu taglinea (i dok je skriven), a `main_menu._refresh_meadow_trophy` spusti vijenac 10 px ispod nje. `meadow_trophy_smoke` provjerava i da vijenac ne dira tagline, Goals ni „This week"; `build24_home_capture` ima tagline u provjeri preklapanja. A/B: smoke na starom `main_menu.gd` pada.
+**Pravilo:**
+- Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
+- Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

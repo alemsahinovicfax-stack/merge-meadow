@@ -217,10 +217,15 @@ func _run() -> void:
 	if r.position.y < 92.0:
 		_fail("B: wreath must sit under the season name (top %.0f)" % r.position.y)
 	var top_chrome: Control = _menu.get("top_chrome")
-	for key in ["gift_chest", "upgrades_button", "field_basket"]:
+	for key in ["gift_chest", "upgrades_button", "field_basket", "goals_button", "week_sticker"]:
 		var c := _menu.get(key) as Control
 		if c != null and c.visible and c.get_global_rect().intersects(r):
 			_fail("B: wreath overlaps %s (%s vs %s)" % [key, str(r), str(c.get_global_rect())])
+	# Integracija build 24: tagline sezone (§ 8.6) stoji između imena i vijenca (vijenac ide ispod).
+	var stage := _menu.get("season_stage") as Control
+	var tl: Variant = stage.call("tagline_node") if stage != null and stage.has_method("tagline_node") else null
+	if tl is Control and (tl as Control).is_visible_in_tree() and (tl as Control).get_global_rect().intersects(r):
+		_fail("B: wreath overlaps the season tagline (%s vs %s)" % [str(r), str((tl as Control).get_global_rect())])
 	if badge.get_parent() != top_chrome:
 		_fail("B: wreath lives in the field's top chrome (fades with it)")
 	if not badge.is_in_group("block_hub_swipe"):

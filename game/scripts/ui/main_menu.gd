@@ -28,6 +28,8 @@ const MISSING_SHEET_CLOSE_AFTER := 0.35
 ## Build 23 · D3: vijenac pune livade — vrh bedža (ime sezone na polju je 36 + 56 px), centar x
 ## stranice; ulaz čeka da rast cvijeća stane, najviše MEADOW_TROPHY_WAIT s.
 const MEADOW_TROPHY_TOP := 104.0
+## Integracija build 24: vijenac ide ispod taglinea sezone (§ 8.6) s ovim razmakom.
+const MEADOW_TROPHY_TAGLINE_GAP := 10.0
 const MEADOW_TROPHY_WAIT := 2.5
 
 enum ChestUiState { LOCKED, READY, OPENING, CLAIMED }
@@ -1717,7 +1719,12 @@ func _refresh_meadow_trophy() -> void:
 		return
 	var was_shown := meadow_trophy.visible and meadow_trophy.season_id == sid
 	meadow_trophy.setup(sid, ready)
-	meadow_trophy.position = Vector2((top_chrome.size.x - meadow_trophy.size.x) * 0.5, MEADOW_TROPHY_TOP)
+	var trophy_top := MEADOW_TROPHY_TOP
+	if season_stage != null and season_stage.has_method("tagline_bottom_in"):
+		var tag_bottom := float(season_stage.call("tagline_bottom_in", top_chrome, sid))
+		if is_finite(tag_bottom):
+			trophy_top = maxf(trophy_top, tag_bottom + MEADOW_TROPHY_TAGLINE_GAP)
+	meadow_trophy.position = Vector2((top_chrome.size.x - meadow_trophy.size.x) * 0.5, trophy_top)
 	meadow_trophy.visible = true
 	if not ready or was_shown or MeadowTrophyBadge.was_presented(sid):
 		return

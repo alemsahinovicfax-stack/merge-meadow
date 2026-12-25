@@ -724,9 +724,23 @@ func _apply_chrome(u: float, rect: Rect2, page: Vector2) -> void:
 
 ## Tagline ispod imena sezone na polju: ulazi u zadnjoj trećini prelaza, odlazi s chromeom puta.
 func _apply_tagline(season_id: String, e: float) -> void:
+	var text := _layout_tagline(season_id)
+	if _tagline == null:
+		return
+	var a := clampf((e - 0.66) / 0.34, 0.0, 1.0) * (1.0 - _chrome_out)
+	_tagline.visible = a > 0.001 and not text.is_empty()
+	if not _tagline.visible:
+		return
+	_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
+	_tagline.modulate.a = a
+
+
+## Tekst, veličina i mjesto taglinea (i dok je skriven) — vijenac pune livade (D3) mjeri gdje
+## tagline završava i prije nego što polje uđe. Vraća tekst ("" = sezona ga nema).
+func _layout_tagline(season_id: String) -> String:
 	if _tagline == null:
 		if travel_layer == null:
-			return
+			return ""
 		_tagline = Label.new()
 		_tagline.name = "SeasonTagline"
 		UiStage.style(_tagline, 800, TAGLINE_PX, UiHomeV3.INK_DEEP, 1.12)
@@ -734,22 +748,29 @@ func _apply_tagline(season_id: String, e: float) -> void:
 		_tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_tagline.max_lines_visible = 2
 		_tagline.custom_minimum_size.x = TAGLINE_W
+		_tagline.visible = false
 		travel_layer.add_child(_tagline)
 		travel_layer.move_child(_tagline, season_name.get_index() + 1)
 	var def: SeasonDef = GameState.get_season_def(season_id)
 	var text := def.tagline if def != null else ""
-	var a := clampf((e - 0.66) / 0.34, 0.0, 1.0) * (1.0 - _chrome_out)
-	_tagline.visible = a > 0.001 and not text.is_empty()
-	if not _tagline.visible:
-		return
 	if _tagline.text != text:
 		_tagline.text = text
-	_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
-	_tagline.modulate.a = a
+	if text.is_empty():
+		return text
 	_tagline.size = Vector2(TAGLINE_W, _tagline.get_minimum_size().y)
 	_tagline.position = Vector2(
 		(UiHomeV3.PAGE.x - TAGLINE_W) * 0.5, UiHomeV3.NAME_FIELD_TOP + UiHomeV3.NAME_FIELD_SIZE + TAGLINE_GAP
 	)
+	return text
+
+
+## Integracija build 24: donja ivica taglinea sezone na polju u koordinatama `space` (−INF kad ga
+## sezona nema). main_menu po njoj spusti vijenac pune livade — bio je ispod imena prije taglinea.
+func tagline_bottom_in(space: CanvasItem, season_id: String) -> float:
+	if space == null or _layout_tagline(season_id).is_empty():
+		return -INF
+	var end := _tagline.get_global_transform() * _tagline.size
+	return (space.get_global_transform().affine_inverse() * end).y
 
 
 ## Tagline koji se sada vidi na polju (testovi); "" kad ga nema.

@@ -22,6 +22,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · integraciona grana (`claude/build24-integration`, od `build23-integration`, lokalno, nije pushana; [[06-production/build-24/integracija|integracija]]):**
+  - Spojeno 6 grana redom: težina levela, G5 podsjetnici, run, Arena (+ E3, K10), Journal / sezona spremna / Pip na polju, kozmetika paket 2. Sve funkcije zadržane (sukobi i rješenja u § 1).
+  - Katalog grešaka builda 24 prenumerisan na **#118–#126** (grane su uzele #110, #112, #115, #117–#120), reference ispravljene.
+  - Analitika povezana poslije spajanja: `gb` u dnevnom zbiru (i Endless; poslije Revivea samo novi), `weekly_bloom` {s, d} iz `GameState.try_weekly_bloom`, `look_buy` {it, c, d}; Weekly bloom coini dobili izvor `e_week`.
+  - Ekonomija build 23 + 24 na spojenim podacima = dizajn § 11.9 (Amber casual −26 %, average −23 %); nove skripte slika `build24_pip_gift_capture.gd` i `build24_home_capture.gd`.
+  - **Sudar grana popravljen:** tagline sezone (§ 8.6) je prelazio preko vijenca pune livade (D3); vijenac sada ide ispod taglinea (`SeasonStage.tagline_bottom_in`), `meadow_trophy_smoke` to provjerava; katalog #127. GUT 555 / 555; pun smoke-all još nije pušten (WIP, [[06-production/wip/build24-integration|wip status]]).
 - **Build 24 · H3 kozmetika paket 2 (vlasnik, grana `claude/b24-cosmetics`; [[06-production/build-24/kozmetika-2|kozmetika-2]]):**
   - **10 izgleda za coine** (zbir 23 100 C; spec je pogrešno sabrao 22 300): Frost, Lantern, Acorn, Honey i Gardener Pip; livade Moonbeam, Peach Haze, Mint Morning; okviri Albuma Pressed Petals i Night Sky. `catalog_version` 2, `new_since: 2`.
   - **Art (prva verzija, SVG u stilu igre):** generator `scripts/art/pip_cosmetics_2_gen.py` piše dodatke skinova (`assets/pip/overlays/`), dijelove Gardenera (`assets/pip/parts_gardener/`), fx `drop` / `sprout`, HUD portrete i ukrase Albuma (`assets/ui/album/orn_*.svg`) te upisuje čvorove u `rig.json`, skinove u `skins.json` i pozu + potpis (1,5 s) po skinu u `animations.json`. Tabela za zamjenu Claude Design artom: `kozmetika-2.md` § 4.

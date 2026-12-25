@@ -1,0 +1,29 @@
+﻿Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.13596 Core Profile Forward-Compatible Context 20.10.24 27.20.1024.1 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon(TM) Graphics
+
+captured C:\Users\Alem\Desktop\Mobilna igra\.claude\worktrees\quizzical-boyd-46890b\docs\06-production\build-24\integracija-slike/pip_16x9_1_gift_held.png
+  gift + idle_look: props [], bubble visible true
+  gift + ear_twitch: props [], bubble visible true
+  gift + groom: props [], bubble visible true
+  gift + periscope: props [], bubble visible true
+  gift + yawn: props [], bubble visible true
+  gift + binky: props [], bubble visible true
+  gift + flop: props [], bubble visible true
+  gift + thump: props ["fx_a", "fx_b"], bubble visible true
+captured C:\Users\Alem\Desktop\Mobilna igra\.claude\worktrees\quizzical-boyd-46890b\docs\06-production\build-24\integracija-slike/pip_16x9_2_gift_thump.png
+idle variants with props next to the gift: { "thump": ["fx_a", "fx_b"] }
+  after gift: cb_butterfly props ["prop"]
+captured C:\Users\Alem\Desktop\Mobilna igra\.claude\worktrees\quizzical-boyd-46890b\docs\06-production\build-24\integracija-slike/pip_16x9_3_after_gift_cb_butterfly.png
+build24_pip_gift_capture OK
+Godot_v4.7-stable_win64_console.exe : WARNING: 1 RID of type "CanvasItem" was leaked.
+At C:\Users\Alem\AppData\Local\Temp\claude\s\278255353012\scratchpad\run_b24_captures.ps1:35 char:9
++         & $g --rendering-driver opengl3 --audio-driver Dummy --positi ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: 1 RID ...em" was leaked.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2535)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
