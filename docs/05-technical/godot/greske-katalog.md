@@ -1439,6 +1439,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** prije prvog importa kopiraj oba `bin` foldera iz glavnog checkouta (samo čitanje iz njega) u worktree; import onda završi (~5 min na opterećenom laptopu). Ne commitati ih (gitignore).
 **Pravilo:** novi worktree = prvo kopija `game/addons/admob/android/bin` i `ios/bin`, pa import. Import koji stoji na 0 % CPU-a nije spor nego čeka mrežu — ugasi samo svoj proces.
 
+## #110 — Android plugin ne prevodi: `package androidx.core.app does not exist` uz WorkManager
+
+**Datum:** 2026-12-25 (build 24 G5, plugin `MeadowNotify`)
+**Simptom:** `android-plugins/meadow_notify/build.ps1` → `:compileReleaseJavaWithJavac FAILED`, `error: package androidx.core.app does not exist` (`NotificationCompat`, `NotificationManagerCompat`, `ActivityCompat`), iako je `androidx.work:work-runtime` u `compileOnly`.
+**Uzrok:** `work-runtime` (2.7.0) objavljuje `androidx.core:core` samo kao **runtime** zavisnost (POM scope `runtime`), pa je na compile classpathu biblioteke nema. U APK-u postoji (AdMob / Godot je donose), ali javac je ne vidi.
+**Rješenje:** u `build.gradle` plugina dodati i `compileOnly "androidx.core:core:1.6.0"` (najniža verzija koju work-runtime 2.7.0 traži; APK svakako dobije noviju preko Godotovog templatea). Ništa se ne pakuje u AAR — igra je dobije kroz `_get_android_dependencies` / postojeće zavisnosti.
+**Pravilo:** Android plugin koji koristi klase iz tranzitivne zavisnosti navodi tu biblioteku eksplicitno kao `compileOnly` — tranzitivne runtime zavisnosti nisu na compile classpathu.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
