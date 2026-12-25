@@ -8,6 +8,8 @@ extends SceneTree
 ##   3  kontroler nikad ne briše sjemenku iz prsta (_pest_eat_chip, zaštita u dubinu).
 ##   4  Auto Merge 4: dok igrač spašava sjemenku, drugi par leti i sleti; spašena sjemenka nikad
 ##      nije dio auto spoja (ni nišan ni let).
+## Build 24 · C2 (u slučaju 1): spas se čuje (`pip_pop`), Nibbs se duri RESCUE_HUFF_SEC — bez mete,
+## ne kreće se, preko lova klip „hmph“ — pa opet lovi.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/arena_pest_rescue_smoke.gd
 
 const ARENA := "res://scenes/camp/merge_arena.tscn"
@@ -120,6 +122,17 @@ func _spawn(entries: Array) -> Array:
 
 
 ## Netipiziran parametar: pojedena sjemenka je obrisan objekat (greske-katalog #106).
+func _heard(sound_id: String) -> bool:
+	var am := root.get_node_or_null("AudioManager")
+	return am != null and (am.get("recent") as Array).has(sound_id)
+
+
+func _clear_heard() -> void:
+	var am := root.get_node_or_null("AudioManager")
+	if am != null:
+		(am.get("recent") as Array).clear()
+
+
 func _on_field(chip: Variant) -> bool:
 	if not is_instance_valid(chip):
 		return false
@@ -213,7 +226,25 @@ func _case_rescue_and_merge() -> void:
 	var press := _screen_of(a)
 	_touch(press, true)
 	_check(bool(a.call("is_dragging")), "1: the finger grabs the seed Nibbs is eating")
-	await _step(1.0)
+	# C2: spas u istom frejmu.
+	_clear_heard()
+	await _step(DT)
+	_check(bool(_pest.call("is_huffing")), "1: Nibbs huffs after the rescue (C2)")
+	_check(_heard("pip_pop"), "1: the rescue pops (pip_pop) (C2)")
+	var rig: Object = _pest.call("get_rig")
+	if rig != null:
+		_check(bool(rig.call("is_overlay_playing")), "1: hmph clip over the hunt (C2)")
+	var at: Vector2 = _pest.call("get_center_point")
+	var huff := float(_pest.get_script().get("RESCUE_HUFF_SEC"))
+	var targets := []
+	await _step(huff - 0.1, func() -> void:
+		if _pest.call("get_target_chip") != null:
+			targets.append(1))
+	_check(targets.is_empty(), "1: no new target while Nibbs huffs (%.1f s) (C2)" % huff)
+	_check((_pest.call("get_center_point") as Vector2).distance_to(at) < 0.5, "1: Nibbs stands still while he huffs (C2)")
+	await _step(0.2)
+	_check(not bool(_pest.call("is_huffing")) and _pest.call("get_target_chip") != null, "1: after the huff Nibbs hunts again (C2)")
+	await _step(0.5)
 	_check(_on_field(a), "1: the grabbed seed is still on the field after the bite time (Q11)")
 	_check(is_instance_valid(a) and bool(a.call("is_dragging")), "1: and still in the finger")
 	_check(is_instance_valid(a) and not bool(a.call("is_being_eaten")), "1: the eaten look is gone")

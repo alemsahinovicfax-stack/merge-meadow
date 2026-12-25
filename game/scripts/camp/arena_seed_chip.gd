@@ -306,8 +306,13 @@ func set_being_eaten(on: bool) -> void:
 	_kill_tweens()
 	_fx_tween = create_tween().set_parallel(true)
 	var sec := GameState.ARENA_PEST_EAT_DURATION if on else 0.15
-	_fx_tween.tween_property(self, "scale", Vector2.ONE * (EATEN_SCALE if on else _rest_scale()), sec)
+	# Build 24 · C2: spašena iz Nibbsovih usta pod prstom → natrag u pozu vučenja (podignuta,
+	# nagnuta), ne u mirnu veličinu (_kill_tweens je ugasio i podizanje s hvatanja).
+	var back_scale := DRAG_SCALE if _dragging else _rest_scale()
+	_fx_tween.tween_property(self, "scale", Vector2.ONE * (EATEN_SCALE if on else back_scale), sec)
 	_fx_tween.tween_property(self, "modulate:a", EATEN_ALPHA if on else 1.0, sec)
+	if not on and _dragging:
+		_fx_tween.tween_property(self, "rotation", DRAG_ROT, sec)
 
 
 func _gui_input(event: InputEvent) -> void:

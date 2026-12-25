@@ -107,3 +107,43 @@ func test_held_only_seed_waits_for_release() -> void:
 	_touch(a, false)
 	_run(1.6)
 	assert_eq(_eaten.size(), 1, "after the release the normal rules apply again (eaten)")
+
+
+## C2: poslije spasa Nibbs se naduri — RESCUE_HUFF_SEC bez mete i bez hoda, pa najbliža sjemenka.
+func test_rescue_huff_no_target() -> void:
+	var a := _chip(1, Vector2(540, 700))
+	var b := _chip(2, Vector2(640, 760))
+	_start_eating(a)
+	assert_eq(_pest.get_target_chip(), a, "Nibbs eats the seed under his mouth")
+	_touch(a, true)
+	_pest.tick(DT)
+	assert_true(_pest.is_huffing(), "the rescue starts the huff")
+	var at := _pest.get_center_point()
+	var huff := ArenaPest.RESCUE_HUFF_SEC
+	var seen_target := false
+	for _i in int(floor((huff - 0.05) / DT)):
+		_pest.tick(DT)
+		if _pest.get_target_chip() != null:
+			seen_target = true
+	assert_false(seen_target, "no target for %.1f s after the rescue" % huff)
+	assert_almost_eq(_pest.get_center_point().distance_to(at), 0.0, 0.01, "Nibbs stands still while he huffs")
+	_run(0.15)
+	assert_false(_pest.is_huffing(), "the huff ends")
+	assert_eq(_pest.get_target_chip(), b, "then he goes for the nearest free seed")
+	assert_true(_chips.has(a) and a.is_dragging(), "the rescued seed stays in the finger")
+
+
+## C2: spašena sjemenka se vrati u pozu pod prstom (podignuta, puna boja), ne u „mirnu“ veličinu.
+func test_rescued_seed_back_to_finger_pose() -> void:
+	var a := _chip(1, Vector2(540, 700))
+	_start_eating(a)
+	await wait_seconds(0.2)
+	assert_lt(a.scale.x, 0.95, "the seed shrinks while being eaten")
+	_touch(a, true)
+	_pest.tick(DT)
+	await wait_seconds(0.3)
+	assert_almost_eq(a.scale.x, ArenaSeedChip.DRAG_SCALE, 0.02, "back to the lifted size under the finger")
+	assert_almost_eq(a.modulate.a, 1.0, 0.02, "full colour again")
+	_touch(a, false)
+	await wait_seconds(0.3)
+	assert_almost_eq(a.scale.x, 1.0, 0.02, "released: normal size")

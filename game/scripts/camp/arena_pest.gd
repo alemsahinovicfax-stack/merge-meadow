@@ -37,6 +37,9 @@ const BANNER_SLIDE := 0.32
 const BANNER_TEXT := "Nibbs is awake!"
 const BANNER_PX := 44
 const BANNER_TEXT_MAX_W := 330.0
+## Build 24 · C2: poslije spasa (igrač uhvati sjemenku usred jela) Nibbs se naduri („hmph“)
+## i toliko ne bira metu niti se kreće.
+const RESCUE_HUFF_SEC := 0.6
 
 var _state: State = State.SLEEPING_NEST
 var _pest_center: Vector2 = Vector2.ZERO
@@ -56,6 +59,8 @@ var _escaped: bool = false
 var _target_held: bool = false
 ## Drugi zalogaj (0,25 s) u jedenju od 0,5 s — zvuk griza ide dvaput.
 var _second_bite: bool = false
+## C2: preostalo „duranje“ poslije spasa (lov bez mete i bez hoda).
+var _huff_timer: float = 0.0
 
 var _rig: MuncherRig = null
 var _nest_back: Node2D = null
@@ -104,6 +109,7 @@ func reset_to_nest() -> void:
 	_awake_pending = false
 	_thawing = false
 	_escaped = false
+	_huff_timer = 0.0
 	_pest_center = _nest_center
 	_force_clip = true
 	hide_awake_banner()
@@ -141,6 +147,7 @@ func on_t3_created() -> void:
 	_state = State.FROZEN
 	_freeze_timer = GameState.ARENA_PEST_T3_FREEZE
 	_eat_timer = 0.0
+	_huff_timer = 0.0
 	_thawing = false
 	_force_clip = true
 	_sync_visual(0.0)
@@ -160,6 +167,11 @@ func get_target_chip() -> ArenaSeedChip:
 ## Build 22 · Auto Merge: budan i gladan (budi se, lovi, jede) — ne spava i nije zaleđen.
 func is_awake_hungry() -> bool:
 	return _state == State.WAKE_DELAY or _state == State.HUNTING or _state == State.EATING
+
+
+## Build 24 · C2: Nibbs se duri poslije spasa (bez mete, ne kreće se).
+func is_huffing() -> bool:
+	return _huff_timer > 0.0
 
 
 ## Centar Nibbsa (usta) u koordinatama polja.
@@ -218,6 +230,10 @@ func _tick_hunting(delta: float) -> void:
 		_target_chip = null
 		_escaped = true
 	_target_held = false
+	# C2: duri se poslije spasa — ne bira metu i ne kreće se.
+	if _huff_timer > 0.0:
+		_huff_timer -= delta
+		return
 	_target_reeval -= delta
 	if _target_reeval <= 0.0:
 		_target_reeval = GameState.ARENA_PEST_TARGET_REEVAL
@@ -286,19 +302,25 @@ func _target_in_hand() -> bool:
 	return _target_chip != null and is_instance_valid(_target_chip) and _target_chip.is_dragging()
 
 
-## Q11: plijen je uhvaćen usred jela — ostaje igraču, Nibbs nastavlja lov.
+## Q11: plijen je uhvaćen usred jela — ostaje igraču.
+## C2: Nibbs se naduri („hmph“ preko lova, isti klip kao kad mu meta pobjegne spojem) i
+## RESCUE_HUFF_SEC ne bira metu; spas se čuje (`pip_pop`).
 func _rescue_target() -> void:
 	_release_target()
 	_eat_timer = 0.0
 	_state = State.HUNTING
-	_pick_target(true)
+	_huff_timer = RESCUE_HUFF_SEC
+	_target_reeval = 0.0
+	_escaped = true
 	_force_clip = true
+	Sfx.play("pip_pop")
 
 
 func _go_sleep_at_current_spot() -> void:
 	_release_target()
 	_state = State.SLEEPING_SPOT
 	_eat_timer = 0.0
+	_huff_timer = 0.0
 	_awake_pending = false
 
 
