@@ -295,7 +295,9 @@ Pravila za deck:
 
 ## 4. Press kit stranica
 
-**Gdje:** isti GitHub Pages sajt kao politika privatnosti. Workflow `privacy-pages.yml` objavljuje samo folder `privacy/`, pa bi press kit bio `privacy/press/index.html` → **`https://alemsahinovicfax-stack.github.io/merge-meadow/press/`**. Slike idu u `privacy/press/` (kopije, ne linkovi u repo). Objavljuje se pushom na `master`. Stranicu **nisam napravio**: tvoja odluka (pitanje 6 u § 10).
+**Stranica je napravljena 2026-12-25 u `marketing/press/`** (`index.html` + `style.css`, slike, lokalni font). Nema skripti ni trackera, a kontakt i ostala otvorena mjesta su `[FILL]`. **Nije objavljena.** Šta popuniti i kako je objaviti: `marketing/press/README.md`.
+
+**Gdje bi bila objavljena:** isti GitHub Pages sajt kao politika privatnosti. Workflow `privacy-pages.yml` objavljuje samo folder `privacy/`, pa se `marketing/press/` kopira u `privacy/press/` → **`https://alemsahinovicfax-stack.github.io/merge-meadow/press/`**. Objavljuje se pushom na `master`, i to je tvoja odluka (pitanje 6 u § 10).
 
 **Struktura** (po uzoru na uobičajeni „presskit()" format: novinari traže iste stvari na istim mjestima):
 
@@ -348,7 +350,7 @@ WHAT'S NEW (version [FILL])
 [paste the release notes from section 1.5]
 
 ABOUT THE DEVELOPER
-Alem Šahinović is an independent developer from Bosnia and Herzegovina. Merge Meadow is his first game.
+Alem Šahinović is an independent developer from Bosnia and Herzegovina. Merge Meadow is Alem's first game.
 
 CREDITS
 Game design, development and testing: Alem Šahinović
@@ -360,7 +362,8 @@ Press and support: mergemeadow.support@gmail.com
 
 Napomene:
 - „Pip, a bunny who brings color back to the meadows" je ideja A2 iz backloga, a igra je danas ne govori. Ako ti ne odgovara, izbaci pola rečenice.
-- „Merge Meadow is his first game": provjeri da je tačno.
+- „Merge Meadow is Alem's first game": provjeri da je tačno.
+- HTML verzija (`marketing/press/`) je ovaj tekst uz par razlika. Pipa ne opisuje kao zeca koji „vraća boju livadama", nego kao „a mint-green bunny". Piše „Seven meadows … and an eighth, Ember Fen, in the next update", dok Ember Fen nije uživo. Kontakt je `[FILL]`.
 - Za AI rečenicu vidi § 8.1 i pitanje 3 u § 10.
 - Nema citata iz recenzija ni nagrada. Dodaj ih tek kad postoje.
 
@@ -410,13 +413,12 @@ Napomene:
    - po jedan kadar iz § 5.2 u svakom pokretanju.
 
    Dev skripte ne idu u AAB (10f).
-2. Rezolucija: projekat ima `stretch/mode="canvas_items"` i prozor 540×960, a kod tog moda veličina prozora određuje veličinu videa. Skripta zato za snimanje prebaci root na *viewport* stretch: tada vrijedi viewport 1080×1920, i to na ekranu laptopa nižem od 1920 px.
-3. Pokretanje po kadru. Prozor ide van ekrana, bez zvuka iz zvučnika, najviše 1 Godot proces:
-   ```powershell
-   & "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe" --rendering-driver opengl3 --path game --write-movie "C:\Temp\mm_video\k01.avi" --fixed-fps 60 -s res://scripts/dev/store_video.gd
-   ```
+2. Rezolucija: projekat ima `stretch/mode="canvas_items"` i prozor 540×960, a kod tog moda veličina prozora određuje veličinu videa. Za snimanje se zato privremeno uključi *viewport* stretch (fajl `game/override.cfg`, obriše se odmah poslije): tada vrijedi viewport 1080×1920, i to na ekranu laptopa nižem od 1920 px.
+3. Pokretanje po kadru: prozor van ekrana, `--audio-driver Dummy`, console exe, iz kopije APPDATA, najviše 2 Godot procesa.
 4. Montaža preko **ffmpeg** (već instaliran preko wingeta): rezanje, spajanje, PNG pločice s tekstom, izvoz MP4 H.264 1080×1920, 30 fps, CRF ~18.
 5. Ti pregledaš MP4 i uploadaš ga na YouTube (§ 5.4).
+
+**Tačne komande, kadrovi, prekidač za rezoluciju i ffmpeg rez:** [[06-production/build-23/k2-video-movie-maker|k2-video-movie-maker]] (2026-12-25). Probni snimak nije napravljen, jer je radilo 5 Godot procesa. Prvi korak sesije koja snima je proba rezolucije od 2 s.
 
 **B — brže, ali manje čisto: snimanje ekrana na telefonu (vlasnik).**
 - Android → brzi meni → *Screen recorder*. Prije toga uključi Do Not Disturb, a Reduce motion isključi.
@@ -714,7 +716,7 @@ Uzmi tekst iz § 8.2 bez `[DEV]` u naslovu, dodaj rečenicu iz § 8.1 i kratak v
 | do 2027-01-04 | 👤 | build 22 u produkciju; molba testerima i poznanicima za iskrene ocjene | [ ] |
 | svaki dan | 👤 | odgovori na recenzije; prati ocjenu i vitals | [ ] |
 | 2027-01-05 → 01-15 | 👤 | **Indie Games Corner** forma, čim je ocjena ≥ 3,8 (§ 2) | [ ] poslano: ____ |
-| do ~2027-01-10 | 🤖 | novi screenshotovi (§ 6), Ember Fen slika (§ 7.3), video (§ 5), PDF pitch decka bez brojki (§ 3), press kit HTML (§ 4) — sve kad je Ember Fen u igri | [ ] |
+| do ~2027-01-10 | 🤖 | novi screenshotovi (§ 6), Ember Fen slika (§ 7.3), video (§ 5, koraci u [[06-production/build-23/k2-video-movie-maker\|k2-video-movie-maker]]), PDF pitch decka bez brojki (§ 3) — sve kad je Ember Fen u igri. Press kit HTML (§ 4) je gotov 2026-12-25 u `marketing/press/`; dodati mu nove slike | [ ] |
 | ~2027-01-12 | 👤 | pregled svega iz reda iznad; brojke u deck; video na YouTube; press kit objavljen (push) | [ ] |
 | ~sredina jan. | 👤 + 🤖 | build 23: release-check → interni test → telefon → produkcija s **upravljanim objavljivanjem** | [ ] |
 | build odobren, ≥ 4 dana prije objave | 👤 | **Major update kartica** (§ 7), start = dan objave builda 23 | [ ] poslano: ____ |
@@ -733,24 +735,26 @@ Uzmi tekst iz § 8.2 bez `[DEV]` u naslovu, dodaj rečenicu iz § 8.1 i kratak v
 3. **AI:** kako opisuješ upotrebu AI alata, u press kitu i na Redditu? Od toga zavise r/indiegames (zabrana), r/godot (dokaz) i r/IndieGaming (oznaka).
 4. **Email za Google forme:** `mergemeadow.support@gmail.com` ili lični? Google odgovara samo na tu adresu.
 5. **Željeni datum isticanja:** 2027-03-18 ili neki drugi do 2027-04-16?
-6. **Press kit na GitHub Pages** (`/merge-meadow/press/`): da li ga agent napravi u `privacy/press/`? Objava ide pushom na `master`.
+6. **Press kit na GitHub Pages** (`/merge-meadow/press/`): stranica je gotova u `marketing/press/` (2026-12-25). Ostaje odluka da li je objaviti: kopija u `privacy/press/` + push na `master`, ili izmjena workflowa. Prije objave popuni `[FILL]` (lista u `marketing/press/README.md`).
 7. **Video:** varijanta A (agent pravi `store_video.gd` + Movie Maker + ffmpeg) ili B (ti snimaš telefonom)?
 8. **Upravljano objavljivanje za build 23**, da kartica i update krenu istog dana?
 9. **Broj verzije builda 23** (1.1 ili 1.0.4) i konačan sadržaj: release notes, kartica i tekstovi zavise od toga šta uđe.
 
 ---
 
-## 11. Ispravke u postojećim dokumentima (nisam ih mijenjao)
+## 11. Ispravke u postojećim dokumentima
 
-- [[aso-google-play]] W5 i [[analiza-poslije-builda-21]] § 1: Indie Corner „prozor od 10 sedmica od objave" / „~2027-02-25". Forma danas kaže **„1-2 months after the release date"**, a 10 sedmica se odnosi na igre koje tek izlaze. Bolji rok je **~2027-01-15**.
-- [[plan-build-22]] § Build 23 i [[trziste-analiza-2026-12]] § 7.2: „Featuring Nomination vezati za update". Forma **ne prima ažuriranja**. Prijava ide kao nova igra (do 120 dana), a update je samo argument.
-- [[trziste-analiza-2026-12]] § 7.3 („4 široka + 2 ciljana featuring zahtjeva po kvartalu"): tačno za igre, ali **samo uz Premium growth tools pragove**. Za nas zahtjev za isticanje kartice nije dostupan.
-- [[aso-google-play]] D7 („isticanje kroz promotivni sadržaj traži $5M prometa"): pragovi su danas drugačiji. Važi bilo koji od ovih:
-  - ≥ 1,6 M MAU uz ≥ 1,6 M aktivnih instalacija;
-  - ≥ $40 000 mjesečno;
-  - smanjeni pragovi za razvojne naloge s ≥ $5 M godišnje.
+**Urađeno 2026-12-25** (ista grana), s datumom ispravke u samom tekstu:
 
-  Zaključak se ne mijenja: za nas nije dostupno.
+| Dokument | Mjesto | Šta je pisalo | Sada |
+|---|---|---|---|
+| [[analiza-poslije-builda-21]] | § 0 (sažetak), § 1 (red Featuring, red Indie), § 12 (februar) | Indie Corner „prozor od 10 sedmica" / **~2027-02-25**; Featuring vezan za update | Indie **do ~2027-01-15** (forma: *„1-2 months after the release date"*; 10 sedmica važi samo za igre koje tek izlaze). Featuring kao **nova igra**: poslati 2027-01-18, željeni datum 2027-03-18 |
+| [[trziste-analiza-2026-12]] | § 1 (preporuka), § 7.2 (redovi Featuring i Indie), § 7.3 (promotivni sadržaj), izvori 55–57 | „Vezati za update", „prozor od 10 sedmica", featuring zahtjevi za kartice | Forma **ne prima ažuriranja**. Zadnji dan za april je 2027-02-19. Zahtjev za isticanje kartice ide **samo iznad Premium growth tools pragova**, pa za nas ne; kartica traje 28 dana |
+| [[aso-google-play]] | W5, D7, 4.7 | W5 je već imao „1–2 mjeseca", bez datuma; D7 „$5M prometa" | W5 dobio rok ~2027-01-15 i vezu na § 2. D7 i 4.7 imaju današnje pragove: ≥ 1,6 M MAU + 1,6 M instalacija, ili ≥ $40 000 mjesečno, ili smanjeni pragovi za naloge s ≥ $5 M godišnje. Kartica se prikazuje na listingu bez traženja isticanja |
+
+*Ispravka moje greške iz 2026-12-24:* ovdje je ranije pisalo da „10 sedmica" stoji u [[aso-google-play]] W5. Nije: W5 je imao tačan „1–2 mjeseca", a „10 sedmica" je bilo u [[analiza-poslije-builda-21]] § 1 i [[trziste-analiza-2026-12]] § 7.2.
+
+**Nije dirano:** [[plan-build-22]] § Build 23 i dalje kaže „Major update za Featuring" i „Indie Games Corner (do ~2027-02-25)". To nije bilo u ovom zadatku, a plan vodi glavna sesija.
 
 ---
 
