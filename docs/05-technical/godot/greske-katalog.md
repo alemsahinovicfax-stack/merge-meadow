@@ -1425,6 +1425,15 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Uzrok:** smoke je `extends SceneTree` i pokreće se s `-s`. Njegov `const X := preload("res://scripts/autoload/app_update.gd")` se prevodi **prije** nego što autoloadi postoje kao globalna imena. `app_update.gd` je zvao `GameState` / `Analytics` po imenu, a preko `PopupButton` → `HubPressable` vuče i `SceneRouter`. GUT učitava testove kasnije, kad autoloadi već postoje.
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
+**Dopuna 2026-12-25 (build 23, `new_seed_toast_smoke`):** isto i za **direktno ime autoloada u smokeu** — `GameState.SEED_DISPLAY_NAMES.get(...)` prevodi `game_state.gd` u pogrešnom trenutku („Identifier not found: SceneRouter" u `game_state.gd`), smoke se ne učita i visi do timeouta. Konstante autoloada: `(_gs.get_script() as GDScript).get_script_constant_map()`; konstante obične skripte: `load(path).get_script_constant_map()` u `_run`, a statične funkcije `load(path).call("ime")`.
+
+## #114 — smoke vidi početnu vrijednost tweena: timer okine prije prvog koraka tweena
+
+**Datum:** 2026-12-25 (build 23 F4, `hub_coin_count_smoke`)
+**Simptom:** provjera „usred brojanja broj je između" (`await create_timer(0.12).timeout`, pa čitanje labele) povremeno vidi još stari broj, iako tween radi (u istom testu s ispisom po frejmu prolazi).
+**Uzrok:** u jednom frejmu `SceneTree` prvo obradi timere, pa tek onda tweene. Kad je headless frejm dug (opterećen laptop, 0,1–0,3 s), timer od 0,12 s okine u PRVOM frejmu poslije starta — prije nego što je tween napravio ijedan korak.
+**Rješenje:** vrijednost animacije se uzorkuje po frejmu (`await process_frame` u petlji do isteka, zapamti je li viđena međuvrijednost), ne jednim timerom.
+**Pravilo:** timer u smokeu služi za „sačekaj da se završi", nikad za „uhvati sredinu animacije".
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

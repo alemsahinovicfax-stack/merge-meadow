@@ -52,7 +52,7 @@ ai_sažetak: "Build 23, male stavke iz plan-build-22 (vlasnik 2026-12-24): B9 �
 - **samo naviše:** potrošnja (Shop, Camp, boostovi) skoči odmah — ima svoj roze „−N“;
 - **skok bez brojanja:** Reduce motion, prvo punjenje headera (otvaranje huba), smanjenje;
 - novi iznos usred brojanja: brojanje nastavi od broja koji se trenutno vidi do novog cilja (Trade u Campu drži ~10 × u sekundi — broj teče, ne trza);
-- čip se ne trese: dok broji, labela drži širinu većeg od dva teksta (početni / krajnji), na kraju se vrati.
+- čip se ne trese: čip je `expand-fill`, a broj poravnat desno, pa širina čipa ne zavisi od teksta (smoke to provjerava svaki frejm brojanja).
 
 **Svi putevi idu kroz jedno mjesto** (`_show_coins` u `meta_hub_controller.gd`):
 - `refresh_top_bar` (Camp, Arena combo, Journal claim, Shop, dnevni poklon…);
@@ -126,7 +126,8 @@ Po sezoni pet ciljeva, svaki jednom. Cilj je pređen kad u jednom Endless runu p
    - pređen cilj (ili više): zlatna „[coin] +100 · Goal 2:00“ (više ciljeva: „+300 · 3 goals“);
    - inače krem „Next goal 3:00 · +150“;
    - svi pređeni: ništa (rekord ostaje).
-3. **Poslije svih levela:** Level Path banner „Meadow complete!“ i „▶ Play repeats Level 25“ dobije treći red, lavanda pilulu „Endless goal 3:00 · +150“ (ili „Endless · all goals ✓“). To je cilj kad se pređu svi leveli.
+3. **Poslije svih levela:** na završenom Level Pathu, ispod sanduka 25 (desno, iznad kamena 24), lavanda pilula u stilu Endless dugmeta: **[∞] „Goal 3:00“ [coin] „+150“**; kad su svi pređeni **[∞] „All goals done“**. To je cilj kad se pređu svi leveli.
+   - *Izmjena tokom rada:* plan je bio treći red ispod „Play repeats Level 25“, ali slika pokazuje da odmah ispod bannera stoje Pip (kamen 25), sanduk 25 i zastavica (y 313–578 sadržaja), pa treći red ne stane bez preklapanja. Pilula je zato u slobodnom prostoru ispod sanduka (y 600–660); `endless_goals_smoke` provjerava da ne dira banner, Pipa, kamenje 24 / 25, sanduk 25 ni zastavicu.
 4. **Coini** idu u novčanik na kraju runa (`finish_run`, isto mjesto kao plijen), pa ih header odbroji (F4) kad se igrač vrati u hub.
 
 ### Stari rekordi
@@ -135,16 +136,16 @@ Igrač koji već ima rekord (npr. 4:25) dobije ciljeve do svog rekorda na kraju 
 
 ### Kod
 
-- `scripts/economy/endless_goals.gd` (`EndlessGoals`, novo): tabela, `next_goal`, `goals_between`;
+- `scripts/economy/endless_goals.gd` (preload, bez `class_name`): tabela, `reached`, `next_goal`, `coins_for`, tekstovi;
 - `LevelPathDomain`: lista pređenih ciljeva po sezoni, save ključ `season_endless_goals` (u istom `to_save_dict` kao rekord — `game_state.gd` save se ne mijenja);
 - `game_state.gd` `finish_run` (Endless grana, 4 reda): `last_endless_goals`, `last_endless_goal_coins`, `_add_coins`;
 - `run_controller.gd`: sat Endlessa pređe cilj → poruka u feedu;
-- `loot_screen.gd` (`_EndlessScore` red cilja), `level_path_view.gd` (`_Banner` treći red).
+- `loot_screen.gd` (`_EndlessScore` red cilja), `level_path_view.gd` (`_GoalPill` ispod sanduka 25).
 
 ### Testovi
 
 - GUT `test_endless_goals`: tabela raste; `next_goal`; ciljevi između dva vremena; pređen cilj se ne daje dvaput; po sezoni; save tamo-nazad; stari rekord daje ciljeve na sljedećem runu;
-- smoke `endless_goals_smoke`: pravi Endless run, sat prođe 1:00 → poruka „Goal 1:00!“; kraj runa → +50 u novčaniku jednom (i poslije Revivea ne opet); loot pilula; Level Path banner na završenom putu pokazuje sljedeći cilj; Double ne udvostručuje cilj.
+- smoke `endless_goals_smoke`: pravi Endless run, sat prođe 1:00 → poruka „Goal 1:00!“ + „+50“ jednom; skok preko 2:00 i 3:00 → po poruka; cilj od prije runa i Level run bez poruke; kraj runa → +150 u novčaniku; loot pilula (zlatna / krem / nema je) stane u blok; Level Path pilula na završenom putu (sljedeći cilj / svi pređeni) bez preklapanja. Revive i Double: GUT (`finish_run` daje samo novi cilj; Double množi samo `last_run_coins`).
 
 ---
 
@@ -157,14 +158,41 @@ Ne čekam odgovor — radim po preporuci, a promjena je mala.
 3. **B15 brojevi:** 1:00–5:00, 50 / 100 / 150 / 250 / 400 coina. **Preporuka: ostaviti do BAL-01.** Ako igrači redovno prelaze 5:00, dodati 6:00 i 8:00.
 4. **B15 stari rekordi** se nagrade na sljedećem Endless runu. **Preporuka: da** (malo igrača ima Endless, a nije fer da izgube nagradu).
 5. **F4 brojanje samo naviše**, potrošnja skoči. **Preporuka: ostaviti** (roze „−N“ već pokazuje potrošnju).
+6. **C3 prag 50 i za novog igrača.** Vrata Arene su 8 sjemenki dok igrač nije spojio prvi put (build 21 / 10h), poslije 50; tačka gleda 50 kako je traženo. **Preporuka: ostaviti** — prvi spoj vodi tutorijal. Alternativa: `GameState.arena_gate_min()` umjesto 50 (jedan red u `arena_news.gd`), pa bi novi igrač vidio tačku već na 8.
+7. **B15 mjesto na Level Pathu:** pilula ispod sanduka 25 umjesto trećeg reda bannera (nema mjesta — vidi § B15 „Gdje se vidi“ 3). **Preporuka: ostaviti.** Alternativa: smanjiti „Meadow complete!“ i Pipa pomjeriti — veća izmjena CD dizajna.
 
 ## Rezultati
 
-(popunjava se poslije testova)
+Grana `claude/small-polish-0d1dcf`, 2026-12-25. Svaka stavka svoj commit: B9 `ca75d5e`, F4 `aa7dd4e`, C3 `8c93c5a`, B15 `49d8ca6`.
+
+| Stavka | Testovi | Rezultat |
+|---|---|---|
+| B9 | GUT `test_run_news`; smoke `new_seed_toast_smoke` (+ `run_pickups`, `run_bush_v2`, `journal_run_seed`) | OK |
+| F4 | GUT `test_coin_count_up`; smoke `hub_coin_count_smoke` (+ `field_harvest`, `camp_sell_sections`, `hub_chrome`, `coin_offers`, `journal_claim`, `meta_hub_flow`) | OK |
+| C3 | GUT `test_arena_news`; smoke `arena_tab_news_smoke` (pravi dodir na tab), `notify_dots_smoke` | OK |
+| B15 | GUT `test_endless_goals` (9 testova); smoke `endless_goals_smoke` (+ `levels_endless`, `loot_next_level`, `loot_ad_retry`, `loot_camp_nav`, `run`, `field_run_gate`, `new_seed_toast`, `run_bush_v2`) | OK |
+
+- **GUT:** 301 / 301 (bilo 278; +23 nova testa u 4 fajla).
+- **`text_clip_audit_smoke`:** OK. Novi tekstovi (poruke u runu, pilule na lootu i Level Pathu) se crtaju u `_draw`, ne kao Label, pa ih audit ne vidi — da stanu provjeravaju `endless_goals_smoke` (pilula u bloku, bez preklapanja na putu) i slike na 3 omjera.
+- **F4 FPS A/B** (`hub_coin_count_bench`, laptop, prozor van ekrana, Home, +137 coina svakih 0,4 s, 5 krugova × 3 s, prosječan frejm):
+
+  | Krug | A — skok | B — brojanje | C — brojanje uz Reduce motion |
+  |---|---|---|---|
+  | 1 | 7,576 ms | 7,648 ms | 7,488 ms |
+  | 2 | 7,319 ms | 7,675 ms | 7,404 ms |
+
+  Brojanje košta ≈ 0,07–0,36 ms po frejmu (jedan tween + tekst labele), u šumu mjerenja; daleko ispod 16,7 ms (60 FPS).
+- **Cijeli `smoke-all -CleanSave -Workers 2`** (2026-12-25, 59 min, laptop dijele još 5–14 Godot procesa drugih sesija): **139 / 144**. Pali i ponovljeni sami:
+  - `field_harvest`, `run_progress_stones`, `fix_tel6` → OK u ponovljenom pokretanju;
+  - `season_home` („meadow Pip should land on the home feet") → OK 2 / 2 na HEAD-u (poznat pad pod opterećenjem i na masteru — bilješka daily-goals sesije);
+  - `field_ready_cue` („the cue costs too much CPU") → pada i na kodu PRIJE ove grane (A/B 6ebfd5f: 520 µs naspram 118 µs). Mjeri samo `_process` polja (ne header), pa nije od F4 — mikro-mjerenje CPU-a ne podnosi opterećen laptop.
+- **Ranije u radu, pod opterećenjem, i na HEAD-u bez mojih izmjena:** `level_path_smoke` (u cijelom prolazu OK), `boost_missing_to_camp_smoke` (3 / 3 OK ponovljen). `home_tab_news_smoke` (Journal brojač) pada i na čistom masteru 6ebfd5f — nije od C3; u cijelom prolazu OK.
 
 ## Slike
 
-Lokalno, `build-23/male-stavke-slike/` (nisu u gitu), 3 omjera (1080×1920, 1080×2400, 1440×1920).
+Lokalno, `build-23/male-stavke-slike/` (nisu u gitu), 3 omjera: `1080x1920_*` (16:9), `1080x2400_*` (20:9, Level Path i run viši), `1440x1920_*` (4:3 tablet — igra drži 1080 × 1920 s trakama sa strane, kao `GameState._apply_tall_screen`). Po omjeru 8 slika: `b9_new_seed`, `b15_goal_toast`, `b15_loot_goals`, `b15_loot_next`, `b15_path_goal`, `b15_path_all`, `c3_arena_dot`, `f4_count_mid`.
+
+Ponovo: `godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 -s res://scripts/dev/male_stavke_capture.gd` uz `MM_OUT=<folder>`, `MM_VP=1080x2400` (i `MM_PART=run|loot|path|hub` za jednu grupu). Prozor van ekrana, bez zvuka; save se vrati na kraju.
 
 ## Povezano
 

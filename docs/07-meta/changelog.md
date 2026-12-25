@@ -20,6 +20,15 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 23 · male stavke B9 / F4 / C3 / B15 (grana `claude/small-polish-0d1dcf`, čeka spajanje; [[male-stavke]]):**
+  - **B9:** poruka sjemena u runu („[sjeme] +1 Ime") dobije zlatni natpis „New seed!" kad igrač prvi put nađe tu vrstu (nije još u Journalu; staza i grm), 2,2 s, zvuk `discover`.
+  - **F4:** broj coina u headeru se odbroji naviše (0,25–0,6 s, ease-out, ikona 1 → 1,08 → 1); potrošnja i Reduce motion skoče. FPS A/B: +0,07–0,36 ms po frejmu.
+  - **C3:** crvena tačka na tabu Arena kad aktivna sezona ima ≥ 50 sjemenki za spajanje (P12 sistem tačaka).
+  - **B15:** Endless ciljevi po sezoni 1:00 / 2:00 / 3:00 / 4:00 / 5:00 → 50 / 100 / 150 / 250 / 400 coina, jednom (ukupno 950, [[ekonomija-brojevi]]). Poruka „Goal 1:00!" u runu, pilula na lootu, lavanda pilula sljedećeg cilja na završenom Level Pathu; stari rekord se nagradi na sljedećem runu. Save ključ `season_endless_goals`.
+  - GUT 301 / 301; novi smokeovi `new_seed_toast`, `hub_coin_count` (+ bench), `arena_tab_news`, `endless_goals`; `text_clip_audit` OK; cijeli smoke-all 139 / 144 (pali ponovljeni OK, osim `field_ready_cue` koji pada i prije grane na opterećenom laptopu). `greske-katalog` #114 + dopuna #108. Odluke za vlasnika u [[male-stavke]] (7, sve s preporukom „ostaviti").
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0
