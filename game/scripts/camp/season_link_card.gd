@@ -56,6 +56,32 @@ var _confirm_until: int = 0
 ## Sezona + vrsta + stanje za koje je kartica zadnji put cijela postavljena. Isto = trejd u
 ## Campu mijenja samo brojeve i trake (FIX-TEL-2: pun refresh je bio ~3 ms po trejdu).
 var _look_key: String = ""
+## Build 24 (§ 8.8 · D9 + F2): tačka na Unlock dugmetu dok je sezona spremna, a igrač je još
+## nije otvorio na Homeu (GameState.season_ready); puna traka uslova dobije kvačicu na kraju.
+## Tačka je na dugmetu, ne na rubu kartice: kartica reže sadržaj (clip_contents, maska uglova).
+var _ready_dot: NotifyDot
+var _bar_checks: Array[_BarCheck] = []
+
+
+## Mint disk 36 s kvačicom tinte na desnom kraju pune trake (u traci, pa ga kartica ne reže).
+class _BarCheck:
+	extends Control
+
+	const D := 36.0
+
+	func _init() -> void:
+		name = "BarCheck"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func place(bar_size: Vector2) -> void:
+		size = Vector2(D, D)
+		position = Vector2(bar_size.x - D, (bar_size.y - D) * 0.5)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		UiHomeV3.draw_panel(self, r, UiHomeV3.MINT, D * 0.5, 3.0)
+		UiPopups.draw_check(self, size * 0.5, 24.0, UiHomeV3.INK, 4.5)
 
 
 ## Okvir cvijeta plaćene sezone: okvir po rijetkosti, tamno udubljenje, t3 cvijet 84 px.
@@ -184,6 +210,15 @@ func _ready() -> void:
 	title_label.custom_minimum_size.x = 1.0
 	unlock_button.set_fonts(UiCamp.FONT_UNLOCK)
 	_build_paid_offer()
+	_ready_dot = NotifyDot.attach(unlock_button, 0.0, false)
+	_ready_dot.name = "SeasonReadyDot"
+	_ready_dot.set_on(false)
+	for bar in [coins_bar, t3_bar]:
+		var chk := _BarCheck.new()
+		(bar as ProgressBar).add_child(chk)
+		(bar as ProgressBar).resized.connect(func() -> void: chk.place((bar as ProgressBar).size))
+		chk.place((bar as ProgressBar).size)
+		_bar_checks.append(chk)
 	IAPManager.purchase_completed.connect(_on_purchase_completed)
 	IAPManager.purchase_failed.connect(_on_purchase_failed)
 
@@ -262,6 +297,7 @@ func _show_numbers(def: SeasonDef, coins: int, flowers: int) -> void:
 	if t3_label.text != t3_text:
 		t3_label.text = t3_text
 		t3_bar.value = mini(flowers, def.t3_flowers_required)
+	_sync_ready_marks(def, coins, flowers)
 
 
 func _show(def: SeasonDef, coins: int, flowers: int) -> void:
@@ -292,6 +328,30 @@ func _show(def: SeasonDef, coins: int, flowers: int) -> void:
 	var ready := _state == UiCamp.SEASON_READY
 	unlock_button.disabled = not ready
 	unlock_button.mouse_filter = Control.MOUSE_FILTER_STOP if ready else Control.MOUSE_FILTER_IGNORE
+	_sync_ready_marks(def, coins, flowers)
+
+
+## F2: kvačica na kraju pune trake; D9: tačka na Unlock dok spremnu sezonu igrač nije otvorio.
+func _sync_ready_marks(def: SeasonDef, coins: int, flowers: int) -> void:
+	if _bar_checks.size() == 2:
+		_bar_checks[0].visible = def.coins_cost > 0 and coins >= def.coins_cost
+		_bar_checks[1].visible = def.t3_flowers_required > 0 and flowers >= def.t3_flowers_required
+	if _ready_dot != null:
+		var on := GameState.season_ready.dot_on(def.id)
+		if on != _ready_dot.visible:
+			_ready_dot.set_on(on)
+
+
+## Testovi: [coini, ★3] kvačice na trakama i tačka spremne sezone.
+func bar_checks_visible() -> Array[bool]:
+	var out: Array[bool] = []
+	for c in _bar_checks:
+		out.append(c.visible)
+	return out
+
+
+func has_ready_dot() -> bool:
+	return _ready_dot != null and _ready_dot.visible
 
 
 ## Recept „camp" sezone (Season Kit) ili tint, i boja teksta po njemu.
@@ -433,6 +493,10 @@ func get_toast_text() -> String:
 ## Plaćena sezona: ime + zlatno dugme s cijenom; u redu ispod potpisni ★3 cvijet sezone,
 ## „Premium season" i koliko novih cvjetova donosi. Nema coina ni ★3 — samo cijena.
 func _show_paid(def: SeasonDef) -> void:
+	for c in _bar_checks:
+		c.visible = false
+	if _ready_dot != null and _ready_dot.visible:
+		_ready_dot.set_on(false)
 	_set_free_layout(false)
 	_apply_card_look(def)
 	title_label.text = def.display_name

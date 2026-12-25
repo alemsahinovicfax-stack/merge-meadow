@@ -7,6 +7,7 @@ extends SceneTree
 ##  · Gift: dnevni poklon spreman → otvoren;
 ##  · berba: izrasli ★3 na polju AKTIVNE sezone (broj = cvjetovi koje polje stvarno nudi) → ubrani;
 ##    izrasli cvjetovi druge sezone ne pale tačku;
+##  · Build 24 § 8.8: sljedeća besplatna sezona spremna → tačka; otvorena kartica → ugašena;
 ##  · tačka Home taba svjetluca (pojas) kao tab Flowers; Journal tab s brojačem ★3 nagrada isto
 ##    svjetluca, brojač ostaje na vrhu.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/home_tab_news_smoke.gd
@@ -186,6 +187,20 @@ func _run() -> void:
 		_fail("Journal: the tab with a counter should shimmer (P12)")
 	if bool(jtab.call("is_badge_dot_on")):
 		_fail("Journal: no dot next to the counter")
+
+	# 5b · Build 24 § 8.8: sljedeća besplatna sezona (Lantern Meadow) spremna — coini + ★3 Frost
+	# Orcharda → tačka; kartica otvorena (viđena) → tačka se gasi. Stash ostaje za korak 6 (Boosts).
+	var stash_before: Dictionary = (_gs.get("garden_crystal_stash") as Dictionary).duplicate()
+	_all_off()
+	var s3_def: Object = _gs.call("get_season_def", "lantern_meadow")
+	var frost_star3 := str(_gs.get("seasons_domain").call("star3_type_id_for_season", "frost_orchard"))
+	_gs.set("garden_crystal_stash", {frost_star3: int(s3_def.get("t3_flowers_required"))})
+	_gs.set("wallet_coins", int(s3_def.get("coins_cost")))
+	await _expect_only("season_ready", "season ready")
+	(_gs.get("season_ready") as Object).call("mark_seen", "lantern_meadow")
+	await _expect_dot(false, "season card opened")
+	_gs.set("wallet_coins", 0)
+	_gs.set("garden_crystal_stash", stash_before)
 
 	# 6 · Reduce motion: tačka stoji (bez pojasa i disanja).
 	_gs.set("wallet_coins", 100000)

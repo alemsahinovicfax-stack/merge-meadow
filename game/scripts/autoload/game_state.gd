@@ -195,6 +195,9 @@ var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
 ## Build 21 (P10 / 10b): višak i rezerva cvijeća za Camp, tačka „novi višak".
 var flower_extra_domain: FlowerExtraDomain
+## Build 24 (§ 8.8 · D9 + F2): sljedeća besplatna sezona „spremna" — tačka i poruka jednom.
+const SeasonReadyScript := preload("res://scripts/economy/season_ready.gd")
+var season_ready: SeasonReadyScript
 var save_migrations: SaveMigrations
 var debug: GameStateDebug
 ## RET-01: lokalni brojač aktivnosti (dani, sesije, vrijeme igre) — opcioni ključ "activity".
@@ -367,6 +370,7 @@ func _ready() -> void:
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
 	flower_extra_domain = FlowerExtraDomain.new(self)
+	season_ready = SeasonReadyScript.new(self)
 	save_migrations = SaveMigrations.new(self)
 	debug = GameStateDebug.new(self)
 	activity = ActivityLog.new()
@@ -680,6 +684,7 @@ func _build_save_text() -> String:
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
 	data.merge(flower_extra_domain.to_save_dict())
+	data.merge(season_ready.to_save_dict())
 	data.merge(activity.to_save_dict())
 	return JSON.stringify(data)
 
@@ -992,6 +997,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
 	flower_extra_domain.apply_from_save(data)
+	season_ready.apply_from_save(data)
 	activity.apply_from_save(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):

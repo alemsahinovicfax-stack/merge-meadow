@@ -16,6 +16,9 @@ const BOOSTS := "boosts"
 const GIFT := "gift"
 const HARVEST := "harvest"
 const LEVEL_PATH := "level_path"
+## Build 24 (§ 8.8 · D9): sljedeća besplatna sezona se može otključati, a igrač još nije otvorio
+## njenu karticu (GameState.season_ready). Ne gleda izabranu sezonu — sezona je uvijek sljedeća.
+const SEASON_READY := "season_ready"
 const LOOKS := "looks"
 
 
@@ -37,6 +40,8 @@ static func reasons() -> Array[String]:
 		out.append(HARVEST)
 	if GameState.tutorial_complete and GameState.is_season_playable(sid) and GameState.has_level_reward_ready(sid):
 		out.append(LEVEL_PATH)
+	if GameState.tutorial_complete and GameState.season_ready.dot_on():
+		out.append(SEASON_READY)
 	if GameState.cosmetics.has_new():
 		out.append(LOOKS)
 	return out
