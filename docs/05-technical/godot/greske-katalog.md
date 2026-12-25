@@ -1434,14 +1434,6 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 **Dopuna 2026-12-25 (build 23, `new_seed_toast_smoke`):** isto i za **direktno ime autoloada u smokeu** — `GameState.SEED_DISPLAY_NAMES.get(...)` prevodi `game_state.gd` u pogrešnom trenutku („Identifier not found: SceneRouter" u `game_state.gd`), smoke se ne učita i visi do timeouta. Konstante autoloada: `(_gs.get_script() as GDScript).get_script_constant_map()`; konstante obične skripte: `load(path).get_script_constant_map()` u `_run`, a statične funkcije `load(path).call("ime")`.
 
-## #114 — smoke vidi početnu vrijednost tweena: timer okine prije prvog koraka tweena
-
-**Datum:** 2026-12-25 (build 23 F4, `hub_coin_count_smoke`)
-**Simptom:** provjera „usred brojanja broj je između" (`await create_timer(0.12).timeout`, pa čitanje labele) povremeno vidi još stari broj, iako tween radi (u istom testu s ispisom po frejmu prolazi).
-**Uzrok:** u jednom frejmu `SceneTree` prvo obradi timere, pa tek onda tweene. Kad je headless frejm dug (opterećen laptop, 0,1–0,3 s), timer od 0,12 s okine u PRVOM frejmu poslije starta — prije nego što je tween napravio ijedan korak.
-**Rješenje:** vrijednost animacije se uzorkuje po frejmu (`await process_frame` u petlji do isteka, zapamti je li viđena međuvrijednost), ne jednim timerom.
-**Pravilo:** timer u smokeu služi za „sačekaj da se završi", nikad za „uhvati sredinu animacije".
-
 ## #109 — Aptabase tiho baca događaje starije od 24 h (a vrati 200)
 
 **Datum:** 2026-12-24 (build 23, analitika v2; nađeno čitanjem Aptabase servera, `EventBody.IsValid`)
@@ -1458,13 +1450,39 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** fajl ima verziju (`v`: 2 od builda 23); migracija (`level_1`, novi `first_fail`) radi samo za stari fajl (`v` < 2). GUT `test_analytics_v2.gd` (migracija samo za stari fajl).
 **Pravilo:** jednokratna migracija uvijek ima uslov verzije fajla — inače se ponavlja pri svakom učitavanju.
 
-## #111 — prvi `--import` u svježem worktreeju visi (AdMob skida binarne fajlove)
+## #111 — svjež worktree: prvi `--import` visi na AdMob downloadu (i Android export nema template)
 
-**Datum:** 2026-12-24 (build 23, worktree za analitiku v2)
-**Simptom:** `--headless --import` radi 20+ min skoro bez CPU-a; u `.godot/imported` samo font. U izlazu `AdMob Error: Synchronous download failed …`, pa tiho skidanje `ios-template-v4.7.0.zip` s GitHuba.
-**Uzrok:** `addons/admob/internal/services/network/binary_installer.gd` u headless modu skida Android i iOS binarne fajlove kad nema `addons/admob/android/bin/package.gd` / `ios/bin/package.gd`. Oba foldera su gitignored, pa ih novi worktree nema.
-**Rješenje:** prije prvog importa kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta u worktree (gitignored, ne ide u commit); obriši djelimične `addons/admob/downloads/*/*.zip`.
-**Pravilo:** novi worktree dobije samo ono što je u gitu — gitignored zavisnosti (AdMob binarni fajlovi, ključevi) kopiraj prije prvog pokretanja Godota.
+**Datum:** 2026-12-24 (build 23). Isti nalaz su nezavisno upisale sesije analitika v2 (#111), K1 (#116), G2–G4 i E1/D3 (obje kao #109); integracija build 23 (2026-12-25) ih je spojila ovdje.
+**Simptom:** `godot --headless --import` u novom worktreeu radi 10–20+ min na skoro 0 % CPU-a i ne završi. Zadnje linije u izlazu: `AdMob Error: Synchronous download failed …` / `AdMob: Downloading synchronously from https://github.com/poingstudios/…/android-template-v4.7.0.zip` (pa iOS); zip u `game/addons/admob/downloads/` ostane na nekoliko KB, u `.godot/imported` samo font.
+**Uzrok:** `game/addons/admob/android/bin` i `ios/bin` su u `.gitignore`, pa ih svjež worktree nema (glavni checkout ih ima). AdMob editor plugin (`addons/admob/internal/services/network/binary_installer.gd`) tada i u headless modu sinhrono skida binarne fajlove s GitHuba, a import čeka taj download.
+**Rješenje:** ugasi samo svoj zaglavljeni Godot (proces čija komandna linija sadrži ime tvog worktreeja). Obriši `game/addons/admob/downloads/`. Kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta (iz njega se samo čita) i pokreni import ponovo (~5 min na opterećenom laptopu). Fajlovi su gitignore i ne ulaze u commit. Poslije importa vrati `.import` fajlove koje je import prepisao samo zbog kraja reda (`git checkout --`, u grupama od 100 zbog dužine komandne linije).
+**Isto za Android export:** svjež worktree nema ni `game/android` (gitignore), a laptop nema `export_templates/4.7.stable/android_source.zip` — `android-export.ps1` padne s „No export template found … android_source.zip". Glavni checkout ima instaliran template: kopiraj `game/android/.build_version` i `game/android/build` **bez** `build/build` (1,2 GB izlaza Gradlea) i `build/.gradle` (~230 MB ostane). I export pokrene scan editora → opet vrati `.import` šum.
+**Pravilo:** novi worktree dobije samo ono što je u gitu. Prije prvog importa kopiraj AdMob `bin` foldere, prije prvog Android exporta `game/android` (bez `build/build`). Import koji stoji na 0 % CPU-a s poluskinutim zipom u `downloads/` nije spor nego čeka mrežu.
+
+## #112 — unutrašnja klasa ne vidi statičke funkcije vanjske skripte
+
+**Datum:** 2026-12-24 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
+**Simptom:** `Parse Error: Function "goal_title()" not found in base self.` u `class _GoalRow extends Control` unutar panela, pa `Failed to compile depended scripts` za `main_menu.gd` → Home se ne učita, smoke ne može otvoriti modal (lanac `Nonexistent function 'new' in base 'GDScript'`).
+**Uzrok:** GDScript (4.7) iz unutrašnje klase vidi **konstante** vanjske skripte (`W`, `BONUS_SLOT`, `preload` konstante), ali ne i njene **statičke funkcije** po imenu.
+**Rješenje:** red poziva preko instance vanjske skripte koju već drži: `panel.call("goal_title", kind, t)`. (Alternativa: funkcije u zasebnu skriptu pa `preload`.)
+**Pravilo:** u unutrašnjoj klasi zovi vanjske statičke funkcije kvalifikovano (instanca / `preload` skripte), nikad golim imenom. Headless smoke koji učita Home to odmah uhvati.
+
+## #113 — ikona u `_draw` je bijeli pravougaonik (tekstura se oslobodi poslije crtanja)
+
+**Datum:** 2026-12-25 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
+**Simptom:** na slikama modala „Daily goals" ikona zastavice (zadaci Play runs / Last 2 min) je puni bijeli pravougaonik 64×96 u disku; ikone novčića, sjemenke i cvijeta u istim redovima su ispravne. Ista zastavica u `TextureRect` ili u probi s `_draw` crta se normalno. Headless smoke to ne vidi (nema slike).
+**Uzrok:** `draw_texture_rect` / `draw_texture` pamte samo RID teksture, **ne drže referencu** na `Texture2D`. Red je u `_draw` radio `var tex := load(FLAG_TEX)` — čim `_draw` završi, niko ne drži resurs, `RefCounted` se oslobodi, RID nestane i GL Compatibility crta zadanu bijelu teksturu. Ikone iz `UiPopups.icon()` rade jer ih drži njegov keš; proba je radila jer je istu teksturu držao i `TextureRect`.
+**Rješenje:** statički keš u panelu (`static var _tex_cache`) — tekstura živi dok i skripta. GUT `test_kind_icons_stay_alive_after_draw` pušta lokalnu referencu i provjerava `is_instance_id_valid`.
+**Pravilo:** teksturu koju crtaš u `_draw` uvijek drži negdje trajno (član, keš, `UiPopups.icon` / `UiAssets`), nikad samo lokalnu varijablu iz `load()`. Kad ikona ispadne bijela samo na slikama, prvo pitaj ko drži referencu.
+
+## #114 — smoke vidi početnu vrijednost tweena: timer okine prije prvog koraka tweena
+
+**Datum:** 2026-12-25 (build 23 F4, `hub_coin_count_smoke`)
+**Simptom:** provjera „usred brojanja broj je između" (`await create_timer(0.12).timeout`, pa čitanje labele) povremeno vidi još stari broj, iako tween radi (u istom testu s ispisom po frejmu prolazi).
+**Uzrok:** u jednom frejmu `SceneTree` prvo obradi timere, pa tek onda tweene. Kad je headless frejm dug (opterećen laptop, 0,1–0,3 s), timer od 0,12 s okine u PRVOM frejmu poslije starta — prije nego što je tween napravio ijedan korak.
+**Rješenje:** vrijednost animacije se uzorkuje po frejmu (`await process_frame` u petlji do isteka, zapamti je li viđena međuvrijednost), ne jednim timerom.
+**Pravilo:** timer u smokeu služi za „sačekaj da se završi", nikad za „uhvati sredinu animacije".
+
 ## #115 — testovi „sačekaj N s pa provjeri" padaju na opterećenom laptopu (ponovljivo s `--frame-delay`)
 
 **Datum:** 2026-12-25 (build 23 (d), [[K1-ocjena-i-tehnika]])
@@ -1487,44 +1505,9 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Smoke koji drži reference na čvorove koje igra može ponovo izgraditi: provjeri `is_instance_valid` prije poziva u petlji čekanja — `SCRIPT ERROR` u korutini ne pada, nego visi do roka.
 **Još nisu prepravljeni** (isti obrazac, druge sesije ih vide nestabilnim i na masteru): `season_home_smoke` (Pip „na nogama" 3 frejma poslije), `fix_tel6_smoke`, `boost_missing_to_camp_smoke`, `field_harvest_smoke` (tap držan 2–3 frejma).
 
-## #116 — svjež worktree: `--import` visi na AdMob downloadu, Android export nema template
+## #116 — spojeno u #111
 
-**Datum:** 2026-12-24 (build 23, više paralelnih sesija)
-**Simptom:** `godot --headless --import` u novom worktreeu radi 10–20+ min, CPU skoro 0; u izlazu „AdMob: Downloading synchronously from https://github.com/poingstudios/…" (Android pa iOS template).
-**Uzrok:** `addons/admob/internal/services/network/binary_installer.gd` u headless modu skida binarne fajlove kad nema `addons/admob/android/bin/package.gd` i `addons/admob/ios/bin/package.gd`. Oba foldera su gitignore, pa ih svjež worktree nema (glavni checkout ih ima).
-**Rješenje:** ugasi svoj import, kopiraj iz glavnog checkouta (samo čitanje iz njega) `game/addons/admob/android/bin` i `game/addons/admob/ios/bin` u worktree, obriši `game/addons/admob/downloads`, pa ponovo `--import`. Sve je gitignore — ništa ne ide u commit. Poslije importa vrati ~700 `.import` fajlova koje je import prepisao samo zbog kraja reda (`git checkout --`, u grupama od 100 zbog dužine komandne linije).
-**Isto za Android export:** svjež worktree nema ni `game/android` (gitignore), a laptop nema `export_templates/4.7.stable/android_source.zip` — `android-export.ps1` padne s „No export template found … android_source.zip". Glavni checkout ima instaliran template: kopiraj `game/android/.build_version` i `game/android/build` **bez** `build/build` (1,2 GB izlaza Gradlea) i `build/.gradle` (~230 MB ostane). I export pokrene scan editora → opet vrati `.import` šum.
-**Pravilo:** prije prvog importa u novom worktreeu kopiraj AdMob `bin` foldere; prije prvog Android exporta kopiraj `game/android` (bez `build/build`).
-## #112 — unutrašnja klasa ne vidi statičke funkcije vanjske skripte
-
-**Datum:** 2026-12-24 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
-**Simptom:** `Parse Error: Function "goal_title()" not found in base self.` u `class _GoalRow extends Control` unutar panela, pa `Failed to compile depended scripts` za `main_menu.gd` → Home se ne učita, smoke ne može otvoriti modal (lanac `Nonexistent function 'new' in base 'GDScript'`).
-**Uzrok:** GDScript (4.7) iz unutrašnje klase vidi **konstante** vanjske skripte (`W`, `BONUS_SLOT`, `preload` konstante), ali ne i njene **statičke funkcije** po imenu.
-**Rješenje:** red poziva preko instance vanjske skripte koju već drži: `panel.call("goal_title", kind, t)`. (Alternativa: funkcije u zasebnu skriptu pa `preload`.)
-**Pravilo:** u unutrašnjoj klasi zovi vanjske statičke funkcije kvalifikovano (instanca / `preload` skripte), nikad golim imenom. Headless smoke koji učita Home to odmah uhvati.
-
-## #113 — ikona u `_draw` je bijeli pravougaonik (tekstura se oslobodi poslije crtanja)
-
-**Datum:** 2026-12-25 (build 23 · G1 Daily Goals, `daily_goals_panel.gd`)
-**Simptom:** na slikama modala „Daily goals" ikona zastavice (zadaci Play runs / Last 2 min) je puni bijeli pravougaonik 64×96 u disku; ikone novčića, sjemenke i cvijeta u istim redovima su ispravne. Ista zastavica u `TextureRect` ili u probi s `_draw` crta se normalno. Headless smoke to ne vidi (nema slike).
-**Uzrok:** `draw_texture_rect` / `draw_texture` pamte samo RID teksture, **ne drže referencu** na `Texture2D`. Red je u `_draw` radio `var tex := load(FLAG_TEX)` — čim `_draw` završi, niko ne drži resurs, `RefCounted` se oslobodi, RID nestane i GL Compatibility crta zadanu bijelu teksturu. Ikone iz `UiPopups.icon()` rade jer ih drži njegov keš; proba je radila jer je istu teksturu držao i `TextureRect`.
-**Rješenje:** statički keš u panelu (`static var _tex_cache`) — tekstura živi dok i skripta. GUT `test_kind_icons_stay_alive_after_draw` pušta lokalnu referencu i provjerava `is_instance_id_valid`.
-**Pravilo:** teksturu koju crtaš u `_draw` uvijek drži negdje trajno (član, keš, `UiPopups.icon` / `UiAssets`), nikad samo lokalnu varijablu iz `load()`. Kad ikona ispadne bijela samo na slikama, prvo pitaj ko drži referencu.
-## #109 — `--import` u svježem worktreeu visi (AdMob plugin skida binarne fajlove)
-
-**Datum:** 2026-12-24 (build 23 G2–G4, paralelne sesije u worktreeovima)
-**Simptom:** prvi `godot --headless --path game --import` u novom worktreeu radi 14+ min na 0 % CPU-a i ne završi; nema greške u ispisu.
-**Uzrok:** `addons/admob/android/bin` i `addons/admob/ios/bin` su u `.gitignore`, pa ih svjež worktree nema. AdMob editor plugin (`binary_installer.gd`) tada i u headless modu sinhrono krene skidati Android binarne fajlove s GitHuba (djelimičan zip ostane u `addons/admob/downloads/`) i čeka.
-**Rješenje:** prije prvog importa kopiraj oba `bin` foldera iz glavnog checkouta (samo čitanje iz njega) u worktree; import onda završi (~5 min na opterećenom laptopu). Ne commitati ih (gitignore).
-**Pravilo:** novi worktree = prvo kopija `game/addons/admob/android/bin` i `ios/bin`, pa import. Import koji stoji na 0 % CPU-a nije spor nego čeka mrežu — ugasi samo svoj proces.
-
-## #109 — prvi headless `--import` u svježem worktreeju visi na AdMob downloadu
-
-**Datum:** 2026-12-24 (build 23 E1/D3; isto su vidjele i sesije small-polish i dnevni pokloni)
-**Simptom:** `godot --headless --import` u novom worktreeju ne završava. Zadnja linija u logu je `AdMob: Downloading synchronously from https://github.com/poingstudios/…/android-template-v4.7.0.zip`, CPU je skoro 0 %, a zip u `game/addons/admob/downloads/` ostane na nekoliko KB.
-**Uzrok:** `game/addons/admob/android/bin` i `ios/bin` su u `.gitignore`, pa ih svjež worktree nema. AdMob plugin (`internal/services/network/binary_installer.gd`) u headless modu tada sinhrono skida binarne fajlove s GitHuba, a import čeka taj download.
-**Rješenje:** ugasi samo svoj zaglavljeni Godot (proces čija komandna linija sadrži ime tvog worktreeja). Obriši `game/addons/admob/downloads/`. Kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta (iz njega se samo čita). Pokreni import ponovo. Fajlovi su gitignore i ne ulaze u commit.
-**Pravilo:** prije prvog importa u novom worktreeju kopiraj gitignored `bin` foldere AdMob plugina iz glavnog checkouta. Import koji stoji s malo CPU-a i poluskinutim zipom u `downloads/` je ovaj slučaj.
+Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import` visi na AdMob downloadu, Android export nema template" je isti nalaz kao #111 (i dva unosa #109 sesija G2–G4 i E1/D3). Cijeli tekst, s dijelom o Android templateu, je u #111. Broj ostaje da stare reference vode ovamo.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

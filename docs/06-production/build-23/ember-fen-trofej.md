@@ -234,4 +234,4 @@ Izabrao sam razumne preporuke i nastavio. Svaka se mijenja jednom konstantom.
 - Analitika događaja `meadow_trophy`: sesija `analytics-v2` može ga dodati poslije spajanja.
 - Proba na telefonu: vijenac na visokom ekranu, tap i let coina.
 - `level_path_smoke`, `season_sync_smoke`, `field_ready_cue_smoke` i `fix_tel6_smoke` padaju u ovom worktreeju i na kodu iz mastera (vremenske provjere i CPU prag pod opterećenjem laptopa). Provjeriti ih na mirnoj mašini prije kapije builda 23 (`release-check`).
-- Spajanje: `greske-katalog.md` #109 (AdMob import) su možda dodale i druge sesije — pri spajanju zadržati jedan unos.
+- Spajanje: `greske-katalog.md` #109 (AdMob import) su možda dodale i druge sesije — pri spajanju zadržati jedan unos. Urađeno u integraciji build 23: jedan unos #111.

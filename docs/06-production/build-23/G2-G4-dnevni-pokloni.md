@@ -128,7 +128,7 @@ Nijedna ne blokira rad; sve je urađeno po preporuci i mijenja se jednom konstan
 - [x] G2, G3, G4 rade na pravom hubu; svaki ima svoj commit (`0995b4a`, `2d4b430`, `5576788`; dorada poslije slika `70cfbaf`).
 - [x] GUT i smoke (povezani + pun `smoke-all -CleanSave -Workers 2`) — vidi Rezultati; 3 pala testa padaju isto i na baznom kodu ili su vremenski (greske-katalog #95).
 - [x] Slike na 3 omjera.
-- [x] [[ekonomija-brojevi]], [[scope-i-granice]] (build 23), [[changelog]], [[greske-katalog]] (#109 i dopuna #95).
+- [x] [[ekonomija-brojevi]], [[scope-i-granice]] (build 23), [[changelog]], [[greske-katalog]] (#111, bivši #109, i dopuna #95).
 
 ## Rezultati (2026-12-25)
 
