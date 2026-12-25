@@ -259,6 +259,10 @@ var run_is_endless: bool = false
 var last_run_endless: bool = false
 var last_endless_sec: float = 0.0
 var last_endless_new_best: bool = false
+## Build 23 (B15): Endless ciljevi pređeni na kraju ovog runa (sekunde) i njihovi coini (već u
+## novčaniku; Double ih ne udvostručuje). docs/06-production/build-23/male-stavke.md.
+var last_endless_goals: Array[int] = []
+var last_endless_goal_coins: int = 0
 ## Rekord sezone prije ovog runa (R5 „Was 4:25" kad je oboren; 0 = nije ga bilo).
 var last_endless_prev_best: float = 0.0
 
@@ -1976,6 +1980,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	last_run_endless = run_is_endless
 	last_endless_sec = elapsed if run_is_endless else 0.0
 	last_endless_new_best = false
+	last_endless_goals = []
+	last_endless_goal_coins = 0
 	# Revive nastavlja isti run: rekord „prije runa" ostaje onaj s prvog pada (tada je već upisano
 	# vrijeme ovog runa), pa „New best!" / „Was" porede s pravim starim rekordom.
 	if not (run_is_endless and revive_used_this_run):
@@ -2001,6 +2007,10 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
 		if not already_counted:
 			endless_runs_completed += 1
+		# B15: ciljevi do max(ovaj run, stari rekord) — rekord iz vremena prije ciljeva se nagradi ovdje.
+		last_endless_goals = level_path_domain.reach_endless_goals(active_season_id, maxf(elapsed, endless_best_sec(active_season_id)))
+		last_endless_goal_coins = LevelPathDomain.EndlessGoalsScript.coins_for(last_endless_goals)
+		_add_coins(last_endless_goal_coins)
 		level_path_domain.record_endless(active_season_id, elapsed)
 		last_endless_new_best = elapsed > last_endless_prev_best
 	elif not last_failed:

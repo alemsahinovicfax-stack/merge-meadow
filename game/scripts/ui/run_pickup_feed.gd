@@ -7,6 +7,7 @@ extends Control
 ## Build 23 (B9, docs/06-production/build-23/male-stavke.md): ista poruka sa zlatnim natpisom
 ## iznad — „New seed!" kad je vrsta prvi put pokupljena. Natpis drži 2,2 s; poruke se slažu po
 ## stvarnoj visini.
+## Build 23 (B15): isti zlatni natpis za Endless cilj — „Goal 2:00!" + „[coin] +100".
 
 const TOAST_LIFE := 1.4
 const NEWS_LIFE := 2.2
@@ -18,6 +19,7 @@ const NAME_PX := 56.0
 const ROW_GAP := STEP - NAME_PX
 
 const S_NEW_SEED := "New seed!"
+const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
 
 var _toasts: Array[Control] = []
 
@@ -37,6 +39,13 @@ func push_seed_toast(type_id: String, amount: int = 1, is_new: bool = false) -> 
 		_push(NewsToast.new().setup(S_NEW_SEED, pop), NEWS_LIFE)
 	else:
 		_push(pop, TOAST_LIFE)
+
+
+## B15: Endless cilj pređen u runu (jednom po cilju) — „Goal 2:00!" iznad „[coin] +100".
+func push_goal_toast(goal_sec: int, coins: int) -> void:
+	var pop := FloatPop.new().setup("+%d" % coins, false, UiAssets.get_chrome_icon("icon_coin"), NAME_PX)
+	Sfx.play("unlock")
+	_push(NewsToast.new().setup(EndlessGoalsScript.S_RUN_TOAST % UiLevels.clock(float(goal_sec)), pop), NEWS_LIFE)
 
 
 ## Imena sjemena u porukama koje se vide (testovi).

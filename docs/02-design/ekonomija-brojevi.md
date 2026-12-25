@@ -63,6 +63,7 @@ Konkretne konstante za feel i balans. [[ekonomija|ekonomija]] = *zašto*; ovaj d
 | Izvor: run pickup | ~70% spawnova (balans **niski prioritet** do shopa) |
 | Izvor: exchange | Seed: ★1=`1` / ★2=`2` / ★3=`4` C po sjemeniu × take (1–3); Flower/crystal: ★1=`5` / ★2=`10` / ★3=`20` po komadu |
 | Izvor: rewarded ×2 | ×2 `last_run_coins` / `last_seed_bag` (samo ovaj run) |
+| Izvor: Endless ciljevi (build 23 / B15, 2026-12-25) | po sezoni preživi u jednom Endless runu **1:00 / 2:00 / 3:00 / 4:00 / 5:00 → 50 / 100 / 150 / 250 / 400 C**, svaki jednom (**950 C po sezoni**). Coini na kraju runa (`finish_run`), ×2 ih ne udvostručuje; Revive vrijeme se broji (kao rekord); rekord iz vremena prije ciljeva se nagradi na sljedećem Endless runu. Zašto: ≈ 2–5 min Endless plijena (≈ 21,5 C / min, average), zbir < nagrada levela 25 (2000), ≈ 23 % coina Level Patha sezone (4200); realno casual 150 C, average 300 C, vješt 550 C po sezoni → put do sljedeće sezone kraći ~1–5 %. Sim nije ponovo puštena — uključiti u BAL-01. Kod: `scripts/economy/endless_goals.gd`, save `season_endless_goals` · [[06-production/build-23/male-stavke\|male-stavke]] § B15 |
 | Sink v1 | **samo kozmetika** (shop M8) — ne magnet, ne loadout |
 | Magnet upgrade | **T2 bloom donate** — novčići ne utječu na snagu |
 | Wallet u kampu | ✅ label `Wallet: X coins` |

@@ -10,6 +10,8 @@ extends Control
 ## „Was 4:25"; plijen CIJELI s mint pečatom „All yours". Retry je primarno, Revive nastavlja Endless.
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
+## Build 23 (B15): Endless ciljevi — pilula ispod Pace / Best (docs/06-production/build-23/male-stavke.md).
+const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
 
 ## Stanje reklame na dugmetu: ready | loading | done | none
 var double_state: String = "ready"
@@ -147,7 +149,20 @@ func get_endless_score() -> Dictionary:
 		"pace": UiLevels.S_PACE % RunLevelLibrary.endless_tier(sec),
 		"best": _endless_best_line(),
 		"stamp": GameState.last_endless_new_best,
+		"goal": _endless_goal_line(),
+		"goal_coins": GameState.last_endless_goal_coins,
 	}
+
+
+## B15: pređeni ciljevi ovog runa („Goal 2:00" / „3 goals", coini su već u novčaniku) ili sljedeći
+## cilj sezone („Next goal 3:00 · +150"); prazno kad su svi pređeni.
+func _endless_goal_line() -> String:
+	if not GameState.last_endless_goals.is_empty():
+		return EndlessGoalsScript.loot_label(GameState.last_endless_goals)
+	var next: Dictionary = GameState.level_path_domain.next_endless_goal(GameState.active_season_id)
+	if next.is_empty():
+		return ""
+	return EndlessGoalsScript.S_LOOT_NEXT % [UiLevels.clock(float(next["sec"])), int(next["coins"])]
 
 
 func _endless_best_line() -> String:
@@ -397,6 +412,7 @@ func _set_nav_locked(locked: bool) -> void:
 ## B6 · rezultat Endlessa iznad plijena: vrijeme 180/900 (tabular), red [Pace N] [🏆 Best 5:28];
 ## na rekordu zlatni pečat „New best!" (220, 12°) gore desno, ulazi 0,22 s back-out.
 class _EndlessScore extends Control:
+	const COIN_ICONS := preload("res://scripts/visual/ui_assets.gd")
 	const TIME_FONT := 180
 	const PILL_H := 72.0
 	const PILL_FONT := 40
@@ -413,7 +429,10 @@ class _EndlessScore extends Control:
 	func setup(p_score: Dictionary, p_tier: int) -> void:
 		score = p_score
 		tier = p_tier
-		custom_minimum_size = Vector2(UiPopups.MODAL_W - 96.0, TIME_FONT * 0.9 + GAP + PILL_H)
+		var h := TIME_FONT * 0.9 + GAP + PILL_H
+		if not str(score.get("goal", "")).is_empty():
+			h += GAP + PILL_H
+		custom_minimum_size = Vector2(UiPopups.MODAL_W - 96.0, h)
 		if bool(score.get("stamp", false)):
 			_stamp = _Stamp.new()
 			_stamp.size = Vector2(STAMP, STAMP)
@@ -453,14 +472,43 @@ class _EndlessScore extends Control:
 		if icon:
 			draw_texture_rect(icon, Rect2(pr.position.x + 16.0, pr.get_center().y - 18.0, 36.0, 36.0), false)
 		UiPopups.draw_text(self, 900, PILL_FONT, str(score.get("pace", "")), Vector2(pr.position.x + 62.0, pr.get_center().y - PILL_FONT * 0.5), UiLevels.INK)
-		if bw <= 0.0:
+		if bw > 0.0:
+			var br := Rect2(pr.end.x + 16.0, y, bw, PILL_H)
+			draw_style_box(UiPopups._box(UiLevels.RIM, int(PILL_H * 0.5), 3, UiLevels.INK_18), br)
+			var trophy := UiLevels.tex("endless/trophy.svg")
+			if trophy:
+				draw_texture_rect(trophy, Rect2(br.position.x + 16.0, br.get_center().y - 20.0, 40.0, 40.0), false)
+			UiPopups.draw_text(self, 900, PILL_FONT, str(score.get("best", "")), Vector2(br.position.x + 66.0, br.get_center().y - PILL_FONT * 0.5), UiLevels.SOFT)
+		_draw_goal(y + PILL_H + GAP)
+
+	## B15: zlatna „[coin] +100 · Goal 2:00" (pređen u runu) ili krem „Next goal 3:00 · +150".
+	func goal_pill_rect(y: float) -> Rect2:
+		var w := _goal_w()
+		return Rect2((size.x - w) * 0.5, y, w, PILL_H)
+
+	func _goal_text() -> String:
+		var coins := int(score.get("goal_coins", 0))
+		var g := str(score.get("goal", ""))
+		return ("+%d · %s" % [coins, g]) if coins > 0 else g
+
+	func _goal_w() -> float:
+		var lead := (16.0 + 40.0 + 10.0) if int(score.get("goal_coins", 0)) > 0 else 26.0
+		return lead + UiPopups.text_w(900, PILL_FONT, _goal_text()) + 26.0
+
+	func _draw_goal(y: float) -> void:
+		if str(score.get("goal", "")).is_empty():
 			return
-		var br := Rect2(pr.end.x + 16.0, y, bw, PILL_H)
-		draw_style_box(UiPopups._box(UiLevels.RIM, int(PILL_H * 0.5), 3, UiLevels.INK_18), br)
-		var trophy := UiLevels.tex("endless/trophy.svg")
-		if trophy:
-			draw_texture_rect(trophy, Rect2(br.position.x + 16.0, br.get_center().y - 20.0, 40.0, 40.0), false)
-		UiPopups.draw_text(self, 900, PILL_FONT, str(score.get("best", "")), Vector2(br.position.x + 66.0, br.get_center().y - PILL_FONT * 0.5), UiLevels.SOFT)
+		var gr := goal_pill_rect(y)
+		var won := int(score.get("goal_coins", 0)) > 0
+		if won:
+			draw_style_box(UiPopups._box(UiLevels.GOLD, int(PILL_H * 0.5), 4), gr)
+			var coin := COIN_ICONS.get_chrome_icon("icon_coin")
+			if coin:
+				draw_texture_rect(coin, Rect2(gr.position.x + 16.0, gr.get_center().y - 20.0, 40.0, 40.0), false)
+			UiPopups.draw_text(self, 900, PILL_FONT, _goal_text(), Vector2(gr.position.x + 66.0, gr.get_center().y - PILL_FONT * 0.5), UiLevels.INK)
+		else:
+			draw_style_box(UiPopups._box(UiLevels.CREAM, int(PILL_H * 0.5), 3, UiLevels.INK_18), gr)
+			UiPopups.draw_text(self, 900, PILL_FONT, _goal_text(), Vector2(gr.position.x + 26.0, gr.get_center().y - PILL_FONT * 0.5), UiLevels.SOFT)
 
 
 	class _Stamp extends Control:
