@@ -1,0 +1,222 @@
+diff --git a/game/scripts/camp/season_link_card.gd b/game/scripts/camp/season_link_card.gd
+index 53e5f9e..720c500 100644
+--- a/game/scripts/camp/season_link_card.gd
++++ b/game/scripts/camp/season_link_card.gd
+@@ -18,6 +18,11 @@ extends PanelContainer
+ ## coine — 🪙 + cijena na dugmetu (blijedo kad fali), dva tapa (prvi „✓ N" 3 s), kupovina kroz
+ ## IAPManager.buy_with_coins pa isti burst i Home; bez coina pilula „Need N more coins" (nikad
+ ## „Purchase cancelled").
++## Build 24 (§ 12.6 · I5): plaćena tema nosi svoj motiv na gornjem desnom uglu (preko ruba, sredina
++## 20 px od ugla, ne dira cijenu).
++
++const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
++const MOTIF_CORNER := 20.0
+ 
+ @onready var title_label: Label = %SeasonLinkTitle
+ @onready var coin_icon: TextureRect = %SeasonLinkCoinIcon
+@@ -814,6 +819,9 @@ func _go_home_paid(season_id: String) -> void:
+ func _draw() -> void:
+ 	if has_kit():
+ 		_draw_kit()
++	var motif := motif_rect()
++	if motif.size.x > 0.0:
++		ThemeMotif.draw_badge(self, motif, _season_id)
+ 	if _burst < 0.0:
+ 		return
+ 	var radius := lerpf(0.2, 1.0, _burst) * UiCamp.BURST_SIZE * 0.5
+@@ -822,6 +830,14 @@ func _draw() -> void:
+ 	draw_arc(size * 0.5, radius, 0.0, TAU, 64, color, UiCamp.BURST_BORDER, true)
+ 
+ 
++## Medaljon motiva (lokalno, viri preko gornjeg desnog ugla); prazno za besplatnu sezonu.
++func motif_rect() -> Rect2:
++	if not _paid or not ThemeMotif.has_motif(_season_id):
++		return Rect2()
++	var d := ThemeMotif.CAMP_D
++	return Rect2(Vector2(size.x - MOTIF_CORNER - d * 0.5, MOTIF_CORNER - d * 0.5), Vector2(d, d))
++
++
+ ## Sjena (sjena minus tijelo, ne ide ispod providnog ruba) → recept unutar ruba →
+ ## maske uglova u boji stranice → rub 3. Panel ne crta ništa (season_card_kit_style).
+ func _draw_kit() -> void:
+diff --git a/game/scripts/ui/collection_journal.gd b/game/scripts/ui/collection_journal.gd
+index bd3a220..bb8466f 100644
+--- a/game/scripts/ui/collection_journal.gd
++++ b/game/scripts/ui/collection_journal.gd
+@@ -15,6 +15,9 @@ extends Control
+ const JournalRow := preload("res://scripts/ui/collection_journal_row.gd")
+ ## Build 24 (§ 8.6 · H5): detalj cvijeta (sheet odozdo) na tap reda otkrivenog cvijeta.
+ const FlowerDetailSheet := preload("res://scripts/ui/flower_detail_sheet.gd")
++## Build 24 (§ 12.6 · I5): motiv plaćene teme u zaglavlju sezone, odmah iza imena.
++const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
++const MotifBadge := preload("res://scripts/ui/theme_motif_badge.gd")
+ 
+ const SEASONS_PER_CHUNK := 3
+ ## Rad po frejmu (µs): učitavanje tekstura + gradnja redova; uvijek bar jedan red.
+@@ -474,6 +477,12 @@ func _season_header(season_id: String, count: Dictionary) -> HBoxContainer:
+ 	name.text = def.display_name if def else season_id
+ 	UiStage.style(name, 900, UiJournal.SEASON_NAME_FONT, UiJournal.INK)
+ 	header.add_child(name)
++	if ThemeMotif.has_motif(season_id):
++		var motif: Control = MotifBadge.new()
++		motif.name = "ThemeMotif"
++		motif.call("setup", season_id, ThemeMotif.JOURNAL_D)
++		motif.size_flags_vertical = Control.SIZE_SHRINK_CENTER
++		header.add_child(motif)
+ 	var rule := ColorRect.new()
+ 	rule.custom_minimum_size = Vector2(0, 3)
+ 	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+diff --git a/game/scripts/ui/home_v3_card_content.gd b/game/scripts/ui/home_v3_card_content.gd
+index b7a7e49..35e0ab0 100644
+--- a/game/scripts/ui/home_v3_card_content.gd
++++ b/game/scripts/ui/home_v3_card_content.gd
+@@ -14,6 +14,10 @@ extends Control
+ ## dugme cijene = UiCoinPrice L (buy / short / confirm + traka 3 s / buying + prsten / „✓ Yours",
+ ## € u IAP režimu) i iznad njega mirna pilula štednje „4,200 / 10,000" (B3; ne u IAP režimu).
+ 
++## Build 24 (§ 12.6 · I5): motiv plaćene teme u gornjem desnom uglu, unutar plavog ruba.
++const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
++const MOTIF_INSET := 16.0
++
+ const ST_ACTIVE := "active"
+ const ST_OPEN := "open"
+ const ST_LOCKED := "locked"
+@@ -583,6 +587,18 @@ func _draw() -> void:
+ 			_draw_owned()
+ 		ST_SOON:
+ 			_draw_soon()
++	var motif := motif_rect()
++	if motif.size.x > 0.0:
++		ThemeMotif.draw_badge(self, motif, str(data.get("season_id", "")))
++
++
++## Medaljon motiva plaćene teme (lokalno); prazno kad sezona nema motiv.
++func motif_rect() -> Rect2:
++	if data.is_empty() or not ThemeMotif.has_motif(str(data.get("season_id", ""))):
++		return Rect2()
++	var d := ThemeMotif.HOME_D
++	var edge := UiHomeV3.PREMIUM_RIM_INSET + float(UiHomeV3.PREMIUM_RIM_WIDTH) + MOTIF_INSET
++	return Rect2(Vector2(size.x - edge - d, edge), Vector2(d, d))
+ 
+ 
+ ## Ime nosi SVAKI cvijet koji se vidi, i nadjen i onaj koji fali — igrac zna
+diff --git a/game/scripts/ui/loot_screen.gd b/game/scripts/ui/loot_screen.gd
+index 4c1fb37..30c86a7 100644
+--- a/game/scripts/ui/loot_screen.gd
++++ b/game/scripts/ui/loot_screen.gd
+@@ -10,6 +10,8 @@ extends Control
+ ## „Was 4:25"; plijen CIJELI s mint pečatom „All yours". Retry je primarno, Revive nastavlja Endless.
+ 
+ const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
++const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
++const MotifBadge := preload("res://scripts/ui/theme_motif_badge.gd")
+ 
+ ## Stanje reklame na dugmetu: ready | loading | done | none
+ var double_state: String = "ready"
+@@ -137,6 +139,20 @@ func get_title() -> String:
+ 	return UiPopups.S_RUN_FAILED if is_failed() else UiPopups.S_RUN_COMPLETE
+ 
+ 
++## Build 24 · § 12.6 (I5): run u plaćenoj temi → njen motiv na kraju ploče naslova.
++func _sync_title_motif() -> void:
++	var sid := GameState.active_season_id
++	if not ThemeMotif.has_motif(sid):
++		modal.set_plate_tail(null)
++		return
++	var tail: Control = modal.plate_tail
++	if tail == null or not is_instance_valid(tail) or str(tail.get("season_id")) != sid:
++		tail = MotifBadge.new()
++		tail.name = "ThemeMotif"
++		tail.call("setup", sid, ThemeMotif.LOOT_D)
++	modal.set_plate_tail(tail)
++
++
+ ## Endless: preživljeno vrijeme, stepenica i red rekorda (testovi i snimke).
+ func get_endless_score() -> Dictionary:
+ 	if not is_endless():
+@@ -200,6 +216,7 @@ func _build() -> void:
+ 	else:
+ 		modal.set_plate_icon(null, Vector2.ZERO)
+ 		modal.set_title(get_title(), "fail" if is_failed() else "success")
++	_sync_title_motif()
+ 	_detach([double_button, revive_button, retry_button, camp_button])
+ 	modal.clear_content()
+ 	if endless:
+diff --git a/game/scripts/ui/popup/popup_modal.gd b/game/scripts/ui/popup/popup_modal.gd
+index 1f2940a..f129b0d 100644
+--- a/game/scripts/ui/popup/popup_modal.gd
++++ b/game/scripts/ui/popup/popup_modal.gd
+@@ -14,12 +14,16 @@ const PLATE_LIFT := 52.0
+ ## Svi modali su u ovoj grupi — Auto Merge u Areni pauzira tajmer dok je bilo koji otvoren
+ ## (boost-auto-merge.md § pravilo 5).
+ const GROUP := "popup_modal"
++## Build 24 · § 12.6 (I5): razmak naslov → čvor na kraju ploče (motiv plaćene teme).
++const PLATE_TAIL_GAP := 16.0
+ 
+ var title: String = ""
+ var tone: String = "decision"
+ ## Ikona lijevo od naslova na ploči (kraj Endlessa: prstenovi / trofej), gap 16.
+ var plate_icon: Texture2D = null
+ var plate_icon_size := Vector2.ZERO
++## Mali čvor desno od naslova (motiv plaćene teme na ekranu plijena); null = nema.
++var plate_tail: Control = null
+ var on_run: bool = false
+ var dismiss_on_scrim: bool = false
+ ## Prostor za scrim i centriranje (hub: stranica, run: cijeli ekran). Prazno = cijeli roditelj.
+@@ -185,11 +189,15 @@ func _layout() -> void:
+ 	var pw := _plate_w()
+ 	plate.position = Vector2((ps.x - pw) * 0.5, -PLATE_LIFT)
+ 	plate.size = Vector2(pw, UiPopups.PLATE_H)
++	if plate_tail != null and is_instance_valid(plate_tail):
++		var ts := plate_tail.custom_minimum_size
++		plate_tail.size = ts
++		plate_tail.position = Vector2(roundf(pw - UiPopups.PLATE_PAD_X - ts.x), roundf((UiPopups.PLATE_H - ts.y) * 0.5))
+ 	plate.queue_redraw()
+ 
+ 
+ func _plate_w() -> float:
+-	return UiPopups.text_w(900, UiPopups.PLATE_TITLE, title) + UiPopups.PLATE_PAD_X * 2.0 + _icon_w()
++	return UiPopups.text_w(900, UiPopups.PLATE_TITLE, title) + UiPopups.PLATE_PAD_X * 2.0 + _icon_w() + _tail_w()
+ 
+ 
+ func _icon_w() -> float:
+@@ -203,13 +211,38 @@ func set_plate_icon(tex: Texture2D, icon_size: Vector2) -> void:
+ 	_layout()
+ 
+ 
++func _tail_w() -> float:
++	if plate_tail == null or not is_instance_valid(plate_tail):
++		return 0.0
++	return plate_tail.custom_minimum_size.x + PLATE_TAIL_GAP
++
++
++## Čvor na kraju ploče, desno od naslova (veličina = custom_minimum_size). Stari se oslobodi;
++## null skloni čvor.
++func set_plate_tail(node: Control) -> void:
++	if node == plate_tail:
++		_layout()
++		return
++	if plate_tail != null and is_instance_valid(plate_tail):
++		plate_tail.queue_free()
++	plate_tail = node
++	if node != null:
++		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
++		if node.get_parent() != plate:
++			plate.add_child(node)
++	plate.queue_redraw()
++	_layout()
++
++
+ func _draw_plate() -> void:
+ 	if title.is_empty():
+ 		return
+ 	var r := Rect2(Vector2.ZERO, plate.size)
+ 	plate.draw_style_box(UiPopups.modal_plate(tone), r)
+ 	if plate_icon == null:
+-		UiPopups.draw_text_centered(plate, 900, UiPopups.PLATE_TITLE, title, r, UiPopups.OUTLINE)
++		# Čvor na kraju (motiv) ima svoje mjesto desno — naslov se centrira u ostatku.
++		var text_r := Rect2(r.position, Vector2(r.size.x - _tail_w(), r.size.y))
++		UiPopups.draw_text_centered(plate, 900, UiPopups.PLATE_TITLE, title, text_r, UiPopups.OUTLINE)
+ 		return
+ 	var x := UiPopups.PLATE_PAD_X
+ 	plate.draw_texture_rect(plate_icon, Rect2(Vector2(x, r.get_center().y - plate_icon_size.y * 0.5), plate_icon_size), false)
