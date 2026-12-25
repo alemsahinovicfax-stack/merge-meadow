@@ -73,6 +73,18 @@ func _all_off() -> void:
 	(_gs.get("crystal_stash_domain").grown as Dictionary).clear()
 	(_gs.get("field_harvest") as Object).call("reset")
 	(_gs.get("cosmetics") as Object).call("mark_wardrobe_seen")
+	_goals_all_claimed()
+
+
+## Build 23 · G1: dnevni zadaci su ovdje sav pokupljeni, da berba / run u testu ne upali „goals"
+## (taj izvor ima svoj test: daily_goals_smoke).
+func _goals_all_claimed() -> void:
+	_gs.call("ensure_daily_goals")
+	var dg: Object = _gs.get("daily_goals")
+	for g in (dg.get("goals") as Array):
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
 
 
 func _pick_all(season_id: String) -> void:

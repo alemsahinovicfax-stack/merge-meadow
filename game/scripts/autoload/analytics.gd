@@ -105,6 +105,7 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 	AdManager.rewarded_completed.connect(func(_p: String) -> void: _note_ad("a"))
 	AdManager.interstitial_shown.connect(func(_p: String) -> void: _note_ad("i"))
 	AdManager.ad_failed.connect(_note_ad_fail)
+	GameState.daily_goals_event.connect(_note_goal)
 	# Igrač s napretkom od prije analitike (closed test): prvi put samo označi dostignuto.
 	_backfill_pending = not existed
 	_check.call_deferred()
@@ -205,6 +206,16 @@ func note_update(event_name: String, props: Dictionary = {}) -> void:
 	if not _enabled:
 		return
 	if events.note_update(event_name, props, _stamp()):
+		_save_state()
+		_schedule_flush(FLUSH_DELAY_SEC)
+
+
+## Build 23 · G1: Daily Goals iz GameState (AnalyticsEvents.GOAL_EVENTS) — dan dodaje ovdje.
+func _note_goal(event_name: String, props: Dictionary) -> void:
+	var act: ActivityLog = GameState.activity
+	if not _enabled or act == null or act.first_day.is_empty():
+		return
+	if events.note_goal(event_name, props, act.day_index(GameState.today_key()), _stamp()):
 		_save_state()
 		_schedule_flush(FLUSH_DELAY_SEC)
 

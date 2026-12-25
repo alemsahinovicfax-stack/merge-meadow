@@ -12,6 +12,12 @@ const SCENE_COLLECTION := "res://scenes/ui/collection_journal.tscn"
 ## Ormar (design_handoff_wardrobe): slotovi čiji se izgled promijenio — svaka
 ## površina iz slot.applies_to se osvježi bez restarta.
 signal cosmetics_changed(slots: Array)
+## Build 23 · G1 Daily Goals: događaj za analitiku (`goals_open` / `goal_done` / `goals_bonus`, props
+## bez dana — dan dodaje Analytics). Signal, da GameState ne zove autoload analitike direktno.
+signal daily_goals_event(event_name: String, props: Dictionary)
+
+## Build 23 · G1 Daily Goals (preload: bez class_name, vidi daily_goals.gd).
+const DailyGoalsScript := preload("res://scripts/economy/daily_goals.gd")
 
 ## Tuned for ArenaSeedChip.DISPLAY_SCALE 1.4 (chip radius 67.2): snap/magnet
 ## scaled 1.4x from the original 100/130.
@@ -191,6 +197,8 @@ var bloom_inbox_domain: BloomInboxDomain
 ## Berba cvijeća na Home polju (FIX-TEL-7c).
 var field_harvest: FieldHarvestDomain
 var arena_domain: ArenaDomain
+## Build 23 · G1 Daily Goals (DG-01) — save ključ "daily_goals".
+var daily_goals: DailyGoalsScript
 var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
 ## Build 21 (P10 / 10b): višak i rezerva cvijeća za Camp, tačka „novi višak".
@@ -364,6 +372,7 @@ func _ready() -> void:
 	bloom_inbox_domain = BloomInboxDomain.new(self)
 	field_harvest = FieldHarvestDomain.new(self)
 	arena_domain = ArenaDomain.new(self)
+	daily_goals = DailyGoalsScript.new()
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
 	flower_extra_domain = FlowerExtraDomain.new(self)
@@ -677,6 +686,7 @@ func _build_save_text() -> String:
 	data.merge(bloom_inbox_domain.to_save_dict())
 	data.merge(field_harvest.to_save_dict())
 	data.merge(arena_domain.to_save_dict())
+	data.merge(daily_goals.to_save_dict())
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
 	data.merge(flower_extra_domain.to_save_dict())
@@ -982,6 +992,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 		crystal_stash_domain.seed_grown_from_history(collection_kept_tiers, MAX_MERGE_TIER)
 	last_daily_chest_day = str(data.get("last_daily_chest_day", ""))
 	arena_domain.apply_from_save(data)
+	daily_goals.apply_from_save(data)
 	companions.apply_from_save(data)
 	collection_journal_pending = _parse_string_int_dict(data.get("collection_journal_pending", {}))
 	journal_t3_claimed = _parse_string_bool_dict(data.get("journal_t3_claimed", {}))
@@ -1994,6 +2005,9 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
+	# Build 23 · G1: dnevni zadaci (prije tutorijala ih nema — prvi run se ne broji).
+	if daily_goals_active():
+		_daily_goals_note_run(seeds_by_type, raw_coins, failed, elapsed)
 	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
 	var played_level := run_level
 	tutorial.advance_after_run()
@@ -2133,6 +2147,7 @@ func begin_fresh_run() -> void:
 	ensure_loot_in_camp_bag()
 	revive_used_this_run = false
 	field_counted_this_run = false
+	daily_goals.start_run()
 	resume_pending = false
 	revive_world = []
 	carry_seed_bag = {}
@@ -2278,6 +2293,7 @@ func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 		return out
 	out["coins"] = coins
 	_add_coins(coins)
+	_daily_goals_note(DailyGoalsScript.HARVEST, 1)
 	if not type_id.is_empty() and field_harvest.roll_seed(season_id, spot, today):
 		var added := add_seeds_to_bag(type_id, 1)
 		if added > 0:
@@ -2323,6 +2339,15 @@ func ensure_arena_daily_task() -> void:
 
 func note_arena_daily_event(kind: String) -> void:
 	arena_domain.note_daily_event(kind)
+	# Build 23 · G1: iste tačke u Areni pune i Daily Goals (spoj, cvijet, combo 5).
+	match kind:
+		"merge_t2":
+			_daily_goals_note(DailyGoalsScript.MERGE, 1)
+		"make_t3":
+			_daily_goals_note(DailyGoalsScript.MERGE, 1)
+			_daily_goals_note(DailyGoalsScript.BLOOM, 1)
+		"combo_5":
+			_daily_goals_note(DailyGoalsScript.COMBO, 1)
 
 
 func can_claim_arena_daily() -> bool:
@@ -2343,6 +2368,139 @@ func is_arena_daily_complete() -> bool:
 
 func get_arena_daily_home_line() -> String:
 	return arena_domain.get_daily_home_line()
+
+
+# --- Daily Goals (build 23 · G1 / DG-01, docs/06-production/build-23/daily-goals.md) ---
+
+## Zadaci postoje tek poslije tutorijala (prvi run). Do tada nema pločice ni brojanja.
+func daily_goals_active() -> bool:
+	return tutorial_complete
+
+
+## Novi dan (lokalna ponoć) → novi zadaci. Gotovo a nepokupljeno s prošlog dana se doda samo
+## (Pillar 2: propušten tap nije kazna) i zapamti za red „Added from yesterday" u modalu.
+func ensure_daily_goals() -> void:
+	if not daily_goals_active():
+		return
+	var today := _today_key()
+	if not daily_goals.needs_roll(today):
+		return
+	var res: Dictionary = daily_goals.ensure(today, daily_goals_context())
+	if not bool(res.get("rolled", false)):
+		return
+	var coins := int(res.get("coins", 0))
+	var seeds := int(res.get("seeds", 0))
+	if coins > 0 or seeds > 0:
+		var type_id := ""
+		if coins > 0:
+			_add_coins(coins)
+		if seeds > 0:
+			type_id = _daily_goals_seed_type()
+			seeds = add_seeds_to_bag(type_id, seeds)
+		daily_goals.carry = {"coins": coins, "seeds": seeds, "type": type_id}
+	save_player_save_soon()
+
+
+## Šta igrač već može (izbor zadataka dana): Arena poslije prvog spoja, Endless kad je otključan,
+## berba kad polje aktivne sezone ima izraslih mjesta, prodaja kad ima viška u Campu.
+func daily_goals_context() -> Dictionary:
+	var sid := active_season_id
+	return {
+		"arena": has_first_merge(),
+		"endless": is_endless_unlocked(sid),
+		"harvest_spots": field_grown_spot_count(sid),
+		"extra_flowers": int(flower_extra_domain.extra_totals().get("flowers", 0)),
+	}
+
+
+## Mjesta na polju sezone na kojima je cvijet izrastao (isto pravilo kao SeasonField / HomeNews,
+## bez gledanja je li baš sad spreman za berbu).
+func field_grown_spot_count(season_id: String) -> int:
+	var def: SeasonDef = get_season_def(season_id)
+	if def == null or def.seed_type_ids.is_empty():
+		return 0
+	var pool: Array[String] = def.seed_type_ids
+	var n := 0
+	for spec in UiSeasons.spots(season_id):
+		var type_id := str(pool[clampi(int((spec as Array)[3]), 0, pool.size() - 1)])
+		if star3_grown_count(type_id) >= int((spec as Array)[4]):
+			n += 1
+	return n
+
+
+## Zadaci + bonus koji čekaju tap (tačka na pločici „Goals" i na tabu Home).
+func daily_goals_claimable_count() -> int:
+	if not daily_goals_active():
+		return 0
+	ensure_daily_goals()
+	return daily_goals.claimable_count()
+
+
+func has_daily_goal_reward() -> bool:
+	return daily_goals_claimable_count() > 0
+
+
+## Tap na Claim zadatka: coini u novčanik. Vraća iznos (0 = ništa).
+func claim_daily_goal(slot: int) -> int:
+	ensure_daily_goals()
+	var coins: int = daily_goals.claim(slot)
+	if coins <= 0:
+		return 0
+	_add_coins(coins)
+	save_player_save()
+	return coins
+
+
+## Bonus kad su sva tri gotova: {coins, seeds, type} ili {} kad nije spreman.
+func claim_daily_goals_bonus() -> Dictionary:
+	ensure_daily_goals()
+	if not daily_goals.claim_bonus():
+		return {}
+	var coins: int = DailyGoalsScript.BONUS_COINS
+	_add_coins(coins)
+	var type_id := _daily_goals_seed_type()
+	var added := add_seeds_to_bag(type_id, DailyGoalsScript.BONUS_SEEDS)
+	save_player_save()
+	daily_goals_event.emit("goals_bonus", {})
+	return {"coins": coins, "seeds": added, "type": type_id}
+
+
+## Modal je otvoren: `goals_open` najviše jednom dnevno (n = gotovih zadataka u tom trenutku).
+func mark_daily_goals_opened() -> void:
+	ensure_daily_goals()
+	var today := _today_key()
+	if daily_goals.opened_day == today:
+		return
+	daily_goals.opened_day = today
+	daily_goals_event.emit("goals_open", {"n": daily_goals.done_count()})
+	save_player_save_soon()
+
+
+## Sjeme bonusa: aktivna sezona, kao dnevni poklon (P11-C).
+func _daily_goals_seed_type() -> String:
+	var pool := get_active_season_spawn_types()
+	if pool.is_empty():
+		return SEED_TYPE_CLOVER
+	return pool[randi() % pool.size()]
+
+
+func _daily_goals_note(kind: String, amount: int) -> void:
+	if amount <= 0 or not daily_goals_active():
+		return
+	ensure_daily_goals()
+	_emit_goals_done(daily_goals.note(kind, amount))
+	save_player_save_soon()
+
+
+func _daily_goals_note_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float) -> void:
+	ensure_daily_goals()
+	_emit_goals_done(daily_goals.note_run(failed, elapsed, run_is_endless, raw_coins, sum_seed_bag(seeds_by_type)))
+
+
+func _emit_goals_done(slots: Array[int]) -> void:
+	for slot in slots:
+		var g: Dictionary = daily_goals.goals[slot]
+		daily_goals_event.emit("goal_done", {"k": str(g.get("k", "")), "s": slot})
 
 
 ## _bed_array/garden_beds/greenhouse_beds survive only to support
@@ -2939,6 +3097,8 @@ func flower_extra_totals() -> Dictionary:
 ## Sell all extra: sav višak u coine; rezerva i Seeds ostaju. Vraća {coins, flowers, kinds}.
 func sell_all_flower_extra(save: bool = true) -> Dictionary:
 	var res := flower_extra_domain.sell_all()
+	if int(res.get("flowers", 0)) > 0:
+		_daily_goals_note(DailyGoalsScript.SELL, int(res.get("flowers", 0)))
 	if save and int(res.get("flowers", 0)) > 0:
 		save_player_save_soon()
 	return res
@@ -2963,6 +3123,7 @@ func exchange_garden_crystal(type_id: String = "", save: bool = true) -> bool:
 	if not crystal_stash_domain.take_one(type_id):
 		return false
 	_add_coins(crystal_exchange_coins_for_type(type_id))
+	_daily_goals_note(DailyGoalsScript.SELL, 1)
 	if save:
 		save_player_save()
 	return true
