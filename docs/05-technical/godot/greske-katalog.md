@@ -1510,6 +1510,7 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - `field_harvest_smoke`: tap je pritisak i puštanje u istom frejmu (isto kao `field_ready_cue`); let novčića se prati svaki frejm (najviše komada u zraku i šta brojači pokazuju dok lete), rast cvijeta i brojači čekaju stanje; „run" (`note_run` + `refresh_growth`) tek kad nijedan cvijet nije usred berbe — polje preskoči cvijet koji se klanja (0,8 s), pa je test pod opterećenjem padao „one run → coloured T2 bud (tier 1 grey true)". U igri run traje duže od berbe, pa to nije greška igre.
 - `level_path_smoke`: hub (i poslije „runa") preko `SmokeWait.hub_page`; rokovi čekanja 15–25 s (bili 4–8 s; rok je gornja granica, ne usporava prolaz).
 - Provjereno: svih 8 (5 iz ove runde + `home_tab_news`, `season_sync`, `field_ready_cue`) prolazi pod stvarnim opterećenjem, i 5 novih još i uz `-FrameDelayMs 80` (stare verzije: 3 / 5 padaju, `season_home` visi do roka); A/B s ubačenom greškom u igri — vidi [[K1-ocjena-i-tehnika]] § (d2).
+- **Integracija build 23 (2026-12-25):** `journal_claim_smoke` — header coina se čeka po stanju (F4 odbrojava 0,25–0,6 s poslije zadnjeg novčića; fiksnih 1,2 s je pod teretom vidjelo 129 od 130). `fix_tel6` A/B pod istim teretom: master 37,8 s, build 23 42,1 s (run scena veća) — blokade nema. Još s „sačekaj N s": `journal_claim_smoke` ljuljanje kristala (uzorak 2,7 s pravog vremena) i `muncher_rig_smoke` („last 0.25 s should be m_thaw") — oba pala samo u punom smoke-allu, sami prolaze.
 
 ## #116 — spojeno u #111
 
