@@ -602,9 +602,10 @@ func close_save_lost_notice() -> void:
 	modal.close(true)
 
 
-## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15).
+## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15,
+## i dok Pip pita za podsjetnike, build 24 G5).
 func is_notice_open() -> bool:
-	return (_save_notice != null and _save_notice.is_open()) or AppUpdate.is_blocking()
+	return (_save_notice != null and _save_notice.is_open()) or AppUpdate.is_blocking() or Reminders.is_asking()
 
 
 func _notify_arena_page_active(active: bool) -> void:

@@ -930,6 +930,14 @@ func _finish_chest_claim() -> void:
 		return
 	show_gift_claimed(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
 		int(got.get("day", 0)), int(got.get("seeds", GameState.DAILY_CHEST_SEEDS)))
+	# Build 24 (G5): kad se prozor poklona zatvori, Pip može (jednom, ne prvi dan) ponuditi podsjetnike.
+	if not reward_overlay.closed.is_connected(_on_daily_gift_closed):
+		reward_overlay.closed.connect(_on_daily_gift_closed, CONNECT_ONE_SHOT)
+
+
+func _on_daily_gift_closed() -> void:
+	if is_inside_tree():
+		Reminders.offer_after_gift()
 
 
 ## Build 23 (G3): poklon za povratak — Pip prvo mahne (PIP_WELCOME_DELAY), pa prozor s nagradom.
