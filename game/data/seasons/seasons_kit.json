@@ -15268,7 +15268,7 @@
    "kind": "paid",
    "order": -4,
    "phase": 2,
-   "soon": true,
+   "soon": false,
    "place": "Močvara u sumrak vatre: tresetno tlo, tamne lokve, rogoz uz rubove, dva pojasa dima, žeravica se diže.",
    "palette": {
     "sky": [
