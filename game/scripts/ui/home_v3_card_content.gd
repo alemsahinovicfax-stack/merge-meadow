@@ -97,14 +97,20 @@ class RosterVeil extends Control:
 	var alphas := PackedFloat32Array()
 	var lock_on := false
 	var discs: Array[Rect2] = []
+	## Build 24 · K10: rijetkost po disku (0 = prazan slot); znak se crta samo bez vela.
+	var marks := PackedInt32Array()
 	var lock_rect := Rect2(UiHomeV3.ROSTER_LOCK)
 
 	func _init() -> void:
 		name = "RosterVeil"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size = UiHomeV3.CARD_RECT.size
+		add_to_group(UiPalette.RARITY_MARK_GROUP)
 
 	func _draw() -> void:
+		for i in mini(marks.size(), discs.size()):
+			if marks[i] > 0 and (i >= alphas.size() or alphas[i] <= 0.001):
+				UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(discs[i]), marks[i], UiPalette.RARITY_MARK_SMALL)
 		for i in mini(alphas.size(), discs.size()):
 			if alphas[i] <= 0.001:
 				continue
@@ -249,6 +255,12 @@ func _apply_veil() -> void:
 		_veil[i] = a
 		_arts[i].visible = _slot_used[i] and a < 0.999
 	if _veil_node:
+		var roster := _roster()
+		var marks := PackedInt32Array()
+		for i in UiHomeV3.ROSTER6.size():
+			var f: Dictionary = roster[i] if i < roster.size() else {}
+			marks.append(int(f.get("rarity", 1)) if _slot_used[i] and not f.is_empty() else 0)
+		_veil_node.marks = marks
 		_veil_node.alphas = _veil
 		_veil_node.discs = _discs.duplicate()
 		_veil_node.lock_rect = _lock

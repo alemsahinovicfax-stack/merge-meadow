@@ -217,6 +217,8 @@ var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
 ## Build 21 (P10 / 10b): višak i rezerva cvijeća za Camp, tačka „novi višak".
 var flower_extra_domain: FlowerExtraDomain
+## Build 24 · E3: sjemenka sedmice (save ključ `weekly_seed`).
+var weekly_seed: WeeklySeedDomain
 var save_migrations: SaveMigrations
 var debug: GameStateDebug
 ## RET-01: lokalni brojač aktivnosti (dani, sesije, vrijeme igre) — opcioni ključ "activity".
@@ -398,6 +400,7 @@ func _ready() -> void:
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
 	flower_extra_domain = FlowerExtraDomain.new(self)
+	weekly_seed = WeeklySeedDomain.new(self)
 	save_migrations = SaveMigrations.new(self)
 	debug = GameStateDebug.new(self)
 	activity = ActivityLog.new()
@@ -769,6 +772,7 @@ func _build_save_text() -> String:
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
 	data.merge(flower_extra_domain.to_save_dict())
+	data.merge(weekly_seed.to_save_dict())
 	data.merge(activity.to_save_dict())
 	return JSON.stringify(data)
 
@@ -1084,6 +1088,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
 	flower_extra_domain.apply_from_save(data)
+	weekly_seed.apply_from_save(data)
 	activity.apply_from_save(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):
@@ -1567,13 +1572,42 @@ func is_loadout_in_active_season_pool() -> bool:
 ## 2 / 3 = težine levela ili Endless stepenice. Korpa (FIX-TEL-9g): težina izabrane vrste
 ## × (1 + LOADOUT_SEED_BONUS), uz loadout_seed_chance — zajedno ta vrsta pada tačno 20 % češće,
 ## ostale isto kao bez korpe (samo ako je vrsta u poolu sezone).
+## Build 24 · E3: u runu (`use_basket`) sjemenka sedmice nosi težinu × WEEKLY_SEED_MULT (s korpom
+## ×1,8); van runa (Loot Burst) ne.
 func pick_run_seed_type(rare2_mult: float, rare3_mult: float, use_basket: bool = true) -> String:
 	var pool := get_active_season_spawn_types()
 	if pool.is_empty():
 		return SEED_TYPE_CLOVER
 	var rarities := _seed_rarities(pool)
 	var boost := loadout_boost_type() if use_basket else ""
-	return RunBalance.pick_weighted(pool, rarities, rare2_mult, rare3_mult, randf(), boost, 1.0 + LOADOUT_SEED_BONUS)
+	var week := weekly_run_mults() if use_basket else {}
+	return RunBalance.pick_weighted(pool, rarities, rare2_mult, rare3_mult, randf(), boost, 1.0 + LOADOUT_SEED_BONUS, week)
+
+
+## Build 24 · E3: {vrsta: ×1,5} za sjemenku sedmice aktivne sezone (prazno kad je nema).
+func weekly_run_mults() -> Dictionary:
+	var week_type := weekly_seed.seed_for_season(active_season_id) if weekly_seed != null else ""
+	if week_type.is_empty():
+		return {}
+	return {week_type: WeeklySeedDomain.WEEKLY_SEED_MULT}
+
+
+## Build 24 · E3: sjemenka sedmice sezone ("" kad je nema).
+func weekly_seed_for(season_id: String) -> String:
+	return weekly_seed.seed_for_season(season_id) if weekly_seed != null else ""
+
+
+func is_weekly_seed(type_id: String) -> bool:
+	return weekly_seed != null and weekly_seed.is_week_seed(type_id)
+
+
+func weekly_bloom_done() -> bool:
+	return weekly_seed != null and weekly_seed.bloomed_this_week()
+
+
+## Prvi T3 sjemenke sedmice u Areni ove sedmice → +150 C (vraća iznos, 0 = ništa).
+func try_weekly_bloom(type_id: String) -> int:
+	return weekly_seed.try_bloom(type_id) if weekly_seed != null else 0
 
 
 ## Build 24 (B1): sjeme zlatnog grma — vrsta najveće rijetkosti u poolu sezone (pool = samo
@@ -1974,6 +2008,7 @@ func mark_collection_journal_viewed() -> void:
 
 func get_collection_journal_entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var week_types: Dictionary = weekly_seed.week_seeds() if weekly_seed != null else {}
 	for type_id in SeedCatalog.all_type_ids():
 		if type_id.is_empty():
 			continue
@@ -2007,6 +2042,7 @@ func get_collection_journal_entries() -> Array[Dictionary]:
 			"new_tier": int(collection_journal_pending.get(type_id, 0)),
 			"t3_claimable": is_journal_t3_claimable(type_id),
 			"t3_reward": journal_t3_reward(type_id),
+			"week_seed": week_types.has(type_id),
 		})
 	return out
 

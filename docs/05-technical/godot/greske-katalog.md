@@ -1433,6 +1433,7 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 **Dopuna 2026-12-25 (build 23, `new_seed_toast_smoke`):** isto i za **direktno ime autoloada u smokeu** — `GameState.SEED_DISPLAY_NAMES.get(...)` prevodi `game_state.gd` u pogrešnom trenutku („Identifier not found: SceneRouter" u `game_state.gd`), smoke se ne učita i visi do timeouta. Konstante autoloada: `(_gs.get_script() as GDScript).get_script_constant_map()`; konstante obične skripte: `load(path).get_script_constant_map()` u `_run`, a statične funkcije `load(path).call("ime")`.
+**Isto za `class_name` (2026-12-25, build 24 E3 / K10):** `-s` skripta ne smije ni **imenovati** klasu koja koristi autoload — `UiSettings.DEFAULTS` (`ui_settings.gd` zove `GameState`), tip `WeeklySeedSticker` ili `SeedTile` (`HubPressable` → `SceneRouter`). Pukne i sam `GameState._ready` (`Nonexistent function 'load_settings'`), pa svi domeni budu `Nil`. Konstante čitaj sa `load(path).get_script_constant_map()`, čvorove tipiziraj kao `Control` i zovi kroz `get` / `call` / `has_method`.
 
 ## #109 — Aptabase tiho baca događaje starije od 24 h (a vrati 200)
 
@@ -1556,6 +1557,26 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Uzrok:** `ScatterBurst` u `_init` postavlja `z_index = 40`, pa se njegovi komadi crtaju iznad svih braće sa z 0, bez obzira na redoslijed djece. Isto važi i unutar `RunBonusFx`: iskrice, kao kasnija djeca, padaju preko natpisa.
 **Rješenje:** `RunBonusFx.FX_Z = 45` (iznad letača), naljepnice relativni `z_index = 1` (iznad svojih iskrica). Smoke provjerava `fx.z_index > scatter.z_index` (mutacija z 30 → pada).
 **Pravilo:** novi sloj efekata u `FlyLayer` — prvo pogledaj `z_index` braće (`grep z_index`), redoslijed djece nije dovoljan. Raspored teksta naspram efekata provjeri na slici, ne samo smokeom.
+
+## #110 — Nibbs pojede sjemenku iz prsta igrača
+
+**Datum:** 2026-12-25 (build 24 · Arena, Q11 iz [[06-production/build-23/dizajn-sljedeci-talas|dizajn-sljedeci-talas]] § 0.2; broj #109 je uzela grana ember-fen)
+**Simptom:** Nibbs krene jesti sjemenku, igrač je uhvati prstom (ima 0,5 s) i odvuče. Sjemenka ipak nestane iz ruke kad jelo istekne. Isto kad igrač drži jedinu preostalu sjemenku: Nibbs dođe do prsta i pojede je.
+**Uzrok:** pravilo „sjemenka u prstu nije hrana“ je postojalo samo pri **izboru** mete (`_get_edible_chips_for_pest`). Jelo (`EATING`) je tajmer koji je tekao dalje bez provjere prsta, a `_pest_eat_chip` je brisao sjemenku bez obzira na to gdje je. Lov je zadržavao staru metu kad je bila jedina hrana, pa je Nibbs počinjao jesti i sjemenku u ruci. Testovi su provjeravali samo da Nibbs ne **bira** sjemenku u prstu, ne i šta se dešava kad je prst uhvati usred jela.
+**Rješenje:**
+- `ArenaPest.tick` u `EATING`: meta u prstu → `_rescue_target` (jelo staje u istom frejmu, sjemenka ostaje igraču).
+- `_tick_hunting`: do mete u prstu Nibbs dođe, ali ne počinje jelo dok je igrač ne pusti.
+- Zaštita u dubinu: `MergeArenaController._pest_eat_chip` odbije sjemenku u prstu.
+- GUT `test_pest_rescue` (pada na starom kodu: 2 od 3), `arena_pest_rescue_smoke` s pravim dodirom.
+**Pravilo:** pravilo „ovo igrač drži“ mora vrijediti za cijelo trajanje radnje (jelo, let, animaciju), ne samo u trenutku izbora mete. Test hvata prst koji stigne **usred** radnje.
+
+## #119 — smoke u Areni: stanje se promijeni samo od sebe, a hub ne mijenja stranicu
+
+**Datum:** 2026-12-25 (build 24 E3, `weekly_seed_smoke`; #109–#118 su uzele druge grane)
+**Simptom:** smoke pripremi vreću i otključane vrste, ode u Arenu i spoji dvije sjemenke prstom, ali spoj ne da očekivani rezultat; `seed_unlock_index` padne s 5 na 4, a vreća ima druge sjemenke. Poslije runde `go_to_page(MAIN)` ne radi ništa: hub ostane na Areni, pa provjere Homea vide staro stanje.
+**Uzrok:** (1) u debug buildu prva posjeta Areni pokrene `GameState.debug.try_apply_leftover_test_bag` (probna vreća: unlock 4 i nova vreća) i pregazi stanje koje je smoke pripremio. (2) Runda u Areni zaključa tabove huba (`set_nav_locked(true)`) dok ima sjemenki na polju; smoke koji obriše polje mimo kontrolera ne prođe kroz kraj runde, pa navigacija ostane zaključana i `go_to_page` se tiho ignoriše.
+**Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
+**Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

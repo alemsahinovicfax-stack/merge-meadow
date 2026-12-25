@@ -5,12 +5,22 @@ const ArenaSeedChip := preload("res://scripts/camp/arena_seed_chip.gd")
 const ROUND_END_TOAST_Y := 96.0
 const ROUND_END_HOLD_SEC := 2.4
 const S_ROUND_OVER := "Round over"
+## Build 24 · E3: prvi T3 sjemenke sedmice ove sedmice (naljepnica ispod trake „Round over“).
+const S_WEEKLY_BLOOM := "Weekly bloom! +%d"
+## Ispod obje pilule kraja runde (96 i 212): zadnji T3 runde je često baš sjemenka sedmice.
+const WEEKLY_BLOOM_TOAST_Y := ROUND_END_TOAST_Y + UiPopups.TOAST_STEP * UiPopups.TOAST_MAX
+const WEEKLY_BLOOM_HOLD_SEC := 2.4
 const S_ROUND_BLOOM_ONE := "%d bloom made"
 const S_ROUND_BLOOMS := "%d blooms made"
 const S_ROUND_EATEN := "Nibbs ate the rest"
 const S_ROUND_EMPTY := "Field cleared"
 ## Cap runde: vreća više ne dolijeva kad je u ovoj rundi izašlo UiCamp.GATE_MAX sjemenki.
 const CUE_ROUND_CAP := "%d seeds this round. Clear the field to start the next one."
+## Build 24 · C8: tap na pilulu zaliha objasni broj (NeedCoinsBubble 3 s).
+const S_TIP_ROUND := "Up to %d seeds per round."
+const S_TIP_ROUND_MORE := "Up to %d seeds per round. %s more wait in your bag."
+const S_TIP_GATE := "The Arena opens at %d seeds. You have %d."
+const COUNT_TIP_SEC := 3.0
 const GATE_PULSE_SEC := 1.3
 const GATE_PULSE_SCALE := 1.05
 const ArenaSeedBag := preload("res://scripts/camp/arena_seed_bag.gd")
@@ -78,6 +88,7 @@ var _gate_last_open: bool = false
 var _gate_tween: Tween
 var _gate_play_run: bool = false
 var _gate_pulse: Tween
+var _count_tip: NeedCoinsBubble = null
 ## Koliko je sjemenki izašlo iz vreće u ovoj rundi (najviše UiCamp.GATE_MAX).
 var _session_poured: int = 0
 var _modal_count: HBoxContainer
@@ -100,6 +111,9 @@ var _session_t3_count: int = 0
 ## Zadnje sjeme s polja je pojeo Nibbs (tekst kraja runde).
 var _last_out_by_pest: bool = false
 var _round_toast: PopupToast = null
+var _bloom_toast: PopupToast = null
+## Build 24 · E3 (testovi): koliko je puta u ovoj Areni pao „Weekly bloom“.
+var weekly_blooms: int = 0
 var _pip_react_tween: Tween = null
 var _pip_look_t: float = 0.0
 var _pip_looking: bool = false
@@ -129,11 +143,15 @@ var _geo_keepouts: Array[Rect2] = []
 var _auto: ArenaAutoMerge = null
 var _auto_badge: ArenaAutoMergeBadge = null
 var _auto_fx: ArenaAutoMergeFx = null
+## Build 24 · C4: vibracija kad vučena sjemenka uđe u magnetni krug para; sat = zbir `delta`.
+var _pair_buzz: ArenaPairBuzz = null
+var _buzz_clock: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
+	_pair_buzz = ArenaPairBuzz.new(func(ms: int) -> void: Sfx.haptic(ms))
 	_cue = ArenaCue.new(self)
 	_build_need_more_overlay()
 	playfield.resized.connect(_layout_playfield_chrome)
@@ -425,7 +443,8 @@ func _get_edible_chips_for_pest() -> Array:
 
 
 func _pest_eat_chip(chip: ArenaSeedChip) -> void:
-	if not _chips.has(chip):
+	# Q11 (build 24): sjemenka u prstu se nikad ne briše, ni kad bi Nibbs završio jelo.
+	if not _chips.has(chip) or chip.is_dragging():
 		return
 	_last_out_by_pest = true
 	_remove_chip(chip)
@@ -687,6 +706,45 @@ func get_combo_count() -> int:
 	return _combo_count
 
 
+## Build 24 · E3: prvi T3 sjemenke sedmice ove sedmice (bilo koja sezona; ručni spoj ili Auto Merge)
+## → +150 C jednom sedmično ukupno, naljepnica „Weekly bloom! +150“ i let coina u header.
+func _try_weekly_bloom(type_id: String, at: Vector2) -> void:
+	var coins := GameState.try_weekly_bloom(type_id)
+	if coins <= 0:
+		return
+	weekly_blooms += 1
+	if not is_inside_tree():
+		return
+	if GameState.meta_hub_active:
+		get_tree().call_group("meta_hub", "refresh_top_bar")
+	_show_weekly_bloom_toast(coins)
+	if not _fly_combo_coin(at, coins):
+		get_tree().call_group("meta_hub", "show_coin_earn_pop", coins)
+
+
+func _show_weekly_bloom_toast(coins: int) -> void:
+	if playfield == null:
+		return
+	if _bloom_toast == null or not is_instance_valid(_bloom_toast):
+		_bloom_toast = PopupToast.new()
+		_bloom_toast.name = "WeeklyBloomToast"
+		_bloom_toast.z_index = 30
+		playfield.add_child(_bloom_toast)
+	_bloom_toast.setup(WEEKLY_BLOOM_TOAST_Y, WEEKLY_BLOOM_HOLD_SEC, playfield.size.x * 0.5)
+	_bloom_toast.clear()
+	_bloom_toast.show_text(S_WEEKLY_BLOOM % coins, UiAssets.get_chrome_icon("icon_coin"))
+
+
+## Build 24 · E3 (testovi): tekst naljepnice „Weekly bloom“ dok je vidljiva ("" inače).
+func get_weekly_bloom_text() -> String:
+	if _bloom_toast == null or not is_instance_valid(_bloom_toast) or not _bloom_toast.visible:
+		return ""
+	for c in _bloom_toast.get_children():
+		if "text" in c and is_instance_valid(c) and not (c as Node).is_queued_for_deletion():
+			return str(c.get("text"))
+	return ""
+
+
 ## Smoke/hub: sesija traje dok ima sjemenki na polju — dotle je swipe zakljucan.
 func is_session_open() -> bool:
 	return _session_open
@@ -709,6 +767,8 @@ func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
 	_stamp_touch(chip)
 	_set_pair_pulses(chip)
 	_update_merge_hint()
+	if _pair_buzz != null:
+		_pair_buzz.begin_drag()
 
 
 ## Merge Hint (kupljen jednom, Shop v2): dok igrač drži sjemenku, najbliža ista sjemenka
@@ -761,6 +821,7 @@ func _clear_pair_pulses() -> void:
 
 
 func _process(delta: float) -> void:
+	_buzz_clock += delta
 	_apply_magnet_pull()
 	_sync_pip_look(delta)
 	if _hint_mark != null or GameState.merge_hint_owned:
@@ -787,6 +848,9 @@ func _apply_magnet_pull() -> void:
 	_mark_magnet_partner(partner)
 	if partner == null:
 		return
+	# Build 24 · C4: sjemenka je u magnetnom krugu para — 12 ms, jednom po partneru u potezu.
+	if _pair_buzz != null:
+		_pair_buzz.on_partner(partner.get_instance_id(), _buzz_clock)
 	var dist := active.get_center().distance_to(partner.get_center())
 	if dist >= GameState.ARENA_MAGNET_RADIUS or dist < ArenaSeedChip.CHIP_RADIUS * 0.35:
 		return
@@ -1172,8 +1236,10 @@ func _on_back_to_camp_pressed() -> void:
 func _build_gate_count(playfield: Node) -> void:
 	_gate_count = PanelContainer.new()
 	_gate_count.name = "GateCount"
-	_gate_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Build 24 · C8: pilula prima tap (objašnjenje), djeca je ne kradu.
+	_gate_count.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gate_count.z_index = 60
+	_gate_count.gui_input.connect(_on_gate_count_input)
 	playfield.add_child(_gate_count)
 	_gate_count.resized.connect(func() -> void: _gate_count.pivot_offset = _gate_count.size * 0.5)
 	var row := HBoxContainer.new()
@@ -1219,6 +1285,8 @@ func _apply_gate_count(show: bool) -> void:
 	_gate_count.visible = show
 	if not show:
 		_stop_gate_pulse()
+		if _count_tip != null:
+			_count_tip.hide_now()
 	# Oblačić tutoriala stoji iznad pilule kad je vidljiva (ArenaCue._bag_tip).
 	if _cue != null and playfield != null:
 		_cue.call_deferred("layout", playfield.size)
@@ -1279,6 +1347,65 @@ func is_gate_pulsing() -> bool:
 
 func get_gate_text() -> String:
 	return "%s %s" % [_gate_n.text, _gate_of.text] if _gate_count != null and _gate_count.visible else ""
+
+
+## Build 24 · C8: pilula „N / 200" (ili „N / 50") na tap objasni broj; ne sipa i ne otvara modal.
+## Tap ide na puštanje prsta; emulirani miš s telefona se proguta (isto kao korpa).
+func _on_gate_count_input(event: InputEvent) -> void:
+	if SceneRouter.is_input_blocked():
+		return
+	var released := false
+	if event is InputEventScreenTouch:
+		released = not (event as InputEventScreenTouch).pressed
+	elif event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.device != InputEvent.DEVICE_ID_EMULATION:
+			released = mouse.button_index == MOUSE_BUTTON_LEFT and not mouse.pressed
+	else:
+		return
+	_gate_count.accept_event()
+	if released:
+		_show_count_tip()
+
+
+func _show_count_tip() -> void:
+	if _gate_count == null or not _gate_count.visible or playfield == null:
+		return
+	if _count_tip == null:
+		_count_tip = NeedCoinsBubble.new()
+		_count_tip.name = "CountTip"
+		_count_tip.z_index = _gate_count.z_index + 5
+		_count_tip.life_sec = COUNT_TIP_SEC
+		playfield.add_child(_count_tip)
+	Sfx.play("ui_tap")
+	_count_tip.show_need(get_count_tip_text(), Rect2(_gate_count.position, _gate_count.size))
+
+
+## Iznad kapije: limit runde i koliko čeka u vreći (isti broj kao pilula: sjemenke spremne za Arenu).
+## Ispod kapije: prag i koliko igrač ima.
+func get_count_tip_text() -> String:
+	var n := GameState.mergeable_seed_count()
+	var gate_min := GameState.arena_gate_min()
+	if n < gate_min:
+		return S_TIP_GATE % [gate_min, n]
+	var more := n - UiCamp.GATE_MAX
+	if more > 0:
+		return S_TIP_ROUND_MORE % [UiCamp.GATE_MAX, _group_digits(more)]
+	return S_TIP_ROUND % UiCamp.GATE_MAX
+
+
+func get_count_tip() -> NeedCoinsBubble:
+	return _count_tip
+
+
+## 1240 → „1,240" (engleski tekst igre).
+static func _group_digits(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if n < 0 else "") + digits + out
 
 
 ## GateCount: novi broj = pop 1 → 1,08 → 1 (0,09 s); prelaz na 50 = krem → mint i oznaka
@@ -1689,6 +1816,7 @@ func _apply_merge(keep: ArenaSeedChip, gone: ArenaSeedChip, merged_center: Vecto
 			_pest.on_t3_created()
 		GameState.stash_garden_crystal(keep.type_id)
 		_play_t3_moment(keep.type_id, merged_center)
+		_try_weekly_bloom(keep.type_id, merged_center)
 		_remove_chip(keep)
 	else:
 		keep.play_merge_pop()
@@ -2082,6 +2210,11 @@ func _tick_auto_merge(delta: float) -> void:
 	var reason := _auto.last_pause_reason()
 	var show := reason != "off" and reason != "no_round"
 	_auto_badge.set_state(show, _auto.progress(), not reason.is_empty())
+
+
+## Build 24 · C4 (testovi): pravilo i brojač vibracija para.
+func get_pair_buzz() -> ArenaPairBuzz:
+	return _pair_buzz
 
 
 func get_auto_merge() -> ArenaAutoMerge:

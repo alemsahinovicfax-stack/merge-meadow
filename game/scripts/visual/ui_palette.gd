@@ -175,3 +175,127 @@ static func panel_style(tint: String = "warm") -> StyleBoxFlat:
 		_:
 			style.bg_color = Color(WARM_WHITE.r, WARM_WHITE.g, WARM_WHITE.b, 0.95)
 	return style
+
+
+# --- Build 24 · K10: znak rijetkosti (oblik uz boju) ----------------------------------------------
+
+## Settings → Gameplay „Rarity shapes“ (po defaultu uključeno). Statična varijabla, ne GameState:
+## UiPalette koriste i `-s` skripte bez autoloada (greske-katalog #108). UiSettings.apply je postavlja.
+static var rarity_shapes: bool = true
+## Smoke / testovi: kad je true, svaki nacrtan znak se upiše u `rarity_marks_drawn` (id čvora → rijetkost).
+static var rarity_mark_probe: bool = false
+static var rarity_marks_drawn: Dictionary = {}
+const RARITY_MARK_GROUP := "rarity_mark"
+## Veličine (dizajn-sljedeci-talas § 8.10): čipovi, redovi i popupi 30, male pločice 24. (40 iz plana
+## je otpao: disk čipa nagrade je 92 px, znak 40 bi pokrio crtež.)
+const RARITY_MARK_SIZE := 30.0
+const RARITY_MARK_SMALL := 24.0
+## Gornji lijevi ugao okvira, uvučeno 10 px; obrub 3 px krem.
+const RARITY_MARK_INSET := 10.0
+const RARITY_MARK_BORDER := 3.0
+const RARITY_MARK_EDGE := Color("#FFF8F0")
+## Meka ivica (px): prelaz ispuna → krem i krem → providno, u istom meshu (bez posebnih AA linija).
+const RARITY_MARK_AA := 1.2
+## Gotovi meshevi znaka po (rijetkost, veličina): tačke oko (0, 0), boje vrhova, trouglovi.
+static var _mark_meshes: Dictionary = {}
+
+
+## Obris znaka, normalizovan: centar (0, 0), „prečnik“ 1 (stane u kvadrat 1 × 1).
+## 1 Common = tačka (krug, 24 tačke), 2 Rare = romb (4), 3 Epic = kristal (šesterougao, 6).
+static func rarity_mark_points(rarity: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	match clampi(rarity, 1, 3):
+		2:
+			pts = PackedVector2Array([Vector2(0, -0.5), Vector2(0.5, 0), Vector2(0, 0.5), Vector2(-0.5, 0)])
+		3:
+			# Šiljak gore i dolje (kristal), širina 0,866 — ne liči na krug ni na romb.
+			for i in 6:
+				var a := -PI * 0.5 + TAU * float(i) / 6.0
+				pts.append(Vector2(cos(a), sin(a)) * 0.5)
+		_:
+			for i in 24:
+				var a := TAU * float(i) / 24.0
+				pts.append(Vector2(cos(a), sin(a)) * 0.5)
+	return pts
+
+
+## Veličina obrisa kad se svaka ivica pravilnog poligona pomjeri za `d` px (d < 0 = unutra):
+## apotema raste za d, pa „prečnik“ za 2d / cos(π / n).
+static func _mark_side_at(rarity: int, side: float, d: float) -> float:
+	var c := 0.9914449   # krug (24 tačke): cos(π / 24)
+	match clampi(rarity, 1, 3):
+		2:
+			c = 0.7071068  # romb: cos 45°
+		3:
+			c = 0.8660254  # šesterougao: cos 30°
+	return maxf(0.0, side + 2.0 * d / c)
+
+
+## Mesh znaka oko (0, 0): [tačke, boje, trouglovi]. Prstenovi od centra: ispuna (DEEP) → 1,2 px prelaz
+## u krem → krem obrub → 1,2 px u providno (meka ivica), pa faseta za Epic. Jedna komanda crtanja
+## umjesto pet (2 poligona + 2 AA linije + faseta) — FPS A/B u rijetkost-oblik § 5.
+static func rarity_mark_mesh(rarity: int, side: float) -> Array:
+	var r := clampi(rarity, 1, 3)
+	var key := "%d:%.2f" % [r, side]
+	if _mark_meshes.has(key):
+		return _mark_meshes[key]
+	var unit := rarity_mark_points(r)
+	var n := unit.size()
+	var fill := rarity_deep_color(r)
+	var clear := Color(RARITY_MARK_EDGE, 0.0)
+	var half := RARITY_MARK_AA * 0.5
+	var rings := [
+		[_mark_side_at(r, side, -RARITY_MARK_BORDER - half), fill],
+		[_mark_side_at(r, side, -RARITY_MARK_BORDER + half), RARITY_MARK_EDGE],
+		[_mark_side_at(r, side, -half), RARITY_MARK_EDGE],
+		[_mark_side_at(r, side, half), clear],
+	]
+	var pts := PackedVector2Array([Vector2.ZERO])
+	var cols := PackedColorArray([fill])
+	for ring in rings:
+		for p in unit:
+			pts.append(p * float(ring[0]))
+			cols.append(ring[1])
+	var idx := PackedInt32Array()
+	for i in n:   # ispuna: lepeza iz centra
+		idx.append_array([0, 1 + i, 1 + (i + 1) % n])
+	for k in rings.size() - 1:   # trake između susjednih prstenova
+		var a := 1 + k * n
+		var b := a + n
+		for i in n:
+			var j := (i + 1) % n
+			idx.append_array([a + i, b + i, b + j, a + i, b + j, a + j])
+	if r == 3:
+		# Faseta: svjetliji gornji lijevi klin (vrh, gornji lijevi ugao, centar) — kristal iz igre.
+		var facet := fill.lerp(Color.WHITE, 0.45)
+		var base := pts.size()
+		pts.append_array(PackedVector2Array([pts[1], pts[6], Vector2.ZERO]))
+		cols.append_array(PackedColorArray([facet, facet, facet]))
+		idx.append_array([base, base + 1, base + 2])
+	var mesh := [pts, cols, idx]
+	_mark_meshes[key] = mesh
+	return mesh
+
+
+## JEDINA funkcija koja crta znak rijetkosti (CanvasItem `ci` u svom _draw). Vraća true kad je nacrtan;
+## prekidač isključen → ništa (false). Bez tekstura: jedan mesh s bojama vrhova (rarity_mark_mesh).
+static func draw_rarity_mark(ci: CanvasItem, center: Vector2, rarity: int, side: float = RARITY_MARK_SIZE) -> bool:
+	if not rarity_shapes or ci == null or side <= 0.0:
+		return false
+	var r := clampi(rarity, 1, 3)
+	var mesh := rarity_mark_mesh(r, side)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), mesh[2], Transform2D(0.0, center) * (mesh[0] as PackedVector2Array), mesh[1])
+	if rarity_mark_probe:
+		rarity_marks_drawn[ci.get_instance_id()] = r
+	return true
+
+
+## Centar znaka za pravougaoni okvir `rect`: gornji lijevi ugao, uvučeno RARITY_MARK_INSET.
+static func rarity_mark_center_in_rect(rect: Rect2, side: float = RARITY_MARK_SIZE) -> Vector2:
+	return rect.position + Vector2.ONE * (RARITY_MARK_INSET + side * 0.5)
+
+
+## Centar znaka za okrugli disk `rect` (kvadrat oko kruga): na rubu, gore lijevo (45°).
+static func rarity_mark_center_on_disc(rect: Rect2) -> Vector2:
+	var rad := minf(rect.size.x, rect.size.y) * 0.5
+	return rect.get_center() + Vector2(-1.0, -1.0) * rad * 0.70710678

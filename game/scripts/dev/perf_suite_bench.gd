@@ -17,6 +17,7 @@ extends SceneTree
 ## Filter: MM_ONLY=arena,run (početak imena scenarija). MM_ROOT=1 crta u prozor igre (540 × 960,
 ## kao na laptopu) umjesto SubViewporta 1080 × 1920; MM_VSYNC=1 ostavlja vsync (60 Hz) — tada je
 ## frejm > 20 ms stvarno preskočen frejm. Kolone cpu / gpu = vrijeme renderovanja viewporta.
+## MM_RARITY_SHAPES=0 gasi znak rijetkosti (Build 24 · K10, A/B prekidača „Rarity shapes“).
 ## Pokretanje BEZ --headless:
 ##   godot --path game --rendering-driver opengl3 -s scripts/dev/perf_suite_bench.gd
 ## Save se vraća na kraju (CampSmokeUtil).
@@ -114,6 +115,8 @@ func _run() -> void:
 	var only := OS.get_environment("MM_ONLY")
 	if not only.is_empty():
 		_only = only.split(",")
+	if OS.get_environment("MM_RARITY_SHAPES") == "0":
+		UiPalette.rarity_shapes = false
 	_gs = get_root().get_node("GameState")
 	_base_state()
 	if OS.get_environment("MM_ROOT") == "1":
@@ -127,7 +130,7 @@ func _run() -> void:
 		_host = _svp
 		_vp_rid = _svp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
-	print("perf_suite: %s, vsync %s" % ["window 540x960" if _svp == null else "SubViewport 1080x1920", str(_vsync)])
+	print("perf_suite: %s, vsync %s, rarity shapes %s" % ["window 540x960" if _svp == null else "SubViewport 1080x1920", str(_vsync), str(UiPalette.rarity_shapes)])
 	if _wants("save"):
 		_save_cost()
 	if _wants("hub") or _wants("swipe") or _wants("home") or _wants("arena") or _wants("camp") \

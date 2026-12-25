@@ -88,35 +88,39 @@ static func rarity_weight(rarity: int, rare2_mult: float, rare3_mult: float) -> 
 ## Tip iz `pool` (paralelno `rarities`), težinski. `roll` ∈ [0, 1).
 ## `boost_type` (sjeme u korpi) nosi težinu × `boost_mult` — pada češće, ali i dalje po svojoj
 ## rijetkosti (zlatno ostaje najrjeđe). Korpa (9g): boost_mult = 1 + bonus, uz basket_seed_chance.
-static func pick_weighted(pool: Array[String], rarities: Array[int], rare2_mult: float, rare3_mult: float, roll: float, boost_type: String = "", boost_mult: float = 1.0) -> String:
+## `extra_mults` {vrsta: ×}: dodatne težine koje se množe s korpom (build 24 · E3 sjemenka
+## sedmice ×1,5 → s korpom ×1,8).
+static func pick_weighted(pool: Array[String], rarities: Array[int], rare2_mult: float, rare3_mult: float, roll: float, boost_type: String = "", boost_mult: float = 1.0, extra_mults: Dictionary = {}) -> String:
 	if pool.is_empty():
 		return ""
 	var total := 0.0
 	for i in pool.size():
-		total += _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
+		total += _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult, extra_mults)
 	if total <= 0.0:
 		return pool[mini(int(roll * pool.size()), pool.size() - 1)]
 	var left := roll * total
 	for i in pool.size():
-		left -= _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
+		left -= _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult, extra_mults)
 		if left < 0.0:
 			return pool[i]
 	return pool[pool.size() - 1]
 
 
-static func _w(pool: Array[String], rarities: Array[int], i: int, rare2_mult: float, rare3_mult: float, boost_type: String, boost_mult: float) -> float:
+static func _w(pool: Array[String], rarities: Array[int], i: int, rare2_mult: float, rare3_mult: float, boost_type: String, boost_mult: float, extra_mults: Dictionary = {}) -> float:
 	var w := rarity_weight(rarities[i] if i < rarities.size() else 1, rare2_mult, rare3_mult)
 	if not boost_type.is_empty() and pool[i] == boost_type:
 		w *= boost_mult
+	if not extra_mults.is_empty() and extra_mults.has(pool[i]):
+		w *= float(extra_mults[pool[i]])
 	return w
 
 
 ## Udio tipa `type_id` u `pool` (za provjere i natpis korpe).
-static func type_share(pool: Array[String], rarities: Array[int], type_id: String, rare2_mult: float, rare3_mult: float, boost_type: String = "", boost_mult: float = 1.0) -> float:
+static func type_share(pool: Array[String], rarities: Array[int], type_id: String, rare2_mult: float, rare3_mult: float, boost_type: String = "", boost_mult: float = 1.0, extra_mults: Dictionary = {}) -> float:
 	var total := 0.0
 	var part := 0.0
 	for i in pool.size():
-		var w := _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult)
+		var w := _w(pool, rarities, i, rare2_mult, rare3_mult, boost_type, boost_mult, extra_mults)
 		total += w
 		if pool[i] == type_id:
 			part += w

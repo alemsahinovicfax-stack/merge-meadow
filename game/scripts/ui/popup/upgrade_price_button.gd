@@ -41,6 +41,7 @@ var _nudge_x0: float = 0.0
 func _ready() -> void:
 	super()
 	tap_sfx = ""
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	custom_minimum_size = Vector2(UiPopups.UPGRADE_BTN.x, BTN_H + HINT_GAP + HINT_H)
 
 
@@ -155,6 +156,8 @@ func _draw_price(r: Rect2, ink: Color) -> void:
 	var disc := Rect2(x, cy - DISC * 0.5, DISC, DISC)
 	draw_style_box(UiPalette.rarity_frame_style(flower_rarity, int(DISC * 0.5), 4), disc)
 	UiPopups.draw_flower(self, disc.get_center(), flower_type, 3, ART)
+	# Build 24 · K10: znak rijetkosti na rubu diska (mala pločica: 24).
+	UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(disc), flower_rarity, UiPalette.RARITY_MARK_SMALL)
 	x += DISC + GAP
 	var y1 := cy - 48.0
 	if need_flowers > 0:

@@ -12,6 +12,7 @@ var diameter: float = UiShopV2.PORTRAIT_D
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 
 
 func setup(p_type: String, d: float) -> void:
@@ -35,3 +36,5 @@ func _draw() -> void:
 	draw_circle(c, diameter * 0.5 - UiShopV2.BORDER, disc_color())
 	if not type_id.is_empty():
 		CampPlantDraw.draw_cropped_plant(self, c, type_id, 3, diameter * UiShopV2.PORTRAIT_ART)
+		# Build 24 · K10: znak rijetkosti na rubu diska, gore lijevo.
+		UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(Rect2(Vector2.ZERO, Vector2(diameter, diameter))), SeedCatalog.rarity(type_id), UiPalette.RARITY_MARK_SIZE)

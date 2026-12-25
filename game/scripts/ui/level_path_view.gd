@@ -1059,6 +1059,7 @@ class _ChestLabel extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_to_group(UiPalette.RARITY_MARK_GROUP)
 
 	func reward_flower() -> String:
 		return GameState.level_path_domain.reward_flower(chest.season_id, chest.n)
@@ -1087,6 +1088,8 @@ class _ChestLabel extends Control:
 			var flower := reward_flower()
 			UiHomeV3.draw_panel(self, disc, disc_color(), 26.0, 2.0, UiPalette.rarity_edge_color(SeedCatalog.rarity(flower)))
 			UiPopups.draw_flower(self, disc.get_center(), flower, 3, 44.0)
+			# Build 24 · K10: znak rijetkosti na rubu diska (24).
+			UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(disc), SeedCatalog.rarity(flower), UiPalette.RARITY_MARK_SMALL)
 			x += 52.0 + 8.0
 			UiHomeV3.draw_text(self, 900, 38, fl, Vector2(x, cy - 19.0), UiHomeField.OUTLINE, 0.0, true)
 			x += UiHomeV3.text_w(900, 38, fl, 0.0, true) + 8.0 + 6.0

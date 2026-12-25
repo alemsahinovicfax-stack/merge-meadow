@@ -64,6 +64,8 @@ const TILE_ICON       := 84
 const GIFT_RECT       := Rect2i(24, 24, 180, 180)
 ## Basket je desno ispod Boostova (FIX-TEL-2 2026-11-12; bio lijevo ispod poklona).
 const BASKET_RECT     := Rect2i(876, 220, 180, 180)
+## Build 24 · E3: naljepnica „This week“ (56 visoka) ispod korpe.
+const WEEK_STICKER_GAP := 8.0
 const UPGRADES_RECT   := Rect2i(876, 24, 180, 180)
 ## Build 23 · G1 Daily Goals: lijevo ispod Gifta (ogledalo Basketa desno), na nebu livade.
 const GOALS_RECT      := Rect2i(24, 220, 180, 180)
@@ -94,7 +96,7 @@ const UPGRADE_SEG      := Vector2i(64, 18)
 const KEEPOUT := [
 	Rect2i(8, 8, 212, 212),       # Gift
 	Rect2i(8, 204, 212, 212),     # Goals (build 23 · G1)
-	Rect2i(860, 8, 212, 408),     # Upgrades + Basket
+	Rect2i(860, 8, 212, 470),     # Upgrades + Basket + naljepnica „This week“ (build 24 · E3)
 	Rect2i(212, 20, 656, 184),    # ime + cip (swipe prolazi)
 	Rect2i(54, 1445, 972, 188),   # donji red
 	Rect2i(860, 1249, 212, 212),  # Ormar (Looks)

@@ -29,6 +29,7 @@ func setup(p_kind: String, p_type: String, p_count: int, p_was: int = -1, p_doub
 	kind = p_kind
 	type_id = p_type
 	count = p_count
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	was = p_was
 	doubled = p_doubled
 	sign_plus = p_plus
@@ -66,8 +67,11 @@ func _draw() -> void:
 		UiPopups.draw_icon(self, UiPopups.icon("icon_coin"), art_c, COIN)
 	else:
 		var d := float(UiPopups.CHIP_ART)
-		draw_style_box(UiPopups.chip_art_disc(art_rarity()), Rect2(art_c - Vector2(d, d) * 0.5, Vector2(d, d)))
+		var disc_r := Rect2(art_c - Vector2(d, d) * 0.5, Vector2(d, d))
+		draw_style_box(UiPopups.chip_art_disc(art_rarity()), disc_r)
 		UiPopups.draw_flower(self, art_c, type_id, 3 if kind == "flower" else 1, ART_BOX)
+		# Build 24 · K10: znak rijetkosti na rubu diska. Disk čipa je 92 → 30 (40 iz plana bi pokrio crtež).
+		UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(disc_r), art_rarity(), UiPalette.RARITY_MARK_SIZE)
 	var x := PAD_L + UiPopups.CHIP_ART + GAP
 	if was >= 0:
 		var t := str(was)

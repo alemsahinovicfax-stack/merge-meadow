@@ -22,6 +22,25 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · Arena (§ 8.9 + Q11, grana `claude/b24-arena-c9892b`, nije u masteru):** [[06-production/build-24/arena|arena]]
+  - **Q11 (greška):** sjemenka koju igrač uhvati dok je Nibbs jede ostaje u prstu — jelo staje u istom frejmu, Nibbs ne počinje jesti sjemenku iz prsta, kontroler je ne briše ni kao zaštita u dubinu. Katalog #110.
+  - **C2 spas:** spašena sjemenka se vrati u pozu pod prstom (puna boja), `pip_pop`, Nibbs „hmph“ i 0,6 s bez mete i bez hoda.
+  - **C4 vibracija para:** 12 ms kad vučena sjemenka uđe u magnetni krug para (182 px); jednom po partneru u potezu, najviše 4/s, poštuje Vibration (`ArenaPairBuzz`).
+  - **C8 pilula zaliha:** tap na `N / 200` / `N / 50` → oblačić 3 s („Up to 200 seeds per round. {N} more wait in your bag.“ / „The Arena opens at 50 seeds. You have {N}.“); ne sipa, ne otvara modal. `NeedCoinsBubble.life_sec`.
+  - Testovi: GUT `test_pest_rescue` (5), `test_arena_pair_buzz` (4); smokei pravim dodirom `arena_pest_rescue_smoke`, `arena_pair_buzz_smoke`, `arena_count_tip_smoke`; svi `arena_auto_merge*` zeleni. Slike: `arena_b24_capture.gd`.
+- **Build 24 · Sjemenka sedmice (§ 8.4 / E3, ista grana):** [[06-production/build-24/sjemenka-sedmice|sjemenka-sedmice]]
+  - Po sezoni jedna otključana ★2 / ★3 vrsta (po ISO sedmici, bez servera) pada ×1,5 češće u runu (×1,8 s korpom; grm isto). Šansa sjemena i Loot Burst bez izmjene.
+  - Prvi T3 te vrste u Areni → **+150 C jednom sedmično ukupno** (`Weekly bloom! +150`, let coina). Drugi T3 iste sedmice ništa. Bez odbrojavanja.
+  - Home: naljepnica `This week` ispod korpe (tap → oblačić u tri reda; poslije nagrade mint kvačica). Bedž `This week` u Journalu (otkriven red), `Week` na pločici u pickeru korpe, zlatna iskra na sjemenki u runu.
+  - Kod: `WeeklySeedDomain` (`economy/weekly_seed.gd`, save ključ `weekly_seed`, bez SAVE_VERSION), `RunBalance` dobija `extra_mults`, `NeedCoinsBubble` više redova, `WeeklySeedSticker`, `WeekBadge`.
+  - Testovi: GUT `test_weekly_seed` (9; GUT 296 / 296), smoke `weekly_seed_smoke` pravim dodirom; 21 povezani smoke zelen. Analitika `weekly_bloom` čeka analitiku v2.
+- **Build 24 · Rijetkost i oblikom (§ 8.10 / K10, ista grana):** [[06-production/build-24/rijetkost-oblik|rijetkost-oblik]]
+  - Uz boju rijetkosti mali znak: **Common tačka, Rare romb, Epic kristal** (krem obrub, boja `RARITY_DEEP_*`). Gornji lijevi ugao okvira (disk: rub gore lijevo; Journal: ispred imena). Tri rijetkosti se razlikuju i u sivoj slici (plava i ljubičasta imaju kontrast 1,04 : 1).
+  - Mjesta: Camp (Seeds, Flowers, Trade bar, kartica sezone), Journal, Shop portret, čip nagrade, „You need more seeds!“, cijene u Boosts, korpa (polje i picker), Level Path, Home kartica. Ne u Areni i runu.
+  - Settings → Gameplay **Rarity shapes** („Shows a shape next to each rarity color.“), po defaultu uključeno; djeluje odmah.
+  - Kod: jedna funkcija `UiPalette.draw_rarity_mark` (jedan mesh s bojama vrhova po znaku, bez tekstura), prekidač `UiPalette.rarity_shapes`, čvor `RarityMark` (`attach` / `inline`), grupa `rarity_mark` za precrtavanje.
+  - Testovi: GUT `test_rarity_mark` (6; GUT 302 / 302), smoke `rarity_marks_smoke` (sva mjesta, prekidač pravim dodirom); 45 povezanih smokeova zeleno. FPS A/B (2 + 2 prolaza): prosjek frejma +0,09 ms (šum), +1 draw poziv po znaku na ekranu (Home +6, Camp +7). Prva verzija (poligoni + AA linije) je dodavala do +84 draw poziva, pa je zamijenjena jednim meshom.
+  - Katalog: #108 dopunjen (`class_name` koja koristi autoload), #119 (smoke u Areni: probna vreća i zaključani tabovi).
 - **Build 24 · run (grana `claude/b24-run`, čeka spajanje; [[06-production/build-24/run|run]]):**
   - **B1 zlatni grm:** jedan zagarantovan po levelu, na 25–50 % levela (ne u tutorijalu); u Endlessu prvi na 45 s, pa svakih 60 s. Nagrada: sjeme najrjeđe otključane vrste sezone (nikad zaključan ★3) i 5 coina.
     - Najava: iskra pod headerom dok je grm iznad ekrana.

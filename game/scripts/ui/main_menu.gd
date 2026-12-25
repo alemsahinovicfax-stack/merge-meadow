@@ -38,6 +38,9 @@ enum ChestUiState { LOCKED, READY, OPENING, CLAIMED }
 @onready var top_chrome: Control = %TopChrome
 @onready var gift_chest: HomeGiftCard = %GiftChest
 @onready var field_basket: FieldBasketButton = %BasketButton
+## Build 24 · E3: naljepnica „This week“ ispod korpe + oblačić (pravi se u _ready).
+var week_sticker: WeeklySeedSticker = null
+var _week_bubble: NeedCoinsBubble = null
 @onready var upgrades_button: FieldUpgradesButton = %UpgradesButton
 @onready var bottom_row: Control = %BottomRow
 @onready var upgrades_overlay: Control = %UpgradesOverlay
@@ -139,6 +142,7 @@ func _ready() -> void:
 		picker_panel.gui_input.connect(_on_sheet_drag.bind(picker_panel, _close_basket_picker))
 	if field_basket:
 		field_basket.clicked.connect(_on_basket_pressed)
+		_build_week_sticker()
 	_setup_typography()
 	_setup_safe_area()
 	_refresh_menu()
@@ -1271,8 +1275,39 @@ func _sync_loadout_to_open_season() -> void:
 		GameState.clear_loadout()
 
 
+## Build 24 · E3: naljepnica sjemenke sedmice ispod dugmeta korpe (isti roditelj, TopChrome).
+func _build_week_sticker() -> void:
+	var chrome := field_basket.get_parent() as Control
+	if chrome == null:
+		return
+	week_sticker = WeeklySeedSticker.new()
+	chrome.add_child(week_sticker)
+	week_sticker.position = field_basket.position + Vector2(0.0, float(UiHomeField.TILE) + UiHomeField.WEEK_STICKER_GAP)
+	week_sticker.tapped.connect(_on_week_sticker_tapped)
+	_week_bubble = NeedCoinsBubble.new()
+	_week_bubble.name = "WeekBubble"
+	_week_bubble.life_sec = WeeklySeedSticker.TIP_SEC
+	_week_bubble.z_index = 40
+	chrome.add_child(_week_bubble)
+
+
+func _refresh_week_sticker() -> void:
+	if week_sticker == null:
+		return
+	week_sticker.apply(GameState.weekly_seed_for(GameState.home_season_field_id), GameState.weekly_bloom_done())
+	if not week_sticker.visible and _week_bubble != null:
+		_week_bubble.hide_now()
+
+
+func _on_week_sticker_tapped() -> void:
+	if week_sticker == null or _week_bubble == null:
+		return
+	_week_bubble.show_need(week_sticker.tip_text(), Rect2(week_sticker.position, week_sticker.size), true)
+
+
 ## v2: korpa je plocica 180 ispod Gifta; bonus (+20 %, 9g) stoji na njoj, ne samo u pickeru.
 func _refresh_basket_card() -> void:
+	_refresh_week_sticker()
 	if field_basket == null:
 		return
 	_basket_locked = not GameState.loadout_enabled()
@@ -1405,6 +1440,7 @@ func _rebuild_picker_list() -> void:
 			type_id, GameState.get_seed_display_name(type_id), GameState.get_seed_rarity(type_id),
 			false, type_id == current, UiHomeField.LOADOUT_SEED_BONUS_PCT
 		)
+		tile.set_week(GameState.is_weekly_seed(type_id))
 		tile.clicked.connect(func() -> void: _on_basket_type_picked(type_id))
 		picker_list.add_child(tile)
 
