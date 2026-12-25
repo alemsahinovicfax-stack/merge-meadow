@@ -11,7 +11,7 @@ povezano:
   - design-pillars
   - ekonomija-brojevi
   - CHECKPOINT
-ai_sažetak: "Dizajn sljedećeg talasa (2026-12-24, bez koda): svih 35 malih dorada i 23 veće stvari iz plan-build-22 provjereno u kodu (prijedlog, veličina, rizik, Pillar 2, ovisnosti, vrijednost), 12 stavki zastarjelo ili već urađeno, ideje iz ideje-*.md mapirane na šifre, 4 male odluke kao pitanja vlasniku, top 10 za build 24 s mini-specovima (ekrani, EN tekstovi, brojevi, testovi, art) i 4 Claude Design briefa pored."
+ai_sažetak: "Dizajn sljedećeg talasa (2026-12-24, bez koda): svih 35 malih dorada i 23 veće stvari iz plan-build-22 provjereno u kodu (prijedlog, veličina, rizik, Pillar 2, ovisnosti, vrijednost), 12 stavki zastarjelo ili već urađeno, ideje iz ideje-*.md mapirane na šifre, 4 male odluke kao pitanja vlasniku, top 10 za build 24 s mini-specovima (ekrani, EN tekstovi, brojevi, testovi, art) i 4 Claude Design briefa pored. Dopuna 2026-12-25: simulacija brojki u Pythonu (§ 11: zlatni grm sigurno jednom po levelu, kombo ×1,5, Weekly bloom 150 C jednom sedmično, paket 2 traje ~3 sedmice prosječnom igraču, zid levela 15–25) i mini-specovi za stavke 11–20 (§ 12)."
 ---
 
 # Dizajn sljedećeg talasa — build 24 i dalje
@@ -34,10 +34,10 @@ ai_sažetak: "Dizajn sljedećeg talasa (2026-12-24, bez koda): svih 35 malih dor
 
 | # | Šifre | Šta | Vel. | Vrijednost | Jedna rečenica |
 |---|---|---|---|---|---|
-| 1 | B1 + B2 | **Zlatni grm i kombo grmova** | M | D, Z | Najviše jedan zlatni grm po levelu daje sigurno najrjeđe otključano sjeme sezone, a grmovi pokupljeni zaredom daju ×1,5 / ×2 coina. |
+| 1 | B1 + B2 | **Zlatni grm i kombo grmova** | M | D, Z | Jedan zlatni grm po levelu daje sigurno najrjeđe otključano sjeme sezone, a grmovi pokupljeni zaredom daju ×1,5 coina. |
 | 2 | H3 | **Kozmetika paket 2** | M + art | Z, D | 10 novih izgleda za coine (4 sezonska Pip skina, Gardener Pip, 3 livade, 2 okvira Albuma, ukupno 22 300 C) daju coinima svrhu poslije tema. |
 | 3 | J2 | **Dva nova rewarded mjesta** | S–M | M | „Free coins“ u Shopu (3 × 40 C dnevno) i „×2 coins“ na sanducima Level Patha, uvijek opciono i s limitom, tek kad analitika pokaže da reklame stižu. |
-| 4 | E3 | **Sjemenka sedmice** | S–M | Z | Svake sedmice jedna rijetka sjemenka sezone pada 50 % češće, a prvi T3 od nje donese 150 C, bez odbrojavanja. |
+| 4 | E3 | **Sjemenka sedmice** | S–M | Z | Svake sedmice jedna rijetka sjemenka po sezoni pada 50 % češće, a prvi T3 od nje (jednom sedmično) donese 150 C, bez odbrojavanja. |
 | 5 | D2 | **Pip živi na polju** | S–M | D | Uvezati 16 gotovih sezonskih interakcija s rekvizitima i neiskorištene idle / kihanje / divljenje iz `behaviors.json`. |
 | 6 | H5 + H7 + A2 | **Journal detalji i tekstovi svijeta** | M | D, Z | Tap na cvijet u Journalu otvori detalj s jednom rečenicom o cvijetu, a taglinovi sezona (danas nigdje prikazani) dođu na Home i u Journal. |
 | 7 | B10 + H6 + B11 | **Tijesno izbjegavanje i niz korpe** | S | D | „Close!“ s brigom na licu malog Pipa kad za dlaku izbjegneš prepreku, i puls čipa kad korpa pogodi 3× zaredom. |
@@ -45,7 +45,7 @@ ai_sažetak: "Dizajn sljedećeg talasa (2026-12-24, bez koda): svih 35 malih dor
 | 9 | C2 + C4 + C8 | **Arena: spas od Nibbsa, vibracija, objašnjenje** | S | D | Sjemenka uhvaćena dok je Nibbs jede je spašena (danas nestane), kratka vibracija kad sjemenka dođe do para, i tap na brojač objasni limit 200. |
 | 10 | K10 | **Rijetkost i oblikom** | S–M + art | D | Mali znak (tačka / romb / kristal) uz boju rijetkosti, jer su plava i ljubičasta pozadina u sivoj slici iste (kontrast 1,04 : 1). |
 
-Mini-specovi su u § 8, a Claude Design briefovi u § 10.
+Mini-specovi su u § 8, a Claude Design briefovi u § 10. Brojke za #1, #2 i #4 su provjerene simulacijom (§ 11, 2026-12-25), a sljedećih 10 stavki (11–20) ima mini-specove u § 12.
 
 ### 0.2 Pitanja za vlasnika
 
@@ -63,12 +63,23 @@ Mini-specovi su u § 8, a Claude Design briefovi u § 10.
 | # | Pitanje | Preporuka |
 |---|---|---|
 | Q5 | Odobravaš li top 10 (§ 0.1) kao build 24? | Da; redoslijed u § 9. |
-| Q6 | Zlatni grm: šansa 50 % po levelu i nagrada 1 najrjeđe sjeme + 5 C? | Da, uz simulaciju: najviše −8 % dana do otključavanja sezone (isti kriterij kao 8b / 9c). |
+| Q6 | Zlatni grm: sigurno jedan po levelu (na 25–50 % levela; u Endlessu na 45 s, pa svakih 60 s) i nagrada 1 najrjeđe sjeme + 5 C? *Prije simulacije: 50 % po levelu.* | Da. Simulacija (§ 11.3): po starom ga prosječan igrač vidi u ~1 od 13 runova, po novom u ~1 od 4; tempo sezona 0…−3 %. |
 | Q7 | Nova rewarded mjesta (Shop „Free coins“ 3 × 40 C dnevno; ×2 coini na sanducima Level Patha)? | Da, ali tek kad `ad_fail` / analitika v2 pokaže da reklame stižu; limiti kroz remote config ako postoji. |
 | Q8 | Kozmetika paket 2: imena i cijene iz `cd-brief-kozmetika-2.md` § 3.1? | Da; CD može predložiti druga imena. |
 | Q9 | Rijetkost oblikom (K10): znak uključen po defaultu? | Da, s prekidačem „Rarity shapes“ u Settings. |
 | Q10 | Zatvoriti ideje: B13 generator levela, C6 Dew Pair, B16 privremeni boostovi u runu, D4 +1 % po cvijetu, hod Pipa do ormara (D10), G8 cloud save za v1? | Da (razlozi u § 2 i § 4). |
 | Q11 | Bug iz pregleda: sjemenka koju igrač uhvati dok je Nibbs jede ipak nestane. Popraviti odmah (hotfix) ili u buildu 24 (#9)? | U buildu 24, osim ako stigne žalba igrača. |
+
+**Nova pitanja poslije simulacije i stavki 11–20 (2026-12-25):**
+
+| # | Pitanje | Preporuka |
+|---|---|---|
+| Q12 | Zlatni grm, kombo i sjemenka sedmice zajedno ubrzaju casual i average igrača 10–12 % (svaka stavka sama 0–7 %). Prihvatiti kriterij **−12 % za paket** uz −8 % po stavci? | Da. Brži coini u prve 2 sedmice (~+15 %) pomažu zadržavanju, a kraj besplatnog sadržaja ionako određuje težina levela (§ 11.6). Za −8 % ukupno morala bi ispasti cijela stavka (npr. kombo). |
+| Q13 | „Weekly bloom“: 150 C **jednom sedmično ukupno**, umjesto jednom po sezoni? | Da: isti efekat kao 100 C po sezoni, a igrač ne mora svake sedmice obići sve sezone (§ 11.6, § 8.4). |
+| Q14 | Zid levela 15–25 (stavka 11): u modelu casual igrač skoro ne prelazi level 15+, a prosječan level 20+. Pripremiti blažu krivu i „Second wind“ sada, a uključiti tek kad analitika v2 pokaže stvarni prolaz? | Da. Bez podataka ne mijenjati težinu (model nema Revive ni stvarne igrače). |
+| Q15 | Kozmetika paket 3 (stavka 12): 6 ukrasa staze za ukupno 14 500 C, kao sljedeća svrha coina poslije paketa 2? | Da, dizajn sada, a CD brief i kod poslije paketa 2. |
+| Q16 | Kartica za dijeljenje (stavka 13, G9) traži novi Android plugin za dijeljenje slike. Prihvatiti novi plugin u exportu? | Da, ali tek u buildu 25; prvo provjeriti veličinu AAB-a i `release-check`. |
+| Q17 | Stari `game/scripts/dev/economy_sim.gd` i `ekonomija-brojevi.md` su još na buildu 20 (20 levela, 3 staze). Ažurirati ih, ili ubuduće koristiti Python sim `scripts/analytics/b24_economy_sim.py`? | Python sim za planiranje. `economy_sim.gd` ažurirati kad se dira kod ekonomije (mala stavka uz #1). |
 
 ### 0.3 Zastarjelo ili već urađeno (13)
 
@@ -236,7 +247,7 @@ Provjereno u kodu (build 22, commit `6ebfd5f`).
 ### E. Progresija i sezone
 
 **E3 · Sjemenka sedmice** — **B24 (#4)**, spec § 8.4.
-- Svake sedmice (ponedjeljak, lokalno vrijeme) po sezoni jedna ★2 / ★3 vrsta pada 50 % češće; prvi T3 te vrste u sedmici → „Weekly bloom!“ +150 C. Bez odbrojavanja.
+- Svake sedmice (ponedjeljak, lokalno vrijeme) po sezoni jedna ★2 / ★3 vrsta pada 50 % češće; prvi T3 sjemenke sedmice u sedmici → „Weekly bloom!“ +150 C (jednom sedmično, § 11.6). Bez odbrojavanja.
 - Vel. S–M · Vrijednost Z (sedmični razlog, live-ops bez tima) · P2 OK (nema tajmera ni kupovine; propuštena sedmica ništa ne oduzima) · Rizik: ★3 sedmica ubrza sezonu — simulacija · Ovisi o: G1, analitika v2.
 
 ### F. Ekonomija i UI nagrada
@@ -500,17 +511,17 @@ Februarska lista [[plan-build-22]] nije zadatak ovog dokumenta, ali se poklapa s
 2. *Zlatni grm na stazi* — kao obični grm, zlatni izgled + sjaj; cvijet nagrade viri.
 3. *Skupljanje* — veći pop, zlatne iskrice, naljepnica „Golden bush!“, rasipanje (ScatterBurst) sjemena i coina u čipove.
 4. *Propušten* — prođe bez ikakve poruke.
-5. *Kombo* — naljepnica „Bush ×2“ / „Bush ×3“ (i dalje „×3“ za 4., 5. …) iznad Pipa 0,8 s; sljedeći grm ima već pomnožen broj coina u crtežu.
+5. *Kombo* — naljepnica „Bush ×2“ / „Bush ×3“ (i dalje „×3“ za 4., 5. …) iznad Pipa 0,8 s. Naljepnica broji niz; coini su ×1,5 od drugog grma (§ 11.4), a sljedeći grm ima već pomnožen broj coina u crtežu.
 
 **Pravila i brojevi:**
 
 | Konstanta | Vrijednost | Gdje |
 |---|---|---|
-| `GOLDEN_BUSH_CHANCE` | 0,5 po runu levela; ne u prvom runu tutorijala | `run_balance.gd` |
-| `GOLDEN_BUSH_WINDOW` | 40–70 % trajanja levela | isto |
-| `GOLDEN_BUSH_ENDLESS_SEC` | jedan na svakih 120 s | isto |
+| `GOLDEN_BUSH_CHANCE` | **1,0** po runu levela (sigurno jedan, ako run doživi prozor); ne u prvom runu tutorijala. *Bilo 0,5; ispravljeno simulacijom, § 11.3* | `run_balance.gd` |
+| `GOLDEN_BUSH_WINDOW` | **25–50 %** trajanja levela (bilo 40–70 %) | isto |
+| `GOLDEN_BUSH_ENDLESS_SEC` | **prvi na 45 s, pa svakih 60 s** (bilo jedan na 120 s) | isto |
 | nagrada | 1 sjeme najrjeđe vrste sezone u spawn poolu (★3 ako je otključana, inače ★2) + 5 coina; korpa ne mijenja izbor; Twin i magnet ne važe; Loot Boost važi na kraju | `run_controller._spawn_bush` |
-| `BUSH_COMBO_MULT` | 2. grm ×1,5 (nagore), 3.+ ×2; samo coini | `run_balance.gd` |
+| `BUSH_COMBO_MULT` | **2. grm i svaki sljedeći ×1,5** (nagore); samo coini. *Bilo 3.+ ×2; ispravljeno, § 11.4* | `run_balance.gd` |
 | prekid niza | grm prođe ispod Pipa nepokupljen; pad; kraj runa | `run_controller` |
 
 - Zlatni grm zamjenjuje jedan obični grm (ne dodaje se uz njega), pa je na ekranu i dalje najviše jedan grm.
@@ -522,11 +533,16 @@ Februarska lista [[plan-build-22]] nije zadatak ovog dokumenta, ali se poklapa s
 
 **Analitika (uz analitiku v2):** u postojećem dnevnom `day` sažetku dodati `gb` (zlatnih uzeto) — bez novog događaja.
 
-**Ekonomija:** `economy_sim.gd` s novim izvorom; **kriterij:** dan otključavanja svake besplatne sezone ne smije se pomjeriti više od −8 % ni za jedan profil (isti kriterij kao 8b / 9c). Ako pomjeri više: `GOLDEN_BUSH_CHANCE` 0,5 → 0,33. `economy_balance_smoke` dobija provjeru da zlatni grm nikad ne daje ★3 kad ★3 nije otključan.
+**Ekonomija (simulirano 2026-12-25, § 11):** kriterij je −8 % dana do otključavanja besplatne sezone (isti kao 8b / 9c).
+- Zlatni grm po ovim brojkama: −1…−3 % (casual, average); polje prve sezone puno ~20 % ranije. Average igrač ga vidi u ~1 od 4 runa, a po starom prijedlogu (50 %, 40–70 %, 120 s) u ~1 od 13 runova.
+- Kombo ×1,5: −2…−4 %.
+- Zajedno sa sjemenkom sedmice: § 11.6.
+- Ako stvarna analitika pokaže više od −8 %: prvo smanjiti „Weekly bloom“ coine (§ 8.4), pa Endless interval 60 → 90 s.
+- `economy_balance_smoke` dobija provjeru da zlatni grm nikad ne daje ★3 kad ★3 nije otključan.
 
 **Testovi:**
-- GUT `test_golden_bush`: šansa po seedu (10 000 runova → 50 % ± 1,5), prozor 40–70 %, nagrada = najrjeđa otključana vrsta, ★2 kad ★3 nije otključan, ne u tutorijalu, Endless jedan po 120 s.
-- GUT `test_bush_combo`: niz 1 → 2 → 3, ×1,5 nagore (3 → 5, 5 → 8), ×2, sjeme se ne množi, propušten grm prekida, Revive ne prekida.
+- GUT `test_golden_bush`: svaki run levela ima tačno jedan zlatni grm u prozoru 25–50 % (ako run traje dovoljno), nagrada = najrjeđa otključana vrsta, ★2 kad ★3 nije otključan, ne u tutorijalu; Endless: prvi na 45 s, pa svakih 60 s.
+- GUT `test_bush_combo`: niz 1 → 2 → 3 → 4, ×1,5 nagore od drugog grma (3 → 5, 4 → 6, 5 → 8), bez ×2; naljepnica i dalje `Bush ×3` za 3. i dalje; sjeme se ne množi, propušten grm prekida, Revive ne prekida.
 - Smoke `run_golden_bush_smoke`: pravi run sa seedom koji daje zlatni grm; swipe preko šava (pravi touch) → čipovi porastu tačno za nagradu; naljepnica vidljiva; Reduce motion bez iskrica.
 - `run_bush_v2_smoke` i `run_pickups_smoke` ostaju zeleni; FPS bench `run_bush_fx` (A/B).
 
@@ -542,6 +558,13 @@ Februarska lista [[plan-build-22]] nije zadatak ovog dokumenta, ali se poklapa s
 5. *Reduce motion* — kao danas: potpis na tap ostaje (odgovor na radnju igrača, isto pravilo kao Q3); potpis ne smije imati čestice koje lete preko kartice.
 
 **Stvari, imena i cijene:** `cd-brief-kozmetika-2.md` § 3.1 (Frost Pip 2500, Lantern Pip 2500, Acorn Pip 2500, Honey Pip 3000, Gardener Pip 6000, Moonbeam Meadow 1500, Peach Haze 1200, Mint Morning 1200, Pressed Petals 1200, Night Sky 1500; zbir 22 300 C).
+
+**Ekonomija (simulirano 2026-12-25, § 11.7):** cijene ostaju. Uz preporučeni paket build 24, igrač počne kupovati paket 2 poslije tema, Sir Pipa i Merge Hinta:
+- prosječan igrač (25 min dnevno): oko dana 94, gotovo za ~22 dana;
+- casual igrač (15 min dnevno): oko dana 193, gotovo za ~38 dana;
+- vješt igrač (40 min dnevno): oko dana 31, gotovo za ~5 dana.
+
+Zato je paket 3 (§ 12.2) sljedeća svrha coina.
 
 **Tekstovi (EN):** imena iz tabele; opisi (≤ 40 znakova), npr. `A knitted scarf for frosty runs.`, `A firefly rides on Pip's ear.`, `Acorn tail, maple leaf hat.`, `A busy bee keeps Pip company.`, `Straw hat, apron and a watering can.`, `Cool moonlight over every lane.`, `Soft peach light on the run.`, `Fresh mint morning colors.`, `Pressed petals around your album.`, `A starry night around your album.`
 
@@ -603,28 +626,30 @@ Februarska lista [[plan-build-22]] nije zadatak ovog dokumenta, ali se poklapa s
 - Sedmica = ISO sedmica po lokalnom vremenu (`GameState.today_key()` → ključ `2027-W06`).
 - Po sezoni: kandidati = otključane vrste sezone (spawn pool) rijetkosti ★2 i ★3; indeks = `(iso_year * 53 + iso_week + season_order) % broj_kandidata` (godina u formuli, da prelaz 53 → 1 ne ponovi istu vrstu). Nema kandidata → nema sjemenke sedmice za tu sezonu.
 - U runovima te sezone: težina vrste **×1,5** (množi se s korpom ×1,2 → 1,8 kad je ista vrsta u korpi). Grm prati isto pravilo.
-- **Weekly bloom:** prvi T3 te vrste u Areni u toj sedmici → +150 C i naljepnica u Areni. Jednom po sedmici po sezoni.
+- **Weekly bloom:** prvi T3 sjemenke sedmice u Areni, u bilo kojoj sezoni → +150 C i naljepnica u Areni. **Jednom sedmično ukupno**, ne po sezoni. *Bilo: jednom po sezoni; ispravljeno simulacijom, § 11.6.*
 - Bez odbrojavanja, bez „ends in“, bez reklame i kupovine. Propuštena sedmica ništa ne oduzima.
 
 **Ekrani i stanja:**
 1. *Home polje* — mala naljepnica uz dugme Basket: ikona sjemena + `This week`.
    - Tap → oblačić: `Seed of the week: Barn Tulip. It drops more often this week. Merge one to T3 for 150 coins.`
-   - Poslije nagrade: kvačica na naljepnici, oblačić `Weekly bloom done! New seed next week.`
+   - Poslije nagrade (u bilo kojoj sezoni): kvačica na naljepnici svih sezona, oblačić `Weekly bloom done! New seeds next week.` Vrsta i dalje pada češće do kraja sedmice.
 2. *Run* — pickup te vrste ima mali zlatni odsjaj (statičan, iz atlasa); bez nove poruke (B9 već kaže „New seed!“).
 3. *Arena* — pri T3 te vrste: naljepnica `Weekly bloom! +150` i let coina u header.
 4. *Journal* — red te vrste ima bedž `This week`.
 5. *Korpa* — pločica te vrste ima mali bedž `Week`.
 
-**Brojevi:** `WEEKLY_SEED_MULT` 1,5 · `WEEKLY_BLOOM_COINS` 150. Sim: prosjek kroz 3 sedmice (★2, ★2, ★3); kriterij isti kao 8.1 (≤ −8 %).
+**Brojevi:** `WEEKLY_SEED_MULT` 1,5 · `WEEKLY_BLOOM_COINS` 150, jednom sedmično ukupno.
+- Simulirano (§ 11.5–11.6): sama stavka −3…−7 % dana do sezone; uz zlatni grm i kombo paket ide −10…−12 % (casual, average).
+- Kriterij za paket je Q12. Manja težina ili manji bloom ne vraćaju paket na −8 % (§ 11.6); za to bi morala ispasti cijela stavka.
 
-**Save:** `weekly_seed` {`week`: "2027-W06", `bloomed`: {season_id: true}} — stari save bez ključa = ništa pokupljeno.
+**Save:** `weekly_seed` {`week`: "2027-W06", `bloomed`: true/false} — stari save bez ključa = ništa pokupljeno.
 
 **Analitika (v2):** `weekly_bloom` {s, d}.
 
 **Ovisnosti:** G1 može koristiti „seed of the week“ kao zadatak; G5 (ako se odobri) jednom sedmično obavijest.
 
 **Testovi:**
-- GUT `test_weekly_seed`: isti ključ sedmice daje istu vrstu; nova sedmica drugu; samo otključane ★2 / ★3; težina ×1,5 i ×1,8 s korpom; bloom jednom po sedmici po sezoni; prelaz 31.12. → 1.1. (ISO sedmica 53 / 1).
+- GUT `test_weekly_seed`: isti ključ sedmice daje istu vrstu; nova sedmica drugu; samo otključane ★2 / ★3; težina ×1,5 i ×1,8 s korpom; bloom jednom sedmično ukupno (drugi T3 u drugoj sezoni iste sedmice ne daje coine); prelaz 31.12. → 1.1. (ISO sedmica 53 / 1).
 - Smoke `weekly_seed_smoke` (pravi hub, pravi touch): naljepnica na Homeu, oblačić, T3 u Areni → +150 i kvačica, Journal bedž; promjena datuma (dev sat) → nova vrsta.
 - `economy_balance_smoke`: ★3 tip i dalje rjeđi od ★2 tipa i kad je ★3 sjemenka sedmice? **Ne** — tu pravilo namjerno popušta jednu sedmicu; test to dozvoljava samo za vrstu sedmice.
 
@@ -814,6 +839,285 @@ CD čita repo samo po tačnoj putanji, pa svaki brief ima § 6 s punim putanjama
 #5 (Pip živi) i #9 (Arena) ne trebaju novi art.
 
 Za svaki CD paket važi pravilo iz memorije projekta: poslije raspakivanja izmjeriti FPS svake animacije i napisati izvještaj na bosanskom.
+
+---
+
+## 11. Simulacija brojki (2026-12-25)
+
+> Provjera brojki za § 8.1 (zlatni grm + kombo), § 8.2 (kozmetika paket 2) i § 8.4 (sjemenka sedmice). § 8.6, § 8.8 i § 8.9 kodiraju druge sesije i ovdje se ne mijenjaju.
+
+### 11.1 Alat i model
+
+- **`scripts/analytics/b24_economy_sim.py`** — Python port `game/scripts/dev/economy_sim.gd` (Godot nije pokretan: radilo je 7 Godot procesa). Čita prave podatke (`levels.json`, `seasons.json`, `seasons_kit.json`) i konstante iz koda; tabele pravi `scripts/analytics/b24_sim_report.py`.
+- **Ažurirano na build 22** (stari `economy_sim.gd` je još na buildu 20):
+  - 25 levela po sezoni, Endless od levela 15;
+  - 4 staze nadogradnji (i Auto Merge), cijena nivoa u coinima **i cvijeću po slotu** (nivo 1 = prva ★2 vrsta, nivo 2 = druga ★2, nivoi 3–4 = ★3);
+  - cvijeće iz sanduka Level Patha ide u vrstu slota;
+  - cvijeće se prodaje samo iznad onoga što još treba (pod u Campu).
+- **Kasna igra:** poslije 4 besplatne sezone, svih nadogradnji i starih izgleda (7500 C) igrač kupi 3 teme (po 10 000 C, svaka sa svojim putem i nadogradnjama), pa Sir Pipa (3000) i Merge Hint (1500), pa paket 2 (22 300 C, od najjeftinije stvari).
+- **Igrač:** isti model kao u `economy_sim.gd` (casual / average / skilled; skuplja 55 / 70 / 85 % pickupa, rizik 1 / 0,5 / 0,25 % po prepreci). Dan = minuta igre (25 kao ranije; za kozmetiku i 15 / 40). Korpa drži ★3 vrstu.
+- **Nije u modelu:** Revive, J2 rewarded, dnevni zadaci (G1), niz dana (G2). Svaka varijanta koristi iste seedove kao osnova, pa je razlika efekat promjene, a ne slučaja. Šum medijana uz 40 putovanja je otprilike ±2–3 %, uz 12 putovanja ±5 %.
+
+### 11.2 Osnova: build 22 bez novih stavki
+
+| | casual (25 min) | average (25 min) | skilled (25 min) |
+|---|---|---|---|
+| coini po danu, dani 1–14 | 568 | 861 | 1744 |
+| coini po danu, dani 15–45 | 707 | 935 | 1898 |
+| Frost / Lantern / Amber otključan (dan) | 21,8 / 42,1 / 61,0 | 16,2 / 30,6 / 44,6 | 7,1 / 15,0 / 22,1 |
+| polje Country Bloom puno (dan) | 1,9 | 1,5 | 1,3 |
+| 3 teme kupljene (dan) | 128 | 94 | 48 |
+
+Medijani su iz 40 putovanja po profilu, a „3 teme“ iz 12 putovanja do kraja sadržaja.
+
+Poređenje sa starom procjenom iz builda 20 (~525 / ~1100 / ~1500 C dnevno uz 25 min): casual se slaže, average je ~15 % niže, a skilled ~20 % više. Stari sim je imao 20 levela, 3 staze i cijene nadogradnji samo u ★3 cvijeću.
+- Posljedica za § 8.3 (J2, nije mijenjan): 120 C dnevno iz reklama je ~14 % dnevnog prihoda prosječnog igrača (ne ~11 %) i ~21 % casual igrača.
+
+**Veliki nalaz: zid levela 15–25.** U modelu casual igrač ne pređe sva 4 puta ni za 175 dana, a average ni za 130; prolaz po levelu je u § 12.1. Stari sim je brojao samo 20 levela, pa ovo nije bilo vidljivo. Model je pretpostavka; stvarne brojke daje analitika v2 (stavka 11).
+
+### 11.3 Zlatni grm (§ 8.1, Q6)
+
+| Varijanta | Promjena dana do Frost / Lantern / Amber | Polje CB puno | Viđeno / uzeto na 100 runova (casual · average · skilled) |
+|---|---|---|---|
+| Q6: 50 % po levelu, na 40–70 % levela; Endless jednom u 120 s | −1…+1 % (casual i average), −3…0 % (skilled) | −6…−7 % | 5 / 3 · 8 / 5 · 20 / 15 |
+| **Novo: sigurno jednom po levelu, na 25–50 % levela; Endless prvi na 45 s, pa svakih 60 s** | 0…−1 % (casual), −2…−3 % (average), −7…+1 % (skilled, šum ±8 %) | −17…−22 % | 20 / 9 · 28 / 17 · 61 / 44 |
+
+- Prijedlog iz Q6 je ekonomski nevidljiv, ali i **skoro nevidljiv igraču**: na težim levelima run najčešće padne prije 40 % levela, a Endless rijetko doživi 120 s. Prosječan igrač bi zlatni grm vidio jednom u ~13 runova.
+- **Ispravljeno:** grm se javlja sigurno jednom po levelu, na 25–50 % levela, a u Endlessu prvi put na 45 s, pa svakih 60 s. Igrač ga vidi u ~1 od 4 runa (average). Napredak sezona se i dalje skoro ne mijenja (−1…−3 %), a polje prve sezone se napuni ~20 % ranije (bundeva ranije stigne). Nagrada ostaje **1 sjeme najrjeđe vrste + 5 coina**.
+
+### 11.4 Kombo grmova (§ 8.1)
+
+| Varijanta | casual | average | skilled | Coini iz grmova po runu (average) |
+|---|---|---|---|---|
+| ×1,5 drugi grm, ×2 treći i dalje | −2…−3 % | −4…−5 % | −3…−6 % | 4,7 → 6,4 |
+| **×1,5 od drugog grma (bez ×2)** | −2 % | −4 % | +2…−4 % (šum) | 4,7 → 6,0 |
+
+- Kombo ×1,5 diže coine iz grmova za ~20–35 %, a coine u prve dvije sedmice za ~3–7 %. Sam prolazi kriterij.
+- Prosječan najduži niz je 1,0 grm (casual), 1,5 (average), 3,1 (skilled), pa ×2 od trećeg grma skoro samo vješti igrači vide.
+- **Ispravljeno:** naljepnica `Bush ×2` / `Bush ×3` ostaje (broji niz), ali coini se množe **×1,5 od drugog grma**, bez ×2. Razlog: manje ubrzava cijeli paket (§ 11.6), a osjećaj niza ostaje.
+
+### 11.5 Sjemenka sedmice (§ 8.4)
+
+| Varijanta | casual | average | skilled |
+|---|---|---|---|
+| ×1,5 težina + 150 C po sezoni sedmično (spec) | −6…−7 % | −7…−8 % | 0…+8 % (šum) |
+| samo ×1,5 težina, bez coina | −2…−4 % | −2…−3 % | +1…+8 % (šum) |
+
+- Većinu ubrzanja daju **coini** „Weekly bloom“: igrač ima ~1,8–2,2 bloom sedmično (po jedan u svakoj otključanoj sezoni), dakle ~270–330 C sedmično.
+- Težina ×1,5 sama skoro ne mijenja tempo: rotacija ide kroz ★2 i ★3, pa ★3 dobije više tek svake treće sedmice.
+
+### 11.6 Sve zajedno i ispravljeni paket
+
+Promjena dana do otključavanja Frost / Lantern / Amber, za 25 min dnevno. Brojke su prosjek razlike po istom seedu (40 putovanja po profilu); ± je 95 % interval: oko ±2 % za casual i average, oko ±7 % za skilled Frost.
+
+| Paket build 24 | casual | average | skilled |
+|---|---|---|---|
+| Spec prije simulacije (grm 50 %, kombo ×2, sjemenka ×1,5 + 150 C po sezoni) | −11 % | −11…−12 % | +2…−5 % |
+| Grm češće, kombo ×1,5, sjemenka ×1,5, **bez** coina za bloom | −6…−7 % | −9…−10 % | −4…−5 % |
+| isto + 75 C po sezoni sedmično | −9 % | −11 % | −3…−4 % |
+| isto + 100 C po sezoni sedmično | −8…−10 % | −11…−12 % | −2…−5 % |
+| isto + 100 C jednom sedmično (ukupno) | −8…−10 % | −11 % | −2…−4 % |
+| **isto + 150 C jednom sedmično (ukupno)** | **−10 %** | **−12 %** | **−2…−4 %** |
+| isto kao podebljani red, ali sjemenka sedmice **bez** težine ×1,5 (samo zadatak za 150 C) | −6…−8 % | −9…−10 % | −3…−5 % |
+
+**Zaključak:**
+- Svaka stavka sama prolazi kriterij: zlatni grm −1…−3 %, kombo ×1,5 −2…−4 %, sjemenka sedmice −3…−7 %.
+- Sve tri zajedno ubrzavaju casual i average igrača **10–12 %**, i bez coina za bloom 6–10 %. Kriterij −8 % je pisan za jednu stavku (8b / 9c), pa paket od tri stavke ide preko njega.
+- U prve dvije sedmice to je ~+15 % coina dnevno za casual i average (average 861 → 987 C), a ~+6 % za skilled.
+- Iznos za bloom malo mijenja ukupno: 75 C po sezoni, 100 C po sezoni i 150 C jednom sedmično daju skoro isto. Zato je izbor iznosa pitanje dizajna, a ne ekonomije.
+- Ni bez težine ×1,5 ni bez coina za bloom paket ne ostaje ispod −8 % za average (−9…−10 %). Za −8 % ukupno morala bi ispasti cijela stavka, npr. kombo (−4 %, procjena zbirom).
+
+**Preporuka:** paket kao u podebljanom redu, sa zlatnim grmom po § 11.3, kombom ×1,5 i sjemenkom sedmice ×1,5. „Weekly bloom“ daje **150 C jednom sedmično, ukupno** (prvi T3 bilo koje sjemenke sedmice), a ne po sezoni.
+- Isti broj kao u prvom specu, jednostavnija poruka, i igrač ne mora svake sedmice obići sve sezone (manje obaveza, Pillar 2).
+- Uz to novi kriterij za paket: **najviše −12 % za casual i average**, uz −8 % po stavci. Odluka je na vlasniku (Q12).
+- Razlog: casual igrač u modelu ionako ne pređe sve levele (§ 11.2), pa kraj besplatnog sadržaja određuje težina levela, a ne coini. Brži coini u prve dvije sedmice pomažu zadržavanju igrača.
+
+### 11.7 Kozmetika paket 2 (§ 8.2)
+
+| | casual · 15 min | casual · 25 min | average · 25 min | skilled · 25 min | skilled · 40 min |
+|---|---|---|---|---|---|
+| paket 2 počinje (dan; prvo teme, pa Sir Pip i Merge Hint) | 213 | 145 | 106 | 55 | 34 |
+| paket 2 završen (dan) | 256 | 173 | 131 | 64 | 40 |
+| **trajanje paketa 2 (dana)** | **42** | **28** | **24** | **9** | **5,5** |
+| trajanje uz preporučeni paket build 24 (§ 11.6): počinje → završen | 193 → 232 (**38**) | — | 94 → 116 (**22**) | — | 31 → 36 (**5**) |
+| ako igrač kupuje paket 2 prije tema: počinje / završen (dan) | 106 / 148 | — | 51 / 75 | — | 18 / 23 |
+
+- 22 300 C traje prosječnom igraču ~3–3,5 sedmice, casual igraču s 15 min dnevno 5,5–6 sedmica, a vješt igrač s 40 min ga kupi za ~5 dana.
+- Cijene ostaju (Q8): paket ne smije biti jeftiniji, jer je jedina svrha coina poslije tema. Vješti igrači ga brzo potroše, pa je paket 3 (stavka 12, E2: ukrasi staze, 14 500 C) sljedeća svrha coina.
+- Kupovina paketa 2 prije tema samo pomjeri teme za ~25 dana (average); ukupno trajanje sadržaja se ne mijenja.
+
+### 11.8 Šta se promijenilo u specovima
+
+| Gdje | Bilo | Sada | Zašto |
+|---|---|---|---|
+| § 8.1 zlatni grm | 50 % po levelu, na 40–70 % levela; Endless 1 na 120 s | **sigurno 1 po levelu, na 25–50 % levela; Endless prvi na 45 s, pa svakih 60 s** | po starom ga average vidi u ~1 od 13 runova; tempo sezona se i po novom mijenja samo −1…−3 % |
+| § 8.1 kombo | ×1,5 pa ×2 | **×1,5 od drugog grma** (naljepnica i dalje broji niz) | manje ubrzava paket; ×2 su skoro samo vješti vidjeli |
+| § 8.4 Weekly bloom | 150 C, jednom sedmično **po sezoni** | **150 C jednom sedmično, ukupno** (prvi T3 bilo koje sjemenke sedmice) | isti efekat kao 100 C po sezoni, a jednostavnije i bez obaveze da igrač svake sedmice obiđe sve sezone |
+| kriterij | −8 % po stavci | −8 % po stavci, **−12 % za cijeli paket** (Q12) | tri stavke zajedno ubrzaju 10–12 % |
+| § 8.2 paket 2 | 22 300 C | **bez izmjene** | traje 3,5 sedmice (average), 6 sedmica (casual 15 min) |
+
+---
+
+## 12. Stavke 11–20 — mini-specovi (rezerva, da red posla ne ostane prazan)
+
+> Dodano 2026-12-25. Sljedećih 10 po vrijednosti, poslije top 10 iz § 0.1. Ništa od ovoga ne dira posao paralelnih sesija (G1–G4, E1, D3, K1, analitika v2, B9 / F4 / C3 / B15); gdje ovisi o njima, piše u „Ovisi o“. Isti format kao § 8.
+
+| # | Šifra | Šta | Vel. | Vrijednost | Jedna rečenica |
+|---|---|---|---|---|---|
+| 11 | BAL-01 (dio) | **Zid levela 15–25: izmjeriti pa ublažiti** | S (+ podaci) | Z | Model kaže da casual igrač gotovo ne prelazi level 15+, a prosječan level 20+; analitika v2 to potvrdi ili obori, pa se uključi pripremljena blaža kriva. |
+| 12 | E2 | **Kozmetika paket 3: ukrasi staze** | M + art | Z | Simulacija (§ 11.7) kaže da paket 2 prosječnom igraču traje ~3 sedmice, a vještom ~5 dana, pa treba sljedeća svrha coina. |
+| 13 | G9 | **Kartica otkrića za dijeljenje** | M | rast | Prvi T3 nove vrste nudi „Share“ sa slikom cvijeta i Pipa i linkom na Play, bez nagrade. |
+| 14 | B8 | **Korpa na Pipovim leđima** | S–M + art | Z, D | U runu i na traci Pip nosi malu korpu sa sličicom izabranog sjemena. |
+| 15 | D7 | **Pip drži najbolji plijen** | S–M | D | Poslije runa Pip na polju 20 s drži najrjeđe sjeme koje je donio; tap kaže šta je. |
+| 16 | I5 | **Motivi plaćenih tema** | S | D, M | Teme za 10 000 coina dobiju mali stalni motiv (mjesec, školjka, zvijezda padalica, žar) na kartici, u Journalu i na plijenu. |
+| 17 | D6 | **Let cvijeta pri nadogradnji** | S | D | Pri kupovini nivoa cvjetići i coin odlete od cijene do tačke nivoa, koja „popne“. |
+| 18 | B14 | **Endless: početak Calm / Brisk** | S–M | Z | Kad je rekord sezone ≥ 4:00, Endless može krenuti od težine 2:00, da vješti igrači ne troše 2 min na lagani dio. |
+| 19 | K11 | **Mod za ljevake** | S | D | Settings prekidač zamijeni strane pauze, trake napretka i vreće u Areni. |
+| 20 | C7 | **Iste sjemenke se „pogledaju“** | S | D | Kad podigneš sjemenku, do 8 najbližih istih se nagne prema njoj; samo ako FPS mjerenje prođe. |
+
+### 12.1 Zid levela 15–25: izmjeriti pa ublažiti (BAL-01, dio)
+
+**Nalaz iz simulacije** (`scripts/analytics/b24_economy_sim.py`, isti model igrača kao `economy_sim.gd`, 400 runova po levelu, bez Revivea):
+
+| Level | casual | average | skilled |
+|---|---|---|---|
+| 1 | 78 % | 90 % | 95 % |
+| 10 | 39 % | 52 % | 73 % |
+| 15 | 10 % | 30 % | 55 % |
+| 20 | 0 % | 4 % | 21 % |
+| 25 | 0 % | 0 % | 4 % |
+
+- Stari `economy_sim.gd` je brojao samo 20 levela, pa „kraj besplatnog sadržaja average 24,9 d“ (u [[ekonomija-brojevi]]) ne uključuje levele 21–25.
+- Model je **pretpostavka** (rizik po prepreci raste s kvadratom brzine; nije kalibrisan stvarnim podacima). Revive (rewarded) nije u modelu, a jedan dodatni život diže prolaz otprilike ovako: 4 % → ~17 %, 10 % → ~33 %.
+- Pravilo projekta: otključavanje sezone traži coine i ★3 cvijeće, **ne** pređen put, pa zid ne blokira sezone. Blokira sanduke 20 / 25 (1000 + 2000 coina i cvijeće) i Endless za casual igrača (otključava se na levelu 15).
+
+**Korak 1 — mjerenje (čeka analitiku v2):**
+- iz događaja runova: prolaz po levelu, broj pokušaja do prolaza, udio runova s Reviveom, za igrače u danima 1–14;
+- prag za akciju: **medijan pokušaja L15 > 6** ili **udio igrača koji su stigli do L15, a nisu ga prešli za 7 dana > 50 %**.
+
+**Korak 2 — pripremljena blaža kriva (uključuje se samo ako korak 1 pokaže zid):**
+- `levels.json`: od levela 16 `obstacle_chance` i `pair_chance` rastu upola sporije (L25: 0,448 → 0,374, kao današnji L20; parovi 0,50 → 0,40); brzina i plijen isti.
+- Uz to „Second wind“ (bez reklame, bez kupovine): poslije 3 pada zaredom na istom levelu, sljedeći pokušaj tog levela ima 10 % manje prepreka, poslije 6 padova 20 %, najviše 30 %; vraća se na 0 kad se level pređe. Igrač vidi pilulu `Second wind · fewer obstacles` na uvodu levela.
+- Sim (isti model): ×0,8 prepreka diže L15 casual 10 → 18 %, average 30 → 42 %; na L20+ casual i average ostaju ispod 10 % — zato korak 2 ima i blažu krivu, ne samo „Second wind“.
+
+**Pillar 2:** OK — pomoć je besplatna i automatska; Revive ostaje opciona reklama.
+
+**Save:** `level_fail_streak` {season_id: {level, fails}}.
+
+**Testovi:** GUT `test_second_wind` (3 / 6 / 9 padova → ×0,9 / ×0,8 / ×0,7, reset na prolaz, ne u Endlessu); `levels25_smoke` se mijenja (pravilo „korak 21–25 = korak 16–20“ postaje „21–25 blaže od 16–20“); `economy_balance_smoke` monotonost ostaje.
+
+**Art:** nema (pilula iz postojećeg uvoda levela).
+
+### 12.2 Kozmetika paket 3: ukrasi staze (E2)
+
+**Zašto sada:** u simulaciji (§ 11.7) prosječan igrač (25 min dnevno) počne kupovati paket 2 oko dana 94–106 i završi ga za ~3 sedmice; vješt igrač s 40 min dnevno počne oko dana 31 i završi za ~5 dana. Paket 3 treba biti spreman kad paket 2 izađe.
+
+**Pravila:**
+- Novi slot `trail` u `game/data/cosmetics/cosmetics.json` (sistem je data-driven; slot ima `preview: run`).
+- Ukras se rijetko pojavi uz rub staze u runu (ne na stazi): najviše 1 na ekranu, svakih 6–10 s, samo dekor (bez kolizije, bez nagrade).
+- 6 ukrasa: Flower Arches 1500, Paper Lanterns 2000, Little Windmills 2000, Mushroom Rings 2500, Bunting Flags 2500, Crystal Posts 4000 — zbir **14 500 C**.
+
+**Ekrani i stanja:** Shop · Looks nova sekcija „Trail“; pregled na kadru runa (postojeća `ItemPreview` vrsta `meadow` / `run`); Ormar dobija četvrtu karticu slota.
+
+**Testovi:** GUT katalog (novi slot, cijene > 0); smoke `run_trail_decor_smoke` (ukras vidljiv, ne sudara se, ne crta se na stazi); FPS A/B u runu (≤ +0,3 ms); `wardrobe_smoke` sa 4 slota; screen-matrix.
+
+**Art:** CD paket (6 ukrasa × 8 sezona nijansi, isti stil kao prepreke sezone). Brief se piše kad paket 2 uđe u build.
+
+**Pillar 2:** OK (samo coini, samo izgled).
+
+### 12.3 Kartica otkrića za dijeljenje (G9)
+
+**Ekrani i stanja:**
+1. *Prvi T3 nove vrste* — Journal red s natpisom `New crystal in Album!` (`ui_journal.gd:166-170`) dobije malo dugme `Share` dok natpis stoji.
+2. *Detalj cvijeta* (H5) za uzgojen cvijet → `Share` u uglu.
+3. Tap → igra nacrta sliku 1080 × 1350 (SubViewport, jednom): pozadina sezone, veliki T3 cvijet, Pip (nošeni skin) koji ga gleda, naslov `I grew a Crystal Peony!`, mali logo i `Merge Meadow on Google Play`; Android sheet za dijeljenje.
+
+**Tehnika:** Godot nema ugrađen share na Androidu — treba mali Android plugin (`Intent.ACTION_SEND` + `FileProvider`) uz postojeće (`admob`, `play_app_update`). Slika u `user://share/`, briše se pri sljedećem dijeljenju. Tekst poruke: `I grew a Crystal Peony in Merge Meadow! https://play.google.com/store/apps/details?id=com.mergemeadow.game`.
+
+**Pillar 2 i Play pravila:** bez nagrade za dijeljenje (nagrađeno dijeljenje se ne preporučuje).
+
+**Analitika (v2):** `share` {type}.
+
+**Testovi:** smoke `share_card_smoke` (slika 1080 × 1350 nastane, nije prazna, tekst stane); plugin se testira na emulatoru (APK); `release-check.ps1` provjera da je plugin u AAB-u.
+
+**Art:** raspored kartice (CD, mali) ili kodom iz postojećih slojeva.
+
+### 12.4 Korpa na Pipovim leđima (B8)
+
+**Pravila:** kad je korpa izabrana, Pip u runu (pogled `top`) i mali Pip na traci napretka nose pletenu korpu (overlay `ov_basket`) sa sličicom izabranog sjemena 24 px. Bez korpe ništa. Sir Pip: korpa preko plašta. Ne u Areni ni na polju.
+
+**Ekrani i stanja:** run (svi skinovi), traka napretka, Reduce motion isto (statično).
+
+**Testovi:** smoke `run_basket_back_smoke` (overlay vidljiv sa korpom, nema ga bez nje; svaki skin uključujući Sir Pipa); `run_progress_stones_smoke`; FPS A/B (statičan sloj, očekivano ~0).
+
+**Art:** jedan SVG dodatak u pogledima `top` i `front` (traka), u klasičnim bojama — može se dodati u `cd-brief-run-paket.md` kao opcija.
+
+### 12.5 Pip drži najbolji plijen (D7)
+
+**Pravila:** poslije runa (pređen ili pao) Pip na Home polju drži sjeme najrjeđe vrste iz plijena (pri istoj rijetkosti: najviše komada) 20 s ili do tapa. Tap → oblačić `Best find: Barn Tulip ×3`. Plijen bez sjemena → ništa.
+
+**Ovisi o:** G4 (tap na Pipa — poklon ima prednost) i D2 (§ 8.5, isti FSM u `ui/season_field.gd`); radi se poslije njih.
+
+**Tehnika:** držanje = sličica sjemena kao rekvizit u šapi; ako `rig.json` nema tačku šape, CD je dodaje (mala izmjena riga).
+
+**Testovi:** GUT izbor „najboljeg“ (rijetkost, pa broj, pa ime); smoke `field_pip_holds_loot_smoke` (poslije runa rekvizit vidljiv, nestane poslije 20 s ili tapa, G4 poklon ima prednost).
+
+**Art:** tačka šape u rigu (ako fali).
+
+### 12.6 Motivi plaćenih tema (I5)
+
+**Pravila:** svaka tema za coine dobije jedan mali statičan motiv: Moonlit Warren — polumjesec, Coral Tide — školjka (`fx_frames.shell`), Starfall Glade — zvijezda padalica (`fx_frames.meteor`), Ember Fen — žar (`fx_frames.ember`, kad E1 izađe). Mjesta: gornji desni ugao kartice sezone (Home i Camp), Journal zaglavlje sezone, naslov ekrana plijena kad je run bio u toj temi. Besplatne sezone bez motiva.
+
+**Testovi:** smoke `premium_motif_smoke` (motiv na 3 mjesta za svaku kupljenu temu, nema ga na besplatnim); screen-matrix.
+
+**Art:** polumjesec (jedan SVG, ostalo postoji u `rig.json` `fx_frames`).
+
+### 12.7 Let cvijeta pri nadogradnji (D6)
+
+**Pravila:** pri kupovini nivoa boosta 3–5 sličica cvijeta iz cijene (vrsta iz `UP_FLOWER_SLOT`) i jedan coin odlete od dugmeta cijene do tačke novog nivoa za 0,45 s (razmak 0,05 s), tačka „popne“ 1 → 1,2 → 1 (0,2 s). Postojeći zvuk i vibracija ostaju. Komponenta: `scripts/visual/scatter_burst.gd`.
+
+**Reduce motion:** bez leta, tačka se samo promijeni.
+
+**Testovi:** smoke dopuna `upgrade_card` (let pokrenut, kartica i dugme rade isto); FPS A/B u sheetu.
+
+**Art:** nema.
+
+### 12.8 Endless: početak Calm / Brisk (B14)
+
+**Pravila:**
+- Kad je rekord Endlessa sezone ≥ 4:00, dugme Endless dobije izbor `Start: Calm · Brisk` (pamti zadnji izbor po sezoni).
+- Brisk kreće od težine 2:00 i sat pokazuje 2:00; plijen po pickupu isti; rekord se vodi zajedno.
+- Polje i dnevni zadaci broje stvarno odigrano vrijeme (Brisk run od 2:00 do 3:30 = 90 s, ne vrijedi za polje).
+- Stari enum `EASY / NORMAL / HARD` (`game_state.gd:96-98`) se briše.
+
+**Ovisi o:** B15 Endless cilj (small-polish) — isti Endless ekran.
+
+**Tekstovi (EN):** `Start: Calm` · `Start: Brisk` · podnaslov `Skip the easy first 2 minutes.`
+
+**Testovi:** GUT `test_endless_brisk` (početni sat 120, config = `get_endless_config_at(120)`, polje broji stvarno vrijeme); smoke `endless_start_choice_smoke` (izbor se vidi tek uz rekord ≥ 240 s).
+
+**Art:** nema.
+
+### 12.9 Mod za ljevake (K11)
+
+**Pravila:** Settings → Gameplay `Left-handed` (default off):
+- run: pauza (danas desno u gornjem redu) ide lijevo, traka napretka (danas lijevi pojas, `run_progress_rail.gd`) ide desno;
+- Arena: vreća i Pip zamijene strane.
+Swipe i staze se ne mijenjaju.
+
+**Testovi:** smoke `left_handed_smoke` (oba rasporeda na 6 omjera kroz screen-matrix; ništa se ne preklapa); `text_clip_audit_smoke`.
+
+**Art:** nema.
+
+### 12.10 Iste sjemenke se „pogledaju“ (C7)
+
+**Pravila:** kad igrač podigne sjemenku, do 8 najbližih sjemenki iste vrste i tiera nagne se ±6° prema njoj za 0,2 s; na puštanje se vrate. Dodatak na postojeće pulsiranje istih (C1). Reduce motion: isključeno.
+
+**Uslov:** FPS A/B s 200 sjemenki u Areni ≤ +0,3 ms medijan; inače se stavka zatvara.
+
+**Testovi:** smoke dopuna `arena_v2` (nagib samo na 8 najbližih, vraćanje na puštanje); FPS bench.
+
+**Art:** nema.
 
 ## Povezano
 
