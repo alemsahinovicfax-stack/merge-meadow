@@ -108,7 +108,7 @@ const TOAST_H        := 100
 const CARD_WORN  := "worn"
 const CARD_OWNED := "owned"
 const CARD_NONE  := "none"     # samo source != "shop"
-const PREVIEW_KINDS: Array[String] = ["companion", "meadow", "album", "swatch"]
+const PREVIEW_KINDS: Array[String] = ["companion", "meadow", "album", "trail", "swatch"]
 
 # ── Tekst (strings_en) ────────────────────────────────────────────────────────
 const BUTTON_LABEL := "Looks"

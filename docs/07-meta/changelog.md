@@ -22,6 +22,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 ## 2026-12-25
 
+- **Build 24 · kozmetika paket 3 — slot Trail (vlasnik, grana `claude/b24-cosmetics-3`; [[06-production/build-24/kozmetika-3|kozmetika-3]]):**
+  - **6 ukrasa pored staze za coine** (zbir 14 500 C): Flower Arches, Paper Lanterns, Little Windmills, Mushroom Rings, Bunting Flags, Crystal Posts. `catalog_version` 3, `new_since: 3`; novi slot `trail` (Ormar 4. tab, Shop · Looks sekcija Trail) i vrsta pregleda `trail`.
+  - **Run:** novi čvor `TrailDecor` (`run_trail_decor.gd`) između `Background` i `World`: desni rub (x 995 baze), najviše jedan na ekranu, prvi poslije 1600–2400 px skrola pa svakih 2800–4400 px, ide s tlom, bez kolizije i nagrade; pokretni dio (sway / spin / flutter / glint) samo dok staza teče i bez Reduce motion.
+  - **Art (prva verzija, SVG):** generator `scripts/art/trail_decor_gen.py` piše `assets/run/trail/*.svg` (import `svg/scale=1.25`), ikonu `slot_trail.svg` i `data/cosmetics/trail_decor.json`; tabela zamjene za Claude Design u podplanu § 4.
+  - **Shop:** pregled u Shopu učitava ukras tek kad je kartica blizu vidljivog dijela skrola (pravilo iz #120); save i analitika bez novog ključa.
+  - Testovi: GUT `test_trail_decor_catalog` (6) i `test_trail_decor_spawn` (8), cijeli GUT 309 / 309; novi `run_trail_decor_smoke` (pravi run, level i Endless); `shop_looks_v2_smoke` (pravi dodir) i `wardrobe_smoke` dobili korak Trail; FPS A/B i memorija u podplanu § 6.1.
 - **Build 24 · H3 kozmetika paket 2 (vlasnik, grana `claude/b24-cosmetics`; [[06-production/build-24/kozmetika-2|kozmetika-2]]):**
   - **10 izgleda za coine** (zbir 23 100 C; spec je pogrešno sabrao 22 300): Frost, Lantern, Acorn, Honey i Gardener Pip; livade Moonbeam, Peach Haze, Mint Morning; okviri Albuma Pressed Petals i Night Sky. `catalog_version` 2, `new_since: 2`.
   - **Art (prva verzija, SVG u stilu igre):** generator `scripts/art/pip_cosmetics_2_gen.py` piše dodatke skinova (`assets/pip/overlays/`), dijelove Gardenera (`assets/pip/parts_gardener/`), fx `drop` / `sprout`, HUD portrete i ukrase Albuma (`assets/ui/album/orn_*.svg`) te upisuje čvorove u `rig.json`, skinove u `skins.json` i pozu + potpis (1,5 s) po skinu u `animations.json`. Tabela za zamjenu Claude Design artom: `kozmetika-2.md` § 4.

@@ -115,8 +115,8 @@ func _step() -> void:
 	# Shop v2 (design_handoff_shop_v2): kozmetika je u Looks tabu, kartica po stavci iz kataloga
 	# (5 + 10 iz paketa 2, build 24 · kozmetika 2).
 	var cosmetic_cards := shop.find_children("CosmeticCard_*", "", true, false).size()
-	if cosmetic_cards != 15:
-		push_error("meta_hub_flow_smoke: expected 15 cosmetic cards got %d" % cosmetic_cards)
+	if cosmetic_cards != 21:
+		push_error("meta_hub_flow_smoke: expected 21 cosmetic cards got %d" % cosmetic_cards)
 		_quit(1)
 		return
 	if str(shop.call("active_tab")) != "looks":

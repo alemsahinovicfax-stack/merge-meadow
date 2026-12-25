@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "catalog_version": 2,
+  "catalog_version": 3,
   "surfaces": {
     "field": "Home",
     "season_card": "Home",
@@ -15,6 +15,7 @@
     "companion": { "args": ["subject"], "look": ["recolor", "skin"] },
     "meadow": { "args": ["scene"], "look": ["tint"] },
     "album": { "args": [], "look": ["frame", "paper", "title_modulate", "ornament"] },
+    "trail": { "args": ["scene"], "look": ["decor"] },
     "swatch": { "args": [], "look": ["colors"] }
   },
   "slots": [
@@ -56,6 +57,19 @@
       "default_title": "Plain Album",
       "toast": "Your Album wears {title}",
       "empty_text": "Album frames come from the Shop."
+    },
+    {
+      "id": "trail",
+      "title": "Trail",
+      "icon": "res://assets/ui/wardrobe/slot_trail.svg",
+      "order": 40,
+      "preview": "trail",
+      "preview_args": { "scene": "run" },
+      "applies_to": ["run", "shop"],
+      "allow_default": true,
+      "default_title": "No decor",
+      "toast": "Runs show {title}",
+      "empty_text": "Trail decor comes from the Shop."
     }
   ],
   "items": [
@@ -244,6 +258,72 @@
         "paper": "#F7F4FF",
         "ornament": "stars"
       }
+    },
+    {
+      "id": "trail_flower_arch",
+      "slot": "trail",
+      "title": "Flower Arches",
+      "description": "Little flower arches along the lane.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 10,
+      "new_since": 3,
+      "look": { "decor": "flower_arch" }
+    },
+    {
+      "id": "trail_paper_lanterns",
+      "slot": "trail",
+      "title": "Paper Lanterns",
+      "description": "Paper lanterns sway beside the run.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "order": 20,
+      "new_since": 3,
+      "look": { "decor": "paper_lanterns" }
+    },
+    {
+      "id": "trail_windmill",
+      "slot": "trail",
+      "title": "Little Windmills",
+      "description": "Tiny windmills spin as you pass.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "order": 30,
+      "new_since": 3,
+      "look": { "decor": "windmill" }
+    },
+    {
+      "id": "trail_mushroom_ring",
+      "slot": "trail",
+      "title": "Mushroom Rings",
+      "description": "Fairy rings of spotted mushrooms.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 40,
+      "new_since": 3,
+      "look": { "decor": "mushroom_ring" }
+    },
+    {
+      "id": "trail_bunting",
+      "slot": "trail",
+      "title": "Bunting Flags",
+      "description": "Festive flags cheer you along.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 50,
+      "new_since": 3,
+      "look": { "decor": "bunting" }
+    },
+    {
+      "id": "trail_crystal_post",
+      "slot": "trail",
+      "title": "Crystal Posts",
+      "description": "Glowing crystals mark the way.",
+      "coin_cost": 4000,
+      "source": "shop",
+      "order": 60,
+      "new_since": 3,
+      "look": { "decor": "crystal_post" }
     }
   ]
 }

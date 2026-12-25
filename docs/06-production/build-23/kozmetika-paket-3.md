@@ -17,6 +17,7 @@ ai_sažetak: "Detaljan spec za kozmetiku paket 3 (E2, stavka 12 iz dizajn-sljede
 > Spec za stavku 12 iz [[dizajn-sljedeci-talas]] § 12 (mini-spec § 12.2). Pitanje za vlasnika je Q15 ([[odluke-za-vlasnika]] D4), a preporuka je: dizajn sada, kod poslije paketa 2.
 > Brief za Claude Design: [[cd-brief-kozmetika-3]].
 > Bez koda dok vlasnik ne odobri. Prije koda: red u [[scope-i-granice]].
+> **Kod (2026-12-25, vlasnik):** urađen na grani `claude/b24-cosmetics-3` — podplan, odstupanja i rezultati u [[kozmetika-3]].
 
 ## 0. Ukratko
 

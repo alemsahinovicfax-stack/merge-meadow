@@ -28,6 +28,11 @@ const PACK_2 := {
 	"meadow_moon": ["meadow_bg", 1500], "meadow_peach": ["meadow_bg", 1200], "meadow_mint": ["meadow_bg", 1200],
 	"journal_pressed": ["journal_frame", 1200], "journal_night": ["journal_frame", 1500],
 }
+## Build 24 · kozmetika 3 (kozmetika-3.md): slot Trail, 6 ukrasa pored staze.
+const PACK_3 := {
+	"trail_flower_arch": ["trail", 1500], "trail_paper_lanterns": ["trail", 2000], "trail_windmill": ["trail", 2000],
+	"trail_mushroom_ring": ["trail", 2500], "trail_bunting": ["trail", 2500], "trail_crystal_post": ["trail", 4000],
+}
 
 var _failed: bool = false
 var _backup := ""
@@ -91,6 +96,7 @@ func _run() -> void:
 	await _check_sheet_layout()
 	await _check_live_flow()
 	await _check_back()
+	await _check_trail()
 	await _check_extra()
 	await _check_shop_link(hub)
 	_finish()
@@ -112,14 +118,14 @@ func _finish() -> void:
 # 6 — katalog
 func _check_catalog() -> void:
 	var ids := CosmeticCatalog.all_ids()
-	var all := LEGACY.merged(PACK_2)
+	var all := LEGACY.merged(PACK_2).merged(PACK_3)
 	if ids.size() != all.size():
 		_fail("catalog has %d items, expected %d" % [ids.size(), all.size()])
 	for id in all:
 		var want: Array = all[id]
 		if CosmeticCatalog.get_slot(id) != str(want[0]) or CosmeticCatalog.get_coin_cost(id) != int(want[1]):
 			_fail("%s slot/cost changed: %s %d" % [id, CosmeticCatalog.get_slot(id), CosmeticCatalog.get_coin_cost(id)])
-	for sid in ["pip_skin", "meadow_bg", "journal_frame"]:
+	for sid in ["pip_skin", "meadow_bg", "journal_frame", "trail"]:
 		var sd := CosmeticCatalog.get_slot_def(sid)
 		if sd.is_empty() or not bool(sd.get("allow_default", false)):
 			_fail("slot %s missing or without Default" % sid)
@@ -319,6 +325,62 @@ func _check_live_flow() -> void:
 		_fail("Default must be stored as a missing key")
 
 
+# 9 — Trail (build 24 · kozmetika 3): 4. tab, „No decor", veo za nekupljene, poruka poslije izbora.
+func _check_trail() -> void:
+	var cos: Object = _gs.get("cosmetics")
+	cos.set("owned", {"trail_paper_lanterns": true})
+	_w.call("open", "", false)
+	_w.call("select_slot", "trail")
+	await _settle(3)
+	var tabs: Array = _w.call("get_tabs")
+	if tabs.size() != 4:
+		_fail("trail: %d tabs, expected 4" % tabs.size())
+	var scroll := _w.call("tabs_scroll") as ScrollContainer
+	var last := tabs[tabs.size() - 1] as Control
+	if str(last.get("title")) != "Trail" or last.position.x + last.size.x > scroll.size.x + 0.5:
+		_fail("trail: 4 tabs should fit 1032 without scrolling (last tab %s ends at %.0f)" % [
+			str(last.get("title")), last.position.x + last.size.x])
+	var def := _w.call("get_card", "") as Control
+	if def == null or str(def.get("title")) != "No decor":
+		_fail("trail: default card should read 'No decor', got %s" % (str(def.get("title")) if def else "null"))
+	# Kao Meadow i Album: Ormar pokazuje samo kupljene ukrase (+ Default i link u Shop), bez vela.
+	var shown: Array[String] = []
+	for c in _w.call("get_cards"):
+		var id := str(c.get("item_id"))
+		if id.is_empty():
+			continue
+		shown.append(id)
+		var preview := c.get("preview") as Control
+		if str(preview.get("kind")) != "trail":
+			_fail("trail: card %s preview kind %s" % [id, str(preview.get("kind"))])
+		if not bool(preview.call("decor_loaded")):
+			_fail("trail: card %s should draw its decor" % id)
+	if shown != ["trail_paper_lanterns"]:
+		_fail("trail: cards %s, expected only the owned Paper Lanterns" % str(shown))
+	var link := false
+	for n in _w.call("grid_cell_nodes"):
+		link = link or (n as Control).name == "ShopLink"
+	if not link:
+		_fail("trail: the tab should link to the Shop for more decor")
+	var stage := _w.get("_stage_preview") as Control
+	if stage == null or str(stage.get("kind")) != "trail":
+		_fail("trail: stage preview should be kind trail")
+	_w.call("pick", "trail", "trail_paper_lanterns")
+	await _settle(2)
+	if stage != null and not bool(stage.call("is_playing_decor")):
+		_fail("trail: picking a decor should play its motion on the stage")
+	_w.call("close", false)
+	await _settle(2)
+	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
+		_fail("trail: Close should apply Paper Lanterns")
+	var toast := _home.get_node("%FieldOverlayInner/ApplyToast") as Control
+	if toast == null or not toast.visible or str(toast.get("text")) != "Runs show Paper Lanterns":
+		_fail("trail toast missing or wrong: %s" % (str(toast.get("text")) if toast else "null"))
+	await create_timer(0.45).timeout
+	(_gs.get("cosmetics") as Object).call("unequip", "trail")
+	cos.set("owned", {})
+
+
 # 8 — back
 func _check_back() -> void:
 	_w.call("open", "", false)
@@ -370,8 +432,9 @@ func _check_extra() -> void:
 	_w.call("select_slot", "pip_skin")
 	await _settle(3)
 	var tabs: Array = _w.call("get_tabs")
-	if tabs.size() != 8:
-		_fail("extra: %d tabs, expected 8" % tabs.size())
+	# 4 prava slota (Pip, Meadow, Album, Trail — build 24 · kozmetika 3) + 5 demo slotova.
+	if tabs.size() != 9:
+		_fail("extra: %d tabs, expected 9" % tabs.size())
 	var cards: Array = _w.call("get_cards")
 	# 18 skinova (Blossom, Sky, Sir Pip i 5 iz paketa 2 pod velom, 9 demo, Frost iz sezone pod velom) + Classic.
 	if cards.size() != 19:
@@ -388,7 +451,7 @@ func _check_extra() -> void:
 	var last := tabs[tabs.size() - 1] as Control
 	var scroll := _w.call("tabs_scroll") as ScrollContainer
 	if last.position.x + last.size.x <= scroll.size.x:
-		_fail("extra: 8 tabs should scroll")
+		_fail("extra: 9 tabs should scroll")
 	_w.call("select_slot", "combo_ring")
 	await _settle(3)
 	var now: Array = _w.call("get_tabs")

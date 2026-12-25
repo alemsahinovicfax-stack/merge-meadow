@@ -40,7 +40,7 @@ func before_each() -> void:
 
 
 func test_pack_2_items_are_coin_looks_with_short_text() -> void:
-	assert_eq(CosmeticCatalog.catalog_version(), 2, "pack 2 raises the catalog version")
+	assert_gte(CosmeticCatalog.catalog_version(), 2, "pack 2 raised the catalog version (pack 3 raises it again)")
 	var total := 0
 	for iid: String in PACK_2:
 		var it := CosmeticCatalog.get_item(iid)

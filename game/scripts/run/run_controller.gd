@@ -74,6 +74,8 @@ const TOKEN_SCRIPT := preload("res://scripts/run/run_token.gd")
 const RING_SCRIPT := preload("res://scripts/run/run_ring_fx.gd")
 
 @onready var background: Sprite2D = $Background
+## Build 24 (kozmetika 3): ukras pored staze (slot Trail), između Background i World.
+@onready var trail_decor: RunTrailDecor = $TrailDecor
 @onready var top_hud: Control = $HUD/TopHud
 @onready var level_chip: PanelContainer = $HUD/TopHud/LevelChip
 @onready var flag_icon: TextureRect = $HUD/TopHud/LevelChip/Row/FlagIcon
@@ -207,6 +209,7 @@ func _ready() -> void:
 	finish_banner.visible = false
 	await _wait_for_viewport()
 	_setup_world()
+	trail_decor.setup(GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_TRAIL))
 	if GameState.resume_pending:
 		_resume_run()
 	else:
@@ -1129,6 +1132,9 @@ func _shift_world(delta: float, speed: float) -> void:
 			child.queue_free()
 	if background and background.has_method("add_scroll"):
 		background.add_scroll(speed * delta)
+	# Ukras stoji na tlu: isti put kao tlo (kozmetika-paket-3.md § 4).
+	if trail_decor != null:
+		trail_decor.add_scroll(speed * delta)
 
 
 ## Prvi run: sjeme u stazi bez prepreke i grma u blizini (srednja ako je slobodna).

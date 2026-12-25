@@ -456,6 +456,7 @@ Kodirano na grani `claude/b24-journal-season-a60a0c`.
 - **Urađeno:** Detaljan plan i brief za Claude Design: [[kozmetika-paket-3]], `cd-brief-kozmetika-3.md`.
 - **Preporuka:** Dizajn sada, kod poslije paketa 2.
 - **Ako kažeš drugačije:** Odgoditi; ništa se ne gubi.
+- **Stanje (2026-12-25):** vlasnik je tražio kod odmah; urađen na grani `claude/b24-cosmetics-3` s našom prvom verzijom arta ([[kozmetika-3]]), čeka spajanje. CD art može doći kasnije.
 
 **D5 · Dijeljenje slike cvijeta** (Q16)
 - **Pitanje:** Dugme „Share“ za sliku cvijeta i Pipa traži novi Android dodatak u igri. Prihvatiti ga?

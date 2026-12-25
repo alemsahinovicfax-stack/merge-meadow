@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://c8runscene01"]
+[gd_scene load_steps=10 format=3 uid="uid://c8runscene01"]
 
 [ext_resource type="Script" path="res://scripts/run/run_controller.gd" id="1_run"]
 [ext_resource type="Script" path="res://scripts/run/player.gd" id="2_player"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/visual/lane_background.gd" id="5_lane_bg"]
 [ext_resource type="Script" path="res://scripts/ui/run_pickup_feed.gd" id="6_feed"]
 [ext_resource type="Script" path="res://scripts/run/run_pause_button.gd" id="8_pause"]
+[ext_resource type="Script" path="res://scripts/run/run_trail_decor.gd" id="9_trail"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
 size = Vector2(56, 92)
@@ -21,6 +22,9 @@ script = ExtResource("5_lane_bg")
 
 [node name="LaneGuides" type="Node2D" parent="."]
 visible = false
+
+[node name="TrailDecor" type="Node2D" parent="."]
+script = ExtResource("9_trail")
 
 [node name="World" type="Node2D" parent="."]
 
