@@ -23,6 +23,10 @@ class FakeAdsBackend:
 	var starts: int = 0
 	var start_done: Callable
 	var last_error: Dictionary = {}
+	## Build 23: ishod UMP-a i paid event kao u admob_backend.gd.
+	var outcome: String = "obtained"
+	var form_shown: bool = false
+	var paid: Callable
 
 	func start(_debug_eea: bool, on_done: Callable) -> void:
 		starts += 1
@@ -30,6 +34,12 @@ class FakeAdsBackend:
 
 	func consent_label() -> String:
 		return "OK"
+
+	func consent_outcome() -> String:
+		return outcome
+
+	func set_paid_listener(listener: Callable) -> void:
+		paid = listener
 
 	func can_request_ads() -> bool:
 		return true
@@ -115,6 +125,9 @@ func after_each() -> void:
 	_ads._busy = false
 	_ads._pending_placement = ""
 	_ads._reward_serial += 1
+	_ads._ad_on_screen = false
+	_ads._shown_placement = {"rewarded": "", "interstitial": ""}
+	_ads.last_consent = {}
 	_ads._first_session = _first_session_before
 	_ads.pacer = AD_SCRIPT.InterstitialPacer.new(Time.get_ticks_msec())
 	_gs.ads_removed = _ads_removed_before
@@ -279,6 +292,53 @@ func test_consent_form_open_is_reported() -> void:
 	assert_true(_ads.is_consent_form_open(), "guide waits while the UMP form is on screen")
 	_fake.form_open = false
 	assert_false(_ads.is_consent_form_open())
+
+
+## Build 23 (analitika v2): paid event nosi mjesto zadnje prikazane reklame tog formata, a dok je
+## reklama preko ekrana Analytics zna da pauza nije izlazak iz igre.
+func test_paid_event_carries_the_placement() -> void:
+	var paid: Array = []
+	var on_paid := func(placement: String, micros: int, currency: String, precision: int) -> void:
+		paid.append([placement, micros, currency, precision])
+	_ads.ad_paid.connect(on_paid)
+	assert_true(_fake.paid.is_valid(), "backend got the paid listener on attach")
+	assert_false(_ads.is_ad_on_screen())
+	_ads.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT)
+	assert_true(_ads.is_ad_on_screen(), "rewarded is up")
+	_fake.paid.call("rewarded", 4200, "USD", 1)
+	_fake.on_earned.call()
+	_fake.on_closed.call()
+	assert_false(_ads.is_ad_on_screen(), "closed after the reward")
+	_ads.request_rewarded(CONFIG.PLACEMENT_REVIVE)
+	_fake.on_failed.call()
+	assert_false(_ads.is_ad_on_screen(), "a failed show clears the flag too")
+	_gs.tutorial_complete = true
+	_gs.ads_removed = false
+	_ads._first_session = false
+	_fake.interstitial_ready = true
+	_ads.show_interstitial(CONFIG.PLACEMENT_LOOT_RETRY)
+	assert_true(_ads.is_ad_on_screen(), "interstitial is up")
+	_fake.paid.call("interstitial", 900, "EUR", 3)
+	_fake.interstitial_closed.call()
+	assert_false(_ads.is_ad_on_screen())
+	_ads.ad_paid.disconnect(on_paid)
+	assert_eq(paid, [["double_loot", 4200, "USD", 1], ["loot_retry", 900, "EUR", 3]])
+
+
+## Build 23 (T16): ishod pristanka ide u signal i ostaje u last_consent (Analytics se upali kasnije).
+func test_consent_outcome_is_reported() -> void:
+	var got: Array = []
+	var on_consent := func(outcome: String, form: bool, ok: bool) -> void:
+		got.append([outcome, form, ok])
+	_ads.consent_result.connect(on_consent)
+	_fake.outcome = "required"
+	_fake.form_shown = true
+	_ads._on_ads_started(false)
+	_ads._ads = RefCounted.new()
+	_ads._report_consent(true)
+	_ads.consent_result.disconnect(on_consent)
+	assert_eq(got, [["required", true, false], ["unknown", false, true]], "old backend without the API = unknown")
+	assert_eq(_ads.last_consent, {"o": "unknown", "f": false, "ok": true})
 
 
 func test_pacer_rules() -> void:

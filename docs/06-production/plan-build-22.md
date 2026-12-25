@@ -43,7 +43,7 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **F4 Brojanje coina u headeru** (S): broj se odbroji gore umjesto skoka.
 
 ### Tehnika
-- [ ] **Analitika v2** (S–M): prihod po državi i mjestu reklame (AdMob paid event), ekonomija (coini zarađeni i potrošeni, kupovine, prodaja u Campu, upgradeovi), pad i prelaz po levelu L10–L25 (za BAL-01), čitač Aptabase CSV-a za `retention_forecast.py`.
+- [ ] **Analitika v2** (S–M): prihod po državi i mjestu reklame (AdMob paid event), ekonomija (coini zarađeni i potrošeni, kupovine, prodaja u Campu, upgradeovi), pad i prelaz po levelu L10–L25 (za BAL-01), čitač Aptabase CSV-a za `retention_forecast.py`. → **u kodu za build 23** (grana `claude/analytics-v2-a41dcb`, 2026-12-24): [[build-23/analitika-v2|analitika-v2]]; događaji o greškama čekaju objavu politike.
   - + **tutorijal (T16 iz [[analiza-tutorijala]])**: prvi pad, Skip lekcije vodiča, ishod pristanka (UMP) — da se vidi gdje novi igrač odustane. Ide uz izmjenu politike privatnosti za događaje o greškama, zato ne u buildu 21 (build 21 dodaje samo prekretnicu `level_1`).
 - [ ] **Događaji o greškama** (S): jednom dnevno „prošla sesija završila nečisto“, „save vraćen iz backupa“, „save nečitljiv“ (uz 10f3). **Prvo** izmijeniti politiku privatnosti i Data safety.
 - [ ] **Save iz novije verzije igre** (S): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.

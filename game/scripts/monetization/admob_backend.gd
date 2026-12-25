@@ -23,6 +23,10 @@ var _initialized: bool = false
 ## Build 21 (10d): zadnja greška po formatu ("rewarded" / "interstitial" / "consent") —
 ## {"code": int, "msg": String, "at": unix}. AdManager iz nje pravi razlog i red za Your stats.
 var last_error: Dictionary = {}
+## Build 23 (T16): Googleov prozor za pristanak je bio prikazan u ovom startu.
+var form_shown: bool = false
+## Build 23 (analitika v2): on_paid(format, value_micros, currency, precision) — AdMob paid event.
+var _paid_listener: Callable = Callable()
 
 
 ## on_done(can_request_ads: bool). debug_eea = test forma kao da je igrač u EU (samo debug build).
@@ -55,6 +59,7 @@ func _on_consent_info_updated(on_done: Callable) -> void:
 		UserMessagingPlatform.load_consent_form(
 			func(form: ConsentForm) -> void:
 				form_open = true
+				form_shown = true
 				form.show(func(_error: FormError) -> void:
 					form_open = false
 					_initialize_ads(on_done)),
@@ -71,6 +76,30 @@ func can_request_ads() -> bool:
 	var status := UserMessagingPlatform.consent_information.get_consent_status()
 	return status == ConsentInformation.ConsentStatus.NOT_REQUIRED \
 		or status == ConsentInformation.ConsentStatus.OBTAINED
+
+
+## Build 23 (T16): not_required (van EU / UK / CH), obtained (igrač je odgovorio), required (prozor
+## nije odgovoren), unknown (UMP nije stigao).
+func consent_outcome() -> String:
+	match UserMessagingPlatform.consent_information.get_consent_status():
+		ConsentInformation.ConsentStatus.NOT_REQUIRED:
+			return "not_required"
+		ConsentInformation.ConsentStatus.OBTAINED:
+			return "obtained"
+		ConsentInformation.ConsentStatus.REQUIRED:
+			return "required"
+	return "unknown"
+
+
+## Build 23: AdManager prima paid event svake prikazane reklame (AdValue iz Poing plugina 5.1.0).
+func set_paid_listener(listener: Callable) -> void:
+	_paid_listener = listener
+
+
+func _emit_paid(format: String, value: AdValue) -> void:
+	if value == null or not _paid_listener.is_valid():
+		return
+	_paid_listener.call(format, value.value_micros, value.currency_code, value.precision)
 
 
 ## Za Your stats: "OK" (smije), "required" (EU, nema odgovora), "unknown" (UMP nije stigao).
@@ -141,6 +170,7 @@ func load_rewarded(unit_id: String, on_done: Callable) -> void:
 	cb.on_ad_loaded = func(ad: RewardedAd) -> void:
 		_rewarded_loading = false
 		_loaders.erase(loader)
+		ad.on_ad_paid = func(value: AdValue) -> void: _emit_paid("rewarded", value)
 		_rewarded = ad
 		last_error.erase("rewarded")
 		_notify(_rewarded_waiters, true)
@@ -198,6 +228,7 @@ func load_interstitial(unit_id: String, on_done: Callable) -> void:
 	cb.on_ad_loaded = func(ad: InterstitialAd) -> void:
 		_interstitial_loading = false
 		_loaders.erase(loader)
+		ad.on_ad_paid = func(value: AdValue) -> void: _emit_paid("interstitial", value)
 		_interstitial = ad
 		last_error.erase("interstitial")
 		_notify(_interstitial_waiters, true)

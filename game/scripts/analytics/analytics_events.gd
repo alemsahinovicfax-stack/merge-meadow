@@ -7,10 +7,17 @@
 ## `return_d1` / `return_d7` … (samo na tim danima, da se D1 / D7 / D30 vide i bez filtera po
 ## svojstvu). Lijevak: jednom po instalaciji `tutorial_done`, `first_merge`, `level_5` … `season_2`.
 ## Plan i tumačenje: docs/06-production/procjena-igraca.md § 8.
+##
+## Build 23 (analitika v2, docs/06-production/build-23/analitika-v2.md): `summary` = zbir od zadnjeg
+## slanja (coini po izvoru, prodaja u Campu, pad / prelaz levela 10–25, prihod reklama po mjestu),
+## `boost_up`, `season_unlock`, tutorijal T16 (`first_fail`, `guide_skip`, `consent`) i događaji o
+## greškama (`err_*`, iza ERROR_EVENTS_ENABLED). Sva svojstva su brojevi ili kategorije iz fiksnih
+## lista ispod — nikad slobodan tekst ni ID.
 class_name AnalyticsEvents
 extends RefCounted
 
-const FORMAT := 1
+## 2 = build 23 (stari fajl 1 se čita; migracije `level_1` / `first_fail` samo za njega).
+const FORMAT := 2
 ## Aptabase prima najviše 25 događaja po zahtjevu (ograničenje njihovog SDK-a).
 const BATCH := 25
 ## Telefon bez mreže sedmicama: stariji događaji otpadaju, sažeci dana su važniji od lijevka.
@@ -23,6 +30,32 @@ const MILESTONES: Array[String] = [
 	"tutorial_done", "level_1", "first_merge", "level_5", "level_10", "level_15", "level_25", "season_2",
 ]
 const MILESTONE_LEVELS := {"level_1": 1, "level_5": 5, "level_10": 10, "level_15": 15, "level_25": 25}
+## Build 23: jednokratni događaji koji nisu u lijevku (isti `marks`).
+const ONE_SHOTS: Array[String] = ["first_fail"]
+
+## Build 23: događaji o greškama traže novu politiku privatnosti i Data safety (*Crash logs*).
+## ISKLJUČENO dok vlasnik ne objavi politiku (analitika-v2.md § 5, 6, 8) — tada jedan red: true.
+const ERROR_EVENTS_ENABLED := false
+const ERROR_EVENTS: Array[String] = ["err_unclean", "err_save_restored", "err_save_unreadable"]
+## `summary` na pauzi najviše ovoliko puta dnevno (ostatak ide na prelazu dana) — Aptabase budžet.
+const SUMMARY_MAX_PER_DAY := 2
+## Pad / prelaz se broji samo za ove levele (BAL-01: zid na 15–20).
+const LEVEL_TALLY_FROM := 10
+const LEVEL_TALLY_TO := 25
+## Izvori zarade (`e_<izvor>`) i namjene potrošnje (`s_<namjena>`); sve drugo je `other`.
+## goals / streak: dnevni zadaci i niz dana (paralelni rad za build 23) — ključ postoji tek kad ih ima.
+const COIN_SOURCES: Array[String] = [
+	"run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak", "other",
+]
+const COIN_SINKS: Array[String] = ["season", "upgrade", "look", "shop", "seed", "other"]
+const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry"]
+const BOOST_TRACKS: Array[String] = ["magnet", "loot", "twin", "automerge"]
+const CONSENT_OUTCOMES: Array[String] = ["not_required", "obtained", "required", "unknown"]
+## Aptabase odbacuje događaj stariji od 24 h (i sesiju stariju od 7 dana) — a vrati 200. Stariji od
+## ovoga dobiju vrijeme slanja, trenutnu sesiju i `late` (sati). Katalog grešaka #109.
+const STALE_SEC := 72000
+## Kategorija iz koda (sezona, lekcija vodiča): samo a–z, 0–9, _ i najviše ovoliko znakova.
+const CATEGORY_MAX := 32
 
 ## Zadnji dan (od instalacije) za koji je `day` stavljen u red; -1 = još nijedan.
 var sent_day: int = -1
@@ -34,6 +67,23 @@ var ad_fails: Dictionary = {}
 ## Gotovi Aptabase događaji (timestamp, sessionId, eventName, systemProps, props).
 var queue: Array = []
 var dropped: int = 0
+## Build 23: zbir od zadnjeg `summary` (ključ → broj; vidi summary_key_ok), dan kad je počeo.
+var tally: Dictionary = {}
+var tally_day: int = -1
+## Koliko je `summary` poslano na pauzi kojeg dana (limit SUMMARY_MAX_PER_DAY).
+var summary_day: int = -1
+var summary_sent: int = 0
+## Sezone koje su već bile igrive (id → true); false = još nijedna provjera (prva samo upiše).
+var seasons_known: Dictionary = {}
+var seasons_ready: bool = false
+## Lekcije vodiča za koje je `guide_skip` poslan.
+var guide_skips: Dictionary = {}
+## Zadnji poslani ishod pristanka ("outcome|ok"), "" = nijedan.
+var consent_last: String = ""
+## Greške: vrsta → {"day": dan zadnjeg slanja, "n": slučajeva na čekanju}.
+var errors: Dictionary = {}
+## Testovi uključe; igra slijedi konstantu.
+var errors_enabled: bool = ERROR_EVENTS_ENABLED
 
 
 ## Ključ iz Aptabase dashboarda: A-EU-… / A-US-…; prazan ili drugačiji = analitika isključena.
@@ -166,8 +216,211 @@ func note_update(name: String, props: Dictionary, stamp: Dictionary) -> bool:
 	return true
 
 
-func batch() -> Array:
-	return queue.slice(0, mini(BATCH, queue.size()))
+# --- Build 23: zbir (`summary`) -----------------------------------------------------
+
+## Coini: `delta` > 0 zarada (`e_<izvor>`), < 0 potrošnja (`s_<namjena>`). Izuzetak: negativan `run`
+## (Revive vrati pola plijena koji je pad već dao) umanji `e_run`, da zbir zarade ostane tačan.
+func note_coins(delta: int, source: String, day: int) -> void:
+	if delta == 0 or day < 0:
+		return
+	if delta > 0:
+		_tally_add("e_" + _pick(source, COIN_SOURCES), delta, day)
+	elif source == "run":
+		_tally_add("e_run", delta, day)
+	else:
+		_tally_add("s_" + _pick(source, COIN_SINKS), -delta, day)
+
+
+## Prodaja u Campu: broj cvjetova (`cf`) i sjemenki (`cx`); coini idu kroz note_coins(…, "camp").
+func note_camp_sale(flowers: int, seeds: int, day: int) -> void:
+	if day < 0:
+		return
+	if flowers > 0:
+		_tally_add("cf", flowers, day)
+	if seeds > 0:
+		_tally_add("cx", seeds, day)
+
+
+## Kraj runa. `frontier` = level je bio onaj na kojem Pip stoji (ne ponavljanje pređenog); `counted` =
+## prvi kraj ovog runa (false = kraj poslije Revivea, pad je već brojan). Levele 10–25 broji u zbir
+## (`f<L>` / `p<L>`); prvi pad u levelu (T16) jednom po instalaciji. true = `first_fail` u redu.
+func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: bool,
+		day: int, minutes: int, runs: int, stamp: Dictionary) -> bool:
+	if endless or day < 0 or level < 1:
+		return false
+	if frontier and level >= LEVEL_TALLY_FROM and level <= LEVEL_TALLY_TO:
+		if not failed:
+			_tally_add("p%d" % level, 1, day)
+		elif counted:
+			_tally_add("f%d" % level, 1, day)
+	if not failed or not counted or marks.has("first_fail"):
+		return false
+	marks["first_fail"] = true
+	_enqueue("first_fail", {"l": level, "r": maxi(0, runs), "d": day, "m": maxi(0, minutes)}, stamp)
+	return true
+
+
+## AdMob paid event: procijenjena zarada jednog prikaza u mikro jedinicama valute (`r_<mjesto>`),
+## broj prikaza (`n_<mjesto>`), valuta `rc` (MIX ako se promijeni) i najslabija preciznost `rp`.
+func note_ad_paid(placement: String, value_micros: int, currency: String, precision: int, day: int) -> void:
+	if day < 0 or value_micros < 0:
+		return
+	var p := _pick(placement, AD_PLACEMENTS)
+	if p == "other":
+		return
+	_tally_add("r_" + p, value_micros, day)
+	_tally_add("n_" + p, 1, day)
+	var cur := _currency(currency)
+	var had: String = str(tally.get("rc", ""))
+	tally["rc"] = cur if had.is_empty() or had == cur else "MIX"
+	tally["rp"] = clampi(precision, 0, 3) if not tally.has("rp") else mini(int(tally["rp"]), clampi(precision, 0, 3))
+
+
+func has_tally() -> bool:
+	return not tally.is_empty()
+
+
+## Pauza aplikacije: `summary` ako ima nešto novo i danas ih nije već SUMMARY_MAX_PER_DAY.
+## true = u redu (zbir je ispražnjen).
+func flush_summary(day: int, wallet: int, stamp: Dictionary) -> bool:
+	if tally.is_empty() or day < 0:
+		return false
+	if summary_day != day:
+		summary_day = day
+		summary_sent = 0
+	if summary_sent >= SUMMARY_MAX_PER_DAY:
+		return false
+	summary_sent += 1
+	_send_summary(wallet, stamp)
+	return true
+
+
+## Prelaz dana (ili povratak poslije pauze od više dana): ostatak starog zbira ide bez limita.
+func flush_summary_rollover(day: int, wallet: int, stamp: Dictionary) -> bool:
+	if tally.is_empty() or tally_day < 0 or day <= tally_day:
+		return false
+	_send_summary(wallet, stamp)
+	return true
+
+
+# --- Build 23: rijetki događaji -------------------------------------------------------
+
+## Kupljen nivo staze boosta → `boost_up`.
+func note_boost_up(track: String, level: int, season_id: String, day: int, stamp: Dictionary) -> bool:
+	if day < 0 or level < 1 or not BOOST_TRACKS.has(track):
+		return false
+	_enqueue("boost_up", {"b": track, "lv": level, "se": category(season_id), "d": day}, stamp)
+	return true
+
+
+## `playable` = id igrive sezone → plaćena (bool). Prva provjera ikad (nova instalacija ili stari
+## fajl iz builda 20–22) samo upiše; poslije svaka nova (osim `default_id`) → `season_unlock`.
+func check_seasons(playable: Dictionary, default_id: String, day: int, minutes: int,
+		stamp: Dictionary) -> int:
+	var sent := 0
+	var backfill := not seasons_ready
+	seasons_ready = true
+	for id in playable:
+		var sid := str(id)
+		if seasons_known.has(sid):
+			continue
+		seasons_known[sid] = true
+		if backfill or sid == default_id or day < 0:
+			continue
+		_enqueue("season_unlock", {
+			"se": category(sid),
+			"paid": 1 if bool(playable[id]) else 0,
+			"n": playable.size(),
+			"d": day,
+			"m": maxi(0, minutes),
+		}, stamp)
+		sent += 1
+	return sent
+
+
+## T16: Skip u lekciji vodiča — jednom po lekciji. `step` je 1…, `steps` broj koraka lekcije.
+func note_guide_skip(lesson: String, step: int, steps: int, day: int, stamp: Dictionary) -> bool:
+	var g := category(lesson)
+	if day < 0 or g.is_empty() or guide_skips.has(g):
+		return false
+	guide_skips[g] = true
+	_enqueue("guide_skip", {"g": g, "st": maxi(1, step), "n": maxi(1, steps), "d": day}, stamp)
+	return true
+
+
+## T16: ishod Googleovog UMP-a — šalje se kad se ishod (ili smiju li reklame) promijeni od zadnjeg.
+func note_consent(outcome: String, form_shown: bool, can_request: bool, day: int, stamp: Dictionary) -> bool:
+	if day < 0:
+		return false
+	var o := outcome if CONSENT_OUTCOMES.has(outcome) else "unknown"
+	var key := "%s|%d" % [o, 1 if can_request else 0]
+	if key == consent_last:
+		return false
+	consent_last = key
+	_enqueue("consent", {"o": o, "f": 1 if form_shown else 0, "ok": 1 if can_request else 0, "d": day}, stamp)
+	return true
+
+
+## Greška (`err_unclean` / `err_save_restored` / `err_save_unreadable`): jednom dnevno po vrsti, `n` =
+## slučajeva od zadnjeg slanja (i oni istog dana koji su čekali). `cal_day` = kalendarski dan (za limit;
+## radi i kad je save izgubljen pa dan od instalacije nije poznat), `day` = dan od instalacije ili -1.
+## `extra` samo iz fiksnih vrijednosti. Ništa dok je errors_enabled false (ERROR_EVENTS_ENABLED).
+## true = u redu.
+func note_error(kind: String, cal_day: int, day: int, extra: Dictionary, stamp: Dictionary) -> bool:
+	if not errors_enabled or cal_day < 0 or not ERROR_EVENTS.has(kind):
+		return false
+	var e: Dictionary = errors.get(kind, {"day": -1, "n": 0})
+	var pending := int(e.get("n", 0)) + 1
+	if int(e.get("day", -1)) == cal_day:
+		errors[kind] = {"day": cal_day, "n": pending}
+		return false
+	var props := {"d": maxi(-1, day), "n": pending}
+	for k in extra:
+		var v: Variant = extra[k]
+		if v is int or v is bool:
+			props[str(k)] = int(v)
+		elif v is String:
+			props[str(k)] = category(v)
+	errors[kind] = {"day": cal_day, "n": 0}
+	_enqueue(kind, props, stamp)
+	return true
+
+
+## Sezona / lekcija iz koda kao kategorija: mala slova, a–z / 0–9 / _, najviše CATEGORY_MAX.
+static func category(text: String) -> String:
+	var out := ""
+	for ch in text.to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == "_":
+			out += ch
+		if out.length() >= CATEGORY_MAX:
+			break
+	return out
+
+
+## Ključ zbira iz fiksnih lista (provjera i pri čitanju fajla).
+static func summary_key_ok(key: String) -> bool:
+	if key == "cf" or key == "cx" or key == "rc" or key == "rp":
+		return true
+	if key.begins_with("e_"):
+		return COIN_SOURCES.has(key.substr(2))
+	if key.begins_with("s_"):
+		return COIN_SINKS.has(key.substr(2))
+	if key.begins_with("r_") or key.begins_with("n_"):
+		return AD_PLACEMENTS.has(key.substr(2))
+	if (key.begins_with("f") or key.begins_with("p")) and key.substr(1).is_valid_int():
+		var lv := int(key.substr(1))
+		return lv >= LEVEL_TALLY_FROM and lv <= LEVEL_TALLY_TO
+	return false
+
+
+## Najviše BATCH sa početka reda. Sa `now` (unix): događaj stariji od STALE_SEC dobije vrijeme slanja,
+## trenutnu sesiju i `late` (sati) — inače ga Aptabase tiho odbaci (#109). Mijenja i sam red.
+func batch(now: int = -1, session: String = "") -> Array:
+	var n := mini(BATCH, queue.size())
+	if now >= 0:
+		for i in n:
+			_restamp_if_stale(queue[i] as Dictionary, now, session)
+	return queue.slice(0, n)
 
 
 ## Prvih `n` iz reda je poslano (ili odbijeno) — skini ih.
@@ -186,6 +439,15 @@ func to_dict() -> Dictionary:
 		"af": ad_fails.duplicate(true),
 		"queue": queue.duplicate(true),
 		"dropped": dropped,
+		"tally": tally.duplicate(),
+		"td": tally_day,
+		"sd": summary_day,
+		"sn": summary_sent,
+		"seasons": seasons_known.keys(),
+		"sr": seasons_ready,
+		"gs": guide_skips.keys(),
+		"cl": consent_last,
+		"err": errors.duplicate(true),
 	}
 
 
@@ -197,19 +459,57 @@ func from_dict(data: Variant) -> void:
 	ad_fails.clear()
 	queue.clear()
 	dropped = 0
+	tally.clear()
+	tally_day = -1
+	summary_day = -1
+	summary_sent = 0
+	seasons_known.clear()
+	seasons_ready = false
+	guide_skips.clear()
+	consent_last = ""
+	errors.clear()
 	if not data is Dictionary:
 		return
 	var d: Dictionary = data
+	# Fajl iz builda 20–22 (v 1 ili bez v).
+	var legacy := _int(d.get("v", 1), 1) < 2
 	sent_day = maxi(-1, _int(d.get("sent_day", -1), -1))
 	var m: Variant = d.get("marks", [])
 	if m is Array:
 		for name in m:
-			if MILESTONES.has(str(name)):
+			if MILESTONES.has(str(name)) or ONE_SHOTS.has(str(name)):
 				marks[str(name)] = true
 		# Build 21: `level_1` je nov — instalacija koja je već prošla tutorijal ga ne šalje kasno
-		# (pokvario bi lijevak novih igrača).
-		if marks.has("tutorial_done"):
+		# (pokvario bi lijevak novih igrača). Build 23: isto za `first_fail`. Samo za stari fajl:
+		# ranije je išlo na svakom čitanju, pa igrač koji padne prvi run i ponovo otvori igru nikad
+		# nije poslao `level_1` (katalog #110).
+		if legacy and marks.has("tutorial_done"):
 			marks["level_1"] = true
+			marks["first_fail"] = true
+	_tally_from(d.get("tally", {}))
+	tally_day = maxi(-1, _int(d.get("td", -1), -1)) if not tally.is_empty() else -1
+	summary_day = maxi(-1, _int(d.get("sd", -1), -1))
+	summary_sent = maxi(0, _int(d.get("sn", 0)))
+	var sk: Variant = d.get("seasons", [])
+	if sk is Array:
+		for id in sk:
+			seasons_known[str(id)] = true
+	var sr: Variant = d.get("sr", false)
+	seasons_ready = sr is bool and bool(sr)
+	var gsk: Variant = d.get("gs", [])
+	if gsk is Array:
+		for g in gsk:
+			var c := category(str(g))
+			if not c.is_empty():
+				guide_skips[c] = true
+	var cl: Variant = d.get("cl", "")
+	consent_last = str(cl) if cl is String else ""
+	var er: Variant = d.get("err", {})
+	if er is Dictionary:
+		for k in er:
+			if ERROR_EVENTS.has(str(k)) and er[k] is Dictionary:
+				var e: Dictionary = er[k]
+				errors[str(k)] = {"day": maxi(-1, _int(e.get("day", -1), -1)), "n": maxi(0, _int(e.get("n", 0)))}
 	var a: Variant = d.get("ads", {})
 	if a is Dictionary:
 		for k in a:
@@ -259,6 +559,70 @@ func _prune_ads(keep_day: int) -> void:
 	for k in ads.keys():
 		if int(k) < keep_day:
 			ads.erase(k)
+
+
+func _tally_add(key: String, amount: int, day: int) -> void:
+	if tally.is_empty():
+		tally_day = day
+	tally[key] = int(tally.get(key, 0)) + amount
+
+
+## `summary` = zbir + dan kad je počeo + novčanik sada; zbir se prazni.
+func _send_summary(wallet: int, stamp: Dictionary) -> void:
+	var props := tally.duplicate()
+	props["d"] = maxi(0, tally_day)
+	props["bal"] = maxi(0, wallet)
+	tally.clear()
+	tally_day = -1
+	_enqueue("summary", props, stamp)
+
+
+func _tally_from(v: Variant) -> void:
+	if not v is Dictionary:
+		return
+	var src: Dictionary = v
+	for k in src:
+		var key := str(k)
+		if not summary_key_ok(key):
+			continue
+		if key == "rc":
+			tally[key] = _currency(str(src[k]))
+		elif src[k] is int or src[k] is float:
+			tally[key] = int(src[k])
+
+
+static func _pick(value: String, allowed: Array[String]) -> String:
+	return value if allowed.has(value) else "other"
+
+
+## ISO 4217 kod (3 slova) ili "MIX"; sve drugo "UNK".
+static func _currency(code: String) -> String:
+	var c := code.strip_edges().to_upper()
+	if c == "MIX":
+		return c
+	if c.length() != 3:
+		return "UNK"
+	for ch in c:
+		if ch < "A" or ch > "Z":
+			return "UNK"
+	return c
+
+
+func _restamp_if_stale(ev: Dictionary, now: int, session: String) -> void:
+	var ts := str(ev.get("timestamp", "")).trim_suffix("Z")
+	if ts.is_empty():
+		return
+	var unix := Time.get_unix_time_from_datetime_string(ts)
+	if now - unix <= STALE_SEC:
+		return
+	ev["timestamp"] = utc_timestamp(now)
+	if not session.is_empty():
+		ev["sessionId"] = session
+	var props: Variant = ev.get("props", {})
+	if props is Dictionary:
+		var p: Dictionary = props
+		p["late"] = int(p.get("late", 0)) + floori(float(now - unix) / 3600.0)
+		ev["props"] = p
 
 
 static func _int(v: Variant, fallback: int = 0) -> int:
