@@ -8,7 +8,7 @@ povezano:
   - run-hud-v2-cd-brief
   - run-pickups-cd-brief
   - plan-fix-tel-9a-grm
-ai_sažetak: "Claude Design brief za run paket builda 24: Zlatni grm (B1, najviše jedan po levelu, sigurno najrjeđe otključano sjeme sezone), kombo grmova (B2, ×1,5 / ×2 coina za grmove zaredom), sjaj tijesnog izbjegavanja s brigom na licu Pipa na traci (B10 + H6) i puls čipa sjemena kad korpa pogodi 3× zaredom (B11). Pravila igre se ne mijenjaju osim nagrade grma."
+ai_sažetak: "Claude Design brief za run paket builda 24: Zlatni grm (B1, jedan po levelu, sigurno najrjeđe otključano sjeme sezone), kombo grmova (B2, ×1,5 coina za grmove zaredom), sjaj tijesnog izbjegavanja s brigom na licu Pipa na traci (B10 + H6) i puls čipa sjemena kad korpa pogodi 3× zaredom (B11). Pravila igre se ne mijenjaju osim nagrade grma."
 ---
 
 # Run paket — Zlatni grm, kombo grmova, tijesno izbjegavanje, niz korpe — Claude Design brief
@@ -46,7 +46,7 @@ Run je srce igre (Pillar 1: „svaki run se isplati“). Danas run ima jedan „
 
 ### 3.1 Zlatni grm (B1)
 
-- Najviše **jedan po levelu** (šansa 50 % po runu levela; Endless: jedan na svake 2 min). Ne u prvom runu tutorijala.
+- **Jedan po levelu**, na 25–50 % levela (sigurno, ako run doživi taj dio); Endless: prvi na 45 s, pa svakih 60 s. Ne u prvom runu tutorijala. Brojke iz simulacije, `dizajn-sljedeci-talas.md` § 11.3.
 - Pojavi se između 40 % i 70 % trajanja levela, na nasumičnom šavu, na mjestu običnog grma.
 - Nagrada: **1 sjeme najrjeđe otključane vrste sezone** (★3 ako je u spawn poolu, inače ★2) + **5 coina**. Twin i magnet ne važe (kao za obični grm). Loot Boost važi na kraju runa (kao za sve).
 - Izgled: zlatno lišće (ili zlatni rub preko sezonskog lišća — CD bira), meki sjaj iza grma (statičan ili jedan spor shader puls), cvijet nagrade viri kao kod običnog grma.
@@ -57,7 +57,7 @@ Run je srce igre (Pillar 1: „svaki run se isplati“). Danas run ima jedan „
 ### 3.2 Kombo grmova (B2)
 
 - Niz = grmovi pokupljeni **zaredom** (nijedan grm nije prošao nepokupljen između). Zlatni grm se broji.
-- 2. grm u nizu: coini iz grma ×1,5 (zaokruži nagore); 3. i svaki dalje: ×2. Sjeme iz grma se ne množi (niz se samo nastavlja).
+- 2. grm u nizu i svaki dalje: coini iz grma ×1,5 (zaokruži nagore). Sjeme iz grma se ne množi (niz se samo nastavlja). Naljepnica broji niz (×2, ×3), a nije množitelj coina; § 11.4.
 - Pokazivanje: naljepnica **„Bush ×2“** / **„Bush ×3“** iznad Pipa 0,8 s; u grmu koji dolazi broj coina je već pomnožen (crtež = nagrada, pravilo iz FIX-TEL-9a).
 - Propušten grm prekida niz: kratka siva naljepnica „Combo lost“ se **ne** prikazuje (bez kazne u tekstu); niz se tiho vrati na 0.
 
@@ -71,6 +71,11 @@ Run je srce igre (Pillar 1: „svaki run se isplati“). Danas run ima jedan „
 
 - Kad igrač pokupi **sjeme iz korpe 3 puta zaredom** (između nema drugog sjemena; coini i grmovi ne prekidaju), čip sjemena u headeru pulsira (1 → 1,12 → 1, 0,35 s), mint odsjaj i naljepnica **„Basket ×3!“** 0,8 s. Niz se zatim vraća na 0.
 - Bez nagrade; samo pokazuje da korpa radi.
+
+### 3.5 Opciono: korpa na Pipovim leđima (B8, stavka 12.4 glavnog dokumenta)
+
+- Ako stigne u ovaj paket: mala pletena korpa (dodatak `ov_basket`) na Pipovim leđima u pogledu `top` (run) i `front` (mali Pip na traci), sa sličicom izabranog sjemena 24 px. Bez korpe se ne crta.
+- U klasičnim bojama, isti format kao postojeći dodaci (`game/assets/pip/overlays/ov_sprig.svg`); kod Sir Pipa ide preko plašta.
 
 ## 4. MORA / SMIJE / NE
 
@@ -87,7 +92,8 @@ Godot 4.7, GL Compatibility, slab Android. Grm = jedan keširan crtež (`reward_
 ## 6. Fajlovi za čitanje (puna putanja u repou, grana `master`)
 
 - `docs/06-production/build-23/cd-brief-run-paket.md` — ovaj brief
-- `docs/06-production/build-23/dizajn-sljedeci-talas.md` § 8.1 i § 8.7 — mini-spec
+- `docs/06-production/build-23/dizajn-sljedeci-talas.md` § 8.1, § 8.7 i § 12.4 — mini-spec
+- `game/assets/pip/overlays/ov_sprig.svg`, `game/data/pip/skins.json` (format dodatka za § 3.5)
 - `docs/06-production/plan-fix-tel-9a-grm.md` (grm pokazuje nagradu)
 - `scripts/art/run_bush_gen.py` (generator grmova, palete po sezoni)
 - `game/scripts/run/reward_bush.gd`, `game/scripts/run/run_bush_fx.gd`, `game/scripts/run/pickup_fx.gd`, `game/data/run/pickup_fx.json`
@@ -105,7 +111,7 @@ Zip `design_handoff_run_pack/`:
 - `design/GoldenBush.dc.html` — zlatni grm u 8 sezona × 3 oblika; najava (iskra); skupljanje (početak / sredina / kraj); Reduce motion.
 - `design/BushCombo.dc.html` — niz 1 → 2 → 3 (grm s pomnoženim coinima u crtežu, naljepnice ×2 / ×3).
 - `design/NearMiss.dc.html` — prepreka prolazi uz Pipa, iskrice, „Close!“, Pip na traci s brigom; Reduce motion.
-- `design/BasketStreak.dc.html` — puls čipa sjemena i „Basket ×3!“.
+- `design/BasketStreak.dc.html` — puls čipa sjemena i „Basket ×3!“; opciono korpa na leđima (§ 3.5) na Classic Pipu i Sir Pipu.
 - `design/Specs.dc.html` — mjere, boje, tajming svega.
 - `assets/bush_golden_*.svg` (ili paleta za generator), `assets/stickers/*.svg` ako trebaju.
 - `godot/run_pack_export.json` — tokeni, tajming, `strings_en`, `decisions`.
@@ -117,7 +123,7 @@ Zip `design_handoff_run_pack/`:
 Radimo run paket za Merge Meadow (Godot 4.7, mobilni, 1080×1920 baza).
 Pročitaj brief: docs/06-production/build-23/cd-brief-run-paket.md (repo master),
 pa sve fajlove iz njegove §6 (pune putanje). Polazi od design_handoff_run_hud_v2/ i design_handoff_run_pickups/.
-Zadatak: Zlatni grm (najviše jedan po levelu, 8 sezona), kombo grmova (naljepnice ×2/×3),
+Zadatak: Zlatni grm (jedan po levelu, 8 sezona), kombo grmova (naljepnice ×2/×3),
 tijesno izbjegavanje ("Close!" + briga na licu malog Pipa na traci) i puls čipa sjemena
 kad korpa pogodi 3× zaredom. Pravila runa i raspored HUD-a se ne mijenjaju.
 Isporuka: zip design_handoff_run_pack/ tačno po §7 (sva stanja, Reduce motion,
