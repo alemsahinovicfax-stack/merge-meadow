@@ -5,6 +5,7 @@ extends SceneTree
 ##  · Basket: vrjednije neviđeno sjeme → otvoren picker (viđeno);
 ##  · Boosts: nadogradnja se može kupiti → nema više coina;
 ##  · Gift: dnevni poklon spreman → otvoren;
+##  · Pip: Pip na polju drži poklon (build 23 · G4) → uzet;
 ##  · berba: izrasli ★3 na polju AKTIVNE sezone (broj = cvjetovi koje polje stvarno nudi) → ubrani;
 ##    izrasli cvjetovi druge sezone ne pale tačku;
 ##  · tačka Home taba svjetluca (pojas) kao tab Flowers; Journal tab s brojačem ★3 nagrada isto
@@ -67,6 +68,9 @@ func _expect_only(reason: String, label: String) -> void:
 
 func _all_off() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("pip_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("last_seen_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("comeback_days", 0)
 	_gs.set("wallet_coins", 0)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("loadout_type_id", "")
@@ -163,6 +167,13 @@ func _run() -> void:
 	await _expect_only("gift", "gift")
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
 	await _expect_dot(false, "gift opened")
+
+	# 3b · Pip drži poklon na polju (build 23 · G4) → uzet.
+	(_gs.get("daily_gift") as Object).set("pip_day", "")
+	await _expect_only("pip_gift", "pip gift")
+	_gs.call("claim_pip_gift")
+	_gs.set("wallet_coins", 0)
+	await _expect_dot(false, "pip gift taken")
 
 	# 4 · Berba na polju aktivne sezone.
 	var grown: Dictionary = _gs.get("crystal_stash_domain").grown

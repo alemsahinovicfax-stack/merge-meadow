@@ -6,7 +6,9 @@ extends RefCounted
 ##
 ## Pravilo: tab Home gori dok gori bilo koja tačka na Home polju sezone koju igrač gleda
 ## (Basket, Boosts, Gift, Play / Level Path, Looks, Goals — build 23) ILI na polju te sezone ima izraslih ★3 cvjetova
-## za berbu (polje nema svoju tačku — cvijet se vidi). Sezona = polje otvoreno na Homeu, inače
+## za berbu (polje nema svoju tačku — cvijet se vidi) ILI Pip drži poklon (build 23 · G4 mali dnevni,
+## G3 „Pip te čeka": oblačić s kutijom iznad Pipa se vidi, kao cvijet). Sezona = polje otvoreno na
+## Homeu, inače
 ## aktivna sezona (`GameState.upgrade_sheet_season_id`, ista kao Boosts pločica).
 ## Hub zove `reasons()` jednom u sekundi i na svaku promjenu stranice — sve su to čitanja rječnika.
 ## Bez class_name (preload): nova globalna klasa traži osvježen keš klasa (import) prije prvog pokretanja.
@@ -19,6 +21,7 @@ const LEVEL_PATH := "level_path"
 const LOOKS := "looks"
 ## Build 23 · G1: nagrada dnevnog zadatka (ili bonus) čeka tap na pločici „Goals".
 const GOALS := "goals"
+const PIP_GIFT := "pip_gift"
 
 
 static func season() -> String:
@@ -43,6 +46,8 @@ static func reasons() -> Array[String]:
 		out.append(LOOKS)
 	if GameState.has_daily_goal_reward():
 		out.append(GOALS)
+	if not GameState.pip_gift_kind().is_empty():
+		out.append(PIP_GIFT)
 	return out
 
 

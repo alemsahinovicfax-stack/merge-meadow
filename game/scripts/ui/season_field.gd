@@ -76,8 +76,15 @@ const PIP_HIT_SIDE := 0.2
 const PIP_HIT_TOP := 0.1
 const PIP_TAP_REST := 0.3
 const PIP_TAP_SFX := {"tap_giggle": "pip_pop", "tap_hop": "pip_pop", "tap_huff": "pip_thump", "tap_flop": "pip_bonk"}
+## Build 23 (G4): Pip drži poklon (oblačić s kutijom iznad glave) — prvi tap ga preda: klip po vrsti
+## poklona, rasipanje coina i sjemena iz oblačića do brojača (kao berba). Poslije toga stari niz.
+## G3: poklon za povratak — Pip maše (`greet`, „Welcome back" klip), a main_menu otvori prozor.
+const PIP_GIFT_ANIM := {"daily": "binky", "comeback": "greet"}
 
 signal grown_changed(grown: int, total: int)
+## Build 23 (G4 / G3): Pip je predao poklon — rezultat GameState.claim_pip_gift() (main_menu za
+## povratak otvori prozor „Welcome back!").
+signal pip_gift_given(got: Dictionary)
 
 @onready var meadow_ground: Panel = $MeadowGround
 @onready var meadow_pip: Control = $MeadowPip
@@ -119,6 +126,8 @@ var _depth: Dictionary = {}
 ## Build 21 · g2: zadnji korak niza tapa na Pipa i kad je bio (ms).
 var _pip_tap_step: int = -1
 var _pip_tap_ms: int = -1
+## Build 23 (G4): oblačić s poklonom iznad Pipa (dijete hosta Pipa).
+var _gift_bubble: PipGiftBubble = null
 
 
 func _ready() -> void:
@@ -175,6 +184,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_stage_acc = 0.0
 	refresh_growth()
+	# Build 23 (G4): novi dan dok je polje otvoreno → Pip opet drži poklon.
+	sync_pip_gift()
 
 
 func _sync_harvest() -> void:
@@ -186,6 +197,7 @@ func _sync_harvest() -> void:
 		var types: Array = def.seed_type_ids.duplicate() if def != null else []
 		get_tree().call_group("meta_hub", "prewarm_harvest_fx", types)
 	mouse_filter = Control.MOUSE_FILTER_PASS if on else Control.MOUSE_FILTER_IGNORE
+	sync_pip_gift()
 	# FIX-HOME-1: znak „spreman za berbu" samo dok polje prima tapove.
 	for f in _meadow_flowers():
 		(f as SeasonFieldFlower).set_ready_cue_allowed(on)
@@ -276,17 +288,22 @@ func _spot_at(global_pos: Vector2) -> Control:
 
 
 ## Build 21 · g2: je li tačka na tijelu Pipa (okvir 190 skaliran po dubini, bez rubova).
+## Build 23 (G4): i oblačić s poklonom iznad glave je „Pip".
 func _pip_hit(global_pos: Vector2) -> bool:
 	if _pip_hold or meadow_pip == null or not meadow_pip.visible or _open_season_id.is_empty():
 		return false
 	var r := meadow_pip.get_global_rect()
 	var body := r.grow_individual(-r.size.x * PIP_HIT_SIDE, -r.size.y * PIP_HIT_TOP, -r.size.x * PIP_HIT_SIDE, 0.0)
-	return body.has_point(global_pos)
+	if body.has_point(global_pos):
+		return true
+	return _gift_bubble != null and _gift_bubble.has_gift() and _gift_bubble.get_global_rect().has_point(global_pos)
 
 
 ## Build 21 · g2: Pip reaguje na tap. Spava → probudi se (ne broji se). Inače sljedeći korak
 ## niza ako je prethodni tap bio unutar prozora, a poslije pauze ispočetka. Stoji dok klip traje.
 func _tap_pip() -> void:
+	if _give_pip_gift():
+		return
 	var tap: Dictionary = UiPip.behaviors().get("field", {}).get("tap", {})
 	var steps: Array = tap.get("steps", [])
 	var window_ms := int(float(tap.get("window_s", 3.0)) * 1000.0)
@@ -302,6 +319,14 @@ func _tap_pip() -> void:
 	_pip_tap_ms = now
 	if anim.is_empty():
 		return
+	_play_pip_reaction(anim)
+	var sfx := str(PIP_TAP_SFX.get(anim, ""))
+	if not sfx.is_empty():
+		Sfx.play(sfx)
+
+
+## Pip stoji i odigra klip (tap / poklon); poslije klipa + PIP_TAP_REST FSM nastavlja.
+func _play_pip_reaction(anim: String) -> void:
 	_stop_wander()
 	_pip_state = _PipState.TAP
 	_last_sniff_id = 0
@@ -310,12 +335,66 @@ func _tap_pip() -> void:
 	var length := 1.0
 	if meadow_pip.has_method("play_reaction"):
 		length = float(meadow_pip.call("play_reaction", anim))
-	var sfx := str(PIP_TAP_SFX.get(anim, ""))
-	if not sfx.is_empty():
-		Sfx.play(sfx)
 	_wander_tween = create_tween()
 	_wander_tween.tween_interval(maxf(0.2, length) + PIP_TAP_REST)
 	_wander_tween.finished.connect(_on_pip_idle_finished, CONNECT_ONE_SHOT)
+
+
+## Build 23 (G4): Pip drži poklon → preda ga (jedan tap, i kad spava). Vraća false kad poklona nema.
+## Sljedeći tap kreće stari niz od početka (tap_giggle).
+func _give_pip_gift() -> bool:
+	var kind := GameState.pip_gift_kind()
+	if kind.is_empty():
+		return false
+	var got: Dictionary = GameState.claim_pip_gift()
+	if got.is_empty():
+		sync_pip_gift()
+		return false
+	var from := _pip_gift_origin()
+	if _gift_bubble != null:
+		_gift_bubble.pop_away()
+	_pip_tap_step = -1
+	_pip_tap_ms = -1
+	_play_pip_reaction(str(PIP_GIFT_ANIM.get(str(got.get("kind", kind)), "binky")))
+	Sfx.play("gift")
+	Sfx.haptic(25)
+	var coins := int(got.get("coins", 0))
+	var seeds := int(got.get("added", 0))
+	if str(got.get("kind", "")) == DailyGiftDomain.KIND_DAILY:
+		get_tree().call_group("meta_hub", "show_harvest_from", from, coins, str(got.get("seed_type", "")), seeds)
+		_show_bubble(UiPopups.S_PIP_GIFT, meadow_pip)
+	pip_gift_given.emit(got)
+	return true
+
+
+## Odakle se poklon raspe: sredina oblačića (ekran), inače glava Pipa.
+func _pip_gift_origin() -> Vector2:
+	if _gift_bubble != null and _gift_bubble.has_gift():
+		return _gift_bubble.get_global_transform_with_canvas() * (_gift_bubble.size * 0.5)
+	return meadow_pip.get_global_transform_with_canvas() * Vector2(meadow_pip.size.x * 0.5, meadow_pip.size.y * 0.3)
+
+
+## Build 23 (G4): oblačić s poklonom prati GameState (dan, tutorijal) — zove se kad se polje
+## otvori, svakih STAGE_POLL_SEC i poslije predaje.
+func sync_pip_gift() -> void:
+	if meadow_pip == null:
+		return
+	if _gift_bubble == null:
+		_gift_bubble = PipGiftBubble.new()
+		meadow_pip.add_child(_gift_bubble)
+	# Samo dok polje prima tapove (otvoreno do kraja, na Homeu): kutija znači „tapni Pipa“.
+	var kind := GameState.pip_gift_kind() if is_harvest_on() else ""
+	if kind != _gift_bubble.kind or _gift_bubble.visible != (not kind.is_empty()):
+		_gift_bubble.set_kind(kind)
+
+
+## Za testove: vrsta poklona koju oblačić nad Pipom pokazuje ("" = nema).
+func pip_gift_shown() -> String:
+	return _gift_bubble.kind if _gift_bubble != null and _gift_bubble.has_gift() else ""
+
+
+func pip_gift_bubble() -> PipGiftBubble:
+	return _gift_bubble
 
 
 ## Za smoke testove: zadnja reakcija Pipa na tap (indeks u nizu; -1 = buđenje / nema).

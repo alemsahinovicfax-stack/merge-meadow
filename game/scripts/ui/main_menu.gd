@@ -116,6 +116,11 @@ func _ready() -> void:
 	if gift_chest:
 		gift_chest.gui_input.connect(_on_daily_chest_gui_input)
 		gift_chest.drop = true
+	if season_stage:
+		# Build 23 (G3): Pip predao poklon za povratak → prozor „Welcome back!".
+		var meadow := season_stage.get_node_or_null("%SeasonField")
+		if meadow != null and meadow.has_signal("pip_gift_given"):
+			meadow.connect("pip_gift_given", _on_pip_gift_given)
 	if picker_clear_button:
 		picker_clear_button.clicked.connect(_on_basket_clear_picked)
 	if picker_close_button:
@@ -925,22 +930,33 @@ func _on_daily_chest_pressed() -> void:
 
 
 func _finish_chest_claim() -> void:
-	var bag_before: Dictionary = GameState.seed_bag.duplicate()
-	var coins_before := int(GameState.wallet_coins)
-	GameState.claim_daily_chest()
+	# Build 23 (G2): sanduk daje dan niza (1…7) — nagrada i dan dolaze iz GameState.
+	var got: Dictionary = GameState.claim_daily_gift()
 	Sfx.play("gift")
 	Sfx.haptic(30)
 	_chest_ui_state = ChestUiState.CLAIMED
 	_refresh_chest_card()
 	_notify_hub_chrome()
-	var seed_type := ""
-	var added := 0
-	for type_id in GameState.seed_bag:
-		var diff := int(GameState.seed_bag[type_id]) - int(bag_before.get(type_id, 0))
-		if diff > 0:
-			seed_type = str(type_id)
-			added = diff
-	show_gift_claimed(int(GameState.wallet_coins) - coins_before, seed_type, added)
+	if got.is_empty():
+		return
+	show_gift_claimed(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
+		int(got.get("day", 0)), int(got.get("seeds", GameState.DAILY_CHEST_SEEDS)))
+
+
+## Build 23 (G3): poklon za povratak — Pip prvo mahne (PIP_WELCOME_DELAY), pa prozor s nagradom.
+## Mali dnevni poklon (G4) nema prozor: rasipanje do brojača već leti iz SeasonFielda.
+const PIP_WELCOME_DELAY := 0.6
+
+
+func _on_pip_gift_given(got: Dictionary) -> void:
+	if str(got.get("kind", "")) != DailyGiftDomain.KIND_COMEBACK:
+		return
+	_notify_hub_chrome()
+	await get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout
+	if not is_inside_tree():
+		return
+	show_pip_welcome(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
+		int(got.get("seeds", 0)))
 
 
 func _notify_hub_chrome() -> void:
@@ -951,18 +967,51 @@ func _notify_hub_chrome() -> void:
 
 ## H3 · poklon (design_handoff_popups): modal sa zlatnom pločicom „Daily gift" i nagradom kao
 ## chipovima (coin + crtež sjemena). Dobio manje sjemenki → napomena „Bag almost full". Već otvoren
-## danas → otvoreni sanduk 200 + „Back in Nh" i OK. Zatvara se dugmetom ili tapom van.
-func show_gift_claimed(coins: int, seed_type: String, added: int) -> void:
+## danas → otvoreni sanduk 200 + „Tomorrow: Day N" i OK. Zatvara se dugmetom ili tapom van.
+## Build 23 (G2): `day` > 0 → iznad nagrade traka niza od 7 dana (DailyStreakStrip).
+func show_gift_claimed(coins: int, seed_type: String, added: int, day: int = 0, asked: int = -1) -> void:
 	var modal := _ensure_gift_modal()
 	modal.set_title(UiPopups.S_GIFT_TITLE, "reward")
 	_clear_gift_content()
+	if day > 0:
+		modal.content.add_child(PopupModal.centered(_streak_strip(day)))
 	var chips: Array = [RewardChip.new().setup("coin", "", coins)]
 	if not seed_type.is_empty() and added > 0:
 		chips.append(RewardChip.new().setup("seed", seed_type, added))
 	var tray := RewardTray.new().setup(880.0, chips)
 	tray.name = "RewardTray"
 	modal.content.add_child(PopupModal.centered(tray))
-	if added < GameState.DAILY_CHEST_SEEDS:
+	if added < (asked if asked >= 0 else GameState.DAILY_CHEST_SEEDS):
+		modal.content.add_child(_gift_note())
+	_attach_gift_button("primary", UiPopups.S_GIFT_COLLECT)
+	modal.open(true)
+	tray.reveal()
+
+
+## Build 23 (G3): „Welcome back!" — glava Pipa na pločici, „Pip saved this for you", nagrada kao
+## chipovi i Collect (isti prozor kao dnevni poklon).
+func show_pip_welcome(coins: int, seed_type: String, added: int, asked: int = -1) -> void:
+	var modal := _ensure_gift_modal()
+	modal.set_title(UiPopups.S_PIP_WELCOME_TITLE, "reward")
+	_clear_gift_content()
+	var head := UiPip.hud_texture(UiPip.equipped_skin_key())
+	if head != null:
+		modal.set_plate_icon(head, Vector2(84, 84))
+	var line := Label.new()
+	line.name = "WelcomeLine"
+	line.text = UiPopups.S_PIP_WELCOME_LINE
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_override("font", UiPopups.font(900, 44))
+	line.add_theme_font_size_override("font_size", 44)
+	line.add_theme_color_override("font_color", UiPopups.OUTLINE)
+	modal.content.add_child(line)
+	var chips: Array = [RewardChip.new().setup("coin", "", coins)]
+	if not seed_type.is_empty() and added > 0:
+		chips.append(RewardChip.new().setup("seed", seed_type, added))
+	var tray := RewardTray.new().setup(880.0, chips)
+	tray.name = "RewardTray"
+	modal.content.add_child(PopupModal.centered(tray))
+	if asked >= 0 and added < asked:
 		modal.content.add_child(_gift_note())
 	_attach_gift_button("primary", UiPopups.S_GIFT_COLLECT)
 	modal.open(true)
@@ -975,8 +1024,11 @@ func show_gift_tomorrow() -> void:
 	_clear_gift_content()
 	var closed := _GiftClosed.new()
 	closed.name = "GiftClosed"
-	closed.text = UiPopups.back_in_text()
+	# Build 23 (G2): bez odbrojavanja („Back in 5h") — sljedeći dan niza; niz čeka i kad preskočiš dan.
+	var today_day := GameState.daily_gift_day()
+	closed.text = UiPopups.S_GIFT_NEXT % (today_day % DailyGiftDomain.LADDER.size() + 1)
 	modal.content.add_child(closed)
+	modal.content.add_child(PopupModal.centered(_streak_strip(today_day, true)))
 	_attach_gift_button("secondary", UiPopups.S_OK)
 	modal.open(true)
 
@@ -1005,6 +1057,9 @@ func get_gift_text() -> String:
 	var closed := reward_overlay.content.get_node_or_null("GiftClosed")
 	if closed:
 		parts.append(str(closed.get("text")))
+	var welcome := reward_overlay.content.get_node_or_null("WelcomeLine") as Label
+	if welcome:
+		parts.append(welcome.text)
 	if reward_overlay.content.get_node_or_null("ModalNote"):
 		parts.append(UiPopups.S_GIFT_BAG_FULL)
 	if _gift_button:
@@ -1033,6 +1088,9 @@ func _clear_gift_content() -> void:
 	if _gift_button.get_parent() != null:
 		_gift_button.get_parent().remove_child(_gift_button)
 	reward_overlay.clear_content()
+	# Build 23 (G3): glava Pipa je samo na „Welcome back!" — ostali prozori poklona bez ikone.
+	if reward_overlay.plate_icon != null:
+		reward_overlay.set_plate_icon(null, Vector2.ZERO)
 
 
 func _attach_gift_button(kind: String, label: String) -> void:
@@ -1040,6 +1098,28 @@ func _attach_gift_button(kind: String, label: String) -> void:
 		_gift_button.get_parent().remove_child(_gift_button)
 	_gift_button.configure(kind, label)
 	reward_overlay.content.add_child(_gift_button)
+
+
+func _streak_strip(day: int, done: bool = false) -> DailyStreakStrip:
+	var strip := DailyStreakStrip.new().setup(day, done)
+	strip.name = "StreakStrip"
+	return strip
+
+
+## Build 23 (G2): istaknuti dan niza u otvorenom prozoru poklona (0 = nema trake) — testovi.
+func get_gift_streak_day() -> int:
+	if reward_overlay == null:
+		return 0
+	var strip := reward_overlay.content.find_child("StreakStrip", true, false) as DailyStreakStrip
+	return strip.current if strip != null else 0
+
+
+## Za smoke: stanje ćelije dana u traci niza ("taken" / "current" / "up_next" / "next", "" = nema).
+func get_gift_streak_cell(day: int) -> String:
+	if reward_overlay == null:
+		return ""
+	var strip := reward_overlay.content.find_child("StreakStrip", true, false) as DailyStreakStrip
+	return strip.cell_state(day) if strip != null else ""
 
 
 func _gift_note() -> Control:
@@ -1057,7 +1137,7 @@ func _on_reward_ok_pressed() -> void:
 
 
 ## „Sutra opet": otvoreni drveni sanduk 200 (HomeGiftCard.texture_for("open"), isti kao pločica
-## Gift; rezerva je stari lavanda poklon 176) + RIM pilula „Back in Nh".
+## Gift; rezerva je stari lavanda poklon 176) + RIM pilula „Tomorrow: Day N" (build 23 · G2; ranije „Back in Nh").
 class _GiftClosed extends Control:
 	var text: String = ""
 

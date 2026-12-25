@@ -45,6 +45,7 @@ const GREENHOUSE_SLOT_COUNT := 2
 const SEED_BAG_SOFT_CAP := 40
 const ARENA_MERGE_STACK := 4
 ## Dnevni poklon (balans ciklus 1: ranije 8 C + 3 sjemena — nevidljivo uz nove cijene).
+## Build 23 (G2): = dan 1 niza; cijeli niz je DailyGiftDomain.LADDER.
 const DAILY_CHEST_COINS := 75
 const DAILY_CHEST_SEEDS := 5
 const MAX_MERGE_TIER := 3
@@ -282,6 +283,9 @@ var seed_unlock_index: int = 0
 var lifetime_seeds_collected: Dictionary = {}
 var collection_kept_tiers: Dictionary = {}
 var last_daily_chest_day: String = ""
+## Build 23 (G2 niz dnevnog poklona kroz 7 dana, G3 „Pip te čeka", G4 Pipov dnevni poklon) —
+## docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
+var daily_gift: DailyGiftDomain = DailyGiftDomain.new()
 var collection_journal_pending: Dictionary = {}
 ## Build 22: vrste čija je ★3 nagrada u Journalu pokupljena (type_id → true). Stari save bez
 ## ključa: svaki ★3 cvijet je odmah spreman za claim.
@@ -731,6 +735,7 @@ func _build_save_text() -> String:
 		"lifetime_seeds_collected": lifetime_seeds_collected.duplicate(),
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
+		DailyGiftDomain.SAVE_KEY: daily_gift.save_value(),
 		"collection_journal_pending": collection_journal_pending.duplicate(),
 		"journal_t3_claimed": journal_t3_claimed.duplicate(),
 		"basket_seen": basket_seen.duplicate(),
@@ -1050,6 +1055,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	if not data.has("star3_grown"):
 		crystal_stash_domain.seed_grown_from_history(collection_kept_tiers, MAX_MERGE_TIER)
 	last_daily_chest_day = str(data.get("last_daily_chest_day", ""))
+	daily_gift.apply_from_save(data, last_daily_chest_day)
 	arena_domain.apply_from_save(data)
 	daily_goals.apply_from_save(data)
 	companions.apply_from_save(data)
@@ -2325,27 +2331,87 @@ func can_claim_daily_chest() -> bool:
 	return tutorial_complete and last_daily_chest_day != _today_key()
 
 
-func claim_daily_chest() -> String:
-	if not tutorial_complete:
-		return "Finish the tutorial first."
+## Build 23 (G2): dan niza (1…7) koji sanduk daje sljedeći put (ili je dao danas, kad je uzet).
+func daily_gift_day() -> int:
+	if not can_claim_daily_chest() and last_daily_chest_day == _today_key():
+		return posmod(daily_gift.step - 1, DailyGiftDomain.LADDER.size()) + 1
+	return daily_gift.step_for(_today_key()) + 1
+
+
+## Build 23 (G2): sanduk po nizu od 7 dana. Vraća {} kad se ne može otvoriti, inače
+## {coins, seeds (traženo), added (stalo u korpu), seed_type, day (1…7), rare}.
+func claim_daily_gift() -> Dictionary:
 	if not can_claim_daily_chest():
-		return "Daily chest already opened today."
-	# P11-C: sjeme aktivne sezone (ranije uvijek Country Bloom — u drugoj sezoni se nije vidjelo).
+		return {}
+	var today := _today_key()
+	var reward := daily_gift.claim_daily(today)
+	var type_id := _gift_seed_type(bool(reward.get("rare", false)))
+	var seeds := int(reward.get("seeds", 0))
+	var coins := int(reward.get("coins", 0))
+	var added := add_seeds_to_bag(type_id, seeds)
+	_add_coins(coins, "chest")
+	last_daily_chest_day = today
+	save_player_save()
+	reward["seed_type"] = type_id
+	reward["added"] = added
+	return reward
+
+
+## Sjeme poklona: jedna vrsta aktivne sezone (P11-C), nasumično; `rare` = samo ★2 / ★3 vrste
+## (ako nijedna nije otključana — bilo koja vrsta sezone).
+func _gift_seed_type(rare: bool) -> String:
 	var pool := get_active_season_spawn_types()
 	if pool.is_empty():
 		pool = [SEED_TYPE_CLOVER]
-	var type_id: String = pool[randi() % pool.size()]
-	var added := add_seeds_to_bag(type_id, DAILY_CHEST_SEEDS)
-	_add_coins(DAILY_CHEST_COINS, "chest")
-	last_daily_chest_day = _today_key()
+	if rare:
+		var rare_pool: Array[String] = []
+		for type_id in pool:
+			if get_seed_rarity(type_id) >= 2:
+				rare_pool.append(type_id)
+		if not rare_pool.is_empty():
+			pool = rare_pool
+	return pool[randi() % pool.size()]
+
+
+## Build 23 (G4 / G3): šta Pip na Home polju danas drži — "comeback" (povratak poslije pauze),
+## "daily" (mali poklon) ili "" (već uzet, tutorijal još traje). Usput označi današnji dan kao
+## viđen (hub pita 1 × u s): prvi put poslije pauze od 3+ dana Pip dobije poklon za povratak.
+func pip_gift_kind() -> String:
+	if daily_gift.touch(_today_key()):
+		save_player_save_soon()
+	if not tutorial_complete:
+		return ""
+	return daily_gift.pip_kind(_today_key())
+
+
+## Build 23 (G4): Pip predaje poklon (tap na Pipa na polju). Vraća {} kad nema poklona, inače
+## {kind, coins, seeds (traženo), added, seed_type, rare}.
+func claim_pip_gift() -> Dictionary:
+	if pip_gift_kind().is_empty():
+		return {}
+	var got := daily_gift.claim_pip(_today_key())
+	if got.is_empty():
+		return {}
+	var type_id := _gift_seed_type(bool(got.get("rare", false)))
+	got["added"] = add_seeds_to_bag(type_id, int(got.get("seeds", 0)))
+	got["seed_type"] = type_id
+	_add_coins(int(got.get("coins", 0)), "streak")
 	save_player_save()
-	var name: String = get_seed_display_name(type_id)
-	if added < DAILY_CHEST_SEEDS:
-		return (
-			"Daily chest: +%d coins, +%d %s (bag almost full!)."
-			% [DAILY_CHEST_COINS, added, name]
-		)
-	return "Daily chest: +%d coins and +%d %s seeds!" % [DAILY_CHEST_COINS, added, name]
+	return got
+
+
+func claim_daily_chest() -> String:
+	if not tutorial_complete:
+		return "Finish the tutorial first."
+	var got := claim_daily_gift()
+	if got.is_empty():
+		return "Daily chest already opened today."
+	var coins := int(got.get("coins", 0))
+	var added := int(got.get("added", 0))
+	var name: String = get_seed_display_name(str(got.get("seed_type", "")))
+	if added < int(got.get("seeds", 0)):
+		return "Daily chest: +%d coins, +%d %s (bag almost full!)." % [coins, added, name]
+	return "Daily chest (day %d): +%d coins and +%d %s seeds!" % [int(got.get("day", 1)), coins, added, name]
 
 
 # --- Berba na Home polju (FIX-TEL-7c) ---

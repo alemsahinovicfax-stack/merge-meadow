@@ -31,11 +31,11 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 **Cilj:** igrači se vraćaju i ostavljaju ocjenu prije prijave za Featuring. Rok za Daily Goals je ~2027-01-07 (sedmica 3 od launcha).
 
 ### Ideje
-- [ ] **G1 Daily Goals (DG-01)** (M): 3 dnevna zadatka i bonus. Polovina backenda već postoji (skriveni Arena dnevni zadatak, `economy/arena.gd`).
+- [x] **G1 Daily Goals (DG-01)** (M): 3 dnevna zadatka i bonus. Polovina backenda već postoji (skriveni Arena dnevni zadatak, `economy/arena.gd`). — 2026-12-25, build 23, grana `claude/daily-goals-7795df`, [[daily-goals]]
 - [x] **K1 Prozor za ocjenu unutar igre (In-App Review)** (M): poslije lijepog trenutka (npr. pređena sezona). Treba Android plugin. Dugme „Rate“ već ide u build 21 (g3). → urađeno 2026-12-25, grana `claude/in-app-review-tech-1e71f2`, [[K1-ocjena-i-tehnika]] (prozor na telefonu tek s internal testa).
-- [ ] **G2 Niz dana** (S–M): dnevni poklon raste kroz 7 dana. Propušten dan ne kažnjava.
-- [ ] **G3 „Pip te čeka“** (S): poklon kad se igrač vrati poslije pauze.
-- [ ] **G4 Mali dnevni poklon na tap Pipa** (S): nastavak g2 iz builda 21.
+- [x] **G2 Niz dana** (S–M): dnevni poklon raste kroz 7 dana. Propušten dan ne kažnjava. — 2026-12-24, build 23, grana `claude/daily-streak-b30d57`, [[G2-G4-dnevni-pokloni]] (čeka merge)
+- [x] **G3 „Pip te čeka“** (S): poklon kad se igrač vrati poslije pauze. — isto, [[G2-G4-dnevni-pokloni]]
+- [x] **G4 Mali dnevni poklon na tap Pipa** (S): nastavak g2 iz builda 21. — isto, [[G2-G4-dnevni-pokloni]]
 - [ ] **B15 Endless cilj** (S–M): nagrade za rekorde, cilj kad se pređu svi leveli.
 - [ ] **J2 Nova rewarded mjesta** (S–M svako): ×2 dnevni poklon, ×2 škrinje na Level Pathu, ×2 berba ili „izrasti odmah“, dnevni „free coins“ u Shopu. Sve opciono i s limitom. **Samo ako 10d `ad_fail` pokaže da reklame stvarno stižu**; inače prvo medijacija (februar).
 - [ ] **C3 Tačka na Arena tabu** (S): kad ima ≥ 50 sjemenki za spajanje. Isti sistem tačaka kao 10b.

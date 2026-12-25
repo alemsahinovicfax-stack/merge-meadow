@@ -113,6 +113,7 @@ Stil ostaje jedan za cijelu igru ([[P07-home-tacke]], `NotifyDot`): crvena Ø 36
 | Berba: izrasli ★3 cvjetovi na polju **trenutno izabrane sezone** | — (cvijet se vidi na polju i ima svoj „spreman“ znak) | **Home** | ubere sve spremne |
 | Level Path nagrada čeka (sezona polja) | Play (P7) | **Home** | pokupi nagradu |
 | Nova stavka u Ormaru | Looks pločica (P7) | **Home** | otvori Ormar |
+| Pip drži poklon na polju (build 23 · G4 mali dnevni, G3 povratak, [[G2-G4-dnevni-pokloni]]) | — (kutija u oblačiću iznad Pipa se vidi na polju) | **Home** | tap na Pipa (preda poklon) |
 | Novi višak cvijeća | tab Flowers u Campu (P7) | **Camp** (P7) | otvori tab Flowers / proda |
 | ★3 nagrada u Journalu (i novi cvjetovi) | red u Journalu („Tap!“) | **Journal**: brojač, sad i s pojasom | pokupi nagradu / pogleda novo |
 
