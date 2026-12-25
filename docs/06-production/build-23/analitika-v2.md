@@ -68,9 +68,10 @@ Aptabase besplatno: 20 000 događaja mjesečno. Danas: ~1 `day` po aktivnom danu
 | Svojstvo | Značenje |
 |---|---|
 | `d` | dan od instalacije kad je zbir počeo |
-| `e_run`, `e_ad`, `e_field`, `e_chest`, `e_path`, `e_camp`, `e_arena`, `e_journal`, `e_other` | coini **zarađeni** po izvoru (run plijen; ×2 iz reklame; berba na polju; dnevni sanduk; nagrade Level Patha; prodaja u Campu; Arena; ★3 u Journalu; ostalo). Revive vraća pola plijena koji je pad već dao → umanji `e_run`. Integracija build 23 (2026-12-25): `e_goals` = Daily Goals (G1, zadaci + bonus + prenos), `e_chest` = sanduk niza od 7 dana (G2), `e_streak` = Pipov poklon (G4 dnevni, G3 povratak), `e_path` uključuje Endless ciljeve (B15), `e_field` uključuje vijenac pune livade (D3) |
+| `e_run`, `e_ad`, `e_field`, `e_chest`, `e_path`, `e_camp`, `e_arena`, `e_journal`, `e_other` | coini **zarađeni** po izvoru (run plijen; ×2 iz reklame; berba na polju; dnevni sanduk; nagrade Level Patha; prodaja u Campu; Arena; ★3 u Journalu; ostalo). Revive vraća pola plijena koji je pad već dao → umanji `e_run`. Integracija build 23 (2026-12-25): `e_goals` = Daily Goals (G1, zadaci + bonus + prenos), `e_chest` = sanduk niza od 7 dana (G2), `e_streak` = Pipov poklon (G4 dnevni, G3 povratak), `e_path` uključuje Endless ciljeve (B15), `e_field` uključuje vijenac pune livade (D3). Integracija build 24 (2026-12-25): `e_week` = Weekly bloom sjemenke sedmice (E3, 150 C jednom sedmično); zlatni grm i kombo grmova ulaze u `e_run` (plijen runa), kombo u Areni u `e_arena` |
 | `s_season`, `s_upgrade`, `s_look`, `s_shop`, `s_seed`, `s_other` | coini **potrošeni** po namjeni (sezona; upgrade boosta; izgled; Shop: boosteri / teme / Sir Pip; rano otključano sjeme; ostalo) |
 | `cf`, `cx` | prodano u Campu: cvjetova / sjemenki |
+| `gb` | zlatnih grmova uzeto u runovima (build 24 § 8.1; i u Endlessu). Kraj poslije Revivea javi samo grmove od pada |
 | `bal` | coina u novčaniku u trenutku slanja |
 | `f10` … `f25`, `p10` … `p25` | pokušaji levela 10–25 na **čelu puta** (level na kojem Pip stoji; ponavljanje pređenog levela se ne broji): `f` pad, `p` prelaz. Revive = pad se broji, a nastavak runa je isti pokušaj (prelaz se broji, drugi pad ne) |
 | `r_double_loot`, `r_revive`, `r_loot_retry` | procijenjena zarada reklama na tom mjestu, u **mikro jedinicama** valute (1 000 000 = 1 USD / EUR) — AdMob paid event |
@@ -87,6 +88,8 @@ Država dolazi od Aptabasea iz IP-a (kolona `country_code`), pa se prihod vidi p
 | `season_unlock` | nova igriva sezona (besplatna ili za coine) | `se`, `paid` 0/1, `n` igrivih sezona sada, `d`, `m` minuta igre ukupno. Prva sezona i sezone od prije ovog builda se ne šalju |
 | `first_fail` (T16) | prvi pad u levelu, jednom po instalaciji | `l` level, `r` runova do tada, `d`, `m`. Instalacija koja je već prošla tutorijal prije builda 23 ga ne šalje |
 | `guide_skip` (T16) | Skip u lekciji vodiča, jednom po lekciji | `g` lekcija (id iz koda), `st` korak (1…), `n` koraka u lekciji, `d` |
+| `weekly_bloom` (build 24, E3) | ★ sjemenke sedmice spojen u Areni — Weekly bloom, najviše jednom sedmično | `s` sezona te vrste, `d` |
+| `look_buy` (build 24, kozmetika 2) | izgled kupljen za coine (zbir `s_look` ide i bez ovoga) | `it` id izgleda iz kataloga, `c` cijena, `d` |
 | `consent` (T16) | ishod Googleovog UMP-a, kad se razlikuje od zadnjeg poslanog | `o` `not_required` / `obtained` / `required` / `unknown`, `f` prozor je bio prikazan 0/1, `ok` smiju se tražiti reklame 0/1, `d` |
 
 ### 3.4 Događaji o greškama — ISKLJUČENI (`AnalyticsEvents.ERROR_EVENTS_ENABLED = false`)

@@ -289,12 +289,15 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 			if events.note_run(int(data.get("level", 0)), bool(data.get("failed", false)),
 					bool(data.get("endless", false)), bool(data.get("counted", true)),
 					bool(data.get("frontier", false)), day, minutes, runs, _stamp(),
-					bool(data.get("second_wind", false))):
+					bool(data.get("second_wind", false)), int(data.get("golden", 0))):
 				_queued()
 		"second_wind":
 			if events.note_second_wind(int(data.get("level", 0)), int(data.get("fails", 0)),
 					int(data.get("step", 0)), bool(data.get("on", false)), bool(data.get("gentle", false)),
 					day, _stamp()):
+				_queued()
+		"weekly_bloom", "look_buy":
+			if events.note_rare(kind, data, day, _stamp()):
 				_queued()
 		"upgrade":
 			if events.note_boost_up(str(data.get("track", "")), int(data.get("level", 0)),

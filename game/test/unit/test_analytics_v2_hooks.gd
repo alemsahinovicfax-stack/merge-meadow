@@ -84,6 +84,25 @@ func test_run_end_at_the_frontier_and_revive() -> void:
 	assert_eq(_gs.level_path_domain.level_of(SID), 13, "the pass moved Pip on")
 
 
+## Build 24 (§ 8.1, `gb`): zlatni grmovi idu uz kraj runa; Revive nastavlja isti brojač, pa drugi
+## kraj javi samo nove; novi run kreće od nule.
+func test_golden_bushes_per_run_end_without_double_count_after_revive() -> void:
+	_gs.level_path_domain.set_level(SID, 12)
+	_gs.last_run_golden = 2
+	_gs.finish_run({"clover": 2}, 10, true, 20.0)
+	assert_eq(int(_of("run")[0].golden), 2)
+	assert_true(_gs._apply_revive_clawback())
+	_notes.clear()
+	_gs.last_run_golden = 3
+	_gs.finish_run({"clover": 4}, 10, false, 40.0)
+	assert_eq(int(_of("run")[0].golden), 1, "after Revive: only the bush taken since the fail")
+	_gs.begin_fresh_run()
+	_notes.clear()
+	_gs.last_run_golden = 1
+	_gs.finish_run({"clover": 1}, 5, false, 30.0)
+	assert_eq(int(_of("run")[0].golden), 1, "a new run counts from zero")
+
+
 func test_replay_after_the_path_is_complete_is_not_frontier() -> void:
 	_gs.level_path_domain.set_level(SID, LevelPathDomain.COMPLETE)
 	_gs.finish_run({"clover": 1}, 5, false, 30.0)
@@ -170,6 +189,7 @@ func test_season_and_look_spend_sinks() -> void:
 	_gs.wallet_coins = CosmeticCatalog.get_coin_cost(look) + 1
 	_gs.cosmetics.buy_with_coins(look)
 	assert_eq(_coins(), ["look:%d" % -CosmeticCatalog.get_coin_cost(look)])
+	assert_eq(_of("look_buy"), [{"it": look, "c": CosmeticCatalog.get_coin_cost(look)}], "look_buy note per item")
 
 
 func test_shop_coin_sink_by_sku() -> void:

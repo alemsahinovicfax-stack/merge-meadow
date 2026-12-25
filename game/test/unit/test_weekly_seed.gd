@@ -132,6 +132,19 @@ func test_bloom_once_per_week_in_total() -> void:
 	assert_eq(_gs.try_weekly_bloom(_ws.seed_for_season(FROST)), 150, "next week: +150 again")
 
 
+## Integracija build 24: Weekly bloom = izvor coina `week` + rijetki događaj `weekly_bloom` {s}.
+func test_bloom_reports_source_and_event() -> void:
+	var notes: Array = []
+	var grab := func(kind: String, data: Dictionary) -> void: notes.append([kind, data.duplicate()])
+	_gs.analytics_note.connect(grab)
+	var a: String = _ws.seed_for_season(SID)
+	assert_eq(_gs.try_weekly_bloom(a), 150)
+	assert_eq(_gs.try_weekly_bloom(a), 0)
+	_gs.analytics_note.disconnect(grab)
+	assert_eq(notes, [["coins", {"n": 150, "src": "week"}], ["weekly_bloom", {"s": SID}]], "one bloom, one note each")
+	assert_true(AnalyticsEvents.summary_key_ok("e_week"))
+
+
 func test_save_round_trip_and_old_save() -> void:
 	_gs.try_weekly_bloom(_ws.seed_for_season(SID))
 	var data: Dictionary = JSON.parse_string(_gs._build_save_text())

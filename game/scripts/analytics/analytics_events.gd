@@ -47,8 +47,9 @@ const LEVEL_TALLY_FROM := 10
 const LEVEL_TALLY_TO := 25
 ## Izvori zarade (`e_<izvor>`) i namjene potrošnje (`s_<namjena>`); sve drugo je `other`.
 ## goals / streak: dnevni zadaci i niz dana (paralelni rad za build 23) — ključ postoji tek kad ih ima.
+## week: Weekly bloom sjemenke sedmice (build 24 § 8.4, 150 C jednom sedmično).
 const COIN_SOURCES: Array[String] = [
-	"run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak", "other",
+	"run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak", "week", "other",
 ]
 const COIN_SINKS: Array[String] = ["season", "upgrade", "look", "shop", "seed", "other"]
 const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry"]
@@ -253,6 +254,28 @@ func note_goal(name: String, props: Dictionary, day: int, stamp: Dictionary) -> 
 	return true
 
 
+# --- Build 24: rijetki događaji ------------------------------------------------------
+
+## `weekly_bloom` {s, d} (§ 8.4): ★ sjemenke sedmice spojen u Areni, najviše jednom sedmično; `s` =
+## sezona te vrste. `look_buy` {it, c, d} (§ 8.2): izgled kupljen za coine — `it` id iz kataloga,
+## `c` cijena (zbir `s_look` ide i bez ovoga). Oba su rijetka: sedmica / broj izgleda u katalogu.
+const RARE_EVENTS: Array[String] = ["weekly_bloom", "look_buy"]
+
+
+func note_rare(name: String, props: Dictionary, day: int, stamp: Dictionary) -> bool:
+	if not RARE_EVENTS.has(name) or day < 0:
+		return false
+	var p := {"d": day}
+	match name:
+		"weekly_bloom":
+			p["s"] = category(str(props.get("s", "")))
+		"look_buy":
+			p["it"] = category(str(props.get("it", "")))
+			p["c"] = clampi(_int(props.get("c", 0)), 0, 1000000)
+	_enqueue(name, p, stamp)
+	return true
+
+
 # --- Build 23: zbir (`summary`) -----------------------------------------------------
 
 ## Coini: `delta` > 0 zarada (`e_<izvor>`), < 0 potrošnja (`s_<namjena>`). Izuzetak: negativan `run`
@@ -282,7 +305,10 @@ func note_camp_sale(flowers: int, seeds: int, day: int) -> void:
 ## prvi kraj ovog runa (false = kraj poslije Revivea, pad je već brojan). Levele 10–25 broji u zbir
 ## (`f<L>` / `p<L>`); prvi pad u levelu (T16) jednom po instalaciji. true = `first_fail` u redu.
 func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: bool,
-		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false) -> bool:
+		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false, golden: int = 0) -> bool:
+	# Build 24 (§ 8.1): zlatni grmovi uzeti u runu (i u Endlessu) — zbir `gb`, bez novog događaja.
+	if golden > 0 and day >= 0:
+		_tally_add("gb", golden, day)
 	if endless or day < 0 or level < 1:
 		return false
 	if frontier and level >= LEVEL_TALLY_FROM and level <= LEVEL_TALLY_TO:
@@ -462,7 +488,7 @@ static func category(text: String) -> String:
 static func summary_key_ok(key: String) -> bool:
 	if key == "cf" or key == "cx" or key == "rc" or key == "rp":
 		return true
-	if key == "sw" or key == "swr" or key == "swp":
+	if key == "sw" or key == "swr" or key == "swp" or key == "gb":
 		return true
 	if key.begins_with("e_"):
 		return COIN_SOURCES.has(key.substr(2))

@@ -148,6 +148,6 @@ func try_bloom(type_id: String) -> int:
 		return 0
 	week = current_week_key()
 	bloomed = true
-	_owner._add_coins(WEEKLY_BLOOM_COINS)
+	_owner._add_coins(WEEKLY_BLOOM_COINS, "week")
 	_owner.save_player_save_soon()
 	return WEEKLY_BLOOM_COINS

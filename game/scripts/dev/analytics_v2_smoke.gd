@@ -86,9 +86,12 @@ func _run() -> void:
 	var lp: Object = gs.get("level_path_domain")
 	lp.call("set_level", SID, 12)
 	var w0 := int(gs.get("wallet_coins"))
+	# Build 24 (§ 8.1): 2 zlatna grma do pada, run poslije Revivea doda još jedan → `gb` 3 (ne 5).
+	gs.set("last_run_golden", 2)
 	gs.call("finish_run", {"clover": 2}, 10, true, 20.0)
 	if not bool(gs.call("_apply_revive_clawback")):
 		_fail("revive clawback should apply after a fail")
+	gs.set("last_run_golden", 3)
 	gs.call("finish_run", {"clover": 4}, 10, false, 40.0)
 	var w_run := int(gs.get("wallet_coins"))
 	if not bool(gs.call("double_loot_placeholder")):
@@ -106,7 +109,11 @@ func _run() -> void:
 	ads.emit_signal("consent_result", "required", true, false)
 	ads.emit_signal("consent_result", "required", true, false)
 	ads.emit_signal("consent_result", "obtained", true, true)
-	await _wait_for(func() -> bool: return _received("consent").size() >= 2 and _received("guide_skip").size() > 0, 15.0, "rare events")
+	# Build 24: rijetki događaji kroz GameState.note_analytics (isti put kao igra).
+	gs.call("note_analytics", "weekly_bloom", {"s": "Frost Orchard"})
+	gs.call("note_analytics", "look_buy", {"it": "pip_lantern", "c": 1500})
+	await _wait_for(func() -> bool: return _received("consent").size() >= 2 and _received("guide_skip").size() > 0 \
+			and _received("weekly_bloom").size() > 0 and _received("look_buy").size() > 0, 15.0, "rare events")
 	if not _received("summary").is_empty():
 		_fail("summary must wait for a pause, not go out during play")
 
@@ -124,6 +131,8 @@ func _run() -> void:
 	_check_summary(w0, w_run, w_ad, w_end, seeds_sold)
 	_expect_one("first_fail", {"l": 12})
 	_expect_one("guide_skip", {"g": "boost_intro", "st": 2, "n": 4})
+	_expect_one("weekly_bloom", {"s": "frostorchard", "d": 0})
+	_expect_one("look_buy", {"it": "pip_lantern", "c": 1500, "d": 0})
 	var consent := _received("consent")
 	if consent.size() != 2 or str(consent[0].get("o")) != "required" or int(consent[1].get("ok", 0)) != 1:
 		_fail("consent should be sent on change only: %s" % [consent])
@@ -152,6 +161,8 @@ func _check_summary(w0: int, w_run: int, w_ad: int, w_end: int, seeds_sold: int)
 		_fail("e_ad %d should be the ×2 coins %d" % [int(s.get("e_ad", 0)), w_ad - w_run])
 	if int(s.get("e_camp", 0)) != w_end - w_ad or int(s.get("cx", 0)) != seeds_sold or seeds_sold <= 0:
 		_fail("camp: e_camp %d (want %d), cx %d (want %d)" % [int(s.get("e_camp", 0)), w_end - w_ad, int(s.get("cx", 0)), seeds_sold])
+	if int(s.get("gb", 0)) != 3:
+		_fail("gb should be 3 golden bushes (2 before the fail + 1 after Revive): %s" % [s])
 	if int(s.get("f12", 0)) != 1 or int(s.get("p12", 0)) != 1:
 		_fail("level 12 should be one fail and one pass: %s" % [s])
 	if int(s.get("r_double_loot", 0)) != 12000 or int(s.get("n_double_loot", 0)) != 1 or str(s.get("rc", "")) != "USD" or int(s.get("rp", -1)) != 1:

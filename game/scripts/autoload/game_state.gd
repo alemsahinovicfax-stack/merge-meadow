@@ -176,6 +176,9 @@ var last_loot_multiplier: float = 1.0
 var last_run_twins: int = 0
 ## Build 24 (B1): koliko je zlatnih grmova pokupljeno u ovom runu (pečat na kraju; Revive zbraja).
 var last_run_golden: int = 0
+## Integracija build 24 (analitika `gb`): koliko je zlatnih već javljeno u ovom runu — kraj poslije
+## Revivea javi samo nove (plan zlatnog grma nastavlja brojanje kroz Revive).
+var golden_noted_this_run: int = 0
 var carry_elapsed: float = 0.0
 ## Build 22 (izmjena 15): gornji dio staze u trenutku pada (prepreke, coini, sjeme, grm) — Revive ih
 ## vrati na isto mjesto. Samo u memoriji, kao resume_pending (Revive je odmah poslije pada).
@@ -1613,7 +1616,11 @@ func weekly_bloom_done() -> bool:
 
 ## Prvi T3 sjemenke sedmice u Areni ove sedmice → +150 C (vraća iznos, 0 = ništa).
 func try_weekly_bloom(type_id: String) -> int:
-	return weekly_seed.try_bloom(type_id) if weekly_seed != null else 0
+	var coins := weekly_seed.try_bloom(type_id) if weekly_seed != null else 0
+	# Integracija build 24: analitika `weekly_bloom` odmah uz dodjelu (i bez Arene na ekranu).
+	if coins > 0:
+		note_analytics("weekly_bloom", {"s": SeedCatalog.season_id_for(type_id)})
+	return coins
 
 
 ## Build 24 (B1): sjeme zlatnog grma — vrsta najveće rijetkosti u poolu sezone (pool = samo
@@ -2181,8 +2188,17 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		"level": played_level, "season": active_season_id, "failed": last_failed,
 		"endless": run_is_endless, "counted": not already_counted, "frontier": frontier,
 		"second_wind": frontier and run_second_wind_cut > 0.0,
+		"golden": _golden_to_note(),
 	})
 	save_player_save()
+
+
+## Integracija build 24 (§ 8.1): zlatni grmovi za dnevni zbir analitike (`gb`) — samo novi od
+## zadnjeg kraja ovog runa (Revive nastavlja isti run i isti brojač).
+func _golden_to_note() -> int:
+	var n := maxi(0, last_run_golden - golden_noted_this_run)
+	golden_noted_this_run = maxi(golden_noted_this_run, last_run_golden)
+	return n
 
 
 ## Build 24 · Second wind: prvi kraj pokušaja na kamenu na kojem Pip stoji. Pad (ne onaj poslije
@@ -2357,6 +2373,7 @@ func begin_fresh_run() -> void:
 	carry_twins = 0
 	carry_run_bonus = {}
 	last_run_golden = 0
+	golden_noted_this_run = 0
 	carry_elapsed = 0.0
 	carry_seeds = 0
 	carry_orbs = 0

@@ -317,14 +317,39 @@ func test_broken_v2_parts_are_ignored() -> void:
 
 ## Svaki novi događaj: ime ≤ 60, ključevi ≤ 40, vrijednosti samo brojevi ili kratke kategorije
 ## (a–z / 0–9 / _ ili kod valute) — nikad slobodan tekst, ID, ime ili email.
+# --- build 24: zlatni grm u zbiru, rijetki događaji ----------------------------------
+
+func test_golden_bushes_go_to_the_summary_also_in_endless() -> void:
+	_ev.note_run(12, false, false, true, true, 3, 0, 0, _stamp(), false, 2)
+	_ev.note_run(1, true, true, true, false, 3, 0, 0, _stamp(), false, 1)
+	_ev.note_run(12, false, false, true, true, 3, 0, 0, _stamp(), false, 0)
+	_ev.note_run(12, false, false, true, true, -1, 0, 0, _stamp(), false, 5)
+	assert_eq(int(_ev.tally.get("gb", 0)), 3, "level + Endless, no day = nothing")
+	assert_true(AnalyticsEvents.summary_key_ok("gb"))
+	assert_true(_ev.flush_summary(3, 10, _stamp()))
+	assert_eq(int(_last_props().get("gb", 0)), 3)
+
+
+func test_weekly_bloom_and_look_buy_are_categories() -> void:
+	assert_true(_ev.note_rare("weekly_bloom", {"s": "frost_orchard"}, 4, _stamp()))
+	assert_eq(_last_props(), {"d": 4, "s": "frost_orchard"})
+	assert_true(_ev.note_rare("look_buy", {"it": "Pip Lantern!", "c": 1500}, 4, _stamp()))
+	assert_eq(_last_props(), {"d": 4, "it": "piplantern", "c": 1500})
+	assert_false(_ev.note_rare("look_buy", {"it": "x", "c": 1}, -1, _stamp()), "no day yet")
+	assert_false(_ev.note_rare("something_else", {}, 4, _stamp()), "only listed events")
+	assert_eq(_names(), ["weekly_bloom", "look_buy"])
+
+
 func test_v2_events_carry_no_personal_data() -> void:
 	_ev.errors_enabled = true
 	_ev.note_coins(12, "Alem's phone", 0)
 	_ev.note_coins(-5, "mail@example.com", 0)
 	_ev.note_camp_sale(2, 3, 0)
 	_ev.note_ad_paid("revive", 1234, "USD", 3, 0)
-	_ev.note_run(15, true, false, true, true, 0, 3, 2, _stamp())
+	_ev.note_run(15, true, false, true, true, 0, 3, 2, _stamp(), false, 1)
 	_ev.flush_summary(0, 999, _stamp())
+	_ev.note_rare("weekly_bloom", {"s": "Alem's meadow"}, 0, _stamp())
+	_ev.note_rare("look_buy", {"it": "mail@example.com", "c": 99}, 0, _stamp())
 	_ev.note_boost_up("twin", 3, "Ember Fen 2027", 0, _stamp())
 	_ev.check_seasons({"country_bloom": false}, "country_bloom", 0, 0, _stamp())
 	_ev.check_seasons({"country_bloom": false, "ember_fen": true}, "country_bloom", 0, 4, _stamp())
@@ -332,7 +357,7 @@ func test_v2_events_carry_no_personal_data() -> void:
 	_ev.note_consent("obtained", true, true, 0, _stamp())
 	_ev.note_error("err_save_restored", 1, 0, {"src": "/storage/emulated/0/Alem"}, _stamp())
 	var names := _names()
-	for want in ["summary", "first_fail", "boost_up", "season_unlock", "guide_skip", "consent", "err_save_restored"]:
+	for want in ["summary", "first_fail", "boost_up", "season_unlock", "guide_skip", "consent", "err_save_restored", "weekly_bloom", "look_buy"]:
 		assert_true(names.has(want), "%s was produced" % want)
 	var category := RegEx.create_from_string("^[a-z0-9_]{0,32}$")
 	var currency := RegEx.create_from_string("^([A-Z]{3}|MIX|UNK)$")
