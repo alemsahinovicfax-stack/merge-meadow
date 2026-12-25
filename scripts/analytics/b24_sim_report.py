@@ -15,7 +15,7 @@ from collections import defaultdict
 UNLOCKS = ["frost_orchard otključan", "lantern_meadow otključan", "amber_canopy otključan"]
 FIELDS = ["country_bloom polje puno", "frost_orchard polje puno", "lantern_meadow polje puno", "amber_canopy polje puno"]
 LATE = ["amber_canopy nadogradnje max", "stari izgledi kupljeni", "teme kupljene", "Sir Pip i Merge Hint",
-        "paket 2 počeo", "paket 2 kompletan"]
+        "paket 2 počeo", "paket 2 kompletan", "paket 3 počeo", "paket 3 kompletan"]
 SHORT = {
     "frost_orchard otključan": "Frost",
     "lantern_meadow otključan": "Lantern",
@@ -30,6 +30,8 @@ SHORT = {
     "Sir Pip i Merge Hint": "Sir Pip + Hint",
     "paket 2 počeo": "paket 2 počeo",
     "paket 2 kompletan": "paket 2 gotov",
+    "paket 3 počeo": "paket 3 počeo",
+    "paket 3 kompletan": "paket 3 gotov",
 }
 
 

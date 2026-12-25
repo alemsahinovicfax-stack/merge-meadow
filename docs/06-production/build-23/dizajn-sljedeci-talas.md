@@ -45,7 +45,7 @@ ai_sažetak: "Dizajn sljedećeg talasa (2026-12-24, bez koda): svih 35 malih dor
 | 9 | C2 + C4 + C8 | **Arena: spas od Nibbsa, vibracija, objašnjenje** | S | D | Sjemenka uhvaćena dok je Nibbs jede je spašena (danas nestane), kratka vibracija kad sjemenka dođe do para, i tap na brojač objasni limit 200. |
 | 10 | K10 | **Rijetkost i oblikom** | S–M + art | D | Mali znak (tačka / romb / kristal) uz boju rijetkosti, jer su plava i ljubičasta pozadina u sivoj slici iste (kontrast 1,04 : 1). |
 
-Mini-specovi su u § 8, a Claude Design briefovi u § 10. Brojke za #1, #2 i #4 su provjerene simulacijom (§ 11, 2026-12-25), a sljedećih 10 stavki (11–20) ima mini-specove u § 12.
+Mini-specovi su u § 8, a Claude Design briefovi u § 10. Brojke za #1, #2 i #4 su provjerene simulacijom (§ 11, 2026-12-25), a sljedećih 10 stavki (11–20) ima mini-specove u § 12. Sve odluke za vlasnika iz svih sesija (build 23, Featuring, build 24) skupljene su u [[odluke-za-vlasnika]].
 
 ### 0.2 Pitanja za vlasnika
 
@@ -74,10 +74,10 @@ Mini-specovi su u § 8, a Claude Design briefovi u § 10. Brojke za #1, #2 i #4 
 
 | # | Pitanje | Preporuka |
 |---|---|---|
-| Q12 | Zlatni grm, kombo i sjemenka sedmice zajedno ubrzaju casual i average igrača 10–12 % (svaka stavka sama 0–7 %). Prihvatiti kriterij **−12 % za paket** uz −8 % po stavci? | Da. Brži coini u prve 2 sedmice (~+15 %) pomažu zadržavanju, a kraj besplatnog sadržaja ionako određuje težina levela (§ 11.6). Za −8 % ukupno morala bi ispasti cijela stavka (npr. kombo). |
+| Q12 | Zlatni grm, kombo i sjemenka sedmice zajedno ubrzaju casual i average igrača 10–12 % (svaka stavka sama 0–7 %). Prihvatiti kriterij **−12 % za paket** uz −8 % po stavci? | Da, ali potvrditi kad stigne statistika builda 23. Brži coini u prve 2 sedmice (~+15 %) pomažu zadržavanju, a kraj besplatnog sadržaja ionako određuje težina levela (§ 11.6). Za −8 % ukupno morala bi ispasti cijela stavka (npr. kombo). **Pazi:** build 23 sam već ubrza 16–19 %, a oba zajedno 23–27 % (§ 11.9). |
 | Q13 | „Weekly bloom“: 150 C **jednom sedmično ukupno**, umjesto jednom po sezoni? | Da: isti efekat kao 100 C po sezoni, a igrač ne mora svake sedmice obići sve sezone (§ 11.6, § 8.4). |
 | Q14 | Zid levela 15–25 (stavka 11): u modelu casual igrač skoro ne prelazi level 15+, a prosječan level 20+. Pripremiti blažu krivu i „Second wind“ sada, a uključiti tek kad analitika v2 pokaže stvarni prolaz? | Da. Bez podataka ne mijenjati težinu (model nema Revive ni stvarne igrače). |
-| Q15 | Kozmetika paket 3 (stavka 12): 6 ukrasa staze za ukupno 14 500 C, kao sljedeća svrha coina poslije paketa 2? | Da, dizajn sada, a CD brief i kod poslije paketa 2. |
+| Q15 | Kozmetika paket 3 (stavka 12): 6 ukrasa staze za ukupno 14 500 C, kao sljedeća svrha coina poslije paketa 2? | Da: dizajn sada (spec [[kozmetika-paket-3]] i `cd-brief-kozmetika-3.md` su gotovi), kod poslije paketa 2. |
 | Q16 | Kartica za dijeljenje (stavka 13, G9) traži novi Android plugin za dijeljenje slike. Prihvatiti novi plugin u exportu? | Da, ali tek u buildu 25; prvo provjeriti veličinu AAB-a i `release-check`. |
 | Q17 | Stari `game/scripts/dev/economy_sim.gd` i `ekonomija-brojevi.md` su još na buildu 20 (20 levela, 3 staze). Ažurirati ih, ili ubuduće koristiti Python sim `scripts/analytics/b24_economy_sim.py`? | Python sim za planiranje. `economy_sim.gd` ažurirati kad se dira kod ekonomije (mala stavka uz #1). |
 
@@ -835,6 +835,7 @@ CD čita repo samo po tačnoj putanji, pa svaki brief ima § 6 s punim putanjama
 | `docs/06-production/build-23/cd-brief-kozmetika-2.md` | #2 kozmetika 2 | `design_handoff_cosmetics_2/` |
 | `docs/06-production/build-23/cd-brief-ui-paket.md` | #3 rewarded red i dugme, #4 sjemenka sedmice, #6 detalj cvijeta, #8 kvačice | `design_handoff_ui_pack_24/` |
 | `docs/06-production/build-23/cd-brief-rijetkost-oblik.md` | #10 znak rijetkosti | `design_handoff_rarity_marks/` |
+| `docs/06-production/build-23/cd-brief-kozmetika-3.md` | stavka 12 (E2): kozmetika paket 3, ukrasi pored staze | `design_handoff_cosmetics_3/` |
 
 #5 (Pip živi) i #9 (Arena) ne trebaju novi art.
 
@@ -956,6 +957,31 @@ Promjena dana do otključavanja Frost / Lantern / Amber, za 25 min dnevno. Brojk
 | kriterij | −8 % po stavci | −8 % po stavci, **−12 % za cijeli paket** (Q12) | tri stavke zajedno ubrzaju 10–12 % |
 | § 8.2 paket 2 | 22 300 C | **bez izmjene** | traje 3,5 sedmice (average), 6 sedmica (casual 15 min) |
 
+### 11.9 Build 23 i build 24 zajedno (dodano 2026-12-25)
+
+Build 23 (druge sesije) dodaje tri dnevna poklona:
+- dnevne zadatke (G1): 3 × 20 C + bonus 40 C i 3 sjemenke;
+- niz dana (G2): 75 → 150 C, umjesto ravnog sanduka od 75 C;
+- Pipov poklon (G4): 20 C + 1 sjeme.
+
+Ovo je u simu varijanta `b23`: gornja granica, jer igrač svaki dan uzme sve. Sjeme 7. dana je u simu obično, a ne rijetko.
+
+| 25 min dnevno | casual | average | skilled |
+|---|---|---|---|
+| coini po danu, dani 1–14: build 22 | 568 | 861 | 1744 |
+| + build 23 | 748 (+32 %) | 1045 (+21 %) | 1873 (+7 %) |
+| Amber otključan (dan): build 22 | 61,0 | 44,6 | 22,1 |
+| + build 23 | 50,0 (−19 %) | 38,0 (−16 %) | 21,1 (−4 %) |
+| + build 23, pola zadataka | 53,1 (−13 %) | 39,9 (−11 %) | 21,7 (−3 %) |
+| + build 23 + paket build 24 (§ 11.6) | 45,0 (−27 %) | 34,6 (−23 %) | 19,9 (−9 %) |
+
+Postoci su prosjek razlike po istom seedu (40 putovanja, ±1–2 % za casual i average). Frost i Lantern se pomjere isto kao Amber.
+
+- Svaki build je provjerio samo svoj dio. Zajedno ubrzavaju igru više od bilo kog kriterija (−8 % po stavci, −12 % za paket build 24).
+- **Preporuka:** build 23 ostaje kako je, jer su ti pokloni za zadržavanje i najviše pomažu najslabijem igraču. Statistika v2 broji coine po izvoru, pa paket build 24 (Q12) potvrditi tek s ~2 sedmice podataka.
+- Ako je ubrzanje stvarno preveliko: paket build 24 bez coina za „Weekly bloom“ i s rjeđim zlatnim grmom.
+- Za vlasnika ovo je odluka A4 u [[odluke-za-vlasnika]].
+
 ---
 
 ## 12. Stavke 11–20 — mini-specovi (rezerva, da red posla ne ostane prazan)
@@ -1010,18 +1036,23 @@ Promjena dana do otključavanja Frost / Lantern / Amber, za 25 min dnevno. Brojk
 
 ### 12.2 Kozmetika paket 3: ukrasi staze (E2)
 
-**Zašto sada:** u simulaciji (§ 11.7) prosječan igrač (25 min dnevno) počne kupovati paket 2 oko dana 94–106 i završi ga za ~3 sedmice; vješt igrač s 40 min dnevno počne oko dana 31 i završi za ~5 dana. Paket 3 treba biti spreman kad paket 2 izađe.
+> **Detaljan spec:** [[kozmetika-paket-3]] (2026-12-25). **CD brief:** `docs/06-production/build-23/cd-brief-kozmetika-3.md`. Ovdje je samo sažetak.
 
-**Pravila:**
-- Novi slot `trail` u `game/data/cosmetics/cosmetics.json` (sistem je data-driven; slot ima `preview: run`).
-- Ukras se rijetko pojavi uz rub staze u runu (ne na stazi): najviše 1 na ekranu, svakih 6–10 s, samo dekor (bez kolizije, bez nagrade).
-- 6 ukrasa: Flower Arches 1500, Paper Lanterns 2000, Little Windmills 2000, Mushroom Rings 2500, Bunting Flags 2500, Crystal Posts 4000 — zbir **14 500 C**.
+**Zašto sada:** simulacija s buildom 23 i preporučenim paketom build 24 (uz Ember Fen kao 4. temu):
 
-**Ekrani i stanja:** Shop · Looks nova sekcija „Trail“; pregled na kadru runa (postojeća `ItemPreview` vrsta `meadow` / `run`); Ormar dobija četvrtu karticu slota.
+| Profil | Paket 2 | Paket 3 |
+|---|---|---|
+| prosječan, 25 min dnevno | dan 94 → 112 | dan 113 → 125 (~12 dana) |
+| casual, 15 min dnevno | dan 170 → 201 | dan 203 → 221 (~18 dana) |
+| vješt, 40 min dnevno | dan 36 → 40 | ~3 dana |
 
-**Testovi:** GUT katalog (novi slot, cijene > 0); smoke `run_trail_decor_smoke` (ukras vidljiv, ne sudara se, ne crta se na stazi); FPS A/B u runu (≤ +0,3 ms); `wardrobe_smoke` sa 4 slota; screen-matrix.
+**Sažetak pravila:**
+- novi slot `trail`;
+- ukras prolazi samo uz **desni** rub (lijevo je traka napretka), najviše jedan na ekranu, svakih ~7–11 s po pređenom putu;
+- bez sudara i nagrade;
+- jedan crtež za svih 8 sezona, najviše jedan pokretni dio, Reduce motion = mirno.
 
-**Art:** CD paket (6 ukrasa × 8 sezona nijansi, isti stil kao prepreke sezone). Brief se piše kad paket 2 uđe u build.
+**Stvari:** Flower Arches 1500, Paper Lanterns 2000, Little Windmills 2000, Mushroom Rings 2500, Bunting Flags 2500, Crystal Posts 4000 — zbir **14 500 C**.
 
 **Pillar 2:** OK (samo coini, samo izgled).
 
