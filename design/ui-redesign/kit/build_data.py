@@ -44,6 +44,7 @@ def read_json(rel: str):
 def clean_svg(text: str) -> str:
     text = re.sub(r"<\?xml[^>]*\?>", "", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(r"<metadata>.*?</metadata>", "", text, flags=re.S)  # c2pa manifest = ~50 % fajla
     text = re.sub(r">\s+<", "><", text)
     return text.strip()
 

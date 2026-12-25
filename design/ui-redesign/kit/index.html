@@ -92,6 +92,23 @@
     new MM.Muncher({ parent: strip2, size: 120 }).walk({ x0: 70, x1: 310, y: 20 });
   });
 
+  /* Cvijeće sezone (?season=), t1–t3 + rast (t=0.2 je usred rasta). */
+  S("flowers", () => {
+    const ph = MM.phone.mount({ tab: "journal" });
+    const t = MM.el("div", "k-title", ph.page);
+    MM.el("div", "t-h1", t, MM.Flower.season(ph.season).name);
+    const g = MM.el("div", "k-grid", ph.page);
+    MM.Flower.list(ph.season).forEach((f, i) => {
+      [1, 2, 3].forEach((tier) => {
+        const c = MM.el("div", "k-cell", g);
+        c.style.height = "96px";
+        const fl = new MM.Flower({ parent: c, id: f.id, tier, size: 80, index: i * 3 + tier });
+        fl.el.style.margin = "4px auto";
+        if (tier === 3) fl.grow({ at: 0 });
+      });
+    });
+  });
+
   MM.boot("phone");
 })();
 </script>
