@@ -22,6 +22,10 @@ const FIELD_MSG_Z := 34
 const MISSING_ROUTE_BEAT := 0.14
 const MISSING_ROUTE_RM_WAIT := 0.3
 const MISSING_SHEET_CLOSE_AFTER := 0.35
+## Build 23 · D3: vijenac pune livade — vrh bedža (ime sezone na polju je 36 + 56 px), centar x
+## stranice; ulaz čeka da rast cvijeća stane, najviše MEADOW_TROPHY_WAIT s.
+const MEADOW_TROPHY_TOP := 104.0
+const MEADOW_TROPHY_WAIT := 2.5
 
 enum ChestUiState { LOCKED, READY, OPENING, CLAIMED }
 
@@ -77,11 +81,14 @@ var _field_toast: ApplyToast
 ## Lice Endless dugmeta (zaključano / otključano / rekord) i oblačić „Endless unlocked!".
 var endless_face: EndlessButtonFace
 var _unlock_bubble: CoachBubble
+## Build 23 · D3: vijenac pune livade (gore u sredini polja).
+var meadow_trophy: MeadowTrophyBadge
 
 
 func _ready() -> void:
 	_build_upgrade_cards()
 	_ensure_wardrobe()
+	_ensure_meadow_trophy()
 	_ensure_transition_blocker()
 	if season_stage:
 		season_stage.connect("play_run_requested", _start_run)
@@ -239,6 +246,7 @@ func sync_field_backdrop() -> void:
 	_refresh_endless_button()
 	_refresh_seasons_row_button()
 	_refresh_field_upgrades()
+	_refresh_meadow_trophy()
 	_sync_field_hub_swipe_chrome()
 
 
@@ -254,6 +262,7 @@ func _sync_field_hub_swipe_chrome() -> void:
 		basket_picker_overlay,
 		upgrades_overlay,
 		wardrobe_button,
+		meadow_trophy,
 	]:
 		_set_block_hub_swipe(node as Control, open)
 	if season_stage:
@@ -1456,6 +1465,92 @@ func _refresh_wardrobe_button() -> void:
 
 func _wardrobe_allowed() -> bool:
 	return GameState.home_season_field_open
+
+
+# --- Build 23 · D3: vijenac pune livade (build-23/ember-fen-trofej.md) ---
+
+func _ensure_meadow_trophy() -> void:
+	if meadow_trophy != null or top_chrome == null:
+		return
+	meadow_trophy = MeadowTrophyBadge.new()
+	meadow_trophy.name = "MeadowTrophy"
+	meadow_trophy.visible = false
+	top_chrome.add_child(meadow_trophy)
+	meadow_trophy.clicked.connect(_on_meadow_trophy_clicked)
+	var meadow := _season_field_node()
+	if meadow != null and meadow.has_signal("grown_changed"):
+		meadow.connect("grown_changed", _on_meadow_grown_changed)
+
+
+func _season_field_node() -> Control:
+	if season_stage == null:
+		return null
+	return season_stage.get_node_or_null("%SeasonField") as Control
+
+
+## Livada je javila broj izraslih mjesta (gradnja polja, povratak iz Arene).
+func _on_meadow_grown_changed(_grown: int, _total: int) -> void:
+	_refresh_meadow_trophy()
+
+
+## Vijenac stoji dok je polje sezone otvoreno i svih 13 mjesta izraslo. Ulaz (pop) jednom po
+## sezoni u sesiji, samo dok nagrada čeka i samo na mirnom polju (u = 1, bez prelaza) — kad polje
+## tek ulazi, vijenac ulazi s chromeom (alpha prelaza).
+func _refresh_meadow_trophy() -> void:
+	if meadow_trophy == null:
+		return
+	var sid := GameState.home_season_field_id
+	var show := GameState.home_season_field_open and not sid.is_empty() and GameState.is_meadow_complete(sid)
+	if not show:
+		meadow_trophy.visible = false
+		return
+	var ready := GameState.meadow_trophy_ready(sid)
+	if meadow_trophy.is_animating() and meadow_trophy.season_id == sid:
+		return
+	var was_shown := meadow_trophy.visible and meadow_trophy.season_id == sid
+	meadow_trophy.setup(sid, ready)
+	meadow_trophy.position = Vector2((top_chrome.size.x - meadow_trophy.size.x) * 0.5, MEADOW_TROPHY_TOP)
+	meadow_trophy.visible = true
+	if not ready or was_shown or MeadowTrophyBadge.was_presented(sid):
+		return
+	var settled := not _stage_transitioning() and season_stage != null \
+		and float(season_stage.call("transition_u")) >= 1.0
+	if not settled:
+		MeadowTrophyBadge.mark_presented(sid)
+		return
+	_pop_meadow_trophy_when_settled(sid)
+
+
+## Novo izraslo cvijeće prvo izraste (0,08 s razmaka), pa vijenac uđe.
+func _pop_meadow_trophy_when_settled(sid: String) -> void:
+	MeadowTrophyBadge.mark_presented(sid)
+	meadow_trophy.prepare_pop()
+	var meadow := _season_field_node()
+	var waited := 0.0
+	await get_tree().create_timer(0.12).timeout
+	while is_instance_valid(meadow) and meadow.has_method("is_any_flower_growing") \
+			and bool(meadow.call("is_any_flower_growing")) and waited < MEADOW_TROPHY_WAIT:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	if not is_instance_valid(self) or meadow_trophy == null or meadow_trophy.season_id != sid:
+		return
+	meadow_trophy.pop_in()
+
+
+func _on_meadow_trophy_clicked() -> void:
+	if meadow_trophy == null or not GameState.home_season_field_open or _stage_transitioning():
+		return
+	var sid := GameState.home_season_field_id
+	var coins := GameState.claim_meadow_trophy(sid)
+	if coins <= 0:
+		return
+	Sfx.play("gift")
+	Sfx.haptic(24)
+	var at := meadow_trophy.get_global_transform_with_canvas() * meadow_trophy.pill_center()
+	get_tree().call_group("meta_hub", "show_harvest_from", at, coins)
+	meadow_trophy.play_claimed()
+	if season_stage and season_stage.has_method("refresh"):
+		season_stage.call("refresh")
 
 
 func _open_wardrobe() -> void:

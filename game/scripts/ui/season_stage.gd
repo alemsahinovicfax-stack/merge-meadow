@@ -19,6 +19,8 @@ signal play_run_requested
 const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
 const TAB_FREE := "free"
 const TAB_PREMIUM := "premium"
+## Build 23 · D3: traka stanja kartice kad je svih 13 mjesta livade izraslo.
+const S_MEADOW_COMPLETE := "Meadow complete"
 
 @onready var page_bg: ColorRect = %PageBg
 @onready var season_tabs: HomeV3Tabs = %SeasonTabs
@@ -451,7 +453,11 @@ func _strip_items(def: SeasonDef, status: String, prev: String) -> Array:
 			else:
 				out.append({"text": "Level %d / %d" % [lv, LevelPathDomain.LEVELS]})
 			var meadow := _meadow_counts(def)
-			out.append({"icon": "flower", "text": "Meadow %d / %d" % [meadow.x, meadow.y]})
+			# Build 23 · D3: puna livada = vijenac na polju („Meadow complete").
+			if meadow.y > 0 and meadow.x >= meadow.y:
+				out.append({"icon": "flower", "text": S_MEADOW_COMPLETE})
+			else:
+				out.append({"icon": "flower", "text": "Meadow %d / %d" % [meadow.x, meadow.y]})
 			var best := GameState.endless_best_sec(def.id)
 			if best > 0.0:
 				out.append({"text": "%s %s" % [UiLevels.S_ENDLESS, UiLevels.clock(best)]})
@@ -473,19 +479,10 @@ func _strip_items(def: SeasonDef, status: String, prev: String) -> Array:
 	return out
 
 
-## Livada sezone: izraslo / sva mjesta — isti prag kao SeasonField (★3 ikad uzgojeno).
+## Livada sezone: izraslo / sva mjesta — isti prag kao SeasonField (★3 ikad uzgojeno);
+## build 23: jedno pravilo u GameState.meadow_grown (i trofej ga koristi).
 func _meadow_counts(def: SeasonDef) -> Vector2i:
-	var spots := UiSeasons.spots(def.id)
-	var pool: Array[String] = def.seed_type_ids
-	if pool.is_empty():
-		return Vector2i(0, spots.size())
-	var grown := 0
-	for spec in spots:
-		var row := spec as Array
-		var type_id := str(pool[clampi(int(row[3]), 0, pool.size() - 1)])
-		if GameState.star3_grown_count(type_id) >= int(row[4]):
-			grown += 1
-	return Vector2i(grown, spots.size())
+	return GameState.meadow_grown(def.id)
 
 
 ## Svih sest cvjetova sezone (runda 3). Red 1 = trojka iz runde 2: prvi ★1
@@ -1486,7 +1483,10 @@ func _apply_badges(idle: bool, id: String, ox: float) -> void:
 		return
 	var on := false
 	if idle:
-		if GameState.is_season_playable(id) and GameState.has_level_reward_ready(id):
+		# Build 23 · D3: i vijenac koji čeka claim (isto kao nagrada Level Patha).
+		if GameState.is_season_playable(id) and (
+			GameState.has_level_reward_ready(id) or GameState.meadow_trophy_ready(id)
+		):
 			var page := size if size.x >= 8.0 else UiHomeV3.PAGE
 			var card := UiHomeV3.card_rect_at(0.0, page)
 			card.position.x += ox

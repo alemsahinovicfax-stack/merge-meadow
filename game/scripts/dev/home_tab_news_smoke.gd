@@ -146,7 +146,10 @@ func _run() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
 	await _expect_dot(false, "gift opened")
 
-	# 4 · Berba na polju aktivne sezone.
+	# 4 · Berba na polju aktivne sezone. Stash iz Boostsa (Tulip, Sunflower) se broji kao izraslo
+	# cvijeće — bez njega Sunflower ostaje zemlja, pa livada nije puna i vijenac (build 23 · D3,
+	# meadow_trophy_smoke) ne pali svoj razlog.
+	_gs.set("garden_crystal_stash", {})
 	var grown: Dictionary = _gs.get("crystal_stash_domain").grown
 	for tp in ["clover", "daisy", "buttercup", "tulip", "pumpkin"]:
 		grown[tp] = 3
@@ -187,7 +190,8 @@ func _run() -> void:
 	if bool(jtab.call("is_badge_dot_on")):
 		_fail("Journal: no dot next to the counter")
 
-	# 6 · Reduce motion: tačka stoji (bez pojasa i disanja).
+	# 6 · Reduce motion: tačka stoji (bez pojasa i disanja). Cvijeće za Boosts nazad (4 ga je skinuo).
+	_gs.set("garden_crystal_stash", stash)
 	_gs.set("wallet_coins", 100000)
 	await _expect_dot(true, "boosts again")
 	var ui_settings := load("res://scripts/visual/ui_settings.gd") as GDScript

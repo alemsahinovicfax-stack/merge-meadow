@@ -17,6 +17,8 @@ const GIFT := "gift"
 const HARVEST := "harvest"
 const LEVEL_PATH := "level_path"
 const LOOKS := "looks"
+## Build 23 · D3: vijenac pune livade čeka claim (build-23/ember-fen-trofej.md).
+const TROPHY := "trophy"
 
 
 static func season() -> String:
@@ -39,6 +41,8 @@ static func reasons() -> Array[String]:
 		out.append(LEVEL_PATH)
 	if GameState.cosmetics.has_new():
 		out.append(LOOKS)
+	if GameState.tutorial_complete and GameState.is_season_playable(sid) and GameState.meadow_trophy_ready(sid):
+		out.append(TROPHY)
 	return out
 
 

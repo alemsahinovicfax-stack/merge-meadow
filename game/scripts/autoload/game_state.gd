@@ -190,6 +190,8 @@ var crystal_stash_domain: CrystalStashDomain
 var bloom_inbox_domain: BloomInboxDomain
 ## Berba cvijeća na Home polju (FIX-TEL-7c).
 var field_harvest: FieldHarvestDomain
+## Build 23 · D3: vijenac pune livade (claim jednom po sezoni).
+var meadow_trophies: MeadowTrophyDomain
 var arena_domain: ArenaDomain
 var seasons_domain: SeasonsDomain
 var level_path_domain: LevelPathDomain
@@ -363,6 +365,7 @@ func _ready() -> void:
 	crystal_stash_domain = CrystalStashDomain.new(self)
 	bloom_inbox_domain = BloomInboxDomain.new(self)
 	field_harvest = FieldHarvestDomain.new(self)
+	meadow_trophies = MeadowTrophyDomain.new(self)
 	arena_domain = ArenaDomain.new(self)
 	seasons_domain = SeasonsDomain.new(self)
 	level_path_domain = LevelPathDomain.new(self)
@@ -676,6 +679,7 @@ func _build_save_text() -> String:
 	data.merge(crystal_stash_domain.to_save_dict())
 	data.merge(bloom_inbox_domain.to_save_dict())
 	data.merge(field_harvest.to_save_dict())
+	data.merge(meadow_trophies.to_save_dict())
 	data.merge(arena_domain.to_save_dict())
 	data.merge(seasons_domain.to_save_dict())
 	data.merge(level_path_domain.to_save_dict())
@@ -989,6 +993,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	save_lost_notice = bool(data.get("save_lost_notice", false))
 	bloom_inbox_domain.apply_from_save(data)
 	field_harvest.apply_from_save(data)
+	meadow_trophies.apply_from_save(data)
 	seasons_domain.apply_from_save(data)
 	level_path_domain.apply_from_save(data)
 	flower_extra_domain.apply_from_save(data)
@@ -2315,6 +2320,49 @@ func field_regrow_text(season_id: String, spot: int) -> String:
 ## 10a: u sezoni ima ubrano mjesto koje još raste — plijen poslije pada to objasni.
 func field_has_growing_sprout(season_id: String) -> bool:
 	return field_harvest.has_growing(season_id, field_now())
+
+
+# --- Sezonski trofej (build 23 · D3, build-23/ember-fen-trofej.md) ---
+
+## Livada sezone: (izraslo, sva mjesta). Mjesto je izraslo kad je njegova vrsta IKAD uzgojena do
+## ★3 bar onoliko puta koliko traži prag mjesta (kit spots[i] = [x, y, size, roster idx, prag]).
+## Isto pravilo crta SeasonField, kartica („Meadow N / 13"), HomeNews i trofej.
+func meadow_grown(season_id: String) -> Vector2i:
+	var spots := UiSeasons.spots(season_id)
+	var def := get_season_def(season_id)
+	if def == null or def.seed_type_ids.is_empty():
+		return Vector2i(0, spots.size())
+	var pool: Array[String] = def.seed_type_ids
+	var grown := 0
+	for spec in spots:
+		var row := spec as Array
+		var type_id := str(pool[clampi(int(row[3]), 0, pool.size() - 1)])
+		if star3_grown_count(type_id) >= int(row[4]):
+			grown += 1
+	return Vector2i(grown, spots.size())
+
+
+## Svih 13 mjesta je izraslo — trajno (uzgojeno nikad ne pada).
+func is_meadow_complete(season_id: String) -> bool:
+	var g := meadow_grown(season_id)
+	return g.y > 0 and g.x >= g.y
+
+
+## Vijenac čeka claim (puno polje, nagrada još nije uzeta).
+func meadow_trophy_ready(season_id: String) -> bool:
+	return is_meadow_complete(season_id) and not meadow_trophies.is_claimed(season_id)
+
+
+## Jednom po sezoni: MeadowTrophyDomain.COINS u novčanik i odmah na disk. 0 = nije puno / već uzeto.
+func claim_meadow_trophy(season_id: String) -> int:
+	if not is_meadow_complete(season_id):
+		return 0
+	var coins := meadow_trophies.claim(season_id, field_now())
+	if coins <= 0:
+		return 0
+	_add_coins(coins)
+	save_player_save()
+	return coins
 
 
 func ensure_arena_daily_task() -> void:
