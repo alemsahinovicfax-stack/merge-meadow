@@ -59,8 +59,8 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 
 **Cilj:** prijava za Featuring Nomination do ~sredine januara (za mart). Zadnja šansa je ~sredina februara (za april).
 
-- [ ] **E1 Ember Fen, 8. sezona** (S–M): ~90 % gotova. Treba cijena, redoslijed, `"soon": false`, playtest i tekst „8 meadows“ u storeu.
-- [ ] **D3 Sezonski trofej** (S–M): nagrada ili vijenac kad svih 13 mjesta na polju izraste.
+- [x] **E1 Ember Fen, 8. sezona** (S–M): ~90 % gotova. Treba cijena, redoslijed, `"soon": false`, playtest i tekst „8 meadows“ u storeu. → 2026-12-24 urađeno na grani `claude/ember-fen-trophy-34fbdf` ([[06-production/build-23/ember-fen-trofej|ember-fen-trofej]]); store tekst je samo prijedlog.
+- [x] **D3 Sezonski trofej** (S–M): nagrada ili vijenac kad svih 13 mjesta na polju izraste. → 2026-12-24: vijenac na polju + 300 coina jednom po sezoni ([[06-production/build-23/ember-fen-trofej|ember-fen-trofej]]).
 - [ ] **K3 Novi screenshotovi** (M): iz trenutnog builda, sa snimkom „25 levels“, bez starog Home ekrana i ★.
 - [ ] **K2 Video za store** (S–M): 15–30 s.
 - [ ] **K9 Prijava za Featuring**, pitch deck, press kit stranica. Plan za Indie Games Corner (do ~2027-02-25, ocjena ≥ 3.8). Reddit.

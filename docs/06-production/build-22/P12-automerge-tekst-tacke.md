@@ -113,6 +113,7 @@ Stil ostaje jedan za cijelu igru ([[P07-home-tacke]], `NotifyDot`): crvena Ø 36
 | Berba: izrasli ★3 cvjetovi na polju **trenutno izabrane sezone** | — (cvijet se vidi na polju i ima svoj „spreman“ znak) | **Home** | ubere sve spremne |
 | Level Path nagrada čeka (sezona polja) | Play (P7) | **Home** | pokupi nagradu |
 | Nova stavka u Ormaru | Looks pločica (P7) | **Home** | otvori Ormar |
+| Vijenac pune livade čeka claim (build 23 · D3, sezona polja) | kartica sezone (Themes / Seasons) | **Home** | pokupi 300 coina tapom na „Claim“ ispod vijenca |
 | Novi višak cvijeća | tab Flowers u Campu (P7) | **Camp** (P7) | otvori tab Flowers / proda |
 | ★3 nagrada u Journalu (i novi cvjetovi) | red u Journalu („Tap!“) | **Journal**: brojač, sad i s pojasom | pokupi nagradu / pogleda novo |
 

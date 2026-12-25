@@ -1426,6 +1426,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 
+## #109 — prvi headless `--import` u svježem worktreeju visi na AdMob downloadu
+
+**Datum:** 2026-12-24 (build 23 E1/D3; isto su vidjele i sesije small-polish i dnevni pokloni)
+**Simptom:** `godot --headless --import` u novom worktreeju ne završava. Zadnja linija u logu je `AdMob: Downloading synchronously from https://github.com/poingstudios/…/android-template-v4.7.0.zip`, CPU je skoro 0 %, a zip u `game/addons/admob/downloads/` ostane na nekoliko KB.
+**Uzrok:** `game/addons/admob/android/bin` i `ios/bin` su u `.gitignore`, pa ih svjež worktree nema. AdMob plugin (`internal/services/network/binary_installer.gd`) u headless modu tada sinhrono skida binarne fajlove s GitHuba, a import čeka taj download.
+**Rješenje:** ugasi samo svoj zaglavljeni Godot (proces čija komandna linija sadrži ime tvog worktreeja). Obriši `game/addons/admob/downloads/`. Kopiraj `game/addons/admob/android/bin` i `ios/bin` iz glavnog checkouta (iz njega se samo čita). Pokreni import ponovo. Fajlovi su gitignore i ne ulaze u commit.
+**Pravilo:** prije prvog importa u novom worktreeju kopiraj gitignored `bin` foldere AdMob plugina iz glavnog checkouta. Import koji stoji s malo CPU-a i poluskinutim zipom u `downloads/` je ovaj slučaj.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
