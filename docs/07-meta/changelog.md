@@ -32,6 +32,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - [[greske-katalog]] #109: `--import` u svježem worktreeu visi jer AdMob plugin skida binarne fajlove — prvo kopirati `addons/admob/*/bin` iz glavnog checkouta.
 
 
+- **Build 23 · male stavke B9 / F4 / C3 / B15 (grana `claude/small-polish-0d1dcf`, čeka spajanje; [[male-stavke]]):**
+  - **B9:** poruka sjemena u runu („[sjeme] +1 Ime") dobije zlatni natpis „New seed!" kad igrač prvi put nađe tu vrstu (nije još u Journalu; staza i grm), 2,2 s, zvuk `discover`.
+  - **F4:** broj coina u headeru se odbroji naviše (0,25–0,6 s, ease-out, ikona 1 → 1,08 → 1); potrošnja i Reduce motion skoče. FPS A/B: +0,07–0,36 ms po frejmu.
+  - **C3:** crvena tačka na tabu Arena kad aktivna sezona ima ≥ 50 sjemenki za spajanje (P12 sistem tačaka).
+  - **B15:** Endless ciljevi po sezoni 1:00 / 2:00 / 3:00 / 4:00 / 5:00 → 50 / 100 / 150 / 250 / 400 coina, jednom (ukupno 950, [[ekonomija-brojevi]]). Poruka „Goal 1:00!" u runu, pilula na lootu, lavanda pilula sljedećeg cilja na završenom Level Pathu; stari rekord se nagradi na sljedećem runu. Save ključ `season_endless_goals`.
+  - GUT 301 / 301; novi smokeovi `new_seed_toast`, `hub_coin_count` (+ bench), `arena_tab_news`, `endless_goals`; `text_clip_audit` OK; cijeli smoke-all 139 / 144 (pali ponovljeni OK, osim `field_ready_cue` koji pada i prije grane na opterećenom laptopu). `greske-katalog` #114 + dopuna #108. Odluke za vlasnika u [[male-stavke]] (7, sve s preporukom „ostaviti").
 
 ## 2026-12-24
 

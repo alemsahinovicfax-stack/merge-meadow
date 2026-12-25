@@ -10,6 +10,8 @@ extends Control
 ## Pojasevi težine (design_handoff_leveli_endless · A1): pločica pojasa na svakom kamenu (crta se
 ## s kamenom), zastavica s imenom uz prvi kamen pojasa (1 / 6 / 11 / 16). Spreman sanduk (C):
 ## frejmovi closed / peek, odvojena sjena, ravna pločica sadržaja ispod, bez „Claim".
+## Build 23 (B15): poslije 25 levela, ispod sanduka 25, lavanda pilula sljedećeg Endless cilja
+## sezone („[∞] Goal 3:00 [coin] +150" / „All goals done") — docs/06-production/build-23/male-stavke.md.
 
 signal reward_claimed(n: int)
 signal hop_finished
@@ -26,6 +28,7 @@ const LOCATOR := Rect2(880, 1316, 176, 96)
 const TOAST_Y := 1250.0
 const TITLE_Y := 24.0
 const BANNER_Y := 150.0
+const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
 ## Sanduk koji čeka Claim (design_handoff_leveli_endless · chest_ready.json, bez pilule „Claim"):
 ## ciklus 1,8 s (sanduk 20: 1,5 s, 34 px, ±10°) — skok 0–0,3, doskok sa squashom 0,3–0,42, poklopac
 ## zaviri (frejm peek) 0,42–0,66, klimanje 0,42–0,78 (1,5 zamaha), mir. Samo transform + zamjena frejma.
@@ -84,6 +87,7 @@ var _flags: Array[_BandFlag] = []
 var _chests: Dictionary = {}
 var _fx: Node2D
 var _banner: _Banner
+var _goal_pill: _GoalPill
 var _pip_slot: Node2D
 var _title: _Title
 var _locator: _Locator
@@ -139,6 +143,9 @@ func _init() -> void:
 	_banner = _Banner.new()
 	_banner.visible = false
 	_content.add_child(_banner)
+	_goal_pill = _GoalPill.new()
+	_goal_pill.visible = false
+	_content.add_child(_goal_pill)
 	_pip_slot = Node2D.new()
 	_pip_slot.name = "PathPipSlot"
 	_clip.add_child(_pip_slot)
@@ -283,6 +290,43 @@ func is_banner_visible() -> bool:
 	return _banner.visible
 
 
+## B15: pilula Endless cilja ide uz banner (put završen); stanje ciljeva iz LevelPathDomain.
+func refresh_banner() -> void:
+	var complete := shown_level >= LevelPathDomain.COMPLETE
+	_goal_pill.visible = complete
+	if complete:
+		_goal_pill.set_goal(GameState.level_path_domain.endless_goals_of(season_id))
+
+
+## Tekst pilule cilja („Goal 3:00 · +150" / „All goals done"); prazno dok put nije završen (testovi).
+func banner_goal_text() -> String:
+	return _goal_pill.label() if _goal_pill.visible else ""
+
+
+## Pilula cilja u px sadržaja (testovi).
+func banner_goal_rect() -> Rect2:
+	return Rect2(_goal_pill.position, _goal_pill.size)
+
+
+## Šta pilula cilja ne smije prekriti (px sadržaja): banner, Pip na 25, kamenje 24 / 25 s pločicom
+## pojasa, sanduk 25, zastavica cilja.
+func banner_blockers() -> Array[Rect2]:
+	var out: Array[Rect2] = [Rect2(_banner.position, Vector2(LevelPathKit.W, 180.0))]
+	var feet := LevelPathKit.pip_feet(LevelPathDomain.LEVELS)
+	var origin := LevelPathKit.pip_origin(feet)
+	out.append(Rect2(origin.x - LevelPathKit.PIP_BOX * 0.5, origin.y - LevelPathKit.PIP_BOX, LevelPathKit.PIP_BOX, LevelPathKit.PIP_BOX))
+	for n in [LevelPathDomain.LEVELS - 1, LevelPathDomain.LEVELS]:
+		out.append(Rect2(LevelPathKit.cp(n) - LevelPathKit.STONE_PIVOT, LevelPathKit.STONE_BOX))
+	var ch := LevelPathKit.chest(LevelPathDomain.LEVELS)
+	if not ch.is_empty():
+		var k := LevelPathKit.CHEST_BIG_SCALE if bool(ch.get("big", false)) else 1.0
+		var p: Vector2 = ch["pos"]
+		out.append(Rect2(p - LevelPathKit.CHEST_ANCHOR * k, LevelPathKit.CHEST_BOX * k))
+	var fb := LevelPathKit.flag_bottom()
+	out.append(Rect2(fb - LevelPathKit.FLAG_ANCHOR, LevelPathKit.FLAG_BOX))
+	return out
+
+
 func title_text() -> String:
 	return _title.text_for()
 
@@ -390,6 +434,8 @@ func _refresh_states() -> void:
 	_pennant.position = LevelPathKit.PENNANT_UP if complete else LevelPathKit.PENNANT_DOWN
 	_banner.visible = complete
 	_banner.scale = Vector2.ONE
+	refresh_banner()
+	_goal_pill.scale = Vector2.ONE
 	_title.level = lv
 	_title.queue_redraw()
 	_sync_process()
@@ -731,6 +777,9 @@ func _celebrate(from: int) -> void:
 	_banner.pivot_offset = Vector2(LevelPathKit.W * 0.5, 0.0)
 	_banner.scale = Vector2.ONE * UiMotion.from_scale(0.6)
 	t.tween_property(_banner, "scale", Vector2.ONE, BANNER_IN_SEC).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	refresh_banner()
+	_goal_pill.scale = Vector2.ONE * UiMotion.from_scale(0.6)
+	t.tween_property(_goal_pill, "scale", Vector2.ONE, BANNER_IN_SEC).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
 	if LevelPathDomain.REWARDS.has(from):
 		(_chests[from] as _Chest).set_state(LevelPathDomain.reward_state_for(from, shown_level, _claimed))
 		_pop((_chests[from] as _Chest).art, HIGHLIGHT, HIGHLIGHT_SEC)
@@ -1200,3 +1249,64 @@ class _Banner extends Control:
 		var cy := r2.get_center().y
 		draw_colored_polygon(PackedVector2Array([Vector2(x, cy - 13.0), Vector2(x + 21.0, cy), Vector2(x, cy + 13.0)]), UiHomeField.OUTLINE)
 		UiHomeV3.draw_text(self, 900, 38, t2, Vector2(x + 33.0, cy - 19.0), UiHomeField.OUTLINE)
+
+
+## B15 · sljedeći Endless cilj sezone kad je put završen: lavanda kao Endless dugme, [∞] „Goal 3:00"
+## [coin] „+150"; svi pređeni → [∞] „All goals done". Desno poravnata ispod sanduka 25 (y 600–660),
+## između kamena 25 (do x 490, y 638) i kamena 24 (od y 702) — banner_blockers u endless_goals_smoke.
+class _GoalPill extends Control:
+	const PX := 36
+	const H := 60.0
+	const RIGHT := 1040.0
+	const TOP := 600.0
+	const RINGS := Vector2(50, 28)
+	const COIN := 36.0
+
+	var goal_sec: int = 0
+	var coins: int = 0
+
+	func _init() -> void:
+		name = "EndlessGoalPill"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_goal(done: Array) -> void:
+		var g := EndlessGoalsScript.next_goal(done)
+		goal_sec = int(g.get("sec", 0))
+		coins = int(g.get("coins", 0))
+		var w := _width()
+		size = Vector2(w, H)
+		position = Vector2(RIGHT - w, TOP)
+		pivot_offset = size * 0.5
+		queue_redraw()
+
+	func main_text() -> String:
+		if goal_sec <= 0:
+			return EndlessGoalsScript.S_PATH_ALL
+		return EndlessGoalsScript.S_PATH_GOAL % UiLevels.clock(float(goal_sec))
+
+	func label() -> String:
+		return ("%s · +%d" % [main_text(), coins]) if coins > 0 else main_text()
+
+	func _width() -> float:
+		var w := 18.0 + RINGS.x + 12.0 + UiHomeV3.text_w(900, PX, main_text()) + 22.0
+		if coins > 0:
+			w += 6.0 + COIN + 6.0 + UiHomeV3.text_w(900, PX, "+%d" % coins)
+		return ceilf(w)
+
+	func _draw() -> void:
+		UiHomeV3.draw_panel(self, Rect2(Vector2.ZERO, size), UiLevels.LAVENDER, H * 0.5, 3.0, UiHomeField.OUTLINE)
+		var x := 18.0
+		var rings := UiLevels.tex("endless/rings.svg")
+		if rings:
+			draw_texture_rect(rings, Rect2(x, (H - RINGS.y) * 0.5, RINGS.x, RINGS.y), false)
+		x += RINGS.x + 12.0
+		var ty := (H - PX) * 0.5 - 1.0
+		UiHomeV3.draw_text(self, 900, PX, main_text(), Vector2(x, ty), UiHomeField.OUTLINE)
+		if coins <= 0:
+			return
+		x += UiHomeV3.text_w(900, PX, main_text()) + 6.0
+		var coin := UiAssets.get_chrome_icon("icon_coin")
+		if coin:
+			draw_texture_rect(coin, Rect2(x, (H - COIN) * 0.5, COIN, COIN), false)
+		x += COIN + 6.0
+		UiHomeV3.draw_text(self, 900, PX, "+%d" % coins, Vector2(x, ty), UiHomeField.OUTLINE)

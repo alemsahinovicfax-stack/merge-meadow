@@ -12,8 +12,12 @@
 ## pređen (Pip stoji na 16) — isti trenutak kad nagrada 15 postane spremna. Rekord (najduže
 ## preživljeno, s) je po sezoni: "season_endless_best". Trenutak otključavanja na putu (CD B2) se
 ## pokaže jednom po sezoni: "season_endless_seen" [id…].
+## Build 23 (B15): Endless ciljevi (EndlessGoals, 1:00–5:00) pređeni po sezoni:
+## "season_endless_goals" {id: [60, 120, …]} — svaki cilj daje coine jednom.
 class_name LevelPathDomain
 extends RefCounted
+
+const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
 
 ## FIX-TEL-4 (2026-11-14): 25 levela (bilo 20). Stari save s 21 („put završen") sada stoji na
 ## levelu 21 i nastavlja; uzeti sanduci ostaju uzeti.
@@ -37,6 +41,8 @@ var levels: Dictionary = {}
 var claimed: Dictionary = {}
 var endless_best: Dictionary = {}
 var endless_seen: Array[String] = []
+## B15: id sezone → pređeni ciljevi (sekunde, rastuće).
+var endless_goals: Dictionary = {}
 
 var _owner: Variant
 
@@ -50,6 +56,7 @@ func apply_from_save(data: Dictionary) -> void:
 	claimed.clear()
 	endless_best.clear()
 	endless_seen.clear()
+	endless_goals.clear()
 	var raw_levels: Variant = data.get("season_levels", null)
 	if raw_levels is Dictionary:
 		for id in raw_levels:
@@ -79,6 +86,19 @@ func apply_from_save(data: Dictionary) -> void:
 		for id in raw_seen:
 			if not endless_seen.has(str(id)):
 				endless_seen.append(str(id))
+	var raw_goals: Variant = data.get("season_endless_goals", {})
+	if raw_goals is Dictionary:
+		var valid := EndlessGoalsScript.secs()
+		for id in raw_goals:
+			var list: Array[int] = []
+			if raw_goals[id] is Array:
+				for n in raw_goals[id]:
+					var v := int(n)
+					if valid.has(v) and not list.has(v):
+						list.append(v)
+			list.sort()
+			if not list.is_empty():
+				endless_goals[str(id)] = list
 
 
 func to_save_dict() -> Dictionary:
@@ -90,7 +110,15 @@ func to_save_dict() -> Dictionary:
 		"season_level_rewards": out_claimed,
 		"season_endless_best": endless_best.duplicate(),
 		"season_endless_seen": endless_seen.duplicate(),
+		"season_endless_goals": _goals_save(),
 	}
+
+
+func _goals_save() -> Dictionary:
+	var out := {}
+	for id in endless_goals:
+		out[id] = (endless_goals[id] as Array).duplicate()
+	return out
 
 
 func reset() -> void:
@@ -98,6 +126,7 @@ func reset() -> void:
 	claimed.clear()
 	endless_best.clear()
 	endless_seen.clear()
+	endless_goals.clear()
 
 
 ## 1…25, ili 26 kad je put završen.
@@ -156,6 +185,36 @@ func record_endless(season_id: String, sec: float) -> bool:
 		return false
 	endless_best[season_id] = sec
 	return true
+
+
+# --- B15 · Endless ciljevi ---
+
+## Pređeni ciljevi sezone (sekunde, rastuće).
+func endless_goals_of(season_id: String) -> Array[int]:
+	var out: Array[int] = []
+	for n in endless_goals.get(season_id, []):
+		out.append(int(n))
+	return out
+
+
+## Upiše ciljeve koje preživljeno vrijeme `sec` dostiže; vraća samo nove (sekunde). Coine daje
+## GameState.finish_run (jednom — pređen cilj se ne vraća).
+func reach_endless_goals(season_id: String, sec: float) -> Array[int]:
+	if season_id.is_empty():
+		return [] as Array[int]
+	var done := endless_goals_of(season_id)
+	var fresh := EndlessGoalsScript.reached(sec, done)
+	if fresh.is_empty():
+		return fresh
+	done.append_array(fresh)
+	done.sort()
+	endless_goals[season_id] = done
+	return fresh
+
+
+## Sljedeći cilj sezone → {"sec", "coins"}; {} kad su svi pređeni.
+func next_endless_goal(season_id: String) -> Dictionary:
+	return EndlessGoalsScript.next_goal(endless_goals_of(season_id))
 
 
 func claimed_of(season_id: String) -> Array[int]:

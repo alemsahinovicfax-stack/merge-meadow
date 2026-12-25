@@ -14,6 +14,11 @@ extends Node2D
 ## levela, nalet na svaku stepenicu brzine, par = jedan predmet preko dvije staze, cilj na kraju
 ## levela; Endless čip (sat · Pace · Best), pilula nove stepenice, novi rekord, pauza „all yours".
 
+## Build 23 (B9): „New seed!" — vrsta još nije u Journalu (pita se prije upisa pickupa).
+const RunNewsScript := preload("res://scripts/run/run_news.gd")
+## Build 23 (B15): Endless ciljevi 1:00–5:00 — poruka u feedu kad sat pređe cilj (coini na kraju runa).
+const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
+
 const BASE_SCROLL_SPEED := 400.0
 const SPAWN_INTERVAL := 1.2
 const SPAWN_CHANCE := 0.7
@@ -179,6 +184,11 @@ var _gust_step: int = 0
 var _level_shown: int = 1
 var _best_at_start: float = 0.0
 var _new_best_shown: bool = false
+## Build 23 (B9): nove vrste pokupljene u ovom runu čija poruka još nije iskočila (vrsta → true).
+var _new_seed_types: Dictionary = {}
+## Build 23 (B15): ciljevi sezone pređeni prije ovog runa ili već javljeni; sljedeći cilj (s).
+var _goals_done: Array = []
+var _next_goal_sec: float = INF
 
 
 ## FIX-TEL-6a: mekan „fwip" na svaki potez; smjer se čuje po visini tona.
@@ -471,6 +481,7 @@ func _reset_common() -> void:
 	_pending_seeds = 0
 	_endless_tier = -1
 	_clock_shown = -1
+	_new_seed_types = {}
 	_end_reason = "finish"
 	_level_shown = GameState.run_level
 	_gust_step = int(elapsed / RAMP_EVERY)
@@ -479,6 +490,7 @@ func _reset_common() -> void:
 	if GameState.is_endless_mode():
 		_best_at_start = GameState.last_endless_prev_best if GameState.revive_used_this_run 			else GameState.endless_best_sec(GameState.active_season_id)
 	_new_best_shown = GameState.is_endless_mode() and _best_at_start > 0.0 and elapsed > _best_at_start
+	_reset_endless_goals()
 	finish_gate = null
 	_gate_tried = false
 	if gust_fx:
@@ -549,6 +561,7 @@ func _process(delta: float) -> void:
 		_update_endless_tier()
 		_full_speed = _scroll_speed_base
 		_check_new_best()
+		_check_endless_goals()
 	else:
 		var ramp_level := int(elapsed / RAMP_EVERY)
 		_full_speed = _scroll_speed_base * pow(1.0 + _speed_ramp, ramp_level)
@@ -1311,6 +1324,38 @@ func is_new_best_live() -> bool:
 	return _new_best_shown
 
 
+## B15: ciljevi pređeni prije runa (i prije pada kod Revivea — finish_run ih je već upisao) se ne
+## javljaju ponovo; ni cilj koji je sat već prešao (Revive nastavlja isti sat).
+func _reset_endless_goals() -> void:
+	_goals_done = []
+	if GameState.is_endless_mode() and GameState.level_path_domain != null:
+		_goals_done = GameState.level_path_domain.endless_goals_of(GameState.active_season_id)
+		for s in EndlessGoalsScript.reached(elapsed, _goals_done):
+			_goals_done.append(s)
+	_next_goal_sec = _goal_after()
+
+
+func _goal_after() -> float:
+	var g := EndlessGoalsScript.next_goal(_goals_done)
+	return INF if g.is_empty() else float(g["sec"])
+
+
+## B15: poruka „Goal 2:00!" kad sat pređe sljedeći cilj (jednom po cilju; po frejmu samo poređenje).
+func _check_endless_goals() -> void:
+	if elapsed < _next_goal_sec:
+		return
+	for s in EndlessGoalsScript.reached(elapsed, _goals_done):
+		_goals_done.append(s)
+		if pickup_feed and pickup_feed.has_method("push_goal_toast"):
+			pickup_feed.push_goal_toast(s, EndlessGoalsScript.coins_of(s))
+	_next_goal_sec = _goal_after()
+
+
+## Ciljevi koje je ovaj run već javio ili su bili pređeni prije (testovi).
+func endless_goals_seen() -> Array:
+	return _goals_done.duplicate()
+
+
 ## Pred kraj levela se ne stvara ništa što ne bi stiglo do Pipa prije kraja (playtest 2026-10-21:
 ## plijen je ostajao ispred Pipa kad run stane). Endless nema kraja. Od 2026-10-22 po preostalom
 ## putu sa stepenicama brzine (isto pravilo kao cilj) — prazna dionica JE dolazak cilja.
@@ -1472,6 +1517,7 @@ func _on_seed_collected(type_id: String, at: Vector2) -> void:
 		twin_count += 1
 	seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
 	RunTelemetry.count(_tele, "seeds_collected")
+	_note_new_seed(type_id)
 	# +2 ide u loot prije množitelja. Lanac otključavanja i dalje broji jedan pickup.
 	GameState.record_seed_pickup_lifetime(type_id, 1)
 	if _pickup_fx != null:
@@ -1533,7 +1579,18 @@ func _on_pickup_arrived(t: PickupFx.Touch) -> void:
 		_update_hud()
 		_bump_chip.call_deferred(seed_chip, seed_counter_label, t.ev.bump)
 		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(t.type_id, t.amount)
+			pickup_feed.push_seed_toast(t.type_id, t.amount, _take_new_seed(t.type_id))
+
+
+## B9: pickup vrste koje još nema u Journalu (prije record_seed_pickup_lifetime, koji je upiše).
+func _note_new_seed(type_id: String) -> void:
+	if RunNewsScript.is_new_seed(type_id):
+		_new_seed_types[type_id] = true
+
+
+## B9: prva poruka te vrste u runu nosi „New seed!" (twin i druga sjemenka u letu — obična).
+func _take_new_seed(type_id: String) -> bool:
+	return _new_seed_types.erase(type_id)
 
 
 ## hud.bump: čip 1 → bump (0,06 s back_out) → 1 (0,2 s); broj 1,25 → 1 za 0,16 s.
@@ -1647,13 +1704,14 @@ func _on_bush_collected(bush: RewardBush) -> void:
 		if type_id.is_empty():
 			type_id = _pick_seed_type_id()
 		seeds_by_type[type_id] = int(seeds_by_type.get(type_id, 0)) + amount
+		_note_new_seed(type_id)
 		GameState.record_seed_pickup_lifetime(type_id, 1)
 		_pip_play("pickup_seed")
 		target = seed_chip
 		if bush_fx:
 			_pending_seeds += amount
 		elif pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(type_id, amount)
+			pickup_feed.push_seed_toast(type_id, amount, _take_new_seed(type_id))
 	_update_hud()
 	if bush_fx:
 		bush_fx.play(at, bush.season_id, kind, amount, target, type_id)
@@ -1665,7 +1723,7 @@ func _on_bush_reward_arrived(kind: String, amount: int, type_id: String) -> void
 	else:
 		_pending_seeds = maxi(0, _pending_seeds - amount)
 		if pickup_feed and pickup_feed.has_method("push_seed_toast"):
-			pickup_feed.push_seed_toast(type_id, amount)
+			pickup_feed.push_seed_toast(type_id, amount, _take_new_seed(type_id))
 	_update_hud()
 
 
