@@ -84,6 +84,7 @@ const S := {
 	"reduce_motion_sub": "Fewer bounces and sparkles. Pip shows feelings with his face.",
 	"tap_to_move": "Tap to move",
 	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
+	"reminders": "Reminders", "reminders_sub": "A gentle note from Pip, at most once a day.",
 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
@@ -142,9 +143,15 @@ const CREDITS: Array = [
 ]
 
 const SETTINGS_PATH := "user://settings.cfg"
+## Build 24 (G5): Pipovi podsjetnici (autoload Reminders). Isključeni dok igrač ne pristane;
+## `asked` = igra je jednom pitala (više ne pita); `denied` = Android dozvola odbijena.
+const K_REMINDERS := "reminders"
+const K_REMINDERS_ASKED := "reminders_asked"
+const K_REMINDERS_DENIED := "reminders_denied"
 const DEFAULTS := {
 	"music": 80, "music_mute": false, "sfx": 100, "sfx_mute": false,
 	"vibration": true, "reduce_motion": false, "tap_to_move": false,
+	K_REMINDERS: false, K_REMINDERS_ASKED: false, K_REMINDERS_DENIED: false,
 }
 
 static var _styles: Dictionary = {}

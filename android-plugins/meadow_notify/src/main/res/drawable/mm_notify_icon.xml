@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon for Pip's reminders: a white flower silhouette (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.4,5.5a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z
+            M13.155,8.955a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z
+            M11.339,14.545a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z
+            M5.461,14.545a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z
+            M3.645,8.955a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z
+            M9,10.5a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z
+            M11.2,13v9.5h1.6v-9.5z" />
+</vector>

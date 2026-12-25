@@ -1,0 +1,43 @@
+// Merge Meadow: Godot 4 Android plugin (v2) for local reminders (build 24 · G5).
+// Build with build.ps1 (it copies the AARs into game/addons/meadow_notify/bin/).
+plugins {
+    // Same Android Gradle Plugin as Godot 4.7's Gradle build template (game/android/build/config.gradle).
+    id 'com.android.library' version '8.6.1'
+}
+
+// Keep in step with the export plugin: game/addons/meadow_notify/export_plugin.gd.
+// 2.7.0 is the WorkManager the AdMob SDK already puts into the game, so the dependency graph
+// of the app does not change. NotificationCompat comes from androidx.core (a WorkManager dependency).
+def workVersion = '2.7.0'
+
+android {
+    namespace 'com.mergemeadow.meadownotify'
+    compileSdk 36
+
+    defaultConfig {
+        // Godot 4.7 export: min_sdk 24, target_sdk 36.
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    // Godot's own library: the game's Gradle template already contains it, so the AAR must not.
+    // It exists after "Project > Install Android Build Template" (game/android/ is gitignored).
+    compileOnly files('../../game/android/build/libs/release/godot-lib.template_release.aar')
+    // WorkManager. Not bundled: the export plugin asks Gradle for it.
+    compileOnly "androidx.work:work-runtime:$workVersion"
+    // NotificationCompat & co. WorkManager 2.7.0 brings androidx.core 1.6.0 at runtime only, so the
+    // compile classpath needs it named; 1.6.0 = the oldest the app can resolve, so no newer API slips in.
+    compileOnly "androidx.core:core:1.6.0"
+}

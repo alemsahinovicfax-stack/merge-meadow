@@ -36,6 +36,7 @@ IAPManager="*res://scripts/monetization/iap_manager.gd"
 Analytics="*res://scripts/autoload/analytics.gd"
 AppUpdate="*res://scripts/autoload/app_update.gd"
 InAppReview="*res://scripts/autoload/in_app_review.gd"
+Reminders="*res://scripts/autoload/reminders.gd"
 
 [display]
 
@@ -48,7 +49,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/play_app_update/plugin.cfg", "res://addons/play_in_app_review/plugin.cfg")
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/meadow_notify/plugin.cfg", "res://addons/play_app_update/plugin.cfg", "res://addons/play_in_app_review/plugin.cfg")
 
 [layer_names]
 

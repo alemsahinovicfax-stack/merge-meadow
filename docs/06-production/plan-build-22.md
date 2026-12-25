@@ -74,7 +74,7 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **J5 Medijacija** (M): uključiti 2–4 od 17 adaptera koji već leže u projektu. Diže popunjenost reklama. Treba račune mreža, `app-ads.txt`, UMP listu partnera i politiku privatnosti.
 - [ ] **J6 Filter T** (S, uslovno): samo ako i s PG ima puno „no fill“. Odluka vlasnika.
 - [ ] **J4 A/B interstitiala i dnevni limit** (S).
-- [ ] **G5 Lokalne notifikacije uz pristanak** (M): max 1 dnevno („Tvoje polje je procvjetalo“).
+- [x] **G5 Lokalne notifikacije uz pristanak** (M): max 1 dnevno („Tvoje polje je procvjetalo“). → urađeno ranije, za build 24 (vlasnik 2026-12-25, grana `claude/notifications`): [[notifikacije]].
 - [ ] **B1 Zlatni grm** (S–M): jednom po runu daje sigurnu rijetku sjemenku.
 - [ ] **D2 16 sezonskih Pip interakcija** (M): podaci postoje.
 - [ ] **I1 Pravi zvukovi i muzika** (M): danas je svih 83 zvuka generisano.

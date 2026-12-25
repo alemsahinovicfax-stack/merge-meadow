@@ -109,6 +109,7 @@ func is_showing() -> bool:
 func reopen() -> void:
 	_finish_build()
 	values = UiSettings.load_settings()
+	_read_reminders()
 	for key in _sliders:
 		_sync_slider(key)
 	for key in _toggles:
@@ -565,6 +566,9 @@ func _sync_toggle(key: String, animated: bool) -> void:
 
 
 func _on_toggle(key: String) -> void:
+	if key == UiSettings.K_REMINDERS:
+		_on_reminders_toggle()
+		return
 	values[key] = not bool(values[key])
 	UiSettings.apply(values)
 	_sync_toggle(key, true)
@@ -583,6 +587,35 @@ func _build_gameplay() -> void:
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
 	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
+	# Build 24 (G5): Pipovi podsjetnici — samo na Androidu (plugin MeadowNotify); bez njega reda nema.
+	if Reminders.has_backend():
+		_read_reminders()
+		rows.add_child(_toggle_row(UiSettings.K_REMINDERS, UiSettings.S.reminders, UiSettings.S.reminders_sub))
+		if not Reminders.changed.is_connected(_on_reminders_changed):
+			Reminders.changed.connect(_on_reminders_changed)
+
+
+## Build 24 (G5): prekidač vodi Reminders (dozvola, Androidove postavke); stanje se vraća kroz
+## `Reminders.changed`. Prikaz = pristanak i Android dozvoljava (Reminders.is_on).
+func _on_reminders_toggle() -> void:
+	var want := not bool(values[UiSettings.K_REMINDERS])
+	Sfx.play("ui_toggle_on" if want else "ui_toggle_off")
+	Reminders.toggle_from_settings(want)
+	_read_reminders()
+	_sync_toggle(UiSettings.K_REMINDERS, true)
+
+
+func _on_reminders_changed(_on: bool) -> void:
+	if not _toggles.has(UiSettings.K_REMINDERS):
+		return
+	_read_reminders()
+	_sync_toggle(UiSettings.K_REMINDERS, true)
+
+
+## Prikaz prekidača: pristanak i Android dozvoljava. Ključeve u settings.cfg vodi Reminders
+## (`_save` ih ne prepisuje).
+func _read_reminders() -> void:
+	values[UiSettings.K_REMINDERS] = Reminders.is_on()
 
 
 # --- Purchases -----------------------------------------------------------------
@@ -1052,7 +1085,12 @@ func _on_close_pressed() -> void:
 
 
 func _save() -> void:
-	UiSettings.save_settings(values)
+	# Ključeve podsjetnika (G5) snima samo Reminders — ovdje ostaje ono što je on zadnji snimio.
+	var out := values.duplicate()
+	var cur := UiSettings.load_settings()
+	for k in [UiSettings.K_REMINDERS, UiSettings.K_REMINDERS_ASKED, UiSettings.K_REMINDERS_DENIED]:
+		out[k] = cur[k]
+	UiSettings.save_settings(out)
 
 
 func _unhandled_input(event: InputEvent) -> void:
