@@ -20,6 +20,9 @@ func before_each() -> void:
 	_gs.last_daily_chest_day = _gs._today_key()
 	# Build 23 (G4): Pipov poklon danas već uzet — ne pali tačku u ostalim testovima.
 	_gs.daily_gift.pip_day = _gs._today_key()
+	# Build 23 (G3): danas viđen, bez poklona za povratak.
+	_gs.daily_gift.last_seen_day = _gs._today_key()
+	_gs.daily_gift.comeback_days = 0
 	_gs.wallet_coins = 0
 	_gs.garden_crystal_stash = {}
 	_gs.loadout_type_id = ""

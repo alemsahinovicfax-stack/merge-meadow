@@ -83,6 +83,8 @@ func _run() -> void:
 	gs.set("tutorial_complete", true)
 	# Build 23 (G4): Pipov poklon danas uzet — prvi tap je tap_giggle (poklon: daily_gift_smoke).
 	(gs.get("daily_gift") as Object).set("pip_day", str(gs.call("today_key")))
+	(gs.get("daily_gift") as Object).set("last_seen_day", str(gs.call("today_key")))
+	(gs.get("daily_gift") as Object).set("comeback_days", 0)
 	gs.set("reduce_motion", false)
 	gs.set("skip_debug_season_unlock", true)
 	gs.call("reset_seasons_to_s1")

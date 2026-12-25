@@ -78,10 +78,12 @@ const PIP_TAP_REST := 0.3
 const PIP_TAP_SFX := {"tap_giggle": "pip_pop", "tap_hop": "pip_pop", "tap_huff": "pip_thump", "tap_flop": "pip_bonk"}
 ## Build 23 (G4): Pip drži poklon (oblačić s kutijom iznad glave) — prvi tap ga preda: klip po vrsti
 ## poklona, rasipanje coina i sjemena iz oblačića do brojača (kao berba). Poslije toga stari niz.
-const PIP_GIFT_ANIM := {"daily": "binky"}
+## G3: poklon za povratak — Pip maše (`greet`, „Welcome back" klip), a main_menu otvori prozor.
+const PIP_GIFT_ANIM := {"daily": "binky", "comeback": "greet"}
 
 signal grown_changed(grown: int, total: int)
-## Build 23 (G4): Pip je predao poklon — rezultat GameState.claim_pip_gift().
+## Build 23 (G4 / G3): Pip je predao poklon — rezultat GameState.claim_pip_gift() (main_menu za
+## povratak otvori prozor „Welcome back!").
 signal pip_gift_given(got: Dictionary)
 
 @onready var meadow_ground: Panel = $MeadowGround

@@ -108,6 +108,11 @@ func _ready() -> void:
 	if gift_chest:
 		gift_chest.gui_input.connect(_on_daily_chest_gui_input)
 		gift_chest.drop = true
+	if season_stage:
+		# Build 23 (G3): Pip predao poklon za povratak → prozor „Welcome back!".
+		var meadow := season_stage.get_node_or_null("%SeasonField")
+		if meadow != null and meadow.has_signal("pip_gift_given"):
+			meadow.connect("pip_gift_given", _on_pip_gift_given)
 	if picker_clear_button:
 		picker_clear_button.clicked.connect(_on_basket_clear_picked)
 	if picker_close_button:
@@ -927,6 +932,22 @@ func _finish_chest_claim() -> void:
 		int(got.get("day", 0)), int(got.get("seeds", GameState.DAILY_CHEST_SEEDS)))
 
 
+## Build 23 (G3): poklon za povratak — Pip prvo mahne (PIP_WELCOME_DELAY), pa prozor s nagradom.
+## Mali dnevni poklon (G4) nema prozor: rasipanje do brojača već leti iz SeasonFielda.
+const PIP_WELCOME_DELAY := 0.6
+
+
+func _on_pip_gift_given(got: Dictionary) -> void:
+	if str(got.get("kind", "")) != DailyGiftDomain.KIND_COMEBACK:
+		return
+	_notify_hub_chrome()
+	await get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout
+	if not is_inside_tree():
+		return
+	show_pip_welcome(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
+		int(got.get("seeds", 0)))
+
+
 func _notify_hub_chrome() -> void:
 	if not GameState.meta_hub_active or not is_inside_tree():
 		return
@@ -950,6 +971,36 @@ func show_gift_claimed(coins: int, seed_type: String, added: int, day: int = 0, 
 	tray.name = "RewardTray"
 	modal.content.add_child(PopupModal.centered(tray))
 	if added < (asked if asked >= 0 else GameState.DAILY_CHEST_SEEDS):
+		modal.content.add_child(_gift_note())
+	_attach_gift_button("primary", UiPopups.S_GIFT_COLLECT)
+	modal.open(true)
+	tray.reveal()
+
+
+## Build 23 (G3): „Welcome back!" — glava Pipa na pločici, „Pip saved this for you", nagrada kao
+## chipovi i Collect (isti prozor kao dnevni poklon).
+func show_pip_welcome(coins: int, seed_type: String, added: int, asked: int = -1) -> void:
+	var modal := _ensure_gift_modal()
+	modal.set_title(UiPopups.S_PIP_WELCOME_TITLE, "reward")
+	_clear_gift_content()
+	var head := UiPip.hud_texture(UiPip.equipped_skin_key())
+	if head != null:
+		modal.set_plate_icon(head, Vector2(84, 84))
+	var line := Label.new()
+	line.name = "WelcomeLine"
+	line.text = UiPopups.S_PIP_WELCOME_LINE
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_override("font", UiPopups.font(900, 44))
+	line.add_theme_font_size_override("font_size", 44)
+	line.add_theme_color_override("font_color", UiPopups.OUTLINE)
+	modal.content.add_child(line)
+	var chips: Array = [RewardChip.new().setup("coin", "", coins)]
+	if not seed_type.is_empty() and added > 0:
+		chips.append(RewardChip.new().setup("seed", seed_type, added))
+	var tray := RewardTray.new().setup(880.0, chips)
+	tray.name = "RewardTray"
+	modal.content.add_child(PopupModal.centered(tray))
+	if asked >= 0 and added < asked:
 		modal.content.add_child(_gift_note())
 	_attach_gift_button("primary", UiPopups.S_GIFT_COLLECT)
 	modal.open(true)
@@ -995,6 +1046,9 @@ func get_gift_text() -> String:
 	var closed := reward_overlay.content.get_node_or_null("GiftClosed")
 	if closed:
 		parts.append(str(closed.get("text")))
+	var welcome := reward_overlay.content.get_node_or_null("WelcomeLine") as Label
+	if welcome:
+		parts.append(welcome.text)
 	if reward_overlay.content.get_node_or_null("ModalNote"):
 		parts.append(UiPopups.S_GIFT_BAG_FULL)
 	if _gift_button:
@@ -1023,6 +1077,9 @@ func _clear_gift_content() -> void:
 	if _gift_button.get_parent() != null:
 		_gift_button.get_parent().remove_child(_gift_button)
 	reward_overlay.clear_content()
+	# Build 23 (G3): glava Pipa je samo na „Welcome back!" — ostali prozori poklona bez ikone.
+	if reward_overlay.plate_icon != null:
+		reward_overlay.set_plate_icon(null, Vector2.ZERO)
 
 
 func _attach_gift_button(kind: String, label: String) -> void:

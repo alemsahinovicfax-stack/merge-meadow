@@ -271,7 +271,7 @@ var seed_unlock_index: int = 0
 var lifetime_seeds_collected: Dictionary = {}
 var collection_kept_tiers: Dictionary = {}
 var last_daily_chest_day: String = ""
-## Build 23 (G2 niz dnevnog poklona kroz 7 dana, G4 Pipov dnevni poklon) —
+## Build 23 (G2 niz dnevnog poklona kroz 7 dana, G3 „Pip te čeka", G4 Pipov dnevni poklon) —
 ## docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 var daily_gift: DailyGiftDomain = DailyGiftDomain.new()
 var collection_journal_pending: Dictionary = {}
@@ -2277,9 +2277,12 @@ func _gift_seed_type(rare: bool) -> String:
 	return pool[randi() % pool.size()]
 
 
-## Build 23 (G4): šta Pip na Home polju danas drži — "daily" (mali poklon) ili "" (već uzet,
-## tutorijal još traje).
+## Build 23 (G4 / G3): šta Pip na Home polju danas drži — "comeback" (povratak poslije pauze),
+## "daily" (mali poklon) ili "" (već uzet, tutorijal još traje). Usput označi današnji dan kao
+## viđen (hub pita 1 × u s): prvi put poslije pauze od 3+ dana Pip dobije poklon za povratak.
 func pip_gift_kind() -> String:
+	if daily_gift.touch(_today_key()):
+		save_player_save_soon()
 	if not tutorial_complete:
 		return ""
 	return daily_gift.pip_kind(_today_key())

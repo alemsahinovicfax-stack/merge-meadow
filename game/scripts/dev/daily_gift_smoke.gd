@@ -10,6 +10,10 @@ extends SceneTree
 ##       5. sljedeći dodir → stari niz (tap_giggle), bez coina;
 ##       6. sutra (pip_day jučer) → kutija opet; dodir na samu kutiju (iznad glave) je isto predaja;
 ##       7. tutorijal → nema kutije; polje zatvoreno → nema kutije.
+##  G3 · 8. zadnji viđeni dan prije 5 dana → Pip drži zlatnu kutiju („comeback", i kad je mali
+##          poklon danas već uzet) → dodir: greet, pa prozor „Welcome back!" · „Pip saved this for
+##          you" s glavom Pipa, +COMEBACK_COINS i rijetko sjeme; Collect (pravi dodir) zatvori;
+##          poslije toga danas ništa više; sljedeći prozor poklona nema glavu Pipa.
 ## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/daily_gift_smoke.gd
 
@@ -121,6 +125,7 @@ func _run() -> void:
 	await _open_field()
 	await _part_chest(gift_domain)
 	await _part_pip(gift_domain)
+	await _part_comeback(gift_domain)
 	_done()
 
 
@@ -329,6 +334,74 @@ func _part_pip(gift_domain: Variant) -> void:
 	gift_domain.set("pip_day", today)
 	print("daily_gift_smoke: G4 Pip gift +%d C +%d seed, then tap_giggle; box tap; tutorial / closed field" % [
 		DailyGiftDomain.PIP_COINS, DailyGiftDomain.PIP_SEEDS])
+
+
+# --- G3 · „Pip te čeka" ---
+
+func _part_comeback(gift_domain: Variant) -> void:
+	var today := str(_gs.call("today_key"))
+	_stage.call("open_season_field", SEASON, false)
+	await _wait(1.5)
+	# Povratak se otkrije prvi put kad igra u danu pita za poklone; ovdje je mali poklon već uzet
+	# (G4 dio) — povratak ipak čeka i ima prednost.
+	gift_domain.set("pip_day", today)
+	gift_domain.set("comeback_days", 0)
+	gift_domain.set("last_seen_day", DailyGiftDomain.days_ago(today, 5))
+	if str(_gs.call("pip_gift_kind")) != "comeback":
+		_fail("G3: 5 days away → Pip should wait with a comeback gift (kind '%s')" % _gs.call("pip_gift_kind"))
+		return
+	if int(gift_domain.get("comeback_days")) != 5 or str(gift_domain.get("last_seen_day")) != today:
+		_fail("G3: the pause should be 5 days and today is now seen")
+	_field.call("sync_pip_gift")
+	await _hold_pip()
+	if str(_field.call("pip_gift_shown")) != "comeback":
+		_fail("G3: Pip should hold the gold comeback box (got '%s')" % _field.call("pip_gift_shown"))
+	var at := _pip_point()
+	if at.x < 0.0:
+		_fail("G3: no free point on Pip's body")
+		return
+	var coins0 := _wallet()
+	var bag0: Dictionary = (_gs.get("seed_bag") as Dictionary).duplicate()
+	await _touch(at)
+	if _anim() != "greet":
+		_fail("G3: Pip should wave hello (greet), got '%s'" % _anim())
+	if _wallet() - coins0 != DailyGiftDomain.COMEBACK_COINS:
+		_fail("G3: the comeback gift pays %d coins (got %d)" % [DailyGiftDomain.COMEBACK_COINS, _wallet() - coins0])
+	var gain := _bag_gain(bag0)
+	if gain.size() != 1 or int(gain.values()[0]) != DailyGiftDomain.COMEBACK_SEEDS:
+		_fail("G3: the comeback gift adds %d seeds of one type (got %s)" % [DailyGiftDomain.COMEBACK_SEEDS, gain])
+	else:
+		var t := str(gain.keys()[0])
+		if int(_gs.call("get_seed_rarity", t)) < 2 or str(_gs.call("season_of_type", t)) != SEASON:
+			_fail("G3: comeback seeds are a rare type of the active season (got %s)" % t)
+	await _wait(UiMotion.dur(0.6) + 0.8)
+	if not bool(_menu.call("is_gift_open")):
+		_fail("G3: the 'Welcome back!' window should open after Pip's wave")
+		return
+	var text := str(_menu.call("get_gift_text"))
+	if not text.contains(UiPopups.S_PIP_WELCOME_TITLE) or not text.contains(UiPopups.S_PIP_WELCOME_LINE):
+		_fail("G3: window text should be 'Welcome back!' + 'Pip saved this for you' (got '%s')" % text)
+	var modal: Object = _menu.get("reward_overlay")
+	if modal.get("plate_icon") == null:
+		_fail("G3: the window plate should carry Pip's head")
+	var btn := _menu.get("_gift_button") as Control
+	if btn == null or not btn.is_visible_in_tree():
+		_fail("G3: Collect button missing")
+	else:
+		await _wait(0.4)
+		await _touch(btn.get_global_rect().get_center())
+		await _wait(0.8)
+		if bool(_menu.call("is_gift_open")):
+			_fail("G3: Collect (finger tap) should close the window")
+	if str(_gs.call("pip_gift_kind")) != "" or int(gift_domain.get("comeback_days")) != 0:
+		_fail("G3: nothing more from Pip today (kind '%s')" % _gs.call("pip_gift_kind"))
+	await _wait(UiPip.anim_length("greet"))
+	_menu.call("show_gift_tomorrow")
+	await _wait(0.5)
+	if modal.get("plate_icon") != null:
+		_fail("G3: Pip's head belongs only to the 'Welcome back!' window")
+	await _close_gift()
+	print("daily_gift_smoke: G3 comeback after 5 days → greet, Welcome back! +%d C, Collect" % DailyGiftDomain.COMEBACK_COINS)
 
 
 func _done() -> void:

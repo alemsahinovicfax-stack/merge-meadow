@@ -1,9 +1,11 @@
-## Dnevni pokloni (build 23 · G2 / G4, 2026-12-24). Owned by GameState as `daily_gift`.
+## Dnevni pokloni (build 23 · G2 / G3 / G4, 2026-12-24). Owned by GameState as `daily_gift`.
 ##
 ## G2 niz dana: dnevni sanduk (pločica Gift) raste kroz 7 dana (LADDER). Niz broji dane kad je
 ##    poklon UZET, ne kalendarske dane — propušten dan ne kažnjava (MISSED_STEP_BACK = 0: niz stane;
 ##    1: padne jedan korak). Poslije 7. dana opet dan 1. „Već uzet danas" i dalje čuva
 ##    GameState.last_daily_chest_day (hub, testovi i tačka ga već čitaju).
+## G3 „Pip te čeka": kad je od zadnjeg viđenog dana prošlo COMEBACK_GAP_DAYS+ kalendarskih dana,
+##    Pip drži veći poklon (COMEBACK_*) dok ga igrač ne uzme (nema isteka). Taj dan zamjenjuje G4.
 ## G4 Pipov dnevni poklon: prvi tap na Pipa na Home polju u danu daje PIP_* (jednom dnevno).
 ##
 ## Dan je lokalni ključ „YYYY-MM-DD" (GameState._today_key) — dolazi izvana, pa GUT vrti dane bez
@@ -26,39 +28,54 @@ const LADDER := [
 ]
 ## Propušten kalendarski dan između dva poklona: 0 = niz stane (preporuka), 1 = padne jedan korak.
 const MISSED_STEP_BACK := 0
+## G3: toliko kalendarskih dana od zadnjeg viđenog dana = povratak (3 = igrao pon, vratio se čet).
+const COMEBACK_GAP_DAYS := 3
+const COMEBACK_COINS := 150
+const COMEBACK_SEEDS := 6
 ## G4: mali poklon na prvi tap Pipa u danu.
 const PIP_COINS := 20
 const PIP_SEEDS := 1
 
 const KIND_NONE := ""
 const KIND_DAILY := "daily"
+const KIND_COMEBACK := "comeback"
 
 ## Indeks SLJEDEĆEG dnevnog poklona u LADDER (0 = dan 1).
 var step: int = 0
 ## Dan kad je dnevni sanduk zadnji put uzet (za MISSED_STEP_BACK; „danas uzet" je u GameState).
 var last_claim_day: String = ""
-## G4: dan kad je Pipov poklon zadnji put uzet.
+## G4: dan kad je Pipov poklon (mali ili za povratak) zadnji put uzet.
 var pip_day: String = ""
+## G3: zadnji dan kad je igra pitala za poklone (Home / hub tačke).
+var last_seen_day: String = ""
+## G3: > 0 = Pip čeka s poklonom za povratak (broj dana pauze).
+var comeback_days: int = 0
 
 
 func reset() -> void:
 	step = 0
 	last_claim_day = ""
 	pip_day = ""
+	last_seen_day = ""
+	comeback_days = 0
 
 
 ## Stari save (prije builda 23) nema ključ → niz kreće od dana 1; `fallback_claim_day`
-## (GameState.last_daily_chest_day) je dan zadnjeg otvorenog sanduka.
+## (GameState.last_daily_chest_day) je dan zadnjeg otvorenog sanduka i ujedno zadnji viđeni dan
+## (G3), pa i igrač koji se vrati poslije pauze odmah poslije ažuriranja dobije poklon za povratak.
 func apply_from_save(data: Dictionary, fallback_claim_day: String = "") -> void:
 	reset()
 	var raw: Variant = data.get(SAVE_KEY, null)
 	if not raw is Dictionary:
 		last_claim_day = _day(fallback_claim_day)
+		last_seen_day = last_claim_day
 		return
 	var d := raw as Dictionary
 	step = posmod(_int(d.get("step", 0)), LADDER.size())
 	last_claim_day = _day(d.get("claim", ""))
 	pip_day = _day(d.get("pip", ""))
+	last_seen_day = _day(d.get("seen", ""))
+	comeback_days = maxi(0, _int(d.get("comeback", 0)))
 
 
 func to_save_dict() -> Dictionary:
@@ -71,6 +88,8 @@ func save_value() -> Dictionary:
 		"step": step,
 		"claim": last_claim_day,
 		"pip": pip_day,
+		"seen": last_seen_day,
+		"comeback": comeback_days,
 	}
 
 
@@ -100,6 +119,29 @@ static func days_between(from: String, to: String) -> int:
 static func days_ago(day: String, n: int) -> String:
 	var unix := int(Time.get_unix_time_from_datetime_string(day + "T12:00:00"))
 	return Time.get_date_string_from_unix_time(unix - n * 86400)
+
+
+# --- G3: viđen dan / povratak ---
+
+## Igra je danas viđena. Prvi put poslije pauze od COMEBACK_GAP_DAYS+ dana Pip dobije poklon za
+## povratak. Vraća true kad se stanje promijenilo (treba snimiti). Sat vraćen unazad ne mijenja ništa.
+func touch(today: String) -> bool:
+	if ActivityLog.day_number(today) < 0 or today == last_seen_day:
+		return false
+	if last_seen_day.is_empty():
+		last_seen_day = today
+		return true
+	var gap := days_between(last_seen_day, today)
+	if gap <= 0:
+		return false
+	if gap >= COMEBACK_GAP_DAYS:
+		comeback_days = gap
+	last_seen_day = today
+	return true
+
+
+func has_comeback() -> bool:
+	return comeback_days > 0
 
 
 # --- G2: niz dana ---
@@ -152,18 +194,25 @@ static func ladder_average_seeds() -> float:
 
 # --- G4: Pipov poklon ---
 
-## Šta Pip danas drži: KIND_DAILY (mali dnevni još nije uzet) ili KIND_NONE. Ne provjerava
-## tutorijal ni polje — to radi GameState.
+## Šta Pip danas drži: KIND_COMEBACK (povratak čeka), KIND_DAILY (mali dnevni još nije uzet) ili
+## KIND_NONE. Ne provjerava tutorijal ni polje — to radi GameState.
 func pip_kind(today: String) -> String:
+	if has_comeback():
+		return KIND_COMEBACK
 	if ActivityLog.day_number(today) >= 0 and pip_day != today:
 		return KIND_DAILY
 	return KIND_NONE
 
 
-## Pip predaje poklon: {kind, coins, seeds, rare} ili {} kad nema ničega.
+## Pip predaje poklon: {kind, coins, seeds, rare, days} ili {} kad nema ničega.
+## Povratak zamjenjuje današnji mali poklon i troši ga (isti dan ništa više).
 func claim_pip(today: String) -> Dictionary:
 	var kind := pip_kind(today)
 	if kind == KIND_NONE:
 		return {}
 	pip_day = today
-	return {"kind": kind, "coins": PIP_COINS, "seeds": PIP_SEEDS, "rare": false}
+	if kind == KIND_COMEBACK:
+		var days := comeback_days
+		comeback_days = 0
+		return {"kind": kind, "coins": COMEBACK_COINS, "seeds": COMEBACK_SEEDS, "rare": true, "days": days}
+	return {"kind": kind, "coins": PIP_COINS, "seeds": PIP_SEEDS, "rare": false, "days": 0}

@@ -69,6 +69,8 @@ func _expect_only(reason: String, label: String) -> void:
 func _all_off() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
 	(_gs.get("daily_gift") as Object).set("pip_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("last_seen_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("comeback_days", 0)
 	_gs.set("wallet_coins", 0)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("loadout_type_id", "")

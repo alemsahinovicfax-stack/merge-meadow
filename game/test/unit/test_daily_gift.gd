@@ -237,3 +237,98 @@ func test_days_ago_counts_calendar_days() -> void:
 	assert_eq(DailyGiftDomain.days_ago("2027-01-01", 1), "2026-12-31")
 	assert_eq(DailyGiftDomain.days_ago("2027-03-01", 1), "2027-02-28")
 	assert_eq(DailyGiftDomain.days_between(DailyGiftDomain.days_ago(_day(10), 4), _day(10)), 4)
+
+
+# --- G3: „Pip te čeka" ---
+
+func test_comeback_after_three_days_away() -> void:
+	var d := DailyGiftDomain.new()
+	assert_false(d.touch("garbage"), "broken day: nothing")
+	assert_true(d.touch(_day(0)), "first visit is remembered")
+	assert_false(d.has_comeback(), "a new player is not 'back'")
+	assert_false(d.touch(_day(0)), "same day: no change")
+	d.touch(_day(2))
+	assert_false(d.has_comeback(), "2 days later is not a pause")
+	d.touch(_day(5))
+	assert_true(d.has_comeback(), "3 days away: Pip waits with a gift")
+	assert_eq(d.comeback_days, 3)
+	assert_eq(d.pip_kind(_day(5)), DailyGiftDomain.KIND_COMEBACK)
+
+
+func test_clock_moved_back_is_not_a_comeback() -> void:
+	var d := DailyGiftDomain.new()
+	d.touch(_day(10))
+	assert_false(d.touch(_day(2)), "the clock went back: nothing changes")
+	assert_false(d.has_comeback())
+	assert_eq(d.last_seen_day, _day(10), "last seen day stays")
+	d.touch(_day(12))
+	assert_false(d.has_comeback(), "2 days after the real last visit: no pause")
+
+
+func test_comeback_replaces_todays_small_gift() -> void:
+	var d := DailyGiftDomain.new()
+	d.touch(_day(0))
+	d.touch(_day(7))
+	var got := d.claim_pip(_day(7))
+	assert_eq(str(got.kind), DailyGiftDomain.KIND_COMEBACK)
+	assert_eq(int(got.coins), DailyGiftDomain.COMEBACK_COINS)
+	assert_eq(int(got.seeds), DailyGiftDomain.COMEBACK_SEEDS)
+	assert_true(bool(got.rare), "comeback seeds are rare")
+	assert_eq(int(got.days), 7)
+	assert_false(d.has_comeback(), "one gift per pause")
+	assert_eq(d.pip_kind(_day(7)), DailyGiftDomain.KIND_NONE, "no extra small gift the same day")
+	assert_eq(d.pip_kind(_day(8)), DailyGiftDomain.KIND_DAILY, "back to the small gift tomorrow")
+
+
+func test_comeback_waits_until_taken() -> void:
+	var d := DailyGiftDomain.new()
+	d.touch(_day(0))
+	d.touch(_day(4))
+	d.touch(_day(5))
+	d.touch(_day(9))
+	assert_eq(d.pip_kind(_day(9)), DailyGiftDomain.KIND_COMEBACK, "no expiry: it waits")
+
+
+func test_comeback_survives_save_and_old_saves_use_the_last_chest_day() -> void:
+	var d := DailyGiftDomain.new()
+	d.touch(_day(0))
+	d.touch(_day(6))
+	var back := DailyGiftDomain.new()
+	back.apply_from_save(d.to_save_dict())
+	assert_eq(back.comeback_days, 6)
+	assert_eq(back.last_seen_day, _day(6))
+	var old := DailyGiftDomain.new()
+	old.apply_from_save({}, _day(1))
+	assert_eq(old.last_seen_day, _day(1), "old save: last opened chest = last seen")
+	old.touch(_day(5))
+	assert_true(old.has_comeback(), "an old player back after a pause gets the gift")
+	var fresh := DailyGiftDomain.new()
+	fresh.apply_from_save({}, "")
+	fresh.touch(_day(5))
+	assert_false(fresh.has_comeback(), "no history: not a comeback")
+
+
+func test_game_state_comeback_gift() -> void:
+	_gs.set_active_season(FO)
+	_gs.daily_gift.last_seen_day = DailyGiftDomain.days_ago(_gs.today_key(), 4)
+	assert_eq(_gs.pip_gift_kind(), "comeback", "4 days away: Pip waits")
+	var got: Dictionary = _gs.claim_pip_gift()
+	assert_eq(str(got.get("kind", "")), "comeback")
+	assert_eq(int(_gs.wallet_coins), DailyGiftDomain.COMEBACK_COINS)
+	assert_eq(_bag_total(), DailyGiftDomain.COMEBACK_SEEDS)
+	assert_true(_gs.get_seed_rarity(str(got.get("seed_type", ""))) >= 2, "rare seed type")
+	assert_eq(_gs.season_of_type(str(got.get("seed_type", ""))), FO)
+	assert_eq(_gs.pip_gift_kind(), "", "nothing more today")
+
+
+func test_daily_player_earns_more_than_a_returning_one() -> void:
+	# Svaki dan: niz + Pip; svaka 3 dana: niz (stane) + povratak. Odsustvo se ne isplati.
+	var daily := 0.0
+	for i in 7:
+		daily += float(DailyGiftDomain.ladder_reward(i).coins) + DailyGiftDomain.PIP_COINS
+	daily /= 7.0
+	var every3 := 0.0
+	for i in 7:
+		every3 += float(DailyGiftDomain.ladder_reward(i).coins) + DailyGiftDomain.COMEBACK_COINS
+	every3 /= 7.0 * float(DailyGiftDomain.COMEBACK_GAP_DAYS)
+	assert_gt(daily, every3, "coins per day: daily %.0f > every 3 days %.0f" % [daily, every3])
