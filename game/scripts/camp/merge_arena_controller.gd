@@ -11,6 +11,11 @@ const S_ROUND_EATEN := "Nibbs ate the rest"
 const S_ROUND_EMPTY := "Field cleared"
 ## Cap runde: vreća više ne dolijeva kad je u ovoj rundi izašlo UiCamp.GATE_MAX sjemenki.
 const CUE_ROUND_CAP := "%d seeds this round. Clear the field to start the next one."
+## Build 24 · C8: tap na pilulu zaliha objasni broj (NeedCoinsBubble 3 s).
+const S_TIP_ROUND := "Up to %d seeds per round."
+const S_TIP_ROUND_MORE := "Up to %d seeds per round. %s more wait in your bag."
+const S_TIP_GATE := "The Arena opens at %d seeds. You have %d."
+const COUNT_TIP_SEC := 3.0
 const GATE_PULSE_SEC := 1.3
 const GATE_PULSE_SCALE := 1.05
 const ArenaSeedBag := preload("res://scripts/camp/arena_seed_bag.gd")
@@ -78,6 +83,7 @@ var _gate_last_open: bool = false
 var _gate_tween: Tween
 var _gate_play_run: bool = false
 var _gate_pulse: Tween
+var _count_tip: NeedCoinsBubble = null
 ## Koliko je sjemenki izašlo iz vreće u ovoj rundi (najviše UiCamp.GATE_MAX).
 var _session_poured: int = 0
 var _modal_count: HBoxContainer
@@ -1183,8 +1189,10 @@ func _on_back_to_camp_pressed() -> void:
 func _build_gate_count(playfield: Node) -> void:
 	_gate_count = PanelContainer.new()
 	_gate_count.name = "GateCount"
-	_gate_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Build 24 · C8: pilula prima tap (objašnjenje), djeca je ne kradu.
+	_gate_count.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gate_count.z_index = 60
+	_gate_count.gui_input.connect(_on_gate_count_input)
 	playfield.add_child(_gate_count)
 	_gate_count.resized.connect(func() -> void: _gate_count.pivot_offset = _gate_count.size * 0.5)
 	var row := HBoxContainer.new()
@@ -1230,6 +1238,8 @@ func _apply_gate_count(show: bool) -> void:
 	_gate_count.visible = show
 	if not show:
 		_stop_gate_pulse()
+		if _count_tip != null:
+			_count_tip.hide_now()
 	# Oblačić tutoriala stoji iznad pilule kad je vidljiva (ArenaCue._bag_tip).
 	if _cue != null and playfield != null:
 		_cue.call_deferred("layout", playfield.size)
@@ -1290,6 +1300,65 @@ func is_gate_pulsing() -> bool:
 
 func get_gate_text() -> String:
 	return "%s %s" % [_gate_n.text, _gate_of.text] if _gate_count != null and _gate_count.visible else ""
+
+
+## Build 24 · C8: pilula „N / 200" (ili „N / 50") na tap objasni broj; ne sipa i ne otvara modal.
+## Tap ide na puštanje prsta; emulirani miš s telefona se proguta (isto kao korpa).
+func _on_gate_count_input(event: InputEvent) -> void:
+	if SceneRouter.is_input_blocked():
+		return
+	var released := false
+	if event is InputEventScreenTouch:
+		released = not (event as InputEventScreenTouch).pressed
+	elif event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.device != InputEvent.DEVICE_ID_EMULATION:
+			released = mouse.button_index == MOUSE_BUTTON_LEFT and not mouse.pressed
+	else:
+		return
+	_gate_count.accept_event()
+	if released:
+		_show_count_tip()
+
+
+func _show_count_tip() -> void:
+	if _gate_count == null or not _gate_count.visible or playfield == null:
+		return
+	if _count_tip == null:
+		_count_tip = NeedCoinsBubble.new()
+		_count_tip.name = "CountTip"
+		_count_tip.z_index = _gate_count.z_index + 5
+		_count_tip.life_sec = COUNT_TIP_SEC
+		playfield.add_child(_count_tip)
+	Sfx.play("ui_tap")
+	_count_tip.show_need(get_count_tip_text(), Rect2(_gate_count.position, _gate_count.size))
+
+
+## Iznad kapije: limit runde i koliko čeka u vreći (isti broj kao pilula: sjemenke spremne za Arenu).
+## Ispod kapije: prag i koliko igrač ima.
+func get_count_tip_text() -> String:
+	var n := GameState.mergeable_seed_count()
+	var gate_min := GameState.arena_gate_min()
+	if n < gate_min:
+		return S_TIP_GATE % [gate_min, n]
+	var more := n - UiCamp.GATE_MAX
+	if more > 0:
+		return S_TIP_ROUND_MORE % [UiCamp.GATE_MAX, _group_digits(more)]
+	return S_TIP_ROUND % UiCamp.GATE_MAX
+
+
+func get_count_tip() -> NeedCoinsBubble:
+	return _count_tip
+
+
+## 1240 → „1,240" (engleski tekst igre).
+static func _group_digits(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if n < 0 else "") + digits + out
 
 
 ## GateCount: novi broj = pop 1 → 1,08 → 1 (0,09 s); prelaz na 50 = krem → mint i oznaka

@@ -24,6 +24,8 @@ const LIFE := 1.6
 const T_IN := 0.15
 
 var text: String = ""
+## Koliko oblačić stoji (s); build 24 · C8 pilula zaliha u Areni drži duže objašnjenje 3 s.
+var life_sec: float = LIFE
 var _below: bool = false
 var _tail_x: float = 0.0
 var _timer: Timer
@@ -74,7 +76,7 @@ func show_need(p_text: String, anchor: Rect2, below: bool = false) -> void:
 	if is_inside_tree():
 		_tween = create_tween()
 		_tween.tween_property(self, "scale", Vector2.ONE, T_IN).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
-		_timer.start(LIFE)
+		_timer.start(life_sec)
 	else:
 		scale = Vector2.ONE
 
