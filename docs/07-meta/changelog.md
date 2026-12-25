@@ -20,6 +20,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 24 · Journal detalj i sezona spremna (top 10 #6 i #8, [[06-production/build-24/journal-sezona|journal-sezona]]):**
+  - **Detalj cvijeta u Journalu (§ 8.6):** tap na red otkrivenog cvijeta otvara sheet: velika slika najvišeg tiera, T1–T3 (neotkriveni tier je silueta), ime, rijetkost, sezona, jedna rečenica (`data/journal/flower_notes.json`, 48 rečenica, čeka odobrenje vlasnika), `Grown: N` i `Found in <Season> runs`. Zatvara se na Close, scrim, povlačenje dolje i Back (Back zatvara sheet, ne Journal). Tap na ★3 koji čeka claim i dalje radi claim.
+  - **Tagline sezone:** u zaglavlju sezone u Journalu (zaglavlje sezone ostaje zalijepljeno na vrhu dok se skrola kroz nju) i na Home polju ispod imena sezone. Uvod vodiča: „Help Pip bring color back to the meadow — run, collect seeds, grow crystal flowers.“
+  - **Sezona spremna (§ 8.8):** kad igrač ima coine i ★3 za sljedeću besplatnu sezonu, tačka na tabu Home i na kartici sezone (Home i Camp), mint kvačica u ispunjenom čipu uslova i na kraju pune trake u Campu, poruka `{Season} is ready to unlock!` jednom po sezoni. Otvaranje kartice na Homeu gasi tačku do sljedeće promjene stanja. Plaćene teme ne ulaze. Save: `season_ready_seen`, `season_ready_toast`.
+  - Testovi: GUT `test_flower_notes` (5), `test_season_ready` (14); smoke `journal_detail_smoke`, `season_ready_smoke` (pravi dodir), prošireni `home_tab_news_smoke` i `text_clip_audit_smoke`. Cijeli GUT 297 / 297, pun smoke-all 141 / 142 (`season_home_smoke` nestabilan pod opterećenjem, sam prolazi). Katalog #115.
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0

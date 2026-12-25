@@ -1426,6 +1426,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 
+## #115 — smoke: potez prstom zadan u pikselima prozora, a ne igre
+
+**Datum:** 2026-12-25 (build 24, `journal_detail_smoke`, detalj cvijeta u Journalu)
+**Simptom:** „kratko povlačenje (90 px) treba vratiti sheet“ pada: sheet se zatvori, iako je prag 160 px.
+**Uzrok:** smoke je tačku pretvorio u koordinate prozora (`root.get_final_transform() * p`), pa toj tački dodao `Vector2(0, 90)`. Headless prozor nije 1080 širok, pa je 90 px prozora oko 180 px igre (> 160).
+**Rješenje:** i početak i kraj poteza računaju se u koordinatama igre (kanvas), pa se oba pretvore u prozor (`_screen(c0)`, `_screen(c0 + Vector2(0, 90))`).
+**Pravilo:** u smokeu s pravim dodirom svaka udaljenost (prag povlačenja, swipe) zadaje se u px igre i tek onda pretvara u prozor; nikad ne dodaji pomak tački koja je već u koordinatama prozora.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
