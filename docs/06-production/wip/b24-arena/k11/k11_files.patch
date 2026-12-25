@@ -1,0 +1,191 @@
+diff --git a/game/scripts/autoload/game_state.gd b/game/scripts/autoload/game_state.gd
+index 0db66a4..30e3cd8 100644
+--- a/game/scripts/autoload/game_state.gd
++++ b/game/scripts/autoload/game_state.gd
+@@ -236,6 +236,9 @@ var reduce_motion: bool = false
+ var vibration_enabled: bool = true
+ ## Build 22 (izmjena 4), settings.cfg: tap u lijevu / desnu polovinu ekrana u runu = jedna staza.
+ var tap_to_move: bool = false
++## Build 24 · K11, settings.cfg: mod za ljevake — u runu pauza lijevo i traka napretka desno, u Areni
++## Pip desno (UiRun.pause_rect / hud_rect / rail_*, UiArena.pip_position).
++var left_handed: bool = false
+ var starter_pack_owned: bool = false
+ ## Tokeni IAP kupovina koje su već dodijelile potrošni Loot Burst. Opcioni ključ
+ ## u saveu — stari save bez njega ostaje prazan (ne diže SAVE_VERSION).
+diff --git a/game/scripts/camp/arena_auto_merge_badge.gd b/game/scripts/camp/arena_auto_merge_badge.gd
+index ebd61ce..63096e4 100644
+--- a/game/scripts/camp/arena_auto_merge_badge.gd
++++ b/game/scripts/camp/arena_auto_merge_badge.gd
+@@ -45,8 +45,12 @@ func _ready() -> void:
+ 
+ 
+ ## Položaj uz Pipa (koordinate polja) — zove kontroler iz _layout_arena_pip.
+-func place_by_pip(pip_rect: Rect2) -> void:
+-	position = pip_rect.end + PIP_OFFSET - Vector2(SIDE * 0.5, SIDE * 0.5)
++## Build 24 · K11: ljevak — Pip je dolje desno, značka na njegovom donjem LIJEVOM uglu (zrcalno).
++func place_by_pip(pip_rect: Rect2, left_handed: bool = false) -> void:
++	var corner := pip_rect.end + PIP_OFFSET
++	if left_handed:
++		corner.x = pip_rect.position.x - PIP_OFFSET.x
++	position = corner - Vector2(SIDE * 0.5, SIDE * 0.5)
+ 
+ 
+ func set_state(show: bool, progress: float, paused: bool) -> void:
+diff --git a/game/scripts/run/run_controller.gd b/game/scripts/run/run_controller.gd
+index 4209708..7d72463 100644
+--- a/game/scripts/run/run_controller.gd
++++ b/game/scripts/run/run_controller.gd
+@@ -1767,7 +1767,7 @@ func _layout_level_chip() -> void:
+ 		mode_label.custom_minimum_size.x = room
+ 	var w := clampf(level_chip.get_combined_minimum_size().x / maxf(s, 0.01),
+ 		UiRun.LEVEL_CHIP_RECT.size.x, float(UiRun.LEVEL_CHIP_MAX_W))
+-	var r := UiRun.LEVEL_CHIP_RECT
++	var r := UiRun.hud_rect(UiRun.LEVEL_CHIP_RECT, GameState.left_handed)
+ 	_place_rect(level_chip, Rect2(r.position, Vector2(w, r.size.y)), s)
+ 
+ 
+@@ -1788,13 +1788,15 @@ func _sum_run_seeds() -> int:
+ 
+ func _layout_hud() -> void:
+ 	var s := _ui_scale()
+-	_place_rect(coin_chip, UiRun.COIN_CHIP_RECT, s)
+-	_place_rect(seed_chip, UiRun.SEED_CHIP_RECT, s)
+-	_place_rect(pause_button, UiRun.PAUSE_RECT, s)
+-	_place_rect(pickup_feed, UiRun.FEED_RECT, s)
++	# Build 24 · K11: mod za ljevake — pauza lijevo, čipovi desno, traka u desnom pojasu (UiRun).
++	var lh := GameState.left_handed
++	_place_rect(coin_chip, UiRun.hud_rect(UiRun.COIN_CHIP_RECT, lh), s)
++	_place_rect(seed_chip, UiRun.hud_rect(UiRun.SEED_CHIP_RECT, lh), s)
++	_place_rect(pause_button, UiRun.pause_rect(lh), s)
++	_place_rect(pickup_feed, UiRun.hud_rect(UiRun.FEED_RECT, lh), s)
+ 	if progress_rail:
+-		progress_rail.scale = Vector2(s, s)
+-		progress_rail.position = UiRun.RAIL_RECT.position * s
++		progress_rail.scale = UiRun.rail_scale(lh, s)
++		progress_rail.position = UiRun.rail_position(lh, s)
+ 	_layout_level_chip()
+ 	_layout_popup_root()
+ 
+diff --git a/game/scripts/ui/guide/guide.gd b/game/scripts/ui/guide/guide.gd
+index 4813959..aa3a39a 100644
+--- a/game/scripts/ui/guide/guide.gd
++++ b/game/scripts/ui/guide/guide.gd
+@@ -75,7 +75,8 @@ static func rect_of(c: CanvasItem) -> Rect2:
+ 	if c is Control:
+ 		var ctl := c as Control
+ 		var xf := ctl.get_global_transform_with_canvas()
+-		return Rect2(xf.origin, ctl.size * xf.get_scale())
++		# Build 24 · K11: zrcaljen čvor (traka napretka ljevaka, scale.x < 0) daje negativnu širinu.
++		return Rect2(xf.origin, ctl.size * xf.get_scale()).abs()
+ 	var n := c as Node2D
+ 	if n != null:
+ 		return Rect2(n.get_global_transform_with_canvas().origin, Vector2.ZERO)
+diff --git a/game/scripts/ui/settings_screen.gd b/game/scripts/ui/settings_screen.gd
+index 0ff273d..8dbcea4 100644
+--- a/game/scripts/ui/settings_screen.gd
++++ b/game/scripts/ui/settings_screen.gd
+@@ -583,6 +583,8 @@ func _build_gameplay() -> void:
+ 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
+ 	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
+ 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
++	# Build 24 · K11: mod za ljevake (pauza / traka napretka / Pip na drugoj strani), po defaultu isključen.
++	rows.add_child(_toggle_row("left_handed", UiSettings.S.left_handed, UiSettings.S.left_handed_sub))
+ 	# Build 24 · K10 (Q9): rijetkost i oblikom, ne samo bojom — po defaultu uključeno.
+ 	rows.add_child(_toggle_row("rarity_shapes", UiSettings.S.rarity_shapes, UiSettings.S.rarity_shapes_sub))
+ 
+diff --git a/game/scripts/visual/ui_arena.gd b/game/scripts/visual/ui_arena.gd
+index 3a644c5..042b4a8 100644
+--- a/game/scripts/visual/ui_arena.gd
++++ b/game/scripts/visual/ui_arena.gd
+@@ -86,7 +86,7 @@ static func nest_keepout(field_size: Vector2) -> Rect2:
+ ## Meta leta T3 kristala — gornji desni ugao polja, gdje je stajao stash brojac.
+ const CRYSTAL_EXIT_INSET := Vector2(120, 90)
+ const PIP_SIZE := 150.0
+-const PIP_INSET := Vector2(30, 26)  # od lijevog ruba i dna polja
++const PIP_INSET := Vector2(30, 26)  # od lijevog ruba i dna polja (ljevak: od desnog ruba)
+ const PIP_KEEPOUT_GROW := Vector2(120, 97)
+ 
+ # --- Rešetkasti spawn (hex) ---
+diff --git a/game/scripts/visual/ui_run.gd b/game/scripts/visual/ui_run.gd
+index c5fda04..c945d08 100644
+--- a/game/scripts/visual/ui_run.gd
++++ b/game/scripts/visual/ui_run.gd
+@@ -90,6 +90,37 @@ const FONT_TOAST := 38
+ const RAIL_RECT := Rect2(24, 200, 116, 1540)
+ const RAIL_FILL := Color("#A8E6CF")
+ 
++# --- Build 24 · K11: mod za ljevake (GameState.left_handed) ---------------------------------------
++# Pauza ide na lijevi kraj gornjeg reda; Level · Coin · Seed (i toast ispod Seed) se pomjere desno za
++# širinu pauze + razmak, isti redoslijed: pauza 40–168, Level 184 (max 648), Coin 664–844, Seed 860–1040.
++# Traka napretka (s tamnim pojasom) je zrcalna slika u desnom pojasu: staze su 170–910, simetrične oko
++# 540, pa desni pojas 912–1080 ima isto mjesta kao lijevi. Swipe, tap i staze se ne mijenjaju.
++const BASE_W := 1080.0
++const PAUSE_RECT_LEFT_HANDED := Rect2(40, 60, 128, 128)
++const LEFT_HANDED_SHIFT := 144.0   # PAUSE_RECT.size.x + 16
++
++
++static func pause_rect(left_handed: bool) -> Rect2:
++	return PAUSE_RECT_LEFT_HANDED if left_handed else PAUSE_RECT
++
++
++## Čip gornjeg reda / toast (LEVEL_CHIP_RECT, COIN_CHIP_RECT, SEED_CHIP_RECT, FEED_RECT) u modu.
++static func hud_rect(rect: Rect2, left_handed: bool) -> Rect2:
++	if not left_handed:
++		return rect
++	return Rect2(rect.position + Vector2(LEFT_HANDED_SHIFT, 0.0), rect.size)
++
++
++## Traka napretka: položaj i skala čvora (px baze × s). Ljevak: zrcalno oko sredine ekrana
++## (scale.x < 0, lokalni x 0 → BASE_W − RAIL_RECT.position.x).
++static func rail_position(left_handed: bool, s: float) -> Vector2:
++	var x := (BASE_W - RAIL_RECT.position.x) if left_handed else RAIL_RECT.position.x
++	return Vector2(x, RAIL_RECT.position.y) * s
++
++
++static func rail_scale(left_handed: bool, s: float) -> Vector2:
++	return Vector2(-s if left_handed else s, s)
++
+ # --- RewardBush (šav između staza; pravila: run_hud_export.json → bush) ----
+ const BUSH_SIZE := Vector2(120, 140)
+ const BUSH_PIVOT := Vector2(60, 124)
+diff --git a/game/scripts/visual/ui_settings.gd b/game/scripts/visual/ui_settings.gd
+index b5f8bd4..ea803e4 100644
+--- a/game/scripts/visual/ui_settings.gd
++++ b/game/scripts/visual/ui_settings.gd
+@@ -85,6 +85,8 @@ const S := {
+ 	"tap_to_move": "Tap to move",
+ 	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
+ 	"rarity_shapes": "Rarity shapes", "rarity_shapes_sub": "Shows a shape next to each rarity color.",
++	"left_handed": "Left-handed",
++	"left_handed_sub": "Pause on the left and progress on the right in a run. Pip on the right in the Arena.",
+ 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
+ 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
+ 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
+@@ -148,8 +150,13 @@ const DEFAULTS := {
+ 	"vibration": true, "reduce_motion": false, "tap_to_move": false,
+ 	# Build 24 · K10 (Q9): znak oblika uz boju rijetkosti, po defaultu uključen.
+ 	"rarity_shapes": true,
++	# Build 24 · K11: mod za ljevake, po defaultu isključen.
++	"left_handed": false,
+ }
+ 
++## Build 24 · K11: čvorovi čiji raspored zavisi od moda za ljevake (Arena, run) — `on_left_handed_changed`.
++const LEFT_HANDED_GROUP := "left_handed_layout"
++
+ static var _styles: Dictionary = {}
+ 
+ 
+@@ -270,6 +277,13 @@ static func apply(values: Dictionary) -> void:
+ 		var tree2 := Engine.get_main_loop() as SceneTree
+ 		if tree2 != null:
+ 			tree2.call_group(UiPalette.RARITY_MARK_GROUP, "queue_redraw")
++	# Build 24 · K11: mod za ljevake — otvorena Arena (hub stranica) se odmah presloži.
++	var lh := bool(values.get("left_handed", false))
++	if lh != GameState.left_handed:
++		GameState.left_handed = lh
++		var tree3 := Engine.get_main_loop() as SceneTree
++		if tree3 != null:
++			tree3.call_group(LEFT_HANDED_GROUP, "on_left_handed_changed")
+ 
+ 
+ static func vibrate(ms: int = 30) -> void:

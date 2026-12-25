@@ -41,6 +41,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Kod: jedna funkcija `UiPalette.draw_rarity_mark` (jedan mesh s bojama vrhova po znaku, bez tekstura), prekidač `UiPalette.rarity_shapes`, čvor `RarityMark` (`attach` / `inline`), grupa `rarity_mark` za precrtavanje.
   - Testovi: GUT `test_rarity_mark` (6; GUT 302 / 302), smoke `rarity_marks_smoke` (sva mjesta, prekidač pravim dodirom); 45 povezanih smokeova zeleno. FPS A/B (2 + 2 prolaza): prosjek frejma +0,09 ms (šum), +1 draw poziv po znaku na ekranu (Home +6, Camp +7). Prva verzija (poligoni + AA linije) je dodavala do +84 draw poziva, pa je zamijenjena jednim meshom.
   - Katalog: #108 dopunjen (`class_name` koja koristi autoload), #119 (smoke u Areni: probna vreća i zaključani tabovi).
+- **Build 24 · Iste sjemenke se „pogledaju“ (§ 12.10 / C7, ista grana):** [[06-production/build-24/sjemenke-se-gledaju|sjemenke-se-gledaju]]
+  - Dok igrač drži sjemenku u Areni, do **8 najbližih iste vrste i tiera** nagne crtež do **±6°** prema njoj za 0,2 s; prate prst, na puštanje se vrate. Dodatak na puls istih (C1).
+  - Ne naginju se: par Auto Mergea (nišan i let), sjemenka koju Nibbs jede, sjemenka u letu iz vreće; Reduce motion isključuje. Rotira se samo crtež (dodir, magnet, Auto Merge isti).
+  - Kod: `ArenaSeedLean` (izbor 8 najbližih jednim prolazom svakih 0,15 s), `ArenaSeedChip.set_lean`.
+  - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 308 / 308. **WIP — ne ide u master:** FPS uslov (200 sjemenki ≤ +0,3 ms) nije potvrđen; na zauzetoj mašini Δ +1,83 ms prvi pokušaj, +0,59 ms poslije optimizacije (šum ~1 ms). Stanje: [[06-production/wip/b24-arena|wip/b24-arena]].
 
 ## 2026-12-24
 

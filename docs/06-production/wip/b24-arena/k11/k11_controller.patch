@@ -1,0 +1,17 @@
+--- a/game/scripts/camp/merge_arena_controller.gd
++++ b/game/scripts/camp/merge_arena_controller.gd
+@@ -263,12 +263,12 @@
+ 	var pip_size := Vector2(UiArena.PIP_SIZE, UiArena.PIP_SIZE)
+ 	arena_pip.custom_minimum_size = pip_size
+ 	arena_pip.size = pip_size
+-	arena_pip.position = Vector2(UiArena.PIP_INSET.x, playfield.size.y - UiArena.PIP_INSET.y - pip_size.y)
++	arena_pip.position = UiArena.pip_position(playfield.size, GameState.left_handed)
+ 	arena_pip.pivot_offset = pip_size * 0.5
+ 	arena_pip.z_index = 4
+ 	arena_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	if _auto_badge != null:
+-		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size))
++		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size), GameState.left_handed)
+ 
+ 
+ func _add_session_t3() -> void:

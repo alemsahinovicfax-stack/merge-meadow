@@ -76,6 +76,9 @@ var _auto_aimed: bool = false
 var last_touch_t: float = -1000.0
 ## Crtež još leti iz korpe (play_pour_in) — Auto Merge je ne bira dok ne sleti.
 var _pouring: bool = false
+## Build 24 · C7: nagib crteža prema sjemenci u ruci (ArenaSeedLean). Samo crtež: dodir, pozicija i
+## rotacija čvora (vučenje, wobble, pop) ostaju iste.
+var _lean: float = 0.0
 
 
 ## Crta sjemenku u svom rectu; let pomjera ovaj čvor, ne crtež.
@@ -125,6 +128,8 @@ func _ensure_art() -> void:
 	_art.chip = self
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.size = size
+	_art.pivot_offset = size * 0.5
+	_art.rotation = _lean
 	add_child(_art)
 	if _ring != null:
 		move_child(_ring, -1)
@@ -235,6 +240,17 @@ func is_auto_aimed() -> bool:
 
 func is_pouring_in() -> bool:
 	return _pouring
+
+
+## Build 24 · C7: ugao crteža u radijanima (0 = uspravno).
+func set_lean(rad: float) -> void:
+	_lean = rad
+	if _art != null:
+		_art.rotation = rad
+
+
+func get_lean() -> float:
+	return _lean
 
 
 ## Pour: sjemenka izlijece iz vrece (`from_center`, koordinate roditelja) na svoje mjesto.
