@@ -681,5 +681,223 @@ func _journal_states() -> void:
 
 # ── Ostali ekrani ─────────────────────────────────────────────────────────────
 
+func _first_scroll(n: Node) -> ScrollContainer:
+	var found := n.find_children("*", "ScrollContainer", true, false)
+	for s in found:
+		var sc := s as ScrollContainer
+		if sc.is_visible_in_tree() and sc.get_v_scroll_bar().max_value > sc.get_v_scroll_bar().page + 4.0:
+			return sc
+	return null
+
+
+func _clear_svp() -> void:
+	Engine.time_scale = 1.0
+	for c in _svp.get_children():
+		c.queue_free()
+	_hub = null
+	await _frames(4)
+
+
+func _home() -> Array:
+	var home: Node = _page(MetaHubPages.MAIN)
+	return [home, home.get_node("%SeasonStage")]
+
+
+func _stage_idle(stage: Node) -> void:
+	var t0 := Time.get_ticks_msec()
+	while bool(stage.get("_moving")) and Time.get_ticks_msec() - t0 < 4000:
+		await process_frame
+
+
+func _open_field(stage: Node, sid: String) -> bool:
+	_gs.call("set_active_season", sid)
+	await _stage_idle(stage)
+	stage.call("show_season", sid, false)
+	await _wait(0.6)
+	await _stage_idle(stage)
+	var ok := bool(stage.call("open_season_field", sid, false))
+	if not ok:
+		_miss_note("polje %s se nije otvorilo (moving=%s, playable=%s)" % [sid, str(stage.get("_moving")), str(_gs.call("is_season_playable", sid))])
+		return false
+	await _wait(1.6)
+	return true
+
+
 func _other_part() -> void:
-	_miss_note("other: još nije napisano")
+	_gs.set("wallet_coins", 15000)
+	_set_cosmetics([], {})
+	await _make_hub()
+	var hm := _home()
+	var home: Node = hm[0]
+	var stage: Node = hm[1]
+	_hub.call("go_to_page", MetaHubPages.MAIN, false)
+	await _wait(1.2)
+	# Home: kartice besplatnih sezona (izbor sezone).
+	var n := 1
+	_gs.call("set_home_band", "free")
+	home.call("refresh_for_meta_hub")
+	await _wait(0.6)
+	for sid in ["amber_canopy", "country_bloom", "frost_orchard", "lantern_meadow"]:
+		await _stage_idle(stage)
+		stage.call("show_season", sid, false)
+		await _wait(1.0)
+		await _shot("ostalo", "%02d_home_sezona_%s" % [n, sid])
+		n += 1
+	# Polje sezone s Pipom (dva trenutka da se vidi kako Pip šeta), Endless dugme je na polju.
+	await _open_field(stage, "amber_canopy")
+	await _shot("ostalo", "10_polje_amber_canopy_pip_a")
+	await _wait(2.5)
+	await _shot("ostalo", "11_polje_amber_canopy_pip_b")
+	# Wardrobe (Ormar): svi slotovi.
+	var ws: Node = home.get("wardrobe_sheet")
+	if ws != null:
+		ws.call("open", "amber_canopy", false)
+		await _wait(1.0)
+		var k := 12
+		for slot in ["pip_skin", "meadow_bg", "journal_frame"]:
+			ws.call("select_slot", slot)
+			await _wait(1.0)
+			await _shot("ostalo", "%d_wardrobe_%s" % [k, slot])
+			k += 1
+		ws.call("close", false)
+		await _wait(0.6)
+	else:
+		_miss_note("wardrobe_sheet")
+	# Daily Goals (modal s polja).
+	if home.has_method("_open_daily_goals"):
+		home.call("_open_daily_goals")
+		await _wait(1.0)
+		if bool(home.call("is_daily_goals_open")):
+			await _shot("ostalo", "15_daily_goals")
+		else:
+			_miss_note("daily goals se nisu otvorili")
+		home.call("close_daily_goals", false)
+		await _wait(0.5)
+	# Level Path.
+	if bool(stage.call("open_level_path", false)):
+		await _wait(1.4)
+		await _shot("ostalo", "16_level_path")
+		var lp_scroll := _first_scroll(stage)
+		if lp_scroll != null:
+			lp_scroll.scroll_vertical = int(lp_scroll.get_v_scroll_bar().max_value)
+			await _wait(0.8)
+			await _shot("ostalo", "17_level_path_skrol")
+		stage.call("close_level_path", false)
+		await _wait(0.6)
+	else:
+		_miss_note("level path")
+	# Drugo polje (Country Bloom).
+	stage.call("close_season_field", false)
+	await _wait(0.6)
+	await _open_field(stage, "country_bloom")
+	await _shot("ostalo", "18_polje_country_bloom")
+	stage.call("close_season_field", false)
+	await _wait(0.8)
+	# Premium traka (teme): kupljena (Ember Fen) i za coine.
+	_gs.call("set_home_band", "paid")
+	home.call("refresh_for_meta_hub")
+	await _wait(0.6)
+	n = 5
+	for sid in ["ember_fen", "moonlit_warren", "starfall_glade"]:
+		await _stage_idle(stage)
+		stage.call("show_season", sid, false)
+		await _wait(1.0)
+		await _shot("ostalo", "%02d_home_premium_%s" % [n, sid])
+		n += 1
+	_gs.call("set_home_band", "free")
+	_gs.call("set_active_season", "amber_canopy")
+	home.call("refresh_for_meta_hub")
+	await _stage_idle(stage)
+	stage.call("show_season", "amber_canopy", false)
+	await _wait(0.6)
+	# Settings.
+	_hub.call("_on_settings_pressed")
+	await _wait(1.0)
+	await _shot("ostalo", "20_settings")
+	var st: Node = _hub.get("_settings")
+	var st_scroll := _first_scroll(st) if st != null else null
+	if st_scroll != null:
+		st_scroll.scroll_vertical = int(st_scroll.get_v_scroll_bar().max_value)
+		await _wait(0.6)
+		await _shot("ostalo", "21_settings_skrol")
+	if st != null and st.has_method("close"):
+		st.call("close")
+	await _wait(0.8)
+	# Camp i Arena (cijela stranica skrolom).
+	var camp: Node = await _go(MetaHubPages.CAMP, 1.6)
+	await _shot("ostalo", "30_camp_vrh")
+	var camp_scroll := _first_scroll(camp)
+	if camp_scroll != null:
+		await _scroll_series(camp_scroll, "ostalo", "31_camp_skrol", Callable(), true)
+	var arena: Node = await _go(MetaHubPages.ARENA, 2.0)
+	await _shot("ostalo", "40_arena")
+	var ar_scroll := _first_scroll(arena)
+	if ar_scroll != null:
+		await _scroll_series(ar_scroll, "ostalo", "41_arena_skrol", Callable(), true)
+	# Run: dvije-tri sezone, Meadow tint, Endless, kraj runa.
+	await _clear_svp()
+	var runs := [
+		["50_run_amber_canopy", "amber_canopy", 6, {}],
+		["51_run_country_bloom", "country_bloom", 3, {}],
+		["52_run_frost_orchard", "frost_orchard", 3, {}],
+		["53_run_country_bloom_meadow_moon", "country_bloom", 3, {"meadow_bg": "meadow_moon"}],
+		["54_run_amber_canopy_meadow_peach", "amber_canopy", 3, {"meadow_bg": "meadow_peach"}],
+		["55_endless_run_amber_canopy", "amber_canopy", 0, {}],
+	]
+	for r in runs:
+		var eq: Dictionary = r[3]
+		_set_cosmetics(eq.values(), eq)
+		var run := await _start_run(str(r[1]), int(r[2]))
+		await _wait(3.0)
+		await _shot("ostalo", "%s_a" % str(r[0]))
+		await _wait(2.5)
+		if is_instance_valid(run):
+			await _shot("ostalo", "%s_b" % str(r[0]))
+		await _clear_svp()
+	_set_cosmetics([], {})
+	# Kraj runa (loot): uspješan run, pad, Endless s novim rekordom.
+	_gs.call("set_active_season", "amber_canopy")
+	_gs.set("run_is_endless", false)
+	_gs.set("revive_used_this_run", false)
+	_gs.call("finish_run", {"copper_leaf": 9, "cider_dahlia": 5, "amber_magnolia": 2, "russet_mallow": 1}, 64, false, 95.0)
+	_svp.add_child((load("res://scenes/ui/loot_screen.tscn") as PackedScene).instantiate())
+	await _wait(1.6)
+	await _shot("ostalo", "60_kraj_runa_loot")
+	await _wait(1.5)
+	await _shot("ostalo", "61_kraj_runa_loot_poslije_animacije")
+	await _clear_svp()
+	_gs.set("revive_used_this_run", false)
+	_gs.call("finish_run", {"copper_leaf": 4, "cider_dahlia": 2}, 21, true, 38.0)
+	_svp.add_child((load("res://scenes/ui/loot_screen.tscn") as PackedScene).instantiate())
+	await _wait(2.4)
+	await _shot("ostalo", "62_kraj_runa_pad")
+	await _clear_svp()
+	var lp: Object = _gs.get("level_path_domain")
+	if lp != null:
+		(lp.get("endless_best") as Dictionary)["amber_canopy"] = 120.0
+	_gs.set("run_is_endless", true)
+	_gs.call("finish_run", {"copper_leaf": 14, "cider_dahlia": 9, "amber_magnolia": 3}, 151, true, 240.0)
+	_svp.add_child((load("res://scenes/ui/loot_screen.tscn") as PackedScene).instantiate())
+	await _wait(2.4)
+	await _shot("ostalo", "63_kraj_endless_novi_rekord")
+	_gs.set("run_is_endless", false)
+	await _clear_svp()
+
+
+func _start_run(season: String, level: int) -> Node:
+	_gs.set("tutorial_complete", true)
+	_gs.call("set_active_season", season)
+	if level == 0:
+		_gs.call("begin_endless_run")
+	else:
+		_gs.set("run_level", level)
+		_gs.call("begin_campaign_run")
+	var run := (load("res://scenes/run/run_scene.tscn") as PackedScene).instantiate()
+	_svp.add_child(run)
+	await _frames(2)
+	# Pip neranjiv: snimak ne smije završiti padom.
+	var player := run.get_node_or_null("Player")
+	var hit := Callable(run, "_on_player_hit_obstacle")
+	if player != null and player.is_connected("hit_obstacle", hit):
+		player.disconnect("hit_obstacle", hit)
+	return run
