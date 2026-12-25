@@ -22,9 +22,13 @@ Build 24 proposals are switched per variant (VARIANTS below); option keys:
   bloom=C              first T3 of a weekly type gives C coins, once per week per season
   bloom_once=True      ... or once per week in total
   order="pack2_first"  buy cosmetics pack 2 before the paid themes
+  b23=True             build 23 daily rewards: G2 7-day streak, G1 daily goals (goals_share 0-1), G4 Pip gift
+  ember=True           Ember Fen as the 4th paid theme (released in build 23)
+  pack3=True           cosmetics pack 3 (trail decor, 14 500 coins) after pack 2
 Recommended build 24 package (docs/06-production/build-23/dizajn-sljedeci-talas.md section 11.6):
   variant "rec_one" = golden 1.0 at 25-50 % / Endless 45 s then every 60 s, combo x1.5, weekly x1.5,
-  bloom 150 once per week.
+  bloom 150 once per week. "b23_rec_one" adds the build 23 daily rewards; "b23_rec_one_p3" also
+  Ember Fen and cosmetics pack 3 (docs/06-production/build-23/kozmetika-paket-3.md).
 
 Usage:
   python scripts/analytics/b24_economy_sim.py --reps=40 --seed0=2000 --day-min=25 \
@@ -79,6 +83,8 @@ MAGNET_RADIUS_PER_LEVEL = 55.0
 LOADOUT_SEED_BONUS = 0.20
 DAILY_CHEST_COINS = 75
 DAILY_CHEST_SEEDS = 5
+B23_STREAK_COINS = [75, 80, 85, 90, 100, 110, 150]  # G2 plan (branch claude/daily-streak-b30d57)
+B23_STREAK_SEEDS = [5, 5, 6, 6, 7, 7, 8]
 FIELD_ENDLESS_MIN_SEC = 120.0
 CRYSTAL_EXCHANGE = {1: 5, 2: 10, 3: 20}
 
@@ -105,6 +111,7 @@ SIR_PIP = 3000
 MERGE_HINT = 1500
 OLD_LOOKS = [800, 1000, 1200, 2000, 2500]            # cosmetics.json shop items with coin_cost
 PACK2 = [1200, 1200, 1200, 1500, 1500, 2500, 2500, 2500, 3000, 6000]   # cd-brief-kozmetika-2 §3.1
+PACK3 = [1500, 2000, 2000, 2500, 2500, 4000]   # kozmetika-paket-3.md (trail decor), opt "pack3"
 
 PROFILES = {
     "casual": {"collect": 0.55, "hazard": 0.010},
@@ -141,6 +148,13 @@ VARIANTS = {
                 "combo_top": 1.5, "weekly": 1.5},
     "lean_one": {"golden": 1.0, "gold_win": (0.25, 0.5), "gold_endless": (45.0, 60.0), "combo": True,
                  "combo_top": 1.5, "weekly": 1.0, "bloom": 150, "bloom_once": True},
+    "b23": {"b23": True},
+    "b23_half": {"b23": True, "goals_share": 0.5},
+    "b23_rec_one": {"b23": True, "golden": 1.0, "gold_win": (0.25, 0.5), "gold_endless": (45.0, 60.0),
+                    "combo": True, "combo_top": 1.5, "weekly": 1.5, "bloom": 150, "bloom_once": True},
+    "b23_rec_one_p3": {"b23": True, "ember": True, "pack3": True, "golden": 1.0, "gold_win": (0.25, 0.5),
+                       "gold_endless": (45.0, 60.0), "combo": True, "combo_top": 1.5, "weekly": 1.5,
+                       "bloom": 150, "bloom_once": True},
     "p2first": {"order": "pack2_first"},
     "all_p2first": {"golden": 0.5, "combo": True, "weekly": 1.5, "bloom": 150, "order": "pack2_first"},
 }
@@ -171,7 +185,7 @@ def load_data():
     rarity = {}
     seasons = []
     free_ids = ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy"]
-    paid_ids = ["moonlit_warren", "coral_tide", "starfall_glade"]   # Ember Fen still locked
+    paid_ids = ["moonlit_warren", "coral_tide", "starfall_glade", "ember_fen"]   # Ember Fen: build 23 (opt "ember")
     by_id = {s["id"]: s for s in seasons_json}
     for order, sid in enumerate(free_ids + paid_ids):
         s = by_id[sid]
@@ -438,7 +452,7 @@ def final_loot(res, endless, loot_lvl):
 class Journey:
     def __init__(self, prof, opt, day_min, rng, max_runs):
         self.prof, self.opt, self.day_min, self.rng, self.max_runs = prof, opt, day_min, rng, max_runs
-        S = D["seasons"]
+        S = [s for s in D["seasons"] if s["id"] != "ember_fen" or opt.get("ember")]
         self.S = S
         self.n_free = sum(1 for s in S if not s["paid"])
         self.wallet = 0
@@ -546,12 +560,23 @@ class Journey:
             self.daily_earned.append(self.earned - self._earned_at_day_start)
             self._earned_at_day_start = self.earned
             self.day += 1
-            self.earn("dnevni poklon", DAILY_CHEST_COINS)
+            gift_c, gift_s = DAILY_CHEST_COINS, DAILY_CHEST_SEEDS
+            if self.opt.get("b23"):
+                # Build 23 (other branches): G2 7-day streak replaces the flat chest, G1 daily goals
+                # (3 x 20 + bonus 40 coins and 3 seeds, share = how much of it the player does),
+                # G4 Pip's small gift (20 coins + 1 seed). Upper bound: the player comes every day.
+                k = (self.day - 1) % 7
+                gift_c, gift_s = B23_STREAK_COINS[k], B23_STREAK_SEEDS[k]
+                share = float(self.opt.get("goals_share", 1.0))
+                self.earn("dnevni zadaci (G1)", round(100 * share))
+                self.earn("Pipov poklon (G4)", 20)
+                gift_s += round(3 * share) + 1
+            self.earn("dnevni poklon", gift_c)
             self.earn("arena combo", ARENA_COMBO_PER_DAY)
             self.field_picks = {}
             self.field_harvest(FIELD_PICK_SHARE)
             t = CHAIN[self.rng.randrange(self.chain + 1)]
-            self.bag[t] = self.bag.get(t, 0) + DAILY_CHEST_SEEDS
+            self.bag[t] = self.bag.get(t, 0) + gift_s
 
     def field_harvest(self, per_spot):
         si = self.pick_play_season()
@@ -646,9 +671,10 @@ class Journey:
         themes = [("theme", s["id"], s["coins"]) for s in self.S if s["paid"]]
         rest = [("item", "Sir Pip", SIR_PIP), ("item", "Merge Hint", MERGE_HINT)]
         pack = [("pack2", "paket 2 #%d" % (j + 1), c) for j, c in enumerate(PACK2)]
+        p3 = [("pack3", "paket 3 #%d" % (j + 1), c) for j, c in enumerate(PACK3)] if self.opt.get("pack3") else []
         if self.opt.get("order") == "pack2_first":
-            return pack + themes + rest
-        return themes + rest + pack
+            return pack + p3 + themes + rest
+        return themes + rest + pack + p3
 
     def shop(self):
         bought = True
@@ -709,10 +735,12 @@ class Journey:
                     self.mark(name)
                     if name == "Merge Hint":
                         self.mark("Sir Pip i Merge Hint")
-                    if kind == "pack2" and all(x[1] in self.extras for x in seq if x[0] == "pack2"):
-                        self.mark("paket 2 kompletan")
-                if kind == "pack2" and not any(x[0] == "pack2" for x in seq[:idx]):
-                    self.mark("paket 2 počeo")
+                    for pk, label in (("pack2", "paket 2"), ("pack3", "paket 3")):
+                        if kind == pk and all(x[1] in self.extras for x in seq if x[0] == pk):
+                            self.mark("%s kompletan" % label)
+                for pk, label in (("pack2", "paket 2"), ("pack3", "paket 3")):
+                    if kind == pk and not any(x[0] == pk for x in seq[:idx]):
+                        self.mark("%s počeo" % label)
                 if len(self.extras) == len(seq):
                     self.mark("sve kupljeno")
                 bought = True
