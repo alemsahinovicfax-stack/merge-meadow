@@ -13,6 +13,9 @@
 ## `boost_up`, `season_unlock`, tutorijal T16 (`first_fail`, `guide_skip`, `consent`) i događaji o
 ## greškama (`err_*`, iza ERROR_EVENTS_ENABLED). Sva svojstva su brojevi ili kategorije iz fiksnih
 ## lista ispod — nikad slobodan tekst ni ID.
+## Build 24 (docs/06-production/build-24/tezina-levela.md): Second wind — u zbiru `sw` (niz padova
+## stigao do nove stepenice, broji se i kad je pomoć isključena), `swr` / `swp` (pokušaji / prolazi
+## s manje prepreka) i događaj `second_wind` kad se pomoć stvarno uključi igraču.
 class_name AnalyticsEvents
 extends RefCounted
 
@@ -245,7 +248,7 @@ func note_camp_sale(flowers: int, seeds: int, day: int) -> void:
 ## prvi kraj ovog runa (false = kraj poslije Revivea, pad je već brojan). Levele 10–25 broji u zbir
 ## (`f<L>` / `p<L>`); prvi pad u levelu (T16) jednom po instalaciji. true = `first_fail` u redu.
 func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: bool,
-		day: int, minutes: int, runs: int, stamp: Dictionary) -> bool:
+		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false) -> bool:
 	if endless or day < 0 or level < 1:
 		return false
 	if frontier and level >= LEVEL_TALLY_FROM and level <= LEVEL_TALLY_TO:
@@ -253,6 +256,12 @@ func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: 
 			_tally_add("p%d" % level, 1, day)
 		elif counted:
 			_tally_add("f%d" % level, 1, day)
+	# Build 24: pokušaj s manje prepreka (prvi kraj) i prolaz s njim.
+	if frontier and second_wind:
+		if counted:
+			_tally_add("swr", 1, day)
+		if not failed:
+			_tally_add("swp", 1, day)
 	if not failed or not counted or marks.has("first_fail"):
 		return false
 	marks["first_fail"] = true
@@ -300,6 +309,24 @@ func flush_summary_rollover(day: int, wallet: int, stamp: Dictionary) -> bool:
 	if tally.is_empty() or tally_day < 0 or day <= tally_day:
 		return false
 	_send_summary(wallet, stamp)
+	return true
+
+
+# --- Build 24: Second wind ---------------------------------------------------------------
+
+## Niz padova na kamenu na kojem Pip stoji stigao je do nove stepenice (3 / 6 / 9 padova).
+## Zbir `sw` uvijek (i kad je pomoć isključena: koliko često bi pomogla); kad je uključena
+## (`on`) i događaj `second_wind` {l, st, f, g, d}. true = događaj u redu.
+func note_second_wind(level: int, fails: int, step: int, on: bool, gentle: bool, day: int,
+		stamp: Dictionary) -> bool:
+	if day < 0 or level < 1 or step < 1:
+		return false
+	_tally_add("sw", 1, day)
+	if not on:
+		return false
+	_enqueue("second_wind", {
+		"l": level, "st": step, "f": maxi(0, fails), "g": 1 if gentle else 0, "d": day,
+	}, stamp)
 	return true
 
 
@@ -400,6 +427,8 @@ static func category(text: String) -> String:
 ## Ključ zbira iz fiksnih lista (provjera i pri čitanju fajla).
 static func summary_key_ok(key: String) -> bool:
 	if key == "cf" or key == "cx" or key == "rc" or key == "rp":
+		return true
+	if key == "sw" or key == "swr" or key == "swp":
 		return true
 	if key.begins_with("e_"):
 		return COIN_SOURCES.has(key.substr(2))

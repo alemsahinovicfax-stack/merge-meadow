@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 24 · Težina levela 15–25 (grana `claude/b24-level-difficulty`, BAL-01, Q14):** blaža kriva i „Second wind“ u kodu, oba prekidača u `levels.json` → `"assist"` isključena (igra ista kao prije). Kriva kalibrisana modelom iz dizajna: prosječan igrač L20 5 → 30 % po pokušaju, L25 0 → 16 %; casual uz Second wind L20 za ~8 pokušaja umjesto ~330; samo tok prepreka i parovi, brzina i plijen isti. Second wind: 3 / 6 / 9 padova zaredom → ×0,9 / ×0,8 / ×0,7 prepreka, zaključan po runu (Revive ga ne mijenja), pilula `Second wind · fewer obstacles`. Niz padova u saveu (`season_fail_streak`). Analitika `sw` (broji i kad je isključeno), `swr` / `swp`, `second_wind`; `retention_forecast.py aptabase` ispiše presudu za uključivanje. `b24_level_calib.py` za ponovnu kalibraciju. → [[06-production/build-24/tezina-levela|tezina-levela]]
+
 ## 2026-12-24
 
 - **Build 23 · Analitika v2 (grana `claude/analytics-v2-a41dcb`):** dnevni `summary` (coini po izvoru / namjeni, Camp, pad / prelaz L10–25, prihod reklama po mjestu iz AdMob paid eventa — dodatak ga već ima, bez izmjene), `boost_up`, `season_unlock`, T16 (`first_fail`, `guide_skip`, `consent`), `err_*` iza `ERROR_EVENTS_ENABLED = false`; zastarjeli događaji dobiju vrijeme slanja + `late` (Aptabase tiho baca starije od 24 h, katalog #109); `level_1` se više ne gubi poslije restarta (#110); `retention_forecast.py aptabase` čita CSV export. Prijedlog teksta politike i Data safety (*Crash logs*) za vlasnika. → [[06-production/build-23/analitika-v2|analitika-v2]]

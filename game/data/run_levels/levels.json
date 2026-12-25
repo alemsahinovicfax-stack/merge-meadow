@@ -26,6 +26,37 @@
     "Provjera: scripts/dev/economy_sim.gd (simulacija) i economy_balance_smoke.gd."
   ],
   "obstacle_rate_mult": 3.0,
+  "assist": {
+    "_doc": [
+      "Build 24 (BAL-01, docs/06-production/build-24/tezina-levela.md): pomoc za zid levela 15-25. Oba prekidaca",
+      "  su po defaultu ISKLJUCENA (gentle_curve, second_wind); ukljucuju se tek po podacima analitike v2 (pod-plan, dio 6).",
+      "gentle: blaza kriva. obstacle_scale mnozi samo tok prepreka (redova u minuti); pickupi i plijen ostaju isti.",
+      "  pair_chance zamijeni vrijednost iz levels (od 16 raste upola sporije). Brzina, rampa i trajanje isti.",
+      "  Kalibrisano: scripts/analytics/b24_level_calib.py (model b24_economy_sim): prosjecan igrac L15 ~35 %,",
+      "  L20 ~30 %, L25 ~20 % prolaza po pokusaju (bez krive 33 / 3 / 0 %).",
+      "second_wind: poslije second_wind_after_fails padova zaredom na kamenu na kojem Pip stoji sljedeci pokusaj",
+      "  ima second_wind_cut_per_step manje prepreka; poslije 2x toliko padova 2x vise, najvise second_wind_max_cut.",
+      "  Prolaz levela vraca na 0. Endless i ponavljanje predjenog levela nemaju Second wind."
+    ],
+    "gentle_curve": false,
+    "gentle": {
+      "15": {"obstacle_scale": 0.87},
+      "16": {"obstacle_scale": 0.81, "pair_chance": 0.31},
+      "17": {"obstacle_scale": 0.74, "pair_chance": 0.32},
+      "18": {"obstacle_scale": 0.66, "pair_chance": 0.33},
+      "19": {"obstacle_scale": 0.58, "pair_chance": 0.34},
+      "20": {"obstacle_scale": 0.53, "pair_chance": 0.35},
+      "21": {"obstacle_scale": 0.48, "pair_chance": 0.36},
+      "22": {"obstacle_scale": 0.46, "pair_chance": 0.37},
+      "23": {"obstacle_scale": 0.43, "pair_chance": 0.38},
+      "24": {"obstacle_scale": 0.42, "pair_chance": 0.39},
+      "25": {"obstacle_scale": 0.4, "pair_chance": 0.4}
+    },
+    "second_wind": false,
+    "second_wind_after_fails": 3,
+    "second_wind_cut_per_step": 0.1,
+    "second_wind_max_cut": 0.3
+  },
   "levels": [
     {"id": 1, "duration_sec": 60, "scroll_speed_mult": 1.14, "speed_ramp": 0.027, "spawn_interval": 1.3, "spawn_chance": 0.695, "obstacle_chance": 0.166, "pair_chance": 0.106, "pickup_seed_chance": 0.28, "rare2_mult": 0.4, "rare3_mult": 0.3},
     {"id": 2, "duration_sec": 64, "scroll_speed_mult": 1.154, "speed_ramp": 0.0277, "spawn_interval": 1.28, "spawn_chance": 0.703, "obstacle_chance": 0.174, "pair_chance": 0.119, "pickup_seed_chance": 0.283, "rare2_mult": 0.41, "rare3_mult": 0.326},

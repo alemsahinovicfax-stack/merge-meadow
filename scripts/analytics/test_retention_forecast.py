@@ -227,8 +227,8 @@ def apta_fixture() -> str:
                  {"d": 1, "bal": 40, "e_run": 100, "e_ad": 50, "s_upgrade": 80, "cf": 3, "cx": 2, "f12": 3,
                   "p12": 1, "r_double_loot": 12000, "n_double_loot": 2, "rp": 1}),
         apta_row("2026-12-21T11:00:00.000Z", "summary", {"rc": "USD"},
-                 {"d": 1, "bal": 10, "e_run": 200, "s_season": 150, "p12": 1, "f15": 2,
-                  "r_double_loot": 30000, "n_double_loot": 1, "r_revive": 5000, "n_revive": 1, "rp": 3,
+                 {"d": 1, "bal": 10, "e_run": 200, "s_season": 150, "p12": 1, "f15": 2, "sw": 2, "swr": 3,
+                  "swp": 1, "r_double_loot": 30000, "n_double_loot": 1, "r_revive": 5000, "n_revive": 1, "rp": 3,
                   "late": 30}, country="DE"),
         apta_row("2026-12-10 09:20:00", "first_fail", numbers={"l": 3, "r": 1, "d": 0, "m": 8}),
         apta_row("2026-12-10 09:30:00", "first_fail", numbers={"l": 3, "r": 2, "d": 0, "m": 12}),
@@ -245,6 +245,7 @@ def apta_fixture() -> str:
         apta_row("2026-12-22 09:00:00", "update_prompt_shown", numbers={"d": 1}),
         apta_row("2026-12-13 09:00:00", "boost_up", {"b": "twin", "se": "country_bloom"}, {"lv": 2, "d": 3}),
         apta_row("2026-12-14 09:00:00", "season_unlock", {"se": "winter"}, {"paid": 1, "n": 2, "d": 4, "m": 120}),
+        apta_row("2026-12-21 10:00:00", "second_wind", numbers={"l": 15, "st": 1, "f": 3, "g": 0, "d": 1}),
     ]
     rows += [
         ["nije-datum"] + apta_row("2026-12-14 09:00:00", "day")[1:],
@@ -336,6 +337,12 @@ class AptabaseReportTest(unittest.TestCase):
         self.assertIn("| twin | 2 | 1 |", self.out)
         self.assertIn("| winter | 1 | 1 | 4 | 120 |", self.out)
 
+    def test_second_wind_and_wall_verdict(self):
+        self.assertIn("Niz od 3 / 6 / 9 padova zaredom (`sw`): 2 — 40,0 na 100 padova.", self.out)
+        self.assertIn("Pokušaja s manje prepreka (`swr`): 3, prelaza (`swp`): 1 (33,3 % po pokušaju).", self.out)
+        self.assertIn("| 15 | 1 | 0 | 0 |", self.out)
+        self.assertIn("**Presuda (data):** Premalo podataka: level 15 ima 2 pokušaja, treba 200.", self.out)
+
     def test_tutorial_errors_and_other(self):
         self.assertIn("| 3 | 2 | 66,7 % | 1,5 | 10 |", self.out)
         self.assertIn("| boost_intro | 2 | 1: 1 · 2: 1 | 4 |", self.out)
@@ -350,6 +357,42 @@ class AptabaseReportTest(unittest.TestCase):
         lines, ret = rf.aptabase_lines([], ["prazno"], "x.csv")
         self.assertIn("Nema ispravnih redova.", lines)
         self.assertEqual(ret[1], (0, 0))
+
+
+class LevelWallVerdictTest(unittest.TestCase):
+    """Build 24 · tezina-levela § 6: padova po prelazu na L15 i najgorem od 16–20."""
+
+    @staticmethod
+    def verdict(l15: tuple, rest: dict = None) -> tuple:
+        f, p = Counter(), Counter()
+        f[15], p[15] = l15
+        for lv, (fl, ps) in (rest or {}).items():
+            f[lv], p[lv] = fl, ps
+        return rf.level_wall_verdict(f, p)
+
+    def test_too_little_data(self):
+        self.assertEqual(self.verdict((120, 30))[0], "data")
+
+    def test_no_wall_keeps_switches_off(self):
+        code, text = self.verdict((300, 100), {lv: (200, 50) for lv in range(16, 21)})
+        self.assertEqual(code, "none")
+        self.assertIn("L15 3,0", text)
+
+    def test_border_turns_on_second_wind_only(self):
+        self.assertEqual(self.verdict((400, 100), {18: (300, 50)})[0], "second_wind")
+        self.assertEqual(self.verdict((200, 100), {19: (700, 100)})[0], "second_wind")
+
+    def test_wall_turns_on_both(self):
+        self.assertEqual(self.verdict((600, 100))[0], "both")
+        code, text = self.verdict((200, 100), {17: (100, 50), 18: (900, 100)})
+        self.assertEqual(code, "both")
+        self.assertIn("L18 9,0", text)
+        self.assertEqual(self.verdict((250, 0))[0], "both", "nobody passes 15 = wall")
+
+    def test_levels_with_too_few_tries_are_ignored(self):
+        code, text = self.verdict((250, 100), {20: (90, 1)})
+        self.assertEqual(code, "none")
+        self.assertIn("gleda se samo L15", text)
 
 
 class AptabaseCliTest(unittest.TestCase):

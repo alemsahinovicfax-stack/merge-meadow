@@ -121,6 +121,8 @@ var _pair_chance: float = 0.0
 var _rare2: float = RunBalance.BASE_RARE2
 var _rare3: float = RunBalance.BASE_RARE3
 var _obstacle_rate_mult: float = 1.0
+## Build 24: blaža kriva / Second wind — množi samo tok prepreka (1 = kao tabela).
+var _obstacle_scale: float = 1.0
 var _obstacle_wait: float = 0.0
 ## Endless: stepenica koja je primijenjena (-1 = još nije) i sekunda prikazana u čipu.
 var _endless_tier: int = -1
@@ -327,7 +329,8 @@ func _play_level_intro() -> void:
 	if level_intro == null or GameState.is_endless_mode():
 		return
 	var replay := GameState.season_level(GameState.active_season_id) > LevelPathDomain.LEVELS
-	level_intro.play(GameState.run_level, replay, GameState.get_run_duration(), level_chip)
+	level_intro.play(GameState.run_level, replay, GameState.get_run_duration(), level_chip,
+			GameState.is_second_wind_run())
 
 
 func _resume_run() -> void:
@@ -1185,6 +1188,7 @@ func _apply_run_level_config() -> void:
 	_rare2 = RunBalance.BASE_RARE2
 	_rare3 = RunBalance.BASE_RARE3
 	_obstacle_rate_mult = 1.0
+	_obstacle_scale = 1.0
 	if _endless_ramp_active():
 		# Revive nastavlja na stepenici u kojoj je Pip pao.
 		_endless_tier = -1
@@ -1205,6 +1209,12 @@ func _apply_cfg(cfg) -> void:
 	_rare2 = cfg.rare2_mult
 	_rare3 = cfg.rare3_mult
 	_obstacle_rate_mult = cfg.obstacle_rate_mult
+	_obstacle_scale = cfg.obstacle_scale
+
+
+## Udio prepreka u odnosu na tabelu (blaža kriva × Second wind; 1 = tabela) — za provjere.
+func obstacle_scale() -> float:
+	return _obstacle_scale
 
 
 ## Prepreke svojim tokom (levela i Endless kad je obstacle_rate_mult > 1).
@@ -1218,9 +1228,10 @@ func calm_start() -> bool:
 	return GameState.is_first_run() and not GameState.is_endless_mode()
 
 
-## Redova prepreka u sekundi: isto kao stari tick (spawn × udio prepreka) × obstacle_rate_mult.
+## Redova prepreka u sekundi: isto kao stari tick (spawn × udio prepreka) × obstacle_rate_mult
+## × obstacle_scale (build 24; pickupi na ticku ostaju isti).
 func obstacle_rows_per_sec() -> float:
-	return _spawn_chance * _obstacle_chance / maxf(_spawn_interval, 0.1) * _obstacle_rate_mult
+	return _spawn_chance * _obstacle_chance / maxf(_spawn_interval, 0.1) * _obstacle_rate_mult * _obstacle_scale
 
 
 func _next_row_gap() -> float:

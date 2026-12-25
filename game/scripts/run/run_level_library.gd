@@ -37,13 +37,78 @@ var _endless_spawn_rate: float = 1.0
 var _obstacle_rate_mult: float = 1.0
 var _loaded: bool = false
 
+## Build 24 (BAL-01, docs/06-production/build-24/tezina-levela.md): pomoć za zid levela 15–25 iz
+## levels.json "assist". Oba prekidača su po defaultu ISKLJUČENA (tamo) — igra je tada ista kao prije.
+## Blaža kriva: get_level(15…25) vraća kopiju s manje prepreka (obstacle_scale) i parova.
+var gentle_curve_enabled: bool = false
+## Second wind: poslije N padova zaredom na kamenu na kojem Pip stoji, manje prepreka (GameState).
+var second_wind_enabled: bool = false
+var second_wind_after_fails: int = 3
+var second_wind_cut_per_step: float = 0.1
+var second_wind_max_cut: float = 0.3
+var _gentle_by_id: Dictionary = {}
 
+
+## Config levela za igru: s blažom krivom kad je uključena (inače isto kao base_level).
 func get_level(level_id: int):
+	_ensure_loaded()
+	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
+	if gentle_curve_enabled and _gentle_by_id.has(id):
+		return _gentle_by_id[id]
+	return base_level(id)
+
+
+## Level iz tabele, bez blaže krive (smokei težine, poređenje krivih).
+func base_level(level_id: int):
 	_ensure_loaded()
 	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
 	if _by_id.has(id):
 		return _by_id[id]
 	return _default_config(id)
+
+
+## Level blaže krive (isti kao base_level gdje kriva nema red), bez obzira na prekidač.
+func gentle_level(level_id: int):
+	_ensure_loaded()
+	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
+	return _gentle_by_id[id] if _gentle_by_id.has(id) else base_level(id)
+
+
+## Prekidači iz koda (GUT, dev alati). Učita tabelu prvo, da je kasnije učitavanje ne pregazi.
+func set_assist(gentle: bool, second_wind: bool) -> void:
+	_ensure_loaded()
+	gentle_curve_enabled = gentle
+	second_wind_enabled = second_wind
+
+
+## Vraća prekidače i brojeve na vrijednosti iz levels.json (GUT after_each).
+func reload_assist() -> void:
+	_loaded = false
+	_ensure_loaded()
+
+
+## Stepenica Second winda za `fails` padova zaredom (0…max), bez obzira na prekidač — analitika
+## broji i kad je isključen (koliko bi često pomogao).
+func second_wind_step(fails: int) -> int:
+	_ensure_loaded()
+	if second_wind_after_fails < 1 or second_wind_cut_per_step <= 0.0:
+		return 0
+	var max_steps := roundi(second_wind_max_cut / second_wind_cut_per_step)
+	return clampi(floori(float(maxi(0, fails)) / float(second_wind_after_fails)), 0, max_steps)
+
+
+## Koliki dio prepreka otpada u sljedećem pokušaju (0 = nema; isključen Second wind → uvijek 0).
+func second_wind_cut(fails: int) -> float:
+	if not second_wind_enabled:
+		return 0.0
+	return minf(second_wind_max_cut, float(second_wind_step(fails)) * second_wind_cut_per_step)
+
+
+## Kopija configa s Second windom (cut 0.1 = 10 % manje redova prepreka).
+func with_second_wind(cfg, cut: float):
+	var c = cfg.copy()
+	c.obstacle_scale = cfg.obstacle_scale * (1.0 - clampf(cut, 0.0, 0.9))
+	return c
 
 
 ## Množitelj toka prepreka (levela i Endless; tutorijal ga ne koristi).
@@ -135,6 +200,38 @@ func _ensure_loaded() -> void:
 		var mx: Variant = endless.get("max", {})
 		if mx is Dictionary:
 			_endless_max = mx
+	_load_assist(parsed.get("assist", {}))
+
+
+## levels.json "assist": prekidači i blaža kriva. Kriva nikad nije teža od tabele (scale ≤ 1, parovi ≤).
+func _load_assist(assist: Variant) -> void:
+	_gentle_by_id.clear()
+	gentle_curve_enabled = false
+	second_wind_enabled = false
+	second_wind_after_fails = 3
+	second_wind_cut_per_step = 0.1
+	second_wind_max_cut = 0.3
+	if not assist is Dictionary:
+		return
+	var a: Dictionary = assist
+	gentle_curve_enabled = bool(a.get("gentle_curve", false))
+	second_wind_enabled = bool(a.get("second_wind", false))
+	second_wind_after_fails = maxi(1, int(a.get("second_wind_after_fails", 3)))
+	second_wind_cut_per_step = clampf(float(a.get("second_wind_cut_per_step", 0.1)), 0.0, 0.5)
+	second_wind_max_cut = clampf(float(a.get("second_wind_max_cut", 0.3)), 0.0, 0.6)
+	var gentle: Variant = a.get("gentle", {})
+	if not gentle is Dictionary:
+		return
+	for key in gentle:
+		var row: Variant = gentle[key]
+		var id := int(str(key)) if str(key).is_valid_int() else 0
+		if not row is Dictionary or not _by_id.has(id):
+			continue
+		var base = _by_id[id]
+		var cfg = base.copy()
+		cfg.obstacle_scale = clampf(float(row.get("obstacle_scale", 1.0)), 0.2, 1.0)
+		cfg.pair_chance = clampf(float(row.get("pair_chance", base.pair_chance)), 0.0, base.pair_chance)
+		_gentle_by_id[id] = cfg
 
 
 func _default_config(level_id: int):
