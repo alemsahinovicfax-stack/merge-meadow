@@ -25,6 +25,19 @@ Build 24 proposals are switched per variant (VARIANTS below); option keys:
   b23=True             build 23 daily rewards: G2 7-day streak, G1 daily goals (goals_share 0-1), G4 Pip gift
   ember=True           Ember Fen as the 4th paid theme (released in build 23)
   pack3=True           cosmetics pack 3 (trail decor, 14 500 coins) after pack 2
+Build 25 proposals (docs/06-production/build-25/dizajn-build-25.md section 11), all off by default:
+  fest=(first, gap_lo, gap_hi)  E5 Bloom festival: extra festival seeds in every run (first at `first` s
+                       of run time, then every U(gap_lo, gap_hi) s), additive (no pickup is replaced);
+                       6 festival types (rarity 1,1,1,2,2,3, weights FEST_W); 4 seeds = 1 T3; the page
+                       is done when every type has a T3. Window: days fest_day .. fest_day + FEST_DAYS.
+                       Festival T3 give no coins (cosmetics only), so only merge time touches the economy.
+  fest_day=D           first day of the festival window (default 2)
+  basket="season"|"path"|"l15"  B7 basket with up to 3 types: 2nd / 3rd slot open when the 2nd / 3rd
+                       season is unlocked ("season"), a free season path is done ("path") or a free season
+                       passes level 15 ("l15"). One slot keeps +20 %; with 2+ slots each type +basket_bonus.
+  basket_bonus=B       bonus per type when the basket has 2+ slots (default 0.15)
+  weather=True         B3 weather per run (1/3 each): sun = run coins x1.1, rain = rare weights x1.15,
+                       wind = as today.
 Recommended build 24 package (docs/06-production/build-23/dizajn-sljedeci-talas.md section 11.6):
   variant "rec_one" = golden 1.0 at 25-50 % / Endless 45 s then every 60 s, combo x1.5, weekly x1.5,
   bloom 150 once per week. "b23_rec_one" adds the build 23 daily rewards; "b23_rec_one_p3" also
@@ -113,6 +126,15 @@ OLD_LOOKS = [800, 1000, 1200, 2000, 2500]            # cosmetics.json shop items
 PACK2 = [1200, 1200, 1200, 1500, 1500, 2500, 2500, 2500, 3000, 6000]   # cd-brief-kozmetika-2 §3.1
 PACK3 = [1500, 2000, 2000, 2500, 2500, 4000]   # kozmetika-paket-3.md (trail decor), opt "pack3"
 
+# Build 25 (dizajn-build-25.md section 11)
+FEST_DAYS = 21                # E5: 18.3.-7.4.2027
+FEST_RAR = [1, 1, 1, 2, 2, 3]
+FEST_W = {1: 1.0, 2: 0.6, 3: 0.35}
+FEST_TYPES = ["fest_%d" % i for i in range(6)]
+BASKET_MAX = 3
+SUN_COINS = 1.10
+RAIN_RARE = 1.15
+
 PROFILES = {
     "casual": {"collect": 0.55, "hazard": 0.010},
     "average": {"collect": 0.70, "hazard": 0.005},
@@ -156,8 +178,35 @@ VARIANTS = {
                        "gold_endless": (45.0, 60.0), "combo": True, "combo_top": 1.5, "weekly": 1.5,
                        "bloom": 150, "bloom_once": True},
     "p2first": {"order": "pack2_first"},
-    "all_p2first": {"golden": 0.5, "combo": True, "weekly": 1.5, "bloom": 150, "order": "pack2_first"},
+    # Build 25: "b24" = build 23 daily rewards + build 24 package + Ember Fen (baseline for build 25).
+    "b24": {"b23": True, "ember": True, "golden": 1.0, "gold_win": (0.25, 0.5), "gold_endless": (45.0, 60.0),
+            "combo": True, "combo_top": 1.5, "weekly": 1.5, "bloom": 150, "bloom_once": True},
 }
+_B24 = dict(VARIANTS["b24"])
+VARIANTS.update({
+    "b25_fest": dict(_B24, fest=(12.0, 18.0, 26.0)),
+    "b25_fest_lo": dict(_B24, fest=(15.0, 26.0, 36.0)),
+    "b25_fest_hi": dict(_B24, fest=(10.0, 12.0, 18.0)),
+    "b25_fest_d30": dict(_B24, fest=(12.0, 18.0, 26.0), fest_day=30),
+    "b25_bk_season": dict(_B24, basket="season"),
+    "b25_bk_path": dict(_B24, basket="path"),
+    "b25_bk_l15": dict(_B24, basket="l15"),
+    "b25_bk_season10": dict(_B24, basket="season", basket_bonus=0.10),
+    "b25_weather": dict(_B24, weather=True),
+    "b25_p3": dict(_B24, pack3=True),
+    "b25_bk_l15_10": dict(_B24, basket="l15", basket_bonus=0.10),
+    "b25_bk_season20": dict(_B24, basket="season", basket_bonus=0.20),
+    "b25_rec": dict(_B24, fest=(40.0, 50.0, 70.0), fest_w={1: 1.0, 2: 0.8, 3: 0.6}, fest_smart=0.25,
+                    basket="season", basket_bonus=0.20, pack3=True),
+})
+# Festival rate sweep (section 11.2): first seed at f s, then every U(lo, hi) s; fest_w = weight by rarity.
+for _name, _f in {"f45": (30.0, 40.0, 50.0), "f60": (40.0, 50.0, 70.0), "f75": (45.0, 65.0, 85.0),
+                  "f90": (50.0, 80.0, 100.0)}.items():
+    VARIANTS["b25_" + _name] = dict(_B24, fest=_f)
+    VARIANTS["b25_" + _name + "e"] = dict(_B24, fest=_f, fest_w={1: 1.0, 2: 0.8, 3: 0.6})
+    VARIANTS["b25_" + _name + "s"] = dict(_B24, fest=_f, fest_w={1: 1.0, 2: 0.8, 3: 0.6}, fest_smart=0.25)
+    VARIANTS["b25_" + _name + "s_d30"] = dict(_B24, fest=_f, fest_w={1: 1.0, 2: 0.8, 3: 0.6}, fest_smart=0.25, fest_day=30)
+VARIANTS["all_p2first"] = {"golden": 0.5, "combo": True, "weekly": 1.5, "bloom": 150, "order": "pack2_first"}
 
 
 def rnd(x: float) -> int:
@@ -302,8 +351,22 @@ def row_gap(rng, cfg, v) -> float:
     return max(base * rng.uniform(0.6, 1.4), max(MIN_ROW_GAP_SEC, MIN_ROW_GAP_PX / max(v, 1.0)))
 
 
-def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
+def share_multi(pool, rar, cfg, bks) -> float:
+    return sum(share(pool, rar, cfg, b) for b in bks)
+
+
+def rain_cfg(cfg: dict) -> dict:
+    c = dict(cfg)
+    c["rare2_mult"] = float(c["rare2_mult"]) * RAIN_RARE
+    c["rare3_mult"] = float(c["rare3_mult"]) * RAIN_RARE
+    return c
+
+
+def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type, basket=None, fest=False, weather="",
+            fest_covered=()):
     cfg = endless_at(0.0) if endless else D["levels"][level]
+    if weather == "rain":
+        cfg = rain_cfg(cfg)
     duration = ENDLESS_CAP_SEC if endless else float(cfg["duration_sec"])
     tier = 0
     t = 0.0
@@ -317,17 +380,21 @@ def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
     magnet = up["magnet"]
     stream = float(cfg["orm"]) > 1.0
     next_obs = row_gap(rng, cfg, speed(cfg, 0.0)) if stream else math.inf
-    bk = ""
+    bks = []
     bk_bonus = 0.0
-    for i in range(len(pool)):
-        if rar[i] >= 3:
-            bk = pool[i]
-            break
-    if bk:
-        bk_bonus = LOADOUT_SEED_BONUS
+    if basket is None:
+        for i in range(len(pool)):
+            if rar[i] >= 3:
+                bks = [pool[i]]
+                break
+        if bks:
+            bk_bonus = LOADOUT_SEED_BONUS
+    else:
+        bks = [b for b in basket[0] if b in pool]
+        bk_bonus = float(basket[1]) if bks else 0.0
     boosts = {}
-    if bk:
-        boosts[bk] = 1.0 + bk_bonus
+    for b in bks:
+        boosts[b] = 1.0 + bk_bonus
     if weekly_type and opt.get("weekly"):
         boosts[weekly_type] = boosts.get(weekly_type, 1.0) * float(opt["weekly"])
     golden_p = float(opt.get("golden", 0.0))
@@ -348,11 +415,15 @@ def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
             break
     combo_on = bool(opt.get("combo"))
     chain = 0
-    stats = {"bush": 0, "gold_seen": 0, "gold_taken": 0, "combo_max": 0, "bush_coins": 0}
+    stats = {"bush": 0, "gold_seen": 0, "gold_taken": 0, "combo_max": 0, "bush_coins": 0, "fest_seen": 0, "fest_taken": 0}
+    fseeds = {}
+    next_fest = float(opt["fest"][0]) if fest else math.inf
     while True:
         if endless and int(t / ENDLESS_TIER_SEC) != tier:
             tier = int(t / ENDLESS_TIER_SEC)
             cfg = endless_at(t)
+            if weather == "rain":
+                cfg = rain_cfg(cfg)
         t += float(cfg["spawn_interval"])
         v = speed(cfg, t)
         arrive = t + TRAVEL_PX / v
@@ -375,6 +446,28 @@ def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
                 break
         if failed:
             break
+        while next_fest <= t:
+            f_arrive = next_fest + TRAVEL_PX / v
+            next_fest += rng.uniform(float(opt["fest"][1]), float(opt["fest"][2]))
+            if f_arrive >= duration:
+                continue
+            stats["fest_seen"] += 1
+            if rng.random() < collect_p(prof, v, float(cfg["obstacle_chance"]), magnet):
+                stats["fest_taken"] += 1
+                fw = opt.get("fest_w", FEST_W)
+                ws = [fw[r] for r in FEST_RAR]
+                if opt.get("fest_smart"):
+                    # Gentle luck: a type the player already covered (T3 or 4 seeds in the bag) drops at
+                    # x fest_smart, so the last missing flower comes sooner. Never 0 (no promise).
+                    ws = [w * (float(opt["fest_smart"]) if FEST_TYPES[i] in fest_covered else 1.0) for i, w in enumerate(ws)]
+                roll = rng.random() * sum(ws)
+                ft = FEST_TYPES[-1]
+                for i, w in enumerate(ws):
+                    roll -= w
+                    if roll < 0:
+                        ft = FEST_TYPES[i]
+                        break
+                fseeds[ft] = fseeds.get(ft, 0) + 1
         while next_bush <= t:
             bush_t = next_bush
             b_arrive = next_bush + TRAVEL_PX / v
@@ -408,7 +501,7 @@ def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
                 stats["bush_coins"] += c
                 seeds[gold_type] = seeds.get(gold_type, 0) + 1
                 continue
-            sc = (1.0 - BUSH_COIN_WEIGHT) * (1.0 + bk_bonus * share(pool, rar, cfg, bk))
+            sc = (1.0 - BUSH_COIN_WEIGHT) * (1.0 + bk_bonus * share_multi(pool, rar, cfg, bks))
             roll, amount_roll = rng.random(), rng.random()
             if roll < 1.0 - sc:
                 n = BUSH_COINS[0] + min(int(amount_roll * (BUSH_COINS[1] - BUSH_COINS[0] + 1)), BUSH_COINS[1] - BUSH_COINS[0])
@@ -424,14 +517,16 @@ def sim_run(rng, prof, level, endless, up, pool, rar, opt, weekly_type):
         if rng.random() < float(cfg["obstacle_chance"]):
             continue
         p = collect_p(prof, v, float(cfg["obstacle_chance"]), magnet)
-        seed_chance = float(cfg["pickup_seed_chance"]) * (1.0 + bk_bonus * share(pool, rar, cfg, bk))
+        seed_chance = float(cfg["pickup_seed_chance"]) * (1.0 + bk_bonus * share_multi(pool, rar, cfg, bks))
         if rng.random() < min(seed_chance, 0.85):
             if rng.random() < p:
                 st = pick(rng, pool, rar, cfg, boosts)
                 seeds[st] = seeds.get(st, 0) + (2 if rng.random() < twin_p else 1)
         elif rng.random() < p:
             coins += 1
-    return {"elapsed": end_t, "failed": failed, "coins": coins, "seeds": seeds, "stats": stats}
+    if weather == "sun":
+        coins = rnd(coins * SUN_COINS)
+    return {"elapsed": end_t, "failed": failed, "coins": coins, "seeds": seeds, "stats": stats, "fseeds": fseeds}
 
 
 def final_loot(res, endless, loot_lvl):
@@ -478,7 +573,11 @@ class Journey:
         self.pack2 = 0
         self.bloomed = {}               # week -> set(season)
         self.stop_at = ""
-        self.stats = {"gold_seen": 0, "gold_taken": 0, "bush": 0, "combo_max_sum": 0, "bush_coins": 0, "bloom": 0}
+        self.stop_day = 0
+        self.stats = {"gold_seen": 0, "gold_taken": 0, "bush": 0, "combo_max_sum": 0, "bush_coins": 0, "bloom": 0,
+                      "fest_seen": 0, "fest_taken": 0, "fest_runs": 0, "basket_slots_sum": 0, "weather_sun": 0}
+        self.fest_bag, self.fest_t3 = {}, {}
+        self.fest_day = int(opt.get("fest_day", 2))
 
     # helpers
     def mark(self, key):
@@ -526,6 +625,55 @@ class Journey:
             return ""
         week = self.day // 7
         return cands[(week + self.S[si]["order"]) % len(cands)]
+
+    # build 25
+    def fest_on(self):
+        return bool(self.opt.get("fest")) and self.fest_day <= self.day < self.fest_day + FEST_DAYS
+
+    def basket_slots(self):
+        mode = self.opt.get("basket", "")
+        free = self.S[: self.n_free]
+        if mode == "season":
+            n = min(self.unlocked, self.n_free)
+        elif mode == "path":
+            n = 1 + sum(1 for s in free if self.path_done(s["id"]))
+        elif mode == "l15":
+            n = 1 + sum(1 for s in free if self.levels[s["id"]] > 15)
+        else:
+            return 1
+        return max(1, min(BASKET_MAX, n))
+
+    def basket_for(self, si):
+        """(types, bonus) for the run, or None = old one-slot basket (epic type, +20 %)."""
+        if not self.opt.get("basket"):
+            return None
+        n = self.basket_slots()
+        types, rar = self.pool(si)
+        s = self.S[si]
+        order = [s["star3"]] + [t for t in s["slots"] if t != s["star3"]]
+        order += [t for t, r in zip(types, rar) if t not in order and r >= 2]
+        picked = [t for t in order if t in types][:n]
+        bonus = LOADOUT_SEED_BONUS if n == 1 else float(self.opt.get("basket_bonus", 0.15))
+        return picked, bonus
+
+    def fest_merge(self, fseeds, scale, half):
+        n_all = 0
+        for k, n0 in fseeds.items():
+            n = max(n0, rnd(n0 * scale))
+            if half:
+                n = int(math.ceil(n * 0.5))
+            self.fest_bag[k] = self.fest_bag.get(k, 0) + n
+            n_all += n
+        for k in list(self.fest_bag):
+            g = self.fest_bag[k] // 4
+            if g > 0:
+                self.fest_bag[k] -= g * 4
+                self.fest_t3[k] = self.fest_t3.get(k, 0) + g
+        done = sum(1 for k in FEST_TYPES if self.fest_t3.get(k, 0) > 0)
+        for need in (2, 4, 6):
+            if done >= need:
+                self.mark("festival %d/6" % need)
+        return n_all
 
     def pick_play_season(self):
         top = self.unlocked - 1
@@ -748,6 +896,8 @@ class Journey:
     def done(self):
         if self.stop_at and self.stop_at in self.ms:
             return True
+        if self.stop_day and self.day >= self.stop_day:
+            return True
         return "sve kupljeno" in self.ms
 
     def run(self):
@@ -757,7 +907,22 @@ class Journey:
             lv = self.levels[s["id"]]
             endless = lv > LEVELS
             types, rar = self.pool(si)
-            res = sim_run(self.rng, self.prof, min(lv, LEVELS), endless, self.up[s["id"]], types, rar, self.opt, self.weekly_type(si))
+            fest = self.fest_on()
+            if fest:
+                self.mark("festival počeo")
+                self.stats["fest_runs"] += 1
+            weather = ""
+            if self.opt.get("weather"):
+                weather = ("sun", "rain", "wind")[self.rng.randrange(3)]
+                if weather == "sun":
+                    self.stats["weather_sun"] += 1
+            basket = self.basket_for(si)
+            self.stats["basket_slots_sum"] += len(basket[0]) if basket else 1
+            covered = {k for k in FEST_TYPES if self.fest_t3.get(k, 0) > 0 or self.fest_bag.get(k, 0) >= 4}
+            res = sim_run(self.rng, self.prof, min(lv, LEVELS), endless, self.up[s["id"]], types, rar, self.opt,
+                          self.weekly_type(si), basket, fest, weather, covered)
+            self.stats["fest_seen"] += res["stats"]["fest_seen"]
+            self.stats["fest_taken"] += res["stats"]["fest_taken"]
             for k in ("gold_seen", "gold_taken", "bush", "bush_coins"):
                 self.stats[k] += res["stats"][k]
             self.stats["combo_max_sum"] += res["stats"]["combo_max"]
@@ -769,6 +934,9 @@ class Journey:
             for k, n in seeds.items():
                 self.bag[k] = self.bag.get(k, 0) + n
                 seeds_n += n
+            if res["fseeds"]:
+                half = res["failed"] and not endless
+                seeds_n += self.fest_merge(res["fseeds"], MULTIPLIER_VALUES[max(0, min(self.up[s["id"]]["loot"], 4))], half)
             if si == 0:
                 for k, n in res["seeds"].items():
                     self.life[k] = self.life.get(k, 0) + n
@@ -807,11 +975,13 @@ def one(args):
     global D
     prof_name, variant, day_min, seed, max_runs = args[:5]
     stop_at = args[5] if len(args) > 5 else ""
+    stop_day = args[6] if len(args) > 6 else 0
     if D is None:
         D = load_data()
     rng = random.Random(seed)
     j = Journey(PROFILES[prof_name], VARIANTS[variant], day_min, rng, max_runs)
     j.stop_at = stop_at
+    j.stop_day = stop_day
     out = j.run()
     out.update({"profile": prof_name, "variant": variant, "day_min": day_min, "seed": seed})
     return out
@@ -826,6 +996,7 @@ def main():
     ap.add_argument("--max-runs", type=int, default=9000)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--stop-at", default="", help="end each journey at this milestone, e.g. 'amber_canopy otključan'")
+    ap.add_argument("--stop-day", type=int, default=0, help="end each journey on this day (0 = off)")
     ap.add_argument("--seed0", type=int, default=1000)
     ap.add_argument("--out", default="")
     a = ap.parse_args()
@@ -835,7 +1006,7 @@ def main():
             for v in a.variants.split(","):
                 for r in range(a.reps):
                     # Same seeds across variants (common random numbers) so differences are the change, not noise.
-                    jobs.append((p, v, dm, a.seed0 + r, a.max_runs, a.stop_at))
+                    jobs.append((p, v, dm, a.seed0 + r, a.max_runs, a.stop_at, a.stop_day))
     with Pool(a.workers) as pool:
         res = pool.map(one, jobs, chunksize=1)
     if a.out:
