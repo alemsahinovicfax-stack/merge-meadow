@@ -18,6 +18,9 @@ var preview: ItemPreview
 var _state: String = ""
 var _worn: bool = false
 var _badge: Control
+## Build 24 (kozmetika 2): oznaka NEW gore lijevo na pregledu (stil kao NEW u Albumu).
+var _new_tag: PanelContainer
+var _new_label: Label
 
 
 func _ready() -> void:
@@ -39,6 +42,20 @@ func _ensure() -> void:
 	_badge.name = "EquippedBadge"
 	_badge.position = Vector2(UiShopV2.PREVIEW_SIZE.x - 16.0 - 64.0, 16.0)
 	preview.add_child(_badge)
+	_new_tag = PanelContainer.new()
+	_new_tag.name = "NewTag"
+	_new_tag.visible = false
+	_new_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_new_tag.z_index = UiPip.HOST_LIFT + 12
+	_new_tag.position = Vector2(16.0, 16.0)
+	_new_tag.add_theme_stylebox_override("panel", UiJournal.new_badge_style())
+	preview.add_child(_new_tag)
+	_new_label = Label.new()
+	_new_label.name = "NewLabel"
+	_new_label.text = "NEW"
+	_new_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStage.style(_new_label, 900, UiJournal.NEW_BADGE_FONT, UiJournal.INK, 1.0, 0.06)
+	_new_tag.add_child(_new_label)
 	_make_buy(UiCoinPrice.M)
 	buy.clicked.connect(_on_buy)
 	buy.short_tapped.connect(func() -> void: short_tapped.emit(item_id))
@@ -64,6 +81,18 @@ func configure(p_item_id: String, confirm_id: String = "") -> void:
 	)
 	buy.configure(_state, UiCoinPrice.price_text(CosmeticCatalog.get_coin_cost(item_id)), UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS)
 	queue_redraw()
+
+
+## Build 24: oznaka NEW (Shop je pali za nove nekupljene stvari u ovoj posjeti).
+func set_new(on: bool) -> void:
+	_ensure()
+	_new_tag.visible = on
+	if on:
+		_new_tag.reset_size()
+
+
+func is_new_shown() -> bool:
+	return _new_tag != null and _new_tag.visible
 
 
 ## Upravo kupljeno: Pip (ili lik) u pregledu skoči.

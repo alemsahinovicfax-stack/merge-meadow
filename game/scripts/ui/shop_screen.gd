@@ -51,12 +51,19 @@ var _entry_override: String = ""
 var _entry_override_slot: String = ""
 var _entry_override_item: String = ""
 var _entry_override_at: int = 0
+## Build 24 (kozmetika 2): stvari s oznakom NEW u ovoj posjeti — snimak pri ulasku u Shop. Oznaka
+## i tačka na tabu Looks traju do sljedećeg ulaska, iako se „viđeno" upiše čim se Looks otvori.
+var _new_looks: Dictionary = {}
+## Igrač je stvarno u Shopu (hub gradi stranicu unaprijed — tada se ništa ne označava viđenim).
+var _visit: bool = false
 
 
 func _ready() -> void:
 	_hub_embedded = bool(get_meta("meta_hub_embedded", false))
 	bg.color = UiShopV2.PAGE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not _hub_embedded:
+		_begin_visit()
 	_build()
 	_connect_iap_signals()
 	if not _hub_embedded:
@@ -243,6 +250,7 @@ func _add_cosmetic_card(slot_id: String, iid: String) -> void:
 	card.name = "CosmeticCard_%s" % iid
 	group.add_child(card)
 	card.configure(iid)
+	card.set_new(_is_new_card(iid))
 	card.buy_requested.connect(_on_cosmetic_buy_requested)
 	card.buy_confirmed.connect(_on_cosmetic_buy_confirmed)
 	card.short_tapped.connect(_on_cosmetic_short)
@@ -333,6 +341,8 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	_tab = tab_id
 	if _tab_bar != null:
 		_tab_bar.set_active(tab_id, animated)
+	if tab_id == "looks" and _visit and GameState.cosmetics.mark_looks_seen():
+		_notify_hub_chrome()
 	_cancel_confirm()
 	if _page_tween != null and _page_tween.is_valid():
 		_page_tween.kill()
@@ -364,8 +374,10 @@ func _show_page(tab_id: String, animated: bool) -> void:
 ## Ulaz u Shop (hub ga zove kad Shop postane aktivna stranica): Looks od vrha (build 22), osim
 ## kad je upravo stigao link iz Ormara (Looks + slot).
 func _enter_shop() -> void:
+	_begin_visit()
 	_finish_build()
 	_clear_need_pills()
+	_sync_new_looks()
 	for id in _pages:
 		(_pages[id] as ScrollContainer).scroll_vertical = 0
 	if not _entry_override.is_empty() and Time.get_ticks_msec() - _entry_override_at < ENTRY_OVERRIDE_MSEC:
@@ -417,6 +429,35 @@ func active_tab() -> String:
 	return _tab
 
 
+## Build 24: početak posjete — koje su stvari iz Shopa nove (nekupljene, novije od zadnjeg Looksa).
+func _begin_visit() -> void:
+	_visit = true
+	_new_looks.clear()
+	for iid in CosmeticCatalog.all_ids():
+		if GameState.cosmetics.is_new_in_shop(iid):
+			_new_looks[iid] = true
+
+
+func _is_new_card(item_id: String) -> bool:
+	return _new_looks.has(item_id) and not GameState.owns_cosmetic(item_id)
+
+
+## NEW na karticama i tačka na tabu Looks dok u ovoj posjeti ima nove nekupljene stvari.
+func _sync_new_looks() -> void:
+	var any := false
+	for iid in _cosmetic_cards:
+		var on := _is_new_card(str(iid))
+		(_cosmetic_cards[iid] as ShopCosmeticCard).set_new(on)
+		any = any or on
+	if _tab_bar != null:
+		_tab_bar.set_dot("looks", any)
+
+
+## Smoke testovi: tačka na tabu Looks.
+func is_looks_dot_on() -> bool:
+	return _tab_bar != null and _tab_bar.is_dot_on("looks")
+
+
 # --- osvježavanje ---
 
 
@@ -428,6 +469,7 @@ func refresh_shop() -> void:
 		var look := _cosmetic_cards[iid] as ShopCosmeticCard
 		look.configure(str(iid), _confirm_id)
 		_sync_need_pill(look, CosmeticCatalog.get_coin_cost(str(iid)))
+	_sync_new_looks()
 	for sku in _premium_cards:
 		var premium := _premium_cards[sku] as ShopPremiumLookCard
 		premium.configure(premium.item_id, _iap_busy_sku(), false, restoring, _confirm_id)

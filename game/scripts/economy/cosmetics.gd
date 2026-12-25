@@ -10,6 +10,9 @@ var equipped: Dictionary = {}
 ## Zadnja verzija kataloga koju je igrač vidio u Ormaru (WardrobeDot / tab "new").
 ## Novi ključ, opcionalan — stari save bez njega = 0.
 var wardrobe_seen: int = 0
+## Build 24 (kozmetika 2): zadnja verzija kataloga koju je igrač vidio u Shopu → Looks
+## (oznaka NEW na kartici i tačka na tabu Looks). Novi ključ, opcionalan — stari save = 0.
+var looks_seen: int = 0
 
 ## Untyped on purpose — needs dynamic access to GameState members that aren't
 ## part of the Node API (save_player_save, _try_spend_coins). See
@@ -25,6 +28,7 @@ func apply_from_save(data: Dictionary) -> void:
 	owned = SaveDictUtils.parse_string_bool_dict(data.get("owned_cosmetics", {}))
 	equipped = SaveDictUtils.parse_string_string_dict(data.get("equipped_cosmetics", {}))
 	wardrobe_seen = maxi(0, int(data.get("wardrobe_seen", 0)))
+	looks_seen = maxi(0, int(data.get("looks_seen", 0)))
 
 
 func to_save_dict() -> Dictionary:
@@ -32,6 +36,7 @@ func to_save_dict() -> Dictionary:
 		"owned_cosmetics": owned.duplicate(),
 		"equipped_cosmetics": equipped.duplicate(),
 		"wardrobe_seen": wardrobe_seen,
+		"looks_seen": looks_seen,
 	}
 
 
@@ -65,6 +70,7 @@ func buy_with_coins(cosmetic_id: String) -> String:
 	owned[cosmetic_id] = true
 	equip(cosmetic_id)
 	_owner.save_player_save()
+	_note_look_buy(cosmetic_id, cost)
 	return "Purchased %s!" % CosmeticCatalog.get_title(cosmetic_id)
 
 
@@ -153,12 +159,47 @@ func has_new() -> bool:
 	return false
 
 
+## Build 24: stavka iz Shopa koju igrač nema i koja je novija od zadnjeg posjeta tabu Looks.
+func is_new_in_shop(cosmetic_id: String) -> bool:
+	return (
+		CosmeticCatalog.is_shop_item(cosmetic_id)
+		and not owns(cosmetic_id)
+		and CosmeticCatalog.get_new_since(cosmetic_id) > looks_seen
+	)
+
+
+func has_new_in_shop() -> bool:
+	for item_id in CosmeticCatalog.all_ids():
+		if is_new_in_shop(item_id):
+			return true
+	return false
+
+
+## Shop → Looks otvoren: sve je viđeno (oznake na karticama ostaju do sljedećeg ulaska u Shop).
+## true = upravo upisano (Shop tada osvježi tačku na tabu huba).
+func mark_looks_seen() -> bool:
+	var v := CosmeticCatalog.catalog_version()
+	if v <= looks_seen:
+		return false
+	looks_seen = v
+	_owner.save_player_save()
+	return true
+
+
 func mark_wardrobe_seen() -> void:
 	var v := CosmeticCatalog.catalog_version()
 	if v <= wardrobe_seen:
 		return
 	wardrobe_seen = v
 	_owner.save_player_save()
+
+
+## Analitika kupovine (analitika v2): coini već idu u zbir `s_look` kroz _try_spend_coins; ovo je
+## bilješka po stvari ako GameState ima note_analytics (bez analitike v2 ne radi ništa).
+## Samo id iz kataloga i cijena — nikad slobodan tekst.
+func _note_look_buy(cosmetic_id: String, cost: int) -> void:
+	if _owner is Object and (_owner as Object).has_method("note_analytics"):
+		(_owner as Object).call("note_analytics", "look_buy", {"it": cosmetic_id, "c": cost})
 
 
 func _emit_changed(slots: Array) -> void:

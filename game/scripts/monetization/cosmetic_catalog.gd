@@ -224,8 +224,24 @@ static func get_journal_title_color(item_id: String) -> Color:
 	return Color.WHITE
 
 
-## Okvir albuma {color, width, radius}; prazan = bez okvira.
+## Okvir albuma {color, width, radius} (+ build 24: edge, plaque, plaque_ink); prazan = bez okvira.
+## Bez "edge" je to Golden Album (UiJournal.album_colors daje stare zlatne boje).
 static func get_album_frame(item_id: String) -> Dictionary:
 	if item_id.is_empty():
 		return {}
 	return get_look(item_id).get("frame", {})
+
+
+## Build 24: papir stranice Albuma (look.paper); bez ključa = `fallback`.
+static func get_album_paper(item_id: String, fallback: Color) -> Color:
+	var p: Variant = get_look(item_id).get("paper", null) if not item_id.is_empty() else null
+	if p is String and not (p as String).is_empty():
+		return Color(p as String)
+	return fallback
+
+
+## Build 24: ukras u uglovima okvira ("petals", "stars"; "" = bez ukrasa) — AlbumOrnaments.
+static func get_album_ornament(item_id: String) -> String:
+	if item_id.is_empty():
+		return ""
+	return str(get_look(item_id).get("ornament", ""))

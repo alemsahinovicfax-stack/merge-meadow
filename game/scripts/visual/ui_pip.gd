@@ -427,20 +427,25 @@ static func _raster(key: String) -> Dictionary:
 			imgs[f] = img
 	var order: Array = imgs.keys()
 	order.sort_custom(func(a, b): return imgs[a].get_height() > imgs[b].get_height())
-	var x := 0
+	# Build 24: dio ide u prvi red u koji stane (FFDH), ne samo u zadnji — Frost (1060 px) i
+	# Gardener (1096 px) tako ostaju 1024 × 1024 umjesto 1024 × 2048 (kozmetika-2.md § 6).
+	var shelves: Array = []
 	var y := 0
-	var row := 0
 	var regions: Dictionary = {}
 	for f in order:
 		var im: Image = imgs[f]
-		if x + im.get_width() + 2 > ATLAS_W:
-			x = 0
-			y += row
-			row = 0
-		regions[f] = Rect2(x, y, im.get_width(), im.get_height())
-		x += im.get_width() + 2
-		row = maxi(row, im.get_height() + 2)
-	var h := nearest_po2(maxi(1, y + row))
+		var shelf: Array = []
+		for sh: Array in shelves:
+			if int(sh[2]) + im.get_width() + 2 <= ATLAS_W and im.get_height() + 2 <= int(sh[1]):
+				shelf = sh
+				break
+		if shelf.is_empty():
+			shelf = [y, im.get_height() + 2, 0]
+			shelves.append(shelf)
+			y += im.get_height() + 2
+		regions[f] = Rect2(int(shelf[2]), int(shelf[0]), im.get_width(), im.get_height())
+		shelf[2] = int(shelf[2]) + im.get_width() + 2
+	var h := nearest_po2(maxi(1, y))
 	var atlas := Image.create(ATLAS_W, h, false, Image.FORMAT_RGBA8)
 	atlas.fill(Color(0, 0, 0, 0))
 	for f in regions:

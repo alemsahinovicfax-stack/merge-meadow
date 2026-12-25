@@ -316,6 +316,53 @@ static func golden_frame_style(gold_band: bool, radius: int) -> StyleBoxFlat:
 	return s
 
 
+## Build 24 (kozmetika 2): boje okvira iz look.frame opremljene stavke. Bez "edge" (Golden
+## Album) su to stare zlatne boje, pa Golden izgleda isto kao prije.
+## → {band, edge, plaque, ink}
+static func album_colors(frame: Dictionary) -> Dictionary:
+	if not frame.has("edge"):
+		return {"band": COIN_GOLD, "edge": GOLD_EDGE, "plaque": COIN_GOLD, "ink": INK}
+	var band := Color(str(frame.get("color", "#FFD56B")))
+	var ink: Color = INK
+	if frame.has("plaque_ink"):
+		ink = Color(str(frame["plaque_ink"]))
+	return {
+		"band": band,
+		"edge": Color(str(frame["edge"])),
+		"plaque": Color(str(frame.get("plaque", frame.get("color", "#FFD56B")))),
+		"ink": ink,
+	}
+
+
+## Isti oblik kao golden_frame_style, boja iz album_colors (keš po boji).
+static func album_frame_style(gold_band: bool, radius: int, colors: Dictionary) -> StyleBoxFlat:
+	var c: Color = colors["band"] if gold_band else colors["edge"]
+	return _cached("aframe:%s:%d:%s" % [gold_band, radius, c.to_html()], func() -> StyleBoxFlat:
+		var s := golden_frame_style(gold_band, radius)
+		s.border_color = c
+		return s)
+
+
+static func album_plaque_style(colors: Dictionary) -> StyleBoxFlat:
+	var bg: Color = colors["plaque"]
+	var edge: Color = colors["edge"]
+	return _cached("aplaque:%s:%s" % [bg.to_html(), edge.to_html()], func() -> StyleBoxFlat:
+		var s := golden_plaque_style()
+		s.bg_color = bg
+		s.border_color = edge
+		s.shadow_color = edge
+		return s)
+
+
+## Obrub prozora liste u boji ivice okvira (Golden: GOLD_EDGE, kao window_rim_style(true)).
+static func album_rim_style(colors: Dictionary) -> StyleBoxFlat:
+	var edge: Color = colors["edge"]
+	return _cached("arim:%s" % edge.to_html(), func() -> StyleBoxFlat:
+		var s := _make_window_rim_style(true)
+		s.border_color = edge
+		return s)
+
+
 static func golden_plaque_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = COIN_GOLD

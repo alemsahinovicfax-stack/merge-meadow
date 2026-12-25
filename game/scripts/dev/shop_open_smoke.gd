@@ -89,15 +89,15 @@ func _run() -> void:
 			_fail("%s should have exactly one buy button" % card.name)
 			return
 
-	# Looks iz kataloga: slotovi i 5 stavki.
+	# Looks iz kataloga: slotovi i 15 stavki (5 + 10 iz paketa 2, build 24 · kozmetika 2; Sir Pip nije u Looks).
 	shop.call("select_tab", "looks", false)
 	await _frames(4)
 	for slot_id in ["pip_skin", "meadow_bg", "journal_frame"]:
 		if shop.find_child("LooksSlot_%s" % slot_id, true, false) == null:
 			_fail("missing Looks slot %s" % slot_id)
 			return
-	if shop.find_children("CosmeticCard_*", "", true, false).size() != 5:
-		_fail("expected 5 cosmetic cards")
+	if shop.find_children("CosmeticCard_*", "", true, false).size() != 15:
+		_fail("expected 15 cosmetic cards")
 		return
 	if shop.find_child("WardrobeLink", true, false) == null:
 		_fail("Looks should end with the Wardrobe link")
