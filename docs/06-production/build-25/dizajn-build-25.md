@@ -122,7 +122,7 @@ Ako build kasni, datumi u podacima se **ne pomjeraju**: festival tada traje kra�
 | Nema remote configa | — | Datumi festivala idu u podatke igre (`data/events/events.json`), kao u istraživanju (opcija A). |
 | Nema funkcije za poklanjanje izgleda | najbliže `grant_iap` u `scripts/economy/cosmetics.gd:73-80` | Nova `grant_gift(id, source)` pored nje (§ 4.1). |
 | Nema Play Games plugina | `game/addons/` ima AdMob, Billing, `play_app_update`, `meadow_notify` | G7 traži plugin ([[play-games-dostignuca]]). |
-| Nema brojača ukupnih spajanja | `try_merge_arena_chips` u `scripts/autoload/game_state.gd:3518-3522` broji samo dnevnu aktivnost (`activity.note_merge`) | Novi `lifetime` brojači (§ 4.3). |
+| Nema brojača ukupnih spajanja | `try_merge_arena_chips` u `scripts/autoload/game_state.gd:3518-3522` broji samo dnevnu aktivnost (`activity.note_merge`) | Novi brojači u ključu `milestones` (§ 4.3). |
 | Nepoznata vrsta sezone postaje besplatna sezona | `scripts/seasons/season_def.gd:38-39` (`kind` ≠ `paid` → `free`) | Festival kao `kind: "event"` traži novu vrstu, inače ulazi u niz besplatnih sezona (§ 4.1). |
 | Journal grupiše po sezoni iz kataloga | `scripts/visual/ui_journal.gd:393` (`order_seasons`), `scripts/autoload/game_state.gd:2022` | Festivalski cvjetovi dobiju svoju grupu bez novog ekrana. |
 | Plugin `MeadowNotify` je naš i ima `@UsedByGodot` metode | `android-plugins/meadow_notify/.../MeadowNotifyPlugin.java:44-188` | G9 dijeljenje ide u isti plugin (§ 4.2). |
@@ -307,16 +307,16 @@ Svi kandidati iz zadatka, iz § 4 i § 12 [[dizajn-sljedeci-talas]] i četiri no
 | `endless_best` | već postoji: `scripts/economy/level_path.gd:222-226` |
 | `seeds` | već postoji: `lifetime_seeds_collected` |
 
-- Save: `lifetime` {merges, t3, runs, levels, gb, endless_best_clean} — stari save bez ključa kreće od nule, a ono što se može izračunati (★3 po vrsti, najduži Endless, otključane sezone) se izračuna pri prvom učitavanju.
+- Save: jedan ključ `milestones` {merges, endless_clean, t3, levels, gb, flags}, isti kao u [[play-games-dostignuca]] § 4.3. Runovi već postoje (`activity.total_runs`). Stari save bez ključa kreće od nule, a ono što se može izračunati (★3 po vrsti, najduži Endless, otključane sezone) se izračuna pri prvom učitavanju.
 - **P4 „Meadow stats“:** mala kartica na dnu Journala: `Flowers grown 128 · Merges 3 410 · Runs 412 · Longest Endless 4:12`. Bez poređenja, bez ciljeva.
 
 - Brojač spajanja se **ne** stavlja pod `_activity_timer != null`: u headless testovima je `null`, pa ga testovi ne bi vidjeli ([[play-games-dostignuca]] § 4.3).
-- Endless rekord za dostignuća broji vrijeme **do prvog pada**, jer je Revive reklama. Zato `lifetime` čuva i `endless_best_clean` (bez Revivea), pored postojećeg rekorda.
+- Endless rekord za dostignuća broji vrijeme **do prvog pada**, jer je Revive reklama. Postojeći `record_endless` upisuje i vrijeme poslije Revivea, zato `milestones` čuva i `endless_clean` (najduži Endless do prvog pada).
 - Izgledi za dostignuća broje samo stvari kupljene za coine (ne IAP ni skin iz Starter Packa).
 
 **Faza 2 — Play Games (build 26, Q9):** 22 dostignuća (665 bodova), bez ljestvice. Preporuka agenta: naš mali plugin `MeadowGames` (jedan Java fajl, kao `PlayAppUpdate`), uz `SUPPRESS_GAME_PROFILE_CREATION`, da Google ne nudi prijavu pri pokretanju. Igrač se prijavi tek kad tapne „Achievements“ u Settings. Napredak koji igrač već ima stigne iz savea pri prvoj prijavi. Data safety dobija dvije stavke (App activity, User IDs). AAB raste ~1–3 MB (procjena). Vlasnik ima 13 koraka u Play Consoleu. Sve je u [[play-games-dostignuca]]. Nijedno dostignuće ne traži reklamu, kupovinu ni dolazak više dana zaredom.
 
-**Testovi:** GUT `test_lifetime_counters` (spajanje igrača +1, Auto Merge 0; Revive ne broji run dvaput; stari save izračuna ★3); smoke dopuna `journal` (kartica stats stane na 6 omjera).
+**Testovi:** GUT `test_milestones` (spajanje igrača +1, Auto Merge 0; Revive ne broji run dvaput; stari save izračuna ★3); smoke dopuna `journal` (kartica stats stane na 6 omjera).
 
 ### 4.4 Korpa s tri pregrade, na Pipovim leđima (B7 + B8)
 
@@ -517,7 +517,7 @@ Dugme `Lovely!` zatvara. Bez nagrade, bez poređenja sa sedmicom prije, bez „k
 
 **Ako zafali vremena, ovim redom ispada:** #7 formacije → #3 faza 2 → #5 paket 3 → #6 ambijent. Festival (#1) ne ispada.
 
-**Novi save ključevi (svi opcioni, `SAVE_VERSION` bez izmjene):** `festival`, `lifetime`, `week_log`, `loadout_type_ids` (zamjenjuje `loadout_type_id`).
+**Novi save ključevi (svi opcioni, `SAVE_VERSION` bez izmjene):** `festival`, `milestones`, `week_log`, `loadout_type_ids` (zamjenjuje `loadout_type_id`).
 
 **Prijedlog reda za `scope-i-granice`** (upisati tek kad vlasnik odobri): „Build 25 (na zahtjev, [[dizajn-build-25]]): Bloom festival 18. 3. – 7. 4. svake godine (festivalske sjemenke u runovima, strana Journala, 3 izgleda kao nagrada, poslije u Shopu za coine; bez odbrojavanja i FOMO poruka), dijeljenje slike cvijeta i livade (bez nagrade), brojači i Meadow stats (Play Games dostignuća uslovno), korpa s 3 pregrade i na Pipovim leđima, kozmetika paket 3 (ukrasi staze), pravi zvuk P1 i ambijent Homea, formacije prepreka (uz podatke), Pip drži najbolji plijen, motivi plaćenih tema, Pipov sedmični dnevnik — Pillar 2 OK.“
 
