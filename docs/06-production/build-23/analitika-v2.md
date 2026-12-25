@@ -68,7 +68,7 @@ Aptabase besplatno: 20 000 događaja mjesečno. Danas: ~1 `day` po aktivnom danu
 | Svojstvo | Značenje |
 |---|---|
 | `d` | dan od instalacije kad je zbir počeo |
-| `e_run`, `e_ad`, `e_field`, `e_chest`, `e_path`, `e_camp`, `e_arena`, `e_journal`, `e_other` | coini **zarađeni** po izvoru (run plijen; ×2 iz reklame; berba na polju; dnevni sanduk; nagrade Level Patha; prodaja u Campu; Arena; ★3 u Journalu; ostalo). Revive vraća pola plijena koji je pad već dao → umanji `e_run` |
+| `e_run`, `e_ad`, `e_field`, `e_chest`, `e_path`, `e_camp`, `e_arena`, `e_journal`, `e_other` | coini **zarađeni** po izvoru (run plijen; ×2 iz reklame; berba na polju; dnevni sanduk; nagrade Level Patha; prodaja u Campu; Arena; ★3 u Journalu; ostalo). Revive vraća pola plijena koji je pad već dao → umanji `e_run`. Integracija build 23 (2026-12-25): `e_goals` = Daily Goals (G1, zadaci + bonus + prenos), `e_chest` = sanduk niza od 7 dana (G2), `e_streak` = Pipov poklon (G4 dnevni, G3 povratak), `e_path` uključuje Endless ciljeve (B15), `e_field` uključuje vijenac pune livade (D3) |
 | `s_season`, `s_upgrade`, `s_look`, `s_shop`, `s_seed`, `s_other` | coini **potrošeni** po namjeni (sezona; upgrade boosta; izgled; Shop: boosteri / teme / Sir Pip; rano otključano sjeme; ostalo) |
 | `cf`, `cx` | prodano u Campu: cvjetova / sjemenki |
 | `bal` | coina u novčaniku u trenutku slanja |

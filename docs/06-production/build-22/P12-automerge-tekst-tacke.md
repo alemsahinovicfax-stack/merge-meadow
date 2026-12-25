@@ -113,6 +113,7 @@ Stil ostaje jedan za cijelu igru ([[P07-home-tacke]], `NotifyDot`): crvena Ø 36
 | Berba: izrasli ★3 cvjetovi na polju **trenutno izabrane sezone** | — (cvijet se vidi na polju i ima svoj „spreman“ znak) | **Home** | ubere sve spremne |
 | Level Path nagrada čeka (sezona polja) | Play (P7) | **Home** | pokupi nagradu |
 | Nova stavka u Ormaru | Looks pločica (P7) | **Home** | otvori Ormar |
+| Nagrada dnevnog zadatka ili bonus čeka (build 23 · G1, [[daily-goals]]) | Goals pločica ispod Gifta (tačka + tri tačkice napretka) | **Home** | pokupi sve nagrade u modalu „Daily goals“ (sutra novi zadaci) |
 | Pip drži poklon na polju (build 23 · G4 mali dnevni, G3 povratak, [[G2-G4-dnevni-pokloni]]) | — (kutija u oblačiću iznad Pipa se vidi na polju) | **Home** | tap na Pipa (preda poklon) |
 | Vijenac pune livade čeka claim (build 23 · D3, sezona polja) | kartica sezone (Themes / Seasons) | **Home** | pokupi 300 coina tapom na „Claim“ ispod vijenca |
 | Novi višak cvijeća | tab Flowers u Campu (P7) | **Camp** (P7) | otvori tab Flowers / proda |
