@@ -1291,6 +1291,11 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 - Mjerenje (`prewarm_time.gd` u scratchu, čist save, isti `.godot` keš, naizmjenično): loot scena stigne za **26,1 / 23,3 s** na kodu prije spajanja (12a3e76) i za **24,9 / 24,1 s** poslije (86c5a97). Spajanje nije ništa usporilo; granica od 25 s je bila pretijesna za pun CPU.
 - Rješenje: test čeka **do 60 s** i ispisuje vrijeme (`hub pages + run / loot prewarm in N ms`). Provjerava *da* se scene zagriju, ne koliko brzo. Prave granice iz FIX-TEL-6c (povratak iz runa ≤ 3 s, stranice ≤ 3 s poslije puštanja prsta) ostaju iste.
 - Pravilo: kad test s rokom padne i sam, prije ispravke uporediti isti kod **prije i poslije** izmjene (A/B, naizmjenično). Rok se diže samo kad A/B pokaže da je spor i stari kod.
+
+**Dopuna 2026-12-25 (build 23 G2–G4, grana `claude/daily-streak-b30d57`):** pun `smoke-all -CleanSave -Workers 2` uz 8–14 tuđih Godot procesa: 131 / 141 (70 min). Sa `-Workers 1` prođe 7 od 10 palih; ostaju `field_ready_cue` (petlja 338 vs 88 µs), `level_path` („path should be open after 0.56 s“) i `season_home`.
+- A/B na baznom kodu (6ebfd5f, isti `.godot`, odmah poslije): `field_ready_cue` (395 vs 88 µs) i `level_path` padaju isto → nisu od G2–G4. `field_ready_cue` ionako mjeri samo `SeasonField._process`, a G2–G4 tamo ništa ne dodaje (`sync_pip_gift` ide na poll od 15 s).
+- `season_home`: „meadow Pip should land on the home feet“ — Pip je bio **1,7 px** od cilja (659,3 / 1356,6 vs 661 / 1357): test čeka 3 frejma poslije kraja prelaza, a Pip u tom trenutku već hoda; uz frejm od stotine ms pomakne se. Prolazi i pada naizmjenično na oba koda (G2 bez oblačića pao, baza prošla, G2–G4 1 od 2). Poruka sada ispisuje stvarni i očekivani pravougaonik.
+- Pravilo ostaje: prvo sami s jednim radnikom, pa A/B na baznom commitu (`git checkout <baza> -- <izmijenjeni fajlovi>`, test, `git checkout HEAD -- …`; samo kad je sve commitano).
 - Isti dan: `field_harvest_smoke` („two runs after the last pick the bloom must be ready again") je pao i sam, s ispravkom #99 i bez nje (A/B: FAILED / OK bez, OK / OK s). Čekanje da izdanci izrastu animacijom je bilo najviše 4 s; sad je najviše 10 s (petlja izlazi čim je sve spremno) i ispiše vrijeme kad traje duže od 4 s. `field_harvest_fast_tap` (siv izdanak ≤ 650 ms) se ne dira: to je prava tražnja brzine.
 - Isti dan: `field_ready_cue_smoke` je u kapiji pao i na čistom saveu, ali to nije bio rok nego prava greška (#99).
 
@@ -1425,6 +1430,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Uzrok:** smoke je `extends SceneTree` i pokreće se s `-s`. Njegov `const X := preload("res://scripts/autoload/app_update.gd")` se prevodi **prije** nego što autoloadi postoje kao globalna imena. `app_update.gd` je zvao `GameState` / `Analytics` po imenu, a preko `PopupButton` → `HubPressable` vuče i `SceneRouter`. GUT učitava testove kasnije, kad autoloadi već postoje.
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
+
+## #109 — `--import` u svježem worktreeu visi (AdMob plugin skida binarne fajlove)
+
+**Datum:** 2026-12-24 (build 23 G2–G4, paralelne sesije u worktreeovima)
+**Simptom:** prvi `godot --headless --path game --import` u novom worktreeu radi 14+ min na 0 % CPU-a i ne završi; nema greške u ispisu.
+**Uzrok:** `addons/admob/android/bin` i `addons/admob/ios/bin` su u `.gitignore`, pa ih svjež worktree nema. AdMob editor plugin (`binary_installer.gd`) tada i u headless modu sinhrono krene skidati Android binarne fajlove s GitHuba (djelimičan zip ostane u `addons/admob/downloads/`) i čeka.
+**Rješenje:** prije prvog importa kopiraj oba `bin` foldera iz glavnog checkouta (samo čitanje iz njega) u worktree; import onda završi (~5 min na opterećenom laptopu). Ne commitati ih (gitignore).
+**Pravilo:** novi worktree = prvo kopija `game/addons/admob/android/bin` i `ios/bin`, pa import. Import koji stoji na 0 % CPU-a nije spor nego čeka mrežu — ugasi samo svoj proces.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

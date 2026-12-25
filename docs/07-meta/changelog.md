@@ -20,6 +20,18 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 23 · G2 / G3 / G4 dnevni pokloni (vlasnik 2026-12-24, paralelna sesija; grana `claude/daily-streak-b30d57`, [[G2-G4-dnevni-pokloni]]):**
+  - **G2 niz dana:** dnevni poklon raste kroz 7 dana (75 / 80 / 85 / 90 / 100 / 110 / 150 C, 5–8 sjemena, 7. dan rijetke otključane vrste aktivne sezone). Propušten dan niz samo zaustavi; poslije 7. dana opet dan 1. Prozor poklona ima traku od 7 dana; „Tomorrow: Day N“ zamijenio „Back in Nh“ (bez odbrojavanja), a u njegovoj traci je današnji dan s kvačicom i sutrašnji istaknut.
+  - **G4 Pipov poklon:** Pip na Home polju jednom dnevno drži malu lavanda kutiju u oblačiću; prvi tap na Pipa (ili kutiju) → `binky`, 20 C + 1 sjeme rasipanjem do brojača, oblačić „A gift from Pip!“. Tab Home ima tačku dok poklon čeka (razlog `pip_gift`). Uz desni rub polja oblačić prelazi lijevo od glave (ne izlazi s ekrana, ne pokriva Looks).
+  - **G3 „Pip te čeka“:** poslije 3+ dana pauze Pip drži zlatnu kutiju; tap → `greet` + prozor „Welcome back!“ · „Pip saved this for you“ (glava Pipa) s 150 C + 6 rijetkih sjemena. Jednom po pauzi, ne ističe, taj dan zamjenjuje mali poklon.
+  - Kod: novi `DailyGiftDomain` (save ključ `daily_gift`, stari save kreće od dana 1, zadnji viđeni dan = zadnji otvoreni sanduk), `DailyStreakStrip`, `PipGiftBubble`; `game_state.gd` mijenjan samo uz linije dnevnog sanduka (merge s G1). Testovi: GUT `test_daily_gift`, `test_home_news`; smoke `daily_gift_smoke` (pravi dodir), `home_tab_news_smoke`, `field_pip_tap_smoke`. Simulator ekonomije: niz + Pip (`MM_SIM_GIFT=flat` = staro). Dev skripta slika `daily_gift_capture.gd` (3 omjera, van ekrana).
+  - Rezultati: GUT 306 / 306; pun `smoke-all -CleanSave -Workers 2` 131 / 141 uz 8–14 tuđih Godot procesa, sami 7 / 10 od palih; ostala 3 (`field_ready_cue`, `level_path`, `season_home`) vremenska — prva dva padaju isto na 6ebfd5f (A/B, dopuna [[greske-katalog]] #95). Sim A/B (`MM_SIM_GIFT=flat` vs niz + Pip): average / skilled do ciljeva 0–3 dana ranije, casual 2–13 dana. Slike na 3 omjera u `build-23/G2-G4-dnevni-pokloni-slike/` (ne commitaju se).
+  - [[greske-katalog]] #109: `--import` u svježem worktreeu visi jer AdMob plugin skida binarne fajlove — prvo kopirati `addons/admob/*/bin` iz glavnog checkouta.
+
+
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0

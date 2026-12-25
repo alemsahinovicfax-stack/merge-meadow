@@ -450,8 +450,9 @@ func _run() -> void:
 	var meadow_pip := stage.get_node("%MeadowPip") as Control
 	if pip.visible or not meadow_pip.visible:
 		_fail("u = 1: the meadow takes Pip over"); return
-	if not _rect_is(meadow_pip.get_global_rect(), Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))):
-		_fail("meadow Pip should land on the home feet (756, 1404)"); return
+	var want_pip := Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))
+	if not _rect_is(meadow_pip.get_global_rect(), want_pip):
+		_fail("meadow Pip should land on the home feet (756, 1404): got %s, want %s" % [meadow_pip.get_global_rect(), want_pip]); return
 	if not bool(field.call("is_pip_alive")):
 		_fail("Pip should walk once the transition is done"); return
 
