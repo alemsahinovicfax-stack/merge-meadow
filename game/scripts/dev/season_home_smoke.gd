@@ -441,6 +441,12 @@ func _run() -> void:
 	tw.kill()
 	stage.call("_on_field_tween_finished")
 	await _frames(3)
+	# Build 24: Pip krene u šetnju u istom frejmu u kojem prelaz završi; pod opterećenjem (frejm ~50 ms)
+	# za 3 frejma odmakne > TOL, a koliko — zavisi od nasumičnog cilja (katalog #118). Provjera ispod
+	# je „sletio na kućna stopala": vrati ga na početak puta kojim je krenuo.
+	var walk_path: PackedVector2Array = field.call("pip_walk_path")
+	if walk_path.size() > 0:
+		field.call("_set_pip_feet", walk_path[0])
 	if not bool(gs.get("home_season_field_open")) or str(gs.get("home_season_field_id")) != "lantern_meadow":
 		_fail("field should be open on Lantern"); return
 	if str(home.call("home_play_action")) != "path":
@@ -450,8 +456,9 @@ func _run() -> void:
 	var meadow_pip := stage.get_node("%MeadowPip") as Control
 	if pip.visible or not meadow_pip.visible:
 		_fail("u = 1: the meadow takes Pip over"); return
-	if not _rect_is(meadow_pip.get_global_rect(), Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))):
-		_fail("meadow Pip should land on the home feet (756, 1404)"); return
+	var want_pip := Rect2(V.pip_field_pos(Vector2(UiHomeField.PIP_DEFAULT_BASE)) + _page_origin, Vector2(190, 190))
+	if not _rect_is(meadow_pip.get_global_rect(), want_pip):
+		_fail("meadow Pip should land on the home feet (756, 1404): got %s, want %s" % [meadow_pip.get_global_rect(), want_pip]); return
 	if not bool(field.call("is_pip_alive")):
 		_fail("Pip should walk once the transition is done"); return
 

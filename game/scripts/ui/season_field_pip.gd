@@ -4,6 +4,10 @@ extends Control
 ## ovdje je host za UiPip (design_handoff_pip): hop u profilu, idle / sniff / sleep.
 ## FIX-TEL-9c: pivot = stopala (sredina dna) — SeasonField skalira host po dubini (perspektiva),
 ## a stopala ostaju na `position + pivot_offset`.
+## Build 24 · § 8.5 (D2): play_life — idle varijanta / kihanje / divljenje / sezonska interakcija
+## (tiho, najviše jedan zvuk). Svaki novi klip prvo vrati rekvizite i fx u mirovanje: tap ili
+## poklon usred sezonske ne ostavlja leptira u zraku. Reduce motion (Q3): hod bez skakutanja —
+## Pip klizi u mirnoj pozi profila.
 
 const PIP_SIDE := 190.0
 
@@ -64,10 +68,12 @@ func set_pose(pose: String, walking: bool = false, tilt_dir: float = 1.0) -> voi
 	_ensure_actor()
 	if actor == null:
 		return
+	_begin_clip(0.0, -1)
 	if _walking:
 		actor.set_view("side")
 		actor.set_facing(tilt_dir < 0.0)
-		actor.set_loop("hop")
+		# Build 24 (Q3): Reduce motion — idle je mirna petlja (stoji na prvoj pozi) → klizi bez hop odskoka.
+		actor.set_loop("idle" if UiPip.reduce_motion() else "hop")
 	elif pose == "sniff":
 		actor.set_view("front")
 		actor.set_facing(false)
@@ -98,6 +104,7 @@ func play_apply() -> void:
 		return
 	_apply_playing = true
 	actor.set_view("front")
+	_begin_clip(0.0, -1)
 	actor.play("apply")
 	actor.loop_id = "idle"
 
@@ -112,9 +119,75 @@ func play_reaction(id: String) -> float:
 		return 0.0
 	actor.set_view("front")
 	actor.set_facing(false)
+	_begin_clip(0.0, -1)
 	actor.play(id)
 	actor.loop_id = "idle"
 	return UiPip.anim_length(id)
+
+
+## Build 24 · § 8.5: interakcija na polju (licem prema igraču), pa nazad u idle. Zvuk iz klipa
+## tiše (db) i najviše jedan. Vraća dužinu klipa (s); 0 kad Pip nije spreman.
+func play_life(id: String, db: float = -6.0) -> float:
+	_pose = "idle"
+	_walking = false
+	_ensure_actor()
+	if actor == null:
+		return 0.0
+	actor.set_view("front")
+	actor.set_facing(false)
+	_begin_clip(db, 1)
+	actor.play(id)
+	actor.loop_id = "idle"
+	return UiPip.anim_length(id)
+
+
+## Klip koji je sad na tijelu (za testove).
+func current_clip() -> String:
+	if actor == null or actor.body == null:
+		return ""
+	return str(actor.body.current_animation)
+
+
+## Vidljivi rekviziti / fx (prop, prop2, fx_*, emote) — za testove.
+func visible_props() -> PackedStringArray:
+	var out := PackedStringArray()
+	if actor == null:
+		return out
+	for id in actor.nodes:
+		var nd := actor.nodes[id] as Node2D
+		if _is_prop(str(id)) and nd != null and nd.visible:
+			out.append(str(id))
+	return out
+
+
+static func _is_prop(id: String) -> bool:
+	return id.begins_with("fx_") or id.begins_with("prop") or id == "emote"
+
+
+## Prije svakog klipa: rekviziti i fx u mirovanje (u rig.json su svi skriveni), biblioteka u skladu
+## s Reduce motionom (prekidač u Settingsu ne gradi Pipa iznova), zvuk klipa (db, koliko komada).
+func _begin_clip(db: float, budget: int) -> void:
+	if actor == null:
+		return
+	if bool(actor.get("_lib_rm")) != UiPip.reduce_motion():
+		var cur := actor.loop_id
+		actor.build()
+		actor.loop_id = cur
+	actor.sfx_db = db
+	actor.sfx_budget = budget
+	for id in actor.nodes:
+		if not _is_prop(str(id)):
+			continue
+		var nd := actor.nodes[id] as Node2D
+		if nd == null:
+			continue
+		var rest: Array = nd.get_meta("rest", [])
+		if rest.size() >= 3:
+			nd.position = rest[0]
+			nd.rotation_degrees = float(rest[1])
+			nd.scale = rest[2]
+		nd.visible = false
+		nd.modulate.a = 1.0
 
 
 func is_apply_playing() -> bool:

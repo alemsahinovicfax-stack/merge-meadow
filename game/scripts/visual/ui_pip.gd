@@ -65,6 +65,10 @@ var _look := Vector3.ZERO
 var _face_left: bool = false
 var _after_pose: String = ""
 var _built: bool = false
+## Build 24 · § 8.5: zvukovi iz klipa — glasnoća (dB) i koliko ih smije još (−1 = bez ograničenja).
+## Polje ih postavi za interakciju (−6 dB, jedan); tap i ostalo ostaju puni.
+var sfx_db: float = 0.0
+var sfx_budget: int = -1
 var _lib_view: String = ""
 var _lib_rm: bool = false
 ## Skin s vlastitim čvorovima (Sir Pip) ima svoju biblioteku: AnimationMixer provjerava putanje
@@ -736,8 +740,10 @@ func set_frame(id: String, frame: String) -> void:
 func emit_event(event_name: String, arg: Variant) -> void:
 	# Zvučni događaji iz animations.json (sfx:land, pop, sneeze, bonk, thump, cough, blow) →
 	# pip_* u katalogu; samo Pip koji se vidi i živi (ne poza u Shop listi).
-	if event_name.begins_with("sfx:") and not still and is_visible_in_tree():
-		Sfx.play("pip_" + event_name.substr(4))
+	if event_name.begins_with("sfx:") and not still and is_visible_in_tree() and sfx_budget != 0:
+		Sfx.play("pip_" + event_name.substr(4), -1, 1.0, sfx_db)
+		if sfx_budget > 0:
+			sfx_budget -= 1
 	pip_event.emit(event_name, arg)
 
 
