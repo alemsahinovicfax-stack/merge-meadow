@@ -30,7 +30,7 @@ ai_sažetak: "Claude Design brief za male UI komade builda 24: red „Free coins
 | Komad | Stavka | Šta igrač dobija |
 |---|---|---|
 | A | J2 nova rewarded mjesta | opciono +40 coina za kratki video u Shopu (3 dnevno) i „×2 coins“ na sanduku Level Patha |
-| B | E3 sjemenka sedmice | jedna rijetka vrsta pada češće ove sedmice; prvi T3 od nje donosi 150 coina |
+| B | E3 sjemenka sedmice | po sezoni jedna rijetka vrsta pada češće ove sedmice; prvi T3 neke od njih donosi 150 coina, jednom sedmično |
 | C | D9 + F2 sezona spremna | tačka kad se sljedeća sezona može otključati; kvačica na svakom ispunjenom uslovu |
 | D | H5 + H7 detalj cvijeta | tap na cvijet u Journalu otvori detalj s rečenicom o cvijetu; tagline sezone u zaglavlju |
 
@@ -67,10 +67,10 @@ ai_sažetak: "Claude Design brief za male UI komade builda 24: red „Free coins
 
 ### 3.2 Komad B — sjemenka sedmice (E3)
 
-- **Home polje:** mala naljepnica uz dugme korpe (Basket): ikona sjemena (iz atlasa sjemena) + `This week`. Tap → postojeći oblačić s tekstom `Seed of the week: Barn Tulip. It drops more often this week. Merge one to T3 for 150 coins.` Poslije nagrade: mint kvačica na naljepnici; oblačić `Weekly bloom done! New seed next week.`
+- **Home polje:** mala naljepnica uz dugme korpe (Basket): ikona sjemena (iz atlasa sjemena) + `This week`. Tap → postojeći oblačić s tekstom `Seed of the week: Barn Tulip. It drops more often this week. Merge one to T3 for 150 coins.` Poslije nagrade (u bilo kojoj sezoni): mint kvačica na naljepnici u svim sezonama; oblačić `Weekly bloom done! New seeds next week.`
 - **Korpa (izbor sjemena):** pločica te vrste ima mali bedž `Week` u uglu (ne u gornjem lijevom, gdje ide znak rijetkosti).
 - **Journal:** red te vrste ima bedž `This week` (isti stil kao bedž u korpi).
-- **Arena:** pri prvom T3 te vrste u sedmici naljepnica `Weekly bloom! +150` i let coina u header.
+- **Arena:** pri prvom T3 sjemenke sedmice u sedmici (bilo koja sezona, jednom sedmično) naljepnica `Weekly bloom! +150` i let coina u header.
 - **Run:** pickup te vrste ima statičan zlatni odsjaj (iz atlasa; bez novog efekta po frejmu).
 - Nigdje „ends in“, sati ni dani do kraja.
 
