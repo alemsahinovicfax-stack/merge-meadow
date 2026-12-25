@@ -162,7 +162,7 @@ Promjena je **samo jedan novi tip podatka**; sve ostalo iz [[../play-console-sut
 - GUT `test_ad_manager.gd` (+2): AdManager `ad_paid` s pravim mjestom (double_loot, loot_retry), zastavica „reklama preko ekrana“ (rewarded, neuspjeh, interstitial) i `consent_result` / `last_consent` (stari backend = unknown).
 - Python `test_retention_forecast.py`: čitač CSV-a (apostrofi u JSON-u, prazna svojstva, oba formata vremena), retencija po kohorti, prihod po državi × mjestu, leveli, greške.
 - Smoke `analytics_v2_smoke`: pravi HTTP do lokalnog servera kroz pravi tok GameStatea (run pad / prelaz, Camp prodaja, ×2, pauza → `summary` stigne s tačnim zbirom).
-- Povezani smokei: `analytics|ad|camp|run|level|guide|season|upgrade|field`, pa pun `smoke-all -Workers 2 -CleanSave` na kraju.
+- Povezani smokei (`-CleanSave -Workers 1`): analitika, run / Revive, ×2, Camp prodaja, sanduk, berba, Level Path, upgrade, sezone, Shop, vodič, tutorijal, save. Pun `smoke-all` ide na integracionoj grani build 23.
 
 ## 8. Odluke za vlasnika
 
@@ -182,6 +182,7 @@ Promjena je **samo jedan novi tip podatka**; sve ostalo iz [[../play-console-sut
 **U kodu (2026-12-25), grana `claude/analytics-v2-a41dcb`, čeka merge i odluke vlasnika (§ 8).** Događaji o greškama su isključeni (`ERROR_EVENTS_ENABLED = false`).
 
 - Python `test_retention_forecast.py`: 32 / 32.
-- GUT (cijela svita, prazan APPDATA): 308 / 309 u prvom prolazu — pao je samo novi test za nečitljiv save (GUT broji grešku JSON parsera kao neočekivanu); popravljen s `assert_engine_error_count(1)`, kao postojeći test za pokvaren save. Dodan i test izvora sanduk / berba / Level Path.
-- Smoke: `analytics_v2_smoke` OK (8 događaja do lokalnog servera; zbir zarade − potrošnje = promjena novčanika), `analytics_send_smoke` OK.
-- Ponovni GUT poslije popravke i pun `smoke-all` čekaju slobodan Godot (druge sesije vrte pune runde) — vidi izvještaj sesije.
+- GUT (cijela svita, prazan APPDATA): **310 / 310**. U prvom prolazu pao je samo novi test za nečitljiv save (GUT broji grešku JSON parsera kao neočekivanu) — popravljen s `assert_engine_error_count(1)`, kao postojeći test za pokvaren save; dodan test izvora sanduk / berba / Level Path.
+- Smoke `analytics_v2_smoke` OK (8 događaja do lokalnog servera; zbir zarade − potrošnje = promjena novčanika).
+- Povezani smokei (`-CleanSave -Workers 1`, 23 komada: analitika, run / Revive, ×2, Camp prodaja, sanduk, berba, Level Path, upgrade, sezone, Shop, vodič, tutorijal, save): **21 / 23** u prvom krugu, uz 8–15 Godot procesa drugih sesija. `field_harvest_smoke` je pao na vremenu („machine busy“, berba 10 s) i sam prolazi. `level_path_smoke` pada na provjerama s rokom (otvaranje staze za 0,56 s, banner „25 / 25“ za 2 s); A/B: isti pad i na osnovnom kodu `6ebfd5f`, a na ovoj grani jednom pao baš kao osnovni — zavisi od opterećenja, ne od ove izmjene.
+- Pun `smoke-all` se ovdje ne vrti (odluka glavne sesije 2026-12-25): ide na integracionoj grani kad se build 23 grane spoje.
