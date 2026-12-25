@@ -684,6 +684,16 @@ func worry(drop: bool) -> void:
 	_sweat_tw.chain().tween_callback(_sweat.hide)
 
 
+## B8: mali Pip nosi korpu sa sličicom izabranog sjemena (null = bez korpe).
+func set_basket(seed_tex: Texture2D) -> void:
+	var h := hopper as _Hopper
+	if h == null:
+		return
+	h.basket = seed_tex
+	if h.actor != null:
+		h.actor.set_basket(seed_tex)
+
+
 func is_sweat_visible() -> bool:
 	return _sweat != null and _sweat.visible
 
@@ -1442,6 +1452,8 @@ class _Hopper:
 	var companion_id: String = ""
 	var actor: UiPip
 	var _spawning: bool = false
+	## B8: sličica sjemena u korpi na leđima (null = bez korpe); rig se pravi asinhrono.
+	var basket: Texture2D = null
 
 	func is_pip() -> bool:
 		return companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP
@@ -1486,6 +1498,7 @@ class _Hopper:
 		actor.show_shadow = false
 		actor.follow_equipped = true
 		actor.skin = key
+		actor.set_basket(basket)
 		add_child(actor)
 		actor.position = Vector2.ZERO
 		actor.set_loop("idle")

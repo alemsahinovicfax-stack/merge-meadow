@@ -20,6 +20,19 @@ const HOST_LIFT := 4
 const FRAME := {
 	"front": 256.0, "three_q": 256.0, "side": 256.0, "back": 256.0, "top": 150.0,
 }
+## Build 24 #14 (B8): pletena korpa sa sličicom izabranog sjemena — samo pogled odozgo (run) i
+## spreda (mali Pip na traci). Dijete kosti `body` (ide s galopom), z relativan prema tijelu:
+## odozgo iznad tijela, repa i ogrtača Sir Pipa (svi 1, korpa je kasnije u stablu), ispod glave
+## (2); spreda iza tijela (0), iznad ogrtača (−1) i repa (−5). `origin` = gornji lijevi ugao
+## viewBoxa SVG-a (kao `offset` dijelova riga); `seed_px` = veća stranica sličice.
+const BASKET_ATTACH := {
+	"top": {"tex": "res://assets/run/basket/pip_basket_top.svg", "origin": Vector2(-26, -36),
+		"pos": Vector2(0, 12), "z": 1, "seed_at": Vector2(0, -1), "seed_px": 24.0},
+	"front": {"tex": "res://assets/run/basket/pip_basket_front.svg", "origin": Vector2(-40, -24),
+		"pos": Vector2(58, -46), "z": -1, "seed_at": Vector2(1, -21), "seed_px": 30.0},
+}
+## SVG korpe se uvozi sa svg/scale 2 (oštro na 2× DPI, kao atlas riga).
+const BASKET_RASTER := 2.0
 
 @export var view: String = "front"
 @export var skin: String = "classic"
@@ -35,6 +48,10 @@ const FRAME := {
 @export var follow_equipped: bool = true
 ## false = rig ne crta svoju sjenu (domaćin ima svoju koja ostaje na tlu dok Pip skače — traka runa).
 @export var show_shadow: bool = true
+## Sličica sjemena u korpi na leđima (null = bez korpe). Vidi BASKET_ATTACH, set_basket().
+var basket_seed: Texture2D = null
+## Čvor korpe (null kad je nema ili pogled nema mjesto za nju). Gradi se poslije svake build().
+var basket_node: Node2D = null
 
 static var _rig: Dictionary = {}
 static var _anims: Dictionary = {}
@@ -490,6 +507,7 @@ func build() -> void:
 		c.free()
 	nodes.clear()
 	sprites.clear()
+	basket_node = null
 	body = null
 	overlay = null
 	skin_layer = null
@@ -580,6 +598,7 @@ func build() -> void:
 	set_process(false)
 	_built = true
 	_sync_skin_layer()
+	_attach_basket()
 
 
 ## Dodatak skina ide prije braće s istim Godot z i većim z iz paketa (Godot pri istom z
@@ -703,6 +722,52 @@ func set_skin(key: String) -> void:
 		play(cur)
 	elif not loop_id.is_empty():
 		play(loop_id)
+
+
+## B8: korpa na leđima sa sličicom sjemena (null = skini). Preživi promjenu skina i pogleda.
+func set_basket(seed_tex: Texture2D) -> void:
+	basket_seed = seed_tex
+	if _built:
+		_attach_basket()
+
+
+func has_basket() -> bool:
+	return basket_node != null and is_instance_valid(basket_node) and basket_node.visible
+
+
+func _attach_basket() -> void:
+	if basket_node != null and is_instance_valid(basket_node):
+		basket_node.get_parent().remove_child(basket_node)
+		basket_node.queue_free()
+	basket_node = null
+	if basket_seed == null or crop_head or not BASKET_ATTACH.has(view):
+		return
+	var host := nodes.get("body") as Node2D
+	var a: Dictionary = BASKET_ATTACH[view]
+	var tex: Texture2D = load(str(a["tex"])) as Texture2D if ResourceLoader.exists(str(a["tex"])) else null
+	if host == null or tex == null:
+		return
+	var b := Node2D.new()
+	b.name = "Basket"
+	b.position = a["pos"]
+	b.z_index = int(a["z"])
+	b.z_as_relative = true
+	var art := Sprite2D.new()
+	art.name = "Art"
+	art.texture = tex
+	art.centered = false
+	art.offset = (a["origin"] as Vector2) * BASKET_RASTER
+	art.scale = Vector2.ONE / BASKET_RASTER
+	b.add_child(art)
+	var seed_spr := Sprite2D.new()
+	seed_spr.name = "Seed"
+	seed_spr.texture = basket_seed
+	var side := maxf(1.0, float(maxi(basket_seed.get_width(), basket_seed.get_height())))
+	seed_spr.scale = Vector2.ONE * (float(a["seed_px"]) / side)
+	seed_spr.position = a["seed_at"]
+	b.add_child(seed_spr)
+	host.add_child(b)
+	basket_node = b
 
 
 func place_feet_in(host: Control) -> void:

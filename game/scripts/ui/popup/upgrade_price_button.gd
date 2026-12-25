@@ -146,16 +146,39 @@ func _draw() -> void:
 		_draw_hint(Rect2(0.0, BTN_H + HINT_GAP, size.x, HINT_H))
 
 
-func _draw_price(r: Rect2, ink: Color) -> void:
+## Raspored cijene: disk cvijeta, x kolone brojeva, centar ikone coina (lokalno, bez pritiska).
+func _price_layout(r: Rect2) -> Dictionary:
 	var w_count := UiPopups.text_w(900, COUNT_PX, label)
 	var w_coin := COIN_ICON + 6.0 + UiPopups.text_w(900, COIN_PX, coin_text)
 	var col_w := maxf(w_count, w_coin)
 	var x := r.position.x + (r.size.x - (DISC + GAP + col_w)) * 0.5
 	var cy := r.get_center().y
-	var disc := Rect2(x, cy - DISC * 0.5, DISC, DISC)
+	var col_x := x + DISC + GAP
+	var y2 := cy + 8.0
+	return {
+		"disc": Rect2(x, cy - DISC * 0.5, DISC, DISC), "col_x": col_x, "w_count": w_count,
+		"w_coin": w_coin, "coin": Vector2(col_x + COIN_ICON * 0.5, y2 + (COIN_PX - COIN_ICON) * 0.5 + 1.0 + COIN_ICON * 0.5),
+	}
+
+
+## Build 24 #17: odakle polijeću cvjetići i coin pri kupovini (lokalne koordinate dugmeta).
+func flower_point() -> Vector2:
+	return (_price_layout(button_rect())["disc"] as Rect2).get_center()
+
+
+func coin_point() -> Vector2:
+	return _price_layout(button_rect())["coin"]
+
+
+func _draw_price(r: Rect2, ink: Color) -> void:
+	var lay := _price_layout(r)
+	var w_count: float = lay["w_count"]
+	var w_coin: float = lay["w_coin"]
+	var cy := r.get_center().y
+	var disc: Rect2 = lay["disc"]
 	draw_style_box(UiPalette.rarity_frame_style(flower_rarity, int(DISC * 0.5), 4), disc)
 	UiPopups.draw_flower(self, disc.get_center(), flower_type, 3, ART)
-	x += DISC + GAP
+	var x: float = lay["col_x"]
 	var y1 := cy - 48.0
 	if need_flowers > 0:
 		_pill(Rect2(x - 10.0, y1 - 2.0, w_count + 20.0, COUNT_PX + 6.0))

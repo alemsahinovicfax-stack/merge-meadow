@@ -551,6 +551,7 @@ func _reset_common() -> void:
 	_close_pending = false
 	_bush_judged = 0
 	_basket_type = GameState.loadout_boost_type()
+	_apply_back_basket()
 	if not _world_ready:
 		await _wait_for_viewport()
 		if not _world_ready:
@@ -1750,6 +1751,17 @@ func _update_run_bonus() -> void:
 
 
 ## Donji rub headera (čipovi i traka napretka), HUD prostor.
+## Build 24 #14 (B8): Pip u runu i mali Pip na traci nose korpu sa sličicom izabranog sjemena
+## (isto što i `_basket_type` za „Basket ×3!“); bez korpe ništa.
+func _apply_back_basket() -> void:
+	var tex: Texture2D = RewardBush.flower_texture(_basket_type) if not _basket_type.is_empty() else null
+	var pv := player.get_node_or_null("PipVisual") if player != null else null
+	if pv != null and pv.has_method("set_basket"):
+		pv.call("set_basket", tex)
+	if progress_rail != null:
+		progress_rail.set_basket(tex)
+
+
 func _header_bottom() -> float:
 	var y := 0.0
 	for c: Control in [level_chip, coin_chip, seed_chip]:

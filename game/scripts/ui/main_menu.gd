@@ -707,6 +707,20 @@ func _effect_parts(kind: String, level: int, max_level: int) -> Array[String]:
 		"×%s" % str(UiHomeField.loot_multiplier(level + 1)) if nxt else ""]
 
 
+## Build 24 #17 (D6): cvjetići plaćene vrste i coin odlete od cijene do tačke novog nivoa.
+## Nivo je već kupljen; vrsta i broj cvjetova su cijena prethodnog nivoa (UP_FLOWER_SLOT).
+func _play_upgrade_flight(kind: String) -> void:
+	var card := get_upgrade_card(kind)
+	if card == null:
+		return
+	var season_id := GameState.upgrade_sheet_season_id()
+	var new_level := GameState.get_upgrade_level(kind, season_id)
+	if new_level < 1:
+		return
+	card.play_buy_flight(new_level, GameState.upgrade_flower_type(season_id, new_level - 1),
+		UiCamp.upgrade_flower_cost(new_level - 1))
+
+
 ## Kartica boosta: nivo, efekat, dugme cijene. Cvijet cijene prati level (★2 prvi, drugi, pa ★3);
 ## disk iza njega je boje rariteta tog cvijeta, a dugme je samo peach (može) ili sivo (ne može).
 func _apply_upgrade_card(kind: String, level: int, season_id: String) -> void:
@@ -839,6 +853,7 @@ func _route_missing_to_camp(kind: String, shake_sec: float) -> void:
 func _flash_upgrade(kind: String) -> void:
 	Sfx.play("upgrade")
 	Sfx.haptic(25)
+	_play_upgrade_flight(kind)
 	_upgrade_flash_kind = kind
 	var tw := create_tween()
 	tw.tween_interval(0.4)

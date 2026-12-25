@@ -22,6 +22,8 @@ const _PROC_EXTENT_T3 := 60.0
 const _PROC_CENTER_Y := -6.0
 
 static var _crop_cache: Dictionary = {}
+## "type|tier" → AtlasTexture odrezanog cvijeta (cropped_texture).
+static var _cropped_tex: Dictionary = {}
 
 
 static func draw_bed_soil(canvas: CanvasItem, rect: Rect2, selected: bool) -> void:
@@ -62,6 +64,22 @@ static func draw_cropped_plant(
 		_draw_procedural_box(canvas, center, type_id, tier, box)
 		return
 	draw_cropped_texture(canvas, center, tex, box)
+
+
+## Odrezan cvijet kao tekstura (isti odrez kao draw_cropped_plant) — za komade koji lete
+## (build 24 #17, let cvijeta pri nadogradnji). null kad vrsta nema teksturu.
+static func cropped_texture(type_id: String, tier: int) -> Texture2D:
+	var key := "%s|%d" % [type_id, tier]
+	if _cropped_tex.has(key):
+		return _cropped_tex[key]
+	var tex := FLOWER_ASSETS.get_texture(type_id, tier) if tier > 0 else null
+	if tex == null:
+		return null
+	var a := AtlasTexture.new()
+	a.atlas = tex
+	a.region = _crop_rect(tex)
+	_cropped_tex[key] = a
+	return a
 
 
 ## Isti odrez za bilo koju teksturu (igra ili placeholder na Home kartici).
