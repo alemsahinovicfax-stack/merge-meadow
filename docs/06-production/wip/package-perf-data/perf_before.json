@@ -1,0 +1,103 @@
+{
+  "boot": {
+    "engine_ms": 77571,
+    "from_start_first_ms": 92454,
+    "from_start_settled_ms": 97551,
+    "hub_first_ms": 14588,
+    "hub_settled_ms": 19685
+  },
+  "frames_arena": {
+    "avg": 21.0185873015873,
+    "frames": 189,
+    "over100": 2,
+    "over33": 2,
+    "p95": 14.234,
+    "seconds": 3.972531,
+    "worst": 2122.768
+  },
+  "frames_arena_in": {
+    "avg": 30.4079090909091,
+    "frames": 11,
+    "over100": 0,
+    "over33": 3,
+    "p95": 59.527,
+    "seconds": 0.334544,
+    "worst": 86.104
+  },
+  "frames_arena_pour": {
+    "avg": 27.7483058252427,
+    "frames": 206,
+    "over100": 4,
+    "over33": 5,
+    "p95": 8.239,
+    "seconds": 5.716164,
+    "worst": 2421.948
+  },
+  "frames_boot": {
+    "avg": 19.90237109375,
+    "frames": 256,
+    "over100": 8,
+    "over33": 18,
+    "p95": 43.786,
+    "seconds": 5.095037,
+    "worst": 406.309
+  },
+  "frames_home": {
+    "avg": 11.4522309160305,
+    "frames": 524,
+    "over100": 7,
+    "over33": 7,
+    "p95": 9.59,
+    "seconds": 6.000989,
+    "worst": 507.589
+  },
+  "frames_run": {
+    "avg": 14.5661874356334,
+    "frames": 971,
+    "over100": 14,
+    "over33": 16,
+    "p95": 6.795,
+    "seconds": 14.143793,
+    "worst": 3361.263
+  },
+  "mem_arena": {
+    "buf": 15.4867134094238,
+    "nodes": 2601,
+    "objects": 7092,
+    "resources": 410,
+    "static": 138.994930267334,
+    "static_peak": 169.852814674377,
+    "tex": 104.950335502625,
+    "video": 120.437048912048
+  },
+  "mem_home": {
+    "buf": 13.5295333862305,
+    "nodes": 2414,
+    "objects": 6591,
+    "resources": 380,
+    "static": 136.624858856201,
+    "static_peak": 169.852814674377,
+    "tex": 92.6950941085815,
+    "video": 106.224627494812
+  },
+  "mem_prazno": {
+    "buf": 6.11365509033203,
+    "nodes": 28,
+    "objects": 1641,
+    "resources": 78,
+    "static": 45.6176404953003,
+    "static_peak": 77.2394990921021,
+    "tex": 15.8655118942261,
+    "video": 21.9791669845581
+  },
+  "mem_run": {
+    "buf": 13.3727607727051,
+    "nodes": 357,
+    "objects": 3008,
+    "resources": 406,
+    "static": 125.079355239868,
+    "static_peak": 169.852814674377,
+    "tex": 103.481780052185,
+    "video": 116.85454082489
+  }
+}

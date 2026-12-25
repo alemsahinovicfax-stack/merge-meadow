@@ -1,0 +1,165 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.13596 Core Profile Forward-Compatible Context 20.10.24 27.20.1024.1 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon(TM) Graphics
+
+MEM prazno   static   45.6 MB (vrh   77.3)  teksture   15.9 MB  bufferi   6.1 MB  video   22.0 MB  objekata   1640  čvorova    28  resursa    77
+TEX prazno   nađeno 0 tekstura = 0.0 MB (+ SubViewporti 0.0 MB) od 15.9 MB koje javlja renderer
+FRAMES boot       4.2 s    293 frejmova  prosjek  14.41 ms  p95  26.55 ms  najgori   576.8 ms (u  1.1 s)  >33 ms   11  >100 ms   6
+  SPIKE boot     u  1.11 s    576.8 ms  skripte  153.4 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE boot     u  0.42 s    276.9 ms  skripte  153.4 ms  čvorova    +0  teksture   +0.3 MB  pipeline  +0
+  SPIKE boot     u  3.48 s    274.7 ms  skripte   25.4 ms  čvorova    +0  teksture   +5.3 MB  pipeline  +0
+  SPIKE boot     u  3.81 s    161.9 ms  skripte   25.4 ms  čvorova   +71  teksture   +9.9 MB  pipeline  +0
+BOOT engine + autoloadi 81592 ms  |  hub do prvog frejma 13616 ms (od starta 98758 ms)  |  do smirenog Homea 17851 ms (od starta 102993 ms)
+FRAMES home       6.0 s    599 frejmova  prosjek  10.02 ms  p95   9.18 ms  najgori   491.4 ms (u  1.2 s)  >33 ms    6  >100 ms   6
+  SPIKE home     u  1.22 s    491.4 ms  skripte  184.9 ms  čvorova    +0  teksture  +10.7 MB  pipeline  +0
+  SPIKE home     u  2.69 s    292.1 ms  skripte  491.3 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  5.79 s    210.3 ms  skripte  148.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  3.70 s    192.0 ms  skripte  291.9 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM home     static  145.4 MB (vrh  178.6)  teksture   92.7 MB  bufferi  15.6 MB  video  108.3 MB  objekata   6602  čvorova  2414  resursa   392
+TEX home     nađeno 68 tekstura = 28.3 MB (+ SubViewporti 0.0 MB) od 92.7 MB koje javlja renderer
+  TEX home       20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX home        2.5 MB   10 ×  res://assets/sprites/flowers                               najveća clover_t3.svg 256x256
+  TEX home        1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX home        1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX home        1.1 MB   21 ×  res://assets/ui/chrome                                     najveća icon_lock.svg 128x128
+  TEX home        1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX home        0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća icon_wardrobe.svg 128x128
+  TEX home        0.2 MB    1 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX home        0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+  TEX home        0.1 MB    1 ×  Control:arena_auto_merge_badge.gd (ImageTexture)           najveća Control:arena_auto_merge_badge.gd (ImageTexture) 152x152
+  TEX home        0.1 MB    3 ×  res://assets/levels_endless/endless                        najveća lock_body.svg 96x84
+  TEX home        0.1 MB    1 ×  res://assets/ui/arena                                      najveća icon_auto_merge.svg 128x128
+  TEX home        0.1 MB    1 ×  res://assets/ui/run                                        najveća icon_basket.svg 128x128
+  TEX home        0.0 MB    2 ×  res://assets/ui/kenney                                     najveća icon_settings.png 50x50
+FRAMES run       12.0 s   2437 frejmova  prosjek   4.93 ms  p95   6.27 ms  najgori   238.7 ms (u  3.5 s)  >33 ms    8  >100 ms   6
+  SPIKE run      u  3.50 s    238.7 ms  skripte  124.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  1.81 s    147.9 ms  skripte  145.7 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  0.52 s    138.9 ms  skripte  609.2 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  0.73 s    127.4 ms  skripte  609.2 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM run      static  136.7 MB (vrh  190.1)  teksture  104.3 MB  bufferi  13.4 MB  video  117.7 MB  objekata   3008  čvorova   338  resursa   407
+TEX run      nađeno 77 tekstura = 30.6 MB (+ SubViewporti 2.1 MB) od 104.3 MB koje javlja renderer
+  TEX run        20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX run         2.8 MB   11 ×  res://assets/sprites/flowers                               najveća clover_t2.svg 256x256
+  TEX run         1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX run         1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX run         1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX run         1.1 MB   19 ×  res://assets/ui/chrome                                     najveća icon_coin.svg 128x128
+  TEX run         1.0 MB    1 ×  res://assets/run                                           najveća pickup_fx_atlas.png 512x512
+  TEX run         0.5 MB    1 ×  Control:run_progress_rail.gd (ViewportTexture)             najveća Control:run_progress_rail.gd (ViewportTexture) 1088x512
+  TEX run         0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća slot_pip.svg 128x128
+  TEX run         0.2 MB    3 ×  res://assets/run/bush                                      najveća bush_country_bloom_back_v1.svg 150x175
+  TEX run         0.2 MB    2 ×  res://assets/sprites/seasons/country_bloom                 najveća obstacle_hay_bale.svg 176x150
+  TEX run         0.2 MB    2 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX run         0.1 MB    2 ×  res://assets/ui/run                                        najveća icon_pause.svg 128x128
+  TEX run         0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+FRAMES arena_in   0.3 s     11 frejmova  prosjek  26.67 ms  p95  46.81 ms  najgori    79.8 ms (u  0.0 s)  >33 ms    2  >100 ms   0
+  SPIKE arena_in u  0.05 s     79.8 ms  skripte 1163.2 ms  čvorova  +472  teksture   +0.0 MB  pipeline  +0
+FRAMES arena      3.0 s    551 frejmova  prosjek   5.45 ms  p95   9.30 ms  najgori    68.1 ms (u  1.3 s)  >33 ms    1  >100 ms   0
+  SPIKE arena    u  1.28 s     68.1 ms  skripte   28.3 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+FRAMES arena_pour   4.0 s    536 frejmova  prosjek   7.47 ms  p95   7.52 ms  najgori   408.5 ms (u  1.3 s)  >33 ms    5  >100 ms   4
+  SPIKE arena_pour u  1.29 s    408.5 ms  skripte  171.9 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  3.39 s    399.5 ms  skripte  151.6 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  0.29 s    172.1 ms  skripte   40.1 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  3.10 s    151.8 ms  skripte    9.6 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM arena    static  149.6 MB (vrh  190.1)  teksture  106.8 MB  bufferi  15.5 MB  video  122.4 MB  objekata   7113  čvorova  2601  resursa   411
+TEX arena    nađeno 80 tekstura = 33.3 MB (+ SubViewporti 0.0 MB) od 106.8 MB koje javlja renderer
+  TEX arena      20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX arena       3.3 MB    1 ×  Node2D:muncher_rig.gd (ImageTexture)                       najveća Node2D:muncher_rig.gd (ImageTexture) 1024x840
+  TEX arena       2.8 MB   11 ×  res://assets/sprites/flowers                               najveća clover_t1.svg 256x256
+  TEX arena       1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX arena       1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX arena       1.1 MB   22 ×  res://assets/ui/chrome                                     najveća icon_lock.svg 128x128
+  TEX arena       1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX arena       1.0 MB    1 ×  res://assets/run                                           najveća pickup_fx_atlas.png 512x512
+  TEX arena       0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća icon_wardrobe.svg 128x128
+  TEX arena       0.2 MB    3 ×  res://assets/run/bush                                      najveća bush_country_bloom_back_v1.svg 150x175
+  TEX arena       0.2 MB    2 ×  res://assets/sprites/seasons/country_bloom                 najveća obstacle_hay_bale.svg 176x150
+  TEX arena       0.2 MB    2 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX arena       0.1 MB    2 ×  res://assets/ui/run                                        najveća icon_basket.svg 128x128
+  TEX arena       0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+---- STARTUP / MEMORY SUMMARY ----
+MEM prazno   static   45.6 MB (vrh   77.3)  teksture   15.9 MB  bufferi   6.1 MB  video   22.0 MB  objekata   1640  čvorova    28  resursa    77
+TEX prazno   nađeno 0 tekstura = 0.0 MB (+ SubViewporti 0.0 MB) od 15.9 MB koje javlja renderer
+FRAMES boot       4.2 s    293 frejmova  prosjek  14.41 ms  p95  26.55 ms  najgori   576.8 ms (u  1.1 s)  >33 ms   11  >100 ms   6
+  SPIKE boot     u  1.11 s    576.8 ms  skripte  153.4 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE boot     u  0.42 s    276.9 ms  skripte  153.4 ms  čvorova    +0  teksture   +0.3 MB  pipeline  +0
+  SPIKE boot     u  3.48 s    274.7 ms  skripte   25.4 ms  čvorova    +0  teksture   +5.3 MB  pipeline  +0
+  SPIKE boot     u  3.81 s    161.9 ms  skripte   25.4 ms  čvorova   +71  teksture   +9.9 MB  pipeline  +0
+BOOT engine + autoloadi 81592 ms  |  hub do prvog frejma 13616 ms (od starta 98758 ms)  |  do smirenog Homea 17851 ms (od starta 102993 ms)
+FRAMES home       6.0 s    599 frejmova  prosjek  10.02 ms  p95   9.18 ms  najgori   491.4 ms (u  1.2 s)  >33 ms    6  >100 ms   6
+  SPIKE home     u  1.22 s    491.4 ms  skripte  184.9 ms  čvorova    +0  teksture  +10.7 MB  pipeline  +0
+  SPIKE home     u  2.69 s    292.1 ms  skripte  491.3 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  5.79 s    210.3 ms  skripte  148.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  3.70 s    192.0 ms  skripte  291.9 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM home     static  145.4 MB (vrh  178.6)  teksture   92.7 MB  bufferi  15.6 MB  video  108.3 MB  objekata   6602  čvorova  2414  resursa   392
+TEX home     nađeno 68 tekstura = 28.3 MB (+ SubViewporti 0.0 MB) od 92.7 MB koje javlja renderer
+  TEX home       20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX home        2.5 MB   10 ×  res://assets/sprites/flowers                               najveća clover_t3.svg 256x256
+  TEX home        1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX home        1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX home        1.1 MB   21 ×  res://assets/ui/chrome                                     najveća icon_lock.svg 128x128
+  TEX home        1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX home        0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća icon_wardrobe.svg 128x128
+  TEX home        0.2 MB    1 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX home        0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+  TEX home        0.1 MB    1 ×  Control:arena_auto_merge_badge.gd (ImageTexture)           najveća Control:arena_auto_merge_badge.gd (ImageTexture) 152x152
+  TEX home        0.1 MB    3 ×  res://assets/levels_endless/endless                        najveća lock_body.svg 96x84
+  TEX home        0.1 MB    1 ×  res://assets/ui/arena                                      najveća icon_auto_merge.svg 128x128
+  TEX home        0.1 MB    1 ×  res://assets/ui/run                                        najveća icon_basket.svg 128x128
+  TEX home        0.0 MB    2 ×  res://assets/ui/kenney                                     najveća icon_settings.png 50x50
+FRAMES run       12.0 s   2437 frejmova  prosjek   4.93 ms  p95   6.27 ms  najgori   238.7 ms (u  3.5 s)  >33 ms    8  >100 ms   6
+  SPIKE run      u  3.50 s    238.7 ms  skripte  124.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  1.81 s    147.9 ms  skripte  145.7 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  0.52 s    138.9 ms  skripte  609.2 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE run      u  0.73 s    127.4 ms  skripte  609.2 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM run      static  136.7 MB (vrh  190.1)  teksture  104.3 MB  bufferi  13.4 MB  video  117.7 MB  objekata   3008  čvorova   338  resursa   407
+TEX run      nađeno 77 tekstura = 30.6 MB (+ SubViewporti 2.1 MB) od 104.3 MB koje javlja renderer
+  TEX run        20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX run         2.8 MB   11 ×  res://assets/sprites/flowers                               najveća clover_t2.svg 256x256
+  TEX run         1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX run         1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX run         1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX run         1.1 MB   19 ×  res://assets/ui/chrome                                     najveća icon_coin.svg 128x128
+  TEX run         1.0 MB    1 ×  res://assets/run                                           najveća pickup_fx_atlas.png 512x512
+  TEX run         0.5 MB    1 ×  Control:run_progress_rail.gd (ViewportTexture)             najveća Control:run_progress_rail.gd (ViewportTexture) 1088x512
+  TEX run         0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća slot_pip.svg 128x128
+  TEX run         0.2 MB    3 ×  res://assets/run/bush                                      najveća bush_country_bloom_back_v1.svg 150x175
+  TEX run         0.2 MB    2 ×  res://assets/sprites/seasons/country_bloom                 najveća obstacle_hay_bale.svg 176x150
+  TEX run         0.2 MB    2 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX run         0.1 MB    2 ×  res://assets/ui/run                                        najveća icon_pause.svg 128x128
+  TEX run         0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+FRAMES arena_in   0.3 s     11 frejmova  prosjek  26.67 ms  p95  46.81 ms  najgori    79.8 ms (u  0.0 s)  >33 ms    2  >100 ms   0
+  SPIKE arena_in u  0.05 s     79.8 ms  skripte 1163.2 ms  čvorova  +472  teksture   +0.0 MB  pipeline  +0
+FRAMES arena      3.0 s    551 frejmova  prosjek   5.45 ms  p95   9.30 ms  najgori    68.1 ms (u  1.3 s)  >33 ms    1  >100 ms   0
+  SPIKE arena    u  1.28 s     68.1 ms  skripte   28.3 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+FRAMES arena_pour   4.0 s    536 frejmova  prosjek   7.47 ms  p95   7.52 ms  najgori   408.5 ms (u  1.3 s)  >33 ms    5  >100 ms   4
+  SPIKE arena_pour u  1.29 s    408.5 ms  skripte  171.9 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  3.39 s    399.5 ms  skripte  151.6 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  0.29 s    172.1 ms  skripte   40.1 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE arena_pour u  3.10 s    151.8 ms  skripte    9.6 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM arena    static  149.6 MB (vrh  190.1)  teksture  106.8 MB  bufferi  15.5 MB  video  122.4 MB  objekata   7113  čvorova  2601  resursa   411
+TEX arena    nađeno 80 tekstura = 33.3 MB (+ SubViewporti 0.0 MB) od 106.8 MB koje javlja renderer
+  TEX arena      20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX arena       3.3 MB    1 ×  Node2D:muncher_rig.gd (ImageTexture)                       najveća Node2D:muncher_rig.gd (ImageTexture) 1024x840
+  TEX arena       2.8 MB   11 ×  res://assets/sprites/flowers                               najveća clover_t1.svg 256x256
+  TEX arena       1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX arena       1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX arena       1.1 MB   22 ×  res://assets/ui/chrome                                     najveća icon_lock.svg 128x128
+  TEX arena       1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX arena       1.0 MB    1 ×  res://assets/run                                           najveća pickup_fx_atlas.png 512x512
+  TEX arena       0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća icon_wardrobe.svg 128x128
+  TEX arena       0.2 MB    3 ×  res://assets/run/bush                                      najveća bush_country_bloom_back_v1.svg 150x175
+  TEX arena       0.2 MB    2 ×  res://assets/sprites/seasons/country_bloom                 najveća obstacle_hay_bale.svg 176x150
+  TEX arena       0.2 MB    2 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX arena       0.1 MB    2 ×  res://assets/ui/run                                        najveća icon_basket.svg 128x128
+  TEX arena       0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+ERROR: 2 RID allocations of type 'N5GLES37TextureE' were leaked at exit.
+WARNING: 5 RIDs of type "CanvasItem" were leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2735)
+ERROR: Texture with GL ID of 150: leaked 21844 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)
+ERROR: Texture with GL ID of 154: leaked 21844 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)
+WARNING: 18 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2535)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

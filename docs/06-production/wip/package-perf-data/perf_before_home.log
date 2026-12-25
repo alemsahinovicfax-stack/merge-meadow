@@ -1,0 +1,33 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.13596 Core Profile Forward-Compatible Context 20.10.24 27.20.1024.1 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon(TM) Graphics
+
+MEM prazno   static   45.6 MB (vrh   77.4)  teksture   15.9 MB  bufferi   6.1 MB  video   22.0 MB  objekata   1640  čvorova    28  resursa    77
+  FONT prazno   Nunito-Variable.ttf: keševa 1, veličina 1, tekstura 0 = 0.0 MB
+TEX prazno   nađeno 0 tekstura = 0.0 MB (+ SubViewporti 0.0 MB) od 15.9 MB koje javlja renderer
+FRAMES boot       4.1 s    350 frejmova  prosjek  11.63 ms  p95  25.07 ms  najgori   263.9 ms (u  3.4 s)  >33 ms    8  >100 ms   2
+  SPIKE boot     u  3.41 s    263.9 ms  skripte   30.0 ms  čvorova    +0  teksture   +5.3 MB  pipeline  +0
+  SPIKE boot     u  3.73 s    113.6 ms  skripte   30.0 ms  čvorova   +71  teksture   +9.9 MB  pipeline  +0
+  SPIKE boot     u  3.90 s     55.0 ms  skripte   30.0 ms  čvorova   +43  teksture   +0.2 MB  pipeline  +0
+BOOT engine + autoloadi 75869 ms  |  hub do prvog frejma 11992 ms (od starta 91014 ms)  |  do smirenog Homea 16074 ms (od starta 95096 ms)
+FRAMES home       6.0 s    672 frejmova  prosjek   8.94 ms  p95   8.98 ms  najgori   509.1 ms (u  5.1 s)  >33 ms    5  >100 ms   4
+  SPIKE home     u  5.12 s    509.1 ms  skripte  291.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  4.27 s    293.7 ms  skripte   12.4 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  2.79 s    163.9 ms  skripte    9.2 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+  SPIKE home     u  5.81 s    130.8 ms  skripte  291.5 ms  čvorova    +0  teksture   +0.0 MB  pipeline  +0
+MEM home     static  137.4 MB (vrh  170.1)  teksture   92.7 MB  bufferi  13.5 MB  video  106.2 MB  objekata   6601  čvorova  2414  resursa   392
+  FONT home     Nunito-Variable.ttf: keševa 25, veličina 356, tekstura 321 = 203.3 MB
+TEX home     nađeno 110 tekstura = 38.8 MB (+ SubViewporti 0.0 MB) od 92.7 MB koje javlja renderer
+  TEX home       20.0 MB    4 ×  Node2D:ui_pip.gd (ImageTexture)                            najveća Node2D:ui_pip.gd (ImageTexture) 1024x2048
+  TEX home       13.0 MB   52 ×  res://assets/sprites/flowers                               najveća clover_t3.svg 256x256
+  TEX home        1.4 MB    2 ×  res://assets/ui                                            najveća title_bloom_album.png 2160x168
+  TEX home        1.3 MB   12 ×  static arena_chip_bake._cache (ImageTexture)               najveća static arena_chip_bake._cache (ImageTexture) 159x177
+  TEX home        1.1 MB   21 ×  res://assets/ui/chrome                                     najveća icon_lock.svg 128x128
+  TEX home        1.1 MB    2 ×  res://assets/pickups                                       najveća seed.png 512x512
+  TEX home        0.3 MB    4 ×  res://assets/ui/wardrobe                                   najveća icon_wardrobe.svg 128x128
+  TEX home        0.2 MB    1 ×  res://assets/levels_endless/fx                             najveća burst_ring.svg 200x200
+  TEX home        0.1 MB    2 ×  res://assets/ui/camp                                       najveća icon_mergeable.svg 128x128
+  TEX home        0.1 MB    1 ×  Control:arena_auto_merge_badge.gd (ImageTexture)           najveća Control:arena_auto_merge_badge.gd (ImageTexture) 152x152
+  TEX home        0.1 MB    3 ×  res://assets/levels_endless/endless                        najveća lock_body.svg 96x84
+  TEX home        0.1 MB    1 ×  res://assets/ui/arena                                      najveća icon_auto_merge.svg 128x128
+  TEX home        0.1 MB    1 ×  res://assets/ui/run                                        najveća icon_basket.svg 128x128
+  TEX home        0.0 MB    2 ×  res://assets/ui/kenney                                     najveća icon_settings.png 50x50

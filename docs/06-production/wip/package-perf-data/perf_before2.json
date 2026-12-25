@@ -1,0 +1,534 @@
+{
+  "boot": {
+    "engine_ms": 81592,
+    "from_start_first_ms": 98758,
+    "from_start_settled_ms": 102993,
+    "hub_first_ms": 13616,
+    "hub_settled_ms": 17851
+  },
+  "frames_arena": {
+    "avg": 5.45442468239564,
+    "frames": 551,
+    "over100": 0,
+    "over33": 1,
+    "p95": 9.296,
+    "seconds": 3.005427,
+    "spikes": [
+      {
+        "ms": 68.085,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 28.335,
+        "t": 1.278342,
+        "tex": 0.0
+      }
+    ],
+    "worst": 68.085
+  },
+  "frames_arena_in": {
+    "avg": 26.6721818181818,
+    "frames": 11,
+    "over100": 0,
+    "over33": 2,
+    "p95": 46.805,
+    "seconds": 0.29346,
+    "spikes": [
+      {
+        "ms": 79.817,
+        "nodes": 472,
+        "pipe": 0,
+        "script": 1163.187,
+        "t": 0.046823,
+        "tex": 0.0
+      }
+    ],
+    "worst": 79.817
+  },
+  "frames_arena_pour": {
+    "avg": 7.47086007462686,
+    "frames": 536,
+    "over100": 4,
+    "over33": 5,
+    "p95": 7.518,
+    "seconds": 4.004418,
+    "spikes": [
+      {
+        "ms": 408.538,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 171.852,
+        "t": 1.287125,
+        "tex": 0.0
+      },
+      {
+        "ms": 399.506,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 151.638,
+        "t": 3.392324,
+        "tex": 0.0
+      },
+      {
+        "ms": 172.087,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 40.126,
+        "t": 0.289642,
+        "tex": 0.0
+      },
+      {
+        "ms": 151.808,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 9.649,
+        "t": 3.102294,
+        "tex": 0.0
+      }
+    ],
+    "worst": 408.538
+  },
+  "frames_boot": {
+    "avg": 14.4129419795222,
+    "frames": 293,
+    "over100": 6,
+    "over33": 11,
+    "p95": 26.549,
+    "seconds": 4.223039,
+    "spikes": [
+      {
+        "ms": 576.846,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 153.361,
+        "t": 1.107782,
+        "tex": 0.0
+      },
+      {
+        "ms": 276.908,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 153.361,
+        "t": 0.419522,
+        "tex": 0.333332061767578
+      },
+      {
+        "ms": 274.721,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 25.434,
+        "t": 3.478599,
+        "tex": 5.33333206176758
+      },
+      {
+        "ms": 161.947,
+        "nodes": 71,
+        "pipe": 0,
+        "script": 25.434,
+        "t": 3.810055,
+        "tex": 9.91214179992676
+      }
+    ],
+    "worst": 576.846
+  },
+  "frames_home": {
+    "avg": 10.0232988313856,
+    "frames": 599,
+    "over100": 6,
+    "over33": 6,
+    "p95": 9.18,
+    "seconds": 6.004,
+    "spikes": [
+      {
+        "ms": 491.447,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 184.906,
+        "t": 1.22068,
+        "tex": 10.6666679382324
+      },
+      {
+        "ms": 292.074,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 491.343,
+        "t": 2.686335,
+        "tex": 0.0
+      },
+      {
+        "ms": 210.308,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 148.5,
+        "t": 5.785437,
+        "tex": 0.0
+      },
+      {
+        "ms": 192.046,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 291.943,
+        "t": 3.699831,
+        "tex": 0.0
+      }
+    ],
+    "worst": 491.447
+  },
+  "frames_run": {
+    "avg": 4.92589700451374,
+    "frames": 2437,
+    "over100": 6,
+    "over33": 8,
+    "p95": 6.269,
+    "seconds": 12.004476,
+    "spikes": [
+      {
+        "ms": 238.729,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 124.522,
+        "t": 3.50317,
+        "tex": 0.0
+      },
+      {
+        "ms": 147.936,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 145.712,
+        "t": 1.812795,
+        "tex": 0.0
+      },
+      {
+        "ms": 138.913,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 609.156,
+        "t": 0.518715,
+        "tex": 0.0
+      },
+      {
+        "ms": 127.359,
+        "nodes": 0,
+        "pipe": 0,
+        "script": 609.156,
+        "t": 0.727889,
+        "tex": 0.0
+      }
+    ],
+    "worst": 238.729
+  },
+  "mem_arena": {
+    "buf": 15.5490608215332,
+    "nodes": 2601,
+    "objects": 7113,
+    "resources": 411,
+    "static": 149.612804412842,
+    "static_peak": 190.08486366272,
+    "tex": 106.81017780304,
+    "video": 122.359238624573
+  },
+  "mem_home": {
+    "buf": 15.5610427856445,
+    "nodes": 2414,
+    "objects": 6602,
+    "resources": 392,
+    "static": 145.368352890015,
+    "static_peak": 178.627962112427,
+    "tex": 92.6950941085815,
+    "video": 108.256136894226
+  },
+  "mem_prazno": {
+    "buf": 6.11365509033203,
+    "nodes": 28,
+    "objects": 1640,
+    "resources": 77,
+    "static": 45.601902961731,
+    "static_peak": 77.3336534500122,
+    "tex": 15.8655118942261,
+    "video": 21.9791669845581
+  },
+  "mem_run": {
+    "buf": 13.3798713684082,
+    "nodes": 338,
+    "objects": 3008,
+    "resources": 407,
+    "static": 136.735990524292,
+    "static_peak": 190.08486366272,
+    "tex": 104.341624259949,
+    "video": 117.721495628357
+  },
+  "tex_arena": {
+    "found_mb": 33.3176879882813,
+    "top": [
+      {
+        "count": 4,
+        "group": "Node2D:ui_pip.gd (ImageTexture)",
+        "max": "Node2D:ui_pip.gd (ImageTexture) 1024x2048",
+        "mb": 20.0
+      },
+      {
+        "count": 1,
+        "group": "Node2D:muncher_rig.gd (ImageTexture)",
+        "max": "Node2D:muncher_rig.gd (ImageTexture) 1024x840",
+        "mb": 3.28125
+      },
+      {
+        "count": 11,
+        "group": "res://assets/sprites/flowers",
+        "max": "clover_t1.svg 256x256",
+        "mb": 2.75
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui",
+        "max": "title_bloom_album.png 2160x168",
+        "mb": 1.44677734375
+      },
+      {
+        "count": 12,
+        "group": "static arena_chip_bake._cache (ImageTexture)",
+        "max": "static arena_chip_bake._cache (ImageTexture) 159x177",
+        "mb": 1.28828430175781
+      },
+      {
+        "count": 22,
+        "group": "res://assets/ui/chrome",
+        "max": "icon_lock.svg 128x128",
+        "mb": 1.11328125
+      },
+      {
+        "count": 2,
+        "group": "res://assets/pickups",
+        "max": "seed.png 512x512",
+        "mb": 1.08355712890625
+      },
+      {
+        "count": 1,
+        "group": "res://assets/run",
+        "max": "pickup_fx_atlas.png 512x512",
+        "mb": 1.0
+      },
+      {
+        "count": 4,
+        "group": "res://assets/ui/wardrobe",
+        "max": "icon_wardrobe.svg 128x128",
+        "mb": 0.25
+      },
+      {
+        "count": 3,
+        "group": "res://assets/run/bush",
+        "max": "bush_country_bloom_back_v1.svg 150x175",
+        "mb": 0.203567504882813
+      },
+      {
+        "count": 2,
+        "group": "res://assets/sprites/seasons/country_bloom",
+        "max": "obstacle_hay_bale.svg 176x150",
+        "mb": 0.201416015625
+      },
+      {
+        "count": 2,
+        "group": "res://assets/levels_endless/fx",
+        "max": "burst_ring.svg 200x200",
+        "mb": 0.1690673828125
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/run",
+        "max": "icon_basket.svg 128x128",
+        "mb": 0.125
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/camp",
+        "max": "icon_mergeable.svg 128x128",
+        "mb": 0.125
+      }
+    ],
+    "viewports_mb": 0.0
+  },
+  "tex_home": {
+    "found_mb": 28.2538909912109,
+    "top": [
+      {
+        "count": 4,
+        "group": "Node2D:ui_pip.gd (ImageTexture)",
+        "max": "Node2D:ui_pip.gd (ImageTexture) 1024x2048",
+        "mb": 20.0
+      },
+      {
+        "count": 10,
+        "group": "res://assets/sprites/flowers",
+        "max": "clover_t3.svg 256x256",
+        "mb": 2.5
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui",
+        "max": "title_bloom_album.png 2160x168",
+        "mb": 1.44677734375
+      },
+      {
+        "count": 12,
+        "group": "static arena_chip_bake._cache (ImageTexture)",
+        "max": "static arena_chip_bake._cache (ImageTexture) 159x177",
+        "mb": 1.28828430175781
+      },
+      {
+        "count": 21,
+        "group": "res://assets/ui/chrome",
+        "max": "icon_lock.svg 128x128",
+        "mb": 1.09765625
+      },
+      {
+        "count": 2,
+        "group": "res://assets/pickups",
+        "max": "seed.png 512x512",
+        "mb": 1.08355712890625
+      },
+      {
+        "count": 4,
+        "group": "res://assets/ui/wardrobe",
+        "max": "icon_wardrobe.svg 128x128",
+        "mb": 0.25
+      },
+      {
+        "count": 1,
+        "group": "res://assets/levels_endless/fx",
+        "max": "burst_ring.svg 200x200",
+        "mb": 0.152587890625
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/camp",
+        "max": "icon_mergeable.svg 128x128",
+        "mb": 0.125
+      },
+      {
+        "count": 1,
+        "group": "Control:arena_auto_merge_badge.gd (ImageTexture)",
+        "max": "Control:arena_auto_merge_badge.gd (ImageTexture) 152x152",
+        "mb": 0.088134765625
+      },
+      {
+        "count": 3,
+        "group": "res://assets/levels_endless/endless",
+        "max": "lock_body.svg 96x84",
+        "mb": 0.07196044921875
+      },
+      {
+        "count": 1,
+        "group": "res://assets/ui/arena",
+        "max": "icon_auto_merge.svg 128x128",
+        "mb": 0.0625
+      },
+      {
+        "count": 1,
+        "group": "res://assets/ui/run",
+        "max": "icon_basket.svg 128x128",
+        "mb": 0.0625
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/kenney",
+        "max": "icon_settings.png 50x50",
+        "mb": 0.019073486328125
+      }
+    ],
+    "viewports_mb": 0.0
+  },
+  "tex_prazno": {
+    "found_mb": 0.0,
+    "top": [],
+    "viewports_mb": 0.0
+  },
+  "tex_run": {
+    "found_mb": 30.5540161132813,
+    "top": [
+      {
+        "count": 4,
+        "group": "Node2D:ui_pip.gd (ImageTexture)",
+        "max": "Node2D:ui_pip.gd (ImageTexture) 1024x2048",
+        "mb": 20.0
+      },
+      {
+        "count": 11,
+        "group": "res://assets/sprites/flowers",
+        "max": "clover_t2.svg 256x256",
+        "mb": 2.75
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui",
+        "max": "title_bloom_album.png 2160x168",
+        "mb": 1.44677734375
+      },
+      {
+        "count": 12,
+        "group": "static arena_chip_bake._cache (ImageTexture)",
+        "max": "static arena_chip_bake._cache (ImageTexture) 159x177",
+        "mb": 1.28828430175781
+      },
+      {
+        "count": 2,
+        "group": "res://assets/pickups",
+        "max": "seed.png 512x512",
+        "mb": 1.08355712890625
+      },
+      {
+        "count": 19,
+        "group": "res://assets/ui/chrome",
+        "max": "icon_coin.svg 128x128",
+        "mb": 1.06640625
+      },
+      {
+        "count": 1,
+        "group": "res://assets/run",
+        "max": "pickup_fx_atlas.png 512x512",
+        "mb": 1.0
+      },
+      {
+        "count": 1,
+        "group": "Control:run_progress_rail.gd (ViewportTexture)",
+        "max": "Control:run_progress_rail.gd (ViewportTexture) 1088x512",
+        "mb": 0.53125
+      },
+      {
+        "count": 4,
+        "group": "res://assets/ui/wardrobe",
+        "max": "slot_pip.svg 128x128",
+        "mb": 0.25
+      },
+      {
+        "count": 3,
+        "group": "res://assets/run/bush",
+        "max": "bush_country_bloom_back_v1.svg 150x175",
+        "mb": 0.203567504882813
+      },
+      {
+        "count": 2,
+        "group": "res://assets/sprites/seasons/country_bloom",
+        "max": "obstacle_hay_bale.svg 176x150",
+        "mb": 0.201416015625
+      },
+      {
+        "count": 2,
+        "group": "res://assets/levels_endless/fx",
+        "max": "burst_ring.svg 200x200",
+        "mb": 0.1690673828125
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/run",
+        "max": "icon_pause.svg 128x128",
+        "mb": 0.125
+      },
+      {
+        "count": 2,
+        "group": "res://assets/ui/camp",
+        "max": "icon_mergeable.svg 128x128",
+        "mb": 0.125
+      }
+    ],
+    "viewports_mb": 2.125
+  }
+}
