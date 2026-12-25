@@ -16,6 +16,7 @@ tags: [hub, iskustvo]
 - [[zvuk-izvjestaj|zvuk-izvjestaj]] — zvuk cijele igre: 59 efekata + 3 teme (privremena sinteza), mjerenja, FPS (2026-10-14)
 - [[muzika-sezone|muzika-sezone]] — muzika po sezoni: 8 sezona × home / arena / run (tonalitet, mjera, instrumenti, ambijent)
 - [[design-drafts/muzika-brief|muzika-brief]] — brief za pravu muziku (kompozitor / paket / AI), 24 loopa po sezonama, engleski tekst za slanje
+- [[plan-zvuka|plan-zvuka]] — plan I1 / I2 (draft, 2026-12-25): inventar svih zvukova, šta zamijeniti prvo, CC0 izvori i log licenci, ambijent po sezoni, veličina paketa
 - [[pristupacnost|pristupacnost]] — font, kontrast, difficulty
 - [[design-drafts/pip-cd-brief|pip-cd-brief]] — brief za Claude Design (redizajn Pipa)
 - [[design-drafts/pip-izvjestaj|pip-izvjestaj]] — prenos Pip riga (2026-10-07)
