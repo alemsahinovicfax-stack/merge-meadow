@@ -20,6 +20,16 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-25
+
+- **Build 24 · H3 kozmetika paket 2 (vlasnik, grana `claude/b24-cosmetics`; [[06-production/build-24/kozmetika-2|kozmetika-2]]):**
+  - **10 izgleda za coine** (zbir 23 100 C; spec je pogrešno sabrao 22 300): Frost, Lantern, Acorn, Honey i Gardener Pip; livade Moonbeam, Peach Haze, Mint Morning; okviri Albuma Pressed Petals i Night Sky. `catalog_version` 2, `new_since: 2`.
+  - **Art (prva verzija, SVG u stilu igre):** generator `scripts/art/pip_cosmetics_2_gen.py` piše dodatke skinova (`assets/pip/overlays/`), dijelove Gardenera (`assets/pip/parts_gardener/`), fx `drop` / `sprout`, HUD portrete i ukrase Albuma (`assets/ui/album/orn_*.svg`) te upisuje čvorove u `rig.json`, skinove u `skins.json` i pozu + potpis (1,5 s) po skinu u `animations.json`. Tabela za zamjenu Claude Design artom: `kozmetika-2.md` § 4.
+  - **Shop:** oznaka NEW na novim karticama, tačka na tabu Looks i na Shop tabu huba dok igrač ne vidi Looks (novi opcioni save ključ `looks_seen`, `SAVE_VERSION` isti). `skins.json` više nema cijena (izvor je samo `cosmetics.json`). Album: boje okvira, papir i ukrasi iz kataloga (`AlbumOrnaments`), Golden Album nepromijenjen.
+  - **Analitika:** kupovina zove `note_analytics("look_buy", …)` samo ako GameState to ima (analitika v2, nije spojena); zbir `s_look` dolazi iz v2 bez novog koda.
+  - **Memorija:** Shop u hubu se gradi dok je igrač na Homeu, pa bi svih 9 Pip atlasa (48 MB) nastalo odmah. Pregled u Shopu sada traži atlas tek kad je kartica blizu vidljivog dijela skrola, a atlas se pakuje „prvi red u koji stane" (Frost i Gardener 1024 × 1024). Na Homeu 28 MB atlasa (baza 20), poslije skrola kroz Looks 40 MB. Katalog #120.
+  - Testovi: GUT `test_cosmetics_catalog` (12) i 5 novih u `test_game_state_cosmetics`, cijeli GUT 295 / 295; novi `shop_looks_v2_smoke` (pravi dodir); 20 povezanih smokeova (uključujući `text_clip_audit`) prolazi, 6 postojećih prilagođeno novom katalogu. FPS A/B: run, nijanse i Album u šumu; potpis u pregledu Shopa +0,2 … +1,0 ms (`kozmetika-2.md` § 6.1). Pillar 2 OK.
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0

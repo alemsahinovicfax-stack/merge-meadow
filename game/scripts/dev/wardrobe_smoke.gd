@@ -21,6 +21,13 @@ const LEGACY := {
 	"meadow_sunset": ["meadow_bg", 1000], "meadow_lavender": ["meadow_bg", 1200],
 	"journal_gold": ["journal_frame", 800], "pip_knight": ["pip_skin", 0],
 }
+## Build 24 · kozmetika 2 (kozmetika-2.md): 10 stvari samo za coine.
+const PACK_2 := {
+	"pip_frost": ["pip_skin", 2500], "pip_lantern": ["pip_skin", 2500], "pip_acorn": ["pip_skin", 2500],
+	"pip_honey": ["pip_skin", 3000], "pip_gardener": ["pip_skin", 6000],
+	"meadow_moon": ["meadow_bg", 1500], "meadow_peach": ["meadow_bg", 1200], "meadow_mint": ["meadow_bg", 1200],
+	"journal_pressed": ["journal_frame", 1200], "journal_night": ["journal_frame", 1500],
+}
 
 var _failed: bool = false
 var _backup := ""
@@ -105,10 +112,11 @@ func _finish() -> void:
 # 6 — katalog
 func _check_catalog() -> void:
 	var ids := CosmeticCatalog.all_ids()
-	if ids.size() != LEGACY.size():
-		_fail("catalog has %d items, expected %d" % [ids.size(), LEGACY.size()])
-	for id in LEGACY:
-		var want: Array = LEGACY[id]
+	var all := LEGACY.merged(PACK_2)
+	if ids.size() != all.size():
+		_fail("catalog has %d items, expected %d" % [ids.size(), all.size()])
+	for id in all:
+		var want: Array = all[id]
 		if CosmeticCatalog.get_slot(id) != str(want[0]) or CosmeticCatalog.get_coin_cost(id) != int(want[1]):
 			_fail("%s slot/cost changed: %s %d" % [id, CosmeticCatalog.get_slot(id), CosmeticCatalog.get_coin_cost(id)])
 	for sid in ["pip_skin", "meadow_bg", "journal_frame"]:
@@ -365,9 +373,9 @@ func _check_extra() -> void:
 	if tabs.size() != 8:
 		_fail("extra: %d tabs, expected 8" % tabs.size())
 	var cards: Array = _w.call("get_cards")
-	# 13 skinova (Blossom, Sky i Sir Pip pod velom, 9 demo, Frost iz sezone pod velom) + Classic.
-	if cards.size() != 14:
-		_fail("extra: %d Pip cards, expected 13 + Classic" % cards.size())
+	# 18 skinova (Blossom, Sky, Sir Pip i 5 iz paketa 2 pod velom, 9 demo, Frost iz sezone pod velom) + Classic.
+	if cards.size() != 19:
+		_fail("extra: %d Pip cards, expected 18 + Classic" % cards.size())
 	var veiled := 0
 	var fresh := 0
 	for c in cards:
@@ -375,8 +383,8 @@ func _check_extra() -> void:
 			veiled += 1
 		if bool(c.get("is_new")):
 			fresh += 1
-	if veiled != 3 or fresh != 1:
-		_fail("extra: veiled %d / new %d, expected 3 / 1" % [veiled, fresh])
+	if veiled != 8 or fresh != 1:
+		_fail("extra: veiled %d / new %d, expected 8 / 1" % [veiled, fresh])
 	var last := tabs[tabs.size() - 1] as Control
 	var scroll := _w.call("tabs_scroll") as ScrollContainer
 	if last.position.x + last.size.x <= scroll.size.x:

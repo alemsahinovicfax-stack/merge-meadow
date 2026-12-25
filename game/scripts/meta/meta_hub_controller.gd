@@ -726,6 +726,11 @@ func _refresh_tab_badges() -> void:
 	# Looks) — HomeNews, tabela u P12-automerge-tekst-tacke.md.
 	if _tabs.size() > MetaHubPagesScript.MAIN:
 		_tabs[MetaHubPagesScript.MAIN].set_badge_dot(HomeNewsScript.any())
+	# Build 24 (kozmetika 2): tačka na Shopu dok ima novih izgleda koje igrač nije vidio u Looks
+	# (Shop je upiše viđenim čim se Looks otvori). Ne za vrijeme tutorijala.
+	_tabs[MetaHubPagesScript.SHOP].set_badge_dot(
+		GameState.tutorial_complete and GameState.cosmetics.has_new_in_shop()
+	)
 
 
 ## Shop javlja potrosnju coina; pop krece ispod coin chipa (design_handoff_shop).

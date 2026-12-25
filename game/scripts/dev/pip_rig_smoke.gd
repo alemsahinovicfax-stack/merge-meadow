@@ -1,6 +1,7 @@
 extends SceneTree
 
-## design_handoff_pip — rig, atlas, 84 animacije (82 + pickup_seed_rare, pickup_twin iz design_handoff_run_pickups), 4 skina, 5 pogleda (headless).
+## design_handoff_pip — rig, atlas, 94 animacije (82 + pickup_seed_rare, pickup_twin iz design_handoff_run_pickups
+## + poza i potpis za 5 skinova build 24 · kozmetika 2), 9 skinova, 5 pogleda (headless).
 ## Sir Pip (design_handoff_muncher_premium_pip): dodaci samo u knight, zamjena dijelova,
 ## Godot z ogrtača, reakcije merge_t3 / finish, sloj Skin i idle detalj.
 ## SceneTree -s: bez golih GameState identifikatora u ovoj skripti.
@@ -92,10 +93,10 @@ func _run() -> void:
 			_fail("missing %s" % p)
 	UiPip.data()
 	# 77 − pickup_diamond − hud_wow (dijamanti izbačeni 2026-10-09) + 7 Sir Pip klipova.
-	if UiPip._anims.size() != 84:
-		_fail("expected 84 animations, got %d" % UiPip._anims.size())
-	if UiPip._skins.size() != 4:
-		_fail("expected 4 skins, got %d" % UiPip._skins.size())
+	if UiPip._anims.size() != 94:
+		_fail("expected 94 animations, got %d" % UiPip._anims.size())
+	if UiPip._skins.size() != 9:
+		_fail("expected 9 skins, got %d" % UiPip._skins.size())
 	if UiPip.skin_key_from_cosmetic("pip_knight") != "knight":
 		_fail("pip_knight should map to knight")
 	if UiPip.skin_key_from_look({"skin": "knight"}) != "knight" or UiPip.skin_key_from_look({"recolor": sky_shop_map()}) != "sky":

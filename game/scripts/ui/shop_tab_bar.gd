@@ -42,6 +42,25 @@ func get_tabs() -> Array[ShopTabButton]:
 	return _tabs
 
 
+## Build 24 (kozmetika 2): zajednička NotifyDot na tabu (Looks: nove stvari u ovoj posjeti).
+func set_dot(tab_id: String, on: bool) -> void:
+	for t in _tabs:
+		if t.tab_id != tab_id:
+			continue
+		if t.dot == null:
+			if not on:
+				return
+			t.dot = NotifyDot.attach(t, float(UiShopV2.RADIUS_BUTTON))
+		t.dot.set_on(on)
+
+
+func is_dot_on(tab_id: String) -> bool:
+	for t in _tabs:
+		if t.tab_id == tab_id:
+			return t.dot != null and t.dot.visible
+	return false
+
+
 func set_active(tab_id: String, animated: bool = true) -> void:
 	active = tab_id
 	if _thumb_tween != null and _thumb_tween.is_valid():
@@ -111,6 +130,8 @@ class ShopTabButton:
 
 	var tab_id: String = ""
 	var label: String = ""
+	## Build 24: tačka „novo" (ShopTabBar.set_dot); null dok nije potrebna.
+	var dot: NotifyDot = null
 
 	func _init() -> void:
 		tap_sfx = "ui_tab"

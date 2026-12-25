@@ -178,8 +178,12 @@ func _run() -> void:
 	var kept: Dictionary = _gs.get("collection_kept_tiers")
 	kept["clover"] = 3
 	(_gs.get("journal_t3_claimed") as Dictionary).erase("clover")
-	await _wait(1.3)
 	var jtab: Node = (_hub.get("_tabs") as Array)[MetaHubPages.COLLECTION]
+	# Hub osvježava brojač jednom u sekundi — do 3 s kao _expect_dot: hub na startu završava atlase
+	# Pip skinova iz Looksa (paket 2, build 24) pa frejm zna trajati ~300 ms.
+	var tj := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tj < 3000 and int(jtab.call("get_badge_count")) < 1:
+		await process_frame
 	if int(jtab.call("get_badge_count")) < 1:
 		_fail("Journal: a ★3 reward waiting should show the counter")
 	if not bool(jtab.call("is_shimmering")):

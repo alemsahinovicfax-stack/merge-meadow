@@ -1426,6 +1426,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** `app_update.gd` dohvata autoloade po putanji (`get_node_or_null("/root/GameState")`). Smoke ne preloada skriptu, nego konstante čita iz skripte autoloada u `_run` (`K = root.get_node("AppUpdate").get_script()`), a čvorove tipizira kao `Control`.
 **Pravilo:** u SceneTree smokeu nema `const … := preload(...)` skripte koja (i preko zavisnosti) koristi ime autoloada. Učitaj je u `_run`, ili dohvati autoload čvor iz `root`.
 
+## #120 — Shop u hubu pravi atlas svakog Pip skina iz Looksa već na Homeu
+
+**Datum:** 2026-12-25 (build 24 · kozmetika 2, `home_tab_news_smoke`, `cosmetics_2_bench` MM_PART=hub)
+**Simptom:** s 5 novih Pip skinova `home_tab_news_smoke` padne na „Journal: a ★3 reward waiting should show the counter" (baza prolazi). Bench huba: na Homeu, prije ulaska u Shop, 9 atlasa = 48 MB (baza 4 = 20 MB), teksture 98 MB umjesto 60.
+**Uzrok:** hub gradi Shop dok je igrač na Homeu, a `ItemPreview` s `async_atlas` je atlas tražio odmah u `configure`, za svaku karticu. Atlas se rasterizuje na pomoćnoj niti, ali se završava na glavnoj (tekstura, a poslije 1,2 s cijela rasterizacija). Zato na startu huba ima više frejmova od ~300 ms, a jedan padne u smokeov fiksni prozor od 1,3 s. Uz to je pakovanje „samo zadnji red" dalo Frostu 1060 px i Gardeneru 1096 px, pa 1024 × 2048 (8 MB) umjesto 1024 × 1024.
+**Rješenje:** async pregled traži atlas tek kad je kartica vertikalno blizu vidljivog dijela skrola (pola ekrana unaprijed; prva provjera poslije 8 frejmova, kad se raspored slegne). Na Homeu 6 atlasa = 28 MB, ostali pri skrolu kroz Looks. Pakovanje atlasa „prvi red u koji stane" (FFDH): Frost 990, Gardener 1022 px. Smoke čeka brojač do 3 s, kao `_expect_dot`.
+**Pravilo:** svaki novi skin = još jedan atlas (4 MB, a 8 MB ako pređe 1024 px). Poslije novog skina pogledaj `BENCH MEM` u `cosmetics_2_bench` (MM_PART=hub). Smoke koji provjerava periodično osvježavanje čeka uslov s rokom, ne fiksno N s.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

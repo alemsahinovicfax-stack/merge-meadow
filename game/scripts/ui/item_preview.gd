@@ -60,6 +60,12 @@ var _skin_key: String = "classic"
 ## Ormar ostaje sinhron — tap na skin odmah mijenja pregled.
 var async_atlas: bool = false
 var _atlas_wait: bool = false
+## Build 24 (kozmetika 2): async pregled traži atlas tek kad je kartica vertikalno blizu vidljivog
+## dijela skrola (pola ekrana unaprijed). Hub gradi Shop dok je igrač na Homeu: bez ovoga bi
+## rasterizovao atlase svih skinova iz Looksa (9 skinova = 48 MB tekstura, kozmetika-2.md § 6).
+## Horizontala se ne gleda, pa gornje kartice ostaju spremne prije prvog ulaska u Shop.
+const NEAR_CHECK_FRAMES := 8
+var _scroll_host: ScrollContainer
 var _lock: Control
 
 static var _title_tex: Texture2D
@@ -137,7 +143,6 @@ func _sync_actor() -> void:
 		return
 	_skin_key = _skin_for_preview()
 	if async_atlas and is_inside_tree() and not UiPip.atlas_ready(_skin_key):
-		UiPip.request_atlas(_skin_key)
 		if actor != null:
 			actor.visible = false
 		_wait_for_atlas()
@@ -214,6 +219,16 @@ func _wait_for_atlas() -> void:
 	if _atlas_wait:
 		return
 	_atlas_wait = true
+	# Kartica se pravi na y = 0: raspored se slegne prije prve provjere, pa svakih par frejmova.
+	while is_inside_tree():
+		for _i in NEAR_CHECK_FRAMES:
+			if not is_inside_tree():
+				break
+			await get_tree().process_frame
+		if not is_inside_tree() or _near_scroll_view():
+			break
+	if is_inside_tree():
+		UiPip.request_atlas(_skin_for_preview())
 	while is_inside_tree() and not UiPip.atlas_ready(_skin_for_preview()):
 		await get_tree().process_frame
 	# atlas_ready je upravo napravio teksturu (1024 × 2048, 5–10 ms); rig ide frejm kasnije,
@@ -223,6 +238,20 @@ func _wait_for_atlas() -> void:
 	_atlas_wait = false
 	if is_inside_tree():
 		_sync_actor()
+
+
+## Kartica je vertikalno u vidljivom dijelu skrola ili do pola ekrana ispod / iznad njega.
+func _near_scroll_view() -> bool:
+	if _scroll_host == null or not is_instance_valid(_scroll_host):
+		_scroll_host = null
+		var p := get_parent()
+		while p != null and _scroll_host == null:
+			_scroll_host = p as ScrollContainer
+			p = p.get_parent()
+	var view := _scroll_host.get_global_rect() if _scroll_host != null else get_viewport_rect()
+	var ahead := view.size.y * 0.5
+	var r := get_global_rect()
+	return r.end.y >= view.position.y - ahead and r.position.y <= view.end.y + ahead
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -415,8 +444,18 @@ func _draw_album(r: Rect2) -> void:
 	var fr: Dictionary = look.get("frame", {})
 	var bw := maxf(4.0, roundf(float(fr.get("width", 0)) * s)) if not fr.is_empty() else 0.0
 	var paper := Color(str(look.get("paper", "#FFF8F0")))
-	var sb := UiStage.box(paper, roundi(14.0 * s), int(bw), Color(str(fr.get("color", "#E8C44A"))))
+	# Build 24: okvir s "edge" (Pressed Petals, Night Sky) = tamna ivica pa traka u boji, kao u Albumu.
+	var band := Color(str(fr.get("color", "#E8C44A")))
+	var sb := UiStage.box(paper, roundi(14.0 * s), int(bw), Color(str(fr["edge"])) if fr.has("edge") else band)
 	draw_style_box(sb, page)
+	if fr.has("edge") and bw >= 4.0:
+		var inner_bw := maxf(2.0, roundf(bw * 0.5))
+		var band_sb := UiStage.box(Color(0, 0, 0, 0), roundi(14.0 * s - bw * 0.25), int(inner_bw), band)
+		band_sb.draw_center = false
+		draw_style_box(band_sb, page.grow(-roundf(bw * 0.25)))
+	var orn := str(look.get("ornament", ""))
+	if not orn.is_empty():
+		AlbumOrnaments.draw_corners(self, AlbumOrnaments.texture_for(orn), page, roundf(30.0 * s), 0.0)
 	var pad := roundf(14.0 * s) + bw
 	var th := roundf(34.0 * s)
 	var tw := th * 13.0

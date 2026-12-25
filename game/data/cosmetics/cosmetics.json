@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "catalog_version": 1,
+  "catalog_version": 2,
   "surfaces": {
     "field": "Home",
     "season_card": "Home",
@@ -12,9 +12,9 @@
     "shop": "Shop"
   },
   "preview_kinds": {
-    "companion": { "args": ["subject"], "look": ["recolor"] },
+    "companion": { "args": ["subject"], "look": ["recolor", "skin"] },
     "meadow": { "args": ["scene"], "look": ["tint"] },
-    "album": { "args": [], "look": ["frame", "paper", "title_modulate"] },
+    "album": { "args": [], "look": ["frame", "paper", "title_modulate", "ornament"] },
     "swatch": { "args": [], "look": ["colors"] }
   },
   "slots": [
@@ -95,6 +95,61 @@
       "look": { "skin": "knight" }
     },
     {
+      "id": "pip_frost",
+      "slot": "pip_skin",
+      "title": "Frost Pip",
+      "description": "A knitted scarf for frosty runs.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 40,
+      "new_since": 2,
+      "look": { "skin": "frost" }
+    },
+    {
+      "id": "pip_lantern",
+      "slot": "pip_skin",
+      "title": "Lantern Pip",
+      "description": "A firefly rides on Pip's ear.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 50,
+      "new_since": 2,
+      "look": { "skin": "lantern" }
+    },
+    {
+      "id": "pip_acorn",
+      "slot": "pip_skin",
+      "title": "Acorn Pip",
+      "description": "Acorn tail, maple leaf hat.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 60,
+      "new_since": 2,
+      "look": { "skin": "acorn" }
+    },
+    {
+      "id": "pip_honey",
+      "slot": "pip_skin",
+      "title": "Honey Pip",
+      "description": "A busy bee keeps Pip company.",
+      "coin_cost": 3000,
+      "source": "shop",
+      "order": 70,
+      "new_since": 2,
+      "look": { "skin": "honey" }
+    },
+    {
+      "id": "pip_gardener",
+      "slot": "pip_skin",
+      "title": "Gardener Pip",
+      "description": "Straw hat, apron and a watering can.",
+      "coin_cost": 6000,
+      "source": "shop",
+      "order": 80,
+      "new_since": 2,
+      "look": { "skin": "gardener" }
+    },
+    {
       "id": "meadow_sunset",
       "slot": "meadow_bg",
       "title": "Sunset Meadow",
@@ -117,6 +172,39 @@
       "look": { "tint": [0.94, 0.92, 1.06] }
     },
     {
+      "id": "meadow_moon",
+      "slot": "meadow_bg",
+      "title": "Moonbeam Meadow",
+      "description": "Cool moonlight over every lane.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 30,
+      "new_since": 2,
+      "look": { "tint": [0.86, 0.93, 1.08] }
+    },
+    {
+      "id": "meadow_peach",
+      "slot": "meadow_bg",
+      "title": "Peach Haze",
+      "description": "Soft peach light on the run.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 40,
+      "new_since": 2,
+      "look": { "tint": [1.07, 0.95, 0.93] }
+    },
+    {
+      "id": "meadow_mint",
+      "slot": "meadow_bg",
+      "title": "Mint Morning",
+      "description": "Fresh mint morning colors.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 50,
+      "new_since": 2,
+      "look": { "tint": [0.92, 1.06, 0.98] }
+    },
+    {
       "id": "journal_gold",
       "slot": "journal_frame",
       "title": "Golden Album",
@@ -126,6 +214,36 @@
       "order": 10,
       "new_since": null,
       "look": { "frame": { "color": "#E8C44A", "width": 10, "radius": 14 }, "title_modulate": [0.8, 0.8, 0.8] }
+    },
+    {
+      "id": "journal_pressed",
+      "slot": "journal_frame",
+      "title": "Pressed Petals",
+      "description": "Pressed petals around your album.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 20,
+      "new_since": 2,
+      "look": {
+        "frame": { "color": "#F2B8C6", "edge": "#B8607A", "plaque": "#F7C9D4", "width": 10, "radius": 14 },
+        "paper": "#FFF7EE",
+        "ornament": "petals"
+      }
+    },
+    {
+      "id": "journal_night",
+      "slot": "journal_frame",
+      "title": "Night Sky",
+      "description": "A starry night around your album.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 30,
+      "new_since": 2,
+      "look": {
+        "frame": { "color": "#3B5292", "edge": "#1B2650", "plaque": "#2F4277", "plaque_ink": "#FFF3C4", "width": 10, "radius": 14 },
+        "paper": "#F7F4FF",
+        "ornament": "stars"
+      }
     }
   ]
 }

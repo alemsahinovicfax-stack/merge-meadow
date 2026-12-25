@@ -72,6 +72,8 @@ var _has_new: bool = false
 ## skraćivanje liste pomjeri skrol, a to ne smije odmah vratiti obrisane sezone).
 var _active: bool = false
 var _golden: bool = false
+## Build 24: ukras u uglovima okvira (Pressed Petals / Night Sky); pravi se u _ready.
+var _ornaments: AlbumOrnaments = null
 
 
 func _ready() -> void:
@@ -87,6 +89,11 @@ func _ready() -> void:
 	TouchScroller.attach(list_scroll)
 	list.resized.connect(_update_grabber)
 	grabber.add_theme_stylebox_override("panel", UiJournal.grabber_style())
+	_ornaments = AlbumOrnaments.new()
+	_ornaments.name = "AlbumOrnaments"
+	_ornaments.z_index = 6
+	add_child(_ornaments)
+	_ornaments.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_style_head()
 	if GameState.is_meta_hub_embedded(self):
 		_apply_frame()
@@ -485,15 +492,25 @@ func _on_cosmetics_changed(slots: Array) -> void:
 
 
 func _apply_frame() -> void:
-	# Ormar: okvir dolazi iz look.frame opremljene stavke (cosmetics.json).
-	var golden := not CosmeticCatalog.get_album_frame(
-		GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_JOURNAL_FRAME)
-	).is_empty()
+	# Ormar: okvir dolazi iz look.frame opremljene stavke (cosmetics.json). Build 24: boje,
+	# papir i ukras su iz looka (Pressed Petals, Night Sky); Golden Album ostaje isti.
+	var frame_id := GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_JOURNAL_FRAME)
+	var frame := CosmeticCatalog.get_album_frame(frame_id)
+	var golden := not frame.is_empty()
+	var colors := UiJournal.album_colors(frame)
 	golden_edge.visible = golden
 	golden_band.visible = golden
 	if golden:
-		golden_edge.add_theme_stylebox_override("panel", UiJournal.golden_frame_style(false, 38))
-		golden_band.add_theme_stylebox_override("panel", UiJournal.golden_frame_style(true, 35))
+		golden_edge.add_theme_stylebox_override("panel", UiJournal.album_frame_style(false, 38, colors))
+		golden_band.add_theme_stylebox_override("panel", UiJournal.album_frame_style(true, 35, colors))
+		golden_plaque.add_theme_stylebox_override("panel", UiJournal.album_plaque_style(colors))
+		plaque_label.add_theme_color_override("font_color", colors["ink"])
+	var paper := CosmeticCatalog.get_album_paper(frame_id, UiJournal.PAGE_BG)
+	$Bg.color = paper
+	for cap: ColorRect in [cap_top, cap_bottom, cap_left, cap_right]:
+		cap.color = paper
+	if _ornaments != null:
+		_ornaments.kind = CosmeticCatalog.get_album_ornament(frame_id) if golden else ""
 	title_accent.visible = not golden
 	title_label.visible = not golden
 	golden_plaque.visible = golden
@@ -505,7 +522,9 @@ func _apply_frame() -> void:
 	if root_vbox:
 		root_vbox.offset_left = 44.0 if golden else float(UiJournal.PAD_X)
 		root_vbox.offset_right = -44.0 if golden else -float(UiJournal.PAD_X)
-	window_rim.add_theme_stylebox_override("panel", UiJournal.window_rim_style(golden))
+	window_rim.add_theme_stylebox_override(
+		"panel", UiJournal.album_rim_style(colors) if golden else UiJournal.window_rim_style(false)
+	)
 	_golden = golden
 	_layout_window()
 
