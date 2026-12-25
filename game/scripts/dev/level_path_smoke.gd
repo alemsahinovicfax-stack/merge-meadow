@@ -11,6 +11,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s scripts/dev/level_path_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SEASONS: Array[String] = [
 	"country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy",
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen",
@@ -241,10 +242,14 @@ func _check_home() -> void:
 	if not bool(stage.call("has_badge")):
 		_fail("Play in the field should carry the badge")
 	stage.call("_on_play_pressed")
-	await _wait(0.75)
+	# Build 23 (d): prelaz traje 0,56 s — test čeka da se put otvori (rok za spor računar), ne 0,75 s
+	# pa provjera (pod opterećenjem jedan frejm prebaci rok, katalog #95).
+	var t_open := Time.get_ticks_msec()
+	await SmokeWait.until(func() -> bool:
+		return bool(stage.call("is_level_path_open")) and not bool(stage.call("is_path_transitioning")), 6.0)
 	var path = stage.get("level_path")
 	if not bool(stage.call("is_level_path_open")) or bool(stage.call("is_path_transitioning")):
-		_fail("path should be open after 0.56 s")
+		_fail("path should open (0.56 s transition, waited %d ms)" % SmokeWait.since(t_open))
 		return
 	if str(stage.call("play_action")) != "run":
 		_fail("Play on the path should start the run")
@@ -280,7 +285,8 @@ func _check_home() -> void:
 	if not path.is_locator_visible():
 		_fail("Pip locator should show when Pip is off screen")
 	path.scroll_to_pip()
-	await _wait(0.5)
+	# Skrol do Pipa (0,36 s) mora završiti prije tapa na sanduk (tap čita trenutni skrol).
+	await SmokeWait.until(func() -> bool: return not path.is_locator_visible() and not path.is_busy(), 4.0)
 	if path.is_locator_visible():
 		_fail("locator should hide after scrolling back to Pip")
 	# claim nagrade 5 — dodir ispod sanduka (gdje je bila pilula „Claim", 2026-10-21) otvara popup
@@ -289,22 +295,24 @@ func _check_home() -> void:
 	var f0 := int((_gs.get("garden_crystal_stash") as Dictionary).get(flower, 0))
 	var ch5: Control = (path.get("_chests") as Dictionary)[5]
 	path.call("_tap", ch5.position + Vector2(ch5.size.x * 0.5, ch5.size.y + 40.0) - Vector2(0.0, float(path.get("_scroll"))))
-	await _wait(0.3)
 	var popup = path.get_popup()
+	await SmokeWait.until(func() -> bool: return popup.is_open(), 4.0)
 	if not popup.is_open() or popup.title_text() != "Level 5 reward!":
 		_fail("ready reward should open the popup")
 	popup.claim()
 	if int(_gs.get("wallet_coins")) != coins0 + 200 or int((_gs.get("garden_crystal_stash") as Dictionary).get(flower, 0)) != f0 + 10:
 		_fail("claim 5 should add 200 coins and 10 × %s" % flower)
-	await _wait(0.3)
+	# Letači: najveći broj u letu (svi krenu u istom frejmu) i kraj leta — brojač, ne stanje 0,3 s
+	# poslije claima (katalog #95). Let traje ~1 s; rok je za spor računar.
 	var fly = popup.get_node("RewardFly")
-	if fly.get_child_count() > 16:
-		_fail("popup flyers over budget: %d" % fly.get_child_count())
-	if fly.get_child_count() != 7:
-		_fail("reward 5 should launch 3 flowers + 4 coins, got %d" % fly.get_child_count())
-	await _wait(1.0)
-	if popup.is_busy() or fly.get_child_count() != 0:
-		_fail("fly should be finished after 1 s")
+	var flight: Array = await SmokeWait.peak_until(func() -> int: return fly.get_child_count(), func() -> bool:
+		return not popup.is_busy() and fly.get_child_count() == 0, 6.0)
+	if int(flight[0]) > 16:
+		_fail("popup flyers over budget: %d" % int(flight[0]))
+	if int(flight[0]) != 7:
+		_fail("reward 5 should launch 3 flowers + 4 coins, got %d" % int(flight[0]))
+	if not bool(flight[1]):
+		_fail("fly should finish (~1 s), still busy %s / %d flyers" % [str(popup.is_busy()), fly.get_child_count()])
 	if path.chest_state(5) != "reward_claimed":
 		_fail("chest 5 should be claimed")
 	# skok poslije runa (kao povratak iz runa: put ostaje otvoren)
@@ -316,7 +324,8 @@ func _check_home() -> void:
 	# prije ijednog frejma: na opterećenom laptopu 2 frejma traju duže od pauze (katalog #95).
 	if path.stone_state(7) != "current":
 		_fail("hop should start from stone 7")
-	await _wait(1.6)
+	await SmokeWait.until(func() -> bool:
+		return path.stone_state(8) == "current" and path.stone_state(7) == "done" and not path.is_busy(), 6.0)
 	if path.stone_state(8) != "current" or path.stone_state(7) != "done":
 		_fail("after the hop Pip should stand on 8")
 	if path.fx_sprite_count() > 5:
@@ -325,23 +334,28 @@ func _check_home() -> void:
 	d.set_level("country_bloom", 26)
 	_gs.set("level_path_hop", {"season": "country_bloom", "from": 25, "to": 26})
 	stage.call("_restore_level_path")
-	await _wait(2.0)
+	await SmokeWait.until(func() -> bool:
+		return path.is_banner_visible() and path.title_text().find("25 / 25") >= 0 and not path.is_busy(), 8.0)
 	if not path.is_banner_visible() or path.title_text().find("25 / 25") < 0:
 		_fail("complete: banner and 25 / 25 expected")
 	if path.chest_state(25) != "reward_ready":
 		_fail("reward 25 should be ready after completing")
 	path.tap_reward(25)
-	await _wait(0.4)
+	await SmokeWait.until(func() -> bool: return popup.is_open(), 4.0)
 	if not popup.is_open() or popup.title_text() != "Level 25 reward!":
 		_fail("reward 25 popup should be open")
 	popup.claim()
-	await _wait(0.3)
-	if fly.get_child_count() != 10:
-		_fail("reward 25 should launch 5 + 5 flyers, got %d" % fly.get_child_count())
-	await _wait(1.3)
+	flight = await SmokeWait.peak_until(func() -> int: return fly.get_child_count(), func() -> bool:
+		return not popup.is_busy() and fly.get_child_count() == 0, 8.0)
+	if int(flight[0]) != 10:
+		_fail("reward 25 should launch 5 + 5 flyers, got %d" % int(flight[0]))
+	if not bool(flight[1]):
+		_fail("reward 25 fly should finish, still %d flyers" % fly.get_child_count())
 	# ‹ Field nazad
 	home.call("_on_seasons_row_pressed")
-	await _wait(0.6)
+	await SmokeWait.until(func() -> bool:
+		return not bool(stage.call("is_level_path_open")) and not bool(_gs.get("level_path_open")) \
+			and top.visible and top.modulate.a >= 0.99, 5.0)
 	if bool(stage.call("is_level_path_open")) or bool(_gs.get("level_path_open")):
 		_fail("Field button should close the path")
 	if not bool(_gs.get("home_season_field_open")):
@@ -387,6 +401,7 @@ func _check_home() -> void:
 		return
 	if str(home.get_node("%SeasonsRowButton").get("label_text")) != "Field":
 		_fail("after a run the left button should read Field")
-	await _wait(1.6)
+	await SmokeWait.until(func() -> bool:
+		return path.stone_state(3) == "current" and path.stone_state(2) == "done" and not path.is_busy(), 6.0)
 	if path.stone_state(3) != "current" or path.stone_state(2) != "done":
 		_fail("after a run Pip should have hopped 2 → 3")

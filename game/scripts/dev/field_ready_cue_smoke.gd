@@ -2,7 +2,9 @@ extends SceneTree
 
 ## FIX-HOME-1 (2026-12-17, želja vlasnika): ★3 cvijet spreman za berbu „zove" na tap.
 ##  1. Otvoreno polje: spreman cvijet dobije znak (sjaj + 3 iskrice), uvede se za ~0,35 s.
-##  2. Sjaj i iskrice animira GPU (shader s TIME, iskrice van takta); cvijet u ~6 s bar jednom zaigra (≤ 5°).
+##  2. Sjaj i iskrice animira GPU (shader s TIME, iskrice van takta); cvijet u ~6 s bar jednom zaigra (≤ 5°):
+##     pravi frejmovi — igra živi; petlja polja tjerana ručno po 1/60 s — amplituda 2–5° u 6,2 s
+##     (build 23 (d): ne zavisi od brzine računara, katalog #95).
 ##  3. Tap (berba): znak nestaje odmah; sivi izdanak nema znak; tap na izdanak ga ne vraća.
 ##  4. Zatvoreno polje (ne prima tapove): nijedan cvijet nema znak.
 ##  5. Reduce motion: znak stoji mirno (iste vrijednosti), bez igre i njihanja; poslije opet živi.
@@ -11,6 +13,9 @@ extends SceneTree
 ## S MM_OUT (prozor) snimi polje sa znakovima.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Prozor u kojem svaki spreman cvijet bar jednom zaigra (sekunde VREMENA POLJA, ne sata).
+const WIGGLE_WINDOW := 6.2
 
 var _backup := ""
 var _failed := false
@@ -37,6 +42,35 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
+## Polje gradi cvjetove poslije otvaranja i opet kad se raspored slegne (_on_resized) — pod
+## opterećenjem i sekundama kasnije (build 23 (d)). Čeka da isti cvjetovi (iste instance) stoje
+## ≥ 1 s i ≥ 10 frejmova, a polje prima tapove.
+func _settle_field(field: Control) -> void:
+	var st: Array = [[], 0, Time.get_ticks_msec()]
+	await SmokeWait.until(func() -> bool:
+		var now := _flowers(field)
+		if not bool(field.call("is_harvest_on")) or now.size() < 4 or now != st[0]:
+			st[0] = now
+			st[1] = 0
+			st[2] = Time.get_ticks_msec()
+			return false
+		st[1] = int(st[1]) + 1
+		return int(st[1]) >= 10 and Time.get_ticks_msec() - int(st[2]) >= 1000, 30.0)
+
+
+## Polje je usred testa ponovo izgradilo cvjetove (stari obrisani): čist pad umjesto SCRIPT ERROR-a
+## koji bi zaustavio test do roka smoke-all (15 min).
+func _rebuilt(flowers: Array) -> bool:
+	if not flowers.any(func(f) -> bool: return not is_instance_valid(f)):
+		return false
+	_fail("the field rebuilt its flowers mid-test (setup broken, not the cue)")
+	CampSmokeUtil.restore_save(self, _backup)
+	quit(1)
+	return true
+
+
+## Pritisak i puštanje u istom frejmu: polje prihvata tap samo do TAP_MS (650 ms) po satu, pa
+## pritisak držan 2 frejma pod opterećenjem (zastoj laptopa) bude „držanje", ne tap (katalog #109).
 func _tap(pos: Vector2) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
@@ -44,7 +78,6 @@ func _tap(pos: Vector2) -> void:
 	down.position = pos
 	down.global_position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
@@ -92,14 +125,17 @@ func _run() -> void:
 	for t in ["clover", "daisy", "buttercup", "tulip", "pumpkin", "sunflower"]:
 		grown[t] = 1
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Build 23 (d): hub i polje se čekaju po stanju (pod punim CPU-om hub zna trajati 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub did not load")
+		CampSmokeUtil.restore_save(self, _backup)
+		quit(1)
+		return
 	var stage: Node = menu.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
-	await _wait(1.0)
 	var field: Control = stage.get_node("%SeasonField")
+	await _settle_field(field)
 	# Pip ne njuši (njuškanje privremeno gasi igru cvijeta) — test gleda samo znak.
 	field.call("_stop_wander")
 	if not bool(field.call("is_harvest_on")):
@@ -108,8 +144,17 @@ func _run() -> void:
 	if flowers.size() < 4:
 		_fail("expected a grown meadow, got %d flowers" % flowers.size())
 
-	# --- 1. svi spremni cvjetovi imaju znak ---
-	await _wait(0.6)
+	# --- 1. svi spremni cvjetovi imaju znak (uvod ~0,35 s; čeka se stanje, rok za spor računar) ---
+	await SmokeWait.until(func() -> bool:
+		for i in flowers.size():
+			var f = flowers[i]
+			if not is_instance_valid(f):
+				return true
+			if bool(f.call("is_ready_to_pick")) and float(f.call("get_ready_cue_level")) < 0.99:
+				return false
+		return true, 5.0)
+	if _rebuilt(flowers):
+		return
 	for fl in flowers:
 		var want := bool(fl.call("is_ready_to_pick"))
 		var lvl := float(fl.call("get_ready_cue_level"))
@@ -137,14 +182,37 @@ func _run() -> void:
 			offs[float((_spark(fl0, j).material as ShaderMaterial).get_shader_parameter("offset"))] = true
 		if offs.size() != 3:
 			_fail("the 3 sparks of one flower must be out of phase")
-	var wiggle_max := {}
+	# 2a. Pravi frejmovi: igra živi (svaki spreman cvijet se bar malo pomakne). Gleda se vrijeme
+	# POLJA (_sway_t), ne sat: pod opterećenjem frejm od 200 ms preskoči vrh igre od 0,6 s, a sat
+	# odbroji 6 s dok polje odigra manje (build 21/22 kapija: „must wiggle at least once in 6 s").
+	var moved := {}
+	var ready_names := {}
+	for fl in flowers:
+		if bool(fl.call("is_ready_to_pick")):
+			ready_names[fl.name] = true
+	var sway0 := float(field.get("_sway_t"))
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 6200:
+	while float(field.get("_sway_t")) - sway0 < WIGGLE_WINDOW * 2.0 and Time.get_ticks_msec() - t0 < 40000:
 		await process_frame
 		var p := _pose(fl0)
 		if absf(float(p[1]) - 1.0) > 0.001 or absf(float(p[2]) - 1.0) > 0.001:
 			_fail("a settled live cue is fully faded in (glow %.2f, spark %.2f)" % [float(p[1]), float(p[2])])
 			break
+		for i in flowers.size():
+			var f = flowers[i]
+			if is_instance_valid(f) and absf(float(f.call("get_ready_cue_wiggle"))) > 0.05:
+				moved[f.name] = true
+		if moved.size() >= ready_names.size():
+			break
+	for n in ready_names:
+		if not moved.has(n):
+			_fail("%s never wiggled with motion on (%.1f s of field time, %d ms)" % [n, float(field.get("_sway_t")) - sway0, SmokeWait.since(t0)])
+	if _rebuilt(flowers):
+		return
+	# 2b. Ista petlja polja, tjerana ručno po 1/60 s: u 6,2 s svaki spreman cvijet zaigra 2–5°.
+	var wiggle_max := {}
+	for _i in int(WIGGLE_WINDOW * 60.0):
+		field.call("_process", 1.0 / 60.0)
 		for fl in flowers:
 			var w := absf(float(fl.call("get_ready_cue_wiggle")))
 			wiggle_max[fl.name] = maxf(float(wiggle_max.get(fl.name, 0.0)), w)
@@ -205,7 +273,8 @@ func _run() -> void:
 		_fail("Reduce motion mid-wiggle: the cue goes back to a still picture")
 	gs.set("reduce_motion", false)
 	field.call("_sync_sway")
-	await _wait(2.0)
+	await SmokeWait.until(func() -> bool:
+		return bool(field.call("is_swaying")) and bool(fl1.call("is_ready_cue_live")), 6.0)
 	if not bool(field.call("is_swaying")) or not bool(fl1.call("is_ready_cue_live")):
 		_fail("motion back on: the cue must animate again")
 
@@ -214,11 +283,11 @@ func _run() -> void:
 	harvest.note_run()
 	field.call("refresh_growth")
 	var t_settle := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t_settle < 4000:
-		await _wait(0.2)
+	await SmokeWait.until(func() -> bool:
 		var cur := field.get_node_or_null(NodePath(fl0_name)) as Control
-		if cur != null and bool(cur.call("is_ready_to_pick")) and float(cur.call("get_ready_cue_level")) >= 0.99:
-			break
+		return cur != null and bool(cur.call("is_ready_to_pick")) and float(cur.call("get_ready_cue_level")) >= 0.99, 10.0)
+	if SmokeWait.since(t_settle) > 4000:
+		print("field_ready_cue_smoke: regrow + cue took %d ms (slow frames)" % SmokeWait.since(t_settle))
 	var again := field.get_node_or_null(NodePath(fl0_name)) as Control
 	if again == null or float(again.call("get_ready_cue_level")) < 0.99:
 		_fail("a sprout that grows back to ★3 must show the cue again")
@@ -229,19 +298,31 @@ func _run() -> void:
 		img.save_png(OS.get_environment("MM_OUT").path_join("field_ready_cue.png"))
 
 	# --- 7. cijena petlje (CPU): svi znakovi vs bez znakova ---
-	# Naizmjenično 5 puta, uzima se najbrže mjerenje svake strane — testovi idu u 4 paralelna
+	# Naizmjenično 25 puta, uzima se najbrže mjerenje svake strane — testovi idu u 4 paralelna
 	# radnika, pa jedno mjerenje zna biti 2× sporije zbog susjeda.
+	# Build 23 (d): kratki uzorci (40 frejmova petlje, ~5–20 ms) — pod punim CPU-om dug uzorak
+	# skoro uvijek uhvati tuđi zastoj, kratak često ne, a uzima se najbrži. Ako komšije (drugi
+	# testovi, Gradle) ipak pokvare krug, mjerenje se ponovi do 3 kruga; prava greška (×5, prva
+	# verzija) pada u svakom krugu.
 	flowers = _flowers(field)
 	var with_cue := INF
 	var without := INF
-	for _rep in 5:
-		with_cue = minf(with_cue, _loop_cost(field, 200))
-		for fl in flowers:
-			fl.call("set_ready_cue_allowed", false)
-		without = minf(without, _loop_cost(field, 200))
-		for fl in flowers:
-			fl.call("set_ready_cue_allowed", true)
-		await process_frame
+	for round_i in 3:
+		with_cue = INF
+		without = INF
+		for _rep in 25:
+			with_cue = minf(with_cue, _loop_cost(field, 40))
+			for fl in flowers:
+				fl.call("set_ready_cue_allowed", false)
+			without = minf(without, _loop_cost(field, 40))
+			for fl in flowers:
+				fl.call("set_ready_cue_allowed", true)
+			if _rep % 5 == 4:
+				await process_frame
+		if with_cue <= without * 2.0 + 60.0 or round_i == 2:
+			break
+		print("field_ready_cue_smoke: loop cost round %d: %.1f vs %.1f µs, measuring again" % [round_i + 1, with_cue, without])
+		await _wait(0.5)
 	print("field_ready_cue_smoke: field loop %.1f µs/frame with cues, %.1f µs without (%d flowers)" % [with_cue, without, flowers.size()])
 	# Prva verzija (animacija iz GDScripta) je bila 653 vs 137 µs — znak ne smije praviti takav trošak
 	# (GPU verzija: ~180 vs ~105 µs za 13 cvjetova).
@@ -250,7 +331,11 @@ func _run() -> void:
 
 	# --- 4. zatvoreno polje: nema znaka ---
 	stage.call("close_season_field", false)
-	await _wait(1.0)
+	await SmokeWait.until(func() -> bool:
+		for f in _flowers(field):
+			if float(f.call("get_ready_cue_level")) > 0.0:
+				return false
+		return true, 5.0)
 	for fl in _flowers(field):
 		if float(fl.call("get_ready_cue_level")) > 0.0:
 			_fail("a closed field must not show cues (%s)" % fl.name)
