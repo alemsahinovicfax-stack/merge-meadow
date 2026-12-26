@@ -2,7 +2,7 @@
 
 SVG art for the Shop/Journal redesign, in the game's style: flat background planes (no outline), sticker props and flowers with a dark outline (same recipe as `scripts/art/flowers_gen.py`), colors read live from the game data.
 
-**Status (2026-12-26):** items 1 (season cards + motifs), 2 (skin stages) and 3 (flower backgrounds) are done; item 4 (Meadow tint run scene) is in progress. Items 5–7 (boosters, particles/ribbons/"New", Journal paper and frames) are made by the ui-capture session on its own branch with these `_tools/`.
+**Status (2026-12-26):** items 1 (season cards + motifs), 2 (skin stages), 3 (flower backgrounds) and 4 (Meadow tint run track) are done. Items 5–7 (boosters, particles/ribbons/"New", Journal paper and frames) are made by the ui-capture session on its own branch with these `_tools/`.
 
 ## Rules every SVG follows
 - `viewBox` on the root; layer groups are `<g id="layer-...">`
@@ -70,6 +70,27 @@ Backgrounds for the season pop-up and the flower buy sheet, 960 × 960, colors f
 
 Previews: `flower_bg/_sheet_all_t2.png` (all 48 flowers at T2 + season-wide) and `flower_bg/_sheet_tiers.png` (T1/T2/T3 per season).
 
+## 4 · meadow_tint/ (done)
+The run track exactly as the game draws it (numbers and colors read live from `seasons_kit.json` → `kits.<season>.run` and its `shapes`, same layout as `game/scripts/visual/lane_background.gd`), with every Meadow tint applied the way Godot `modulate` does it (each color × [r, g, b], alpha kept). Pip, pickups and obstacles are **not** tinted in the game, so don't tint them in mockups either.
+
+| Folder | Tint (cosmetic id) | Multiplier |
+|---|---|---|
+| `season_colors/` | none (default) | — |
+| `sunset/` | `meadow_sunset` Sunset Meadow | 1.08 · 0.94 · 0.86 |
+| `lavender/` | `meadow_lavender` Lavender Meadow | 0.94 · 0.92 · 1.06 |
+| `moon/` | `meadow_moon` Moonbeam Meadow | 0.86 · 0.93 · 1.08 |
+| `peach/` | `meadow_peach` Peach Haze | 1.07 · 0.95 · 0.93 |
+| `mint/` | `meadow_mint` Mint Morning | 0.92 · 1.06 · 0.98 |
+
+Each folder: `scene.svg` (full run screen 1080 × 1920), `card.svg` (1080 × 720 = screen rows 1000–1720, for Shop/Wardrobe cards) and `layers/{ground,far,lanes,stripes,edges,near,fx}.svg` (card size, for animation). These use the Country Bloom (Meadow) track. `seasons/<season>/{card,scene}.svg` has the other 7 seasons' tracks untinted (a tint multiplies whichever season the run is in; `build(tint, h, y0, note, sid)` makes any combination).
+
+- **Lanes:** centers x **270 / 540 / 810**, 200 px wide. Pip's feet at y **1574** on the full screen (`UiRun.PLAYER_Y_RATIO` 0.82), y **574** on the card; seen from the **back** (rig view `back`), about 110 px wide at scale 1.0.
+- **Running:** move these planes down by `scroll mod period` (each has one period of overscan above y 0): `stripes` period **124** (speed ×1), `near` period **480** (×1), `far` period **720** (×0.35). `ground`, `lanes`, `edges` (lane edges + seams) stay still, as in the game. Base speed in the game: 400 px/s.
+- **Lane change:** Pip slides 270 px in x in **0.12 s** (`LANE_TWEEN_DURATION`). Optional `motifs/lane_swish.svg` (300 × 160, drawn for a move to the right, flip x for left) behind Pip during the slide.
+- `fx` holds one still frame of the season's ambient particles (`fx-<shape>-N` groups: petals drift down in the Meadow); meteor streaks are left out of the stills.
+
+Previews: `meadow_tint/_sheet_cards.png` (all 6 looks with the real Pip; the Sunset card shows a lane change), `_sheet_seasons.png` (all 8 season tracks), `_sheet_scenes.png` (full screens).
+
 ## palettes.json
 Extracted colors: season kit palettes, per-flower petal/center/crystal/leaf colors (from the T2/T3 sprites), Pip skin tokens, Meadow tints. Mockups and Godot can reuse it.
 
@@ -78,6 +99,7 @@ Extracted colors: season kit palettes, per-flower petal/center/crystal/leaf colo
 python design/ui-redesign/art/_tools/gen_season_cards.py
 python design/ui-redesign/art/_tools/gen_skin_stages.py
 python design/ui-redesign/art/_tools/gen_flower_bg.py
+python design/ui-redesign/art/_tools/gen_meadow_tint.py
 pip install resvg-py   # renderer for the PNG previews (or set RESVG_PATH)
 python design/ui-redesign/art/_tools/build_sheets.py
 ```
