@@ -204,13 +204,51 @@ def main() -> None:
         "flower_palette": flower_pal,
         "premium_coins": price,
     }
-    js = "// GENERISANO: tools/build_data.py — ne mijenjati ručno.\nwindow.MM_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    # Boje cvijeta iz ui-art palettes.json (T3 kristal = glavna, T2 latica = druga) imaju prednost.
+    if ART_PAL.exists():
+        art = json.loads(ART_PAL.read_text(encoding="utf-8")).get("flowers", {})
+        for fid, f in art.items():
+            if fid in flower_pal and f.get("crystal"):
+                main = f["crystal"].upper()
+                soft = rgb_hex([v + (255 - v) * 0.72 for v in hex_rgb(main)])
+                flower_pal[fid] = [main, (f.get("petal") or main).upper(), soft]
+    js = "// GENERISANO: tools/build_data.py — ne mijenjati ručno.\nwindow.SS_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (OUT / "data.js").write_text(js, encoding="utf-8")
     (OUT / "vendor").mkdir(exist_ok=True)
     (OUT / "vendor/kit_render.js").write_text(kit_js_classic(), encoding="utf-8")
-    print(f"data.js {len(js) // 1024} KB · {len(out_seasons)} sezona + {len(data['soon'])} soon · {len(flower_pal)} cvjetova")
-    for fid, pal in list(flower_pal.items())[:6]:
-        print("  ", fid, pal)
+    art_js = build_art()
+    (OUT / "art_data.js").write_text(art_js, encoding="utf-8")
+    print(f"data.js {len(js) // 1024} KB · art_data.js {len(art_js) // 1024} KB · {len(out_seasons)} sezona + {len(data['soon'])} soon · {len(flower_pal)} cvjetova")
+
+
+ART = ROOT / "design/ui-redesign/art/season_cards"
+ART_PAL = ROOT / "design/ui-redesign/art/palettes.json"
+LAYERS = ["sky", "far", "mid", "near", "rim", "fx"]
+
+
+def svg_parts(txt: str) -> dict:
+    """SVG fajl -> {vb, inner}: bez <?xml>, komentara i vanjskog <svg> taga (inline u karticu)."""
+    txt = re.sub(r"<\?xml.*?\?>", "", txt, flags=re.S)
+    txt = re.sub(r"<!--.*?-->", "", txt, flags=re.S)
+    m = re.search(r"<svg\b([^>]*)>(.*)</svg>", txt, flags=re.S)
+    vb = re.search(r'viewBox="([^"]+)"', m.group(1)).group(1)
+    return {"vb": vb, "inner": m.group(2).strip()}
+
+
+def build_art() -> str:
+    """ui-art kartice sezona (claude/ui-art*, design/ui-redesign/art/season_cards) -> art_data.js (file:// ne čita fajlove)."""
+    out = {}
+    if ART.exists():
+        for sdir in sorted(p for p in ART.iterdir() if p.is_dir()):
+            layers = {}
+            for name in LAYERS:
+                f = sdir / "layers" / f"{name}.svg"
+                if f.exists():
+                    layers[name] = svg_parts(f.read_text(encoding="utf-8"))
+            motifs = {f.stem: svg_parts(f.read_text(encoding="utf-8")) for f in sorted((sdir / "motifs").glob("*.svg"))}
+            out[sdir.name] = {"layers": layers, "motifs": motifs}
+    return ("// GENERISANO: tools/build_data.py iz design/ui-redesign/art/season_cards (ui-art, 48e71bf) — ne mijenjati ručno.\n"
+            "window.SS_ART = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
 
 
 if __name__ == "__main__":

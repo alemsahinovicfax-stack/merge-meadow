@@ -1,0 +1,255 @@
+/* Shop · Seasons — mockup. Jedinice: CSS px (telefon 405 širok; igra = css × 2.667).
+   Sve što se kreće crta app.js po vremenu (MM.now) — ovdje nema CSS animacija ni tranzicija,
+   da ?t= i video daju tačan kadar. */
+
+.ss-shop { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+/* ---------- Tenda s tabovima (Shop v2: mint/krem trake, čipka) ---------- */
+.ss-awning {
+  position: relative; z-index: 5; flex: none; height: 60px;
+  background: repeating-linear-gradient(90deg, var(--mint) 0 22px, var(--cream) 22px 44px);
+  box-shadow: inset 0 -2px 0 rgba(45, 52, 54, 0.18);
+}
+.ss-awning::after { /* čipka: krugovi ispod tende, preko vrha liste */
+  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 9px;
+  background:
+    radial-gradient(circle at 11px 0, var(--mint) 9px, rgba(45,52,54,.55) 9.5px, transparent 10.5px) 0 0 / 44px 9px repeat-x,
+    radial-gradient(circle at 33px 0, var(--cream) 9px, rgba(45,52,54,.55) 9.5px, transparent 10.5px) 0 0 / 44px 9px repeat-x;
+}
+.ss-tabs { position: absolute; left: 9px; right: 9px; top: 6px; display: flex; gap: 6px; }
+.ss-tab {
+  flex: 1 1 0; height: 44px; border-radius: var(--r-pill);
+  background: var(--white); border: var(--bw) solid var(--ink);
+  box-shadow: var(--sh-btn), var(--sh-hi);
+  font-size: 16px; font-weight: 900; color: var(--ink);
+  display: grid; place-items: center;
+}
+.ss-tab.is-active { background: var(--peach); }
+
+/* ---------- Lista ---------- */
+.ss-list { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; }
+.ss-track { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.ss-rail { position: absolute; right: 3px; top: 16px; bottom: 14px; width: 4px; border-radius: 4px; background: rgba(45,52,54,.10); z-index: 6; pointer-events: none; }
+.ss-rail i { position: absolute; left: 0; right: 0; border-radius: 4px; background: rgba(45,52,54,.42); }
+
+/* ---------- Kartica sezone ---------- */
+.ss-card {
+  position: absolute; left: 12px; width: 381px;
+  border-radius: var(--r-lg); border: var(--bw) solid var(--ink);
+  box-shadow: var(--sh-card-lg);
+  overflow: hidden; background: var(--ink); cursor: pointer;
+  isolation: isolate;
+}
+.ss-card.is-active { box-shadow: var(--sh-card-lg), 0 0 0 3px var(--gold); }
+.ss-artbox { position: absolute; inset: 0; overflow: hidden; }
+.ss-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ss-field > svg.ss-amb { pointer-events: none; }
+.ss-veil { position: absolute; inset: 0; pointer-events: none; }
+.ss-card .ss-name {
+  position: absolute; left: 12px; top: 9px; right: 120px;
+  font-size: 21px; font-weight: 900; line-height: 1.08; letter-spacing: -0.01em;
+  color: var(--card-ink); text-shadow: var(--card-ts);
+  white-space: nowrap;
+}
+.ss-card .ss-tag {
+  position: absolute; left: 12px; top: 33px; right: 12px;
+  font-size: 13px; font-weight: 750; line-height: 1.2; color: var(--card-ink); opacity: .9; text-shadow: var(--card-ts);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ss-bed { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
+.ss-fl { position: absolute; }
+.ss-fl .mm-flower { position: absolute !important; left: 0; top: 0; }
+.ss-fl .sh { position: absolute; left: 12%; right: 12%; height: 8px; border-radius: 50%; background: var(--card-shadow); }
+.ss-fl.is-sil img { filter: brightness(0) opacity(.28); }
+
+/* oznaka (chip) gore desno */
+.ss-chip {
+  position: absolute; right: 10px; top: 9px; height: 26px; padding: 0 10px;
+  display: flex; align-items: center; gap: 5px;
+  border-radius: var(--r-pill); border: 2px solid var(--ink);
+  font-size: 13px; font-weight: 900; color: var(--ink); white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(26,26,20,.25);
+}
+.ss-chip[data-k="yours"] { background: var(--mint); }
+.ss-chip[data-k="playing"] { background: var(--peach); }
+.ss-chip[data-k="playing"] i { width: 8px; height: 8px; border-radius: 50%; background: #3DBE8B; box-shadow: 0 0 0 2px var(--cream); }
+.ss-chip[data-k="free"] { background: var(--cream); }
+.ss-chip[data-k="soon"] { background: var(--cream); border-style: dashed; }
+.ss-chip[data-k="premium"] { background: var(--lavender-soft); }
+.ss-chip img { width: 15px; height: 15px; }
+
+/* donji red kartice */
+.ss-foot { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 48px; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.ss-foot > * { pointer-events: auto; }
+.ss-info {
+  flex: 0 1 auto; min-width: 0; max-width: 206px; min-height: 36px; padding: 5px 9px;
+  border-radius: var(--r-md); border: 2px solid var(--ink);
+  background: rgba(255, 248, 240, 0.94); box-shadow: 0 2px 0 rgba(26,26,20,.22);
+  font-size: 13px; font-weight: 800; color: var(--ink); line-height: 1.15;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+}
+.ss-info:empty { display: none; }
+.ss-info .row { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ss-info .row img { width: 15px; height: 15px; flex: none; }
+.ss-info .row b { font-weight: 900; }
+.ss-info .row .ok { margin-left: auto; color: var(--ok-ink); font-weight: 1000; }
+.ss-info .sub { font-size: 13px; font-weight: 700; color: var(--ink-sub); }
+.ss-bar { position: relative; height: 6px; border-radius: 6px; background: rgba(45,52,54,.14); overflow: hidden; flex: 1 1 auto; min-width: 40px; }
+.ss-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--gold-edge); }
+.ss-bar.is-full i { background: var(--mint-deep); }
+.ss-spacer { flex: 1 1 auto; }
+
+/* ---------- Dugme (stanja kao UiCoinPrice: buy · short · confirm · buying · play · unlock · locked) ---------- */
+.mm .ss-btn {
+  position: relative; flex: none; height: 46px; min-width: 112px; padding: 0 15px;
+  border-radius: var(--r-pill); border: var(--bw) solid var(--ink);
+  background: var(--gold); color: var(--ink);
+  box-shadow: var(--sh-btn), var(--sh-hi);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 18px; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.ss-btn img { width: 22px; height: 22px; flex: none; }
+.ss-btn[data-k="short"], .ss-btn[data-k="locked"] { background: #F1EAE0; color: var(--ink-sub); border-color: rgba(45,52,54,.38); box-shadow: none; transform: translateY(3px); }
+.ss-btn[data-k="short"] img, .ss-btn[data-k="locked"] img { opacity: .55; }
+.ss-btn[data-k="confirm"] { background: var(--ink); color: var(--gold); }
+.ss-btn[data-k="buying"] { background: var(--mint); box-shadow: none; transform: translateY(3px); }
+.ss-btn[data-k="play"] { background: var(--peach); font-size: 15px; padding: 0 13px; gap: 5px; }
+.ss-btn[data-k="play"] img { width: 20px; height: 20px; }
+.ss-btn[data-k="unlock"] { background: var(--mint); }
+.ss-btn .cbar { position: absolute; left: 22px; bottom: 5px; height: 3px; border-radius: 3px; background: var(--gold); }
+.ss-btn .ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 3px solid var(--cream); pointer-events: none; }
+.ss-btn.is-big { height: 54px; font-size: 20px; width: 100%; }
+.ss-btn.is-big img { width: 26px; height: 26px; }
+
+/* ---------- Sheet (pop-up sezone) ---------- */
+.ss-sheet { position: absolute; inset: 0; z-index: 60; overflow: hidden; background: var(--ink); }
+.ss-field { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; }
+.ss-field > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.ss-tint { position: absolute; inset: 0; pointer-events: none; }
+.ss-spots { position: absolute; inset: 0; }
+.ss-spot { position: absolute; }
+.ss-spot .mm-flower { position: absolute !important; left: 0; top: 0; }
+.ss-ringsvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ss-pip { position: absolute; left: 0; top: 0; }
+
+.ss-top { position: absolute; left: 0; right: 0; top: 0; padding: 10px 10px 0; pointer-events: none; z-index: 5; }
+.ss-top > * { pointer-events: auto; }
+.ss-toprow { display: flex; align-items: center; gap: 8px; }
+.ss-coins {
+  height: 38px; padding: 0 12px 0 5px; display: flex; align-items: center; gap: 5px;
+  border-radius: 12px; background: rgba(31, 25, 38, 0.86); color: var(--cream);
+  font-size: 18px; font-weight: 900; box-shadow: inset 0 2px 0 rgba(0,0,0,.35);
+}
+.ss-coins img { width: 26px; height: 26px; }
+.mm .ss-close {
+  margin-left: auto; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.ss-close span {
+  width: 40px; height: 40px; border-radius: 50%; border: var(--bw) solid var(--ink); background: var(--cream);
+  display: grid; place-items: center; box-shadow: var(--sh-btn);
+}
+.ss-close svg { width: 16px; height: 16px; }
+.ss-head { text-align: center; margin-top: 2px; color: var(--sheet-ink); text-shadow: var(--card-ts); }
+.ss-kind {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; margin-bottom: 5px;
+  border-radius: var(--r-pill); border: 2px solid var(--ink); background: var(--cream);
+  font-size: 13px; font-weight: 900; color: var(--ink); text-shadow: none; box-shadow: 0 2px 0 rgba(26,26,20,.25);
+}
+.ss-kind[data-k="premium"] { background: var(--lavender-soft); }
+.ss-kind[data-k="yours"] { background: var(--mint); }
+.ss-kind[data-k="playing"] { background: var(--peach); }
+.ss-kind[data-k="soon"] { border-style: dashed; }
+.ss-title { font-size: 30px; font-weight: 1000; line-height: 1.05; letter-spacing: -0.015em; }
+.ss-tagline { font-size: 14px; font-weight: 750; margin-top: 3px; opacity: .92; }
+
+.ss-drawer {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  border-radius: 26px 26px 0 0; border-top: var(--bw) solid var(--ink);
+  background: var(--paper); box-shadow: var(--sh-sheet);
+  padding: 8px 14px 14px;
+  display: flex; flex-direction: column; gap: 9px;
+}
+.ss-grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(45,52,54,.22); margin: 0 auto 1px; }
+.ss-chips { display: flex; gap: 9px; justify-content: center; padding: 4px 2px 2px; overflow: hidden; }
+.mm .ss-fchip {
+  position: relative; flex: none; width: 48px; height: 48px; border-radius: 50%;
+  border: 2px solid var(--edge); background: var(--bg);
+  box-shadow: 0 3px 0 rgba(26,26,20,.18);
+}
+.ss-fchip img { position: absolute; left: 4px; top: 3px; width: 40px; height: 40px; }
+.ss-fchip .mk { position: absolute; left: -3px; top: -3px; width: 15px; height: 15px; }
+.mm .ss-fchip.is-sel { border: 3px solid var(--ink); }
+.mm .ss-fchip.is-q { background: #E4E4E0; border-color: #B6B6B2; display: grid; place-items: center; font-size: 20px; font-weight: 1000; color: #8E8E88; }
+
+.ss-detail { display: flex; align-items: center; gap: 12px; min-height: 96px; }
+.ss-halo { position: relative; flex: none; width: 96px; height: 96px; border-radius: 50%; }
+.ss-halo .mm-flower { position: absolute !important; left: 6px; top: 2px; }
+.ss-dtext { flex: 1 1 auto; min-width: 0; }
+.ss-fname { font-size: 20px; font-weight: 1000; line-height: 1.1; }
+.ss-rar { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 13px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.ss-rar svg { width: 14px; height: 14px; }
+.ss-tiers { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.ss-tier { position: relative; width: 38px; height: 38px; border-radius: 10px; background: var(--tier-bg); border: 2px solid var(--tier-edge); }
+.ss-tier img { position: absolute; left: 2px; top: 1px; width: 30px; height: 30px; }
+.ss-tier b { position: absolute; right: -4px; bottom: -6px; font-size: 11px; font-weight: 1000; background: var(--ink); color: var(--cream); border-radius: 6px; padding: 0 3px; line-height: 14px; }
+.ss-arrow { width: 10px; height: 10px; border-top: 2.5px solid var(--ink-soft); border-right: 2.5px solid var(--ink-soft); transform: rotate(45deg); margin: 0 3px 0 0; }
+.ss-tcap { font-size: 13px; font-weight: 750; color: var(--ink-sub); margin-left: 6px; line-height: 1.1; }
+
+.ss-contents { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 13px; font-size: 13px; font-weight: 800; color: var(--ink-sub); }
+.ss-contents span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ss-contents img { width: 15px; height: 15px; }
+
+.ss-buy { display: flex; flex-direction: column; gap: 6px; }
+.ss-note { min-height: 18px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--ink-sub); }
+.ss-note b { color: var(--ink); font-weight: 900; }
+.ss-note .ss-bar { height: 7px; }
+/* uslovi besplatne sezone u ladici: ikona · naziv · traka · broj */
+.ss-reqs { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.ss-req { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ss-req img { width: 18px; height: 18px; flex: none; }
+.ss-req .lbl { flex: none; width: 128px; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 900; }
+.ss-req .ss-bar { height: 8px; }
+.ss-req .v { flex: none; min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+.ss-req .ok { flex: none; width: 14px; color: var(--ok-ink); font-weight: 1000; }
+/* niži telefon (16:9): zbijenija ladica da polje ostane veliko */
+.ss-sheet.is-short .ss-drawer { gap: 6px; padding: 6px 12px 10px; }
+.ss-sheet.is-short .ss-detail { min-height: 74px; }
+.ss-sheet.is-short .ss-halo { width: 74px; height: 74px; }
+.ss-sheet.is-short .ss-halo .mm-flower { left: 5px; top: 1px; }
+.mm .ss-sheet.is-short .ss-fchip { width: 44px; height: 44px; }
+.ss-sheet.is-short .ss-fchip img { left: 3px; top: 2px; width: 36px; height: 36px; }
+.ss-sheet.is-short .ss-tiers { margin-top: 3px; }
+.ss-sheet.is-short .ss-tier { width: 34px; height: 34px; }
+.ss-sheet.is-short .ss-tier img { width: 27px; height: 27px; }
+.mm .ss-sheet.is-short .ss-btn.is-big { height: 50px; }
+
+/* ---------- Plutajuće: mjehur „Need N more", tost, let coina, čestice ---------- */
+.ss-bubble {
+  position: absolute; z-index: 80; padding: 8px 12px; border-radius: 14px;
+  background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 3px 0 rgba(26,26,20,.25);
+  font-size: 14px; font-weight: 900; color: var(--ink); white-space: nowrap; pointer-events: none;
+}
+.ss-bubble::after { content: ""; position: absolute; left: calc(var(--tail, 80%) - 7px); bottom: -8px; width: 12px; height: 12px; background: var(--cream); border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg); }
+.ss-toast {
+  position: absolute; z-index: 85; left: 50%; padding: 10px 16px; border-radius: var(--r-pill);
+  background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 900; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 4px 0 rgba(0,0,0,.25);
+}
+.ss-tapfx { position: absolute; z-index: 90; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.35); border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 0 2px rgba(26,26,20,.35); pointer-events: none; }
+.ss-float { position: absolute; z-index: 86; padding: 2px 9px; border-radius: var(--r-pill); background: var(--ink); border: 2px solid var(--gold); font-size: 15px; font-weight: 1000; color: var(--gold); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.ss-burst { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 84; pointer-events: none; overflow: visible; }
+
+/* ---------- Radni sto (samo pregled; render ga nema) ---------- */
+.ss-dev {
+  position: fixed; left: 16px; top: 16px; width: 230px; z-index: 1000;
+  background: rgba(255, 248, 240, .96); border-radius: 14px; padding: 12px; color: #2D3436;
+  font: 700 13px/1.35 Nunito, system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+.ss-dev h3 { margin: 0 0 6px; font-size: 15px; font-weight: 1000; }
+.ss-dev .grp { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.ss-dev button { font: 800 12px Nunito, sans-serif; padding: 5px 8px; border-radius: 8px; border: 1.5px solid #2D3436; background: #fff; cursor: pointer; }
+.ss-dev button.on { background: #FFB88C; }
+.ss-dev .fps { font-variant-numeric: tabular-nums; color: #555C5E; }
+.mm-bare .ss-dev { display: none; }
