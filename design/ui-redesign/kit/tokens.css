@@ -1,0 +1,209 @@
+/* =====================================================================================
+   Merge Meadow · UI kit · tokens.css  (vizuelni jezik: docs/04-experience/ui-redesign/vizuelni-jezik.md)
+
+   Jedinica: 1 CSS px ≈ 1 dp. Telefon je 405 CSS px širok (= 1080 px igre, faktor 2.667).
+   Prenos u Godot (baza 1080): px_igre = css_px × 2.667  (npr. radius 14 → 37, dugme 52 → 139).
+   Sve boje su iz igre (UiPalette, UiShopV2, UiChrome, seasons_kit.json) + nekoliko novih
+   „dubokih" tonova za bogatiji izgled. Nove boje su označene  ← NOVO.
+   ===================================================================================== */
+
+@font-face {
+  font-family: "Nunito";
+  src: url("fonts/Nunito-Variable.ttf") format("truetype");
+  font-weight: 200 1000;
+  font-display: block;
+}
+
+:root {
+  /* ---------- Osnova (igra) ---------- */
+  --ink: #2D3436;            /* UiPalette.OUTLINE — obrub naljepnice, tekst na svijetlom */
+  --ink-deep: #1A1A14;       /* GOLD_INK / ime sezone */
+  --ink-sub: #555C5E;        /* UiShopV2.INK_SUB */
+  --ink-soft: #656A6B;       /* ← NOVO: treći nivo teksta (5.2:1 na kremi, 4.75:1 na papiru) */
+  --cream: #FFF8F0;          /* WARM_WHITE */
+  --paper: #FBEDD7;          /* Shop PAGE */
+  --paper-2: #F6E2C4;        /* ← NOVO: tamnija traka papira (sekcije, udubljenja) */
+  --white: #FFFFFF;
+  --mint: #A8E6CF;
+  --mint-deep: #5FBF9A;      /* ← NOVO: mint za tekst/ikone na kremi */
+  --mint-soft: #DCF5EC;      /* SEED_TILE / HINT_BAND */
+  --peach: #FFB88C;
+  --peach-edge: #E8A374;     /* PEACH_EDGE / pritisnut tab */
+  --peach-soft: #FFE3CF;     /* ← NOVO */
+  --lavender: #D4A5FF;
+  --lavender-soft: #EAD2FF;  /* MONEY_SOFT */
+  --gold: #FFD56B;           /* COINS / coin chip */
+  --gold-edge: #E3B23C;      /* ← NOVO: rub coin dugmeta */
+  --gold-soft: #FFE8B8;      /* PRICE_BG / COIN_TILE */
+  --pink: #FFCCD5;           /* BADGE_PINK / STATUS_FAIL_BG */
+  --pink-deep: #F2899F;      /* nos Pipa — „New" oznaka */
+  --sky: #C2E2FA;            /* Pip Sky krzno */
+
+  /* ---------- Hub chrome (dusk plum, UiChrome v2) ---------- */
+  --chrome: #2A2233;
+  --chrome-well: #1F1926;
+  --chrome-hi: #3A3046;      /* ← NOVO: gornji odsjaj trake */
+  --chrome-shadow: rgba(20, 14, 26, 0.34);
+
+  /* ---------- Rijetkost (UiPalette, boja + oblik K10) ---------- */
+  --r1-bg: #B8D4F0;  --r1-edge: #7FA8D4;  --r1-deep: #3F86D1;   /* Common · krug */
+  --r2-bg: #DCC2FB;  --r2-edge: #A983D8;  --r2-deep: #8A56D6;   /* Rare   · romb */
+  --r3-bg: #FFDB80;  --r3-edge: #D9A73A;  --r3-deep: #E0A21C;   /* Epic   · šesterougao s fasetom */
+  --r0-bg: #E4E4E0;  --r0-edge: #B6B6B2;                       /* zaključano */
+  --tier-bg: #FFF8F0; --tier-edge: #CBC2B6;                    /* tier se NIKAD ne boji */
+
+  /* ---------- Stanja ---------- */
+  --ok: #A8E6CF;  --ok-ink: #2E7A5E;       /* Owned */
+  --wear: #FFB88C; --wear-ink: #7A3E1C;    /* Wearing */
+  --fail-bg: #FFCCD5; --pending-bg: #FFE8B8;
+  --veil: rgba(42, 34, 51, 0.48);          /* ← NOVO: zastor ispod sheeta (plum, ne siva) */
+  --veil-light: rgba(227, 217, 204, 0.84); /* VEIL iz Shopa (stari) */
+
+  /* ---------- Jedan recept po ulozi (ispravlja nedosljednosti iz vizuelni-snimak-stila § 8.2) ---------- */
+  --yours: #FFF6D6;          /* kartica „tvoje" (CARD_YOURS / ACTIVE_RIM / RIM → jedno ime) */
+  --new-bg: #FFCCD5;         /* „New" je SVUDA roza pilula (ne crvena tačka, ne mint) */
+  --new-ink: #8C2F4A;
+  --new-dot: #F2899F;        /* tačka na tabu = ista roza, ne #E8504A */
+  --money: #D4A5FF;          /* lavanda SAMO za pravi novac / IAP (reklame i Endless dobijaju sky) */
+  --ad: #C2E2FA;
+  --toast-bg: #2D3436;  --toast-ink: #FFF8F0;   /* toast = ink pilula, 1.6 s, svuda */
+  /* Zlatna: --gold = coini i cijene; --r3-* = rijetkost 3; stara UI zlatna #E8C44A se gasi (→ --gold-edge). */
+
+  /* ---------- Tipografija (Nunito variable 200–1000, jedini font igre) ---------- */
+  --font: "Nunito", system-ui, sans-serif;
+  --fs-hero: 34px;   /* ime sezone / naslov stranice  (igra 90) */
+  --fs-h1: 26px;     /* naslov sheeta                  (igra 70) */
+  --fs-h2: 20px;     /* ime kartice                    (igra 52) */
+  --fs-body: 15px;   /* opis                           (igra 40) */
+  --fs-small: 13px;  /* podnaslov, oznake — MINIMUM za tekst (igra 34) */
+  --fs-num: 18px;    /* brojevi u chipu / cijeni       (igra 48) */
+  --fw-body: 650;
+  --fw-bold: 800;
+  --fw-black: 900;
+  --lh-tight: 1.1;
+  --lh-body: 1.35;
+
+  /* ---------- Razmaci (4-pt mreža) ---------- */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+  --page-x: 12px;           /* rub stranice (igra 24 → 9; malo više zraka) */
+
+  /* ---------- Zaobljenja ---------- */
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px; --r-pill: 999px;
+
+  /* ---------- Obrubi ---------- */
+  --bw: 2.5px;              /* obrub naljepnice (igra 4 → 1.5; deblje = „sticker") */
+  --bw-thin: 1.5px;
+
+  /* ---------- Sjene: TVRDE (Shop v2), bez blura. Jedina meka je sheet. ---------- */
+  --sh-card: 0 4px 0 rgba(26, 26, 20, 0.22);
+  --sh-card-lg: 0 6px 0 rgba(26, 26, 20, 0.22);
+  --sh-btn: 0 4px 0 rgba(26, 26, 20, 0.28);
+  --sh-btn-press: 0 1px 0 rgba(26, 26, 20, 0.28);
+  --sh-inset: inset 0 2px 0 rgba(26, 26, 20, 0.10);
+  --sh-hi: inset 0 2px 0 rgba(255, 255, 255, 0.55);   /* ← NOVO: gornji odsjaj „bombone" */
+  --sh-sheet: 0 -6px 0 rgba(26, 26, 20, 0.18), 0 -18px 40px rgba(26, 14, 34, 0.18);
+
+  /* ---------- Dodir ---------- */
+  --touch: 48px;            /* minimum dodirne mete (dp) */
+  --btn-h: 52px;            /* primarno dugme */
+  --btn-h-sm: 48px;
+
+  /* ---------- Pokret (vidi vizuelni-jezik.md § Animacija) ---------- */
+  --t-press: 80ms;
+  --t-fast: 140ms;
+  --t-base: 220ms;
+  --t-sheet-in: 320ms;
+  --t-sheet-out: 200ms;
+  --t-pop: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);        /* ulazi */
+  --ease-in: cubic-bezier(0.55, 0, 0.75, 0.3);       /* izlazi */
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);    /* pop / „bounce" */
+  --ease-soft: cubic-bezier(0.45, 0, 0.55, 1);       /* petlje */
+
+  /* ---------- Sezona (default Country Bloom; data-season mijenja) ---------- */
+  --s-sky-1: #E3F0EE; --s-sky-2: #EAF4EA; --s-sky-3: #F0F7E6; --s-sky-4: #F5F9E2;
+  --s-page: #F4F9EF;
+  --s-ground: #C3DDA8;
+  --s-ground-2: #ACD18F;
+  --s-accent: #93C27A;
+  --s-accent-ink: #3E6B2A;
+  --s-glow: #FFD56B;
+  --s-flower-out: #3D2B3D;
+  --s-ink: #1A1A14;        /* tekst na sceni sezone */
+  --s-dark: 0;             /* 1 = noćna sezona (svijetli tekst na sceni) */
+  --s-mood: #E6F2DB;       /* livada Home polja (UiHomeField MEADOW_GROUND) */
+  --s-petal: #F2851F; --s-petal-2: #E94F6A; --s-leaf: #6BB85F; --s-center: #FFB43D; /* potpis sezone: cvijet rijetkosti 3 / 2 (art/palettes.json) */
+}
+
+/* ---------- Sezone (palette iz game/data/seasons/seasons_kit.json) ---------- */
+[data-season="country_bloom"] {
+  --s-sky-1: #E3F0EE; --s-sky-2: #EAF4EA; --s-sky-3: #F0F7E6; --s-sky-4: #F5F9E2;
+  --s-page: #F4F9EF; --s-ground: #C3DDA8; --s-ground-2: #ACD18F; --s-accent: #93C27A;
+  --s-accent-ink: #3E6B2A; --s-glow: #FFD56B; --s-flower-out: #3D2B3D; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #E6F2DB; --s-petal: #F2851F; --s-petal-2: #EB476B; --s-leaf: #6BB85F; --s-center: #FFB43D;
+}
+[data-season="frost_orchard"] {
+  --s-sky-1: #D9E7F6; --s-sky-2: #E0ECF8; --s-sky-3: #E7F0FA; --s-sky-4: #EEF5FC;
+  --s-page: #EEF4FB; --s-ground: #EAF1F9; --s-ground-2: #DCE7F4; --s-accent: #A7BDD6;
+  --s-accent-ink: #3D5878; --s-glow: #F2F7FD; --s-flower-out: #2B3550; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #D1E6FF; --s-petal: #F7C6D6; --s-petal-2: #E5486A; --s-leaf: #86B9AE; --s-center: #F9D5E1;
+}
+[data-season="lantern_meadow"] {
+  --s-sky-1: #120E22; --s-sky-2: #171229; --s-sky-3: #1D1631; --s-sky-4: #241B3A;
+  --s-page: #E9E1F5; --s-ground: #1C1730; --s-ground-2: #120E1E; --s-accent: #FFB88C;
+  --s-accent-ink: #FFE3B8; --s-glow: #FFE27A; --s-flower-out: #24192F; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #EBD6FF; --s-petal: #9C8CF5; --s-petal-2: #FF8A3D; --s-leaf: #4F8F80; --s-center: #B3A6FF;
+}
+[data-season="amber_canopy"] {
+  --s-sky-1: #FBF0D6; --s-sky-2: #F7E8C9; --s-sky-3: #F3DFB8; --s-sky-4: #EED6A8;
+  --s-page: #FBF1DE; --s-ground: #EACB97; --s-ground-2: #E8AE58; --s-accent: #E07B39;
+  --s-accent-ink: #6B3410; --s-glow: #F2C46A; --s-flower-out: #3F2716; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #FFEBC7; --s-petal: #FFE2B8; --s-petal-2: #F28A2E; --s-leaf: #9DB55A; --s-center: #FFD49A;
+}
+[data-season="moonlit_warren"] {
+  --s-sky-1: #141833; --s-sky-2: #191E3D; --s-sky-3: #1F2547; --s-sky-4: #262C53;
+  --s-page: #DFE1FF; --s-ground: #232955; --s-ground-2: #2E3566; --s-accent: #4A5290;
+  --s-accent-ink: #CFD3FF; --s-glow: #EDEBFF; --s-flower-out: #221B3A; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #B8BDFF; --s-petal: #E9E1FF; --s-petal-2: #FBF9FF; --s-leaf: #6E9F98; --s-center: #FFC85A;
+}
+[data-season="coral_tide"] {
+  --s-sky-1: #CDEEF2; --s-sky-2: #E6F7F8; --s-sky-3: #F4FAF6; --s-sky-4: #F2D6BC;
+  --s-page: #EAF7F6; --s-ground: #F2D6BC; --s-ground-2: #E8C2A6; --s-accent: #F59A8B;
+  --s-accent-ink: #7A2E22; --s-glow: #FFF1E8; --s-flower-out: #2E3542; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #FFE0D6; --s-petal: #FF8FA3; --s-petal-2: #FF7A5E; --s-leaf: #82BFA0; --s-center: #FFB46B;
+}
+[data-season="starfall_glade"] {
+  --s-sky-1: #0C0A1F; --s-sky-2: #100D26; --s-sky-3: #14102D; --s-sky-4: #191434;
+  --s-page: #E6E0FA; --s-ground: #1E1840; --s-ground-2: #261F4C; --s-accent: #342C5C;
+  --s-accent-ink: #FFF2BF; --s-glow: #FFF2BF; --s-flower-out: #1C1534; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #DBCCFF; --s-petal: #FFE27A; --s-petal-2: #8DE6C9; --s-leaf: #7DB3B3; --s-center: #FFB4E0;
+}
+[data-season="ember_fen"] {
+  --s-sky-1: #160B08; --s-sky-2: #1C0F0B; --s-sky-3: #22120D; --s-sky-4: #2A1610;
+  --s-page: #F7E4D8; --s-ground: #24130E; --s-ground-2: #1A0D09; --s-accent: #C8643A;
+  --s-accent-ink: #FFB074; --s-glow: #FFB074; --s-flower-out: #2A140E; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #FFC79E; --s-petal: #FF6A3D; --s-petal-2: #FF6E3D; --s-leaf: #93AE62; --s-center: #FFA040;
+}
+
+/* ---------- Reset u telefonu ---------- */
+.mm, .mm * { box-sizing: border-box; }
+.mm {
+  font-family: var(--font);
+  font-weight: var(--fw-body);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+/* :where = nulta specifičnost, da .mm-btn / .mm-tabs-btn uvijek pobijede reset */
+:where(.mm) :where(button) { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+
+/* ---------- Tekst ---------- */
+.t-hero { font-size: var(--fs-hero); font-weight: var(--fw-black); line-height: var(--lh-tight); letter-spacing: -0.01em; }
+.t-h1   { font-size: var(--fs-h1);   font-weight: var(--fw-black); line-height: var(--lh-tight); letter-spacing: -0.005em; }
+.t-h2   { font-size: var(--fs-h2);   font-weight: var(--fw-black); line-height: var(--lh-tight); }
+.t-body { font-size: var(--fs-body); font-weight: var(--fw-body); }
+.t-sub  { font-size: var(--fs-small); font-weight: 700; color: var(--ink-sub); }
+.t-cap  { font-size: var(--fs-small); font-weight: var(--fw-black); letter-spacing: 0.06em; text-transform: uppercase; }
+.t-num  { font-size: var(--fs-num); font-weight: var(--fw-black); font-variant-numeric: tabular-nums; }

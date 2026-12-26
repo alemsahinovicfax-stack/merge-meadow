@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · UI kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="components.css">
+<script src="gen/pip_data.js"></script>
+<script src="gen/ui_data.js"></script>
+<script src="gen/flower_data.js"></script>
+<script src="kit.js"></script>
+<script src="phone.js"></script>
+<script src="pip.js"></script>
+<script src="flowers.js"></script>
+<script src="particles.js"></script>
+<script src="components.js"></script>
+<style>
+  .k-stage { position: absolute; inset: 0; overflow: hidden; }
+  .k-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+  .k-cell { position: relative; height: 190px; border-radius: var(--r-md); background: var(--cream);
+            border: var(--bw) solid var(--ink); box-shadow: var(--sh-card); overflow: hidden; }
+  .k-cell .mm-rig { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); }
+  .k-cell label { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 12px; font-weight: 800; }
+  .k-title { padding: 16px 16px 4px; }
+  .k-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
+              background: linear-gradient(180deg, var(--s-ground) 0%, var(--s-ground-2) 100%); }
+  .k-sky { position: absolute; inset: 0;
+           background: linear-gradient(180deg, var(--s-sky-1) 0%, var(--s-sky-2) 30%, var(--s-sky-3) 60%, var(--s-sky-4) 100%); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  const S = MM.state;
+
+  /* Prazan telefon: hub, stranica sa scenom sezone i Pipom koji diše. */
+  S("phone", () => {
+    const ph = MM.phone.mount({ tab: "home", badges: { journal: 2 } });
+    const st = MM.el("div", "k-stage", ph.page);
+    MM.el("div", "k-sky", st);
+    MM.el("div", "k-ground", st);
+    const t = MM.el("div", "k-title", st);
+    MM.el("div", "t-hero", t, "UI kit v0");
+    MM.el("div", "t-sub", t, "tokens · phone · Pip rig · render");
+    const box = MM.el("div", "", st);
+    box.style.cssText = "position:absolute;left:50%;bottom:30%;transform:translateX(-50%)";
+    new MM.Pip({ parent: box, size: 200, skin: MM.param("skin", "classic"), interactive: true });
+  });
+
+  /* Svi skinovi Pipa u pozi izloga (three_q). */
+  S("pip-skins", () => {
+    const ph = MM.phone.mount({ tab: "shop" });
+    const t = MM.el("div", "k-title", ph.page);
+    MM.el("div", "t-h1", t, "Pip · skinovi");
+    MM.el("div", "t-sub", t, "pravi dijelovi + recolor iz skins.json");
+    const g = MM.el("div", "k-grid", ph.page);
+    MM.Pip.skins().forEach((s) => {
+      const c = MM.el("div", "k-cell", g);
+      new MM.Pip({ parent: c, size: 150, skin: s.key, view: "three_q", loop: s.showcase_anim || "stage_idle" });
+      MM.el("label", "", c, s.title);
+    });
+  });
+
+  /* Akcije: idle, mahanje, skok, tap; hodanje; Muncher hoda i jede. */
+  S("pip-actions", () => {
+    const ph = MM.phone.mount({ tab: "home" });
+    const t = MM.el("div", "k-title", ph.page);
+    MM.el("div", "t-h1", t, "Pip · animacije");
+    const g = MM.el("div", "k-grid", ph.page);
+    const acts = [["idle", "idle"], ["greet", "mahanje"], ["binky", "skok"], ["tap_giggle", "tap 1"], ["tap_hop", "tap 2"], ["admire", "divi se"]];
+    acts.forEach(([id, label]) => {
+      const c = MM.el("div", "k-cell", g);
+      const p = new MM.Pip({ parent: c, size: 120, skin: MM.param("skin", "classic") });
+      if (id !== "idle") {
+        // ponavljaj jednokratnu svakih (dužina + 0.6) s — deterministički po vremenu
+        const a = p.anims[id];
+        const per = a.length + 0.6;
+        MM.onFrame((now) => {
+          const k = Math.floor(now / per);
+          if (p._k !== k) { p._k = k; p.play(id, { at: k * per }); }
+        });
+      }
+      MM.el("label", "", c, label);
+    });
+    const strip = MM.el("div", "", ph.page);
+    strip.style.cssText = "position:relative;height:150px;margin:8px 12px;border-radius:14px;overflow:hidden;background:linear-gradient(var(--s-sky-2),var(--s-ground));border:2.5px solid var(--ink)";
+    new MM.Pip({ parent: strip, size: 110, skin: MM.param("skin", "classic") }).walk({ x0: 60, x1: 320, y: 30 });
+    const strip2 = MM.el("div", "", ph.page);
+    strip2.style.cssText = strip.style.cssText;
+    new MM.Muncher({ parent: strip2, size: 120 }).walk({ x0: 70, x1: 310, y: 20 });
+  });
+
+  /* Cvijeće sezone (?season=), t1–t3 + rast (t=0.2 je usred rasta). */
+  S("flowers", () => {
+    const ph = MM.phone.mount({ tab: "journal" });
+    const t = MM.el("div", "k-title", ph.page);
+    MM.el("div", "t-h1", t, MM.Flower.season(ph.season).name);
+    const g = MM.el("div", "k-grid", ph.page);
+    MM.Flower.list(ph.season).forEach((f, i) => {
+      [1, 2, 3].forEach((tier) => {
+        const c = MM.el("div", "k-cell", g);
+        c.style.height = "96px";
+        const fl = new MM.Flower({ parent: c, id: f.id, tier, size: 80, index: i * 3 + tier });
+        fl.el.style.margin = "4px auto";
+        if (tier === 3) fl.grow({ at: 0 });
+      });
+    });
+  });
+
+  MM.boot("phone");
+})();
+</script>
+</body>
+</html>
