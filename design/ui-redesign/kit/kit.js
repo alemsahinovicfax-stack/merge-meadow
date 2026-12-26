@@ -159,14 +159,32 @@
   /* ---------- Formati ---------- */
   MM.fmt = (n) => Number(n).toLocaleString("en-US");
 
+  /** Vremenska linija za demo tokove: [[t, fn(t)], ...] — svaki fn jednom, kad sat pređe t.
+   *  Isti kadar za ?t= i za MM.seek niz (fn dobija svoje t pa sve što napravi ima `at: t`). */
+  MM.timeline = (events) => {
+    const done = new Set();
+    MM.onFrame((now) => {
+      events.forEach(([t, fn], i) => {
+        if (!done.has(i) && now >= t) { done.add(i); fn(t); }
+      });
+    });
+  };
+
   /** Render (cdp.py): pomjeri zamrznuto vrijeme na t i nacrtaj kadar. */
   MM.seek = (t) => {
     MM.frozen = true;
     MM.frozenT = t;
     MM.tickOnce();
     MM.freezeCss(t);
-    return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
+    return MM.afterPaint();
   };
+  /** Dva rAF-a (stil i slike naslikani); ako je tab skriven i rAF stoji, nastavi poslije 120 ms. */
+  MM.afterPaint = () => new Promise((r) => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; r(true); } };
+    requestAnimationFrame(() => requestAnimationFrame(fin));
+    setTimeout(fin, 120);
+  });
   addEventListener("error", (e) => { window.__mmError = (e && e.message) || "error"; });
 
   /* ---------- Stanja stranice ---------- */
@@ -195,6 +213,7 @@
       MM.startLoop();
     }
     // dva rAF-a: stil i slike su naslikani prije screenshota
-    requestAnimationFrame(() => requestAnimationFrame(() => { window.__mmReady = true; document.title = "READY " + name; }));
+    MM.booted = true;
+    MM.afterPaint().then(() => { window.__mmReady = true; document.title = "READY " + name; });
   };
 })();

@@ -19,7 +19,7 @@
   --ink: #2D3436;            /* UiPalette.OUTLINE — obrub naljepnice, tekst na svijetlom */
   --ink-deep: #1A1A14;       /* GOLD_INK / ime sezone */
   --ink-sub: #555C5E;        /* UiShopV2.INK_SUB */
-  --ink-soft: #7A7F80;       /* ← NOVO: treći nivo teksta (≥ 4.5:1 na kremi) */
+  --ink-soft: #656A6B;       /* ← NOVO: treći nivo teksta (5.2:1 na kremi, 4.75:1 na papiru) */
   --cream: #FFF8F0;          /* WARM_WHITE */
   --paper: #FBEDD7;          /* Shop PAGE */
   --paper-2: #F6E2C4;        /* ← NOVO: tamnija traka papira (sekcije, udubljenja) */
@@ -58,6 +58,16 @@
   --fail-bg: #FFCCD5; --pending-bg: #FFE8B8;
   --veil: rgba(42, 34, 51, 0.48);          /* ← NOVO: zastor ispod sheeta (plum, ne siva) */
   --veil-light: rgba(227, 217, 204, 0.84); /* VEIL iz Shopa (stari) */
+
+  /* ---------- Jedan recept po ulozi (ispravlja nedosljednosti iz vizuelni-snimak-stila § 8.2) ---------- */
+  --yours: #FFF6D6;          /* kartica „tvoje" (CARD_YOURS / ACTIVE_RIM / RIM → jedno ime) */
+  --new-bg: #FFCCD5;         /* „New" je SVUDA roza pilula (ne crvena tačka, ne mint) */
+  --new-ink: #8C2F4A;
+  --new-dot: #F2899F;        /* tačka na tabu = ista roza, ne #E8504A */
+  --money: #D4A5FF;          /* lavanda SAMO za pravi novac / IAP (reklame i Endless dobijaju sky) */
+  --ad: #C2E2FA;
+  --toast-bg: #2D3436;  --toast-ink: #FFF8F0;   /* toast = ink pilula, 1.6 s, svuda */
+  /* Zlatna: --gold = coini i cijene; --r3-* = rijetkost 3; stara UI zlatna #E8C44A se gasi (→ --gold-edge). */
 
   /* ---------- Tipografija (Nunito variable 200–1000, jedini font igre) ---------- */
   --font: "Nunito", system-ui, sans-serif;
@@ -121,6 +131,8 @@
   --s-flower-out: #3D2B3D;
   --s-ink: #1A1A14;        /* tekst na sceni sezone */
   --s-dark: 0;             /* 1 = noćna sezona (svijetli tekst na sceni) */
+  --s-mood: #E6F2DB;       /* livada Home polja (UiHomeField MEADOW_GROUND) */
+  --s-petal: #F2851F; --s-petal-2: #E94F6A; --s-leaf: #6BB85F; --s-center: #FFB43D; /* potpis sezone: cvijet rijetkosti 3 / 2 (art/palettes.json) */
 }
 
 /* ---------- Sezone (palette iz game/data/seasons/seasons_kit.json) ---------- */
@@ -128,41 +140,49 @@
   --s-sky-1: #E3F0EE; --s-sky-2: #EAF4EA; --s-sky-3: #F0F7E6; --s-sky-4: #F5F9E2;
   --s-page: #F4F9EF; --s-ground: #C3DDA8; --s-ground-2: #ACD18F; --s-accent: #93C27A;
   --s-accent-ink: #3E6B2A; --s-glow: #FFD56B; --s-flower-out: #3D2B3D; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #E6F2DB; --s-petal: #F2851F; --s-petal-2: #EB476B; --s-leaf: #6BB85F; --s-center: #FFB43D;
 }
 [data-season="frost_orchard"] {
   --s-sky-1: #D9E7F6; --s-sky-2: #E0ECF8; --s-sky-3: #E7F0FA; --s-sky-4: #EEF5FC;
   --s-page: #EEF4FB; --s-ground: #EAF1F9; --s-ground-2: #DCE7F4; --s-accent: #A7BDD6;
   --s-accent-ink: #3D5878; --s-glow: #F2F7FD; --s-flower-out: #2B3550; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #D1E6FF; --s-petal: #F7C6D6; --s-petal-2: #E5486A; --s-leaf: #86B9AE; --s-center: #F9D5E1;
 }
 [data-season="lantern_meadow"] {
   --s-sky-1: #120E22; --s-sky-2: #171229; --s-sky-3: #1D1631; --s-sky-4: #241B3A;
   --s-page: #E9E1F5; --s-ground: #1C1730; --s-ground-2: #120E1E; --s-accent: #FFB88C;
   --s-accent-ink: #FFE3B8; --s-glow: #FFE27A; --s-flower-out: #24192F; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #EBD6FF; --s-petal: #9C8CF5; --s-petal-2: #FF8A3D; --s-leaf: #4F8F80; --s-center: #B3A6FF;
 }
 [data-season="amber_canopy"] {
   --s-sky-1: #FBF0D6; --s-sky-2: #F7E8C9; --s-sky-3: #F3DFB8; --s-sky-4: #EED6A8;
   --s-page: #FBF1DE; --s-ground: #EACB97; --s-ground-2: #E8AE58; --s-accent: #E07B39;
   --s-accent-ink: #6B3410; --s-glow: #F2C46A; --s-flower-out: #3F2716; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #FFEBC7; --s-petal: #FFE2B8; --s-petal-2: #F28A2E; --s-leaf: #9DB55A; --s-center: #FFD49A;
 }
 [data-season="moonlit_warren"] {
   --s-sky-1: #141833; --s-sky-2: #191E3D; --s-sky-3: #1F2547; --s-sky-4: #262C53;
   --s-page: #DFE1FF; --s-ground: #232955; --s-ground-2: #2E3566; --s-accent: #4A5290;
   --s-accent-ink: #CFD3FF; --s-glow: #EDEBFF; --s-flower-out: #221B3A; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #B8BDFF; --s-petal: #E9E1FF; --s-petal-2: #FBF9FF; --s-leaf: #6E9F98; --s-center: #FFC85A;
 }
 [data-season="coral_tide"] {
   --s-sky-1: #CDEEF2; --s-sky-2: #E6F7F8; --s-sky-3: #F4FAF6; --s-sky-4: #F2D6BC;
   --s-page: #EAF7F6; --s-ground: #F2D6BC; --s-ground-2: #E8C2A6; --s-accent: #F59A8B;
   --s-accent-ink: #7A2E22; --s-glow: #FFF1E8; --s-flower-out: #2E3542; --s-ink: #1A1A14; --s-dark: 0;
+ --s-mood: #FFE0D6; --s-petal: #FF8FA3; --s-petal-2: #FF7A5E; --s-leaf: #82BFA0; --s-center: #FFB46B;
 }
 [data-season="starfall_glade"] {
   --s-sky-1: #0C0A1F; --s-sky-2: #100D26; --s-sky-3: #14102D; --s-sky-4: #191434;
   --s-page: #E6E0FA; --s-ground: #1E1840; --s-ground-2: #261F4C; --s-accent: #342C5C;
   --s-accent-ink: #FFF2BF; --s-glow: #FFF2BF; --s-flower-out: #1C1534; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #DBCCFF; --s-petal: #FFE27A; --s-petal-2: #8DE6C9; --s-leaf: #7DB3B3; --s-center: #FFB4E0;
 }
 [data-season="ember_fen"] {
   --s-sky-1: #160B08; --s-sky-2: #1C0F0B; --s-sky-3: #22120D; --s-sky-4: #2A1610;
   --s-page: #F7E4D8; --s-ground: #24130E; --s-ground-2: #1A0D09; --s-accent: #C8643A;
   --s-accent-ink: #FFB074; --s-glow: #FFB074; --s-flower-out: #2A140E; --s-ink: #FFF8F0; --s-dark: 1;
+ --s-mood: #FFC79E; --s-petal: #FF6A3D; --s-petal-2: #FF6E3D; --s-leaf: #93AE62; --s-center: #FFA040;
 }
 
 /* ---------- Reset u telefonu ---------- */
@@ -176,7 +196,8 @@
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
-.mm button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+/* :where = nulta specifičnost, da .mm-btn / .mm-tabs-btn uvijek pobijede reset */
+:where(.mm) :where(button) { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 
 /* ---------- Tekst ---------- */
 .t-hero { font-size: var(--fs-hero); font-weight: var(--fw-black); line-height: var(--lh-tight); letter-spacing: -0.01em; }

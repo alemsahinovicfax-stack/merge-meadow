@@ -146,9 +146,10 @@ body.mm-bare .mm-bezel { padding: 0; border-radius: 0; background: none; box-sha
 }
 .mm-tab-label { display: none; }
 
-/* ================= Reduce motion: bez pokreta (boje / opacity smiju) ================= */
+/* ================= Reduce motion =================
+   Kao UiMotion: trajanja kraća, bez odskoka i petlji; pokret ulaza zamjenjuje kratki fade
+   (komponente imaju svoje .mm-rm varijante). Boja i opacity smiju. */
 .mm-rm *, .mm-rm *::before, .mm-rm *::after {
-  animation-duration: 0.001s !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.001s !important;
+  transition-duration: 0.12s !important;
 }

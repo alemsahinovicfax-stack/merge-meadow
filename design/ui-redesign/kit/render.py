@@ -7,6 +7,7 @@ Primjeri (radi iz bilo kojeg foldera):
   python design/ui-redesign/kit/render.py index.html -s pip-walk --seq 3        # 3 s → frejmovi + MP4 + GIF
   python design/ui-redesign/kit/render.py ../shop/seasons.html -s list --q "season=ember_fen&skin=frost"
   python design/ui-redesign/kit/render.py --jobs jobs.json                      # više poslova
+  python design/ui-redesign/kit/render.py demo.html -s cards --close            # ... pa ugasi Edge (ako ga niko drugi ne koristi)
   python design/ui-redesign/kit/cdp.py --close                                  # ugasi pozadinski Edge
 
 Stranica: relativna putanja se traži od trenutnog foldera, pa od foldera kita.
@@ -17,6 +18,7 @@ Izlaz (default): <folder stranice>/out/<ime-stranice>/<state>[_<ratio>][_rm][_t<
 Kako: cdp.py drži JEDAN headless Edge (prvi start ~30 s, poslije odmah). Viewport 405×H CSS px,
 device scale 2.6667 → 1080 px širine. ?render=1 skida pozadinu stola; ?t=X zamrzne sve na X;
 frejmovi: stranica se učita jednom pa MM.seek(t) za svaki kadar (Pip, čestice, CSS animacije).
+Poslije svakog rendera osvježi se kit/gallery_data.js (kit/gallery.html).
 jobs.json: [{"page": "demo.html", "state": "cards", "ratio": "20x9", "t": 0.5, "q": "", "rm": false,
              "seq": 0, "fps": 24, "out": "...", "tag": ""}]
 """
@@ -90,6 +92,7 @@ def default_out(page: Path, state: str, ratio: str, rm: bool, t: float | None, t
 class Renderer:
     def __init__(self):
         t0 = time.time()
+        cdp.acquire()  # zakup: dok ovaj proces radi, tuđi --close ne gasi Edge
         self.port = cdp.browser_port(start=True)
         if time.time() - t0 > 2:
             print(f"  (Edge upaljen za {time.time() - t0:.0f}s, ostaje u pozadini — cdp.py --close ga gasi)")
@@ -138,7 +141,7 @@ class Renderer:
         print(f"  {state}{suffix}: {n} frejmova ({dur}s @ {fps} fps) za {time.time() - t_start:.0f}s")
         res = {"frames": str(frames)}
         ff = shutil.which("ffmpeg")
-        shutil.copy2(frames / "f_0000.png", base / f"{state}{suffix}_poster.png")
+        shutil.copy2(frames / f"f_{n - 1:04d}.png", base / f"{state}{suffix}_poster.png")  # kraj = gotovo stanje
         if not ff:
             print("    ! ffmpeg nije u PATH-u — samo frejmovi")
             return res
@@ -188,7 +191,27 @@ def main() -> int:
     ap.add_argument("--t0", type=float, default=0.0, help="početak sekvence")
     ap.add_argument("--gif-w", type=int, default=360)
     ap.add_argument("--jobs", help="JSON lista poslova")
+    ap.add_argument("--close", action="store_true", help="ugasi pozadinski Edge na kraju (štedi RAM)")
     a = ap.parse_args()
+    try:
+        return _run(a, ap)
+    finally:
+        _after(a)
+
+
+def _after(a) -> None:
+    try:
+        import gallery
+        gallery.build(quiet=True)
+    except Exception as e:  # galerija nikad ne ruši render
+        print(f"  (galerija nije osvježena: {e})")
+    if a.close:
+        cdp.close_browser()  # gasi samo ako ga niko drugi ne koristi
+    else:
+        cdp.release()
+
+
+def _run(a, ap) -> int:
 
     r = Renderer()
     if a.jobs:

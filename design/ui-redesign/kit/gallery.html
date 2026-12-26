@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<title>Merge Meadow · UI redesign galerija</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); }
+  body { padding: 0 0 80px; }
+  .g-top {
+    position: sticky; top: 0; z-index: 5; padding: 14px 24px 12px;
+    background: linear-gradient(180deg, var(--chrome-hi), var(--chrome)); color: #FFF6E8;
+    box-shadow: 0 4px 0 rgba(26,26,20,.22);
+  }
+  .g-top h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: .2px; }
+  .g-top .meta { font-size: 13px; font-weight: 700; opacity: .75; margin-left: 10px; }
+  .g-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .g-chip {
+    font: inherit; font-size: 14px; font-weight: 800; color: var(--ink); cursor: pointer;
+    min-height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink-deep);
+    background: var(--cream); box-shadow: 0 2px 0 rgba(0,0,0,.35);
+  }
+  .g-chip[aria-pressed="true"] { background: var(--peach); }
+  .g-chip .n { opacity: .6; margin-left: 4px; }
+  .g-bar input[type=search], .g-bar select {
+    font: inherit; font-size: 14px; font-weight: 700; min-height: 36px; padding: 0 12px;
+    border-radius: 999px; border: 2px solid var(--ink-deep); background: #FFFDF7; color: var(--ink);
+  }
+  .g-bar label { font-size: 13px; font-weight: 800; display: inline-flex; gap: 6px; align-items: center; }
+  .g-sep { width: 1px; height: 26px; background: rgba(255,255,255,.25); margin: 0 4px; }
+
+  main { padding: 8px 24px; }
+  .g-area { margin-top: 26px; }
+  .g-area > h2 { font-size: 24px; font-weight: 900; margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+  .g-area > h2 small { font-size: 14px; font-weight: 800; color: var(--ink-sub); }
+  .g-page { margin: 14px 0 0; }
+  .g-page > h3 {
+    display: inline-block; margin: 0 0 10px; font-size: 15px; font-weight: 900; padding: 4px 12px;
+    background: var(--mint-soft); border: 2px solid var(--ink); border-radius: 999px;
+  }
+  .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; align-items: start; }
+  .g-card {
+    all: unset; cursor: pointer; display: flex; flex-direction: column; background: #FFFDF7;
+    border: 2.5px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: var(--sh-card);
+    transition: transform .12s var(--ease-out);
+  }
+  .g-card:hover { transform: translateY(-2px); }
+  .g-card:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px; }
+  .g-thumb { position: relative; background: #E9DCC6; aspect-ratio: 9 / 20; overflow: hidden; }
+  .g-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .g-thumb.is-wide { aspect-ratio: 4 / 3; }
+  .g-thumb.is-wide img { object-fit: contain; }
+  .g-play {
+    position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 14px;
+    box-shadow: 0 2px 0 rgba(0,0,0,.4);
+  }
+  .g-info { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 5px; }
+  .g-name { font-size: 14px; font-weight: 900; word-break: break-word; }
+  .g-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .g-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--paper-2); border: 1.5px solid rgba(45,52,54,.35); }
+  .g-tag.is-video { background: var(--lavender-soft); }
+  .g-tag.is-rm { background: var(--mint-soft); }
+  .g-tag.is-ratio { background: var(--gold-soft); }
+  .g-empty { margin: 60px auto; max-width: 560px; text-align: center; font-size: 16px; font-weight: 700; color: var(--ink-sub); }
+  .g-empty code { background: #fff; padding: 2px 6px; border-radius: 6px; border: 1.5px solid var(--ink-soft); }
+
+  /* lightbox */
+  .g-lb { position: fixed; inset: 0; z-index: 20; background: rgba(26,22,30,.96); display: none; }
+  .g-lb.is-open { display: grid; grid-template-columns: 64px 1fr 64px; grid-template-rows: auto 1fr; }
+  .g-lb-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; color: #FFF6E8; font-weight: 800; background: var(--chrome); }
+  .g-lb-head .t { font-size: 16px; }
+  .g-lb-head .s { font-size: 13px; opacity: .7; }
+  .g-lb-head a { color: var(--gold); margin-left: auto; font-size: 14px; }
+  .g-lb-stage { grid-column: 2; display: grid; place-items: center; min-height: 0; padding: 0 0 16px; }
+  .g-lb-stage img, .g-lb-stage video { max-width: 100%; max-height: calc(100vh - 70px); border-radius: 10px; box-shadow: 0 6px 0 rgba(0,0,0,.4); background: #000; }
+  .g-lb-nav { all: unset; cursor: pointer; align-self: center; justify-self: center; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); font-size: 30px; font-weight: 900; line-height: 1; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+  .g-lb-nav:hover { background: var(--gold); }
+  .g-lb-x { all: unset; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--cream); color: var(--ink); font-weight: 900; font-size: 18px; }
+</style>
+</head>
+<body>
+<header class="g-top">
+  <h1>Merge Meadow · UI redesign galerija <span class="meta" id="meta"></span></h1>
+  <div class="g-bar" id="areas"></div>
+  <div class="g-bar">
+    <input type="search" id="q" placeholder="Traži stanje ili stranicu…" aria-label="Traži">
+    <select id="ratio" aria-label="Omjer ekrana">
+      <option value="">Svi omjeri</option>
+      <option value="20x9">20:9 (1080×2400)</option>
+      <option value="16x9">16:9 (1080×1920)</option>
+      <option value="21x9">21:9</option><option value="19.5x9">19.5:9</option><option value="18x9">18:9</option>
+    </select>
+    <span class="g-sep"></span>
+    <label><input type="checkbox" id="onlyVideo"> samo video</label>
+    <label><input type="checkbox" id="hideRm"> sakrij Reduce motion</label>
+    <label><input type="checkbox" id="newest"> najnovije prvo</label>
+  </div>
+</header>
+<main id="main"></main>
+
+<div class="g-lb" id="lb" role="dialog" aria-modal="true" aria-label="Pregled">
+  <div class="g-lb-head"><button class="g-lb-x" id="lbX" aria-label="Zatvori">✕</button>
+    <span class="t" id="lbT"></span><span class="s" id="lbS"></span><a id="lbA" target="_blank">otvori original ↗</a></div>
+  <button class="g-lb-nav" id="lbP" aria-label="Prethodna">‹</button>
+  <div class="g-lb-stage" id="lbStage"></div>
+  <button class="g-lb-nav" id="lbN" aria-label="Sljedeća">›</button>
+</div>
+
+<script src="gallery_data.js"></script>
+<script>
+(() => {
+  const G = window.MM_GALLERY;
+  const $ = (s) => document.querySelector(s);
+  const main = $("#main");
+  if (!G || !G.items.length) {
+    main.innerHTML = `<div class="g-empty">Još nema rendera u galeriji.<br><br>
+      Pokreni <code>python design/ui-redesign/kit/gallery.py</code> (render.py to radi sam poslije svakog rendera),
+      pa osvježi stranicu.</div>`;
+    return;
+  }
+  const st = { area: "", q: "", ratio: "", onlyVideo: false, hideRm: false, newest: false };
+  const h = new URLSearchParams(location.hash.slice(1));
+  for (const k of Object.keys(st)) if (h.has(k)) st[k] = typeof st[k] === "boolean" ? h.get(k) === "1" : h.get(k);
+
+  $("#meta").textContent = `${G.items.length} stavki · generisano ${G.generated}`;
+  $("#q").value = st.q; $("#ratio").value = st.ratio;
+  $("#onlyVideo").checked = st.onlyVideo; $("#hideRm").checked = st.hideRm; $("#newest").checked = st.newest;
+
+  const areaBar = $("#areas");
+  const chip = (id, label, n) => {
+    const b = document.createElement("button");
+    b.className = "g-chip"; b.innerHTML = `${label}<span class="n">${n}</span>`;
+    b.onclick = () => { st.area = id; render(); };
+    b.dataset.area = id; areaBar.append(b);
+  };
+  chip("", "Sve", G.items.length);
+  for (const a of G.areas) chip(a.id, a.label, G.items.filter((i) => i.area === a.id).length);
+
+  $("#q").oninput = (e) => { st.q = e.target.value.trim().toLowerCase(); render(); };
+  $("#ratio").onchange = (e) => { st.ratio = e.target.value; render(); };
+  for (const k of ["onlyVideo", "hideRm", "newest"]) $("#" + k).onchange = (e) => { st[k] = e.target.checked; render(); };
+
+  let shown = [];
+  function visible() {
+    return G.items.filter((i) =>
+      (!st.area || i.area === st.area) &&
+      (!st.ratio || i.ratio === st.ratio) &&
+      (!st.onlyVideo || i.kind === "video") &&
+      (!st.hideRm || !i.rm) &&
+      (!st.q || (i.state + " " + i.page + " " + i.name).toLowerCase().includes(st.q)));
+  }
+  function card(i) {
+    const b = document.createElement("button");
+    b.className = "g-card";
+    const thumbSrc = i.kind === "video" ? (i.gif || i.poster) : i.src;
+    const wide = i.w && i.h && i.w / i.h > 0.7;
+    const tags = [];
+    if (i.kind === "video") tags.push(`<span class="g-tag is-video">video</span>`);
+    if (i.ratio !== "20x9") tags.push(`<span class="g-tag is-ratio">${i.ratio}</span>`);
+    if (i.rm) tags.push(`<span class="g-tag is-rm">Reduce motion</span>`);
+    if (i.t != null) tags.push(`<span class="g-tag">t=${i.t}s</span>`);
+    tags.push(`<span class="g-tag">${i.kb >= 1024 ? (i.kb / 1024).toFixed(1) + " MB" : i.kb + " KB"}</span>`);
+    const ar = i.w && i.h && !wide ? ` style="aspect-ratio:${i.w} / ${i.h}"` : "";
+    b.innerHTML = `<div class="g-thumb${wide ? " is-wide" : ""}"${ar}>${thumbSrc ? `<img loading="lazy" src="${thumbSrc}" alt="">` : ""}
+        ${i.kind === "video" ? `<span class="g-play">▶</span>` : ""}</div>
+      <div class="g-info"><div class="g-name">${i.state}</div><div class="g-tags">${tags.join("")}</div></div>`;
+    b.onclick = () => open(shown.indexOf(i));
+    return b;
+  }
+  function render() {
+    for (const c of areaBar.children) c.setAttribute("aria-pressed", String(c.dataset.area === st.area));
+    const hs = new URLSearchParams();
+    for (const [k, v] of Object.entries(st)) if (v) hs.set(k, v === true ? "1" : v);
+    history.replaceState(null, "", "#" + hs.toString());
+    const items = visible();
+    main.innerHTML = "";
+    shown = [];
+    if (!items.length) { main.innerHTML = `<div class="g-empty">Ništa ne odgovara filteru.</div>`; return; }
+    for (const a of G.areas) {
+      const inA = items.filter((i) => i.area === a.id);
+      if (!inA.length) continue;
+      const sec = document.createElement("section");
+      sec.className = "g-area";
+      sec.innerHTML = `<h2>${a.label}<small>${inA.length}</small></h2>`;
+      const pages = [...new Set(inA.map((i) => i.page))];
+      for (const p of pages) {
+        let list = inA.filter((i) => i.page === p);
+        if (st.newest) list = list.slice().sort((x, y) => y.mtime - x.mtime);
+        const pg = document.createElement("div");
+        pg.className = "g-page";
+        pg.innerHTML = `<h3>${p}</h3>`;
+        const grid = document.createElement("div");
+        grid.className = "g-grid";
+        for (const i of list) { shown.push(i); grid.append(card(i)); }
+        pg.append(grid); sec.append(pg);
+      }
+      main.append(sec);
+    }
+  }
+
+  // lightbox
+  const lb = $("#lb"); let cur = -1;
+  function open(n) {
+    if (n < 0 || n >= shown.length) return;
+    cur = n; const i = shown[n];
+    const stage = $("#lbStage");
+    stage.innerHTML = i.kind === "video"
+      ? `<video src="${i.src}" ${i.poster ? `poster="${i.poster}"` : ""} autoplay loop muted controls playsinline></video>`
+      : `<img src="${i.src}" alt="${i.state}">`;
+    $("#lbT").textContent = `${i.page} · ${i.state}`;
+    $("#lbS").textContent = `${i.name}${i.w ? ` · ${i.w}×${i.h}` : ""} · ${n + 1}/${shown.length}`;
+    $("#lbA").href = i.src;
+    lb.classList.add("is-open");
+  }
+  function close() { lb.classList.remove("is-open"); $("#lbStage").innerHTML = ""; cur = -1; }
+  $("#lbX").onclick = close;
+  $("#lbP").onclick = () => open(cur - 1);
+  $("#lbN").onclick = () => open(cur + 1);
+  lb.addEventListener("click", (e) => { if (e.target === lb || e.target.id === "lbStage") close(); });
+  addEventListener("keydown", (e) => {
+    if (cur < 0) return;
+    if (e.key === "Escape") close();
+    if (e.key === "ArrowLeft") open(cur - 1);
+    if (e.key === "ArrowRight") open(cur + 1);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

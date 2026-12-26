@@ -3,10 +3,16 @@
 Zašto: `msedge --screenshot` pali novi Edge za svaku sliku (~35 s na ovom laptopu). Ovdje se
 Edge upali JEDNOM (headless, bez prozora i zvuka) i ostaje živ u pozadini; svaki render otvori
 svoj tab, učita stranicu jednom i za frejmove samo pomjera vrijeme (MM.seek(t)) → ~0.3 s/frejm.
-Više sesija smije istovremeno koristiti isti Edge (svaka ima svoj tab).
+Više sesija smije istovremeno koristiti isti Edge:
+  · svaki tab je u SVOM prozoru (Target.createTarget newWindow) — tab u zajedničkom prozoru
+    postane skriven kad druga sesija otvori svoj, pa mu stanu rAF i snimak (zastoj 150 s);
+  · start je zaključan (dvije sesije ne pale dva Edgea);
+  · svaki render drži zakup (fajl s PID-om); close_browser() gasi Edge tek kad nema drugih
+    živih zakupa ni otvorenih stranica (stari klijenti bez zakupa se vide po otvorenom tabu).
 
-  python cdp.py --status     # radi li dijeljeni Edge
-  python cdp.py --close      # ugasi ga
+  python cdp.py --status          # radi li dijeljeni Edge, ko ga koristi
+  python cdp.py --close           # ugasi ga ako ga niko drugi ne koristi
+  python cdp.py --close --force   # ugasi ga svakako
 """
 from __future__ import annotations
 
@@ -30,6 +36,66 @@ EDGE = [
     Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft/Edge/Application/msedge.exe",
 ]
 STATE = Path(tempfile.gettempdir()) / "mm_ui_kit_edge.json"
+LOCK = Path(tempfile.gettempdir()) / "mm_ui_kit_edge.lock"
+USERS = Path(tempfile.gettempdir()) / "mm_ui_kit_edge_users"
+
+
+def _pid_alive(pid: int) -> bool:
+    """Bez os.kill (na Windowsu os.kill(pid, 0) UBIJA proces)."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def acquire() -> None:
+    """Zakup: ovaj proces koristi dijeljeni Edge."""
+    USERS.mkdir(exist_ok=True)
+    (USERS / str(os.getpid())).write_text(str(time.time()))
+
+
+def release() -> None:
+    (USERS / str(os.getpid())).unlink(missing_ok=True)
+
+
+def other_users() -> list[int]:
+    """Živi procesi (osim ovog) koji drže zakup; mrtvi zakupi se brišu."""
+    out = []
+    if USERS.exists():
+        for f in USERS.iterdir():
+            try:
+                pid = int(f.name)
+            except ValueError:
+                continue
+            if pid == os.getpid():
+                continue
+            if _pid_alive(pid):
+                out.append(pid)
+            else:
+                f.unlink(missing_ok=True)
+    return out
+
+
+def open_pages(port: int) -> list[str]:
+    """Otvorene stranice (ne about:blank) — znak da neko renderuje, i stari klijent bez zakupa."""
+    try:
+        return [t.get("url", "") for t in _http_json(port, "/json/list", timeout=3)
+                if t.get("type") == "page" and not t.get("url", "").startswith(("about:", "chrome:", "edge:"))]
+    except Exception:
+        return []
 
 
 def _edge() -> Path:
@@ -64,6 +130,46 @@ def browser_port(start: bool = True) -> int | None:
             pass
     if not start:
         return None
+    # zaključaj start: druga sesija koja upravo pali Edge — sačekaj nju umjesto drugog Edgea
+    t_lock = time.time()
+    while True:
+        try:
+            fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                stale = time.time() - LOCK.stat().st_mtime > 150
+            except OSError:
+                stale = True
+            if stale:
+                LOCK.unlink(missing_ok=True)
+                continue
+            if STATE.exists():
+                try:
+                    st = json.loads(STATE.read_text())
+                    if _alive(int(st["port"])):
+                        return int(st["port"])
+                except Exception:
+                    pass
+            if time.time() - t_lock > 160:
+                raise RuntimeError("Edge start: brava zauzeta predugo")
+            time.sleep(0.5)
+    try:
+        return _start_edge()
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+def _start_edge() -> int:
+    if STATE.exists():  # neko ga je upalio dok smo čekali bravu
+        try:
+            st = json.loads(STATE.read_text())
+            if _alive(int(st["port"])):
+                return int(st["port"])
+        except Exception:
+            pass
     profile = tempfile.mkdtemp(prefix="mm_ui_kit_edge_profile_")
     cmd = [str(_edge()), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
            "--no-default-browser-check", "--disable-extensions", "--mute-audio",
@@ -89,11 +195,21 @@ def browser_port(start: bool = True) -> int | None:
     raise RuntimeError("Edge headless se nije upalio za 120 s")
 
 
-def close_browser() -> None:
+def close_browser(force: bool = False) -> bool:
+    """Ugasi dijeljeni Edge — ali samo ako ga niko drugi ne koristi (osim s force)."""
+    release()
     if not STATE.exists():
         print("Nema dijeljenog Edgea.")
-        return
+        return False
     st = json.loads(STATE.read_text())
+    if not force:
+        users = other_users()
+        pages = open_pages(int(st["port"])) if _alive(int(st["port"])) else []
+        if users or pages:
+            who = (f"{len(users)} proces(a) s zakupom" if users else "") + \
+                  (" · " if users and pages else "") + (f"{len(pages)} otvorena stranica" if pages else "")
+            print(f"Edge ostaje upaljen — koristi ga druga sesija ({who}). Ugasiće ga zadnja; --force gasi odmah.")
+            return False
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(st["pid"]), "/T", "/F"], capture_output=True)
@@ -102,6 +218,7 @@ def close_browser() -> None:
     finally:
         STATE.unlink(missing_ok=True)
     print("Edge ugašen.")
+    return True
 
 
 class WS:
@@ -111,7 +228,7 @@ class WS:
         assert url.startswith("ws://")
         hostport, path = url[5:].split("/", 1)
         host, port = hostport.split(":")
-        self.sock = socket.create_connection((host, int(port)), timeout=60)
+        self.sock = socket.create_connection((host, int(port)), timeout=150)
         key = base64.b64encode(os.urandom(16)).decode()
         req = (f"GET /{path} HTTP/1.1\r\nHost: {hostport}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
@@ -192,12 +309,25 @@ class Tab:
 
     def __init__(self, port: int):
         self.port = port
+        # svoj prozor: u zajedničkom prozoru je vidljiv samo zadnji tab, skriveni ne crta
+        browser_ws = _http_json(port, "/json/version")["webSocketDebuggerUrl"]
+        bw = WS(browser_ws)
         try:
-            info = _http_json(port, "/json/new?about:blank", method="PUT")
-        except Exception:
-            info = _http_json(port, "/json/new?about:blank")
-        self.id = info["id"]
-        self.ws = WS(info["webSocketDebuggerUrl"])
+            bw.send(json.dumps({"id": 1, "method": "Target.createTarget",
+                                "params": {"url": "about:blank", "newWindow": True}}))
+            t0 = time.time()
+            while True:
+                msg = json.loads(bw.recv())
+                if msg.get("id") == 1:
+                    if "error" in msg:
+                        raise RuntimeError(f"Target.createTarget: {msg['error']}")
+                    self.id = msg["result"]["targetId"]
+                    break
+                if time.time() - t0 > 30:
+                    raise TimeoutError("Target.createTarget")
+        finally:
+            bw.close()
+        self.ws = WS(f"ws://127.0.0.1:{port}/devtools/page/{self.id}")
         self.msg_id = 0
 
     def call(self, method: str, params: dict | None = None, timeout: float = 60):
@@ -257,9 +387,12 @@ class Tab:
 
 if __name__ == "__main__":
     if "--close" in sys.argv:
-        close_browser()
+        close_browser(force="--force" in sys.argv)
     elif "--status" in sys.argv:
         p = browser_port(start=False)
-        print(f"Edge radi na portu {p}" if p else "Edge ne radi.")
+        if p:
+            print(f"Edge radi na portu {p} · zakupi: {other_users() or 'nema'} · otvorene stranice: {len(open_pages(p))}")
+        else:
+            print("Edge ne radi.")
     else:
         print(__doc__)
