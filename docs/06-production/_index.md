@@ -10,6 +10,7 @@ tags: [hub, produkcija]
 ## Dokumenti
 
 - [[CHECKPOINT|CHECKPOINT]] — **dnevni operativni vodič** (otvori prvo); jedini izvor istine za fazu/milestone
+- [[stanje-sesija|stanje-sesija]] — gdje su stale paralelne sesije (build 23–25, redizajn): grane, commiti, šta je gotovo, šta ostaje
 - [[plan-telefon-playtest-1111|plan-telefon-playtest-1111]] — FIX-TEL: ispravke poslije prvog playtesta na telefonu (2026-11-11)
 - [[telefon-playtest-1111-izvjestaj|telefon-playtest-1111-izvjestaj]] — FIX-TEL izvještaj: šta je popravljeno, šta nije potvrđeno, lista za telefon
 - [[plan-telefon-playtest-1112|plan-telefon-playtest-1112]] — FIX-TEL-2: drugi krug prijava s telefona (2026-11-12)
