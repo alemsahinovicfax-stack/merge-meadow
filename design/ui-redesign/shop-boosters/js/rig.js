@@ -28,6 +28,7 @@
     }
     u = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
     urlCache.set(key, u);
+    if (window.MM && window.MM.preload) window.MM.preload(u);
     return u;
   }
   window.svgUrl = svgUrl;
@@ -131,9 +132,12 @@
       }
       for (const n of nodes) if (n.parent && byId[n.parent]) byId[n.parent].children.push(n);
       // effective z + tree order
+      // Pip: UiPip._part_z compresses rig z (same as kit pip.js); Muncher uses raw z.
+      const partZ = (z) => (z >= 42 ? 11 : z >= 40 ? 10 : z >= 20 ? 9 : z <= -50 ? -4 : z <= -40 ? -3 : z <= -20 ? -2 : z);
+      const zOf = (n) => (this.kind === "pip" ? partZ(Math.floor(n.z || 0)) : Math.floor(n.z || 0));
       const order = [];
       const walk = (n, zAcc) => {
-        n.ez = zAcc + (n.z || 0);
+        n.ez = zAcc + zOf(n);
         order.push(n);
         n.children.forEach((c) => walk(c, n.ez));
       };

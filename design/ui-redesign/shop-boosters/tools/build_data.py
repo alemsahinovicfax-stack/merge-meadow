@@ -19,9 +19,9 @@ GAME = REPO / "game"
 ASSETS = GAME / "assets"
 
 FLOWERS = ["clover", "daisy", "buttercup", "tulip", "sunflower", "pumpkin",
-           "frost_snowdrop", "ice_crocus", "crystal_peony"]
+           "frost_snowdrop", "ice_crocus", "crystal_peony", "midnight_lotus"]
 RARITY = {"clover": 1, "daisy": 1, "buttercup": 1, "tulip": 2, "sunflower": 2, "pumpkin": 3,
-          "frost_snowdrop": 1, "ice_crocus": 1, "crystal_peony": 3}
+          "frost_snowdrop": 1, "ice_crocus": 1, "crystal_peony": 3, "midnight_lotus": 3}
 
 ICONS = [
     "ui/chrome/icon_coin.svg", "ui/chrome/icon_seed.svg", "ui/chrome/icon_flower.svg",

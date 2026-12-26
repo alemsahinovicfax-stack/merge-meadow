@@ -44,7 +44,10 @@
   const flowerUrl = (type, tier) => {
     const key = `${type}_t${tier}`;
     const txt = G.flowers[key];
-    return txt ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(txt) : "";
+    if (!txt) return "";
+    const u = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(txt);
+    if (window.MM && window.MM.preload) window.MM.preload(u);
+    return u;
   };
   const flowerSize = (type, tier) => {
     const m = /width="([0-9.]+)"[^>]*height="([0-9.]+)"/.exec(G.flowers[`${type}_t${tier}`] || "");
@@ -350,7 +353,7 @@
       this.opts = Object.assign({ level: 2, reduce: false }, opts);
       this.kind = this.opts.kind;
       this.W = this.opts.W; this.H = this.opts.H;
-      this.svg = el("svg", { viewBox: `0 0 ${this.W} ${this.H}`, class: "arena-svg", preserveAspectRatio: "xMidYMid slice" }, host);
+      this.svg = el("svg", { viewBox: `0 0 ${this.W} ${this.H}`, class: "arena-svg", preserveAspectRatio: this.opts.align || "xMidYMax slice" }, host);
       const defs = el("defs", {}, this.svg);
       const cp = el("clipPath", { id: `clip-${Math.random().toString(36).slice(2)}` }, defs);
       el("rect", { x: 0, y: 0, width: this.W, height: this.H }, cp);
@@ -539,7 +542,7 @@
     }
 
     stateHint(t, still = false) {
-      const sc = this.sc, T = sc.T, R = this.opts.reduce;
+      const sc = this.sc, T = sc.T, R = this.opts.reduce, L = sc.L;
       const S = this.baseSeedStates(t);
       const A = sc.byId.A, B = sc.byId.B, D = sc.byId.D;
       const st = { seeds: S, mark: null, finger: null, ripple: null, flash: null, sparks: null, flyer: null, step: -1, stepP: 0 };
