@@ -30,9 +30,33 @@ Numerals: there is no `<text>`, so `arena_art.draw_text` / `badge_text` draw rou
 
 Preview: `boosters/_sheet.png`.
 
+## 6 · fx/ (particles) and ui/ (small UI ornaments)
+
+One particle per file, **centred viewBox: (0, 0) is the pivot**. Engines spawn, rotate, scale and fade them; the note in each file gives a suggested motion. Ambient particles have a tonal outline (a darker shade of their own colour), like the season card motifs; UI pieces have the ink sticker outline.
+
+| Folder | Files |
+|---|---|
+| `fx/sparkle/` | `sparkle_cream` (ink, light screens), `sparkle_gold`, `sparkle_soft` (no outline, dark scenes), `twinkle_8`, `glint` (crystal / coin shine), `dust` |
+| `fx/petals/` | `petal_{round,notch,slim}_{pink,rose,peach,cream,lavender,mint,butter}`, `petal_notch_pink_flip` (swap for a 3D tumble), `petal_pressed` (flat, veined: Pressed Petals grain) |
+| `fx/fireflies/` | `firefly`, `firefly_dim`, `firefly_mint` (ids `glow` / `halo` / `core` for a pulse), `firefly_trail` |
+| `fx/drops/` | `drop`, `drop_dew`, `drop_splash`, `rain_streak`, `drop_amber` |
+| `fx/stars/` | `star_gold`, `star_small`, `star_empty`, `star_rank_3` (★★★, ids `star-1…3` for a 1-2-3 pop), `shooting_star` |
+| `fx/moon/` | `moon_0_new` … `moon_7_waning_crescent` (UI sticker moons, 96 × 96, same size: swap or cross-fade), `moon_crescent_glow` |
+| `fx/sparks/` | `spark`, `ember`, `spark_burst` (claim / buy / merge pop), `spark_ring` (tap feedback) |
+| `fx/confetti/` | single pieces: `rect`, `curl`, `circle`, `tri`, `star` in mint / peach / lavender / gold / pink / sky |
+| `fx/bursts/` | `confetti_purchase` (44 pieces in a cone above a button, ids `confetti-N`), `sparkle_ring` (`sparkle-N`), `petal_shower` (`petal-N`) |
+| `ui/ribbons/` | `banner_{mint,peach,gold,lavender,pink,plum,rarity1,rarity2,rarity3}` (600 × 160: band, folded tails, stitch line; the title is drawn by the UI on the band), `corner_sash_{pink,gold,mint,lavender}` (card's top-right corner at (220, 0)), `bookmark_{peach,mint,lavender,gold}`, `tag_gold` |
+| `ui/frames/` | `card_frame_{base,common,rare,epic,owned,wearing,locked,selected,gold}`: 330 × 420 card at (0, 0) in a 20 px margin; ink 6, radius 53, hard shadow 11 (kit `--bw`, `--r-lg`, `--sh-card` × 2.667); rarity band 10 + dashed or plain inner line. 9-slice margins 69 px |
+| `ui/badges/` | `badge_new` (pink-deep pill, cream NEW), `badge_new_burst` (12-point sticker), `badge_new_ribbon`, `badge_new_dot` (tabs / thumbnails), `badge_check` (Owned) |
+| `ui/corners/` | `corner_{vine,petals,stars,gold,lace}`, 160 × 160, the corner at (0, 0); mirror for the other three |
+| `ui/card_bg/` | `card_bg_{common,rare,epic,owned,wearing,coin,locked,paper,night}`, 330 × 420, to sit inside a frame (clip to its radius). Rarity backgrounds repeat the rarity shape (circle / rhombus / hexagon, kit K10) at 32 % |
+
+Previews: `fx/_sheet.png`, `ui/_sheet.png`.
+
 ## Regenerate
 ```
 python design/ui-redesign/art/_tools/gen_boosters.py
+python design/ui-redesign/art/_tools/gen_fx_ui.py
 set RESVG_PATH=<folder with resvg_py>   (or pip install resvg-py)
-python design/ui-redesign/art/_tools/build_sheets_57.py boosters
+python design/ui-redesign/art/_tools/build_sheets_57.py boosters fx ui
 ```

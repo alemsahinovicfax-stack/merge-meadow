@@ -43,6 +43,18 @@ def folder(name, title, cols=6, w=200, bg_of=None):
     sheet.contact_sheet(items, os.path.join(base, "_sheet.png"), title, w, cols, thumb_h=w)
 
 
+FX_DARK = ("fireflies", "sparkle/sparkle_soft", "sparkle/glint", "sparkle/dust", "sparks/ember", "sparks/spark_ring",
+           "moon/moon_crescent", "stars/shooting", "drops/rain")
+
+
+def fx():
+    folder("fx", "6 · Particles (fx/)", cols=7, w=170, bg_of=lambda r: DARK if r.startswith(FX_DARK) else LIGHT)
+
+
+def ui():
+    folder("ui", "6 · UI ornaments (ui/)", cols=6, w=210, bg_of=lambda r: "#FBEDD7")
+
+
 if __name__ == "__main__":
     for w in sys.argv[1:] or ["boosters"]:
         globals()[w]() if w in globals() else None
