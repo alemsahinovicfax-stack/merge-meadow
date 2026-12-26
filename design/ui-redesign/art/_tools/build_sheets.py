@@ -32,7 +32,25 @@ def skin_stages():
     sheet.contact_sheet(bare, os.path.join(base, "_sheet_stages.png"), "Skin preview stages (bare stage.svg)", 240, 5)
 
 
-SECTIONS = {"season_cards": season_cards, "skin_stages": skin_stages}
+def flower_bg():
+    from palettes import season_flowers
+    base = os.path.join(ART, "flower_bg")
+    items = []
+    for s in SEASON_IDS:
+        for f in season_flowers(s):
+            items.append((os.path.join(base, s, f"{f['id']}_t2.svg"), f"{f['id'][:16]} t2"))
+        items.append((os.path.join(base, s, "_season_t2.svg"), f"{s[:12]} · season"))
+    sheet.contact_sheet(items, os.path.join(base, "_sheet_all_t2.png"),
+                        "Flower backgrounds · all flowers, tier 2 (last = season-wide)", 180, 7)
+    tiers = []
+    for s in SEASON_IDS:
+        for t in (1, 2, 3):
+            tiers.append((os.path.join(base, s, f"_season_t{t}.svg"), f"{s[:13]} t{t}"))
+    sheet.contact_sheet(tiers, os.path.join(base, "_sheet_tiers.png"),
+                        "Flower backgrounds · tier 1 / 2 / 3 richness (season-wide versions)", 200, 6)
+
+
+SECTIONS = {"season_cards": season_cards, "skin_stages": skin_stages, "flower_bg": flower_bg}
 
 if __name__ == "__main__":
     dump(os.path.join(ART, "palettes.json"))

@@ -2,7 +2,7 @@
 
 SVG art for the Shop/Journal redesign, in the game's style: flat background planes (no outline), sticker props and flowers with a dark outline (same recipe as `scripts/art/flowers_gen.py`), colors read live from the game data.
 
-**Status (2026-12-26):** items 1 (season cards + motifs) and 2 (skin stages) are done. Items 3–7 (skin stages, flower backgrounds, Meadow tint scene, boosters, particles/ribbons, Journal) are **not done yet**. The shared libraries for them are ready in `_tools/` (`flora.py`: flower glyphs for all 48 flowers; `scene.py`: firs, trees, lanterns, bunting, glows).
+**Status (2026-12-26):** items 1 (season cards + motifs), 2 (skin stages) and 3 (flower backgrounds) are done; item 4 (Meadow tint run scene) is in progress. Items 5–7 (boosters, particles/ribbons/"New", Journal paper and frames) are made by the ui-capture session on its own branch with these `_tools/`.
 
 ## Rules every SVG follows
 - `viewBox` on the root; layer groups are `<g id="layer-...">`
@@ -54,12 +54,30 @@ The "10 looks of pack 2" (`claude/b24-cosmetics`, build 24 H3) are 5 skins (Fros
 
 Previews: `skin_stages/_sheet_stages_with_pip.png` (the real Pip from `game/data/pip/rig.json` + `skins.json`, composed by `_tools/pip_compose.py`, preview only) and `skin_stages/_sheet_stages.png` (bare stages).
 
+## 3 · flower_bg/ (done)
+Backgrounds for the season pop-up and the flower buy sheet, 960 × 960, colors from each flower (T1/T2 use the petal colors, T3 the crystal colors of the `_t3` sprite).
+
+| File | What |
+|---|---|
+| `<season>/<flower>_t1.svg`, `_t2.svg`, `_t3.svg` | one per flower (48) and tier |
+| `<season>/_season_t1.svg` … `_t3.svg` | season-wide version (colors of the season's Epic flower) |
+
+- Tier changes **richness**, not color (tier frames stay neutral, color = rarity, as in `UiPalette`): T1 = 10 rays + 6 small blooms; T2 = 28 rays, ring of dots, 10 blooms, corner leaves; T3 = 36 rays, a thin ring with 8 stars, 14 blooms, petal confetti, more sparkles.
+- Light seasons use a pale wash of the petal color; night seasons (Lantern, Moonlit, Starfall, Ember) keep the season's night sky at the edges and the flower color only glows in the middle.
+- Flower art goes in the middle: center **(480, 450)**, about 520 px, standing on `pedestal` (`layer-ground`) at y 700; `flower-spot` is its shadow.
+- Layers: `bg` · `rays` (`rays`, `rays-2`: slow spin) · `deco` (`mini-N` blooms, `corner-leaves-N`) · `halo` (`halo`, `halo-dots`, `halo-ring`, `halo-stars`) · `ground` · `fx` (`fx-sparkle-N`, `fx-petal-N`: twinkle/float).
+- 168 files, 3–48 KB, 26–93 nodes each. Generator: `_tools/gen_flower_bg.py` (`build(flower, tier, season)` can make any other combination).
+
+Previews: `flower_bg/_sheet_all_t2.png` (all 48 flowers at T2 + season-wide) and `flower_bg/_sheet_tiers.png` (T1/T2/T3 per season).
+
 ## palettes.json
 Extracted colors: season kit palettes, per-flower petal/center/crystal/leaf colors (from the T2/T3 sprites), Pip skin tokens, Meadow tints. Mockups and Godot can reuse it.
 
 ## Regenerate
 ```
 python design/ui-redesign/art/_tools/gen_season_cards.py
+python design/ui-redesign/art/_tools/gen_skin_stages.py
+python design/ui-redesign/art/_tools/gen_flower_bg.py
 pip install resvg-py   # renderer for the PNG previews (or set RESVG_PATH)
 python design/ui-redesign/art/_tools/build_sheets.py
 ```
