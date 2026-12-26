@@ -55,6 +55,14 @@ def ui():
     folder("ui", "6 · UI ornaments (ui/)", cols=6, w=210, bg_of=lambda r: "#FBEDD7")
 
 
+def journal():
+    pages = {"headers/moonlit": "#DFE1FF", "headers/lantern": "#E9E1F5", "headers/starfall": "#E6E0FA",
+             "headers/ember": "#F7E4D8", "headers/amber": "#FBF1DE", "headers/frost": "#EEF4FB",
+             "headers/coral": "#EAF7F6", "headers/country": "#F4F9EF"}
+    folder("journal", "7 · Journal art (journal/): paper, dividers, headers, flower frames, book", cols=7, w=190,
+           bg_of=lambda r: next((v for k, v in pages.items() if r.startswith(k)), "#F4EFE6"))
+
+
 if __name__ == "__main__":
     for w in sys.argv[1:] or ["boosters"]:
         globals()[w]() if w in globals() else None

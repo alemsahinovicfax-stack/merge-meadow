@@ -111,13 +111,18 @@ def crop(fid: str, tier: int):
     return _CROP.get(f"{fid}_t{tier}", [0, 0, 256, 256])[:4]
 
 
-def flower(fid: str, tier: int, cx, cy, box, deg=0.0, eid=None, op=None, cropped=True) -> str:
+def flower(fid: str, tier: int, cx, cy, box, deg=0.0, eid=None, op=None, cropped=True, mono=None) -> str:
     """Game flower sprite like CampPlantDraw.draw_cropped_plant: the visible rect, longer side =
-    box, centred at (cx, cy). cropped=False fits the whole 256 texture instead."""
+    box, centred at (cx, cy). cropped=False fits the whole 256 texture instead.
+    mono='#RRGGBB' paints every fill/stroke one colour (silhouette; pair with op)."""
     x, y, w, h = crop(fid, tier) if cropped else (0, 0, 256, 256)
     s = box / max(w, h)
     m = mat_mul(mat_trs(cx, cy, deg, s), mat_trs(-(x + w / 2), -(y + h / 2)))
-    return group(flower_svg(fid, tier), m, eid, op)
+    g = group(flower_svg(fid, tier), m, eid, op)
+    if mono:
+        g = re.sub(r'(fill|stroke)="#[0-9A-Fa-f]{3,8}"', lambda mm: f'{mm.group(1)}="{mono}"', g)
+        g = re.sub(r' opacity="[0-9.]+"(?=[^>]*/>)', "", g)
+    return g
 
 
 # ----------------------------------------------------------------- Muncher rig

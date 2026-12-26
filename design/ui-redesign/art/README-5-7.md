@@ -53,10 +53,51 @@ One particle per file, **centred viewBox: (0, 0) is the pivot**. Engines spawn, 
 
 Previews: `fx/_sheet.png`, `ui/_sheet.png`.
 
+## 7 · journal/ (Bloom Album)
+
+Made to fit the Journal spec decisions (`claude/mock-journal-b1da3d`, `design/ui-redesign/journal/spec.md`): Album as a book with divider tabs (★3 emblem, name on the active tab, reward / NEW dots, lock), a season banner that collapses into a real strip in the frame's paper colour (fixes #2 and #7), cards three per row with the rarity plate, rarity mark, two name lines and T1·T2·T3 dots, the "+60" claim pill, a full-page flower detail, a page turn around the spine.
+
+**Re-skinnable by the journal frames.** Everything a frame changes is generated once per frame from one parameter set, the spec's `--jf-*` points. `journal/frames.json` has the values (and the season tokens), so Godot / the mockup can read them, and a new frame is one more entry:
+
+| Parameter | base (no frame) | gold (Golden Album) | pressed (Pressed Petals) | night (Night Sky) |
+|---|---|---|---|---|
+| paper / shade | `#FFF8F0` / `#F3E6D3` | `#FFF8F0` / `#F6E7C6` | `#FFF7EE` / `#F8E3DC` | `#F7F4FF` / `#E4E2F6` |
+| grain | dots | gold flecks | petals | stars |
+| band / edge / width | `#E9DCC8` / `#CBC2B6` / 6 | `#E8C44A` / `#B8901E` / 10 | `#F2B8C6` / `#B8607A` / 10 | `#3B5292` / `#1B2650` / 10 |
+| plaque / ink / edge | `#FBEDD7` / ink / ink | `#FFD56B` / `#1A1A14` / `#B8901E` | `#F7C9D4` / ink / `#B8607A` | `#2F4277` / `#FFF3C4` / `#1B2650` |
+| ribbon | `#FFB88C` | `#E8C44A` | `#F2899F` | `#FFD56B` |
+| ornament | leaves | filigree + gem | petals | stars + crescent |
+| active segment | `#FFB88C` | `#E8C44A` | `#F2B8C6` | `#3B5292` |
+
+Gold / pressed / night start from `cosmetics.json` (`look.frame` colour, edge, plaque, plaque_ink, paper, ornament; radius 14).
+
+| Path | What |
+|---|---|
+| `paper/grain_<frame>_tile.svg` | 270 × 270 **seamless** paper tile (grain wraps across the edges) |
+| `paper/page_<frame>.svg` + `paper/layers/page_<frame>_{paper,grain,vignette,band,corners,plaque,ribbon}.svg` | a whole page skin 1080 × 1633 (UiJournal.PAGE_H): paper, grain, edge vignette + fibres, frame band (10 / r 14 + inner hairline), 4 corner ornaments, title plaque, bookmark ribbon |
+| `dividers/divider_{flourish,dots,stitch}_<frame>.svg` | 960 wide: tapered lines with the frame's centre motif · dot row · sewn seam |
+| `headers/<season>/ornament.svg` | 1032 × 200 season header sprays (season flowers from `flora.py`, leaves, season motifs: clover, snowflake, lantern, leaves, sparkles, shells, stars, embers); calm centre x 260–772 for "Chapter N", the name and the count |
+| `headers/<season>/emblem.svg` | medallion with the season's real ★3 sprite (tabs, banner, strip) |
+| `headers/strip_<frame>.svg` | collapsed season strip 1032 × 132 in the frame's paper, emblem slot left, room for "4 / 6 kept", crystals, "Collect N" |
+| `flower/card_{common,rare,epic}_<state>.svg`, `card_unknown`, `card_locked` | 328 × 460 cards (spec 123 × 172 css): states `normal`, `new` (NEW tag), `claim` (gold glow, "+60" coin pill, sparkles), `week` (WEEK label on the plate, not in the name line: fix #6); unknown = black silhouette 28 %; locked = silhouette + padlock |
+| `flower/mark_{common,rare,epic}.svg` | rarity marks (circle / rhombus / hexagon with facet) |
+| `flower/tier_dots_{0..3}.svg` | T1·T2·T3 dots (mint, T3 gold) |
+| `flower/portrait_<rarity>.svg` | 680 × 680 round frame for the full-page flower detail (flower box ~420) |
+| `flower/photo_corner_<frame>.svg` | album photo corners in the frame colours, mirror for 4 |
+| `book/spine_<frame>.svg` | 110 × 1633 spine with ribs and stitching; the page turn pivots on its right edge |
+| `book/plaque_<frame>.svg`, `book/ribbon_<frame>.svg`, `book/corner_<frame>.svg` | title plaque, bookmark next to the title, corner ornament |
+| `book/tabs/<season>_{idle,active,locked}.svg` | divider tabs in the season accent (kit `--s-accent`): idle 150 × 116 with the ★3 emblem, active 300 × 132 with the name area, locked grey with a silhouette and padlock |
+| `book/tabs/dot_{reward,new}.svg`, `book/tabs/_row.svg` | tab dots; the whole row in book order (preview) |
+
+Text (title, season names, flower names, "Chapter N", counts) stays live Nunito in the UI; the art only leaves room for it. The few built-in words (NEW, WEEK, +60) are drawn strokes so the files stay text-free; they can be swapped for live labels.
+
+Preview: `journal/_sheet.png`.
+
 ## Regenerate
 ```
 python design/ui-redesign/art/_tools/gen_boosters.py
 python design/ui-redesign/art/_tools/gen_fx_ui.py
+python design/ui-redesign/art/_tools/gen_journal.py
 set RESVG_PATH=<folder with resvg_py>   (or pip install resvg-py)
-python design/ui-redesign/art/_tools/build_sheets_57.py boosters fx ui
+python design/ui-redesign/art/_tools/build_sheets_57.py boosters fx ui journal
 ```
