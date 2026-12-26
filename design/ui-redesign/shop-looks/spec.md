@@ -7,7 +7,7 @@ povezano:
   - shop-looks
   - kozmetika-paket-3
   - vizuelni-jezik
-ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mreža 2 kolone s izlozima, pop-up za svaku stavku (Pip na bini iz ui-art reaguje na tap i hoda; Meadow tint kao run kroz 8 sezona s Compare; Trail ukras uz stazu), kupovina i dalje direktno s kartice; mjere iz prototipa."
+ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mreža 2 kolone s izlozima, pop-up za svaku stavku (Pip na bini iz ui-art reaguje na tap i hoda; Meadow tint i Trail kao „snimak runa": kadar kao ekran kamere usred pejzaža sezone, kamera prati Pipa, swish pri promjeni trake), kupovina i dalje direktno s kartice; mjere iz prototipa."
 ---
 
 # Shop · Looks v3 — spec mockupa
@@ -17,6 +17,7 @@ ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mre�
 > Slike: `png/` (65). Video: `video/` (2 MP4 + 2 GIF + posteri).
 > Mjere su u **CSS px** telefona 405 × 900 (= 1080 × 2400). U Godot: `px = css × 2,667`. 1 CSS px ≈ 1 dp.
 > Provjereno i na 405 × 720 (= 1080 × 1920): sve PNG s `_16x9`.
+> **v2 (2026-12-26):** Meadow tint i Trail (kartice i pop-upi) su sada „snimak runa" iz ui-art — §2.3, §2.4, §5.4a. Pip skinovi su isti kao v1.
 
 ## 0. Šta se mijenja (ukratko)
 
@@ -25,8 +26,8 @@ ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mre�
 | Jedna kolona, isti zeleni pregled za sve | **Mreža 2 kolone** s „izlozima": svaka stavka ima svoju ukrašenu scenu |
 | Tap radi samo na dugmetu cijene | **Tap na karticu otvara pop-up**; dugme cijene i dalje kupuje direktno |
 | Naslov slota | **Sticky traka sekcija** (skok, filter) + zaglavlje sekcije s napretkom |
-| Meadow = tamna staza, nijansa se jedva vidi | Meadow kartica = nebo raspoloženja + staza; pop-up = **živi run kroz 8 sezona** + Compare |
-| Trail (paket 3) = statičan pregled | Trail = ukras uz desni rub staze, **prolazi pored Pipa**, tap ga pokrene |
+| Meadow = tamna staza, nijansa se jedva vidi | Meadow kartica = **mali snimak runa** u svojoj sezoni (pejzaž + kadar sa stazom u nijansi); pop-up = **snimak runa kroz 8 sezona**: kadar kao ekran kamere, kamera prati Pipa, swish pri promjeni trake + Compare |
+| Trail (paket 3) = statičan pregled | Trail = isti snimak, ukras uz desni rub staze **prolazi pored Pipa**, tap ga pokrene |
 | Kupljeno = „Yours", oblačenje samo u Ormaru | Kupljeno = **„Wear"** na kartici i u pop-upu; nošeno = „✓ Wearing" + „Take off" u pop-upu |
 | Pip skin pregled = Pip na ravnoj pozadini | **Bina skina** (ui-art): dvorac, snijeg, lampioni… Pip na tap radi potpis, skok, mahanje; tap na tlo = hoda |
 
@@ -93,15 +94,19 @@ Rub stranice 12. Pozadina: papir `--paper` s tačkastom teksturom. Mreža: 2 kol
 - Izlog = **bina skina iz ui-art** (§4), mirna (`<img>` slojevi, bez animacije), zum 1,15, Pip u pozi `pose_<skin>` (three_q) na postolju, ~72 visok.
 - Sir Pip ima oznaku Special (u v1 kupuje se coinima 3,000; kad se IAP vrati: €3.99, lavanda samo tada).
 
-### 2.3 Meadow tint
+### 2.3 Meadow tint (v2: mali snimak runa)
 
-- Gore (50): **nebo raspoloženja** nijanse (Sunset = zalazak, Lavender = sumrak, Moonbeam = mjesec i zvijezde, Peach Haze = izmaglica, Mint Morning = rosa), s brdima u nijansi.
-- Dole: prava run staza (Country Bloom) s nijansom, coini, prepreka, Pip odozgo.
-- Nijansa je **pojačana ×2** (prijedlog, §5.4). Danas u igri jedva se vidi na tamnoj stazi.
+- Izlog = **pejzaž domaće sezone** stavke (ui-art `season_cards`, mirni `<img>` slojevi) i u sredini **mali kadar** (ekran kamere): okvir 3 krem + 2 tinta, radijus 11, od ruba izloga 22 lijevo/desno, 24 gore, 30 dole → ekran ≈ 111 × 85.
+- U kadru: prava run staza **te sezone** s nijansom, coini, prepreka, Pip odozgo (nošeni skin); kamera 380 px igre široka, prati Pipa.
+- **Domaća sezona** (svaka nijansa drugačija i šarena): Sunset → Amber Canopy · Lavender → Frost Orchard · Moonbeam → Moonlit Warren · Peach Haze → Coral Tide Garden · Mint Morning → Country Bloom. Nijansa boji stazu svake sezone, pa je ovo pošten primjer.
+- Nijansa je **pojačana ×2** (prijedlog, §5.4). Pejzaž se ne boji (igra boji samo stazu).
+- Zašto ne ui-art `meadow_tint/<nijansa>/card.svg` direktno: to je Country Bloom staza s današnjom nijansom — svih 5 kartica izgleda skoro isto (tamnozeleno). Iste ravni staze (`ground, far, lanes, stripes, edges, near, fx`) crta `runlane.js` iz istog `seasons_kit.json`, za svih 8 sezona i s ×2.
 
-### 2.4 Trail
+### 2.4 Trail (v2: mali snimak runa)
 
-- Izlog: desni rub staze uvećan, ukras stoji uz rub (pravi SVG iz `game/assets/run/trail/`, paket 3). NEW na svih 6 (paket 3 je nov za igrača sa katalogom 2).
+- Isti mali kadar u pejzažu domaće sezone; kamera mirna na desnom rubu staze (360 px igre od x 720): Pip trči u desnoj traci, ukras stoji uz rub cijeli (stopa na 88 % visine ekrana) (pravi SVG iz `game/assets/run/trail/`, paket 3), coin ispred Pipa.
+- Domaća sezona: Flower Arches → Country Bloom · Paper Lanterns → Lantern Meadow · Little Windmills → Coral Tide Garden · Mushroom Rings → Amber Canopy · Bunting Flags → Frost Orchard · Crystal Posts → Starfall Glade.
+- NEW na svih 6 (paket 3 je nov za igrača sa katalogom 2).
 
 ### 2.5 Album — rezervisano
 
@@ -185,16 +190,32 @@ Jedan komponent za sve slotove; mijenja se samo bina.
 
 - Pravi `LaneBackground` iz Season Kita (`seasons_kit.json` → `kits.*.run`, oblici, prepreke sezone), nijansa = množenje boja staze (kao `modulate`). Pip, coini i prepreke se ne boje (kao u igri).
 - Staza teče 520 px/s (baza 400 × 1,3, kao run poslije ubrzanja). Pip galopira (`run_gallop`, `top`), sam mijenja trake, uzima coine, zaobilazi prepreke.
-- **Sezone se smjenjuju** svakih 3,2 s (video 2,0 s): Country Bloom → Frost Orchard → Lantern Meadow → Amber Canopy → Moonlit Warren → Coral Tide Garden → Starfall Glade → Ember Fen. Granica dolazi odozgo sa stazom (Pip je pretrči); pilula s imenom sezone na granici, čip trenutne sezone gore desno.
+- **Sezone se smjenjuju** svakih 3,2 s (video 2,0 s), počevši od domaće sezone stavke, redom: Country Bloom → Frost Orchard → Lantern Meadow → Amber Canopy → Moonlit Warren → Coral Tide Garden → Starfall Glade → Ember Fen. Granica dolazi odozgo sa stazom (Pip je pretrči); pilula s imenom sezone na granici, čip trenutne sezone gore u sredini kadra.
 - **Tačke sezona**: tap = skok na sezonu, auto-smjena pauzira 6 s.
 - **Tap lijevo/desno** od Pipa = promijeni traku (igrač „vozi" 2,2 s, pa auto). Promjena trake 0,12 s (kao `player.gd`).
 - **„Hold to compare"** (48, dole desno): dok se drži, nijansa je isključena; čip lijevo pokaže „Season colors" umjesto imena nijanse.
-- **Jačina nijanse (prijedlog):** odstupanje od 1 × 2, npr. Sunset [1.08, .94, .86] → [1.16, .88, .72]. ×2,5 je bilo previše (Moonbeam pretvori stazu u plavu rijeku). Na svijetlim sezonama (Frost, Coral) ×2 je jako, na tamnoj Country Bloom blago. Za poređenje: `6-12` (×2) i `6-13` (danas); `4-tint_*` pokazuju granicu Frost Orchard / Country Bloom. URL `tintk=` mijenja faktor uživo.
+- **Jačina nijanse (prijedlog):** odstupanje od 1 × 2, npr. Sunset [1.08, .94, .86] → [1.16, .88, .72]. ×2,5 je bilo previše (Moonbeam pretvori stazu u plavu rijeku). Na svijetlim sezonama (Frost, Coral) ×2 je jako, na tamnoj Country Bloom blago. Za poređenje: `6-12` (×2) i `6-13` (danas), oba na Frost Orchardu; `4-tint_*` pokazuju svaku nijansu u njenoj domaćoj sezoni s narednom sezonom na vrhu kadra. URL `tintk=` mijenja faktor uživo.
+
+### 5.4a Snimak runa (v2) — okvir, kamera, pejzaž
+
+Vrijedi za Meadow, Trail i „In a run" skina (`clip.js` + `runlane.js`).
+
+- **Pejzaž sezone** (ui-art `season_cards/<sezona>/layers`: sky · far · mid · near · rim · fx, 1240 × 720 s 80 px preklopa) puni binu po visini. Bina je uska, pejzaž širok: lijevo se vidi **lijevi rub** umjetnine, desno **desni rub** (tu je detalj: cvijeće u uglovima, drveće, lampioni, ledenice, krošnja); mirna sredina je ispod kadra, šav se ne vidi.
+- Red: sky · far · mid · near · **kadar** · rim · fx. Rim i fx prelaze preko okvira kadra (dubina), nikad preko ekrana sa stazom.
+- **Kadar** (ekran kamere): krem okvir 5 + tinta 2,5, radijus 22, sjena 9 px; četiri bijela ugla tražila (18, linija 3, 10 od ruba); blaga vinjeta.
+  - 20:9 (bina ≈ 377 × 529): od ruba 44 lijevo/desno, 40 gore, 78 dole → ekran ≈ 279 × 401.
+  - 16:9 (bina ≈ 377 × 349): 44 / 26 gore / 66 dole → ekran ≈ 279 × 247.
+  - Dole ispod kadra (na pejzažu) stoje čip nijanse i „Hold to compare"; gore u kadru čip trenutne sezone (sredina).
+- **Kamera** prati Pipa: pogled 500 px igre (Meadow, skin; k = 0,558) → Pip ≈ 84 dp (v1: ≈ 47, ×1,8). Centar = 540 + (x Pipa − 540) × 0,6, glatko 0,45 s (smoothstep); kad Pip pređe traku brže od kamere, kamera ga „gura" (Pip uvijek ≥ 105 px igre od ruba). Trail: mirna kamera, 620 px od x 460 (srednja + desna traka + ukras).
+- **Parallax:** kad kamera krene, pejzaž se pomjeri suprotno (rim/fx 1 · near 0,8 · mid 0,55 · far 0,3 · nebo 0,12; najviše ±11 dp). U kadru: daljina 0,35× brzine, blizina i staza 1× (kao igra).
+- **Swish** pri promjeni trake: ui-art `meadow_tint/motifs/lane_swish.svg` (300 × 160 px igre) iza Pipa, za pomak ulijevo okrenut; pojava 0,06 s, nestaje 0,36 s.
+- **Smjena sezone:** pejzaž prati Pipovu zonu; novi se pretopi 0,5 s. Nova sezona se prvo vidi u gornjoj trećini kadra (pilula na granici), pa je Pip pretrči.
+- Živi dijelovi pejzaža (samo pop-up): latice/lišće/pahulje padaju, mjehurići i žar se penju, zvijezde trepere, oblaci plove, zrake svjetla dišu.
 
 ### 5.5 Trail — bina
 
-- Ista run bina, bez nijanse, pogled uži (desne 2/3 staze) da ukras bude blizu. Pip trči u srednjoj i desnoj traci.
-- Ukras uz **desni rub** (x 995/1080, ≤ 150 × 220, kao u igri). U pregledu svakih 820 px (~1,6 s); u igri 2800–4400 px — u pregledu češće, da se vidi.
+- Isti snimak runa (§5.4a), bez nijanse, mirna kamera na desnom dijelu staze da ukras bude blizu. Pip trči u srednjoj i desnoj traci.
+- Ukras uz **desni rub** (x 995/1080, ≤ 150 × 220, kao u igri). U pregledu svakih 820 px (~1,6 s; na niskom 16:9 ekranu 0,95 visine kadra, da je uvijek bar jedan u kadru); u igri 2800–4400 px — u pregledu češće, da se vidi.
 - Pokret ukrasa iz `trail_decor.json` (njihanje, okret, vijorenje, odsjaj). **Tap na ukras**: pokret jednom (≤ 1,5 s). Oblačić „Tap the decor!".
 - Sezone se smjenjuju kao u §5.4 — isti ukras u svih 8 sezona.
 
@@ -222,12 +243,15 @@ Jedan komponent za sve slotove; mijenja se samo bina.
 | Run staza | 520 px/s | linear | stoji; Pip u pozi galopa |
 | Smjena sezone | 3,2 s | — | bez auto-smjene; tačke rade |
 | Promjena trake | 0,12 s | quad-out | odmah |
+| Kamera prati Pipa | 0,45 s | smoothstep | odmah, bez parallaxa |
+| Swish trake | 0,06 + 0,36 s | linear | nema |
+| Pejzaž nove sezone | pretapanje 0,5 s | linear | odmah |
 | Ukras uz stazu | iz `trail_decor.json` | — | miran; tap pusti pokret jednom |
 | Oznaka „Tap Pip!" | poslije 1,5 s, poskok 3 px | sin | bez poskoka |
 
 ## 7. Reduce motion
 
-- Ništa se ne kreće samo od sebe: bina mirna, staza stoji, nema čestica, nema auto-smjene sezona.
+- Ništa se ne kreće samo od sebe: bina mirna, staza stoji, nema čestica, nema auto-smjene sezona. Snimak runa: Pip stoji usred svoje sezone, pejzaž miran, bez swisha i parallaxa; tap na traku pomjeri Pipa i kameru odmah.
 - Odgovor na dodir ostaje: tap na Pipa i dalje pusti animaciju (to je radnja igrača), tačke sezona i Compare rade, kupovina mijenja stanje dugmeta.
 - Ulazi su fade 0,12 s umjesto klizanja. PNG: `1-08`, `6-16`, `6-17`.
 
@@ -255,6 +279,8 @@ Jedan komponent za sve slotove; mijenja se samo bina.
 | Traka sekcija | ~0,05 ms | scroll-spy samo na događaj skrola |
 | Pop-up Pip | +1,2–2,0 ms CPU | jedan `UiPip` (~30 spriteova) + 6 tekstura bine + ≤ 20 živih dijelova (transform, bez novih tekstura) |
 | Pop-up run | +1,5–2,5 ms | `LaneBackground` slojevi se crtaju jednom, skrol pomjera; jedan `UiPip` top; ≤ 4 coina, ≤ 2 prepreke, 1 ukras |
+| Pejzaž oko kadra (v2) | +0,4–0,9 ms | 6 tekstura po sezoni (pečeno jednom, 2 krila = isti tekstur, dva `TextureRect` s pomakom); parallax = samo pozicija; ≤ 30 živih čestica (transform); pri smjeni 2 pejzaža 0,5 s. Kadar = `Panel` + `clip_contents` |
+| Izlog Meadow/Trail (v2) | ~0 ms po frejmu | pejzaž + kadar pečeni u jednu teksturu kao i bina skina |
 | Smjena sezone | jednokratno 5–15 ms | `apply_theme()` gradi kit; alternativa 8 pečenih traka (+6 MB) |
 | Memorija | +3–5 MB | bina samo za otvoreni pop-up (6 slojeva 1080², ili jedan atlas); izlozi ~0,9 MB po vidljivoj kartici |
 
@@ -269,7 +295,8 @@ Cilj: pop-up ≤ 16,6 ms p95 na emulatoru Pixel 4 API 33; mjeriti kao `cosmetics
 | `game/scripts/ui/shop_look_window.gd` (novo) | peče bina + Pip poza / staza u teksturu (SubViewport jednom), lijeno |
 | `game/scripts/ui/look_sheet.gd` (novo) | pop-up: okvir, ‹ ›, info, dugme (`ShopBuyButton` + stanja Wear/Wearing), „Take off" |
 | `game/scripts/ui/look_stage_pip.gd` (novo) | bina skina (6 slojeva) + `UiPip` + tap logika (krug animacija, hod do tačke) + živi dijelovi |
-| `game/scripts/ui/look_stage_run.gd` (novo) | mini run: `LaneBackground`, `RunTrailDecor`, `UiPip` top, smjena sezona, Compare, tap = traka |
+| `game/scripts/ui/look_stage_run.gd` (novo) | snimak runa: pejzaž sezone (2 krila, parallax, pretapanje), kadar (okvir, uglovi, `clip_contents`), u njemu `LaneBackground`, `RunTrailDecor`, `UiPip` top, kamera prati Pipa, swish, smjena sezona, Compare, tap = traka |
+| `game/assets/ui/shop/seasons/<sezona>/*.svg` (novo) | slojevi pejzaža iz `design/ui-redesign/art/season_cards/` + `lane_swish.svg` iz `meadow_tint/motifs/` |
 | `game/scripts/ui/looks_rail.gd`, `looks_filter_menu.gd` (novo) | sticky traka, scroll-spy, filter |
 | `game/scripts/visual/ui_shop_v2.gd` | tokeni v3 (mjere iz ovog speca × 2,667) |
 | `game/data/cosmetics/look_stages.json` (novo) | po skinu: slojevi bine, živi dijelovi (id → pokret), čestice praska; po nijansi: nebo raspoloženja |
@@ -286,8 +313,9 @@ Analitika: ništa novo obavezno. Opcija: rijedak događaj `look_view` (otvoren p
 | `index.html` | prototip; stanja preko URL-a (dolje) |
 | `looks.js`, `looks.css` | lista, kartice, sheet, kupovina, vremenska linija za PNG/video |
 | `stages.js` | bina skina iz ui-art slojeva + živi dijelovi + prasak |
-| `runlane.js` | mini run (`LaneBackground` iz Season Kita, nijansa, ukras, Pip top) |
-| `build_data.py` | `gen/looks_data.js` (katalog paketa 3, sezone, prepreke, ukrasi) + `gen/stage_art.js` (bine) |
+| `runlane.js` | mini run (`LaneBackground` iz Season Kita, nijansa, ukras, Pip top, kamera, swish) |
+| `clip.js` | snimak runa: pejzaž sezone oko kadra (krila, parallax, pretapanje), okvir kadra |
+| `build_data.py` | `gen/looks_data.js` (katalog paketa 3, sezone, prepreke, ukrasi) + `gen/stage_art.js` (bine) + `gen/season_land.js` (pejzaži sezona + swish iz ui-art) |
 | `render_all.py` | svih 65 PNG (`png/`) i 2 videa (`--video` → `video/`); dijeljeni Edge iz kita |
 | `dev_run.html` | test stranica za `runlane.js` (sezone, smjena, bine) |
 
@@ -295,7 +323,7 @@ URL parametri `index.html`: `?state=live|list|sheet|cards|vid-pip|vid-tint`, `it
 
 PNG (65): `1-*` lista (8 stanja × 2 omjera + 4 kupovine s kartice), `2-*` ploče stanja kartica (3 slota × 2), `3-*` pop-up svih 8 skinova, `4-*` svih 5 nijansi, `5-*` svih 6 ukrasa, `*_16x9` pop-upi na 1080 × 1920, `6-*` interakcije (tap 1–3, hod, run, confirm, short, kupljeno, Wear, Wearing, Compare, ×2 vs danas, tačka sezone, tap na ukras, Reduce motion).
 
-Video: `vid-pip` (Pip u pop-upu: otvaranje, potpis, binky, hod lijevo/desno, mahanje, › Lantern, kupovina, Wear, zatvaranje) i `vid-tint` (Moonbeam kroz 8 sezona, Compare, upravljanje trakama).
+Video: `vid-pip` (Pip u pop-upu: otvaranje, potpis, binky, hod lijevo/desno, mahanje, › Lantern, kupovina, Wear, zatvaranje) i `vid-tint` (v2: snimak runa Moonbeam od Moonlit Warrena kroz 8 sezona, pejzaž se mijenja sa sezonom, Compare, upravljanje trakama sa swishom).
 
 ## 13. Pitanja za vlasnika
 

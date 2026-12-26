@@ -16,6 +16,43 @@
   left: 50%; translate: -50% 0; padding: 6px 11px; border-radius: 999px;
   background: var(--ink); color: var(--cream); box-shadow: 0 2px 0 rgba(26, 26, 20, 0.25);
 }
+/* ================= snimak runa (clip.js): pejzaž sezone + kadar kao ekran kamere ================= */
+.rc { position: absolute; left: 0; top: 0; overflow: hidden; }
+.rc-back, .rc-front { position: absolute; inset: 0; pointer-events: none; }
+.rc-back { z-index: 1; }
+.rc-front { z-index: 3; }
+.rc-land, .rc-wing { position: absolute; top: 0; bottom: 0; }
+.rc-land { left: 0; right: 0; }
+.rc-wing { overflow: hidden; }
+.rc-tv {
+  position: absolute; z-index: 2; box-sizing: border-box; border-style: solid; border-color: var(--cream);
+  box-shadow: 0 0 0 2.5px var(--ink), 0 9px 0 -1px rgba(26, 26, 20, 0.28), 0 14px 22px rgba(26, 26, 20, 0.22);
+  background: var(--cream);
+}
+.rc-screen { position: relative; width: 100%; height: 100%; overflow: hidden; box-shadow: inset 0 0 0 2px var(--ink); }
+.rc-screen > .rl { position: absolute; left: 0; top: 0; }
+.rc-glass {
+  position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit;
+  background: radial-gradient(ellipse 75% 70% at 50% 46%, rgba(0, 0, 0, 0) 62%, rgba(20, 24, 40, 0.2) 100%);
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 3px 0 2px rgba(255, 255, 255, 0.16);
+}
+.rc-c { position: absolute; width: 18px; height: 18px; border: 3px solid rgba(255, 248, 240, 0.92); filter: drop-shadow(0 1px 0 rgba(45, 52, 54, 0.55)); }
+.rc-tl { left: 10px; top: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 7px; }
+.rc-tr { right: 10px; top: 10px; border-left: 0; border-bottom: 0; border-top-right-radius: 7px; }
+.rc-bl { left: 10px; bottom: 10px; border-right: 0; border-top: 0; border-bottom-left-radius: 7px; }
+.rc-br { right: 10px; bottom: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 7px; }
+.rc .rl-chip { right: auto; left: 50%; translate: -50% 0; top: 12px; z-index: 3; }
+.rc .rl-gate { z-index: 3; }
+.rc-small .rc-tv { box-shadow: 0 0 0 2px var(--ink), 0 4px 0 -1px rgba(26, 26, 20, 0.28); }
+.rc-small .rc-screen, .rc-small .rc-glass { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rc-small .rc-c { width: 9px; height: 9px; border-width: 2px; }
+.rc-small .rc-tl, .rc-small .rc-bl { left: 5px; }
+.rc-small .rc-tr, .rc-small .rc-br { right: 5px; }
+.rc-small .rc-tl, .rc-small .rc-tr { top: 5px; }
+.rc-small .rc-bl, .rc-small .rc-br { bottom: 5px; }
+.rc-small .rc-tl { border-top-left-radius: 4px; } .rc-small .rc-tr { border-top-right-radius: 4px; }
+.rc-small .rc-bl { border-bottom-left-radius: 4px; } .rc-small .rc-br { border-bottom-right-radius: 4px; }
+
 .st { position: relative; overflow: hidden; }
 .st > svg, .st-fx { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -176,7 +213,6 @@
 .lk-scene { position: absolute; inset: 0; }
 .lk-scene { overflow: hidden; }
 .lk-runthumb { position: absolute; inset: 0; }
-.lk-sky { position: absolute; left: 0; right: 0; top: 0; z-index: 1; display: block; }
 .lk-mood {
   position: absolute; z-index: 4; right: 9px; bottom: 9px; width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center; background: var(--cream); border: 2px solid var(--ink);
@@ -336,7 +372,7 @@
 .lk-stage-wrap.is-compare .lk-tn-off { display: inline; }
 .lk-stage-wrap.is-compare .lk-swatch { background: var(--cream) !important; }
 .lk-taphint {
-  position: absolute; left: 50%; top: 52px; translate: -50% 0; pointer-events: none !important; white-space: nowrap;
+  position: absolute; left: 50%; top: 96px; translate: -50% 0; pointer-events: none !important; white-space: nowrap;
   padding: 7px 12px; border-radius: 999px; background: rgba(255, 248, 240, 0.95); border: 2px solid var(--ink);
   font: 900 14px/1 var(--font); color: var(--ink);
 }

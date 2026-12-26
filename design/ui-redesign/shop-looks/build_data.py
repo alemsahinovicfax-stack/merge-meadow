@@ -9,6 +9,8 @@ Pokreni iz root-a repoa:  python design/ui-redesign/shop-looks/build_data.py
   game/data/cosmetics/cosmetics.json            katalog (paket 2: build 24)
   grana claude/b24-cosmetics-3 (git show):      paket 3 — slot Trail, trail_decor.json, SVG ukrasa
   design/ui-redesign/art/skin_stages/ (ili grana claude/ui-art-0421fe): bine skinova → gen/stage_art.js
+  design/ui-redesign/art/season_cards/ + meadow_tint/motifs (ista grana): pejzaži sezona za
+      „snimak runa" (lijevi/desni rub oko kadra) i swish promjene trake → gen/season_land.js
 """
 from __future__ import annotations
 
@@ -26,6 +28,10 @@ PACK3 = "claude/b24-cosmetics-3"
 ART_BRANCH = "claude/ui-art-0421fe"
 ART_DIR = "design/ui-redesign/art/skin_stages"
 STAGE_OUT = HERE / "gen" / "stage_art.js"
+LAND_OUT = HERE / "gen" / "season_land.js"
+LAND_LAYERS = ["sky", "far", "mid", "near", "rim", "fx"]
+SEASON_IDS = ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy", "moonlit_warren",
+              "coral_tide", "starfall_glade", "ember_fen"]
 SKINS = ["classic", "blossom", "sky", "knight", "frost", "lantern", "acorn", "honey", "gardener"]
 LAYERS = ["sky", "back", "ground", "side", "front", "fx"]
 
@@ -45,13 +51,33 @@ def clean_svg(text: str) -> str:
     return text.strip()
 
 
-def art_text(rel: str) -> str:
-    """Bina iz radnog stabla (kad je art spojen), inače iz grane ui-art."""
-    p = REPO / ART_DIR / rel
+def art_text(rel: str, art_dir: str = ART_DIR) -> str:
+    """Art iz radnog stabla (kad je ui-art spojen), inače iz grane ui-art."""
+    p = REPO / art_dir / rel
     if p.exists():
         return p.read_text(encoding="utf-8")
-    return subprocess.run(["git", "show", f"{ART_BRANCH}:{ART_DIR}/{rel}"], cwd=REPO, capture_output=True,
+    return subprocess.run(["git", "show", f"{ART_BRANCH}:{art_dir}/{rel}"], cwd=REPO, capture_output=True,
                           check=True).stdout.decode("utf-8")
+
+
+def build_land() -> None:
+    """gen/season_land.js: window.MM_SEASON_LAND = {seasons: {id: {sky, far, mid, near, rim, fx, top}}, swish}.
+    Slojevi sezone su 1240 × 720 (viewBox -80 0 1240 720: 80 px preklopa za parallax); top = boja vrha neba.
+    swish = meadow_tint/motifs/lane_swish.svg (300 × 160, nacrtan za pomak udesno)."""
+    seasons = {}
+    for sid in SEASON_IDS:
+        d = {}
+        for layer in LAND_LAYERS:
+            d[layer] = clean_svg(art_text(f"{sid}/layers/{layer}.svg", "design/ui-redesign/art/season_cards"))
+        m = re.search(r'stop-color="(#[0-9A-Fa-f]{6})"', d["sky"])
+        d["top"] = m.group(1) if m else "#DCEBF5"
+        seasons[sid] = d
+    swish = clean_svg(art_text("motifs/lane_swish.svg", "design/ui-redesign/art/meadow_tint"))
+    body = json.dumps({"seasons": seasons, "swish": swish}, ensure_ascii=False, separators=(",", ":"))
+    LAND_OUT.write_text("/* GENERISANO: design/ui-redesign/shop-looks/build_data.py iz design/ui-redesign/art/season_cards"
+                        " + meadow_tint/motifs (ui-art) — ne mijenjaj ručno */\n"
+                        f"window.MM_SEASON_LAND = {body};\n", encoding="utf-8")
+    print(f"{LAND_OUT.relative_to(REPO)}  {len(body) / 1024:.0f} KB  · pejzaži {len(seasons)}")
 
 
 def build_stages() -> None:
@@ -139,6 +165,7 @@ def main() -> int:
     print(f"{OUT.relative_to(REPO)}  {len(body) / 1024:.0f} KB  · sezone {len(seasons)} · prepreke {len(obstacles)}"
           f" · stavke {len(catalog['items'])} · ukrasi {len(trail['decor'])}")
     build_stages()
+    build_land()
     return 0
 
 

@@ -10,6 +10,10 @@
  *   run.setTint(arr|null) · run.setSeason(id) · run.setCompare(bool) · run.steer(-1|1)
  *   run.drawStatic(S) — jedan mirni kadar (kartice u listi)
  *
+ * Kamera (v2, „snimak runa"): cam: { w: 560, follow: 0.6, dur: 0.45 } — pogled širok w px igre prati Pipa
+ * (centar = 540 + (x Pipa − 540) × follow, glatko za dur s); cam: { w, x } = mirna kamera na x.
+ * swish: true — motifs/lane_swish.svg (ui-art) iza Pipa dok mijenja traku. onDraw(run, S, now) poslije kadra.
+ *
  * Sve je determinističko po vremenu (MM.now): isti t = isti kadar (PNG / video frejmovi).
  */
 (function () {
@@ -196,7 +200,7 @@
     constructor(o) {
       this.o = Object.assign({ width: 381, height: 400, season: "country_bloom", tint: null, decor: "", skin: "classic",
         cycle: false, speed: 520, view: null, pip: true, coins: true, obstacles: true, ambient: true, seasonLen: 4.0,
-        decorGap: 1400, label: true, live: true }, o);
+        decorGap: 1400, decorAt: null, label: true, live: true, cam: null, swish: false, onDraw: null }, o);
       this.el = MM.el("div", "rl", o.parent);
       this.el.style.width = this.o.width + "px";
       this.el.style.height = this.o.height + "px";
@@ -207,12 +211,16 @@
       this.cv.height = Math.round(this.o.height * dpr);
       this.cv.style.width = this.o.width + "px";
       this.cv.style.height = this.o.height + "px";
-      // pogled u px igre: x0..x0+w (default cijela širina 1080)
-      const v = this.o.view || { x: 0, w: 1080 };
+      // pogled u px igre: x0..x0+w (default cijela širina 1080); kamera (cam) mijenja vx svaki kadar
+      const v = this.o.cam ? { x: this.o.cam.x != null ? this.o.cam.x : (1080 - this.o.cam.w) / 2, w: this.o.cam.w, pipY: this.o.cam.pipY }
+        : this.o.view || { x: 0, w: 1080 };
       this.vx = v.x; this.vw = v.w;
       this.k = this.o.width / this.vw;               // CSS px po px igre
       this.H = this.o.height / this.k;                // visina pogleda u px igre
       this.pipY = v.pipY != null ? v.pipY : this.H * 0.76;
+      // decorGap "screen": ukras najviše 820 px igre, ali uvijek bar jedan u kadru (niski 16:9 ekran)
+      if (this.o.decorGap === "screen") this.o.decorGap = Math.round(Math.min(820, this.H * 0.95));
+      this._decorBase = null;
       this.tint = this.o.tint;
       this.compare = false;
       this.seasonOffset = 0;
@@ -228,7 +236,8 @@
       if (this.o.cycle) {
         // Pip kreće na početku pojasa početne sezone (granica sljedeće je ispred njega)
         const len = this.o.seasonLen * this.o.speed;
-        this.S0 = Math.ceil(1500 / len) * len + 0.22 * len;
+        // nova sezona se vidi u gornjem dijelu kadra (Reduce motion: staza stoji → Pip usred svoje sezone)
+        this.S0 = Math.ceil(1500 / len) * len + (MM.reduceMotion ? 0.45 : 0.07) * len;
         this.seasonOffset = -Math.floor(this.S0 / len);
       }
       // laneMap: npr. [1, 2, 2] — Pip i coini samo u trakama koje pogled pokazuje
@@ -285,7 +294,8 @@
       const S = this.S(now);
       const base = this.manual && now < this.manual.until ? this.manual.lane : this._autoLane(S).lane;
       const lane = Math.max(0, Math.min(2, base + dir));
-      this.manual = { lane, from: this._pipX(now, S), at: now, until: now + 2.2 };
+      const camFrom = this.o.cam ? this._laneX(now, S, this.o.cam.dur || 0.45, (p) => p * p * (3 - 2 * p)) : null;
+      this.manual = { lane, from: this._pipX(now, S), from0: camFrom, at: now, until: now + 2.2 };
       if (this.pip && lane !== base) this.pip.play(dir < 0 ? "lane_left" : "lane_right");
     }
 
@@ -313,16 +323,46 @@
       const switchAt = (k - 1) * SEG + SEG * 0.45;
       return { lane, prev, p: Math.min(1, Math.max(0, (S - switchAt) / (0.12 * this.o.speed))), k };
     }
-    _pipX(now, S) {
-      const lanes = SURF().lanes;
-      if (this.manual && now < this.manual.until) {
-        const p = MM.reduceMotion ? 1 : Math.min(1, (now - this.manual.at) / 0.12);
-        const e = 1 - (1 - p) * (1 - p);
-        return this.manual.from + (lanes[this.manual.lane] - this.manual.from) * e;
+    _pipX(now, S) { return this._laneX(now, S, 0.12, (p) => 1 - (1 - p) * (1 - p)); }
+    /** x trake u trenutku: prelaz traje dur s (Pip 0.12 = LANE_TWEEN_DURATION, kamera duže). */
+    _laneX(now, S, dur, ease) {
+      const lanes = SURF().lanes, m = this.manual, rm = MM.reduceMotion;
+      if (m && now < m.until) {
+        const p = rm ? 1 : Math.min(1, (now - m.at) / dur);
+        const from = m.from0 != null && dur > 0.12 ? m.from0 : m.from;
+        return from + (lanes[m.lane] - from) * ease(p);
       }
       const a = this._autoLane(S);
-      const e = MM.reduceMotion ? 1 : 1 - (1 - a.p) * (1 - a.p);
-      return lanes[a.prev] + (lanes[a.lane] - lanes[a.prev]) * e;
+      const switchAt = (a.k - 1) * SEG + SEG * 0.45;
+      const p = rm ? 1 : Math.min(1, Math.max(0, (S - switchAt) / (dur * this.o.speed)));
+      const auto = lanes[a.prev] + (lanes[a.lane] - lanes[a.prev]) * ease(p);
+      // kraj ručnog upravljanja: glatko nazad na plan staze (bez skoka)
+      if (m && !rm && now < m.until + dur) return lanes[m.lane] + (auto - lanes[m.lane]) * ease((now - m.until) / dur);
+      return auto;
+    }
+    /** Kamera: lijevi rub pogleda (px igre), glatko prati Pipa. */
+    _camX(now, S) {
+      const c = this.o.cam;
+      if (!c || c.x != null) return this.vx;
+      const sm = (p) => p * p * (3 - 2 * p);
+      const x = this._laneX(now, S, c.dur || 0.45, sm);
+      const center = 540 + (x - 540) * (c.follow != null ? c.follow : 0.6);
+      let vx = center - this.vw / 2;
+      // Pip uvijek u kadru (kamera kasni za njim, pa ga „gura" kad pređe traku): ≥ 105 px igre od ruba
+      const px = this._pipX(now, S), m = 105;
+      vx = Math.max(px + m - this.vw, Math.min(px - m, vx));
+      return Math.max(0, Math.min(1080 - this.vw, vx));
+    }
+    /** Zadnja promjena trake: { age (s), dir (−1|1) } ili null. */
+    _lastChange(now, S) {
+      if (this.manual && now < this.manual.until) {
+        const dir = Math.sign(SURF().lanes[this.manual.lane] - this.manual.from);
+        return dir ? { age: now - this.manual.at, dir } : null;
+      }
+      const a = this._autoLane(S);
+      if (a.lane === a.prev) return null;
+      const age = (S - ((a.k - 1) * SEG + SEG * 0.45)) / this.o.speed;
+      return age >= 0 ? { age, dir: Math.sign(a.lane - a.prev) } : null;
     }
 
     frame(now) {
@@ -346,6 +386,7 @@
       const k = this.k * this.dpr;
       const W = this.cv.width, Hc = this.cv.height;
       const tint = this.compare ? null : this.tint;
+      if (this.o.cam) this.vx = this._camX(now, S);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, Hc);
       // zone sezona po visini ekrana: world w = S + (pipY - y)
@@ -377,6 +418,7 @@
       ctx.setTransform(k, 0, 0, k, -this.vx * k, 0);
       if (this.o.decor) this._drawDecor(ctx, S, now);
       this._drawWorld(ctx, S);
+      if (this.o.swish && this.pip) this._drawSwish(ctx, now, S);
       // ambijent sezone u Pipovoj zoni (ekranski prostor)
       ctx.setTransform(k, 0, 0, k, -this.vx * k, 0);
       if (this.o.ambient) this._drawAmbient(ctx, this.seasonAt(S), tint, now);
@@ -397,6 +439,27 @@
       }
       this._labels(bands);
       this.curSeason = this.seasonAt(S);
+      if (this.o.onDraw) this.o.onDraw(this, S, now);
+    }
+
+    /** Swish (ui-art motifs/lane_swish.svg, 300 × 160) iza Pipa dok mijenja traku: 0.06 s pojava, 0.36 s nestaje. */
+    _drawSwish(ctx, now, S) {
+      if (MM.reduceMotion) return;
+      const ch = this._lastChange(now, S);
+      if (!ch || ch.age > 0.42) return;
+      const L = window.MM_SEASON_LAND;
+      if (!L || !L.swish) return;
+      const im = img("swish", L.swish);
+      if (!im.complete) return;
+      const a = ch.age < 0.06 ? ch.age / 0.06 : 1 - (ch.age - 0.06) / 0.36;
+      const x = this._pipX(now, S), y = this.pipY;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.translate(x, y);
+      ctx.scale(ch.dir, 1);
+      // kraj trake (250, 80 u motivu) je iza Pipa, ostatak se vuče u smjeru iz kojeg dolazi
+      ctx.drawImage(im, -250 - 34, -100, 300, 160);
+      ctx.restore();
     }
 
     _labels(bands) {
@@ -409,8 +472,10 @@
         if (!el) { el = MM.el("div", "rl-gate", this.el); this.labelEls.push(el); }
         const s = seasonById(b.season);
         el.textContent = s.name;
-        el.style.display = "";
-        el.style.top = (b.boundaryAt * this.k - 26).toFixed(1) + "px";
+        const top = b.boundaryAt * this.k - 26;
+        // ne preko čipa sezone (gore u sredini kadra, do ~44 px)
+        el.style.display = this.chip && top < 48 ? "none" : "";
+        el.style.top = top.toFixed(1) + "px";
         i++;
       }
       for (; i < this.labelEls.length; i++) this.labelEls[i].style.display = "none";
@@ -499,10 +564,20 @@
       }
     }
 
+    /** Svijet-y prvog ukrasa: default gap × 0.3; decorAt = t (s) poslije otvaranja kad je ukras na 55 % kadra. */
+    decorBase() {
+      const gap = this.o.decorGap;
+      if (this.o.decorAt == null) return gap * 0.3;
+      if (this._decorBase == null) {
+        const run = MM.reduceMotion ? 0 : this.o.decorAt * this.o.speed;
+        this._decorBase = fposmod(this.S0 + run + this.pipY - 0.55 * this.H, gap);
+      }
+      return this._decorBase;
+    }
     _drawDecor(ctx, S, now) {
       const tr = D().trail.decor[this.o.decor];
       if (!tr) return;
-      const gap = this.o.decorGap;
+      const gap = this.o.decorGap, wy0 = this.decorBase();
       const yOf = (w) => this.pipY - (w - S);
       const k0 = Math.floor((S - (this.H - this.pipY) - 300) / gap), k1 = Math.ceil((S + this.pipY + 300) / gap);
       const base = img("tr/" + tr.base, D().trail_svg[tr.base]);
@@ -511,7 +586,7 @@
       const rm = MM.reduceMotion;
       const tapK = Math.max(0, 1 - (now - this.decorTapAt) / 0.6);
       for (let i = k0; i <= k1; i++) {
-        const wy = i * gap + gap * 0.3;
+        const wy = i * gap + wy0;
         const y = yOf(wy);
         const left = 995 - w / 2, top = y - fy;
         const hop = tapK > 0 ? -Math.sin(Math.PI * (1 - tapK)) * 18 : 0;
@@ -546,7 +621,7 @@
       if (gx < 995 - tr.size[0] / 2 - 20) return false;
       const S = this.S(MM.now()), gap = this.o.decorGap;
       for (let i = Math.floor((S - 2000) / gap); i <= Math.ceil((S + 2000) / gap); i++) {
-        const y = this.pipY - (i * gap + gap * 0.3 - S);
+        const y = this.pipY - (i * gap + this.decorBase() - S);
         if (gy > y - tr.foot[1] - 20 && gy < y + 30) return true;
       }
       return false;

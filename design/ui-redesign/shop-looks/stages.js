@@ -82,6 +82,9 @@
     [/^fx-petal-/, "fall", { v: [70, 110], sway: 34, spin: 40 }],
     [/^fx-leaf-/, "fall", { v: [80, 120], sway: 40, spin: 70 }],
     [/^fx-flake-/, "fall", { v: [55, 85], sway: 22, spin: 30 }],
+    [/^fx-(bubble|ember)-/, "fall", { v: [-60, -35], sway: 16, spin: 0 }],   // pejzaži sezona (clip.js): penju se
+    [/^fx-(star|twinkle)-/, "twinkle", {}],
+    [/^(twinkles|dapples|milky-way)$/, "glow", {}],
     [/^fx-drop-/, "drip", {}],
     [/^fx-sparkle-/, "twinkle", {}],
     [/^fx-firefly-/, "float", {}],
@@ -117,7 +120,7 @@
     }
     tick(now) {
       if (MM.reduceMotion) return;
-      const t = now, top = Math.max(-40, this.g.top - 40), bot = 1030;
+      const t = now, top = Math.max(-40, this.g.top - 40), bot = this.g.bot || 1030;
       for (const it of this.items) {
         if (!it.box) {
           const b = it.w.getBBox();

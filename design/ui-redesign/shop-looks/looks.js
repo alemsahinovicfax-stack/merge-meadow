@@ -30,9 +30,15 @@
     trail: { title: "Trail decor", sub: "Decor beside the run lane", pill: "Trail", color: "#B8D4F0" },
     journal_frame: { title: "Album frames", sub: "Frames for your Bloom Album", pill: "Album", color: "#FFE8B8" },
   };
-  const MOOD = {
-    meadow_sunset: "sunset", meadow_lavender: "dusk", meadow_moon: "moon", meadow_peach: "haze", meadow_mint: "dew",
+  /** Domaća sezona stavke (v2): pejzaž i staza u izlogu kartice; pop-up kreće odatle pa ide kroz svih 8.
+   *  Svaka nijansa/ukras u drugoj sezoni → kartice su različite i šarene; nijansa boji stazu svake sezone. */
+  const HOME = {
+    meadow_sunset: "amber_canopy", meadow_lavender: "frost_orchard", meadow_moon: "moonlit_warren",
+    meadow_peach: "coral_tide", meadow_mint: "country_bloom",
+    trail_flower_arch: "country_bloom", trail_paper_lanterns: "lantern_meadow", trail_windmill: "coral_tide",
+    trail_mushroom_ring: "amber_canopy", trail_bunting: "frost_orchard", trail_crystal_post: "starfall_glade",
   };
+  LK.HOME = HOME;
   /** Nijansa: „today" = vrijednost iz cosmetics.json; „strong" (prijedlog) = odstupanje × tintK (2). */
   LK.tintMode = MM.param("tintv", "strong");
   LK.tintK = MM.num("tintk", 2.0);
@@ -242,42 +248,22 @@
       const box = el("div", "lk-scene", win);
       const g = MM.Stage.mount(box, key, WIN_W, WIN_H, { zoom: 1.15 });
       pipOnStage(box, key, `pose_${key}`, g);
-    } else if (sd.preview === "meadow") {
-      // izlog: nebo raspoloženja (gore, u luku) + staza u toj nijansi (dole)
-      const SKY = 50;
-      const r = new MM.RunLane({ parent: win, width: WIN_W, height: WIN_H - SKY + 6, season: "country_bloom", tint: tintOf(it),
-        view: { x: 140, w: 800 }, coins: true, obstacles: true, ambient: false, label: false, live: false, skin: wornSkin() });
-      r.el.classList.add("lk-runthumb");
-      r.el.style.top = SKY - 6 + "px";
-      LK.thumbs.push(() => r.drawStatic(1700));
-      const sky = el("div", "lk-sky", win);
-      sky.innerHTML = skySvg(MOOD[it.id], tintOf(it), WIN_W, SKY);
-    } else if (sd.preview === "trail") {
-      const r = new MM.RunLane({ parent: win, width: WIN_W, height: WIN_H, season: "country_bloom", decor: it.look.decor,
-        view: { x: 600, w: 480 }, coins: false, obstacles: false, ambient: false, label: false, live: false, pip: false, decorGap: 2000 });
-      r.el.classList.add("lk-runthumb");
-      LK.thumbs.push(() => r.drawStatic(2600 - r.pipY + r.H * 0.72));
+    } else if (sd.preview === "meadow" || sd.preview === "trail") {
+      // izlog (v2): mali „snimak runa" — pejzaž domaće sezone oko kadra, u kadru staza te sezone
+      const tr = sd.preview === "trail";
+      const clip = new MM.RunClip({
+        parent: win, width: WIN_W, height: WIN_H, small: true, live: false,
+        tv: { l: 22, t: 24, r: 22, b: 30, bw: 3, rad: 11 },
+        run: tr
+          ? { season: HOME[it.id] || "country_bloom", decor: it.look.decor, cam: { w: 360, x: 720 }, laneMap: [2, 2, 2],
+              coins: true, obstacles: false, ambient: false, label: false, skin: wornSkin(), decorGap: 2000 }
+          : { season: HOME[it.id] || "country_bloom", tint: tintOf(it), cam: { w: 380, follow: 0.6 },
+              coins: true, obstacles: true, ambient: false, label: false, skin: wornSkin() },
+      });
+      clip.el.classList.add("lk-runthumb");
+      const r = clip.run;
+      LK.thumbs.push(() => clip.drawStatic(tr ? 2600 - r.pipY + r.H * 0.88 : 1700));
     }
-  }
-
-  /** Nebo raspoloženja za izlog Meadow kartice (w×h CSS px). Brežuljak ispod je u nijansi stavke. */
-  function skySvg(kind, tint, w, h) {
-    const ink = "#2D3436", st = `stroke="${ink}" stroke-width="2" stroke-linejoin="round"`;
-    const P = {
-      sunset: { g: ["#FF9F7E", "#FFD9A0"], el: `<circle cx="${w * 0.5}" cy="${h - 2}" r="22" fill="#FFE08A" ${st}/><path d="M${w * 0.18} ${h * 0.34}h34M${w * 0.62} ${h * 0.24}h40" stroke="#FFF1DC" stroke-width="3.5" stroke-linecap="round"/>` },
-      dusk: { g: ["#B59EEF", "#F1DEFF"], el: `<path d="M${w * 0.7} ${h * 0.2}a13 13 0 1 0 9 22 10 10 0 1 1-9-22z" fill="#FFF6D6" ${st}/><circle cx="${w * 0.28}" cy="${h * 0.3}" r="2" fill="#FFF8F0"/><circle cx="${w * 0.42}" cy="${h * 0.18}" r="1.6" fill="#FFF8F0"/><circle cx="${w * 0.2}" cy="${h * 0.55}" r="1.4" fill="#FFF8F0"/>` },
-      moon: { g: ["#2E386B", "#5D6FB0"], el: `<circle cx="${w * 0.68}" cy="${h * 0.48}" r="14" fill="#F4F1FF" ${st}/><circle cx="${w * 0.66}" cy="${h * 0.42}" r="3" fill="#D6D1F2"/><circle cx="${w * 0.72}" cy="${h * 0.56}" r="2.2" fill="#D6D1F2"/>` + [[0.22, 0.3], [0.34, 0.6], [0.45, 0.22], [0.86, 0.3], [0.12, 0.62]].map(([x, y], i) => `<circle cx="${w * x}" cy="${h * y}" r="${i % 2 ? 1.4 : 2}" fill="#FFF8F0"/>`).join("") },
-      haze: { g: ["#FFB49C", "#FFE9D8"], el: `<circle cx="${w * 0.36}" cy="${h * 0.56}" r="15" fill="#FFD3C2" ${st}/><path d="M${w * 0.1} ${h * 0.62}h${w * 0.8}M${w * 0.22} ${h * 0.8}h${w * 0.56}" stroke="#FFF4EC" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>` },
-      dew: { g: ["#97DDC0", "#EAFBF2"], el: `<circle cx="${w * 0.3}" cy="${h * 0.52}" r="13" fill="#FFF0A8" ${st}/><path d="M${w * 0.62} ${h * 0.34}q5 -5 10 0q5 -5 10 0" fill="none" ${st}/><path d="M${w * 0.78} ${h * 0.56}q4 -4 8 0q4 -4 8 0" fill="none" ${st}/>` },
-    }[kind] || { g: ["#E3F0EE", "#F5F9E2"], el: "" };
-    const hill = MM.tintCss("#93C27A", tint), hill2 = MM.tintCss("#6E9E58", tint);
-    const id = "g" + kind + Math.round(Math.random() * 1e6);
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.g[0]}"/><stop offset="1" stop-color="${P.g[1]}"/></linearGradient></defs>
-      <rect width="${w}" height="${h}" fill="url(#${id})"/>${P.el}
-      <path d="M-4 ${h + 2} L-4 ${h - 8} Q${w * 0.22} ${h - 20} ${w * 0.45} ${h - 9} T${w + 4} ${h - 12} L${w + 4} ${h + 2}Z" fill="${hill2}" ${st}/>
-      <path d="M-4 ${h + 2} L-4 ${h - 3} Q${w * 0.3} ${h - 12} ${w * 0.62} ${h - 4} T${w + 4} ${h - 5} L${w + 4} ${h + 2}Z" fill="${hill}" ${st}/>
-    </svg>`;
   }
 
   function makeCard(it, getS = () => stateOf(it)) {
@@ -509,7 +495,8 @@
     S.stage.addEventListener("pointerup", (e) => {
       if (!S.run) return;
       const r = S.stage.getBoundingClientRect(), sc = r.width / S.stage.offsetWidth;
-      const cx = (e.clientX - r.left) / sc - 2.5, cy = (e.clientY - r.top) / sc - 2.5;
+      const off = S.clip ? S.clip.runOffset() : { x: 0, y: 0 };
+      const cx = (e.clientX - r.left) / sc - 2.5 - off.x, cy = (e.clientY - r.top) / sc - 2.5 - off.y;
       if (S.run.o.decor && S.run.hitDecor(cx, cy)) { S.run.tapDecor(); if (S.taphint) S.taphint.style.display = "none"; return; }
       const px = parseFloat(S.run.pip ? S.run.pip.el.style.left : "0") + (S.run.pipSize || 0) / 2;
       S.run.steer(cx < px ? -1 : 1);
@@ -564,6 +551,7 @@
 
   function teardownStage() {
     if (S.pipStage) { S.pipStage.destroy(); S.pipStage = null; }
+    if (S.clip) { S.clip.destroy(); S.clip = null; S.run = null; }
     if (S.run) { S.run.destroy(); S.run = null; }
     if (S.unsub) { S.unsub(); S.unsub = null; }
     if (S.sync) { listeners.delete(S.sync); S.sync = null; }
@@ -656,14 +644,21 @@
       const meadow = sd.preview === "meadow", tr = sd.preview === "trail";
       const eqTint = P.equipped.meadow_bg ? tintOf(itemById(P.equipped.meadow_bg)) : null;
       const eqDecor = P.equipped.trail ? itemById(P.equipped.trail).look.decor : "";
-      S.run = new MM.RunLane({
-        parent: S.stage, width: w, height: h, cycle: true, season: opt.season || "country_bloom",
-        tint: meadow ? tintOf(it) : tr ? null : eqTint,
-        decor: tr ? it.look.decor : eqDecor,
-        skin: sd.preview === "companion" ? skinKey(it) : wornSkin(),
-        decorGap: tr ? 820 : 3400, seasonLen: opt.seasonLen || 3.2,
-        view: tr ? { x: 330, w: 750 } : null, laneMap: tr ? [1, 2, 2] : null,
+      // „snimak runa" (v2): kadar kao ekran kamere, oko njega pejzaž sezone u kojoj je Pip
+      const tall = h > 440;
+      S.clip = new MM.RunClip({
+        parent: S.stage, width: w, height: h,
+        tv: tall ? { l: 44, t: 40, r: 44, b: 78, bw: 5, rad: 22 } : { l: 44, t: 26, r: 44, b: 66, bw: 5, rad: 20 },
+        run: {
+          cycle: true, season: opt.season || HOME[it.id] || "country_bloom",
+          tint: meadow ? tintOf(it) : tr ? null : eqTint,
+          decor: tr ? it.look.decor : eqDecor,
+          skin: sd.preview === "companion" ? skinKey(it) : wornSkin(),
+          decorGap: tr ? "screen" : 3400, decorAt: tr ? 2.4 : null, seasonLen: opt.seasonLen || 3.2,
+          cam: tr ? { w: 620, x: 460 } : { w: 500, follow: 0.6, dur: 0.45 }, laneMap: tr ? [1, 2, 2] : null, swish: true,
+        },
       });
+      S.run = S.clip.run;
       S.run.t0 = at;
     }
   }

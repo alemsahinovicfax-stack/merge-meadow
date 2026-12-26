@@ -27,6 +27,8 @@
 <script src="stages.js"></script>
 <script src="gen/looks_data.js"></script>
 <script src="runlane.js"></script>
+<script src="gen/season_land.js"></script>
+<script src="clip.js"></script>
 <script src="looks.js"></script>
 <script>
 (function () {
@@ -51,6 +53,7 @@
   }
   /** Video: unaprijed dekodiraj Pipa (svi pogledi), bine i čestice — da nijedan kadar nije prazan. */
   function warm(skins) {
+    MM.LOOKS_SEASONS().forEach((sid) => MM.RunClip.preloadSeason(sid));   // pejzaži sezona (snimak runa)
     const box = el("div", "mm", document.body);
     box.style.cssText = "position:fixed;left:-3000px;top:0;width:420px;height:420px;opacity:0;pointer-events:none";
     skins.forEach((k) => {
