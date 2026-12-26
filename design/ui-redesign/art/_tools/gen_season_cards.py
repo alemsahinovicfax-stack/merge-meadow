@@ -20,7 +20,7 @@ from svgkit import (INK, Doc, Geo, blade, circle, cloud, ellipse, hill, leaf, me
                     rng, rrect, shade, smooth, sparkle, star, tint, write, ridge, POINTED, OVAL, ROUND, heart)
 from palettes import ART, KIT, SEASON, SEASON_IDS, season_flowers, FLOWERS
 from flora import draw_flower, tuft, leaf_shape
-from scene import (bunting, catenary, fir, glow, grass_band, lantern, polyline, radial_glow, round_tree,
+from scene import (bunting, catenary, draw_ice_frame, fir, glow, grass_band, lantern, polyline, radial_glow, round_tree,
                    scallop_edge, snowcap, starfield, vgrad)
 
 W, H = 1080, 720
@@ -216,19 +216,6 @@ def country_bloom():
 
 # ------------------------------------------------------------------ 2 FROST ORCHARD
 
-def icicles(x0, x1, y, rnd, hmin=20, hmax=70) -> Geo:
-    g = Geo().M(x0, y - 30).L(x0, y)
-    x = x0
-    while x < x1:
-        w = rnd.uniform(14, 30)
-        h = rnd.uniform(hmin, hmax) if rnd.random() < 0.7 else rnd.uniform(6, 14)
-        g.Q(x + w * 0.2, y + 2, x + w * 0.42, y + h * 0.5).Q(x + w * 0.5, y + h, x + w * 0.58, y + h * 0.5)
-        g.Q(x + w * 0.8, y + 2, x + w, y)
-        x += w
-    g.L(x, y - 30).Z()
-    return g
-
-
 def frost_orchard():
     sid = "frost_orchard"
     P = KIT[sid]
@@ -281,11 +268,7 @@ def frost_orchard():
         tracks += ellipse(x, y, 8, 5) + ellipse(x + 10, y - 12, 4, 3) + ellipse(x - 2, y - 14, 4, 3)
     near.fill(tracks, mix(P["drift"], P["frost_grass"], 0.35), eid="bunny-tracks")
     # rim: icicles along the top + flowers
-    ic = icicles(-10, W + 10, 18, r)
-    rimL.under(ic, "#7F9CC4", 2.6)
-    rimL.fill(ic, "#E4EEFA")
-    rimL.fill(rrect(-10, -20, W + 20, 34, 0), "#F7FAFE")
-    rimL.line(merge(Geo().M(x, 26).L(x, 40) for x in range(30, W, 63)), "#FFFFFF", 3, op=0.9)
+    draw_ice_frame(rimL, -10, W + 10, r, y=30)
     rim(d, sid, r, "#D7E4F2", "#6F87A8")
     # fx: snowflakes (stroke-only)
     for i in range(16):
@@ -299,12 +282,8 @@ def frost_orchard():
         lay.line(snowflake(32, 32, 26, 0, kind), "#8FA9CC", 7.5)
         lay.line(snowflake(32, 32, 26, 0, kind), "#FFFFFF", 3.6)
         motif(sid, f"snowflake_{kind}", m)
-    m = Doc(540, 90, note="Frost Orchard rime / icicle edge · tiles horizontally every 540 px · hang from the card top")
-    lay = m.layer("rime")
-    ic = icicles(0, 540, 22, rng(7), 18, 62)
-    lay.under(ic, "#7F9CC4", 2.6)
-    lay.fill(ic, "#E4EEFA")
-    lay.fill(rrect(0, -20, 540, 38, 0), "#F7FAFE")
+    m = Doc(540, 130, note="Frost Orchard rime / icicle edge · tiles horizontally every 540 px · hang from the card top")
+    draw_ice_frame(m.layer("rime"), 0, 540, rng(7), y=34, hmax=80)
     motif(sid, "rime_edge", m)
     m = Doc(120, 120, note="Frost Orchard rime corner (top-left; flip for other corners)")
     lay = m.layer("corner")

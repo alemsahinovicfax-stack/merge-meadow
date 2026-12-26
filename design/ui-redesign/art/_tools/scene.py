@@ -148,3 +148,42 @@ def bunting(x0, y0, x1, y1, sag, colors, size=34, gap=1.0):
         k += 1
         d += step
     return pts, flags
+
+
+def ice_frame(x0, x1, rnd, y=34, hmin=34, hmax=96):
+    """Snow ledge with chunky icicles hanging below it.
+
+    Returns (snow, icicles, highlights) Geos. Draw: icicles (under + fill),
+    highlights, then the snow ledge on top so it covers the icicle roots.
+    """
+    snow = Geo().M(x0, -30).L(x0, y)
+    x = x0
+    while x < x1:
+        w = rnd.uniform(46, 80)
+        dep = rnd.uniform(8, 18)
+        snow.C(x + w * 0.15, y + dep, x + w * 0.85, y + dep, x + w, y)
+        x += w
+    snow.L(x, -30).Z()
+    ice, hl = Geo(), Geo()
+    x = x0 + rnd.uniform(10, 30)
+    while x < x1:
+        w = rnd.uniform(24, 40)
+        h = rnd.uniform(hmin, hmax) if rnd.random() < 0.65 else rnd.uniform(16, 28)
+        cx = x + w / 2
+        top = y - 6
+        ice += (Geo().M(cx - w / 2, top).C(cx - w / 2, top + h * 0.45, cx - w * 0.14, top + h * 0.85, cx, top + h)
+                .C(cx + w * 0.14, top + h * 0.85, cx + w / 2, top + h * 0.45, cx + w / 2, top).Z())
+        hl += ellipse(cx - w * 0.2, top + h * 0.32, w * 0.07, h * 0.2)
+        x += w + rnd.uniform(4, 26)
+    return snow, ice, hl
+
+
+def draw_ice_frame(layer, x0, x1, rnd, y=34, out="#6F8FB8", ice="#C9DFF5", snow="#FFFFFF", hmin=34, hmax=96):
+    s, i, h = ice_frame(x0, x1, rnd, y, hmin, hmax)
+    layer.under(i, out, 2.6)
+    layer.fill(i, ice)
+    layer.fill(h, "#FFFFFF", op=0.85)
+    layer.under(s, out, 2.8)
+    layer.fill(s, snow)
+    layer.fill(merge(ellipse(x, y - 14, 18, 4) for x in range(int(x0) + 40, int(x1), 140)), "#E4EEFA")
+    return layer

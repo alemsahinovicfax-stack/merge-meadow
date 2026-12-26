@@ -14,6 +14,27 @@ def season_cards():
             mot.append((p, f"{s[:10]}/{os.path.basename(p)[:-4]}", "#2B2F45" if s in ("lantern_meadow", "moonlit_warren", "starfall_glade", "ember_fen") else "#E8F0F4"))
     sheet.contact_sheet(mot, os.path.join(base, "_sheet_motifs.png"), "Season card motifs (animation pieces)", 200, 7, thumb_h=200)
 
+def skin_stages():
+    """Stages with the real Pip composited in (preview only, temp files)."""
+    import tempfile
+    import pip_compose
+    from gen_skin_stages import ALL, PIP_X, PIP_Y, PIP_S, TITLES
+    base = os.path.join(ART, "skin_stages")
+    tmp = tempfile.mkdtemp(prefix="mm_stage_prev_")
+    items, bare = [], []
+    for k in ALL:
+        src = os.path.join(base, k, "stage.svg")
+        items.append((pip_compose.stage_with_pip(src, os.path.join(tmp, k + ".svg"), k, PIP_X, PIP_Y, PIP_S),
+                      f"{k} · {TITLES.get(k, k)}"))
+        bare.append((src, k))
+    sheet.contact_sheet(items, os.path.join(base, "_sheet_stages_with_pip.png"),
+                        "Skin preview stages 960x1080 (Pip from the game rig, preview only)", 360, 3)
+    sheet.contact_sheet(bare, os.path.join(base, "_sheet_stages.png"), "Skin preview stages (bare stage.svg)", 240, 5)
+
+
+SECTIONS = {"season_cards": season_cards, "skin_stages": skin_stages}
+
 if __name__ == "__main__":
     dump(os.path.join(ART, "palettes.json"))
-    season_cards()
+    for name in (sys.argv[1:] or list(SECTIONS)):
+        SECTIONS[name]()
