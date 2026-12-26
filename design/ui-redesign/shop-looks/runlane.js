@@ -225,12 +225,30 @@
       this.decorTapAt = -9;
       this.t0 = MM.now();
       this.S0 = 1500;
+      if (this.o.cycle) {
+        // Pip kreće na početku pojasa početne sezone (granica sljedeće je ispred njega)
+        const len = this.o.seasonLen * this.o.speed;
+        this.S0 = Math.ceil(1500 / len) * len + 0.22 * len;
+        this.seasonOffset = -Math.floor(this.S0 / len);
+      }
+      // laneMap: npr. [1, 2, 2] — Pip i coini samo u trakama koje pogled pokazuje
+      this.lane = this.o.laneMap ? (k) => this.o.laneMap[planLane(k)] : planLane;
       this.overlay = MM.el("div", "rl-over", this.el);
       if (this.o.label) {
         this.chip = MM.el("div", "rl-chip", this.el);
       }
+      RunLane.preload(this.o.decor);
       if (this.o.pip) this._makePip();
       if (this.o.live) this._unsub = MM.onFrame((now) => this.frame(now));
+    }
+
+    /** Sve slike unaprijed (render čeka MM.ready → prvi zamrznuti kadar ih već ima). */
+    static preload(decor) {
+      const d = D();
+      img("coin", d.coin_png);
+      for (const key in d.obstacles) img("ob/" + key, d.obstacles[key]);
+      const tr = decor && d.trail.decor[decor];
+      if (tr) { img("tr/" + tr.base, d.trail_svg[tr.base]); if (tr.part) img("tr/" + tr.part, d.trail_svg[tr.part]); }
     }
 
     _makePip() {
@@ -291,7 +309,7 @@
     /* x Pipa (px igre) */
     _autoLane(S) {
       const k = Math.floor((S + SEG * 0.55) / SEG);
-      const lane = planLane(k), prev = planLane(k - 1);
+      const lane = this.lane(k), prev = this.lane(k - 1);
       const switchAt = (k - 1) * SEG + SEG * 0.45;
       return { lane, prev, p: Math.min(1, Math.max(0, (S - switchAt) / (0.12 * this.o.speed))), k };
     }
@@ -455,10 +473,10 @@
       for (let k = k0; k <= k1; k++) {
         const w = k * SEG;
         const y = yOf(w);
-        const lane = planLane(k);
+        const lane = this.lane(k);
         // prepreka: svaki treći segment, u traci koja nije ni ova ni sljedeća
         if (this.o.obstacles && k % 3 === 1) {
-          const nxt = planLane(k + 1);
+          const nxt = this.lane(k + 1);
           let ol = [0, 1, 2].find((l) => l !== lane && l !== nxt);
           if (ol == null) ol = (lane + 1) % 3;
           const season = this.seasonAt(w + SEG / 2);

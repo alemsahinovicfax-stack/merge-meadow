@@ -8,6 +8,7 @@ Pokreni iz root-a repoa:  python design/ui-redesign/shop-looks/build_data.py
   game/assets/pickups/coin.png                  coin u runu
   game/data/cosmetics/cosmetics.json            katalog (paket 2: build 24)
   grana claude/b24-cosmetics-3 (git show):      paket 3 — slot Trail, trail_decor.json, SVG ukrasa
+  design/ui-redesign/art/skin_stages/ (ili grana claude/ui-art-0421fe): bine skinova → gen/stage_art.js
 """
 from __future__ import annotations
 
@@ -22,6 +23,11 @@ REPO = HERE.parents[2]
 GAME = REPO / "game"
 OUT = HERE / "gen" / "looks_data.js"
 PACK3 = "claude/b24-cosmetics-3"
+ART_BRANCH = "claude/ui-art-0421fe"
+ART_DIR = "design/ui-redesign/art/skin_stages"
+STAGE_OUT = HERE / "gen" / "stage_art.js"
+SKINS = ["classic", "blossom", "sky", "knight", "frost", "lantern", "acorn", "honey", "gardener"]
+LAYERS = ["sky", "back", "ground", "side", "front", "fx"]
 
 
 def read_json(rel: str):
@@ -39,6 +45,33 @@ def clean_svg(text: str) -> str:
     return text.strip()
 
 
+def art_text(rel: str) -> str:
+    """Bina iz radnog stabla (kad je art spojen), inače iz grane ui-art."""
+    p = REPO / ART_DIR / rel
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    return subprocess.run(["git", "show", f"{ART_BRANCH}:{ART_DIR}/{rel}"], cwd=REPO, capture_output=True,
+                          check=True).stdout.decode("utf-8")
+
+
+def build_stages() -> None:
+    """gen/stage_art.js: window.MM_STAGE_ART[skin] = {sky, back, ground, side, front, fx, top}.
+    Slojevi su 1080 × 1080 (viewBox -60 0 1080 1080, Pip stopala na (480, 880)); top = boja vrha neba."""
+    out = {}
+    for skin in SKINS:
+        d = {}
+        for layer in LAYERS:
+            d[layer] = clean_svg(art_text(f"{skin}/layers/{layer}.svg"))
+        m = re.search(r'stop-color="(#[0-9A-Fa-f]{6})"', d["sky"])
+        d["top"] = m.group(1) if m else "#DCEBF5"
+        out[skin] = d
+    body = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    STAGE_OUT.write_text("/* GENERISANO: design/ui-redesign/shop-looks/build_data.py iz design/ui-redesign/art/skin_stages"
+                         " (ui-art) — ne mijenjaj ručno */\n"
+                         f"window.MM_STAGE_ART = {body};\n", encoding="utf-8")
+    print(f"{STAGE_OUT.relative_to(REPO)}  {len(body) / 1024:.0f} KB  · bine {len(out)}")
+
+
 def res_rel(res: str) -> str:
     return res.replace("res://", "game/")
 
@@ -47,7 +80,9 @@ def main() -> int:
     kit = read_json("data/seasons/seasons_kit.json")
     seasons = []
     obstacles = {}
-    for sid, k in sorted(kit["kits"].items(), key=lambda kv: kv[1].get("order", 0)):
+    play = ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy", "moonlit_warren",
+            "coral_tide", "starfall_glade", "ember_fen"]
+    for sid, k in sorted(kit["kits"].items(), key=lambda kv: play.index(kv[0]) if kv[0] in play else 99):
         run = k["run"]
         for ob in run.get("obstacles", []):
             p = GAME / ob["svg"].replace("assets/seasons/", "assets/sprites/seasons/")
@@ -103,6 +138,7 @@ def main() -> int:
                    f"window.MM_LOOKS = {body};\n", encoding="utf-8")
     print(f"{OUT.relative_to(REPO)}  {len(body) / 1024:.0f} KB  · sezone {len(seasons)} · prepreke {len(obstacles)}"
           f" · stavke {len(catalog['items'])} · ukrasi {len(trail['decor'])}")
+    build_stages()
     return 0
 
 

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · Shop · Looks v3 (mockup)</title>
+<link rel="stylesheet" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="../kit/components.css">
+<link rel="stylesheet" href="looks.css">
+</head>
+<body>
+<!--
+  Shop · Looks v3 — klikabilni prototip (spec: spec.md).
+  Otvori direktno (file://) u Edgeu/Chromeu. Stanja: ?state=live (default, sve radi na dodir)
+  · list · sheet · cards · vid-pip · vid-tint. Parametri: vidi MM.state(...) niže i spec.md § 12.
+  tintv=today → nijanse kao u igri danas; default = prijedlog (odstupanje × 2, tintk=2.5 za jače).
+-->
+<script src="../kit/kit.js"></script>
+<script src="../kit/gen/pip_data.js"></script>
+<script src="../kit/gen/ui_data.js"></script>
+<script src="../kit/gen/flower_data.js"></script>
+<script src="../kit/flowers.js"></script>
+<script src="../kit/phone.js"></script>
+<script src="../kit/pip.js"></script>
+<script src="gen/stage_art.js"></script>
+<script src="stages.js"></script>
+<script src="gen/looks_data.js"></script>
+<script src="runlane.js"></script>
+<script src="looks.js"></script>
+<script>
+(function () {
+  "use strict";
+  const Q = (k, d) => MM.param(k, d);
+  const el = MM.el;
+
+  /** Akcije s prošlim vremenom odmah, pa čekaj slike, pa nacrtaj sličice u karticama. */
+  async function settle() {
+    LK.pump(MM.now());
+    await MM.ready();
+    LK.afterReady();
+    LK.pump(MM.now());
+    await MM.ready();
+  }
+  function applyScroll(v, now) {
+    if (!v) return;
+    if (v === "end") LK.scrollTo(1e6);
+    else if (LK.sections[v]) LK.scrollToSlot(v, now - 9, true);
+    else if (LK.itemById(v)) LK.scrollToCard(v, -6);
+    else LK.scrollTo(+v);
+  }
+  /** Video: unaprijed dekodiraj Pipa (svi pogledi), bine i čestice — da nijedan kadar nije prazan. */
+  function warm(skins) {
+    const box = el("div", "mm", document.body);
+    box.style.cssText = "position:fixed;left:-3000px;top:0;width:420px;height:420px;opacity:0;pointer-events:none";
+    skins.forEach((k) => {
+      MM.Stage.LAYERS.forEach((l) => MM.Stage.layerUrl(k, l));
+      ["three_q", "front", "side", "top"].forEach((v) => new MM.Pip({ parent: box, size: 80, skin: k, view: v, loop: v === "side" ? "hop" : v === "top" ? "run_gallop" : "stage_idle" }));
+    });
+  }
+  /** Tap u scenariju: oznaka prsta 0.2 s ranije, radnja u t. nodeFn → element (ili [x, y] u telefonu). */
+  function tap(t, nodeFn, fn) {
+    LK.at(t - 0.2, (tt) => {
+      const n = nodeFn(tt + 0.2);
+      const [x, y] = Array.isArray(n) ? n : LK.center(n);
+      LK.tapMark(x, y, tt + 0.2);
+    });
+    LK.at(t, (tt) => fn(tt));
+  }
+  const card = (id) => () => document.querySelector(`.lk-card[data-id="${id}"]`);
+  const cardBtn = (id) => () => document.querySelector(`.lk-card[data-id="${id}"] .lk-btn`);
+  /** Tačka bine (jedinice bine 960 × 1080) u koordinatama telefona. */
+  function stagePt(xs, ys) {
+    const ps = LK.S.pipStage;
+    const r = LK.S.stage.getBoundingClientRect(), pr = LK.ph.phone.getBoundingClientRect();
+    const sc = pr.width / LK.ph.phone.offsetWidth;
+    return [(r.left - pr.left) / sc + 2.5 + ps.ox + xs * ps.k, (r.top - pr.top) / sc + 2.5 + ps.oy + ys * ps.k];
+  }
+  const pipCenter = () => (tt) => { const ps = LK.S.pipStage; return stagePt(ps.curX(tt), MM.Stage.FEET.y - 210); };
+
+  /* ---------- live: sve radi na dodir (default) ---------- */
+  MM.state("live", async () => {
+    LK.mount();
+    applyScroll(Q("scroll", ""), MM.now());
+    if (Q("item")) LK.openSheet(Q("item"), MM.now(), { instant: true, mode: Q("mode", "stage") });
+    await settle();
+  });
+
+  /* ---------- lista ---------- */
+  MM.state("list", async () => {
+    LK.mount();
+    const now = MM.now();
+    if (Q("filter")) LK.setFilter(Q("filter"));
+    applyScroll(Q("scroll", ""), now);
+    if (Q("menu")) LK.toggleFilter(now - 1);
+    const act = Q("act", "");
+    if (act) {
+      // act=confirm:pip_frost | short:pip_gardener | bought:trail_windmill | wear:pip_sky
+      const [a, id] = act.split(":");
+      const it = LK.itemById(id);
+      const b = cardBtn(id)();
+      if (a === "confirm") LK.press(it, b, now - 1.3);
+      if (a === "short") LK.press(it, b, now - 0.5);
+      if (a === "bought") { LK.press(it, b, now - 1.0); LK.press(it, b, now - 0.25); }
+      if (a === "wear") LK.press(it, b, now - 0.45);
+    }
+    await settle();
+  });
+
+  /* ---------- pop-up (sheet) ---------- */
+  MM.state("sheet", async () => {
+    LK.mount();
+    const id = Q("item", "pip_frost");
+    const it = LK.itemById(id);
+    const now = MM.now();
+    LK.scrollToSlot(it.slot, now - 9, true);
+    const since = MM.num("since", 2.4);
+    LK.openSheet(id, now - since, { mode: Q("mode", "stage"), seasonLen: MM.num("slen", 3.2), season: Q("season") || undefined });
+    LK.pump(now);
+    const S = LK.S, ps = S.pipStage;
+    const act = Q("act", "");
+    if (act === "tap1") ps.tapPip(now - 0.6);
+    if (act === "tap2") { ps.tapPip(now - 2.3); ps.tapPip(now - 0.42); }
+    if (act === "tap3") { ps.tapPip(now - 4.0); ps.tapPip(now - 2.4); ps.tapPip(now - 0.6); }
+    if (act === "walk") { ps.walkTo(300, now - 0.4); }
+    if (act === "confirm") LK.press(it, S.btn, now - 1.3);
+    if (act === "short") LK.press(it, S.btn, now - 0.5);
+    if (act === "bought") { LK.press(it, S.btn, now - 1.6); LK.press(it, S.btn, now - 0.95); }
+    if (act === "wear") LK.press(it, S.btn, now - 0.45);
+    if (act === "compare") S.compare(true);
+    if (act === "decor") { LK.S.run.decorTapAt = now - 0.22; if (S.taphint) S.taphint.style.display = "none"; }
+    if (act === "season") S.run.setSeason(Q("to", "frost_orchard"));
+    await settle();
+  });
+
+  /* ---------- ploča stanja kartice (bilješke na bosanskom = mockup, ne igra) ---------- */
+  MM.state("cards", async () => {
+    const ph = LK.mount({ board: true, chrome: false });
+    const slot = Q("slot", "pip_skin"), set = +Q("set", "1");
+    const main = { pip_skin: "pip_frost", meadow_bg: "meadow_moon", trail: "trail_windmill" }[slot];
+    const b = el("div", "lk-board", ph.page);
+    const title = { pip_skin: "Pip looks", meadow_bg: "Meadow tints", trail: "Trail decor" }[slot];
+    el("div", "lk-board-title", b, `Kartica · ${title} · stanja ${set}/2`);
+    el("div", "lk-board-sub", b, set === 1
+      ? "Tap na dugme = kupovina direktno (kao danas): cijena → potvrda 3 s → ✓ Yours. Tap bilo gdje drugo na kartici = pop-up."
+      : "Kupljeno: Wear (obuci) · Wearing (nosi se, značka na izlogu). NEW = stavka iz novog kataloga dok je ne kupiš.");
+    const g = el("div", "lk-grid", b);
+    const now = MM.now();
+    const cells = [];
+    const add = (id, s, cap, before) => {
+      const w = el("div", "", g); w.style.position = "relative";
+      el("div", "lk-cap", w, `<b>${cap}</b>`);
+      if (before) before();
+      const c = LK.makeCard(LK.itemById(id), () => s);
+      LK.tintMode = Q("tintv", "strong");
+      w.appendChild(c);
+      cells.push([c, s]);
+    };
+    if (set === 1) {
+      add(main, "buy", "1 · Cijena (coini)");
+      add(main, "confirm", "2 · Potvrda (3 s, tiho)");
+      add(main, "short", "3 · Nema dovoljno");
+      add(main, "buying", "4 · Kupljeno (0.6 s)");
+    } else {
+      add(main, "owned", "5 · Tvoje → Wear");
+      add(main, "wearing", "6 · Nosi se");
+      if (slot === "pip_skin") { add("pip_knight", "buy", "Special (Sir Pip)"); add("pip_gardener", "short", "Skuplja stavka"); }
+      if (slot === "meadow_bg") { add("meadow_mint", "buy", "Druga nijansa"); add("meadow_peach", "short", "Nema dovoljno"); }
+      if (slot === "trail") { add("trail_paper_lanterns", "buy", "NEW · paket 3"); add("trail_crystal_post", "buy", "NEW · paket 3"); }
+    }
+    cells.forEach(([c, s]) => {
+      const btn = c.btn;
+      if (s === "buying") { btn.ring.style.opacity = "0.55"; btn.ring.style.transform = "scale(1.08)"; }
+    });
+    await settle();
+    cells.forEach(([c, s]) => { if (s === "short") LK.needBubble(c.btn, 2100, now - 0.45); });
+    LK.pump(now);
+  });
+
+  /* ---------- VIDEO 1: Pip u pop-upu (19.5 s) ---------- */
+  MM.state("vid-pip", async () => {
+    LK.mount();
+    warm(["frost", "lantern"]);
+    LK.scrollToCard("pip_frost", -150);
+    const S = LK.S;
+    tap(0.8, card("pip_frost"), (t) => LK.openSheet("pip_frost", t));
+    tap(3.3, pipCenter(), (t) => S.pipStage.tapPip(t));                               // potpis
+    tap(5.1, pipCenter(), (t) => S.pipStage.tapPip(t));                               // binky
+    tap(6.6, () => stagePt(270, 930), (t) => S.pipStage.walkTo(270, t));             // hodaj lijevo
+    tap(7.6, () => stagePt(690, 930), (t) => S.pipStage.walkTo(690, t));             // hodaj desno
+    tap(9.3, pipCenter(), (t) => S.pipStage.tapPip(t));                               // mahne
+    tap(11.0, () => S.next, (t) => LK.step(1, t));                                    // › Lantern Pip
+    tap(12.7, pipCenter(), (t) => S.pipStage.tapPip(t));                              // potpis
+    tap(14.5, () => S.btn, (t) => LK.press(LK.itemById(S.id), S.btn, t));             // cijena → potvrda
+    tap(15.4, () => S.btn, (t) => LK.press(LK.itemById(S.id), S.btn, t));             // kupljeno
+    tap(17.0, () => S.btn, (t) => LK.press(LK.itemById(S.id), S.btn, t));             // Wear
+    tap(18.4, () => document.querySelector(".lk-close"), (t) => LK.closeSheet(t));
+    await settle();
+  });
+
+  /* ---------- VIDEO 2: nijansa na stazi kroz 8 sezona (17 s) ---------- */
+  MM.state("vid-tint", async () => {
+    LK.mount();
+    warm([]);
+    LK.scrollToCard("meadow_moon", -150);
+    const S = LK.S;
+    const item = Q("item", "meadow_moon");
+    tap(0.8, card(item), (t) => LK.openSheet(item, t, { seasonLen: 2.0 }));
+    // drži „Hold to compare" 1.4 s
+    LK.at(5.4, (t) => { const [x, y] = LK.center(document.querySelector(".lk-compare")); const m = el("div", "lk-finger", LK.ph.layer); m.style.left = x + "px"; m.style.top = y + "px"; m.style.opacity = "0.85"; LK.at(t + 1.6, () => m.remove()); });
+    LK.at(5.6, () => S.compare(true));
+    LK.at(7.0, () => S.compare(false));
+    const lanePt = (fx) => () => { const r = S.stage.getBoundingClientRect(), pr = LK.ph.phone.getBoundingClientRect(); return [r.left - pr.left + r.width * fx, r.top - pr.top + r.height * 0.6]; };
+    tap(9.2, lanePt(0.2), () => S.run.steer(-1));
+    tap(10.6, lanePt(0.85), () => S.run.steer(1));
+    tap(11.4, lanePt(0.85), () => S.run.steer(1));
+    await settle();
+  });
+
+  MM.boot("live");
+})();
+</script>
+</body>
+</html>

@@ -5,273 +5,298 @@ milestone: M8
 tags: [ui-redesign, shop, looks, mockup, kozmetika]
 povezano:
   - shop-looks
-  - kozmetika-3
-  - kozmetika-2
+  - kozmetika-paket-3
   - vizuelni-jezik
-ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija, mreža 2 kolone s izlozima, pop-up (sheet) za svaku stavku — Pip u ukrašenoj bini reaguje na tap, Meadow tint kao run kroz 8 sezona, Trail ukras uz stazu; kupovina i dalje direktno s kartice."
+ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mreža 2 kolone s izlozima, pop-up za svaku stavku (Pip na bini iz ui-art reaguje na tap i hoda; Meadow tint kao run kroz 8 sezona s Compare; Trail ukras uz stazu), kupovina i dalje direktno s kartice; mjere iz prototipa."
 ---
 
 # Shop · Looks v3 — spec mockupa
 
 > Mockup za odobrenje. U `game/` se ništa ne mijenja dok vlasnik ne odobri.
-> Prototip: `design/ui-redesign/shop-looks/index.html`. Slike: `png/`. Video: `video/`.
-> Mjere su u **CSS px** (telefon 405 × 900 = 1080 × 2400). U Godot: `px = css × 2,667`.
+> Prototip: `design/ui-redesign/shop-looks/index.html` (otvori u Edge/Chrome; sve radi na dodir/klik).
+> Slike: `png/` (65). Video: `video/` (2 MP4 + 2 GIF + posteri).
+> Mjere su u **CSS px** telefona 405 × 900 (= 1080 × 2400). U Godot: `px = css × 2,667`. 1 CSS px ≈ 1 dp.
+> Provjereno i na 405 × 720 (= 1080 × 1920): sve PNG s `_16x9`.
 
 ## 0. Šta se mijenja (ukratko)
 
 | Danas | Novo |
 |---|---|
-| Jedna kolona, kartica 1032 × ~470, isti zeleni pregled za sve | **Mreža 2 kolone** s „izlozima": svaka stavka ima svoju ukrašenu scenu |
+| Jedna kolona, isti zeleni pregled za sve | **Mreža 2 kolone** s „izlozima": svaka stavka ima svoju ukrašenu scenu |
 | Tap radi samo na dugmetu cijene | **Tap na karticu otvara pop-up**; dugme cijene i dalje kupuje direktno |
-| Naslov slota (ikona + ime) | **Sticky traka sekcija** (skok na sekciju, brojač, filter) + zaglavlje sekcije s napretkom |
-| Meadow = tamna staza s Pipom | Meadow = **živi run** s nijansom; u pop-upu kroz 8 sezona |
-| Trail (paket 3) = statičan pregled | Trail = ukras uz desni rub staze, **prolazi pored Pipa** |
-| Kupljeno = „Yours", oblačenje samo u Ormaru | Kupljeno = **„Wear"** na kartici i u pop-upu; nošeno = „Wearing" |
+| Naslov slota | **Sticky traka sekcija** (skok, filter) + zaglavlje sekcije s napretkom |
+| Meadow = tamna staza, nijansa se jedva vidi | Meadow kartica = nebo raspoloženja + staza; pop-up = **živi run kroz 8 sezona** + Compare |
+| Trail (paket 3) = statičan pregled | Trail = ukras uz desni rub staze, **prolazi pored Pipa**, tap ga pokrene |
+| Kupljeno = „Yours", oblačenje samo u Ormaru | Kupljeno = **„Wear"** na kartici i u pop-upu; nošeno = „✓ Wearing" + „Take off" u pop-upu |
+| Pip skin pregled = Pip na ravnoj pozadini | **Bina skina** (ui-art): dvorac, snijeg, lampioni… Pip na tap radi potpis, skok, mahanje; tap na tlo = hoda |
 
-Album (slot `journal_frame`, Golden Album i ostali) **nije u ovom mockupu**. Sekcija postoji u listi kao rezervisano mjesto. Radi se poslije Journal mockupa.
+Album (slot `journal_frame`) **nije u ovom mockupu**: sekcija stoji na kraju liste kao rezervisano mjesto (3 prazne kartice „Comes after the Journal"). Radi se poslije Journal mockupa.
+
+Sve je usklađeno s UI kitom v1 (`design/ui-redesign/kit/`, `docs/04-experience/ui-redesign/vizuelni-jezik.md`): NEW = roza pilula, potvrda = mint, „Wear" = breskva, „Wearing" = breskva blijeda, toast = tamna pilula 1,6 s, zastor plum 48 %.
 
 ## 1. Ekran Looks
 
 ### 1.1 Raspored (od vrha)
 
 1. Hub zaglavlje (kit `phone.js`): coini, sjemenke, cvijeće, postavke.
-2. Tenda s tabovima Seasons · **Looks** · Boosters (zajednička za cijeli Shop; ne mijenja se ovdje).
-3. **Traka sekcija** (sticky, 56 visoka) — §1.2.
-4. **Spotlight** „New in the meadow" (samo kad ima novih stavki) — §1.3.
-5. Sekcije po slotu, redom iz `cosmetics.json` (`order`): **Pip · Meadow · Trail · Album**.
-6. Kraj taba: pilula „Wardrobe" (kao danas) + red „New looks arrive with updates".
+2. **Tenda** (prugasta breskva/krem, rub s valovima) s tabovima Seasons · **Looks** · Boosters. Tab 44 visok (+2 + 2 nevidljivo = 48 dodir), aktivan breskva. Tačka NEW na tabu kad ima novih stavki.
+3. **Traka sekcija** (sticky, 64 s razmakom) — §1.2.
+4. **Spotlight** „New in the meadow" (108 visok) — §1.3.
+5. Sekcije po slotu, redom iz `cosmetics.json` (`order`): **Pip looks · Meadow tints · Trail decor · Album frames** (rezervisano).
+6. Kraj: dugme „Wardrobe" (48) + red „New looks arrive with updates."
 
-Rub stranice 12. Razmak kartica 10 (vodoravno) i 12 (okomito). Razmak između sekcija 28.
+Rub stranice 12. Pozadina: papir `--paper` s tačkastom teksturom. Mreža: 2 kolone, razmak 10 (vodoravno) i 12 (okomito) → kartica **185,5** široka. Između sekcija 16 + zaglavlje.
 
 ### 1.2 Traka sekcija (sticky)
 
-- Pilule: ikona slota (iz `slots[].icon`) + ime + brojač „3/9" (kupljeno / ukupno). Visina 44, dodirna meta 48.
-- Aktivna pilula (sekcija koja je trenutno pod trakom) = breskva `--peach`; ostale bijele s obrubom.
-- **Tap** na pilulu: glatki skrol do zaglavlja sekcije (320 ms, `--ease-out`); zaglavlje bljesne (1,2 s, kao danas `SLOT_FLASH_SEC`).
-- Pilula sekcije s novim stavkama ima ružičastu tačku (8 px).
-- Desno: dugme **Filter** (48 × 44, ikona lijevka). Tap otvara mali meni (popover) ispod dugmeta:
-  - `All looks` (default) · `Not yours yet` · `Yours`.
-  - Izbor se pamti dok je igrač u Shopu. Kad filter nije `All`, dugme je breskva i ima tačku.
-  - Prazna sekcija pod filterom pokazuje jedan red: „Nothing here yet" (sekcija se ne sakriva — skok i dalje radi).
-- Kad slotova bude više od 4, pilule se skrolaju vodoravno (filter ostaje fiksan desno, s blagim rubnim zasjenčenjem preko pilula).
-- Traka se „zalijepi" ispod tende čim njeno mjesto dođe do vrha; ispod nje tanka tvrda sjena (0 3 0).
-- Scroll-spy: aktivna pilula se mijenja kad zaglavlje sekcije pređe 30 % visine stranice.
+- Pilule: ikona slota (32, u krem krugu) + ime. Visina 44, dodir 48 (`::before`). Ime 15/800.
+- Aktivna pilula = **ink** pozadina, krem tekst (ikona ostaje u krem krugu da se vidi). Ostale krem s blagim obrubom.
+- Ružičasta tačka (`--new-dot`) na pilulici sekcije koja ima NEW stavke.
+- **Tap** na pilulu: skrol do zaglavlja sekcije 0,32 s ease-out; zaglavlje bljesne zlatno 1,2 s (kao danas `SLOT_FLASH_SEC`).
+- Desno: dugme **Filter** 48 × 44 (ikona lijevka). Tap otvara meni (214 široko, opcije 48):
+  `All looks` (default) · `Not yours yet` · `Yours`. Kad filter nije All: dugme zlatno + tačka.
+- Prazna sekcija pod filterom ostaje (zaglavlje + red „Nothing here yet"), da skok i brojač rade.
+- Kad slotova bude više: pilule se skrolaju vodoravno, filter ostaje desno, rub pilula blijedi (maska).
+- Traka se zalijepi ispod tende; tada dobije tvrdu sjenu (0 3 0, 10 %).
+- Scroll-spy: aktivna je sekcija čije zaglavlje je prošlo traku.
 
 ### 1.3 Spotlight „New in the meadow"
 
-- Široka kartica (381 × 132): lijevo ilustracija paketa (mini scena), desno naslov paketa (`Trail decor`), red „6 new looks", pilula „Take a look ›".
-- Pojavljuje se samo kad u katalogu ima stavki s `new_since == catalog_version` koje igrač nema.
-- **Tap**: skok na prvu sekciju s novim stavkama (kao pilula).
+- Kartica 381 × 108, radius 20, gradijent roza → breskva (porodica „New").
+- Lijevo mini scena 140 široka: nebo + trava + pravi ukras paketa (vjetrenjača + zastavice). Desno: „NEW IN THE MEADOW" (13, velika slova), naslov paketa „Trail decor" (22/900), „6 new looks beside the run lane" (13), pilula „Take a look ›".
+- Pokazuje se samo kad ima stavki s `new_since > seen_catalog` koje igrač nema. **Tap** (cijela kartica) = skok na tu sekciju.
 - Bez odbrojavanja, bez „limited", bez cijene. Samo vijest (Pillar 2).
-- Nestaje kad igrač kupi sve nove stavke ili dođe novi paket (tada pokazuje novi).
 
 ### 1.4 Zaglavlje sekcije
 
-- Medaljon 40 (krug, boja slota) s ikonom slota, naslov `fs-h1` 24, ispod podnaslov 13:
-  - Pip: „One look at a time · Home, Arena, Runs, Camp"
-  - Meadow: „Tints the run lanes · every season"
-  - Trail: „Decor beside the run lane"
-  - Album: „Album frames" (rezervisano)
-- Desno: pilula napretka „3 / 9" (mint kad je sve kupljeno: „All yours").
+- Medaljon 46 (krug, ink obrub, boja slota) s ikonom slota 32; naslov 21/900; podnaslov 13/700:
+  Pip: „One look at a time, everywhere Pip goes" · Meadow: „Tints the run lanes · every season" · Trail: „Decor beside the run lane" · Album: rezervisano.
+- Desno čip napretka „2 / 8" (kupljeno / ukupno); kad je sve kupljeno: mint „All yours".
 
 ## 2. Kartice (izlozi)
 
-Sve kartice su iste širine (2 kolone: 186,5 × N). Vrh kartice je **izlog**: zaobljen luk gore, krem okvir 4, unutra scena stavke. Ispod: ime, jedan red opisa, dugme.
-
-### 2.1 Pip skin — kartica
+### 2.1 Zajedničko
 
 | Dio | Mjera | Opis |
 |---|---|---|
-| Kartica | 186 × 292, radius 20, obrub 2,5 ink, sjena 0 4 0 | bijela; kupljena `#FFF6D6` |
-| Izlog | 170 × 168, luk radius 70 gore / 12 dolje | scena skina (§4) u malom, bez čestica |
-| Pip | ~118 visok, poza `pose_<skin>` (three_q) | stoji na postolju scene |
-| Oznake | NEW (ružičasta pilula, gore lijevo), Special (lavanda, Sir Pip) | |
-| Značka nošenja | krug 30, breskva, bijela kvačica, gore desno | samo kad je nošeno |
-| Ime | 17 / 900 | jedan red, skraćuje se s „…" |
-| Opis | 12,5 / 650, `--ink-sub` | iz `description`, jedan red |
-| Dugme | 162 × 48, radius pill | §3 |
+| Kartica | 185,5 × ~293, radius 22, obrub 2,5 ink, sjena kartice | krem; kupljena `--yours` #FFF6D6 |
+| Izlog | 171,5 × 150 (unutra 161,5 × 145), luk gore (70/44), 12 dolje | scena stavke; okvir 5 px u boji slota + tanka ink linija + odsjaj stakla |
+| Boja slota | Pip mint · Meadow breskva · Trail nebo (`--r1-bg`) | okvir izloga i „daska" (8) ispod |
+| Oznake | gore u sredini luka | NEW (roza pilula), Special (nebo, Sir Pip) |
+| Značka nošenja | krug, breskva, kvačica, gore desno | samo nošena stavka |
+| Ime | 16/900, jedan red, „…" | |
+| Opis | 13/650, do 2 reda (min 34) | iz `description` |
+| Dugme | puna širina × 48, radius 14 | §3 |
 
-### 2.2 Meadow tint — kartica
+### 2.2 Pip skin
 
-- Ista kartica. Izlog pokazuje **pravu run stazu aktivne sezone** (3 trake, odozgo) s nijansom stavke, Pip odozgo u galopu (mirna sličica), 2 coina.
-- Gore desno u izlogu: mali „mood" čip (sunce / mjesec / magla) u boji nijanse — samo ikona.
-- Pošteno: izlog ne pojačava nijansu. Nijanse su suptilne (množenje 0,86–1,08), zato pop-up ima „Compare".
+- Izlog = **bina skina iz ui-art** (§4), mirna (`<img>` slojevi, bez animacije), zum 1,15, Pip u pozi `pose_<skin>` (three_q) na postolju, ~72 visok.
+- Sir Pip ima oznaku Special (u v1 kupuje se coinima 3,000; kad se IAP vrati: €3.99, lavanda samo tada).
 
-### 2.3 Trail — kartica
+### 2.3 Meadow tint
 
-- Izlog: desni rub staze (uvećano), ukras stoji uz rub, dio Pipa u traci pored.
-- Ukras je pravi SVG iz `game/assets/run/trail/` (paket 3).
+- Gore (50): **nebo raspoloženja** nijanse (Sunset = zalazak, Lavender = sumrak, Moonbeam = mjesec i zvijezde, Peach Haze = izmaglica, Mint Morning = rosa), s brdima u nijansi.
+- Dole: prava run staza (Country Bloom) s nijansom, coini, prepreka, Pip odozgo.
+- Nijansa je **pojačana ×2** (prijedlog, §5.4). Danas u igri jedva se vidi na tamnoj stazi.
 
-### 2.4 Album — rezervisano
+### 2.4 Trail
 
-- Zaglavlje sekcije + 3 prazne kartice s isprekidanim obrubom i napomenom (samo u mockupu): „Album frames — dizajn poslije Journal mockupa".
+- Izlog: desni rub staze uvećan, ukras stoji uz rub (pravi SVG iz `game/assets/run/trail/`, paket 3). NEW na svih 6 (paket 3 je nov za igrača sa katalogom 2).
 
-### 2.5 Interakcija kartice
+### 2.5 Album — rezervisano
 
-- **Tap na karticu** (bilo gdje osim dugmeta) → pop-up te stavke (§5).
-- Pritisak: kartica se spusti 2 px (sjena 4 → 2), 80 ms. Okida na **puštanje**; ako se prst pomjeri > 10 px, to je skrol, ne tap.
-- **Tap na dugme** → kupovina direktno (§3), pop-up se ne otvara.
-- Dugi pritisak: ništa (bez skrivenih radnji).
+- Zaglavlje + 3 kartice s isprekidanim obrubom, prugastim izlogom, ikonom i „LATER"; ime „Album frames", opis „Comes after the Journal". Žuta napomena (samo u mockupu).
+
+### 2.6 Dodir kartice
+
+- **Tap na karticu** (bilo gdje osim dugmeta) → pop-up te stavke (§5). Kartica se spusti 2 px dok je prst na njoj.
+- **Tap na dugme** → kupovina direktno (§3); pop-up se ne otvara.
+- Okida na **puštanje**; pomak > 10 px = skrol, nije tap. Dugi pritisak: ništa.
 
 ## 3. Dugme i stanja kupovine (kartica i pop-up isto)
 
-Tok je isti kao danas (`ShopBuyButton`, `UiCoinPrice`), samo s novim stanjima „Wear" / „Wearing".
+Tok kao danas (`ShopBuyButton`), boje i ponašanje po kitu v1. Kartica 48, pop-up 52.
 
 | Stanje | Izgled | Tap |
 |---|---|---|
-| `coins.buy` | zlatno `--gold`, coin ikona + „2,500" | → `coins.confirm` |
-| `coins.confirm` | ink, bijela kvačica + „2,500", traka ispod se skuplja 3 s | → kupovina; 3 s bez tapa → nazad na buy |
-| `buying` | mint + „✓ Yours" + prsten (0,42 s), ukupno 0,6 s | — |
-| `coins.short` | blijedo `#F1EAE0`, obrub ink 35 % | drhtaj 0,32 s + puls coin chipa + oblačić „Need 1,359 more coins" 1,6 s |
-| `owned` (nije nošeno) | mint, „Wear" | → obuci; toast „Pip wears Frost Pip" |
-| `wearing` | krem s mint obrubom, „✓ Wearing" | ništa (na kartici); u pop-upu ispod je link „Take off" |
-| `money.buy` (Sir Pip kad se IAP vrati) | lavanda, „€3.99" | Play kupovina |
-| `money.busy` | lavanda blijeda, tri tačke (jedini loop) | — |
+| `buy` | zlatno, coin + „2,500" | → `confirm`; dugme blago poskoči (0,22 s) |
+| `confirm` | **mint**, kvačica + „2,500" (pop-up: „Buy · 2,500") | → kupovina. Bez tapa 3 s → **tiho** nazad na `buy` (nema trake ni odbrojavanja) |
+| `buying` | mint blijedo, „✓ Yours" + prsten oko dugmeta (0,42 s), ukupno 0,6 s | — |
+| `short` | blijedo `#F1EAE0`, siv coin | drhtaj 0,32 s + puls coin čipa 0,5 s + oblačić „Need 1,180 more coins" 1,6 s. Nema ponude IAP-a |
+| `owned` | **breskva**, „Wear" | → obuci; toast „Pip wears Pip Sky" (1,6 s) |
+| `wearing` | breskva blijeda, „✓ Wearing", bez sjene | ništa; u pop-upu desno dugme „Take off" (52) |
 
-- Poslije kupovine s kartice: Pip u izlogu skoči (`stage_hop`), coin chip „−2,500" (`_spend_pop`), kartica postaje krem. Ne otvara se ništa samo od sebe.
-- Poslije kupovine u pop-upu: Pip uradi `apply` + potpis, iz bine pršti 8 čestica skina; dugme postaje „Wear" (jedan tap više — svjesno, da igrač bira kad obući).
-- „Take off" vraća default slota (Classic Pip / Season colors / No decor).
-- Pillar 2: nigdje nema odbrojavanja, popusta ni „samo danas". Svaki pop-up ima red „Looks only — no effect on play".
+- Kupovina: coin čip u zaglavlju skoči (0,42 s, zlatni broj), „−2,500" ispod čipa se podigne i nestane (0,7 s). Izlog kartice poskoči (0,46 s).
+- U pop-upu poslije kupovine: Pip uradi `apply`, pa potpis skina (+0,6 s) i prasak 12 čestica skina. Dugme postaje „Wear" — namjerno jedan tap više, igrač bira kad obući.
+- „Take off" vraća default slota (Classic Pip / Season colors / No decor). Toast tog slota.
+- Pillar 2: nigdje odbrojavanja, popusta, „samo danas". Svaki pop-up ima red „Looks only — no effect on play".
 
-## 4. Bine (scene) za Pip skinove
+## 4. Bine za Pip skinove (ui-art)
 
-Svaki skin ima svoju scenu, istu u izlogu kartice (mala, mirna) i u pop-upu (velika, s česticama). Ravne boje, ink obrubi kao Pip, bez blura.
+Izvor: `design/ui-redesign/art/skin_stages/` (grana `claude/ui-art-0421fe`, 9b9cc17) → `gen/stage_art.js` (`build_data.py`). Bina 960 × 1080; slojevi `sky · back · ground · side · [Pip] · front · fx`, svaki 1080 × 1080 (60 preklopa lijevo/desno). Pip stopala (480, 880), rig ×1,8 (Pip ~410 jedinica visok).
 
-| Skin | Scena | Čestice (pop-up) |
+| Skin | Bina | Živi dijelovi u pop-upu |
 |---|---|---|
-| Pip Blossom | Cvjetni voćnjak: grane trešnje u gornjim uglovima, travnati humak s ružičastim cvjetićima, klupica | latice padaju |
-| Pip Sky | Brdo u oblacima: veliki oblaci u 3 sloja, zmaj (kite) na konopcu, maslačci | oblaci plove |
-| Sir Pip | Turnir na livadi: zastavice na konopcu, šator na pruge, dvorac na brdu | zastavice vijore, zlatne iskre na tap |
-| Frost Pip | Snježni voćnjak: smrznuto drvo, smetovi, mali snjegović | pahulje |
-| Lantern Pip | Sumrak s lampionima: tamno nebo, mjesec, niz lampiona, visoka trava | krijesnice |
-| Acorn Pip | Jesenji gaj: hrast, gomila lišća, žirevi | listovi padaju |
-| Honey Pip | Pčelinji vrt: košnica na stalku, suncokreti, saće | pčele kruže |
-| Gardener Pip | Povrtnjak: gredica, ograda, saksije, kanta | leptiri |
-| Classic Pip (default) | Livada Country Bloom (za „Take off" i Ormar) | latice |
+| Classic Pip | livada, jazbina s mint vratima, poštansko sanduče, zrake | zrake sijaju, oblaci plove, latice padaju |
+| Pip Blossom | bijeli luk pun cvijeta, grane trešnje, roza drveće | latice padaju (18) |
+| Pip Sky | na oblaku, duga, baloni, zmaj | oblaci plove, duga svjetluca, ptice klize, iskre |
+| Sir Pip | dvorac s dvije kule, zastavice, barjaci, kameni put | zastavice na kulama vijore, iskre |
+| Frost Pip | snježne jele, snjegović, sanke, ledenice | pahulje padaju (14) |
+| Lantern Pip | sumrak, dva niza lampiona, stubovi, visoka trava | krijesnice lebde i trepere (12) |
+| Acorn Pip | veliki hrast s vratima, krošnja, gljive, žirevi | listovi padaju, zrake svjetla |
+| Honey Pip | zid saća, med kaplje, košnica, suncokreti | pčele zuje (5), zrake |
+| Gardener Pip | ograda sa zastavicama, alat, šupa, gredice | leptiri (3), kapi vode, sunce, oblaci |
+
+**Kako bina stane u kutiju:** uvijek je pokrije, `k = max(W / 1060, H / 1080)`, Pip u sredini, dno poravnato.
+- Pop-up 20:9 (bina ~376 × 515): k 0,48 → bokovi se odrežu ~9 % (vidi se x 86–874). Pip **~197 visok**.
+- Pop-up 16:9 (bina ~376 × 330): k 0,36 → odreže se vrh neba (~58). Pip ~146 visok.
+- Kartica (161,5 × 145, zum 1,15): k 0,175, Pip ~72 visok.
 
 ## 5. Pop-up (sheet) stavke
 
-Jedan komponent za sve slotove; mijenja se samo bina (stage).
+Jedan komponent za sve slotove; mijenja se samo bina.
 
 ### 5.1 Okvir
 
-- Sheet odozdo, visina 92 % ekrana (na 1080 × 1920: 94 %), radius 28 gore, krem `--cream`, sjena `--sh-sheet`.
-- Zastor `--veil` (plum 48 %) iza. Tap na zastor = zatvori.
-- Ulaz: sheet klizi gore 320 ms `--ease-out`, zastor fade 200 ms. Izlaz 200 ms `--ease-in`.
-- Zatvaranje: X (48 × 48) gore desno, tap na zastor, sistemsko „nazad", povlačenje drške dolje > 120 px.
-- Gore lijevo coin chip (stanje novčanika, isto kao u zaglavlju; pulsira na kupovinu i „short").
+- Sheet odozdo, vrh 28 od vrha ekrana (20:9 i 16:9), radius 28 gore, papir, obrub 2,5, sjena `--sh-sheet`. Zastor plum 48 %.
+- Ulaz: sheet klizi gore 0,32 s ease-out, zastor 0,2 s. Izlaz: 0,2 s ease-in. Reduce motion: fade 0,12 s.
+- Zatvaranje: X (48) gore desno, tap na zastor, sistemsko „nazad". (U Godotu i povlačenje drške > 120 px.)
+- Gornja traka 60: lijevo coin čip (38 visok, isti broj kao u zaglavlju), u sredini drška 44 × 5, desno X.
 
 ### 5.2 Sadržaj (odozgo)
 
-1. **Bina** 381 × 400 (radius 22, okvir ink 2,5). Strelice ‹ › (48 × 48) na bokovima: prethodna / sljedeća stavka iste sekcije. Swipe lijevo-desno radi isto.
-2. Tačke stranica ispod bine (koliko stavki ima sekcija; aktivna je breskva).
-3. Oznake: NEW / Special.
-4. Ime `fs-h1` 26 / 900, opis 15 / 650.
-5. Red „Shows in": čipovi površina iz `applies_to` → `surfaces` (Home, Arena, Runs, Camp).
-6. Red „Looks only — no effect on play" (ikona listića, 13).
-7. **Dugme** 357 × 56 (§3), ispod link „Take off" kad je nošeno.
+1. **Bina** — ostatak visine (20:9 ≈ 381 × 520, 16:9 ≈ 381 × 334), radius 24, obrub 2,5. Gore lijevo oznake (NEW / Special).
+2. **Kontrole** (48): skin → prekidač `Stage | In a run` (segmenti 44 + dodir 48); Meadow/Trail → 8 tačaka sezona (42 × 48 svaka, krug 20 u boji tla te sezone; aktivna 28 sa zlatnim prstenom).
+3. **Ime** 26/900 + strelice ‹ › (48) desno od imena: prethodna/sljedeća stavka iste sekcije (bina klizne 36 px, 0,26 s). Ispod imena tačke stranica (aktivna 18 × 7 ink).
+4. **Opis** 15/650, do 2 reda (Trail dodaje „Shows beside the run lane.").
+5. **Shows in** + čipovi površina iz `surfaces` (Home · Arena · Runs · Camp).
+6. „Looks only — no effect on play" (13, ikona listića).
+7. **Dugme** 52 puna širina (§3); kad je nošeno: „✓ Wearing" + „Take off".
 
 ### 5.3 Pip skin — bina
 
-- Pip (box 200) u pogledu `three_q` stoji na postolju scene, `stage_idle` petlja.
-- Ulaz: `apply` skok (0,56 s), pa poza `pose_<skin>` 1,0 s, pa `stage_idle`.
-- **Tap na Pipa** — redom, krug se ponavlja:
-  1. potpis skina `sig_<skin>` (1,3–1,5 s),
-  2. `binky` (skok s okretom, 1,1 s),
-  3. `greet` (mahanje šapom, 1,4 s),
-  4. `tap_giggle` (kikot, 0,7 s).
-  Novi tap dok traje animacija prekida je tek poslije 50 % (da se ne „trza").
-- **Tap na tlo** bine: Pip okrene glavu, pa skakuće (`hop`, pogled `side`, 0,42 s ciklus, 150 px/s) do mjesta tapa; stigne → `three_q` + mali skok. Granice: lijevo-desno unutar postolja.
-- Oblačić „Tap Pip!" iznad Pipa 1,5 s poslije otvaranja, samo dok igrač prvi put ne tapne (pamti se po posjeti Shopu).
-- Prekidač ispod bine: **Stage · Run** (segmented, 48 visok). „Run" pokazuje Pipa u ovom skinu u runu (§5.4 bina, bez nijanse), tap lijevo/desno mijenja traku.
-- Sir Pip: kad Pip miruje 6–10 s, `idle_knight` (kaciga sklizne). Ogrtač ide `k_cape_idle`.
+- Ulaz: `apply` (0,56 s) na +0,12 s → poza `pose_<skin>` 1,0 s → `stage_idle` (petlja 3,2 s).
+- **Tap na Pipa** — krug: potpis `sig_<skin>` (1,3–1,5 s, + 5 čestica) → `binky` (1,1 s) → `greet` mahanje (1,4 s) → `tap_giggle` (0,7 s). Novi tap u prvoj polovini animacije se ignoriše (da se ne trza).
+- **Tap na tlo** (ispod y 700 bine): Pip se okrene i skakuće (`hop` 0,42 s, pogled `side`, okrenut u smjeru) do tačke, 380 jedinica/s (~0,4 širine bine u sekundi). Stigne → `three_q` + `stage_hop`. Granice x 220–740. Tap na nebo = tap na Pipa.
+- Oblačić „Tap Pip!" iznad glave 1,5 s poslije otvaranja, lagano poskakuje, nestaje na prvi tap.
+- `In a run`: Pip u ovom skinu u mini runu (§5.4, s nijansom koju igrač nosi), tap lijevo/desno mijenja traku.
 
 ### 5.4 Meadow tint — bina „run kroz sezone"
 
-- Bina je run odozgo: 3 trake, tlo, materijal staze, daljina, blizina i ambijent **iz Season Kita** (`seasons_kit.json` → `kits[*].run`), pomnoženo nijansom stavke (`look.tint`).
-- Staza se kreće (skrol 520 px/s u bazi igre), Pip galopira (`run_gallop`, pogled `top`) i sam mijenja trake (`lane_left` / `lane_right`) svakih 1,4–2,2 s; povremeno coin (`pickup_coin`) i prepreka sezone koju zaobiđe.
-- **Sezone se smjenjuju** svakih 3,5 s: Country Bloom → Frost Orchard → Lantern Meadow → Amber Canopy → Moonlit Warren → Coral Tide Garden → Starfall Glade → Ember Fen. Prelaz: novi sloj „dođe odozgo" sa stazom (kao da Pip pretrči granicu), 0,6 s. Ime sezone u pilulici gore lijevo.
-- Ispod bine: 8 tačaka sezona (tap = skok na sezonu, auto-smjena pauza 6 s).
-- Tap lijevo / desno od Pipa na bini = promijeni traku (igrač može „voziti").
-- Dugme **Compare** (drži): dok je pritisnuto, nijansa je isključena („Season colors"). Natpis u bini „Season colors" dok se drži.
+- Pravi `LaneBackground` iz Season Kita (`seasons_kit.json` → `kits.*.run`, oblici, prepreke sezone), nijansa = množenje boja staze (kao `modulate`). Pip, coini i prepreke se ne boje (kao u igri).
+- Staza teče 520 px/s (baza 400 × 1,3, kao run poslije ubrzanja). Pip galopira (`run_gallop`, `top`), sam mijenja trake, uzima coine, zaobilazi prepreke.
+- **Sezone se smjenjuju** svakih 3,2 s (video 2,0 s): Country Bloom → Frost Orchard → Lantern Meadow → Amber Canopy → Moonlit Warren → Coral Tide Garden → Starfall Glade → Ember Fen. Granica dolazi odozgo sa stazom (Pip je pretrči); pilula s imenom sezone na granici, čip trenutne sezone gore desno.
+- **Tačke sezona**: tap = skok na sezonu, auto-smjena pauzira 6 s.
+- **Tap lijevo/desno** od Pipa = promijeni traku (igrač „vozi" 2,2 s, pa auto). Promjena trake 0,12 s (kao `player.gd`).
+- **„Hold to compare"** (48, dole desno): dok se drži, nijansa je isključena; čip lijevo pokaže „Season colors" umjesto imena nijanse.
+- **Jačina nijanse (prijedlog):** odstupanje od 1 × 2, npr. Sunset [1.08, .94, .86] → [1.16, .88, .72]. ×2,5 je bilo previše (Moonbeam pretvori stazu u plavu rijeku). Na svijetlim sezonama (Frost, Coral) ×2 je jako, na tamnoj Country Bloom blago. Za poređenje: `6-12` (×2) i `6-13` (danas); `4-tint_*` pokazuju granicu Frost Orchard / Country Bloom. URL `tintk=` mijenja faktor uživo.
 
 ### 5.5 Trail — bina
 
-- Ista run bina (§5.4), bez nijanse livade, s ukrasom stavke uz **desni rub** (x 995/1080, kao u igri).
-- Ukras prolazi pored Pipa svakih ~2,6 s (u igri svakih 2800–4400 px — u pregledu češće, da se vidi). Njegov pokret (njihanje / okret / vijorenje / odsjaj) iz `trail_decor.json`.
-- **Tap na ukras**: pokret jednom (≤ 1,5 s); luk i gljive poskoče (kao `ItemPreview` trail).
-- Sezone se smjenjuju kao u §5.4 — vidi se da isti ukras stoji u svih 8 sezona.
-- Red ispod: „One at a time, beside the lane. No effect on the run."
+- Ista run bina, bez nijanse, pogled uži (desne 2/3 staze) da ukras bude blizu. Pip trči u srednjoj i desnoj traci.
+- Ukras uz **desni rub** (x 995/1080, ≤ 150 × 220, kao u igri). U pregledu svakih 820 px (~1,6 s); u igri 2800–4400 px — u pregledu češće, da se vidi.
+- Pokret ukrasa iz `trail_decor.json` (njihanje, okret, vijorenje, odsjaj). **Tap na ukras**: pokret jednom (≤ 1,5 s). Oblačić „Tap the decor!".
+- Sezone se smjenjuju kao u §5.4 — isti ukras u svih 8 sezona.
 
 ## 6. Animacije i trajanja
 
 | Šta | Trajanje | Krivulja | Reduce motion |
 |---|---|---|---|
-| Pritisak kartice / dugmeta | 80 ms | linear | samo boja sjene |
-| Skok na sekciju (skrol) | 320 ms | ease-out | trenutno |
-| Bljesak zaglavlja | 1,2 s | — | ostaje (boja, bez pokreta) |
-| Sheet ulaz / izlaz | 320 / 200 ms | ease-out / ease-in | fade 120 ms |
-| Promjena stavke ‹ › | 260 ms klizanje bine | ease-out | trenutno |
-| Pip ulaz (`apply`) | 0,56 s | iz klipa | poza bez skoka |
+| Pritisak kartice / dugmeta | dok je prst dolje, 2–3 px | — | bez pomaka |
+| Buy → confirm poskok | 0,22 s | sin | — |
+| Confirm → nazad | 3 s tiho | — | isto |
+| Kupovina: prsten / ukupno | 0,42 / 0,6 s | ease-out | prsten bez skale |
+| Coin čip skok / „−N" | 0,42 / 0,7 s | ease-out | bez pomaka, samo fade |
+| Short: drhtaj / puls čipa / oblačić | 0,32 / 0,5 / 1,6 s | — | bez drhtaja, oblačić ostaje |
+| Toast | 1,6 s (ulaz 0,2, izlaz 0,24) | ease-out | bez pomaka |
+| Izlog poskoči (kupljeno) | 0,46 s | sin | isključeno |
+| Skok na sekciju / bljesak | 0,32 s / 1,2 s | ease-out | skok odmah; bljesak ostaje (boja) |
+| Filter meni | 0,16 s | ease-out | odmah |
+| Sheet ulaz / izlaz | 0,32 / 0,2 s | ease-out / ease-in | fade 0,12 s |
+| Stavka ‹ › | 0,26 s, 36 px | ease-out | odmah |
+| Pip ulaz | 0,56 + 1,0 s | iz klipa | poza, bez skoka |
 | Pip idle | 3,2 s petlja | iz klipa | mirna poza `pose_<skin>` |
 | Tap na Pipa | 0,7–1,5 s | iz klipa | ostaje (odgovor na radnju), bez čestica |
-| Tap na tlo (hod) | po udaljenosti, 150 px/s | — | isključen (Pip ostaje) |
-| Čestice bine | petlja | — | isključene |
-| Run skrol + galop | petlja | — | staza stoji, Pip u pozi galopa |
-| Smjena sezone | 3,5 s + prelaz 0,6 s | ease-in-out | bez auto-smjene; tačke / strelice |
-| Promjena trake | 0,12 s (kao `player.gd`) | quad-out | trenutno |
+| Hod do tapa | 380 jed./s, hop 0,42 s | linear | isključen |
+| Živi dijelovi bine | petlje 1,6–52 s | sin | stoje (bina kako je nacrtana) |
+| Run staza | 520 px/s | linear | stoji; Pip u pozi galopa |
+| Smjena sezone | 3,2 s | — | bez auto-smjene; tačke rade |
+| Promjena trake | 0,12 s | quad-out | odmah |
 | Ukras uz stazu | iz `trail_decor.json` | — | miran; tap pusti pokret jednom |
-| Kupovina (prsten) | 0,42 s / 0,6 s | cubic-out | prsten bez skale |
-| Coin chip „−N" | 0,7 s | — | bez leta |
+| Oznaka „Tap Pip!" | poslije 1,5 s, poskok 3 px | sin | bez poskoka |
 
-## 7. Skalabilnost
+## 7. Reduce motion
 
-- Sekcije, pilule i kartice dolaze iz `cosmetics.json` (`slots`, `items`, `order`). Novi slot = nova sekcija i pilula, bez koda.
-- Mreža 2 kolone raste u redove. Kartice imaju fiksnu visinu po slotu (Pip 292, Meadow 292, Trail 292).
-- Traka sekcija se skrola vodoravno kad pilula ne stane; filter ostaje.
-- NEW: oznaka na kartici, tačka na pilulici, Spotlight — sve iz `new_since` i `catalog_version` (kao paket 2).
-- Redoslijed se ne mijenja kad igrač kupi stvar (nema preslagivanja); filter `Not yours yet` je način da se sakrije kupljeno.
-- Kad sekcija pređe 16 stavki: prvih 8 + kartica „Show all 16" (otvara puni red) — tek tada, ne sad.
-- Pop-up radi za svaki slot s `preview` vrstom: `companion` (Pip bina), `meadow` (run + nijansa), `trail` (run + ukras), `album` (kasnije).
+- Ništa se ne kreće samo od sebe: bina mirna, staza stoji, nema čestica, nema auto-smjene sezona.
+- Odgovor na dodir ostaje: tap na Pipa i dalje pusti animaciju (to je radnja igrača), tačke sezona i Compare rade, kupovina mijenja stanje dugmeta.
+- Ulazi su fade 0,12 s umjesto klizanja. PNG: `1-08`, `6-16`, `6-17`.
 
-## 8. Pristupačnost i dodir
+## 8. Skalabilnost
 
-- Dodirne mete ≥ 48 (dugmad 48–56, pilule 44 + 4 nevidljivo, X 48, strelice 48).
-- Dugmad u skrol listi okidaju na puštanje; pomak > 10 px = skrol.
-- Tekst ≥ 13 CSS px (34 u igri). Kontrast ink na kremi ≥ 7:1.
-- Stanja se ne razlikuju samo bojom: buy ima coin, confirm kvačicu, wearing kvačicu + riječ.
+- Sekcije, pilule, kartice i Spotlight dolaze iz `cosmetics.json` (`slots`, `items`, `order`, `new_since`, `catalog_version`). Novi slot = nova sekcija i pilula, bez koda za listu.
+- Mreža 2 kolone raste u redove; sve kartice iste visine (izlog 150 + 2 reda opisa).
+- Pilule se skrolaju vodoravno kad ih je više; filter ostaje.
+- NEW: oznaka na kartici, tačka na pilulici i tabu, Spotlight — iz `new_since` (kao paket 2).
+- Redoslijed se ne mijenja kad igrač kupi (nema preslagivanja). `Not yours yet` sakrije kupljeno.
+- Kad sekcija pređe ~16 stavki: prvih 8 + kartica „Show all" (tek tada, ne sad).
+- Pop-up radi za svaku `preview` vrstu slota: `companion` (bina skina), `meadow` (run + nijansa), `trail` (run + ukras), `album` (kasnije). Novi skin = nova bina u ui-art + red u `look_stages.json`.
 
-## 9. Performanse (procjena za slabije telefone)
+## 9. Pristupačnost i dodir
+
+- Dodir ≥ 48: dugmad 48/52, pilule i tabovi 44 + nevidljivo 48, filter 48, X 48, strelice 48, tačke sezona 42 × 48, segmenti 44 + 48, Compare 48, opcije menija 48.
+- Dugmad u skrol listi okidaju na puštanje; pomak > 10 px = skrol (`touch_scroll_smoke`).
+- Tekst ≥ 13. Stanja se ne razlikuju samo bojom: buy ima coin, confirm kvačicu, wearing kvačicu + riječ, short oblačić s brojem.
+
+## 10. Performanse (procjena za slabije telefone)
 
 | Dio | Cijena | Kako |
 |---|---|---|
-| Lista (kartice) | ~0 ms po frejmu | izlog = jedna tekstura pečena jednom (scena + Pip poza), lijeno blizu vidljivog dijela (kao `async_atlas`) |
-| Traka sekcija | ~0,05 ms | scroll-spy samo na `scroll` događaj |
-| Pop-up Pip | +1,0–1,8 ms CPU | jedan `UiPip` (~30 spriteova) + bina iz 4–6 tekstura + ≤ 14 čestica |
-| Pop-up run (Meadow / Trail) | +1,5–2,5 ms | `LaneBackground` slojevi se crtaju jednom, skrol samo pomjera; jedan `UiPip` top; jedan ukras |
-| Smjena sezone | jednokratno 5–15 ms | `apply_theme()` gradi kit; ili 8 pečenih tekstura (bolje, +6 MB) |
-| Memorija | +4 MB po atlasu skina | atlas samo za otvoreni pop-up + vidljive kartice (pečene, ~0,9 MB po izlogu na 1080) |
+| Lista (kartice) | ~0 ms po frejmu | izlog = jedna tekstura pečena jednom (bina + Pip poza / staza), lijeno blizu vidljivog dijela |
+| Traka sekcija | ~0,05 ms | scroll-spy samo na događaj skrola |
+| Pop-up Pip | +1,2–2,0 ms CPU | jedan `UiPip` (~30 spriteova) + 6 tekstura bine + ≤ 20 živih dijelova (transform, bez novih tekstura) |
+| Pop-up run | +1,5–2,5 ms | `LaneBackground` slojevi se crtaju jednom, skrol pomjera; jedan `UiPip` top; ≤ 4 coina, ≤ 2 prepreke, 1 ukras |
+| Smjena sezone | jednokratno 5–15 ms | `apply_theme()` gradi kit; alternativa 8 pečenih traka (+6 MB) |
+| Memorija | +3–5 MB | bina samo za otvoreni pop-up (6 slojeva 1080², ili jedan atlas); izlozi ~0,9 MB po vidljivoj kartici |
 
-Cilj: pop-up ≤ 16,6 ms p95 na emulatoru Pixel 4 API 33. Mjeriti kao `cosmetics_2_bench`.
+Cilj: pop-up ≤ 16,6 ms p95 na emulatoru Pixel 4 API 33; mjeriti kao `cosmetics_2_bench`. Najteža bina: Pip Blossom (latice 18 + luk ~2 000 čvorova → peći slojeve u teksture, ne crtati SVG uživo).
 
-## 10. Plan za Godot (poslije odobrenja)
+## 11. Plan za Godot (poslije odobrenja)
 
 | Fajl | Šta |
 |---|---|
 | `game/scripts/ui/shop_screen.gd` | `_queue_looks`: traka sekcija, Spotlight, `GridContainer` 2 kolone po slotu; `_on_card_open(item_id)` otvara sheet |
-| `game/scripts/ui/shop_look_card.gd` (novo) | zamjena za `ShopCosmeticCard` + `ShopPremiumLookCard`: izlog, ime, opis, dugme, oznake; signal `open_requested` |
-| `game/scripts/ui/shop_look_window.gd` (novo) | peče scenu + Pip pozu u teksturu (SubViewport jednom), lijeno |
-| `game/scripts/ui/look_sheet.gd` (novo) | pop-up: okvir, ‹ ›, info, dugme (isti `ShopBuyButton`), „Take off" |
-| `game/scripts/ui/look_stage_pip.gd` (novo) | bina skina + `UiPip` + tap logika (redoslijed, hod do tapa) |
-| `game/scripts/ui/look_stage_run.gd` (novo) | mini run: `LaneBackground`, `RunTrailDecor`, `UiPip` top, smjena sezona, Compare |
+| `game/scripts/ui/shop_look_card.gd` (novo) | zamjena za `ShopCosmeticCard` + `ShopPremiumLookCard`: izlog, ime, opis, dugme, oznake; signal `open_requested`; tap na puštanje |
+| `game/scripts/ui/shop_look_window.gd` (novo) | peče bina + Pip poza / staza u teksturu (SubViewport jednom), lijeno |
+| `game/scripts/ui/look_sheet.gd` (novo) | pop-up: okvir, ‹ ›, info, dugme (`ShopBuyButton` + stanja Wear/Wearing), „Take off" |
+| `game/scripts/ui/look_stage_pip.gd` (novo) | bina skina (6 slojeva) + `UiPip` + tap logika (krug animacija, hod do tačke) + živi dijelovi |
+| `game/scripts/ui/look_stage_run.gd` (novo) | mini run: `LaneBackground`, `RunTrailDecor`, `UiPip` top, smjena sezona, Compare, tap = traka |
 | `game/scripts/ui/looks_rail.gd`, `looks_filter_menu.gd` (novo) | sticky traka, scroll-spy, filter |
 | `game/scripts/visual/ui_shop_v2.gd` | tokeni v3 (mjere iz ovog speca × 2,667) |
-| `game/data/cosmetics/look_stages.json` (novo) | po stavci: scena, čestice, mood ikona |
-| `game/assets/ui/shop/stages/*.svg` (novo) | slojevi bina (iz `design/ui-redesign/shop-looks/art/`) |
-| Testovi | `shop_looks_v3_smoke` (tap otvara, kupovina s kartice i iz pop-upa, wear, take off, short), `touch_scroll_smoke` za mrežu, GUT za scroll-spy i filter |
+| `game/data/cosmetics/look_stages.json` (novo) | po skinu: slojevi bine, živi dijelovi (id → pokret), čestice praska; po nijansi: nebo raspoloženja |
+| `game/assets/ui/shop/stages/<skin>/*.svg` (novo) | slojevi bina iz `design/ui-redesign/art/skin_stages/` |
+| `game/data/cosmetics/cosmetics.json` | (ako se odobri) jače nijanse `look.tint` ×2 |
+| Testovi | `shop_looks_v3_smoke` (tap otvara, kupovina s kartice i iz pop-upa, Wear, Take off, short, filter), `touch_scroll_smoke` za mrežu, `screen-matrix` 6 omjera |
 
-Analitika: ništa novo obavezno; opcija rijedak događaj `look_view` (otvoren pop-up) — odluka vlasnika.
+Analitika: ništa novo obavezno. Opcija: rijedak događaj `look_view` (otvoren pop-up) — odluka vlasnika.
 
-## 11. Pitanja za vlasnika
+## 12. Fajlovi i kako renderovati
+
+| Fajl | Šta |
+|---|---|
+| `index.html` | prototip; stanja preko URL-a (dolje) |
+| `looks.js`, `looks.css` | lista, kartice, sheet, kupovina, vremenska linija za PNG/video |
+| `stages.js` | bina skina iz ui-art slojeva + živi dijelovi + prasak |
+| `runlane.js` | mini run (`LaneBackground` iz Season Kita, nijansa, ukras, Pip top) |
+| `build_data.py` | `gen/looks_data.js` (katalog paketa 3, sezone, prepreke, ukrasi) + `gen/stage_art.js` (bine) |
+| `render_all.py` | svih 65 PNG (`png/`) i 2 videa (`--video` → `video/`); dijeljeni Edge iz kita |
+| `dev_run.html` | test stranica za `runlane.js` (sezone, smjena, bine) |
+
+URL parametri `index.html`: `?state=live|list|sheet|cards|vid-pip|vid-tint`, `item=pip_frost`, `mode=stage|run`, `scroll=meadow_bg|end|<item>`, `filter=notyours|yours`, `menu=1`, `act=confirm|short|bought|wear|tap1|tap2|tap3|walk|compare|decor|season`, `season=<id>`, `tintv=today`, `tintk=2`, `rm=1` (Reduce motion), `ratio=16x9`, `t=<s>` (zamrznut kadar).
+
+PNG (65): `1-*` lista (8 stanja × 2 omjera + 4 kupovine s kartice), `2-*` ploče stanja kartica (3 slota × 2), `3-*` pop-up svih 8 skinova, `4-*` svih 5 nijansi, `5-*` svih 6 ukrasa, `*_16x9` pop-upi na 1080 × 1920, `6-*` interakcije (tap 1–3, hod, run, confirm, short, kupljeno, Wear, Wearing, Compare, ×2 vs danas, tačka sezone, tap na ukras, Reduce motion).
+
+Video: `vid-pip` (Pip u pop-upu: otvaranje, potpis, binky, hod lijevo/desno, mahanje, › Lantern, kupovina, Wear, zatvaranje) i `vid-tint` (Moonbeam kroz 8 sezona, Compare, upravljanje trakama).
+
+## 13. Pitanja za vlasnika
 
 Vidi `docs/04-experience/ui-redesign/shop-looks.md` § Pitanja.

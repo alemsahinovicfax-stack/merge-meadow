@@ -6,7 +6,7 @@
 </head><body>
 <div class="grid mm" id="g"></div>
 <script src="../kit/kit.js"></script><script src="../kit/gen/pip_data.js"></script><script src="../kit/gen/ui_data.js"></script>
-<script src="../kit/pip.js"></script><script src="gen/looks_data.js"></script><script src="runlane.js"></script>
+<script src="../kit/gen/flower_data.js"></script><script src="../kit/flowers.js"></script><script src="../kit/pip.js"></script><script src="gen/stage_art.js"></script><script src="stages.js"></script><script src="gen/looks_data.js"></script><script src="runlane.js"></script>
 <script>
 MM.state("seasons", () => {
   const g = document.getElementById("g");
@@ -18,6 +18,21 @@ MM.state("seasons", () => {
 MM.state("cycle", () => {
   const g = document.getElementById("g");
   new MM.RunLane({ parent: g, width: 381, height: 400, cycle: true, decor: "windmill", skin: "blossom", tint: [1.08,0.94,0.86] });
+});
+MM.state("stages", () => {
+  const g = document.getElementById("g");
+  g.style.gridTemplateColumns = "repeat(3,128px)"; g.style.gap = "4px";
+  ["classic","blossom","sky","knight","frost","lantern","acorn","honey","gardener"].forEach((k) => {
+    const st = MM.el("div", "st", g); st.style.cssText = "width:128px;height:134px;border-radius:12px";
+    const live = !!MM.param("fx");
+    const gm = MM.Stage.mount(st, k, 128, 134, { inline: live });
+    const size = MM.Stage.PIP_BOX * gm.k;
+    const pip = new MM.Pip({ parent: st, size, skin: k, view: "three_q", loop: "pose_" + k });
+    pip.el.style.cssText += ";position:absolute;z-index:2";
+    pip.el.style.left = (gm.ox + MM.Stage.FEET.x * gm.k - size / 2) + "px";
+    pip.el.style.top = (gm.oy + MM.Stage.FEET.y * gm.k - size * 240 / 256) + "px";
+    if (live) new MM.StageAnim(gm);
+  });
 });
 MM.boot("seasons");
 </script></body></html>
