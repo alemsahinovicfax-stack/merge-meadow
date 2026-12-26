@@ -3,12 +3,13 @@
 Prijedlog redizajna taba **Seasons** u Shopu i pop-upa sezone. Samo mockup: u `game/` nema koda.
 Kratki pregled za vlasnika: `docs/04-experience/ui-redesign/shop-seasons.md`.
 
-- `index.html` — klikabilan prototip (Edge/Chrome, direktno `file://`). Treba UI kit u `../kit/`
-  (grana `claude/ui-kit-f5144a`, b3a3797).
-- `png/` — 36 slika: 29 na 1080×2400, 7 na 1080×1920.
+- `index.html` — klikabilan prototip (Edge/Chrome, direktno `file://`). Treba UI kit v1 u `../kit/`
+  (grana `claude/ui-kit-f5144a`, 73715d1).
+- `png/` — 37 slika: 30 na 1080×2400, 7 na 1080×1920. `png/opis.json` = kratak opis svake slike i videa.
 - `video/` — `shop_seasons_demo.mp4` (18 s: lista → pop-up → Pip → kupovina) i
   `shop_seasons_list_tour.mp4` (14 s: svih 9 kartica s animacijama), oba s GIF-om i posterom.
-- `tools/capture.py` pravi sve slike i video; `tools/build_data.py` pravi `data.js` i `art_data.js`.
+- `tools/capture.py` pravi sve slike i video; `tools/build_data.py` pravi `data.js`, `art_data.js` (kartice) i
+  `flower_bg_data.js` (pozadine cvijeta, 144 SVG-a, 2 MB).
 
 Mjere su u CSS px telefona širine 405 (1 CSS px ≈ 1 dp). U igri: × 2,667 (405 → 1080).
 
@@ -20,6 +21,7 @@ Mjere su u CSS px telefona širine 405 (1 CSS px ≈ 1 dp). U igri: × 2,667 (40
 | Polje sezone u pop-upu (recept, 13 mjesta, ambijent) | `game/data/seasons/seasons_kit.json` (isti renderer kao Home: `SeasonBackdrop`) |
 | Kartice sezona (6 slojeva, motivi) | ui-art: `design/ui-redesign/art/season_cards/<id>/` |
 | Boje cvijeća (pozadina prati cvijet) | ui-art `palettes.json` (48 cvjetova) |
+| Bina cvijeta u ladici (pozadina po cvijetu i tieru) | ui-art `design/ui-redesign/art/flower_bg/<sezona>/<cvijet>_t1–3.svg` (74b7e8a) |
 | Cvijeće T1–T3, Pip (rig + klipovi), ikone | UI kit (`gen/*.js` iz `game/assets` i `game/data/pip`) |
 | Stanja dugmeta, tekstovi | `UiCoinPrice` (`ui_coin_price.gd`), `UiShopV2` |
 | 9. sezona Rainpetal Hollow | prijedlog iz `docs/06-production/build-25/sezona-9.md` (grana `cloud/season-9`) |
@@ -130,17 +132,24 @@ Reduce motion: sve stoji na mjestu iz umjetnosti (čestice vidljive, mirne), mje
 5. **Ladica** (krem, radijus 26 gore):
    - 6 čipova cvijeća (48 px diskovi, boja rijetkosti + znak: Common krug, Rare romb, Epic šesterougao).
      Izabrani: debeli ink obrub. Na početku izabran Epic.
-   - Detalj: veliki cvijet u oreolu (96 px, raste 0,42 s), ime, rijetkost (znak + riječ u boji),
-     T1 → T2 → T3 sličice, „Grows in 3 tiers".
+   - **Bina cvijeta** (kvadrat 116 px, ink rub 2,5, tvrda sjena): ui-art pozadina baš tog cvijeta
+     i tiera (zrake, oreol, mini cvjetovi; T3 dobija prsten sa zvjezdicama i konfete latica).
+     Veliki cvijet (76 % bine) stoji na postolju. Pored: ime, rijetkost (znak + riječ u boji),
+     T1 → T2 → T3 dugmad, „Grows in 3 tiers".
+   - Tierovi se sami nižu T1 → T2 → T3 (korak 0,45 s) kad ladica uđe i kad izabereš cvijet:
+     pozadina se pretapa (0,3 s), cvijet izraste (0,42 s). Izabrani tier ima ink obrub.
+     Tap na T1 / T2 / T3 pokaže taj tier (dodirna zona 48 px).
+   - Bina se blago kreće: zrake se vrte (4 °/s i −2,6 °/s), prsten zvjezdica 2,4 °/s,
+     iskrice trepere (2,2 s), latice lebde (3,6–5 s).
    - Sadržaj: „6 flowers · Home meadow · Run path · Pip moments".
    - Napomena + veliko dugme (54 px, cijela širina): ista stanja kao kartica (§ 3).
      Besplatna sezona: dva reda uslova (ikona, naziv, traka, broj, ✓).
-6. Niži telefon (< 800 px visine, npr. 1080×1920): zbijena ladica (čipovi 44, oreol 74, tierovi 34,
+6. Niži telefon (< 800 px visine, npr. 1080×1920): zbijena ladica (čipovi 44, bina 84, tierovi 34,
    dugme 50) da polje ostane veliko.
 
 ### Pozadina prati cvijet
 Izbor cvijeta (čip ili cvijet na polju) za 0,45 s pretopi: sjaj neba (radijalni, boja cvijeta),
-boju ladice (krem + 55 % meke boje cvijeta), oreol detalja i 9 latica u boji cvijeta koje plove poljem (9 s).
+boju ladice (krem + 55 % meke boje cvijeta), binu (ui-art pozadina tog cvijeta) i 9 latica u boji cvijeta koje plove poljem (9 s).
 Boje: ui-art `palettes.json` (glavna = kristal, akcent = latica).
 Na polju pulsira prsten ispod svih mjesta tog cvijeta (1,6 s).
 
@@ -172,6 +181,7 @@ Magnolia". Dugme „Coming soon" ugašeno. Bez datuma i odbrojavanja.
 | Pop-up: Pip | reakcija |
 | Pop-up: tlo | Pip hoda tamo |
 | Pop-up: cvijet na polju ili čip | izbor cvijeta + Pip ide do njega |
+| Pop-up: T1 / T2 / T3 pored bine | bina pokaže taj tier |
 | Pop-up: veliko dugme | isti tok kupovine kao kartica |
 
 Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48; X 48).
@@ -191,11 +201,13 @@ Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48;
 | Kupovina | čestice, talas, pečat, pilula leti | broj + oznaka + tost |
 | Tresenje dugmeta | 0,32 s | nema (oblačić ostaje) |
 | Boja po cvijetu | pretapanje 0,45 s | ostaje (nije pokret) |
+| Bina cvijeta | tier T1 → T3, zrake i iskrice se kreću | odmah T3, mirna; pretapanje 0,15 s |
 
 ## 8. Skalabilnost
 
 - **Nova sezona = podaci:** red u `seasons.json` + recept u `seasons_kit.json` + kartica iz ui-art
-  pipelinea (6 slojeva + motivi) + red animacija u `season_card_motions.json` (§ 9). Lista sama raste.
+  pipelinea (6 slojeva + motivi) + red animacija u `season_card_motions.json` (§ 9) + 18 pozadina cvijeća iz
+  `gen_flower_bg.py` (6 cvjetova × 3 tiera). Lista sama raste.
 - Sezona bez ui-art kartice (kao Rainpetal sada): kartica se crta iz recepta kita (`card`) + ambijent.
 - Visina: tri kartice iz stvarne visine liste; provjereno na 1080×2400 i 1080×1920.
   Viši (21:9) = više umjetnosti na vrhu kartice. Tablet (širi): kartica ostaje 381 dp, centrirana.
@@ -212,7 +224,8 @@ Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48;
 | **novo** `game/scripts/visual/season_card_art.gd` | 3 pečene teksture po kartici (sky+far, mid+near, rim) kao `TextureRect` s paralaksom + animirani spriteovi (fenjeri, mjesec, padalice, pjena…) + čestice (`MultiMeshInstance2D` ili `CPUParticles2D`) |
 | **novo** `game/data/seasons/season_card_motions.json` | po sezoni: koji element, kako (drift / fall / rise / float / twinkle / streak / swing / phases), period, amplituda — isto kao tabela § 4 |
 | **novo** `game/assets/ui/season_cards/<id>/*.png` + `motifs/*.svg` | pečeni slojevi iz ui-art SVG-ova (alat u `tools/`, 1016×677 ili 0,75 za slabe telefone) + `.import` |
-| **novo** `game/scripts/ui/season_sheet.gd` (+ `.tscn`) | pop-up: rast iz rect-a kartice (Tween na `clip` kontejner), `SeasonBackdropView` + spotovi iz `SeasonField` logike, `SeasonAmbient`, `season_field_flower.gd` (rast T1→T3), Pip preko `UiPip` + hod iz `season_field_pip.gd`; ladica (čipovi, detalj kao `flower_detail_sheet.gd`, tierovi, `UiCoinPrice` L) |
+| **novo** `game/scripts/ui/season_sheet.gd` (+ `.tscn`) | pop-up: rast iz rect-a kartice (Tween na `clip` kontejner), `SeasonBackdropView` + spotovi iz `SeasonField` logike, `SeasonAmbient`, `season_field_flower.gd` (rast T1→T3), Pip preko `UiPip` + hod iz `season_field_pip.gd`; ladica (čipovi, bina + detalj kao `flower_detail_sheet.gd`, tier dugmad, `UiCoinPrice` L) |
+| **novo** `game/assets/ui/flower_bg/<sezona>/<cvijet>_t<n>.png` (+ `.import`) | bina: ui-art pozadine pečene na 320 px (116 dp × 2,667), 144 × ~40 KB ≈ 6 MB; zrake i prsten kao zaseban sprite koji se vrti (ili `_draw` port `gen_flower_bg.py`) |
 | `game/scripts/visual/ui_shop_v2.gd` | novi tokeni (rubovi liste, ladica, oznake, boje po cvijetu) |
 | `game/scripts/economy/seasons.gd` | bez promjene (`unlock_free`, kupovina za coine postoje) |
 | testovi | `season_shop_list_smoke` (3 kartice pune visinu na 1080×1920 / 2340 / 2400, nikad 1920 konstanta), `touch_scroll_smoke` proširenje (tap na puštanje, skrol ne kupuje), `season_sheet_smoke` (otvori/zatvori, kupovina dva tapa, Need more, besplatna spremna), Reduce motion provjera, `screen-matrix.ps1` slike |
@@ -229,7 +242,8 @@ Lista (3 vidljive kartice):
 
 Pop-up:
 - Isti dijelovi kao Home polje (`SeasonBackdropView` mreža, `SeasonAmbient` ≤ budžet, 13 cvjetova, Pip rig)
-  + ladica (~25 crtanja). Cijena ≈ Home ekran, koji već radi na telefonima.
+  + ladica (~25 crtanja) + bina (2 teksture u pretapanju, 2 rotirana spritea, ≤ 15 iskrica).
+  Cijena ≈ Home ekran, koji već radi na telefonima.
 - Rast iz kartice: jedan `clip` pravougaonik (Tween), bez ponovnog crtanja sadržaja.
 
 Lite način (frejm > 20 ms dvije sekunde zaredom): pola čestica, bez paralakse, mjesec bez pretapanja.

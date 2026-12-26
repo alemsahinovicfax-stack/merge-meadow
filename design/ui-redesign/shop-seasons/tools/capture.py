@@ -63,6 +63,7 @@ PNGS = [
     ("34_sheet_coral_tide_1920", "sheet", "16x9", 3.0, "ss=coral_tide"),
     ("35_sheet_lantern_progress_1920", "sheet", "16x9", 3.0, "ss=lantern_meadow"),
     ("36_sheet_pip_flower_1920", "sheet", "16x9", 4.2, "ss=starfall_glade&scn=pip&pf=aurora_tulip"),
+    ("37_sheet_tier_tap", "sheet", "20x9", 2.75, "ss=amber_canopy&scn=tier"),
 ]
 VIDEOS = [  # ime, state, trajanje, gif (od, do)
     ("shop_seasons_demo", "demo", 18.0, (3.0, 9.5)),
@@ -181,11 +182,15 @@ def main() -> int:
     ap.add_argument("--only")
     ap.add_argument("--frames", default=str(HERE / "out" / "frames"), help="folder za kadrove videa (može temp)")
     a = ap.parse_args()
-    port = cdp.browser_port(start=True)
-    if a.png:
-        print(f"PNG: {do_png(port, a.only)}")
-    if a.video:
-        do_video(port, Path(a.frames), a.only)
+    cdp.acquire()  # zakup (kit v1): dok ovo radi, tuđi --close ne gasi dijeljeni Edge
+    try:
+        port = cdp.browser_port(start=True)
+        if a.png:
+            print(f"PNG: {do_png(port, a.only)}")
+        if a.video:
+            do_video(port, Path(a.frames), a.only)
+    finally:
+        cdp.release()
     return 0
 
 

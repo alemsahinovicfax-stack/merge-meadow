@@ -865,12 +865,30 @@
     o.chips.querySelectorAll(".ss-fchip").forEach((b) => b.classList.toggle("is-sel", b.dataset.fid === fid));
     // detalj: veliki cvijet, rijetkost, tri tiera
     o.detail.innerHTML = "";
-    const halo = el("div", "ss-halo", o.detail);
+    // bina: ui-art pozadina cvijeta (art/flower_bg) + veliki cvijet na postolju; tier mijenja bogatstvo pozadine
+    const hasBg = !!(window.SS_FBG || {})[fid + "_t1"];
+    const halo = el("div", hasBg ? "ss-stage" : "ss-halo", o.detail);
     o.halo = halo;
-    const big = new MM.Flower({ parent: halo, id: fid, tier: 3, size: o.short ? 66 : 86, sway: true, index: 3 });
-    if (!opt.silent && !RM()) big.grow({ at: T });
+    o.stage = hasBg ? halo : null;
+    o.stCur = o.stPrev = null;
+    o.stTier = 0;
+    const SZ = (o.short ? 84 : 116) - 5;                // unutra, bez ink ruba 2,5
+    const fsz = hasBg ? Math.round(SZ * 0.76) : o.short ? 66 : 86;
+    const flBox = el("div", "ss-stfl", halo);
+    o.stageFl = flBox;
+    if (hasBg) {                                        // baza cvijeta na y 700 od 960 (viewBox 100 90 760 760)
+      flBox.style.left = ((SZ - fsz) / 2).toFixed(1) + "px";
+      flBox.style.top = (SZ * (700 - 90) / 760 - fsz * 0.92).toFixed(1) + "px";
+    }
+    const big = new MM.Flower({ parent: flBox, id: fid, tier: hasBg ? 1 : 3, size: fsz, sway: true, index: 3 });
     if (o.bigFl) o.bigFl.destroy();
     o.bigFl = big;
+    o.tierBtns = [];
+    // tierovi se sami nižu T1 → T2 → T3 (pri otvaranju kad ladica uđe, pri izboru odmah); tap na tier ga prikaže
+    o.stAuto = RM() || !hasBg ? null : opt.silent ? o.t0 + 0.55 : T;
+    if (hasBg) setStageTier(o, RM() ? 3 : 1, -9, false);
+    if (o.stAuto != null) big.grow({ at: o.stAuto });
+    else if (!opt.silent && !RM()) big.grow({ at: T });
     const tx = el("div", "ss-dtext", o.detail);
     el("div", "ss-fname", tx, f.name);
     const rr = el("div", "ss-rar", tx);
@@ -879,10 +897,16 @@
     const tiers = el("div", "ss-tiers", tx);
     [1, 2, 3].forEach((n) => {
       if (n > 1) el("i", "ss-arrow", tiers);
-      const tb = el("div", "ss-tier", tiers);
+      const tb = el(hasBg ? "button" : "div", "ss-tier", tiers);
       const im = el("img", "", tb); im.src = MM.Flower.url(fid, n);
       el("b", "", tb, "T" + n);
+      if (hasBg) {
+        tb.setAttribute("aria-label", `Tier ${n}`);
+        tb.addEventListener("click", (e) => { e.stopPropagation(); o.stAuto = null; setStageTier(o, n, MM.now(), true); });
+        o.tierBtns.push(tb);
+      }
     });
+    o.tierBtns.forEach((b, i) => b.classList.toggle("is-on", i + 1 === o.stTier));
     el("div", "ss-tcap", tiers, "Grows in<br>3 tiers");
     // čestice u bojama cvijeta (pozadina prati cvijet)
     buildPetals(o, fid);
@@ -898,6 +922,59 @@
       }
     }
   }
+  /* ---------- Bina cvijeta (ladica): ui-art art/flower_bg, 960×960, cvijet u (480, 450), stoji na y 700 ---------- */
+  const FBG_VB = "100 90 760 760";   // halo, prsten T3 i postolje stanu; ugaono lišće ostaje van
+  function stageLayer(o, fid, tier) {
+    const inner = (window.SS_FBG || {})[`${fid}_t${tier}`];
+    if (!inner || !o.stage) return null;
+    const svg = svgEl("svg", { viewBox: FBG_VB, preserveAspectRatio: "xMidYMid slice", class: "ss-stbg" });
+    svg.innerHTML = inner;
+    o.stage.insertBefore(svg, o.stageFl);             // ispod cvijeta, nova iznad stare
+    const wrap = (n) => { const g = svgEl("g"); n.parentNode.insertBefore(g, n); g.appendChild(n); return g; };
+    const L = { svg, tier, rays: [], spin: [], tw: [], fl: [] };
+    svg.querySelectorAll("#rays, #rays-2").forEach((n) => L.rays.push({ g: wrap(n), sp: n.id === "rays" ? 4 : -2.6 }));
+    svg.querySelectorAll("#halo-stars, #halo-dots").forEach((n) => L.spin.push(wrap(n)));
+    svg.querySelectorAll('[id^="fx-sparkle-"]').forEach((n, i) => L.tw.push({ n, ph: frac(i * 0.618) }));
+    svg.querySelectorAll('[id^="fx-petal-"]').forEach((n, i) => L.fl.push({ g: wrap(n), ph: frac(i * 0.381 + 0.2) }));
+    return L;
+  }
+  /** Prikaži tier n na bini: pozadina se pretapa (0,3 s), cvijet promijeni tier i izraste (0,42 s). */
+  function setStageTier(o, n, at, pop) {
+    if (!o.stage || o.stTier === n) return;
+    o.stTier = n;
+    const L = stageLayer(o, o.sel, n);
+    if (L) {
+      if (o.stPrev) o.stPrev.svg.remove();
+      o.stPrev = o.stCur;
+      o.stCur = L;
+      L.at = o.stPrev ? at : -9;
+    }
+    o.bigFl.setTier(n);
+    if (pop && !RM()) o.bigFl.grow({ at });
+    (o.tierBtns || []).forEach((b, i) => b.classList.toggle("is-on", i + 1 === n));
+  }
+  function tickStage(o, t) {
+    if (!o.stage) return;
+    if (o.stAuto != null) {                            // T1 → T2 → T3, korak 0,45 s
+      const want = t < o.stAuto ? 1 : Math.min(3, 1 + Math.floor((t - o.stAuto) / 0.45 + 1e-6));
+      if (want !== o.stTier) setStageTier(o, want, o.stAuto + (want - 1) * 0.45, true);
+      if (want >= 3) o.stAuto = null;
+    }
+    const rm = RM();
+    if (o.stCur) {
+      const k = rm ? tw(o.stCur.at, 0.15, t, (p) => p) : tw(o.stCur.at, 0.3, t, easeIO);
+      o.stCur.svg.style.opacity = k.toFixed(3);
+      if (o.stPrev && k >= 1) { o.stPrev.svg.remove(); o.stPrev = null; }
+    }
+    for (const L of [o.stPrev, o.stCur]) {
+      if (!L) continue;
+      for (const r of L.rays) r.g.setAttribute("transform", `rotate(${(rm ? 0 : r.sp * t).toFixed(2)} 480 450)`);
+      for (const g of L.spin) g.setAttribute("transform", `rotate(${(rm ? 0 : 2.4 * t).toFixed(2)} 480 450)`);
+      for (const q of L.tw) q.n.style.opacity = rm ? "0.85" : (0.3 + 0.7 * Math.abs(Math.sin(Math.PI * (t / 2.2 + q.ph)))).toFixed(3);
+      for (const q of L.fl) q.g.setAttribute("transform", rm ? "" : `translate(${(7 * Math.sin(2 * Math.PI * (t / 5 + q.ph))).toFixed(1)} ${(11 * Math.sin(2 * Math.PI * (t / 3.6 + q.ph))).toFixed(1)})`);
+    }
+  }
+
   function nearestSpot(o, fid) {
     let best = null, bd = 1e9;
     for (const sp of o.spots) if (sp.f.id === fid) { const d = Math.abs(sp.cx - o.pipCtl.x) + Math.abs(sp.by - o.pipCtl.y); if (d < bd) { bd = d; best = sp; } }
@@ -1021,11 +1098,12 @@
     if (!o.s.soon) {
       o.tintA.style.background = `radial-gradient(120% 62% at 50% 14%, ${rgba(main, dark ? 0.5 : 0.42)} 0%, ${rgba(main, dark ? 0.2 : 0.16)} 42%, ${rgba(main, 0)} 74%)`;
       o.drawer.style.background = mixHex("#FBEDD7", soft, 0.55);
-      o.halo.style.background = `radial-gradient(circle, ${soft} 0%, ${rgba(soft, 0.85)} 45%, ${rgba(soft, 0)} 72%)`;
-      if (o.halo.firstChild) o.halo.style.opacity = "";
+      if (!o.stage) o.halo.style.background = `radial-gradient(circle, ${soft} 0%, ${rgba(soft, 0.85)} 45%, ${rgba(soft, 0)} 72%)`;
+      else o.stage.style.background = soft;
       const dIn = o.selAt < 0 || RM() ? 1 : tw(o.selAt, 0.22, t);
       o.detail.style.opacity = dIn.toFixed(3);
     }
+    tickStage(o, t);
     // latice u bojama cvijeta
     if (o.petalParts) for (const p of o.petalParts) {
       const u = RM() ? 0.4 : frac(t / 9 + p.ph);
@@ -1187,6 +1265,7 @@
     if (scn === "short") at(2.2, (t) => onButton(s, t, "sheet"));
     if (scn === "pip") at(2.0, (t) => selectFlower(MM.param("pf", s.roster[0].id), t, { walk: true }));
     if (scn === "tap") at(2.4, (t) => SH.pipCtl.tap(t));
+    if (scn === "tier") at(2.5, (t) => { tapFx(t, SH.tierBtns[1]); SH.stAuto = null; setStageTier(SH, 2, t, true); });
   }));
 
   // Tura za video (14 s): lista polako prođe kroz svih 9 sezona — animacije svake kartice.
@@ -1205,6 +1284,7 @@
     at(3.1, (t) => { tapFx(t, cardOf(C).el, -40, -20); openSheet(C, t); });
     at(5.5, (t) => { tapFx(t, SH.pip.el, 0, 10); SH.pipCtl.tap(t); });
     at(6.7, (t) => { tapFx(t, chip("sea_thrift")); selectFlower("sea_thrift", t, { walk: true }); });
+    at(8.2, (t) => { tapFx(t, SH.tierBtns[0]); SH.stAuto = null; setStageTier(SH, 1, t, true); });
     at(9.0, (t) => { tapFx(t, chip("pearl_waterlily")); selectFlower("pearl_waterlily", t, { walk: true }); });
     at(10.9, (t) => { tapFx(t, SH.btn); onButton(C, t, "sheet"); });
     at(11.8, (t) => { tapFx(t, SH.btn); onButton(C, t, "sheet"); });

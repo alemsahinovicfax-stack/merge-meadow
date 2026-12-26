@@ -20,8 +20,8 @@ Status: **čeka tvoje odobrenje**. Kod u `game/` nije diran.
 
 ## Gdje je
 
-- Prototip: `design/ui-redesign/shop-seasons/index.html` (otvori u Edgeu; treba UI kit u `design/ui-redesign/kit/`).
-- Slike: `design/ui-redesign/shop-seasons/png/` (36: 29 na 1080×2400, 7 na 1080×1920).
+- Prototip: `design/ui-redesign/shop-seasons/index.html` (otvori u Edgeu; treba UI kit v1 u `design/ui-redesign/kit/`).
+- Slike: `design/ui-redesign/shop-seasons/png/` (37: 30 na 1080×2400, 7 na 1080×1920; opisi u `png/opis.json`).
 - Video: `design/ui-redesign/shop-seasons/video/` — demo 18 s i tura kroz listu 14 s (MP4 + GIF).
 - Puna specifikacija: `design/ui-redesign/shop-seasons/spec.md`.
 
@@ -34,7 +34,8 @@ Status: **čeka tvoje odobrenje**. Kod u `game/` nije diran.
 - **Sve sezone u Shopu:** i besplatne (s uslovima i trakama napretka) i „Coming soon" (Rainpetal Hollow, bez datuma).
 - **Pop-up raste iz kartice.** Polje sezone kao na Homeu niče T1 → T3. Pip uskače; tap na Pipa, tlo ili cvijet
   — on reaguje, hoda, njuši. Ladica: 6 cvjetova, rijetkost, tri tiera, sadržaj sezone, kupovina.
-- **Pozadina prati cvijet** koji gledaš (boje iz palete cvijeta).
+- **Pozadina prati cvijet** koji gledaš: nebo polja, ladica i **bina cvijeta** — ui-art pozadina baš tog
+  cvijeta. Tierovi se sami nižu T1 → T3 (pozadina sve bogatija); tap na T1 / T2 / T3 pokaže taj tier.
 - **Kupovina kao danas** (dva tapa, „Need N more coins"), i s kartice i iz pop-upa, plus mala proslava.
 - Svaka animacija ima Reduce motion verziju. Nema tajmera, popusta ni „ograničeno".
 

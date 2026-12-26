@@ -9,7 +9,7 @@ Iz korijena repoa (treba UI kit u `design/ui-redesign/kit/` s grane `claude/ui-k
 `design/ui-redesign/art/` s grane `claude/ui-art-0421fe` — art samo za `build_data.py`):
 
 ```
-python design/ui-redesign/shop-seasons/tools/build_data.py          # data.js + art_data.js
+python design/ui-redesign/shop-seasons/tools/build_data.py          # data.js + art_data.js + flower_bg_data.js
 python design/ui-redesign/shop-seasons/tools/capture.py --png --video --frames <temp folder>
 python design/ui-redesign/kit/cdp.py --close
 ```
@@ -21,4 +21,6 @@ python design/ui-redesign/kit/cdp.py --close
 - Svaki sloj kartice je svoj `<svg>`. `will-change` je namjerno isključen: u headless Edgeu (softversko
   crtanje) kompozitni slojevi usporavaju 10×.
 - Video se snima na 720 širine (DSF 1,78) — oko 1 s po kadru; 1080 je 2–5 s i znao je zastati.
-- `art_data.js` nosi svu ui-art umjetnost (stranica ne čita `design/ui-redesign/art/`).
+- `art_data.js` nosi svu ui-art umjetnost kartica, `flower_bg_data.js` pozadine cvijeta (art/flower_bg, 74b7e8a);
+  stranica ne čita `design/ui-redesign/art/`.
+- Kit v1 (73715d1): `capture.py` drži zakup Edgea (`cdp.acquire/release`), pa tuđi `--close` ne gasi Edge usred rendera.

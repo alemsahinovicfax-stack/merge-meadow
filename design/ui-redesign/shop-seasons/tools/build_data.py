@@ -218,7 +218,10 @@ def main() -> None:
     (OUT / "vendor/kit_render.js").write_text(kit_js_classic(), encoding="utf-8")
     art_js = build_art()
     (OUT / "art_data.js").write_text(art_js, encoding="utf-8")
-    print(f"data.js {len(js) // 1024} KB · art_data.js {len(art_js) // 1024} KB · {len(out_seasons)} sezona + {len(data['soon'])} soon · {len(flower_pal)} cvjetova")
+    fbg_js, n_fbg = build_fbg()
+    (OUT / "flower_bg_data.js").write_text(fbg_js, encoding="utf-8")
+    print(f"data.js {len(js) // 1024} KB · art_data.js {len(art_js) // 1024} KB · flower_bg_data.js {len(fbg_js) // 1024} KB ({n_fbg}) · "
+          f"{len(out_seasons)} sezona + {len(data['soon'])} soon · {len(flower_pal)} cvjetova")
 
 
 ART = ROOT / "design/ui-redesign/art/season_cards"
@@ -249,6 +252,32 @@ def build_art() -> str:
             out[sdir.name] = {"layers": layers, "motifs": motifs}
     return ("// GENERISANO: tools/build_data.py iz design/ui-redesign/art/season_cards (ui-art, 48e71bf) — ne mijenjati ručno.\n"
             "window.SS_ART = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
+
+
+FBG = ROOT / "design/ui-redesign/art/flower_bg"
+
+
+def _round_d(m: re.Match) -> str:
+    """Koordinate u d="…" na cijele brojeve (960 jedinica → pločica od ~116 px: greška < 0,1 px)."""
+    return 'd="' + re.sub(r"-?\d+\.\d+", lambda q: str(round(float(q.group(0)))), m.group(1)) + '"'
+
+
+def build_fbg() -> tuple[str, int]:
+    """ui-art pozadine cvijeta (claude/ui-art*, art/flower_bg/<sezona>/<cvijet>_t<n>.svg, 960×960) -> flower_bg_data.js.
+    Gradijent `fbg` dobija ime po fajlu, da se dvije pozadine u pretapanju ne miješaju."""
+    out = {}
+    if FBG.exists():
+        for f in sorted(FBG.glob("*/*_t[123].svg")):
+            if f.stem.startswith("_"):
+                continue
+            inner = svg_parts(f.read_text(encoding="utf-8"))["inner"]
+            gid = "fbg_" + f.stem
+            inner = inner.replace('id="fbg"', f'id="{gid}"').replace("url(#fbg)", f"url(#{gid})")
+            inner = re.sub(r'd="([^"]*)"', _round_d, inner)
+            out[f.stem] = inner
+    return ("// GENERISANO: tools/build_data.py iz design/ui-redesign/art/flower_bg (ui-art, 74b7e8a) — ne mijenjati ručno.\n"
+            "// Ključ <cvijet>_t<tier>, viewBox 0 0 960 960, cvijet u (480, 450), stoji na y 700.\n"
+            "window.SS_FBG = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n"), len(out)
 
 
 if __name__ == "__main__":
