@@ -16,6 +16,9 @@ const CoinCountUpScript := preload("res://scripts/ui/coin_count_up.gd")
 ## Debljina prstena „fali coina" oko čipa u headeru (px baze).
 const COIN_RING_W := 6
 const JOURNAL_PREWARM_DELAY_SEC := 0.9
+## Prvo otvaranje polja u sesiji (FPS b24, greske-katalog #148): sivi shader cvijeća se kompajlira u
+## prvom mirnom trenutku poslije starta, ne u frejmu kad se polje otvori do kraja.
+const FIELD_PREWARM_DELAY_SEC := 1.5
 ## Koliko poslije odlaska s Homea stranica sigurno nije u vidu (SwipePager.SNAP_DURATION 0,28 s).
 const HOME_LEFT_DELAY_SEC := 0.35
 const COIN_POP_POS := Vector2(150, 132)  # design_handoff_shop · CoinSpendPop
@@ -259,10 +262,12 @@ func _finish_boot(start: int) -> void:
 	# sezona ide u red threadova PRIJE Shopa i Arene — red je FIFO, a kartica koja traži teksturu
 	# iz reda čeka sve ispred nje (Arena ~650 ms u probi 2026-10-10).
 	get_tree().process_frame.connect(func() -> void:
+		_prefetch_home_field()
 		FlowerAssets.prefetch_rosters()
 		_queue_background_pages()
 	, CONNECT_ONE_SHOT)
 	_prewarm_journal_soon()
+	_prewarm_field_soon()
 	swipe_pager.go_to_page(start, false)
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
@@ -364,6 +369,34 @@ func _poll_scene_prewarm() -> void:
 			SceneRouter.keep(path, ResourceLoader.load_threaded_get(path) as PackedScene)
 		_prewarm_pending.erase(path)
 		return
+
+
+## Sadnice ★1 / ★2 sezone čije se polje otvara tapom na Home kartu — u pozadinskom threadu, prve u
+## redu (polje je najčešći sljedeći korak). Polje ih traži kad se otvori do kraja (prewarm_harvest_fx):
+## sinhrono je to bilo ~70 ms u jednom frejmu. Druga sezona (igrač prebaci kartu) učita kao i prije.
+func _prefetch_home_field() -> void:
+	var def: SeasonDef = GameState.get_season_def(GameState.home_hero_center_id())
+	if def == null:
+		return
+	FlowerAssets.prefetch(def.seed_type_ids, 1)
+	FlowerAssets.prefetch(def.seed_type_ids, 2)
+
+
+func _prewarm_field_soon() -> void:
+	if not is_inside_tree():
+		return
+	get_tree().create_timer(FIELD_PREWARM_DELAY_SEC).timeout.connect(_prewarm_field)
+
+
+## Sivi shader (~50 ms kompajliranja u prvom crtežu) dok je mirno — ne dok igrač vuče ili skrola.
+func _prewarm_field() -> void:
+	if not is_inside_tree():
+		return
+	if (swipe_pager != null and swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving"))) \
+			or UiActivity.busy():
+		_prewarm_field_soon()
+		return
+	SeasonFieldFlower.prewarm_grey(self)
 
 
 func _prewarm_journal_soon() -> void:
