@@ -103,8 +103,13 @@ body.mm-bare .mm-bezel { padding: 0; border-radius: 0; background: none; box-sha
   font-size: 18px; font-weight: 900; letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
 }
-.mm-chip.is-pop b { animation: mm-num-pop 0.42s var(--ease-back); }
-@keyframes mm-num-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); color: var(--gold); } 100% { transform: scale(1); } }
+/* odskok / puls čipa i ikone vodi phone.js (MM.tween, kao meta_hub_controller.gd); ovdje samo prsten
+   „fali coina": 6 px igre #FFD56B oko ruba čipa, alpha 1 → 0 za 0.3 s */
+.mm-chip { position: relative; }
+.mm-chip-ring {
+  position: absolute; inset: -2.25px; border-radius: 14.25px; pointer-events: none;
+  border: 2.25px solid #FFD56B; opacity: 0;
+}
 .mm-gear {
   flex: none; width: 42px; height: 42px; border-radius: 12px;
   display: grid; place-items: center;
@@ -129,9 +134,10 @@ body.mm-bare .mm-bezel { padding: 0; border-radius: 0; background: none; box-sha
   position: relative; height: 50px; min-width: 48px;
   display: grid; place-items: center;
   border-radius: 14px;
-  transition: background var(--t-fast) var(--ease-out);
 }
-.mm-tab img { width: 26px; height: 26px; opacity: 0.82; transition: transform var(--t-base) var(--ease-back); }
+/* hub_tab.gd:96–117: aktivni tab se mijenja ODMAH (bez tweena); pritisak neaktivnog = skala 0.96 */
+.mm-tab:not(.is-active):active { scale: var(--m-press-scale-tab); }
+.mm-tab img { width: 26px; height: 26px; opacity: 0.82; }
 .mm-tab.is-active {
   background: var(--peach);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 3px 0 var(--peach-edge);
@@ -147,9 +153,6 @@ body.mm-bare .mm-bezel { padding: 0; border-radius: 0; background: none; box-sha
 .mm-tab-label { display: none; }
 
 /* ================= Reduce motion =================
-   Kao UiMotion: trajanja kraća, bez odskoka i petlji; pokret ulaza zamjenjuje kratki fade
-   (komponente imaju svoje .mm-rm varijante). Boja i opacity smiju. */
-.mm-rm *, .mm-rm *::before, .mm-rm *::after {
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.12s !important;
-}
+   Kao UiMotion (ui_motion.gd): tokeni u motion.css se skrate (× 0.55, min 0.06 s), BACK → CUBIC,
+   bez drhtaja, fx-a i petlji. Beskonačne CSS petlje stanu (idle_loops() = false). */
+.mm-rm *, .mm-rm *::before, .mm-rm *::after { animation-iteration-count: 1 !important; }

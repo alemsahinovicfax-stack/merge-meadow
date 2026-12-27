@@ -4,6 +4,7 @@ status: draft
 milestone: M8
 tags: [ui, redizajn, vizuelni-jezik, kit, tokeni]
 povezano:
+  - pokret-i-zvuk
   - vizuelni-snimak-stila
   - inventar-shop-journal
   - art-direction
@@ -190,26 +191,40 @@ Sve su u `components.css/js`, primjeri u `kit/demo.html`.
 
 ## 8. Animacija
 
-| Šta | Trajanje | Krivulja (CSS) | Godot Tween |
+**Igra je uzor.** Puna tabela (svaka interakcija, fajl:linija u igri, Godot poziv), Reduce motion i
+mapa zvukova: [[pokret-i-zvuk]]. U kitu: `motion.css` (`--m-*`, `--mt-*`) i `motion.js`
+(`MM.motion.T`, `MM.anim.*`). Najčešće:
+
+| Šta | Trajanje | Krivulja (CSS token) | Godot Tween |
 |---|---|---|---|
-| Pritisak dugmeta | 80 ms | linear | `TRANS_LINEAR` (`UiShopV2.T_PRESS`) |
-| Hover/stanje, tab | 140–200 ms | ease-out | `TRANS_QUINT, EASE_OUT` |
-| Pop (oznaka, bought) | 220–260 ms | back `(.34,1.56,.64,1)` | `TRANS_BACK, EASE_OUT` |
-| Sheet ulaz / izlaz | 320 / 200 ms | ease-out / ease-in | `TRANS_QUINT EASE_OUT` / `TRANS_CUBIC EASE_IN` |
-| Pop-up ulaz / izlaz | 220 / 160 ms | back / ease-in | kao `UiMotion` modal |
-| Toast | 1,6 s ukupno (ulaz 180 ms) | ease-out | — |
-| Drhtaj (fali coina) | 320 ms | — | `UiShopV2.T_SHAKE` |
-| Coini lete | 600 ms, 6 komada, razmak 60 ms | ease-in-out | postojeći coin let |
-| Rast cvijeta | 420 ms, 0 → 1,12 → 1 | — | `UiSeasons.GROW` |
-| Njihanje cvijeta | ±3°, period 3–5 s, pivot u dnu | sine | postojeće |
-| Petlje (busy tačke, Pip idle) | 0,9 s / iz rig podataka | sine | — |
+| Pritisak dugmeta / taba | trenutno (lice 4 px igre; tab 0,96–0,97) | — | zamjena stila u `_draw` (`ui_coin_price.gd:120`) |
+| Pop promjene stanja (potvrda, Yours) | 0,088 + 0,132, 1 → 1,06 → 1 | `--mt-back-out` | `TRANS_BACK, EASE_OUT` (`shop_buy_button.gd:195`) |
+| Shop tab (palac + sadržaj ±48 px) | 0,2 | `--mt-cubic-out` | `TRANS_CUBIC, EASE_OUT` (`shop_screen.gd:340`) |
+| Hub stranica (swipe) | 0,28 | `--mt-cubic-out` | `SwipePager.SNAP_DURATION` |
+| Sheet ulaz / izlaz | 0,32 / 0,28 (veo 0,22) | `--mt-cubic-out` / `--mt-cubic-in` | `SheetSlide.run` / `main_menu.gd:1583` |
+| Pop-up ulaz / izlaz | 0,22 (0,9 → 1) / 0,16 (→ 0,96) | `--mt-back-out` / `--mt-cubic-in` | `PopupModal` |
+| Toast | ulaz 0,18 (+24 px), vidljiv do 1,6, izlaz 0,16 | `--mt-cubic-out` | `UiPopups.tween_toast_in` |
+| Drhtaj (fali coina) | 5 × 0,064, ±12 / ±8 px | linear | `shop_buy_button.gd:147` |
+| Traka potvrde (otkaz drugog tapa) | 3,0 | linear | `T_CONFIRM_TIMEOUT` |
+| Nagrada leti u čip | lepeza 0,16 → let 0,35, ≤ 6 komada, razmak 0,045 | `--mt-quad-out` / `--mt-sine-in` | `ScatterBurst.play` |
+| Potrošnja „−N" | 0,6, broj skače | `--mt-cubic-in` | `FloatPop.spend_at` |
+| Čipovi nagrade u modalu | 0,24, stagger 0,09, 0,6 → 1 | `--mt-back-out` | `UiPopups.tween_reward_reveal` |
+| Rast cvijeta | 0,42, 0 → 1 (vrh ≈ 1,10) | `--mt-back-out` | `season_field_flower.gd:345` |
+| Njihanje cvijeta | ±3°, period 3–5 s, pivot u dnu | sine | `UiSeasons.SWAY_*` |
+| Petlje (busy tačke, Pip idle) | 0,9 / iz rig podataka | kosinus (samo alpha) | `shop_buy_button.gd:271` |
+
+`TRANS_BACK EASE_OUT` u Godotu ima prebačaj ≈ 10 % (Penner, s = 1,70158) — CSS `--mt-back-out` je
+ista kriva; stari kit `(0.34,1.56,0.64,1)` je imao skoro dvostruko jači odskok. Tween bez `set_trans`
+je linearan.
 
 **Pravila:** najviše jedna petlja koja privlači pažnju po ekranu (`UiSeasons.LOOPS_MAX` 2 uključuje
 ambijent); ulaz se ne ponavlja na skrol; ništa ne pulsira da bi gurnulo kupovinu.
 
-**Reduce motion** (isto kao `UiMotion`): bez odskoka/prebačaja (samo fade, ~55 % trajanja, min 60 ms);
-bez tresenja; bez konfeta, praska i meteora; petlje stoje (Pip drži pozu, čestice stoje na pola
-prozirnosti); sheet i pop-up kratki fade; coin let = jedan komad. U kitu `?rm=1`.
+**Reduce motion** (tačno `UiMotion`, `ui_motion.gd:17–72`): trajanja × 0,55 (min 60 ms); ulaz bez
+popa (početna skala i vrh = 1); BACK / ELASTIC / BOUNCE / SPRING → CUBIC; bez drhtaja i pomaka;
+bez prstena, iskri i konfeta (brojač skače); petlje stoje (Pip drži pozu, čestice stoje na pola
+prozirnosti); nagrada leti kao jedan komad. U kitu `?rm=1`. Mjesta gdje igra ovo ne poštuje su
+popisana u [[pokret-i-zvuk]] § 3 — mockup ide po pravilu, ne po izuzetku.
 
 ## 9. Budžet performansi (slabiji telefoni)
 
@@ -227,8 +242,23 @@ srednje klase.
 | SVG | ikona ≤ 12 KB, scena kartice ≤ 60 KB; import kao tekstura odgovarajuće veličine, ne runtime SVG |
 | Overdraw | bez preklapanja velikih prozirnih slojeva; zastor sheeta jedan `ColorRect` |
 | Skrol | stavke van ekrana ne animiraju (`visible_on_screen` / clip) |
+| Pokret | samo pozicija / skala / rotacija / alpha (`Control` transform, `modulate`) — nikad animirana veličina ili raspored kontejnera; jedan tween po svojstvu, stari se ubije (`_kill_fx`) |
+| Nagrada | ≤ 6 komada po prasku, ≤ 24 živa (`ScatterBurst.MAX_PER_BURST` / `MAX_LIVE`); RM 1 komad |
+| Petlje UI | busy tačke, tačka „novo", prsten „tapni" — crtane u `_draw` kao funkcija vremena, bez tweena po kadru; pod RM stoje |
+| Zvuk | ≤ 12 glasova (pool), isti zvuk ≤ 2 (`max`), cooldown po grupi; lanci umjesto više zvukova u istom trenutku; bez zvuka na skrol |
+| Sprite čestice | bitmapa (import teksture), nikad SVG koji se rasterizuje po kadru — u kitu je to bio najveći trošak (§ 9.1) |
 
 Svaki CD/mockup paket: mjeri FPS animacija prije ulaska u igru (benchmark kao za ranije CD pakete).
+
+### 9.1 Izmjereno u kitu
+
+`bench.py --seek` (rad stranice po kadru kroz `MM.seek`, CPU usporen 4×, 60 kadrova/s): tura svih
+interakcija iz [[pokret-i-zvuk]] košta Ø 2,9 ms po kadru (p95 7,9 ms), i s Reduce motion isto. Sprite
+čestice crtane iz SVG-a i Pip rig koji svaki kadar piše iste atribute bili su najskuplji dijelovi; poslije
+keširanja (bitmapa jednom, upis samo kad se vrijednost promijeni) lista kartica pala je s 8,4 na 3,9 ms,
+sheet s 19,5 na 11,6 ms, čestice s 10,3 na 2,5 ms. Puna tabela: [[pokret-i-zvuk]] § 6. Živi FPS u
+headless Edgeu na ovom laptopu nije pouzdan (rAF staje kad druga sesija renderuje) — služi samo za grubo
+poređenje; pravi FPS se mjeri u Godotu na telefonu.
 
 ## 10. Prenos u Godot
 

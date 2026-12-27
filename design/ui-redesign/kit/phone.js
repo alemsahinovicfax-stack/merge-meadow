@@ -29,13 +29,48 @@
     return r;
   }
 
+  /* Čip u zaglavlju — kao meta_hub_controller.gd (igra je uzor):
+   *  setValue(n)            broj odmah (potrošnja, prvo punjenje — igra uvijek skače naniže)
+   *  countTo(n, {at})       rast se odbroji: min(0.6, 0.25 + 0.1·log10 Δ) s, ease-out cubic, floor;
+   *                         ikona 1 → 1.08 (0.08 QUAD OUT) → 1 (0.12 QUAD IN). RM: skok (fx() = false)
+   *  bump({at})             nagrada stigla: 1 → 1.08 → 1, 0.18 s linear (scatter_burst.gd:152)
+   *  pulse({at})            fali coina: 1 → 1.06 BACK OUT 0.12 → 1 0.18 + prsten 6 px #FFD56B 0.3 s */
   function chip(icon, value, cls) {
     const c = MM.el("div", "mm-chip " + (cls || ""));
-    c.appendChild(MM.icon(icon));
+    const ic = MM.icon(icon);
+    c.appendChild(ic);
     const b = MM.el("b", "", c, MM.fmt(value));
+    let shown = value, countUn = null;
+    const show = (n) => { if (n !== shown) { shown = n; b.textContent = MM.fmt(n); } };
+    c.value = () => shown;
     c.setValue = (n, opt = {}) => {
-      b.textContent = MM.fmt(n);
-      if (opt.pop && !MM.reduceMotion) { c.classList.remove("is-pop"); void c.offsetWidth; c.classList.add("is-pop"); }
+      if (countUn) { countUn(); countUn = null; }
+      show(n);
+      if (opt.pop) c.bump(opt);
+    };
+    c.countTo = (to, o = {}) => {
+      if (countUn) { countUn(); countUn = null; }
+      const from = shown;
+      if (to <= from || !MM.anim || !MM.motion.fx()) { show(to); return 0; }
+      const at = MM.startT(o.at), d = MM.anim.countDur(to - from);
+      const T = MM.motion.T.count;
+      MM.tween({ at }).prop(ic, "scale", 1, T.iconPeak, T.iconUp, "QUAD", "OUT").prop(ic, "scale", T.iconPeak, 1, T.iconDown, "QUAD", "IN");
+      countUn = MM.onFrame((now) => {
+        if (now < at) return;
+        const k = (now - at) / d;
+        show(MM.anim.countValue(from, to, k));
+        if (k >= 1 && !MM.frozen && countUn) { countUn(); countUn = null; }
+      });
+      return d;
+    };
+    c.bump = (o = {}) => (MM.anim ? MM.anim.bump(c, o) : null);
+    c.pulse = (o = {}) => {
+      if (!MM.tween) return;
+      const P = MM.motion.T.chipPulse, at = MM.startT(o.at);
+      const pk = MM.motion.peak(P.peak);
+      MM.tween({ at }).prop(c, "scale", 1, pk, P.up, MM.motion.trans("BACK"), "OUT").prop(c, "scale", pk, 1, P.down);
+      const ring = MM.el("i", "mm-chip-ring", c);
+      MM.tween({ at }).prop(ring, "opacity", 1, 0, P.ring).callback(() => { if (!MM.frozen) ring.remove(); });
     };
     return c;
   }
@@ -82,6 +117,9 @@
             const bd = MM.el("span", "mm-badge", b, String(o.badges[t.id]));
             bd.dataset.n = o.badges[t.id];
           }
+          // hub_tab.gd:30 — tab svira ui_tab na pritisak; aktivno stanje se mijenja odmah (bez tweena)
+          b.addEventListener("pointerdown", () => window.Sfx && window.Sfx.play("ui_tab"));
+          b.addEventListener("click", () => { if (api.setTab(t.id) && o.onTab) o.onTab(t.id); });
         });
       }
       const layer = MM.el("div", "mm-layer", phone);
@@ -89,6 +127,22 @@
 
       Object.assign(api, { header, nav, page, layer });
       api.setCoins = (n, opt) => api.coinChip && api.coinChip.setValue(n, opt);
+      /** Aktivni tab donje navigacije — odmah, kao igra (meta_hub_controller.gd:700). Zvuk: ui_tab na
+       *  pritisak (tap) ili ui_swipe na swipe (meta_hub_controller.gd:336; grupa „nav" ih ne pusti oba). */
+      api.setTab = (id, o2 = {}) => {
+        if (!nav) return false;
+        const cur = nav.querySelector(".mm-tab.is-active");
+        if (cur && cur.dataset.tab === id) return false;
+        nav.querySelectorAll(".mm-tab").forEach((b) => {
+          const on = b.dataset.tab === id;
+          b.classList.toggle("is-active", on);
+          const def = TABS.find((x) => x.id === b.dataset.tab);
+          const img = b.querySelector("img");
+          if (def && img) img.replaceWith(MM.icon(on ? def.icon : def.icon + "_light"));
+        });
+        if (o2.sfx && window.Sfx) window.Sfx.play(o2.sfx, { at: o2.at });
+        return true;
+      };
       api.season = phone.dataset.season;
       api.ratio = phone.dataset.ratio;
 

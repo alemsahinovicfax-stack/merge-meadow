@@ -161,14 +161,27 @@
 
   /** Vremenska linija za demo tokove: [[t, fn(t)], ...] — svaki fn jednom, kad sat pređe t.
    *  Isti kadar za ?t= i za MM.seek niz (fn dobija svoje t pa sve što napravi ima `at: t`). */
+  /** Događaji u vremenu: [[t, fn(t)], ...] — svaki jednom, kad vrijeme pređe t (i uživo i u renderu).
+   *  Za vrijeme poziva MM.eventT = t, pa zvuk (audio.js) i tweenovi (motion.js) počinju tačno u t,
+   *  a ne na kadru u kojem je seek prešao t (24 fps = do 42 ms kasnije). */
+  MM.eventT = null;
   MM.timeline = (events) => {
     const done = new Set();
-    MM.onFrame((now) => {
+    const un = MM.onFrame((now) => {
       events.forEach(([t, fn], i) => {
-        if (!done.has(i) && now >= t) { done.add(i); fn(t); }
+        if (!done.has(i) && now >= t) {
+          done.add(i);
+          const prev = MM.eventT;
+          MM.eventT = t;
+          try { fn(t); } finally { MM.eventT = prev; }
+        }
       });
+      if (done.size === events.length) un();       // sve odigrano: odjava (bez rada po kadru)
     });
+    return un;                                      // poziv = otkaži preostale događaje
   };
+  /** Vrijeme „sada" za nešto što počinje: vrijeme događaja ako smo u MM.timeline, inače MM.now(). */
+  MM.startT = (at) => (at != null ? at : MM.eventT != null ? MM.eventT : MM.now());
 
   /** Render (cdp.py): pomjeri zamrznuto vrijeme na t i nacrtaj kadar. */
   MM.seek = (t) => {
@@ -186,6 +199,7 @@
     setTimeout(fin, 120);
   });
   addEventListener("error", (e) => { window.__mmError = (e && e.message) || "error"; });
+  addEventListener("unhandledrejection", (e) => { window.__mmError = "unhandledrejection: " + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason); });
 
   /* ---------- Stanja stranice ---------- */
   const states = {};
@@ -204,8 +218,14 @@
     document.documentElement.dataset.state = name;
     if (MM.reduceMotion) document.documentElement.classList.add("mm-rm");
     if (MM.frozen) document.documentElement.classList.add("mm-frozen");
-    await fn();
-    await MM.ready();
+    try {
+      await fn();
+      await MM.ready();
+    } catch (e) {   // greška u stanju → render.py je odmah ispiše (inače čeka __mmReady do isteka)
+      window.__mmError = (e && (e.stack || e.message)) || String(e);
+      console.error(e);
+      return;
+    }
     if (MM.frozen) {
       MM.tickOnce();
       MM.freezeCss(MM.frozenT);
