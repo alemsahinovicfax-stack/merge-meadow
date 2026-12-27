@@ -16,6 +16,7 @@ ai_sažetak: "Pokret i zvuk UI redizajna preuzeti iz koda igre (igra je uzor): t
 
 Roditelj: [[04-experience/_index|Iskustvo]] · hub redizajna: [[04-experience/ui-redesign/_index|UI redizajn]].
 Vizuelni jezik: [[vizuelni-jezik]] (§ 8 animacija, § 9 budžet). Zvuk igre: [[audio-direction]].
+Otvorena pitanja vlasniku (zvuk, pokret, FPS): [[pitanja-zvuk-pokret-fps]].
 
 **Pravilo:** igra je uzor. Svaka brojka ovdje je pročitana iz koda igre (`game/scripts/…`, fajl:linija);
 kit je ponavlja, ne izmišlja. Ako mockup treba pokret ili zvuk kojeg nema u tabeli, prvo se nađe
