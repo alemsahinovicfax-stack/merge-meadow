@@ -8,12 +8,13 @@ povezano:
   - paket-i-performanse
   - greske-katalog
   - scope-i-granice
-ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Glyph keš Nunita je ~22 MB tekstura + 17 MB CPU (ne 203 MB), Pip atlasi Shopa ~37 MB na Homeu. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), S1 i S2 (paket −0,57 MB). Veće uštede memorije mijenjaju ponašanje i čekaju odluku vlasnika (§ 8)."
+ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Glyph keš Nunita je ~22 MB tekstura + 17 MB CPU (ne 203 MB) i postoji dvaput na ekranima koji nisu 1080 px (1440 px: +30 MB static), Pip atlasi Shopa ~37 MB na Homeu. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), S1 i S2 (paket −0,57 MB). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
 ---
 
 # Optimizacija memorije, starta i paketa (build 24)
 
-Grana `claude/opt-mem-start-pkg-33cc01` iz `claude/build24-integration` (`a483b75`). Polazište: mjerenje build 23 na
+Grana `claude/opt-mem-start-pkg-33cc01` iz `claude/build24-integration` (`a483b75`); D4 je na grani
+`claude/opt-mem-decisions` (= ova grana + 1 commit, § 8.1). Polazište: mjerenje build 23 na
 grani `claude/package-perf` ([[06-production/build-23/paket-i-performanse|paket-i-performanse]], `6828eb6`).
 Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold start < 3 s. Granica: vrijeme frejma
 (`_process`, `_draw`, draw pozivi) radi sesija „Optimizacija FPS-a cijele igre" — ovdje samo zapisano (§ 9).
@@ -34,14 +35,22 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 | AAB ukupno (build 22 na Playu → ova grana) | 72,83 MB | 72,71 MB (s build 23 + 24 sadržajem) | — |
 | Memorija tekstura Home / run / Arena | 104 / 116 / 117 MB | **isto** — veće uštede mijenjaju ponašanje → § 8 | — |
 | Static memorija Home / run / Arena | 152 / 140 / 155 MB | isto | — |
+| Static: napušteni poslovi atlasa više ne drže slike (A/B 3 + 3, 720 × 1600) | 162–166 / 146–150 / 166–170 MB | **146 / 130–131 / 150–151 MB**, −16 MB | `49cbc5a` |
 
 - **Izgled se nije mijenjao:** nijedna izmjena ne dira crtanje, font, teksture ni raspored, pa slike prije / poslije
   nisu potrebne (font je izmjeren, ali nije mijenjan — § 3.2).
 - **Ponašanje:** igrač na startu vidi isti hub, s istim stranicama spremnim prije prvog frejma; samo se dio učitavanja
-  radi u threadu dok glavni thread gradi Home.
-- Cilj „RAM < 150 MB" (static) je na Homeu i Areni **malo prekoračen** (152 / 155 MB). Static spuštaju D3
-  (glyph keš, −19 MB u runu) i U1 (vrh pri ulasku u run); D1 / D2 štede memoriju tekstura (~32 MB), ne static —
-  § 8. Cilj „paket < 80 MB" je ispunjen (72,7 MB AAB).
+  radi u threadu dok glavni thread gradi Home. Čistač napuštenih poslova (§ 3.3) samo ranije pušta sliku koju niko
+  ne koristi.
+- Cilj „RAM < 150 MB" (static) je bio na Homeu i Areni **malo prekoračen** (152 / 155 MB, 1080 × 1920); s čistačem je
+  na 720 × 1600 Home 146, Arena 150–151 MB (1080 × 1920 s čistačem nije posebno mjeren). Static spušta i D3
+  (glyph keš, −19 MB u runu); D1 / D2 štede memoriju tekstura (~32 MB), ne static — § 8. U1 („hub prije runa")
+  je **odbačen mjerenjem**: prelaz hub → run ne pravi vrh memorije (§ 4.3, katalog #133). Cilj „paket < 80 MB"
+  je ispunjen (72,7 MB AAB).
+- Na telefonu širokom 1440 px static je **+30 do +33 MB** veći nego na 1080 px (glyph keš fonta postoji dvaput,
+  katalog #140), a teksture +26 MB; na 720 px teksture su −28 do −31 MB manje, a static +9 MB — § 3.6.
+- **D4** („mali RAM": D1 + D2 samo na telefonima s ≤ 3 GB) je napravljen i testiran na zasebnoj grani
+  `claude/opt-mem-decisions`: −37 MB tekstura na Homeu, u runu i Areni; čeka odluku (§ 8.1).
 - Hipoteza iz zadatka („glyph keš Nunita, 321 tekstura, 203 MB") je **pogrešno brojanje**: stvarno je 31–32
   teksture, ~22 MB u memoriji tekstura (+ ~17 MB kopija u RAM-u). Najveći pojedinačni trošak je 6 Pip atlasa
   (~37 MB), od kojih 5 služi samo Shopu.
@@ -56,6 +65,15 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
     `static var` iz učitanih skripti), prolazi se i kroz pomoćne objekte skripti i meta podatke čvorova.
     `MM_FONT_DETAIL=1` ispisuje svaki keš posebno.
   - `LOAD` redovi: kad je koja stranica huba izgrađena i koliko je tada memorije.
+  - `MM_PHONE=1440x3200` (i `720x1600`, `1080x2400`): SubViewport pravih piksela telefona, logička širina 1080
+    (kao `canvas_items` stretch u igri) → oversampling fonta W / 1080, kao na telefonu (§ 3.6).
+  - `MM_JOURNAL=1`: poslije Homea 6 s na Journalu (susjed Shopa) — tu D4 crta atlase pregleda (§ 8).
+  - `ATLAS` red uz svaki `MEM`: Pip atlasi, koji su crtani na glavnom threadu i koliko je napuštenih poslova na
+    niti (§ 3.3). `TRANS` tačke: static i vrh oko prelaza hub → run.
+  - **Vrh static memorije se čita samo iz prolaza bez `MM_TEX`**: popis sam privremeno zauzme ~26 MB i podigne vrh
+    (katalog #133).
+- **`game/scripts/dev/hub_run_transition_bench.gd`**: prava putanja tap na Play → `SceneRouter` → run, static / vrh
+  / teksture po frejmu (`run_bench.ps1 -Script … -Resolution 540x960`, po želji `-Movie` za snimak prozora).
 - **`scripts/package-analysis/run_bench.ps1`**: CPU vrijeme se čita s pravog Godot procesa (dijete `_console.exe`
   omotača — ranije je bilo 0), vrh RAM-a procesa, prosječno opterećenje laptopa tokom mjerenja; `-Game` pokreće
   pravu igru (glavna scena = hub) umjesto bench skripte, `-Env` dodaje varijable za A/B.
@@ -76,8 +94,11 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 |---|---:|---:|---:|---:|
 | prazno (engine + autoloadi) | 15,9 MB | 46,8 (79,2) MB | 22,0 MB | 29 |
 | Home (smiren, sve stranice huba žive) | 104,1 MB | 152,3 (181,3) MB | 120,7 MB | 3 017 |
-| run (country_bloom, 12 s) | 115,9 MB | 139,5 (204,6) MB | 129,3 MB | 397 |
-| Arena (povratak iz runa + sipanje) | 117,3 MB | 154,7 (204,6) MB | 133,9 MB | 3 204 |
+| run (country_bloom, 12 s) | 115,9 MB | 139,5 (204,6*) MB | 129,3 MB | 397 |
+| Arena (povratak iz runa + sipanje) | 117,3 MB | 154,7 (204,6*) MB | 133,9 MB | 3 204 |
+
+\* Vrh 204,6 MB je napravio **sam popis tekstura** (`MM_TEX=1`, poslije reda „Home"), ne igra (katalog #133).
+Prolaz bez popisa (1080 × 2400): vrh procesa je vrh iz boota, 183,6 MB, i run ga ne pređe.
 
 Build 23 (package-perf) je imao Home 92,7 / run 104 / Arena 107 MB tekstura. Build 24 je +11 MB; to se poklapa s
 dva Pip atlasa više (6 umjesto 4 na Homeu, +8 MB sirovo ≈ +10,7 MB u brojaču; kozmetika 2, katalog #126), ali po
@@ -147,6 +168,26 @@ Homeu, pa 5 atlasa (~24 MB sirovo, ~32 MB u brojaču) postoji i kad igrač Shop 
 
 Svaka ušteda ovdje mijenja ponašanje → odluke **D1** i **D2** u § 8.
 
+**Napušteni poslovi na niti (popravljeno, commit `49cbc5a`, katalog #141).** Kad rasterizacija atlasa na niti traje duže
+od `ATLAS_WAIT_MSEC` (1,2 s), `UiPip` nacrta atlas na glavnom threadu i napusti posao. Posao kasnije završi i upiše
+sliku od ~4 MB u svoj rječnik, a `WorkerThreadPool` je drži dok posao niko ne sačeka — do tada je to radio samo
+`_drain_jobs` pri izlasku. Na opterećenom laptopu se to desi 4 od 7 atlasa u svakom bootu huba (bench red `ATLAS`),
+a na Androidu kad ThorVG na niti stoji. Sada `_reap_abandoned()` dok ih ima svaki frejm sačeka svaki završen
+napušten posao (bez blokiranja; posao koji još radi ostaje za `_drain_jobs`). Izgled i ponašanje isti; A/B
+naizmjenično 3 + 3, 720 × 1600:
+
+| | Bez čistača | S čistačem |
+|---|---:|---:|
+| Home static | 162,0–165,9 MB | **145,9–146,0 MB** (−16) |
+| run static | 146,4–150,4 MB | **130,4–131,2 MB** (−16) |
+| Arena static | 165,7–169,7 MB | **149,6–151,1 MB** (−16) |
+| Teksture Home / run / Arena | 85,7 / 99,1–100,0 / 95,5–96,0 MB | isto (85,7 / 99,1–99,8 / 95,1–96,3) |
+| Čvorova Home / Arena | 3 093 / 3 280 | isto |
+| Vrh static (boot) | 190,1–193,9 MB | 186,7–191,5 MB |
+| Vrh RAM-a procesa (laptop) | 471–475 MB | 456–467 MB |
+| Napušteni poslovi na Homeu (završeni, drže sliku) | 4 | 0 |
+| Do smirenog Homea | 17,9–18,5 s | 17,6–18,2 s |
+
 ### 3.4 Ostale teksture i uvoz
 
 Stanje uvoza (`*.import`, 634 teksture): **0 s mipmapama** (ništa za skinuti), sve **lossless** (WebP u paketu),
@@ -163,6 +204,36 @@ omekšati sliku na 1440 px telefonima):
 
 Već je kako zadatak traži: muzika je Ogg (`oggvorbisstr`, dekodira se tokom puštanja, `AudioManager` drži zadnje 4
 teme), SFX (63 WAV, QOA) se učitavaju u pozadinskom threadu jedan po jedan (perf #37). Ništa za promijeniti.
+
+### 3.6 Memorija po veličini ekrana telefona (1440 × 3200, 1080 × 2400, 720 × 1600)
+
+Bench `MM_PHONE=WxH`, bez popisa tekstura (čist vrh, katalog #133), čist save, laptop 100 % CPU. Logička širina je
+uvijek 1080 (stretch u igri), pa se razlikuje samo oversampling fonta i veličina render targeta. Mjereno na kodu
+**prije čistača napuštenih poslova** (§ 3.3): static u sve tri kolone sadrži i ~16 MB slika napuštenih atlasa
+(s čistačem je na 720 × 1600 Home 146, run 130–131, Arena 150–151 MB).
+
+| | 720 × 1600 | 1080 × 2400 | 1440 × 3200 |
+|---|---:|---:|---:|
+| Oversampling fonta | 0,667 | 1,000 | 1,333 |
+| Prolaza | 4 | 1 (+1 raniji) | 2 |
+| Prazna scena: teksture (render target) | 8,8 MB | 19,8 MB | 35,2 MB |
+| Home: static (vrh procesa) | 165,7–169,4 (193,1–195,5) MB | 156,6–156,8 (183,6–185,4) MB | 185,6–189,6 (217,0–219,9) MB |
+| Home: teksture | 85,7 MB | 113,4 MB | 139,5 MB |
+| Run: static / teksture | 150,2–154,3 / 99,1–99,7 MB | 140,1–145,1 / 129,4 MB | 179,1–179,6 / 152,0–154,5 MB |
+| Arena: static / teksture | 169,6–173,5 / 95,1–95,7 MB | 159,1–161,1 / 126,5 MB | 197,0–197,9 / 153,2–157,3 MB |
+| Vrh RAM-a procesa na laptopu (working set) | 468–482 MB | 476 MB | 527–538 MB |
+
+- **Teksture** rastu s pikselima ekrana: render target (prazna scena 8,8 → 35,2 MB) i GPU kopija glyph keša koji se
+  crta (u oversamplingu ekrana). Popis tekstura po čvorovima je isti na sve tri veličine (50,8 MB).
+- **Static** je najmanji na 1080: na svakoj drugoj širini glyph keš fonta postoji **dvaput** (katalog #140). Keš na
+  1,0 ostaje jer ga koristi raspored teksta, a crta se iz keša u oversamplingu ekrana; CPU kopija oba je u static
+  memoriji. Na 720 px drugi keš je 0,667² ≈ 0,44 osnovnog (+9 MB), na 1440 px 1,333² ≈ 1,78 osnovnog (+30–33 MB).
+  Ostatak (glyphi bez razlike) je isti. Proba (`font_size 32`) to potvrđuje: na 1440 px postoji i unos od 42 px s
+  `viewport_oversampling` 1,328 i teksturom 1 MB umjesto 256 KB.
+- **Cilj „static < 150 MB"** na 1440 px telefonu je dalje nego na 1080: Home ~186–190 MB, Arena ~197 MB.
+- Opcija (nije mjerena ni probana): MSDF font (`multichannel_signed_distance_field` na Nunitu) ima jedan keš za sve
+  veličine i sve oversamplinge, pa bi drugi keš nestao; ivice teksta se crtaju drugačije (mijenja izgled, treba
+  pogledati na telefonu) → samo kao ideja u § 10.
 
 ## 4. Start i učitavanje
 
@@ -213,8 +284,12 @@ A/B (prava igra, naizmjenično A1 B1 A2 B2 A3 B3, laptop 100 % CPU u svakom; vri
 ### 4.3 Prvi ulazak u run, Arenu i Journal
 
 - **Run:** scena je već u `SceneRouter`-u (prewarm u threadu), pa ulaz = instanciranje runa dok je hub još živ
-  (`change_scene_to_packed`). Vrh static memorije (204,6 MB, na Homeu još 181,3) se pojavi u fazi runa —
-  najvjerovatnije u tom prelazu, dok su hub i run oba živi (opcija U1 u § 8; trenutak nije posebno mjeren).
+  (`change_scene_to_packed`). Izmjereno pravom putanjom igre (`hub_run_transition_bench.gd`: tap na Play →
+  `main_menu._start_run()` → `SceneRouter`, po frejmu): instanciranje runa dok je hub živ dodaje **+0,3 MB**;
+  Godot obriše hub **prije** `_ready` runa, a run svoje teksture i čvorove (+3–6 MB static, +6–11 MB tekstura) pravi
+  tek poslije toga. Static u prelazu ostaje na nivou Homea (183,7 MB u tom mjerenju), vrh procesa ostaje vrh iz
+  boota (192,8 MB), prvi frejm runa 512 ms od tapa (laptop pod opterećenjem). Raniji „vrh 204,6 MB u fazi runa"
+  je bio artefakt popisa tekstura u benchu (katalog #133) — zato je U1 odbačen (§ 8).
 - **Journal:** susjed Homea, izgrađen prije prvog frejma; listu gradi `prewarm` 1–2 s kasnije dok je igrač na drugoj
   stranici. Prvi ulazak ne radi ništa novo.
 - **Arena:** izgrađena u pozadini poslije prvog frejma (thread + jedna stranica po frejmu). Povratak iz runa u hub na
@@ -257,6 +332,21 @@ Svaki headless export / uvoz u ovom worktreeu prepiše ~737 `.import` fajlova (s
 
 Alat `run_bench.ps1` je ostavljao Godot da radi kad istekne rok (900 s): jedan zaglavljeni bench je vrtio CPU 2,5 h
 dok ga nisam našao. Sada ugasi svoj proces (provjereno s `-TimeoutSec 30`, ništa ne ostaje).
+
+### 6.1 Čistač napuštenih poslova i D4 (2026-12-27 popodne)
+
+- GUT (scratch APPDATA, cijelo stablo s D4): **564 / 564**, 9 923 asserta — novi `test_ui_pip_abandoned_jobs.gd` (2)
+  i `test_low_ram_mode.gd` (7, samo na grani D4).
+- Smokeovi na konačnom kodu (`smoke-all.ps1 -Workers 1 -CleanSave`): normalno **12 / 12** (`low_ram_atlas`,
+  `menu_play`, `meta_hub_flow`, `pip_rig`, `premium_pip`, `run`, `season_run`, `shop_cosmetic_buy`, `shop_looks_v2`,
+  `shop_open`, `svg_source`, `wardrobe`); s `MM_LOW_RAM=1` **7 / 7** (`menu_play`, `premium_pip`, `run`,
+  `shop_looks_v2`, `shop_open`, `svg_source`, `wardrobe`). Prije čistača, s D4: normalno 15 / 16 i `MM_LOW_RAM=1`
+  10 / 10 (još `meta_hub`, `shop_nav`, `shop`, `swipe_snap`, `run_progress_stones`).
+- `field_pip_life_smoke` pada („no seasonal interaction" na svim sezonama) i **na kodu bez D4 i bez čistača** (isti
+  pad u istom satu; FPS sesija ga je zapisala kao pad pod opterećenjem i sa starim kodom) — nije od ovih izmjena.
+- `low_ram_atlas_smoke` je prvo pao na kompajliranju (`ItemPreview` kao tip u `-s` skripti, katalog #46) i na
+  čekanju „smirenog" huba (Settings se pod opterećenjem gradi > 40 s); sada klase učitava u toku rada i čeka samo
+  Home i Shop.
 
 ## 7. Paket
 
@@ -311,6 +401,41 @@ dex 7,58 MB (10 %), muzika 5,17, teksture 3,75, skripte 1,87, Android res 1,29 M
 Preporuka (ista kao package-perf, brojevi osvježeni): V2 i V3 kao zaseban zadatak s probom na telefonu (zajedno
 ~−10 MB skidanja); V1 tek uz podatke o ABI-ju iz Play Consolea.
 
+#### V1 — šta pogledati u Play Consoleu prije odluke
+
+**Važno prije svega:** V1 igraču ne smanjuje skidanje ni za bajt. Iz AAB-a Play svakom telefonu šalje samo
+biblioteku za njegov ABI, pa telefon s arm64 i danas skida ≈ 46 MB. V1 smanjuje samo AAB (72,7 → ~46,8 MB) i
+skraćuje export. Cijena je da telefoni koji imaju **samo** 32-bitni ABI (armeabi-v7a) više ne mogu instalirati
+igru, a oni koji je imaju ne dobijaju ažuriranja. To su najčešće Android Go telefoni s 1–2 GB RAM-a: 64-bitni čip,
+ali 32-bitni Android. Zato je prag strog.
+
+Koraci (nazivi menija su iz Googleove pomoći; u konzoli mogu biti malo drugačiji, nisam ih vidio uživo):
+
+1. **Play Console → Release → Reach and devices → Overview** (Doseg i uređaji). Ako tu postoji podjela publike
+   po ABI-ju / „Native platform", pročitaj udio uređaja koji imaju samo `armeabi-v7a`. To je broj za odluku.
+2. Ako te podjele nema:
+   - **Release → Reach and devices → Device catalog** → filter **All devices** → dugme za export (gore desno).
+     CSV ima kolone RAM, System on Chip i **ABIs**.
+   - **Statistics** → metrika **Installed audience** (aktivni uređaji), period 30 dana, podjela po **Device** →
+     export CSV. Isto ponoviti za **Device acquisitions** (nove instalacije).
+   - U tabeli spojiti ta dva CSV-a po modelu uređaja (VLOOKUP). „Samo 32-bit" su uređaji kod kojih kolona
+     ABIs ima `armeabi-v7a`, a nema `arm64-v8a`.
+   - Udio = zbir aktivnih instalacija na „samo 32-bit" modelima / sve aktivne instalacije. Isto za nove
+     instalacije.
+3. Dodatna provjera, bez rizika: AAB bez armeabi-v7a postaviti samo na **interno testiranje**. Na stranici
+   izdanja Play Console javlja koliko uređaja manje podržava. U Device catalogu ti uređaji imaju razlog
+   „Unsupported ABI". AAB za Play pravi samo `release-check.ps1`, pa bi taj AAB trebao svoj preset kroz kapiju.
+   Zato je ovo samo opcija.
+
+**Prag za odluku:**
+
+| Udio „samo 32-bit" | Odluka |
+|---|---|
+| ≥ 0,5 % aktivnih uređaja **ili** ≥ 0,5 % novih instalacija (30 dana) | **Ne raditi V1.** Gubi se stvarna publika, a igrač ništa ne dobija. |
+| < 0,5 % i jedno i drugo | V1 je moguć, ali dobit je samo manji AAB i brži export. Raditi ga samo ako AAB ili vrijeme exporta postanu problem: Play dozvoljava 200 MB za osnovni modul, a imamo 72,7 MB. |
+
+Moja preporuka: V1 ne raditi dok AAB ne postane problem, bez obzira na udio.
+
 ## 8. Odluke za vlasnika (memorija i start)
 
 Ništa od ovoga nije primijenjeno: svaka stavka mijenja ono što igrač vidi ili kada nešto radi. Uštede su u brojaču
@@ -321,19 +446,59 @@ tekstura renderera (≈ × 1,33 sirovog) na telefonu 1080 px.
 | **D1** | Pregledi Pipa u Shop → Looks traže atlas tek kad je Shop trenutna ili susjedna stranica (ne već na Homeu) | **~32 MB** na Homeu i u runu (dok igrač ne otvori Shop) | Pri prvom swipeu Journal → Shop kartice Looksa 1–2 s pokazuju rezervu dok se atlasi crtaju; 5 uploada atlasa (svaki frejm ~270 ms na opterećenom laptopu, katalog #126) pada dok igrač gleda Journal/Shop umjesto na startu. Poništava namjernu odluku iz #126 („spremne prije prvog ulaska"). | S |
 | **D2** | Pri ulasku u run osloboditi atlase svih skinova osim opremljenog | **~32 MB** tokom runa (run je faza s najviše tekstura, 116 MB) | Poslije runa Shop ponovo crta preglede (CPU na pomoćnoj niti + upload na glavnoj) → kartice opet kratko prazne; Wardrobe/izbor skina može sinhrono crtati atlas (trzaj). | S–M |
 | **D3** | Pri ulasku u run `clear_size_cache()` na Nunitu | do ~25 MB tekstura + ~19 MB static tokom runa (manje za veličine koje run sam crta) | Prvi frejmovi runa crtaju svoje veličine (mali trzaj); povratak u hub ponovo crta ~30 veličina ≈ 125 ms na opterećenom laptopu (vidljiv trzaj na ulazu u hub). | S |
-| **D4** | „Mali RAM" način: D1 + D2 (+ D3) samo na telefonima s ≤ 3 GB RAM-a (`OS.get_memory_info()`) | kao gore, samo gdje treba | Na jačim telefonima sve ostaje isto; dvije putanje koda za testirati. Preporuka ako Play Console (Android vitals) pokaže pad / LMK na slabim telefonima. | M |
-| U1 | Osloboditi hub **prije** instanciranja runa | vrh static 204,6 MB → procjena ~150–160 MB | Jedan prazan frejm između huba i runa (nema fade prekrivača — trebalo bi ga dodati). | M |
+| **D4** | „Mali RAM" način: D1 + D2 samo na telefonima s ≤ 3 GB RAM-a (`OS.get_memory_info()`). **Napravljen na grani `claude/opt-mem-decisions`** (1 commit na vrhu te grane, nije na ovoj grani) — § 8.1 | **−37 MB tekstura** na Homeu, u runu i u Areni (dok igrač ne ode na Journal / Shop); static ~isto (−1,6 MB); vrh static −4 do −9 MB | Na jačim telefonima sve ostaje isto; na slabim: kartice Looksa se crtaju tek kad igrač dođe na Journal (frejmovi Journala do ~78 ms dok se atlasi uploadaju), poslije runa opet. Dvije putanje koda. | M (gotovo) |
+| ~~U1~~ | ~~Osloboditi hub **prije** instanciranja runa~~ — **odbačeno mjerenjem, nije napravljeno** | **0** — Godot već obriše hub prije `_ready` runa; preklapanje je samo instanciranje runa (+0,3 MB), static u prelazu ostaje na nivou Homea (183,7 MB), vrh procesa je vrh iz boota (192,8). Raniji broj „204,6 → ~150–160 MB" je bio artefakt bencha (katalog #133). | U1 bi **dodao** snimak ekrana za prelaz (~10 MB slika + tekstura na 1080 × 2400) i jedan frejm kašnjenja. | — |
 | A1 | Manje slike: `title_bloom_album.png` 2160 → 1080 px, `seed.png` 512 → 256 | −0,7 + −0,75 MB sirovo | Blago mekše na 1440 px telefonima — treba pogledati. | S |
 | A2 | Cvijeće 256² → 192² | ~−5,7 MB sirovo | Detalj cvijeta u Journalu crta veće → mekše; mijenja izgled. | S |
 | S-P1 | Start: prvi autoload odmah traži `main_menu.tscn` u threadu, da se scena huba i Home učitavaju dok se GameState prevodi (8,2 s autoloada + 2,7 s scene huba se danas ne preklapaju) | procjena nekoliko sekundi na opterećenom laptopu; na telefonu nemjereno | **Srednji–visok:** dvije niti istovremeno prevode GDScript s istim zavisnostima; Godot 4.7 to podržava, ali greška bi bila rijedak pad na startu. Treba zaseban zadatak: A/B + mnogo startova na telefonu. | M |
 
-Preporuka: ništa od D1–D3 sada (cilj „static < 150 MB" je prekoračen za 2–5 MB, a tekstura nije u tom broju).
-Prvo pogledati Android vitals (LMK / ANR po RAM-u uređaja); ako slabi telefoni padaju, D4 s D1 + D2.
+Preporuka: ništa od D1–D3 za sve telefone. Static je s čistačem (§ 3.3) na nivou cilja, a teksture nisu u tom broju.
+Prvo pogledati Android vitals (LMK / ANR po RAM-u uređaja); ako slabi telefoni padaju, spojiti D4 s grane
+`claude/opt-mem-decisions` (gotov i testiran, § 8.1).
+
+### 8.1 D4 — „mali RAM" način (grana `claude/opt-mem-decisions`, 1 commit na vrhu ove grane)
+
+- **Kada:** `LowRamMode.on()` — `OS.get_memory_info()["physical"]` ≤ 3,2 GiB. Android javlja MemTotal bez dijela
+  kernela: telefon od „3 GB" ~2,7–2,9 GiB, od „4 GB" ~3,4–3,7 GiB. Nepoznat RAM (−1) → isključeno. `MM_LOW_RAM=1/0`
+  za testove i bench.
+- **D1** (`ItemPreview._may_request_atlas`): pregled skina u Looksu traži atlas tek kad je i vertikalno blizu
+  vidljivog dijela skrola (kao do sada) **i** najviše jednu stranicu huba lijevo / desno (`near_hub_page`) — sa Homea
+  (Shop je dvije stranice dalje) ne traži ništa, sa Journala da.
+- **D2** (`run_controller._ready` → `UiPip.release_unused_atlases()`): pri ulasku u run (hub je već obrisan, § 4.3)
+  ostaju nošeni skin i skinovi živih Pipova; napušteni poslovi se čiste kao u § 3.3.
+- **Ne mijenja:** jači telefoni (ista putanja koda), Pip na polju / u runu / traka (uvijek nošeni skin), Wardrobe i
+  kupovina (crtaju svoj atlas kao do sada).
+
+A/B naizmjenično na konačnom kodu (s čistačem), 720 × 1600 (tipičan ekran telefona od 3 GB), 3 + 3, laptop 100 % CPU:
+
+| | Normalno | D4 |
+|---|---:|---:|
+| Home teksture / static | 85,7 / 145,9–146,0 MB | **48,4** / 144,3 MB |
+| Home čvorova | 3 093 | 2 628 (Pip u 5 kartica Looksa se ne pravi) |
+| Journal teksture / static | 90,1 / 143,7 MB | 90,1 / 143,6–143,7 MB (atlasi napravljeni) |
+| run teksture / static | 99,1–99,8 / 130,4–131,2 MB | **61,9–62,5** / 130,2–131,0 MB |
+| Arena teksture / static | 95,1–96,3 / 149,6–151,1 MB | **57,9–58,9** / 148,0–149,5 MB |
+| Vrh static | 186,7–191,5 MB | 182,5 MB |
+| Vrh RAM-a procesa (laptop) | 456–467 MB | 441–450 MB |
+| Home: frejmova > 100 ms (najgori) | 3 / 3 / 3 (283–338 ms) | 1 / 2 / 0 (67–108 ms) |
+| Journal: frejmova > 100 ms (najgori) | 0 / 0 / 0 (14–41 ms) | 0 / 0 / 0 (66–78 ms) |
+| Do smirenog Homea | 17,6–18,2 s | 17,5–18,2 s |
+
+Na 1080 × 2400 (1 + 1, prije čistača) isto: teksture Home 113,4 → 76,1, run 129,4 → 92,0, Arena 126,5 → 89,1 MB.
+Prvi A/B (prije čistača) je pokazivao i −20 MB static — to je bio napušten posao (katalog #141), ne D4.
+
+Testovi grane: GUT `test_low_ram_mode.gd` (prag, prekidač, `near_hub_page`, oslobađanje, napušteni poslovi, živi
+Pipovi), smoke `low_ram_atlas_smoke` (Home samo nošeni skin, Journal crta atlase, Shop pokazuje Pipa na vidljivim
+karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi u oba načina (§ 6).
 
 ## 9. Za sesiju „Optimizacija FPS-a" (vrijeme frejma — zapisano, nije mijenjano)
 
 - Boot huba: frejmovi 260–300 ms, jedan s +5,3 MB tekstura (atlas Pipa završen na glavnom threadu).
 - Home prvih 3 s: dva frejma ~270–280 ms, svaki +5,3 MB tekstura = upload Pip atlasa (`UiPip` finish na glavnom).
+- Home prvih 6 s na 720 × 1600: 3–6 frejmova 270–340 ms. Dvije vrste: upload atlasa (+5,3 / +10,7 MB tekstura,
+  skripte ~15 ms) i `UiPip._raster_on_main` (skripte ~270–300 ms: posao na niti nije završio za 1,2 s pa se atlas
+  crta na glavnom threadu — 4 od 7 atlasa pod opterećenjem). D4 ih na slabim telefonima pomjera na Journal
+  (tamo najgori frejm 66–78 ms, § 8.1).
 - Ulaz u Arenu poslije runa: +491 čvor u jednom frejmu (91 ms) i +196 čvorova / +4,4 MB u prvom.
 - Run (country_bloom): frejmovi ~295 ms u 10,7 s i 164 ms u 11,65 s (skripte 295 ms) — bez novih čvorova i
   tekstura.
@@ -343,9 +508,10 @@ Prvo pogledati Android vitals (LMK / ANR po RAM-u uređaja); ako slabi telefoni 
 
 - **Cold start < 3 s** se na ovom laptopu ne može provjeriti (prazan projekat 109–176 s). Treba mjerenje na
   telefonu: Play Console → Android vitals → vrijeme pokretanja, ili `adb shell am start -W` na pravom uređaju.
-- **Memorija na 1440 px telefonu** nije mjerena: oversampling povećava glyph keš (procjena ~35–45 MB u brojaču
-  umjesto ~22). Za to bench treba opciju za veličinu SubViewporta (npr. 1440 × 2560) — nije dodana.
-- Odluke D1–D4, U1, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika.
+- **Memorija na 1440 px i 720 px telefonu** izmjerena (§ 3.6): static +30–33 MB na 1440 px zbog drugog glyph keša
+  (katalog #140). Ideja, nije probana: MSDF font za Nunito (jedan keš za sve veličine; mijenja ivice teksta).
+- Odluke D1–D4, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika (U1 je odbačen mjerenjem). D4 je
+  gotov na grani `claude/opt-mem-decisions` (= ova grana + 1 commit).
 - Sve izmjene su provjerene na laptopu (A/B, GUT, smokeovi); na telefonu nisu probane.
 
 ## Povezano

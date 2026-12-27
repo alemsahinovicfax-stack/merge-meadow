@@ -1644,6 +1644,30 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** poziv je iza `ClassDB.class_has_method("RenderingServer", "texture_debug_usage")` i ide preko `RenderingServer.call(...)`; na 4.7 se preskoči, popis tekstura ostaje „stablo + statički kešovi".
 **Pravilo:** API koji nije u dokumentaciji klase za verziju projekta zovi samo preko `ClassDB` provjere i `call()` — direktan poziv obori parsiranje cijele skripte.
 
+## #133 — bench popis tekstura sam diže vrh static memorije; „vrh pri ulasku u run" nije postojao
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 8 U1)
+**Simptom:** bench javlja vrh static memorije 204,6 MB (1080 × 1920) / 209,7 MB (1080 × 2400) „u fazi runa", a na Homeu 181–184. Zaključak je bio: vrh je trenutak kad su hub i run oba živi, pa je predložena odluka U1 (osloboditi hub prije runa, procjena −45 do −55 MB vrha).
+**Uzrok:** vrh je napravio **sam popis** (`_tex_census` poslije reda „MEM home"): prolaz kroz ~3 000 čvorova, njihova svojstva i resurse privremeno zauzme ~26 MB (koji dio popisa tačno, nije izdvajano). Tačke `TRANS` pokazuju da je vrh već 209,7 kod `hub_freed`, prije runa. Bez `MM_TEX` vrh ostaje vrh iz boota (183,6 MB), a run ga ne pređe. Pravom putanjom igre (`hub_run_transition_bench.gd`, `SceneRouter`): run se instancira dok je hub živ (+0,3 MB), Godot obriše hub **prije** `_ready` runa, a run sam dodaje +3–6 MB tek poslije toga. Static u prelazu ostaje na nivou Homea.
+**Rješenje:** U1 nije napravljen (ne štedi ništa, a snimak ekrana za prelaz bi dodao ~10 MB). Vrh se čita samo iz mjerenja bez `MM_TEX`; `TRANS` tačke oko prelaza ostaju u benchu.
+**Pravilo:** alat za popis memorije mijenja memoriju koju mjeri. Vrh (`get_static_memory_peak_usage`) uzimaj iz prolaza **bez** popisa, a popis koristi samo za raspodjelu. Prije prijedloga koji se oslanja na „vrh u trenutku X" izmjeri baš taj trenutak (tačke prije / poslije), ne fazu oko njega.
+
+## #140 — glyph keš postoji dvaput na telefonu koji nije širok 1080 px, a popis vidi samo jedan
+
+**Datum:** 2026-12-27 (build 24, bench `MM_PHONE=1440x3200` / `720x1600`)
+**Simptom:** na 1440 × 3200 static je +29 do +41 MB veći nego na 1080 × 2400 (Home 186–190 MB umjesto 157), a popis fonta (`get_size_cache_list` + `get_texture_image`) javlja isti keš (31–32 teksture, 16,6–18,6 MB) na sve tri veličine ekrana. Na 720 × 1600 teksture su manje (−17 MB), a static je opet +5 do +9 MB veći.
+**Uzrok:** od Godota 4.5 keš fonta ima unose po oversamplingu viewporta. Na ekranu širine W (logička širina 1080) tekst se crta u veličini × W/1080, u posebnom kešu: proba je pokazala da veličina 32 na 1440 px dobije i unos 42 px s `viewport_oversampling` 1,328 i teksturu 1 MB umjesto 256 KB. Keš na 1,0 ostaje, jer ga koristi raspored teksta (minimalna veličina, oblikovanje). CPU kopija oba keša je u static memoriji, na GPU ide samo onaj koji se crta. `get_size_cache_list` vraća samo unose na 1,0; `TextServer.font_get_size_cache_info(rid)` vidi oba, ali `FontFile.get_rids()` daje RID samo osnovnog keša, ne svake varijacije.
+**Rješenje:** ništa nije mijenjano u igri. Uzrok je zapisan, a brojevi po veličini ekrana su u izvještaju § 3.6. Popis po oversamplingu je izbačen iz bencha, jer je pokazivao 0 MB.
+**Pravilo:** memoriju fonta mjeri na pravoj širini ekrana (bench `MM_PHONE`), ne samo na 1080. Na Godotu 4.5+ jedan font na telefonu od 1440 px košta otprilike 1 + 1,78 puta keš na 1080 px u RAM-u.
+
+## #141 — napušten posao atlasa na niti drži svoju sliku do izlaska iz igre (~16 MB static)
+
+**Datum:** 2026-12-27 (build 24, `UiPip._raster_on_main`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.3)
+**Simptom:** static memorija na Homeu je ~16 MB veća nego što atlasi i čvorovi objašnjavaju i ne pada do kraja igre; u D4 A/B se činilo da „mali RAM" štedi −20 MB static, a teksture i čvorovi na Journalu su bili isti u oba načina. Bench red `ATLAS home`: 4 od 7 atlasa crtana na glavnom threadu, „napušteno 4 (završeno 4)".
+**Uzrok:** kad posao na niti traje duže od `ATLAS_WAIT_MSEC` (1,2 s — na opterećenom laptopu skoro uvijek u bootu huba, na Androidu kad ThorVG stoji), `_raster_on_main` nacrta atlas na glavnom threadu i doda posao u `_abandoned_tasks`. Posao završi kasnije i upiše sliku (1024² RGBA, ~4 MB) u svoj `job` rječnik, a `WorkerThreadPool` drži callable posla (i preko njega `job` i sliku) **dok ga neko ne sačeka** — a čekao ga je samo `_drain_jobs` pri izlasku.
+**Rješenje:** `UiPip._reap_abandoned()`: dok ima napuštenih poslova, svaki frejm (`process_frame`) sačeka svaki koji je završio (završen posao se sačeka odmah, bez blokiranja) i izbaci ga iz liste; posao koji još radi ostaje za `_drain_jobs`. A/B 3 + 3 (720 × 1600): Home static 162,0 → 146,0 MB, run 146,5 → 130,4, Arena 166,4 → 149,6; teksture, čvorovi i izgled isti. Test `test_ui_pip_abandoned_jobs.gd`, commit `49cbc5a`.
+**Pravilo:** posao u `WorkerThreadPool` koji „pustiš" i dalje drži sve što njegov callable hvata dok ga ne sačekaš (`wait_for_task_completion`). Napušten posao čisti čim završi, ne tek pri izlasku. Kad static ne objašnjavaju teksture i čvorovi, prebroj napuštene poslove.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
