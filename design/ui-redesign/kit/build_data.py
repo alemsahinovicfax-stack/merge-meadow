@@ -171,6 +171,7 @@ AUDIO_MIX = {
     "chain_window_ms": 600,   # audio_manager.gd:263 default window_ms
     "chain_max_steps": 6,     # audio_manager.gd:257 default max_steps
     "sfx_bus_db": 0.0,        # ui_settings.gd:153 sfx 100 → volume_db(100) = 0 dB
+    "music_bus_db": -3.88,    # ui_settings.gd:153/228 music 80 → linear_to_db(0.8²) (ambijent ide na Music bus)
     "master_limiter_db": -1.0,  # default_bus_layout.tres: AudioEffectHardLimiter ceiling_db −1
 }
 
@@ -200,8 +201,11 @@ def build_audio() -> None:
             pth = res_to_path(f)
             if pth.exists() and pth.suffix.lower() == ".wav":
                 files[f] = wav_info(pth)
-    write_js("audio_data.js", "MM_DATA_AUDIO", {"sfx": sfx, "files": files, "mix": AUDIO_MIX})
-    print(f"  {len(sfx)} efekata, {len(files)} WAV fajlova (pušta ih audio.js iz game/assets)")
+    amb = cat.get("ambience", {})
+    write_js("audio_data.js", "MM_DATA_AUDIO", {"sfx": sfx, "files": files, "mix": AUDIO_MIX, "ambience": amb})
+    pend = sorted(k for k, d in sfx.items() if d.get("pending"))
+    print(f"  {len(sfx)} efekata ({len(pend)} pending: {', '.join(pend) or '—'}), {len(files)} WAV fajlova, "
+          f"{len(amb)} ambijent (pušta ih audio.js iz game/assets)")
 
 
 def copy_font() -> None:
