@@ -1,0 +1,5 @@
+# frejmovi sekvenci su privremeni (MP4/GIF/poster ostaju)
+out/**/frames/
+__pycache__/
+# generisano (gallery.py) — svaka grana ima svoje rendere
+gallery_data.js

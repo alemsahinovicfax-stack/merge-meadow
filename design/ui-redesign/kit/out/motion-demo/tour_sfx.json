@@ -1,0 +1,203 @@
+[
+ {
+  "t_ms": 400,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 1.0158,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1200,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9626,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 2100,
+  "id": "coins_spend",
+  "played": "coins_spend",
+  "file": "res://assets/audio/sfx/coins_spend.wav",
+  "gain": -9.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 3200,
+  "id": "ui_denied",
+  "played": "ui_denied",
+  "file": "res://assets/audio/sfx/ui_denied.wav",
+  "gain": -9.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 4200,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5400,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 1.0176,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5400,
+  "id": "ui_close",
+  "played": "ui_close",
+  "file": "res://assets/audio/sfx/ui_close.wav",
+  "gain": -10.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 6000,
+  "id": "gift",
+  "played": "gift",
+  "file": "res://assets/audio/sfx/gift.wav",
+  "gain": -9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 6000,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 6240,
+  "id": "loot_reveal",
+  "played": "loot_reveal",
+  "file": "res://assets/audio/sfx/loot_reveal.wav",
+  "gain": -9.2,
+  "rate": 1,
+  "semis": 0,
+  "voice": 2,
+  "cut_ms": 6420
+ },
+ {
+  "t_ms": 6330,
+  "id": "loot_reveal",
+  "played": "loot_reveal",
+  "file": "res://assets/audio/sfx/loot_reveal.wav",
+  "gain": -9.2,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 3
+ },
+ {
+  "t_ms": 6420,
+  "id": "loot_reveal",
+  "played": "loot_reveal",
+  "file": "res://assets/audio/sfx/loot_reveal.wav",
+  "gain": -9.2,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 2
+ },
+ {
+  "t_ms": 7500,
+  "id": "ui_close",
+  "played": "ui_close",
+  "file": "res://assets/audio/sfx/ui_close.wav",
+  "gain": -10.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8220,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8265,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 1
+ },
+ {
+  "t_ms": 8310,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 2
+ },
+ {
+  "t_ms": 8355,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 0
+ },
+ {
+  "t_ms": 8400,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 1
+ },
+ {
+  "t_ms": 8445,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 2
+ },
+ {
+  "t_ms": 9300,
+  "id": "ui_toast",
+  "played": "ui_toast",
+  "file": "res://assets/audio/sfx/ui_toast.wav",
+  "gain": -11.4,
+  "rate": 1.0378,
+  "semis": 0,
+  "voice": 0
+ }
+]

@@ -1,0 +1,32 @@
+[
+ {
+  "t_ms": 350,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0104,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1350,
+  "id": "coins_spend",
+  "played": "coins_spend",
+  "file": "res://assets/audio/sfx/coins_spend.wav",
+  "gain": -9.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 2400,
+  "id": "wear",
+  "played": "wear",
+  "file": "res://assets/audio/sfx/wear.wav",
+  "gain": -8.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ }
+]
