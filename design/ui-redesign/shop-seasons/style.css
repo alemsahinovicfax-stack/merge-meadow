@@ -29,8 +29,6 @@
 /* ---------- Lista ---------- */
 .ss-list { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; }
 .ss-track { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
-.ss-rail { position: absolute; right: 3px; top: 16px; bottom: 14px; width: 4px; border-radius: 4px; background: rgba(45,52,54,.10); z-index: 6; pointer-events: none; }
-.ss-rail i { position: absolute; left: 0; right: 0; border-radius: 4px; background: rgba(45,52,54,.42); }
 
 /* ---------- Kartica sezone ---------- */
 .ss-card {
@@ -42,7 +40,9 @@
 }
 .ss-card.is-active { box-shadow: var(--sh-card-lg), 0 0 0 3px var(--gold); }
 .ss-artbox { position: absolute; inset: 0; overflow: hidden; }
-.ss-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Svaki sloj umjetnosti je svoj kompozitni sloj (kao pečena tekstura u Godotu): čestice kartice u fokusu
+   ne preslikavaju velike SVG pozadine. Bez ovoga (faza 2 ugasila paralaksu) lista je bila do 45 % sporija. */
+.ss-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform: translateZ(0); }
 .ss-field > svg.ss-amb { pointer-events: none; }
 .ss-veil { position: absolute; inset: 0; pointer-events: none; }
 .ss-card .ss-name {
@@ -107,8 +107,11 @@
   box-shadow: var(--sh-btn), var(--sh-hi);
   display: flex; align-items: center; justify-content: center; gap: 6px;
   font-size: 18px; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums;
-  overflow: hidden;
 }
+/* pritisak (hub_pressable / UiCoinPrice press): lice 4 px igre (1,5) dolje odmah, sjena ostaje na mjestu.
+   „top" a ne translate: translate / scale vode MM.anim.pop i shake (motion.js) */
+.mm .ss-btn.is-pressed { top: 1.5px; box-shadow: var(--sh-btn-press), var(--sh-hi); }
+.mm .ss-close.is-pressed span { translate: 0 1.5px; box-shadow: var(--sh-btn-press); }
 .ss-btn img { width: 22px; height: 22px; flex: none; }
 .ss-btn[data-k="short"], .ss-btn[data-k="locked"] { background: #F1EAE0; color: var(--ink-sub); border-color: rgba(45,52,54,.38); box-shadow: none; transform: translateY(3px); }
 .ss-btn[data-k="short"] img, .ss-btn[data-k="locked"] img { opacity: .55; }
@@ -117,8 +120,11 @@
 .ss-btn[data-k="play"] { background: var(--peach); font-size: 15px; padding: 0 13px; gap: 5px; }
 .ss-btn[data-k="play"] img { width: 20px; height: 20px; }
 .ss-btn[data-k="unlock"] { background: var(--mint); }
-.ss-btn .cbar { position: absolute; left: 22px; bottom: 5px; height: 3px; border-radius: 3px; background: var(--gold); }
-.ss-btn .ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 3px solid var(--cream); pointer-events: none; }
+.ss-btn[data-k="short"].is-pressed, .ss-btn[data-k="buying"].is-pressed { top: 0; }
+/* traka potvrde (shop_buy_button.gd:77): 8 px igre visoka, 12 px od dna, od h/2, širina (w − h)·k — JS */
+.ss-btn .cbar { position: absolute; left: 20.5px; bottom: 2px; height: 3px; border-radius: 1.5px; background: var(--gold); }
+/* prsten kupovine (ui_coin_price.gd:160): 12 px igre, #FFF5D1, crta se i van dugmeta — veličinu piše JS */
+.ss-btn .ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 4.5px solid #FFF5D1; pointer-events: none; box-sizing: border-box; display: none; }
 .ss-btn.is-big { height: 54px; font-size: 20px; width: 100%; }
 .ss-btn.is-big img { width: 26px; height: 26px; }
 
@@ -137,7 +143,7 @@
 .ss-top > * { pointer-events: auto; }
 .ss-toprow { display: flex; align-items: center; gap: 8px; }
 .ss-coins {
-  height: 38px; padding: 0 12px 0 5px; display: flex; align-items: center; gap: 5px;
+  position: relative; height: 38px; padding: 0 12px 0 5px; display: flex; align-items: center; gap: 5px;
   border-radius: 12px; background: rgba(31, 25, 38, 0.86); color: var(--cream);
   font-size: 18px; font-weight: 900; box-shadow: inset 0 2px 0 rgba(0,0,0,.35);
 }
@@ -237,21 +243,21 @@
 .ss-sheet.is-short .ss-tier img { width: 27px; height: 27px; }
 .mm .ss-sheet.is-short .ss-btn.is-big { height: 50px; }
 
-/* ---------- Plutajuće: mjehur „Need N more", tost, let coina, čestice ---------- */
-.ss-bubble {
-  position: absolute; z-index: 80; padding: 8px 12px; border-radius: 14px;
-  background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 3px 0 rgba(26,26,20,.25);
-  font-size: 14px; font-weight: 900; color: var(--ink); white-space: nowrap; pointer-events: none;
+/* ---------- Plutajuće: oblačić „Need N more" (need_coins_bubble.gd), oznaka dodira ----------
+   Tost i „−N" su iz kita (.mm-toast.is-shop, .mm-float.is-spend). */
+.ss-need {
+  position: absolute; z-index: 80; height: 24px; box-sizing: border-box; padding: 0 9.75px;
+  display: flex; align-items: center; border-radius: 12px; background: #FFE8B8;
+  border: 1.125px solid var(--ink); box-shadow: 0 1.5px 0 rgba(26,26,20,.22);
+  font-size: 12.75px; font-weight: 900; color: var(--ink); white-space: nowrap; pointer-events: none; line-height: 1;
 }
-.ss-bubble::after { content: ""; position: absolute; left: calc(var(--tail, 80%) - 7px); bottom: -8px; width: 12px; height: 12px; background: var(--cream); border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg); }
-.ss-toast {
-  position: absolute; z-index: 85; left: 50%; padding: 10px 16px; border-radius: var(--r-pill);
-  background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 900; white-space: nowrap; pointer-events: none;
-  box-shadow: 0 4px 0 rgba(0,0,0,.25);
-}
+.ss-need-tail { position: absolute; top: 100%; width: 10.5px; height: 6.4px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ss-need-tail i { position: absolute; left: 1.7px; top: -1.2px; width: 7.1px; height: 5.6px; background: #FFE8B8; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* Shop tost (shop_screen.gd _Toast → PopupToast „check"): metvica s kvačicom */
+.mm img { -webkit-user-drag: none; user-select: none; }
+.ss-tdisc { flex: none; width: 28px; height: 28px; margin-left: -10px; border-radius: 50%; background: var(--mint); border: 1.5px solid var(--ink); display: grid; place-items: center; box-sizing: border-box; }
+.mm-toast .ss-tdisc img { width: 15px; height: 15px; }
 .ss-tapfx { position: absolute; z-index: 90; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.35); border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 0 2px rgba(26,26,20,.35); pointer-events: none; }
-.ss-float { position: absolute; z-index: 86; padding: 2px 9px; border-radius: var(--r-pill); background: var(--ink); border: 2px solid var(--gold); font-size: 15px; font-weight: 1000; color: var(--gold); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
-.ss-burst { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 84; pointer-events: none; overflow: visible; }
 
 /* ---------- Radni sto (samo pregled; render ga nema) ---------- */
 .ss-dev {

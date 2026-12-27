@@ -5,7 +5,11 @@
  * događaja `at(T, fn)` — isti kod radi uživo (miš/prst) i u skriptovanom demo snimku.
  *
  * Podaci: SS_DATA (data.js: seasons.json + seasons_kit.json + boje cvijeća), SS_ART (art_data.js:
- * kartice sezona iz ui-art), SK (vendor/kit_render.js: renderer recepata polja), MM (UI kit v0).
+ * kartice sezona iz ui-art), SK (vendor/kit_render.js: renderer recepata polja), MM (UI kit v1.1).
+ *
+ * Igra je uzor (faza 2): što igra već ima radi kao u igri — trajanje, kriva, skala, zvuk i Reduce
+ * motion iz MM.motion (UiMotion) i MM.motion.T (tokeni s fajl:linijom), zvuk kroz Sfx.play (audio.js,
+ * pravila AudioManagera). Lista = TouchScroller, kupovina = ShopBuyButton, pop-up = Home kartica → polje.
  */
 (function () {
   "use strict";
@@ -13,7 +17,17 @@
   Object.assign(SK.SHAPES, D.shapes);
 
   const G = 1080 / 405;                       // css px → px igre
+  const GPX = 1 / G;                          // px igre → css px
   const RM = () => MM.reduceMotion;
+  const MOT = MM.motion, TOK = MM.motion.T;   // UiMotion + tokeni igre (kit motion.js)
+  // Varijante za poređenje (default = kao igra): lijepljenje liste, ambijent liste, paralaksa kartica
+  const P_SNAP = MM.param("snap") === "1", P_AMB = MM.param("amb") === "1", P_PAR = MM.param("parallax") === "1";
+
+  /* ---------- zvuk: Sfx.play iz kita v1.2 (pravila AudioManagera; novi zvukovi redizajna iz kataloga);
+     render ga samo bilježi ---------- */
+  const sfx = (id, at, o) => (window.Sfx && id ? window.Sfx.play(id, Object.assign({ at }, o || {})) : false);
+  // season_field.gd:87 PIP_TAP_SFX — tap na Pipa (uz zvučne događaje samog klipa)
+  const PIP_TAP_SFX = { tap_giggle: "pip_pop", tap_hop: "pip_pop", tap_huff: "pip_thump", tap_flop: "pip_bonk" };
   const ALL = D.seasons.concat(D.soon);        // fiksni redoslijed kao Home i Journal (katalog), „Coming soon" na kraju
   const BY = Object.fromEntries(ALL.map((s) => [s.id, s]));
   const DARK = { lantern_meadow: 1, moonlit_warren: 1, starfall_glade: 1, ember_fen: 1 };
@@ -21,10 +35,7 @@
   const RDEEP = ["", "#3F86D1", "#8A56D6", "#E0A21C"];
   const RBG = ["", "#B8D4F0", "#DCC2FB", "#FFDB80"];
   const REDGE = ["", "#7FA8D4", "#A983D8", "#D9A73A"];
-  const BURST_SHAPE = {
-    country_bloom: "petal", frost_orchard: "flake", lantern_meadow: "firefly", amber_canopy: "leaf",
-    moonlit_warren: "sparkle", coral_tide: "shell", starfall_glade: "sparkle", ember_fen: "ember", rainpetal_hollow: "drop",
-  };
+  const PAGE_BG = "#FBEDD7";                   // stranica Shopa je mirna (igra ne mijenja boju po sezoni)
 
   /* ---------- male pomoćne ---------- */
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -49,8 +60,8 @@
     owned: { country_bloom: 1, frost_orchard: 1, moonlit_warren: 1 },
     active: "frost_orchard",
     star3: { pumpkin: 52, crystal_peony: 31, midnight_lotus: 0, amber_magnolia: 12 },
-    confirm: null, confirmAt: 0, busy: null, busyAt: 0,
-    fx: {},   // efekti po sezoni: {shakeAt, boughtAt, chipAt}
+    confirm: null, confirmAt: 0,
+    buying: null, buyingAt: 0,   // „✓ Yours" + prsten 0,6 s poslije kupovine (UiCoinPrice.T_BUYING)
   };
   const star3Of = (s) => { const p = BY[s.prev_free]; return p ? p.roster.find((r) => r.rarity === 3) : null; };
   const star3Have = (s) => { const f = star3Of(s); return f ? S.star3[f.id] || 0 : 0; };
@@ -58,8 +69,7 @@
 
   function stateOf(s) {
     if (s.soon) return "soon";
-    if (S.owned[s.id]) return S.active === s.id ? "active" : "owned";
-    if (S.busy === s.id) return "buying";
+    if (S.owned[s.id]) return S.buying === s.id ? "buying" : S.active === s.id ? "active" : "owned";
     if (S.confirm === s.id) return "confirm";
     if (s.kind === "paid") return S.wallet >= s.coin_price ? "buy" : "short";
     if (s.prev_free && !S.owned[s.prev_free]) return "chain";
@@ -76,10 +86,9 @@
   }
 
   /* ---------- telefon ---------- */
-  let ph, phoneEl, layer, shopEl, listEl, trackEl, railEl, railThumb;
+  let ph, phoneEl, layer, shopEl, listEl, trackEl;
   const cards = [];
-  const L = { pos: 0, anim: null, drag: null, step: 0, max: 0, PT: 16, PB: 12, GAP: 9, cardH: 0, listH: 0,
-              railUntil: 0, nudgeAt: null, tint: { from: "#FBEDD7", to: "#FBEDD7", t0: -9 }, mid: -1 };
+  const L = { pos: 0, anim: null, fling: null, drag: null, step: 0, max: 0, PT: 16, PB: 12, GAP: 9, cardH: 0, listH: 0 };
 
   function mount() {
     ph = MM.phone.mount({ tab: "shop", coins: S.wallet, seeds: S.seeds, flowers: S.flowers, badges: {} });
@@ -90,9 +99,8 @@
     const tabs = el("div", "ss-tabs", awn);
     ["Seasons", "Looks", "Boosters"].forEach((n, i) => el("div", "ss-tab" + (i === 0 ? " is-active" : ""), tabs, n));
     listEl = el("div", "ss-list", shop);
-    trackEl = el("div", "ss-track", listEl);
-    railEl = el("div", "ss-rail", listEl);
-    railThumb = el("i", "", railEl);
+    listEl.style.background = PAGE_BG;
+    trackEl = el("div", "ss-track", listEl);   // igra nema traku skrola (TouchScroller) — nema je ni ovdje
     layout();
     ALL.forEach((s, i) => cards.push(makeCard(s, i)));
     trackEl.style.height = L.PT + ALL.length * (L.cardH + L.GAP) - L.GAP + L.PB + "px";
@@ -345,8 +353,8 @@
 
   function tickCardArt(c, tAbs, off) {
     const rm = RM();
-    // paralaksa prati skrol (nije petlja): piši samo kad se pomak promijeni
-    const po = rm ? 0 : Math.round(off * 2000) / 2000;
+    // paralaksa (samo varijanta ?parallax=1; igra ima mirnu panoramu): piši samo kad se pomak promijeni
+    const po = rm || !P_PAR ? 0 : Math.round(off * 2000) / 2000;
     if (po !== c.po) {
       c.po = po;
       for (const n of ART_LAYERS) {
@@ -443,10 +451,9 @@
     const flowers = `<div class="row"><img src="${ICON("icon_flower")}"><b>6 flowers</b> · 1 Epic</div>`;
     switch (st) {
       case "buy": return flowers;
-      case "owned": return flowers;
+      case "owned": case "buying": return flowers;
       case "active": return `<div class="row"><img src="${ICON("tab_home")}"><b>On your Home now</b></div>`;
       case "confirm": return `<div class="row"><b>Tap again to buy</b></div><div class="sub">One-time · yours to keep</div>`;
-      case "buying": return `<div class="row"><b>Planting…</b></div>`;
       case "short": return `<div class="row"><span><b>${fmt(price(s) - S.wallet)}</b> more coins</span></div><div class="row">${bar(S.wallet / price(s))}</div>`;
       case "progress": case "ready": return progressRows(s);
       case "chain": return `<div class="row"><img src="${ICON("icon_lock_ink")}"><b>After ${BY[s.prev_free].name}</b></div><div class="sub">Free · unlocks with progress</div>`;
@@ -461,7 +468,7 @@
       case "buy": return ["buy", s.kind === "paid" ? coin + fmt(price(s)) : "Unlock"];
       case "short": return ["short", coin + fmt(price(s))];
       case "confirm": return ["confirm", `<img src="${ICON("check_confirm")}">` + (s.kind === "paid" ? fmt(price(s)) : "Unlock") + '<span class="cbar"></span>'];
-      case "buying": return ["buying", `<img src="${ICON("check_ink")}"><span class="ring"></span>`];
+      case "buying": return ["buying", `<img src="${ICON("check_ink")}">Yours<span class="ring"></span>`];   // UiCoinPrice BUYING
       case "owned": case "active": return ["play", `<img src="${ICON("tab_home")}">Open on Home`];
       case "ready": return ["unlock", "Unlock"];
       case "progress": return ["locked", `<img src="${ICON("icon_lock_ink")}">Unlock`];
@@ -471,7 +478,21 @@
     return [null, ""];
   }
 
-  function updateCard(c, T) {
+  /** Promjena stanja dugmeta = pop 1 → 1,06 → 1 (shop_buy_button.gd:195, BACK OUT 0,088 + 0,132;
+   *  RM: peak 1). Kraj „✓ Yours" (0,6 s) prelazi u Play bez popa, kao igra (_buying = false). */
+  function setBtn(b, bk, bh, T, pop) {
+    const prev = b.dataset.k;
+    if (prev === (bk || "") && b.__html === bh) return false;
+    b.dataset.k = bk || "";
+    if (b.__html !== bh) { b.innerHTML = bh; b.__html = bh; }
+    b.__w = b.__h = null;                        // mjera se uzme kad zatreba (traka, prsten)
+    if (pop !== false && T != null && prev != null && prev !== (bk || "") && bk) MM.anim.pop(b, { at: T });
+    return true;
+  }
+  const btnW = (b) => (b.__w == null ? (b.__w = b.offsetWidth) : b.__w);
+  const btnH = (b) => (b.__h == null ? (b.__h = b.offsetHeight) : b.__h);
+
+  function updateCard(c, T, pop) {
     const s = c.s, st = stateOf(s);
     c.st = st;
     const [ck, ch] = chipFor(s, st);
@@ -481,8 +502,7 @@
     c.info.innerHTML = infoFor(s, st);
     const [bk, bh] = btnHtml(s, st, false);
     c.btn.style.display = bk ? "" : "none";
-    c.btn.dataset.k = bk || "";
-    c.btn.innerHTML = bh;
+    setBtn(c.btn, bk, bh, T, pop);
     c.el.classList.toggle("is-active", st === "active");
     // zaključan lanac: scena malo prigušena (bez velikog vela — da i dalje „maže oči")
     const dim = st === "chain" ? "rgba(42,34,51,.30)" : st === "soon" ? "rgba(42,34,51,.18)" : "";
@@ -490,99 +510,168 @@
     c.cbar = c.btn.querySelector(".cbar");
     c.ring = c.btn.querySelector(".ring");
   }
-  function refreshAll(T) { cards.forEach((c) => updateCard(c, T)); if (SH) updateSheetBuy(T); }
+  function refreshAll(T, pop) { cards.forEach((c) => updateCard(c, T, pop)); if (SH) updateSheetBuy(T, pop); }
 
   function tickCard(c, t, off) {
     tickCardArt(c, t, off);
-    const fx = S.fx[c.s.id] || {};
-    // cvjetovi: talas procvata poslije kupovine
-    c.fl.forEach((q) => {
-      let sc = 1;
-      if (fx.boughtAt != null && !RM()) { const u = (t - fx.boughtAt - 0.06 * q.k) / 0.5; if (u > 0 && u < 1) sc = 1 + 0.24 * Math.sin(Math.PI * u); }
-      setSt(q.box, "transform", sc !== 1 ? `scale(${sc.toFixed(3)})` : "");
-    });
-    // oznaka: „pečat" kad sezona postane tvoja
-    let cs = 1;
-    if (fx.chipAt != null && !RM()) { const u = clamp((t - fx.chipAt) / 0.28, 0, 1); cs = u < 1 ? lerp(1.45, 1, backOut(u)) : 1; }
-    c.chip.style.transform = cs !== 1 ? `scale(${cs.toFixed(3)})` : "";
     btnFx(c.btn, c.s, t, c.cbar, c.ring);
   }
 
-  /** Dugme: tresenje (nema coina), traka potvrde 3 s, prsten kupovine. */
+  /** Dugme kao UiCoinPrice: ravna stanja leže 8 px igre niže (bez sjene); traka potvrde 1 → 0 za 3 s
+   *  (od h/2, 8 px visoka, 12 px od dna); prsten kupovine r = h·(0,3 → 1,6), 12 px, #FFF5D1, CUBIC OUT 0,42 s.
+   *  Drhtaj i pop vodi MM.anim (motion.js), pa ovdje nisu. */
+  const ringEase = MM.ease("CUBIC", "OUT");
   function btnFx(btn, s, t, cbar, ring) {
-    const fx = S.fx[s.id] || {};
-    let x = 0;
-    if (fx.shakeAt != null && !RM()) { const u = (t - fx.shakeAt) / 0.32; if (u > 0 && u < 1) x = 6 * Math.sin(2 * Math.PI * 4 * u) * (1 - u); }
     const st = btn.dataset.k;
-    btn.style.transform = (st === "short" || st === "locked" || st === "buying" ? "translateY(3px) " : "") + (x ? `translateX(${x.toFixed(1)}px)` : "");
+    setSt(btn, "transform", st === "short" || st === "locked" || st === "buying" ? "translateY(3px)" : "");
     if (cbar && S.confirm === s.id) {
-      const k = 1 - clamp((t - S.confirmAt) / 3, 0, 1);
-      cbar.style.width = ((btn.offsetWidth - 44) * k).toFixed(1) + "px";
+      const k = 1 - clamp((t - S.confirmAt) / TOK.confirm.sec, 0, 1), h = btnH(btn);
+      setSt(cbar, "left", (h / 2 - 2.5).toFixed(1) + "px");
+      setSt(cbar, "width", ((btnW(btn) - h) * k).toFixed(1) + "px");
     }
-    if (ring && S.busy === s.id) {
-      const u = clamp((t - S.busyAt) / 0.42, 0, 1), d = btn.offsetHeight * lerp(0.3, 1.6, u);
-      ring.style.cssText = `width:${d}px;height:${d}px;margin:${-d / 2}px 0 0 ${-d / 2}px;opacity:${(1 - u).toFixed(3)}`;
+    if (ring) {
+      // fx() = false pod Reduce motion → bez prstena (kit po UiMotion; igra ga tu ne gasi — vidi pokret-i-zvuk § 3)
+      const u = clamp((t - S.buyingAt) / TOK.ring.sec, 0, 1);
+      const on = S.buying === s.id && MOT.fx() && t >= S.buyingAt && u < 1;
+      const d = on ? 2 * btnH(btn) * lerp(TOK.ring.from, TOK.ring.to, ringEase(u)) : 0;
+      setSt(ring, "cssText", on ? `display:block;width:${d.toFixed(1)}px;height:${d.toFixed(1)}px;margin:${(-d / 2).toFixed(1)}px 0 0 ${(-d / 2).toFixed(1)}px;opacity:${(1 - u).toFixed(3)}` : "display:none");
     }
   }
 
   /* =====================================================================================
-     LISTA: skrol s lijepljenjem po kartici, povlačenje, točkić, tap na puštanje
+     LISTA = TouchScroller igre (touch_scroller.gd): pomak > 12 px igre i pretežno vertikalan → skrol,
+     prst 1:1, bez gume (ScrollContainer stegne na rub); puštanje → inercija v·e^(−4,5 t), bez lijepljenja,
+     staje ispod 30 px/s; prst stajao > 0,08 s → bez inercije; dodir zaustavlja inerciju; dugme okida
+     na puštanje, a kad gesta postane skrol dobije cancel_press. Igra nema traku skrola.
+     ?snap=1 = stari prijedlog (lijepljenje po kartici 0,36 s, guma 35 %), samo za poređenje.
      ===================================================================================== */
+  const TS = { slop: 12 * GPX, dom: 1.2, min: 240 * GPX, max: 6000 * GPX, k: 4.5, stop: 30 * GPX, rest: 0.08, lerp: 0.6 };
+  /** Inercija kao funkcija vremena (isti kadar uživo i u renderu): p0 + v0/k·(1 − e^(−k·t)). */
+  function startFling(p0, v0, T) {
+    v0 = clamp(v0, -TS.max, TS.max);
+    let dur = Math.log(Math.abs(v0) / TS.stop) / TS.k;
+    const bound = v0 > 0 ? L.max : 0;
+    const reach = p0 + (v0 / TS.k) * (1 - Math.exp(-TS.k * dur));
+    if ((v0 > 0 && reach > bound) || (v0 < 0 && reach < bound)) {   // kraj liste: inercija staje na rubu
+      const x = 1 - ((bound - p0) * TS.k) / v0;
+      dur = x > 0 ? -Math.log(x) / TS.k : 0;
+    }
+    L.anim = null;
+    L.fling = { p0, v0, t0: T, dur: Math.max(0, dur) };
+    L.lastFling = L.fling;                     // za testove
+  }
   function listPos(t) {
     let p = L.pos;
-    if (L.anim) {
-      const a = L.anim, k = tw(a.t0, a.dur, t, easeOut);
+    if (L.fling) {
+      const f = L.fling, dt = clamp(t - f.t0, 0, f.dur);
+      p = clamp(f.p0 + (f.v0 / TS.k) * (1 - Math.exp(-TS.k * dt)), 0, L.max);
+      if (t >= f.t0 + f.dur && !MM.frozen) { L.pos = p; L.fling = null; }
+    } else if (L.anim) {
+      const a = L.anim, k = tw(a.t0, a.dur, t, a.lin ? (q) => q : easeOut);
       p = lerp(a.from, a.to, k);
-      if (k >= 1 && !MM.frozen) L.anim = null;
+      if (k >= 1 && !MM.frozen) { L.pos = a.to; L.anim = null; }
     }
-    if (L.nudgeAt != null && !RM()) { const u = (t - L.nudgeAt) / 0.9; if (u > 0 && u < 1) p += 24 * Math.sin(Math.PI * u); }
     return p;
   }
+  /** Lijepljenje po kartici — samo varijanta ?snap=1 (i dev panel / skok bez animacije). */
   function scrollToIndex(i, T, dur = 0.36) {
     const to = clamp(i * L.step, 0, L.max);
     if (RM()) dur = 0;
+    L.fling = null;
     L.anim = dur ? { from: listPos(T), to, t0: T, dur } : null;
     L.pos = to;
-    L.railUntil = T + dur + 1.2;
   }
+  /** Skriptovan potez prstom (demo, tura, bench): prst povuče dio puta 1:1, pa pusti — ostatak je prava
+   *  inercija TouchScrollera koja stane tačno na cilju (v0 = d·k + 30 px/s; v0 ≤ 6000 px/s igre). */
+  function swipeTo(target, T) {
+    target = clamp(target, 0, L.max);
+    if (P_SNAP) return scrollToIndex(Math.round(target / L.step), T);
+    const p0 = listPos(T), D = target - p0;
+    if (Math.abs(D) < 1) return;
+    const fl = Math.sign(D) * Math.min(Math.abs(D), ((TS.max - TS.stop) / TS.k) * 0.92);
+    const drag = D - fl, dragSec = drag ? clamp(Math.abs(drag) / 900, 0.12, 0.3) : 0;
+    L.fling = null;
+    L.pos = p0 + drag;
+    L.anim = dragSec ? { from: p0, to: p0 + drag, t0: T, dur: dragSec, lin: true } : null;
+    const go = (t) => startFling(p0 + drag, Math.sign(fl) * (Math.abs(fl) * TS.k + TS.stop), t);
+    if (dragSec) at(T + dragSec, go); else go(T);
+  }
+
+  /** Pritisak dugmeta (hub_pressable / shop_buy_button): lice 4 px igre dolje odmah; skrol ga otkaže. */
+  const pressable = (b) => !!b && b.style.display !== "none" && !["locked", "buying", ""].includes(b.dataset.k || "");
+  function press(b, on) { if (b) b.classList.toggle("is-pressed", !!on); }
 
   function bindList() {
     if (MM.rendering) return;
-    let v = 0, lastY = 0, lastTs = 0;
     listEl.addEventListener("pointerdown", (e) => {
-      listEl.setPointerCapture(e.pointerId);
+      try { listEl.setPointerCapture(e.pointerId); } catch (_) { /* sintetički događaj (test) */ }
       const T = MM.now();
-      L.drag = { y0: e.clientY, p0: listPos(T), moved: false, x: e.clientX, y: e.clientY };
-      L.anim = null; L.pos = L.drag.p0; v = 0; lastY = e.clientY; lastTs = performance.now();
+      const p = listPos(T);
+      L.fling = null; L.anim = null; L.pos = p;          // dodir zaustavlja inerciju prošle geste
+      const b = e.target.closest ? e.target.closest(".ss-btn") : null;
+      L.drag = { x0: e.clientX, y0: e.clientY, p0: p, scrolling: false, active: true, x: e.clientX, y: e.clientY,
+                 btn: pressable(b) ? b : null, vel: 0, lastY: e.clientY, lastTs: e.timeStamp };
+      press(L.drag.btn, true);
     });
     listEl.addEventListener("pointermove", (e) => {
-      if (!L.drag) return;
-      const f = fitScale(), dy = (e.clientY - L.drag.y0) / f;
-      if (Math.abs(dy) > 6) L.drag.moved = true;
-      if (!L.drag.moved) return;
-      let p = L.drag.p0 - dy;
-      if (p < 0) p *= 0.35; else if (p > L.max) p = L.max + (p - L.max) * 0.35;
-      L.pos = p;
-      const now = performance.now();
-      v = (-(e.clientY - lastY) / f) / Math.max(1, now - lastTs) * 1000;
-      lastY = e.clientY; lastTs = now;
-      L.railUntil = MM.now() + 1.2;
+      const d = L.drag;
+      if (!d || !d.active) return;
+      const f = fitScale(), dx = (e.clientX - d.x0) / f, dy = (e.clientY - d.y0) / f;
+      if (P_SNAP) {   // stari prijedlog: prag 6 px, guma 35 %
+        if (!d.scrolling && Math.abs(dy) > 6) { d.scrolling = true; press(d.btn, false); }
+        if (!d.scrolling) return;
+        let p = d.p0 - dy;
+        if (p < 0) p *= 0.35; else if (p > L.max) p = L.max + (p - L.max) * 0.35;
+        L.pos = p;
+      } else {
+        if (!d.scrolling) {
+          if (Math.abs(dy) <= TS.slop) { if (Math.abs(dx) > TS.slop * 2) { d.active = false; press(d.btn, false); } return; }
+          if (Math.abs(dy) < Math.abs(dx) * TS.dom) { d.active = false; press(d.btn, false); return; }
+          d.scrolling = true;
+          press(d.btn, false);                             // cancel_press: dugme pod prstom ne klikne
+        }
+        L.pos = clamp(d.p0 - dy, 0, L.max);
+      }
+      // brzina po vremenu samog događaja (e.timeStamp), ne po trenutku obrade — pomak stigne i sa zakašnjenjem
+      const now = e.timeStamp, dt = (now - d.lastTs) / 1000;
+      if (dt > 0.0005) { d.vel = lerp(d.vel, ((e.clientY - d.lastY) / f) / dt, TS.lerp); d.lastY = e.clientY; d.lastTs = now; }
     });
     const up = (e) => {
-      if (!L.drag) return;
-      const d = L.drag; L.drag = null;
+      const d = L.drag;
+      L.drag = null;
+      if (!d) return;
+      press(d.btn, false);
+      if (!d.active) return;
       const T = MM.now();
-      if (!d.moved) { tapAt(d.x, d.y, T); return; }   // dugme u skrol listi okida na PUŠTANJE
-      const idx = Math.round((L.pos + clamp(v, -1500, 1500) * 0.12) / L.step);
-      const cur = Math.round(d.p0 / L.step);
-      scrollToIndex(clamp(idx, cur - 1, cur + 1), T);
+      if (!d.scrolling) { tapAt(d.x, d.y, T); return; }   // dugme u skrol listi okida na PUŠTANJE
+      if (P_SNAP) {
+        const idx = Math.round((L.pos + clamp(-d.vel, -1500, 1500) * 0.12) / L.step), cur = Math.round(d.p0 / L.step);
+        const to = clamp(idx, cur - 1, cur + 1);
+        if (to !== cur) sfx("ui_swipe", T);
+        scrollToIndex(to, T);
+        return;
+      }
+      L.lastUp = { vel: Math.round(d.vel), rest: Math.round(e.timeStamp - d.lastTs) };   // za testove
+      if ((e.timeStamp - d.lastTs) / 1000 > TS.rest) return;   // prst je stajao > 0,08 s → bez inercije
+      if (Math.abs(d.vel) >= TS.min) startFling(L.pos, -d.vel, T);
     };
     listEl.addEventListener("pointerup", up);
-    listEl.addEventListener("pointercancel", () => { L.drag = null; scrollToIndex(Math.round(L.pos / L.step), MM.now()); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && SH) closeSheet(MM.now()); });
+    // miš na kompjuteru: povlačenje slike bi pokrenulo „drag & drop" pregledača (pointercancel) — telefon to nema
+    addEventListener("dragstart", (e) => e.preventDefault());
+    listEl.addEventListener("pointercancel", () => { const d = L.drag; L.drag = null; if (d) press(d.btn, false); if (P_SNAP) scrollToIndex(Math.round(L.pos / L.step), MM.now()); });
+    // točkić (samo pregled na kompjuteru): ScrollContainer pomjeri listu, bez inercije i lijepljenja
     listEl.addEventListener("wheel", (e) => {
       e.preventDefault();
-      if (L.anim && MM.now() < L.anim.t0 + L.anim.dur * 0.6) return;
-      scrollToIndex(Math.round(L.pos / L.step) + (e.deltaY > 0 ? 1 : -1), MM.now());
+      const T = MM.now();
+      if (P_SNAP) {
+        if (L.anim && T < L.anim.t0 + L.anim.dur * 0.6) return;
+        scrollToIndex(Math.round(L.pos / L.step) + (e.deltaY > 0 ? 1 : -1), T);
+        return;
+      }
+      const p = listPos(T);
+      L.fling = null; L.anim = null;
+      L.pos = clamp(p + Math.sign(e.deltaY) * L.listH / 8, 0, L.max);
     }, { passive: false });
   }
 
@@ -630,121 +719,124 @@
         tickCard(c, t, c.off);
       }
     }
-    // stranica iza kartica prati sezonu u sredini
-    const mid = clamp(Math.round(pos / L.step) + 1, 0, ALL.length - 1);
-    if (mid !== L.mid) {
-      const now = L.mid < 0 ? -9 : t;
-      L.tint = { from: listBg(t), to: ALL[mid].palette.page || "#FBEDD7", t0: now };
-      L.mid = mid;
-    }
-    setSt(listEl, "background", listBg(t));
-    // traka skrola
-    const n = ALL.length, trackH = L.listH - 30, th = trackH * 3 / n;
-    setSt(railThumb, "height", th + "px");
-    setSt(railThumb, "top", ((L.max ? clamp(pos / L.max, 0, 1) : 0) * (trackH - th)).toFixed(1) + "px");
-    setSt(railEl, "opacity", RM() ? "0.7" : (0.15 + 0.85 * clamp((L.railUntil - t) / 0.3, 0, 1)).toFixed(3));
     tickSheet(t);
     tickFloaters(t);
+    tickAmbLoop(t);
   }
   /** Piši stil samo kad se vrijednost promijeni (bez nepotrebnog stila/bojenja u petlji). */
   function setSt(node, k, v) { const c = node.__st || (node.__st = {}); if (c[k] !== v) { c[k] = v; node.style[k] = v; } }
   function setAt(node, k, v) { const c = node.__at || (node.__at = {}); if (c[k] !== v) { c[k] = v; node.setAttribute(k, v); } }
-  function listBg(t) { return mixHex(L.tint.from, L.tint.to, tw(L.tint.t0, 0.5, t)); }
+
+  /* ---------- ?amb=1: tihi ambijent liste (amb_shop_seasons) — igra ga nema, pa je po defaultu ugašen ----------
+     Kit Sfx.ambient: petlja na Music busu, fade 0,5 s, tek poslije prvog dodira; render je bilježi (loop/stop_ms).
+     Staje kad pop-up prekrije listu, vrati se kad se zatvori. */
+  function tickAmbLoop(t) {
+    if (!P_AMB || !window.Sfx || !Sfx.ambient) return;
+    const want = !L.covered, on = Sfx.ambientOn("amb_shop_seasons");
+    if (want && !on) Sfx.ambient("amb_shop_seasons", { at: t });
+    else if (!want && on) Sfx.ambientStop("amb_shop_seasons", { at: t });
+  }
 
   /* =====================================================================================
      KUPOVINA (kartica i pop-up dijele isti tok — kao danas: dva tapa, „Need N more coins")
      ===================================================================================== */
   function onButton(s, T, src) {
     const st = stateOf(s);
-    const fx = (S.fx[s.id] = S.fx[s.id] || {});
     if (st === "buy" || st === "ready") {
+      // 1. tap: ui_tap (zvuk dugmeta na puštanje) → potvrda; traka 3 s; bez drugog tapa tiho nazad s popom
+      sfx("ui_tap", T);
       S.confirm = s.id; S.confirmAt = T;
-      at(T + 3, (t) => { if (S.confirm === s.id && S.confirmAt === T) { S.confirm = null; refreshAll(t); } });
+      at(T + TOK.confirm.sec, (t) => { if (S.confirm === s.id && S.confirmAt === T) { S.confirm = null; refreshAll(t); } });
     } else if (st === "confirm") {
-      S.confirm = null; S.busy = s.id; S.busyAt = T;
-      at(T + 0.6, (t) => complete(s, t, src));
+      // 2. tap je tih — zvuk daje kupovina (shop_buy_button.gd _tap_sound)
+      S.confirm = null;
+      complete(s, T, src);
+      return;
     } else if (st === "short") {
-      fx.shakeAt = T;
+      // coins.short: drhtaj + ui_denied (shop_buy_button.gd:147, 169), coin čip pulsira, oblačić 1,6 s
+      S.confirm = null;
+      MM.anim.shake(btnOf(s, src), { at: T });
+      sfx("ui_denied", T);
+      pulseCoins(src, T);
       bubble(s, T, src, `Need ${fmt(price(s) - S.wallet)} more coins`);
     } else if (st === "progress") {
-      fx.shakeAt = T;
+      // besplatna, uslovi nisu ispunjeni: isti odgovor kao „fali" (season_stage.gd:1122 ui_denied)
+      S.confirm = null;
+      MM.anim.shake(btnOf(s, src), { at: T });
+      sfx("ui_denied", T);
       const f = star3Of(s), need = s.t3_required - star3Have(s);
+      if (S.wallet < s.coins_cost) pulseCoins(src, T);
       bubble(s, T, src, need > 0 ? `Grow ${need} more ${f.name}` : `Need ${fmt(s.coins_cost - S.wallet)} more coins`);
     } else if (st === "owned" || st === "active") {
+      // Play: ui_play (shop_buy_button.gd _tap_sound); igra prelazi na Home — mockup nema Home, pa tihi
+      // Shop toast (shop_screen.gd _Toast: 0,2 / 1,6 / 0,25, samo alpha) kaže kuda ide
+      sfx("ui_play", T);
       S.active = s.id;
-      toast(T, `Opening Home · ${s.name}`);
-      if (SH) closeSheet(T);
+      toast(T, `Opening ${s.name} on Home`);
+      if (SH) closeSheet(T, "play");
     }
     refreshAll(T);
   }
+  const btnOf = (s, src) => (src === "sheet" && SH ? SH.btn : cardOf(s).btn);
 
+  /** Kupljeno (shop_screen.gd:550): coins_spend (+ vibra 25 ms) ili unlock za besplatnu (season_stage.gd:1077,
+   *  vibra 40 ms); dugme „✓ Yours" + prsten 0,6 s, pa Play; „−N" pada ispod coin čipa; broj u čipu skače.
+   *  Bez praska, toasta i popa čipa — igra ih nema. */
   function complete(s, T, src) {
-    S.busy = null;
     const cost = price(s);
     S.wallet -= cost;
     if (s.kind === "free") { const f = star3Of(s); S.star3[f.id] -= s.t3_required; S.active = s.id; }
     S.owned[s.id] = 1;
-    const fx = (S.fx[s.id] = S.fx[s.id] || {});
-    fx.boughtAt = T; fx.chipAt = T;
-    ph.setCoins(S.wallet, { pop: true });
+    S.buying = s.id; S.buyingAt = T;
+    sfx(s.kind === "free" ? "unlock" : "coins_spend", T);
+    ph.setCoins(S.wallet);                                        // potrošnja: broj skače (bez popa)
     if (SH && SH.coinsB) SH.coinsB.textContent = fmt(S.wallet);
-    floatText(T, "−" + fmt(cost), src === "sheet" && SH ? SH.coinsEl : ph.coinChip);
-    const btn = src === "sheet" && SH ? SH.btn : cardOf(s).btn;
-    burst(T, btn, s);
-    toast(T + 0.15, s.kind === "free" ? `${s.name} unlocked` : `${s.name} is yours`);
-    if (SH && SH.s === s) { SH.boughtAt = T; SH.pipCtl.cheer(T); }
+    const chip = src === "sheet" && SH ? SH.coinsEl : ph.coinChip;
+    MM.ui.spendPop({ phone: ph.phone, layer, coinChip: chip }, fmt(cost), { at: T });
+    if (s.kind === "free") toast(T, `${s.name} unlocked`);      // Home: tihi toast „Unlocked" (besplatno)
+    if (SH && SH.s === s) SH.pipCtl.cheer(T);
+    at(T + TOK.buying.sec, (t) => { if (S.buying === s.id) { S.buying = null; refreshAll(t, false); } });
     refreshAll(T);
   }
   const cardOf = (s) => cards.find((c) => c.s === s);
 
-  /* ---------- plutajući elementi (mjehur, tost, coin let, čestice) ---------- */
+  /** Coin čip pulsira kad fali coina (meta_hub_controller.gd:870): 1 → 1,06 BACK OUT 0,12, → 1 0,18;
+   *  prsten 6 px igre #FFD56B 0,3 s. U pop-upu pulsira coin pilula pop-upa (header je ispod). */
+  function pulseCoins(src, T) {
+    if (!(src === "sheet" && SH)) { ph.coinChip.pulse({ at: T }); return; }
+    const P = TOK.chipPulse, c = SH.coinsEl, pk = MOT.peak(P.peak);
+    MM.tween({ at: T }).prop(c, "scale", 1, pk, P.up, MOT.trans("BACK"), "OUT").prop(c, "scale", pk, 1, P.down);
+    const ring = el("i", "mm-chip-ring", c);
+    ring.style.borderRadius = "14px";
+    MM.tween({ at: T }).prop(ring, "opacity", 1, 0, P.ring).callback(() => { if (!MM.frozen) ring.remove(); });
+  }
+
+  /* ---------- plutajuće: oblačić „Need N more", toast, oznaka dodira ---------- */
   const floaters = [];
+  /** NeedCoinsBubble (need_coins_bubble.gd): pilula 64 px igre, #FFE8B8, rub 3, sjena 0 4, tekst 34/900;
+   *  6 px iznad dugmeta, desno poravnata s dugmetom, rep na sredini dugmeta, 24 px od ruba ekrana;
+   *  ulaz 0,9 → 1 BACK OUT 0,15 s (pivot = vrh repa; RM: od 1, CUBIC); živi 1,6 s, nestane odmah. Jedan po ekranu. */
   function bubble(s, T, src, text) {
     floaters.filter((f) => f.kind === "bubble").forEach((f) => (f.dead = true));
-    const btn = src === "sheet" && SH ? SH.btn : cardOf(s).btn;
-    const r = rel(btn);
-    const node = el("div", "ss-bubble", layer, text);
-    const w = node.offsetWidth;
-    const x = clamp(r.x + r.w - w + 4, 8, 405 - w - 8), y = r.y - node.offsetHeight - 12;
-    node.style.left = x + "px"; node.style.top = y + "px";
-    node.style.setProperty("--tail", r.x + r.w / 2 - x + "px");
-    floaters.push({ kind: "bubble", node, t0: T, dur: 2.2, y });
+    const r = rel(btnOf(s, src));
+    const node = el("div", "ss-need", layer);
+    el("span", "", node, text);
+    const tail = el("i", "ss-need-tail", node);
+    el("i", "", tail);
+    const w = node.offsetWidth, body = 64 * GPX, tailH = 14 * GPX;
+    const x = clamp(r.x + r.w - w, 24 * GPX, Math.max(24 * GPX, 405 - 24 * GPX - w));
+    const y = r.y - 6 * GPX - body - tailH;
+    const tx = clamp(r.x + r.w / 2 - x, 12, w - 12);
+    node.style.left = x.toFixed(1) + "px"; node.style.top = y.toFixed(1) + "px";
+    tail.style.left = (tx - 14 * GPX).toFixed(1) + "px";
+    node.style.transformOrigin = `${tx.toFixed(1)}px ${(body + tailH).toFixed(1)}px`;
+    MM.tween({ at: T }).prop(node, "scale", MOT.from_scale(TOK.need.from), 1, TOK.need.in, MOT.trans("BACK"), "OUT");
+    floaters.push({ kind: "bubble", node, t0: T, dur: TOK.need.life });
   }
+  /** Shop toast (shop_screen.gd _Toast): tih, samo alpha 0,2 / 1,6 / 0,25 — kit ui.toast({shop: true}). */
   function toast(T, text) {
-    floaters.filter((f) => f.kind === "toast").forEach((f) => (f.dead = true));
-    const node = el("div", "ss-toast", layer, text);
-    const y = SH ? phoneH() - SH.dh - 52 : phoneH() - 140;   // u pop-upu iznad ladice, da ne pokrije dugme
-    node.style.top = y + "px";
-    floaters.push({ kind: "toast", node, t0: T, dur: 1.9, y });
-  }
-  function floatText(T, text, anchor) {
-    if (!anchor) return;
-    const r = rel(anchor);
-    const node = el("div", "ss-float", layer, text);
-    const beside = SH && anchor === SH.coinsEl;   // u pop-upu pored coin čipa (ispod je naslov)
-    node.style.left = (beside ? r.x + r.w + 8 : r.x + 14) + "px";
-    const y = beside ? r.y + 7 : r.y + r.h - 4;
-    node.style.top = y + "px";
-    floaters.push({ kind: "float", node, t0: T, dur: 1.0, y, still: beside });
-  }
-  function burst(T, anchor, s) {
-    if (RM()) return;
-    const r = rel(anchor);
-    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-    const svg = svgEl("svg", { class: "ss-burst", viewBox: `0 0 405 ${phoneH()}` }, layer);
-    const pal = D.flower_palette[(s.roster.find((x) => x.rarity === 3) || s.roster[0]).id] || ["#FFD56B", "#FFB88C", "#FFF8F0"];
-    const rng = MM.rng(Math.round(T * 1000) + 3);
-    const parts = [];
-    for (let i = 0; i < 24; i++) {                  // ≤ 24 živih komada (ScatterBurst u igri: 24)
-      const shape = i % 3 === 0 ? "petal" : BURST_SHAPE[s.id] || "sparkle";
-      const col = i % 3 === 0 ? pal[0] : i % 3 === 1 ? pal[1] : "#FFD56B";
-      const size = 7 + rng() * 6;
-      const g = svgEl("g", {}, svg);
-      g.innerHTML = SK.shapePaths(shape, [col, "#FFF8F0", "#2D3436"], size).map((q) => `<path d="${q.d}" fill="${q.f}" stroke="${q.s === "none" ? "none" : "#2D3436"}" stroke-width="${q.s === "none" ? 0 : 0.8}"/>`).join("");
-      const ang = (-165 + rng() * 150) * Math.PI / 180, sp = 170 + rng() * 210;
-      parts.push({ g, size, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, spin: -400 + rng() * 800, delay: rng() * 0.08 });
-    }
-    floaters.push({ kind: "burst", node: svg, t0: T, dur: 1.25, parts, cx, cy });
+    const t = MM.ui.toast(ph, text, { shop: true, at: T });
+    if (t && t.prepend) { const d = el("span", "ss-tdisc"); d.innerHTML = `<img src="${ICON("check_ink")}">`; t.prepend(d); }   // metvica s kvačicom (PopupToast „check")
   }
   /** Oznaka dodira (samo u demo snimku): krug na mjestu „prsta". */
   function tapFx(T, node, dx = 0, dy = 0) {
@@ -758,34 +850,17 @@
   function tickFloaters(t) {
     for (const f of floaters) {
       if (f.dead) { f.node.remove(); continue; }
-      const u = (t - f.t0) / f.dur;
-      if (u < 0) { f.node.style.opacity = "0"; continue; }
-      if (u >= 1 && !MM.frozen) { f.dead = true; f.node.remove(); continue; }
-      const uu = clamp(u, 0, 1), age = t - f.t0;
-      if (f.kind === "bubble") {
-        const a = clamp(age / 0.15, 0, 1) * clamp((f.dur - age) / 0.25, 0, 1);
-        f.node.style.opacity = a.toFixed(3);
-        f.node.style.transform = RM() ? "" : `translateY(${(4 * (1 - clamp(age / 0.2, 0, 1))).toFixed(1)}px)`;
-      } else if (f.kind === "toast") {
-        const a = clamp(age / 0.2, 0, 1) * clamp((f.dur - age) / 0.3, 0, 1);
-        f.node.style.opacity = a.toFixed(3);
-        f.node.style.transform = `translateX(-50%) translateY(${RM() ? 0 : (10 * (1 - easeOut(clamp(age / 0.25, 0, 1)))).toFixed(1)}px)`;
-      } else if (f.kind === "tap") {
+      const age = t - f.t0;
+      if (age < 0) { setSt(f.node, "visibility", "hidden"); continue; }
+      if (age >= f.dur) {                                       // oblačić nestane odmah (hide_now)
+        if (!MM.frozen) { f.dead = true; f.node.remove(); } else setSt(f.node, "visibility", "hidden");
+        continue;
+      }
+      setSt(f.node, "visibility", "");
+      if (f.kind === "tap") {
         const k = clamp(age / 0.18, 0, 1);
         f.node.style.opacity = (age < 0.18 ? 0.9 : 0.9 * (1 - clamp((age - 0.18) / 0.37, 0, 1))).toFixed(3);
         f.node.style.transform = `scale(${(age < 0.18 ? lerp(1.25, 0.85, k) : lerp(0.85, 1.35, clamp((age - 0.18) / 0.37, 0, 1))).toFixed(3)})`;
-      } else if (f.kind === "float") {
-        f.node.style.opacity = (1 - easeIn(uu)).toFixed(3);
-        f.node.style.transform = `translateY(${(RM() || f.still ? 0 : 26 * easeOut(uu)).toFixed(1)}px)`;
-      } else if (f.kind === "burst") {
-        for (const p of f.parts) {
-          const a2 = Math.max(0, age - p.delay);
-          const x = f.cx + p.vx * a2, y = f.cy + p.vy * a2 + 0.5 * 560 * a2 * a2;
-          const al = a2 <= 0 ? 0 : clamp(1 - (a2 - 0.55) / 0.6, 0, 1);
-          const sc = a2 < 0.12 ? a2 / 0.12 : 1;
-          p.g.setAttribute("transform", `translate(${(x - p.size).toFixed(1)} ${(y - p.size).toFixed(1)}) rotate(${(p.spin * a2).toFixed(1)} ${p.size} ${p.size}) translate(${p.size} ${p.size}) scale(${sc.toFixed(3)}) translate(${-p.size} ${-p.size})`);
-          p.g.style.opacity = al.toFixed(3);
-        }
       }
     }
     for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].dead) floaters.splice(i, 1);
@@ -802,11 +877,24 @@
     starfall_glade: ["sg_wish", "sg_petal"], ember_fen: ["ef_ember", "ef_smoke"], rainpetal_hollow: ["periscope", "idle_look"],
   };
   const IDLES = ["idle_look", "ear_twitch", "groom", "periscope", "sniff"];
+  /* Home kartica → polje (season_stage.gd _run_field_tween / _apply, ui_home_v3.gd:159–167):
+     u ide linearno za UiMotion.dur(0,56) (zatvaranje 0,44); okvir = lerp(kartica, stranica, in-out cubic(u)),
+     radijus → 0; polje stoji u punoj veličini, okvir ga otkriva. Cvijet i: start 0,20 + i·12/560, alpha za
+     100/560, skala 0,9 → 1 ease-out za 200/560 (zatvaranje isto unazad). Hrom (vrh, ladica) u ,60–,92.
+     Ambijent se pojavi tek na u = 1 (fade 0,3 s). Reduce motion: ista geometrija, kraće (dur ×0,55). */
+  const FIELD = { flStart: 0.2, flStep: 12 / 560, flAlpha: 100 / 560, flScale: 200 / 560, chrome0: 0.6, chrome1: 0.92, ambFade: 0.3, chromeDy: 16 * GPX };
+  const GROW_STAGGER = 0.08;                  // season_field.gd GROW_STAGGER
+  const easeIOc = MM.ease("CUBIC", "IN_OUT"), easeOc = MM.ease("CUBIC", "OUT");
+  const CARD_R = 20;                          // --r-lg kartice
+  /** bloom_step (novi-zvukovi.md, redesign-sfx 7a2a80a): bina sama pređe na T2 → step 1, na T3 → step 2.
+   *  T1 je tih (nosi ga tap ili otvaranje); ručni tap na tier i Reduce motion (nema niza) bez njega. */
+  const bloomStep = (t, step) => sfx("bloom_step", t, { step });
 
   function openSheet(s, T, opt = {}) {
     if (SH) return;
     const tb = performance.now();
     const card = cardOf(s);
+    sfx("field_open", T);                     // season_stage.gd: field_open na početku prelaza
     const sh = el("div", "ss-sheet", layer);
     const H = phoneH();
     const dark = !!DARK[s.id];
@@ -814,8 +902,10 @@
     sh.classList.toggle("is-short", short);
     sh.style.setProperty("--sheet-ink", dark ? "#FFF8F0" : "#1A1A14");
     sh.style.setProperty("--card-ts", dark ? "0 1px 3px rgba(0,0,0,.6)" : "0 1px 0 rgba(255,255,255,.7)");
-    sh.style.background = s.palette.near || s.palette.page || "#E9DCC4";   // tlo polja ispod ladice (bez tamnog šava pri ulazu)
-    const o = { s, el: sh, t0: T, short, closeAt: null, rect: card ? rel(card.el) : null, spots: [], sel: null, selAt: -9, prevSel: null, boughtAt: null };
+    sh.style.background = s.palette.near || s.palette.page || "#E9DCC4";   // tlo polja ispod ladice
+    const openDur = MOT.dur(TOK.homeCard.open);
+    const o = { s, el: sh, t0: T, openDur, openEnd: T + openDur, short, closeAt: null, closeFrom: 1,
+                rect: card ? rel(card.el) : null, spots: [], sel: null, selAt: -9, prevSel: null };
     SH = o;
 
     // --- ladica (prvo, da znamo visinu polja) ---
@@ -831,6 +921,7 @@
     const buy = el("div", "ss-buy", dr);
     o.note = el("div", "ss-note", buy);
     o.btn = el("button", "ss-btn is-big", buy);
+    pressOnPointer(o.btn);
     o.btn.addEventListener("click", () => onButton(s, MM.now(), "sheet"));
     s.roster.forEach((f) => {
       const b = el("button", "ss-fchip" + (s.soon ? " is-q" : ""), o.chips);
@@ -840,7 +931,7 @@
       const im = el("img", "", b); im.src = MM.Flower.url(f.id, 3);
       b.insertAdjacentHTML("beforeend", rarityMark(f.rarity, "mk"));
       b.dataset.fid = f.id;
-      b.addEventListener("click", () => selectFlower(f.id, MM.now(), { walk: true }));
+      b.addEventListener("click", () => chipTap(f.id, MM.now()));
     });
     o.dh = dr.offsetHeight;
 
@@ -853,11 +944,10 @@
     const hg = fieldH * G;
     const gsvg = svgEl("svg", { viewBox: `0 0 1080 ${hg.toFixed(0)}`, preserveAspectRatio: "none" }, field);
     sceneInto(svgEl("g", {}, gsvg), s.soon ? s.card : s.field, 1080, hg, s.soon ? s.card.w : 1080);
-    const asvg = svgEl("svg", { class: "ss-amb", viewBox: `0 0 1080 ${hg.toFixed(0)}`, preserveAspectRatio: "none" }, field);
-    o.amb = ambientInto(svgEl("g", {}, asvg), s.ambient, 1080, hg, 1);
+    o.ambSvg = svgEl("svg", { class: "ss-amb", viewBox: `0 0 1080 ${hg.toFixed(0)}`, preserveAspectRatio: "none" }, field);
+    o.amb = ambientInto(svgEl("g", {}, o.ambSvg), s.ambient, 1080, hg, 1);
     o.tintA = el("div", "ss-tint", field);
     o.ringSvg = svgEl("svg", { class: "ss-ringsvg", viewBox: `0 0 405 ${fieldH}` }, field);
-    o.petals = svgEl("g", {}, svgEl("svg", { class: "ss-ringsvg", viewBox: `0 0 405 ${fieldH}` }, field));
     const spotsEl = el("div", "ss-spots", field);
     o.spotsEl = spotsEl;
     const spots = s.soon ? [] : SK.spotRects({ spots: s.spots }, 1080, hg);
@@ -866,33 +956,35 @@
       const size = sp.size / G, cx = sp.cx / G, by = sp.by / G;
       const box = el("div", "ss-spot", spotsEl);
       box.style.cssText = `left:${(cx - size / 2).toFixed(1)}px;top:${(by - size).toFixed(1)}px;width:${size}px;height:${size}px;z-index:${Math.round(by)};transform-origin:50% 100%;`;
-      const fl = new MM.Flower({ parent: box, id: f.id, tier: RM() ? 3 : 1, size, sway: true, index: k });
+      const fl = new MM.Flower({ parent: box, id: f.id, tier: 1, size, sway: true, index: k });
       const shade = el("div", "ss-shade");
       if (DARK[s.id]) shade.classList.add("is-dark");
       fl.el.insertBefore(shade, fl.img);
-      homeFit(fl, f.id, RM() ? 3 : 1, size);
-      const delay = 0.42 + 0.055 * k;
+      homeFit(fl, f.id, 1, size);
       const ring = svgEl("ellipse", { cx: cx.toFixed(1), cy: (by - 2).toFixed(1), rx: (size * 0.46).toFixed(1), ry: (size * 0.15).toFixed(1), fill: "none", "stroke-width": "2.5" }, o.ringSvg);
-      const sp2 = { k, f, box, fl, cx, by, size, delay, tier: RM() ? 3 : 0, ring, wigAt: null };
-      box.addEventListener("click", (e) => { e.stopPropagation(); selectFlower(f.id, MM.now(), { walk: true, spot: sp2 }); });
+      const sp2 = { k, f, box, fl, cx, by, size, tier: 1, ring, nudgeAt: null, a: 0 };
+      box.addEventListener("click", (e) => { e.stopPropagation(); tapFlower(sp2, MM.now()); });
       o.spots.push(sp2);
     });
-    if (RM()) o.spots.forEach((p) => { p.fl.setTier(3); homeFit(p.fl, p.f.id, 3, p.size); });
+    // polje raste (vlasnik: „polje koje raste"): poslije otvaranja talas T2, pa T3; svaki cvijet kit grow
+    // (0,42 s BACK OUT, RM cubic), razmak GROW_STAGGER — tiho (novi-zvukovi P2)
+    o.grow2 = o.openEnd + 0.15;
+    o.grow3 = o.grow2 + o.spots.length * GROW_STAGGER + TOK.grow.sec;
     field.addEventListener("click", (e) => {
       if (e.target.closest(".mm-rig")) return;
       const r = field.getBoundingClientRect(), f = fitScale();
-      o.pipCtl.walkTo((e.clientX - r.left) / f, (e.clientY - r.top) / f, MM.now());
+      groundTap((e.clientX - r.left) / f, (e.clientY - r.top) / f, MM.now());
     });
 
-    // --- Pip ---
+    // --- Pip (ulazi kao još jedan cvijet; pozdravi kad se polje otvori) ---
     const pip = new MM.Pip({ parent: spotsEl, size: 74, view: "front", loop: "idle" });
     pip.el.classList.add("ss-pip");
     pip.el.addEventListener("click", (e) => { e.stopPropagation(); o.pipCtl.tap(MM.now()); });
     o.pip = pip;
     const homeY = fieldH * (1 - 0.34), homeX = 405 * 0.6;
     o.zone = { x0: 26, x1: 379, y0: fieldH * (1 - 0.6), y1: fieldH * (1 - 0.22) };
-    o.pipCtl = new PipCtl(pip, o, RM() ? homeX : -50, homeY);
-    if (!RM()) o.pipCtl.walkTo(homeX, homeY, T + 0.55, (t) => pip.play("greet", { at: t }));
+    o.pipCtl = new PipCtl(pip, o, homeX, homeY);
+    o.pipCtl.life(o.openEnd, "greet");
 
     // --- vrh: coini, zatvori, ime ---
     const top = el("div", "ss-top", sh);
@@ -904,7 +996,8 @@
     const close = el("button", "ss-close", row);
     close.setAttribute("aria-label", "Close");
     close.innerHTML = `<span>${CLOSE_SVG}</span>`;
-    close.addEventListener("click", () => closeSheet(MM.now()));
+    pressOnPointer(close);
+    close.addEventListener("click", () => closeTap(MM.now()));
     const head = el("div", "ss-head", top);
     o.kind = el("div", "ss-kind", head);
     el("div", "ss-title", head, s.name);
@@ -916,6 +1009,11 @@
     o.buildMs = performance.now() - tb;   // bench: koliko traje gradnja pop-upa
     return o;
   }
+  /** Dugme van skrol liste: lice dolje dok je prst na njemu (hub_pressable), klik na puštanje. */
+  function pressOnPointer(b) {
+    b.addEventListener("pointerdown", () => { if (pressable(b) || b.classList.contains("ss-close")) press(b, true); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => press(b, false)));
+  }
 
   function rarityMark(r, cls) {
     const c = RDEEP[r];
@@ -925,16 +1023,42 @@
     return `<svg class="${cls}" viewBox="0 0 16 16"><g stroke="#FFF8F0" stroke-width="2.4" stroke-linejoin="round">${shp.replace(/fill="#FFE9A8" opacity=".75"/, 'fill="#FFE9A8" opacity=".75" stroke="none"')}</g>${shp}</svg>`;
   }
 
+  /* Dodiri u pop-upu — isti put za prst i za skriptovan demo (zvuk se čuje i u videu). */
+  function chipTap(fid, T) { sfx("ui_tap", T); selectFlower(fid, T, { walk: true }); }
+  function groundTap(x, y, T) { sfx("ui_tap", T); if (SH) SH.pipCtl.walkTo(x, y, T); }       // season_field.gd: ui_tap
+  function closeTap(T) { sfx("ui_back", T); closeSheet(T); }                                 // dugme X + nazad
+  function tierTap(n, T) { if (!SH) return; sfx("ui_tab", T); SH.stAuto = null; setStageTier(SH, n, T, true); }
+  /** Tap na cvijet polja (season_field.gd): ui_tap + play_nudge (6°·sin(2π·2t)·(1−t), 0,36 s; RM bez);
+   *  cvijet postane izabran i Pip ga obiđe (VISIT brzina) pa ga onjuši / divi mu se. */
+  function tapFlower(sp, T) {
+    sfx("ui_tap", T);
+    sp.nudgeAt = T;
+    selectFlower(sp.f.id, T, { walk: true, spot: sp });
+  }
+
   function selectFlower(fid, T, opt = {}) {
     const o = SH;
     if (!o || o.s.soon) { if (o && !o.detailBuilt) buildSoonDetail(o); return; }
-    if (o.sel === fid && !opt.walk) return;
-    o.prevSel = o.sel || fid;
-    o.sel = fid;
-    o.selAt = opt.silent ? -9 : T;
+    const same = o.sel === fid;
+    if (same && !opt.walk) return;
+    if (!same) {
+      o.prevSel = o.sel || fid;
+      o.sel = fid;
+      o.selAt = opt.silent ? -9 : T;
+      buildDetail(o, fid, T, opt);
+    }
+    if (opt.walk) {
+      const f = o.s.roster.find((x) => x.id === fid);
+      const sp = opt.spot || nearestSpot(o, fid);
+      if (sp) {
+        const side = sp.cx > o.pipCtl.x ? -1 : 1;
+        o.pipCtl.walkTo(sp.cx + side * (sp.size * 0.55 + 16), sp.by + 3, T, (t) => o.pipCtl.react(f.rarity === 3 ? "admire" : "sniff", t));
+      }
+    }
+  }
+  function buildDetail(o, fid, T, opt) {
     const f = o.s.roster.find((x) => x.id === fid);
     o.chips.querySelectorAll(".ss-fchip").forEach((b) => b.classList.toggle("is-sel", b.dataset.fid === fid));
-    // detalj: veliki cvijet, rijetkost, tri tiera
     o.detail.innerHTML = "";
     // bina: ui-art pozadina cvijeta (art/flower_bg) + veliki cvijet na postolju; tier mijenja bogatstvo pozadine
     const hasBg = !!(window.SS_FBG || {})[fid + "_t1"];
@@ -955,11 +1079,12 @@
     if (o.bigFl) o.bigFl.destroy();
     o.bigFl = big;
     o.tierBtns = [];
-    // tierovi se sami nižu T1 → T2 → T3 (pri otvaranju kad ladica uđe, pri izboru odmah); tap na tier ga prikaže
-    o.stAuto = RM() || !hasBg ? null : opt.silent ? o.t0 + 0.55 : T;
+    // tierovi se sami nižu T1 → T2 → T3 (pri otvaranju kad se polje otvori, pri izboru odmah); tap na tier ga prikaže.
+    // Reduce motion: niza nema — bina odmah na T3 (i bez bloom_step)
+    o.stAuto = !hasBg || RM() ? null : opt.silent ? o.openEnd : T;
     if (hasBg) setStageTier(o, RM() ? 3 : 1, -9, false);
     if (o.stAuto != null) big.grow({ at: o.stAuto });
-    else if (!opt.silent && !RM()) big.grow({ at: T });
+    else if (!opt.silent) big.grow({ at: T });
     const tx = el("div", "ss-dtext", o.detail);
     el("div", "ss-fname", tx, f.name);
     const rr = el("div", "ss-rar", tx);
@@ -973,25 +1098,12 @@
       el("b", "", tb, "T" + n);
       if (hasBg) {
         tb.setAttribute("aria-label", `Tier ${n}`);
-        tb.addEventListener("click", (e) => { e.stopPropagation(); o.stAuto = null; setStageTier(o, n, MM.now(), true); });
+        tb.addEventListener("click", (e) => { e.stopPropagation(); tierTap(n, MM.now()); });
         o.tierBtns.push(tb);
       }
     });
     o.tierBtns.forEach((b, i) => b.classList.toggle("is-on", i + 1 === o.stTier));
     el("div", "ss-tcap", tiers, "Grows in<br>3 tiers");
-    // čestice u bojama cvijeta (pozadina prati cvijet)
-    buildPetals(o, fid);
-    if (opt.walk && !RM()) {
-      const sp = opt.spot || nearestSpot(o, fid);
-      if (sp) {
-        sp.wigAt = T;
-        const side = sp.cx > o.pipCtl.x ? -1 : 1;
-        o.pipCtl.walkTo(sp.cx + side * (sp.size * 0.55 + 16), sp.by + 3, T, (t) => {
-          o.pip.play(f.rarity === 3 ? "admire" : "sniff", { at: t });
-          sp.wigAt = t;
-        });
-      }
-    }
   }
   /* ---------- Cvijet na livadi pop-upa = kao na Homeu (season_field_flower.gd:616, :38) ----------
      Tekstura se odreže na vidljivi crtež (FlowerCropTable) i puni mjesto po dužoj strani, dno na dnu;
@@ -1039,16 +1151,12 @@
     const svg = svgEl("svg", { viewBox: FBG_VB, preserveAspectRatio: "xMidYMid slice", class: "ss-stbg" });
     svg.innerHTML = inner;
     o.stage.insertBefore(svg, o.stageFl);             // ispod cvijeta, nova iznad stare
-    const wrap = (n) => { const g = svgEl("g"); n.parentNode.insertBefore(g, n); g.appendChild(n); return g; };
-    const L = { svg, tier, rays: [], spin: [], tw: [], fl: [] };
-    svg.querySelectorAll("#rays, #rays-2").forEach((n) => L.rays.push({ g: wrap(n), sp: n.id === "rays" ? 4 : -2.6 }));
-    svg.querySelectorAll("#halo-stars, #halo-dots").forEach((n) => L.spin.push(wrap(n)));
-    svg.querySelectorAll('[id^="fx-sparkle-"]').forEach((n, i) => L.tw.push({ n, ph: frac(i * 0.618) }));
-    svg.querySelectorAll('[id^="fx-petal-"]').forEach((n, i) => L.fl.push({ g: wrap(n), ph: frac(i * 0.381 + 0.2) }));
+    const L = { svg, tier };
     return L;
   }
-  /** Prikaži tier n na bini: pozadina se pretapa (0,3 s), cvijet promijeni tier i izraste (0,42 s). */
-  function setStageTier(o, n, at, pop) {
+  /** Prikaži tier n na bini: pozadina se pretapa (homeCard.swap 0,22 s in-out), cvijet izraste (kit grow).
+   *  auto = korak niza T1 → T3 (svira bloom_step); ručni tap na tier je tih (zvuk mu daje ui_tab). */
+  function setStageTier(o, n, at, pop, auto) {
     if (!o.stage || o.stTier === n) return;
     o.stTier = n;
     const L = stageLayer(o, o.sel, n);
@@ -1059,35 +1167,22 @@
       L.at = o.stPrev ? at : -9;
     }
     o.bigFl.setTier(n);
-    o.stKick = at;                                     // bina se pokrene pa smiri (bez beskonačne petlje)
-    if (pop && !RM()) o.bigFl.grow({ at });
+    if (pop) o.bigFl.grow({ at });
+    if (auto && n > 1) bloomStep(at, n - 1);
     (o.tierBtns || []).forEach((b, i) => b.classList.toggle("is-on", i + 1 === n));
   }
-  const STAGE_SETTLE = 1.1;
+  const STAGE_STEP = 0.45;
   function tickStage(o, t) {
     if (!o.stage) return;
     if (o.stAuto != null) {                            // T1 → T2 → T3, korak 0,45 s
-      const want = t < o.stAuto ? 1 : Math.min(3, 1 + Math.floor((t - o.stAuto) / 0.45 + 1e-6));
-      if (want !== o.stTier) setStageTier(o, want, o.stAuto + (want - 1) * 0.45, true);
+      const want = t < o.stAuto ? 1 : Math.min(3, 1 + Math.floor((t - o.stAuto) / STAGE_STEP + 1e-6));
+      if (want !== o.stTier) setStageTier(o, want, o.stAuto + (want - 1) * STAGE_STEP, true, true);
       if (want >= 3) o.stAuto = null;
     }
-    const rm = RM();
     if (o.stCur) {
-      const k = rm ? tw(o.stCur.at, 0.15, t, (p) => p) : tw(o.stCur.at, 0.3, t, easeIO);
-      o.stCur.svg.style.opacity = k.toFixed(3);
+      const k = tw(o.stCur.at, MOT.dur(TOK.homeCard.swap), t, easeIOc);
+      setSt(o.stCur.svg, "opacity", k.toFixed(3));
       if (o.stPrev && k >= 1) { o.stPrev.svg.remove(); o.stPrev = null; }
-    }
-    // poslije izbora / tiera bina „udahne": zraci i zvjezdice se dovrte do mjesta, iskre trepnu, latice
-    // slete (STAGE_SETTLE s, ease-out) — pa stoji; jednokratno kao tween u igri, ne petlja
-    const age = o.stKick == null ? 99 : t - o.stKick;
-    const e = rm ? 0 : 1 - easeOut(clamp(age / STAGE_SETTLE, 0, 1));
-    for (const L of [o.stPrev, o.stCur]) {
-      if (!L || L.e === e) continue;
-      L.e = e;
-      for (const r of L.rays) setAt(r.g, "transform", e ? `rotate(${(-r.sp * 3 * e).toFixed(2)} 480 450)` : "");
-      for (const g of L.spin) setAt(g, "transform", e ? `rotate(${(-7.2 * e).toFixed(2)} 480 450)` : "");
-      for (const q of L.tw) setSt(q.n, "opacity", (0.85 * (1 - e) + e * (0.3 + 0.7 * Math.abs(Math.sin(Math.PI * (age / 0.55 + q.ph))))).toFixed(3));
-      for (const q of L.fl) setAt(q.g, "transform", e ? `translate(${(7 * e * Math.sin(2 * Math.PI * (age / 1.4 + q.ph))).toFixed(1)} ${(-14 * e).toFixed(1)})` : "");
     }
   }
 
@@ -1108,46 +1203,29 @@
     sub.style.marginLeft = "0"; sub.style.marginTop = "4px";
   }
 
-  function buildPetals(o, fid) {
-    o.petals.innerHTML = "";
-    o.petalParts = [];
-    const pal = D.flower_palette[fid] || ["#FFB88C", "#FFD56B", "#FFF0E0"];
-    // latice su dio istog ambijenta: zajedno s česticama sezone najviše 24 (UiSeasons.AMBIENT_MAX)
-    const nP = clamp(ITEMS_MAX - (o.amb ? o.amb.parts.length : 0), 0, 9);
-    o.petalN = nP;
-    for (let i = 0; i < nP; i++) {
-      const g = svgEl("g", {}, o.petals);
-      const size = 6 + (i % 3) * 1.5;
-      g.innerHTML = SK.shapePaths("petal", [i % 2 ? pal[0] : pal[1], "#FFF8F0"], size).map((q) => `<path d="${q.d}" fill="${q.f}" stroke="${q.s}" stroke-width="${q.sw}"/>`).join("");
-      o.petalParts.push({ g, size, x: 30 + frac(0.21 + 0.754877 * (i + 1)) * 345, y: frac(0.63 + 0.569840 * (i + 1)) * o.fieldH * 0.55 + 70, ph: frac(i * 0.381) });
-    }
-  }
-
-  function updateSheetBuy(T) {
+  function updateSheetBuy(T, pop) {
     const o = SH;
     if (!o) return;
     const s = o.s, st = stateOf(s);
-    const [kk, kh] = s.soon ? ["soon", "Coming soon · Free"] : st === "active" ? ["playing", "Playing now"] : st === "owned" ? ["yours", "Yours"]
+    const [kk, kh] = s.soon ? ["soon", "Coming soon · Free"] : st === "active" ? ["playing", "Playing now"] : st === "owned" || st === "buying" ? ["yours", "Yours"]
       : s.kind === "paid" ? ["premium", "Premium season"] : ["", "Free season"];
     o.kind.dataset.k = kk; o.kind.textContent = kh;
     const [bk, bh] = btnHtml(s, st, true);
-    o.btn.dataset.k = bk || "locked";
-    o.btn.innerHTML = bh;
+    setBtn(o.btn, bk || "locked", bh, T, pop);
     o.cbar = o.btn.querySelector(".cbar");
     o.ring = o.btn.querySelector(".ring");
     let note = "";
     switch (st) {
       case "buy": note = `<b>${fmt(price(s))} coins</b> · one-time, yours to keep`; break;
       case "confirm": note = `<b>Tap again to buy</b> · ${fmt(S.wallet)} → ${fmt(S.wallet - price(s))}`; break;
-      case "buying": note = "<b>Planting your new season…</b>"; break;
       case "short": note = `<b>${fmt(price(s) - S.wallet)}</b> more coins ${bar(S.wallet / price(s))} <span>Runs & Arena</span>`; break;
-      case "owned": note = "<b>Yours</b> · switch to it on Home any time"; break;
+      case "owned": case "buying": note = "<b>Yours</b> · switch to it on Home any time"; break;
       case "active": note = "<b>Playing on Home now</b>"; break;
       case "progress": case "ready": note = reqRows(s); break;
       case "chain": note = `<b>Unlock ${BY[s.prev_free].name} first</b> · free with progress`; break;
       case "soon": note = `<b>Free</b> · ${fmt(s.coins_cost)} coins + ${s.t3_required} ${star3Of(s).name}`; break;
     }
-    o.note.innerHTML = note;
+    if (o.noteH !== note) { o.noteH = note; o.note.innerHTML = note; }
   }
 
   /** Uslovi besplatne sezone (ladica): coini + T3 cvijeće prethodne besplatne sezone, svaki svoj red. */
@@ -1160,58 +1238,83 @@
       `</div>`;
   }
 
-  function closeSheet(T) { if (SH && SH.closeAt == null) SH.closeAt = T; }
+  /** Zatvaranje = isti prelaz unazad (field_close na početku, UiMotion.dur(0,44)). X = dugme (ui_back) + nazad. */
+  function closeSheet(T) {
+    const o = SH;
+    if (!o || o.closeAt != null) return;
+    sfx("field_close", T);
+    o.closeFrom = openP(o, T);
+    o.closeAt = T;
+    o.closeDur = MOT.dur(TOK.homeCard.close) * Math.max(0.2, o.closeFrom);
+    floaters.filter((f) => f.kind === "bubble").forEach((f) => (f.dead = true));
+  }
+  /** Koliko je polje otvoreno (0 = kartica, 1 = cijeli ekran), linearno u vremenu kao u igri. */
+  function openP(o, t) {
+    if (o.closeAt == null) return clamp((t - o.t0) / o.openDur, 0, 1);
+    return o.closeFrom * (1 - clamp((t - o.closeAt) / o.closeDur, 0, 1));
+  }
+  const win = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
 
   function tickSheet(t) {
     const o = SH;
     if (!o) return;
     const H = phoneH();
-    // ulaz: kartica se raširi u pop-up (clip-path), ladica i naslov ulaze, polje raste
-    let k = RM() ? 1 : tw(o.t0, 0.38, t, easeOut);
-    let fade = RM() ? tw(o.t0, 0.15, t, (p) => p) : 1;
-    if (o.closeAt != null) {
-      const kc = RM() ? tw(o.closeAt, 0.15, t, (p) => p) : tw(o.closeAt, 0.26, t, easeIn);
-      if (RM()) fade = 1 - kc; else k = 1 - kc;
-      if (kc >= 1) { o.el.remove(); if (o.bigFl) o.bigFl.destroy(); o.pip.destroy(); SH = null; return; }
+    const u = openP(o, t);
+    if (o.closeAt != null && t >= o.closeAt + o.closeDur) {
+      o.el.remove(); if (o.bigFl) o.bigFl.destroy(); o.pip.destroy(); SH = null; return;
     }
-    if (o.rect && !RM()) {
+    // okvir: kartica → stranica (in-out cubic), radijus → 0; polje u punoj veličini ispod
+    const e = easeIOc(u);
+    if (o.rect) {
       const r = o.rect;
-      const ins = [r.y * (1 - k), (405 - r.x - r.w) * (1 - k), (H - r.y - r.h) * (1 - k), r.x * (1 - k)];
-      setSt(o.el, "clipPath", k >= 1 ? "" : `inset(${ins.map((v) => v.toFixed(1) + "px").join(" ")} round ${lerp(20, 0, k).toFixed(1)}px)`);
-    }
-    setSt(o.el, "opacity", fade.toFixed(3));
-    o.full = k >= 1 && fade >= 1;
-    const dk = RM() ? 1 : tw(o.t0 + 0.1, 0.42, t, easeOut);
-    const dclose = o.closeAt != null && !RM() ? tw(o.closeAt, 0.2, t, easeIn) : 0;
-    o.drawer.style.transform = `translateY(${((1 - dk + dclose) * (o.dh + 10)).toFixed(1)}px)`;
-    o.top.style.opacity = (RM() ? 1 : tw(o.t0 + 0.14, 0.28, t)).toFixed(3);
-    o.top.style.transform = RM() ? "" : `translateY(${(-12 * (1 - tw(o.t0 + 0.14, 0.32, t))).toFixed(1)}px)`;
+      const ins = [r.y * (1 - e), (405 - r.x - r.w) * (1 - e), (H - r.y - r.h) * (1 - e), r.x * (1 - e)];
+      setSt(o.el, "clipPath", e >= 1 ? "" : `inset(${ins.map((v) => v.toFixed(1) + "px").join(" ")} round ${lerp(CARD_R, 0, e).toFixed(1)}px)`);
+    } else setSt(o.el, "opacity", u.toFixed(3));
+    o.full = u >= 1 && o.closeAt == null;
+    // hrom polja (vrh s coinima i ladica) ulazi u ,60–,92: alpha + 16 px igre, ease out
+    const ch = easeOc(win(u, FIELD.chrome0, FIELD.chrome1));
+    setSt(o.top, "opacity", ch.toFixed(3));
+    setSt(o.top, "transform", ch >= 1 ? "" : `translateY(${(-FIELD.chromeDy * (1 - ch)).toFixed(2)}px)`);
+    setSt(o.drawer, "opacity", ch.toFixed(3));
+    setSt(o.drawer, "transform", ch >= 1 ? "" : `translateY(${(FIELD.chromeDy * (1 - ch)).toFixed(2)}px)`);
+    setSt(o.el, "pointerEvents", u >= 1 ? "" : "none");
 
-    // polje: ambijent kita + cvijeće raste t1 → t2 → t3 (talas slijeva), prstenovi izabranog cvijeta
-    tickAmbient(o.amb, t);
+    // ambijent sezone: tek kad je polje otvoreno (AMBIENT_FADE_IN 0,3 s); kod zatvaranja odmah nestane
+    const amb = o.closeAt == null ? clamp((t - o.openEnd) / FIELD.ambFade, 0, 1) : 0;
+    setSt(o.ambSvg, "opacity", amb.toFixed(3));
+    setSt(o.ambSvg, "visibility", amb > 0 ? "" : "hidden");
+    if (amb > 0) tickAmbient(o.amb, t);
+
+    // cvijeće: ulaz po formuli igre, pa talasi rasta T2 / T3; tap = nudge
     const sel = o.sel, pal = D.flower_palette[sel] || ["#FFB88C", "#FFD56B", "#FFF0E0"];
+    const fx = MOT.fx();
+    const n = o.spots.length;
     for (const sp of o.spots) {
-      if (!RM()) {
-        const age = t - o.t0 - sp.delay;
-        const tier = age < 0 ? 0 : age < 0.5 ? 1 : age < 1.0 ? 2 : 3;
-        if (tier !== sp.tier) {
-          sp.tier = tier;
-          if (tier > 0) { sp.fl.setTier(tier); homeFit(sp.fl, sp.f.id, tier, sp.size); sp.fl.grow({ at: o.t0 + sp.delay + (tier - 1) * 0.5 }); }
-          sp.box.style.visibility = tier ? "" : "hidden";
-        }
+      const st0 = FIELD.flStart + sp.k * FIELD.flStep;
+      const a = win(u, st0, st0 + FIELD.flAlpha);
+      const sc = 0.9 + 0.1 * easeOc(win(u, st0, st0 + FIELD.flScale));
+      sp.a = a;
+      const tier = t >= o.grow3 + sp.k * GROW_STAGGER ? 3 : t >= o.grow2 + sp.k * GROW_STAGGER ? 2 : 1;
+      if (tier !== sp.tier) {
+        sp.tier = tier;
+        sp.fl.setTier(tier); homeFit(sp.fl, sp.f.id, tier, sp.size);
+        if (tier > 1) sp.fl.grow({ at: (tier === 3 ? o.grow3 : o.grow2) + sp.k * GROW_STAGGER });
       }
-      let tr = "";
-      if (sp.wigAt != null && !RM()) { const u = (t - sp.wigAt) / 0.8; if (u > 0 && u < 1) tr += `rotate(${(10 * Math.sin(2 * Math.PI * 3 * u) * (1 - u)).toFixed(2)}deg) `; }
-      if (o.boughtAt != null && !RM()) { const u = (t - o.boughtAt - sp.cx / 405 * 0.5) / 0.5; if (u > 0 && u < 1) tr += `scale(${(1 + 0.25 * Math.sin(Math.PI * u)).toFixed(3)})`; }
-      setSt(sp.box, "transform", tr);
-      // prsten izabranog cvijeta: uđe za 0,3 s i stoji (bez pulsa — petlje ekrana su ambijent + njihanje)
-      const on = sp.f.id === sel && sp.tier >= 2;
+      let rot = 0;
+      if (sp.nudgeAt != null && fx) { const q = (t - sp.nudgeAt) / 0.36; if (q > 0 && q < 1) rot = 6 * Math.sin(q * 2 * Math.PI * 2) * (1 - q); }
+      setSt(sp.box, "opacity", a >= 1 ? "" : a.toFixed(3));
+      setSt(sp.box, "transform", (sc < 1 ? `scale(${sc.toFixed(4)}) ` : "") + (rot ? `rotate(${rot.toFixed(2)}deg)` : ""));
+      // prsten izabranog cvijeta: uđe za 0,2 s (CUBIC OUT) i stoji
+      const on = sp.f.id === sel;
       setAt(sp.ring, "stroke", "#FFF8F0");
       setAt(sp.ring, "fill", rgba(pal[0], 0.28));
-      setSt(sp.ring, "opacity", on ? (0.85 * (o.selAt < 0 || RM() ? 1 : tw(o.selAt, 0.3, t, (p) => p))).toFixed(3) : "0");
+      setSt(sp.ring, "opacity", on ? (0.85 * a * (o.selAt < 0 ? 1 : easeOc(tw(o.selAt, MOT.dur(TOK.tab.sec), t, (p) => p)))).toFixed(3) : "0");
     }
-    // pozadina prati izabrani cvijet: sjaj neba i ladica se pretapaju (0,45 s)
-    const kk = o.selAt < 0 ? 1 : tw(o.selAt, 0.45, t, easeIO);
+    // Pip ulazi kao cvijet poslije cvijeća
+    const pst = FIELD.flStart + n * FIELD.flStep, pa = win(u, pst, pst + FIELD.flAlpha);
+    setSt(o.pip.el, "opacity", pa >= 1 ? "" : pa.toFixed(3));
+    // pozadina prati izabrani cvijet: sjaj neba i ladica se pretapaju (homeCard.swap 0,22 s in-out)
+    const kk = o.selAt < 0 ? 1 : tw(o.selAt, MOT.dur(TOK.homeCard.swap), t, easeIOc);
     const prevPal = D.flower_palette[o.prevSel] || pal;
     const main = mixHex(prevPal[0], pal[0], kk), soft = mixHex(prevPal[2], pal[2], kk);
     const dark = !!DARK[o.s.id];
@@ -1220,60 +1323,88 @@
       setSt(o.drawer, "background", mixHex("#FBEDD7", soft, 0.55));
       if (!o.stage) setSt(o.halo, "background", `radial-gradient(circle, ${soft} 0%, ${rgba(soft, 0.85)} 45%, ${rgba(soft, 0)} 72%)`);
       else setSt(o.stage, "background", soft);
-      const dIn = o.selAt < 0 || RM() ? 1 : tw(o.selAt, 0.22, t);
+      // novi detalj: alpha 0 → 1, CUBIC OUT 0,2 s (Shop tab, shop_screen.gd:340)
+      const dIn = o.selAt < 0 ? 1 : easeOc(tw(o.selAt, MOT.dur(TOK.tab.sec), t, (p) => p));
       setSt(o.detail, "opacity", dIn.toFixed(3));
     }
     tickStage(o, t);
-    // latice u bojama cvijeta
-    if (o.petalParts) for (const p of o.petalParts) {
-      const u = RM() ? 0.4 : frac(t / 9 + p.ph);
-      const x = p.x + 60 * (u - 0.5) + 10 * Math.sin(2 * Math.PI * 2 * u);
-      const y = p.y + 120 * (u - 0.5);
-      const a = (RM() ? 0.8 : Math.min(1, u / 0.15, (1 - u) / 0.15)) * clamp(kk, 0.2, 1);
-      p.g.setAttribute("transform", `translate(${(x - p.size).toFixed(1)} ${(y - p.size).toFixed(1)}) rotate(${(RM() ? 30 : 280 * u).toFixed(1)} ${p.size} ${p.size})`);
-      p.g.style.opacity = a.toFixed(3);
-    }
     o.pipCtl.tick(t);
     btnFx(o.btn, o.s, t, o.cbar, o.ring);
   }
 
-  /* ---------- Pip na polju: hoda gdje tapneš, kod cvijeta njuši / divi se, tap → giggle … flop ---------- */
+  /* ---------- Pip na polju (season_field.gd, season_field_pip.gd) ----------
+     Hoda gdje tapneš i do cvijeta: VISIT 280 px igre/s (≈105 css px/s), trajanje 0,35–2,8 s, rampa
+     WALK_RAMP 0,15 (1 − cos) na početku i kraju. Reduce motion: klizi bez skoka (bez hop klipa).
+     Tap na Pipa: giggle → hop → huff → flop (zadnji se ponavlja), prozor 3 s od zadnjeg tapa, zvuk
+     PIP_TAP_SFX + zvučni događaji klipa (0 dB); poslije klipa + 0,3 s (PIP_TAP_REST) život se nastavi.
+     Život (idle, klipovi sezone): play_life na −6 dB. */
+  const PIP_VISIT = 280 * GPX, WALK_RAMP = 0.15, PIP_TAP_REST = 0.3;
+  function rampPos(x, r) {                     // put pri brzini koja raste i pada po (1 − cos) na udjelu r
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    if (x > 1 - r) return 1 - rampPos(1 - x, r);
+    const A = 1 - r;
+    if (x < r) return (x / 2 - (r / (2 * Math.PI)) * Math.sin((Math.PI * x) / r)) / A;
+    return (r / 2 + (x - r)) / A;
+  }
   class PipCtl {
     constructor(pip, o, x, y) {
-      this.pip = pip; this.o = o; this.x = x; this.y = y; this.walk = null; this.tapN = 0; this.tapT = -9;
-      this.nextIdle = o.t0 + 4.4; this.nextSeason = o.t0 + 2.9; this.seasonN = 0; this.idleN = 0; this.flip = false;
+      this.pip = pip; this.o = o; this.x = x; this.y = y; this.walk = null; this.tapN = -1; this.tapT = -9;
+      this.nextIdle = o.openEnd + 4.4; this.nextSeason = o.openEnd + 2.9; this.seasonN = 0; this.idleN = 0; this.flip = false;
       this.place();
     }
     frameInfo() { const v = this.pip.rig.views[this.pip.view]; return { fw: v.frame[0], fh: v.frame[1], ox: v.origin[0], oy: v.origin[1] }; }
     place() {
       const f = this.frameInfo(), s = this.pip.opts.size;
-      this.pip.el.style.transform = `translate(${(this.x - (s * f.ox) / f.fw).toFixed(1)}px, ${(this.y - (s * f.oy) / f.fw).toFixed(1)}px)`;
-      this.pip.inner.style.transform = this.flip && this.pip.view === "side" ? "scaleX(-1)" : "";
-      this.pip.el.style.zIndex = String(Math.round(this.y) + 1);
+      setSt(this.pip.el, "transform", `translate(${(this.x - (s * f.ox) / f.fw).toFixed(1)}px, ${(this.y - (s * f.oy) / f.fw).toFixed(1)}px)`);
+      setSt(this.pip.inner, "transform", this.flip && this.pip.view === "side" ? "scaleX(-1)" : "");
+      setSt(this.pip.el, "zIndex", String(Math.round(this.y) + 1));
     }
-    busy(t) { const b = this.pip.base; return !!(b && b.once && t < b.t0 + (this.pip.anims[b.id] || { length: 0 }).length); }
+    len(id) { return (this.pip.anims[id] || { length: 1 }).length; }
+    busy(t) { const b = this.pip.base; return !!(b && b.once && t < b.t0 + this.len(b.id)); }
+    /** Život: klip na −6 dB (season_field_pip.gd play_life). */
+    life(T, id) { this.pip.opts.sfxDb = -6; this.pip.play(id, { at: T }); }
+    /** Reakcija na igrača: 0 dB. */
+    react(id, T) { this.pip.opts.sfxDb = 0; this.pip.play(id, { at: T }); }
     walkTo(x, y, T, then) {
       const z = this.o.zone;
       x = clamp(x, z.x0, z.x1); y = clamp(y, z.y0, z.y1);
-      if (RM()) { this.x = x; this.y = y; this.place(); if (then) at(T, then); return; }
+      if (this.walk) this.halt(T);
       const d = Math.hypot(x - this.x, y - this.y);
-      const dur = Math.max(0.3, d / 120);   // ~320 px igre / s
+      const dur = clamp(d / PIP_VISIT, 0.35, 2.8);
       this.walk = { x0: this.x, y0: this.y, x1: x, y1: y, t0: T, dur, then };
       this.flip = x < this.x;
-      this.pip.build("side");
-      this.pip.loopId = "hop"; this.pip.base = { id: "hop", t0: T };
+      this.pip.opts.sfxDb = 0;
+      if (!RM()) {                             // RM: bez skoka — Pip klizi u pozi mirovanja
+        this.pip.build("side");
+        this.pip.loopId = "hop"; this.pip.base = { id: "hop", t0: T };
+      }
+    }
+    halt(T) {                                  // stani gdje si (prst prekinuo hod)
+      const w = this.walk;
+      if (!w) return;
+      const p = rampPos(clamp((T - w.t0) / w.dur, 0, 1), WALK_RAMP);
+      this.x = lerp(w.x0, w.x1, p); this.y = lerp(w.y0, w.y1, p);
+      this.stop(T);
     }
     tap(T) {
-      if (T - this.tapT > 3) this.tapN = 0;
+      const steps = ["tap_giggle", "tap_hop", "tap_huff", "tap_flop"];
+      this.tapN = T - this.tapT <= 3 ? Math.min(this.tapN + 1, steps.length - 1) : 0;
       this.tapT = T;
-      const seq = ["tap_giggle", "tap_hop", "tap_huff", "tap_flop"];
-      const id = seq[Math.min(this.tapN, seq.length - 1)];
-      this.tapN++;
-      if (this.walk) this.stop(T);
-      this.pip.play(id, { at: T });
-      this.nextIdle = T + 5;
+      const id = steps[this.tapN];
+      if (this.walk) this.halt(T);
+      this.react(id, T);
+      sfx(PIP_TAP_SFX[id], T);
+      this.nextIdle = T + Math.max(0.2, this.len(id)) + PIP_TAP_REST + 4;
+      this.nextSeason = Math.max(this.nextSeason, this.nextIdle);
     }
-    cheer(T) { if (this.walk) this.stop(T); this.pip.play("binky", { at: T + 0.1 }); at(T + 1.25, (t) => this.pip.play("greet", { at: t })); this.nextIdle = T + 6; }
+    /** Kupljeno u pop-upu: Pip se obraduje (binky pa greet) — reakcija, 0 dB. */
+    cheer(T) {
+      if (this.walk) this.halt(T);
+      this.react("binky", T + 0.1);
+      at(T + 0.1 + this.len("binky"), (t) => { if (SH && SH.pipCtl === this) this.react("greet", t); });
+      this.nextIdle = T + 6;
+    }
     stop(T) {
       this.walk = null;
       this.pip.build("front");
@@ -1284,9 +1415,9 @@
     tick(t) {
       const w = this.walk;
       if (w) {
-        const p = clamp((t - w.t0) / w.dur, 0, 1);
+        const p = rampPos(clamp((t - w.t0) / w.dur, 0, 1), WALK_RAMP);
         this.x = lerp(w.x0, w.x1, p); this.y = lerp(w.y0, w.y1, p);
-        if (p >= 1) {
+        if (t >= w.t0 + w.dur) {
           this.stop(w.t0 + w.dur);
           if (w.then) w.then(w.t0 + w.dur);
           this.nextIdle = Math.max(this.nextIdle, t + 3.5);
@@ -1294,11 +1425,11 @@
       } else if (!RM() && this.o.closeAt == null && !this.busy(t)) {
         if (t >= this.nextSeason) {
           const clips = SEASON_CLIPS[this.o.s.id] || [];
-          if (clips.length) this.pip.play(clips[this.seasonN++ % clips.length], { at: this.nextSeason });
+          if (clips.length) this.life(this.nextSeason, clips[this.seasonN++ % clips.length]);
           this.nextSeason += 13;
           this.nextIdle = Math.max(this.nextIdle, t + 4);
         } else if (t >= this.nextIdle) {
-          this.pip.play(IDLES[this.idleN++ % IDLES.length], { at: this.nextIdle });
+          this.life(this.nextIdle, IDLES[this.idleN++ % IDLES.length]);
           this.nextIdle += 5.5;
         }
       }
@@ -1314,7 +1445,8 @@
     const p = el("div", "ss-dev", document.body);
     const fps = { n: 0, t: performance.now(), v: 0 };
     p.innerHTML = `<h3>Shop · Seasons — mockup</h3>
-      <div>Tap a card to open it, the button to buy. Drag or scroll the list. In the pop-up: tap Pip, the ground, a flower or a chip.</div>
+      <div>Tap a card to open it, the button to buy. Drag or flick the list (free inertia, like the game). In the pop-up: tap Pip, the ground, a flower or a chip. Sound starts after the first tap.</div>
+      <div class="grp"><b>Compare</b> <a href="?snap=1"><button>Snap list</button></a><a href="?amb=1"><button>List ambience</button></a><a href="?parallax=1"><button>Parallax</button></a><a href="?mute=1"><button>Mute</button></a></div>
       <div class="grp"><b>Coins</b> <button data-a="c+">+5,000</button><button data-a="c-">−5,000</button><button data-a="c0">6,450</button></div>
       <div class="grp"><b>Free</b> <button data-a="f">Give 45 Crystal Peony</button></div>
       <div class="grp"><b>Screen</b> <a href="?ratio=20x9"><button>1080×2400</button></a><a href="?ratio=16x9"><button>1080×1920</button></a></div>
@@ -1329,7 +1461,7 @@
       if (a === "c+") S.wallet += 5000; else if (a === "c-") S.wallet = Math.max(0, S.wallet - 5000); else if (a === "c0") S.wallet = 6450;
       else if (a === "f") S.star3.crystal_peony = 45;
       else if (a.startsWith("o:")) { if (SH) { SH.el.remove(); SH.pip.destroy(); SH = null; } const s = BY[a.slice(2)]; scrollToIndex(ALL.indexOf(s) - 1, T, 0); openSheet(s, T); }
-      ph.setCoins(S.wallet, { pop: true });
+      ph.setCoins(S.wallet);
       refreshAll(T);
     });
     const out = p.querySelector("#ssfps");
@@ -1347,6 +1479,7 @@
       devPanel();
       await new Promise((r) => requestAnimationFrame(r));
       setup && setup();
+      ph.setCoins(S.wallet);                                     // stanje može promijeniti novčanik (npr. 6.450)
       refreshAll(0);
       if (MM.frozen) {
         // Zamrznut kadar (?t=): odvrti vremensku liniju u koracima od 1/24 s, isto kao video (Pip hoda, lista
@@ -1361,10 +1494,10 @@
   const idx = (id) => ALL.indexOf(BY[id]);
   const sc = (i) => { L.pos = clamp(i * L.step, 0, L.max); L.anim = null; };
 
-  MM.state("list", boot(() => { if (!MM.frozen) L.nudgeAt = MM.now() + 0.6; L.railUntil = MM.now() + 1.8; }));
-  MM.state("list-top", boot(() => { sc(0); L.railUntil = 9; }));
-  MM.state("list-mid", boot(() => { sc(3); L.railUntil = 9; }));
-  MM.state("list-end", boot(() => { sc(ALL.length - 3); L.railUntil = 9; }));
+  MM.state("list", boot(() => {}));
+  MM.state("list-top", boot(() => { sc(0); }));
+  MM.state("list-mid", boot(() => { sc(3); }));
+  MM.state("list-end", boot(() => { sc(ALL.length - 3); }));
   MM.state("list-short", boot(() => { S.wallet = 6450; sc(4); }));
   MM.state("list-need", boot(() => { S.wallet = 6450; sc(4); at(0.3, (t) => onButton(BY.coral_tide, t, "card")); }));
   MM.state("list-confirm", boot(() => { sc(4); at(0.3, (t) => onButton(BY.coral_tide, t, "card")); }));
@@ -1383,33 +1516,35 @@
     if (scn === "confirm") at(2.0, (t) => onButton(s, t, "sheet"));
     if (scn === "bought") { at(1.6, (t) => onButton(s, t, "sheet")); at(2.0, (t) => onButton(s, t, "sheet")); }
     if (scn === "short") at(2.2, (t) => onButton(s, t, "sheet"));
-    if (scn === "pip") at(2.0, (t) => selectFlower(MM.param("pf", s.roster[0].id), t, { walk: true }));
+    if (scn === "pip") at(2.0, (t) => chipTap(MM.param("pf", s.roster[0].id), t));
     if (scn === "tap") at(2.4, (t) => SH.pipCtl.tap(t));
-    if (scn === "tier") at(2.5, (t) => { tapFx(t, SH.tierBtns[1]); SH.stAuto = null; setStageTier(SH, 2, t, true); });
+    if (scn === "tier") at(2.5, (t) => { tapFx(t, SH.tierBtns[1]); tierTap(2, t); });
+    if (scn === "close") at(2.4, (t) => closeTap(t));
+    if (scn === "nudge") at(2.4, (t) => { const sp = nearestSpot(SH, MM.param("pf", s.roster[0].id)); if (sp) { tapFx(t, sp.box); tapFlower(sp, t); } });
   }));
 
-  // Tura za video (14 s): lista polako prođe kroz svih 9 sezona — animacije svake kartice.
+  // Tura za video (14 s): lista prođe kroz svih 9 sezona kratkim potezima prsta (inercija TouchScrollera).
   MM.state("tour", boot(() => {
-    sc(0); L.railUntil = 99;
-    for (let k = 1; k <= ALL.length - 3; k++) at(1.6 + (k - 1) * 2.0, (t) => { scrollToIndex(k, t, 0.6); L.railUntil = 99; });
+    sc(0);
+    for (let k = 1; k <= ALL.length - 3; k++) at(1.6 + (k - 1) * 2.0, (t) => swipeTo(k * L.step, t));
   }));
 
-  // Demo za video (18 s): lista → skrol → tap na Coral Tide → polje raste, Pip → cvijeće (pozadina prati boju)
-  // → kupovina u dva tapa → proslava → zatvori → druga sezona nema dovoljno coina.
+  // Demo za video (18 s): lista → potez → tap na Coral Tide (Home kartica → polje) → polje raste, Pip → cvijeće
+  // (pozadina prati boju) → kupovina u dva tapa („✓ Yours", Pip binky) → zatvori → druga sezona nema dovoljno coina.
   MM.state("demo", boot(() => {
-    sc(0); L.nudgeAt = 0.5; L.railUntil = 2.2;
+    sc(0);
     const C = BY.coral_tide;
     const chip = (fid) => SH && SH.chips.querySelector(`[data-fid="${fid}"]`);
-    at(1.7, (t) => scrollToIndex(3, t, 0.5));
+    at(1.4, (t) => swipeTo(3 * L.step, t));
     at(3.1, (t) => { tapFx(t, cardOf(C).el, -40, -20); openSheet(C, t); });
     at(5.5, (t) => { tapFx(t, SH.pip.el, 0, 10); SH.pipCtl.tap(t); });
-    at(6.7, (t) => { tapFx(t, chip("sea_thrift")); selectFlower("sea_thrift", t, { walk: true }); });
-    at(8.2, (t) => { tapFx(t, SH.tierBtns[0]); SH.stAuto = null; setStageTier(SH, 1, t, true); });
-    at(9.0, (t) => { tapFx(t, chip("pearl_waterlily")); selectFlower("pearl_waterlily", t, { walk: true }); });
+    at(6.7, (t) => { tapFx(t, chip("sea_thrift")); chipTap("sea_thrift", t); });
+    at(8.2, (t) => { tapFx(t, SH.tierBtns[0]); tierTap(1, t); });
+    at(9.0, (t) => { const sp = nearestSpot(SH, "pearl_waterlily"); tapFx(t, sp.box); tapFlower(sp, t); });
     at(10.9, (t) => { tapFx(t, SH.btn); onButton(C, t, "sheet"); });
     at(11.8, (t) => { tapFx(t, SH.btn); onButton(C, t, "sheet"); });
-    at(14.2, (t) => { tapFx(t, SH.el.querySelector(".ss-close")); closeSheet(t); });
-    at(14.9, (t) => scrollToIndex(4, t, 0.45));
+    at(14.2, (t) => { tapFx(t, SH.el.querySelector(".ss-close")); closeTap(t); });
+    at(14.9, (t) => swipeTo(4 * L.step, t));
     at(16.1, (t) => { tapFx(t, cardOf(BY.starfall_glade).btn); onButton(BY.starfall_glade, t, "card"); });
   }));
 
@@ -1417,10 +1552,10 @@
   const REP = 60;
   MM.state("bench-list-mid", boot(() => { sc(3); }));                  // Amber (lišće), Moonlit (mijene), Coral (talasi)
   MM.state("bench-list-end", boot(() => { sc(ALL.length - 3); }));     // Starfall (padalice), Ember (žar), Rainpetal (kiša)
-  MM.state("bench-scroll", boot(() => {                                // skrol kroz svih 9 kartica, tamo-amo
+  MM.state("bench-scroll", boot(() => {                                // potezi kroz svih 9 kartica, tamo-amo
     sc(0);
     const path = [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0];
-    for (let k = 0; k < REP; k++) at(0.3 + k, (t) => scrollToIndex(path[k % path.length], t, 0.9));
+    for (let k = 0; k < REP; k++) at(0.3 + k, (t) => swipeTo(path[k % path.length] * L.step, t));
   }));
   MM.state("bench-sheet", boot(() => {                                 // pop-up Coral Tide: otvori / zatvori u krug (2,4 s)
     sc(4);
@@ -1441,9 +1576,10 @@
   }));
 
   // za bench/dokumentaciju: šta se kreće na ekranu
+  window.__ssList = L;   // za testove (live2.py): stanje skrola
   window.__ssBudget = () => ({
     cards: cards.map((c) => ({ id: c.s.id, items: c.items, trimmed: c.trimmed, cut: c.cut, focus: c.isF, vis: !!c.vis })),
-    sheet: SH ? { amb: SH.amb ? SH.amb.parts.length : 0, petals: SH.petalN || 0, full: !!SH.full, buildMs: SH.buildMs, nodes: SH.el.querySelectorAll('*').length } : null,
+    sheet: SH ? { amb: SH.amb ? SH.amb.parts.length : 0, full: !!SH.full, buildMs: SH.buildMs, nodes: SH.el.querySelectorAll('*').length } : null,
   });
   MM.boot("list");
 })();
