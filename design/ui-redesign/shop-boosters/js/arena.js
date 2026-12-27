@@ -73,6 +73,8 @@
     rdeep: { 1: "#3F86D1", 2: "#8A56D6", 3: "#E0A21C" },
   };
   const CHIP_R = 67.2;
+  const PAINT = new URLSearchParams(location.search).get("paint") || "canvas";
+  window.MM_PAINT = PAINT;
   const FIELD_REAL_H = 1589;
 
   // ---------- meadow (Country Bloom recipe; colours sampled from the live Arena) ----------
@@ -353,12 +355,16 @@
       this.opts = Object.assign({ level: 2, reduce: false }, opts);
       this.kind = this.opts.kind;
       this.W = this.opts.W; this.H = this.opts.H;
-      this.svg = el("svg", { viewBox: `0 0 ${this.W} ${this.H}`, class: "arena-svg", preserveAspectRatio: this.opts.align || "xMidYMax slice" }, host);
+      // canvas (default): the SVG below is only the scene model, js/paint.js draws it into one <canvas>;
+      // ?paint=svg puts the SVG itself in the page (the old way, kept for A/B in tools/bench.py)
+      const useCanvas = PAINT === "canvas" && window.CanvasPainter;
+      this.svg = el("svg", { viewBox: `0 0 ${this.W} ${this.H}`, class: "arena-svg", preserveAspectRatio: this.opts.align || "xMidYMax slice" }, useCanvas ? null : host);
       const defs = el("defs", {}, this.svg);
       const cp = el("clipPath", { id: `clip-${Math.random().toString(36).slice(2)}` }, defs);
       el("rect", { x: 0, y: 0, width: this.W, height: this.H }, cp);
       this.world = el("g", { "clip-path": `url(#${cp.id})` }, this.svg);
-      buildMeadow(this.world, this.W, this.H, { yOffset: this.opts.meadowY || 0, seed: this.opts.meadowSeed || 11 });
+      const meadow = buildMeadow(this.world, this.W, this.H, { yOffset: this.opts.meadowY || 0, seed: this.opts.meadowSeed || 11 });
+      this.painter = useCanvas ? new window.CanvasPainter(this.svg, host, { static: [meadow] }) : null;
       this.lChips = el("g", {}, this.world);
       this.lMark = el("g", {}, this.world);
       this.lChars = el("g", {}, this.world);
@@ -508,6 +514,7 @@
       const st = this.kind === "hint" ? this.stateHint(t) : this.kind === "auto" ? this.stateAuto(t)
         : this.kind === "card-hint" ? this.stateCardHint() : this.stateCardAuto();
       this.apply(st);
+      if (this.painter) this.painter.paint();
       return st;
     }
 
@@ -518,6 +525,7 @@
       const st = this.kind === "hint" ? this.stateHint(t, true) : this.stateAuto(t, true);
       st.finger = st.finger && Object.assign({}, st.finger);
       this.apply(st, true);
+      if (this.painter) this.painter.paint();
       return st;
     }
 

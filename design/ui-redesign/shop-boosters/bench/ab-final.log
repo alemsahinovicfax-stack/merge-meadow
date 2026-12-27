@@ -1,0 +1,123 @@
+  rep0 before       sheet-hint   1x  avg  46.8  p95 216.6  p99 333.3  >16.7 101 >20  50/226  js 3.66 cpu  1344 (main   169 raster  1138)  others 1
+  rep0 after        sheet-hint   1x  avg  19.9  p95  33.4  p99  66.7  >16.7 212 >20  69/529  js 4.81 cpu   980 (main   844 raster    58)  others 1
+  rep0 before       sheet-hint   4x  avg  39.4  p95 166.6  p99 233.3  >16.7 132 >20  68/267  js 2.38 cpu   n/a (main   n/a raster   n/a)  others 1
+  rep0 after        sheet-hint   4x  avg  29.6  p95 133.3  p99 183.4  >16.7 168 >20  79/356  js 6.79 cpu   n/a (main   n/a raster   n/a)  others 1
+  rep0 before       sheet-hint   6x  avg  38.1  p95 166.7  p99 233.3  >16.7 135 >20  64/278  js 2.76 cpu   n/a (main   n/a raster   n/a)  others 1
+  rep0 after        sheet-hint   6x  avg  33.2  p95 150.0  p99 283.4  >16.7 156 >20  89/317  js 7.01 cpu   n/a (main   n/a raster   n/a)  others 1
+  rep0 before       sheet-auto   1x  avg  43.0  p95 183.3  p99 283.3  >16.7  82 >20  38/187  js 1.54 cpu  1415 (main   126 raster  1254)  others 1
+  rep0 after        sheet-auto   1x  avg  20.0  p95  33.4  p99  66.6  >16.7 161 >20  58/400  js 4.40 cpu  1226 (main  1095 raster    36)  others 1
+  rep0 before       sheet-auto   4x  avg  45.0  p95 200.0  p99 283.3  >16.7  76 >20  44/178  js 2.39 cpu   n/a (main   n/a raster   n/a)  others 1
+  rep0 after        sheet-auto   4x  avg  25.1  p95  50.0  p99 183.3  >16.7 144 >20  64/321  js 4.37 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       sheet-auto   6x  avg  33.0  p95 116.7  p99 200.0  >16.7 100 >20  53/243  js 2.55 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        sheet-auto   6x  avg  25.7  p95  50.0  p99 133.4  >16.7 140 >20  82/312  js 5.01 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       rm-hint      1x  avg  26.9  p95  83.4  p99 166.7  >16.7 107 >20  41/279  js 2.06 cpu  1481 (main   232 raster  1174)  others 0
+  rep0 after        rm-hint      1x  avg  22.2  p95  33.4  p99  66.7  >16.7 152 >20  76/338  js 5.11 cpu  1196 (main  1079 raster    33)  others 0
+  rep0 before       rm-hint      4x  avg  35.9  p95 133.3  p99 216.6  >16.7 102 >20  58/211  js 3.86 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        rm-hint      4x  avg  29.4  p95  66.7  p99 183.3  >16.7 124 >20  82/256  js 6.04 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       rm-hint      6x  avg  35.9  p95 150.0  p99 200.0  >16.7  92 >20  49/211  js 3.72 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        rm-hint      6x  avg  36.1  p95 133.3  p99 233.3  >16.7 124 >20  90/208  js 6.75 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       loot         1x  avg  18.8  p95  16.7  p99 150.0  >16.7  17 >20   3/138  js 0.20 cpu   469 (main   120 raster   299)  others 0
+  rep0 after        loot         1x  avg  17.6  p95  16.8  p99  50.0  >16.7  32 >20   4/148  js 0.23 cpu   469 (main   181 raster   207)  others 0
+  rep0 before       loot         4x  avg  25.0  p95  83.4  p99 133.4  >16.7  36 >20  15/110  js 1.25 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        loot         4x  avg  31.6  p95 116.8  p99 183.4  >16.7  32 >20  15/86   js 0.56 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       loot         6x  avg  50.0  p95 116.7  p99 433.3  >16.7  21 >20   7/57   js 0.52 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        loot         6x  avg  24.8  p95  83.4  p99 133.3  >16.7  19 >20  11/107  js 0.28 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       support      1x  avg  18.3  p95  16.8  p99  66.7  >16.7  85 >20   9/284  js 0.67 cpu   551 (main   155 raster   339)  others 0
+  rep0 after        support      1x  avg  17.3  p95  16.8  p99  33.4  >16.7  62 >20   4/302  js 1.61 cpu   400 (main   251 raster    78)  others 0
+  rep0 before       support      4x  avg  24.0  p95  83.3  p99 166.7  >16.7  60 >20  18/217  js 0.89 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        support      4x  avg  25.4  p95 100.0  p99 133.3  >16.7  54 >20  23/207  js 2.38 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 before       support      6x  avg  25.5  p95 100.0  p99 133.3  >16.7  60 >20  27/204  js 1.76 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0 after        support      6x  avg  25.4  p95  83.4  p99 133.4  >16.7  70 >20  33/206  js 3.34 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       sheet-hint   1x  avg  29.4  p95 116.6  p99 150.0  >16.7 167 >20  64/358  js 1.64 cpu  1351 (main   157 raster  1150)  others 0
+  rep1 after        sheet-hint   1x  avg  19.0  p95  33.3  p99  50.1  >16.7 223 >20  56/553  js 4.06 cpu   919 (main   827 raster    20)  others 0
+  rep1 before       sheet-hint   4x  avg  45.2  p95 166.7  p99 516.5  >16.7 129 >20  63/236  js 1.91 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        sheet-hint   4x  avg  29.1  p95 116.6  p99 166.7  >16.7 188 >20  98/365  js 6.31 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       sheet-hint   6x  avg  31.0  p95 100.0  p99 150.0  >16.7 163 >20  91/341  js 2.18 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        sheet-hint   6x  avg  26.4  p95  66.7  p99 133.3  >16.7 214 >20 113/398  js 5.68 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       sheet-auto   1x  avg  24.0  p95  66.8  p99 116.7  >16.7 123 >20  52/334  js 1.51 cpu  1405 (main   221 raster  1121)  others 0
+  rep1 after        sheet-auto   1x  avg  17.9  p95  16.8  p99  50.1  >16.7 133 >20  21/448  js 2.98 cpu   898 (main   791 raster    43)  others 0
+  rep1 before       sheet-auto   4x  avg  26.7  p95  83.3  p99 150.0  >16.7 118 >20  60/300  js 2.91 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        sheet-auto   4x  avg  29.4  p95  66.8  p99 150.0  >16.7 137 >20  92/273  js 5.32 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       sheet-auto   6x  avg  28.3  p95  83.4  p99 133.3  >16.7 130 >20  71/283  js 3.57 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        sheet-auto   6x  avg  27.9  p95  66.7  p99 133.3  >16.7 143 >20  92/289  js 5.11 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       rm-hint      1x  avg  20.8  p95  50.0  p99  66.7  >16.7 122 >20  47/361  js 1.13 cpu  1227 (main   193 raster   964)  others 0
+  rep1 after        rm-hint      1x  avg  17.4  p95  16.8  p99  33.4  >16.7  99 >20  11/432  js 2.88 cpu   862 (main   780 raster    19)  others 0
+  rep1 before       rm-hint      4x  avg  22.9  p95  50.1  p99  83.4  >16.7 115 >20  60/327  js 2.35 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        rm-hint      4x  avg  22.1  p95  49.9  p99  83.4  >16.7 139 >20  71/342  js 4.53 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       rm-hint      6x  avg  20.4  p95  49.9  p99  66.7  >16.7 130 >20  48/370  js 2.00 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        rm-hint      6x  avg  24.8  p95  50.0  p99 116.6  >16.7 138 >20  89/303  js 5.29 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       loot         1x  avg  16.8  p95  16.7  p99  16.8  >16.7  59 >20   1/155  js 0.16 cpu   343 (main    85 raster   215)  others 0
+  rep1 after        loot         1x  avg  16.7  p95  16.7  p99  16.8  >16.7  39 >20   0/156  js 0.14 cpu   237 (main   110 raster    67)  others 0
+  rep1 before       loot         4x  avg  17.1  p95  16.8  p99  33.3  >16.7  48 >20   4/154  js 0.34 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        loot         4x  avg  17.1  p95  16.8  p99  33.2  >16.7  47 >20   3/153  js 0.40 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       loot         6x  avg  17.4  p95  16.8  p99  33.4  >16.7  63 >20   7/149  js 0.59 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        loot         6x  avg  17.3  p95  16.8  p99  33.3  >16.7  44 >20   4/151  js 0.29 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       support      1x  avg  17.0  p95  16.8  p99  33.3  >16.7  80 >20   5/306  js 0.68 cpu   432 (main   157 raster   218)  others 0
+  rep1 after        support      1x  avg  16.8  p95  16.7  p99  16.8  >16.7  57 >20   2/310  js 1.14 cpu   311 (main   198 raster    56)  others 0
+  rep1 before       support      4x  avg  18.2  p95  33.3  p99  50.0  >16.7  82 >20  20/286  js 1.11 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        support      4x  avg  18.2  p95  33.3  p99  50.0  >16.7  69 >20  19/285  js 2.29 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 before       support      6x  avg  19.7  p95  33.4  p99  66.6  >16.7  85 >20  31/265  js 1.19 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1 after        support      6x  avg  21.3  p95  50.0  p99  83.3  >16.7  79 >20  30/244  js 3.08 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       sheet-hint   1x  avg  20.1  p95  33.4  p99  83.4  >16.7 177 >20  57/525  js 1.26 cpu  1205 (main   181 raster   970)  others 0
+  rep2 after        sheet-hint   1x  avg  18.2  p95  33.3  p99  50.0  >16.7 198 >20  36/576  js 3.90 cpu   878 (main   778 raster    19)  others 0
+  rep2 before       sheet-hint   4x  avg  21.5  p95  50.0  p99  83.3  >16.7 200 >20  87/489  js 2.65 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        sheet-hint   4x  avg  25.3  p95  66.6  p99 100.0  >16.7 211 >20 124/418  js 5.36 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       sheet-hint   6x  avg  26.9  p95  83.2  p99 116.7  >16.7 169 >20  90/391  js 2.15 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        sheet-hint   6x  avg  28.5  p95  83.3  p99 116.6  >16.7 206 >20 125/369  js 6.34 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       sheet-auto   1x  avg  19.2  p95  33.4  p99  66.7  >16.7 132 >20  39/417  js 1.25 cpu  1282 (main   220 raster  1005)  others 0
+  rep2 after        sheet-auto   1x  avg  21.3  p95  33.4  p99 100.0  >16.7 150 >20  52/375  js 3.81 cpu   929 (main   812 raster    41)  others 0
+  rep2 before       sheet-auto   4x  avg  21.8  p95  50.0  p99 116.6  >16.7 128 >20  53/370  js 2.84 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        sheet-auto   4x  avg  23.4  p95  49.9  p99 133.3  >16.7 152 >20  62/343  js 4.98 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       sheet-auto   6x  avg  41.7  p95 183.3  p99 316.6  >16.7  89 >20  52/192  js 2.13 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        sheet-auto   6x  avg  31.0  p95 116.7  p99 216.7  >16.7 104 >20  54/259  js 3.94 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       rm-hint      1x  avg  29.6  p95 116.7  p99 183.4  >16.7  81 >20  37/256  js 1.12 cpu  1301 (main   153 raster  1098)  others 0
+  rep2 after        rm-hint      1x  avg  17.2  p95  16.7  p99  33.3  >16.7 119 >20   6/435  js 2.79 cpu   883 (main   795 raster    24)  others 0
+  rep2 before       rm-hint      4x  avg  24.6  p95  66.8  p99 100.0  >16.7 122 >20  65/305  js 2.27 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        rm-hint      4x  avg  23.4  p95  50.0  p99 100.0  >16.7 142 >20  72/323  js 4.18 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       rm-hint      6x  avg  22.0  p95  50.0  p99 116.6  >16.7 118 >20  51/341  js 2.32 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        rm-hint      6x  avg  25.7  p95  66.7  p99 116.6  >16.7 131 >20  85/292  js 5.53 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       loot         1x  avg  16.9  p95  16.8  p99  16.8  >16.7  46 >20   2/155  js 0.19 cpu   380 (main   101 raster   227)  others 0
+  rep2 after        loot         1x  avg  19.5  p95  16.8  p99 116.7  >16.7  42 >20   6/134  js 0.30 cpu   515 (main   168 raster   277)  others 0
+  rep2 before       loot         4x  avg  17.4  p95  16.8  p99  33.4  >16.7  58 >20   6/149  js 0.35 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        loot         4x  avg  17.7  p95  33.2  p99  33.4  >16.7  49 >20   8/147  js 0.43 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       loot         6x  avg  17.6  p95  16.8  p99  33.4  >16.7  53 >20   4/148  js 0.32 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        loot         6x  avg  18.9  p95  33.4  p99  50.0  >16.7  43 >20  13/139  js 0.46 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       support      1x  avg  17.6  p95  16.8  p99  50.0  >16.7  76 >20   8/296  js 0.58 cpu   463 (main   132 raster   282)  others 0
+  rep2 after        support      1x  avg  17.2  p95  16.8  p99  16.8  >16.7  55 >20   3/303  js 1.11 cpu   403 (main   229 raster    96)  others 0
+  rep2 before       support      4x  avg  19.3  p95  33.4  p99  50.0  >16.7  82 >20  28/271  js 1.21 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        support      4x  avg  19.8  p95  50.0  p99  66.7  >16.7  67 >20  25/262  js 2.08 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 before       support      6x  avg  20.1  p95  50.0  p99  83.2  >16.7  78 >20  27/259  js 1.55 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep2 after        support      6x  avg  23.3  p95  66.7  p99 116.6  >16.7  71 >20  35/224  js 3.90 cpu   n/a (main   n/a raster   n/a)  others 0
+
+ab-final: median of 3 reps
+scene        rate   avg   p95   p99  >16.7   >20  js_avg js_p95  | ms/s: cpu  main raster  comp
+[before] sheet-hint     1x  29.4 116.6 150.0   167    57   1.64   2.40  |   1344   169  1138    44
+[before] sheet-hint     4x  39.4 166.6 233.3   132    68   2.38   5.30  |    nan   nan   nan   nan
+[before] sheet-hint     6x  31.0 100.0 150.0   163    90   2.18   4.80  |    nan   nan   nan   nan
+[after] sheet-hint     1x  19.0  33.3  50.1   212    56   4.06  10.40  |    919   827    20    78
+[after] sheet-hint     4x  29.1 116.6 166.7   188    98   6.31  14.70  |    nan   nan   nan   nan
+[after] sheet-hint     6x  28.5  83.3 133.3   206   113   6.34  15.00  |    nan   nan   nan   nan
+[before] sheet-auto     1x  24.0  66.8 116.7   123    39   1.51   3.10  |   1405   220  1121    57
+[before] sheet-auto     4x  26.7  83.3 150.0   118    53   2.84   6.20  |    nan   nan   nan   nan
+[before] sheet-auto     6x  33.0 116.7 200.0   100    53   2.55   5.80  |    nan   nan   nan   nan
+[after] sheet-auto     1x  20.0  33.4  66.6   150    52   3.81   9.50  |    929   812    41    76
+[after] sheet-auto     4x  25.1  50.0 150.0   144    64   4.98   9.80  |    nan   nan   nan   nan
+[after] sheet-auto     6x  27.9  66.7 133.4   140    82   5.01   9.40  |    nan   nan   nan   nan
+[before] rm-hint        1x  26.9  83.4 166.7   107    41   1.13   1.70  |   1301   193  1098    71
+[before] rm-hint        4x  24.6  66.8 100.0   115    60   2.35   5.70  |    nan   nan   nan   nan
+[before] rm-hint        6x  22.0  50.0 116.6   118    49   2.32   6.70  |    nan   nan   nan   nan
+[after] rm-hint        1x  17.4  16.8  33.4   119    11   2.88   4.70  |    883   795    24    63
+[after] rm-hint        4x  23.4  50.0 100.0   139    72   4.53   9.10  |    nan   nan   nan   nan
+[after] rm-hint        6x  25.7  66.7 116.6   131    89   5.53  13.20  |    nan   nan   nan   nan
+[before] loot           1x  16.9  16.7  16.8    46     2   0.19   0.50  |    380   101   227    50
+[before] loot           4x  17.4  16.8  33.4    48     6   0.35   1.70  |    nan   nan   nan   nan
+[before] loot           6x  17.6  16.8  33.4    53     7   0.52   2.30  |    nan   nan   nan   nan
+[after] loot           1x  17.6  16.8  50.0    39     4   0.23   0.70  |    469   168   207    70
+[after] loot           4x  17.7  33.2  33.4    47     8   0.43   0.70  |    nan   nan   nan   nan
+[after] loot           6x  18.9  33.4  50.0    43    11   0.29   1.10  |    nan   nan   nan   nan
+[before] support        1x  17.6  16.8  50.0    80     8   0.67   1.10  |    463   155   282    57
+[before] support        4x  19.3  33.4  50.0    82    20   1.11   2.90  |    nan   nan   nan   nan
+[before] support        6x  20.1  50.0  83.2    78    27   1.55   4.10  |    nan   nan   nan   nan
+[after] support        1x  17.2  16.8  16.8    57     3   1.14   1.80  |    400   229    78    71
+[after] support        4x  19.8  50.0  66.7    67    23   2.29   5.70  |    nan   nan   nan   nan
+[after] support        6x  23.3  66.7 116.6    71    33   3.34   7.70  |    nan   nan   nan   nan

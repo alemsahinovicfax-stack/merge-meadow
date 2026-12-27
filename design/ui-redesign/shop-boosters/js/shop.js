@@ -109,9 +109,31 @@
     for (const k in pages) enableDragScroll(pages[k]);
     buildBoosters();
     buildSupport();
-    MM.onFrame(frame);
+    // bench (tools/bench.py): JS time of one frame when window.__bench is an array
+    MM.onFrame((n) => {
+      if (!window.__bench) { frame(n); return; }
+      const t = performance.now(); frame(n); window.__bench.push(performance.now() - t);
+    });
   }
   window.SHOP = { S, frame, at, after, get CUR() { return CUR; } };
+  /** Bench actions: start a scripted interaction now (live clock), same taps as the videos. */
+  SHOP.act = (name) => {
+    live();
+    const page = () => pages[S.tab];
+    const A = {
+      hint: () => demoTap('[data-b="merge_hint"] .vig'),
+      auto4: () => { S.amSel = 4; demoTap('[data-b="auto_merge"] .vig'); },
+      loot: () => { demoTap('[data-b="loot_burst"] .buy'); after(0.4, () => demoTap('[data-b="loot_burst"] .buy')); },
+      reward: () => { selectTab("support"); after(0.4, () => demoTap(".fc")); },
+      scroll: () => {            // drag-scroll the list down and back, 4 s (4 cards so it scrolls on 20:9 too)
+        if (!S.example) { S.example = true; buildBoosters(); }
+        const pg = page(), max = pg.scrollHeight - pg.clientHeight, t0 = CUR;
+        const fn = (n) => { const p = clamp((n - t0) / 4); pg.scrollTop = max * Math.sin(Math.PI * p); if (p >= 1) renderers.delete(fn); };
+        renderers.add(fn);
+      },
+    };
+    A[name]();
+  };
 
   // =========================================================== press handling (fires on release)
   function onTap(el, fn, pressEl) {
@@ -269,8 +291,8 @@
     if (d === 0) return;
     const p = ovPos(ph.coinChip, 0.5, 1);
     const pop = h("div", "spend-pop" + (d > 0 ? " plus" : ""), ov, (d > 0 ? "+" : "−") + fmt(Math.abs(d)));
-    pop.style.left = (p.x - 60) + "px";
-    tween(0.7, (f, raw) => { pop.style.top = (p.y + 14 + 46 * f) + "px"; pop.style.opacity = (raw < 0.6 ? 1 : 1 - (raw - 0.6) / 0.4).toFixed(2); }, E.cubicOut, () => pop.remove());
+    pop.style.left = (p.x - 60) + "px"; pop.style.top = (p.y + 14) + "px";
+    tween(0.7, (f, raw) => { pop.style.transform = `translateY(${(46 * f).toFixed(1)}px)`; pop.style.opacity = (raw < 0.6 ? 1 : 1 - (raw - 0.6) / 0.4).toFixed(2); }, E.cubicOut, () => pop.remove());
   }
 
   // =========================================================== purchase logic
@@ -345,10 +367,10 @@
           const fl = h("img", "flyflower", ov); fl.src = flowerSrc;
           const x0 = pp.x - 48 + (i - 2) * 14, y0 = pp.y - 48;
           const tx = bp.x - bp.w / 2 + bp.w * ((from + i + 0.5) / L.need) - 48, ty = bp.y - 48;
+          fl.style.left = x0 + "px"; fl.style.top = y0 + "px";
           tween(0.55, (f) => {
-            fl.style.left = lerp(x0, tx, f) + "px";
-            fl.style.top = (lerp(y0, ty, f) - Math.sin(Math.PI * f) * 120) + "px";
-            fl.style.transform = `scale(${lerp(1, 0.55, f).toFixed(3)})`;
+            const dx = (tx - x0) * f, dy = (ty - y0) * f - Math.sin(Math.PI * f) * 120;
+            fl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${lerp(1, 0.55, f).toFixed(3)})`;
           }, E.cubicInOut, () => fl.remove());
         });
       }
@@ -591,12 +613,12 @@
       const i = Math.floor(Math.max(0, n - s.stageT0) / 2.4) % st.sc.stills.length;
       st.renderStill(i);
       if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === i));
-      s.sh.querySelector(".ticker i").style.width = "0";
+      s.sh.querySelector(".ticker i").style.transform = "scaleX(0)";
       return;
     }
     const res = st.render(n - s.stageT0);
     if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === res.step));
-    s.sh.querySelector(".ticker i").style.width = (100 * st.t / st.sc.L).toFixed(2) + "%";
+    s.sh.querySelector(".ticker i").style.transform = `scaleX(${(st.t / st.sc.L).toFixed(4)})`;
   }
   function refreshSheet() {
     const s = sheet;
@@ -657,9 +679,12 @@
     const tiles = h("div", "tiles", sp);
     const c = h("div", "tile c", tiles); img(ic("ui/chrome/icon_coin.svg"), "", c); h("span", "", c, "1,000");
     const s = h("div", "tile s", tiles);
-    const pipSvg = MM.svgEl("svg", { viewBox: "-128 -232 256 248" }, s);
+    const canvasPip = window.MM_PAINT === "canvas" && window.CanvasPainter;   // see js/paint.js
+    const pipSvg = MM.svgEl("svg", { viewBox: "-128 -232 256 248" }, canvasPip ? null : s);
     sup.pip = new window.Rig(pipSvg, "pip", { views: ["three_q", "front"], skin: "blossom" });
+    sup.pipPaint = canvasPip ? new window.CanvasPainter(pipSvg, s) : null;
     sup.pip.pose("idle", 0);
+    if (sup.pipPaint) sup.pipPaint.paint();
     h("span", "", s, "Pip Blossom");
     const z = h("div", "tile z", tiles);
     const seeds = h("div", "seeds", z);
@@ -676,7 +701,14 @@
     sup.restore = h("div", "restore", page, "Restore purchases");
     onTap(sup.restore, () => restoreTap());
     h("div", "", page).style.height = "40px";
-    renderers.add((n) => { if (S.tab === "support" && !S.reduce) { sup.pip.setView("three_q"); sup.pip.pose("idle", n); } });
+    // idle loop only while the tile is on screen (pause off-screen, FPS rule)
+    sup.pipSeen = true;
+    new IntersectionObserver((es) => { sup.pipSeen = es[es.length - 1].isIntersecting; }).observe(s);
+    renderers.add((n) => {
+      if (S.tab !== "support" || S.reduce || !sup.pipSeen) return;
+      sup.pip.setView("three_q"); sup.pip.pose("idle", n);
+      if (sup.pipPaint) sup.pipPaint.paint();
+    });
     refresh();
   }
   function refreshSupport() {
@@ -725,7 +757,7 @@
     const ad = h("div", "", ov); ad.id = "ad-layer"; ad.className = "open";
     ad.innerHTML = `<div class="box"><span class="lbl">Ad</span><h2>A short video plays here</h2><p>Google AdMob rewarded video · mockup placeholder</p><div class="prog"><i></i></div></div>`;
     const bar = ad.querySelector(".prog i");
-    tween(2.2, (f) => { bar.style.width = (100 * f).toFixed(1) + "%"; }, E.linear, () => { ad.remove(); done(); });
+    tween(2.2, (f) => { bar.style.transform = `scaleX(${f.toFixed(4)})`; }, E.linear, () => { ad.remove(); done(); });
   }
   function moneyTap(sku, btn) {
     clearNeed();

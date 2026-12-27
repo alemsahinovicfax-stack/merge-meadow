@@ -1,0 +1,6 @@
+# Ablation (2026-12-27, paint=svg, sheet-hint, CPU 1x): hide one part of the open sheet's Arena, trace cost of own renderer
+# cpu = main + raster + compositor, ms of work per second. Run stopped after 4 variants (code switched to canvas).
+  rep0 none         sheet-hint   1x  avg  36.2  p95 150.0  p99 233.3  >16.7 143/290  js 1.57 cpu  1438 (main  151 raster  1243)  others 1
+  rep0 meadow       sheet-hint   1x  avg  24.9  p95  83.3  p99 150.1  >16.7 169/421  js 1.04 cpu  1264 (main  173 raster  1045)  others 3
+  rep0 bitmap       sheet-hint   1x  avg  25.4  p95  83.3  p99 183.3  >16.7 153/414  js 1.29 cpu  1010 (main  182 raster   770)  others 2
+  rep0 bitmap+meadow sheet-hint   1x  avg  22.4  p95  66.7  p99 116.7  >16.7 200/470  js 1.14 cpu   977 (main  197 raster   713)  others 1

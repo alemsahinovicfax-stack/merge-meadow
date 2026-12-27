@@ -197,16 +197,25 @@ Izmjene:
 
 Testovi: `touch_scroll_smoke` za tap na karticu dok se lista skrola; novi smoke za sheet (otvori, kupi u dva tapa, zatvori); test „kupovina iz Shopa i iz Boosts sheeta daje isti nivo”.
 
-## 7. FPS procjena
+## 7. FPS (izmjereno, Faza 1)
 
-| Dio | Trošak | Zašto |
-|---|---|---|
-| Lista (kartice) | ~0 | vinjete su statične teksture, nema `_process` |
-| Sheet otvoren | ~1–2 ms/frame na slabom telefonu (procjena) | ~13 sjemenki + Pip + Muncher + oznaka; Arena u igri crta i do 40 sjemenki |
-| Tri tačke | zanemarivo | 3 kruga |
-| Loot let | kratko, 5 sprajtova 1.1 s | jednom po kupovini |
+Mjereno 2026-12-27 u dijeljenom headless Edgeu (kit v1): 405×900 @ DPR 2,667, CPU 1×/4×/6×, 3 ponavljanja,
+prije/poslije u parovima. Tabele, metoda i rizici za Godot: `docs/04-experience/ui-redesign/shop-boosters.md`
+§ „Pokret, zvuk i FPS”. Sirovi podaci: `bench/`.
 
-Procjena, nije mjerenje. Kad se implementira: headless bench sheeta (60 s, `--audio-driver Dummy`) i upis u tabelu FPS-a.
+- **Problem:** mini-Arena u sheetu bila je ~970 SVG čvorova s vektorskim slikama. Laptop je svaki frejm
+  softverski rasterizovao ~1,1–1,3 s posla u sekundi → 15–40 fps (zavisno od drugih sesija), zastoji do 0,5 s.
+- **Ispravka bez promjene izgleda:** `js/paint.js` crta istu scenu u jedan `<canvas>` (SVG ostaje model, livada
+  keširana, slike jednom pretvorene u bitmape). Isto za vinjete kartica i Pipa u Supportu. Prozirnost grupe ide
+  kroz sloj, kao u SVG-u. Bitmapa se crta jeftinim filterom (`smooth=low`), jer je već skoro veličine ekrana.
+  Provjera: `tools/paint_diff.py`, 40 stanja, razlika ≤ 0,1 % piksela (samo rubovi).
+- **Samo transform/opacity:** let cvijeća, „−N”, traka reklame i traka pregleda više ne mijenjaju `left/top/width`
+  svaki frejm. Cvijeće ima svoj sloj (`will-change`). Pip u Supportu staje van ekrana.
+- **Rezultat (CPU 1×, Edge bez drugih sesija):** sheet 34–42 → 50–58 fps, p99 117–167 → 33–67 ms; raster
+  ~1100–1250 → 20–40 ms/s; DOM sheeta 1204 → 272 elementa. Lista, Loot i Support 60 fps i prije i poslije.
+  Na 4×/6× sheet 25–45 → 34–43 fps: sad ga koči JS crtanje canvasa (~4–6 ms/frejm), ne rasterizacija.
+- Alati: `tools/bench.py` (A/B, `--variant`), `tools/bench_table.py` (tabela), `tools/paint_diff.py` (izgled).
+  `?paint=svg` vraća stari SVG način za poređenje.
 
 ## 8. Snimci
 

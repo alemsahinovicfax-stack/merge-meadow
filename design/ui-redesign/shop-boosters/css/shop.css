@@ -111,7 +111,7 @@
 .loot .track { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
 .loot .track .bar { flex: 1; margin-top: 0; }
 .loot .cap { font-weight: 800; font-size: 34px; color: var(--ink-sub); margin-top: 14px; }
-.flyflower { position: absolute; width: 96px; height: 96px; z-index: 40; pointer-events: none; }
+.flyflower { position: absolute; width: 96px; height: 96px; z-index: 40; pointer-events: none; will-change: transform; } /* own layer: rastered once, then only moved/scaled (FPS) */
 
 /* ---------- Support ---------- */
 .note { display: flex; gap: 20px; align-items: flex-start; background: var(--disc); border: 4px solid var(--ink); border-radius: 28px; padding: 22px 26px; margin: 0 0 28px; font-weight: 800; font-size: 36px; line-height: 1.25; }
@@ -144,7 +144,7 @@
 .tile.c { width: 236px; background: var(--coin-tile); }
 .tile.c img { width: 96px; height: 96px; }
 .tile.s { width: 296px; background: var(--yours); font-size: 34px; justify-content: flex-end; padding-bottom: 14px; }
-.tile.s svg { position: absolute; left: 0; top: 0; width: 100%; height: 180px; }
+.tile.s svg, .tile.s canvas { position: absolute; left: 0; top: 0; width: 100%; height: 180px; }
 .tile.z { flex: 1; background: var(--seed-tile); }
 .tile.z .seeds { display: flex; gap: 8px; }
 .tile.z .seeds span { width: 68px; height: 68px; border-radius: 50%; border: 4px solid var(--ink); display: grid; place-items: center; }
@@ -179,7 +179,7 @@
 .stagew .chipl { position: absolute; left: 18px; top: 18px; height: 64px; padding: 0 22px; border-radius: 32px; background: rgba(255,248,240,.94); border: 4px solid var(--ink); font-weight: 900; font-size: 34px; display: flex; align-items: center; gap: 10px; }
 .stagew .chipl.rm { left: auto; right: 18px; background: var(--ink); color: var(--disc); }
 .stagew .ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: rgba(45,52,54,.18); }
-.stagew .ticker i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); opacity: .5; }
+.stagew .ticker i { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--ink); opacity: .5; transform: scaleX(0); transform-origin: 0 50%; }
 .steps { display: flex; gap: 16px; margin-top: 30px; }
 .step { flex: 1; height: 128px; border-radius: 28px; border: 3px solid rgba(45,52,54,.35); background: var(--disc); display: flex; align-items: center; gap: 16px; padding: 0 20px; font-weight: 900; font-size: 34px; line-height: 1.1; color: var(--ink-sub); }
 .step .n { width: 60px; height: 60px; border-radius: 50%; border: 3px solid currentColor; display: grid; place-items: center; font-size: 36px; flex: none; }
@@ -208,7 +208,7 @@
 #ad-layer h2 { font-weight: 900; font-size: 64px; margin: 40px 0 18px; }
 #ad-layer p { font-weight: 800; font-size: 38px; opacity: .8; }
 #ad-layer .prog { height: 14px; border-radius: 7px; background: #3A3145; margin-top: 60px; overflow: hidden; }
-#ad-layer .prog i { display: block; height: 100%; background: #FFF8F0; width: 0; }
+#ad-layer .prog i { display: block; height: 100%; background: #FFF8F0; transform: scaleX(0); transform-origin: 0 50%; }
 
 /* ---------- controls panel (outside the phone) ---------- */
 #controls { position: fixed; right: 16px; top: 16px; z-index: 999; width: 380px; background: #FFFDF8; border-radius: 20px; padding: 18px 20px; box-shadow: 0 6px 20px rgba(0,0,0,.08); font-size: 14px; max-height: calc(100vh - 32px); overflow: auto; font-family: var(--font); color: var(--ink); }
