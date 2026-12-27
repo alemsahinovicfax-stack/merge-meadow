@@ -49,10 +49,10 @@ window.JR_SHOTS = [
   {"group": "Detalj cvijeta", "id": "45_detail_moonlit", "state": "detail", "q": "preset=mid&fid=moon_moss", "label": "Moonlit · tamna sezona"},
   {"group": "Detalj cvijeta", "id": "46_mystery_frost", "state": "mystery", "q": "preset=mid&fid=crystal_peony", "label": "??? · još nije pronađen"},
   {"group": "Detalj cvijeta", "id": "47_mystery_theme", "state": "mystery", "q": "preset=mid&fid=reef_crown", "label": "??? · tema nije kupljena"},
-  {"group": "Kadrovi animacija", "id": "48_anim_claim_flight", "state": "v-claim", "t": 1.55, "q": "", "label": "Nagrada · coini u letu"},
+  {"group": "Kadrovi animacija", "id": "48_anim_claim_flight", "state": "v-claim", "t": 1.3, "q": "", "label": "Nagrada · coini u letu"},
   {"group": "Kadrovi animacija", "id": "49_anim_collect_all", "state": "v-claim", "t": 3.75, "q": "", "label": "Collect · cijela sezona"},
   {"group": "Kadrovi animacija", "id": "50_anim_page_turn", "state": "v-turn", "t": 1.25, "q": "", "label": "Listanje · pola okreta"},
-  {"group": "Kadrovi animacija", "id": "51_anim_detail_open", "state": "v-detail", "t": 1.17, "q": "", "label": "Detalj · otvaranje (FLIP)"},
+  {"group": "Kadrovi animacija", "id": "51_anim_detail_open", "state": "v-detail", "t": 1.1, "q": "", "label": "Detalj · otvaranje (sheet odozdo)"},
   {"group": "Reduce motion", "id": "52_rm_album_country", "state": "album", "rm": true, "q": "preset=mid&page=country_bloom", "label": "Album · mirne čestice"},
-  {"group": "Reduce motion", "id": "53_rm_claim", "state": "v-claim", "rm": true, "t": 1.15, "q": "", "label": "Nagrada · jedan coin kod brojača"}
+  {"group": "Reduce motion", "id": "53_rm_claim", "state": "v-claim", "rm": true, "t": 1.15, "q": "", "label": "Nagrada · jedan coin u letu"}
 ]

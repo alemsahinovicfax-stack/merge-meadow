@@ -1,8 +1,10 @@
 /* Merge Meadow · Journal mockup · journal.js
  *
- * Sve animacije idu kroz JR.tween / JR.loop na satu kita (MM.now), pa ?t= i MM.seek(t) daju
- * tačan kadar (PNG i video). CSS tranzicije se NE koriste za ono što se snima.
- * Reduce motion (?rm=1): petlje stoje, čestice mirne, ulazi su kratki fade-ovi, bez leta.
+ * Sve animacije idu kroz JR.tween / JR.loop na satu kita (MM.now, MM.eventT), pa ?t= i MM.seek(t)
+ * daju tačan kadar (PNG i video). CSS tranzicije se NE koriste za ono što se snima.
+ * Igra je uzor (faza 2, kit v1.1): trajanja, krive i Reduce motion iz MM.motion (UiMotion igre),
+ * zvuk samo Sfx.play(id) s id-em iz sounds.json. Šta je odakle: docs/04-experience/ui-redesign/
+ * journal.md § Pokret, zvuk i FPS.
  */
 (function () {
   "use strict";
@@ -16,10 +18,26 @@
   const img = (src, cls, parent) => { const i = el("img", cls || "", parent); i.alt = ""; i.src = src; i.draggable = false; return i; };
   const fmt = (n) => MM.fmt(n);
   const RM = () => MM.reduceMotion;
+  const M = MM.motion, T = M.T, GPX = M.GPX;
+  /** Godot krive (motion.js = easing_equations.h): isto što tween u igri. */
+  const G = { lin: MM.ease("LINEAR", "IN"), cubicOut: MM.ease("CUBIC", "OUT"), cubicIn: MM.ease("CUBIC", "IN"), cubicInOut: MM.ease("CUBIC", "IN_OUT") };
+  JR.G = G;
+  /** Zvuk igre (audio.js po pravilima AudioManagera); u renderu samo Sfx.log za audio traku. */
+  const sfx = (id, o) => (window.Sfx && id ? window.Sfx.play(id, o) : false);
+  JR.sfx = sfx;
+  /** Tap zvuk kao HubPressable: na pritisak; u skrol listi tek na puštanje (povlačenje ne svira). */
+  const SCROLLERS = ".jr-sheet, .jr-scroll, .jd-scroll";
+  const tapSound = (node, id = "ui_tap") => {
+    let down = false;
+    node.addEventListener("pointerdown", () => { down = !node.closest(SCROLLERS); if (down) sfx(id); });
+    node.addEventListener("click", () => { if (!down) sfx(id); down = false; });
+    return node;
+  };
 
+  // Krive samo za prst i skrol u video scenarijima (nisu dio dizajna); pokret dizajna ide kroz G.
   const E = {
     lin: (p) => p,
-    out: (p) => 1 - Math.pow(1 - p, 4),               // ≈ --ease-out (0.22, 1, 0.36, 1)
+    out: (p) => 1 - Math.pow(1 - p, 4),
     in: (p) => p * p * p,
     inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
     soft: (p) => 0.5 - 0.5 * Math.cos(Math.PI * p),
@@ -31,17 +49,18 @@
   const tweens = new Set();
   JR._tweens = tweens;
   const loops = new Set();
-  JR._at = null;
-  JR.clock = () => (JR._at != null ? JR._at : MM.now());
+  // Vrijeme događaja = MM.eventT kita: zvuk, MM.tween i JR.tween iz callbacka počinju tačno tada.
+  JR.clock = () => MM.startT();
   /** JR.tween({ dur, delay, ease, update(e, p), done }) — update odmah dobije e(0). */
   JR.tween = (o) => {
-    const a = Object.assign({ dur: 0.3, delay: 0, ease: E.out }, o);
+    const a = Object.assign({ dur: 0.3, delay: 0, ease: G.cubicOut }, o);
     a.t0 = JR.clock() + a.delay;
     if (a.update && a.pre !== false) a.update(a.ease(0), 0);
     tweens.add(a);
     added++;
     return a;
   };
+  JR.kill = (a) => { if (a) tweens.delete(a); };
   /** Sloj za kompozitor: wc(n, "transform, opacity") prije animacije, wc(n, "") poslije. */
   const wc = (n, v) => { if (n) n.style.willChange = v; };
   JR.after = (sec, fn) => JR.tween({ dur: 0, delay: sec, pre: false, update: null, done: fn });
@@ -60,13 +79,14 @@
         if (p >= 1) {
           tweens.delete(a);
           finished++;
-          if (a.done) { const prev = JR._at; JR._at = a.t0 + a.dur; try { a.done(); } finally { JR._at = prev; } }
+          if (a.done) { const prev = MM.eventT; MM.eventT = a.t0 + a.dur; try { a.done(); } finally { MM.eventT = prev; } }
         }
       }
       if (!finished && added === before) break;
     }
   }
-  /** Petlja (njihanje, sjaj, iskre): fn(now) dok je element u DOM-u. Reduce motion: jednom, mirno. */
+  /** Petlja (sjaj nagrade, čestice sezone): fn(now) dok je element u DOM-u. Reduce motion
+   *  (UiMotion.idle_loops): jednom, mirno. */
   // FPS: petlja van ekrana (skrol, skriveni tab) ne radi — IntersectionObserver javlja vidljivost;
   // dok je detalj otvoren, lista ispod zastora stoji (kao `paused_scroller` u igri).
   const loopVis = new WeakMap();
@@ -98,26 +118,6 @@
     const r = node.getBoundingClientRect();
     return { x: (r.left - ph.left) / s, y: (r.top - ph.top) / s, w: r.width / s, h: r.height / s,
       cx: (r.left - ph.left + r.width / 2) / s, cy: (r.top - ph.top + r.height / 2) / s };
-  };
-
-  /** Prikazani pravougaonik slike s object-fit: contain i object-position 50% 100%. */
-  const shown = (node) => {
-    const r = JR.local(node), nw = node.naturalWidth || r.w, nh = node.naturalHeight || r.h;
-    const k = Math.min(r.w / nw, r.h / nh), w = nw * k, h = nh * k;
-    return { x: r.x + (r.w - w) / 2, y: r.y + r.h - h, w, h };
-  };
-  /** FLIP slike iz `from` u `to` samo transformom (translate + jednaka skala) — bez layouta po kadru. */
-  JR.flip = (from, to, dur, ease, done) => {
-    const a = shown(from), b = shown(to);
-    if (!b.w || !b.h) return null;
-    const fly = img(to.src, "", JR.ph.layer);
-    fly.style.cssText = `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;pointer-events:none;z-index:90;transform-origin:0 0;will-change:transform`;
-    const set = (e) => {
-      const w = lerp(a.w, b.w, e);
-      fly.style.transform = `translate(${(lerp(a.x, b.x, e) - b.x).toFixed(2)}px, ${(lerp(a.y, b.y, e) - b.y).toFixed(2)}px) scale(${(w / b.w).toFixed(4)})`;
-    };
-    JR.tween({ dur, ease, update: set, done: () => { fly.remove(); if (done) done(); } });
-    return fly;
   };
 
   /* ================================================================== SVG ikone */
@@ -386,9 +386,11 @@
     JR.totalEl = el("div", "", total, `<b>${tot.kept} / ${tot.total}</b><span>blooms kept</span>`);
 
     const tabs = (JR.tabsEl = el("div", "jr-tabs", inn));
+    el("i", "jr-thumb", tabs); // palac segmenta (ShopTabBar): klizi ispod labela
     [["album", "Album", S.book], ["seasons", "Seasons", S.list], ["blooms", "Blooms", S.grid]].forEach(([id, label, icon]) => {
       const b = el("button", "jr-tab", tabs, icon + `<span>${label}</span>`);
       b.dataset.tab = id;
+      tapSound(b, "ui_tab"); // ShopTabButton.tap_sfx (shop_tab_bar.gd:137), i na aktivnom tabu
       b.addEventListener("click", () => JR.setTab(id));
     });
     JR.panels = el("div", "jr-panels", inn);
@@ -399,6 +401,9 @@
     if (short) root.dataset.short = "1";
     JR.updateBadges();
     JR.layerFinger();
+    JR.air = 0;
+    // Novo cvijeće u Albumu: šljokice pri ulasku, jednom po posjeti (collection_journal.gd:268).
+    if (tot.fresh) sfx("discover");
     return ph;
   };
 
@@ -412,20 +417,37 @@
     JR.totalEl.innerHTML = `<b>${tot.kept} / ${tot.total}</b><span>blooms kept</span>`;
   };
 
+  /* Segment Album · Seasons · Blooms = tab u ekranu Shopa (igra je uzor): palac klizi 0,2 s
+     CUBIC OUT (shop_tab_bar.gd:72); staro alpha → 0, novo alpha 0 → 1 i x ±48 px igre → 0 u smjeru
+     taba, 0,2 s CUBIC OUT (shop_screen.gd:339–372). Igra tu ne zove UiMotion.dur; Reduce motion
+     skida samo pomak (UiMotion.shake → 0). Tab koji se promijeni iz koda je tih (zvuk daje dugme). */
+  const TABS = ["album", "seasons", "blooms"];
+  const panelOf = (id) => (id === "album" ? JR.pAlbum : id === "seasons" ? JR.pSeasons : JR.pBlooms);
+  let thumbPos = 0, thumbTw = null, pageTw = null;
+  const setThumb = (v) => { thumbPos = v; JR.tabsEl.style.setProperty("--pos", v.toFixed(4)); };
+  const resetPanels = () => {
+    if (pageTw) { JR.kill(pageTw); pageTw = null; }
+    TABS.forEach((t) => { const p = panelOf(t); p.hidden = t !== app.tab; p.style.opacity = ""; p.style.translate = ""; wc(p, ""); });
+  };
   JR.setTab = (id, o = {}) => {
+    const old = app.tab;
     app.tab = id;
     JR.tabsEl.querySelectorAll(".jr-tab").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === id));
-    JR.pAlbum.hidden = id !== "album";
-    JR.pSeasons.hidden = id !== "seasons";
-    JR.pBlooms.hidden = id !== "blooms";
     if (id === "album" && !JR.pAlbum.firstChild) JR.renderAlbum(o.page);
     if (id === "seasons") JR.renderSeasons();
     if (id === "blooms") JR.renderBlooms(o.filter);
-    const panel = id === "album" ? JR.pAlbum : id === "seasons" ? JR.pSeasons : JR.pBlooms;
-    if (!RM() && o.anim !== false && JR.ready) {
-      wc(panel, "transform, opacity");
-      JR.tween({ dur: 0.18, update: (e) => { panel.style.opacity = e; panel.style.transform = `translateY(${(1 - e) * 6}px)`; }, done: () => { panel.style.transform = ""; wc(panel, ""); } });
-    }
+    resetPanels();
+    const to = TABS.indexOf(id);
+    if (thumbTw) { JR.kill(thumbTw); thumbTw = null; }
+    if (o.anim === false || !JR.ready || old === id) { setThumb(to); return; }
+    const from = thumbPos;
+    thumbTw = JR.tween({ dur: T.tab.sec, ease: G.cubicOut, update: (e) => setThumb(lerp(from, to, e)), done: () => (thumbTw = null) });
+    const inc = panelOf(id), out = panelOf(old), dx = Math.sign(to - TABS.indexOf(old)) * M.shake(T.tab.slide) * GPX;
+    out.hidden = false;
+    [inc, out].forEach((p) => wc(p, "transform, opacity"));
+    pageTw = JR.tween({ dur: T.tab.sec, ease: G.cubicOut,
+      update: (e) => { out.style.opacity = (1 - e).toFixed(3); inc.style.opacity = e.toFixed(3); inc.style.translate = `${(dx * (1 - e)).toFixed(2)}px 0`; },
+      done: () => { pageTw = null; resetPanels(); } });
   };
 
   /* ================================================================== Album */
@@ -462,9 +484,9 @@
     const b = JR.rail.querySelector(".is-on");
     if (!b) return;
     const target = clamp(b.offsetLeft - (JR.rail.clientWidth - b.offsetWidth) / 2, 0, JR.rail.scrollWidth - JR.rail.clientWidth);
-    if (!anim || RM()) { JR.rail.scrollLeft = target; return; }
-    const from = JR.rail.scrollLeft;
-    JR.tween({ dur: 0.36, ease: E.inOut, update: (e) => (JR.rail.scrollLeft = lerp(from, target, e)) });
+    if (!anim) { JR.rail.scrollLeft = target; return; }
+    const from = JR.rail.scrollLeft; // traka klizi kao stranica huba: 0,28 s CUBIC OUT, RM × 0,55 (swipe_pager.gd:159)
+    JR.tween({ dur: M.dur(T.page.sec), ease: G.cubicOut, update: (e) => (JR.rail.scrollLeft = lerp(from, target, e)) });
   };
 
   JR.buildSheet = (sid) => {
@@ -508,7 +530,8 @@
       sub.innerHTML = `<img src="${ico("chrome/icon_lock_ink")}">Locked · ${st.total} blooms`;
     }
     JR.barAction(bar, sid);
-    bar.addEventListener("click", (e) => { if (!e.target.closest(".jr-btn")) JR.scrollSheet(0); });
+    // traka sezone: ui_tap (u skrol listi — na puštanje), pa stranica na vrh
+    bar.addEventListener("click", (e) => { if (!e.target.closest(".jr-btn")) { sfx("ui_tap"); JR.scrollSheet(0); } });
 
     /* ---- kartice iznad mreže ---- */
     if (!play && ss.status !== "theme" && s.kind !== "event") sh.appendChild(JR.unlockCard(sid));
@@ -518,6 +541,7 @@
     /* ---- mreža ---- */
     const grid = el("div", "jr-grid", sh);
     s.roster.forEach((r) => grid.appendChild(JR.card(r.id)));
+    JR.waitLoop(grid); // nagrade koje čekaju na ovoj stranici: jedna petlja, jedan sat
 
     /* ---- livada ---- */
     if (play && s.kind !== "event") {
@@ -553,6 +577,7 @@
     }
   };
 
+  const stillSpark = (pl) => { const sp = el("div", "fc-spark", pl, S.spark()); sp.style.cssText += ";left:16%;top:34%;opacity:0.8;transform:scale(0.85)"; };
   JR.card = (fid) => {
     const r = JR.flower(fid), f = JR.fs(fid), sid = r.season;
     const locked = f.tier < 1 || !JR.playable(sid);
@@ -562,7 +587,6 @@
     const pl = el("div", "fc-plate", c);
     el("div", "fc-soil", pl);
     const art = img(locked ? JR.silhouetteUrl(fid, 3) : JR.flowerUrl(fid, f.tier), "fc-art", pl);
-    el("div", "fc-hi", pl);
     if (!locked) el("div", "fc-rar", pl, JR.rarityMark(r.rarity));
     if (f.isNew && !locked) el("div", "fc-tag", pl, "NEW");
     if (f.week && !locked) el("div", "fc-week", pl, "Week");
@@ -574,27 +598,9 @@
     } else {
       el("div", "fc-pips", foot, pips(locked ? 0 : f.tier));
     }
-    // T3: iskre na ploči. Budžet § 9 (≤ 2 petlje po ekranu): kartica sama stoji (kao red u
-    // Journalu igre); jedina petlja na kartici je nagrada koja čeka — sjaj + njene iskre zajedno.
-    const sparks = [];
-    if (!locked && f.tier >= 3) {
-      [[0.16, 0.34, 0], [0.84, 0.5, 0.9], [0.22, 0.66, 1.7]].forEach(([x, y, ph], i) => {
-        const sp = el("div", "fc-spark", pl, S.spark());
-        sp.style.left = x * 100 + "%"; sp.style.top = y * 100 + "%";
-        if (i > 0 && f.claim !== "ready") { sp.remove(); return; }
-        sp.style.opacity = "0.8"; sp.style.transform = "scale(0.85)";
-        sparks.push([sp, ph]);
-      });
-    }
-    if (f.claim === "ready" && !locked) {
-      wc(glow, "opacity");
-      sparks.forEach(([sp]) => wc(sp, "transform, opacity"));
-      JR.loop(glow, (now) => {
-        glow.style.opacity = (0.45 + 0.45 * (0.5 + 0.5 * Math.sin((now / 1.6) * Math.PI * 2 + fid.length))).toFixed(3);
-        for (const [sp, ph] of sparks) { const k = 0.5 + 0.5 * Math.sin((now + ph + fid.length * 0.3) * 2.4); sp.style.opacity = k.toFixed(2); sp.style.transform = `scale(${(0.6 + 0.5 * k).toFixed(2)})`; }
-      });
-      if (RM()) { glow.style.opacity = "0.8"; sparks.forEach(([sp]) => { sp.style.opacity = "0.8"; sp.style.transform = "scale(0.85)"; }); }
-    }
+    // T3 bez nagrade: jedna mirna iskra na ploči. Kartica sama stoji, kao red u Journalu igre.
+    if (!locked && f.tier >= 3 && f.claim !== "ready") stillSpark(pl);
+    if (f.claim === "ready" && !locked) JR.waitFx(c, glow, art, fid);
     c.addEventListener("click", () => (locked ? JR.openMystery(fid) : JR.openDetail(fid, c)));
     return c;
   };
@@ -615,6 +621,7 @@
     if (ready) el("div", "jr-ready", c, S.check() + "Ready to unlock!");
     const b = el("button", "jr-btn " + (ready ? "peach wide" : "ghost"), c, ready ? "Unlock on Home" : "See it on Home");
     b.style.width = "100%";
+    tapSound(b);
     b.addEventListener("click", () => JR.toast(ready ? "Opens Home → season card with Unlock" : "Opens Home → season card"));
     return c;
   };
@@ -624,6 +631,7 @@
       <p>Six new flowers, a new field and music. Play it any time once it is yours.</p>`;
     const b = el("button", "jr-btn ghost", c, "See in the Shop");
     b.style.width = "100%";
+    tapSound(b);
     b.addEventListener("click", () => JR.toast("Opens Shop → Seasons"));
     return c;
   };
@@ -669,6 +677,7 @@
     else p.textContent = "Every ★3 you grow fills a spot in your meadow on Home.";
     if (m.n >= m.of && ss.trophy === "ready") {
       const b = el("button", "jr-btn peach", c, "Wreath ready on Home");
+      tapSound(b);
       b.addEventListener("click", () => JR.toast("Opens Home → wreath"));
     }
     return c;
@@ -680,21 +689,41 @@
     const upd = () => { if (!sceneH) sceneH = sh.querySelector(".jr-scene").offsetHeight; bar.classList.toggle("is-stuck", sh.scrollTop > sceneH - 2); };
     sh.addEventListener("scroll", upd);
     upd();
-    // prevlačenje lijevo / desno = listanje (u knjizi; swipe huba ne radi ovdje)
-    let sx = 0, sy = 0, on = false;
-    sh.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; on = true; });
+    // Prevlačenje lijevo / desno = listanje (u knjizi; swipe huba ne radi ovdje). Na prvoj / zadnjoj
+    // stranici list ide za prstom × 0,35 (gumica SwipePager-a) i vrati se 0,28 s CUBIC OUT; tiho.
+    let sx = 0, sy = 0, on = false, band = 0, k = 1;
+    const atEnd = (dx) => { const b = JR.book(), i = b.indexOf(app.page); return (dx > 0 && i === 0) || (dx < 0 && i === b.length - 1); };
+    sh.addEventListener("pointerdown", (e) => {
+      sx = e.clientX; sy = e.clientY; on = true; band = 0;
+      k = JR.ph.phone.getBoundingClientRect().width / JR.ph.phone.offsetWidth || 1;
+    });
+    sh.addEventListener("pointermove", (e) => {
+      if (!on || JR.turning) return;
+      const dx = (e.clientX - sx) / k, dy = (e.clientY - sy) / k;
+      if (!band && !(atEnd(dx) && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.4)) return;
+      band = atEnd(dx) ? dx * 0.35 : 0;
+      sh.style.translate = band ? `${band.toFixed(1)}px 0` : "";
+    });
+    const snap = () => {
+      const x0 = band;
+      band = 0;
+      JR.tween({ dur: M.dur(T.page.sec), ease: G.cubicOut, update: (q) => (sh.style.translate = `${lerp(x0, 0, q).toFixed(1)}px 0`), done: () => (sh.style.translate = "") });
+    };
     sh.addEventListener("pointerup", (e) => {
-      if (!on) return; on = false;
+      if (!on) return;
+      on = false;
+      if (band) { snap(); return; }
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) JR.turnBy(dx < 0 ? 1 : -1);
     });
+    sh.addEventListener("pointercancel", () => { if (on && band) snap(); on = false; });
   };
   JR.scrollSheet = (y, anim = true) => {
     const sh = JR.sheet;
     if (!sh) return;
-    if (!anim || RM()) { sh.scrollTop = y; sh.dispatchEvent(new Event("scroll")); return; }
-    const from = sh.scrollTop;
-    JR.tween({ dur: 0.45, ease: E.inOut, update: (e) => { sh.scrollTop = lerp(from, y, e); sh.dispatchEvent(new Event("scroll")); } });
+    if (!anim) { sh.scrollTop = y; sh.dispatchEvent(new Event("scroll")); return; }
+    const from = sh.scrollTop; // kao stranica huba: 0,28 s CUBIC OUT, RM × 0,55
+    JR.tween({ dur: M.dur(T.page.sec), ease: G.cubicOut, update: (e) => { sh.scrollTop = lerp(from, y, e); sh.dispatchEvent(new Event("scroll")); } });
   };
   JR.cardEl = (fid) => (JR.sheet ? JR.sheet.querySelector(`.fc[data-fid="${fid}"]`) : null);
 
@@ -702,21 +731,20 @@
   JR.turnBy = (d) => {
     const b = JR.book();
     const i = b.indexOf(app.page) + d;
-    if (i < 0 || i >= b.length) { JR.nudge(d); return; }
-    JR.turnTo(b[i]);
-  };
-  JR.nudge = (d) => { // kraj knjige: mali odskok
-    if (RM()) return;
-    const sh = JR.sheet;
-    wc(sh, "transform");
-    JR.tween({ dur: 0.32, ease: E.lin, update: (e, p) => (sh.style.transform = `translateX(${(-d * 14 * Math.sin(p * Math.PI)).toFixed(1)}px)`), done: () => { sh.style.transform = ""; wc(sh, ""); } });
+    if (i < 0 || i >= b.length) return; // kraj knjige: tiho, bez odskoka (gumica je samo pod prstom)
+    JR.turnTo(b[i], { sfx: "journal_page" });
   };
   JR.turning = false;
-  /** Stara stranica se okreće oko hrpta (scale.x 1 → 0, pivot lijevo), nova je ispod — ili obrnuto unazad. */
+  /** Okret stranice (redizajn: knjiga; igra nema): stara stranica se okreće oko hrpta (scale.x 1 → 0,
+   *  pivot lijevo), nova je ispod — ili obrnuto unazad. 0,52 s CUBIC IN_OUT; Reduce motion: isti okret
+   *  × 0,55 (UiMotion.dur). Zvuk na početku okreta: journal_page; skok preko 2+ stranice i dolazak iz
+   *  Seasons / Blooms: journal_season (novi-zvukovi.md J4–J7, J26, J29). Tap koji ga pokrene je tih. */
   JR.turnTo = (sid, o = {}) => {
     if (sid === app.page || JR.turning) return;
     const b = JR.book();
     const dir = b.indexOf(sid) > b.indexOf(app.page) ? 1 : -1;
+    const jump = Math.abs(b.indexOf(sid) - b.indexOf(app.page));
+    sfx(o.sfx || (jump >= 2 ? "journal_season" : "journal_page"));
     const old = JR.sheet;
     const nw = JR.buildSheet(sid);
     app.page = sid;
@@ -724,15 +752,7 @@
     JR.centerRail(true);
     JR.sheet = nw;
     JR.wireSheet(nw);
-    const DUR = o.dur || 0.52;
-    if (RM()) {
-      JR.bookEl.appendChild(nw);
-      nw.style.opacity = 0;
-      JR.turning = true;
-      wc(nw, "opacity");
-      JR.tween({ dur: 0.16, ease: E.lin, update: (e) => (nw.style.opacity = e), done: () => { old.remove(); nw.style.opacity = ""; wc(nw, ""); JR.turning = false; } });
-      return;
-    }
+    const DUR = M.dur(o.dur || 0.52);
     JR.turning = true;
     const top = dir > 0 ? old : nw, under = dir > 0 ? nw : old;
     if (dir > 0) JR.bookEl.insertBefore(nw, old); else JR.bookEl.appendChild(nw);
@@ -745,7 +765,7 @@
     [top, under, edge].forEach((n) => wc(n, "transform"));
     wc(shade, "opacity");
     JR.tween({
-      dur: DUR, ease: dir > 0 ? E.inOut : E.inOut,
+      dur: DUR, ease: G.cubicInOut,
       update: (e) => {
         const k = dir > 0 ? e : 1 - e;            // 0 = stranica ravna, 1 = okrenuta
         const sx = Math.max(0.001, 1 - k);
@@ -780,6 +800,7 @@
       <div class="jr-sum-pip"><img src="${JR.pipHead()}"></div>`;
     if (tot.rewards) {
       const b = el("button", "jr-btn gold", sum, `<img src="${ico("chrome/icon_coin")}">${tot.rewards} rewards waiting · Show`);
+      tapSound(b);
       b.addEventListener("click", () => JR.setTab("blooms", { filter: "rewards" }));
     }
     if (app.fest === "before") el("div", "jr-note", w, S.bunting + "<span>Bloom Festival — from Mar 18</span>");
@@ -823,10 +844,12 @@
     r.addEventListener("click", () => JR.openPage(sid));
     return r;
   };
+  /** Red poglavlja (Seasons) / „Open ›" (Blooms) → knjiga na toj stranici: journal_season, ui_tab se ne svira. */
   JR.openPage = (sid) => {
-    if (!JR.pAlbum.firstChild) { app.page = sid; JR.setTab("album"); return; }
+    if (!JR.pAlbum.firstChild) { app.page = sid; JR.setTab("album"); sfx("journal_season"); return; }
     JR.setTab("album", { anim: false });
-    JR.turnTo(sid);
+    if (sid === app.page) { sfx("journal_season"); return; }
+    JR.turnTo(sid, { sfx: "journal_season" });
   };
 
   /* ================================================================== Blooms (indeks) */
@@ -855,6 +878,7 @@
       seasons.forEach((sid) => JR.season(sid).roster.forEach((r) => (n += passes(r.id, id) ? 1 : 0)));
       const c = el("button", "jr-chip" + (id === app.filter ? " is-on" : ""), fb, (id === "rewards" && n ? '<span class="dot"></span>' : "") + `${label}<em>${n}</em>`);
       c.dataset.f = id;
+      tapSound(c);
       c.addEventListener("click", () => JR.renderBlooms(id));
     });
     const sc = el("div", "jr-scroll", p);
@@ -922,12 +946,15 @@
   };
   const TIER_LABEL = { 1: "Seen", 2: "Kept", 3: "Crystal" };
   JR.detail = null;
-  /** Otvori detalj: slika leti iz kartice (FLIP 0,32 s), zastor 0,22 s, sadržaj se pojavi redom. */
+  /** Otvori detalj = sheet detalja cvijeta u igri (flower_detail_sheet.gd:132–157): ui_open; sheet
+   *  odozdo 0,32 s CUBIC OUT (UiWardrobe.T_OPEN), veo 0,32 · 0,62 s linear, prva 2 kadra stoji ispod
+   *  ekrana (SheetSlide.WARM_FRAMES). Reduce motion: bez animacije (zvuk ostaje), kao igra.
+   *  Cvijet u heroju stoji (sheet igre nema njihanje ni iskre); čestice su SeasonAmbient sezone. */
   JR.openDetail = (fid, fromEl, o = {}) => {
     const r = JR.flower(fid), f = JR.fs(fid), s = JR.season(r.season), v = SV[r.season];
     const page = JR.ph.page;
     if (JR.detail) JR.detail.root.remove();
-    const D = {};
+    const D = { tws: [], dragY: 0 };
     const root = el("div", "jd", page);
     root.dataset.season = r.season;
     JR.root.style.setProperty("--x", "0");
@@ -941,6 +968,7 @@
     const top = el("div", "jd-top", card);
     const x = el("button", "jd-x", top, S.chev("d"));
     x.setAttribute("aria-label", "Close");
+    tapSound(x, "ui_back"); // CloseButton.tap_sfx (wardrobe_sheet.gd:932); zatvaranje doda ui_close
     x.addEventListener("click", () => JR.closeDetail());
     const idx = s.roster.findIndex((q) => q.id === fid);
     el("div", "jd-crumb", top, `${s.name} · ${idx + 1} of ${s.roster.length}`);
@@ -954,7 +982,7 @@
     el("div", "jd-glow", hero);
     const cv = el("canvas", "", hero);
     JR.ambient(cv, r.season, 16, idx * 13 + 3);
-    img(ART + "flower/portrait_" + ["", "common", "rare", "epic"][r.rarity] + ".svg", "jd-portrait", hero); // okvir detalja po rijetkosti
+    const frame = img(ART + "flower/portrait_" + ["", "common", "rare", "epic"][r.rarity] + ".svg", "jd-portrait", hero); // okvir po rijetkosti
     ["tl", "tr", "bl", "br"].forEach((c) => img(ART + "flower/photo_corner_" + JR.fk() + ".svg", "jd-pc " + c, hero));
     const sel = Math.max(1, o.tier || f.tier);
     const has0 = f.tier >= sel; // T3 „Not yet" otvoren direktno: silueta, ne zadnji tier
@@ -963,15 +991,6 @@
     const tags = el("div", "jd-tags", hero);
     if (f.isNew) el("span", "fc-tag", tags, "NEW");
     if (f.week) el("span", "fc-week", tags, "Week");
-    const sparks = [], sparkFns = [];
-    [[0.24, 0.2, 0], [0.74, 0.28, 1.1], [0.66, 0.08, 2.1]].forEach(([sx, sy, ph]) => {
-      const sp = el("div", "jd-sparkle", hero, S.spark());
-      sp.style.left = sx * 100 + "%"; sp.style.top = sy * 100 + "%";
-      sparks.push(sp);
-      D.tier = sel;
-      sparkFns.push((now) => { const k = 0.5 + 0.5 * Math.sin((now + ph) * 2.2); sp.style.opacity = (D.tier >= 3 && JR.fs(fid).tier >= 3 ? k : 0).toFixed(2); sp.style.transform = `scale(${(0.5 + 0.6 * k).toFixed(2)}) rotate(${(now * 40) % 360}deg)`; });
-      if (RM()) { sp.style.opacity = sel >= 3 && has0 ? "0.85" : "0"; sp.style.transform = "scale(0.9)"; }
-    });
     const prev = el("button", "jd-nav prev", hero, S.chev("l"));
     const next = el("button", "jd-nav next", hero, S.chev("r"));
     if (idx === 0) prev.setAttribute("disabled", "");
@@ -993,9 +1012,10 @@
       const has = f.tier >= t;
       const b = el("button", "jd-tier" + (has ? "" : " is-off") + (t === sel ? " is-sel" : ""), tiers);
       const pp = el("div", "p", b);
-      const im = img(has ? JR.flowerUrl(fid, t) : JR.silhouetteUrl(fid, t), has ? "" : "is-sil", pp);
+      img(has ? JR.flowerUrl(fid, t) : JR.silhouetteUrl(fid, t), has ? "" : "is-sil", pp);
       el("b", "", b, "T" + t + (t === 3 ? " ✦" : ""));
       el("span", "", b, has ? TIER_LABEL[t] : "Not yet");
+      tapSound(b); // J34: ui_tap (u skrol listi detalja — na puštanje)
       b.addEventListener("click", () => JR.pickTier(t));
       return b;
     });
@@ -1014,41 +1034,51 @@
       ${f.week ? `<div><img src="${ico("chrome/icon_special")}">Seed of the week: 1.5× this week</div>` : ""}`;
 
     const cta = el("div", "jd-cta", card);
-    Object.assign(D, { root, veil, card, scroll, hero, art, fid, tier: sel, tierEls, sparks, cta, from: fromEl, name, pills, tiers, note, stats, find });
+    Object.assign(D, { root, veil, card, scroll, hero, art, frame, fid, tier: sel, tierEls, cta, name, pills, tiers, note, stats, find });
     JR.detail = D;
     JR.renderCta();
-    // jedna petlja heroja: njihanje + disanje + iskre T3 (druga petlja ekrana je ambijent)
-    wc(art, "transform");
-    sparks.forEach((sp) => wc(sp, "transform, opacity"));
-    JR.loop(art, (now) => { art.style.transform = `rotate(${(2.6 * Math.sin((now / 3.4) * Math.PI * 2)).toFixed(2)}deg) scale(${(1 + 0.018 * Math.sin((now / 2.3) * Math.PI * 2)).toFixed(4)})`; sparkFns.forEach((fn) => fn(now)); });
-
-    // swipe dolje na heroju = zatvori
-    let sy = 0, on = false;
-    hero.addEventListener("pointerdown", (e) => { sy = e.clientY; on = true; });
-    hero.addEventListener("pointerup", (e) => { if (on && e.clientY - sy > 70) JR.closeDetail(); on = false; });
-    veil.addEventListener("click", () => JR.closeDetail());
+    JR.dragSheet(D, [top, hero]);
+    veil.addEventListener("click", () => JR.closeDetail()); // tap na veo: ui_close
 
     if (o.instant || !JR.ready) return D;
-    /* ---- ulaz ---- */
-    if (RM()) {
-      JR.tween({ dur: 0.15, ease: E.lin, update: (e) => (root.style.opacity = e), done: () => (root.style.opacity = "") });
-      return D;
-    }
+    sfx("ui_open");
+    if (RM()) return D;
+    /* ---- ulaz: SheetSlide ---- */
+    const H = page.clientHeight - card.offsetTop;
+    const warm = 2 / 60;
     veil.style.opacity = 0;
-    wc(veil, "opacity"); wc(card, "transform, opacity");
-    JR.tween({ dur: 0.22, ease: E.out, update: (e) => (veil.style.opacity = e), done: () => wc(veil, "") });
-    JR.tween({ dur: 0.32, ease: E.out, update: (e) => { card.style.transform = `translateY(${((1 - e) * 46).toFixed(1)}px)`; card.style.opacity = Math.min(1, e * 1.6); }, done: () => wc(card, "") });
-    // FLIP: slika iz kartice
-    const src = fromEl && (fromEl.querySelector(".fc-art") || fromEl.querySelector("img.a"));
-    if (src) {
-      const fly = JR.flip(src, art, 0.34, E.out, () => { art.style.visibility = ""; src.style.visibility = ""; });
-      if (fly) { art.style.visibility = "hidden"; src.style.visibility = "hidden"; }
-    }
-    [name, pills, tiers, note, stats, find, cta].forEach((n, i) => {
-      wc(n, "transform, opacity");
-      JR.tween({ delay: 0.08 + i * 0.04, dur: 0.24, ease: E.out, update: (e) => { n.style.opacity = e; n.style.transform = `translateY(${((1 - e) * 10).toFixed(1)}px)`; }, done: () => wc(n, "") });
-    });
+    wc(veil, "opacity"); wc(card, "transform");
+    D.tws.push(JR.tween({ delay: warm, dur: T.sheet.in * 0.62, ease: G.lin, update: (e) => (veil.style.opacity = e.toFixed(3)), done: () => { veil.style.opacity = ""; wc(veil, ""); } }));
+    D.tws.push(JR.tween({ delay: warm, dur: T.sheet.in, ease: G.cubicOut, update: (e) => (card.style.transform = `translateY(${((1 - e) * H).toFixed(1)}px)`), done: () => { card.style.transform = ""; wc(card, ""); } }));
     return D;
+  };
+  /** Povlačenje sheeta (flower_detail_sheet.gd:416–447): prst vuče sheet dolje; puštanje poslije
+   *  160 px igre zatvara, inače se vrati 0,18 s CUBIC OUT (UiWardrobe.T_SNAP). */
+  JR.dragSheet = (D, zones) => {
+    let y0 = 0, on = false, k = 1;
+    zones.forEach((z) => z.addEventListener("pointerdown", (e) => {
+      on = true; y0 = e.clientY;
+      k = JR.ph.phone.getBoundingClientRect().width / JR.ph.phone.offsetWidth || 1;
+    }));
+    D.root.addEventListener("pointermove", (e) => {
+      if (!on || JR.detail !== D) return;
+      const y = Math.max(0, (e.clientY - y0) / k);
+      if (!D.dragY && y < 4) return;
+      if (D.tws.length) { D.tws.forEach(JR.kill); D.tws = []; D.veil.style.opacity = ""; }
+      D.dragY = y;
+      D.card.style.transform = y ? `translateY(${y.toFixed(1)}px)` : "";
+    });
+    const up = () => {
+      if (!on) return;
+      on = false;
+      if (JR.detail !== D || !D.dragY) return;
+      if (D.dragY > T.sheet.closePx * GPX) { JR.closeDetail(); return; }
+      const y = D.dragY;
+      D.dragY = 0;
+      JR.tween({ dur: T.sheet.snap, ease: G.cubicOut, update: (e) => (D.card.style.transform = `translateY(${lerp(y, 0, e).toFixed(1)}px)`), done: () => (D.card.style.transform = "") });
+    };
+    D.root.addEventListener("pointerup", up);
+    D.root.addEventListener("pointercancel", up);
   };
   JR.renderCta = () => {
     const D = JR.detail, r = JR.flower(D.fid), f = JR.fs(D.fid), coins = JR.T3_COINS[r.rarity];
@@ -1059,66 +1089,67 @@
       el("div", "jd-info", D.cta, `${S.bunting}<span>${f.tier >= 3 ? "Counts toward festival looks" : "Grow it to ★3 for festival looks"} · ${grown} / 6</span>`);
     } else if (f.claim === "ready") {
       const b = el("button", "jr-btn gold wide", D.cta, `<img src="${ico("chrome/icon_coin")}">Collect ${coins} coins`);
-      b.addEventListener("click", () => JR.claim(D.fid, { from: b }));
+      b.addEventListener("click", () => JR.claim(D.fid)); // tap je tih: claim svira seed_pick + gift
     } else if (f.claim === "done") {
       el("div", "jd-info ok", D.cta, S.check() + "<span>Crystal reward collected</span>");
     } else {
       el("div", "jd-info", D.cta, `<img src="${ico("chrome/icon_coin")}"><span>Grow a ★3 crystal to earn ${coins} coins</span>`);
     }
   };
+  /** T1 / T2 / T3 (redizajn; krugovi tiera u igri nisu dugmad): crtež se zamijeni odmah i „popne" kao
+   *  promjena stanja dugmeta u igri — 1 → 1,06 → 1, BACK OUT 0,088 + 0,132 (shop_buy_button.gd:195);
+   *  Reduce motion bez popa (UiMotion.peak). Nije uzgojen = blijeda silueta. */
   JR.pickTier = (t) => {
     const D = JR.detail;
     if (!D || t === D.tier) return;
-    const f = JR.fs(D.fid);
+    const has = JR.fs(D.fid).tier >= t;
     D.tier = t;
     D.tierEls.forEach((b, i) => b.classList.toggle("is-sel", i + 1 === t));
-    const has = f.tier >= t;
-    const swap = () => { D.art.src = has ? JR.flowerUrl(D.fid, t) : JR.silhouetteUrl(D.fid, t); D.art.classList.toggle("is-sil", !has); };
-    if (RM()) { swap(); D.art.style.opacity = ""; D.sparks.forEach((s) => (s.style.opacity = t >= 3 && has ? "0.85" : "0")); return; }
-    const o0 = D.art.classList.contains("is-sil") ? 0.28 : 1, o1 = has ? 1 : 0.28; // silueta ostaje blijeda
-    JR.tween({ dur: 0.12, ease: E.in, update: (e) => { D.art.style.opacity = (o0 * (1 - e)).toFixed(3); }, done: () => {
-      swap();
-      JR.tween({ dur: 0.28, ease: E.back, update: (e, p) => { D.art.style.opacity = (o1 * Math.min(1, p * 3)).toFixed(3); D.art.style.scale = (0.82 + 0.18 * e).toFixed(3); }, done: () => { D.art.style.scale = ""; D.art.style.opacity = ""; } });
-    } });
+    D.art.src = has ? JR.flowerUrl(D.fid, t) : JR.silhouetteUrl(D.fid, t);
+    D.art.classList.toggle("is-sil", !has);
+    MM.anim.pop(D.art);
   };
+  /** Sljedeći / prethodni cvijet (redizajn; igra nema): kao stranica huba — 0,28 s CUBIC OUT, RM × 0,55
+   *  (swipe_pager.gd:159), ui_swipe. Neotkriven cvijet: toast „Not found yet" + ui_toast (J35). */
   JR.stepDetail = (d) => {
     const D = JR.detail;
     const r = JR.flower(D.fid), s = JR.season(r.season);
     const i = s.roster.findIndex((q) => q.id === D.fid) + d;
     if (i < 0 || i >= s.roster.length) return;
     const nf = s.roster[i].id;
-    if (JR.fs(nf).tier < 1) { JR.toast("Not found yet"); return; }
-    const from = JR.cardEl(nf);
+    if (JR.fs(nf).tier < 1) { JR.toast("Not found yet", { sfx: true }); return; }
+    sfx("ui_swipe");
     const old = D.root;
     JR.detail = null; // stari ostaje u DOM-u dok ne isklizi
-    const nd = JR.openDetail(nf, from, { instant: true });
-    // vodoravni klizni prelaz heroja
-    if (RM()) { old.remove(); return; }
-    nd.veil.style.opacity = 1;
+    const nd = JR.openDetail(nf, null, { instant: true });
     old.style.zIndex = 31;
     old.querySelector(".jd-veil").style.opacity = 0;
-    const oc = old.querySelector(".jd-card");
+    const oc = old.querySelector(".jd-card"), w = oc.offsetWidth + 12;
     wc(oc, "transform"); wc(nd.card, "transform");
-    JR.tween({ dur: 0.3, ease: E.inOut, update: (e) => { oc.style.transform = `translateX(${(-d * e * 105).toFixed(1)}%)`; nd.card.style.transform = `translateX(${(d * (1 - e) * 105).toFixed(1)}%)`; }, done: () => { old.remove(); nd.card.style.transform = ""; wc(nd.card, ""); } });
+    JR.tween({ dur: M.dur(T.page.sec), ease: G.cubicOut,
+      update: (e) => { oc.style.transform = `translateX(${(-d * e * w).toFixed(1)}px)`; nd.card.style.transform = `translateX(${(d * (1 - e) * w).toFixed(1)}px)`; },
+      done: () => { old.remove(); nd.card.style.transform = ""; wc(nd.card, ""); } });
   };
+  /** Zatvori (flower_detail_sheet.gd:159–176): ui_close; sheet dolje 0,28 · u s CUBIC IN (u = dio puta
+   *  koji je ostao), veo linear isto toliko; Reduce motion: odmah. */
   JR.closeDetail = () => {
     const D = JR.detail;
     if (!D) return;
     JR.detail = null;
-    if (RM() || !JR.ready) {
-      JR.tween({ dur: RM() ? 0.12 : 0, ease: E.lin, update: (e) => (D.root.style.opacity = 1 - e), done: () => D.root.remove() });
-      return;
-    }
-    const tgt = JR.cardEl(D.fid) || (JR.bloomsScroll && JR.bloomsScroll.querySelector(`.ft[data-fid="${D.fid}"]`));
-    const dst = tgt && (tgt.querySelector(".fc-art") || tgt.querySelector("img.a"));
-    if (dst && dst.getBoundingClientRect().height > 0) {
-      if (JR.flip(D.art, dst, 0.26, E.inOut, () => { dst.style.visibility = ""; })) { D.art.style.visibility = "hidden"; dst.style.visibility = "hidden"; }
-    }
-    wc(D.veil, "opacity"); wc(D.card, "transform, opacity");
-    JR.tween({ dur: 0.22, ease: E.in, update: (e) => { D.veil.style.opacity = 1 - e; D.card.style.transform = `translateY(${(e * 60).toFixed(1)}px)`; D.card.style.opacity = 1 - e; }, done: () => D.root.remove() });
+    D.tws.forEach(JR.kill);
+    sfx("ui_close");
+    if (RM() || !JR.ready) { D.root.remove(); return; }
+    const H = JR.ph.page.clientHeight - D.card.offsetTop;
+    const y0 = D.dragY || 0, u = clamp((H - y0) / H);
+    if (u <= 0.001) { D.root.remove(); return; }
+    const v0 = D.veil.style.opacity !== "" ? parseFloat(D.veil.style.opacity) : 1;
+    wc(D.veil, "opacity"); wc(D.card, "transform");
+    JR.tween({ dur: T.sheet.out * u, ease: G.lin, update: (e) => (D.veil.style.opacity = (v0 * (1 - e)).toFixed(3)) });
+    JR.tween({ dur: T.sheet.out * u, ease: G.cubicIn, update: (e) => (D.card.style.transform = `translateY(${lerp(y0, H, e).toFixed(1)}px)`), done: () => D.root.remove() });
   };
 
-  /* ---- cvijet još nije pronađen ---- */
+  /* ---- cvijet još nije pronađen: mali sheet (kit: sheet 0,32 / 0,28, veo 0,22). Reduce motion: odmah,
+     kao sheet detalja cvijeta u igri (zvuk ostaje). ---- */
   JR.openMystery = (fid) => {
     const r = JR.flower(fid), s = JR.season(r.season), play = JR.playable(r.season), ss = JR.ss(r.season);
     const root = el("div", "jm", JR.ph.page);
@@ -1128,136 +1159,188 @@
     c.innerHTML = `<div class="jm-art"><img src="${JR.silhouetteUrl(fid, 3)}"></div><b>???</b><span class="s">Not found yet</span>
       <p>${play ? `Keep playing ${s.name} runs to discover this bloom.` : ss.status === "theme" ? `Part of the ${s.name} theme pack.` : `Unlock ${s.name} to discover this bloom.`}</p>`;
     const b = el("button", "jr-btn peach wide", c, "Got it");
-    const close = () => { if (RM() || !JR.ready) { root.remove(); return; } JR.tween({ dur: 0.18, ease: E.in, update: (e) => { veil.style.opacity = 1 - e; c.style.transform = `translateY(${e * 100}%)`; }, done: () => root.remove() }); };
+    const me = { root, card: c, btn: b };
+    const close = () => {
+      if (JR.mystery !== me) return;
+      JR.mystery = null;
+      sfx("ui_close"); // J37 „Got it" / veo
+      if (!JR.ready || RM()) { root.remove(); return; }
+      const h = c.offsetHeight, d = T.sheet.out;
+      JR.tween({ dur: d, ease: G.lin, update: (e) => (veil.style.opacity = (1 - e).toFixed(3)) });
+      JR.tween({ dur: d, ease: G.cubicIn, update: (e) => (c.style.transform = `translateY(${(e * h).toFixed(1)}px)`), done: () => root.remove() });
+    };
+    me.close = close;
     b.addEventListener("click", close);
     veil.addEventListener("click", close);
-    JR.mystery = { root, close, card: c, btn: b };
+    JR.mystery = me;
     if (!JR.ready) return;
-    if (RM()) { JR.tween({ dur: 0.15, ease: E.lin, update: (e) => (root.style.opacity = e) }); return; }
-    JR.tween({ dur: 0.2, ease: E.out, update: (e) => (veil.style.opacity = e) });
-    JR.tween({ dur: 0.3, ease: E.out, update: (e) => (c.style.transform = `translateY(${((1 - e) * 100).toFixed(1)}%)`) });
+    sfx("ui_open"); // J23
+    if (RM()) return;
+    const h = c.offsetHeight;
+    JR.tween({ dur: T.sheet.dim, ease: G.lin, update: (e) => (veil.style.opacity = e.toFixed(3)) });
+    JR.tween({ dur: T.sheet.in, ease: G.cubicOut, update: (e) => (c.style.transform = `translateY(${((1 - e) * h).toFixed(1)}px)`) });
+  };
+
+  /* ================================================================== nagrada čeka: JournalClaimFx igre */
+  /* journal_claim_fx.gd: sjaj diše 1,2 s; 4 iskre na uglovima rastu i nestaju 1,6 s (pomak 0,27 perioda
+     po uglu); crtež cvijeta zatitra svakih 2,4 s (5°, 0,5 s). Svi redovi na istom satu (TIME shadera),
+     svaki s pomakom faze hash(type_id) % 997 / 997 · 1,9 s (collection_journal_row.gd:303) — zato dvije
+     nagrade ne trepću zajedno. Ovdje jedna petlja za sve nagrade na stranici (budžet § 9).
+     Reduce motion: mirna tamnozlatna ivica, bez sjaja, iskri i titranja. */
+  const CLAIM = { glow: 1.2, spark: 1.6, every: 2.4, wob: 0.5, deg: 5, burst: 0.45, sparks: 8, ring: 46, fly: 80 };
+  const godotHash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = (Math.imul(h, 33) + str.charCodeAt(i)) >>> 0; return h; }; // String::hash (djb2)
+  JR.claimPhase = (fid) => ((godotHash(fid) % 997) / 997) * 1.9;
+  JR.waitFx = (card, glow, art, fid) => {
+    const ring = el("div", "fc-ring", card);
+    const sparks = [0, 1, 2, 3].map((i) => el("div", "fc-spark fc-wspark c" + i, card, S.spark("#FFD56B")));
+    const W = { card, glow, ring, sparks, art, phase: JR.claimPhase(fid), t0: JR.clock(), on: true };
+    card._wait = W;
+    if (RM()) { glow.style.opacity = 0; ring.style.opacity = 1; sparks.forEach((sp) => (sp.style.opacity = 0)); return W; }
+    stepWait([W], MM.startT());
+    wc(glow, "opacity"); wc(ring, "opacity"); wc(art, "transform");
+    sparks.forEach((sp) => wc(sp, "transform, opacity"));
+    if (loopIO) loopIO.observe(card);
+    return W;
+  };
+  function stepWait(list, now) {
+    for (const W of list) {
+      if (!W.on || loopVis.get(W.card) === false) continue;
+      const t = now + W.phase, p = 0.5 + 0.5 * Math.sin((t / CLAIM.glow) * Math.PI * 2);
+      W.glow.style.opacity = (0.35 + 0.4 * p).toFixed(3);
+      W.ring.style.opacity = (0.8 + 0.2 * p).toFixed(3);
+      W.sparks.forEach((sp, i) => {
+        const k = Math.max(0, Math.sin((t / CLAIM.spark + i * 0.27) * Math.PI * 2));
+        sp.style.opacity = k > 0.05 ? "1" : "0";
+        sp.style.transform = `scale(${k.toFixed(3)})`;
+      });
+      // titranje: ciklus 2,4 s od izgradnje reda; prozor 0,5 s počinje u 1,9 − x, x = fposmod(faza, 1,9) · 0,5
+      const x = (W.phase % 1.9) * 0.5, c = (((now - W.t0) % CLAIM.every) + CLAIM.every) % CLAIM.every;
+      const k = (c - (CLAIM.every - CLAIM.wob - x)) / CLAIM.wob;
+      W.art.style.rotate = k >= 0 && k < 1 ? `${(CLAIM.deg * Math.sin(k * Math.PI * 4) * (1 - k)).toFixed(2)}deg` : "";
+    }
+  }
+  JR.waitLoop = (grid) => {
+    const list = [...grid.children].map((c) => c._wait).filter(Boolean);
+    if (list.length && !RM()) JR.loop(grid, (now) => stepWait(list, now));
+  };
+  /** Tap primljen (play_burst): sjaj, ivica i iskre čekanja nestaju odmah, crtež prestane titrati. */
+  const stopWait = (card) => {
+    const W = card && card._wait;
+    if (!W) return;
+    W.on = false;
+    card._wait = null;
+    W.glow.remove(); W.ring.remove(); W.sparks.forEach((sp) => sp.remove());
+    W.art.style.rotate = "";
+    wc(W.art, "");
+  };
+  /** Poslije tapa (JournalClaimFx.play_burst): prsten oko kruga se raširi 46 px igre, 8 iskri odleti
+   *  80 px igre van — 0,45 s ease-out cubic; iskra 1 → 0,4, alpha 1 → 0,5. Reduce motion: ništa. */
+  JR.burst = (box, radius) => {
+    if (!M.fx()) return;
+    const b = JR.local(box), g = 8 * GPX, w = b.w + 2 * g;
+    const R = el("div", "fx-ring", JR.ph.layer);
+    R.style.cssText = `left:${(b.x - g).toFixed(1)}px;top:${(b.y - g).toFixed(1)}px;width:${w.toFixed(1)}px;height:${(b.h + 2 * g).toFixed(1)}px;border-radius:${(radius + g).toFixed(1)}px`;
+    const sp = [];
+    for (let i = 0; i < CLAIM.sparks; i++) {
+      const n = el("div", "fx-spark", JR.ph.layer, S.spark("#FFD56B"));
+      n.style.left = b.cx.toFixed(1) + "px"; n.style.top = b.cy.toFixed(1) + "px";
+      sp.push(n);
+    }
+    [R, ...sp].forEach((n) => wc(n, "transform, opacity"));
+    JR.tween({ dur: CLAIM.burst, ease: G.lin, update: (q) => {
+      const e = 1 - Math.pow(1 - q, 3), grow = CLAIM.ring * GPX * e;
+      R.style.transform = `scale(${(1 + (2 * grow) / Math.max(1, w)).toFixed(4)})`;
+      R.style.opacity = (1 - q).toFixed(3);
+      sp.forEach((n, i) => {
+        const a = (Math.PI * 2 * i) / CLAIM.sparks + 0.3, d = b.w * 0.5 + CLAIM.fly * GPX * e;
+        n.style.transform = `translate(${(Math.cos(a) * d).toFixed(2)}px, ${(Math.sin(a) * d).toFixed(2)}px) scale(${(1 - 0.6 * q).toFixed(3)})`;
+        n.style.opacity = (1 - 0.5 * q).toFixed(3);
+      });
+    }, done: () => { R.remove(); sp.forEach((n) => n.remove()); } });
   };
 
   /* ================================================================== uzimanje nagrade */
-  /** Tap na „+60": coini u novčanik, bljesak i prsten, 6 coina lukom do brojača, pilula nestane. */
+  /** Claim ★3 (collection_journal_row.gd:362–394): seed_pick + gift; oznaka nagrade nestaje odmah;
+   *  krug (crtež cvijeta) 1 → 1,18 (0,12 QUAD OUT) → 1 (0,2 BACK OUT); prsten i 8 iskri; coini kroz
+   *  ScatterBurst do čipa (lepeza 0,16, let 0,35 SINE IN, ≤ 6 komada, reward_tick po komadu, lanac);
+   *  čip odskoči i brojač se odbroji kad stigne zadnji (meta_hub_controller: _harvest_air).
+   *  Reduce motion: bez popa i iskri, 1 komad, broj skoči (UiMotion). */
   JR.ver = 0; // mijenja se sa stanjem (nagrada): Seasons / Blooms se tada grade ponovo
+  JR.air = 0; // coini u letu: brojač = novčanik − u letu
   JR.claim = (fid, o = {}) => {
-    JR.ver++;
     const f = JR.fs(fid), r = JR.flower(fid);
     if (f.claim !== "ready") return;
+    JR.ver++;
     const coins = JR.T3_COINS[r.rarity];
     f.claim = "done";
+    P().coins += coins;
+    JR.air += coins;
+    if (!o.quiet) { sfx("seed_pick"); sfx("gift"); }
+    const fromDetail = !!(JR.detail && JR.detail.fid === fid);
     const card = JR.cardEl(fid);
-    const pill = o.from || (card && card.querySelector(".fc-claim"));
-    const at = pill ? JR.local(pill) : { cx: 200, cy: 400 };
-    JR.coinFly(at.cx, at.cy, coins, o.delay || 0, Math.min(6, o.maxCoins || 6));
-    const done = () => {
-      if (card) {
-        const foot = card.querySelector(".fc-foot");
+    const pieces = o.pieces || T.scatter.max;
+    const go = () => {
+      if (card && card.isConnected) {
+        stopWait(card);
         card.classList.remove("is-ready");
-        const glow = card.querySelector(".fc-glow");
-        const tile = el("div", "fc-pips", null, pips(f.tier));
-        if (RM()) { foot.innerHTML = ""; foot.appendChild(tile); glow.style.opacity = 0; return; }
-        const p = foot.querySelector(".fc-claim");
-        JR.tween({ dur: 0.16, ease: E.in, update: (e) => { if (p) { p.style.transform = `scale(${1 - e * 0.6})`; p.style.opacity = 1 - e; } glow.style.opacity = (1 - e) * 0.8; }, done: () => {
-          foot.innerHTML = ""; foot.appendChild(tile); glow.remove();
-          JR.tween({ dur: 0.3, ease: E.back, update: (e) => (tile.style.transform = `scale(${(0.6 + 0.4 * e).toFixed(3)})`) });
-        } });
-        card.querySelectorAll(".fc-spark").forEach((s, i) => i > 0 && s.remove());
+        const foot = card.querySelector(".fc-foot");
+        foot.innerHTML = "";
+        el("div", "fc-pips", foot, pips(f.tier));
+        stillSpark(card.querySelector(".fc-plate"));
+      }
+      if (fromDetail && JR.detail && JR.detail.fid === fid) {
+        // iz detalja: krug je portret cvijeta u heroju; kartica ispod se tiho osvježi
+        const D = JR.detail;
+        JR.renderCta();
+        JR.burst(D.frame, D.frame.offsetWidth / 2);
+        MM.anim.claim(D.art, { peak: T.claim.slot });
+        JR.scatterCoins(JR.local(D.frame), coins, pieces, fid);
+      } else if (card && card.isConnected) {
+        JR.burst(card, parseFloat(getComputedStyle(card).borderTopLeftRadius) || 16);
+        MM.anim.claim(card.querySelector(".fc-art"), { peak: T.claim.slot });
+        JR.scatterCoins(JR.local(card.querySelector(".fc-plate")), coins, pieces, fid);
+      } else {
+        const p = JR.local(JR.ph.page);
+        JR.scatterCoins({ cx: p.cx, cy: p.cy }, coins, pieces, fid);
       }
     };
-    const fromDetail = !!(JR.detail && JR.detail.fid === fid);
-    if (fromDetail && !RM()) {
-      // iz detalja: pritisak dugmeta i prsten oko dugmeta; kartica ispod se tiho osvježi
-      JR.tween({ delay: o.delay || 0, dur: 0.08, ease: E.out, update: (e) => pill && (pill.style.transform = `scale(${1 - 0.05 * e})`), done: () => pill && (pill.style.transform = "") });
-      JR.ring(at.cx, at.cy, o.delay || 0);
-      JR.after((o.delay || 0) + 0.22, done);
-    } else if (card && !RM()) {
-      // pritisak, bljesak ploče, prsten i iskre
-      const box = card.querySelector(".fc-plate");
-      JR.tween({ delay: o.delay || 0, dur: 0.08, ease: E.out, update: (e) => pill && (pill.style.transform = `scale(${1 - 0.07 * e})`) });
-      const hi = card.querySelector(".fc-hi");
-      JR.tween({ delay: (o.delay || 0) + 0.08, dur: 0.26, ease: E.lin, update: (e, p) => (hi.style.opacity = (Math.sin(p * Math.PI) * 0.65).toFixed(3)) });
-      wc(card, "transform"); wc(hi, "opacity");
-      JR.tween({ delay: (o.delay || 0) + 0.08, dur: 0.34, ease: E.back, update: (e, p) => (card.style.transform = `scale(${(1 + 0.06 * Math.sin(p * Math.PI)).toFixed(4)})`), done: () => { card.style.transform = ""; wc(card, ""); wc(hi, ""); } });
-      const b = JR.local(box);
-      JR.ring(b.cx, b.cy, o.delay || 0);
-      JR.after((o.delay || 0) + 0.22, done);
-    } else JR.after(o.delay || 0, done);
-    if (JR.detail && JR.detail.fid === fid) JR.after((o.delay || 0) + 0.25, JR.renderCta);
-    JR.after((o.delay || 0) + 0.3, () => {
-      if (JR.sheet) JR.barAction(JR.sheet.querySelector(".jr-bar"), JR.flower(fid).season);
-      JR.buildRail && JR.rail && (JR.buildRail(), JR.centerRail(false));
-      JR.updateBadges();
-    });
+    if (o.delay) JR.after(o.delay, go); else go();
+    if (!o.batch) JR.refreshClaims();
   };
+  /** Collect N (redizajn; igra nema): collect_all jednom na tap, pa svaki cvijet kao claim bez seed_pick /
+   *  gift (novi-zvukovi.md J14), s razmakom nagrada iz modala igre 0,09 s (ui_popups.gd:299). Komada
+   *  ukupno ≤ 24 živa (ScatterBurst). */
   JR.claimAll = (sid) => {
     const list = JR.season(sid).roster.filter((r) => JR.fs(r.id).claim === "ready");
-    list.forEach((r, i) => JR.claim(r.id, { delay: i * 0.14, maxCoins: Math.max(3, Math.floor(12 / list.length)) }));
+    if (!list.length) return;
+    sfx("collect_all");
+    const per = Math.max(1, Math.min(T.scatter.max, Math.floor(T.scatter.live / list.length)));
+    list.forEach((r, i) => JR.claim(r.id, { delay: i * T.chips.stagger, quiet: true, pieces: per, batch: true }));
+    JR.refreshClaims();
   };
-  JR.ring = (x, y, delay) => {
-    const R = el("div", "fx-ring", JR.ph.layer);
-    R.style.left = x + "px"; R.style.top = y + "px";
-    wc(R, "transform, opacity");
-    JR.tween({ delay: delay + 0.08, dur: 0.42, ease: E.out, update: (e) => { R.style.transform = `scale(${(0.5 + 1.1 * e).toFixed(3)})`; R.style.opacity = (1 - e).toFixed(3); }, done: () => R.remove() });
-    for (let i = 0; i < 8; i++) {
-      const sp = el("div", "fc-spark", JR.ph.layer, S.spark(i % 2 ? "#FFD56B" : "#FFF3C4"));
-      sp.style.zIndex = 121;
-      sp.style.left = x - 7 + "px"; sp.style.top = y - 7 + "px";
-      wc(sp, "transform, opacity");
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      JR.tween({ delay: delay + 0.08, dur: 0.46, ease: E.out, update: (e, p) => {
-        const d = 14 + 46 * e;
-        sp.style.opacity = (1 - p * p).toFixed(3);
-        sp.style.transform = `translate(${(Math.cos(a) * d).toFixed(2)}px, ${(Math.sin(a) * d).toFixed(2)}px) scale(${(1.1 - 0.6 * p).toFixed(3)})`;
-      }, done: () => sp.remove() });
-    }
+  /** Stanje poslije nagrade odmah: dugme na traci, tačke na jezičcima, značke tabova. */
+  JR.refreshClaims = () => {
+    if (JR.sheet) JR.barAction(JR.sheet.querySelector(".jr-bar"), JR.sheet.dataset.sid);
+    if (JR.rail) { JR.buildRail(); JR.centerRail(false); }
+    JR.updateBadges();
   };
-  /** Coini lete lukom do čipa u zaglavlju (kao berba na Home polju: ScatterBurst). */
-  JR.coinFly = (x, y, coins, delay = 0, n = 6) => {
-    const chip = JR.ph.coinChip;
-    const t = JR.local(chip.querySelector("img"));
-    const b = chip.querySelector("b");
-    b.style.display = "inline-block";
-    const startCoins = P().coins;
-    P().coins += coins;
-    const plus = el("div", "fx-plus", JR.ph.layer, "+" + coins);
-    plus.style.left = x + "px"; plus.style.top = y - 26 + "px";
-    wc(plus, "transform, opacity");
-    JR.tween({ delay: delay + 0.1, dur: 0.8, ease: E.out, update: (e, p) => { plus.style.transform = `translateY(${(-30 * e).toFixed(2)}px)`; plus.style.opacity = (p < 0.7 ? Math.min(1, p * 6) : (1 - p) / 0.3).toFixed(3); }, done: () => plus.remove() });
-    if (RM()) {
-      const c = img(ico("chrome/icon_coin"), "fx-coin", JR.ph.layer);
-      c.style.left = t.cx + "px"; c.style.top = t.cy + "px";
-      JR.tween({ delay, dur: 0.3, ease: E.lin, update: (e, p) => (c.style.opacity = Math.sin(p * Math.PI).toFixed(3)), done: () => c.remove() });
-      JR.after(delay + 0.15, () => { b.textContent = fmt(P().coins); b.style.color = "var(--gold)"; JR.after(0.4, () => (b.style.color = "")); });
-      return;
-    }
-    let arrived = 0;
-    for (let i = 0; i < n; i++) {
-      const c = img(ico("chrome/icon_coin"), "fx-coin", JR.ph.layer);
-      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.55;
-      const sx = x + Math.cos(a) * 34, sy = y + Math.sin(a) * 26 - 6;
-      c.style.opacity = 0;
-      c.style.left = "0px"; c.style.top = "0px";
-      wc(c, "transform, opacity");
-      const at = (px, py, k) => (c.style.transform = `translate(${px.toFixed(2)}px, ${py.toFixed(2)}px) scale(${k.toFixed(3)})`);
-      JR.tween({ delay: delay + 0.1 + i * 0.05, dur: 0.18, ease: E.out, update: (e) => { c.style.opacity = 1; at(lerp(x, sx, e), lerp(y, sy, e), 0.5 + 0.6 * e); },
-        done: () => JR.tween({ dur: 0.56, ease: E.inOut, update: (e) => {
-          const mx = (sx + t.cx) / 2 + 40, my = Math.min(sy, t.cy) - 40;
-          const u = 1 - e;
-          at(u * u * sx + 2 * u * e * mx + e * e * t.cx, u * u * sy + 2 * u * e * my + e * e * t.cy, 1.1 - 0.35 * e);
-        }, done: () => {
-          c.remove();
-          arrived++;
-          b.textContent = fmt(Math.round(startCoins + (coins * arrived) / n));
-          JR.tween({ dur: 0.36, ease: E.lin, update: (e, p) => { b.style.transform = `scale(${(1 + 0.22 * Math.sin(p * Math.PI)).toFixed(3)})`; b.style.color = p < 0.8 ? "var(--gold)" : ""; }, done: () => { b.style.transform = ""; b.style.color = ""; } });
-        } }) });
-    }
+  /** Coini do čipa u zaglavlju: ScatterBurst kita (motion.js MM.anim.scatter = scatter_burst.gd). */
+  JR.scatterCoins = (a, coins, maxPieces, key) => {
+    const chip = JR.ph.coinChip, t = JR.local(chip.querySelector("img"));
+    MM.anim.scatter(JR.ph.layer, { x: a.cx, y: a.cy }, { x: t.cx, y: t.cy, chip }, {
+      n: Math.min(maxPieces, coins), seed: (godotHash(key) % 997) + 1,
+      onDone: (at) => { JR.air -= coins; chip.countTo(P().coins - JR.air, { at }); },
+    });
   };
 
-  JR.toast = (txt) => {
+  /** Toast (PopupToast, popup_toast.gd:35–56): ulaz 0,18 s (y +24 px igre CUBIC OUT + alpha), vidljiv
+   *  do 1,6 s od početka, izlaz 0,16 s alpha; ui_toast. Toastovi „Opens …" zamjenjuju prelaz na drugi
+   *  ekran (koji u igri ima svoj zvuk), pa su tihi. */
+  JR.toast = (txt, o = {}) => {
     const t = el("div", "jr-toast", JR.ph.page, txt);
-    JR.tween({ dur: 1.8, ease: E.lin, update: (e, p) => (t.style.opacity = (p < 0.1 ? p * 10 : p > 0.8 ? (1 - p) * 5 : 1).toFixed(3)), done: () => t.remove() });
+    if (o.sfx) sfx("ui_toast");
+    MM.anim.toast(t);
+    JR.after(T.toast.hold + M.dur(T.toast.out), () => t.remove());
   };
 
   /* ================================================================== prst i scenariji (video) */
@@ -1271,14 +1354,16 @@
       stepTweens(s.t); // sve što je trebalo završiti prije ovog koraka (npr. listanje) je završeno
       stepLoops(s.t);
       s.done = true;
-      const prev = JR._at; JR._at = s.t;
-      try { s.do(); } catch (e) { console.error(e); window.__mmError = String(e); } finally { JR._at = prev; }
+      const prev = MM.eventT; MM.eventT = s.t;
+      try { s.do(); } catch (e) { console.error(e); window.__mmError = String(e); } finally { MM.eventT = prev; }
     }
   }
-  /** Prst dođe do mete (0,45 s), pritisne (0,12 s) i okine akciju u trenutku t. */
+  /** Prst dođe do mete (0,45 s), spusti se 0,1 s prije t (pointerdown: tap zvuk i lice dugmeta dolje,
+   *  kao HubPressable) i okine akciju u trenutku t. */
+  const pick = (target) => (typeof target === "function" ? target() : target);
   JR.tapStep = (t, target, action, opt = {}) => [
     { t: t - 0.5, do: () => {
-      const node = typeof target === "function" ? target() : target;
+      const node = pick(target);
       if (!node) return;
       const p = JR.local(node);
       const fx = JR.finger._x != null ? JR.finger._x : p.cx + 60, fy = JR.finger._y != null ? JR.finger._y : p.cy + 120;
@@ -1286,8 +1371,15 @@
       JR.finger._x = tx; JR.finger._y = ty;
       JR.tween({ dur: 0.42, ease: E.inOut, update: (e) => { JR.finger.style.left = lerp(fx, tx, e) + "px"; JR.finger.style.top = lerp(fy, ty, e) + "px"; JR.finger.style.opacity = Math.max(parseFloat(JR.finger.style.opacity || 0), e); } });
     } },
+    { t: t - 0.1, do: () => {
+      const node = pick(target);
+      if (!node) return;
+      node.classList.add("is-pressed");
+      const p = node.getBoundingClientRect();
+      node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: p.left + p.width / 2, clientY: p.top + p.height / 2 }));
+    } },
     { t: t - 0.06, do: () => JR.tween({ dur: 0.2, ease: E.lin, update: (e, p) => (JR.finger.style.transform = `scale(${(1 - 0.22 * Math.sin(p * Math.PI)).toFixed(3)})`) }) },
-    { t, do: () => { const node = typeof target === "function" ? target() : target; action ? action(node) : node && node.click(); } },
+    { t, do: () => { const node = pick(target); if (node) node.classList.remove("is-pressed"); action ? action(node) : node && node.click(); } },
   ];
   JR.swipeStep = (t, dir, action) => [
     { t: t - 0.4, do: () => {

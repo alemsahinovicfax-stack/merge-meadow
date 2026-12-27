@@ -4,7 +4,7 @@ status: draft
 milestone: M8
 tags: [ui-redesign, journal, mockup, spec]
 povezano: [collection_journal, journal-sezona, pregled-koda-oblak, dizajn-build-25, sezona-9, journal]
-ai_sažetak: "Spec novog Journala (mockup 2026-12-26): tri taba Album (knjiga sa stranicom po sezoni) / Seasons (sadržaj) / Blooms (indeks), kartice 3 u redu, detalj cvijeta preko stranice Journala, claim s letom coina, listanje oko hrpta, čestice po sezoni, Reduce motion, okvir kroz --jf-* tačke, plan za Godot po fajlovima i FPS procjena."
+ai_sažetak: "Spec novog Journala (mockup 2026-12-26): tri taba Album (knjiga sa stranicom po sezoni) / Seasons (sadržaj) / Blooms (indeks), kartice 3 u redu, detalj cvijeta preko stranice Journala, claim kao u igri (ScatterBurst), listanje oko hrpta, pokret i zvuk po tokenima igre (faza 2), čestice po sezoni, Reduce motion, okvir kroz --jf-* tačke, plan za Godot po fajlovima i FPS procjena."
 ---
 
 # Journal — spec mockupa
@@ -61,9 +61,9 @@ Detalj cvijeta i „Not found yet" pokrivaju **samo stranicu Journala**. Hub zag
 - Okvir mijenja pločicu (boja, tinta, rub) i traku-oznaku (§ 8).
 
 ### 2.2 Segment (50 px, 3 kolone)
-- Album · Seasons · Blooms, ikona + tekst. Aktivan = papir s ivicom i sjenom.
+- Album · Seasons · Blooms, ikona + tekst. Aktivan = papir s ivicom i sjenom (palac koji klizi ispod labela, kao tab ekrana Shopa).
 - Na „Album" zlatna značka = broj ★3 nagrada koje čekaju (ista brojka je na donjem meniju).
-- Tap: panel se pojavi (fade + 6 px gore, 180 ms ease-out). Reduce motion: odmah.
+- Tap: `ui_tab` na pritisak, skala 0,97 dok je prst dolje. Palac klizi na novi tab (200 ms, cubic out); stari panel nestaje, novi uđe s 48 px igre (18 px) iz smjera taba, oboje 200 ms cubic out (`shop_tab_bar.gd:72`, `shop_screen.gd:339`). Reduce motion: isto trajanje, bez pomaka (igra tu ne skraćuje).
 
 ---
 
@@ -75,7 +75,7 @@ Detalj cvijeta i „Not found yet" pokrivaju **samo stranicu Journala**. Hub zag
 - Jezičak = boja sezone (`--dt-bg`), medaljon sezone iz arta (`headers/<sezona>/emblem.svg`). Zaključana: medaljon siv + mali katanac. Sezona bez arta (9., festival): krug s ★3 cvijetom.
 - Aktivan: viši (48 px), pokazuje ime. Ostali 40 px, samo emblem. Meta dodira 50 px visine (cijeli rail).
 - Tačke: zlatna s brojem = nagrade u toj sezoni; roza = nešto novo (NEW).
-- Tap = skok na stranicu (jedan okret, bez listanja kroz sve). Rail se centrira na aktivni (360 ms).
+- Tap = skok na stranicu (jedan okret, bez listanja kroz sve). Rail se centrira na aktivni (280 ms, cubic out, kao stranica huba; Reduce motion × 0,55). Tap je tih: zvuk daje okret (`journal_page` za susjednu stranicu, `journal_season` za skok preko 2+).
 - Skalira: 10, 12, 20 sezona → rail skrola vodoravno. Ništa se ne redizajnira.
 
 ### 3.2 Koja stranica se otvori
@@ -90,7 +90,7 @@ Odozgo prema dolje (skrola se cijela stranica):
 
 | Dio | Mjere | Sadržaj |
 |-----|-------|---------|
-| Scena | 104 px (16:9: 80) | karta sezone (sloj neba, brda, rub), veo s lijeve strane radi čitljivosti, čestice sezone (≤ 12), „Chapter N" / „Theme · Chapter N" / „Festival", tagline, ★3 cvijet sezone desno (njiše se ±2,6°, 3,4 s) |
+| Scena | 104 px (16:9: 80) | karta sezone (sloj neba, brda, rub), veo s lijeve strane radi čitljivosti, čestice sezone (≤ 12), „Chapter N" / „Theme · Chapter N" / „Festival", tagline, ★3 cvijet sezone desno (stoji) |
 | Traka | 64 px | ime sezone (21 px), mjerač „4 / 6 kept", broj kristala; desno akcija: **Collect N** (zlatno) · **✓ Complete** · **✓ Ready** |
 | Kartica uslova | samo zaključana | „To unlock X": ★3 iz prethodne sezone (mjerač) i coini (zlatni mjerač); „Ready to unlock!" kad je sve tu; dugme „See it on Home" / „Unlock on Home" |
 | Kartica teme | samo tema koju igrač nema | „Theme pack" + jedna rečenica + „See in the Shop" (bez cijene i bez pritiska) |
@@ -107,18 +107,18 @@ Odozgo prema dolje (skrola se cijela stranica):
 - „NEW" gore desno (roza). „Week" dolje lijevo na ploči (mint) — **ne u liniji imena**, ime se nikad ne skraćuje zbog njega (popravka #6).
 - Ime: 14 px, do 2 reda, centrirano.
 - Dno: tačkice T1 · T2 · T3 (art `tier_dots_N`: zelene za T1–T2, zlatna za T3) **ili** zlatna pilula „+60" s coinom kad ★3 nagrada čeka (31 px visoka, meta dodira 50 px).
-- Kristal čeka: kartica ima zlatni sjaj koji diše (1,6 s) i 3 iskre koje dišu s njim (jedna petlja po kartici). T3 bez nagrade: 1 mirna iskra.
+- Kristal čeka (kao `JournalClaimFx` igre): zlatni sjaj diše 1,2 s (alpha 0,35–0,75), tamnozlatna ivica (0,8–1), 4 iskre na uglovima rastu i nestaju 1,6 s (svaka pomaknuta 0,27 perioda), crtež cvijeta zatitra svakih 2,4 s (5°, 0,5 s). Sve kartice idu na istom satu, a svaka ima svoj pomak faze iz id-a cvijeta (`hash % 997 / 997 · 1,9 s`, kao red igre), pa dvije nagrade ne trepću zajedno. Jedna petlja za cijelu stranicu. Reduce motion: mirna ivica, bez sjaja, iskri i titranja. T3 bez nagrade: 1 mirna iskra.
 - Neotkriven: siva ploča, silueta (crno, 28 %), „???", prazne tačkice.
 - Tap na karticu → detalj (§ 6). Tap na „???" → „Not found yet" (§ 6.6). Tap na „+60" → nagrada (§ 7), ne otvara detalj.
 
 ### 3.5 Listanje
 - Prevuci lijevo = sljedeća stranica, desno = prethodna (prag 50 px, vodoravno ≥ 1,4× uspravno). Tap na jezičak = skok.
-- Naprijed: stara stranica se okreće oko hrpta (lijeva ivica): `scale.x 1 → 0`, pivot lijevo, **520 ms**, ease in-out. Na njenoj desnoj ivici je tamna traka (sjena savijanja, max u sredini okreta). Nova stranica je ispod: sjena 0,9 → 0 i pomak 10 → 0 px.
+- Naprijed: stara stranica se okreće oko hrpta (lijeva ivica): `scale.x 1 → 0`, pivot lijevo, **520 ms**, cubic in-out. Zvuk na početku okreta: `journal_page`; skok preko 2+ stranice i dolazak iz Seasons / Blooms: `journal_season`. Na njenoj desnoj ivici je tamna traka (sjena savijanja, max u sredini okreta). Nova stranica je ispod: sjena 0,9 → 0 i pomak 10 → 0 px.
 - Nazad: obrnuto — nova stranica se „otvori" iz hrpta (`scale.x 0 → 1`), stara ispod potamni.
-- Kraj knjige: stranica odskoči 14 px i vrati se (320 ms).
+- Kraj knjige: list ide za prstom × 0,35 (gumica `SwipePager`-a), na puštanje se vrati 280 ms cubic out. Tiho, bez odskoka.
 - Dok traje okret, novi tap na jezičak čeka kraj okreta.
 - U knjizi prevlačenje lista stranice; **swipe huba (promjena taba) tu ne radi** (pitanje 4 za vlasnika).
-- Reduce motion: crossfade 160 ms, bez okreta.
+- Reduce motion: isti okret, trajanje × 0,55 (`UiMotion.dur`, 286 ms).
 
 ---
 
@@ -156,37 +156,38 @@ Pokriva stranicu Journala (8 px od ivica, radijus 22). Hub i donji meni ostaju.
 | Dio | Mjere | Sadržaj |
 |-----|-------|---------|
 | Vrh | 50 px | „⌄" zatvori (48 px), „Country Bloom · 3 of 6", ručka za povlačenje |
-| Hero | 238 px (16:9: 196) | scena sezone, čestice (≤ 16), meki sjaj, okrugli okvir po rijetkosti (art `portrait_*`), foto-uglovi okvira Journala, **veliki cvijet** (178 px) koji se njiše (±2,6°, 3,4 s) i diše (1,8 %, 2,3 s), T3 ima 3 iskre; znak rijetkosti; NEW / Week; strelice ‹ › (46 px, meta 52) |
+| Hero | 238 px (16:9: 196) | scena sezone, čestice (≤ 16), meki sjaj, okrugli okvir po rijetkosti (art `portrait_*`), foto-uglovi okvira Journala, **veliki cvijet** (178 px) stoji (sheet detalja u igri nema njihanja ni iskri); znak rijetkosti; NEW / Week; strelice ‹ › (46 px, meta 52) |
 | Ime | 27 px | |
 | Pilule | | rijetkost (boja), sezona (emblem), „Seed of the week" |
-| Tierovi | 98 px | T1 Seen · T2 Kept · T3 ✦ Crystal; imaš = cvijet, nemaš = silueta i „Not yet" (i veliki cvijet postaje blijeda silueta, bez iskrica); odabrani ima ivicu i strelicu |
+| Tierovi | 98 px | T1 Seen · T2 Kept · T3 ✦ Crystal; imaš = cvijet, nemaš = silueta i „Not yet" (i veliki cvijet postaje blijeda silueta); odabrani ima ivicu i strelicu |
 | Pipova bilješka | | traka-ljepljiva, Pip glava, jedna rečenica (b24 `flower_notes.json`), „— from Pip's notes" |
 | Brojke | | Grown · In stash · Seeds |
 | Gdje | | „Found in Country Bloom runs and levels" · „Merge seeds in the Arena: T1 → T2 → T3" · (sedmica) „Seed of the week: 1.5× this week" |
 | Dno (stoji) | 50 px | „Collect 60 coins" (zlatno) · „✓ Crystal reward collected" · „Grow a ★3 crystal to earn 60 coins" · festival: „Counts toward festival looks · 2 / 6" |
 
 ### 6.1 Otvaranje
-- Zastor 0 → 1 (220 ms). Kartica detalja 46 px odozdo + fade (320 ms ease-out).
-- **Cvijet leti iz kartice** u hero (FLIP, 340 ms ease-out); kartica u mreži je za to vrijeme prazna.
-- Ime, pilule, tierovi, bilješka, brojke, „gdje", dno: jedan po jedan (od 80 ms, +40 ms, svaki 240 ms, 10 px gore).
-- Reduce motion: fade 150 ms, bez leta.
+Kao sheet detalja cvijeta u igri (`flower_detail_sheet.gd`, `SheetSlide`):
+- Tap na karticu je tih, otvaranje svira `ui_open`.
+- Sheet stoji ispod ekrana 2 kadra (zagrijavanje), pa klizi odozdo 320 ms cubic out. Zastor 0 → 1 linearno, 200 ms (0,32 · 0,62).
+- Reduce motion: bez animacije (zvuk ostaje), kao igra.
 
 ### 6.2 Zatvaranje
-- „⌄", tap na zastor, povlačenje hero-a dolje > 70 px, Android back.
-- Cvijet leti nazad u karticu (260 ms), detalj pada 60 px i nestaje (220 ms ease-in). Reduce motion: fade 120 ms.
+- „⌄" (`ui_back` na pritisak), tap na zastor, povlačenje sheeta dolje, Android back. Svako zatvaranje svira `ui_close`.
+- Sheet pada 280 ms · u, cubic in (u = dio puta koji je ostao), zastor linearno isto toliko. Reduce motion: odmah.
+- Povlačenje vrha ili heroja: sheet ide za prstom; puštanje poslije 160 px igre (60 px) zatvara, kraće se vrati za 180 ms cubic out.
 
 ### 6.3 Tier
-- Tap na T1/T2/T3: veliki cvijet izađe (120 ms), uđe novi s malim odskokom (280 ms, 0,82 → 1). Iskre samo na T3 koji igrač ima.
+- Tap na T1/T2/T3: `ui_tap`, skala 0,97 dok je prst dolje. Veliki cvijet se zamijeni odmah i „popne" 1 → 1,06 → 1 (88 + 132 ms, back out — promjena stanja dugmeta u igri). Reduce motion: bez popa.
 - Teksture T1–T3 se učitaju **unaprijed** kad se detalj otvori (popravka #11b), ne na tap.
 
 ### 6.4 Prethodni / sljedeći
-- Strelice listaju cvijeće iste sezone. Detalj klizi vodoravno (300 ms). Neotkriven → toast „Not found yet". Prvi / zadnji: strelica blijeda.
+- Strelice listaju cvijeće iste sezone: `ui_swipe`, detalj klizi vodoravno 280 ms cubic out (kao stranica huba; Reduce motion × 0,55). Neotkriven → toast „Not found yet" + `ui_toast`. Prvi / zadnji: strelica blijeda.
 
 ### 6.5 Nagrada iz detalja
-- „Collect 60 coins" → isti let coina (§ 7) iz dugmeta; dno postane „✓ Crystal reward collected".
+- „Collect 60 coins" → ista nagrada (§ 7): krug je portret cvijeta u heroju, coini idu iz njega; dno postane „✓ Crystal reward collected".
 
 ### 6.6 „Not found yet" (mali sheet)
-- Velika silueta, „???", „Not found yet", uputa: „Keep playing Frost Orchard runs to discover this bloom." / „Unlock X to discover this bloom." / „Part of the X theme pack." Dugme „Got it". Ulaz 300 ms odozdo, izlaz 180 ms.
+- Velika silueta, „???", „Not found yet", uputa: „Keep playing Frost Orchard runs to discover this bloom." / „Unlock X to discover this bloom." / „Part of the X theme pack." Dugme „Got it". Otvaranje `ui_open`: sheet odozdo 320 ms cubic out, zastor 220 ms; zatvaranje `ui_close`: 280 ms cubic in (Reduce motion: odmah, kao sheet detalja).
 
 ---
 
@@ -194,20 +195,21 @@ Pokriva stranicu Journala (8 px od ivica, radijus 22). Hub i donji meni ostaju.
 
 Tap na „+60" (kartica), „Collect 60 coins" (detalj) ili „Collect N" (traka sezone).
 
+Kao ★3 claim u redu Journala igre (`collection_journal_row.gd:362`, `JournalClaimFx.play_burst`, `ScatterBurst`):
+
 | t (ms) | Šta |
 |--------|-----|
-| 0–80 | pritisak: pilula 1 → 0,93 |
-| 80–340 | ploča kartice bljesne (0 → 0,65 → 0), kartica poskoči (1 → 1,06 → 1, 340 ms) |
-| 80–500 | zlatni prsten 0,5 → 1,6, nestaje (420 ms) · 8 iskri leti van (14 → 60 px, 460 ms) |
-| 100–900 | „+60" iznad kartice, diže se 30 px i nestaje |
-| 100 + i·50 | coin i (6 komada) izleti lepezom (180 ms), pa lukom do coina u zaglavlju (560 ms, in-out) |
-| na svaki dolazak | broj u zaglavlju naraste za dio iznosa, broj poskoči (1 → 1,22 → 1) i zasja zlatno (360 ms) |
-| 220–380 | pilula nestane (160 ms), na njeno mjesto uđu tačkice s T3 rombom (300 ms, odskok) |
-| 300 | značke (tab Album, donji meni, jezičak, traka sezone) se osvježe |
+| 0 | pritisak: lice pilule 1,5 px dolje dok je prst dolje (trenutno, kao `HubPressable`); na puštanje `seed_pick` + `gift` |
+| 0 | sjaj, ivica i iskre čekanja nestanu; pilula → tačkice s T3 rombom (odmah); značke se osvježe |
+| 0–450 | prsten oko kartice se raširi 46 px igre i nestane, 8 iskri odleti 80 px igre van (ease-out cubic) |
+| 0–320 | crtež cvijeta 1 → 1,18 (120 ms quad out) → 1 (200 ms back out) |
+| 0–160 | 6 coina se raspu oko kartice (lepeza), razmak 45 ms |
+| ≈ 160–750 | coini lete do coina u zaglavlju (350 ms sine in, luk); svaki pri dolasku svira `reward_tick` (lanac, ton raste) |
+| zadnji dolazak | čip coina poskoči (1,08, 180 ms), broj se odbroji (250 ms + 100 ms po desetici, cubic out) |
 
-- **Collect N** (cijela sezona): isto za svaki cvijet, razmak 140 ms; ukupno najviše 12 coina u zraku (`max(3, 12 / broj)` po cvijetu).
+- **Collect N** (cijela sezona): `collect_all` jednom na tap, pa svaki cvijet kao gore, ali bez `seed_pick` / `gift`, s razmakom 90 ms (razmak nagrada iz modala igre); ukupno najviše 24 coina u zraku (`min(6, 24 / broj)` po cvijetu).
 - Coini se dodaju u novčanik **odmah** (save), let je samo prikaz — prekid animacije ne gubi ništa.
-- Reduce motion: jedan coin se pojavi i nestane kod brojača (300 ms), broj odmah nov i kratko zlatan. Bez lepeze, luka, prstena i iskri.
+- Reduce motion (`UiMotion`): jedan coin, let × 0,55, bez prstena, iskri i popa cvijeta; broj skoči na novu vrijednost.
 - U Godotu: `ScatterBurst` (bazen, već koristi Home berba) + `CoinCountUp`; prsten i iskre su `Node2D` (greske-katalog #96).
 
 ---
@@ -254,7 +256,7 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 | `scripts/ui/journal_season_rail.gd` | jezičci, tačke, centriranje | novo |
 | `scripts/ui/journal_contents.gd` | tab Seasons (redovi poglavlja) | novo |
 | `scripts/ui/journal_index.gd` | tab Blooms: filteri, blokovi, lijepljivo zaglavlje kao pravi čvor iznad liste | novo |
-| `scripts/ui/flower_detail_sheet.gd` | b24 sheet → detalj preko stranice Journala (ne preko taba), FLIP ulaz, strelice, tierovi unaprijed, CTA nagrade | izmjena |
+| `scripts/ui/flower_detail_sheet.gd` | b24 sheet → detalj preko stranice Journala (ne preko taba), isti `SheetSlide` ulaz / izlaz, strelice, tierovi unaprijed, CTA nagrade | izmjena |
 | `scripts/ui/journal_claim_fx.gd` | sjaj „čeka" ostaje shader; poslije tapa prsten + iskre (Node2D) — već tako | mala izmjena (pilula umjesto kruga) |
 | `scripts/visual/season_ambient.gd` | čestice banera / heroja: isti `SeasonAmbient`, kap 12 / 16, Reduce motion mirno | izmjena (parametar `max_particles`) |
 | `scripts/visual/scatter_burst.gd` | let coina do brojača | bez izmjene |
@@ -262,7 +264,6 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 | `scripts/visual/journal_frame_style.gd` | resurs okvira: tačke iz § 8; `UiCosmetics` ga puni iz `cosmetics.json` | novo |
 | `scripts/visual/album_ornaments.gd` | ukrasi u uglovima — ostaje | bez izmjene |
 | `shaders/journal_page_turn.gdshader` | sjena i tamna traka okreta (gradijent po `UV.x` i progresu) | novo |
-| `shaders/journal_sway.gdshader` | njihanje velikog cvijeta u detalju (vertex, `TIME`); kartice stoje | novo (ili postojeći sway shader polja) |
 | `data/journal/flower_notes.json` | b24 bilješke + 6 za 9. sezonu + 6 za festival (prijedlog u `data.js`) | dopuna |
 | `scripts/dev/journal_*_smoke.gd` | smoke: tap kroz traku / zaglavlje ne prolazi (#2), claim, detalj, listanje, festival faze | izmjena + novi |
 | `scripts/dev/journal_claim_capture.gd` | bench A / B / C (bez animacija / sa / Reduce motion) za stranicu, okret i claim | izmjena |
@@ -270,7 +271,7 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 ### 9.2 Ključne odluke za kod
 - **Traka i zaglavlje su pravi čvorovi** iznad ScrollContainera (ne kopija sa `MOUSE_FILTER_IGNORE`). Položaj se računa iz `scroll_vertical` (traka „ulazi" kad scena izađe). Popravlja #2 i #7.
 - **Listanje = `scale.x` stare stranice** oko lijeve ivice (`pivot_offset.x = 0`) + shader sjene. Bez snimka ekrana (SubViewport) — jeftino. Nova stranica se gradi 2 frejma ranije ispod (kao `SheetSlide.WARM_FRAMES`), pa okret kreće bez trzaja.
-- **Stalne animacije u shader** (sjaj nagrade s iskrama, njihanje velikog cvijeta u detalju): `TIME`, faza iz `MODEL_MATRIX`. Kartice i cvijet u baneru stoje. GDScript dira samo promjene stanja (greske-katalog #92, #96).
+- **Stalne animacije u shader** (sjaj nagrade s iskrama, kao danas `JournalClaimFx`): `TIME`, faza po cvijetu (`hash(type_id)`). Kartice, cvijet u baneru i cvijet u detalju stoje. GDScript dira samo promjene stanja (greske-katalog #92, #96).
 - **Detalj iznad stranice Journala, ispod hub chromea** (z-red), pa coini iz detalja lete u pravi brojač (#13).
 - **Dugmad u skrolu** (+60, kartica, red poglavlja, pločica) = `HubPressable`: dodir prolazi skrolu, tap na puštanje (`touch_scroll_smoke`).
 - **Učitavanje po komadima** ostaje: Album gradi samo vidljivu stranicu (+ sljedeću kod okreta); Blooms gradi blokove po 3 sezone kao danas (`JournalSkeleton`).
@@ -279,10 +280,10 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 1. `JournalFrameStyle` + ljuska (zaglavlje, segment) + Seasons tab (najjednostavniji).
 2. `JournalPage` + kartica + traka (statično), pa rail i skok.
 3. Listanje (okret + swipe), Reduce motion.
-4. Detalj (premjestiti, FLIP, strelice, CTA), „Not found yet".
+4. Detalj (premjestiti, strelice, CTA), „Not found yet".
 5. Claim iz kartice / trake / detalja (ScatterBurst), značke.
 6. Blooms tab (filteri, lijepljiva zaglavlja kao pravi čvorovi).
-7. Čestice (SeasonAmbient), njihanje cvijeta u detalju (shader), festival faze, 9. sezona.
+7. Čestice (SeasonAmbient), festival faze, 9. sezona.
 8. Bench A / B / C, smoke testovi, `screen-matrix.ps1`, `phone-like-run.ps1`.
 
 ### 9.4 Skaliranje (bez redizajna)
@@ -297,22 +298,24 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 
 | Animacija | Trajanje | Reduce motion |
 |-----------|----------|---------------|
-| Prelaz taba | 180 ms fade + 6 px | odmah |
-| Rail centriranje | 360 ms | odmah |
-| Okret stranice | 520 ms | crossfade 160 ms |
-| Odskok na kraju knjige | 320 ms | ništa |
-| Njihanje velikog cvijeta (detalj) | 3,4 s petlja + disanje 2,3 s | stoji |
-| Sjaj nagrade | 1,6 s petlja | mirna zlatna ivica |
-| Iskre | kartica: s sjajem nagrade (inače 1 mirna); detalj: u petlji cvijeta | mirne, 80–85 % |
+| Prelaz taba | palac 200 ms + panel 200 ms (alpha, 48 px igre), cubic out | isto, bez pomaka |
+| Rail centriranje | 280 ms cubic out | × 0,55 |
+| Okret stranice | 520 ms cubic in-out | × 0,55 (286 ms) |
+| Kraj knjige | gumica × 0,35 pod prstom, povratak 280 ms | povratak × 0,55 |
+| Sjaj nagrade | 1,2 s sjaj, 1,6 s iskre, titranje svakih 2,4 s; faza po cvijetu | mirna zlatna ivica |
+| Iskre | kartica: 4 na uglovima uz nagradu (inače 1 mirna); detalj: nema | mirne |
 | Čestice sezone | petlja | stoje, 60 % alpha |
-| Detalj ulaz | 220 / 320 / FLIP 340 ms + stagger | fade 150 ms |
-| Detalj izlaz | 220 ms + FLIP 260 ms | fade 120 ms |
-| Detalj prethodni / sljedeći | 300 ms klizanje | odmah |
-| Tier | 120 + 280 ms | odmah |
-| Claim | ≈ 1,2 s (tabela § 7) | jedan coin kod brojača 300 ms |
-| Collect N | + 140 ms po cvijetu | jedan coin |
-| „Not found yet" | 300 / 180 ms | fade 150 ms |
-| Toast | 1,8 s | isto |
+| Detalj ulaz | 2 kadra + 320 ms cubic out, zastor 200 ms | odmah |
+| Detalj izlaz | 280 ms · u cubic in; vraćanje povlačenja 180 ms | odmah |
+| Detalj prethodni / sljedeći | 280 ms cubic out | × 0,55 |
+| Tier | zamjena + pop 88 + 132 ms | zamjena, bez popa |
+| Claim | ≈ 0,75 s (tabela § 7) | jedan coin, let × 0,55 |
+| Collect N | + 90 ms po cvijetu | jedan coin po cvijetu |
+| „Not found yet" | 320 / 280 ms, zastor 220 ms | odmah |
+| Toast | ulaz 180 ms, do 1,6 s, izlaz 160 ms | ulaz / izlaz × 0,55 |
+| Pritisak | trenutan: dugme 1,5 px dolje, tab / čip / tier skala 0,97 | isto |
+
+Trajanja, krive i Reduce motion su tokeni igre iz kita (`design/ui-redesign/kit/motion.js` = `UiMotion`, `docs/04-experience/ui-redesign/pokret-i-zvuk.md`). Zvukovi su pravi WAV-ovi igre kroz kit `audio.js`; mapa po dugmetu je u `journal.md` § Mapa zvukova.
 
 Sve animacije u prototipu idu kroz jedan JS sat (`MM.now()`), pa su PNG-ovi i video tačni kadrovi.
 
@@ -328,7 +331,7 @@ Osnova: bench iz builda 22 (greske-katalog #96) — 6 redova Journala sa shadero
 | Skrol stranice | isto + pomjeranje | +1 ms | 55–60 fps | nizak |
 | Okret stranice (520 ms) | 2 stranice + shader sjene | +1,5–2 ms | **50–60 fps** | srednji: gradnja nove stranice mora biti 2 frejma ranije |
 | Claim | ≤ 12 Sprite2D (bazen) + prsten + 8 iskri (Node2D) | +0,3 ms | 60 fps | nizak (ScatterBurst već u produkciji) |
-| Detalj | scena + SeasonAmbient 16 + veliki cvijet (shader) | +0,5 ms | 60 fps | nizak; T1–T3 teksture unaprijed (#11b) |
+| Detalj | scena + SeasonAmbient 16, veliki cvijet stoji | +0,4 ms | 60 fps | nizak; T1–T3 teksture unaprijed (#11b) |
 | Blooms, 60 pločica | statično, bez petlji | ~0 | 60 fps | gradnja po komadima kao danas |
 
 Mjeri se `journal_claim_capture.gd` (`MM_BENCH=1`): A bez animacija / B sa / C Reduce motion, naizmjenično u istom procesu; prihvatljivo je B − A ≤ 1,5 ms na laptopu. Zabranjeno: `_process` koji svaki frejm piše `scale` / `rotation` / `modulate` na `Control` (#96).

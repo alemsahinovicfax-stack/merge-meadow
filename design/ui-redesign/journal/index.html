@@ -13,7 +13,10 @@
 <script src="../kit/gen/pip_data.js"></script>
 <script src="../kit/gen/ui_data.js"></script>
 <script src="../kit/gen/flower_data.js"></script>
+<script src="../kit/gen/audio_data.js"></script>
 <script src="../kit/kit.js"></script>
+<script src="../kit/motion.js"></script>
+<script src="../kit/audio.js"></script>
 <script src="../kit/phone.js"></script>
 <script src="../kit/pip.js"></script>
 <script src="../kit/flowers.js"></script>
@@ -22,7 +25,8 @@
 <script src="shots.js"></script>
 <script>
 /* Stanja stranice. Parametri: preset (new | mid | full), page (sezona), scroll, filter, fid, tier,
- * frame (petals | night | gold), fest (before | active | after | off), rm=1, ratio=16x9, t=… */
+ * frame (petals | night | gold), fest (before | active | after | off), rm=1, ratio=16x9, t=…, mute=1.
+ * Zvuk: kit audio.js (pravi WAV-ovi igre); uživo svira tek poslije prvog dodira, u renderu nikad. */
 (function () {
   "use strict";
   const P = (k, d) => MM.param(k, d);
@@ -152,7 +156,7 @@
     const cur = location.search;
     const q = new URLSearchParams(location.search);
     MM.el("h1", "", box, "Journal mockup");
-    MM.el("p", "", box, "Klikaj po telefonu: jezičci, kartice, „+60“, Collect, prevlačenje lijevo/desno lista stranice.");
+    MM.el("p", "", box, "Klikaj po telefonu: jezičci, kartice, „+60“, Collect, prevlačenje lijevo/desno lista stranice. Zvuk igre svira poslije prvog dodira (?mute=1 bez zvuka).");
     const toggles = MM.el("div", "", box);
     const set = (k, v) => { const n = new URLSearchParams(location.search); if (v == null) n.delete(k); else n.set(k, v); location.search = n.toString(); };
     const row = (title, key, opts) => {

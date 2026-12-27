@@ -7,7 +7,8 @@
   python design/ui-redesign/kit/cdp.py --close                       # ugasi pozadinski Edge (ako je tvoj)
 
 PNG-ovi se kvantizuju na 256 boja (PIL) da oblast ostane ispod 40 MB.
-Frejmovi videa idu u privremeni folder (ne u repo).
+Frejmovi videa idu u privremeni folder (ne u repo). Video ima audio traku iz Sfx.log (kit audio.js,
+pravi zvukovi igre); log zvukova ide pored videa kao <ime>_sfx.json.
 """
 from __future__ import annotations
 
@@ -86,10 +87,24 @@ def do_video(only: str = "") -> None:
             continue
         res = retry(lambda r: r.seq(PAGE, state, "20x9", dur, 24, "", False, tmp, 320))
         frames = Path(res["frames"])
-        # MP4 za pregled na telefonu: 720 px širine, CRF 24 (mali fajl, oštro dovoljno)
-        subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", "24", "-i", str(frames / "f_%04d.png"),
-                        "-vf", "scale=720:-2:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "24",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(vid / f"{name}.mp4")], check=True)
+        # MP4 za pregled na telefonu: 720 px širine, CRF 24 (mali fajl, oštro dovoljno). Zvuk: audio traka
+        # koju kit render.py napravi iz Sfx.log (nivoi igre, limiter) se samo prepiše (bez ponovnog kodiranja).
+        out = vid / f"{name}.mp4"
+        audio = bool(res.get("audio_events"))
+        cmd = [ff, "-y", "-loglevel", "error", "-framerate", "24", "-i", str(frames / "f_%04d.png")]
+        if audio:
+            cmd += ["-i", res["mp4"]]
+        cmd += ["-vf", "scale=720:-2:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p"]
+        if audio:
+            cmd += ["-map", "0:v", "-map", "1:a", "-c:a", "copy", "-shortest"]
+        subprocess.run(cmd + ["-movflags", "+faststart", str(out)], check=True)
+        log = tmp / f"{state}_sfx.json"
+        if log.exists():
+            shutil.copy2(log, vid / f"{name}_sfx.json")
+        if audio:
+            print(f"  ♪ {res['audio_events']} zvukova · vrh {render.audio_peak(ff, out):.1f} dBFS")
+        else:
+            print("  ! bez audio trake")
         shutil.copy2(res["gif"], vid / f"{name}.gif")
         poster = vid / f"{name}_poster.png"
         shutil.copy2(tmp / f"{state}_poster.png", poster)
