@@ -88,14 +88,31 @@ ai_sažetak: "Gdje je stao rad svih paralelnih sesija (25. 12. 2026): grane na G
 
 ## 6. UI redizajn (počeo 25. 12. 2026)
 
-Shop i Journal, mockupi za odobrenje. Golden Album se radi zadnji. Rezultati: `design/ui-redesign/` i `docs/04-experience/ui-redesign/`. Grane su lokalne (nisu pushane).
+Shop i Journal, mockupi za odobrenje. Golden Album se radi zadnji. Rezultati: `design/ui-redesign/` i `docs/04-experience/ui-redesign/`. Grane su pushane na GitHub 27. 12. 2026.
 
 | Grana | Sesija | Stanje 26. 12. |
 |---|---|---|
 | `claude/ui-capture-b98683` | ui-capture (`local_4582b64c-ac52-46c9-b4f1-72d655337883`) | Gotovo: 138 snimaka (Shop 57, Journal 46, ostalo 35), `inventar-shop-journal.md`, `vizuelni-snimak-stila.md` (`f658c73`); ponovo ih pravi `scripts/ui-redesign-capture.ps1`. Art tačke 5–7 (`49bb679`): boosteri (Merge Hint polje, ruka, Muncher jede, Loot Burst), čestice i ukrasi kartica, Journal papir/okviri sa `frames.json`; spisak u `design/ui-redesign/art/README-5-7.md` |
 | `claude/ui-kit-f5144a` | ui-kit (`local_4ce9790b-a401-445e-a381-8dcde175a448`) | Gotovo: kit v1 (`73715d1`) — tokeni, telefon 20:9 i 16:9, pravi Pip/Muncher rig, cvijeće, komponente, 10 preseta čestica, `demo.html`, `gallery.html`, Edge render u PNG/MP4/GIF; `docs/04-experience/ui-redesign/vizuelni-jezik.md`. Poslije spajanja: red u `ui-redesign/_index.md` i `python design/ui-redesign/kit/gallery.py` |
 | `claude/ui-art-0421fe` | ui-art (`local_196064fb-4d7e-42da-aa4b-6279e391c810`) | Gotovo (`8d7027e`): kartice 8 sezona sa slojevima i motivima, `palettes.json`, bine za 9 skinova, pozadine za 48 cvjetova × 3 tiera, Meadow tint staza (6 izgleda + staze 8 sezona). Nije probano u Godotu (validator: bez rastera, filtera, teksta) |
-| `claude/mock-shop-seasons-d6f2bf` | mock-seasons (`local_9e05ca6c-4bd2-487d-92eb-4c9a54f24973`) | Podaci i predaja (`8349d6c`). Radi prototip, PNG, video, spec |
-| `claude/mock-shop-looks-5266e5` | mock-looks (`local_b662590c-bfd1-4819-8e21-f5c627508b03`) | Spec nacrt, podaci, crtač staze (`0f498ee`). Radi prototip, PNG, video |
-| `claude/mock-shop-boosters-cf6204` | mock-boosters (`local_60477599-475b-4f3c-b4a6-c6abbf71bb16`) | Podaci, rig, scene Arene, CSS (`0843ebb`). Radi prototip, PNG, video |
-| `claude/mock-journal-b1da3d` | mock-journal (`local_98b52e53-1ca5-4e12-a1e7-af2d8bac3f7c`) | Spec nacrt i podaci (`3b933de`). Radi prototip, PNG, video |
+| `claude/mock-shop-seasons-d6f2bf` | mock-seasons (`local_9e05ca6c-4bd2-487d-92eb-4c9a54f24973`) | Gotovo (`6344dd1`): 37 PNG (30 na 20:9, 7 na 1080×1920), 2 videa (demo, tura kroz listu), prototip i spec. 5 pitanja u `shop-seasons.md` |
+| `claude/mock-shop-looks-5266e5` | mock-looks (`local_b662590c-bfd1-4819-8e21-f5c627508b03`) | Gotovo, v2 (`4e9c9b9`; v1 `4ca95b2`): 65 PNG, 2 videa; pop-upi sa snimkom runa u pejzažu sezone, Pip 1.8× veći, svaka kartica u svojoj sezoni. 11 pitanja u `shop-looks.md` |
+| `claude/mock-shop-boosters-cf6204` | mock-boosters (`local_60477599-475b-4f3c-b4a6-c6abbf71bb16`) | Gotovo (`8e0aaf3`): 45 PNG (40 + 5 na 1080×1920), 3 videa (Merge Hint, Auto Merge, Loot Burst + Support), plan po fajlovima u `spec.md` § 6. 5 pitanja u `shop-boosters.md` |
+| `claude/mock-journal-b1da3d` | mock-journal (`local_98b52e53-1ca5-4e12-a1e7-af2d8bac3f7c`) | Gotovo (`368f337`): 53 stanja × 20:9 i 16:9 (106 PNG), 3 videa, `opis.json`; prvi prijedlog Golden Album okvira (`27_frame_golden_temp`). 4 pitanja u `journal.md` |
+
+Pregled svih mockupa za vlasnika: `design/ui-redesign/_pregled/` (lokalno, ne commita se) i privatna galerija na claude.ai, ažurirana 26. 12. 2026.
+
+## 7. Zvuk, animacije i FPS redizajna (počelo 27. 12. 2026)
+
+Vlasnikov zahtjev: uskladiti zvuk i animacije novih dizajna s ostatkom igre (igra je uzor) i optimizovati FPS i ostalo. Vlasnik je prije toga dobio pregled builda 24 (paket `%TEMP%\mm_preview_b24\merge_meadow_b24.pck`, probni save, pravi save netaknut).
+
+| Sesija | Grana | Zadatak |
+|---|---|---|
+| ui-kit (`local_4ce9790b-a401-445e-a381-8dcde175a448`) | `claude/ui-kit-f5144a` | Referenca pokreta i zvuka iz koda igre, `kit/motion.js`, `kit/audio.js`, video sa zvukom, `docs/04-experience/ui-redesign/pokret-i-zvuk.md` |
+| mock-seasons / mock-looks / mock-boosters / mock-journal | svoje mock grane | Faza 1: inventar animacija, mapa zvukova, FPS prototipa (CPU 4×/6×) i optimizacija. Faza 2 (kad je kit gotov): usklađivanje s tokenima igre, zvuk u videima |
+| redesign-godot-perf (`local_6983ce43-bbb7-4f66-a381-29916fc4f774`) | `claude/redesign-godot-perf-15636b` | Bench najtežih efekata redizajna u Godotu, `docs/04-experience/ui-redesign/fps-budzet-godot.md` |
+| game-fps-opt (`local_75a43913-bef1-4e0e-bb06-35590040be24`) | `claude/game-fps-opt-b656cb` | Vrijeme frejma cijele igre (build 24), `docs/05-technical/fps-optimizacija-b24.md` |
+| opt-mem-start (`local_3a073977-7f1e-416a-b64b-2385e4ceaab0`) | `claude/opt-mem-start-pkg-33cc01` | Memorija (glyph keš Nunito), start, paket (S1–S3), `docs/05-technical/optimizacija-memorija-start-paket.md` |
+| redesign-sfx (`local_bbbdfb24-b4e3-4acd-867b-b7ce1c93cb2f`) | `claude/redesign-sfx-dc426e` | Novi sintetizovani zvukovi za nove interakcije, `docs/04-experience/ui-redesign/novi-zvukovi.md` |
+
+Nove grane su iz `claude/build24-integration` (`a483b75`). Ništa nije u masteru.
