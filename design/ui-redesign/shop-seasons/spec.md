@@ -87,7 +87,8 @@ slučajnog dvostrukog tapa (danas isto u `UiCoinPrice`, `T_CONFIRM_TIMEOUT`).
 ### Kupovina — proslava
 Poslije kupovine (kartica ili pop-up):
 - coini u zaglavlju se smanje + iskoči pilula „−10,000" ispod coin čipa (1,0 s, gore-dolje 26 px);
-- 28 čestica iz dugmeta (latice u boji Epic cvijeta + oblik sezone: pahulja, list, žar, školjka…), 1,25 s, gravitacija;
+- 24 čestice iz dugmeta (latice u boji Epic cvijeta + oblik sezone: pahulja, list, žar, školjka…), 1,25 s, gravitacija
+  (24 = najviše živih komada praska u igri, `ScatterBurst`);
 - šest cvjetova procvjeta talasom (+24 %, 0,5 s, 0,06 s razmak);
 - oznaka „Yours" udari kao pečat (1,45 → 1, 0,28 s, back-out);
 - tost „Coral Tide Garden is yours" (1,9 s).
@@ -96,6 +97,15 @@ Poslije kupovine (kartica ili pop-up):
 ## 4. Animacije kartica po sezoni
 
 Sve je blago i sporo; ništa ne prelazi preko imena i cijene (mirna zona). Van ekrana: ne crta se i ne računa.
+
+**Budžet ekrana (vizuelni-jezik § 9):** kreće se samo **kartica u fokusu** (najbliža sredini liste).
+Ostale vidljive kartice stoje kao pečena slika, tačno u kadru u kojem su izgubile fokus (bez skoka kad se vrate).
+Na kartici u fokusu: najviše 24 stvari koje se kreću (čestice + oblaci, fenjeri, mjesec…) = 1 petlja ambijenta,
+plus njihanje cvijeća = 2. petlja. Gdje ui-art kartica ima više, višak čestica se ne crta (ni na slici):
+višak se uzima od najbrojnije vrste, rijetke (leptiri, padalica, varnice) ostaju: Country latice 14 → 12,
+Frost pahulje 16 → 15, Lantern krijesnice 16 → 12, Amber listovi 12 → 11 i trunčice 14 → 11,
+Moonlit zvijezde 15 → 11, Coral mjehurići 14 → 12, Ember žar 18 → 16; Starfall i Rainpetal bez promjene.
+Dok je pop-up otvoren, lista ispod se ne crta.
 
 | Sezona | Šta se kreće (elementi iz ui-art) | Trajanje |
 |--------|-----------------------------------|----------|
@@ -149,9 +159,11 @@ Reduce motion: sve stoji na mjestu iz umjetnosti (čestice vidljive, mirne), mje
 
 ### Pozadina prati cvijet
 Izbor cvijeta (čip ili cvijet na polju) za 0,45 s pretopi: sjaj neba (radijalni, boja cvijeta),
-boju ladice (krem + 55 % meke boje cvijeta), binu (ui-art pozadina tog cvijeta) i 9 latica u boji cvijeta koje plove poljem (9 s).
+boju ladice (krem + 55 % meke boje cvijeta), binu (ui-art pozadina tog cvijeta) i do 9 latica u boji cvijeta koje plove poljem (9 s).
+Latice su dio ambijenta: s česticama sezone najviše 24 (npr. Coral 16 + 8, Starfall 22 + 2).
 Boje: ui-art `palettes.json` (glavna = kristal, akcent = latica).
-Na polju pulsira prsten ispod svih mjesta tog cvijeta (1,6 s).
+Na polju se ispod svih mjesta tog cvijeta pojavi prsten (0,3 s) i stoji — bez pulsa (petlje ekrana su ambijent + njihanje).
+Bina poslije izbora ili tiera „udahne": zraci i zvjezdice se dovrte do mjesta, iskre trepnu, latice slete (1,1 s, ease-out), pa stoji.
 
 ### Pip (igra se s njim)
 - **Tap na Pipa:** giggle → hop → huff → flop (kao igra; brojač se vraća poslije 3 s mira).
@@ -201,7 +213,7 @@ Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48;
 | Kupovina | čestice, talas, pečat, pilula leti | broj + oznaka + tost |
 | Tresenje dugmeta | 0,32 s | nema (oblačić ostaje) |
 | Boja po cvijetu | pretapanje 0,45 s | ostaje (nije pokret) |
-| Bina cvijeta | tier T1 → T3, zrake i iskrice se kreću | odmah T3, mirna; pretapanje 0,15 s |
+| Bina cvijeta | tier T1 → T3, zrake i iskrice se smire za 1,1 s | odmah T3, mirna; pretapanje 0,15 s |
 
 ## 8. Skalabilnost
 
@@ -221,7 +233,7 @@ Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48;
 | `game/scripts/ui/shop_screen.gd` | `_queue_seasons()`: sve sezone (besplatne + plaćene) iz `SeasonCatalog` u katalog redu + Coming soon red; umjesto VBox-a nova lista |
 | **novo** `game/scripts/ui/season_shop_list.gd` | lista s lijepljenjem po kartici; visina kartice iz `size.y` (tri u ekranu); povlačenje, zamah, traka; tap na puštanje (`TouchScroller` pravila); crta samo vidljive ±1 |
 | **novo** `game/scripts/ui/season_shop_card.gd` (+ `.tscn`) | zamjena za `season_pack_card.gd`: slojevi, ime, oznaka, 6 cvjetova (`SeasonFieldFlower`/sprite), info naljepnica, `UiCoinPrice` dugme; stanja iz `Seasons.can_unlock_free` / `owned` / `active` |
-| **novo** `game/scripts/visual/season_card_art.gd` | 3 pečene teksture po kartici (sky+far, mid+near, rim) kao `TextureRect` s paralaksom + animirani spriteovi (fenjeri, mjesec, padalice, pjena…) + čestice (`MultiMeshInstance2D` ili `CPUParticles2D`) |
+| **novo** `game/scripts/visual/season_card_art.gd` | 3 pečene teksture po kartici (sky+far, mid+near, rim) kao `TextureRect` s paralaksom; animirani spriteovi (fenjeri, mjesec, padalice, pjena…) i čestice **samo na kartici u fokusu** — jedan `SeasonAmbient` koji se premješta na tu karticu (≤ 24), ostale kartice mirne |
 | **novo** `game/data/seasons/season_card_motions.json` | po sezoni: koji element, kako (drift / fall / rise / float / twinkle / streak / swing / phases), period, amplituda — isto kao tabela § 4 |
 | **novo** `game/assets/ui/season_cards/<id>/*.png` + `motifs/*.svg` | pečeni slojevi iz ui-art SVG-ova (alat u `tools/`, 1016×677 ili 0,75 za slabe telefone) + `.import` |
 | **novo** `game/scripts/ui/season_sheet.gd` (+ `.tscn`) | pop-up: rast iz rect-a kartice (Tween na `clip` kontejner), `SeasonBackdropView` + spotovi iz `SeasonField` logike, `SeasonAmbient`, `season_field_flower.gd` (rast T1→T3), Pip preko `UiPip` + hod iz `season_field_pip.gd`; ladica (čipovi, bina + detalj kao `flower_detail_sheet.gd`, tier dugmad, `UiCoinPrice` L) |
@@ -235,14 +247,15 @@ Sve dodirne zone ≥ 48 px (dugme kartice 46 visine + 8 razmaka dna; čipovi 48;
 Lista (3 vidljive kartice):
 - Po kartici 3 teksture + ~10–25 animiranih spriteova + 6 cvjetova + tekst/dugme ≈ 35–45 crtanja;
   ukupno ~110–140 s zaglavljem i navigacijom (danas Shop ~80–100).
-- CPU: ~60–90 čestica × sin/cos po frejmu < 0,3 ms. Paralaksa = pomjeranje 3 teksture (besplatno).
+- CPU: ≤ 24 stvari u pokretu (samo kartica u fokusu) + 6 cvjetova koji se njišu. Paralaksa = pomjeranje 3 teksture (besplatno).
 - Memorija: pečena kartica 1016×592 × 3 sloja ≈ 7 MB; drže se vidljive ±1 (5 kartica) ≈ 35 MB.
   Slab telefon: slojevi na 0,75 (~20 MB) ili 2 sloja.
 - Off-screen kartice se ne crtaju i ne računaju (mockup radi isto).
 
 Pop-up:
 - Isti dijelovi kao Home polje (`SeasonBackdropView` mreža, `SeasonAmbient` ≤ budžet, 13 cvjetova, Pip rig)
-  + ladica (~25 crtanja) + bina (2 teksture u pretapanju, 2 rotirana spritea, ≤ 15 iskrica).
+  + ladica (~25 crtanja) + bina (2 teksture u pretapanju, 2 rotirana spritea, ≤ 15 iskrica — jednokratno, ne petlja).
+  Lista ispod je `visible = false` dok pop-up pokriva ekran.
   Cijena ≈ Home ekran, koji već radi na telefonima.
 - Rast iz kartice: jedan `clip` pravougaonik (Tween), bez ponovnog crtanja sadržaja.
 

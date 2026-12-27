@@ -94,6 +94,14 @@ def best_palette(fid: str, area: dict) -> list[str]:
     return [main, accent, soft]
 
 
+def flower_crop() -> dict:
+    """FlowerCropTable (game/scripts/visual/flower_crop_table.gd): vidljivi crtež svake teksture cvijeta
+    [x, y, w, h, tw, th] — Home ga koristi da cvijet puni mjesto po dužoj strani (season_field_flower.gd:616)."""
+    txt = (ROOT / "game/scripts/visual/flower_crop_table.gd").read_text(encoding="utf-8")
+    rx = r'"res://assets/sprites/flowers/(\w+)\.svg": \[(\d+), (\d+), (\d+), (\d+), (\d+), (\d+)\]'
+    return {m.group(1): [int(m.group(i)) for i in range(2, 8)] for m in re.finditer(rx, txt)}
+
+
 def premium_coins() -> int:
     m = re.search(r"PREMIUM_SEASON_COINS\s*:=\s*(\d+)", MONEY_GD.read_text(encoding="utf-8"))
     return int(m.group(1)) if m else 10000
@@ -202,6 +210,7 @@ def main() -> None:
         "seasons": out_seasons,
         "soon": [RAINPETAL],
         "flower_palette": flower_pal,
+        "crop": flower_crop(),
         "premium_coins": price,
     }
     # Boje cvijeta iz ui-art palettes.json (T3 kristal = glavna, T2 latica = druga) imaju prednost.
