@@ -166,7 +166,7 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
 | `tokens.css` | boje, sezone (`[data-season]`), rijetkost, tipografija, razmaci, radijusi, sjene; uvozi `motion.css` |
 | `motion.css` | tokeni pokreta iz igre: `--m-*` trajanja/px/skale, `--mt-*` krivulje (Penner = Godot), `.mm-rm` = `UiMotion` |
 | `motion.js` | `MM.ease` (Godot TRANS × EASE), `MM.motion` (`UiMotion`, tokeni `T` s izvorom), `MM.tween`, `MM.anim.*` (pop, shake, bump, modal, sheet, toast, tab, stranica, čipovi nagrade, rasipanje nagrade, „−N") |
-| `audio.js` | `Sfx.play(id, {step, pitch, volume_db, at})` — klon `AudioManager` (cooldown, grupe, lanci, glasovi, varijante, duck); `Sfx.log`; novi zvukovi iz kataloga, rezerva kad fajla nema (`Sfx.plan`); `Sfx.ambient` / `ambientStop` samo uz `?amb=1` |
+| `audio.js` | `Sfx.play(id, {step, pitch, volume_db, at})` — klon `AudioManager` (cooldown, grupe, lanci, glasovi, varijante, duck); `Sfx.log`; novi zvukovi iz kataloga, rezerva kad fajla nema (`Sfx.plan`), alias `look_try` → `wear`; `Sfx.ambient` / `ambientStop` samo uz `?amb=1` |
 | `bench.py` | FPS / rad po kadru uživo preko CDP-a |
 | `phone.css` / `phone.js` | telefon 1080×H, hub zaglavlje (coini, sjemenke, cvijeće, postavke), donja nav |
 | `components.css` / `components.js` | `MM.ui.*`: kartica, red, disk, dugmad, kupovina, cijena, oznake, tabovi, lista, sheet, pop-up, toast, coini koji lete, scena sezone, ukrasi |
@@ -325,9 +325,10 @@ MM.anim.tabSwitch(oldPane, newPane, +1, { at });  MM.anim.rewardChips(chips, { a
 MM.tween({ at }).prop(el, "scale", 1, 1.06, MM.motion.T.pop.up, "BACK", "OUT");
 Sfx.play("ui_tap");  Sfx.play("reward_tick", { at });
 Sfx.play("journal_page", { at })     // novi zvuk redizajna („pending" u sounds.json) — svira svoj WAV
-Sfx.play("look_try")                 // planiran, nije u katalogu → rezerva wear −6 dB; bloom_step → tiho, samo log
+Sfx.play("bloom_step", { step: 1 })  // bina: T2 = step 1, T3 = step 2 (T1, ručni tap i Reduce motion tihi)
+Sfx.play("wear")                     // proba izgleda na Pipu = wear punom jačinom (look_try je samo alias)
 Sfx.ambient("amb_shop_seasons", { at });  Sfx.ambientStop("amb_shop_seasons", { at })  // samo uz ?amb=1
-Sfx.on((e) => console.log(e.id, e.gain));  Sfx.log  // [{t_ms, id, file, gain, rate, cut_ms, planned, pending, alt, loop, stop_ms, duck}]
+Sfx.on((e) => console.log(e.id, e.gain));  Sfx.log  // [{t_ms, id, file, gain, rate, cut_ms, planned, alias, pending, alt, loop, stop_ms, duck}]
 ```
 
 - `MM.motion.T.<ime>` nosi vrijednosti i `src` (fajl:linija u igri); ista imena su `--m-<ime>` u CSS-u.
@@ -335,9 +336,10 @@ Sfx.on((e) => console.log(e.id, e.gain));  Sfx.log  // [{t_ms, id, file, gain, r
   je uvijek nijem — samo log, iz kojeg `render.py` pravi traku.
 - Ne izmišljaj zvuk: interakcija bez para u igri ide na listu „novi" u `pokret-i-zvuk.md` § 4.3 i u
   `PLANNED` u `audio.js` (id, rezerva, dB, opis) — sesija „redesign-sfx" pravi pravi fajl.
-- **Novi zvukovi redizajna** (`journal_page`, `journal_season`, `collect_all`, ambijent `amb_shop_seasons`)
-  su u `game/data/audio/sounds.json` sa `"pending": "ui-redesign"` i fajlovima u `game/assets/audio/`.
-  Mockup grana koja nema te fajlove svira rezervu (`ui_swipe`, `field_open`, `gift`) i uživo i u renderu;
+- **Novi zvukovi redizajna — lista je zatvorena** (`journal_page`, `journal_season`, `collect_all`,
+  `bloom_step`, ambijent `amb_shop_seasons`); u `game/data/audio/sounds.json` su sa `"pending": "ui-redesign"`
+  i fajlovima u `game/assets/audio/`. Mockup grana koja nema te fajlove svira rezervu (`ui_swipe`,
+  `field_open`, `gift`; `bloom_step` je tada tih) i uživo i u renderu;
   za pravi zvuk preuzmi i fajlove (komanda u bilješci `ui-kit-pokret-zvuk.md`).
 - **Ambijenta** u igri nema, pa je u mockupu ugašen po defaultu: `Sfx.ambient` ne radi ništa bez
   `?amb=1`. S njim: petlja na Music busu (db −21,6 + bus −3,88 ≈ 0,053 linearno), pretapanje 0,5 s,

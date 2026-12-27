@@ -9,7 +9,7 @@ povezano:
   - audio-direction
   - pristupacnost
   - art-direction
-ai_sažetak: "Pokret i zvuk UI redizajna preuzeti iz koda igre (igra je uzor): tabela interakcija s trajanjima, krivuljama i fajl:linijom, Reduce motion po UiMotion, mapa interakcija na sfx id-eve igre, novi zvukovi redizajna (journal_page, journal_season, collect_all; ambijent Shop Seasons samo uz ?amb=1) i izmjereni FPS kita; kit to izvršava kroz motion.css, motion.js i audio.js."
+ai_sažetak: "Pokret i zvuk UI redizajna preuzeti iz koda igre (igra je uzor): tabela interakcija s trajanjima, krivuljama i fajl:linijom, Reduce motion po UiMotion, mapa interakcija na sfx id-eve igre, novi zvukovi redizajna — lista zatvorena (journal_page, journal_season, collect_all, bloom_step; look_try = wear; ambijent Shop Seasons samo uz ?amb=1) i izmjereni FPS kita; kit to izvršava kroz motion.css, motion.js i audio.js."
 ---
 
 # Pokret i zvuk — UI redizajn
@@ -147,6 +147,8 @@ Slučajnost je deterministička (sjeme = id + vrijeme), pa svaki render daje ist
 | Kovčeg / dnevni poklon | `gift` (+ vibra 30), pa `ui_open` i `loot_reveal` po čipu (korak i) | `main_menu.gd:950, 1011`, `ui_popups.gd:312` | zaključan: `ui_denied` |
 | Otključana sezona / kraj staze | `unlock` (+ vibra 40) | `season_stage.gd:1077`, `level_path_view.gd:770` | duck muzike −9 dB / 1,4 s |
 | Obuci izgled | `wear` | `wardrobe_sheet.gd:255`, `shop_screen.gd:567` | ponovni tap istog: `ui_tap` |
+| Probaj izgled na Pipu (Shop Looks, nije obučen) | `wear`, punom jačinom (kit: `look_try` = alias) | `wardrobe_sheet.gd:245–258` (Ormar: tap stavi izgled na Pipa, obuče se pri zatvaranju) | isti izgled ponovo: `ui_tap` + skok Pipa |
+| Bina cvijeta (Shop Seasons): tier se sam niže | **`bloom_step`** (novo): T2 `{step: 1}`, T3 `{step: 2}` | — (Home polje rast ne ozvučava) | T1, ručni tap na tier i Reduce motion su tihi |
 | Novo u Journalu / otkriće | `discover` | `collection_journal.gd:268` | jednom po posjeti |
 | Nadogradnja | `upgrade` (+ vibra 25) | `main_menu.gd:871` | |
 | Prekidač | `ui_toggle_on` / `ui_toggle_off` | `settings_screen.gd:575` | |
@@ -158,15 +160,17 @@ Slučajnost je deterministička (sjeme = id + vrijeme), pa svaki render daje ist
 
 ### 4.3 Novi zvukovi redizajna
 
-Pravi ih sesija „redesign-sfx" ([[novi-zvukovi]], grana `claude/redesign-sfx-dc426e`, 5f6e3a8 — uvučeno
-u kit granu). U `sounds.json` su sa `"pending": "ui-redesign"`: igra ih još ne zove (uvezuju se s novim ekranima), a kit
-ih svira odmah, iz kataloga (ne rezervu).
+Pravi ih sesija „redesign-sfx" ([[novi-zvukovi]], grana `claude/redesign-sfx-dc426e`, 5f6e3a8 i 7a2a80a —
+uvučeno u kit granu). **Lista je zatvorena:** 4 nova efekta i 1 opcionalni ambijent; sve ostalo je
+postojeći zvuk igre (§ 4.2). U `sounds.json` su sa `"pending": "ui-redesign"`: igra ih još ne zove
+(uvezuju se s novim ekranima), a kit ih svira odmah, iz kataloga (ne rezervu).
 
 | Id | Kad svira | Glasnoća · kat. | cooldown · grupa | Rezerva u kitu* |
 |---|---|---|---|---|
 | `journal_page` | okret stranice u Journalu: swipe ili tab sezone u traci (tap taba je tih) | −14,8 dB · `ui`, 0,53 s | 150 ms · `nav`, max 2 | `ui_swipe` |
 | `journal_season` | otvaranje poglavlja sezone (iz Seasons / Blooms liste) i skok preko 2+ stranice — tada bez `journal_page` | −9,0 dB · `soft`, 0,94 s (u katalogu `sec` 1,17 — zastarjelo) | 300 ms | `field_open` |
 | `collect_all` | „Collect N" — jednom na tap; komadi u čip `reward_tick` (lanac), po cvijetu bez `seed_pick` / `gift` | −7,7 dB · `reward`, 1,06 s, duck −6 dB / 1 s | 600 ms | `gift` |
+| `bloom_step` | bina cvijeta u Shop Seasons: tier se sam niže (korak 0,45 s) — T2 `Sfx.play("bloom_step", {step: 1})`, T3 `{step: 2}`; T1 (nosi ga `ui_tap` ili otvaranje), ručni tap na tier i Reduce motion (odmah T3) su tihi | −10,8 dB · `ui`, 0,41 s; lanac +2 st, ≤ 2 koraka (C → D → E) | 120 ms, max 2 | — (bez fajla tiho) |
 | `amb_shop_seasons` | ambijent ispod liste sezona — **samo varijanta `?amb=1`** (dolje) | −21,6 dB + Music bus −3,88 = −25,5 dB (≈ 0,053) · petlja 20 s | — | — |
 
 \* Rezerva svira samo ako WAV nije u worktreeu (mockup grana bez `game/assets`): uživo `el.onerror`,
@@ -179,11 +183,14 @@ u renderu `render.py` (log nosi `alt`). Sa fajlom svira novi zvuk.
   `Sfx.ambient("amb_shop_seasons", {at})` na ulasku u listu Seasons, `Sfx.ambientStop(id, {at})` na
   izlasku (pretapanje 0,5 s, izbor kita). Bez `?amb=1` oba poziva ne rade ništa, pa ih mockup smije
   ostaviti u kodu. Uživo svira tek poslije prvog dodira; u renderu je nijem, a log nosi `loop`/`stop_ms`.
-- **`look_try` i `bloom_step` provjerava sesija redesign-sfx.** Ako igra za isti korak već ima zvuk,
-  nov se ne pravi. Do odluke u kitu:
-  - `look_try` (proba izgleda na Pipu u Shop Looks, nije obučen) → rezerva `wear` −6 dB, log `planned`;
-  - `bloom_step` (Shop Seasons bina: tierovi se sami nižu, prijedlog mockupa Shop Seasons) → **tiho**,
-    samo log (`silent`), jer igra rast cvijeta ne ozvučava (`season_field_flower.gd:338–346` nema `Sfx`).
+- **`look_try` = postojeći `wear`, punom jačinom** (redesign-sfx 7a2a80a): Ormar za isti korak svira
+  `wear` (`wardrobe_sheet.gd:245–258`), a ponovni tap istog izgleda `ui_tap`. Nov zvuk se ne pravi.
+  U kitu je `look_try` samo alias (`ALIAS` u `audio.js`): svira `wear` 0 dB, dijeli njegov cooldown,
+  log `alias: true`. Novi mockup neka zove `Sfx.play("wear")` direktno.
+- **`bloom_step` = nov zvuk** (redesign-sfx 7a2a80a), jer igra nema isti korak: rast na Home polju je
+  tih (`season_field_flower.gd:338–346`), a `merge` / `merge_t3` su spajanje igrača u Areni. Korak se
+  zadaje izvana (`step = tier − 1`), jer bi automatski lanac T2 pustio na osnovnom tonu (T1 je tih).
+  Bez rezerve: u worktreeu bez fajla bina je tiha.
 - **Coini Journal claima su `reward_tick`, ne `coin`.** U [[novi-zvukovi]] (red „Coini doleti u chip")
   stoji `coin` po `journal_claim_fx.gd:368`, ali to je rezerva kad nema huba (testovi). U igri claim
   ide `hub.show_harvest_from` → ScatterBurst → `reward_tick` po komadu (`collection_journal_row.gd:390–392`,
@@ -191,8 +198,8 @@ u renderu `render.py` (log nosi `alt`). Sa fajlom svira novi zvuk.
 
 Ostale interakcije redizajna imaju zvuk u igri (§ 4.2). Novi id ulazi u `sounds.json` sa `source`,
 `cat`, `db` (pomak do cilja kategorije, [[audio-direction]] § Miks) i `cooldown_ms`; poslije toga
-`python build_data.py --only audio` i kit ga svira sam. Planiran id koji još nije u katalogu:
-`Sfx.plan(id, {fallback, db})` (`fallback: null` = tiho).
+`python build_data.py --only audio` i kit ga svira sam. Lista je zatvorena; nov id otvara se samo
+odlukom koordinatora (do fajla: `Sfx.plan(id, {fallback, db})`, `fallback: null` = tiho).
 
 Primjer u kitu: `motion-demo.html?state=journal` (okret, skok na poglavlje, Collect 3) i
 `?state=seasons-amb&amb=1`; snimci `out/motion-demo/journal.mp4` i `seasons-amb.mp4`.
