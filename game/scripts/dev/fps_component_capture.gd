@@ -6,6 +6,7 @@ extends SceneTree
 ## `_process` elementa je ugašen (ne ide dalje sam).
 ##   MM_OUT=<folder>            — snimi PNG-ove (prije izmjene u jedan folder, poslije u drugi)
 ##   MM_COMPARE=<folder>        — uporedi sa snimljenim: najveća razlika kanala i broj različitih piksela
+##   MM_PARTS=bubble,card,flower — samo ovi dijelovi (zadano svi)
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##     -s res://scripts/dev/fps_component_capture.gd
@@ -14,6 +15,7 @@ const BG := Color(0.42, 0.55, 0.36)
 
 var _out := ""
 var _cmp := ""
+var _parts := ""
 var _fails := 0
 var _shots := 0
 
@@ -25,12 +27,21 @@ func _initialize() -> void:
 func _run() -> void:
 	_out = OS.get_environment("MM_OUT")
 	_cmp = OS.get_environment("MM_COMPARE")
+	_parts = OS.get_environment("MM_PARTS")
 	if not _out.is_empty():
 		DirAccess.make_dir_recursive_absolute(_out)
-	await _gift_bubbles()
-	await _gift_cards()
+	if _want("bubble"):
+		await _gift_bubbles()
+	if _want("card"):
+		await _gift_cards()
+	if _want("flower"):
+		await _flowers()
 	print("CAPTURE done: %d shots, %d differ" % [_shots, _fails])
 	quit(1 if _fails > 0 else 0)
+
+
+func _want(part: String) -> bool:
+	return _parts.is_empty() or part in _parts.split(",")
 
 
 func _viewport(size: Vector2i) -> SubViewport:
@@ -132,3 +143,50 @@ func _gift_cards() -> void:
 				await _shot(svp, "card_%s_%s_%03d" % [state, "drop" if drop else "flat", int(ph * 100.0)])
 			svp.queue_free()
 			await _frames(1)
+
+
+## Cvijet polja sezone: kit (tekstura) i proceduralni crtež, ★1–★3, sivi izdanak, tamni kit;
+## njihanje, naklon i skala rasporeda; mirni znak „spreman" (Reduce motion: sjaj iza, iskrice ispred).
+func _flowers() -> void:
+	var gs: Node = get_root().get_node_or_null("GameState")
+	var rm0: Variant = gs.get("reduce_motion") if gs != null else null
+	var defs: Array = SeasonCatalog.all_defs()
+	var cases: Array = []
+	for d in [defs[0], defs[defs.size() - 1]]:
+		var def: SeasonDef = d
+		var dark := UiSeasons.is_dark(def.id)
+		for crop in [true, false]:
+			cases.append([def.seed_type_ids[0], 3, false, crop, dark, false])
+		cases.append([def.seed_type_ids[1], 2, false, true, dark, false])
+		cases.append([def.seed_type_ids[0], 1, true, true, dark, false])
+		cases.append([def.seed_type_ids[0], 3, false, true, dark, true])
+	for c in cases:
+		var svp := _viewport(Vector2i(220, 220))
+		var fl := SeasonFieldFlower.new()
+		fl.dark_kit = bool(c[4])
+		fl.crop_fill = bool(c[3])
+		fl.shadow_color = Color(0, 0, 0.04, 0.32) if bool(c[4]) else UiHomeField.FLOWER_SHADOW
+		fl.position = Vector2(50, 60)
+		svp.add_child(fl)
+		fl.setup_spot(str(c[0]), 120.0, int(c[1]))
+		if bool(c[2]):
+			fl.set_stage(1, true)
+		if bool(c[5]) and gs != null:
+			# Mirni znak (bez shadera, deterministički): Reduce motion + polje prima tapove.
+			gs.set("reduce_motion", true)
+			fl.set_ready_cue_allowed(true)
+		await _frames(2)
+		var tag := "flower_%s_t%d%s%s%s%s" % [str(c[0]), int(c[1]), "_grey" if bool(c[2]) else "",
+			"_kit" if bool(c[3]) else "_proc", "_dark" if bool(c[4]) else "", "_cue" if bool(c[5]) else ""]
+		var poses: Array = [[0.0, 1.0, 0.0], [2.4, 1.0, 0.0], [-3.0, 0.85, 0.0], [1.2, 1.0, 0.5]]
+		for pose in poses:
+			fl.set_layout_scale(float(pose[1]))
+			fl.set_sway(float(pose[0]))
+			if float(pose[2]) > 0.0:
+				fl.call("_set_bow", float(pose[2]))
+			await _shot(svp, "%s_%s" % [tag, str(poses.find(pose))])
+		if gs != null and rm0 != null:
+			gs.set("reduce_motion", rm0)
+		svp.queue_free()
+		await _frames(1)
+

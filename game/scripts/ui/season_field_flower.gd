@@ -6,6 +6,10 @@ extends Control
 ## i −4° (0,3 s) + 3 čestice OBLIKA ambijenta sezone; novo izraslo mjesto → rast 0 → 1,12 → 1
 ## (0,42 s); njihanje ±3° postavlja SeasonField (jedna petlja za sve cvjetove).
 ## Skala čvora = layout (rect kartice u prelazu) × rast × naklon; pivot = sredina dna.
+## FPS b24: sjena i crtež cvijeta su u sloju „Art" (Node2D, interni prvi child, dijeli materijal
+## cvijeta) koji se nacrta jednom. Njihanje / rast / naklon mijenjaju rotation i scale Controla, a
+## Control se na to precrta svaki frejm (Godot 4.7) — ranije je to značilo nov StyleBox sjene i
+## crtež cvijeta po frejmu za svaki cvijet u polju.
 
 ## Berba (naklon + latice + rast izdanka) je gotova ili prekinuta — polje tada smije graditi iznova.
 signal pick_finished
@@ -130,6 +134,19 @@ var _spot_i: int = -1
 static var _glow_tex: GradientTexture2D = null
 static var _glow_mat: ShaderMaterial = null
 static var _spark_mats: Array[ShaderMaterial] = []
+var _art: ArtLayer = null
+
+
+## Sjena + cvijet: crta se jednom (dok se faza, sivilo ili veličina ne promijene), ne na njihanje.
+## Interni child na početku liste — iza latica i iskrica, ispred sjaja (show_behind_parent), kao
+## kad je crtao sam cvijet; get_children() ga ne vraća.
+class ArtLayer:
+	extends Node2D
+	var flower: SeasonFieldFlower = null
+
+	func _draw() -> void:
+		if flower != null:
+			flower._paint_art(self)
 
 
 ## Sloj latica (njuškanje i berba): crta ga cvijet, svoj canvas item bez materijala.
@@ -160,6 +177,15 @@ class CueSpark:
 		draw_polyline(ring, edge, maxf(1.2, r * 0.2), true)
 
 
+func _init() -> void:
+	_art = ArtLayer.new()
+	_art.name = "Art"
+	_art.flower = self
+	_art.use_parent_material = true
+	add_child(_art, false, Node.INTERNAL_MODE_FRONT)
+	resized.connect(_art.queue_redraw)
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 0
@@ -177,7 +203,7 @@ func setup_spot(seed_type: String, side: float, tier: int = 3) -> void:
 	size = custom_minimum_size
 	pivot_offset = Vector2(size.x * 0.5, size.y)
 	add_to_group("meadow_flower")
-	queue_redraw()
+	_art.queue_redraw()
 
 
 func setup(seed_type: String, tier: int) -> void:
@@ -201,7 +227,7 @@ func _show_stage() -> void:
 	material = _grey() if _shown_grey else null
 	settle_ready_cue()
 	_apply_xform()
-	queue_redraw()
+	_art.queue_redraw()
 
 
 ## Faza koju igrač trenutno vidi (usred berbe još ★3 dok se cvijet klanja).
@@ -606,21 +632,22 @@ func _ensure_cue() -> void:
 		_cue_sparks.append(sp)
 
 
-func _draw() -> void:
+## Crtež cvijeta u sloju `ci` (Art; isti lokalni koordinatni sistem kao cvijet).
+func _paint_art(ci: CanvasItem) -> void:
 	if type_id.is_empty() or _shown_tier <= 0:
 		return
 	# Senka = pilula 56 % x 17 %, 2 px od dna (FieldScreen.dc.html · shade).
 	var sh := Vector2(roundf(size.x * 0.56), roundf(size.y * 0.17))
 	var shadow := Rect2(Vector2((size.x - sh.x) * 0.5, size.y - 2.0 - sh.y), sh)
-	draw_style_box(UiStage.box(shadow_color, roundi(sh.y * 0.5)), shadow)
+	ci.draw_style_box(UiStage.box(shadow_color, roundi(sh.y * 0.5)), shadow)
 	var tex := FlowerAssets.get_texture(type_id, _shown_tier) if crop_fill else null
 	if tex != null:
 		var src := PLANT_DRAW._crop_rect(tex)
 		var k := size.y / maxf(1.0, maxf(src.size.x, src.size.y))
 		var dest := src.size * k
-		draw_texture_rect_region(tex, Rect2(Vector2((size.x - dest.x) * 0.5, size.y - dest.y), dest), src)
+		ci.draw_texture_rect_region(tex, Rect2(Vector2((size.x - dest.x) * 0.5, size.y - dest.y), dest), src)
 	else:
-		PLANT_DRAW.draw_fitted_plant(self, size * 0.5, type_id, _shown_tier, _side)
+		PLANT_DRAW.draw_fitted_plant(ci, size * 0.5, type_id, _shown_tier, _side)
 
 
 ## SniffPuff (faza 2): 3 oblika prvog sloja ambijenta (14 px, boje [pal[0]] + pal2) iz glave
