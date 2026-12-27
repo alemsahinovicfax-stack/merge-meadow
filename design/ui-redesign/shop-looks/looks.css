@@ -160,8 +160,9 @@
 .lk-sec { padding-top: 16px; scroll-margin-top: 70px; }
 .lk-sec-head {
   display: flex; align-items: center; gap: 10px; margin: 0 -4px 10px; padding: 4px;
-  border-radius: 16px; transition: background var(--t-base);
+  border-radius: 16px;
 }
+/* skok na sekciju: naslov zasvijetli 1,2 s, boja se upali i ugasi odmah (head.flash u shop_screen.gd) */
 .lk-sec-head.is-flash { background: rgba(255, 213, 107, 0.45); }
 .lk-medal {
   flex: none; width: 46px; height: 46px; border-radius: 50%;
@@ -186,12 +187,13 @@
   position: relative; display: flex; flex-direction: column; min-width: 0;
   padding: 7px 7px 8px; border-radius: 22px;
   background: var(--cream); border: var(--bw) solid var(--ink); box-shadow: var(--sh-card);
-  cursor: pointer; transition: translate var(--t-press);
+  cursor: pointer;
 }
 .lk-card[data-slot="meadow_bg"] { --frame: var(--peach); --frame-edge: var(--peach-edge); }
 .lk-card[data-slot="trail"] { --frame: var(--r1-bg); --frame-edge: var(--r1-edge); }
 .lk-card.is-yours { background: #FFF6D6; }
-.lk-card.is-press { translate: 0 2px; }
+/* pritisak kartice kao kartica u Ormaru (item_card.gd:31 press_scale 0.97, odmah; isto u RM) */
+.lk-card.is-press { scale: var(--m-press-scale-seg); }
 .lk-win {
   position: relative; height: 150px; overflow: hidden;
   border-radius: 70px 70px 12px 12px / 44px 44px 12px 12px;
@@ -256,10 +258,11 @@
   height: 48px; border-radius: 14px; overflow: visible;
   border: var(--bw) solid var(--ink) !important; box-shadow: var(--sh-btn);
   font: 900 17px/1 var(--font) !important; color: var(--ink) !important;
-  transition: translate var(--t-press), box-shadow var(--t-press);
+  --h: 48px;
 }
-.lk-btn-l { height: 52px; border-radius: 16px; font-size: 19px !important; }
-.lk-btn.is-press { translate: 0 3px; box-shadow: var(--sh-btn-press); }
+.lk-btn-l { height: 52px; border-radius: 16px; font-size: 19px !important; --h: 52px; }
+/* pritisak: lice 4 px igre dolje, odmah (shop_buy_button.gd:185); isto u RM */
+.lk-btn.is-press { translate: 0 var(--m-press-px); box-shadow: var(--sh-btn-press); }
 .lk-btn-face { position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; }
 .lk-btn .lk-coin { width: 24px; height: 24px; }
 .lk-btn-l .lk-coin { width: 28px; height: 28px; }
@@ -272,7 +275,19 @@
 /* kit v1: „Wear" = primarno (breskva), „Wearing" = breskva blijeda */
 .lk-btn[data-s="owned"] { background: var(--peach) !important; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--peach-edge); }
 .lk-btn[data-s="wearing"] { background: var(--peach-soft) !important; color: var(--wear-ink) !important; box-shadow: none; translate: 0 2px; cursor: default; }
-.lk-btn-ring { position: absolute; inset: -7px; border-radius: 20px; border: 3px solid var(--mint-deep); opacity: 0; pointer-events: none; }
+/* prsten kupovine (ui_coin_price.gd:160): krug oko sredine lica, rub 12 px igre #FFF5D1; veličinu i alpha vodi JS */
+.lk-btn-ring {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2; width: 0; height: 0;
+  border-radius: 50%; border: var(--m-ring-w) solid #FFF5D1; opacity: 0; pointer-events: none;
+}
+/* traka potvrde (ui_coin_price.gd:137): zlatna, 8 px igre, 12 px od dna, od h/2 do w − h/2; skraćuje se udesno → lijevo */
+.lk-btn-bar {
+  display: none; position: absolute; z-index: 1; pointer-events: none;
+  left: calc(var(--h) / 2 - var(--bw)); bottom: var(--m-bar-bottom);
+  width: calc(100% - var(--h) + 2 * var(--bw)); height: var(--m-bar-h);
+  border-radius: var(--m-bar-h); background: var(--gold); transform-origin: left center;
+}
+.lk-btn[data-s="confirm"] .lk-btn-bar { display: block; }
 .lk-takeoff {
   flex: none; height: 52px; padding: 0 16px !important; border-radius: 16px;
   font: 800 16px/1 var(--font) !important; color: var(--ink-sub) !important;
@@ -280,16 +295,14 @@
 }
 
 /* ================= sloj: oblačić, toast, potrošnja, filter meni ================= */
+/* oblačić „Need N more coins" kao NeedCoinsBubble (need_coins_bubble.gd): #FFE8B8, rub tinte, tvrda sjena
+   4 px igre; rep (--tail) na sredini dugmeta, oblačić desnim rubom uz desni rub dugmeta */
 .lk-need {
-  position: absolute; z-index: 70; translate: -50% -100%; pointer-events: none; white-space: nowrap;
-  padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--cream);
-  font: 800 14px/1 var(--font); box-shadow: 0 3px 0 rgba(26, 26, 20, 0.3);
+  position: absolute; z-index: 70; translate: 0 -100%; pointer-events: none; white-space: nowrap;
+  padding: 8px 12px; border-radius: 12px; background: #FFE8B8; color: var(--ink); border: 1.5px solid var(--ink);
+  font: 800 14px/1 var(--font); box-shadow: 0 1.5px 0 rgba(26, 26, 20, 0.22);
 }
-.lk-need::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
-.lk-spend {
-  position: absolute; right: 8px; top: 100%; z-index: 30; pointer-events: none;
-  font: 900 16px/1 var(--font); color: var(--gold); text-shadow: 0 2px 0 var(--chrome-shadow), 0 0 4px rgba(0, 0, 0, 0.5);
-}
+.lk-need::after { content: ""; position: absolute; left: var(--tail, 50%); bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
 .lk-toast {
   position: absolute; z-index: 80; left: 50%; bottom: 92px; translate: -50% 0; pointer-events: none;
   padding: 12px 18px; border-radius: 16px; white-space: nowrap;
@@ -349,7 +362,7 @@
   position: absolute; z-index: 5; translate: -50% 0; pointer-events: none; white-space: nowrap;
   padding: 7px 12px; border-radius: 999px; background: var(--cream); border: 2px solid var(--ink);
   font: 900 14px/1 var(--font); color: var(--ink); box-shadow: 0 3px 0 rgba(26, 26, 20, 0.22);
-  transition: opacity var(--t-base);
+  transform-origin: 50% calc(100% + 7px);   /* CoachBubble raste od vrha repa */
 }
 .lk-hint::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
 .lk-scene-big { cursor: pointer; }
@@ -359,7 +372,7 @@
   background: rgba(255, 248, 240, 0.95) !important; border: var(--bw) solid var(--ink) !important; box-shadow: var(--sh-btn);
   font: 800 14px/1 var(--font) !important;
 }
-.lk-compare.is-hold { background: var(--ink) !important; color: var(--cream) !important; translate: 0 3px; box-shadow: var(--sh-btn-press); }
+.lk-compare.is-hold { background: var(--ink) !important; color: var(--cream) !important; translate: 0 var(--m-press-px); box-shadow: var(--sh-btn-press); }
 .lk-tintname {
   position: absolute; left: 10px; bottom: 14px; height: 36px; padding: 0 12px 0 6px; border-radius: 999px; pointer-events: none !important;
   display: flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -379,14 +392,19 @@
 
 .lk-ctrl { flex: none; padding: 8px 0 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .lk-ctrl-row { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
-.lk-seg { display: flex; padding: 3px; gap: 2px; border-radius: 16px; background: var(--paper-2); border: 2px solid rgba(45, 52, 54, 0.16); }
-.lk-seg-b { height: 44px; padding: 0 20px !important; border-radius: 13px; font: 800 15px/1 var(--font) !important; color: var(--ink-sub) !important; border: 2px solid transparent !important; }
-.lk-seg-b.is-on { background: var(--cream) !important; color: var(--ink) !important; border-color: var(--ink) !important; box-shadow: 0 2px 0 rgba(26, 26, 20, 0.18); font-weight: 900 !important; }
+.lk-seg { position: relative; display: flex; padding: 3px; gap: 2px; border-radius: 16px; background: var(--paper-2); border: 2px solid rgba(45, 52, 54, 0.16); }
+.lk-seg-b { z-index: 1; height: 44px; padding: 0 20px !important; border-radius: 13px; font: 800 15px/1 var(--font) !important; color: var(--ink-sub) !important; border: 2px solid transparent !important; background: none !important; }
+.lk-seg-b.is-on { color: var(--ink) !important; font-weight: 900 !important; }
+/* palac segmenta klizi kao u tabovima Shopa (shop_tab_bar.gd: T_TAB 0,2 s CUBIC OUT); JS ga postavi i pomjera */
+.lk-seg-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: 0; border-radius: 13px; pointer-events: none;
+  background: var(--cream); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(26, 26, 20, 0.18);
+}
 .lk-sdots { display: flex; }
 .lk-sdot { width: 42px; height: 48px; display: grid !important; place-items: center; }
 .lk-sdot::before {
   content: ""; width: 20px; height: 20px; border-radius: 50%; background: var(--c);
-  border: 2.5px solid var(--ink); transition: width var(--t-fast), height var(--t-fast);
+  border: 2.5px solid var(--ink);
 }
 .lk-sdot.is-on::before { width: 28px; height: 28px; box-shadow: 0 0 0 3px var(--gold); }
 
@@ -417,8 +435,6 @@
 }
 .lk-cap b { display: inline-block; padding: 4px 8px; border-radius: 8px; background: #FFF4B8; border: 1.5px dashed #D9A73A; }
 
-/* Reduce motion: bez pomaka (boje/opacity smiju) */
-.mm-rm .lk-card.is-press, .mm-rm .lk-btn.is-press { translate: none; }
 
 .lk-end { padding: 26px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .mm .lk-wardrobe {

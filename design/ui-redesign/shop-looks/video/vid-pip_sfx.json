@@ -1,0 +1,92 @@
+[
+ {
+  "t_ms": 800,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1120,
+  "id": "wear",
+  "played": "wear",
+  "file": "res://assets/audio/sfx/wear.wav",
+  "gain": -8.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 11000,
+  "id": "ui_swipe",
+  "played": "ui_swipe",
+  "file": "res://assets/audio/sfx/ui_swipe.wav",
+  "gain": -11,
+  "rate": 0.9216,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 11000,
+  "id": "wear",
+  "played": "wear",
+  "file": "res://assets/audio/sfx/wear.wav",
+  "gain": -8.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 14500,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0395,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 15400,
+  "id": "coins_spend",
+  "played": "coins_spend",
+  "file": "res://assets/audio/sfx/coins_spend.wav",
+  "gain": -9.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 17000,
+  "id": "wear",
+  "played": "wear",
+  "file": "res://assets/audio/sfx/wear.wav",
+  "gain": -8.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 18400,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 1.0093,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 18400,
+  "id": "ui_close",
+  "played": "ui_close",
+  "file": "res://assets/audio/sfx/ui_close.wav",
+  "gain": -10.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ }
+]

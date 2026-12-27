@@ -2,13 +2,16 @@
 
   python design/ui-redesign/shop-looks/render_all.py            # svi PNG-ovi → png/
   python design/ui-redesign/shop-looks/render_all.py --only 2   # samo imena koja počinju s "2"
-  python design/ui-redesign/shop-looks/render_all.py --video    # oba videa → video/ (+ GIF-ovi)
+  python design/ui-redesign/shop-looks/render_all.py --video    # oba videa → video/ (+ GIF-ovi, MP4 sa zvukom)
   python design/ui-redesign/kit/cdp.py --close                  # ugasi pozadinski Edge
 
 Razlika od kit/render.py: zakup dijeljenog Edgea (cdp.acquire) dok traje, svaki PNG/kadar do 3
 pokušaja (Edge dijele sve sesije; tuđi --close ili zastoj ne ruši cijeli posao), --resume preskače
 gotove PNG-ove i kadrove. Video kadrovi se snimaju odmah na 720 širine (DSF 1,7778, ~3× brže).
 PNG-ovi se poslije snimanja smanje (paleta 256 boja, bez vidljivog gubitka na UI-u).
+Zvuk (faza 2): poseban prolaz bez slika kroz sve kadrove → Sfx.log (kit audio.js, pravila AudioManagera) →
+kit render.add_audio (WAV-ovi iz game/, limiter −1,5 dBFS, AAC). Nikad na zvučnike: Edge je --mute-audio, a
+kit u renderu ne pušta zvuk (samo vodi log).
 """
 from __future__ import annotations
 
@@ -70,14 +73,14 @@ def jobs() -> list[dict]:
     add("4-tint_moon_16x9", "sheet", "item=meadow_moon", "16x9")
     add("5-trail_windmill_16x9", "sheet", "item=trail_windmill", "16x9")
     # 6 · pop-up: interakcija i stanja
-    add("6-01_skin_tap1_signature", "sheet", "item=pip_frost&act=tap1")
-    add("6-02_skin_tap2_binky", "sheet", "item=pip_honey&act=tap2")
-    add("6-03_skin_tap3_wave", "sheet", "item=pip_acorn&act=tap3")
+    add("6-01_skin_tap_signature", "sheet", "item=pip_frost&act=tap")
+    add("6-02_skin_walk_wave", "sheet", "item=pip_honey&act=wave")
+    add("6-03_skin_walk_reduce_motion", "sheet", "item=pip_acorn&act=walk", rm=True)
     add("6-04_skin_walk", "sheet", "item=pip_gardener&act=walk")
     add("6-05_skin_in_a_run", "sheet", "item=pip_knight&mode=run")
     add("6-06_buy_confirm", "sheet", "item=pip_frost&act=confirm")
     add("6-07_buy_short", "sheet", "item=pip_gardener&act=short")
-    add("6-08_buy_bought_celebrate", "sheet", "item=pip_lantern&act=bought")
+    add("6-08_buy_bought", "sheet", "item=pip_lantern&act=bought")
     add("6-09_wear_toast", "sheet", "item=pip_sky&act=wear")
     add("6-10_wearing_take_off", "sheet", "item=pip_blossom")
     add("6-11_tint_compare_hold", "sheet", "item=meadow_sunset&act=compare&season=frost_orchard&since=1.2")
@@ -212,8 +215,44 @@ def video(port: int, state: str, dur: float, fps: int, work: Path, out_dir: Path
     subprocess.run([ff, "-y", "-loglevel", "error", *inp, "-i", str(pal), "-lavfi",
                     f"[0:v]trim=start={a:.2f}:end={b:.2f},setpts=PTS-STARTPTS,{vf} [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=4",
                     str(gif)], check=True)
+    res = audio_track(state, n, fps, mp4, out_dir, q)
     for p in (mp4, gif):
         print(f"    → {p.name}  {p.stat().st_size / 1e6:.2f} MB")
+    return res
+
+
+def audio_track(state: str, n: int, fps: int, mp4: Path, out_dir: Path, q: str = "") -> dict:
+    """Svi kadrovi redom u jednoj stranici, bez crtanja i slika (MM.tickOnce na svako t) → Sfx.log, pa kit
+    render.add_audio. Poseban prolaz jer se tab kod ponovnog pokušaja / --resume otvara usred videa, a zvukovi
+    iz klipova (sfx:land …) se emituju samo dok vrijeme teče kadar po kadar."""
+    log: list = []
+    for attempt in (1, 2, 3):
+        tab = None
+        try:
+            tab = cdp.Tab(cdp.browser_port(start=True))
+            tab.viewport(render.PHONE_W, render.RATIOS["20x9"], VID_DSF)
+            open_ready(tab, render.build_url(PAGE, state, "20x9", 0.0, q, False))
+            for i0 in range(0, n, 48):
+                i1 = min(n, i0 + 48)
+                tab.eval(f"(() => {{ for (let i = {i0}; i < {i1}; i++) {{ MM.frozen = true; MM.frozenT = i / {fps}; MM.tickOnce(); }} }})()",
+                         await_promise=False)
+            log = tab.eval("window.Sfx ? window.Sfx.log : []", await_promise=False) or []
+            break
+        except RETRY as e:
+            if attempt == 3:
+                raise
+            print(f"    (ponovo {attempt}) zvuk {state}: {str(e)[:80]}")
+            time.sleep(2)
+        finally:
+            if tab:
+                tab.close()
+    ff = shutil.which("ffmpeg")
+    res = render.add_audio(ff, mp4, log, 0.0, n / fps, out_dir / f"{state}_sfx.json")
+    ids = {}
+    for e in log:
+        ids[e["id"]] = ids.get(e["id"], 0) + 1
+    print(f"    ♪ {state}: " + ", ".join(f"{k} ×{v}" for k, v in sorted(ids.items())))
+    return res
 
 
 def main() -> int:
@@ -223,6 +262,7 @@ def main() -> int:
     ap.add_argument("--work", default="", help="folder za frejmove (default: out/frames u ovom folderu)")
     ap.add_argument("--resume", action="store_true", help="preskoči gotove PNG-ove / kadrove")
     ap.add_argument("--vid", default="", help="samo ovaj video (vid-pip ili vid-tint)")
+    ap.add_argument("--out", default="", help="folder za PNG-ove (default: png/ u ovom folderu)")
     a = ap.parse_args()
     cdp.acquire()  # zakup: tuđi cdp.py --close ne gasi Edge dok ovo radi
     try:
@@ -234,8 +274,8 @@ def main() -> int:
             if a.vid in ("", "vid-tint"):
                 video(port, "vid-tint", 17.0, 24, work, HERE / "video", (1.6, 7.6), resume=a.resume)
             return 0
-        out = HERE / "png"
-        out.mkdir(exist_ok=True)
+        out = Path(a.out) if a.out else HERE / "png"
+        out.mkdir(parents=True, exist_ok=True)
         todo = [j for j in jobs() if j["name"].startswith(a.only)]
         t0 = time.time()
         for k, j in enumerate(todo, 1):

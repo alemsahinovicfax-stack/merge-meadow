@@ -7,7 +7,10 @@
  * (prelaze preko okvira, nikad preko staze).
  * Pejzaž se NE boji nijansom: igra boji samo stazu. U kadru je prava staza iz igre (MM.RunLane, pogled
  * odozgo) s kamerom koja prati Pipa; kad kamera krene, slojevi pejzaža se pomjere (parallax).
- * Sezona prati Pipovu zonu: novi pejzaž se pretopi za 0.5 s (Reduce motion: odmah, bez pomjeranja).
+ * Sezona prati Pipovu zonu: novi pejzaž se pretopi kao sezona na Homeu (UiHomeV3.SWAP_SEC 0,22 s; RM: UiMotion.dur).
+ * Budžet (vizuelni-jezik § 9, UiSeasons.AMBIENT_MAX 24): živi dijelovi pejzaža + ambijent staze ≤ 24 — pejzaž dobija
+ * 24 − ambijent sezone, naizmjenično lijevo / desno krilo; ostali dijelovi stoje (u Godotu pečeni u teksturu).
+ * Dok se pretapa, stari pejzaž stoji (ne broji se dvaput).
  *
  * Perf (v3, mjereno A/B): animirani slojevi (sky, fx — inline SVG) imaju svoj kompozitni sloj (will-change), pa
  * njihov kadar ne crta ponovo mirne <img> slojeve ispod i iznad; animira se samo čestica koja se vidi (u svom krilu,
@@ -22,7 +25,8 @@
   const LAND = () => window.MM_SEASON_LAND || { seasons: {} };
   const BACK = ["sky", "far", "mid", "near"], FRONT = ["rim", "fx"];
   const PAR = { sky: 0.12, far: 0.3, mid: 0.55, near: 0.8, rim: 1, fx: 1 };
-  const FADE = 0.5;
+  const AMBIENT_MAX = 24;   // UiSeasons.AMBIENT_MAX (ui_seasons.gd:15)
+  const fadeSec = () => (MM.motion ? MM.motion.dur(MM.motion.T.homeCard.swap) : 0.22);   // ui_home_v3.gd SWAP_SEC
 
   const urls = new Map();
   function layerUrl(season, name) {
@@ -40,7 +44,7 @@
 
   /** Jedan pejzaž: dva krila (lijevi/desni rub umjetnine) u sloju iza kadra i sloju ispred. */
   class Land {
-    constructor(clip, season, live) {
+    constructor(clip, season, live, budget = AMBIENT_MAX) {
       this.season = season;
       const W = clip.W, H = clip.H, a = LAND().seasons[season];
       const k = H / 720;
@@ -85,8 +89,20 @@
           this.anims.push(an);
         }
       }
+      // budžet: naizmjenično iz lijevog i desnog krila, dok ima mjesta
+      const lists = this.anims.map((a) => a.items), keep = lists.map(() => []);
+      let left = Math.max(0, budget);
+      for (let i = 0; left > 0; i++) {
+        let any = false;
+        lists.forEach((L, w) => { if (i < L.length && left > 0) { keep[w].push(L[i]); left--; any = true; } });
+        if (!any) break;
+      }
+      this.anims.forEach((a, w) => (a.items = keep[w]));
+      this.liveN = keep.reduce((n, k) => n + k.length, 0);
       this.shift = null;
     }
+    /** Stani (stari pejzaž dok se novi pretapa): dijelovi ostaju gdje jesu, ništa se više ne animira. */
+    freeze() { this.anims.forEach((a) => a.destroy()); this.anims = []; this.liveN = 0; }
     /** Vidi li se dio ikad (uz svoj pokret i parallax)? Krilo ga reže sa strane; iza: kadar (bezel je neproziran),
      *  ispred: samo ekran. Pad (fall) prelazi cijelu visinu, pa ga ne krije ništa osim krila. */
     _seen(clip, it, front) {
@@ -155,11 +171,12 @@
       const season = r.curSeason;
       let top = this.lands[this.lands.length - 1];
       if (!top || top.land.season !== season) {
-        const land = new Land(this, season, this.live);
-        top = { land, at: this.lands.length && !MM.reduceMotion ? now : -99 };
+        this.lands.forEach((l) => l.land.freeze());
+        const land = new Land(this, season, this.live, AMBIENT_MAX - (r.ambientCount ? r.ambientCount(season) : 0));
+        top = { land, at: this.lands.length ? now : -99 };
         this.lands.push(top);
       }
-      const p = Math.max(0, Math.min(1, (now - top.at) / FADE));
+      const p = Math.max(0, Math.min(1, (now - top.at) / fadeSec()));
       top.land.opacity(p.toFixed(3));
       if (p >= 1) while (this.lands.length > 1) this.lands.shift().land.destroy();
       // parallax: kamera lijevo → pejzaž desno (rim/fx najviše, nebo najmanje)
@@ -168,6 +185,11 @@
       for (const l of this.lands) l.land.pan(px);
     }
     drawStatic(S) { this.run.drawStatic(S); }
+    /** Žive čestice na ekranu sada: ambijent staze + živi dijelovi pejzaža (provjera budžeta). */
+    particles() {
+      const amb = this.run.ambientCount ? this.run.ambientCount(this.run.curSeason) : 0;
+      return { ambient: amb, land: this.lands.reduce((n, l) => n + l.land.liveN, 0) };
+    }
     destroy() { this.lands.forEach((l) => l.land.destroy()); this.run.destroy(); this.el.remove(); }
   }
 

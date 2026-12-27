@@ -12,6 +12,25 @@
   const CAT = D.catalog;
   const LK = (window.LK = {});
 
+  /* ================= pokret i zvuk iz igre (kit v1.1) =================
+   * Igra je uzor: trajanja, krivulje i Reduce motion idu kroz MM.motion (= UiMotion) i MM.motion.T
+   * (tokeni s izvorom u igri); zvuk samo kroz Sfx.play (= AudioManager). Nijedan vlastiti ms. */
+  const M = MM.motion;
+  const T = MM.motion.T;
+  const GPX = MM.motion.GPX;          // px igre (1080) → CSS px
+  /** Zvuk radnje u trenutku `at` (video ga bilježi u Sfx.log → audio traka). */
+  const sfx = (id, at, o = {}) => (window.Sfx && id ? window.Sfx.play(id, Object.assign({ at }, o)) : false);
+  LK.sfx = sfx;
+  /** Tween na funkciju: mijenja samo svoje svojstvo (CSS translate / scale ostatka elementa ostaje). */
+  const tw = (at) => MM.tween({ at });
+  /** UiWardrobe.T_STAGE_HOP / STAGE_HOP_SCALE (ui_wardrobe.gd:93, item_preview.gd:100): skok na pozornici. */
+  const STAGE_HOP = 0.28, STAGE_HOP_SCALE = 1.12;
+  LK.STAGE_HOP = STAGE_HOP; LK.STAGE_HOP_SCALE = STAGE_HOP_SCALE;
+  /** UiShopV2 SLOT_FLASH_SEC (shop_screen.gd:19): bljesak naslova sekcije poslije skoka. */
+  const SLOT_FLASH = 1.2;
+  /** UiSeasons.AMBIENT_MAX (ui_seasons.gd:15): najviše 24 čestice na ekranu, ambijent uključen. */
+  LK.AMBIENT_MAX = 24;
+
   /* ================= podaci ================= */
   const SLOT_ORDER = CAT.slots.slice().sort((a, b) => a.order - b.order);
   const SLOTS = SLOT_ORDER.slice().sort((a, b) => (a.id === "journal_frame") - (b.id === "journal_frame") || a.order - b.order);
@@ -75,10 +94,6 @@
       if (p >= 1) { f.fn(1); FX.splice(i, 1); f.end && f.end(); } else f.fn(p);
     }
   }
-  const easeOut = (p) => 1 - Math.pow(1 - p, 3);
-  const easeIn = (p) => p * p * p;
-  const easeBack = (p) => { const c = 1.70158 * 1.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
-
   /* ================= male pomoćne ================= */
   const el = MM.el;
   const icon = (short, cls = "lk-ic") => MM.icon(short, cls);
@@ -87,10 +102,11 @@
     const txt = MM.svgText(res) || D.icons[res];
     return txt ? MM.svgUrl(txt) : "";
   };
-  /** Tap na puštanje; pomak > 10 px = skrol (pravilo dugmeta u skrol listi). */
+  /** Tap na puštanje; pomak > 10 px = skrol (pravilo dugmeta u skrol listi). Zvuk svira radnja (u `fn`);
+   *  opt.down(at) = zvuk dugmeta na pritisak (dugme van skrol liste, npr. × = ui_back kao CloseButton). */
   function onTap(node, fn, opt = {}) {
     let sx = 0, sy = 0, pid = null, moved = false;
-    node.addEventListener("pointerdown", (e) => { if (opt.stop) e.stopPropagation(); sx = e.clientX; sy = e.clientY; pid = e.pointerId; moved = false; node.classList.add("is-press"); });
+    node.addEventListener("pointerdown", (e) => { if (opt.stop) e.stopPropagation(); sx = e.clientX; sy = e.clientY; pid = e.pointerId; moved = false; node.classList.add("is-press"); if (opt.down) opt.down(MM.now()); });
     node.addEventListener("pointermove", (e) => { if (pid === e.pointerId && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; node.classList.remove("is-press"); } });
     node.addEventListener("pointerup", (e) => {
       if (pid !== e.pointerId) return;
@@ -117,6 +133,7 @@
     const b = el("button", "lk-btn lk-btn-" + size);
     const face = el("span", "lk-btn-face", b);
     const ring = el("span", "lk-btn-ring", b);
+    b.bar = el("i", "lk-btn-bar", b);   // traka potvrde (vidi se samo u confirm)
     b.render = () => {
       const s = getS();
       b.dataset.s = s;
@@ -139,44 +156,60 @@
   const refresh = () => listeners.forEach((fn) => fn());
   LK.refresh = refresh;
 
-  /** Tap na dugme (kartica ili sheet). `btn` = dugme koje je tapnuto (za oblačić / drhtaj). */
+  /** Tap na dugme (kartica ili sheet) — tok shop_buy_button.gd + shop_screen.gd, igra je uzor:
+   *   buy     → ui_tap · potvrda + traka 3 s · pop (bez drugog tapa → nazad na cijenu, pop)
+   *   confirm → coins_spend (+ vibracija 25 ms) · broj odmah pada · „−N" ispod čipa · „✓ Yours" + prsten · pop
+   *             → poslije T_BUYING 0,6 s „Wear" (bez popa) · izlog skoči (show_bought)
+   *   short   → ui_denied · drhtaj · oblačić „Need N more coins" 1,6 s · coin čip pulsira
+   *   owned   → wear (zvuk) · toast · izlog skoči
+   *  `btn` = dugme koje je tapnuto (pop, traka, prsten, drhtaj, oblačić idu na njega). */
   function press(it, btn, at = MM.now()) {
     const s = stateOf(it);
     if (s === "buy") {
+      sfx("ui_tap", at);
       P.confirm = it.id; P.confirmAt = at;
       const my = at;
-      LK.at(at + 3, () => { if (P.confirm === it.id && P.confirmAt === my) { P.confirm = null; refresh(); } });
+      LK.at(at + T.confirm.sec, (t) => { if (P.confirm === it.id && P.confirmAt === my) { P.confirm = null; refresh(); pop(btn, t); } });
       refresh();
-      bump(btn, at);
+      pop(btn, at);
+      confirmBar(btn, at);
     } else if (s === "confirm") {
+      sfx("coins_spend", at);                     // shop_screen.gd:550 (+ Sfx.haptic(25) na telefonu)
       P.confirm = null;
       P.coins -= priceOf(it);
       P.owned.add(it.id);
       P.buying[it.id] = at;
-      LK.ph.setCoins(P.coins);
-      chipPop(at);
-      spendPop(priceOf(it), at);
-      if (btn) LK.fx(at, 0.42, (p) => { btn.ring.style.transform = `scale(${(0.6 + 0.7 * easeOut(p)).toFixed(3)})`; btn.ring.style.opacity = (1 - p).toFixed(3); });
-      LK.at(at + 0.6, () => { delete P.buying[it.id]; refresh(); });
+      LK.ph.coinChip.setValue(P.coins);           // potrošnja: broj odmah pada, čip se ne animira
+      // „−N" ispod vidljivog čipa: u pop-upu je to čip sheeta (onaj u zaglavlju je iza zastora)
+      const host = S.open && S.coinChip ? Object.assign(Object.create(LK.ph), { coinChip: S.coinChip }) : LK.ph;
+      MM.ui.spendPop(host, MM.fmt(priceOf(it)), { at });
+      ring(btn, at);
+      LK.at(at + T.buying.sec, () => { delete P.buying[it.id]; refresh(); });
       refresh();
+      pop(btn, at);
       LK.onBought && LK.onBought(it, at);
     } else if (s === "short") {
+      sfx("ui_denied", at);                       // shop_buy_button.gd:169
       shake(btn, at);
       needBubble(btn, priceOf(it) - P.coins, at);
-      LK.ph.coinChip && pulseChip(at);
+      LK.ph.coinChip && LK.ph.coinChip.pulse({ at });   // meta_hub pulse_coin_chip (shop_screen.gd:579)
     } else if (s === "owned") {
       wear(it, at);
     }
   }
   LK.press = press;
 
+  /** Wear (shop_screen.gd:567 _on_premium_wear): zvuk wear · toast · izlog skoči. Take off = izbor
+   *  „Default" u Ormaru (wardrobe_sheet.gd:255): isti zvuk i skok. */
   function wear(it, at = MM.now()) {
+    sfx("wear", at);
     P.equipped[it.slot] = it.id;
     refresh();
     toast(slotDef(it.slot).toast.replace("{title}", it.title), at);
     LK.onWear && LK.onWear(it, at);
   }
   function takeOff(it, at = MM.now()) {
+    sfx("wear", at);
     P.equipped[it.slot] = "";
     refresh();
     toast(slotDef(it.slot).toast.replace("{title}", slotDef(it.slot).default_title), at);
@@ -184,48 +217,92 @@
   }
   LK.wear = wear; LK.takeOff = takeOff;
 
-  function chipPop(at) {
-    const b = LK.ph.coinChip && LK.ph.coinChip.querySelector("b");
-    if (!b || MM.reduceMotion) return;
-    LK.fx(at, 0.42, (p) => { b.style.scale = (1 + 0.22 * Math.sin(Math.PI * p)).toFixed(3); b.style.color = p < 0.7 ? "var(--gold)" : ""; });
+  /** Pop promjene stanja (shop_buy_button.gd:195 _pop): 1 → 1,06 → 1, BACK OUT 0,088 + 0,132 s.
+   *  RM: UiMotion.peak → 1, pa pop nema. */
+  function pop(btn, at) {
+    if (!btn) return;
+    const pk = M.peak(T.pop.peak);
+    if (pk === 1) return;
+    const tr = M.trans(T.pop.trans), set = (v) => (btn.style.scale = v.toFixed(4));
+    if (btn._pop) btn._pop.kill();
+    btn._pop = tw(at).prop(null, set, 1, pk, T.pop.up, tr, "OUT").prop(null, set, pk, 1, T.pop.down, tr, "OUT");
   }
-  function bump(btn, at) { if (!btn || MM.reduceMotion) return; LK.fx(at, 0.22, (p) => (btn.style.scale = (1 + 0.06 * Math.sin(Math.PI * p)).toFixed(3))); }
+  /** Traka potvrde (ui_coin_price.gd:137): zlatna, 1 → 0 linear za T_CONFIRM_TIMEOUT 3 s. Otkazni tajmer
+   *  drugog tapa (igra ga ima) — nije odbrojavanje ponude (Pillar 2). Ista i u RM. */
+  function confirmBar(btn, at) {
+    if (!btn || !btn.bar) return;
+    const bar = btn.bar;
+    if (btn._bar) btn._bar.kill();
+    btn._bar = tw(at).prop(null, (v) => (bar.style.scale = `${v.toFixed(4)} 1`), 1, 0, T.confirm.sec);
+  }
+  /** Prsten kupovine (shop_buy_button.gd:93, ui_coin_price.gd:160): krug r = visina × 0,3 → 1,6, rub 12 px
+   *  igre #FFF5D1, alpha 1 − k, CUBIC OUT 0,42 s. RM: UiMotion.fx() = false → bez prstena (pravilo kita;
+   *  igra ga danas crta i u RM — vidi shop-looks.md § Pokret). */
+  function ring(btn, at) {
+    if (!btn || !btn.ring || !M.fx()) return;
+    const r = btn.ring, h = btn.offsetHeight || 48;
+    if (btn._ring) btn._ring.kill();
+    btn._ring = tw(at).prop(null, (k) => {
+      const d = 2 * h * (T.ring.from + (T.ring.to - T.ring.from) * k);
+      r.style.width = r.style.height = d.toFixed(1) + "px";
+      r.style.opacity = k >= 1 ? "0" : (1 - k).toFixed(3);
+    }, 0, 1, T.ring.sec, T.ring.trans, T.ring.ease);
+  }
+  /** Drhtaj „nema dovoljno" (shop_buy_button.gd:147): x −12 · 12 · −8 · 8 · 0 px igre, 5 × 0,064 s linear.
+   *  RM: UiMotion.fx() = false → bez drhtaja (zvuk, oblačić i čip ostaju). */
   function shake(btn, at) {
-    if (!btn || MM.reduceMotion) return;
-    const k = [0, -6, 6, -4, 4, 0];
-    LK.fx(at, 0.32, (p) => { const i = Math.min(k.length - 2, Math.floor(p * (k.length - 1))); const f = p * (k.length - 1) - i; btn.style.translate = `${(k[i] + (k[i + 1] - k[i]) * f).toFixed(2)}px 0`; });
+    if (!btn || !M.fx()) return;
+    if (btn._shake) btn._shake.kill();
+    const t = tw(at), set = (v) => (btn.style.translate = Math.abs(v) < 0.005 ? "" : `${v.toFixed(2)}px 0`);
+    let x = 0;
+    T.shake.xs.forEach((v) => { t.prop(null, set, x, v * GPX, T.shake.step); x = v * GPX; });
+    btn._shake = t;
   }
-  function pulseChip(at) {
-    const c = LK.ph.coinChip;
-    if (!c || MM.reduceMotion) return;
-    LK.fx(at, 0.5, (p) => (c.style.scale = (1 + 0.08 * Math.sin(Math.PI * p * 2)).toFixed(3)));
-  }
+  /** Oblačić „Need N more coins" (need_coins_bubble.gd, shop_screen.gd _show_need): iznad dugmeta, desni rub
+   *  uz desni rub dugmeta (najmanje 24 px igre od ruba ekrana), rep na sredini dugmeta. Skala 0,9 → 1
+   *  BACK OUT T_IN 0,15 s od repa, stoji LIFE 1,6 s pa nestaje (bez pretapanja). Jedan oblačić u isto vrijeme.
+   *  RM: from_scale 1, BACK → CUBIC. */
   function needBubble(btn, n, at) {
     if (!btn) return;
-    const r = btn.getBoundingClientRect(), pr = LK.ph.phone.getBoundingClientRect();
-    const sc = pr.width / LK.ph.phone.offsetWidth;
-    const b = el("div", "lk-need", LK.ph.layer, `Need ${MM.fmt(n)} more coins`);
-    b.style.left = ((r.left + r.width / 2 - pr.left) / sc) + "px";
-    b.style.top = ((r.top - pr.top) / sc - 10) + "px";
-    LK.fx(at, 1.6, (p) => { b.style.opacity = (p < 0.1 ? p / 0.1 : p > 0.85 ? (1 - p) / 0.15 : 1).toFixed(3); b.style.translate = `-50% ${MM.reduceMotion ? -100 : -100 - 6 * easeOut(Math.min(1, p * 5))}%`; }, () => b.remove());
+    if (LK._need) { LK._need.remove(); LK._need = null; }
+    const ph = LK.ph, pr = ph.phone.getBoundingClientRect(), sc = pr.width / ph.phone.offsetWidth;
+    const r = btn.getBoundingClientRect();
+    const b = el("div", "lk-need", ph.layer, `Need ${MM.fmt(n)} more coins`);
+    const W = ph.phone.offsetWidth, w = b.offsetWidth, m = 24 * GPX;
+    const right = (r.right - pr.left) / sc, cx = (r.left + r.width / 2 - pr.left) / sc;
+    const x = Math.max(m, Math.min(W - m - w, right - w));
+    const tail = Math.max(12, Math.min(w - 12, cx - x));
+    b.style.left = x.toFixed(1) + "px";
+    b.style.top = ((r.top - pr.top) / sc - 6 * GPX - 6).toFixed(1) + "px";   // GAP 6 px igre + rep (6 px) iznad lica
+    b.style.setProperty("--tail", tail.toFixed(1) + "px");
+    b.style.transformOrigin = `${tail.toFixed(1)}px calc(100% + 6px)`;
+    LK._need = b;
+    const set = (v) => (b.style.scale = v.toFixed(4));
+    set(M.from_scale(T.need.from));
+    tw(at).prop(null, set, M.from_scale(T.need.from), 1, T.need.in, M.trans("BACK"), "OUT")
+      .interval(T.need.life - T.need.in)
+      .callback(() => { b.remove(); if (LK._need === b) LK._need = null; });
   }
-  function spendPop(n, at) {
-    const c = LK.ph.coinChip;
-    if (!c) return;
-    const b = el("div", "lk-spend", c, "−" + MM.fmt(n));
-    LK.fx(at, 0.7, (p) => { b.style.opacity = (1 - p).toFixed(3); b.style.translate = `0 ${MM.reduceMotion ? 0 : 18 * easeOut(p)}px`; }, () => b.remove());
-  }
+  /** Toast Shopa (shop_screen.gd:984 _Toast): samo alpha — ulaz 0,2 s, drži T_TOAST 1,6 s, izlaz 0,25 s; tih
+   *  (zvuk nosi wear). Igra ovdje ne zove UiMotion → isto i u RM. Jedan toast u isto vrijeme. */
   function toast(text, at) {
+    if (LK._toast) LK._toast.remove();
     const t = el("div", "lk-toast", LK.ph.layer, text);
     if (S.open && S.stage) {
       // sheet otvoren: toast pri dnu bine (ne preko dugmeta i opisa)
       const r = S.stage.getBoundingClientRect(), pr = LK.ph.phone.getBoundingClientRect(), sc = pr.width / LK.ph.phone.offsetWidth;
       t.style.bottom = ((pr.bottom - r.bottom) / sc + 16).toFixed(1) + "px";
     }
-    LK.fx(at, 1.6, (p) => { t.style.opacity = (p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1).toFixed(3); t.style.translate = `-50% ${MM.reduceMotion ? 0 : (1 - easeOut(Math.min(1, p * 6))) * 12}px`; }, () => t.remove());
+    LK._toast = t;
+    const set = (v) => (t.style.opacity = v.toFixed(3));
+    set(0);
+    const Q = T.shopToast;
+    tw(at).prop(null, set, 0, 1, Q.in).interval(Q.hold).prop(null, set, 1, 0, Q.out)
+      .callback(() => { t.remove(); if (LK._toast === t) LK._toast = null; });
   }
   LK.toast = toast;
   LK.needBubble = needBubble;
+  LK.confirmBar = confirmBar;
 
   /* ================= kartica ================= */
   /* Izlog kartice: 2 kolone → kartica 185.5, prozor 171 × 150 (CSS px). */
@@ -234,7 +311,8 @@
    *  kadar: nacrta se jednom i ne kuca svaki frejm (§ 9: jedan animiran Pip po ekranu — onaj u pop-upu). */
   function pipOnStage(box, key, loop, g) {
     const size = MM.Stage.PIP_BOX * g.k;
-    const pip = new MM.Pip({ parent: box, size, skin: key, view: "three_q", loop });
+    // tih kao poza u Shop listi (ui_pip.gd:745: zvuk svira samo „živ" Pip)
+    const pip = new MM.Pip({ parent: box, size, skin: key, view: "three_q", loop, sfx: false });
     pip.el.style.position = "absolute";
     pip.el.style.zIndex = "2";
     pip.el.style.left = (g.ox + MM.Stage.FEET.x * g.k - size / 2).toFixed(1) + "px";
@@ -243,6 +321,19 @@
     if (pip._unsub) { pip._unsub(); pip._unsub = null; }
     return pip;
   }
+  /** show_bought() → preview.hop() (item_preview.gd:101): Pip u izlogu odigra `stage_hop` i vrati se u pozu.
+   *  Kuca samo dok skok traje (mirna poza se ne crta svaki kadar). */
+  function hopStill(pip, at) {
+    if (!pip || !pip.anims.stage_hop) return;
+    pip.play("stage_hop", { at });
+    const end = at + pip.anims.stage_hop.length;
+    if (pip._hopUn) pip._hopUn();
+    const un = (pip._hopUn = MM.onFrame((now) => {
+      if (now < at) return;
+      pip.tick(now);
+      if (now >= end && !MM.frozen) { un(); pip._hopUn = null; }
+    }));
+  }
   const wornSkin = () => skinKey(itemById(P.equipped.pip_skin) || { id: "classic" });
   function windowArt(it, win) {
     const sd = slotDef(it.slot);
@@ -250,7 +341,7 @@
       const key = skinKey(it);
       const box = el("div", "lk-scene", win);
       const g = MM.Stage.mount(box, key, WIN_W, WIN_H, { zoom: 1.15 });
-      pipOnStage(box, key, `pose_${key}`, g);
+      win.pip = pipOnStage(box, key, `pose_${key}`, g);
     } else if (sd.preview === "meadow" || sd.preview === "trail") {
       // izlog (v2): mali „snimak runa" — pejzaž domaće sezone oko kadra, u kadru staza te sezone
       const tr = sd.preview === "trail";
@@ -280,10 +371,8 @@
     const badge = el("div", "lk-worn", win);
     badge.appendChild(icon("ui/chrome/check_ink", "lk-worn-ic"));
     el("div", "lk-sill", card);
-    card.hop = (at) => {
-      if (MM.reduceMotion) return;
-      LK.fx(at, 0.46, (p) => (win.style.scale = (1 + 0.06 * Math.sin(Math.PI * Math.min(1, p * 1.4)) * (1 - p)).toFixed(4)));
-    };
+    // show_bought(): skin → Pip skoči; nijansa i ukras se u igri ne pomjeraju (hop crta samo lik)
+    card.hop = (at) => hopStill(win.pip, at);
     el("div", "lk-name", card, it.title);
     el("div", "lk-desc", card, it.description);
     const btn = makeBtn(it, "m", getS);
@@ -329,7 +418,7 @@
       const im = el("img", "lk-pill-ic", p); im.src = slotIconUrl(sd.id); im.alt = "";
       el("span", "", p, SEC[sd.id].pill);
       if (itemsIn(sd.id).some(isNew)) el("span", "lk-dot", p);
-      onTap(p, (e, at) => scrollToSlot(sd.id, at));
+      onTap(p, (e, at) => { sfx("ui_tap", at); scrollToSlot(sd.id, at); });
       r.pills[sd.id] = p;
     });
     const f = el("button", "lk-filter", r);
@@ -376,7 +465,7 @@
     el("div", "lk-spot-title", t, SEC[slot].title);
     el("div", "lk-spot-sub", t, `${news.length} new looks beside the run lane`);
     el("span", "lk-spot-go", t, "Take a look ›");
-    onTap(s, (e, at) => scrollToSlot(slot, at));
+    onTap(s, (e, at) => { sfx("ui_tap", at); scrollToSlot(slot, at); });
   }
 
   function albumReserved(sec) {
@@ -436,14 +525,16 @@
   }
   LK.spy = spy;
 
-  function scrollToSlot(slot, at = MM.now(), instant = false) {
+  /** Skok na sekciju kao shop_screen.gd _scroll_to_slot: skrol odmah (igra ga ne animira), pa naslov
+   *  sekcije zasvijetli SLOT_FLASH_SEC 1,2 s (head.flash — boja se upali i ugasi odmah). Isto u RM. */
+  function scrollToSlot(slot, at = MM.now()) {
     const sec = LK.sections[slot];
-    const target = Math.min(SCROLLER.scrollHeight - SCROLLER.clientHeight, sec.offsetTop - RAIL.offsetHeight - 4);
-    const from = SCROLLER.scrollTop;
-    if (instant || MM.reduceMotion) { SCROLLER.scrollTop = target; spy(); }
-    else LK.fx(at, 0.32, (p) => { SCROLLER.scrollTop = from + (target - from) * easeOut(p); spy(); });
+    SCROLLER.scrollTop = Math.min(SCROLLER.scrollHeight - SCROLLER.clientHeight, sec.offsetTop - RAIL.offsetHeight - 4);
+    spy();
     const h = sec.head;
-    LK.fx(at + (instant ? 0 : 0.2), 1.2, (p) => h.classList.toggle("is-flash", p < 1));
+    h.classList.add("is-flash");
+    h._flashUntil = at + SLOT_FLASH;
+    LK.at(at + SLOT_FLASH, (t) => { if (t >= h._flashUntil - 1e-6) h.classList.remove("is-flash"); });
   }
   LK.scrollToSlot = scrollToSlot;
   LK.scrollTo = (y) => { SCROLLER.scrollTop = y; spy(); };
@@ -451,7 +542,9 @@
 
   /* ---------- filter ---------- */
   let MENU = null;
-  function toggleFilter(at) {
+  /** Filter (nema ga u igri): mali meni se pojavi i nestane odmah, bez animacije; tap = ui_tap. */
+  function toggleFilter(at = MM.now()) {
+    sfx("ui_tap", at);
     if (MENU) { MENU.remove(); MENU = null; return; }
     const r = RAIL.filterBtn.getBoundingClientRect(), pr = LK.ph.phone.getBoundingClientRect();
     const sc = pr.width / LK.ph.phone.offsetWidth;
@@ -463,9 +556,8 @@
       const o = el("button", "lk-opt" + (P.filter === k ? " is-on" : ""), MENU);
       el("span", "lk-radio", o);
       el("span", "", o, t);
-      onTap(o, () => { setFilter(k); toggleFilter(); });
+      onTap(o, (e, at2) => { sfx("ui_tap", at2); setFilter(k); MENU.remove(); MENU = null; });
     });
-    if (!MM.reduceMotion) LK.fx(at || MM.now(), 0.16, (p) => { MENU.style.opacity = p; MENU.style.translate = `0 ${(1 - easeOut(p)) * -6}px`; });
   }
   function setFilter(k) {
     P.filter = k;
@@ -482,14 +574,14 @@
     const veil = el("div", "lk-veil", ph.layer);
     const sh = el("div", "lk-sheet", ph.layer);
     const top = el("div", "lk-sh-top", sh);
-    const chip = el("div", "lk-sh-coins", top);
+    const chip = (S.coinChip = el("div", "lk-sh-coins", top));
     chip.appendChild(coinImg());
     S.coinText = el("b", "", chip, MM.fmt(P.coins));
     el("div", "lk-handle", top);
     const x = el("button", "lk-close", top);
     x.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="#2D3436" stroke-width="3" stroke-linecap="round"/></svg>`;
     x.setAttribute("aria-label", "Close");
-    onTap(x, (e, at) => closeSheet(at));
+    onTap(x, (e, at) => closeSheet(at), { down: (t) => sfx("ui_back", t) });   // CloseButton: ui_back na pritisak
     onTap(veil, (e, at) => closeSheet(at));
     S.stageWrap = el("div", "lk-stage-wrap", sh);
     S.stage = el("div", "lk-stage", S.stageWrap);
@@ -497,11 +589,12 @@
     // tap na stazu: ukras = poskoči; inače Pip prelazi traku prema tapu
     S.stage.addEventListener("pointerup", (e) => {
       if (!S.run) return;
+      const at = MM.now();
       const r = S.stage.getBoundingClientRect(), sc = r.width / S.stage.offsetWidth;
       const off = S.clip ? S.clip.runOffset() : { x: 0, y: 0 };
       const cx = (e.clientX - r.left) / sc - 2.5 - off.x, cy = (e.clientY - r.top) / sc - 2.5 - off.y;
-      if (S.run.o.decor && S.run.hitDecor(cx, cy)) { S.run.tapDecor(); if (S.taphint) S.taphint.style.display = "none"; return; }
-      S.run.steer(cx < (S.run.pipCx || 0) ? -1 : 1);
+      if (S.run.o.decor && S.run.hitDecor(cx, cy)) { LK.tapDecor(at); return; }
+      LK.steer(cx < (S.run.pipCx || 0) ? -1 : 1, at);
     });
     S.ctrl = el("div", "lk-ctrl", sh);
     S.info = el("div", "lk-info", sh);
@@ -519,35 +612,67 @@
     listeners.add(() => { if (S.coinText) S.coinText.textContent = MM.fmt(P.coins); });
   }
 
-  function step(dir, at) {
+  /** Strelice ‹ › (nema ih u igri): ui_swipe; bina ulazi kao sadržaj Shop taba (T_TAB 0,2 s, vidi fillSheet). */
+  function step(dir, at = MM.now()) {
+    sfx("ui_swipe", at);
     const list = itemsIn(itemById(S.id).slot).filter((i) => i.source !== "none");
     const i = list.findIndex((x) => x.id === S.id);
     const n = list[(i + dir + list.length) % list.length];
     fillSheet(n.id, at, dir);
   }
+  /** Igrač mijenja traku u snimku runa: zvuk lane samo kad se traka stvarno promijeni (run_controller.gd:227,
+   *  visina 1,06 desno / 0,94 lijevo). Sama staza (demo petlja) je tiha. */
+  LK.steer = (dir, at = MM.now()) => {
+    if (!S.run) return;
+    if (S.run.steer(dir, at)) sfx("lane", at, { pitch: dir > 0 ? 1.06 : 0.94 });
+  };
+  /** Tap na ukras (Trail): ui_tap + skok ukrasa kao lik na pozornici (runlane.js tapDecor). */
+  LK.tapDecor = (at = MM.now()) => {
+    if (!S.run) return;
+    sfx("ui_tap", at);
+    S.run.tapDecor(at);
+    const h = S.taphint;   // hint izlazi kao CoachBubble (alpha 0,14 s)
+    if (h && !h._gone) { h._gone = true; tw(at).prop(null, (v) => (h.style.opacity = v.toFixed(3)), 1, 0, T.coach.out); }
+  };
 
+  const setSheetY = (v) => (S.sh.style.translate = v < 0.05 ? "" : `0 ${v.toFixed(2)}px`);
+  const setVeil = (v) => (S.veil.style.opacity = v.toFixed(3));
+  /** Otvaranje kao Ormar (wardrobe_sheet.gd:124 → SheetSlide): ui_open · sheet odozdo CUBIC OUT T_OPEN 0,32 s,
+   *  zastor linear T_OPEN × 0,62. RM: UiMotion.dur (× 0,55) — sheet i dalje klizi, kao u igri. */
   function openSheet(id, at = MM.now(), opt = {}) {
     if (!S.sh) buildSheet(LK.ph);
     S.open = true;
     S.sh.style.display = ""; S.veil.style.display = "";
-    const instant = opt.instant || MM.reduceMotion;
-    if (instant) { S.sh.style.translate = "0 0"; S.veil.style.opacity = MM.reduceMotion && !opt.instant ? 0 : 1; if (MM.reduceMotion && !opt.instant) LK.fx(at, 0.12, (p) => { S.veil.style.opacity = p; S.sh.style.opacity = p; }); }
+    if (S.slide) { S.slide.kill(); S.slide = null; }
+    S.opening = !opt.instant;
+    if (opt.instant) { setSheetY(0); setVeil(1); }
     else {
-      S.sh.style.translate = "0 100%";
-      LK.fx(at, 0.32, (p) => (S.sh.style.translate = `0 ${((1 - easeOut(p)) * 100).toFixed(2)}%`));
-      LK.fx(at, 0.2, (p) => (S.veil.style.opacity = p.toFixed(3)));
+      sfx("ui_open", at);
+      const h = S.sh.offsetHeight || 700;
+      setSheetY(h); setVeil(0);
+      S.slide = MM.tween({ at, parallel: true })
+        .prop(null, setVeil, 0, 1, M.dur(T.sheet.in * 0.62))
+        .prop(null, setSheetY, h, 0, M.dur(T.sheet.in), "CUBIC", "OUT");
     }
     fillSheet(id, at, 0, opt);
+    S.opening = false;
   }
   LK.openSheet = openSheet;
   LK.step = (dir, at) => step(dir, at);
 
-  function closeSheet(at = MM.now()) {
+  /** Zatvaranje kao Ormar (wardrobe_sheet.gd:140–152): ui_close · sheet dolje CUBIC IN T_CLOSE 0,28 s, zastor
+   *  linear 0,28 s. Igra tu ne zove UiMotion → isto i u RM. `how` = "x" → prije toga ui_back (dugme ×). */
+  function closeSheet(at = MM.now(), how = "") {
     if (!S.open) return;
     S.open = false;
-    const done = () => { S.sh.style.display = "none"; S.veil.style.display = "none"; teardownStage(); };
-    if (MM.reduceMotion) { done(); return; }
-    LK.fx(at, 0.2, (p) => { S.sh.style.translate = `0 ${(easeIn(p) * 100).toFixed(2)}%`; S.veil.style.opacity = (1 - p).toFixed(3); }, done);
+    if (how === "x") sfx("ui_back", at);   // u živom radu ui_back svira već na pritisak (onTap down)
+    sfx("ui_close", at);
+    if (S.slide) S.slide.kill();
+    const h = S.sh.offsetHeight || 700;
+    S.slide = MM.tween({ at, parallel: true })
+      .prop(null, setVeil, 1, 0, T.sheet.out)
+      .prop(null, setSheetY, 0, h, T.sheet.out, "CUBIC", "IN");
+    LK.at(at + T.sheet.out, () => { if (S.open) return; S.sh.style.display = "none"; S.veil.style.display = "none"; teardownStage(); });
   }
   LK.closeSheet = closeSheet;
 
@@ -568,8 +693,12 @@
     const sd = slotDef(it.slot);
     teardownStage();
     S.sh.dataset.kind = sd.preview;
+    const prevMode = S.mode;
     S.mode = opt.mode || "stage";
-    if (dir && !MM.reduceMotion) LK.fx(at, 0.26, (p) => (S.stage.style.translate = `${((1 - easeOut(p)) * 36 * dir).toFixed(1)}px 0`));
+    S.cmpOn = false;
+    // nova stavka / prikaz ulazi kao sadržaj Shop taba (shop_screen.gd:340 T_TAB): alpha 0 → 1 i x ±48 px igre
+    // → 0, CUBIC OUT 0,2 s (RM: bez pomaka, samo alpha — kit MM.anim.tabSwitch)
+    if (dir) MM.anim.tabSwitch(null, S.stage, dir, { at });
     /* ---- oznake preko bine ---- */
     const tags = el("div", "lk-tags", S.over);
     if (it.source === "iap") { const t = el("span", "lk-tag lk-tag-special", tags); t.appendChild(icon("ui/chrome/icon_special", "lk-tag-ic")); el("span", "", t, "Special"); }
@@ -581,7 +710,14 @@
       el("span", "lk-tn-on", tn, it.title);
       el("span", "lk-tn-off", tn, "Season colors");
       const cmp = el("button", "lk-compare", S.over, `<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="#FFF8F0" stroke="#2D3436" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="#FFB88C" stroke="#2D3436" stroke-width="2.5"/></svg><span>Hold to compare</span>`);
-      const set = (on) => { if (!S.run) return; S.run.setCompare(on); cmp.classList.toggle("is-hold", on); S.stageWrap.classList.toggle("is-compare", on); };
+      // drži = boje bez nijanse (nijansa „isključena": ui_toggle_off), pusti = nijansa nazad (ui_toggle_on) — kao
+      // prekidač u Settingsu; promjena je odmah, dugme pritisnuto kao svako dugme igre (lice 4 px igre dolje)
+      const set = (on, t = MM.now()) => {
+        if (!S.run || on === S.cmpOn) return;
+        S.cmpOn = on;
+        sfx(on ? "ui_toggle_off" : "ui_toggle_on", t);
+        S.run.setCompare(on); cmp.classList.toggle("is-hold", on); S.stageWrap.classList.toggle("is-compare", on);
+      };
       cmp.addEventListener("pointerdown", (e) => { e.stopPropagation(); set(true); });
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => cmp.addEventListener(ev, (e) => { e.stopPropagation(); set(false); }));
       S.compare = set;
@@ -593,11 +729,27 @@
     const row = el("div", "lk-ctrl-row", S.ctrl);
     S.sdots = null;
     if (sd.preview === "companion") {
+      // segment kao tabovi Shopa (shop_tab_bar.gd): ui_tab, palac klizi T_TAB 0,2 s CUBIC OUT
       const seg = el("div", "lk-seg", row);
+      const thumb = el("i", "lk-seg-thumb", seg);
+      const btns = {};
       [["stage", "Stage"], ["run", "In a run"]].forEach(([k, t]) => {
-        const b = el("button", "lk-seg-b" + (S.mode === k ? " is-on" : ""), seg, t);
-        onTap(b, (e, at2) => { if (S.mode !== k) fillSheet(id, at2, 0, { mode: k, entrance: false }); });
+        const b = (btns[k] = el("button", "lk-seg-b" + (S.mode === k ? " is-on" : ""), seg, t));
+        onTap(b, (e, at2) => {
+          if (S.mode === k) return;
+          sfx("ui_tab", at2);
+          fillSheet(id, at2, k === "run" ? 1 : -1, { mode: k, entrance: false });
+        });
       });
+      const place = (b) => ({ x: b.offsetLeft, w: b.offsetWidth });
+      const to = place(btns[S.mode]);
+      thumb.style.left = to.x + "px"; thumb.style.width = to.w + "px";
+      if (dir && prevMode && btns[prevMode] && prevMode !== S.mode) {
+        const from = place(btns[prevMode]);
+        const set = (v) => { thumb.style.translate = `${v.toFixed(2)}px 0`; thumb.style.width = (to.w + (from.w - to.w) * (v / (from.x - to.x || 1))).toFixed(2) + "px"; };
+        set(from.x - to.x);
+        tw(at).prop(null, set, from.x - to.x, 0, T.tab.sec, T.tab.trans, T.tab.ease);
+      }
     } else {
       const sdots = el("div", "lk-sdots", row);
       S.sdots = MM.LOOKS_SEASONS().map((sid) => {
@@ -605,7 +757,7 @@
         const d = el("button", "lk-sdot", sdots);
         d.style.setProperty("--c", sea.run.ground);
         d.setAttribute("aria-label", sea.name);
-        onTap(d, () => S.run && S.run.setSeason(sid));
+        onTap(d, (e, at2) => { sfx("ui_tap", at2); if (S.run) S.run.setSeason(sid); });
         return [sid, d];
       });
     }
@@ -641,7 +793,9 @@
     const w = S.stage.clientWidth || 376, h = S.stage.clientHeight || 380;
     /* ---- bina ---- */
     if (sd.preview === "companion" && S.mode === "stage") {
-      S.pipStage = new PipStage({ parent: S.stage, skin: skinKey(it), w, h, at, entrance: opt.entrance !== false });
+      // proba izgleda počinje kad sheet stane (T_OPEN kroz UiMotion), a kod ‹ › odmah
+      const tryAt = at + (S.opening ? M.dur(T.sheet.in) : 0);
+      S.pipStage = new PipStage({ parent: S.stage, skin: skinKey(it), w, h, at, tryAt, entrance: opt.entrance !== false });
     } else {
       const meadow = sd.preview === "meadow", tr = sd.preview === "trail";
       const eqTint = P.equipped.meadow_bg ? tintOf(itemById(P.equipped.meadow_bg)) : null;
@@ -657,7 +811,8 @@
           decor: tr ? it.look.decor : eqDecor,
           skin: sd.preview === "companion" ? skinKey(it) : wornSkin(),
           decorGap: tr ? "screen" : 3400, decorAt: tr ? 2.4 : null, seasonLen: opt.seasonLen || 3.2,
-          cam: tr ? { w: 620, x: 460 } : { w: 500, follow: 0.6, dur: 0.45 }, laneMap: tr ? [1, 2, 2] : null, swish: true,
+          // kamera prati Pipa istim tweenom kao traka (LANE_TWEEN 0,12 QUAD OUT); bez swisha (igra ga nema)
+          cam: tr ? { w: 620, x: 460 } : { w: 500, follow: 0.6 }, laneMap: tr ? [1, 2, 2] : null,
         },
       });
       S.run = S.clip.run;
@@ -665,13 +820,34 @@
     }
   }
 
+  /** show_bought() → preview.hop() (shop_screen.gd:552, :567): poslije kupovine i Wear izlog skoči. U pop-upu
+   *  skače Pip na bini (Ormar: izbor = stage_hop, wardrobe_sheet.gd:258); kartica iza zastora se ne animira
+   *  (ne vidi se). Prasak čestica igra nema → nema ga. */
   LK.onBought = (it, at) => {
-    if (S.open && S.id === it.id && S.pipStage) S.pipStage.celebrate(at);
+    if (S.open) { if (S.id === it.id && S.pipStage) S.pipStage.hop(at); return; }
     for (const c of document.querySelectorAll(`.lk-card[data-id="${it.id}"]`)) c.hop && c.hop(at);
   };
-  LK.onWear = (it, at) => { if (S.open && S.pipStage && it && it.id === S.id) S.pipStage.pip.play("apply", { at }); };
+  LK.onWear = (it, at) => {
+    if (S.open) { if (S.pipStage && (!it || it.id === S.id)) S.pipStage.hop(at); return; }
+    if (it) for (const c of document.querySelectorAll(`.lk-card[data-id="${it.id}"]`)) c.hop && c.hop(at);
+  };
 
   /* ================= Pip bina u sheetu ================= */
+  /* Hod do tapa na tlu — kao Pip na polju sezone (season_field.gd _walk_to / _pip_visit): PIP_VISIT_SPEED 280
+   * (jedinica bine ≈ px igre), trajanje 0,35–2,8 s, meko kretanje i kočenje (WALK_RAMP 0,15), bočni pogled,
+   * petlja `hop`; RM: petlja `idle` — Pip klizi bez odskoka (season_field_pip.gd:76), ali hod ostaje jer je to
+   * radnja igrača. Bliže od PIP_SNIFF_NEAR 72 → ne hoda. Na cilju mahne (`greet`): vlasnik je tražio „hoda, maše". */
+  const WALK = { speed: 280, min: 0.35, max: 2.8, ramp: 0.15, near: 72 };
+  /** season_field.gd _walk_ease: brzina raste po (1 − cos) u prvih i zadnjih WALK_RAMP, sredina stalna. */
+  function walkEase(t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    if (t > 0.5) return 1 - walkEase(1 - t);
+    const r = WALK.ramp, v = 1 / (1 - r);
+    return t < r ? v * (t - (r / Math.PI) * Math.sin((Math.PI * t) / r)) * 0.5 : v * (r * 0.5 + (t - r));
+  }
+  LK.walkEase = walkEase;
+
   class PipStage {
     constructor(o) {
       this.o = o;
@@ -683,7 +859,10 @@
       const br = box.getBoundingClientRect(), bsc = br.width / (box.offsetWidth || 1) || 1;
       if (br.width > 0) this.anim.cull((it, r, [mx, my]) => !(it.kind === "fall" ? r.right + mx * bsc < br.left || r.left - mx * bsc > br.right
         : r.right + mx * bsc < br.left || r.left - mx * bsc > br.right || r.bottom + my * bsc < br.top || r.top - my * bsc > br.bottom));
+      // budžet (vizuelni-jezik § 9): najviše AMBIENT_MAX živih dijelova na ekranu (najviše ima Pip Sky: 22)
+      if (this.anim.items.length > LK.AMBIENT_MAX) this.anim.items = this.anim.items.slice(0, LK.AMBIENT_MAX);
       this.size = MM.Stage.PIP_BOX * this.k;
+      // „živ" Pip: zvuk iz događaja animacije (sfx:land → pip_land …), kao ui_pip.gd:745
       this.pip = new MM.Pip({ parent: box, size: this.size, skin: o.skin, view: "three_q", loop: "stage_idle" });
       this.pip.el.style.position = "absolute";
       this.pip.el.style.zIndex = "2";
@@ -693,19 +872,31 @@
       this.pip.el.style.top = (this.oy + MM.Stage.FEET.y * this.k - this.size * (240 / 256)).toFixed(1) + "px";
       this.x = MM.Stage.FEET.x;
       this.walk = null;
-      this.tapN = 0;
       this.tapped = false;
-      this.fx = new MM.StageFx({ parent: box, kind: o.skin, geom: g });
       // perf: slojevi bine sa živim dijelovima u svom sloju; mirni slojevi se iscrtaju jednom
       for (const n in g.layers) if (this.anim.items.some((it) => g.layers[n].contains(it.w))) g.layers[n].style.willChange = "transform";
+      this.t0 = o.at;
+      const tryAt = o.tryAt != null ? o.tryAt : o.at;
+      if (o.entrance) {
+        // proba izgleda: Pip „obuče" izgled (`apply`, kao season_field_pip.gd:108 play_apply) uz `wear` punom
+        // jačinom — Ormar za isti korak (izgled na Pipu na bini prije oblačenja) svira wear (wardrobe_sheet.gd:245–258
+        // pick; redesign-sfx 7a2a80a: look_try = wear, bez novog zvuka i bez −6 dB)
+        this.pip.play("apply", { at: tryAt });
+        LK.at(tryAt, (t) => { if (!this.dead) sfx("wear", t); });
+      }
+      // „Tap Pip!" kao CoachBubble igre (ui_popups.gd:280 tween_coach_in): skala 0,85 → 1 BACK OUT + alpha,
+      // UiMotion.dur(0,18) od repa; izlazi na prvi tap (alpha 0,14 s). Bez petlje — jednom se pojavi.
       this.hint = el("div", "lk-hint", box, "Tap Pip!");
       this.hint.style.left = this.ox.toFixed(1) + "px";
       this.hint.style.top = (this.oy + (MM.Stage.FEET.y - 570) * this.k).toFixed(1) + "px";
-      this.t0 = o.at;
-      if (o.entrance && !MM.reduceMotion) {
-        this.pip.play("apply", { at: o.at + 0.12 });
-        LK.at(o.at + 0.7, (t) => { if (!this.dead && !this.busy(t)) { this.pip.setLoop(`pose_${o.skin}`); LK.at(t + 1.0, () => { if (!this.dead && this.pip.loopId === `pose_${o.skin}`) this.pip.setLoop("stage_idle"); }); } });
-      } else if (MM.reduceMotion) this.pip.setLoop(`pose_${o.skin}`);
+      this.hint.style.translate = `calc(-50% + ${(this.x * this.k).toFixed(1)}px) 0px`;
+      this.hint.style.opacity = "0";
+      this.hintAt = o.entrance && this.pip.anims.apply ? tryAt + this.pip.anims.apply.length : o.at;
+      const C = T.coach, setS = (v) => (this.hint.style.scale = v.toFixed(4)), setA = (v) => (this.hint.style.opacity = v.toFixed(3));
+      setS(M.from_scale(C.from));
+      this._hintIn = MM.tween({ at: this.hintAt, parallel: true })
+        .prop(null, setS, M.from_scale(C.from), 1, M.dur(C.in), M.trans("BACK"), "OUT")
+        .prop(null, setA, 0, 1, M.dur(C.in));
       onTap(box, (e, at) => this.onTap(e, at));
       this._unsub = MM.onFrame((now) => this.tick(now));
     }
@@ -713,77 +904,73 @@
       const r = this.box.getBoundingClientRect(), sc = r.width / this.box.offsetWidth;
       return [((e.clientX - r.left) / sc - this.ox) / this.k, ((e.clientY - r.top) / sc - this.oy) / this.k];
     }
-    busy(t) { const b = this.pip.base; return b && b.once && t < b.t0 + (this.pip.anims[b.id] || { length: 0 }).length; }
     onTap(e, at) {
       const [x, y] = this.toLocal(e);
-      const px = this.x;
+      const px = this.curX(at);
       // jedinice bine (960 × 1080): Pip ~410 visok, tlo ispod y 700
       if (Math.abs(x - px) < 150 && y > MM.Stage.FEET.y - 470 && y < MM.Stage.FEET.y + 40) this.tapPip(at);
       else if (y > 700) this.walkTo(x, at);
       else this.tapPip(at);
     }
-    tapPip(at = MM.now()) {
+    /** Prvi tap sakrije hint (CoachBubble pop_out: alpha → 0 za 0,14 s; igra tu ne zove UiMotion). */
+    hideHint(at) {
+      if (this.tapped) return;
       this.tapped = true;
-      if (this.walk) this.stopWalk(at);
-      const seq = [`sig_${this.o.skin}`, "binky", "greet", "tap_giggle"];
-      const b = this.pip.base;
-      if (b && b.once && seq.includes(b.id)) {
-        const len = this.pip.anims[b.id].length;
-        if (at < b.t0 + len * 0.5) return;
-      }
-      const id = seq[this.tapN % seq.length];
-      this.tapN++;
-      if (this.pip.loopId !== "stage_idle") this.pip.setLoop("stage_idle");
-      this.pip.play(this.pip.anims[id] ? id : "tap_giggle", { at });
-      if (id === `sig_${this.o.skin}` && !MM.reduceMotion) this.fx.burst(at + 0.25, 5, this.x);
+      if (this._hintIn) this._hintIn.kill();
+      const a0 = Math.max(0, Math.min(1, (at - this.hintAt) / M.dur(T.coach.in)));
+      this.hint.style.opacity = a0.toFixed(3);
+      if (a0 > 0) tw(at).prop(null, (v) => (this.hint.style.opacity = v.toFixed(3)), a0, 0, T.coach.out);
+    }
+    /** Tap na Pipa — kao izlog skina u Shopu (item_preview.gd:263 play_then_pose): potpis skina `sig_<skin>`,
+     *  pa nazad u mirovanje bine (bina je živa kao u Ormaru). Hod se prekine (Pip stane). Tiho kao u igri:
+     *  sig_* nema sfx događaj (pitanje vlasniku: dodati zvuk?). */
+    tapPip(at = MM.now()) {
+      this.hideHint(at);
+      if (this.walk) this.stopWalk(at, false);
+      const id = `sig_${this.o.skin}`;
+      this.pip.play(this.pip.anims[id] ? id : "stage_hop", { at });
     }
     walkTo(x, at = MM.now()) {
-      if (MM.reduceMotion) return;
-      this.tapped = true;
+      this.hideHint(at);
       const tx = Math.max(MM.Stage.FEET.x0, Math.min(MM.Stage.FEET.x1, x));
-      if (Math.abs(tx - this.x) < 20) return;
       const from = this.curX(at);
-      this.walk = { from, to: tx, t0: at, dur: Math.abs(tx - from) / 380 }; // 380 jed./s ≈ 0,4 širine bine u sekundi
+      if (Math.abs(tx - from) < WALK.near) {   // već je tu: samo mahne
+        if (this.walk) this.stopWalk(at, false);
+        this.pip.play("greet", { at });
+        return;
+      }
+      const dur = Math.max(WALK.min, Math.min(WALK.max, Math.abs(tx - from) / WALK.speed));
+      this.walk = { from, to: tx, t0: at, dur };
       this.pip.setView("side");
-      this.pip.setLoop("hop");
+      this.pip.setLoop(MM.reduceMotion ? "idle" : "hop");
       this.pip.inner.style.transform = tx < from ? "scaleX(-1)" : "";
       const w = this.walk;
-      LK.at(at + w.dur, (t) => { if (this.walk === w) this.stopWalk(t); });
+      LK.at(at + dur, (t) => { if (this.walk === w && !this.dead) this.stopWalk(t, true); });
     }
-    stopWalk(at) {
-      const w = this.walk;
+    stopWalk(at, arrived) {
       this.x = this.curX(at);
       this.walk = null;
       this.pip.inner.style.transform = "";
       this.pip.setView("three_q");
       this.pip.setLoop("stage_idle");
-      if (w) this.pip.play("stage_hop", { at });
+      if (arrived) this.pip.play("greet", { at });
     }
     curX(now) {
       const w = this.walk;
       if (!w) return this.x;
-      const p = Math.min(1, Math.max(0, (now - w.t0) / Math.max(0.01, w.dur)));
-      return w.from + (w.to - w.from) * p;
+      return w.from + (w.to - w.from) * walkEase((now - w.t0) / Math.max(0.01, w.dur));
     }
-    celebrate(at) {
-      this.pip.play("apply", { at });
-      LK.at(at + 0.6, (t) => { if (!this.dead) this.pip.play(`sig_${this.o.skin}`, { at: t }); });
-      if (!MM.reduceMotion) this.fx.burst(at, 12, this.x);
+    /** show_bought() / izbor u Ormaru → preview.hop(): `stage_hop` (1 → 1,12 → 1, 0,28 s). */
+    hop(at = MM.now()) {
+      if (this.walk) this.stopWalk(at, false);
+      this.pip.play("stage_hop", { at });
     }
     tick(now) {
-      const x = this.curX(now);
-      const k = this.k;
       // perf: samo translate (bez left/top → bez layouta), i samo kad se promijeni
-      const v = `${(x * k).toFixed(1)}px 0px`;
+      const v = `${(this.curX(now) * this.k).toFixed(1)}px 0px`;
       if (v !== this._pipT) { this._pipT = v; this.pip.el.style.translate = v; }
-      const show = !this.tapped && now - this.t0 > 1.5;
-      const op = show ? "1" : "0";
-      if (this.hint.style.opacity !== op) this.hint.style.opacity = op;
-      if (!show && this._hintT) return;
-      const h = `calc(-50% + ${(x * k).toFixed(1)}px) ${show && !MM.reduceMotion ? (-3 * Math.abs(Math.sin((now - this.t0) * 3))).toFixed(1) : 0}px`;
-      if (h !== this._hintT) { this._hintT = h; this.hint.style.translate = h; }
     }
-    destroy() { this.dead = true; this._unsub(); this.anim.destroy(); this.pip.destroy(); this.fx && this.fx.destroy(); this.box.remove(); }
+    destroy() { this.dead = true; this._unsub(); if (this._hintIn) this._hintIn.kill(); this.anim.destroy(); this.pip.destroy(); this.box.remove(); }
   }
   LK.PipStage = PipStage;
 
