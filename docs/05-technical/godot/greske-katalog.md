@@ -1612,6 +1612,38 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
+## #128 — popis glyph keša sabira svaku varijaciju fonta: 203 MB umjesto 17 MB
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]])
+**Simptom:** bench javlja glyph keš Nunita od 203–257 MB i 321 teksturu, više od cijele memorije tekstura koju javlja renderer (93–117 MB). Na tome je zasnovana hipoteza „font je glavni trošak memorije".
+**Uzrok:** `UiStage.font()` pravi `FontVariation` za svaku kombinaciju težine i razmaka. Varijacije iste težine su „povezane" (`FontFile.find_variation`) i **dijele iste slike glifova**; bench je za svaki od 28 keševa sabirao `Image.get_data_size()` svih tekstura, pa je istu sliku brojao do 7 puta.
+**Rješenje:** popis broji svaku sliku jednom (`img.get_instance_id()`), grupiše keševe po (koordinate, embolden, transform, face) i ispisuje i broj bez dedupa radi poređenja. Stvarno: 31–32 teksture, 16,6–18,6 MB sirovo (~22–25 MB u brojaču renderera).
+**Pravilo:** zbir iz popisa resursa uvijek uporedi s brojem koji javlja renderer (`Performance.RENDER_TEXTURE_MEM_USED`); ako je popis veći od cjeline, broji se nešto dvaput — dedup po `get_instance_id()` / RID prije zaključka.
+
+## #129 — vremena mjerena na opterećenom laptopu ne govore ništa sama za sebe
+
+**Datum:** 2026-12-27 (build 24, start igre, `run_bench.ps1 -Game`)
+**Simptom:** „engine + autoloadi" traju 44–130 s, a cold start cilj je < 3 s; isti start dva puta zaredom daje 11,3 i 14,3 s do prvog frejma huba. CPU vrijeme procesa u `run_bench.ps1` je bilo 0.
+**Uzrok:** 9–14 drugih Godot procesa + Gradle drže CPU na 100 %. Prazan Godot projekat u istom satu treba 109–176 s do prvog frejma — razlika je okruženje, ne igra. `Get-Process` je čitao `_console.exe` omotač, ne pravi Godot proces (dijete omotača).
+**Rješenje:** vremena se porede samo **A/B naizmjenično** (A1 B1 A2 B2 A3 B3) u istom satu, uz prosječno opterećenje laptopa i CPU vrijeme pravog procesa (`Win32_Process` → `ParentProcessId` omotača). Izmjena se prihvata kad je svaki B bolji od svakog A i ukupni CPU nije veći.
+**Pravilo:** uz svako vrijeme zapiši CPU laptopa i CPU vrijeme procesa; apsolutno vrijeme s opterećenog laptopa ne upoređuj s ciljem ni s ranijim mjerenjem. Zaustavljanje bencha s `MM_STOP=init` uz `--benchmark` je visilo (451 s CPU) — ne koristi tu kombinaciju. Skripta koja čeka Godot s rokom mora ga **ugasiti** kad rok istekne (`run_bench.ps1` je samo prestajao čekati, pa je zaglavljeni bench vrtio CPU 2,5 h i sam pravio dio opterećenja); poslije mjerenja provjeri da nijedan tvoj Godot proces nije ostao (`Win32_Process`, putanja worktreea u komandnoj liniji).
+
+## #130 — PowerShell: `$shots` pregazi parametar `[switch]$Shots`
+
+**Datum:** 2026-12-27 (`scripts/package-analysis/run_bench.ps1`, prenesen s `claude/package-perf`)
+**Simptom:** `run_bench.ps1 -Shots` pada odmah: `Cannot convert value "System.String" to type "System.Management.Automation.SwitchParameter"`.
+**Uzrok:** imena varijabli u PowerShellu ne razlikuju velika i mala slova; `$shots = Join-Path …` je dodjela istom `$Shots` parametru tipa switch.
+**Rješenje:** folder slika je `$shotDir`.
+**Pravilo:** u PowerShell skripti nijedna lokalna varijabla ne smije imati ime parametra (ni s drugim velikim / malim slovima).
+
+## #131 — `RenderingServer.texture_debug_usage()` ne postoji u GDScriptu (4.7)
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd`, pokušaj tačnog popisa GPU tekstura)
+**Simptom:** skripta se ne parsira: „Static function "texture_debug_usage()" not found in base RenderingServer", pa se bench uopšte ne pokrene.
+**Uzrok:** metoda postoji u C++ (`RenderingServer::texture_debug_usage`), ali u Godotu 4.7 nije izložena skriptama.
+**Rješenje:** poziv je iza `ClassDB.class_has_method("RenderingServer", "texture_debug_usage")` i ide preko `RenderingServer.call(...)`; na 4.7 se preskoči, popis tekstura ostaje „stablo + statički kešovi".
+**Pravilo:** API koji nije u dokumentaciji klase za verziju projekta zovi samo preko `ClassDB` provjere i `call()` — direktan poziv obori parsiranje cijele skripte.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

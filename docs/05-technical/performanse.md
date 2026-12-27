@@ -239,5 +239,6 @@ Mjereno headless dok je laptop bio pod jakim opterećenjem (pozadinska igra) —
 
 ## Povezano
 
+- [[optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] — build 24: memorija (glyph keš, Pip atlasi), start huba, paket
 - [[engine-odluka|engine-odluka]]
 - [[platforme|platforme]]
