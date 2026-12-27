@@ -9,7 +9,7 @@
 # _console.exe je omotač: pravi Godot je njegovo dijete (Win32_Process ParentProcessId) — CPU i RAM se
 # čitaju s djeteta.
 param([string]$Tag, [string]$Stop = "", [switch]$Tex, [switch]$Shots, [switch]$Headless, [switch]$Game,
-      [int]$QuitAfter = 0,
+      [int]$QuitAfter = 0, [int]$TimeoutSec = 900,
       [string]$Env = "", [string]$Out = "",
       [string]$Wt = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path)
 $sp = if ($Out) { $Out } else { Join-Path $env:TEMP "mm_package_perf" }
@@ -49,7 +49,7 @@ $null = $p.Handle
 $child = $null
 $load = New-Object System.Collections.Generic.List[double]
 $peakWs = 0
-while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 900) {
+while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
     if ($null -eq $child) {
         $c = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($p.Id)" -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like "Godot*" } | Select-Object -First 1
@@ -65,6 +65,15 @@ while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 900) {
     Start-Sleep -Milliseconds 700
 }
 $p.WaitForExit(5000) | Out-Null
+# Rok istekao (npr. bench zaglavio u fazi): ugasi SVOJ Godot (dijete pa omotač), inače ostane da vrti
+# CPU satima (2026-12-27: zaostali bench 2,5 h, katalog #129).
+$timedOut = -not $p.HasExited
+if ($timedOut) {
+    if ($child -and -not $child.HasExited) { try { $child.Kill() } catch {} }
+    try { $p.Kill() } catch {}
+    $p.WaitForExit(5000) | Out-Null
+    "RUN $Tag  ROK ISTEKAO ($TimeoutSec s) - Godot ugasen"
+}
 $sw.Stop()
 $cpuS = 0.0
 if ($child) { try { $cpuS = $child.TotalProcessorTime.TotalSeconds } catch {} }
