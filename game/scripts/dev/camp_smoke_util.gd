@@ -49,6 +49,10 @@ static func restore_save(tree: SceneTree, backup: String) -> void:
 	var pending := tree.get_root().get_node_or_null("GameState")
 	if pending and "_save_soon_pending" in pending:
 		pending.set("_save_soon_pending", false)
+	# Save u pozadinskoj niti (bench / proba s prozorom; headless piše sinhrono) može još pisati
+	# tmp → .bak → rename: vraćeni save bi nestao ili bio prepisan (#145).
+	if pending and pending.has_method("_join_save_task"):
+		pending.call("_join_save_task")
 	if backup.is_empty():
 		# Savea nije bilo prije testa — obrisi onaj koji je test napravio. Build 21: i .bak / .tmp,
 		# jer load_player_save bez zivog fajla sada vraca napredak iz njih (10f2).
