@@ -9,7 +9,7 @@ povezano:
   - plan-zvuka
   - vizuelni-jezik
   - pokret-i-zvuk
-ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Journal): svaka interakcija iz 4 mockupa → postojeći zvuk igre (s mjestom u kodu) ili nov; 3 nova efekta (journal_page, journal_season, collect_all) i 1 opcionalni ambijent (amb_shop_seasons), sintetizovani istim generatorom, izmjereni uz srodne zvukove; tačne putanje za mockupe, oznaka pending u katalogu, kako se kasnije uveže i zamijeni pravim zvukom."
+ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Journal): svaka interakcija iz 4 mockupa → postojeći zvuk igre (s mjestom u kodu) ili nov; 4 nova efekta (journal_page, journal_season, collect_all, bloom_step) i 1 opcionalni ambijent (amb_shop_seasons, za odluku vlasnika), sintetizovani istim generatorom, izmjereni uz srodne zvukove; look_try = postojeći wear; tačne putanje za mockupe, oznaka pending u katalogu, kako se kasnije uveže i zamijeni pravim zvukom."
 ---
 
 # Novi zvukovi za redizajn Shopa i Journala
@@ -19,14 +19,15 @@ ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Jour
 ## Ukratko
 
 - Prošao sam sve interakcije iz 4 mockupa (≈150: Shop Seasons, Looks, Boosters + Support, Journal). **Skoro sve već imaju zvuk u igri.** Isti događaj u igri = isti zvuk, s mjestom u kodu (tabele niže).
-- **Novi su samo 3 efekta i 1 opcionalni ambijent:**
+- **Novi su samo 4 efekta i 1 opcionalni ambijent:**
 
 | id | kad | sestra u igri |
 |---|---|---|
 | `journal_page` | okret stranice u Journalu (swipe, tab u traci sezona) | `ui_swipe` |
 | `journal_season` | otvaranje poglavlja sezone u knjizi (iz Seasons / Blooms liste, skok preko više stranica) | `field_open` |
 | `collect_all` | „Collect N" — sve nagrade sezone odjednom | `gift`, `loot_double` |
-| `amb_shop_seasons` | vrlo tih ambijent ispod liste sezona (**opcionalno**) | — (nema u igri; vidi I2 u [[04-experience/plan-zvuka\|plan-zvuka]]) |
+| `bloom_step` | bina cvijeta u pop-upu sezone: cvijet sam poraste za tier (T2, T3) | `merge` (ista porodica, tiši) |
+| `amb_shop_seasons` | vrlo tih ambijent ispod liste sezona — **opcionalno, za odluku vlasnika**; u mockupima ugašen, uključuje se s `?amb=1` | — (nema u igri; vidi I2 u [[04-experience/plan-zvuka\|plan-zvuka]]) |
 
 - **Kandidati za koje nov zvuk NE treba:**
 
@@ -36,6 +37,7 @@ ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Jour
 | pop-up izgleda („bina") | `ui_open` / `ui_close` | Isti sheet kao Ormar |
 | Pip na tap | `pip_pop` / `pip_thump` / `pip_bonk` | Ista mapa kao na polju |
 | prst Merge Hinta | `seed_pick` | Merge Hint je u igri tih |
+| `look_try` (kit) — proba izgleda na Pipu, nije obučen | **`wear`, bez pomaka** | Ormar za isti korak svira `wear` punom jačinom (`ui/wardrobe_sheet.gd:255`: tap na karticu stavi izgled na Pipa na bini, a obuče se tek pri zatvaranju). Isti izgled ponovo: `ui_tap` + skok Pipa |
 
 - Sve je napravljeno **istim generatorom** (`scripts/audio/sfx_gen.py`) i istim gradivnim blokovima: šum papira kao „whoosh", drveni tik, harfa, zvona, el. klavir i iskre.
 - Mjereno kao u [[04-experience/zvuk-izvjestaj|zvuk-izvjestaj]]: glasnoća po kategoriji, momentary LUFS, true peak i spektar uz srodne zvukove. Ništa nije pušteno na zvučnike.
@@ -81,11 +83,12 @@ Oznake (`S3`, `P14`, `J7`…) su redovi iz izvoda specova: `S/P` = Seasons lista
 | P3, P11, P15, P16 | Pip ulazi, njuši, hoda, sezonski klipovi | `pip_*` iz događaja animacije (`sfx:land` …) | `visual/ui_pip.gd` `emit_event` |
 | P14 | Tap na Pipa: giggle → hop → huff → flop | `pip_pop`, `pip_pop`, `pip_thump`, `pip_bonk` | `ui/season_field.gd:87` `PIP_TAP_SFX` |
 | P8, P9, P12 | Izbor cvijeta, tap na cvijet, T1 / T2 / T3 | `ui_tap` | — |
+| — | Bina: tier se sam niže T1 → T2 → T3 (korak 0,45 s) kad ladica uđe ili kad se izabere cvijet | **`bloom_step`** na T2 (`step` 1) i T3 (`step` 2); T1 je tih, jer ga nosi tap (`ui_tap`) ili otvaranje | Igra nema isti korak: rast na Home polju je tih, a `merge` / `merge_t3` su spajanje igrača u Areni (`camp/merge_arena_controller.gd:1802–1808`). Zato nov, iz iste porodice i tiši — pitanje 6. Ručni tap na T1 / T2 / T3 (P12) ostaje bez `bloom_step` |
 | S15, P18 | Kupovina sezone za coine | `coins_spend`, pa toast `ui_toast`; Pip `binky` svoje | Kupovina na Homeu: `ui/season_stage.gd:1161` — vidi pitanje 2 |
 | S18 | Besplatno otključavanje | `unlock` + haptika 40 ms | `ui/season_stage.gd:1077` |
 | S16, S17, P19 | Fale coini ili cvijeće | `ui_denied` | — |
 | S19, S20 | „Open on Home" | `ui_tap` | Prelaz na Home ima svoj `ui_swipe` (`meta/meta_hub_controller.gd:336`) |
-| S10 | Lista sezona miruje | **`amb_shop_seasons`** (opcionalno, Music bus) | nema u igri — pitanje 1 |
+| S10 | Lista sezona miruje | tiho po defaultu; **`amb_shop_seasons`** samo uz `?amb=1` (opcionalno, Music bus) | Igra nema ambijent u Shopu — odluka vlasnika, pitanje 1 |
 
 ### Shop › Looks
 
@@ -99,6 +102,7 @@ Oznake (`S3`, `P14`, `J7`…) su redovi iz izvoda specova: `S/P` = Seasons lista
 | L13, L23 | Kupovina | `coins_spend` | `ui/shop_screen.gd:550` |
 | L24 | Skin kupljen u pop-upu | `coins_spend` + Pip `apply` / `sig_*` događaji | — |
 | L15, L25 | Wear / Take off | `wear` | `ui/shop_screen.gd:567`, `ui/wardrobe_sheet.gd:255` |
+| — | Proba izgleda na Pipu u pregledu, nije obučen (kit: `look_try`) | `wear` (bez pomaka); isti izgled ponovo `ui_tap` | Ormar, `ui/wardrobe_sheet.gd:245–258` (`pick`). Nov zvuk ne treba |
 | L26, L28, L29 | Pip na bini (ulaz, tap, hop) | `pip_*` iz događaja; `tap_giggle` → `pip_pop` | kao P14 |
 | L27 | Oblačić „Tap Pip!" | tiho | Pojavi se svaki put; to je hint, nije događaj |
 | L30 | Stage \| In a run | `ui_tab` | Segment, kao Free / Premium na Homeu |
@@ -154,14 +158,18 @@ Svi su u `scripts/audio/sfx_gen.py` (sekcija „UI redizajn") i `scripts/audio/a
 | `journal_page` | `game/assets/audio/sfx/journal_page.wav` (+ `.import`) | ui | −14,8 | 0,53 | 0,94–1,06 | 150 ms | 2 | `nav` | List se podigne (svijetao šum odmah na dodir), preleti — najjači na pola okreta, kad je i pregib najtamniji — i legne uz sitan drveni tik na 0,46 s |
 | `journal_season` | `game/assets/audio/sfx/journal_season.wav` (+ `.import`) | soft | −9,0 | 0,94 | — | 300 ms | — | — | Isti okret + tri note harfe G5 → D6 → G6, kao `field_open` |
 | `collect_all` | `game/assets/audio/sfx/collect_all.wav` (+ `.import`) | reward | −7,7 | 1,06 | — | 600 ms | — | duck −6 dB / 1,0 s | Brza kaskada 6 trzaja (C6 … C7, po jedan za svaku nagradu) uz šuš skupljanja, pa dva zvona G6 → C7, topli akord C-dur (el. klavir) i iskre |
-| `amb_shop_seasons` | `game/assets/audio/ambience/shop_seasons.ogg` (+ `.import`) | ambijent | −21,6 | 20,0 petlja | — | — | — | Music bus | Tih povjetarac, rijetko šuštanje trave i 2–3 iskre. Bez tonova (da se ne sudari s home temom nijedne sezone) i bez životinja (lista je svih sezona) |
+| `bloom_step` | `game/assets/audio/sfx/bloom_step.wav` (+ `.import`) | ui | −10,8 | 0,41 | 0,99–1,01 | 120 ms | 2 | lanac +2 polutona, 700 ms, ≤ 2 koraka | Pupoljak se otvori: mali mjehurić (pop 520 → 860 Hz, kao `merge` samo mekši), nota harfe C6, odsjaj zvona G6 i dašak lišća. Koraci zvuče C → D → E |
+| `amb_shop_seasons` | `game/assets/audio/ambience/shop_seasons.ogg` (+ `.import`) | ambijent | −21,6 | 20,0 petlja | — | — | — | Music bus | Tih povjetarac, rijetko šuštanje trave i 2–3 iskre. Bez tonova (da se ne sudari s home temom nijedne sezone) i bez životinja (lista je svih sezona). **Opcionalno, za odluku vlasnika** |
 
 - `db` = pomak do cilja kategorije, kao kod svih efekata. Za `journal_page` i `journal_season` je u `TRIM` −1 dB: traju 0,5 s, pa su u momentary prozoru bili ~1,5 LU iznad kraćih sestara.
 - `collect_all` ima duck kao `field_clear` i `revive`, jer je najveći trenutak Journala. Muzika se utiša 6 dB na 1 s.
+- `bloom_step` je u kategoriji `ui` (−23), ne `soft`: svira se na svaki izbor cvijeta, dva puta u 0,9 s, pa mora biti tiši od `merge` (`game`, −18) i jednak `ui_tab`. Mockup je predložio „soft, −23 dB" — −23 je cilj `ui`.
+- **Kako se pušta `bloom_step`:** korak se zadaje izvana, `step = tier − 1` — u kitu `Sfx.play("bloom_step", {step: 1})` za T2 i `{step: 2}` za T3; u igri `Sfx.play("bloom_step", tier - 1)`. Automatski lanac (prozor 700 ms) bi T2 pustio na osnovnom tonu, jer je T1 tih.
 - `sec` u katalogu je dužina prije odsijecanja tišine, kao kod postojećih zvukova (npr. `field_open` 0,87 / fajl 0,79).
 
 ### Ambijent liste sezona
 
+- **Status: opcionalno, za odluku vlasnika** (pitanje 1). Igra u Shopu nema ambijent, samo muziku. U mockupima je zato **ugašen po defaultu**; svira samo u varijanti `?amb=1`. U igru ne ide bez vlasnikovog „da".
 - **Format:** OGG mono 24 kHz q3 — isto kodiranje kao muzika (`music_gen.ENCODE`).
 - **Petlja:** 20 s, šav bez skoka. Kontinualni vjetar se pretapa preko šava (`loop_layer`), a filteri rade preko dvije kopije petlje. Prvi pokušaj je imao skok 0,122 na šavu (10× tipičan korak); sad je 0,018, u rasponu običnih koraka.
 - **Glasnoća:** u fajlu −16,4 LUFS; `db` −21,6 → **−38,1 LUFS**. To je ~14 dB ispod home teme (−24 u fajlu). Momentary se kreće od −44,5 do −34,7, a true peak je −22,3 dBTP.
@@ -190,6 +198,10 @@ Fajl × `db` iz kataloga (bus SFX 0 dB, Settings 100), prije Master limitera, mo
 | `gift` | reward | 0,86 | −16,0 / −16,0 | −18,6 | −9,9 | 3 795 Hz | −42 | −5 | −5 | −6 | −11 | 74,1 |
 | `loot_double` | reward | 0,93 | −16,0 / −16,0 | −18,5 | −8,6 | 3 371 Hz | −69 | −5 | −5 | −6 | −18 | 79,8 |
 | `purchase_ok` | reward | 1,55 | −16,0 / −16,0 | −18,0 | −8,3 | 1 043 Hz | −60 | −4 | −13 | −16 | −68 | 134,0 |
+| **bloom_step** | ui | 0,41 | −23,0 / −23,0 | −28,1 | −11,8 | 1 338 Hz | −63 | −2 | −18 | −18 | −37 | 35,5 |
+| `ui_tab` | ui | 0,26 | −23,0 / −23,0 | −28,2 | −11,5 | 1 514 Hz | −55 | −1 | −16 | −18 | −57 | 22,4 |
+| `reward_tick` | ui | 0,11 | −23,0 / −23,0 | −28,6 | −6,2 | 2 181 Hz | −58 | −1 | −10 | −13 | −34 | 9,8 |
+| `merge` | game | 0,32 | −18,0 / −18,0 | −23,3 | −8,5 | 627 Hz | −55 | −9 | −25 | −42 | −65 | 27,2 |
 
 Šta mjere kažu:
 - **Glasnoća:** svaki novi zvuk je na cilju kategorije. Momentary je unutar 1 LU od sestara: okret −27,5 uz `ui_open` −27,6, `ui_swipe` −28,1 i `ui_tab` −28,2; poglavlje −25,0 = `field_open`; Collect −18,9 uz `gift` −18,6, `loot_double` −18,5 i `purchase_ok` −18,0.
@@ -202,15 +214,21 @@ Fajl × `db` iz kataloga (bus SFX 0 dB, Settings 100), prije Master limitera, mo
 - **Vrijeme:**
   - Okret ima vrh na 302 ms, na pola animacije od 520 ms. Napad je odmah na dodir (svijetli „lift" u prvih 60 ms).
   - `collect_all` ima vrh na 365 ms, gdje su zvona i akord. Kaskada ide prije toga, dok se nagrade skupljaju.
+- **`bloom_step`:**
+  - Na cilju `ui`; momentary −28,1 = `ui_tab` −28,2 i `reward_tick` −28,6, oko 5 LU ispod `merge`.
+  - Spektar je kao `ui_tab` (energija u 0,5–2 kHz, centroid 1,3 / 1,5 kHz), svjetliji od `merge` (0,6 kHz). Ispod 200 Hz nema ničega (−63 dB).
+  - **Cijeli niz na bini** (T1, T2, T3 na 0 / 0,45 / 0,9 s, lanac 0 / +2 / +4 polutona, kao da su sva tri ozvučena): rep svakog koraka je ≤ 0,4 s (−60 dB), pa se koraci ne preklapaju. Momentary max niza je −28,1, isto kao jedan korak; true peak −11,8 dBTP.
 
 ![Talas i spektrogram: novi zvukovi (crveno) uz srodne iz igre](novi-zvukovi/spektar-i-talas.png)
+
+![bloom_step uz ui_tab, reward_tick, seed_pick, merge i wear](novi-zvukovi/bloom-step.png)
 
 ## Kako ih mockupi uvlače
 
 Mockup grane su iz iste osnove (`a483b75`). Ovi fajlovi se tamo ne razlikuju osim mojih dodataka, pa je `git checkout` siguran:
 
 ```
-git checkout claude/redesign-sfx-dc426e -- game/data/audio/sounds.json game/assets/audio/sfx/journal_page.wav game/assets/audio/sfx/journal_page.wav.import game/assets/audio/sfx/journal_season.wav game/assets/audio/sfx/journal_season.wav.import game/assets/audio/sfx/collect_all.wav game/assets/audio/sfx/collect_all.wav.import game/assets/audio/ambience/shop_seasons.ogg game/assets/audio/ambience/shop_seasons.ogg.import
+git checkout claude/redesign-sfx-dc426e -- game/data/audio/sounds.json game/assets/audio/sfx/journal_page.wav game/assets/audio/sfx/journal_page.wav.import game/assets/audio/sfx/journal_season.wav game/assets/audio/sfx/journal_season.wav.import game/assets/audio/sfx/collect_all.wav game/assets/audio/sfx/collect_all.wav.import game/assets/audio/sfx/bloom_step.wav game/assets/audio/sfx/bloom_step.wav.import game/assets/audio/ambience/shop_seasons.ogg game/assets/audio/ambience/shop_seasons.ogg.import
 python design/ui-redesign/kit/build_data.py --only audio
 ```
 
@@ -221,9 +239,12 @@ python design/ui-redesign/kit/build_data.py --only audio
 Sfx.plan("journal_page", {fallback: "ui_swipe"})
 Sfx.plan("journal_season", {fallback: "field_open"})
 Sfx.plan("collect_all", {fallback: "gift"})
+// bloom_step: bez rezerve — dok fajla nema, bina je tiha (kao rast na Home polju)
 ```
 
-- **Ambijent je petlja, a `audio.js` pušta samo jednokratne efekte.** Kitu treba `loop`. Ako se doda:
+- **`look_try` iz `PLANNED` u `audio.js` nije potreban:** mockup svira `Sfx.play("wear")` (bez −6 dB), kao Ormar. Red `look_try` u `pokret-i-zvuk.md` § 4.3 prelazi u § 4.2 („Obuci / probaj izgled → `wear`").
+
+- **Ambijent je petlja, a `audio.js` pušta samo jednokratne efekte.** Po defaultu ugašen; samo varijanta `?amb=1`. Kitu za to treba `loop`. Ako se doda:
   - fajl `game/assets/audio/ambience/shop_seasons.ogg`;
   - glasnoća `10^((db + Music bus) / 20)`. Music bus na defaultu 80 je −3,9 dB, pa je to 10^(−25,5 / 20) ≈ **0,053**;
   - u mockupu bez muzike to je skoro nečujno — tako i treba biti ispod muzike.
@@ -232,12 +253,13 @@ Sfx.plan("collect_all", {fallback: "gift"})
 ## Katalog i test
 
 - `game/data/audio/sounds.json`:
-  - `sfx` ima 3 nova reda s `"pending": "ui-redesign"`;
+  - `sfx` ima 4 nova reda s `"pending": "ui-redesign"` (`bloom_step` dodat 2026-12-27, s lancem kao `merge` / `coin`);
   - nova sekcija `"ambience"`;
   - napomena `note` pominje `ambience_gen.py` i `pending`.
   - Postojećih 60 efekata i 24 teme nisu dirnuti (provjereno skriptom).
 - `game/scripts/dev/audio_smoke.gd`: za id s `pending` ne traži poziv u kodu i ispiše broj takvih. Sve ostalo važi i za njih: fajl se učita, svira, `db` ≤ +0,5, ulazi u budžet.
-- **Budžet:** `audio_smoke` broji 7 891 / 8 192 KB (bilo 7 673). OGG ambijenta (103 KB) nije u `sfx` ni `music`, pa ga test ne broji. U paketu je WAV QOA (~1/5), pa paket raste ~45 KB + 103 KB.
+- **Budžet:** `audio_smoke` broji 7 927 / 8 192 KB (bilo 7 673 prije redizajna; 7 891 s prva tri efekta). OGG ambijenta (103 KB) nije u `sfx` ni `music`, pa ga test ne broji. U paketu je WAV QOA (~1/5), pa paket raste ~53 KB + 103 KB.
+- **`audio_smoke` prolazi** (2026-12-27) na kopiji odigranog savea (aktivna `amber_canopy`): 64 efekta, 4 `pending`, učitavanje 3,0 s.
 - **Headless import** (`--headless --rendering-driver opengl3 --audio-driver Dummy --import`): `.import` novih fajlova ima iste postavke kao postojeći. WAV je `compress/mode=2` (QOA); OGG ima `loop=false` kao muzika, jer petlju uključuje kod.
 
 ## Kako se kasnije uvežu u igru
@@ -249,8 +271,9 @@ Sfx.plan("collect_all", {fallback: "gift"})
    - `Sfx.play("collect_all")` jednom, na tap;
    - claim svakog cvijeta ide bez `seed_pick` / `gift`;
    - coini i dalje sviraju `coin` pri slijetanju, kao `ui/journal_claim_fx.gd:368`.
-5. **Ambijent (ako ga vlasnik želi):** treba kod u `AudioManager`: bus, petlja, pretapanje — isto kao I2 u [[04-experience/plan-zvuka|plan-zvuka]] § 4.3. Sekcija `"ambience"` je već u katalogu.
-6. **Novi `sfx:<x>` događaji u Pip animacijama** (npr. `sig_*`, `stage_idle` iz Looks) traže `pip_<x>` u katalogu — `audio_smoke` to provjerava.
+5. **Bina cvijeta (`season_sheet.gd` iz spec-a mock-seasons):** `Sfx.play("bloom_step", tier - 1)` kad bina sama pređe na T2 i T3, na početku rasta. T1 i ručni tap na tier bez njega. Uz Reduce motion niza nema (odmah T3), pa nema ni `bloom_step`: zvuk prati korak, a radnja igrača (`ui_tap`) zvuči isto (pravilo 5).
+6. **Ambijent (ako ga vlasnik želi):** treba kod u `AudioManager`: bus, petlja, pretapanje — isto kao I2 u [[04-experience/plan-zvuka|plan-zvuka]] § 4.3. Sekcija `"ambience"` je već u katalogu.
+7. **Novi `sfx:<x>` događaji u Pip animacijama** (npr. `sig_*`, `stage_idle` iz Looks) traže `pip_<x>` u katalogu — `audio_smoke` to provjerava.
 
 ## Zamjena pravim zvukom
 
@@ -267,16 +290,23 @@ Kao svaki efekat ([[04-experience/audio-direction|audio-direction]] § Zamjena p
 
 - **Niko nije slušao.** Sve je provjereno samo mjerenjem i slikama.
 - Pečat „Complete" (J19) i stari Merge Hint u Areni nemaju zvuk — namjerno, kao igra.
-- **`audio_smoke` na grani builda 24** (i bez mojih izmjena, provjereno na originalnim fajlovima) pada na „pour should play pour + seed_land (["ui_open"])". Tap na korpu otvara pop-up umjesto sipanja; vjerovatno stanje builda 24 ili kopije savea.
-  - Na opterećenom laptopu pada i vremenska provjera „sfx files not preloaded … after 8 s".
-  - Moji dijelovi testa prolaze: 63 efekta, 3 `pending`, budžet, učitavanje.
+- **`audio_smoke` — riješeno (2026-12-27):**
+  - **Sipanje u Areni nije bug igre, test je zavisio od savea.**
+    - Test puni vreću sjemenom Country Bloom (`clover`, `daisy`, `buttercup`, `tulip`), a vrata Arene od P11-C broje samo sjeme **aktivne** sezone (`GameState.mergeable_seed_count()` → `active_season_bag()`).
+    - Na čistom saveu aktivna je Country Bloom i test prolazi (tako ga vrti `release-check`). Na kopiji vlasnikovog savea aktivna je `amber_canopy`, pa je sjeme te sezone 0. `_on_bag_clicked` (`camp/merge_arena_controller.gd:972`) zato otvori modal vrata (`_show_arena_gate` → `ui_open`) umjesto sipanja.
+    - Ispravka u testu: prije Arene `active_season_id = "country_bloom"`, kao što test već radi prije runa.
+  - **Pozadinsko učitavanje:**
+    - Umjesto fiksnih 8 s test čeka uslov: red mora biti prazan.
+    - Pada ako red stoji 15 s (nijedan fajl gotov; to hvata zaglavljen fajl iz `greske-katalog` #30) ili ako sve traje duže od 120 s.
+    - Preko 8 s samo ispiše napomenu „slow".
+    - Provjera da je svaki fajl učitan ostaje ista.
 
 ## Pitanja za vlasnika
 
-1. **Ambijent liste sezona — da ili ne?**
+1. **Ambijent liste sezona — da ili ne?** (opcionalno, čeka tvoju odluku)
    - Preporuka: **ne za sada**. Igra u Shopu ima samo muziku; ambijent bi bio jedini takav ekran.
    - Ako se I2 (ambijent vrta) uradi, ambijent ide na sav hub, pa i ovdje.
-   - Fajl postoji da se može probati u mockupu.
+   - Fajl postoji da se može probati u mockupu: ugašen po defaultu, svira uz `?amb=1`.
 2. **Kupovina sezone za coine u novom Shopu:** samo `coins_spend` (kao Home danas) ili i `unlock` fanfara uz veliku proslavu (iskre, cvijeće u talasu, pečat „Yours")?
    - Mockup za kupovinu i besplatno otključavanje pokazuje istu proslavu.
    - Igra za besplatno svira `unlock`, za kupovinu samo `coins_spend`.
@@ -292,6 +322,7 @@ Kao svaki efekat ([[04-experience/audio-direction|audio-direction]] § Zamjena p
    - Nov zvuk za prst ne treba.
 4. **Pečat „Complete" kad se sezona završi** — tiho (claim ga pokriva) ili `discover` kao trofej livade (`ui/meadow_trophy_badge.gd:174`)? Preporuka: tiho.
 5. **`journal_season` uopšte?** Ako želiš manje zvukova, svaki okret može biti `journal_page`, a `journal_season` se briše.
+6. **Bina cvijeta: `bloom_step` ili tiho?** Igra rast na Home polju ne ozvučava, a mockup je predložio zvuk. Napravljen je tih (`ui`) i svira samo na T2 i T3. Preporuka: probaj ga u mockupu; ako smeta uz `ui_tap`, bina ostaje tiha.
 
 ## Povezano
 
