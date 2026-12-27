@@ -787,7 +787,7 @@
    "source": "synth",
    "cat": "soft",
    "db": -9.0,
-   "sec": 1.17,
+   "sec": 0.94,
    "cooldown_ms": 300,
    "pending": "ui-redesign"
   },

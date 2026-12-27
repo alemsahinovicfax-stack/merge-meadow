@@ -69,8 +69,8 @@ Oznake (`S3`, `P14`, `J7`…) su redovi iz izvoda specova: `S/P` = Seasons lista
 | Kupovina pravim novcem | `purchase_ok` / `purchase_fail` | isto (signal `IAPManager`) |
 | Nema dovoljno, zaključano (shake + oblačić „Need N more…") | `ui_denied` (oblačić je tih) | `ui/shop_buy_button.gd:169` |
 | Toast | `ui_toast` | `ui/popup/popup_toast.gd` |
-| Coini doleti u chip | `coin` po coinu (lanac penje ton) | `ui/journal_claim_fx.gd:368` |
-| Komadi doleti u brojač ili traku | `reward_tick` (lanac) | `visual/scatter_burst.gd:145` |
+| Coini ili komadi doleti u čip, brojač ili traku (hub: Journal claim, „Collect N", Shop) | `reward_tick` po komadu (lanac penje ton) | `meta/meta_hub_controller.gd:931` `show_harvest_from` → `visual/scatter_burst.gd:145`; provjerava `dev/journal_claim_smoke.gd:265` |
+| (samo van huba) coin po komadu | `coin` (lanac) | Arena / Camp, run, Level Path (`ui/level_path_reward_popup.gd:234`); u Journalu samo rezerva kad huba nema (`ui/collection_journal_row.gd:394` → `ui/journal_claim_fx.gd:368`) |
 
 ### Shop › Seasons
 
@@ -122,7 +122,7 @@ Oznake (`S3`, `P14`, `J7`…) su redovi iz izvoda specova: `S/P` = Seasons lista
 | B19 | Merge Hint demo (10 s petlja) | tiho | Merge Hint je u igri tih (`camp/merge_hint_mark.gd`). Ako se ozvuči, vidi pitanje 3 |
 | B22 | Auto Merge demo | tiho | isto; u igri `auto_merge` + `merge` |
 | B23 | Izbor nivoa | `ui_tap` | — |
-| SP1 → SP3 | Free coins: video, pa +40 | `ui_tap`; coini u chip `coin` (lanac) + toast | — |
+| SP1 → SP3 | Free coins: video, pa +40 | `ui_tap`; coini u čip `reward_tick` po komadu (lanac) + toast | Shop je u hubu: let kao berba (`show_harvest_from`) |
 | SP4 | „No video right now" | tiho | Tekst u redu, nije zabrana |
 | SP6 | „Not available in your country yet" | `ui_denied` | — |
 | SP7 | Pravi novac | `purchase_ok` / `purchase_fail` | `IAPManager` signal |
@@ -142,8 +142,8 @@ Oznake (`S3`, `P14`, `J7`…) su redovi iz izvoda specova: `S/P` = Seasons lista
 | J23, J37 | „Not found yet" mini sheet / „Got it" | `ui_open` / `ui_close` | — |
 | J34 | T1 / T2 / T3 u detalju | `ui_tap` | Iskre na T3 su tihe |
 | J35 | Strelice ‹ › u detalju | `ui_swipe`; neotkriven cvijet → `ui_toast` | — |
-| J24, J38 | Claim jedne nagrade („+60" / „Collect 60 coins") | `seed_pick` + `gift` + haptika 18 ms; svaki coin koji doleti → `coin` (lanac) | `ui/collection_journal_row.gd:374–376`, `ui/journal_claim_fx.gd:368` |
-| J14 | **„Collect N"** | **`collect_all`** jednom na tap, pa `coin` (lanac) za svaki coin koji doleti. Po cvijetu **bez** `seed_pick` / `gift` | N × `gift` bi bilo preglasno |
+| J24, J38 | Claim jedne nagrade („+60" / „Collect 60 coins") | `seed_pick` + `gift` + haptika 18 ms; svaki komad koji doleti u čip → `reward_tick` (lanac) | `ui/collection_journal_row.gd:374–376` (zvuk), `:390–392` (`show_harvest_from` → `visual/scatter_burst.gd:145`); provjerava `dev/journal_claim_smoke.gd:265` |
+| J14 | **„Collect N"** | **`collect_all`** jednom na tap, pa `reward_tick` (lanac) za svaki komad koji doleti. Po cvijetu **bez** `seed_pick` / `gift` | N × `gift` bi bilo preglasno; let kao kod jednog claima |
 | J12, J15, J16, J18, J25 | Traka sezone, „See it on Home", „See in the Shop", vijenac, „Show" | `ui_tap` | Prelaz na Home ili Shop ima svoj zvuk |
 | J27 | Filter chip | `ui_tap` | — |
 | J19 | Pečat „Complete" | tiho | Pokriva ga claim — pitanje 4 |
@@ -165,7 +165,7 @@ Svi su u `scripts/audio/sfx_gen.py` (sekcija „UI redizajn") i `scripts/audio/a
 - `collect_all` ima duck kao `field_clear` i `revive`, jer je najveći trenutak Journala. Muzika se utiša 6 dB na 1 s.
 - `bloom_step` je u kategoriji `ui` (−23), ne `soft`: svira se na svaki izbor cvijeta, dva puta u 0,9 s, pa mora biti tiši od `merge` (`game`, −18) i jednak `ui_tab`. Mockup je predložio „soft, −23 dB" — −23 je cilj `ui`.
 - **Kako se pušta `bloom_step`:** korak se zadaje izvana, `step = tier − 1` — u kitu `Sfx.play("bloom_step", {step: 1})` za T2 i `{step: 2}` za T3; u igri `Sfx.play("bloom_step", tier - 1)`. Automatski lanac (prozor 700 ms) bi T2 pustio na osnovnom tonu, jer je T1 tih.
-- `sec` u katalogu je dužina prije odsijecanja tišine, kao kod postojećih zvukova (npr. `field_open` 0,87 / fajl 0,79).
+- `sec` u katalogu je dužina fajla. Do 2026-12-27 generator je upisivao dužinu prije odsijecanja tišine, pa je `journal_season` imao 1,17 s za fajl od 0,94 s; ispravljeno u `render()`. Stari unosi to zadrže dok se ne generišu ponovo (razlika ≤ 0,08 s kod 6 efekata, npr. `field_open` 0,87 / fajl 0,79). WAV-ovi su isti bajt po bajt.
 
 ### Ambijent liste sezona
 
@@ -210,7 +210,7 @@ Fajl × `db` iz kataloga (bus SFX 0 dB, Settings 100), prije Master limitera, mo
   - Okret i poglavlje imaju profil pojaseva kao `ui_swipe` i `field_open`: iznad 200 Hz razlika je ≤ 3 dB po pojasu.
   - Ispod 200 Hz su 5–6 dB tiši od sestara (−25 / −26 dB), jer zvučnik telefona to ne nosi. Prva verzija je imala tup udarac lista na −8 dB ispod 200 Hz i to je bio najglasniji dio; uklonjeno.
   - Iznad 8 kHz su tihi (−25 … −28 dB), mekano kao ostatak igre. Generator ionako reže iznad 11 kHz.
-  - `collect_all` je tamniji od `gift` (centroid 2,4 / 3,8 kHz), pa ne „šišti" kad ga prati lanac coina.
+  - `collect_all` je tamniji od `gift` (centroid 2,4 / 3,8 kHz), pa ne „šišti" kad ga prati lanac `reward_tick` (2,2 kHz).
 - **Vrijeme:**
   - Okret ima vrh na 302 ms, na pola animacije od 520 ms. Napad je odmah na dodir (svijetli „lift" u prvih 60 ms).
   - `collect_all` ima vrh na 365 ms, gdje su zvona i akord. Kaskada ide prije toga, dok se nagrade skupljaju.
@@ -270,7 +270,7 @@ Sfx.plan("collect_all", {fallback: "gift"})
 4. **„Collect N":**
    - `Sfx.play("collect_all")` jednom, na tap;
    - claim svakog cvijeta ide bez `seed_pick` / `gift`;
-   - coini i dalje sviraju `coin` pri slijetanju, kao `ui/journal_claim_fx.gd:368`.
+   - komadi i dalje lete kroz `show_harvest_from` i sviraju `reward_tick` pri slijetanju, kao jedan claim (`ui/collection_journal_row.gd:390–392`, `visual/scatter_burst.gd:145`).
 5. **Bina cvijeta (`season_sheet.gd` iz spec-a mock-seasons):** `Sfx.play("bloom_step", tier - 1)` kad bina sama pređe na T2 i T3, na početku rasta. T1 i ručni tap na tier bez njega. Uz Reduce motion niza nema (odmah T3), pa nema ni `bloom_step`: zvuk prati korak, a radnja igrača (`ui_tap`) zvuči isto (pravilo 5).
 6. **Ambijent (ako ga vlasnik želi):** treba kod u `AudioManager`: bus, petlja, pretapanje — isto kao I2 u [[04-experience/plan-zvuka|plan-zvuka]] § 4.3. Sekcija `"ambience"` je već u katalogu.
 7. **Novi `sfx:<x>` događaji u Pip animacijama** (npr. `sig_*`, `stage_idle` iz Looks) traže `pip_<x>` u katalogu — `audio_smoke` to provjerava.

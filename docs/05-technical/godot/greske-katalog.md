@@ -1612,7 +1612,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
-## #128 — smoke puni vreću sjemenom jedne sezone, a aktivna je druga: tap na korpu otvori vrata
+## #134 — smoke puni vreću sjemenom jedne sezone, a aktivna je druga: tap na korpu otvori vrata
 
 **Datum:** 2026-12-27 (`audio_smoke`, grana `claude/redesign-sfx-dc426e` na osnovi builda 24)
 **Simptom:** „pour should play pour + seed_land (["ui_open"])" — tap na korpu u Areni otvori modal vrata umjesto sipanja. Pada na kopiji odigranog savea; na čistom saveu (`release-check`) prolazi, pa je izgledalo kao kvar builda 24.

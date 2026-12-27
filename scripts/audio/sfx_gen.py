@@ -506,8 +506,8 @@ def s_journal_season():
 
 def s_collect_all():
     """„Collect N": sve nagrade odjednom — brza kaskada sitnih trzaja (svaka nagrada jedan),
-    pa dvije note zvona i topli akord. Pojedinačne nagrade koje slete u brojač i dalje
-    zvuče `reward_tick` / `coin` (lanac), kao claim u Journalu."""
+    pa dvije note zvona i topli akord. Pojedinačni komadi koji slete u čip i dalje
+    zvuče `reward_tick` (lanac, ScatterBurst iz huba), kao claim u Journalu."""
     rng = random.Random(151)
     cascade = []
     for i, name in enumerate(["C6", "D6", "E6", "G6", "A6", "C7"]):
@@ -674,6 +674,7 @@ def render(sound_id, fn):
     variants = res if (isinstance(res, list) and res and isinstance(res[0], list)) else [res]
     files = []
     loud = []
+    written = []
     for k, sig in enumerate(variants):
         # Pastelno: bez tutnjave ispod 45 Hz i bez oštrog „zraka" iznad ~11 kHz.
         sig = lowpass(highpass(sig, 45.0), 11000.0)
@@ -683,7 +684,11 @@ def render(sound_id, fn):
         write_wav(os.path.join(OUT_DIR, name), sig)
         files.append(RES_DIR + name)
         loud.append(short_term_db(sig))
-    return files, sum(loud) / len(loud), max(len(v) for v in variants) / SR
+        written.append(len(sig))
+    # "sec" = dužina najdužeg zapisanog fajla (poslije odsijecanja tišine), od 2026-12-27.
+    # Prije je bila dužina prije odsijecanja: kod journal_season 1,17 s za fajl od 0,94 s.
+    # Stari unosi to zadrže dok se ne generišu ponovo (razlika ≤ 0,08 s kod 6 efekata).
+    return files, sum(loud) / len(loud), max(written) / SR
 
 
 def main():
