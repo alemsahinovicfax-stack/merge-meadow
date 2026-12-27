@@ -98,7 +98,23 @@
     [/^(s-sun|g-sun)$/, "pulse", {}],
   ];
 
+  /** Koliko se dio najviše pomakne od svog mjesta (jedinice umjetnine, x i y) po vrsti pokreta — za odbacivanje
+   *  dijelova koji se nikad ne vide (perf: ne animira se ono što je van kutije / iza kadra). */
+  const REACH = { fall: [40, 0], drip: [0, 80], twinkle: [12, 12], glow: [0, 0], float: [34, 26], buzz: [52, 30],
+    flutter: [76, 40], glide: [64, 14], drift: [50, 0], shimmer: [0, 0], flag: [8, 8], pulse: [6, 6] };
+
   class StageAnim {
+    /** Zadrži samo dijelove koje `keep(it, rect, reach)` prihvati (rect = getBoundingClientRect, reach u CSS px). */
+    cull(keep) {
+      const sc = this.g.k || 1;
+      this.items = this.items.filter((it) => {
+        const r = it.w.getBoundingClientRect();
+        if (!r.width && !r.height) return true;
+        const [mx, my] = REACH[it.kind] || [40, 40];
+        return keep(it, r, [mx * sc, my * sc]);
+      });
+      return this;
+    }
     constructor(g) {
       this.g = g;
       this.items = [];
@@ -245,5 +261,6 @@
 
   MM.Stage = { FEET, PIP_BOX, AW, AH, geom, mount, layerUrl, fxUrl, LAYERS };
   MM.StageAnim = StageAnim;
+  StageAnim.REACH = REACH;
   MM.StageFx = StageFx;
 })();

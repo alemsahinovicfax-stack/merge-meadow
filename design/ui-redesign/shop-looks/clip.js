@@ -9,6 +9,10 @@
  * odozgo) s kamerom koja prati Pipa; kad kamera krene, slojevi pejzaža se pomjere (parallax).
  * Sezona prati Pipovu zonu: novi pejzaž se pretopi za 0.5 s (Reduce motion: odmah, bez pomjeranja).
  *
+ * Perf (v3, mjereno A/B): animirani slojevi (sky, fx — inline SVG) imaju svoj kompozitni sloj (will-change), pa
+ * njihov kadar ne crta ponovo mirne <img> slojeve ispod i iznad; animira se samo čestica koja se vidi (u svom krilu,
+ * ne iza kadra / ekrana) — ostale stoje, a ionako se ne vide.
+ *
  *   const c = new MM.RunClip({ parent, width, height, tv: { l, t, r, b, bw, rad }, run: {…RunLane}, live, small })
  *   c.run · c.runOffset() → { x, y } ekrana u kutiji · c.drawStatic(S) · c.destroy()
  */
@@ -74,9 +78,34 @@
           this.nodes.push({ node, name });
           if (inline) g.layers[name] = node;
         }
-        if (live && MM.StageAnim && Object.keys(g.layers).length) this.anims.push(new MM.StageAnim(g));
+        if (live && MM.StageAnim && Object.keys(g.layers).length) {
+          for (const n in g.layers) g.layers[n].style.willChange = "transform";   // svoj sloj: repaint samo njega
+          const an = new MM.StageAnim(g);
+          an.items = an.items.filter((it) => this._seen(clip, it, g.layers.fx && g.layers.fx.contains(it.w)));
+          this.anims.push(an);
+        }
       }
       this.shift = null;
+    }
+    /** Vidi li se dio ikad (uz svoj pokret i parallax)? Krilo ga reže sa strane; iza: kadar (bezel je neproziran),
+     *  ispred: samo ekran. Pad (fall) prelazi cijelu visinu, pa ga ne krije ništa osim krila. */
+    _seen(clip, it, front) {
+      const cr = clip.el.getBoundingClientRect();
+      const sc = cr.width / clip.W || 1;
+      const r = it.w.getBoundingClientRect();
+      const wing = it.w.closest(".rc-wing").getBoundingClientRect();
+      const [mx, my] = (MM.StageAnim.REACH[it.kind] || [40, 40]).map((v) => v * this.k);
+      const pan = 26;   // parallax: najviše ~(1080 − 500) / 2 × 0,07 × 1 + rezerva
+      let x0 = (r.left - cr.left) / sc - mx - pan, x1 = (r.right - cr.left) / sc + mx + pan;
+      let y0 = (r.top - cr.top) / sc - my, y1 = (r.bottom - cr.top) / sc + my;
+      if (it.kind === "fall") { y0 = -1e4; y1 = 1e4; }
+      const wx0 = (wing.left - cr.left) / sc, wx1 = (wing.right - cr.left) / sc;
+      x0 = Math.max(x0, wx0); x1 = Math.min(x1, wx1);
+      y0 = Math.max(y0, 0); y1 = Math.min(y1, clip.H);
+      if (x1 <= x0 || y1 <= y0) return false;
+      const tv = clip.tv, m = front ? tv.bw + (clip.o.small ? 1.5 : 2.5) : 0;
+      const hx0 = tv.l + m, hx1 = clip.W - tv.r - m, hy0 = tv.t + m, hy1 = clip.H - tv.b - m;
+      return !(x0 >= hx0 && x1 <= hx1 && y0 >= hy0 && y1 <= hy1);
     }
     pan(px) {
       if (this.shift !== null && Math.abs(px - this.shift) < 0.05) return;

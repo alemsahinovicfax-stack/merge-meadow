@@ -279,12 +279,18 @@ Vrijedi za Meadow, Trail i „In a run" skina (`clip.js` + `runlane.js`).
 | Traka sekcija | ~0,05 ms | scroll-spy samo na događaj skrola |
 | Pop-up Pip | +1,2–2,0 ms CPU | jedan `UiPip` (~30 spriteova) + 6 tekstura bine + ≤ 20 živih dijelova (transform, bez novih tekstura) |
 | Pop-up run | +1,5–2,5 ms | `LaneBackground` slojevi se crtaju jednom, skrol pomjera; jedan `UiPip` top; ≤ 4 coina, ≤ 2 prepreke, 1 ukras |
-| Pejzaž oko kadra (v2) | +0,4–0,9 ms | 6 tekstura po sezoni (pečeno jednom, 2 krila = isti tekstur, dva `TextureRect` s pomakom); parallax = samo pozicija; ≤ 30 živih čestica (transform); pri smjeni 2 pejzaža 0,5 s. Kadar = `Panel` + `clip_contents` |
+| Pejzaž oko kadra (v2) | +0,4–0,9 ms | 6 tekstura po sezoni (pečeno jednom, 2 krila = isti tekstur, dva `TextureRect` s pomakom); parallax = samo pozicija; žive čestice **dijele budžet 24 s ambijentom staze** (danas do 27 — vidi rizike u `docs/04-experience/ui-redesign/shop-looks.md` § Pokret, zvuk i FPS); pri smjeni 2 pejzaža 0,5 s. Kadar = `Panel` + `clip_contents` |
 | Izlog Meadow/Trail (v2) | ~0 ms po frejmu | pejzaž + kadar pečeni u jednu teksturu kao i bina skina |
 | Smjena sezone | jednokratno 5–15 ms | `apply_theme()` gradi kit; alternativa 8 pečenih traka (+6 MB) |
 | Memorija | +3–5 MB | bina samo za otvoreni pop-up (6 slojeva 1080², ili jedan atlas); izlozi ~0,9 MB po vidljivoj kartici |
 
 Cilj: pop-up ≤ 16,6 ms p95 na emulatoru Pixel 4 API 33; mjeriti kao `cosmetics_2_bench`. Najteža bina: Pip Blossom (latice 18 + luk ~2 000 čvorova → peći slojeve u teksture, ne crtati SVG uživo).
+
+**Prototip (v3, 2026-12-27) — kako je optimizovan, bez promjene izgleda** (mjerenje: dokument, § Pokret, zvuk i FPS):
+- Lista: Pip na kartici je nacrtan jednom i ne kuca svaki kadar (§ 9: jedan animiran Pip po ekranu — onaj u pop-upu).
+- Snimak runa (`runlane.js`): canvas je neproziran (bez `clearRect`); pločice imaju cijeli broj piksela po periodi i crtaju se 1:1 na cijelom pikselu; keš pločica najviše 6 (sezona × nijansa); kadar se crta samo kad se promijeni (u RM staza stoji, pa se ne crta); Pip i oznake sezona se pomjeraju preko `translate`/`transform`.
+- Pejzaž oko kadra (`clip.js`): animirani slojevi (sky, fx) imaju svoj kompozitni sloj; animira se samo dio koji se vidi (u svom krilu, ne iza kadra). Npr. Moonbeam 32 → 5 dijelova, Country Bloom 52 → 14.
+- Bina (`looks.js`): Pip hoda preko `translate`; slojevi bine sa živim dijelovima imaju svoj sloj; dijelovi van kutije se ne animiraju.
 
 ## 11. Plan za Godot (poslije odobrenja)
 

@@ -84,10 +84,12 @@
 
   /* ---------- slike (SVG prepreke / ukrasi / coin) ---------- */
   const imgCache = new Map();
+  let imgGen = 0;   // raste kad se neka slika učita → potpis kadra se mijenja → kadar se crta ponovo
   function img(key, text) {
     let im = imgCache.get(key);
     if (!im) {
       im = new Image();
+      im.addEventListener("load", () => { imgGen++; });
       im.src = text.startsWith("data:") ? text : MM.svgUrl(text);
       imgCache.set(key, im);
       MM.wait && MM.wait(new Promise((r) => { if (im.complete) r(); else { im.onload = im.onerror = () => r(); } }));
@@ -145,13 +147,15 @@
     return { dx: 0, dy: 0, rot: 0, s: 1, a: a[1] };
   }
 
-  /* ---------- pločice (daljina / blizina / materijal) u offscreen canvas ---------- */
+  /* ---------- pločice (daljina / blizina / materijal) u offscreen canvas ----------
+   * Perf (v3): perioda je CIJELI broj piksela (visina × hP/period, razlika < 0,1 %), pa se pločica crta 1:1 na
+   * cijelom pikselu — brzi blit bez preuzorkovanja (prije: visina ceil(), crtano skalirano → filtriranje svaki kadar). */
   function tileCanvas(items, period, scale, tint) {
     const cv = document.createElement("canvas");
     cv.width = Math.ceil(1080 * scale);
-    cv.height = Math.ceil(period * scale);
+    cv.height = Math.max(1, Math.round(period * scale));
     const ctx = cv.getContext("2d");
-    ctx.scale(scale, scale);
+    ctx.scale(scale, cv.height / period);
     for (const off of [-period, 0, period]) {
       for (const it of items) {
         for (const a of it.at) drawShape(ctx, it.shape, it.pal, a[0], a[1] + off, a[2], a[3] || 0, tint);
@@ -166,7 +170,7 @@
     cv.width = Math.ceil(w * scale);
     cv.height = Math.max(1, Math.round(tile.period * scale));
     const ctx = cv.getContext("2d");
-    ctx.scale(scale, scale);
+    ctx.scale(scale, cv.height / tile.period);
     for (const off of [-tile.period, 0, tile.period]) {
       for (const it of tile.items) {
         ctx.fillStyle = col(it.f, tint);
@@ -205,6 +209,10 @@
       this.el.style.width = this.o.width + "px";
       this.el.style.height = this.o.height + "px";
       this.cv = MM.el("canvas", "rl-cv", this.el);
+      // perf: živa staza je neprozirna (tlo pokriva cijeli kadar) — kompozitor je ne miješa s pozadinom
+      this.ctx = this.cv.getContext("2d", { alpha: !this.o.live });
+      // perf: živi canvas u svom kompozitnom sloju — novi kadar staze ne crta ponovo staklo, oznake i Pipa iznad
+      if (this.o.live) this.cv.style.willChange = "transform";
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       this.dpr = dpr;
       this.cv.width = Math.round(this.o.width * dpr);
@@ -266,6 +274,10 @@
       const size = top.frame[0] * this.k * 1.0;
       this.pip = new MM.Pip({ parent: this.overlay, size, skin: this.o.skin, view: "top", loop: "run_gallop" });
       this.pip.el.style.position = "absolute";
+      this.pip.el.style.left = "0px";
+      this.pip.el.style.top = "0px";
+      // perf: položaj = translate (kompozitor), živi Pip u svom sloju (njegov kadar ne crta stazu ponovo)
+      if (this.o.live) this.pip.el.style.willChange = "transform";
       this.pipSize = size;
     }
     setSkin(k) { if (this.pip) this.pip.setSkin(k); }
@@ -302,7 +314,8 @@
     _cache(season, tint) {
       const key = season + "|" + (tint ? tint.join(",") : "-");
       let c = this.caches.get(key);
-      if (c) return c;
+      if (c) { this.caches.delete(key); this.caches.set(key, c); return c; }   // LRU: zadnji korišten na kraj
+      while (this.caches.size >= 6) this.caches.delete(this.caches.keys().next().value);
       const run = seasonById(season).run;
       const s = this.k * this.dpr;
       c = {
@@ -365,9 +378,18 @@
       return age >= 0 ? { age, dir: Math.sign(a.lane - a.prev) } : null;
     }
 
+    /** Potpis kadra: sve što mijenja sliku. Vrijeme ulazi samo dok nešto živi (petlje bez Reduce motiona,
+     *  poskok ukrasa) — inače isti potpis = isti kadar, pa se canvas ne crta ponovo (Reduce motion, mirna staza). */
+    _sig(now, S) {
+      const live = !MM.reduceMotion || now - this.decorTapAt < 0.65;
+      const cx = this.o.cam ? this._camX(now, S) : this.vx;
+      return `${S}|${cx}|${this.pip ? this._pipX(now, S) : 0}|${this.compare}|${this.tint}|${this.seasonOffset}|${this.fixedSeason}|${this.o.decor}|${imgGen}|${live ? now : 0}`;
+    }
     frame(now) {
       const S = this.S(now);
-      this.draw(S, now);
+      const sig = this._sig(now, S);
+      if (sig !== this._lastSig) { this._lastSig = sig; this.draw(S, now); }
+      else if (this.o.onDraw) this.o.onDraw(this, S, now);   // pejzaž oko kadra (pretapanje) i dalje teče
       // događaji između prošlog i ovog kadra (coin pokupljen, promjena trake)
       if (this.pip && this.lastS != null && S > this.lastS && !MM.reduceMotion) {
         const manual = this.manual && now < this.manual.until;
@@ -382,13 +404,13 @@
 
     /** Jedan kadar za pređeni put S (px igre). */
     draw(S, now = MM.now()) {
-      const ctx = this.cv.getContext("2d");
+      const ctx = this.ctx;
       const k = this.k * this.dpr;
       const W = this.cv.width, Hc = this.cv.height;
       const tint = this.compare ? null : this.tint;
       if (this.o.cam) this.vx = this._camX(now, S);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, W, Hc);
+      if (this.o.live === false) ctx.clearRect(0, 0, W, Hc);   // pojasevi sezona ionako pokrivaju cijeli kadar
       // zone sezona po visini ekrana: world w = S + (pipY - y)
       const bands = [];
       const wTop = S + this.pipY, wBot = S + this.pipY - this.H;
@@ -426,8 +448,10 @@
       if (this.pip) {
         const x = this._pipX(now, S);
         const kk = this.k;
-        this.pip.el.style.left = ((x - this.vx) * kk - this.pipSize * this.pipOrigin[0] / this.pipFrame[0]).toFixed(2) + "px";
-        this.pip.el.style.top = (this.pipY * kk - this.pipSize * this.pipOrigin[1] / this.pipFrame[1]).toFixed(2) + "px";
+        const v = `${((x - this.vx) * kk - this.pipSize * this.pipOrigin[0] / this.pipFrame[0]).toFixed(2)}px ` +
+          `${(this.pipY * kk - this.pipSize * this.pipOrigin[1] / this.pipFrame[1]).toFixed(2)}px`;
+        if (v !== this._pipT) { this._pipT = v; this.pip.el.style.translate = v; }
+        this.pipCx = (x - this.vx) * kk;   // sredina Pipa u CSS px kadra (tap lijevo/desno od njega)
       }
       if (this.chip) {
         const s = seasonById(this.seasonAt(S));
@@ -469,16 +493,17 @@
       for (const b of bands) {
         if (b.boundaryAt == null || !this.o.label) continue;
         let el = this.labelEls[i];
-        if (!el) { el = MM.el("div", "rl-gate", this.el); this.labelEls.push(el); }
+        if (!el) { el = MM.el("div", "rl-gate", this.el); el.style.top = "0px"; this.labelEls.push(el); }
         const s = seasonById(b.season);
-        el.textContent = s.name;
+        if (el.textContent !== s.name) el.textContent = s.name;
         const top = b.boundaryAt * this.k - 26;
         // ne preko čipa sezone (gore u sredini kadra, do ~44 px)
-        el.style.display = this.chip && top < 48 ? "none" : "";
-        el.style.top = top.toFixed(1) + "px";
+        const disp = this.chip && top < 48 ? "none" : "";
+        if (el.style.display !== disp) el.style.display = disp;
+        el.style.transform = `translateY(${top.toFixed(1)}px)`;   // perf: transform, ne top (bez layouta)
         i++;
       }
-      for (; i < this.labelEls.length; i++) this.labelEls[i].style.display = "none";
+      for (; i < this.labelEls.length; i++) if (this.labelEls[i].style.display !== "none") this.labelEls[i].style.display = "none";
     }
 
     _drawBand(ctx, k, S, b, tint, now) {
@@ -490,22 +515,23 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.beginPath(); ctx.rect(0, y0, W, y1 - y0); ctx.clip();
       const ox = -this.vx * k;
+      const oxi = Math.round(ox);   // pločice na cijelom pikselu (blit 1:1)
       // tlo
       ctx.fillStyle = col(run.ground, tint);
       ctx.fillRect(0, y0, W, y1 - y0);
       // daljina
-      this._tile(ctx, c.far, (run.far.period || 720) * k, fposmod(S * (run.far.speed || 0.35), run.far.period || 720) * k, ox, y0, y1);
+      this._tile(ctx, c.far, run.far.period || 720, S * (run.far.speed || 0.35), oxi, y0, y1);
       // staze
       const lanes = SURF().lanes, lw = SURF().lane_w;
       ctx.fillStyle = col(run.lane, tint);
       for (const lx of lanes) ctx.fillRect(ox + (lx - lw / 2) * k, y0, lw * k, y1 - y0);
       // materijal
       if (c.mat) {
-        const per = run.material_tile.period * k;
-        const off = fposmod(S, run.material_tile.period) * k;
+        const per = c.mat.height;
+        const off = Math.round(fposmod(S, run.material_tile.period) * per / run.material_tile.period);
         for (const lx of lanes) {
-          const left = ox + (lx - lw / 2) * k;
-          for (let y = off - per; y < y1; y += per) if (y + per > y0) ctx.drawImage(c.mat, left, y, c.mat.width, per);
+          const left = Math.round(ox + (lx - lw / 2) * k);
+          for (let y = off - per; y < y1; y += per) if (y + per > y0) ctx.drawImage(c.mat, left, y);
         }
       }
       // rubovi + šavovi (šavovi su statični, kao u igri)
@@ -522,12 +548,14 @@
         }
       }
       // blizina
-      this._tile(ctx, c.near, (run.near.period || 480) * k, fposmod(S * (run.near.speed || 1), run.near.period || 480) * k, ox, y0, y1);
+      this._tile(ctx, c.near, run.near.period || 480, S * (run.near.speed || 1), oxi, y0, y1);
       ctx.restore();
     }
 
-    _tile(ctx, cv, per, off, ox, y0, y1) {
-      for (let y = off - per; y < y1; y += per) if (y + per > y0) ctx.drawImage(cv, ox, y, cv.width, per);
+    /** Pločica (perioda `period` px igre, pomak `w` px igre) na cijelim pikselima, 1:1. */
+    _tile(ctx, cv, period, w, oxi, y0, y1) {
+      const per = cv.height, off = Math.round(fposmod(w, period) * per / period);
+      for (let y = off - per; y < y1; y += per) if (y + per > y0) ctx.drawImage(cv, oxi, y);
     }
 
     _drawWorld(ctx, S) {

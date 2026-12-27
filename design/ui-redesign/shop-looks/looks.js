@@ -230,7 +230,8 @@
   /* ================= kartica ================= */
   /* Izlog kartice: 2 kolone → kartica 185.5, prozor 171 × 150 (CSS px). */
   const WIN_W = 161, WIN_H = 145; // unutrašnjost prozora (bez obruba 2.5)
-  /** Pip na bini (stages.js): stopala na FEET, veličina kao u ui-art (rig ×1.8). */
+  /** Pip na bini kartice (stages.js): stopala na FEET, veličina kao u ui-art (rig ×1.8). Poza je jedan
+   *  kadar: nacrta se jednom i ne kuca svaki frejm (§ 9: jedan animiran Pip po ekranu — onaj u pop-upu). */
   function pipOnStage(box, key, loop, g) {
     const size = MM.Stage.PIP_BOX * g.k;
     const pip = new MM.Pip({ parent: box, size, skin: key, view: "three_q", loop });
@@ -238,6 +239,8 @@
     pip.el.style.zIndex = "2";
     pip.el.style.left = (g.ox + MM.Stage.FEET.x * g.k - size / 2).toFixed(1) + "px";
     pip.el.style.top = (g.oy + MM.Stage.FEET.y * g.k - size * (240 / 256)).toFixed(1) + "px";
+    pip.tick(MM.now());
+    if (pip._unsub) { pip._unsub(); pip._unsub = null; }
     return pip;
   }
   const wornSkin = () => skinKey(itemById(P.equipped.pip_skin) || { id: "classic" });
@@ -498,8 +501,7 @@
       const off = S.clip ? S.clip.runOffset() : { x: 0, y: 0 };
       const cx = (e.clientX - r.left) / sc - 2.5 - off.x, cy = (e.clientY - r.top) / sc - 2.5 - off.y;
       if (S.run.o.decor && S.run.hitDecor(cx, cy)) { S.run.tapDecor(); if (S.taphint) S.taphint.style.display = "none"; return; }
-      const px = parseFloat(S.run.pip ? S.run.pip.el.style.left : "0") + (S.run.pipSize || 0) / 2;
-      S.run.steer(cx < px ? -1 : 1);
+      S.run.steer(cx < (S.run.pipCx || 0) ? -1 : 1);
     });
     S.ctrl = el("div", "lk-ctrl", sh);
     S.info = el("div", "lk-info", sh);
@@ -677,16 +679,28 @@
       const g = (this.g = MM.Stage.mount(box, o.skin, o.w, o.h, { inline: true }));
       this.k = g.k; this.ox = g.ox; this.oy = g.oy;
       this.anim = new MM.StageAnim(g);
+      // perf: animira se samo dio bine koji može ući u kutiju (bokovi bine su odrezani na visokom ekranu)
+      const br = box.getBoundingClientRect(), bsc = br.width / (box.offsetWidth || 1) || 1;
+      if (br.width > 0) this.anim.cull((it, r, [mx, my]) => !(it.kind === "fall" ? r.right + mx * bsc < br.left || r.left - mx * bsc > br.right
+        : r.right + mx * bsc < br.left || r.left - mx * bsc > br.right || r.bottom + my * bsc < br.top || r.top - my * bsc > br.bottom));
       this.size = MM.Stage.PIP_BOX * this.k;
       this.pip = new MM.Pip({ parent: box, size: this.size, skin: o.skin, view: "three_q", loop: "stage_idle" });
       this.pip.el.style.position = "absolute";
       this.pip.el.style.zIndex = "2";
+      // perf: Pip u svom kompozitnom sloju, hod = translate (bina iza i ispred se ne crta ponovo svaki kadar)
+      this.pip.el.style.willChange = "transform";
+      this.pip.el.style.left = (this.ox - this.size / 2).toFixed(1) + "px";
+      this.pip.el.style.top = (this.oy + MM.Stage.FEET.y * this.k - this.size * (240 / 256)).toFixed(1) + "px";
       this.x = MM.Stage.FEET.x;
       this.walk = null;
       this.tapN = 0;
       this.tapped = false;
       this.fx = new MM.StageFx({ parent: box, kind: o.skin, geom: g });
+      // perf: slojevi bine sa živim dijelovima u svom sloju; mirni slojevi se iscrtaju jednom
+      for (const n in g.layers) if (this.anim.items.some((it) => g.layers[n].contains(it.w))) g.layers[n].style.willChange = "transform";
       this.hint = el("div", "lk-hint", box, "Tap Pip!");
+      this.hint.style.left = this.ox.toFixed(1) + "px";
+      this.hint.style.top = (this.oy + (MM.Stage.FEET.y - 570) * this.k).toFixed(1) + "px";
       this.t0 = o.at;
       if (o.entrance && !MM.reduceMotion) {
         this.pip.play("apply", { at: o.at + 0.12 });
@@ -759,14 +773,15 @@
     tick(now) {
       const x = this.curX(now);
       const k = this.k;
-      const fy = this.pip.view === "side" ? 240 / 256 : 240 / 256;
-      this.pip.el.style.left = (this.ox + x * k - this.size / 2).toFixed(1) + "px";
-      this.pip.el.style.top = (this.oy + MM.Stage.FEET.y * k - this.size * fy).toFixed(1) + "px";
+      // perf: samo translate (bez left/top → bez layouta), i samo kad se promijeni
+      const v = `${(x * k).toFixed(1)}px 0px`;
+      if (v !== this._pipT) { this._pipT = v; this.pip.el.style.translate = v; }
       const show = !this.tapped && now - this.t0 > 1.5;
-      this.hint.style.opacity = show ? "1" : "0";
-      this.hint.style.left = (this.ox + x * k).toFixed(1) + "px";
-      this.hint.style.top = (this.oy + (MM.Stage.FEET.y - 570) * k).toFixed(1) + "px";
-      if (show && !MM.reduceMotion) this.hint.style.translate = `-50% ${(-3 * Math.abs(Math.sin((now - this.t0) * 3))).toFixed(1)}px`;
+      const op = show ? "1" : "0";
+      if (this.hint.style.opacity !== op) this.hint.style.opacity = op;
+      if (!show && this._hintT) return;
+      const h = `calc(-50% + ${(x * k).toFixed(1)}px) ${show && !MM.reduceMotion ? (-3 * Math.abs(Math.sin((now - this.t0) * 3))).toFixed(1) : 0}px`;
+      if (h !== this._hintT) { this._hintT = h; this.hint.style.translate = h; }
     }
     destroy() { this.dead = true; this._unsub(); this.anim.destroy(); this.pip.destroy(); this.fx && this.fx.destroy(); this.box.remove(); }
   }
