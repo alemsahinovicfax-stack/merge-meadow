@@ -1623,6 +1623,16 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Nova jednokratna animacija dobije i slučaj u `reduce_motion_smoke._one_shots`; test mirovanja je ne vidi.
 - Smoke koji provjerava nešto na stranici huba prvo provjeri da je ta stranica aktivna (`current_page_index()`). Na neaktivnoj stranici tween stoji, pa test „ne miče se” prolazi i kad je kod pogrešan.
 
+## #151 — GUT test puni vreću sjemenkama jedne sezone, a vrata Arene broje samo aktivnu sezonu iz savea
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] § Rezultati)
+**Simptom:** `test_game_state_tutorial.gd` `test_merge_prompt_only_when_arena_gate_open` pada kad GUT radi s kopijom vlasnikovog savea (asserti na linijama 87–89 i 95: vrata zatvorena i s 8 sjemenki). Na čistom saveu prolazi, i na baznom kodu isto pada.
+**Uzrok:** od P11-C vrata Arene broje samo sjeme **aktivne** sezone (`active_season_bag()`). Test stavi `clover` i `daisy` (Country Bloom) u vreću, ali ne postavi sezonu. Na čistom saveu aktivna je `country_bloom` (default), pa test prolazi slučajno. Vlasnikov save ima `amber_canopy`, pa se broji 0. To je isti uzorak koji je `audio_smoke` imao s točenjem u Areni (844e917).
+**Rješenje:** test sam postavi `active_season_id = "country_bloom"`; `before_each`/`after_each` je sačuvaju i vrate. Uz to provjerava da su njegove sjemenke iz aktivne sezone, i da iste sjemenke dok je aktivna druga sezona **ne** otvaraju vrata. Test je tako strožiji. A/B: kad se `mergeable_seed_count` ručno pokvari da broji sve sezone, novi assert padne. Cijeli GUT: 555/555 i na kopiji vlasnikovog savea i na čistom saveu.
+**Pravilo:**
+- Test koji puni vreću, stash ili polje sjemenkama određene sezone **sam postavi aktivnu sezonu** (i vrati je). Sve što ide kroz `active_season_bag()`, `active_season_stash()`, `in_active_season()` ili `arena_gate_*()` zavisi od nje.
+- GUT i smoke pusti i na kopiji odigranog savea, ne samo na čistom: čist save ima default sezonu i prazan napredak, pa zavisnost od savea tu prolazi slučajno.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

@@ -105,10 +105,10 @@ Svako pitanje ima i trenutno stanje, tj. šta igra radi dok se ne odluči.
 6. **Zastavica na Level Pathu** (podizanje) i **otkrivanje vela** (fade) ostaju i s RM. Podizanje zastavice je kratko. Potvrditi.
 7. **Level Path `_scroll_to`** (`ui/level_path_view.gd:621`): kamera klizi do Pipa punim trajanjem. To je pomak pogleda, a ne ukras. Da li i to skratiti kroz `dur()`? Trenutno: puno trajanje.
 
-## 5. Naknadno (nije dio ovog zadatka)
+## 5. Naknadno (drugi krug, 2026-12-28)
 
-- **Mrtav kod** u `visual/ui_wardrobe.gd:362-400`: `tween_open`, `tween_close`, `tween_field_hop` (skok bez RM zaštite) i `tween_ring` (prsten koji se širi) nemaju pozivaoca. Ako ih neko kasnije pozove, prekršit će RM. Prijedlog je da se obrišu.
-- **GUT test koji zavisi od savea:** `test_merge_prompt_only_when_arena_gate_open` pada kad GUT radi s kopijom stvarnog savea, a prolazi na čistom saveu (§ Rezultati).
+- **Mrtav kod obrisan** iz `visual/ui_wardrobe.gd`: `tween_open`, `tween_close`, `tween_field_hop` (skok bez RM zaštite) i `tween_ring` (prsten koji se širi), plus 7 konstanti koje su koristile samo te funkcije (`T_APPLY_DELAY`, `T_FIELD_HOP`, `FIELD_HOP_SCALE`, `FIELD_HOP_Y`, `T_RING`, `RING_R`, `RING_W`). Prije brisanja je provjereno da ih niko ne poziva. Grep imena i stringova u `scripts/`, `scenes/`, `data/` i `test/` nije našao nijedan poziv, ni preko `call`/`callv`, ni kao string, ni kao signal. Pogodaka ima samo u `design_handoff_*` paketima, a oni nisu dio igre. `T_OPEN`, `T_CLOSE` i `SHEET_H` ostaju, jer ih koriste druge skripte.
+- **GUT test koji je zavisio od savea je popravljen:** `test_merge_prompt_only_when_arena_gate_open` sam postavlja aktivnu sezonu (katalog #151).
 
 ## Provjera
 
@@ -183,7 +183,8 @@ Pokretano 2026-12-27, s jednim radnikom i APPDATA na scratch kopiji. Pravi save 
   - Home i hub: `season_home`, `season_sync`, `meta_hub_flow`, `touch_scroll`;
   - ostalo: `fix_tel6`, `new_seed_toast`, `reduce_motion`.
 - **GUT na čistom saveu: 555 / 555.** To je ista postavka kao kapija `release-check`.
-- **GUT s kopijom vlasnikovog savea: 554 / 555.** Pada `test_game_state_tutorial.gd:79` `test_merge_prompt_only_when_arena_gate_open`, jer kapija Arene zavisi od stanja savea. Isto pada i na baznom kodu (a483b75), pa nije posljedica ove izmjene. Ostaje kao naknadna stavka: test ne izoluje stanje savea.
+- **GUT s kopijom vlasnikovog savea: 554 / 555.** Pada `test_game_state_tutorial.gd:79` `test_merge_prompt_only_when_arena_gate_open`, jer kapija Arene zavisi od stanja savea. Isto pada i na baznom kodu (a483b75), pa nije posljedica ove izmjene.
+- **Drugi krug (2026-12-28):** test je popravljen (#151), a mrtav kod u `ui_wardrobe.gd` obrisan. Cijeli GUT je **555 / 555 i na kopiji vlasnikovog savea i na čistom saveu** (9890 asserta). Testovi koji koriste vrata Arene i vreću aktivne sezone su provjereni i statički: `test_season_inventory` sam postavlja sezonu, a `test_daily_goals` radi relativno u odnosu na aktivnu sezonu (vreća nema limit), pa ne zavisi od savea.
 
 ## Povezano
 
