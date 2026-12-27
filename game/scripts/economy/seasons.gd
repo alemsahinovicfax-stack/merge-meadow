@@ -199,7 +199,9 @@ func unlock_free(season_id: String) -> bool:
 	return true
 
 
-func set_active(season_id: String, sync_strip: bool = true) -> bool:
+## save_now = false: snimi odgođeno (save_player_save_soon — pozadinska nit, isprazni se na pauzi,
+## izlazu i promjeni scene) umjesto sinhrono u ovom frejmu.
+func set_active(season_id: String, sync_strip: bool = true, save_now: bool = true) -> bool:
 	if not is_playable(season_id):
 		return false
 	if season_id != active_id:
@@ -218,7 +220,10 @@ func set_active(season_id: String, sync_strip: bool = true) -> bool:
 			focus_season_id = season_id
 		elif def != null and def.is_paid():
 			paid_strip_focus_id = season_id
-	_owner.save_player_save()
+	if save_now:
+		_owner.save_player_save()
+	else:
+		_owner.save_player_save_soon()
 	return true
 
 
@@ -361,9 +366,13 @@ func open_home_season_field() -> bool:
 	if not can_open_home_season_field():
 		return false
 	var id := home_hero_center_id()
+	# FPS b24: polje sezone koja je već aktivna (skoro uvijek) ne mijenja ništa bitno za save
+	# (field_open / field_id se ne snimaju) — save ide odgođeno, ne sinhrono u frejmu tapa
+	# (~12 ms pod opterećenjem). Promjena aktivne sezone se i dalje snima odmah.
+	var same := id == active_id
 	field_open = true
 	field_id = id
-	set_active(id)
+	set_active(id, true, not same)
 	return true
 
 
