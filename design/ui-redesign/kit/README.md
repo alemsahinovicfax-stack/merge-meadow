@@ -1,11 +1,14 @@
-# Merge Meadow · UI kit (v1)
+# Merge Meadow · UI kit (v1.1 — pokret i zvuk iz igre)
 
 Zajednički kit za mockupe redizajna (Shop: sezone, izgledi, boosteri; Journal; ostalo).
 Sve se crta iz **pravih podataka igre**: Pip i Muncher iz rig JSON-a i SVG dijelova, cvijeće iz
 SVG-ova sezona, boje iz `seasons_kit.json` + `art/palettes.json`, font Nunito iz igre.
 
 - Pravila izgleda (zašto i kako): `docs/04-experience/ui-redesign/vizuelni-jezik.md`
-- Primjeri svih komponenti: `demo.html` (stanja niže), Pip/cvijeće: `index.html`
+- Pokret i zvuk (igra je uzor; tabela s fajl:linijom, mapa zvukova, novi zvukovi):
+  `docs/04-experience/ui-redesign/pokret-i-zvuk.md`
+- Primjeri svih komponenti: `demo.html` (stanja niže), Pip/cvijeće: `index.html`,
+  pokret + zvuk: `motion-demo.html` (`?log=1` pokaže svaki zvuk na ekranu)
 - Galerija svih rendera (sve grane koje su spojene): `gallery.html`
 
 ## Pravila koja kit čuva (ne zaobilazi ih u mockupima)
@@ -16,7 +19,8 @@ SVG-ova sezona, boje iz `seasons_kit.json` + `art/palettes.json`, font Nunito iz
 | **Dodir ≥ 48 dp** | `--touch: 48px`; dugmad 52 / 48 (`is-sm`), tabovi 48–50, X na sheetu 48. 1 CSS px = 1 dp. |
 | **Bez fiksne visine** | Ekran je flex kolona: hub → stranica (`flex:1`) → nav. Ništa se ne mjeri od 1920/2400. Toast se postavlja iznad izmjerene nav trake. Testiraj `-r all`. |
 | **Tekst ≥ 13 px** | `--fs-small: 13px` je minimum u igri (izuzetak su samo referentne stranice kita). |
-| **Reduce motion** | `?rm=1` ili sistemska postavka → petlje stoje, ulazi su kratki fade, nema praska čestica; Pip drži pozu. |
+| **Reduce motion** | `?rm=1` ili sistemska postavka → tačno `UiMotion`: trajanja × 0,55 (min 60 ms), bez prebačaja i drhtaja, bez prstena/praska, petlje stoje, nagrada = 1 komad; Pip drži pozu. |
+| **Igra je uzor (pokret i zvuk)** | Trajanja i krivulje samo iz `motion.css` (`--m-*`, `--mt-*`) / `MM.motion.T`; zvuk samo `Sfx.play(id)` s id-em iz igre (`pokret-i-zvuk.md` § 4.2). Bez vlastitih ms, `cubic-bezier` i `new Audio`. |
 | **Rijetkost = boja + oblik** | krug (r1 plava) · romb (r2 ljubičasta) · šestougao s fasetom (r3 zlatna). Tier se nikad ne boji. |
 
 ## Brzi start
@@ -31,7 +35,10 @@ SVG-ova sezona, boje iz `seasons_kit.json` + `art/palettes.json`, font Nunito iz
 <script src="../kit/gen/pip_data.js"></script>     <!-- Pip + Muncher (rig, animacije, SVG dijelovi) -->
 <script src="../kit/gen/ui_data.js"></script>      <!-- sezone, kozmetika, ikone -->
 <script src="../kit/gen/flower_data.js"></script>  <!-- cvijeće t1–t3 -->
+<script src="../kit/gen/audio_data.js"></script>   <!-- sounds.json igre + podaci WAV-ova -->
 <script src="../kit/kit.js"></script>
+<script src="../kit/motion.js"></script>           <!-- Godot easing, UiMotion, MM.tween, MM.anim -->
+<script src="../kit/audio.js"></script>            <!-- Sfx.play po pravilima AudioManagera -->
 <script src="../kit/phone.js"></script>
 <script src="../kit/pip.js"></script>
 <script src="../kit/flowers.js"></script>
@@ -50,6 +57,7 @@ SVG-ova sezona, boje iz `seasons_kit.json` + `art/palettes.json`, font Nunito iz
       action: ui.buy({ price: 2500, mode: "confirm", phone: ph, skin: "blossom", wearable: true }),
     });
     ph.page.appendChild(ui.list({ sections: [{ title: "Pip", icon: "ui/chrome/icon_flower", count: "2 of 9", items: [card] }] }));
+    card.action.tap(0.4); card.action.tap(1.3);   // za video: dva tapa kao prst (zvuk + pokret iz igre)
   });
   MM.boot("looks");
 </script>
@@ -79,7 +87,10 @@ python design/ui-redesign/kit/render.py demo.html -s cards -r 16x9        # PNG 
 python design/ui-redesign/kit/render.py demo.html -s cards -r all         # 20:9 + 16:9
 python design/ui-redesign/kit/render.py demo.html -s cards --rm --t 1.2   # Reduce motion, kadar u 1.2 s
 python design/ui-redesign/kit/render.py demo.html -s ALL                  # sva stanja stranice
-python design/ui-redesign/kit/render.py demo.html -s buy-confirm --seq 3.2          # frejmovi + MP4 + GIF + poster
+python design/ui-redesign/kit/render.py demo.html -s buy-confirm --seq 3.2          # frejmovi + MP4 (sa zvukom) + GIF + poster
+python design/ui-redesign/kit/render.py motion-demo.html -s tour --seq 11 --q log=1  # tura svih interakcija sa zvukom
+python design/ui-redesign/kit/render.py demo.html -s buy-confirm --seq 3.2 --no-audio   # MP4 bez audio trake
+python design/ui-redesign/kit/bench.py demo.html -s cards -s sheet --cpu 4 --json out/bench.json  # FPS uživo
 python design/ui-redesign/kit/render.py ../shop-looks/looks.html -s list --q "season=ember_fen&skin=frost"
 python design/ui-redesign/kit/render.py --jobs jobs.json --close          # više poslova, pa ugasi Edge
 python design/ui-redesign/kit/cdp.py --close                              # ugasi pozadinski Edge
@@ -89,6 +100,14 @@ python design/ui-redesign/kit/cdp.py --status
 - Izlaz: `<folder stranice>/out/<ime-stranice>/<stanje>[_16x9][_rm][_t1.2].png`.
   `--seq N`: `<stanje>.mp4` (h264), `<stanje>.gif` (≤ 15 fps, 360 px), `<stanje>_poster.png`
   (zadnji kadar = gotovo stanje). Frejmovi su u `out/**/frames/` (gitignore).
+- **Zvuk u MP4:** svaki `Sfx.play` u prozoru snimka (iz `Sfx.log`) ide u audio traku: pravi WAV iz
+  `game/assets/audio/sfx/`, `db` iz kataloga, pitch, tačno vrijeme, ukradeni glas odsječen; zbir →
+  limiter −1,5 dBFS → AAC 160 kb/s. Uz MP4 ide `<stanje>_sfx.json`. Render nikad ne svira na
+  zvučnike (`Sfx` je u renderu nijem, traka se pravi iz loga). Provjera:
+  `ffprobe -v error -show_entries stream=codec_type out/…/x.mp4` mora pokazati `audio`.
+- **bench.py:** otvara stanje **uživo** (bez `t=`), usporava CPU (`--cpu 4` ≈ telefon srednje
+  klase), mjeri `--secs` s: fps, p95 kadra, spori kadrovi (> 33 ms), JS i layout+style ms po
+  sekundi, broj DOM čvorova. `--rm` za Reduce motion.
 - Omjeri: `20x9` (2400, default), `16x9` (1920), `21x9`, `19.5x9`, `18x9`, `all` = 20x9 + 16x9.
 - Kako radi: `cdp.py` drži **jedan** headless Edge (prvi start ~35 s, poslije odmah), viewport
   405×H CSS px na DSF 2.667 = 1080 px širine. Stranica se učita jednom, pa `MM.seek(t)` po kadru.
@@ -132,14 +151,20 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
 | `season` | sezona (`country_bloom`, `frost_orchard`, `lantern_meadow`, `amber_canopy`, `moonlit_warren`, `coral_tide`, `starfall_glade`, `ember_fen`) |
 | `skin` | Pip skin (`classic`, `blossom`, `frost`, …; vidi `MM.Pip.skins()`) |
 | `chrome=0` | bez hub zaglavlja i nav trake |
-| `render=1` | bez stola i okvira telefona (render.py ga dodaje) |
+| `render=1` | bez stola i okvira telefona (render.py ga dodaje); zvuk nijem, samo log |
 | `list=1` | samo učitaj, ne pokreći stanje (render.py `-s ALL`) |
+| `mute=1` / `sound=0` | uživo bez zvuka (log i dalje radi) |
+| `log=1` | `motion-demo.html`: zvukovi se ispisuju na ekranu (id, dB, polutonovi lanca) |
 
 ## Fajlovi
 
 | Fajl | Šta je |
 |---|---|
-| `tokens.css` | boje, sezone (`[data-season]`), rijetkost, tipografija, razmaci, radijusi, sjene, trajanja |
+| `tokens.css` | boje, sezone (`[data-season]`), rijetkost, tipografija, razmaci, radijusi, sjene; uvozi `motion.css` |
+| `motion.css` | tokeni pokreta iz igre: `--m-*` trajanja/px/skale, `--mt-*` krivulje (Penner = Godot), `.mm-rm` = `UiMotion` |
+| `motion.js` | `MM.ease` (Godot TRANS × EASE), `MM.motion` (`UiMotion`, tokeni `T` s izvorom), `MM.tween`, `MM.anim.*` (pop, shake, bump, modal, sheet, toast, tab, stranica, čipovi nagrade, rasipanje nagrade, „−N") |
+| `audio.js` | `Sfx.play(id, {step, pitch, volume_db, at})` — klon `AudioManager` (cooldown, grupe, lanci, glasovi, varijante); `Sfx.log`; novi zvukovi s rezervom (`Sfx.plan`) |
+| `bench.py` | FPS / rad po kadru uživo preko CDP-a |
 | `phone.css` / `phone.js` | telefon 1080×H, hub zaglavlje (coini, sjemenke, cvijeće, postavke), donja nav |
 | `components.css` / `components.js` | `MM.ui.*`: kartica, red, disk, dugmad, kupovina, cijena, oznake, tabovi, lista, sheet, pop-up, toast, coini koji lete, scena sezone, ukrasi |
 | `pip.js` | `MM.Pip` / `MM.Muncher`: rig iz igre, animacije, skinovi, hod, tap reakcije |
@@ -149,7 +174,7 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
 | `render.py` / `cdp.py` | render u PNG/MP4/GIF preko jednog headless Edgea |
 | `gallery.py` / `gallery.html` | galerija rendera |
 | `build_data.py` | `gen/*.js` iz `game/data` + `game/assets` (pokreni kad se promijeni rig, skin, katalog ili SVG) |
-| `demo.html` / `index.html` | primjeri (stanja niže) |
+| `demo.html` / `index.html` / `motion-demo.html` | primjeri (stanja niže) |
 | `fonts/` | Nunito Variable (OFL) iz igre |
 
 ### Stanja primjera
@@ -158,6 +183,8 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
   (tabovi + lista sa sekcijama) · `list-scroll` (sticky zaglavlje sekcije) · `buy-direct` ·
   `buy-confirm` · `buy-short` · `sheet` (`&close=1.4` zatvara) · `pop` · `particles` · `seasons` ·
   `tokens` · `stage` (Pip hoda, Muncher spava, tap reakcije)
+- `motion-demo.html`: `tour` (sve ispod u 11 s, za MP4 sa zvukom) · `buy` · `short` · `reward` ·
+  `modal` · `sheet` · `tabs` · `toast` · `pip` · `curves` (Godot krive i CSS tokeni jedno preko drugog)
 - `index.html`: `phone` · `pip-skins` (9 skinova) · `pip-actions` (idle, mahanje, skok, tap, hod) ·
   `flowers` (`&season=` roster t1–t3, t3 raste)
 
@@ -194,6 +221,8 @@ const ph = MM.phone.mount({ tab: "shop", coins: 8641, seeds: 70, flowers: 12, ba
 ph.page    // flex:1 stranica između zaglavlja i nav trake (ovdje ide sadržaj)
 ph.layer   // sloj za sheet / pop-up / toast / coine
 ph.setCoins(6141, { pop: true }); ph.coinChip; ph.nav; ph.header; ph.season
+ph.coinChip.countTo(6261, { at }); ph.coinChip.bump({ at }); ph.coinChip.pulse({ at })
+ph.setTab("journal", { sfx: "ui_tab", at })   // nav tab: trenutno; sfx "ui_tab" (tap) ili "ui_swipe" (swipe)
 ```
 
 Tabovi nav trake: `shop`, `journal`, `home`, `camp`, `arena`.
@@ -202,31 +231,35 @@ Tabovi nav trake: `shop`, `journal`, `home`, `camp`, `arena`.
 
 | Poziv | Opcije |
 |---|---|
-| `ui.button({label, icon, variant, size, wide, onClick})` | variant: `primary` (peach) · `coin` (zlatno) · `confirm` (mint) · `money` (lavanda, pravi novac) · `subtle` · `short` · `owned` · `wearing`; `size:"sm"` = 48 |
+| `ui.button({label, icon, variant, size, wide, onClick, sfx})` | `sfx`: id zvuka (default `ui_tap`, `""` = tiho kad zvuk daje radnja); variant: `primary` (peach) · `coin` (zlatno) · `confirm` (mint) · `money` (lavanda, pravi novac) · `subtle` · `short` · `owned` · `wearing`; `size:"sm"` = 48 |
 | `ui.price(n, {short, sm})` | coin + broj; `short` = crvenkasto kad nema dovoljno |
 | `ui.tag(kind, text, {at, skin})` | `new` · `special` · `owned` · `wearing` (glava Pipa u skinu) · `free` · `locked` |
 | `ui.badge(n)` · `ui.rarityMark(r, size)` | brojčić; oblik rijetkosti 1–3 |
 | `ui.disc({flower, tier, rarity, d, mark, empty})` | okrugli disk s cvijetom (album, nagrade) |
 | `ui.card({title, sub, media, mediaH, corners, lead, action, rarity, yours, locked})` | `media`: element ili `fn(mediaEl)`; `corners: {tl, tr, bl, br}` elementi; `yours` = krem „tvoje" |
 | `ui.row({title, sub, icon, iconEl, action, rarity, locked})` | kompaktni red (boosteri, liste) |
-| `ui.buy({price, coins, mode, state, phone, skin, wearable, at, toast})` | `mode`: `direct` · `confirm`; `state`: `idle` `confirm` `busy` `bought` `owned` `wear` `wearing` `short` `shake`; `wrap.setState(s, at)` |
-| `ui.tabs({items:[{id,label,icon,badge}], active, plain, onChange})` | tenda (mint/krem pruge, valoviti rub); `plain` bez tende; `bar.set(id)` |
+| `ui.buy({price, coins, mode, state, phone, skin, wearable, confirmBar, at, onBought, onWear})` | `mode`: `confirm` (default = coini, kao Shop) · `direct` (pravi novac / IAP); `state`: `idle` `confirm` `busy` `bought` `owned` `wear` `wearing` `short` `shake`; **`wrap.tap(at)`** = dodir prstom (cijeli tok igre sa zvukom); `wrap.setState(s, at)` samo izgled |
+| `ui.tabs({items:[{id,label,icon,badge}], active, plain, onChange(id, dir, at)})` | tenda (mint/krem pruge, valoviti rub); palac klizi 0,2 s; `bar.tap(id, at)` (sa `ui_tab`); `bar.set(id)`; sadržaj: `MM.anim.tabSwitch(staro, novo, dir, {at})` |
 | `ui.list({sections:[{title, icon, count, ribbon, season, items}], scroll})` | skrol lista, sticky zaglavlja sekcija |
 | `ui.sectionHead({title, icon, count, ribbon})` | zaglavlje sekcije sa ukrasnom linijom |
-| `ui.sheet(phone, {title, body(fn), at, closeAt})` | donji panel; vraća `{veil, panel, body, close(at)}` |
-| `ui.pop(phone, {...})` | pop-up u sredini, isto |
-| `ui.toast(phone, text, {icon, at})` | 1.6 s, iznad nav trake |
-| `ui.coinFly(phone, fromEl, {n, at, spend})` | coini lete u chip (zarada) ili iz chipa u dugme (`spend`), broj se odbrojava |
+| `ui.sheet(phone, {title, body(fn), at, closeAt, onClose})` | donji panel (`ui_open`; X = `ui_back` + `ui_close`); vraća `{veil, panel, body, close(at)}` |
+| `ui.pop(phone, {...})` | pop-up u sredini, isto (modal 0,22 / 0,16) |
+| `ui.toast(phone, text, {icon, at, shop})` | PopupToast: 0,18 ulaz, do 1,6 s, `ui_toast`; `shop:true` = tihi Shop toast (samo alpha) |
+| `ui.reward(phone, fromEl, {n, at, to, chip, icon, seed, onDone})` | ScatterBurst: lepeza → let u čip, `reward_tick` po komadu (lanac), čip odskoči, broj broji |
+| `ui.spendPop(phone, n, {at})` | „−N" ispod coin čipa (0,6 s CUBIC IN), broj skače — kao potrošnja u igri |
+| `ui.coinFly(phone, fromEl, {n, at, spend})` | stari poziv (v1): zarada → `ui.reward`, `spend` → `ui.spendPop` |
 | `ui.scene(el, seasonId, {art, flowers, particles, hills})` | pozadina sezone: nebo, sunce/mjesec, brda, cvijeće iz rostera, čestice; `art:true` koristi `../art/season_cards/<id>/card.svg` ako postoji |
 | `ui.orn("sprig" \| "rule", {w, h})` | grančica u bojama sezone; tanka linija |
 
 Tok kupovine (`ui.buy`):
 
 ```
-direct:  idle ─tap→ busy 0.5 s → bought (pop) + coini + toast → owned / wear
-confirm: idle ─tap→ confirm „Buy · 2,500 ✓" ─tap→ busy → bought → owned / wear
-         bez drugog tapa 3 s → tiho nazad na idle (nema brojača — Pillar 2)
-short:   drhtaj 0.32 s + „Need 859 more coins" (bez IAP ponude)
+confirm: idle ─tap (ui_tap)→ confirm „Buy · 2,500" + traka 3 s ─tap (tiho)→ coins_spend + „−N" +
+         „✓ Yours" s prstenom 0,6 s → owned / wear (bez busy i bez toasta, kao Shop)
+         bez drugog tapa 3 s → tiho nazad na idle. Traka je otkazni tajmer drugog tapa u igri,
+         ne odbrojavanje ponude (Pillar 2); `confirmBar:false` je skriva
+direct:  (pravi novac / IAP — u v1 isključen) idle ─tap (ui_tap)→ busy tačke → purchase_ok → bought → owned
+short:   ui_denied + drhtaj 0,32 s + „Need 859 more coins" 1,6 s + coin čip pulsira (bez IAP ponude)
 ```
 
 ### Pip i Muncher (`pip.js`)
@@ -248,7 +281,7 @@ Rig, z-redoslijed, easing i skin pravila su isti kao `UiPip` u igri (podaci iz
 
 ```js
 const f = new MM.Flower({ parent, id: "tulip", tier: 3, size: 64, sway: true, index: 2 });
-f.grow({ at: 0.3 });   // 0 → 1.12 → 1 za 0.42 s (UiSeasons.GROW)
+f.grow({ at: 0.3 });   // 0 → 1 za 0.42 s BACK OUT (vrh ≈ 1.10), kao play_grow u igri
 f.setTier(2); MM.Flower.url("tulip", 3); MM.Flower.list("ember_fen"); MM.Flower.season("coral_tide")
 ```
 
@@ -277,3 +310,20 @@ boja, pa mockup radi i prije spajanja.
 `python design/ui-redesign/kit/build_data.py` ponovo generiše `gen/pip_data.js`,
 `gen/flower_data.js` i `gen/ui_data.js` iz `game/data` i `game/assets` (čisti SVG metapodatke,
 ~1.6 MB ukupno). Font Nunito je u `fonts/`.
+
+## Pokret i zvuk (`motion.css`, `motion.js`, `audio.js`)
+
+```js
+// CSS: samo tokeni — .x { animation: mm-fade-in var(--m-modal-in) var(--mt-back-out) both; }
+MM.anim.pop(el, { at });  MM.anim.shake(el, { at });  MM.anim.claim(row, { at, peak: 1.05 });
+MM.anim.tabSwitch(oldPane, newPane, +1, { at });  MM.anim.rewardChips(chips, { at, sfx: true });
+MM.tween({ at }).prop(el, "scale", 1, 1.06, MM.motion.T.pop.up, "BACK", "OUT");
+Sfx.play("ui_tap");  Sfx.play("reward_tick", { at });  Sfx.play("look_try")  // novi → rezerva wear −6 dB
+Sfx.on((e) => console.log(e.id, e.gain));  Sfx.log  // [{t_ms, id, file, gain, rate, cut_ms, planned}]
+```
+
+- `MM.motion.T.<ime>` nosi vrijednosti i `src` (fajl:linija u igri); ista imena su `--m-<ime>` u CSS-u.
+- Uživo zvuk svira tek poslije prvog dodira (browser to traži); `?mute=1` gasi. U renderu (`render=1`)
+  je uvijek nijem — samo log, iz kojeg `render.py` pravi traku.
+- Ne izmišljaj zvuk: interakcija bez para u igri ide na listu „novi" u `pokret-i-zvuk.md` § 4.3 i u
+  `PLANNED` u `audio.js` (id, rezerva, dB, opis) — sesija „redesign-sfx" pravi pravi fajl.

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · UI kit · pokret i zvuk</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="components.css">
+<script src="gen/pip_data.js"></script>
+<script src="gen/ui_data.js"></script>
+<script src="gen/flower_data.js"></script>
+<script src="gen/audio_data.js"></script>
+<script src="kit.js"></script>
+<script src="motion.js"></script>
+<script src="audio.js"></script>
+<script src="phone.js"></script>
+<script src="pip.js"></script>
+<script src="flowers.js"></script>
+<script src="particles.js"></script>
+<script src="components.js"></script>
+<style>
+  /* samo za ovu demo stranicu */
+  .m-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .m-pad { padding: 12px var(--page-x); display: flex; flex-direction: column; gap: 12px; }
+  .m-pip-box { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 4; }
+  .m-panes { position: relative; flex: 1 1 auto; min-height: 0; }
+  .m-pane { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+  .m-chips { display: flex; justify-content: center; gap: 10px; padding: 6px 0 4px; }
+  .m-chip { width: 84px; height: 92px; border-radius: var(--r-lg); border: var(--bw) solid var(--ink); background: var(--white);
+            box-shadow: var(--sh-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            font-weight: 900; font-size: 17px; color: var(--ink-deep); opacity: 0; }
+  .m-chip img { width: 36px; height: 36px; }
+  .m-slot { width: 64px; height: 64px; border-radius: 50%; border: var(--bw) solid var(--ink); background: var(--r3-bg);
+            display: grid; place-items: center; box-shadow: var(--sh-btn); flex: none; }
+  .m-slot img { width: 40px; height: 40px; }
+  /* zapis zvukova (?log=1): šta se čulo i kada — vidi se i u videu */
+  .m-log { position: absolute; left: 8px; top: 46%; z-index: 90; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+  .m-log div { font: 800 11px/1.2 ui-monospace, Consolas, monospace; color: #fff; background: rgba(26, 26, 20, 0.72);
+               padding: 3px 7px; border-radius: 7px; width: max-content;
+               animation: mm-fade-out 0.4s linear forwards; animation-delay: calc(var(--at, 0s) + 1.6s); }
+  .m-log div b { color: #FFD56B; }
+  .m-log div i { font-style: normal; color: #A8E6CF; }
+  /* krivulje */
+  .m-curves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .m-curve { border: 2px solid var(--ink); border-radius: 12px; background: var(--white); padding: 4px 4px 2px; }
+  .m-curve svg { display: block; width: 100%; height: auto; }
+  .m-curve span { display: block; font-size: 11px; font-weight: 900; color: var(--ink-sub); text-align: center; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  const S = MM.state, ui = MM.ui;
+
+  /* zapis zvukova na ekranu (?log=1) */
+  function soundLog(ph) {
+    if (MM.param("log") !== "1") return;
+    const box = MM.el("div", "m-log", ph.layer);
+    Sfx.on((e) => {
+      const d = MM.el("div", "", box, `♪ <b>${e.id}</b>${e.planned ? " → " + e.played : ""} <i>${e.gain} dB${e.semis ? " +" + e.semis + " st" : ""}</i>`);
+      d.style.setProperty("--at", (e.t_ms / 1000 - (MM.frozen ? 0 : MM.now())) + "s");
+      while (box.children.length > 6) box.firstChild.remove();
+    });
+  }
+
+  function lookCard(skin, o = {}) {
+    const def = MM.Pip.skins().find((k) => k.key === skin);
+    let pip = null;
+    const c = ui.card({
+      title: def.title, sub: o.sub, mediaH: o.h || 150, yours: o.yours,
+      media: (m) => {
+        const sc = ui.scene(m, o.season || "country_bloom", { art: false, particles: false });
+        sc.style.position = "absolute"; sc.style.inset = "0";
+        const box = MM.el("div", "m-pip-box", m);
+        // Pip u Shop listi je poza bez zvuka (ui_pip.gd:745 — svira samo „živ" Pip na polju / pozornici)
+        pip = new MM.Pip({ parent: box, size: 120, skin, view: "three_q", loop: "stage_idle", interactive: true, sfx: false });
+      },
+      corners: o.corners, action: o.action,
+    });
+    c.pip = pip;
+    return c;
+  }
+
+  /* Shop stranica: tabovi (palac + sadržaj) i lista izgleda — zajednička za više stanja */
+  function shop(ph, o = {}) {
+    const pg = MM.el("div", "m-page", ph.page);
+    const panes = {};
+    let cur = o.tab || "looks";
+    const tabs = ui.tabs({
+      items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: cur,
+      onChange: (id, dir, at) => { MM.anim.tabSwitch(panes[cur], panes[id], dir, { at }); cur = id; },   // shop_screen.gd:340
+    });
+    pg.appendChild(tabs);
+    const host = MM.el("div", "m-panes", pg);
+    const mk = (id, sections) => {
+      const pane = MM.el("div", "m-pane", host);
+      pane.appendChild(ui.list({ sections }));
+      if (id !== cur) pane.style.opacity = 0;
+      panes[id] = pane;
+      return pane;
+    };
+    const api = { tabs, panes };
+    api.buyA = ui.buy({ price: 2500, coins: o.coins || 8641, phone: ph, wearable: true,
+      onBought: (cfg, t) => api.cardA.pip && api.cardA.pip.play("stage_hop", { at: t }),
+      onWear: (cfg, t) => ui.toast(ph, "Pip wears Blossom", { shop: true, at: t }) });
+    api.buyB = ui.buy({ price: 9500, coins: o.coins || 8641, phone: ph });
+    api.cardA = lookCard("blossom", { action: api.buyA, corners: { tl: ui.tag("new") } });
+    api.cardB = lookCard("frost", { season: "frost_orchard", action: api.buyB });
+    mk("looks", [{ title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), count: "2 of 9", items: [api.cardA, api.cardB] }]);
+    mk("seasons", [{ title: "Seasons", icon: "ui/chrome/icon_flower", items: [ui.row({ icon: "ui/chrome/icon_flower", title: "Lantern Meadow", sub: "Six new flowers", action: ui.buy({ price: 4500, phone: ph }) })] }]);
+    mk("boosters", [{ title: "Boosters", icon: "ui/camp/icon_mergeable", items: [
+      ui.row({ icon: "ui/camp/icon_merge_arrow", title: "Merge Hint", sub: "Marks the closest match", action: ui.buy({ price: 450, phone: ph }) }),
+      ui.row({ icon: "ui/chrome/icon_seed", title: "Loot Burst", sub: "+5 seeds after a run", action: ui.buy({ price: 300, phone: ph }) }),
+    ] }]);
+    return api;
+  }
+
+  /* modal dnevnog poklona: gift → ui_open → čipovi (loot_reveal 0,1,2) → Claim → coini u čip */
+  function giftModal(ph, at, claimAt) {
+    let chips = [];
+    const m = ui.pop(ph, { title: "Daily gift", at, body: (b) => {
+      const row = MM.el("div", "m-chips", b);
+      [["ui/chrome/icon_coin", "+120"], ["ui/chrome/icon_seed", "+5"], ["ui/chrome/icon_flower", "+1"]].forEach(([ic, n]) => {
+        const c = MM.el("div", "m-chip", row);
+        c.appendChild(MM.icon(ic)); MM.el("span", "", c, n);
+        chips.push(c);
+      });
+      b.appendChild(ui.button({ label: "Claim", variant: "primary", wide: true, sfx: "" }));
+    } });
+    MM.anim.rewardChips(chips, { at: at + MM.motion.T.modal.in });                     // ui_popups.gd:299
+    MM.timeline([[claimAt, (t) => {
+      m.close(t);
+      ui.reward(ph, chips[0], { n: 6, at: t + MM.motion.dur(MM.motion.T.modal.out), to: ph.coinChip.value() + 120 });
+    }]]);
+    return m;
+  }
+
+  /* 1 — kupovina coinima: tap → potvrda (traka 3 s) → tap → coins_spend, „−N", ✓ Yours + prsten → Wear */
+  S("buy", () => {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 }); soundLog(ph);
+    const s = shop(ph);
+    MM.timeline([[0.4, (t) => s.buyA.tap(t)], [1.3, (t) => s.buyA.tap(t)], [2.4, (t) => s.buyA.tap(t)]]);
+  });
+  /* 2 — nema dovoljno: ui_denied, drhtaj, „Need N more coins" 1.6 s, coin čip pulsira */
+  S("short", () => {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 }); soundLog(ph);
+    const s = shop(ph);
+    MM.timeline([[0.4, (t) => s.buyB.tap(t)]]);
+  });
+  /* 3 — nagrada: Journal ★3 claim (gift + seed_pick, slot 1 → 1.18 → 1), ScatterBurst 6 coina → reward_tick
+         lanac (+1 st po komadu) → čip odskoči → broj se odbroji */
+  S("reward", () => {
+    const ph = MM.phone.mount({ tab: "journal", coins: 8641 }); soundLog(ph);
+    const p = MM.el("div", "m-pad", ph.page);
+    const slot = MM.el("div", "m-slot");
+    const img = MM.el("img", "", slot); img.src = MM.Flower.url("tulip", 3); img.alt = "";
+    const row = ui.row({ rarity: 3, title: "Barn Tulip ★3", sub: "Tap the crystal to claim", iconEl: slot });
+    p.appendChild(row);
+    MM.timeline([[0.4, (t) => {
+      Sfx.play("seed_pick"); Sfx.play("gift");                                        // collection_journal_row.gd:374
+      MM.anim.claim(slot, { at: t, peak: MM.motion.T.claim.slot });
+      ui.reward(ph, slot, { n: 6, at: t + MM.motion.T.claim.up + MM.motion.T.claim.down, to: 8641 + 60 });
+    }]]);
+  });
+  /* 4 — modal s nagradama (dnevni poklon) */
+  S("modal", () => {
+    const ph = MM.phone.mount({ tab: "home", coins: 8641 }); soundLog(ph);
+    shop(ph);
+    MM.timeline([[0.3, (t) => { Sfx.play("gift"); giftModal(ph, t, t + 1.6); }]]);
+  });
+  /* 5 — sheet: ui_open, ulaz 0.32 s; X → ui_back + ui_close, izlaz 0.28 s */
+  S("sheet", () => {
+    const ph = MM.phone.mount({ tab: "shop" }); soundLog(ph);
+    shop(ph);
+    MM.timeline([[0.3, (t) => ui.sheet(ph, { title: "Pip Blossom", at: t, closeAt: t + 1.4, body: (b) => {
+      const st = MM.el("div", "", b); st.style.cssText = "position:relative;height:170px;border-radius:16px;overflow:hidden;border:3px solid var(--ink)";
+      const sc = ui.scene(st, "country_bloom", { art: false }); sc.style.position = "absolute"; sc.style.inset = "0";
+      const box = MM.el("div", "m-pip-box", st);
+      new MM.Pip({ parent: box, size: 130, skin: "blossom", view: "three_q", loop: "stage_idle" });
+      MM.el("div", "t-body", b, "Looks only — no stat changes.");
+    } })]]);
+  });
+  /* 6 — tabovi: Shop (ui_tab, palac 0.2 s, sadržaj ±48 px igre) i hub (ui_tab na tap; ui_swipe na swipe) */
+  S("tabs", () => {
+    const ph = MM.phone.mount({ tab: "shop" }); soundLog(ph);
+    const s = shop(ph, { tab: "looks" });
+    MM.timeline([
+      [0.4, (t) => s.tabs.tap("boosters", t)], [1.1, (t) => s.tabs.tap("seasons", t)], [1.8, (t) => s.tabs.tap("looks", t)],
+      [2.6, (t) => ph.setTab("journal", { sfx: "ui_tab", at: t })], [3.3, (t) => ph.setTab("shop", { sfx: "ui_swipe", at: t })],
+    ]);
+  });
+  /* 7 — toast: PopupToast (ui_toast, 0.18 / 1.6 / 0.16) i Shop toast (tih, samo alpha) */
+  S("toast", () => {
+    const ph = MM.phone.mount({ tab: "shop" }); soundLog(ph);
+    shop(ph);
+    MM.timeline([[0.3, (t) => ui.toast(ph, "Saved to your Journal", { icon: "ui/chrome/check_confirm", at: t })],
+      [2.3, (t) => ui.toast(ph, "Pip wears Blossom", { shop: true, at: t })]]);
+  });
+  /* 8 — Pip: tap lanac giggle → hop → huff → flop (pip_pop · pip_pop · pip_thump + događaj · pip_bonk) */
+  S("pip", () => {
+    const ph = MM.phone.mount({ tab: "home" }); soundLog(ph);
+    const st = MM.el("div", "", ph.page); st.style.cssText = "position:relative;flex:1;overflow:hidden";
+    const sc = ui.scene(st, ph.season, {}); sc.style.position = "absolute"; sc.style.inset = "0";
+    const box = MM.el("div", "", st); box.style.cssText = "position:absolute;left:50%;bottom:16%;transform:translateX(-50%);z-index:4";
+    const pip = new MM.Pip({ parent: box, size: 170, interactive: true });
+    MM.timeline([[0.4, () => pip.tapReact()], [1.3, () => pip.tapReact()], [2.5, () => pip.tapReact()], [4.1, () => pip.tapReact()]]);
+  });
+  /* 9 — krivulje: Godot (puna linija, MM.ease) i CSS token (isprekidano) — BACK OUT prebačaj ≈ +10 % */
+  S("curves", () => {
+    const ph = MM.phone.mount({ tab: "journal", chrome: false });
+    const p = MM.el("div", "m-pad", ph.page);
+    MM.el("div", "t-h1", p, "Krivulje igre");
+    MM.el("div", "t-sub", p, "puna = Godot (easing_equations.h) · isprekidano = CSS token iz motion.css");
+    const g = MM.el("div", "m-curves", p);
+    const bez = (x1, y1, x2, y2) => (x) => {     // cubic-bezier(x) → y (Newton)
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const cx = 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3 - x;
+        const d = 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+        if (Math.abs(d) < 1e-6) break;
+        t -= cx / d;
+      }
+      return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
+    };
+    const css = getComputedStyle(document.documentElement);
+    [["CUBIC", "OUT", "--mt-cubic-out"], ["CUBIC", "IN", "--mt-cubic-in"], ["BACK", "OUT", "--mt-back-out"],
+     ["QUAD", "OUT", "--mt-quad-out"], ["SINE", "IN", "--mt-sine-in"], ["SINE", "IN_OUT", "--mt-sine-in-out"],
+     ["QUAD", "IN", "--mt-quad-in"], ["BACK", "IN", "--mt-back-in"], ["CUBIC", "IN_OUT", "--mt-cubic-in-out"],
+     ["ELASTIC", "OUT", null], ["SPRING", "OUT", null], ["BOUNCE", "OUT", null]].forEach(([tr, ea, tok]) => {
+      const c = MM.el("div", "m-curve", g);
+      const f = MM.ease(tr, ea);
+      const W = 100, H = 80, Y = (v) => (H - 12) - v * (H - 30);
+      let d = "", peak = 0;
+      for (let i = 0; i <= 60; i++) { const x = i / 60, y = f(x); peak = Math.max(peak, y); d += (i ? "L" : "M") + (x * W).toFixed(1) + " " + Y(y).toFixed(1); }
+      const svg = MM.svgEl("svg", { viewBox: `0 0 ${W} ${H}` }, c);
+      MM.svgEl("line", { x1: 0, x2: W, y1: Y(1), y2: Y(1), stroke: "#ddd", "stroke-width": 1 }, svg);
+      MM.svgEl("path", { d, fill: "none", stroke: "#2D3436", "stroke-width": 2.4 }, svg);
+      if (tok) {
+        const m = css.getPropertyValue(tok).match(/cubic-bezier\(([^)]+)\)/);
+        if (m) {
+          const b = bez(...m[1].split(",").map(Number));
+          let d2 = "";
+          for (let i = 0; i <= 40; i++) { const x = i / 40; d2 += (i ? "L" : "M") + (x * W).toFixed(1) + " " + Y(b(x)).toFixed(1); }
+          MM.svgEl("path", { d: d2, fill: "none", stroke: "#E0A21C", "stroke-width": 2, "stroke-dasharray": "4 3" }, svg);
+        }
+      }
+      MM.el("span", "", c, `${tr} ${ea}${peak > 1.001 ? " · vrh " + peak.toFixed(2) : ""}`);
+    });
+  });
+  /* 10 — tura za MP4 sa zvukom (render: --seq 11): tab, kupovina, fali, sheet, poklon + coini, toast */
+  S("tour", () => {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 }); soundLog(ph);
+    const s = shop(ph, { tab: "seasons" });
+    MM.timeline([
+      [0.4, (t) => s.tabs.tap("looks", t)],
+      [1.2, (t) => s.buyA.tap(t)],
+      [2.1, (t) => s.buyA.tap(t)],
+      [3.2, (t) => s.buyB.tap(t)],
+      [4.2, (t) => ui.sheet(ph, { title: "Pip Frost", at: t, closeAt: t + 1.2, body: (b) => {
+        MM.el("div", "t-body", b, "Frost-white fur with icy ear tips. Looks only.");
+        const r = MM.el("div", "", b); r.style.cssText = "display:flex;justify-content:flex-end";
+        r.appendChild(ui.buy({ price: 9500, coins: 6141 }));
+      } })],
+      [6.0, (t) => { Sfx.play("gift"); giftModal(ph, t, t + 1.5); }],
+      [9.3, (t) => ui.toast(ph, "Saved to your Journal", { icon: "ui/chrome/check_confirm", at: t })],
+    ]);
+  });
+
+  MM.boot("tour");
+})();
+</script>
+</body>
+</html>

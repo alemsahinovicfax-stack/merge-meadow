@@ -1,0 +1,129 @@
+/* =====================================================================================
+   Merge Meadow · UI kit · motion.css — tokeni pokreta IZ IGRE (igra je uzor, ne kit).
+
+   Izvor: game/scripts/… (fajl:linija uz svaki token) · tabela: docs/04-experience/ui-redesign/pokret-i-zvuk.md
+   tokens.css ga uvozi, pa ga svaka stranica kita ima sama od sebe.
+
+   --m-*   trajanja (s) i veličine pokreta     --mt-*  krivulje (Godot TRANS/EASE → cubic-bezier)
+   .mm-rm  (?rm=1) prepisuje tokene po UiMotion (visual/ui_motion.gd):
+           dur × 0.55 (min 0.06 s) · from_scale/peak = 1 · BACK → CUBIC · shake = 0 · bez fx i petlji
+   Godot BACK/OUT ima pravi prebačaj (s = 1.70158, ≈ +10 % promjene); --mt-back-out je ista
+   Pennerova kriva. Za tačan Godot (i ELASTIC/BOUNCE/SPRING) koristi MM.tween iz motion.js.
+   Pikseli: igra crta na 1080 px širine, kit na 405 CSS px → px_kita = px_igre / 2.667
+   (drhtaj 12 px igre = 4.5 px kita). Uz svaki token piše i vrijednost u igri.
+   ===================================================================================== */
+
+:root {
+  /* ---------- Krivulje (Penner = Godot easing_equations.h) ---------- */
+  --mt-linear: linear;                                       /* create_tween() bez set_trans */
+  --mt-sine-in: cubic-bezier(0.47, 0, 0.745, 0.715);
+  --mt-sine-out: cubic-bezier(0.39, 0.575, 0.565, 1);
+  --mt-sine-in-out: cubic-bezier(0.445, 0.05, 0.55, 0.95);
+  --mt-quad-in: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+  --mt-quad-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --mt-quad-in-out: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+  --mt-cubic-in: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+  --mt-cubic-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --mt-cubic-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --mt-back-out: cubic-bezier(0.175, 0.885, 0.32, 1.275);   /* TRANS_BACK EASE_OUT */
+  --mt-back-in: cubic-bezier(0.6, -0.28, 0.735, 0.045);     /* TRANS_BACK EASE_IN (Muncher baner) */
+
+  /* ---------- Dugmad (dodir je trenutan: stil se zamijeni, bez tweena) ---------- */
+  --m-press: 0s;               /* hub_pressable / ui_click_button / shop_buy_button.gd:185 — instant */
+  --m-press-px: 1.5px;         /* lice 4 px igre dolje (ui_coin_price.gd:120 press × 4), sjena ostaje */
+  --m-press-scale-tab: 0.96;   /* hub_tab.gd:106 */
+  --m-press-scale-seg: 0.97;   /* shop_tab_bar.gd:144 (tab u ekranu), item_card.gd:31 */
+  --m-pop-up: 0.088s;          /* shop_buy_button.gd:195 — T_POP 0.22 × 0.4, BACK OUT, 1 → 1.06 */
+  --m-pop-down: 0.132s;        /* T_POP × 0.6, BACK OUT, 1.06 → 1 */
+  --m-pop-peak: 1.06;
+  --m-confirm: 3s;             /* UiShopV2.T_CONFIRM_TIMEOUT (ui_shop_v2.gd:86), traka 1 → 0 linear */
+  --m-bar-h: 3px;              /* BAR_H 8 / BAR_BOTTOM 12 px igre (ui_coin_price.gd:46) */
+  --m-bar-bottom: 4.5px;
+  --m-ring: 0.42s;             /* UiCoinPrice T_RING — prsten kupovine, CUBIC OUT, r = h·(0.3 → 1.6) */
+  --m-ring-w: 4.5px;           /* RING_BORDER 12 px igre, boja #FFF5D1, alpha 1 − k */
+  --m-buying: 0.6s;            /* T_BUYING — mint „Yours" lice */
+  --m-shake: 0.32s;            /* T_SHAKE: 5 × 0.064 linear, x −12 · 12 · −8 · 8 · 0 (shop_buy_button.gd:147) */
+  --m-shake-px: 4.5px;         /* 12 px igre */
+  --m-busy: 0.9s;              /* T_BUSY_DOT — alpha 0.3 → 1 (kosinus), tačke kasne po 0.15 s */
+  --m-spend: 0.6s;             /* ANIM.pop_spend — „−N" CUBIC IN, y +60, alpha → 0 (float_pop.gd:111) */
+  --m-spend-drop: 22.5px;      /* 60 px igre */
+
+  /* ---------- Tabovi i stranice ---------- */
+  --m-tab: 0.2s;               /* UiShopV2.T_TAB — palac + sadržaj, CUBIC OUT (shop_screen.gd:340) */
+  --m-tab-slide: 18px;         /* TAB_SLIDE_PX 48 px igre — novi sadržaj ulazi u smjeru taba */
+  --m-page: 0.28s;             /* swipe_pager.gd:11 SNAP_DURATION, CUBIC OUT (hub stranice) */
+
+  /* ---------- Sheet, modal, coach, toast (UiPopups.ANIM, ui_popups.gd:104) ---------- */
+  --m-sheet-in: 0.32s;         /* sheet_slide.gd — cubic-out, sheet odozdo */
+  --m-sheet-out: 0.28s;        /* main_menu.gd:1583 — CUBIC IN */
+  --m-sheet-dim: 0.22s;        /* veo 0 → 1 linear (Basket/Upgrades; Ormar 0.198) */
+  --m-sheet-snap: 0.18s;       /* povlačenje nazad, CUBIC OUT; zatvara se poslije 160 px */
+  --m-modal-in: 0.22s;         /* popup_modal.gd:114 — kutija 0.9 → 1 BACK OUT, alpha linear */
+  --m-modal-out: 0.16s;        /* → 0.96 CUBIC IN, alpha linear */
+  --m-modal-from: 0.9;
+  --m-modal-to: 0.96;
+  --m-coach-in: 0.18s;         /* coach_bubble.gd:92 — 0.85 → 1 BACK OUT */
+  --m-coach-out: 0.14s;
+  --m-toast-in: 0.18s;         /* popup_toast.gd:35 — y +24 → 0 CUBIC OUT + alpha */
+  --m-toast-hold: 1.6s;        /* hold_sec — teče od početka ulaza */
+  --m-toast-out: 0.16s;        /* alpha → 0 linear */
+  --m-toast-rise: 9px;         /* 24 px igre */
+  --m-need-in: 0.15s;          /* need_coins_bubble.gd:24 — 0.9 → 1 BACK OUT, živi 1.6 s, nestane odmah */
+  --m-need-life: 1.6s;
+  --m-need-from: 0.9;
+  --m-chip-in: 0.24s;          /* ANIM.chip_in — nagrada 0.6 → 1 BACK OUT, stagger 0.09 */
+  --m-chip-stagger: 0.09s;
+  --m-chip-from: 0.6;
+
+  /* ---------- Petlje u mirovanju (RM: stoje) ---------- */
+  --m-badge-breath: 1.6s;      /* notify_dot.gd:23 — 1 → 1.12 → 1, sinus */
+  --m-hint-ring: 1.2s;         /* ANIM.ring — prsten 1 → 1.16, alpha .7 → 0 u prvih 60 % */
+  --m-chest-sway: 2.4s;        /* home_gift_card.gd:24 — ±4° sinus */
+
+  /* ---------- Rasipanje nagrade i brojač (scatter_burst.gd, coin_count_up.gd) ---------- */
+  --m-scatter-spread: 0.16s;   /* QUAD OUT pozicija, BACK OUT skala 0.6 → 1 */
+  --m-scatter-fly: 0.35s;      /* SINE IN, luk 140·clamp(d/900, .35, 1), skala → 0.7 */
+  --m-chip-bump: 0.18s;        /* 1 → 1.08 → 1 linear (0.09 + 0.09) */
+}
+
+/* ---------- Reduce motion = UiMotion (ui_motion.gd:17–72) ---------- */
+.mm-rm {
+  --mt-back-out: var(--mt-cubic-out);   /* trans(): BACK/ELASTIC/BOUNCE/SPRING → CUBIC */
+  --mt-back-in: var(--mt-cubic-in);
+  --m-pop-peak: 1;                      /* peak() = 1 → pop nestaje */
+  --m-pop-up: 0.06s; --m-pop-down: 0.0726s;
+  --m-shake-px: 0px;                    /* shake() = 0 */
+  --m-spend-drop: 0px;
+  --m-tab: 0.11s; --m-tab-slide: 0px;
+  --m-page: 0.154s;
+  --m-sheet-in: 0.176s; --m-sheet-out: 0.154s; --m-sheet-dim: 0.121s; --m-sheet-snap: 0.099s;
+  --m-modal-in: 0.121s; --m-modal-out: 0.088s; --m-modal-from: 1; --m-modal-to: 1;   /* from_scale/peak = 1 */
+  --m-coach-in: 0.099s; --m-coach-out: 0.077s;
+  --m-toast-in: 0.099s; --m-toast-out: 0.088s; --m-toast-rise: 0px;
+  --m-need-in: 0.0825s; --m-need-from: 1;
+  --m-chip-in: 0.132s; --m-chip-stagger: 0.0495s; --m-chip-from: 1;
+  --m-ring: 0s;                         /* fx() = false → bez prstena */
+}
+/* idle_loops() = false: petlje u mirovanju stoje na prvom kadru */
+.mm-rm .mm-loop, .mm-rm .mm-loop::before, .mm-rm .mm-loop::after { animation: none !important; }
+
+/* ---------- Zajednički kadrovi ---------- */
+@keyframes mm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+/* pop stanja dugmeta: 1 → 1.06 (BACK OUT, 40 %) → 1 (BACK OUT, 60 %) */
+@keyframes mm-state-pop {
+  0% { transform: scale(1); animation-timing-function: var(--mt-back-out); }
+  40% { transform: scale(var(--m-pop-peak)); animation-timing-function: var(--mt-back-out); }
+  100% { transform: scale(1); }
+}
+/* drhtaj „nema dovoljno": 5 linearnih koraka */
+@keyframes mm-shake-x {
+  0% { translate: 0 0; }
+  20% { translate: calc(-1 * var(--m-shake-px)) 0; }
+  40% { translate: var(--m-shake-px) 0; }
+  60% { translate: calc(-0.667 * var(--m-shake-px)) 0; }
+  80% { translate: calc(0.667 * var(--m-shake-px)) 0; }
+  100% { translate: 0 0; }
+}
+/* tačka „novo" diše (notify_dot.gd) */
+@keyframes mm-breath { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }

@@ -18,6 +18,8 @@
  *   m.walk({ x0, x1 })  · m.play("m_eat_front") · m.play("m_awake")
  *
  * Opcije: anchor:"bottom" (default; noge na dnu kutije) · interactive:true (tap → reakcija)
+ *         sfx:false — Pip bez zvuka (kao poza u Shop listi: ui_pip.gd:745 svira samo „živ" Pip);
+ *         sfxDb: pomak glasnoće događaja (ui_pip.sfx_db)
  */
 (function () {
   "use strict";
@@ -67,6 +69,9 @@
     for (let j = 1; j <= n; j++) out.push(a[j] + (b[j] - a[j]) * e);
     return out;
   }
+
+  // season_field.gd:87 — zvuk na tap Pipa (uz zvučni događaj samog klipa)
+  const PIP_TAP_SFX = { tap_giggle: "pip_pop", tap_hop: "pip_pop", tap_huff: "pip_thump", tap_flop: "pip_bonk" };
 
   class Rig {
     constructor(kind, opts = {}) {
@@ -197,7 +202,7 @@
         const im = MM.svgEl("image", { preserveAspectRatio: "none" }, g);
         n.g = g;
         n.img = im;
-        n.curHref = null;
+        n.curHref = n.curDisp = n.curTf = n.curOp = null;
       });
       this.cur = {};
       order.forEach((n) => (this.cur[n.id] = {}));
@@ -214,7 +219,7 @@
     play(id, opt = {}) {
       const a = this.anims[id];
       if (!a) { console.warn("nema animacije", id); return this; }
-      const at = opt.at != null ? opt.at : MM.now();
+      const at = MM.startT ? MM.startT(opt.at) : opt.at != null ? opt.at : MM.now();   // u MM.timeline: tačno vrijeme događaja
       if (a.view && a.view !== "any" && a.view !== this.view && this.rig.views[a.view] && !opt.keepView) {
         this._returnView = this.view;
         this.build(a.view);
@@ -243,7 +248,10 @@
       const seq = this.kind === "pip" ? ["tap_giggle", "tap_hop", "tap_huff", "tap_flop"] : ["m_wake_spot"];
       const id = seq[Math.min(this.tapN, seq.length - 1)];
       this.tapN = (this.tapN + 1) % (seq.length + 1);
-      if (this.walkCfg) this.walkCfg.pausedAt = MM.now();
+      if (this.walkCfg) this.walkCfg.pausedAt = MM.startT ? MM.startT() : MM.now();
+      // season_field.gd:87 PIP_TAP_SFX (Pip) · arena_pest.gd:494 muncher_wake (Muncher)
+      const sfx = this.kind === "pip" ? PIP_TAP_SFX[id] : "muncher_wake";
+      if (sfx && window.Sfx && this.opts.sfx !== false) window.Sfx.play(sfx);
       return this.play(id);
     }
     /** Hodanje lijevo-desno između x0 i x1 (px u roditelju); brzina px/s. Deterministički po vremenu. */
@@ -280,6 +288,7 @@
     /* ---------- Kadar ---------- */
     tick(now) {
       if (!this.order) return;
+      if (this._evNow == null || now < this._evNow) this._evNow = now;
       let moving = true;
       if (this.walkCfg) moving = this._walkPose(now);
       // stanje svakog čvora kreće od mirovanja
@@ -310,14 +319,29 @@
           }
         }
         this._apply(a, t);
+        this._events(a, now - t, now);
       }
       if (this.over) {
         const a = this.anims[this.over.id];
         const t = now - this.over.t0;
         if (t > a.length) this.over = null;
-        else this._apply(a, t);
+        else { this._apply(a, t); this._events(a, this.over.t0, now); }
       }
+      this._evNow = now;
       this._render();
+    }
+
+    /** Zvučni događaji iz animations.json ("sfx:land" → pip_land), kao ui_pip.gd:745 emit_event:
+     *  samo „živ" Pip (ne still poza) i samo ako mu je zvuk uključen (opts.sfx !== false). */
+    _events(anim, t0, now) {
+      const ev = anim.events;
+      if (!ev || !ev.length || !window.Sfx || this.opts.sfx === false || this.opts.still) return;
+      const prev = this._evNow;
+      for (const e of ev) {
+        if (!String(e.name).startsWith("sfx:")) continue;
+        const at = t0 + e.t;
+        if (at > prev && at <= now) window.Sfx.play(this.kind + "_" + e.name.slice(4), { at, volume_db: this.opts.sfxDb || 0 });
+      }
     }
 
     _apply(anim, t) {
@@ -355,10 +379,14 @@
         else if (n.isFx) spr = c.frame ? this.fxUrl[c.frame] : null;
         else spr = n.sprite;
         const show = vis && a > 0.001 && spr && spr.url;
-        n.g.style.display = show ? "" : "none";
+        // pisanje u DOM samo kad se vrijednost promijeni (isti atribut/stil = nepotreban stil/layout)
+        const disp = show ? "" : "none";
+        if (n.curDisp !== disp) { n.curDisp = disp; n.g.style.display = disp; }
         if (!show) continue;
-        n.g.setAttribute("transform", `matrix(${M.map((v) => +v.toFixed(4)).join(" ")})`);
-        n.g.style.opacity = a < 0.999 ? a.toFixed(3) : "";
+        const tf = `matrix(${M[0].toFixed(4)} ${M[1].toFixed(4)} ${M[2].toFixed(4)} ${M[3].toFixed(4)} ${M[4].toFixed(2)} ${M[5].toFixed(2)})`;
+        if (n.curTf !== tf) { n.curTf = tf; n.g.setAttribute("transform", tf); }
+        const op = a < 0.999 ? a.toFixed(3) : "";
+        if (n.curOp !== op) { n.curOp = op; n.g.style.opacity = op; }
         if (n.curHref !== spr.url) {
           n.curHref = spr.url;
           const s = spr.spr;

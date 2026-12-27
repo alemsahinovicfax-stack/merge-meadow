@@ -31,6 +31,24 @@
     return img;
   }
 
+  /** SVG → bitmapa jednom (kao tekstura u igri, vizuelni-jezik § 9 „ne runtime SVG"): drawImage iz
+   *  SVG slike rasterizuje SVG pri svakom crtanju i to je bio najskuplji dio kadra čestica. */
+  const BM = 128;   // px: dovoljno za česticu ≤ 40 CSS px na DSF 3
+  const bitmaps = {};
+  function bitmap(name) {
+    const hit = typeof name === "string" ? bitmaps[name] : name && name.__mmBm;
+    if (hit) return hit;
+    const im = typeof name === "string" ? sprites[name] : name;
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    const r = im.naturalHeight / im.naturalWidth;
+    const c = document.createElement("canvas");
+    c.width = BM; c.height = Math.max(1, Math.round(BM * r));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    c.r = r;
+    if (typeof name === "string") bitmaps[name] = c; else im.__mmBm = c;
+    return c;
+  }
+
   const PRESETS = {
     petals:    { n: 14, kind: "fall", sprites: ["petal", "petal2"], size: [11, 17], speed: [16, 28], sway: [10, 24], spin: [-70, 70], alpha: [0.75, 1] },
     leaves:    { n: 12, kind: "fall", sprites: ["leaf"], size: [14, 20], speed: [18, 30], sway: [16, 30], spin: [-90, 90], alpha: [0.8, 1] },
@@ -74,13 +92,21 @@
     }
     _size() {
       const c = this.canvas;
-      const w = c.clientWidth, h = c.clientHeight;
+      // veličina iz keša: čitanje clientWidth svaki kadar prisiljava layout (poslije Pip-ovih
+      // setAttribute u istom kadru); ResizeObserver javi kad se kutija stvarno promijeni
+      if (!this._ro && window.ResizeObserver) {
+        this._ro = new ResizeObserver(() => { this._wh = null; });
+        this._ro.observe(c);
+      }
+      if (!this._wh || !this._wh[0]) this._wh = [c.clientWidth, c.clientHeight];
+      const [w, h] = this._wh;
       const dpr = Math.min(3, window.devicePixelRatio || 1);
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
         c.width = Math.round(w * dpr);
         c.height = Math.round(h * dpr);
       }
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._dpr = dpr;
       return [w, h];
     }
     draw(now) {
@@ -105,15 +131,14 @@
       ctx.globalAlpha = 1;
     }
     _img(ctx, name, x, y, s, rot, a) {
-      const im = sprites[name];
-      if (!im || !im.complete || !im.naturalWidth) return;
-      ctx.save();
+      const bm = bitmap(name);
+      if (!bm) return;
+      // bez save/restore: transform se postavi direktno (isti rezultat, manje rada po čestici)
+      const d = this._dpr || 1, co = Math.cos(rot || 0) * d, si = Math.sin(rot || 0) * d;
       ctx.globalAlpha = a;
-      ctx.translate(x, y);
-      if (rot) ctx.rotate(rot);
-      const r = im.naturalHeight / im.naturalWidth;
-      ctx.drawImage(im, -s / 2, (-s * r) / 2, s, s * r);
-      ctx.restore();
+      ctx.setTransform(co, si, -si, co, x * d, y * d);
+      ctx.drawImage(bm, -s / 2, (-s * bm.r) / 2, s, s * bm.r);
+      ctx.setTransform(d, 0, 0, d, 0, 0);
     }
     _glow(ctx, x, y, r, color, core, a) {
       ctx.save();
@@ -279,7 +304,7 @@
         ctx.restore();
       });
     }
-    destroy() { this._un && this._un(); this.canvas.remove(); }
+    destroy() { this._un && this._un(); this._ro && this._ro.disconnect(); this.canvas.remove(); }
 
     static get presets() { return Object.keys(PRESETS); }
     static forSeason(id) { return SEASON[id] || "petals"; }
@@ -309,10 +334,11 @@
           const y = box / 2 + Math.sin(p.a) * p.d * e + 30 * k * k;
           const a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
           if (coinImg) {
-            ctx.globalAlpha = a; ctx.drawImage(coinImg, x - p.s / 2, y - p.s / 2, p.s, p.s);
+            const bm = bitmap(coinImg);
+            if (bm) { ctx.globalAlpha = a; ctx.drawImage(bm, x - p.s / 2, y - p.s / 2, p.s, p.s); }
           } else {
-            const im = sprites[names[i % names.length]];
-            if (im && im.complete && im.naturalWidth) {
+            const im = bitmap(names[i % names.length]);
+            if (im) {
               ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(p.r * TAU + k * 3);
               const s = p.s * (1 - 0.4 * k);
               ctx.drawImage(im, -s / 2, -s / 2, s, s); ctx.restore();
