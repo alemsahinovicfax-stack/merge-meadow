@@ -42,6 +42,8 @@
     added++;
     return a;
   };
+  /** Sloj za kompozitor: wc(n, "transform, opacity") prije animacije, wc(n, "") poslije. */
+  const wc = (n, v) => { if (n) n.style.willChange = v; };
   JR.after = (sec, fn) => JR.tween({ dur: 0, delay: sec, pre: false, update: null, done: fn });
   // Više prolaza: done() može napraviti novi tween (lanac) koji je u istom kadru već počeo — skok
   // vremena (PNG na t=1.2 ili scenarij) mora dati isti rezultat kao glatko odigravanje.
@@ -65,16 +67,27 @@
     }
   }
   /** Petlja (njihanje, sjaj, iskre): fn(now) dok je element u DOM-u. Reduce motion: jednom, mirno. */
+  // FPS: petlja van ekrana (skrol, skriveni tab) ne radi — IntersectionObserver javlja vidljivost;
+  // dok je detalj otvoren, lista ispod zastora stoji (kao `paused_scroller` u igri).
+  const loopVis = new WeakMap();
+  const loopIO = typeof IntersectionObserver === "function"
+    ? new IntersectionObserver((es) => es.forEach((e) => loopVis.set(e.target, e.isIntersecting)), { rootMargin: "24px" })
+    : null;
   JR.loop = (node, fn) => {
     const L = { node, fn };
     loops.add(L);
+    if (loopIO) loopIO.observe(node);
     fn(RM() ? 0 : MM.now(), RM());
     return L;
   };
   function stepLoops(now) {
-    for (const L of [...loops]) {
-      if (!L.node.isConnected) { loops.delete(L); continue; }
-      if (!RM()) L.fn(now, false);
+    if (RM()) return;
+    const det = JR.detail && JR.detail.root;
+    for (const L of loops) {
+      if (!L.node.isConnected) { loops.delete(L); if (loopIO) loopIO.unobserve(L.node); continue; }
+      if (loopVis.get(L.node) === false) continue;
+      if (det && !det.contains(L.node)) continue;
+      L.fn(now, false);
     }
   }
 
@@ -85,6 +98,26 @@
     const r = node.getBoundingClientRect();
     return { x: (r.left - ph.left) / s, y: (r.top - ph.top) / s, w: r.width / s, h: r.height / s,
       cx: (r.left - ph.left + r.width / 2) / s, cy: (r.top - ph.top + r.height / 2) / s };
+  };
+
+  /** Prikazani pravougaonik slike s object-fit: contain i object-position 50% 100%. */
+  const shown = (node) => {
+    const r = JR.local(node), nw = node.naturalWidth || r.w, nh = node.naturalHeight || r.h;
+    const k = Math.min(r.w / nw, r.h / nh), w = nw * k, h = nh * k;
+    return { x: r.x + (r.w - w) / 2, y: r.y + r.h - h, w, h };
+  };
+  /** FLIP slike iz `from` u `to` samo transformom (translate + jednaka skala) — bez layouta po kadru. */
+  JR.flip = (from, to, dur, ease, done) => {
+    const a = shown(from), b = shown(to);
+    if (!b.w || !b.h) return null;
+    const fly = img(to.src, "", JR.ph.layer);
+    fly.style.cssText = `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;pointer-events:none;z-index:90;transform-origin:0 0;will-change:transform`;
+    const set = (e) => {
+      const w = lerp(a.w, b.w, e);
+      fly.style.transform = `translate(${(lerp(a.x, b.x, e) - b.x).toFixed(2)}px, ${(lerp(a.y, b.y, e) - b.y).toFixed(2)}px) scale(${(w / b.w).toFixed(4)})`;
+    };
+    JR.tween({ dur, ease, update: set, done: () => { fly.remove(); if (done) done(); } });
+    return fly;
   };
 
   /* ================================================================== SVG ikone */
@@ -197,7 +230,12 @@
       this.w = 0; this.h = 0;
     }
     fit() {
-      const w = this.c.clientWidth, h = this.c.clientHeight;
+      if (!this.ro && typeof ResizeObserver === "function") {
+        this.ro = new ResizeObserver((es) => { const r = es[0].contentRect; this.cw = Math.round(r.width); this.ch = Math.round(r.height); });
+        this.ro.observe(this.c);
+      }
+      let w = this.cw, h = this.ch;
+      if (!w || !h) { w = this.c.clientWidth; h = this.c.clientHeight; this.cw = w; this.ch = h; } // samo dok veličina nije poznata
       if (!w || !h) return false;
       if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.c.width = Math.round(w * 2); this.c.height = Math.round(h * 2); }
       return true;
@@ -385,7 +423,8 @@
     if (id === "blooms") JR.renderBlooms(o.filter);
     const panel = id === "album" ? JR.pAlbum : id === "seasons" ? JR.pSeasons : JR.pBlooms;
     if (!RM() && o.anim !== false && JR.ready) {
-      JR.tween({ dur: 0.18, update: (e) => { panel.style.opacity = e; panel.style.transform = `translateY(${(1 - e) * 6}px)`; }, done: () => { panel.style.transform = ""; } });
+      wc(panel, "transform, opacity");
+      JR.tween({ dur: 0.18, update: (e) => { panel.style.opacity = e; panel.style.transform = `translateY(${(1 - e) * 6}px)`; }, done: () => { panel.style.transform = ""; wc(panel, ""); } });
     }
   };
 
@@ -451,8 +490,7 @@
     el("div", "jr-tagline", txt, s.kind === "event" ? "Comes back every year.<br>Nothing is lost." : s.tagline);
     const sig = JR.signature(sid);
     const fl = img(play && JR.hasArt(sig.id) ? JR.flowerUrl(sig.id, 3) : JR.silhouetteUrl(sig.id, 3), "jr-scene-flower", sc);
-    if (!play) fl.style.opacity = "0.35";
-    JR.loop(fl, (now) => { fl.style.transform = `rotate(${(2.6 * Math.sin(now / 3.4 * Math.PI * 2)).toFixed(2)}deg)`; });
+    if (!play) fl.style.opacity = "0.35"; // stoji: na stranici su već ambijent + sjaj nagrade (budžet § 9)
 
     const bar = el("div", "jr-bar", ban);
     const L = el("div", "jr-bar-l", bar);
@@ -533,22 +571,30 @@
     if (f.claim === "ready") {
       const b = el("button", "fc-claim", foot, `<img src="${ico("chrome/icon_coin")}">+${JR.T3_COINS[r.rarity]}`);
       b.addEventListener("click", (e) => { e.stopPropagation(); JR.claim(fid); });
-      JR.loop(glow, (now) => { glow.style.opacity = (0.45 + 0.45 * (0.5 + 0.5 * Math.sin((now / 1.6) * Math.PI * 2 + fid.length))).toFixed(3); });
-      if (RM()) glow.style.opacity = "0.8";
     } else {
       el("div", "fc-pips", foot, pips(locked ? 0 : f.tier));
     }
-    // T3: iskre na ploči (blago); NEW: lagano njihanje
+    // T3: iskre na ploči. Budžet § 9 (≤ 2 petlje po ekranu): kartica sama stoji (kao red u
+    // Journalu igre); jedina petlja na kartici je nagrada koja čeka — sjaj + njene iskre zajedno.
+    const sparks = [];
     if (!locked && f.tier >= 3) {
       [[0.16, 0.34, 0], [0.84, 0.5, 0.9], [0.22, 0.66, 1.7]].forEach(([x, y, ph], i) => {
         const sp = el("div", "fc-spark", pl, S.spark());
         sp.style.left = x * 100 + "%"; sp.style.top = y * 100 + "%";
-        if (i > 0 && f.claim !== "ready") sp.remove();
-        else JR.loop(sp, (now) => { const k = 0.5 + 0.5 * Math.sin((now + ph + fid.length * 0.3) * 2.4); sp.style.opacity = k.toFixed(2); sp.style.transform = `scale(${(0.6 + 0.5 * k).toFixed(2)})`; });
-        if (RM()) { sp.style.opacity = "0.8"; sp.style.transform = "scale(0.85)"; }
+        if (i > 0 && f.claim !== "ready") { sp.remove(); return; }
+        sp.style.opacity = "0.8"; sp.style.transform = "scale(0.85)";
+        sparks.push([sp, ph]);
       });
     }
-    if (!locked) JR.loop(art, (now) => { art.style.transform = `rotate(${(1.8 * Math.sin((now / (3 + (r.slot % 3) * 0.4)) * Math.PI * 2 + r.slot)).toFixed(2)}deg)`; });
+    if (f.claim === "ready" && !locked) {
+      wc(glow, "opacity");
+      sparks.forEach(([sp]) => wc(sp, "transform, opacity"));
+      JR.loop(glow, (now) => {
+        glow.style.opacity = (0.45 + 0.45 * (0.5 + 0.5 * Math.sin((now / 1.6) * Math.PI * 2 + fid.length))).toFixed(3);
+        for (const [sp, ph] of sparks) { const k = 0.5 + 0.5 * Math.sin((now + ph + fid.length * 0.3) * 2.4); sp.style.opacity = k.toFixed(2); sp.style.transform = `scale(${(0.6 + 0.5 * k).toFixed(2)})`; }
+      });
+      if (RM()) { glow.style.opacity = "0.8"; sparks.forEach(([sp]) => { sp.style.opacity = "0.8"; sp.style.transform = "scale(0.85)"; }); }
+    }
     c.addEventListener("click", () => (locked ? JR.openMystery(fid) : JR.openDetail(fid, c)));
     return c;
   };
@@ -630,7 +676,8 @@
 
   JR.wireSheet = (sh) => {
     const bar = sh.querySelector(".jr-bar");
-    const upd = () => bar.classList.toggle("is-stuck", sh.scrollTop > sh.querySelector(".jr-scene").offsetHeight - 2);
+    let sceneH = 0;
+    const upd = () => { if (!sceneH) sceneH = sh.querySelector(".jr-scene").offsetHeight; bar.classList.toggle("is-stuck", sh.scrollTop > sceneH - 2); };
     sh.addEventListener("scroll", upd);
     upd();
     // prevlačenje lijevo / desno = listanje (u knjizi; swipe huba ne radi ovdje)
@@ -661,7 +708,8 @@
   JR.nudge = (d) => { // kraj knjige: mali odskok
     if (RM()) return;
     const sh = JR.sheet;
-    JR.tween({ dur: 0.32, ease: E.lin, update: (e, p) => (sh.style.transform = `translateX(${(-d * 14 * Math.sin(p * Math.PI)).toFixed(1)}px)`), done: () => (sh.style.transform = "") });
+    wc(sh, "transform");
+    JR.tween({ dur: 0.32, ease: E.lin, update: (e, p) => (sh.style.transform = `translateX(${(-d * 14 * Math.sin(p * Math.PI)).toFixed(1)}px)`), done: () => { sh.style.transform = ""; wc(sh, ""); } });
   };
   JR.turning = false;
   /** Stara stranica se okreće oko hrpta (scale.x 1 → 0, pivot lijevo), nova je ispod — ili obrnuto unazad. */
@@ -681,7 +729,8 @@
       JR.bookEl.appendChild(nw);
       nw.style.opacity = 0;
       JR.turning = true;
-      JR.tween({ dur: 0.16, ease: E.lin, update: (e) => (nw.style.opacity = e), done: () => { old.remove(); nw.style.opacity = ""; JR.turning = false; } });
+      wc(nw, "opacity");
+      JR.tween({ dur: 0.16, ease: E.lin, update: (e) => (nw.style.opacity = e), done: () => { old.remove(); nw.style.opacity = ""; wc(nw, ""); JR.turning = false; } });
       return;
     }
     JR.turning = true;
@@ -691,7 +740,10 @@
     shade.style.background = "linear-gradient(90deg, rgba(26,26,20,.32), rgba(26,26,20,.12))";
     const edge = el("div", "jr-edge", top);
     edge.style.right = "0";
+    edge.style.transformOrigin = "100% 50%";
     top.style.boxShadow = "6px 0 14px rgba(26,26,20,0.18)";
+    [top, under, edge].forEach((n) => wc(n, "transform"));
+    wc(shade, "opacity");
     JR.tween({
       dur: DUR, ease: dir > 0 ? E.inOut : E.inOut,
       update: (e) => {
@@ -699,13 +751,13 @@
         const sx = Math.max(0.001, 1 - k);
         top.style.transform = `scaleX(${sx.toFixed(4)})`;
         edge.style.opacity = (Math.sin(k * Math.PI) * 1.1).toFixed(3);
-        edge.style.width = 18 / sx + "px";
+        edge.style.transform = `scaleX(${(1 / sx).toFixed(4)})`; // 18 px na ekranu dok se stranica sužava
         shade.style.opacity = (dir > 0 ? (1 - e) : e) * 0.9;
         under.style.transform = `translateX(${((dir > 0 ? 1 - e : e) * 10).toFixed(1)}px)`;
       },
       done: () => {
         old.remove();
-        [top, under].forEach((x) => { x.style.transform = ""; x.style.boxShadow = ""; });
+        [top, under].forEach((x) => { x.style.transform = ""; x.style.boxShadow = ""; wc(x, ""); });
         shade.remove(); edge.remove();
         JR.turning = false;
       },
@@ -715,6 +767,8 @@
   /* ================================================================== Seasons (sadržaj) */
   JR.renderSeasons = () => {
     const p = JR.pSeasons;
+    if (p.dataset.ver === String(JR.ver) && p.firstChild) return; // već izgrađeno za ovo stanje
+    p.dataset.ver = String(JR.ver);
     p.innerHTML = "";
     const sc = el("div", "jr-scroll", p);
     JR.seasonsScroll = sc;
@@ -785,8 +839,14 @@
     return true;
   }
   JR.renderBlooms = (flt) => {
+    const prev = app.filter;
     app.filter = flt || app.filter || "all";
     const p = JR.pBlooms;
+    if (p.dataset.ver === String(JR.ver) && JR.bloomsScroll && p.contains(JR.bloomsScroll)) {
+      JR.filterBlooms(app.filter !== prev);
+      return;
+    }
+    p.dataset.ver = String(JR.ver);
     p.innerHTML = "";
     const fb = el("div", "jr-filters", p);
     const seasons = JR.book().filter((sid) => !(JR.season(sid).kind === "event" && (app.fest === "off" || app.fest === "before")));
@@ -794,17 +854,15 @@
       let n = 0;
       seasons.forEach((sid) => JR.season(sid).roster.forEach((r) => (n += passes(r.id, id) ? 1 : 0)));
       const c = el("button", "jr-chip" + (id === app.filter ? " is-on" : ""), fb, (id === "rewards" && n ? '<span class="dot"></span>' : "") + `${label}<em>${n}</em>`);
+      c.dataset.f = id;
       c.addEventListener("click", () => JR.renderBlooms(id));
     });
     const sc = el("div", "jr-scroll", p);
     JR.bloomsScroll = sc;
     const w = el("div", "jr-index", sc);
-    let any = 0;
     seasons.forEach((sid) => {
       const s = JR.season(sid), st = JR.stats(sid);
-      const list = s.roster.filter((r) => passes(r.id, app.filter));
-      if (!list.length) return;
-      any += list.length;
+      const list = s.roster; // sve pločice; filter ih samo sakrije (JR.filterBlooms)
       const sec = el("div", "jr-isec", w); // svaka sezona svoj blok: zaglavlje se lijepi samo dok traje njen blok
       const h = el("div", "jr-ih", sec);
       h.dataset.sid = sid;
@@ -817,6 +875,22 @@
       const g = el("div", "jr-igrid", sec);
       list.forEach((r) => g.appendChild(JR.tile(r.id)));
     });
+    JR.filterBlooms(false);
+  };
+  /** Filter Blooms: sakrij pločice i sezone koje ne prolaze; prazan filter = Pip i poruka. */
+  JR.filterBlooms = (toTop) => {
+    const p = JR.pBlooms, w = p.querySelector(".jr-index");
+    p.querySelectorAll(".jr-chip").forEach((c) => c.classList.toggle("is-on", c.dataset.f === app.filter));
+    let any = 0;
+    w.querySelectorAll(".jr-isec").forEach((sec) => {
+      let n = 0;
+      sec.querySelectorAll(".ft").forEach((t) => { const ok = passes(t.dataset.fid, app.filter); t.hidden = !ok; n += ok ? 1 : 0; });
+      sec.hidden = !n;
+      any += n;
+    });
+    const old = w.querySelector(".jr-empty");
+    if (old) old.remove();
+    if (toTop) JR.bloomsScroll.scrollTop = 0;
     if (!any) {
       const e = el("div", "jr-empty", w);
       const box = el("div", "jr-pipbox", e);
@@ -889,13 +963,13 @@
     const tags = el("div", "jd-tags", hero);
     if (f.isNew) el("span", "fc-tag", tags, "NEW");
     if (f.week) el("span", "fc-week", tags, "Week");
-    const sparks = [];
+    const sparks = [], sparkFns = [];
     [[0.24, 0.2, 0], [0.74, 0.28, 1.1], [0.66, 0.08, 2.1]].forEach(([sx, sy, ph]) => {
       const sp = el("div", "jd-sparkle", hero, S.spark());
       sp.style.left = sx * 100 + "%"; sp.style.top = sy * 100 + "%";
       sparks.push(sp);
       D.tier = sel;
-      JR.loop(sp, (now) => { const k = 0.5 + 0.5 * Math.sin((now + ph) * 2.2); sp.style.opacity = (D.tier >= 3 && JR.fs(fid).tier >= 3 ? k : 0).toFixed(2); sp.style.transform = `scale(${(0.5 + 0.6 * k).toFixed(2)}) rotate(${(now * 40) % 360}deg)`; });
+      sparkFns.push((now) => { const k = 0.5 + 0.5 * Math.sin((now + ph) * 2.2); sp.style.opacity = (D.tier >= 3 && JR.fs(fid).tier >= 3 ? k : 0).toFixed(2); sp.style.transform = `scale(${(0.5 + 0.6 * k).toFixed(2)}) rotate(${(now * 40) % 360}deg)`; });
       if (RM()) { sp.style.opacity = sel >= 3 && has0 ? "0.85" : "0"; sp.style.transform = "scale(0.9)"; }
     });
     const prev = el("button", "jd-nav prev", hero, S.chev("l"));
@@ -943,7 +1017,10 @@
     Object.assign(D, { root, veil, card, scroll, hero, art, fid, tier: sel, tierEls, sparks, cta, from: fromEl, name, pills, tiers, note, stats, find });
     JR.detail = D;
     JR.renderCta();
-    JR.loop(art, (now) => { art.style.transform = `rotate(${(2.6 * Math.sin((now / 3.4) * Math.PI * 2)).toFixed(2)}deg) scale(${(1 + 0.018 * Math.sin((now / 2.3) * Math.PI * 2)).toFixed(4)})`; });
+    // jedna petlja heroja: njihanje + disanje + iskre T3 (druga petlja ekrana je ambijent)
+    wc(art, "transform");
+    sparks.forEach((sp) => wc(sp, "transform, opacity"));
+    JR.loop(art, (now) => { art.style.transform = `rotate(${(2.6 * Math.sin((now / 3.4) * Math.PI * 2)).toFixed(2)}deg) scale(${(1 + 0.018 * Math.sin((now / 2.3) * Math.PI * 2)).toFixed(4)})`; sparkFns.forEach((fn) => fn(now)); });
 
     // swipe dolje na heroju = zatvori
     let sy = 0, on = false;
@@ -958,24 +1035,18 @@
       return D;
     }
     veil.style.opacity = 0;
-    JR.tween({ dur: 0.22, ease: E.out, update: (e) => (veil.style.opacity = e) });
-    JR.tween({ dur: 0.32, ease: E.out, update: (e) => { card.style.transform = `translateY(${((1 - e) * 46).toFixed(1)}px)`; card.style.opacity = Math.min(1, e * 1.6); } });
+    wc(veil, "opacity"); wc(card, "transform, opacity");
+    JR.tween({ dur: 0.22, ease: E.out, update: (e) => (veil.style.opacity = e), done: () => wc(veil, "") });
+    JR.tween({ dur: 0.32, ease: E.out, update: (e) => { card.style.transform = `translateY(${((1 - e) * 46).toFixed(1)}px)`; card.style.opacity = Math.min(1, e * 1.6); }, done: () => wc(card, "") });
     // FLIP: slika iz kartice
     const src = fromEl && (fromEl.querySelector(".fc-art") || fromEl.querySelector("img.a"));
     if (src) {
-      const a = JR.local(src), b = JR.local(art);
-      const fly = img(art.src, "", JR.ph.layer);
-      fly.style.cssText = "position:absolute;object-fit:contain;object-position:50% 100%;pointer-events:none;z-index:90;transform-origin:0 0";
-      art.style.visibility = "hidden";
-      src.style.visibility = "hidden";
-      JR.tween({
-        dur: 0.34, ease: E.out,
-        update: (e) => { fly.style.left = lerp(a.x, b.x, e) + "px"; fly.style.top = lerp(a.y, b.y, e) + "px"; fly.style.width = lerp(a.w, b.w, e) + "px"; fly.style.height = lerp(a.h, b.h, e) + "px"; },
-        done: () => { fly.remove(); art.style.visibility = ""; src.style.visibility = ""; },
-      });
+      const fly = JR.flip(src, art, 0.34, E.out, () => { art.style.visibility = ""; src.style.visibility = ""; });
+      if (fly) { art.style.visibility = "hidden"; src.style.visibility = "hidden"; }
     }
     [name, pills, tiers, note, stats, find, cta].forEach((n, i) => {
-      JR.tween({ delay: 0.08 + i * 0.04, dur: 0.24, ease: E.out, update: (e) => { n.style.opacity = e; n.style.transform = `translateY(${((1 - e) * 10).toFixed(1)}px)`; } });
+      wc(n, "transform, opacity");
+      JR.tween({ delay: 0.08 + i * 0.04, dur: 0.24, ease: E.out, update: (e) => { n.style.opacity = e; n.style.transform = `translateY(${((1 - e) * 10).toFixed(1)}px)`; }, done: () => wc(n, "") });
     });
     return D;
   };
@@ -1027,7 +1098,8 @@
     old.style.zIndex = 31;
     old.querySelector(".jd-veil").style.opacity = 0;
     const oc = old.querySelector(".jd-card");
-    JR.tween({ dur: 0.3, ease: E.inOut, update: (e) => { oc.style.transform = `translateX(${(-d * e * 105).toFixed(1)}%)`; nd.card.style.transform = `translateX(${(d * (1 - e) * 105).toFixed(1)}%)`; }, done: () => { old.remove(); nd.card.style.transform = ""; } });
+    wc(oc, "transform"); wc(nd.card, "transform");
+    JR.tween({ dur: 0.3, ease: E.inOut, update: (e) => { oc.style.transform = `translateX(${(-d * e * 105).toFixed(1)}%)`; nd.card.style.transform = `translateX(${(d * (1 - e) * 105).toFixed(1)}%)`; }, done: () => { old.remove(); nd.card.style.transform = ""; wc(nd.card, ""); } });
   };
   JR.closeDetail = () => {
     const D = JR.detail;
@@ -1040,12 +1112,9 @@
     const tgt = JR.cardEl(D.fid) || (JR.bloomsScroll && JR.bloomsScroll.querySelector(`.ft[data-fid="${D.fid}"]`));
     const dst = tgt && (tgt.querySelector(".fc-art") || tgt.querySelector("img.a"));
     if (dst && dst.getBoundingClientRect().height > 0) {
-      const a = JR.local(D.art), b = JR.local(dst);
-      const fly = img(D.art.src, "", JR.ph.layer);
-      fly.style.cssText = "position:absolute;object-fit:contain;object-position:50% 100%;pointer-events:none;z-index:90";
-      D.art.style.visibility = "hidden"; dst.style.visibility = "hidden";
-      JR.tween({ dur: 0.26, ease: E.inOut, update: (e) => { fly.style.left = lerp(a.x, b.x, e) + "px"; fly.style.top = lerp(a.y, b.y, e) + "px"; fly.style.width = lerp(a.w, b.w, e) + "px"; fly.style.height = lerp(a.h, b.h, e) + "px"; }, done: () => { fly.remove(); dst.style.visibility = ""; } });
+      if (JR.flip(D.art, dst, 0.26, E.inOut, () => { dst.style.visibility = ""; })) { D.art.style.visibility = "hidden"; dst.style.visibility = "hidden"; }
     }
+    wc(D.veil, "opacity"); wc(D.card, "transform, opacity");
     JR.tween({ dur: 0.22, ease: E.in, update: (e) => { D.veil.style.opacity = 1 - e; D.card.style.transform = `translateY(${(e * 60).toFixed(1)}px)`; D.card.style.opacity = 1 - e; }, done: () => D.root.remove() });
   };
 
@@ -1071,7 +1140,9 @@
 
   /* ================================================================== uzimanje nagrade */
   /** Tap na „+60": coini u novčanik, bljesak i prsten, 6 coina lukom do brojača, pilula nestane. */
+  JR.ver = 0; // mijenja se sa stanjem (nagrada): Seasons / Blooms se tada grade ponovo
   JR.claim = (fid, o = {}) => {
+    JR.ver++;
     const f = JR.fs(fid), r = JR.flower(fid);
     if (f.claim !== "ready") return;
     const coins = JR.T3_COINS[r.rarity];
@@ -1107,7 +1178,8 @@
       JR.tween({ delay: o.delay || 0, dur: 0.08, ease: E.out, update: (e) => pill && (pill.style.transform = `scale(${1 - 0.07 * e})`) });
       const hi = card.querySelector(".fc-hi");
       JR.tween({ delay: (o.delay || 0) + 0.08, dur: 0.26, ease: E.lin, update: (e, p) => (hi.style.opacity = (Math.sin(p * Math.PI) * 0.65).toFixed(3)) });
-      JR.tween({ delay: (o.delay || 0) + 0.08, dur: 0.34, ease: E.back, update: (e, p) => (card.style.transform = `scale(${(1 + 0.06 * Math.sin(p * Math.PI)).toFixed(4)})`), done: () => (card.style.transform = "") });
+      wc(card, "transform"); wc(hi, "opacity");
+      JR.tween({ delay: (o.delay || 0) + 0.08, dur: 0.34, ease: E.back, update: (e, p) => (card.style.transform = `scale(${(1 + 0.06 * Math.sin(p * Math.PI)).toFixed(4)})`), done: () => { card.style.transform = ""; wc(card, ""); wc(hi, ""); } });
       const b = JR.local(box);
       JR.ring(b.cx, b.cy, o.delay || 0);
       JR.after((o.delay || 0) + 0.22, done);
@@ -1126,14 +1198,18 @@
   JR.ring = (x, y, delay) => {
     const R = el("div", "fx-ring", JR.ph.layer);
     R.style.left = x + "px"; R.style.top = y + "px";
+    wc(R, "transform, opacity");
     JR.tween({ delay: delay + 0.08, dur: 0.42, ease: E.out, update: (e) => { R.style.transform = `scale(${(0.5 + 1.1 * e).toFixed(3)})`; R.style.opacity = (1 - e).toFixed(3); }, done: () => R.remove() });
     for (let i = 0; i < 8; i++) {
       const sp = el("div", "fc-spark", JR.ph.layer, S.spark(i % 2 ? "#FFD56B" : "#FFF3C4"));
       sp.style.zIndex = 121;
+      sp.style.left = x - 7 + "px"; sp.style.top = y - 7 + "px";
+      wc(sp, "transform, opacity");
       const a = (i / 8) * Math.PI * 2 + 0.3;
       JR.tween({ delay: delay + 0.08, dur: 0.46, ease: E.out, update: (e, p) => {
-        sp.style.left = x - 7 + Math.cos(a) * (14 + 46 * e) + "px"; sp.style.top = y - 7 + Math.sin(a) * (14 + 46 * e) + "px";
-        sp.style.opacity = (1 - p * p).toFixed(3); sp.style.transform = `scale(${(1.1 - 0.6 * p).toFixed(3)})`;
+        const d = 14 + 46 * e;
+        sp.style.opacity = (1 - p * p).toFixed(3);
+        sp.style.transform = `translate(${(Math.cos(a) * d).toFixed(2)}px, ${(Math.sin(a) * d).toFixed(2)}px) scale(${(1.1 - 0.6 * p).toFixed(3)})`;
       }, done: () => sp.remove() });
     }
   };
@@ -1146,7 +1222,9 @@
     const startCoins = P().coins;
     P().coins += coins;
     const plus = el("div", "fx-plus", JR.ph.layer, "+" + coins);
-    JR.tween({ delay: delay + 0.1, dur: 0.8, ease: E.out, update: (e, p) => { plus.style.left = x + "px"; plus.style.top = y - 26 - 30 * e + "px"; plus.style.opacity = (p < 0.7 ? Math.min(1, p * 6) : (1 - p) / 0.3).toFixed(3); }, done: () => plus.remove() });
+    plus.style.left = x + "px"; plus.style.top = y - 26 + "px";
+    wc(plus, "transform, opacity");
+    JR.tween({ delay: delay + 0.1, dur: 0.8, ease: E.out, update: (e, p) => { plus.style.transform = `translateY(${(-30 * e).toFixed(2)}px)`; plus.style.opacity = (p < 0.7 ? Math.min(1, p * 6) : (1 - p) / 0.3).toFixed(3); }, done: () => plus.remove() });
     if (RM()) {
       const c = img(ico("chrome/icon_coin"), "fx-coin", JR.ph.layer);
       c.style.left = t.cx + "px"; c.style.top = t.cy + "px";
@@ -1160,13 +1238,14 @@
       const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.55;
       const sx = x + Math.cos(a) * 34, sy = y + Math.sin(a) * 26 - 6;
       c.style.opacity = 0;
-      JR.tween({ delay: delay + 0.1 + i * 0.05, dur: 0.18, ease: E.out, update: (e) => { c.style.opacity = 1; c.style.left = lerp(x, sx, e) + "px"; c.style.top = lerp(y, sy, e) + "px"; c.style.transform = `scale(${(0.5 + 0.6 * e).toFixed(3)})`; },
+      c.style.left = "0px"; c.style.top = "0px";
+      wc(c, "transform, opacity");
+      const at = (px, py, k) => (c.style.transform = `translate(${px.toFixed(2)}px, ${py.toFixed(2)}px) scale(${k.toFixed(3)})`);
+      JR.tween({ delay: delay + 0.1 + i * 0.05, dur: 0.18, ease: E.out, update: (e) => { c.style.opacity = 1; at(lerp(x, sx, e), lerp(y, sy, e), 0.5 + 0.6 * e); },
         done: () => JR.tween({ dur: 0.56, ease: E.inOut, update: (e) => {
           const mx = (sx + t.cx) / 2 + 40, my = Math.min(sy, t.cy) - 40;
           const u = 1 - e;
-          c.style.left = u * u * sx + 2 * u * e * mx + e * e * t.cx + "px";
-          c.style.top = u * u * sy + 2 * u * e * my + e * e * t.cy + "px";
-          c.style.transform = `scale(${(1.1 - 0.35 * e).toFixed(3)})`;
+          at(u * u * sx + 2 * u * e * mx + e * e * t.cx, u * u * sy + 2 * u * e * my + e * e * t.cy, 1.1 - 0.35 * e);
         }, done: () => {
           c.remove();
           arrived++;

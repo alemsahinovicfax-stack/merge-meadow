@@ -566,3 +566,9 @@ body.mm-desk { padding-left: 290px; box-sizing: border-box; }
 .jd-pc.bl { left: 0; bottom: 0; transform: scaleY(-1); } .jd-pc.br { right: 0; bottom: 0; transform: scale(-1, -1); }
 .jd-hero .jd-rar { left: 30px; top: 10px; }  /* mjesto za foto-ugao */
 .jd-hero .jd-tags { right: 30px; }
+
+/* filter Blooms sakriva već izgrađene pločice (bez ponovne gradnje) */
+.mm .ft[hidden], .jr-isec[hidden] { display: none !important; }
+
+/* C2: platna s česticama su svoj sloj — crtanje čestica ne prebojava scenu (SVG) ispod */
+.jr-scene canvas, .jd-hero canvas { will-change: transform; }

@@ -102,12 +102,12 @@ Odozgo prema dolje (skrola se cijela stranica):
 **Traka se lijepi** ispod rail-a kad scena izađe (CSS sticky; u Godotu poseban čvor iznad ScrollContainera, § 9). Traka je **pravi element**: hvata dodir, ništa ispod nje ne dobije tap (popravka #2). Boja trake = papir okvira (popravka #7). Tap na traku (van dugmeta) skrola na vrh stranice.
 
 ### 3.4 Kartica cvijeta (≈ 120×178 px)
-- Ploča (98 px) u boji rijetkosti (r1 plava, r2 ljubičasta, r3 zlatna), zemlja, cvijet najvišeg tiera koji igrač ima, blago njihanje (±1,8°, 3–3,8 s, faza po mjestu).
+- Ploča (98 px) u boji rijetkosti (r1 plava, r2 ljubičasta, r3 zlatna), zemlja, cvijet najvišeg tiera koji igrač ima. Cvijet **stoji** (kao red Journala u igri; budžet ≤ 2 petlje po ekranu, `vizuelni-jezik.md` § 9 — njihanje je uklonjeno u fazi 1 usklađivanja, vidi `journal.md` § Pokret, zvuk i FPS).
 - Znak rijetkosti gore lijevo: ★1 krug, ★2 romb, ★3 šesterougao s fasetom (K10).
 - „NEW" gore desno (roza). „Week" dolje lijevo na ploči (mint) — **ne u liniji imena**, ime se nikad ne skraćuje zbog njega (popravka #6).
 - Ime: 14 px, do 2 reda, centrirano.
 - Dno: tačkice T1 · T2 · T3 (art `tier_dots_N`: zelene za T1–T2, zlatna za T3) **ili** zlatna pilula „+60" s coinom kad ★3 nagrada čeka (31 px visoka, meta dodira 50 px).
-- Kristal čeka: kartica ima zlatni sjaj koji diše (1,6 s) i 3 iskre. T3 bez nagrade: 1 iskra.
+- Kristal čeka: kartica ima zlatni sjaj koji diše (1,6 s) i 3 iskre koje dišu s njim (jedna petlja po kartici). T3 bez nagrade: 1 mirna iskra.
 - Neotkriven: siva ploča, silueta (crno, 28 %), „???", prazne tačkice.
 - Tap na karticu → detalj (§ 6). Tap na „???" → „Not found yet" (§ 6.6). Tap na „+60" → nagrada (§ 7), ne otvara detalj.
 
@@ -262,7 +262,7 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 | `scripts/visual/journal_frame_style.gd` | resurs okvira: tačke iz § 8; `UiCosmetics` ga puni iz `cosmetics.json` | novo |
 | `scripts/visual/album_ornaments.gd` | ukrasi u uglovima — ostaje | bez izmjene |
 | `shaders/journal_page_turn.gdshader` | sjena i tamna traka okreta (gradijent po `UV.x` i progresu) | novo |
-| `shaders/journal_sway.gdshader` | njihanje cvijeta u kartici (vertex, `TIME`, faza po instanci) | novo (ili postojeći sway shader polja) |
+| `shaders/journal_sway.gdshader` | njihanje velikog cvijeta u detalju (vertex, `TIME`); kartice stoje | novo (ili postojeći sway shader polja) |
 | `data/journal/flower_notes.json` | b24 bilješke + 6 za 9. sezonu + 6 za festival (prijedlog u `data.js`) | dopuna |
 | `scripts/dev/journal_*_smoke.gd` | smoke: tap kroz traku / zaglavlje ne prolazi (#2), claim, detalj, listanje, festival faze | izmjena + novi |
 | `scripts/dev/journal_claim_capture.gd` | bench A / B / C (bez animacija / sa / Reduce motion) za stranicu, okret i claim | izmjena |
@@ -270,7 +270,7 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 ### 9.2 Ključne odluke za kod
 - **Traka i zaglavlje su pravi čvorovi** iznad ScrollContainera (ne kopija sa `MOUSE_FILTER_IGNORE`). Položaj se računa iz `scroll_vertical` (traka „ulazi" kad scena izađe). Popravlja #2 i #7.
 - **Listanje = `scale.x` stare stranice** oko lijeve ivice (`pivot_offset.x = 0`) + shader sjene. Bez snimka ekrana (SubViewport) — jeftino. Nova stranica se gradi 2 frejma ranije ispod (kao `SheetSlide.WARM_FRAMES`), pa okret kreće bez trzaja.
-- **Stalne animacije u shader** (njihanje, sjaj nagrade, iskre T3): `TIME`, faza iz `MODEL_MATRIX`. GDScript dira samo promjene stanja (greske-katalog #92, #96).
+- **Stalne animacije u shader** (sjaj nagrade s iskrama, njihanje velikog cvijeta u detalju): `TIME`, faza iz `MODEL_MATRIX`. Kartice i cvijet u baneru stoje. GDScript dira samo promjene stanja (greske-katalog #92, #96).
 - **Detalj iznad stranice Journala, ispod hub chromea** (z-red), pa coini iz detalja lete u pravi brojač (#13).
 - **Dugmad u skrolu** (+60, kartica, red poglavlja, pločica) = `HubPressable`: dodir prolazi skrolu, tap na puštanje (`touch_scroll_smoke`).
 - **Učitavanje po komadima** ostaje: Album gradi samo vidljivu stranicu (+ sljedeću kod okreta); Blooms gradi blokove po 3 sezone kao danas (`JournalSkeleton`).
@@ -282,7 +282,7 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 4. Detalj (premjestiti, FLIP, strelice, CTA), „Not found yet".
 5. Claim iz kartice / trake / detalja (ScatterBurst), značke.
 6. Blooms tab (filteri, lijepljiva zaglavlja kao pravi čvorovi).
-7. Čestice (SeasonAmbient), njihanje (shader), festival faze, 9. sezona.
+7. Čestice (SeasonAmbient), njihanje cvijeta u detalju (shader), festival faze, 9. sezona.
 8. Bench A / B / C, smoke testovi, `screen-matrix.ps1`, `phone-like-run.ps1`.
 
 ### 9.4 Skaliranje (bez redizajna)
@@ -301,9 +301,9 @@ Okvir **ne mijenja**: scene sezona, medaljone sezona, boje rijetkosti, kartice c
 | Rail centriranje | 360 ms | odmah |
 | Okret stranice | 520 ms | crossfade 160 ms |
 | Odskok na kraju knjige | 320 ms | ništa |
-| Njihanje cvijeta (kartica / baner / hero) | 3–3,8 s petlja | stoji |
+| Njihanje velikog cvijeta (detalj) | 3,4 s petlja + disanje 2,3 s | stoji |
 | Sjaj nagrade | 1,6 s petlja | mirna zlatna ivica |
-| Iskre T3 | petlja | mirne, 85 % |
+| Iskre | kartica: s sjajem nagrade (inače 1 mirna); detalj: u petlji cvijeta | mirne, 80–85 % |
 | Čestice sezone | petlja | stoje, 60 % alpha |
 | Detalj ulaz | 220 / 320 / FLIP 340 ms + stagger | fade 150 ms |
 | Detalj izlaz | 220 ms + FLIP 260 ms | fade 120 ms |
@@ -324,7 +324,7 @@ Osnova: bench iz builda 22 (greske-katalog #96) — 6 redova Journala sa shadero
 
 | Ekran | Šta se vrti | Laptop (procjena) | Slab telefon | Rizik |
 |-------|-------------|-------------------|--------------|-------|
-| Stranica sezone, miruje | 6 kartica (sway shader), 1 SeasonAmbient (12, jedan draw), sjaj nagrade | +0,6–0,9 ms | +2–3 ms → **60 fps** | nizak |
+| Stranica sezone, miruje | 1 SeasonAmbient (12, jedan draw), sjaj nagrade (shader); kartice stoje | +0,6–0,9 ms | +2–3 ms → **60 fps** | nizak |
 | Skrol stranice | isto + pomjeranje | +1 ms | 55–60 fps | nizak |
 | Okret stranice (520 ms) | 2 stranice + shader sjene | +1,5–2 ms | **50–60 fps** | srednji: gradnja nove stranice mora biti 2 frejma ranije |
 | Claim | ≤ 12 Sprite2D (bazen) + prsten + 8 iskri (Node2D) | +0,3 ms | 60 fps | nizak (ScatterBurst već u produkciji) |
@@ -332,6 +332,8 @@ Osnova: bench iz builda 22 (greske-katalog #96) — 6 redova Journala sa shadero
 | Blooms, 60 pločica | statično, bez petlji | ~0 | 60 fps | gradnja po komadima kao danas |
 
 Mjeri se `journal_claim_capture.gd` (`MM_BENCH=1`): A bez animacija / B sa / C Reduce motion, naizmjenično u istom procesu; prihvatljivo je B − A ≤ 1,5 ms na laptopu. Zabranjeno: `_process` koji svaki frejm piše `scale` / `rotation` / `modulate` na `Control` (#96).
+
+Izmjereno na prototipu (faza 1, 2026-12-27): `docs/04-experience/ui-redesign/journal.md` § Pokret, zvuk i FPS — kadrovi prije / poslije i rizici za Godot.
 
 ---
 
