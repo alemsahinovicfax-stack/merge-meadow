@@ -1612,6 +1612,17 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
+## #150 — nova jednokratna animacija zaobiđe `UiMotion`, a Reduce motion smoke gleda samo mirovanje
+
+**Datum:** 2026-12-27 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]])
+**Simptom:** vlasnik igra s uključenim Reduce motion. Ipak vidi prsten koji se širi kod „✓ Yours” (Shop i Home kartica), „−500” koji pada ispod coin čipa, prsten pri otključavanju sezone u Campu, 5 novčića pri Sell all, najavu levela s „popom” i klizanjem i Pipa koji na Level Pathu skače lukom. Uz to prelazi Camp i Shop taba, zatvaranje Ormara, modal, baner u runu i pomak toasta traju punim trajanjem. `reduce_motion_smoke` je prolazio.
+**Uzrok:** ove animacije su dodane poslije FIX-TEL-6b (build 22–24) i ne pitaju `UiMotion`. Smoke je gledao samo **mirovanje** (90 frejmova bez dodira), a jednokratna animacija (na kupovinu, prelaz, skok) se u mirovanju ne vidi. Usput je nađena i zamka u smokeu: poslije Arene `go_to_page` ne radi ništa, jer runda drži navigaciju zaključanom (`set_nav_locked`), a stranica van ekrana ima `PROCESS_MODE_DISABLED`. Njeni tweenovi zato stoje, pa provjera „ništa se ne pomjera” prolazi naprazno.
+**Rješenje:** 15 mjesta je prepravljeno kroz postojeće funkcije (`fx()`, `count()`, `dur()`, `on()`, `from_scale()`); tabela je u [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]]. Bez Reduce motiona frame dump (`reduce_motion_frames.gd`, `--fixed-fps 60`) daje identičan ispis prije i poslije izmjene. `reduce_motion_smoke._one_shots` s RM okida 13 jednokratnih animacija. `_goto` otključa navigaciju i provjeri da je stranica zaista otvorena, a trajanje se mjeri u vremenu igre do stanja (`_expect_short`, bez „sačekaj N s”). A/B: na starom kodu pada svih 12 koje su bile pokvarene (puls coin čipa je već bio u redu); novi prolazi i sa `-FrameDelayMs 80`.
+**Pravilo:**
+- Svaki novi tween, `_process` efekat ili čestica ide kroz `UiMotion` već kad se piše: prsten, iskre i prasak kroz `fx()`; odskok kroz `peak()`, `from_scale()` i `trans()`; prelaz kroz `dur()`; let kroz `count()`; tresenje kroz `shake()`; pomak koji je samo ukras kroz `on()`.
+- Nova jednokratna animacija dobije i slučaj u `reduce_motion_smoke._one_shots`; test mirovanja je ne vidi.
+- Smoke koji provjerava nešto na stranici huba prvo provjeri da je ta stranica aktivna (`current_page_index()`). Na neaktivnoj stranici tween stoji, pa test „ne miče se” prolazi i kad je kod pogrešan.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

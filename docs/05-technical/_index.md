@@ -13,6 +13,7 @@ tags: [hub, tehnicko]
 - [[godot-dev-setup|godot-dev-setup]] — Godot OpenGL launch (HP laptop)
 - [[godot/_index|Godot priručnik]] — konvencije koda, scene, fizika, signali, workflow, katalog grešaka
 - [[performanse|performanse]] — FPS, memorija, baterija
+- [[reduce-motion-audit-b24|reduce-motion-audit-b24]] — Reduce motion audit build 24: tabela svih animacija, popravke, otvorena pitanja
 - [[arhitektura|arhitektura]] — sistemi, moduli
 - [[engine-odluka|engine-odluka]] — usporedba i finalni izbor
 - [[sigurnost|sigurnost]] — v1 minimum (M8); duboka sigurnost post-launch
