@@ -1,8 +1,13 @@
-/* Shop · Boosters / Support — interactive mockup (UI kit v0 phone + game-px content).
+/* Shop · Boosters / Support — interactive mockup (UI kit v1.1 phone + game-px content).
  *
  * Time: everything runs on MM.now() through an event queue, so a frozen ?t= or MM.seek(t)
- * (kit render.py / --seq) shows exactly what the live prototype shows at that time.
+ * (kit render.py / --seq) shows exactly what the live prototype shows at that time. Each queue
+ * event runs with MM.eventT = its time, so kit tweens and Sfx.play start exactly there.
  * Content is laid out in real game px (1080 wide) inside a layer scaled to the kit phone.
+ *
+ * Motion and sound follow the game (Faza 2): durations and curves are kit/motion.js tokens
+ * (MM.motion.T, each with its game source), Reduce motion goes through MM.motion (= UiMotion),
+ * sounds are game ids from sounds.json played through kit/audio.js.
  */
 (function () {
   "use strict";
@@ -14,6 +19,10 @@
   const h = (tag, cls, parent, html) => MM.el(tag, cls, parent, html);
   const img = (src, cls, parent) => { const i = h("img", cls || "", parent); i.src = src; i.alt = ""; return i; };
   const SCALE = 0.375;
+  const M = MM.motion, TT = M.T;
+  const lin = (x) => x, cubicOut = MM.ease("CUBIC", "OUT"), cubicIn = MM.ease("CUBIC", "IN");
+  const backOutRM = () => MM.ease(M.trans("BACK"), "OUT");           // UiMotion.trans(BACK): CUBIC in RM
+  const sfx = (id, o) => { if (window.Sfx) window.Sfx.play(id, o); };
   addEventListener("unhandledrejection", (e) => { window.__mmError = String((e.reason && e.reason.stack) || e.reason); });
 
   // =========================================================== clock + events
@@ -41,7 +50,8 @@
     let guard = 0;
     while (Q.length && Q[0].at <= nowT + 1e-6 && guard++ < 2000) {
       const e = Q.shift(); CUR = e.at;
-      try { e.fn(); } catch (err) { console.error(err); }
+      const prevT = MM.eventT; MM.eventT = e.at;         // kit tweens / Sfx start at the event's time
+      try { e.fn(); } catch (err) { console.error(err); } finally { MM.eventT = prevT; }
     }
     CUR = nowT;
     for (const tw of tweens) { const p = clamp((nowT - tw.t0) / tw.dur); tw.fn(tw.ease(p), p); }
@@ -50,6 +60,14 @@
     });
   }
   const live = () => { if (!MM.frozen) CUR = MM.now(); };
+  const kill = (tw) => { if (!tw || tw.dead) return; tw.dead = true; const i = tweens.indexOf(tw); if (i >= 0) tweens.splice(i, 1); };
+  /** Reduce motion: MM.motion (UiMotion) reads MM.reduceMotion; CSS reads .mm-rm. */
+  function setReduce(on) {
+    S.reduce = !!on;
+    MM.reduceMotion = S.reduce;
+    document.documentElement.classList.toggle("mm-rm", S.reduce);
+    if (ph) ph.phone.classList.toggle("is-rm", S.reduce);
+  }
 
   // =========================================================== state
   const S = {
@@ -58,15 +76,11 @@
     loot: { have: 11, need: 40, flower: "pumpkin", season: "Frost Orchard", seasonFlower: "crystal_peony", step: 0, allOpen: false },
     iap: false, freeCoins: true, fc: { state: "ready", left: 3, daily: 3, amount: 40 },
     removeAds: false, starter: false, example: false,
-    tab: "boosters", confirm: null, busy: null, restoring: false,
+    tab: "boosters", confirm: null, bought: null, busy: null, restoring: false,
     reduce: MM.reduceMotion,
   };
   // Loot Burst art (ui-capture branch): the season whose ★3 flower the burst gives
   const LOOT_ART = { pumpkin: "art/loot_burst_country_bloom.svg", crystal_peony: "art/loot_burst_frost_orchard.svg" };
-  const LOOT_CHAIN = [
-    { season: "Frost Orchard", flower: "pumpkin", seasonFlower: "crystal_peony", need: 40 },
-    { season: "Lantern Meadow", flower: "crystal_peony", seasonFlower: "midnight_lotus", need: 45 },
-  ];
   const AM_SEC = [0, 8, 6, 4, 2];
   const AM_COST = [null, { f: "tulip", n: 5, c: 100 }, { f: "sunflower", n: 10, c: 250 }, { f: "pumpkin", n: 2, c: 500 }, { f: "pumpkin", n: 5, c: 800 }];
   const FLOWER_NAME = { tulip: "Tulip", sunflower: "Sunflower", pumpkin: "Pumpkin", crystal_peony: "Crystal Peony" };
@@ -109,6 +123,12 @@
     for (const k in pages) enableDragScroll(pages[k]);
     buildBoosters();
     buildSupport();
+    // confirm bar: 1 -> 0 linear over T_CONFIRM_TIMEOUT (shop_buy_button.gd:77); also in Reduce motion
+    renderers.add((n) => {
+      if (!S.confirm) return;
+      const k = clamp(1 - (n - S.confirmAt) / TT.confirm.sec);
+      document.querySelectorAll(".buy.confirm .cbar").forEach((b) => { b.style.scale = `${k.toFixed(4)} 1`; });
+    });
     // bench (tools/bench.py): JS time of one frame when window.__bench is an array
     MM.onFrame((n) => {
       if (!window.__bench) { frame(n); return; }
@@ -183,27 +203,41 @@
     for (let x = 0, i = 0; x < W; x += 60, i++) MM.svgEl("rect", { x, y: 0, width: 60, height: 150, fill: i % 2 ? "#FFF8F0" : "#A8E6CF" }, svg);
     for (let x = 0, i = 0; x < W + 60; x += 60, i++) MM.svgEl("circle", { cx: x + 30, cy: 150, r: 30, fill: i % 2 ? "#FFF8F0" : "#A8E6CF", stroke: "#2D3436", "stroke-width": 4 }, svg);
     MM.svgEl("rect", { x: 0, y: 0, width: W, height: 150, fill: "none" }, svg);
+    // ShopTabBar: white slots, one peach thumb that slides (0.2 s CUBIC OUT), labels on top
+    const slots = h("div", "row slots", t);
+    for (let i = 0; i < TAB_IDS.length; i++) h("span", "slot", slots);
+    tabThumb = h("div", "thumb", t);
     tabsRow = h("div", "row", t);
     for (const [id, label] of TAB_IDS) {
       const b = h("button", "tab" + (id === S.tab ? " on" : ""), tabsRow, label);
       b.dataset.tab = id;
-      onTap(b, () => selectTab(id));
+      onTap(b, () => { sfx("ui_tab"); selectTab(id); });   // ShopTab.tap_sfx = "ui_tab" (shop_tab_bar.gd:137)
     }
+    setThumb(tabIndex(S.tab) * TAB_STEP);
   }
+  const TAB_STEP = (1032 - 36) / 4 + 12;     // slot width + gap (game px)
+  let tabThumb = null, thumbX = 0, thumbTw = null;
+  const tabIndex = (id) => TAB_IDS.findIndex((x) => x[0] === id);
+  function setThumb(x) { thumbX = x; if (tabThumb) tabThumb.style.translate = `${x.toFixed(1)}px 0`; }
+  /** Shop tab (shop_screen.gd:340, shop_tab_bar.gd:64): thumb slides, old page alpha -> 0, new page
+   *  alpha 0 -> 1 and x +-48 -> 0, all CUBIC OUT T_TAB 0.2 s. The game does not pass this through
+   *  UiMotion.dur; Reduce motion keeps the fade and drops the slide (kit A.tabSwitch). */
   function selectTab(id) {
     if (id === S.tab) return;
-    const old = S.tab, dir = TAB_IDS.findIndex((x) => x[0] === id) > TAB_IDS.findIndex((x) => x[0] === old) ? 1 : -1;
+    const old = S.tab, dir = tabIndex(id) > tabIndex(old) ? 1 : -1;
     S.tab = id;
     tabsRow.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
     clearNeed(); S.confirm = null;
     const pOld = pages[old], pNew = pages[id];
     pNew.classList.remove("hidden");
-    if (S.reduce) { pOld.classList.add("hidden"); pNew.style.opacity = ""; refresh(); return; }
-    tween(0.2, (f) => {
+    const x0 = thumbX, x1 = tabIndex(id) * TAB_STEP, d = TT.tab.sec, slide = M.shake(TT.tab.slide);
+    kill(thumbTw);
+    thumbTw = tween(d, (f) => setThumb(lerp(x0, x1, f)), cubicOut);
+    tween(d, (f) => {
       pOld.style.opacity = (1 - f).toFixed(3);
       pNew.style.opacity = f.toFixed(3);
-      pNew.style.transform = `translateX(${(dir * 48 * (1 - f)).toFixed(1)}px)`;
-    }, E.cubicOut, () => { pOld.classList.add("hidden"); pOld.style.opacity = ""; pNew.style.transform = ""; });
+      pNew.style.translate = `${(dir * slide * (1 - f)).toFixed(1)}px 0`;
+    }, cubicOut, () => { pOld.classList.add("hidden"); pOld.style.opacity = ""; pNew.style.opacity = ""; pNew.style.translate = ""; });
     refresh();
   }
 
@@ -214,7 +248,7 @@
     if (btn._key === key) return;
     const prevState = btn._state;
     btn._key = key; btn._state = cfg.state;
-    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", na: "na" }[cfg.state] || "");
+    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", bought: "owned bought", na: "na" }[cfg.state] || "");
     let html = "";
     const coin = (cls = "coin") => `<img class="${cls}" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`;
     const fl = (f) => `<img class="fl${f.miss ? " miss" : ""}" style="background:${G.rarity[f.type] === 3 ? "#FFDB80" : "#DCC2FB"}" src="${window.flowerUrl(f.type, 3)}" alt="">`;
@@ -225,84 +259,128 @@
       case "coins.confirm":
         html = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt="">`;
         if (cfg.flowers) for (const f of cfg.flowers) html += `${fl(f)}<span>${f.n}</span>`;
-        html += `${coin()}<span>${fmt(cfg.coins)}</span>`; break;
+        html += `${coin()}<span>${fmt(cfg.coins)}</span><i class="cbar"></i>`; break;
       case "money.buy": case "money.dim": html = `<span>${cfg.money}</span>`; break;
       case "money.busy": html = `<span class="dots"><i></i><i></i><i></i></span>`; break;
       case "owned": html = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>${cfg.label}</span>`; break;
+      case "bought": html = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>${cfg.label}</span><i class="ring"></i>`; break;
       case "na": html = `<img src="${ic("ui/chrome/icon_lock_ink.svg")}" alt=""><span>Not available</span>`; break;
     }
     btn.innerHTML = html;
     if (cfg.state === "money.busy") animateDots(btn);
-    if (prevState && prevState !== cfg.state && !S.reduce && cfg.state !== "money.busy") {
-      tween(0.22, (f) => { btn.style.transform = `scale(${(1 + 0.06 * Math.sin(Math.PI * f)).toFixed(4)})`; }, E.linear, () => { btn.style.transform = ""; });
-    }
+    if (cfg.state === "bought") ringOut(btn);
+    // every state change pops 1 -> 1.06 -> 1, BACK OUT 0.088 + 0.132 s (shop_buy_button.gd:195);
+    // "Yours" -> owned does not (kit render(..., {pop: false})); Reduce motion: peak 1 -> no pop
+    if (prevState && prevState !== cfg.state && prevState !== "bought") statePop(btn);
   }
-  // the ONE loop of the shop: three dots while the store / ad answers (0.9 s)
+  function statePop(el) {
+    const pk = M.peak(TT.pop.peak);
+    if (pk === 1) return;
+    kill(el._popTw);
+    const up = TT.pop.up, all = TT.pop.up + TT.pop.down, bo = backOutRM();
+    el._popTw = tween(all, (_, p) => {
+      const t = p * all;
+      el.style.scale = (t < up ? lerp(1, pk, bo(t / up)) : lerp(pk, 1, bo((t - up) / TT.pop.down))).toFixed(4);
+    }, lin, () => { el.style.scale = ""; });
+  }
+  /** Bought: ring from the button centre, r = h * 0.3 -> 1.6, 12 px #FFF5D1, alpha 1 - k, CUBIC OUT
+   *  0.42 s (ui_coin_price.gd:48-55, 160). UiMotion.fx() = false -> no ring. */
+  function ringOut(btn) {
+    const ring = btn.querySelector(".ring");
+    if (!ring) return;
+    if (!M.fx()) { ring.remove(); return; }
+    const bh = btn.offsetHeight;
+    tween(TT.ring.sec, (f) => {
+      const d = bh * 2 * lerp(TT.ring.from, TT.ring.to, f);
+      ring.style.width = ring.style.height = d.toFixed(1) + "px";
+      ring.style.opacity = (1 - f).toFixed(3);
+    }, cubicOut, () => ring.remove());
+  }
+  // the ONE loop of the shop: three dots while the store / ad answers. Alpha only, 0.3 -> 1 by a
+  // cosine, period T_BUSY_DOT 0.9 s, each dot 0.15 s later (kit .mm-busy); Reduce motion: still 0.65
   function animateDots(host) {
     const dots = [...host.querySelectorAll(".dots i")];
     const fn = (n) => {
       if (!host.isConnected || !host.querySelector(".dots")) { renderers.delete(fn); return; }
       dots.forEach((d, i) => {
-        const p = ((n / 0.9 - i * 0.18) % 1 + 1) % 1;
-        const k = S.reduce ? 0.6 : 0.35 + 0.65 * Math.max(0, Math.sin(Math.PI * p));
-        d.style.opacity = k.toFixed(2);
-        d.style.transform = S.reduce ? "" : `translateY(${(-8 * Math.max(0, Math.sin(Math.PI * p))).toFixed(1)}px)`;
+        const p = (n - i * 0.15) / TT.busy.sec;
+        d.style.opacity = (S.reduce ? 0.65 : 0.3 + 0.35 * (1 - Math.cos(2 * Math.PI * p))).toFixed(3);
       });
     };
     renderers.add(fn);
   }
+  /** Not enough: 5 linear steps of 0.064 s, x -12 / 12 / -8 / 8 / 0 (shop_buy_button.gd:147); RM: none. */
   function shake(el) {
-    if (S.reduce) return;
-    tween(0.32, (f, p) => { el.style.translate = `${(16 * Math.sin(p * Math.PI * 5) * (1 - p)).toFixed(1)}px 0`; }, E.linear, () => { el.style.translate = ""; });
+    if (!M.fx()) return;
+    const xs = [0].concat(TT.shake.xs), st = TT.shake.step;
+    tween(st * TT.shake.xs.length, (_, p) => {
+      const u = p * TT.shake.xs.length, i = Math.min(xs.length - 2, Math.floor(u));
+      el.style.translate = `${lerp(xs[i], xs[i + 1], u - i).toFixed(1)}px 0`;
+    }, lin, () => { el.style.translate = ""; });
   }
-  function pulseCoinChip() {
-    const c = ph.coinChip;
-    if (S.reduce) return;
-    tween(0.36, (f, p) => { c.style.transform = `scale(${(1 + 0.08 * Math.sin(Math.PI * p)).toFixed(4)})`; }, E.linear, () => { c.style.transform = ""; });
-  }
+  /** "Need ..." bubble (need_coins_bubble.gd): 0.9 -> 1 BACK OUT 0.15 s from the tail, lives 1.6 s,
+   *  then goes at once. Reduce motion: from_scale 1 -> appears without growing. */
   function showNeed(btn, text) {
     clearNeed();
     const p = ovPos(btn, 0.5, 0);
     needEl = h("div", "need", ov, text);
     const w = needEl.offsetWidth;
-    needEl.style.left = clamp(p.x - w / 2, 24, 1056 - w) + "px";
+    const left = clamp(p.x - w / 2, 24, 1056 - w);
+    needEl.style.left = left + "px";
     needEl.style.top = (p.y - 110) + "px";
-    const me = needEl;
-    if (!S.reduce) tween(0.16, (f) => { me.style.transform = `translateY(${(10 * (1 - f)).toFixed(1)}px)`; me.style.opacity = f.toFixed(2); });
-    after(1.6, () => { if (needEl === me) clearNeed(); });
+    const tail = clamp(p.x - left, 40, w - 40);
+    needEl.style.setProperty("--tail", tail.toFixed(1) + "px");
+    needEl.style.transformOrigin = `${tail.toFixed(1)}px 100%`;
+    const me = needEl, fs = M.from_scale(TT.need.from);
+    if (fs !== 1) tween(TT.need.in, (f) => { me.style.scale = lerp(fs, 1, f).toFixed(4); }, backOutRM(), () => { me.style.scale = ""; });
+    after(TT.need.life, () => { if (needEl === me) clearNeed(); });
   }
   function clearNeed() { if (needEl) { needEl.remove(); needEl = null; } }
-  function toast(text, iconSrc, bg) {
+  /** Shop _Toast (shop_screen.gd:979): system pill with the mint check, alpha only — in 0.2 s,
+   *  holds 1.6 s, out 0.25 s, linear, no sound. The game does not run it through UiMotion. */
+  function toast(text) {
     if (toastEl) toastEl.remove();
-    const t = toastEl = h("div", "toast", ov, `<span class="d"><img src="${iconSrc}" alt=""></span><span>${text}</span>`);
+    const t = toastEl = h("div", "toast", ov, `<span class="d"><img src="${ic("ui/chrome/check_ink.svg")}" alt=""></span><span>${text}</span>`);
     const navTop = ph.nav ? ovPos(ph.nav, 0.5, 0).y : OVH;
     t.style.top = (navTop - 150) + "px";
     t.style.left = (540 - t.offsetWidth / 2) + "px";
-    if (S.reduce) t.style.opacity = "1";
-    else tween(0.18, (f) => { t.style.opacity = f.toFixed(2); t.style.transform = `translateY(${(24 * (1 - f)).toFixed(1)}px)`; });
-    after(1.6, () => { if (toastEl !== t) return; tween(0.18, (f) => { t.style.opacity = (1 - f).toFixed(2); }, E.linear, () => { t.remove(); if (toastEl === t) toastEl = null; }); });
+    const ST = TT.shopToast;
+    t.style.opacity = "0";
+    tween(ST.in, (f) => { t.style.opacity = f.toFixed(3); }, lin);
+    after(ST.in + ST.hold, () => {
+      if (toastEl !== t) return;
+      tween(ST.out, (f) => { t.style.opacity = (1 - f).toFixed(3); }, lin, () => { t.remove(); if (toastEl === t) toastEl = null; });
+    });
   }
+  /** Coin chip like the hub: a spend jumps at once and drops a pink "−N" under the chip; a gain
+   *  counts up (coin_count_up.gd) unless the coins are still flying (opts.later). */
   function setCoins(to, opts = {}) {
     const from = S.coins; S.coins = to;
-    const b = ph.coinChip.querySelector("b");
-    if (opts.instant || S.reduce) { b.textContent = fmt(to); return; }
-    tween(0.5, (f) => { b.textContent = fmt(Math.round(lerp(from, to, f))); });
-    const d = to - from;
-    if (d === 0) return;
+    if (opts.instant) { ph.coinChip.setValue(to); return; }
+    if (to < from) { ph.coinChip.setValue(to); spendPop(from - to); }
+    else if (to > from && !opts.later) ph.coinChip.countTo(to);
+  }
+  /** "−N" (float_pop.gd:111 ANIM.pop_spend): y +60 px and alpha -> 0, CUBIC IN 0.6 s. */
+  function spendPop(amount) {
     const p = ovPos(ph.coinChip, 0.5, 1);
-    const pop = h("div", "spend-pop" + (d > 0 ? " plus" : ""), ov, (d > 0 ? "+" : "−") + fmt(Math.abs(d)));
-    pop.style.left = (p.x - 60) + "px"; pop.style.top = (p.y + 14) + "px";
-    tween(0.7, (f, raw) => { pop.style.transform = `translateY(${(46 * f).toFixed(1)}px)`; pop.style.opacity = (raw < 0.6 ? 1 : 1 - (raw - 0.6) / 0.4).toFixed(2); }, E.cubicOut, () => pop.remove());
+    const pop = h("div", "spend-pop", ov, `<img src="${ic("ui/chrome/icon_coin.svg")}" alt="">−${fmt(amount)}`);
+    pop.style.left = p.x + "px"; pop.style.top = (p.y + 5) + "px";
+    tween(TT.spend.sec, (f) => { pop.style.translate = `-50% ${(TT.spend.dy * f).toFixed(1)}px`; pop.style.opacity = (1 - f).toFixed(3); }, cubicIn, () => pop.remove());
   }
 
   // =========================================================== purchase logic
-  function coinFlow(id, price, btn, grant, flowers) {
+  /** Coin purchase like ShopBuyButton: tap 1 = ui_tap, confirm + 3 s bar; tap 2 = silent tap,
+   *  then the purchase sound (coins_spend, or the act's own sound), coins jump, "−N".
+   *  Short = ui_denied, shake, "Need ..." bubble, coin chip pulse (shop_buy_button.gd:169, shop_screen.gd:579). */
+  function coinFlow(id, price, btn, grant, flowers, opt = {}) {
+    if (S.bought && S.bought.id === id) return;
     clearNeed();
     const missF = (flowers || []).filter((f) => f.miss);
     if (S.coins < price || missF.length) {
       S.confirm = null; refresh();
+      sfx("ui_denied");
       shake(btn);
-      if (S.coins < price) pulseCoinChip();
+      if (S.coins < price) ph.coinChip.pulse();
       const parts = [];
       for (const f of missF) parts.push(`${f.need} more ${FLOWER_NAME[f.type]}`);
       if (S.coins < price) parts.push(`${fmt(price - S.coins)} more coins`);
@@ -310,15 +388,23 @@
       return;
     }
     if (S.confirm !== id) {
+      sfx("ui_tap");
       S.confirm = id; const stamp = CUR; S.confirmAt = stamp; refresh();
-      after(3.0, () => { if (S.confirm === id && S.confirmAt === stamp) { S.confirm = null; refresh(); } });
+      after(TT.confirm.sec, () => { if (S.confirm === id && S.confirmAt === stamp) { S.confirm = null; refresh(); } });
       return;
     }
     S.confirm = null;
+    sfx(opt.sound || "coins_spend");              // audio_manager.gd:106 (+ haptic 25 ms on the phone)
     setCoins(S.coins - price);
     grant();
     refresh();
   }
+  /** One-time buys and upgrades show "✓ Yours" + ring for T_BUYING 0.6 s (shop_buy_button.gd:95). */
+  function markBought(id, label) {
+    const bt = S.bought = { id, label, at: CUR };
+    after(TT.buying.sec, () => { if (S.bought === bt) { S.bought = null; refresh(); } });
+  }
+  const boughtCfg = (id) => (S.bought && S.bought.id === id ? { state: "bought", label: S.bought.label } : null);
   function amCost() {
     const nx = S.amLevel + 1;
     if (nx > 4) return null;
@@ -327,69 +413,34 @@
     return { level: nx, coins: c.c, flowers: [{ type: c.f, n: c.n, miss: have < c.n, need: c.n - have }] };
   }
   function buyHint(btn) {
-    coinFlow("merge_hint", 1500, btn, () => {
-      S.hintOwned = true;
-      toast("Merge Hint is on", ic("ui/arena/icon_target.svg"));
-    });
+    // like a coin look (shop_screen.gd:540): coins_spend, "✓ Yours" + ring, no toast
+    coinFlow("merge_hint", 1500, btn, () => { S.hintOwned = true; markBought("merge_hint", "Yours"); });
   }
   function buyAuto(btn) {
     const c = amCost();
     if (!c) return;
+    // the same act as the Boosts sheet on Home (main_menu.gd:871): upgrade (+ haptic 25), no toast
     coinFlow("auto_merge", c.coins, btn, () => {
       for (const f of c.flowers) S.stash[f.type] -= f.n;
       S.amLevel = c.level;
       S.amSel = Math.min(4, S.amLevel + 1);
-      if (sheet && sheet.id === "auto_merge") { sheet.stage.setLevel(S.amSel); sheet.stageT0 = CUR; }
-      toast(`Auto Merge · every ${AM_SEC[S.amLevel]}s`, ic("ui/arena/icon_auto_merge.svg"));
-    }, c.flowers);
+      markBought("auto_merge", `Lv ${c.level}`);
+      if (sheet && sheet.id === "auto_merge") restartPreview(sheet, S.amSel);
+    }, c.flowers, { sound: "upgrade" });
   }
   function buyLoot(btn) {
     coinFlow("loot_burst", 1000, btn, () => lootGrant());
   }
   function buyExample(btn) {
-    coinFlow("example", 500, btn, () => { S.exampleCount = (S.exampleCount || 3) + 1; toast("+1 Example booster", ic("ui/chrome/icon_special.svg")); });
+    coinFlow("example", 500, btn, () => { S.exampleCount = (S.exampleCount || 3) + 1; toast("+1 Example booster"); });
   }
+  /** Loot Burst today (shop_screen.gd:704-715): coins_spend, "−N", the card refreshes (bar and count
+   *  jump), Shop toast "+5 <flower>". No flight and no unlock here: the player opens the season on
+   *  Home (season_stage.gd _unlock). The card stays on the same season until then (boosters.gd:62). */
   function lootGrant() {
-    const L = S.loot, card = document.querySelector('[data-b="loot_burst"]');
-    const from = L.have, to = Math.min(L.need, L.have + 5);
-    L.have = L.have + 5;
-    const port = card.querySelector(".port"), bar = card.querySelector(".bar");
-    const pp = ovPos(port), bp = ovPos(bar);
-    const flowerSrc = window.flowerUrl(L.flower, 3);
-    const haveEl = card.querySelector(".bar .have"), nEl = card.querySelector(".gl .n");
-    const setBar = (v) => { haveEl.style.width = (100 * Math.min(v, L.need) / L.need).toFixed(2) + "%"; haveEl.style.borderRightWidth = v > 0 ? "" : "0"; nEl.innerHTML = `${Math.round(v)} / ${L.need}`; };
-    card._lootAnim = true;
-    if (S.reduce) {
-      setBar(to);
-    } else {
-      for (let i = 0; i < 5; i++) {
-        after(i * 0.07, () => {
-          const fl = h("img", "flyflower", ov); fl.src = flowerSrc;
-          const x0 = pp.x - 48 + (i - 2) * 14, y0 = pp.y - 48;
-          const tx = bp.x - bp.w / 2 + bp.w * ((from + i + 0.5) / L.need) - 48, ty = bp.y - 48;
-          fl.style.left = x0 + "px"; fl.style.top = y0 + "px";
-          tween(0.55, (f) => {
-            const dx = (tx - x0) * f, dy = (ty - y0) * f - Math.sin(Math.PI * f) * 120;
-            fl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${lerp(1, 0.55, f).toFixed(3)})`;
-          }, E.cubicInOut, () => fl.remove());
-        });
-      }
-      after(0.45, () => tween(0.6, (f) => setBar(lerp(from, to, f)), E.cubicOut));
-    }
-    after(S.reduce ? 0 : 1.1, () => {
-      card._lootAnim = false;
-      toast(`+5 ${FLOWER_NAME[L.flower]}`, flowerSrc, "#FFDB80");
-      if (L.have >= L.need) {
-        after(0.4, () => {
-          toast(`${L.season} unlocked!`, ic("ui/chrome/icon_lock.svg"), "#A8E6CF");
-          L.step++;
-          const nx = LOOT_CHAIN[L.step];
-          if (!nx) L.allOpen = true; else Object.assign(L, { have: 0, need: nx.need, flower: nx.flower, season: nx.season, seasonFlower: nx.seasonFlower });
-          rebuildBoosters();
-        });
-      }
-      refresh();
-    });
+    const L = S.loot;
+    L.have += 5;
+    toast(`+5 ${FLOWER_NAME[L.flower]}`);
   }
 
   // =========================================================== Boosters tab
@@ -440,7 +491,7 @@
     card._btn = btn;
     const buyFn = b.id === "merge_hint" ? buyHint : b.id === "auto_merge" ? buyAuto : buyExample;
     onTap(btn, () => buyFn(btn), btn);
-    if (b.preview) onTap(card, () => openSheet(b.id), card);
+    if (b.preview) onTap(card, () => { sfx("ui_tap"); openSheet(b.id); }, card);   // HubPressable tap_sfx
     else card.classList.add("flat");
     return card;
   }
@@ -486,7 +537,7 @@
         card._tag.className = "tag mint";
         card._tag.innerHTML = `<img src="${ic("ui/chrome/check_ink.svg")}" alt="">Yours`;
         card._sub.textContent = S.hintOwned ? "On in every Arena" : b.sub;
-        setBuy(card._btn, S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price });
+        setBuy(card._btn, boughtCfg(b.id) || (S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price }));
       } else if (b.id === "auto_merge") {
         const max = S.amLevel >= 4;
         card.classList.toggle("yours", max);
@@ -495,7 +546,8 @@
         card._lv.innerHTML = [1, 2, 3, 4].map((l) => `<span class="${l <= S.amLevel ? "on" : ""}"></span>`).join("") + `<b>${max ? "Max" : "Country Bloom"}</b>`;
         card._sub.textContent = b.sub;
         const c = amCost();
-        if (max) setBuy(card._btn, { state: "owned", label: "Max" });
+        if (boughtCfg(b.id)) setBuy(card._btn, boughtCfg(b.id));
+        else if (max) setBuy(card._btn, { state: "owned", label: "Max" });
         else {
           const short = S.coins < c.coins || c.flowers.some((f) => f.miss);
           setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : short ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
@@ -507,20 +559,18 @@
         setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price });
       } else if (b.id === "loot_burst") {
         const L = S.loot;
-        if (!card._lootAnim) {
-          const hv = card.querySelector(".bar .have");
-          hv.style.width = (100 * Math.min(L.have, L.need) / L.need).toFixed(2) + "%";
-          hv.style.borderRightWidth = L.have > 0 ? "" : "0";
-          card.querySelector(".gl .n").innerHTML = `${L.have} / ${L.need}`;
-        }
+        const hv = card.querySelector(".bar .have");
+        hv.style.width = (100 * Math.min(L.have, L.need) / L.need).toFixed(2) + "%";
+        hv.style.borderRightWidth = L.have > 0 ? "" : "0";
+        card.querySelector(".gl .n").innerHTML = `${L.have} / ${L.need}`;
         const add = card.querySelector(".bar .add");
         const a0 = Math.min(L.have, L.need) / L.need, a1 = Math.min(L.have + 5, L.need) / L.need;
         add.style.left = `calc(${(100 * a0).toFixed(2)}% + 4px)`;
         add.style.width = `calc(${(100 * (a1 - a0)).toFixed(2)}% - 8px)`;
         add.style.display = a1 > a0 ? "" : "none";
-        const unlocks = L.have + 5 >= L.need;
-        card._sub.className = unlocks ? "ok" : "";
-        card._sub.textContent = unlocks ? `Unlocks ${L.season}` : `+5 ★3 ${FLOWER_NAME[L.flower]}, right away`;
+        const ready = L.have >= L.need, unlocks = L.have + 5 >= L.need;
+        card._sub.className = ready || unlocks ? "ok" : "";
+        card._sub.textContent = ready ? `Open ${L.season} on Home` : unlocks ? `Enough to open ${L.season}` : `+5 ★3 ${FLOWER_NAME[L.flower]}, right away`;
         card._cap.textContent = `★3 ${FLOWER_NAME[L.flower]} needed to open ${L.season}`;
         setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price });
       }
@@ -547,7 +597,7 @@
     h("div", "chipl", sw, "Country Bloom · Arena");
     if (S.reduce) h("div", "chipl rm", sw, "Reduce motion");
     const ticker = h("div", "ticker", sw); const tick = h("i", "", ticker);
-    const s = { id, layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false };
+    const s = { id, layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false, fired: new Set(), dragY: 0 };
     if (id === "merge_hint") {
       const steps = h("div", "steps", sh);
       s.steps = ["Hold a seed", "Closest match is marked", "Drop to merge"].map((t, i) => h("div", "step", steps, `<span class="n">${i + 1}</span><span>${t}</span>`));
@@ -556,7 +606,7 @@
       const lv = h("div", "levels", sh);
       s.lvls = [1, 2, 3, 4].map((l) => {
         const e = h("button", "lvl", lv, `<b>Lv ${l}</b><small>every ${AM_SEC[l]}s</small>`);
-        onTap(e, () => { S.amSel = l; stage.setLevel(l); s.stageT0 = CUR; refreshSheet(); });
+        onTap(e, () => { sfx("ui_tap"); S.amSel = l; restartPreview(s, l); refreshSheet(); });
         return e;
       });
       s.say = h("p", "say", sh, "");
@@ -565,7 +615,7 @@
     s.btn = h("button", "buy big", row);
     onTap(s.btn, () => (id === "merge_hint" ? buyHint(s.btn) : buyAuto(s.btn)), s.btn);
     s.fine = h("p", "fine", sh, id === "merge_hint" ? "Yours for good, in every season." : "Each season has its own Auto Merge level.");
-    onTap(close, () => closeSheet());
+    onTap(close, () => closeSheet());       // close: tap_sfx "" — the sheet plays ui_close
     onTap(back, () => closeSheet());
     sheetDrag(s, sh);
     sheet = s;
@@ -573,14 +623,22 @@
     const room = OVH - 110;
     if (sh.offsetHeight > room) sw.style.height = Math.max(600, 880 - (sh.offsetHeight - room)) + "px";
     refreshSheet();
-    if (opt.instant) { back.style.opacity = "1"; sh.style.transform = ""; }
-    else if (S.reduce) {
-      tween(0.12, (f) => { back.style.opacity = f.toFixed(3); sh.style.opacity = f.toFixed(3); }, E.linear, () => { sh.style.opacity = ""; });
-    } else {
-      tween(0.2, (f) => { back.style.opacity = f.toFixed(3); }, E.linear);
-      tween(0.42, (f) => { sh.style.transform = `translateY(${(100 * (1 - f)).toFixed(3)}%)`; }, (x) => E.spring(x, 0.78, 16), () => { sh.style.transform = ""; });
+    // SheetSlide (sheet_slide.gd:70, main_menu.gd:1571): ui_open; panel y +h -> 0 CUBIC OUT 0.32 s,
+    // dim 0 -> 1 linear 0.22 s, both through UiMotion.dur (Reduce motion: 0.176 / 0.121 s)
+    if (!opt.instant) sfx("ui_open");
+    if (opt.instant) { back.style.opacity = "1"; sh.style.translate = ""; }
+    else {
+      const hh = sh.offsetHeight;
+      tween(M.dur(TT.sheet.dim), (f) => { back.style.opacity = f.toFixed(3); }, lin);
+      tween(M.dur(TT.sheet.in), (f) => { sh.style.translate = `0 ${(hh * (1 - f)).toFixed(1)}px`; }, cubicOut, () => { sh.style.translate = ""; });
     }
     renderers.add(sheetFrame);
+  }
+  /** New preview level (or a bought level): the loop starts again, and so do its two sound loops. */
+  function restartPreview(s, level) {
+    s.stage.setLevel(level);
+    s.stageT0 = CUR;
+    s.fired = new Set();
   }
   function sheetDrag(s, sh) {
     let y0 = 0, dy = 0, drag = false;
@@ -589,20 +647,43 @@
     addEventListener("pointermove", (ev) => {
       if (!drag || sheet !== s) return;
       dy = Math.max(0, (ev.clientY - y0) / (ov.getBoundingClientRect().width / 1080));
-      sh.style.transform = `translateY(${dy}px)`;
+      s.dragY = dy;
+      sh.style.translate = `0 ${dy}px`;
     });
+    // main_menu.gd:1603-1624: past 160 px closes, otherwise back CUBIC OUT 0.18 s (not through UiMotion)
     addEventListener("pointerup", () => {
       if (!drag || sheet !== s) return; drag = false; live();
-      if (dy > 160) closeSheet();
-      else { const from = dy; tween(0.22, (f) => { sh.style.transform = `translateY(${(from * (1 - f)).toFixed(1)}px)`; }, (x) => E.backOut(x)); }
+      if (dy > TT.sheet.closePx) closeSheet();
+      else { const from = dy; tween(TT.sheet.snap, (f) => { s.dragY = from * (1 - f); sh.style.translate = `0 ${s.dragY.toFixed(1)}px`; }, cubicOut); }
     });
   }
+  /** Close (main_menu.gd:1583): ui_close; from where the panel is, down CUBIC IN 0.28 s through
+   *  UiMotion.dur; the dim fades 0.28 s linear (not through UiMotion). */
   function closeSheet() {
     if (!sheet || sheet.closing) return;
     const s = sheet; s.closing = true; S.confirm = null; clearNeed();
+    sfx("ui_close");
     const done = () => { s.layer.remove(); renderers.delete(sheetFrame); if (sheet === s) sheet = null; refresh(); };
-    if (S.reduce) { tween(0.12, (f) => { s.layer.style.opacity = (1 - f).toFixed(3); }, E.linear, done); return; }
-    tween(0.2, (f) => { s.sh.style.transform = `translateY(${(100 * f).toFixed(2)}%)`; s.back.style.opacity = (1 - f).toFixed(3); }, E.cubicIn, done);
+    const hh = s.sh.offsetHeight, y0 = s.dragY || 0;
+    tween(M.dur(TT.sheet.out), (f) => { s.sh.style.translate = `0 ${lerp(y0, hh, f).toFixed(1)}px`; }, cubicIn);
+    tween(TT.sheet.out, (f) => { s.back.style.opacity = (1 - f).toFixed(3); }, lin, done);
+  }
+  /** Preview sounds = the Arena's own (arena.js sc.sfx), only in the first two loops (decision
+   *  2026-12-27), then the preview runs silent. None in Reduce motion: the preview is stills there. */
+  function previewSounds(s, n) {
+    const sc = s.stage.sc;
+    if (S.reduce || !sc.sfx || !sc.sfx.length) return;
+    for (let loop = 0; loop < 2; loop++) {
+      for (let i = 0; i < sc.sfx.length; i++) {
+        const [te, id, o] = sc.sfx[i];
+        const at = s.stageT0 + loop * sc.L + te;
+        if (at > n + 1e-6) break;
+        const key = loop * 1000 + i;
+        if (at < s.t0 - 1e-6 || s.fired.has(key)) continue;
+        s.fired.add(key);
+        sfx(id, Object.assign({ at }, o || {}));
+      }
+    }
   }
   function sheetFrame(n) {
     const s = sheet;
@@ -617,6 +698,7 @@
       return;
     }
     const res = st.render(n - s.stageT0);
+    if (!s.closing) previewSounds(s, n);
     if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === res.step));
     s.sh.querySelector(".ticker i").style.transform = `scaleX(${(st.t / st.sc.L).toFixed(4)})`;
   }
@@ -624,7 +706,7 @@
     const s = sheet;
     if (!s) return;
     if (s.id === "merge_hint") {
-      setBuy(s.btn, S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === "merge_hint" ? "coins.confirm" : S.coins < 1500 ? "coins.short" : "coins.buy", coins: 1500 });
+      setBuy(s.btn, boughtCfg("merge_hint") || (S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === "merge_hint" ? "coins.confirm" : S.coins < 1500 ? "coins.short" : "coins.buy", coins: 1500 }));
       s.fine.textContent = S.hintOwned ? "On automatically whenever you hold a seed." : "Yours for good, in every season.";
     } else {
       s.lvls.forEach((e, k) => {
@@ -637,7 +719,8 @@
       const now = S.amLevel ? `Now <b>every ${AM_SEC[S.amLevel]}s</b>` : "Now <b>off</b>";
       s.say.innerHTML = `Preview: Lv ${S.amSel}, a pair every ${AM_SEC[S.amSel]}s · ${now}`;
       const c = amCost();
-      if (!c) setBuy(s.btn, { state: "owned", label: "Max level" });
+      if (boughtCfg("auto_merge")) setBuy(s.btn, boughtCfg("auto_merge"));
+      else if (!c) setBuy(s.btn, { state: "owned", label: "Max level" });
       else {
         const short = S.coins < c.coins || c.flowers.some((f) => f.miss);
         setBuy(s.btn, { state: S.confirm === "auto_merge" ? "coins.confirm" : short ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
@@ -660,7 +743,7 @@
       const t = h("div", "t", fc); h("h4", "", t, "Free coins"); sup.fcSub = h("p", "", t, "");
       const r = h("div", "r", fc); sup.fcPill = h("div", "pill", r); sup.fcLeft = h("div", "left", r);
       sup.fc = fc;
-      onTap(fc, () => freeCoinsTap());
+      onTap(fc, () => freeCoinsTap());          // the row is a HubPressable: ui_tap when it acts
     }
     const head = h("div", "sec" + (S.freeCoins ? " later" : ""), page);
     const i = h("div", "ic", head); img(ic("ui/chrome/icon_special.svg"), "", i);
@@ -740,16 +823,24 @@
   function freeCoinsTap() {
     const f = S.fc;
     if (f.state !== "ready" && f.state !== "none") return;
+    sfx("ui_tap");
     f.state = "loading"; refresh();
     after(0.8, () => {
       if (f.noFill) { f.state = "none"; f.noFill = false; refresh(); return; }
+      // reward (branch b24-rewarded, shop_screen.gd:283): pill turns mint for T_MINT 0.6 s (colour
+      // only, also in Reduce motion), coin, then the hub's ScatterBurst flies coins from the pill into
+      // the coin chip (reward_tick each, chip bump) and the count-up starts when the last one lands.
+      // No toast.
       openAd(() => {
         f.left -= 1; f.state = f.left > 0 ? "ready" : "done"; refresh();
-        setCoins(S.coins + f.amount);
-        sup.fcPill._mint = true; sup.fcPill.className = "pill mint"; sup.fcPill.innerHTML = `<img src="${ic("ui/chrome/check_ink.svg")}" alt="">+${f.amount}`;
-        if (!S.reduce) tween(0.3, (k) => { sup.fcPill.style.transform = `scale(${(1 + 0.1 * Math.sin(Math.PI * k)).toFixed(3)})`; }, E.linear, () => { sup.fcPill.style.transform = ""; });
-        after(0.6, () => { sup.fcPill._mint = false; refresh(); });
-        toast(`+${f.amount} coins`, ic("ui/chrome/icon_coin.svg"), "#FFD56B");
+        setCoins(S.coins + f.amount, { later: true });
+        sup.fcPill._mint = true; sup.fcPill.classList.add("mint");
+        after(0.6, () => { sup.fcPill._mint = false; sup.fcPill.classList.remove("mint"); refresh(); });
+        sfx("coin");
+        const a = ovPos(sup.fcPill), b = ovPos(ph.coinChip.querySelector("img") || ph.coinChip);
+        const to = S.coins;
+        MM.anim.scatter(ph.layer, { x: a.x * SCALE, y: a.y * SCALE }, { x: b.x * SCALE, y: b.y * SCALE, chip: ph.coinChip },
+          { n: 6, onDone: (t) => ph.coinChip.countTo(to, { at: t }) });
       });
     });
   }
@@ -761,20 +852,24 @@
   }
   function moneyTap(sku, btn) {
     clearNeed();
-    if (!S.iap) { showNeed(btn, "Not available in your country yet"); return; }
+    if (!S.iap) { sfx("ui_denied"); shake(btn); showNeed(btn, "Not available in your country yet"); return; }
     if (S.busy || S.restoring || (sku === "remove_ads" ? S.removeAds : S.starter)) return;
+    sfx("ui_tap");
     S.busy = sku; refresh();
+    // store answers -> purchase_ok (audio_manager.gd:112, + haptic 35) and the Shop toast (shop_screen.gd:709)
     after(1.6, () => {
       S.busy = null;
-      if (sku === "remove_ads") { S.removeAds = true; toast("Ads are off", ic("ui/chrome/check_ink.svg")); }
-      else { S.starter = true; setCoins(S.coins + 1000); toast("Pack added", ic("ui/chrome/icon_special.svg")); }
+      sfx("purchase_ok");
+      if (sku === "remove_ads") { S.removeAds = true; toast("Ads are off"); }
+      else { S.starter = true; setCoins(S.coins + 1000); toast("Pack added"); }
       refresh();
     });
   }
   function restoreTap() {
     if (!S.iap || S.restoring || S.busy) return;
+    sfx("ui_tap");
     S.restoring = true; refresh();
-    after(1.4, () => { S.restoring = false; refresh(); toast("Purchases restored", ic("ui/chrome/check_ink.svg")); });
+    after(1.4, () => { S.restoring = false; refresh(); toast("Purchases restored"); });
   }
 
   function refresh() { refreshBoosters(); refreshSupport(); refreshSheet(); }
@@ -819,7 +914,7 @@
     ch("c-iap", (e) => { S.iap = e.checked; });
     ch("c-fc", (e) => { S.freeCoins = e.checked; buildSupport(); });
     ch("c-fcs", (e) => { S.fc.state = e.value; S.fc.left = e.value === "done" ? 0 : 3; });
-    ch("c-rm", (e) => { S.reduce = e.checked; });
+    ch("c-rm", (e) => { setReduce(e.checked); });
     $("c-oh").onclick = () => { live(); selectTab("boosters"); openSheet("merge_hint"); };
     $("c-oa").onclick = () => { live(); selectTab("boosters"); openSheet("auto_merge"); };
     $("c-reset").onclick = () => { location.href = location.pathname; };
@@ -838,6 +933,7 @@
     try {
       const st = ST[name];
       if (st.setup) st.setup(S);
+      setReduce(S.reduce);
       mount();
       if (S.tab !== "boosters") { const t = S.tab; S.tab = "boosters"; selectTabInstant(t); }
       refresh();
@@ -865,7 +961,7 @@
   def("boosters-max", (s) => { s.hintOwned = true; s.amLevel = 4; s.coins = 5120; s.loot.have = 36; });
   def("boosters-loot-confirm", null, () => atT(0, q('[data-b="loot_burst"] .buy')));
   def("boosters-loot-bought", null, () => { atT(0, q('[data-b="loot_burst"] .buy')); atT(0.4, q('[data-b="loot_burst"] .buy')); });
-  def("boosters-loot-unlock", (s) => { s.loot.have = 37; }, () => { atT(0, q('[data-b="loot_burst"] .buy')); atT(0.4, q('[data-b="loot_burst"] .buy')); });
+  def("boosters-loot-goal", (s) => { s.loot.have = 37; }, () => { atT(0, q('[data-b="loot_burst"] .buy')); atT(0.4, q('[data-b="loot_burst"] .buy')); });
   def("boosters-all-open-stock", (s) => { s.loot.allOpen = true; s.example = true; s.hintOwned = true; s.amLevel = 2; });
   def("boosters-rm", (s) => { s.reduce = true; });
   // ---- Merge Hint sheet (stageT = time inside the 10 s preview loop)
@@ -874,7 +970,7 @@
   def("hint-hold", null, hintAt(1.3));
   def("hint-drag", null, hintAt(1.9));
   def("hint-merge-t2", null, hintAt(2.3));
-  def("hint-t3-muncher-frozen", null, hintAt(4.35));
+  def("hint-t3-muncher-frozen", null, hintAt(4.2));   // T3 ring (0.22 s) still visible
   def("hint-confirm", null, hintAt(1.3, () => atT(0.05, q("#sheet-layer .buy"))));
   def("hint-owned", (s) => { s.hintOwned = true; s.coins = 920; }, hintAt(1.3));
   def("hint-short", (s) => { s.coins = 320; }, hintAt(1.3, () => atT(0.05, q("#sheet-layer .buy"))));
@@ -898,6 +994,7 @@
   def("support-free-done", (s) => { s.tab = "support"; s.fc.state = "done"; s.fc.left = 0; });
   def("support-ad-playing", (s) => { s.tab = "support"; }, () => atT(0, q(".fc")));
   def("support-free-reward", (s) => { s.tab = "support"; }, () => atT(0, q(".fc")));
+  def("boosters-bought", null, () => { atT(0, q('[data-b="merge_hint"] .buy')); atT(0.3, q('[data-b="merge_hint"] .buy')); });
   def("support-na-tap", (s) => { s.tab = "support"; }, () => atT(0, q(".sup .buy")));
   def("support-iap", (s) => { s.tab = "support"; s.iap = true; });
   def("support-iap-busy", (s) => { s.tab = "support"; s.iap = true; }, () => atT(0, q(".sup .buy")));

@@ -7,6 +7,7 @@ Kratki pregled i pitanja: `docs/04-experience/ui-redesign/shop-boosters.md`.
 
 - `index.html` direktno u Edgeu ili Chromeu (`file://` radi). Desno je panel za stanja.
 - Telefon je UI kit v1 (`../kit/`, `claude/ui-kit-f5144a` 73715d1): isto zaglavlje, ista donja navigacija, isti font i boje kao ostali tabovi. Recepti iz kita v1: potvrda = mint, „Yours” = svijetlo mint, toast = tamna pilula, zastor plum .48, reklame = nebo, lavanda samo pravi novac.
+- Pokret i zvuk su iz kita v1.1 (`0e91e5e`, Faza 2): `kit/motion.js` daje trajanja i krive igre (`MM.motion.T`, svaki token s izvorom u kodu igre) i Reduce motion kao `UiMotion`; `kit/audio.js` pušta zvukove igre iz `game/data/audio/sounds.json` po pravilima `AudioManager`-a. Pravilo: igra je uzor. Šta igra već ima radi isto kao u igri.
 - Sadržaj je crtan u pravim pikselima igre (širina 1080) i skaliran na telefon. Brojevi u ovom dokumentu su pikseli igre.
 - Snimanje: `python design/ui-redesign/shop-boosters/tools/capture.py` (PNG) i `--videos` (MP4 + GIF).
 - Podaci igre (SVG sjemenki, cvijeća, Pip, Muncher, animacije rig-a): `tools/build_data.py` → `js/game-data.js`.
@@ -29,7 +30,7 @@ Kartice u ovom mockupu:
 
 - **Merge Hint** — 1,500 coina, jednom zauvijek. Vinjeta: pet sjemenki, prst drži prvu, oznaka na najbližoj.
 - **Auto Merge** — nivoi 1–4 (svaka sezona svoj). Vinjeta: Pip sa značkom, Muncher jede, par leti jedan prema drugom. Ispod opisa četiri crtice nivoa. Cijena = cvijeće + coini, isto kao u Boosts sheetu na Home.
-- **Loot Burst** — 1,000 coina, ponovljivo. Nema pop-up. Kartica pokazuje: medaljon s bundevom, zrakama i „+5” (art s grane `claude/ui-capture-b98683`, `art/boosters/loot_burst/<season>/icon.svg`, kopija u `art/`) → traka „11 / 40” s isprekidanim duhom „+5” → zaključan medaljon Frost Orcharda (siv ★3 cvijet te sezone). Kad +5 otvara sezonu, opis postaje zelen: „Unlocks Frost Orchard”.
+- **Loot Burst** — 1,000 coina, ponovljivo. Nema pop-up. Kartica pokazuje: medaljon s bundevom, zrakama i „+5” (art s grane `claude/ui-capture-b98683`, `art/boosters/loot_burst/<season>/icon.svg`, kopija u `art/`) → traka „11 / 40” s isprekidanim duhom „+5” → zaključan medaljon Frost Orcharda (siv ★3 cvijet te sezone). Kad +5 daje dovoljno, opis postaje zelen: „Enough to open Frost Orchard”. Kad je cilj dostignut (42 / 40), opis je „Open Frost Orchard on Home”: Shop ne otključava, sezonu otvara igrač na Home (kao u igri, `boosters.gd:62`).
 - **Primjer boostera sa zalihom** (samo za skalabilnost, isključen po defaultu) — brojač „×3” na vinjeti, cijena po komadu.
 
 ### Stanja dugmeta
@@ -38,7 +39,8 @@ Kartice u ovom mockupu:
 |---|---|---|
 | Dostupno (coini) | žuto `#FFD56B`, ikona coina + cijena | prvi tap → potvrda |
 | Dostupno (cvijeće + coini) | `🌻 10 │ 🪙 250` | prvi tap → potvrda |
-| Potvrda | mint `#A8E6CF`, ✓ + cijena (kit v1) | drugi tap u 3 s → kupljeno; inače se vraća |
+| Potvrda | mint `#A8E6CF`, ✓ + cijena (kit v1); zlatna traka 8 px se skraćuje 3 s | drugi tap u 3 s → kupljeno; inače se vraća |
+| Kupljeno (0.6 s) | „✓ Yours” (Auto Merge: „✓ Lv 2”) + prsten iz sredine | poslije 0.6 s „Yours” / sljedeći nivo; Loot Burst nema ovo stanje (kao u igri) |
 | Nema dovoljno | ravno `#F1EAE0`, bez sjene, ikone blijede | trese se, coin čip pulsira, oblačić „Need 680 more coins” (ili „Need 6 more Sunflower”) |
 | Imaš (Yours) | svijetlo mint `#DCF5EC`, tekst `#2E7A5E`, bez sjene, ✓ „Yours” | ništa |
 | Max | kao „Yours”, ✓ „Max” | ništa |
@@ -79,33 +81,36 @@ Prava Arena: livada iz igre, prave sjemenke (T1 krug, T2 zaobljeni kvadrat, T3 c
 
 | t (s) | Šta se dešava |
 |---|---|
-| 0–0.35 | sjemenke se pojave (veo se skloni) |
+| 0–0.78 | sjemenke se usipaju iz sredine dna: 0.6 → 1, 0.42 s back out, razmak 0.04 s (kao iz vreće; bez vreće igra uzima sredinu dna) |
 | 0.9 | prst pritisne tratinčicu A (talas dodira) |
 | 1.0 | sjemenka se digne: ×1.12, −3°, 0.12 s; puls na svim istim; oznaka na najbližoj (B) |
 | 1.4–2.2 | prevlačenje do B po blagom luku |
-| 2.2 | spajanje → T2: pop 1.3 (0.104 s cubic out + 0.156 s back out), bljesak, 8 iskri; Pip „merge_t2” |
+| 2.2 | spajanje → T2: pop 1.3 (0.104 s cubic out + 0.156 s back out), prsten 0.26 s; Pip „merge_t2”. Bez iskri (igra ih nema) |
 | 2.55–2.95 | prst ide na novu T2 |
 | 3.05 | drži T2; oznaka na D (druga T2) |
 | 3.4–4.15 | prevlačenje do D |
-| 4.15 | spajanje → T3: 0.4→1.25→1, krug svjetla 70→170 px za 0.6 s, 12 iskri; Pip „merge_t3”; **Muncher se zaledi 1 s** (pravilo igre) |
-| 4.95–5.55 | T3 leti u gornji desni ugao |
-| 0–10 | Muncher sve vrijeme hoda i jede druge sjemenke (110.5 px/s, jede 0.5 s: 0.62 / alfa 0.4) |
-| 9.65–10 | veo, petlja kreće ispočetka |
+| 4.15 | spajanje → T3: T3 čip odmah ode s polja; prsten 260 px (12 px), 0.4 → 1.9, alfa 0.75 → 0, 0.22 s cubic out; Pip „merge_t3”; **Muncher se zaledi 1 s** (pravilo igre) |
+| 4.37–4.89 | kristal leti u gornji desni ugao (120, 90 od ugla): 0.52 s cubic in, skala → 0.45, blijedi u drugoj polovini (`mac:1866`) |
+| 0–8.6 | Muncher hoda i jede druge sjemenke (110.5 px/s, jede 0.5 s: 0.62 / alfa 0.4). Novi zalogaj ne počinje ako ne bi završio prije usisavanja: tada zadrijema |
+| 9.1–9.8 | preostale sjemenke se usisaju u sredinu dna: 0.38 s cubic in, razmak 0.05 s, skala → 0.34 (kao kraj sesije, `mac:1938`); Muncher blijedi 0.3 s na šavu petlje |
 
 Ispod pozornice tri koraka: „Hold a seed” → „Closest match is marked” → „Drop to merge”. Aktivni korak je breskva i prati petlju.
 
-### Auto Merge — pozornica (petlja 2 × interval + 1.4 s)
+### Auto Merge — pozornica (petlja max(2 × interval + 1.4 s, drugi spoj + 1.2 s))
 
 | Faza | Trajanje | Detalj |
 |---|---|---|
 | Čekanje | interval (8 / 6 / 4 / 2 s) | prsten na znački pored Pipa se puni |
 | Nišan | 0.25 s | prstenovi partnera na oba sjemena |
-| Let | 0.32 + d/2400 s (max 0.55) | S-luk 18 % udaljenosti (max 48 px), rast 1.06 |
+| Let | 0.32 + d/2400 s (max 0.55) | cubic in-out, S-luk 18 % udaljenosti (max 48 px), rast 1.06 |
 | Vrtlog | 0.32 s | dva bijela luka r 46→104, četvrt kruga, na mint `#7FC9AC`, blijedi 1−t² |
 | Spajanje | 0.26 s | isti pop kao ručno |
-| Značka | 0.18 s | pop 1.12 |
+| Značka | 0.18 s | pop 1.12 kad let krene: cubic out 0.072 s, pa cubic in 0.108 s |
+| Kraj / početak petlje | 0.9 s / 0.78 s | usisavanje i usipanje, isto kao Merge Hint |
 
-Muncher za to vrijeme jede druge sjemenke na drugoj strani polja. To je traženi prikaz „Muncher jede, pomagalo spaja”.
+Muncher za to vrijeme jede druge sjemenke na drugoj strani polja. To je traženi prikaz „Muncher jede, pomagalo spaja”. Iskri na spoju nema (igra ih nema).
+
+Zvuk pregleda: zvukovi Arene (`pour`, `seed_land`, `seed_pick`, `merge`, `merge_t3`, `crystal_fly`, `auto_merge`, `muncher_*`, `vacuum`), samo u prva dva kruga petlje, pa tiho. Promjena nivoa ili kupovina pokreće pregled ispočetka, pa i dva kruga zvuka. U Reduce motion pregled su mirne slike i nema zvuka.
 
 Nivoi (4 dugmeta, 156 visoka): kupljeni su mint s ✓, sljedeći ima isprekidanu ivicu i „Next”, odabrani ima prsten. Tap na nivo → pregled te brzine u pravom intervalu (pošteno: igrač vidi tačno šta dobija). Ispod: „Preview: Lv 3, a pair every 4s · Now every 8s”.
 
@@ -125,36 +130,39 @@ Redoslijed: **Free** (Free coins) → **Store** (napomena, Remove Ads, Starter P
 
 Tapovi:
 
-- Free coins → loading 0.8 s → reklama (u mockupu 2.2 s zamjena za AdMob) → +40 coina, pilula mint ✓, toast „+40 coins”.
-- „Not available” → oblačić „Not available in your country yet” 1.6 s. Ništa drugo.
-- Cijena (kad kupovine rade) → busy → owned + toast. Ostala dugmad su prigušena dok jedna kupovina traje.
+- Free coins → loading 0.8 s → reklama (u mockupu 2.2 s zamjena za AdMob) → +40 coina kao u igri (grana `b24-rewarded`): pilula mint 0.6 s (samo boja), `coin`, 6 coina leti u coin čip (ScatterBurst, `reward_tick` po komadu), broj se odbroji kad stigne zadnji. Bez toasta.
+- „Not available” → `ui_denied`, tres, oblačić „Not available in your country yet” 1.6 s.
+- Cijena (kad kupovine rade) → busy → `purchase_ok` + toast „Ads are off” / „Pack added” (tekstovi igre). Ostala dugmad su prigušena dok jedna kupovina traje.
 - Reklama je samo dobrovoljna (Pillar 2). Free coins red se ne crta kad je rewarded isključen.
 
 ## 4. Animacije (sve) i Reduce motion
 
+Faza 2: sve kao u igri (tokeni `kit/motion.js`). Reduce motion = `UiMotion`: trajanja ×0.55 (min 0.06 s) gdje ih igra skraćuje, bez početne skale, vrh 1, back → cubic, bez tresa, bez efekata (prstenovi), let s 1 komadom. Puna tabela s izvorima i statusom: `docs/04-experience/ui-redesign/shop-boosters.md` § „Pokret, zvuk i FPS”.
+
 | Animacija | Trajanje | Easing | Reduce motion |
 |---|---|---|---|
-| Prelaz taba | 0.20 s, pomak 48 px + fade | cubic out | odmah |
-| Promjena stanja dugmeta | 0.22 s, 1 → 1.06 → 1 | sin | bez skaliranja |
-| Pritisak dugmeta | spusti 7 px, sjena 10→3 | — | isto (nije pokret ekrana) |
-| Potvrda ističe | 3.0 s | — | isto |
-| Tresenje (nema dovoljno) | 0.32 s, 16 px, 2.5 titraja, gasne | linear | bez tresenja |
-| Puls coin čipa | 0.36 s, ×1.08 | sin | bez |
-| Oblačić „Need…” | ulaz 0.16 s (10 px), stoji 1.6 s | cubic out | bez pomaka |
-| Brojač coina | 0.50 s | cubic out | odmah |
-| „−1,500” ispod čipa | 0.70 s, pad 46 px, fade zadnjih 40 % | cubic out | bez |
-| Toast (tamna pilula 117 visoka, iznad nav trake) | ulaz 0.18 s (24 px), stoji 1.6 s, izlaz 0.18 s | cubic out | bez pomaka |
-| Sheet otvaranje | zastor 0.20 s · sheet 0.42 s | linear · opruga (z 0.78, ω 16) | fade 0.12 s |
-| Sheet zatvaranje | 0.20 s | cubic in | fade 0.12 s |
-| Sheet vraćanje poslije povlačenja | 0.22 s | back out | — |
-| Pozornica Merge Hint | petlja 10 s (tabela gore) | iz igre | 3 mirne slike (drži / označeno / spojeno), smjena svake 2.4 s, bez pokreta |
-| Pozornica Auto Merge | petlja 2I + 1.4 s | iz igre | 3 mirne slike; u igri: ravna linija 0.30 s, bez vrtloga |
+| Prelaz taba (klizač + stranice) | 0.20 s, nova stranica ±48 px + fade | cubic out | fade ostaje, bez pomaka |
+| Pritisak taba | ×0.97, odmah | — | isto |
+| Promjena stanja dugmeta | 1 → 1.06 za 0.088 s, → 1 za 0.132 s | back out | bez popa |
+| Pritisak dugmeta | lice 4 px dolje, donji rub sjene ostaje (10 → 6) | odmah | isto |
+| Potvrda ističe | traka 1 → 0 za 3.0 s | linear | isto |
+| Kupljeno | „✓ Yours” 0.6 s; prsten r = h·0.3 → 1.6, 12 px `#FFF5D1`, 0.42 s | cubic out | bez prstena |
+| Tres (nema dovoljno) | 5 × 0.064 s: −12 · 12 · −8 · 8 · 0 px | linear | bez tresa |
+| Puls coin čipa | ×1.06 0.12 s back out, nazad 0.18 s; prsten 6 px `#FFD56B` 0.3 s | back out | bez rasta, prsten ostaje |
+| Oblačić „Need…” | 0.9 → 1 za 0.15 s iz repa, stoji 1.6 s, nestane odmah | back out | bez rasta |
+| Coin čip: potrošnja | broj skoči odmah | — | isto |
+| „−1,500” ispod čipa | roze, pad 60 px + fade, 0.6 s | cubic in | isto |
+| Coin čip: dobitak | odbrojavanje 0.25 + 0.1·log10 Δ s (max 0.6) | cubic out | skoči |
+| Toast u Shopu (pilula s mint ✓) | fade 0.2 s, stoji 1.6 s, izlaz 0.25 s, bez pomaka, tih | linear | isto |
+| Sheet otvaranje | sheet 0.32 s od +h · zastor 0.22 s | cubic out · linear | 0.176 s · 0.121 s |
+| Sheet zatvaranje | sheet 0.28 s · zastor 0.28 s | cubic in · linear | 0.154 s · 0.28 s |
+| Sheet vraćanje poslije povlačenja | 0.18 s | cubic out | isto |
+| Pozornica Merge Hint | petlja 10 s (tabela gore) | iz igre | 3 mirne slike (drži / označeno / spojeno), smjena svake 2.4 s, bez zvuka |
+| Pozornica Auto Merge | petlja (tabela gore) | iz igre | 3 mirne slike; u igri: ravna linija 0.30 s, bez vrtloga |
 | Puls prstena | 0.7 s ciklus, alfa 0.55–1 | sin | stalno 1 |
-| Loot Burst: 5 cvjetova lete | 0.55 s svaki, razmak 0.07 s, luk 120 px, 1 → 0.55 | cubic in-out | bez leta |
-| Loot Burst: traka se puni | 0.60 s, kreće na 0.45 s | cubic out | odmah |
-| Loot Burst: otključavanje | toast „Frost Orchard unlocked!” 0.4 s poslije „+5 Pumpkin”; kartica prelazi na sljedeću sezonu | — | isto, bez pokreta |
-| Tri tačke (čekanje) | 0.9 s ciklus, razmak 0.18 s, skok 8 px | sin | mirne tačke, 60 % |
-| Free coins nagrada | pilula mint ✓ + 0.30 s ×1.1, nazad za 0.6 s | sin | bez skaliranja |
+| Loot Burst kupovina | traka i broj skoče; „−1,000”; toast „+5 Pumpkin” | — | isto |
+| Tri tačke (čekanje) | alfa 0.3 → 1 kosinusom, ciklus 0.9 s, razmak 0.15 s | — | mirne, 65 % |
+| Free coins nagrada | pilula mint 0.6 s; 6 coina leti u čip: lepeza 0.16 s, let 0.35 s sine in, luk 140 | iz igre | pilula ista; 1 coin, ravno 0.35 s |
 
 Pillar 2: nema odbrojavanja, nema „samo danas”, nema lažne oskudice. „Back tomorrow” je tekst, ne sat.
 
@@ -179,8 +187,8 @@ Novi fajlovi:
 |---|---|
 | `game/scripts/economy/booster_catalog.gd` | katalog redova (gore), jedini izvor za Shop |
 | `game/scripts/ui/shop_booster_sheet.gd` | sheet: zaglavlje, pozornica, koraci/nivoi, `ShopBuyButton`; koristi `SheetSlide` |
-| `game/scripts/ui/booster_preview_stage.gd` | Control s pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, `UiPip`, `ArenaAutoMergeBadge`; poza = funkcija od t; `_process` samo dok je sheet otvoren |
-| `game/scripts/ui/shop_loot_card.gd` | Loot Burst kartica (portret iz `art/boosters/loot_burst/<season>/icon.svg`, traka, medaljon, let 5 cvjetova) |
+| `game/scripts/ui/booster_preview_stage.gd` | Control s pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, `UiPip`, `ArenaAutoMergeBadge`; poza = funkcija od t; `_process` samo dok je sheet otvoren; zvukovi Arene samo prva dva kruga; šav petlje = usisavanje + usipanje (`mac:1938`, `chip:242`) |
+| `game/scripts/ui/shop_loot_card.gd` | Loot Burst kartica (portret iz `art/boosters/loot_burst/<season>/icon.svg`, traka, medaljon); bez leta, kao `ss:704` danas |
 
 Izmjene:
 
@@ -197,7 +205,7 @@ Izmjene:
 
 Testovi: `touch_scroll_smoke` za tap na karticu dok se lista skrola; novi smoke za sheet (otvori, kupi u dva tapa, zatvori); test „kupovina iz Shopa i iz Boosts sheeta daje isti nivo”.
 
-## 7. FPS (izmjereno, Faza 1)
+## 7. FPS (izmjereno, Faza 1 i Faza 2)
 
 Mjereno 2026-12-27 u dijeljenom headless Edgeu (kit v1): 405×900 @ DPR 2,667, CPU 1×/4×/6×, 3 ponavljanja,
 prije/poslije u parovima. Tabele, metoda i rizici za Godot: `docs/04-experience/ui-redesign/shop-boosters.md`
@@ -214,6 +222,10 @@ prije/poslije u parovima. Tabele, metoda i rizici za Godot: `docs/04-experience/
 - **Rezultat (CPU 1×, Edge bez drugih sesija):** sheet 34–42 → 50–58 fps, p99 117–167 → 33–67 ms; raster
   ~1100–1250 → 20–40 ms/s; DOM sheeta 1204 → 272 elementa. Lista, Loot i Support 60 fps i prije i poslije.
   Na 4×/6× sheet 25–45 → 34–43 fps: sad ga koči JS crtanje canvasa (~4–6 ms/frejm), ne rasterizacija.
+- **Faza 2 (pokret i zvuk iz igre, `bench/p2-ab.*`, prije = 3f43434):** brojke ostaju iste. Na 1× sve scene
+  54–60 fps; na 4×/6× razlike su u šumu (u Edgeu su radile još 1–3 sesije). JS po frejmu sheeta isti ili niži
+  (bez iskri i vela). DOM +9 (palac taba, podloge tabova, traka potvrde, prsten). Loot kupovina ~40 ms/s više
+  rastera (toast, „−N”), i dalje 56 fps. Iskri 0 (bilo do 12).
 - Alati: `tools/bench.py` (A/B, `--variant`), `tools/bench_table.py` (tabela), `tools/paint_diff.py` (izgled).
   `?paint=svg` vraća stari SVG način za poređenje.
 
@@ -222,7 +234,7 @@ prije/poslije u parovima. Tabele, metoda i rizici za Godot: `docs/04-experience/
 - `png/` — 1080×2400, svako stanje (spisak u `tools/capture.py`).
 - `png/1920/` — 1080×1920 za listu, oba sheeta i Support.
 - `png/opis.json` — kratak opis svakog PNG-a i videa (ime fajla → šta se vidi i šta je tapnuto), za galeriju.
-- `video/merge_hint.mp4` — lista → sheet → cijela petlja → kupovina u dva tapa → zatvaranje.
-- `video/auto_merge.mp4` — sheet → Lv 2 pregled → Lv 4 pregled (Muncher jede, Auto Merge spaja) → kupovina Lv 2.
-- `video/loot_support.mp4` — Loot Burst kupovina (let cvjetova, traka) → Support → Free coins s reklamom → „Not available”.
-- Svaki video ima i mali GIF i poster.
+- `video/merge-hint.mp4` — lista → sheet → cijela petlja → kupovina u dva tapa → zatvaranje.
+- `video/auto-merge.mp4` — sheet → Lv 2 pregled → Lv 4 pregled (Muncher jede, Auto Merge spaja) → kupovina Lv 2.
+- `video/loot-support.mp4` — Loot Burst kupovina (traka skoči, „−1,000”, toast) → Support → Free coins s reklamom (coini lete u čip) → „Not available”.
+- Svaki video ima i mali GIF i poster. MP4 ima zvuk: zvukovi igre iz `sounds.json` u tačnim trenucima (`Sfx.log`), limiter −1.5 dBFS. Spisak zvukova svakog videa: `video/<ime>_sfx.json`.

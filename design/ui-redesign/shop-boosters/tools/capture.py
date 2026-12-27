@@ -2,7 +2,7 @@
 
   python design/ui-redesign/shop-boosters/tools/capture.py            # all PNGs -> png/
   python design/ui-redesign/shop-boosters/tools/capture.py --only hint   # states whose name contains "hint"
-  python design/ui-redesign/shop-boosters/tools/capture.py --videos   # video/*.mp4 + *.gif
+  python design/ui-redesign/shop-boosters/tools/capture.py --videos   # video/*.mp4 (with game sounds) + *.gif
   python design/ui-redesign/shop-boosters/tools/capture.py --out DIR  # somewhere else (checks)
 
 One shared headless Edge (kit/cdp.py). Close it with: python design/ui-redesign/kit/cdp.py --close
@@ -30,9 +30,9 @@ SHOTS = [
     ("boosters-owned", 0.5, ""),
     ("boosters-max", 0.5, ""),
     ("boosters-loot-confirm", 0.5, ""),
-    ("boosters-loot-bought", 0.95, "tag:flying"),
-    ("boosters-loot-bought", 2.05, "tag:done"),
-    ("boosters-loot-unlock", 2.6, ""),
+    ("boosters-bought", 0.52, ""),
+    ("boosters-loot-bought", 0.9, ""),
+    ("boosters-loot-goal", 0.9, ""),
     ("boosters-all-open-stock", 0.5, ""),
     ("boosters-rm", 0.5, "rm"),
     ("hint-hold", 0.5, "16"),
@@ -55,7 +55,7 @@ SHOTS = [
     ("support-free-ready", 0.5, ""),
     ("support-free-loading", 0.5, ""),
     ("support-ad-playing", 2.0, ""),
-    ("support-free-reward", 3.4, ""),
+    ("support-free-reward", 3.55, ""),
     ("support-free-none", 0.5, ""),
     ("support-free-done", 0.5, ""),
     ("support-na-tap", 0.6, ""),
@@ -116,7 +116,7 @@ def main() -> int:
                 subprocess.run(cmd, check=True)
             src = PAGE.parent / "out" / PAGE.stem
             name = state.replace("video-", "")
-            for ext in (".mp4", ".gif", "_poster.png"):
+            for ext in (".mp4", ".gif", "_poster.png", "_sfx.json"):   # _sfx.json: sounds in the MP4 (Sfx.log)
                 f = src / f"{state}{ext}"
                 if f.exists():
                     shutil.move(str(f), vdir / f"{name}{ext}")

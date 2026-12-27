@@ -1,0 +1,644 @@
+[
+ {
+  "t_ms": 920,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9744,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 920,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 920,
+  "id": "pour",
+  "played": "pour",
+  "file": "res://assets/audio/sfx/pour.wav",
+  "gain": -6.4,
+  "rate": 1.0183,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 1340,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9153,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1380,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0334,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 1420,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 1.0705,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1460,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9913,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 1500,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.92,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1540,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9996,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 1580,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 1.0792,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1620,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9364,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 1660,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.0978,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1700,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.1267,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 3037,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_1.wav",
+  "gain": -4.9,
+  "rate": 0.9369,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 3287,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_1.wav",
+  "gain": -4.9,
+  "rate": 1.0318,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5653,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_2.wav",
+  "gain": -4.9,
+  "rate": 0.9959,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5903,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_2.wav",
+  "gain": -4.9,
+  "rate": 1.0169,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 7170,
+  "id": "auto_merge",
+  "played": "auto_merge",
+  "file": "res://assets/audio/sfx/auto_merge.wav",
+  "gain": -12.4,
+  "rate": 1.0286,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 7602,
+  "id": "merge",
+  "played": "merge",
+  "file": "res://assets/audio/sfx/merge.wav",
+  "gain": -7.5,
+  "rate": 1.0107,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 8520,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9851,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8520,
+  "id": "pour",
+  "played": "pour",
+  "file": "res://assets/audio/sfx/pour.wav",
+  "gain": -6.4,
+  "rate": 0.9725,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 8940,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9278,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8980,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.114,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 9020,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.974,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9060,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 0.9823,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 9100,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0381,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9140,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9359,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 9180,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0848,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9220,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9651,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 9260,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0842,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9300,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9469,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 10637,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_2.wav",
+  "gain": -4.9,
+  "rate": 1.0566,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10770,
+  "id": "auto_merge",
+  "played": "auto_merge",
+  "file": "res://assets/audio/sfx/auto_merge.wav",
+  "gain": -12.4,
+  "rate": 1.0199,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10887,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_1.wav",
+  "gain": -4.9,
+  "rate": 1.0407,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 11202,
+  "id": "merge",
+  "played": "merge",
+  "file": "res://assets/audio/sfx/merge.wav",
+  "gain": -7.5,
+  "rate": 1.0109,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 12770,
+  "id": "auto_merge",
+  "played": "auto_merge",
+  "file": "res://assets/audio/sfx/auto_merge.wav",
+  "gain": -12.4,
+  "rate": 0.9951,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 13003,
+  "id": "muncher_yawn",
+  "played": "muncher_yawn",
+  "file": "res://assets/audio/sfx/muncher_yawn.wav",
+  "gain": -16.9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 13199,
+  "id": "merge",
+  "played": "merge",
+  "file": "res://assets/audio/sfx/merge.wav",
+  "gain": -7.5,
+  "rate": 1.0578,
+  "semis": 1,
+  "voice": 2
+ },
+ {
+  "t_ms": 13499,
+  "id": "vacuum",
+  "played": "vacuum",
+  "file": "res://assets/audio/sfx/vacuum.wav",
+  "gain": -8.7,
+  "rate": 0.9388,
+  "semis": 0,
+  "voice": 0,
+  "cut_ms": 13699
+ },
+ {
+  "t_ms": 13599,
+  "id": "vacuum",
+  "played": "vacuum",
+  "file": "res://assets/audio/sfx/vacuum.wav",
+  "gain": -8.7,
+  "rate": 1.0409,
+  "semis": 0,
+  "voice": 2,
+  "cut_ms": 13799
+ },
+ {
+  "t_ms": 13699,
+  "id": "vacuum",
+  "played": "vacuum",
+  "file": "res://assets/audio/sfx/vacuum.wav",
+  "gain": -8.7,
+  "rate": 0.9699,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 13799,
+  "id": "vacuum",
+  "played": "vacuum",
+  "file": "res://assets/audio/sfx/vacuum.wav",
+  "gain": -8.7,
+  "rate": 1.0093,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 14320,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0376,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 14399,
+  "id": "pour",
+  "played": "pour",
+  "file": "res://assets/audio/sfx/pour.wav",
+  "gain": -6.4,
+  "rate": 0.9949,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 14819,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.0366,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 14859,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.0626,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 14899,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9228,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 14939,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.006,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 14979,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 1.0382,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 15019,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0964,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15059,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.112,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 15120,
+  "id": "upgrade",
+  "played": "upgrade",
+  "file": "res://assets/audio/sfx/upgrade.wav",
+  "gain": -7.8,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 15120,
+  "id": "pour",
+  "played": "pour",
+  "file": "res://assets/audio/sfx/pour.wav",
+  "gain": -6.4,
+  "rate": 0.9899,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 15540,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 0.9922,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15580,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 1.0842,
+  "semis": 0,
+  "voice": 3
+ },
+ {
+  "t_ms": 15620,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 1.0824,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15660,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 0.9287,
+  "semis": 0,
+  "voice": 3
+ },
+ {
+  "t_ms": 15700,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9252,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15740,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.0345,
+  "semis": 0,
+  "voice": 3
+ },
+ {
+  "t_ms": 15780,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_1.wav",
+  "gain": -13,
+  "rate": 0.9433,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15820,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 0.9609,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 15860,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_3.wav",
+  "gain": -13,
+  "rate": 1.1335,
+  "semis": 0,
+  "voice": 2
+ },
+ {
+  "t_ms": 15900,
+  "id": "seed_land",
+  "played": "seed_land",
+  "file": "res://assets/audio/sfx/seed_land_2.wav",
+  "gain": -13,
+  "rate": 0.9741,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 17237,
+  "id": "muncher_chomp",
+  "played": "muncher_chomp",
+  "file": "res://assets/audio/sfx/muncher_chomp_2.wav",
+  "gain": -4.9,
+  "rate": 1.0057,
+  "semis": 0,
+  "voice": 0
+ }
+]

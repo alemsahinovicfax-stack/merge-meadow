@@ -1,0 +1,122 @@
+[
+ {
+  "t_ms": 920,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9744,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1720,
+  "id": "coins_spend",
+  "played": "coins_spend",
+  "file": "res://assets/audio/sfx/coins_spend.wav",
+  "gain": -9.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5320,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 0.9978,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 6520,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0233,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9520,
+  "id": "coin",
+  "played": "coin",
+  "file": "res://assets/audio/sfx/coin.wav",
+  "gain": -12.2,
+  "rate": 1.0029,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10080,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10125,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 1
+ },
+ {
+  "t_ms": 10170,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 2
+ },
+ {
+  "t_ms": 10215,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 0
+ },
+ {
+  "t_ms": 10260,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 1
+ },
+ {
+  "t_ms": 10305,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 2
+ },
+ {
+  "t_ms": 12520,
+  "id": "ui_denied",
+  "played": "ui_denied",
+  "file": "res://assets/audio/sfx/ui_denied.wav",
+  "gain": -9.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ }
+]

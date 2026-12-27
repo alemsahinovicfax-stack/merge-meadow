@@ -73,6 +73,14 @@
     rdeep: { 1: "#3F86D1", 2: "#8A56D6", 3: "#E0A21C" },
   };
   const CHIP_R = 67.2;
+  // Game motion (the game is the model): arena_seed_chip.gd, merge_arena_controller.gd, arena_auto_merge_badge.gd
+  const POUR_SEC = 0.42, POUR_START_SCALE = 0.6, POUR_STAGGER = 0.04;            // chip:32-33, mac:61
+  const VAC_SEC = 0.38, VAC_STAGGER = 0.05, VAC_END_SCALE = 0.34;                 // mac:54-56
+  const VAC_LEAD = 0.9;          // the vacuum starts this long before the loop ends (all seeds back in time)
+  const T3_RING = { r: 124, w: 12, from: 0.4, to: 1.9, sec: 0.22, alpha: 0.75 };  // mac:62-66 (260 px, 12 px ring)
+  const T3_FLY_SEC = 0.52, T3_FLY_END_SCALE = 0.45;                               // mac:67-68
+  const CRYSTAL_EXIT = { x: 120, y: 90 };                                         // ui_arena.gd:87 (from the top-right)
+  const BADGE_POP = { peak: 1.12, sec: 0.18 };                                    // arena_auto_merge_badge.gd:18-19
   const PAINT = new URLSearchParams(location.search).get("paint") || "canvas";
   window.MM_PAINT = PAINT;
   const FIELD_REAL_H = 1589;
@@ -275,23 +283,31 @@
     let x = start.x, y = start.y, dir = opts.dir || "right";
     let state = "hunt", stateT0 = 0, ti = 0, eatT0 = 0;
     const eats = {};
+    const sfx = [];      // arena_pest.gd: chomp at bite 1 and half-way (:272, :281), freeze (:508), thaw (:206), yawn (:511)
     let lastDirChange = -1;
     for (let t = 0; t <= L + 1e-6; t += dt) {
       const fz = freezes.find((f) => t >= f[0] && t < f[1]);
       if (fz) {
-        if (state !== "frozen") { state = "frozen"; stateT0 = fz[0]; }
+        if (state !== "frozen") { state = "frozen"; stateT0 = fz[0]; sfx.push([fz[0], "muncher_freeze"]); }
       } else if (state === "frozen") {
         state = ti < targets.length ? "hunt" : "doze"; stateT0 = t;
+        sfx.push([t, "muncher_thaw"]);
+        if (state === "doze") sfx.push([t, "muncher_yawn"]);
       }
+      // a bite that would not end before the vacuum is not started: the Muncher dozes off instead
+      if (state === "hunt" && opts.until != null && t + EAT_SEC > opts.until) { state = "doze"; stateT0 = t; sfx.push([t, "muncher_yawn"]); }
       if (state === "hunt") {
         const id = targets[ti];
-        if (id === undefined) { state = "doze"; stateT0 = t; }
+        if (id === undefined) { state = "doze"; stateT0 = t; sfx.push([t, "muncher_yawn"]); }
         else {
           const p = seedPos(id, t);
           if (!p) { ti++; }
           else {
             const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy);
-            if (d <= EAT_R * 0.35) { state = "eat"; stateT0 = t; eatT0 = t; eats[id] = [t, t + EAT_SEC, dir]; }
+            if (d <= EAT_R * 0.35) {
+              state = "eat"; stateT0 = t; eatT0 = t; eats[id] = [t, t + EAT_SEC, dir];
+              sfx.push([t, "muncher_chomp"], [t + EAT_SEC * 0.5, "muncher_chomp"]);
+            }
             else {
               const nd = dirOf(dx, dy);
               if (nd !== dir && t - lastDirChange > 0.2) { dir = nd; lastDirChange = t; }
@@ -301,12 +317,15 @@
           }
         }
       } else if (state === "eat") {
-        if (t - eatT0 >= EAT_SEC) { ti++; state = ti < targets.length ? "hunt" : "doze"; stateT0 = t; }
+        if (t - eatT0 >= EAT_SEC) {
+          ti++; state = ti < targets.length ? "hunt" : "doze"; stateT0 = t;
+          if (state === "doze") sfx.push([t, "muncher_yawn"]);
+        }
       }
       samples.push({ x, y, dir, state, t0: stateT0 });
     }
     const sampler = (t) => samples[clamp(Math.round(t / dt), 0, samples.length - 1)];
-    return { sampler, eats };
+    return { sampler, eats, sfx };
   }
   function muncherPose(rig, s, t, reduce) {
     const lt = t - s.t0;
@@ -331,19 +350,6 @@
       case "doze": rig.flipX = false; if (lt < 0.9) rig.pose("m_doze", lt); else rig.pose("m_sleep_spot", lt - 0.9); break;
       default: rig.pose("m_hunt_front", 0);
     }
-  }
-
-  // ---------- particles ----------
-  const SPARK_FILES = ["muncher/fx/spark.svg", "muncher/fx/star.svg", "pip/fx/petal.svg", "pip/fx/sparkle.svg"];
-  function sparkBurst(n, seedN) {
-    let s = seedN;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rnd() * 0.5;
-      out.push({ a, d: 70 + rnd() * 60, rot: (rnd() - 0.5) * 220, size: 26 + rnd() * 18, file: SPARK_FILES[i % SPARK_FILES.length] });
-    }
-    return out;
   }
 
   // =====================================================================================
@@ -371,7 +377,6 @@
       this.lDrag = el("g", {}, this.world);
       this.lFx = el("g", {}, this.world);
       this.lFinger = el("g", {}, this.world);
-      this.veil = el("rect", { x: 0, y: 0, width: this.W, height: this.H, fill: "#E6F2DB", opacity: 0 }, this.world);
       this.build();
     }
 
@@ -386,15 +391,9 @@
       this.rip1 = el("circle", { r: 30, fill: "none", stroke: C.cream, "stroke-width": 8 }, this.ripple);
       this.rip2 = el("circle", { r: 34, fill: "none", stroke: C.ink, "stroke-width": 2.5 }, this.ripple);
       this.ripple.style.display = "none";
-      this.flash = el("circle", { r: 80, fill: "none", stroke: C.flash, "stroke-width": 14 }, this.lFx);
+      // T3 ring (mac:1847 _play_t3_moment): 260 px, 12 px, FLASH, scale 0.4 -> 1.9 and alpha 0.75 -> 0, CUBIC OUT 0.22 s
+      this.flash = el("circle", { r: T3_RING.r, fill: "none", stroke: C.flash, "stroke-width": T3_RING.w }, this.lFx);
       this.flash.style.display = "none";
-      this.sparkG = el("g", {}, this.lFx);
-      this.sparks = [];
-      for (let i = 0; i < 12; i++) {
-        const im = el("image", { width: 32, height: 32, x: -16, y: -16, href: window.svgUrl(SPARK_FILES[i % SPARK_FILES.length]) }, this.sparkG);
-        im.style.display = "none";
-        this.sparks.push(im);
-      }
       this.vortex = el("g", {}, this.lFx);
       this.vArcs = [];
       for (let i = 0; i < 2; i++) {
@@ -423,6 +422,7 @@
       else if (k === "card-hint") this.sc = this.cardHint();
       else if (k === "card-auto") this.sc = this.cardAuto();
       for (const s of this.sc.seeds) this.chips[s.id] = new ChipView(this.lChips, s.type, s.tier);
+      if (!this.sc.static) this.planLoop();
       if (this.sc.muncher) {
         this.muncherG = el("g", {}, this.lChars);
         this.muncher = new window.Rig(this.muncherG, "muncher", { views: ["front", "side", "back"] });
@@ -432,6 +432,52 @@
         this.pip = new window.Rig(this.pipG, "pip", { views: ["front"], skin: "classic" });
         if (this.sc.badge) this.badge = buildBadge(this.lChars);
       }
+    }
+
+    /** Loop seam, done the way the Arena does it: at the end the seeds left on the field fly back into
+     *  the bag mouth (vacuum, mac:1938), at the start they pour out of it (pour, mac:1641 / chip:242).
+     *  The preview has no bag, so the mouth is the game's fallback: bottom centre (mac:1934).
+     *  sc.sfx = [[loop time, id, opts]] — shop.js plays them (first two loops only). */
+    planLoop() {
+      const sc = this.sc;
+      sc.mouth = { x: this.W * 0.5, y: this.H - 24 };
+      sc.vac0 = sc.L - VAC_LEAD;
+      const st0 = this.kind === "hint" ? this.stateHint(sc.vac0) : this.stateAuto(sc.vac0);
+      sc.vac = sc.seeds.map((s) => s.id).filter((id) => st0.seeds[id] && st0.seeds[id].visible);
+      const sfx = (sc.sfx || []).concat(sc.sim ? sc.sim.sfx : []);
+      sfx.push([0, "pour"]);                                                       // mac:997
+      sc.seeds.forEach((s, i) => sfx.push([i * POUR_STAGGER + POUR_SEC, "seed_land"]));   // chip:267
+      sc.vac.forEach((id, j) => sfx.push([sc.vac0 + j * VAC_STAGGER, "vacuum"]));        // mac:1955
+      sc.sfx = sfx.filter((e) => e[0] >= 0 && e[0] < sc.L).sort((a, b) => a[0] - b[0]);
+    }
+    loopCut(st, t) {
+      const sc = this.sc;
+      if (sc.static || !sc.mouth) return;
+      const m = sc.mouth, R = this.opts.reduce;
+      const pourE = R ? E.cubicOut : E.backOut;            // UiMotion.trans(BACK) -> CUBIC
+      sc.seeds.forEach((s, i) => {
+        const o = st.seeds[s.id];
+        if (!o || !o.visible) return;
+        const d = i * POUR_STAGGER;
+        if (t < d) { o.visible = false; return; }
+        if (t < d + POUR_SEC) {
+          const k = pourE((t - d) / POUR_SEC);
+          o.x = m.x + (o.x - m.x) * k; o.y = m.y + (o.y - m.y) * k;
+          o.scale *= POUR_START_SCALE + (1 - POUR_START_SCALE) * k;
+        }
+      });
+      sc.vac.forEach((id, j) => {
+        const o = st.seeds[id];
+        if (!o || !o.visible) return;
+        const t0 = sc.vac0 + j * VAC_STAGGER;
+        if (t < t0) return;
+        const k = Math.min(1, (t - t0) / VAC_SEC);
+        if (k >= 1) { o.visible = false; return; }
+        const e = E.cubicIn(k);
+        Object.assign(o, { x: lerp(o.x, m.x, e), y: lerp(o.y, m.y, e), scale: lerp(o.scale, VAC_END_SCALE, e), top: true, ring: null });
+      });
+      // the Muncher's loop restart is the one seam the Arena never shows: a plain fade there
+      st.muncherA = clamp(Math.min(t / 0.3, (sc.L - t) / 0.3));
     }
 
     /** Merge Hint: hold → closest match marked → drag → T2; again → T3 bloom (Muncher freezes). */
@@ -450,19 +496,22 @@
         { id: "L3", type: "sunflower", tier: 1, x: 300, y: 690 },
       ];
       const byId = Object.fromEntries(seeds.map((s) => [s.id, s]));
-      const T = { fIn: 0.35, press1: 0.9, lift1: 1.0, drag1: 1.4, drop1: 2.2, move2: 2.55, press2: 2.95, lift2: 3.05, drag2: 3.4, drop2: 4.15, fly: 4.95, flyEnd: 5.55, end: L };
+      const T = { fIn: 0.35, press1: 0.9, lift1: 1.0, drag1: 1.4, drop1: 2.2, move2: 2.55, press2: 2.95, lift2: 3.05, drag2: 3.4, drop2: 4.15, end: L };
+      T.fly = T.drop2 + T3_RING.sec; T.flyEnd = T.fly + T3_FLY_SEC;   // ring, then the crystal flies (mac:1847-1880)
       const freeze = [T.drop2, T.drop2 + 1.0];
-      const sim = simulateMuncher({ x: 110, y: 520 }, ["L1", "L2", "L3"], [freeze], (id) => byId[id], L, { dir: "right" });
-      return { L, seeds, byId, T, sim, muncher: true, pip: true, badge: false, freeze,
+      const sim = simulateMuncher({ x: 110, y: 520 }, ["L1", "L2", "L3"], [freeze], (id) => byId[id], L, { dir: "right", until: L - VAC_LEAD });
+      // sounds as in the Arena: pick up (mac:766), T2 merge combo 1 (mac:1808), T3 (mac:1802), crystal (mac:1892)
+      const sfx = [[T.lift1, "seed_pick"], [T.drop1, "merge", { step: 0 }], [T.lift2, "seed_pick"],
+        [T.drop2, "merge_t3"], [T.fly, "crystal_fly"]];
+      return { L, seeds, byId, T, sim, muncher: true, pip: true, badge: false, freeze, sfx,
         steps: [[T.lift1, T.drop1 + 0.3], [T.lift1 + 0.1, T.drop1 + 0.3], [T.drop1, T.drop2 + 1.4]],
-        stills: [1.3, 2.45, 4.45] };
+        stills: [1.3, 2.45, T.drop2 + 0.12] };     // RM: no ring, the crystal leaves at once
     }
 
     /** Auto Merge: badge ring fills over the level interval, pair aims, S-arc flight, vortex, T2. */
     autoScenario() {
       const lvl = clamp(this.opts.level || 1, 1, 4);
       const I = [0, 8, 6, 4, 2][lvl];
-      const L = 2 * I + 1.4;
       const seeds = [
         { id: "P1a", type: "clover", tier: 1, x: 700, y: 330 },
         { id: "P1b", type: "clover", tier: 1, x: 905, y: 505 },
@@ -483,8 +532,13 @@
         const aim = (i + 1) * I; // timer full → aim 0.25 s → flight
         return { a, b, aim, flyStart: aim + 0.25, land: aim + 0.25 + fly, fly, meet: { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, d };
       });
-      const sim = simulateMuncher({ x: 110, y: 560 }, ["L1", "L2", "L3"], [], (id) => byId[id], L, { dir: "right" });
-      return { L, I, seeds, byId, pairs, sim, muncher: true, pip: true, badge: true,
+      // loop: two pairs, then the T2 pop (0.26 s) and the vacuum (0.9 s) before the pour of the next loop
+      const L = Math.max(2 * I + 1.4, pairs[1].land + 0.3 + 0.9);
+      const sim = simulateMuncher({ x: 110, y: 560 }, ["L1", "L2", "L3"], [], (id) => byId[id], L, { dir: "right", until: L - VAC_LEAD });
+      // arena_auto_merge: auto_merge when the flight starts (mac:2360), merge (no combo step) on landing (mac:1805)
+      const sfx = [];
+      for (const p of pairs) sfx.push([p.flyStart, "auto_merge"], [p.land, "merge"]);
+      return { L, I, seeds, byId, pairs, sim, muncher: true, pip: true, badge: true, sfx,
         stills: [I - 0.5, pairs[0].flyStart + pairs[0].fly * 0.5, pairs[0].land + 0.3] };
     }
 
@@ -513,6 +567,7 @@
       this.t = t;
       const st = this.kind === "hint" ? this.stateHint(t) : this.kind === "auto" ? this.stateAuto(t)
         : this.kind === "card-hint" ? this.stateCardHint() : this.stateCardAuto();
+      this.loopCut(st, t);
       this.apply(st);
       if (this.painter) this.painter.paint();
       return st;
@@ -553,7 +608,7 @@
       const sc = this.sc, T = sc.T, R = this.opts.reduce, L = sc.L;
       const S = this.baseSeedStates(t);
       const A = sc.byId.A, B = sc.byId.B, D = sc.byId.D;
-      const st = { seeds: S, mark: null, finger: null, ripple: null, flash: null, sparks: null, flyer: null, step: -1, stepP: 0 };
+      const st = { seeds: S, mark: null, finger: null, ripple: null, flash: null, flyer: null, step: -1, stepP: 0 };
       const ease = R ? E.linear : E.cubicInOut;
 
       // finger path
@@ -591,7 +646,6 @@
         S.B.mergeA = clamp(1 - mp / 0.26);
         const mo = seg(t, T.drop1, T.drop1 + 0.12);
         if (mo < 1) st.mark = { x: B.x, y: B.y, scale: R ? 1 : lerp(1, 1.2, mo), alpha: 1 - mo };
-        if (!R && mp < 0.5) st.sparks = { x: B.x, y: B.y, p: mp / 0.5, n: 8, seed: 3 };
         // finger lifts off, then goes to the new T2
         fs = lerp(0.9, 1, E.cubicOut(seg(t, T.drop1, T.drop1 + 0.15)));
         fx = B.x + 30 * E.cubicOut(seg(t, T.drop1, T.move2)); fy = B.y + 40 * E.cubicOut(seg(t, T.drop1, T.move2));
@@ -616,23 +670,27 @@
       if (t >= T.drop2) {
         S.B.visible = false;
         const mp = t - T.drop2;
-        Object.assign(S.D, { tier: 3 });
-        S.D.scale = R ? 1 : (mp < 0.14 ? lerp(0.4, 1.25, E.cubicOut(mp / 0.14)) : lerp(1.25, 1, E.backOut(seg(mp, 0.14, 0.4))));
+        // the T3 chip leaves the field at once; its crystal (ArenaVacuumFly) waits under the ring, then flies
+        Object.assign(S.D, { tier: 3, scale: 1, top: true });
         const mo = seg(t, T.drop2, T.drop2 + 0.12);
         if (mo < 1) st.mark = { x: D.x, y: D.y, scale: R ? 1 : lerp(1, 1.2, mo), alpha: 1 - mo };
-        if (mp < 0.6) st.flash = { x: D.x, y: D.y, r: lerp(70, R ? 70 : 170, E.cubicOut(mp / 0.6)), a: R ? (mp < 0.3 ? 0.8 : 0) : 0.85 * (1 - mp / 0.6) };
-        if (!R && mp < 0.6) st.sparks = { x: D.x, y: D.y, p: mp / 0.6, n: 12, seed: 9, big: true };
+        if (!R && mp < T3_RING.sec) {          // UiMotion.fx() = false -> no ring
+          const k = E.cubicOut(mp / T3_RING.sec);
+          st.flash = { x: D.x, y: D.y, s: lerp(T3_RING.from, T3_RING.to, k), a: T3_RING.alpha * (1 - k) };
+        }
         fs = lerp(0.9, 1, E.cubicOut(seg(t, T.drop2, T.drop2 + 0.15)));
         fx = D.x + 60 * E.cubicOut(seg(t, T.drop2, T.drop2 + 0.6)); fy = D.y + 90 * E.cubicOut(seg(t, T.drop2, T.drop2 + 0.6));
         fa = 1 - seg(t, T.drop2 + 0.2, T.drop2 + 0.55);
-        // ★3 flies to the top-right corner (crystal exit), like the T3 moment
-        if (t >= T.fly) {
-          const f = (R ? E.linear : E.cubicIn)(seg(t, T.fly, T.flyEnd));
-          S.D.x = lerp(D.x, this.W - 70, f) + (R ? 0 : Math.sin(f * Math.PI) * -60);
-          S.D.y = lerp(D.y, 60, f);
-          S.D.scale = lerp(1, 0.45, f);
-          S.D.alpha = 1 - seg(t, T.flyEnd - 0.12, T.flyEnd);
-          if (t >= T.flyEnd) S.D.visible = false;
+        // ★3 crystal flies to the top-right corner: CUBIC IN 0.52 s, scale -> 0.45, fades in the second
+        // half (mac:1866-1876); Reduce motion: no ring, the flight starts at once
+        const fly0 = R ? T.drop2 : T.fly, fly1 = fly0 + T3_FLY_SEC;
+        if (t >= fly0) {
+          const f = E.cubicIn(seg(t, fly0, fly1));
+          S.D.x = lerp(D.x, this.W - CRYSTAL_EXIT.x, f);
+          S.D.y = lerp(D.y, CRYSTAL_EXIT.y, f);
+          S.D.scale = lerp(1, T3_FLY_END_SCALE, f);
+          S.D.alpha = 1 - seg(t, fly0 + T3_FLY_SEC * 0.5, fly1);
+          if (t >= fly1) S.D.visible = false;
         }
       }
       // touch ripples
@@ -641,8 +699,6 @@
         if (t >= tp && p < 1 && !R) st.ripple = { x, y, r: lerp(30, 86, E.cubicOut(p)), a: 0.9 * (1 - p) };
       }
       if (fa > 0.01) st.finger = { x: fx, y: fy, s: fs, a: fa };
-      // pour back at loop end (seeds re-appear the way the game pours them)
-      st.veil = t > L - 0.35 ? seg(t, L - 0.35, L) : t < 0.3 ? 1 - seg(t, 0, 0.3) : 0;
       // steps 1 hold · 2 marked · 3 merge
       if (t >= T.lift1 && t < T.drag1) st.step = 0;
       else if (t >= T.drag1 && t < T.drop1) st.step = 1;
@@ -663,7 +719,7 @@
     stateAuto(t) {
       const sc = this.sc, R = this.opts.reduce;
       const S = this.baseSeedStates(t);
-      const st = { seeds: S, sparks: null, vortex: null, step: -1 };
+      const st = { seeds: S, vortex: null, step: -1 };
       let prog = 0, lastLand = 0;
       for (const p of sc.pairs) {
         const A = sc.byId[p.a], B = sc.byId[p.b];
@@ -672,7 +728,7 @@
         } else if (t >= p.flyStart && t < p.land) {
           const dur = R ? 0.3 : p.fly;
           const u = clamp((t - p.flyStart) / dur);
-          const f = R ? u : E.sineInOut(u);
+          const f = R ? u : E.cubicInOut(u);           // arena_auto_merge.gd: CUBIC IN_OUT
           const dx = p.meet.x - A.x, dy = p.meet.y - A.y, len = Math.hypot(dx, dy) || 1;
           const nx = -dy / len, ny = dx / len;
           const arc = R ? 0 : Math.min(48, 0.18 * p.d) * Math.sin(Math.PI * f);
@@ -686,7 +742,6 @@
           if (mp < 0.26 && !R) S[p.a].scale = mp < 0.104 ? lerp(1, 1.3, E.cubicOut(mp / 0.104)) : lerp(1.3, 1, E.backOut((mp - 0.104) / 0.156));
           S[p.a].mergeA = clamp(1 - mp / 0.26);
           if (!R && mp < 0.32) st.vortex = { x: p.meet.x, y: p.meet.y, p: mp / 0.32 };
-          if (!R && mp < 0.45) st.sparks = { x: p.meet.x, y: p.meet.y, p: mp / 0.45, n: 6, seed: 5 };
           lastLand = Math.max(lastLand, p.land);
         }
       }
@@ -696,10 +751,9 @@
       prog = (t - k * I) / I;
       const inAim = sc.pairs.some((p) => t >= p.aim && t < p.land);
       if (inAim) prog = 1;
-      st.badge = { p: prog, pop: sc.pairs.map((p) => t - p.land).find((x) => x >= 0 && x < 0.18) };
+      st.badge = { p: prog, pop: sc.pairs.map((p) => t - p.flyStart).find((x) => x >= 0 && x < BADGE_POP.sec) };   // mac:2361
       st.muncher = sc.sim.sampler(t);
       st.pip = this.pipReact(t, sc.pairs.map((p) => [p.land, "merge_t2"]));
-      st.veil = t > sc.L - 0.35 ? seg(t, sc.L - 0.35, sc.L) : t < 0.3 ? 1 - seg(t, 0, 0.3) : 0;
       st.auto = { next: sc.pairs.find((p) => t < p.land) };
       return st;
     }
@@ -763,23 +817,10 @@
       if (st.flash && st.flash.a > 0.01) {
         this.flash.style.display = "";
         this.flash.setAttribute("cx", st.flash.x); this.flash.setAttribute("cy", st.flash.y);
-        this.flash.setAttribute("r", st.flash.r.toFixed(1));
+        this.flash.setAttribute("r", (T3_RING.r * st.flash.s).toFixed(1));
+        this.flash.setAttribute("stroke-width", (T3_RING.w * st.flash.s).toFixed(2));
         this.flash.style.opacity = st.flash.a.toFixed(3);
       } else this.flash.style.display = "none";
-      // sparks
-      const sp = st.sparks;
-      const burst = sp ? sparkBurst(sp.n, sp.seed) : [];
-      this.sparks.forEach((im, i) => {
-        const b = burst[i];
-        if (!b || R) { im.style.display = "none"; return; }
-        im.style.display = "";
-        const f = E.cubicOut(sp.p);
-        const d = b.d * (sp.big ? 1.35 : 1) * f;
-        const x = sp.x + Math.cos(b.a) * d, y = sp.y + Math.sin(b.a) * d - 10 * f;
-        const s = (b.size / 32) * (sp.big ? 1.25 : 1) * (1 - 0.35 * f);
-        im.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(b.rot * f).toFixed(1)}) scale(${s.toFixed(3)})`);
-        im.style.opacity = (1 - Math.pow(sp.p, 2)).toFixed(3);
-      });
       // vortex (auto merge) — two arcs r 46 → 104, quarter turn, fade 1 − t²
       if (st.vortex && !R) {
         this.vortex.style.display = "";
@@ -804,6 +845,9 @@
         muncherPose(this.muncher, st.muncher, this.t ?? 0, R || still);
         const sc = this.kind.startsWith("card") ? 0.78 : 1;
         this.muncher.place(st.muncher.x, st.muncher.y, sc);
+        const ma = st.muncherA == null ? 1 : st.muncherA;
+        this.muncherG.style.opacity = ma < 0.999 ? ma.toFixed(3) : "";
+        this.muncherG.style.display = ma < 0.001 ? "none" : "";
       }
       // Pip + badge (bottom-left, PIP_SIZE 150, inset 30 / 26)
       if (this.pip && st.pip) {
@@ -812,13 +856,15 @@
         this.pip.place(pa.x, pa.y, pa.s);
         if (this.badge && st.badge) {
           const ba = st.badgeAt || { x: pa.x + 75 - 10, y: pa.y - 44, s: 1 };
-          const pop = st.badge.pop !== undefined && !R ? 1 + 0.12 * Math.sin(Math.PI * (st.badge.pop / 0.18)) : 1;
+          // pop(): 1.12 CUBIC OUT in 40 %, back CUBIC IN in 60 % of 0.18 s; UiMotion.fx() = false -> none
+          const bp = st.badge.pop, up = BADGE_POP.sec * 0.4;
+          const pop = bp === undefined || R ? 1 : bp < up ? lerp(1, BADGE_POP.peak, E.cubicOut(bp / up))
+            : lerp(BADGE_POP.peak, 1, E.cubicIn(seg(bp, up, BADGE_POP.sec)));
           this.badge.g.setAttribute("transform", `translate(${ba.x} ${ba.y}) scale(${(ba.s * pop).toFixed(3)})`);
           const p = Math.floor(clamp(st.badge.p) * 96) / 96;
           this.badge.arc.setAttribute("stroke-dasharray", `${(this.badge.circ * p).toFixed(1)} 999`);
         }
       }
-      this.veil.setAttribute("opacity", (st.veil || 0).toFixed(3));
     }
   }
   window.ArenaStage = ArenaStage;
