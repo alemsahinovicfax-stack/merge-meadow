@@ -46,9 +46,11 @@ func pop_in() -> void:
 		scale = Vector2.ONE
 		modulate.a = 1.0
 		return
+	# Reduce motion (audit b24): ulaz ~55 % vremena, kao UiPopups.tween_modal_in.
+	var sec := UiMotion.dur(UiPopups.ANIM.modal_in)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(self, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
+	_tween.tween_property(self, "scale", Vector2.ONE, sec).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "modulate:a", 1.0, sec)
 
 
 func _draw() -> void:

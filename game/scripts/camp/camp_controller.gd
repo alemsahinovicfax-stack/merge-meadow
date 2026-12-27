@@ -288,6 +288,8 @@ func _play_tab_change() -> void:
 	if _tab_tween:
 		_tab_tween.kill()
 	var nodes := _tab_nodes(_on_flowers())
+	# Reduce motion (audit b24): prelaz taba ~55 % vremena (UiMotion.dur), kao stranice huba.
+	var sec := UiMotion.dur(UiCamp.T_TAB_CHANGE)
 	_tab_tween = create_tween()
 	_tab_tween.set_parallel(true)
 	_tab_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -295,8 +297,8 @@ func _play_tab_change() -> void:
 		var c := n as Control
 		c.modulate.a = 0.0
 		c.position.x = UiCamp.TAB_SLIDE_PX
-		_tab_tween.tween_property(c, "modulate:a", 1.0, UiCamp.T_TAB_CHANGE)
-		_tab_tween.tween_property(c, "position:x", 0.0, UiCamp.T_TAB_CHANGE)
+		_tab_tween.tween_property(c, "modulate:a", 1.0, sec)
+		_tab_tween.tween_property(c, "position:x", 0.0, sec)
 
 
 ## Čvorovi liste jednog taba (zaglavlja, gridovi) — prelaz taba ih pomjera zajedno.
