@@ -94,6 +94,7 @@ func _ready() -> void:
 	GameState.meta_hub_pending_page = MetaHubPagesScript.MAIN
 	swipe_pager.start_page = start
 	swipe_pager.current_page = start
+	_request_neighbor_pages(start)
 	call_deferred("_finish_boot", start)
 	_setup_chrome()
 	if not get_viewport().size_changed.is_connected(_refresh_safe_insets):
@@ -128,6 +129,22 @@ func _input(event: InputEvent) -> void:
 	# FIX-TEL-9d: dodir bilo gdje gasi oznaku „fali za boost" (dodir i dalje radi svoje).
 	if _missing_active and _is_press(event):
 		clear_missing_highlight(true)
+
+
+## Start (2026-12-27, optimizacija-memorija-start-paket.md): susjedi početne stranice i dalje su
+## gotovi prije prvog frejma, ali se njihova scena (skripte, resursi) učitava u threadu dok glavni
+## thread gradi početnu stranicu — ranije je Journal (~1 s) i Camp (~2,5 s pod opterećenjem) išao
+## sinhrono POSLIJE Homea. _finish_boot ih preuzme preko _bg_pages (load_threaded_get čeka ostatak).
+## Hladni start samo: poslije runa su scene već u SceneRouteru.
+func _request_neighbor_pages(start: int) -> void:
+	for i: int in [start - 1, start + 1]:
+		if i < 0 or i >= MetaHubPagesScript.PAGE_COUNT or _pages_loaded[i] or _bg_pages.has(i):
+			continue
+		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
+		if SceneRouter.is_kept(path) or not ResourceLoader.exists(path):
+			continue
+		if BackgroundLoad.request(path):
+			_bg_pages.append(i)
 
 
 func _queue_background_pages() -> void:
