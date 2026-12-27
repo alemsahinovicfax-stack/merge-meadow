@@ -358,7 +358,12 @@ static func _pump_jobs() -> void:
 		return
 	var key: String = _job_queue.pop_front()
 	var job := {}
-	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key))
+	# Visok prioritet (FPS b24, greske-katalog #147): poslovi niskog prioriteta dijele
+	# max(1, 0,3 × jezgre) threadova — na 4 jezgre JEDAN — s pozadinskim učitavanjem
+	# (BackgroundLoad: muzika, zvukovi, cvijeće svih sezona, stranice huba). Raster je čekao
+	# iza njih duže od ATLAS_WAIT_MSEC, pa ga je atlas_ready radio na glavnom threadu: 4 frejma
+	# po 265–300 ms u prvih 25 s na Homeu (Shop traži 5 skinova). I dalje jedan posao odjednom.
+	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key), true, "pip atlas")
 	_jobs[key] = job
 	_job_since[key] = Time.get_ticks_msec()
 	# GDScript u threadu dok se skripte gase pri izlasku = pad (exit 139): sačekaj posao.
