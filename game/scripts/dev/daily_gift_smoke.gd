@@ -15,9 +15,15 @@ extends SceneTree
 ##          you" s glavom Pipa, +COMEBACK_COINS i rijetko sjeme; Collect (pravi dodir) zatvori;
 ##          poslije toga danas ništa više; sljedeći prozor poklona nema glavu Pipa.
 ## Plan: docs/06-production/build-23/G2-G4-dnevni-pokloni.md.
+## Čekanja su na stanje (greske-katalog #115, #145): dodir na Pipa je pritisak i puštanje u istom
+## frejmu, a reakcija se provjerava u tom frejmu (krene sinhrono; pod opterećenjem bi kasnije bila gotova).
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/daily_gift_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+const ST_TAP := 4
+## Rok za prozor / polje / kraj reakcije — gornja granica za opterećen laptop, ne očekivano trajanje.
+const UI_SEC := 15.0
 const SEASON := "country_bloom"
 
 var _backup := ""
@@ -44,26 +50,41 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-func _wait(sec: float) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < int(sec * 1000.0):
-		await process_frame
-
-
-## Pravi dodir prstom: pritisak i puštanje na istoj tački (kao telefon).
-func _touch(pos: Vector2) -> void:
+## Pravi dodir prstom: pritisak i puštanje na istoj tački (kao telefon). `hold` frejmova između;
+## dodir na polje (Pip, kutija) je 0 — polje broji tap samo do TAP_MS (650 ms po satu), a pod
+## opterećenjem 2 frejma držanja postanu „držanje" (#115). Poslije puštanja ne čeka.
+func _touch(pos: Vector2, hold: int = 1) -> void:
 	var down := InputEventScreenTouch.new()
 	down.index = 0
 	down.pressed = true
 	down.position = pos
 	root.push_input(down, true)
-	await _frames(2)
+	await _frames(hold)
 	var up := InputEventScreenTouch.new()
 	up.index = 0
 	up.pressed = false
 	up.position = pos
 	root.push_input(up, true)
-	await _frames(2)
+
+
+## Polje otvoreno do kraja: prima tapove (otkrivanje gotovo) i Pip stoji na njemu s rigom.
+func _field_live() -> bool:
+	var f := _stage.get_node("%SeasonField") as Control
+	var p := f.get("meadow_pip") as Control
+	return bool(f.call("is_harvest_on")) and p != null and p.visible and p.get("actor") != null
+
+
+## Prozor poklona otvoren i animacija otvaranja gotova (dugmad stoje na mjestu).
+func _gift_settled() -> bool:
+	if not bool(_menu.call("is_gift_open")):
+		return false
+	var tw: Variant = (_menu.get("reward_overlay") as Object).get("_tween")
+	return not (tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running())
+
+
+## Kraj Pipove reakcije (FSM krenuo dalje), u vremenu igre.
+func _reaction_done() -> void:
+	await SmokeWait.until_game(func() -> bool: return int(_field.get("_pip_state")) != ST_TAP, UI_SEC)
 
 
 func _wallet() -> int:
@@ -98,16 +119,16 @@ func _close_gift() -> void:
 
 func _open_field() -> void:
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	_menu = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	_menu = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if _menu == null:
+		_fail("hub did not load")
+		return
 	_stage = _menu.get_node("%SeasonStage")
 	_gs.call("set_active_season", SEASON)
 	_stage.call("show_season", SEASON, false)
-	await _wait(0.4)
+	await SmokeWait.settle(0.4)
 	_stage.call("open_season_field", SEASON, false)
-	await _wait(1.5)
+	await SmokeWait.until(_field_live, 30.0)
 
 
 func _run() -> void:
@@ -123,6 +144,9 @@ func _run() -> void:
 	gift_domain.call("reset")
 	gift_domain.set("step", 2)
 	await _open_field()
+	if _menu == null:
+		_done()
+		return
 	await _part_chest(gift_domain)
 	await _part_pip(gift_domain)
 	await _part_comeback(gift_domain)
@@ -143,7 +167,8 @@ func _part_chest(gift_domain: Variant) -> void:
 	var bag0: Dictionary = (_gs.get("seed_bag") as Dictionary).duplicate()
 	await _frames(10)
 	await _touch(gift.get_global_rect().get_center())
-	await _wait(1.0)
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
 	if str(_gs.get("last_daily_chest_day")) != str(_gs.call("today_key")):
 		_fail("G2: a finger tap on the ready chest should open today's gift")
 		return
@@ -164,7 +189,7 @@ func _part_chest(gift_domain: Variant) -> void:
 
 	# 2 — već uzet: „Tomorrow: Day 4", bez odbrojavanja.
 	await _touch(gift.get_global_rect().get_center())
-	await _wait(0.6)
+	await SmokeWait.until(func() -> bool: return bool(_menu.call("is_gift_open")), UI_SEC)
 	var text := str(_menu.call("get_gift_text"))
 	if not text.contains("Tomorrow: Day 4"):
 		_fail("G2: an opened chest should say 'Tomorrow: Day 4' (got '%s')" % text)
@@ -186,7 +211,8 @@ func _part_chest(gift_domain: Variant) -> void:
 	coins0 = _wallet()
 	bag0 = (_gs.get("seed_bag") as Dictionary).duplicate()
 	await _touch(gift.get_global_rect().get_center())
-	await _wait(1.0)
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
 	if _wallet() - coins0 != int(DailyGiftDomain.ladder_reward(6).coins):
 		_fail("G2: day 7 should pay %d coins (got %d)" % [int(DailyGiftDomain.ladder_reward(6).coins), _wallet() - coins0])
 	gain = _bag_gain(bag0)
@@ -242,8 +268,6 @@ func _part_pip(gift_domain: Variant) -> void:
 	if _pip == null or not _pip.visible or _pip.get("actor") == null:
 		_fail("G4: meadow Pip missing")
 		return
-	var c: Dictionary = _field.get_script().get_script_constant_map()
-	var rest := float(c["PIP_TAP_REST"])
 	var today := str(_gs.call("today_key"))
 
 	# 4 — Pip drži poklon; dodir ga preda.
@@ -266,7 +290,7 @@ func _part_pip(gift_domain: Variant) -> void:
 		return
 	var coins0 := _wallet()
 	var bag0: Dictionary = (_gs.get("seed_bag") as Dictionary).duplicate()
-	await _touch(at)
+	await _touch(at, 0)
 	if _anim() != "binky":
 		_fail("G4: Pip should do a binky when he gives the gift (got '%s')" % _anim())
 	if _wallet() - coins0 != DailyGiftDomain.PIP_COINS:
@@ -282,25 +306,23 @@ func _part_pip(gift_domain: Variant) -> void:
 		_fail("G4: Pip should say '%s' (got '%s')" % [UiPopups.S_PIP_GIFT, _field.call("get_bubble_text")])
 	if bool(_menu.call("is_gift_open")):
 		_fail("G4: the small gift has no window")
-	# Kutija iskoči i nestane (0,22 s) — pod punim CPU-om čeka do 2 s.
-	var t0 := Time.get_ticks_msec()
-	while bubble != null and bubble.visible and Time.get_ticks_msec() - t0 < 2000:
-		await process_frame
+	# Kutija iskoči i nestane (0,22 s).
+	await SmokeWait.until(func() -> bool: return bubble == null or not bubble.visible, UI_SEC)
 	if str(_field.call("pip_gift_shown")) != "" or (bubble != null and bubble.visible):
 		_fail("G4: the gift box should be gone after the tap")
-	await _wait(UiPip.anim_length("binky") + rest)
+	await _reaction_done()
 
 	# 5 — sljedeći dodir: stari niz, bez coina.
 	_field.set("_pip_tap_ms", -1)
 	await _hold_pip()
 	at = _pip_point()
 	coins0 = _wallet()
-	await _touch(at)
+	await _touch(at, 0)
 	if _anim() != "tap_giggle":
 		_fail("G4: after the gift a tap starts the old chain (got '%s')" % _anim())
 	if _wallet() != coins0:
 		_fail("G4: only one Pip gift a day (wallet moved by %d)" % (_wallet() - coins0))
-	await _wait(UiPip.anim_length("tap_giggle") + rest)
+	await _reaction_done()
 
 	# 6 — novi dan: kutija opet, dodir na samu kutiju je predaja.
 	gift_domain.set("pip_day", DailyGiftDomain.days_ago(today, 1))
@@ -314,10 +336,10 @@ func _part_pip(gift_domain: Variant) -> void:
 			print("daily_gift_smoke: G4 box tap skipped (a ready flower under the box)")
 		else:
 			coins0 = _wallet()
-			await _touch(on_box)
+			await _touch(on_box, 0)
 			if _wallet() - coins0 != DailyGiftDomain.PIP_COINS:
 				_fail("G4: a tap on the gift box above Pip should hand it over")
-			await _wait(UiPip.anim_length("binky") + rest)
+			await _reaction_done()
 
 	# 7 — tutorijal i zatvoreno polje: nema kutije.
 	gift_domain.set("pip_day", "")
@@ -328,7 +350,7 @@ func _part_pip(gift_domain: Variant) -> void:
 		_fail("G4: no gift box during the tutorial")
 	_gs.set("tutorial_complete", true)
 	_stage.call("close_season_field", false)
-	await _wait(0.6)
+	await SmokeWait.until(func() -> bool: return not bool(_field.call("is_harvest_on")), UI_SEC)
 	_field.call("sync_pip_gift")
 	if str(_field.call("pip_gift_shown")) != "":
 		_fail("G4: no gift box while the field is closed")
@@ -344,7 +366,7 @@ func _part_pip(gift_domain: Variant) -> void:
 func _part_comeback(gift_domain: Variant) -> void:
 	var today := str(_gs.call("today_key"))
 	_stage.call("open_season_field", SEASON, false)
-	await _wait(1.5)
+	await SmokeWait.until(_field_live, 30.0)
 	# Povratak se otkrije prvi put kad igra u danu pita za poklone; ovdje je mali poklon već uzet
 	# (G4 dio) — povratak ipak čeka i ima prednost.
 	gift_domain.set("pip_day", today)
@@ -365,7 +387,7 @@ func _part_comeback(gift_domain: Variant) -> void:
 		return
 	var coins0 := _wallet()
 	var bag0: Dictionary = (_gs.get("seed_bag") as Dictionary).duplicate()
-	await _touch(at)
+	await _touch(at, 0)
 	if _anim() != "greet":
 		_fail("G3: Pip should wave hello (greet), got '%s'" % _anim())
 	if _wallet() - coins0 != DailyGiftDomain.COMEBACK_COINS:
@@ -377,7 +399,8 @@ func _part_comeback(gift_domain: Variant) -> void:
 		var t := str(gain.keys()[0])
 		if int(_gs.call("get_seed_rarity", t)) < 2 or str(_gs.call("season_of_type", t)) != SEASON:
 			_fail("G3: comeback seeds are a rare type of the active season (got %s)" % t)
-	await _wait(UiMotion.dur(0.6) + 0.8)
+	# Prozor se otvori tajmerom poslije Pipovog mahanja (main_menu._on_pip_gift_given).
+	await SmokeWait.until(_gift_settled, UI_SEC)
 	if not bool(_menu.call("is_gift_open")):
 		_fail("G3: the 'Welcome back!' window should open after Pip's wave")
 		return
@@ -391,16 +414,16 @@ func _part_comeback(gift_domain: Variant) -> void:
 	if btn == null or not btn.is_visible_in_tree():
 		_fail("G3: Collect button missing")
 	else:
-		await _wait(0.4)
+		await SmokeWait.until(_gift_settled, UI_SEC)
 		await _touch(btn.get_global_rect().get_center())
-		await _wait(0.8)
+		await SmokeWait.until(func() -> bool: return not bool(_menu.call("is_gift_open")), UI_SEC)
 		if bool(_menu.call("is_gift_open")):
 			_fail("G3: Collect (finger tap) should close the window")
 	if str(_gs.call("pip_gift_kind")) != "" or int(gift_domain.get("comeback_days")) != 0:
 		_fail("G3: nothing more from Pip today (kind '%s')" % _gs.call("pip_gift_kind"))
-	await _wait(UiPip.anim_length("greet"))
+	await _reaction_done()
 	_menu.call("show_gift_tomorrow")
-	await _wait(0.5)
+	await SmokeWait.until(_gift_settled, UI_SEC)
 	if modal.get("plate_icon") != null:
 		_fail("G3: Pip's head belongs only to the 'Welcome back!' window")
 	await _close_gift()

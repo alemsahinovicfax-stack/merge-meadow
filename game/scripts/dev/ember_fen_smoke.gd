@@ -19,6 +19,9 @@ extends SceneTree
 ## S MM_OUT=<folder> (prozor van ekrana, bez --headless) snimi svaki korak puta; MM_TAG = sufiks (npr. 16x9).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Hub osvježava tačke jednom u sekundi vremena procesa — rok u sekundama IGRE (#115, #145).
+const DOT_GAME_SEC := 3.0
 ## home_news.gd zove GameState → učitava se u _run (katalog #108).
 const NEWS := "res://scripts/ui/home_news.gd"
 const HARVEST := "harvest"
@@ -65,6 +68,25 @@ func _touch(pos: Vector2, pressed: bool) -> void:
 	root.push_input(ev, true)
 
 
+## Dodir prstom na polje: pritisak i puštanje u istom frejmu (#115) — polje broji tap samo do
+## TAP_MS (650 ms po satu), a pod opterećenjem pritisak držan 2 frejma postane „držanje" (#145).
+func _tap_field(c: Control) -> void:
+	var at := c.get_global_transform_with_canvas() * (c.size * 0.5)
+	_touch(at, true)
+	_touch(at, false)
+	await _frames(4)
+
+
+## Nijedan komad nagrade (ScatterBurst) nije u zraku.
+func _bursts_idle(n: Node) -> bool:
+	if n is ScatterBurst and (n as ScatterBurst).active_pieces() > 0:
+		return false
+	for c in n.get_children():
+		if not _bursts_idle(c):
+			return false
+	return true
+
+
 ## Pravi dodir na sredinu kontrole (koordinate platna, kao prst).
 func _tap_control(c: Control) -> void:
 	var at := c.get_global_transform_with_canvas() * (c.size * 0.5)
@@ -80,6 +102,7 @@ func _page(index: int) -> Node:
 
 func _go(index: int) -> void:
 	_hub.call("go_to_page", index, false)
+	await SmokeWait.until(func() -> bool: return _page(index) != null, 90.0)
 	await _frames(12)
 
 
@@ -106,11 +129,8 @@ func _home_dot_on() -> bool:
 
 
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if _home_dot_on() == want:
-			return
-		await process_frame
+	if await SmokeWait.until_game(func() -> bool: return _home_dot_on() == want, DOT_GAME_SEC):
+		return
 	_fail("%s: Home tab dot should be %s (reasons %s)" % [label, "on" if want else "off", _reasons()])
 
 
@@ -222,7 +242,9 @@ func _check_hub() -> void:
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return
-	await _wait(2.0)
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub did not load")
+		return
 	_hub = get_nodes_in_group("meta_hub")[0]
 	_host = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	await _check_camp()
@@ -279,7 +301,10 @@ func _check_shop_purchase() -> void:
 	page.ensure_control_visible(btn)
 	await _frames(4)
 	if not page.get_global_rect().encloses(btn.get_global_rect()):
-		_fail("Ember buy button should be on screen after scrolling to it")
+		# Pod --frame-delay 80 / 250 ne pada (nije trajanje frejma); ispis za sljedeći put (#145).
+		_fail("Ember buy button should be on screen after scrolling to it (page %s, button %s, scroll %d / %d, tab %s)" % [
+				page.get_global_rect(), btn.get_global_rect(), page.scroll_vertical,
+				int(page.get_v_scroll_bar().max_value), str(shop.get("_tab"))])
 		return
 	# Premalo coina: dodir → pilula, ništa skinuto ni dato.
 	if str(card.call("get_state")) != "coins.short":
@@ -319,7 +344,8 @@ func _check_shop_purchase() -> void:
 	# ▶ Play dodirom → Home s poljem Embera.
 	btn = card.get("buy") as Control
 	await _tap_control(btn)
-	await _wait(1.5)
+	await SmokeWait.until(func() -> bool:
+		return int(_hub.call("current_page_index")) == MetaHubPages.MAIN and bool(_gs.get("home_season_field_open")), 15.0)
 
 
 func _check_home_field() -> void:
@@ -330,7 +356,7 @@ func _check_home_field() -> void:
 	if not bool(_gs.get("home_season_field_open")):
 		_fail("▶ Play in the Shop should open the Ember field on Home")
 		stage.call("open_season_field", SID, false)
-		await _wait(1.0)
+		await SmokeWait.until(func() -> bool: return bool(_gs.get("home_season_field_open")), 15.0)
 	var field: Control = stage.get_node("%SeasonField")
 	if str(field.get("_open_season_id")) != SID or not bool(field.call("has_kit")):
 		_fail("open field should be Ember's kit (got %s)" % field.get("_open_season_id"))
@@ -352,7 +378,12 @@ func _check_home_field() -> void:
 	for i in _roster.size() - 1:
 		grown[str(_roster[i])] = 1
 	field.call("refresh_growth")
-	await _wait(1.2)
+	# Polje gradi izrasle cvjetove poslije refresh_growth: čeka spreman cvijet (rok = gornja granica).
+	await SmokeWait.until(func() -> bool:
+		for n in field.get_children():
+			if str(n.name).begins_with("MeadowSpot_") and n.has_method("is_ready_to_pick") and bool(n.call("is_ready_to_pick")):
+				return true
+		return false, 15.0)
 	if not _reasons().has(HARVEST):
 		_fail("grown Ember blooms should wait for harvest (reasons %s)" % _reasons())
 	if bool(_gs.call("is_meadow_complete", SID)):
@@ -370,11 +401,7 @@ func _check_home_field() -> void:
 		return
 	field.call("_stop_wander")
 	var before := int(_gs.get("wallet_coins"))
-	await _tap_control(ready)
-	if int(_gs.get("wallet_coins")) == before:
-		# Mašina zauzeta (tap duži od TAP_MS) — još jednom.
-		print("ember_fen_smoke: harvest touch missed (machine busy?) — touching again")
-		await _tap_control(ready)
+	await _tap_field(ready)
 	if int(_gs.get("wallet_coins")) <= before:
 		_fail("touching a ready Ember bloom should pay coins")
 	# Ostatak berbe → nema razloga, tačka se gasi.
@@ -384,7 +411,8 @@ func _check_home_field() -> void:
 		var tp := str(_roster[clampi(int(spec[3]), 0, _roster.size() - 1)])
 		if grown.has(tp):
 			_gs.call("field_pick", SID, i, tp)
-	await _wait(ScatterBurst.duration(5) + 0.3)
+	# Let nagrade od dodira sleti prije nego što test vrati novčanik.
+	await SmokeWait.until(func() -> bool: return _bursts_idle(root), 15.0)
 	_gs.set("wallet_coins", 7)
 	if _reasons().has(HARVEST):
 		_fail("after the harvest nothing should wait (reasons %s)" % _reasons())

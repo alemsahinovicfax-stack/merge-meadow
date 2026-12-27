@@ -9,6 +9,10 @@ extends SceneTree
 ## Pokretanje: godot --headless --audio-driver Dummy --path game -s res://scripts/dev/arena_tab_news_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Hub osvježava tačke jednom u sekundi vremena procesa (_badge_acc) — rok je u sekundama IGRE, pa
+## pod opterećenjem (frejm 200–400 ms) ne pada bez greške, a ostaje jednako strog (#115, #145).
+const DOT_GAME_SEC := 3.0
 ## arena_news.gd se učitava u _run (load): preload u -s skripti kompajlira GameState prije autoloada.
 const NEWS_PATH := "res://scripts/ui/arena_news.gd"
 var _news: GDScript
@@ -39,13 +43,10 @@ func _arena_tab() -> Node:
 	return (_hub.get("_tabs") as Array)[MetaHubPages.ARENA]
 
 
-## Hub osvježava tačke jednom u sekundi — čeka do 3 s da tačka dođe u stanje `want`.
+## Hub osvježava tačke jednom u sekundi — čeka do DOT_GAME_SEC da tačka dođe u stanje `want`.
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_arena_tab().call("is_badge_dot_on")) == want:
-			return
-		await process_frame
+	if await SmokeWait.until_game(func() -> bool: return bool(_arena_tab().call("is_badge_dot_on")) == want, DOT_GAME_SEC):
+		return
 	_fail("%s: Arena tab dot should be %s (mergeable %d, bag %s)" % [label, "on" if want else "off",
 		int(_news.call("mergeable")), str(_gs.get("seed_bag"))])
 
@@ -71,8 +72,12 @@ func _run() -> void:
 	_gs.call("mark_tutorial_complete")
 	_gs.set("seed_bag", {"clover": 30, "tulip": 19})
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	await _wait(2.5)
+	if await SmokeWait.hub_page(MetaHubPages.MAIN) == null:
+		_fail("hub did not load")
+		_finish()
+		return
 	_hub = current_scene
+	await SmokeWait.settle(1.0)
 
 	# 1 · 49 za spajanje.
 	if bool(_news.call("any")):
@@ -100,7 +105,7 @@ func _run() -> void:
 	_touch(at, true)
 	await _wait(0.08)
 	_touch(at, false)
-	await _wait(1.2)
+	await SmokeWait.until(func() -> bool: return int(_hub.call("current_page_index")) == MetaHubPages.ARENA, 10.0)
 	if int(_hub.call("current_page_index")) != MetaHubPages.ARENA:
 		_fail("a finger tap on the Arena tab should open the Arena (page %d)" % int(_hub.call("current_page_index")))
 		_finish()
@@ -110,20 +115,19 @@ func _run() -> void:
 	# 4 · Arena uzme sjeme u rundu → < 50 → tačka se gasi.
 	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	var arena: Node = host.get_node_or_null("Page_%d" % MetaHubPages.ARENA)
-	var t0 := Time.get_ticks_msec()
-	while (arena == null or not arena.has_method("_on_bag_clicked")) and Time.get_ticks_msec() - t0 < 8000:
-		await process_frame
+	await SmokeWait.until(func() -> bool:
 		arena = host.get_node_or_null("Page_%d" % MetaHubPages.ARENA)
+		return arena != null and arena.has_method("_on_bag_clicked"), 60.0)
 	if arena == null or not arena.has_method("_on_bag_clicked"):
 		_fail("Arena page did not load")
 		_finish()
 		return
-	await _wait(0.5)
+	await SmokeWait.settle(0.5)
 	# Vreća tek sad (Arena pri otvaranju vrati čipove stare runde u vreću): 52 → sipanje uzme ≥ 3.
 	_gs.set("seed_bag", {"clover": 26, "tulip": 26})
 	await _expect_dot(true, "52 seeds before pouring")
 	arena.call("_on_bag_clicked")
-	await _wait(0.3)
+	await SmokeWait.until(func() -> bool: return int(_news.call("mergeable")) < 50, 10.0)
 	var left := int(_news.call("mergeable"))
 	if left >= 50:
 		_fail("the round should take seeds from the bag (still %d to merge, bag %s)" % [left, str(_gs.get("seed_bag"))])
@@ -136,8 +140,8 @@ func _run() -> void:
 	var v: Dictionary = ui_settings.call("load_settings")
 	v["reduce_motion"] = true
 	ui_settings.call("apply", v)
-	await _wait(0.2)
 	dot = _arena_tab().call("badge_dot")
+	await SmokeWait.until(func() -> bool: return not dot.is_moving(), 5.0)
 	if dot.is_moving():
 		_fail("Reduce motion: the Arena tab dot should stand still")
 	v["reduce_motion"] = false
@@ -147,6 +151,7 @@ func _run() -> void:
 
 func _finish() -> void:
 	CampSmokeUtil.restore_save(self, _backup)
+	SmokeWait.drain_background()
 	if _failed:
 		print("arena_tab_news_smoke FAILED")
 		quit(1)
