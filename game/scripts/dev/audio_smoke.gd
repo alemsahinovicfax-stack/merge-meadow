@@ -123,16 +123,26 @@ func _check_catalog() -> void:
 
 
 ## Svaki efekat iz kataloga se negdje pušta (ime kao string u kodu); pip_* idu kroz Pip
-## događaje (provjereno gore), pa se ovdje preskaču.
+## događaje (provjereno gore), pa se ovdje preskaču. Efekat s poljem "pending" pravljen je za
+## dio koji još nije u igri (UI redizajn: docs/04-experience/ui-redesign/novi-zvukovi.md) —
+## poziv se ne traži dok se "pending" ne obriše iz kataloga (i sfx_gen.py SOUNDS).
 func _check_call_sites() -> void:
 	var code := ""
 	for path in _gd_files("res://scripts"):
 		if not path.begins_with("res://scripts/dev/"):
 			code += FileAccess.get_file_as_string(path)
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio/sounds.json"))
+	var sfx: Dictionary = (raw as Dictionary).get("sfx", {}) if raw is Dictionary else {}
+	var pending := 0
 	for id in _am.call("sound_ids"):
 		var sid := str(id)
+		if str((sfx.get(sid, {}) as Dictionary).get("pending", "")) != "":
+			pending += 1
+			continue
 		if not sid.begins_with("pip_") and not code.contains("\"%s\"" % sid):
 			_fail("sound %s is in the catalog but nothing plays it" % sid)
+	if pending > 0:
+		print("audio_smoke: %d pending sfx (not wired yet, call site not required)" % pending)
 
 
 func _gd_files(dir_path: String) -> Array[String]:
