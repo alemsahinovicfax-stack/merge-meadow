@@ -346,6 +346,26 @@ static func _raster_on_main(key: String) -> void:
 	_job_since.erase(key)
 	_atlas.erase(key)
 	_atlas[key] = _atlas_from(_raster(key))
+	_reap_abandoned()
+
+
+## WorkerThreadPool drži callable posla (i u njemu sliku atlasa, 4–8 MB) dok ga niko ne sačeka — napušten
+## posao bi je držao do izlaska iz igre. Dok ih ima, svaki frejm se sačeka svaki koji je završio
+## (završen posao se sačeka odmah, bez blokiranja); posao koji još radi ostaje u listi za _drain_jobs.
+static func _reap_abandoned() -> void:
+	for task_id: int in _abandoned_tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task_id):
+			WorkerThreadPool.wait_for_task_completion(task_id)
+			_abandoned_tasks.erase(task_id)
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop == null:
+		return
+	var hooked := loop.process_frame.is_connected(_reap_abandoned)
+	if _abandoned_tasks.is_empty():
+		if hooked:
+			loop.process_frame.disconnect(_reap_abandoned)
+	elif not hooked:
+		loop.process_frame.connect(_reap_abandoned)
 
 
 static func _pump_jobs() -> void:
