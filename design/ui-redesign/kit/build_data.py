@@ -11,9 +11,12 @@ Izvor (samo čita, ništa ne mijenja u game/):
   game/assets/ui/**.svg (ikone, chrome)          -> gen/ui_data.js
   game/assets/sprites/flowers/*_t{1,2,3}.svg     -> gen/flower_data.js
   game/assets/fonts/nunito/Nunito-Variable.ttf   -> fonts/ (kopija + OFL)
+  game/data/audio/sounds.json + assets/audio/sfx -> gen/audio_data.js (katalog efekata, trajanje
+                                                    i vrh svakog WAV-a; fajlovi se NE kopiraju —
+                                                    audio.js ih pušta iz game/assets)
 
-Pokretanje (iz bilo kojeg foldera):  python design/ui-redesign/kit/build_data.py
-Ponovi kad se promijene SVG-ovi / rig / katalog u igri.
+Pokretanje (iz bilo kojeg foldera):  python design/ui-redesign/kit/build_data.py [--only audio]
+Ponovi kad se promijene SVG-ovi / rig / katalog / zvukovi u igri.
 """
 from __future__ import annotations
 
@@ -160,6 +163,47 @@ def build_ui(kit: dict) -> None:
     })
 
 
+# AudioManager (game/scripts/autoload/audio_manager.gd) i bus (game/default_bus_layout.tres,
+# UiSettings.DEFAULTS sfx 100 → 0 dB). Kit ih ne pogađa: brojevi su prepisani ovdje i u audio.js.
+AUDIO_MIX = {
+    "pool_size": 12,          # audio_manager.gd:16 POOL_SIZE
+    "default_max": 2,         # audio_manager.gd:238 d.get("max", 2)
+    "chain_window_ms": 600,   # audio_manager.gd:263 default window_ms
+    "chain_max_steps": 6,     # audio_manager.gd:257 default max_steps
+    "sfx_bus_db": 0.0,        # ui_settings.gd:153 sfx 100 → volume_db(100) = 0 dB
+    "master_limiter_db": -1.0,  # default_bus_layout.tres: AudioEffectHardLimiter ceiling_db −1
+}
+
+
+def wav_info(path: Path) -> dict:
+    """Trajanje (s) i vrh (dBFS) 16-bit PCM WAV-a."""
+    import array
+    import math
+    import wave
+    with wave.open(str(path)) as w:
+        n, sr, ch, sw = w.getnframes(), w.getframerate(), w.getnchannels(), w.getsampwidth()
+        raw = w.readframes(n)
+    info = {"dur": round(n / sr, 4), "sr": sr, "ch": ch}
+    if sw == 2:
+        a = array.array("h", raw)
+        peak = max((abs(x) for x in a), default=0) / 32768.0
+        info["peak_db"] = round(20 * math.log10(peak), 2) if peak > 0 else -120.0
+    return info
+
+
+def build_audio() -> None:
+    cat = read_json("data/audio/sounds.json")
+    sfx = cat.get("sfx", {})
+    files = {}
+    for d in sfx.values():
+        for f in d.get("files", []):
+            pth = res_to_path(f)
+            if pth.exists() and pth.suffix.lower() == ".wav":
+                files[f] = wav_info(pth)
+    write_js("audio_data.js", "MM_DATA_AUDIO", {"sfx": sfx, "files": files, "mix": AUDIO_MIX})
+    print(f"  {len(sfx)} efekata, {len(files)} WAV fajlova (pušta ih audio.js iz game/assets)")
+
+
 def copy_font() -> None:
     dst = KIT / "fonts"
     dst.mkdir(exist_ok=True)
@@ -174,6 +218,14 @@ def main() -> int:
         print(f"Nema game/ u {REPO}")
         return 1
     print(f"Kit: {KIT}")
+    if "--only" in sys.argv:
+        what = sys.argv[sys.argv.index("--only") + 1]
+        if what == "audio":
+            build_audio()
+            return 0
+        print(f"Nepoznato: --only {what} (postoji: audio)")
+        return 1
+    build_audio()
     kit = read_json("data/seasons/seasons_kit.json")
     build_pip()
     build_flowers(kit)

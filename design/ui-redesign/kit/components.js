@@ -36,11 +36,27 @@
   };
   // Napomena: u zamrznutom modu CSS animacija počinje na 0, pa je delay = at (freezeCss postavi currentTime = t).
 
+  /* ---------------- zvuk (audio.js) ----------------
+   * Kao HubPressable / UiClickButton: tap zvuk na PRITISAK; u skrol listi tek na puštanje, da
+   * povlačenje liste ne svira (hub_pressable.gd:122, ui_click_button.gd:365). id može biti funkcija
+   * (zvuk po stanju, kao _tap_sound() u igri); "" = tiho (akcija pušta svoj zvuk). */
+  const sfx = (id, o) => (window.Sfx && id ? window.Sfx.play(id, o) : false);
+  ui.sfx = sfx;
+  const inScroll = (el) => !!(el.closest && el.closest(".mm-scroll, .mm-sheet-body"));
+  ui.tapSound = (el, id = "ui_tap") => {
+    const get = typeof id === "function" ? id : () => id;
+    let down = false;
+    el.addEventListener("pointerdown", () => { down = !inScroll(el); if (down) sfx(get()); });
+    el.addEventListener("click", () => { if (!down) sfx(get()); down = false; });
+    return el;
+  };
+
   /* ---------------- osnovni ---------------- */
   ui.button = (o = {}) => {
     const b = MM.el("button", "mm-btn is-" + (o.variant || "primary") + (o.size === "sm" ? " is-sm" : "") + (o.wide ? " is-wide" : ""));
     if (o.icon) b.appendChild(typeof o.icon === "string" ? MM.icon(o.icon) : o.icon);
     if (o.label != null) MM.el("span", "", b, o.label);
+    if (o.sfx !== "" && o.sfx !== false) ui.tapSound(b, o.sfx || "ui_tap");
     if (o.onClick) b.addEventListener("click", o.onClick);
     return b;
   };
@@ -133,116 +149,165 @@
     return r;
   };
 
-  /* ---------------- dugme za kupovinu ----------------
-   * direct:  idle →(tap) busy 0.5 s → bought (pop) → owned   + coini odlete, toast
-   * confirm: idle →(tap) confirm „Buy · 2,500 ✓" →(tap) busy → bought → owned
-   *          bez tapa 3 s → nazad na idle (TIHO: nema odbrojavanja na ekranu — Pillar 2)
-   * short:   nema dovoljno coina → drhtaj + „Need N more coins" (ne gura kupovinu, nema IAP-a)
+  /* ---------------- dugme za kupovinu — tok kao shop_buy_button.gd / shop_screen.gd ----------------
+   * coins (default, igra uvijek traži potvrdu za coine):
+   *   idle →(tap: ui_tap) confirm „Buy · 2,500 ✓" + traka 3 s →(tap: tiho) KUPLJENO:
+   *   coins_spend · „−N" ispod chipa · broj odmah pada · dugme „✓ Yours" + prsten 0.42 s · pop
+   *   → poslije 0.6 s owned / wear.  Bez drugog tapa 3 s → tiho nazad na idle (pop).
+   * direct (novac / IAP — u v1 isključen, IAP_ENABLED = false): idle →(ui_tap) busy (tačke)
+   *   → purchase_ok · „✓ Yours" + prsten → owned.
+   * short: tap → ui_denied · drhtaj · „Need N more coins" 1.6 s · coin čip pulsira (bez IAP-a).
+   * wear: tap → wear (zvuk) · „Wearing".
+   * wrap.tap(at) = isti tok kao pravi dodir (za MM.timeline); wrap.setState(s, at) = samo izgled.
+   * Pillar 2: traka potvrde je otkazni tajmer DRUGOG tapa (igra je ima), ne odbrojavanje ponude.
    */
   ui.buy = (o = {}) => {
-    const cfg = Object.assign({ price: 2500, coins: 8641, mode: "direct", state: null, label: "Buy", wearLabel: "Wear" }, o);
+    const cfg = Object.assign({ price: 2500, coins: 8641, mode: "confirm", state: null, label: "Buy", wearLabel: "Wear",
+      ownedLabel: "Owned", boughtLabel: "Yours", confirmBar: true, busySec: 0.5 }, o);
+    const T = () => MM.motion.T;
     const wrap = MM.el("div", "mm-buy");
-    wrap.style.cssText = "display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none";
-    let btn = null, need = null;
-    const render = (state, at) => {
+    wrap.style.cssText = "display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;position:relative";
+    let btn = null, timerUn = null;
+    const render = (state, at, opt = {}) => {
+      const prev = wrap.dataset.state;
       wrap.innerHTML = "";
       const short = cfg.coins < cfg.price;
       state = state || (short ? "short" : "idle");
       wrap.dataset.state = state;
+      let need = null;
       switch (state) {
         case "idle":
-          btn = ui.button({ variant: "coin" });
-          btn.appendChild(ui.price(cfg.price));
-          btn.querySelector(".mm-price").style.fontSize = "inherit";
+          btn = ui.button({ variant: cfg.mode === "direct" ? "money" : "coin", sfx: "" });
+          if (cfg.mode === "direct") MM.el("span", "", btn, cfg.moneyLabel || cfg.label);
+          else { btn.appendChild(ui.price(cfg.price)); btn.querySelector(".mm-price").style.fontSize = "inherit"; }
           break;
         case "confirm":
-          btn = ui.button({ variant: "confirm", icon: "ui/chrome/check_confirm" });
+          btn = ui.button({ variant: "confirm", icon: "ui/chrome/check_confirm", sfx: "" });
           MM.el("span", "", btn, "Buy · " + MM.fmt(cfg.price));
+          if (cfg.confirmBar) setAt(MM.el("i", "mm-btn-bar", btn), at != null ? at : MM.startT());
           break;
         case "busy":
-          btn = ui.button({ variant: "coin" });
+          btn = ui.button({ variant: cfg.mode === "direct" ? "money" : "coin", sfx: "" });
           btn.classList.add("is-pressed");
           MM.el("span", "mm-busy", btn, "<i></i><i></i><i></i>");
           break;
         case "bought":
+          btn = ui.button({ variant: "owned", icon: "ui/chrome/check_ink", label: cfg.boughtLabel, sfx: "" });
+          btn.classList.add("is-bought");
+          setAt(MM.el("i", "mm-btn-ring", btn), at != null ? at : MM.startT());
+          break;
         case "owned":
-          btn = ui.button({ variant: "owned", icon: "ui/chrome/check_ink", label: cfg.ownedLabel || "Owned" });
-          if (state === "bought") btn.classList.add("is-bought");
+          btn = ui.button({ variant: "owned", icon: "ui/chrome/check_ink", label: cfg.ownedLabel, sfx: "" });
           break;
         case "wear":
-          btn = ui.button({ variant: "primary", label: cfg.wearLabel });
+          btn = ui.button({ variant: "primary", label: cfg.wearLabel, sfx: "" });
           break;
         case "wearing":
-          btn = ui.button({ variant: "wearing", label: "Wearing" });
+          btn = ui.button({ variant: "wearing", label: "Wearing", sfx: "" });
           if (cfg.skin) btn.prepend(MM.Pip.headIcon(cfg.skin, "mm-icon"));
           break;
         case "short":
-          btn = ui.button({ variant: "short" });
+        case "shake":
+          btn = ui.button({ variant: "short", sfx: "" });
           btn.appendChild(ui.price(cfg.price, { short: true }));
           btn.querySelector(".mm-price").style.fontSize = "inherit";
-          break;
-        case "shake":
-          btn = ui.button({ variant: "short" });
-          btn.classList.add("is-shake");
-          btn.appendChild(ui.price(cfg.price, { short: true }));
-          need = MM.el("div", "mm-need", null, "Need " + MM.fmt(cfg.price - cfg.coins) + " more coins");
+          if (state === "shake") {
+            btn.classList.add("is-shake");
+            need = MM.el("div", "mm-need", null, "Need " + MM.fmt(cfg.price - cfg.coins) + " more coins");
+          }
           break;
       }
-      setAt(btn, at);
       wrap.appendChild(btn);
-      if (need && state === "shake") { wrap.appendChild(need); need = null; }
-      btn.addEventListener("click", onTap);
+      if (need) { wrap.appendChild(need); setAt(need, at != null ? at : MM.startT()); }
+      // pop na promjenu stanja (shop_buy_button.gd:195); prvo crtanje animira samo ako ima `at`
+      if (opt.pop !== false && (prev ? prev !== state || state === "shake" : at != null)) setAt(btn, at != null ? at : MM.startT());
+      // tap zvuk po stanju (_tap_sound): confirm / owned / wear tiho (akcija svira svoje), short → ui_denied u tap()
+      ui.tapSound(btn, () => (wrap.dataset.state === "idle" ? "ui_tap" : ""));
+      btn.addEventListener("click", () => tap());
     };
-    let timer = null;
-    const onTap = () => {
+    const later = (t, fn) => { if (timerUn) timerUn(); timerUn = MM.timeline([[t, fn]]); };
+    const tap = (at) => {
       const st = wrap.dataset.state;
-      if (st === "idle") {
-        if (cfg.mode === "confirm") {
-          render("confirm");
-          clearTimeout(timer);
-          timer = setTimeout(() => wrap.dataset.state === "confirm" && render("idle"), 3000);
-        } else buyNow();
-      } else if (st === "confirm") { clearTimeout(timer); buyNow(); }
-      else if (st === "short" || st === "shake") render("shake");
-      else if (st === "owned" && cfg.wearable) render("wearing");
-    };
-    const buyNow = () => {
-      render("busy");
-      setTimeout(() => {
-        cfg.coins -= cfg.price;
-        render("bought");
-        if (cfg.phone) {
-          ui.coinFly(cfg.phone, btn, { n: 6, spend: cfg.price, to: cfg.coins });
-          ui.toast(cfg.phone, cfg.toast || "Added to your things", { icon: "ui/chrome/check_confirm" });
+      const t = MM.startT(at);
+      const ev = (fn) => { const prev = MM.eventT; MM.eventT = t; try { fn(); } finally { MM.eventT = prev; } };
+      if (at != null) {   // tap iz vremenske linije: zvuk dodira kao da je prst pritisnuo
+        if (st === "idle") ev(() => sfx("ui_tap"));
+      }
+      ev(() => {
+        if (st === "idle") {
+          if (cfg.mode === "direct") { render("busy", t); later(t + cfg.busySec, (tt) => finish(tt)); }
+          else { render("confirm", t); later(t + T().confirm.sec, (tt) => wrap.dataset.state === "confirm" && render("idle", tt)); }
+        } else if (st === "confirm") { if (timerUn) timerUn(); finish(t); }
+        else if (st === "short" || st === "shake") {
+          sfx("ui_denied");                                   // shop_buy_button.gd:169
+          render("shake", t);
+          if (cfg.phone && cfg.phone.coinChip) cfg.phone.coinChip.pulse({ at: t });   // shop_screen.gd:579
+          cfg.onShort && cfg.onShort(cfg, t);
+        } else if (st === "wear" || (st === "owned" && cfg.wearable)) {
+          sfx("wear");                                        // shop_screen.gd:567
+          render("wearing", t);
+          cfg.onWear && cfg.onWear(cfg, t);
         }
-        cfg.onBought && cfg.onBought(cfg);
-        setTimeout(() => render(cfg.wearable ? "wear" : "owned"), 700);
-      }, 500);
+      });
+    };
+    const finish = (t) => {
+      const money = cfg.mode === "direct";
+      sfx(money ? "purchase_ok" : "coins_spend");             // audio_manager.gd:106–113 (+ haptika 25/35)
+      if (!money) cfg.coins -= cfg.price;
+      render("bought", t);
+      if (!money && cfg.phone && cfg.phone.coinChip) {
+        ui.spendPop(cfg.phone, cfg.price, { at: t });         // „−N" ispod čipa (shop_screen.gd:642)
+        cfg.phone.coinChip.setValue(cfg.coins);               // potrošnja: broj skače odmah
+      }
+      cfg.onBought && cfg.onBought(cfg, t);
+      later(t + T().buying.sec, (tt) => render(cfg.wearable ? "wear" : "owned", tt, { pop: false }));
     };
     render(cfg.state, cfg.at);
     wrap.setState = (s, at) => render(s, at);
+    wrap.tap = tap;
     return wrap;
   };
 
-  /* ---------------- tabovi ---------------- */
+  /* ---------------- tabovi (Shop: palac klizi 0.2 s CUBIC OUT, ui_tab) ---------------- */
   ui.tabs = (o = {}) => {
     const bar = MM.el("div", "mm-tabs" + (o.plain ? " is-plain" : ""));
     const track = MM.el("div", "mm-tabs-track", bar);
+    const thumb = MM.el("i", "mm-tabs-thumb", track);
+    const items = o.items || [];
+    track.style.setProperty("--n", items.length);
     const btns = {};
-    const set = (id) => {
+    let pos = 0, tw = null;
+    const idx = (id) => Math.max(0, items.findIndex((x) => x.id === id));
+    const set = (id, at, animate) => {
+      const prev = bar.dataset.active;
       for (const k in btns) btns[k].classList.toggle("is-active", k === id);
       bar.dataset.active = id;
+      const to = idx(id);
+      if (tw) { tw.kill(); tw = null; }
+      if (animate && prev && prev !== id && MM.tween) {
+        const from = pos;
+        tw = MM.tween({ at }).prop(thumb, (v) => { pos = v; track.style.setProperty("--pos", v.toFixed(4)); }, from, to, MM.motion.T.tab.sec, "CUBIC", "OUT");
+      } else { pos = to; track.style.setProperty("--pos", to); }
+      return prev !== id;
     };
-    (o.items || []).forEach((it) => {
+    /** tap(id, at): kao dodir — ui_tab, palac klizi, onChange(id, dir, at) (sadržaj: MM.anim.tabSwitch). */
+    const tap = (id, at) => {
+      const prev = bar.dataset.active;
+      if (at != null) sfx("ui_tab", { at });
+      if (set(id, at, true) && o.onChange) o.onChange(id, Math.sign(idx(id) - idx(prev)), at);
+    };
+    items.forEach((it) => {
       const b = MM.el("button", "mm-tabs-btn", track);
       if (it.icon) b.appendChild(MM.icon(it.icon));
       MM.el("span", "", b, it.label);
       if (it.badge) b.appendChild(ui.badge(it.badge));
-      b.addEventListener("click", () => { set(it.id); o.onChange && o.onChange(it.id); });
+      ui.tapSound(b, "ui_tab");                                // shop_tab_bar.gd:137
+      b.addEventListener("click", () => tap(it.id));
       btns[it.id] = b;
     });
-    set(o.active || (o.items[0] && o.items[0].id));
-    bar.set = set;
+    set(o.active || (items[0] && items[0].id));
+    bar.set = (id) => set(id);
+    bar.tap = tap;
     return bar;
   };
 
@@ -272,82 +337,102 @@
     return sc;
   };
 
-  /* ---------------- sheet / pop-up / toast ---------------- */
+  /* ---------------- sheet / pop-up / toast ----------------
+   * Zvuk: ui_open na početku ulaza, ui_close na početku izlaza (popup_modal.gd:124/139,
+   * main_menu.gd:1573/1590); X dugme prvo ui_back (wardrobe_sheet.gd:932), pa ui_close. */
   function overlay(phone, kind, o) {
-    const veil = MM.el("div", "mm-veil", phone.layer);
+    const veil = MM.el("div", "mm-veil" + (kind === "pop" ? " is-pop" : ""), phone.layer);
     const p = MM.el("div", kind === "sheet" ? "mm-sheet" : "mm-pop", phone.layer);
-    setAt(veil, o.at); setAt(p, o.at);
+    const at0 = o.at != null ? o.at : MM.eventT;
+    setAt(veil, at0); setAt(p, at0);
+    if (o.sfx !== false) sfx("ui_open", { at: at0 != null ? at0 : undefined });
     if (kind === "sheet") MM.el("div", "mm-sheet-grab", p);
     const head = MM.el("div", "mm-sheet-head", p);
     MM.el("div", "mm-sheet-title", head, o.title || "");
     const x = MM.el("button", "mm-close", head);
     x.setAttribute("aria-label", "Close");
+    ui.tapSound(x, "ui_back");
     const body = MM.el("div", "mm-sheet-body", p);
     if (o.body) o.body(body);
-    const close = (at) => {
+    let closed = false;
+    const close = (at, how) => {
+      if (closed) return;
+      closed = true;
+      const t = at != null ? at : MM.startT();
+      if (how === "x" && at != null) sfx("ui_back", { at: t });
+      if (o.sfx !== false) sfx("ui_close", { at: t });
       veil.classList.add("is-out"); p.classList.add("is-out");
-      setAt(veil, at); setAt(p, at);
-      if (!MM.frozen) setTimeout(() => { veil.remove(); p.remove(); }, 260);
+      setAt(veil, t); setAt(p, t);
+      const T = MM.motion.T, out = MM.motion.dur(kind === "sheet" ? T.sheet.out : T.modal.out);
+      if (!MM.frozen) setTimeout(() => { veil.remove(); p.remove(); }, (out + Math.max(0, t - MM.now())) * 1000 + 40);
+      o.onClose && o.onClose(t);
     };
-    x.addEventListener("click", () => close());
+    x.addEventListener("click", () => close(null, "x"));
     veil.addEventListener("click", () => close());
-    if (o.closeAt != null) close(o.closeAt);
+    if (o.closeAt != null) MM.timeline([[o.closeAt, (t) => close(t, o.closeBy || "x")]]);
     return { veil, panel: p, body, close };
   }
   ui.sheet = (phone, o = {}) => overlay(phone, "sheet", o);
   ui.pop = (phone, o = {}) => overlay(phone, "pop", o);
 
+  /** Toast: PopupToast (ui_toast, ulaz 0.18 s, vidljiv 1.6 s) ili o.shop = Shop _Toast (tih, samo alpha). */
   ui.toast = (phone, text, o = {}) => {
-    const t = MM.el("div", "mm-toast", phone.layer);
+    const t = MM.el("div", "mm-toast" + (o.shop ? " is-shop" : ""), phone.layer);
     // iznad donje navigacije (visina trake se mjeri — nikad fiksni piksel od dna ekrana)
     const nav = phone.nav && phone.nav.offsetHeight ? phone.nav.offsetHeight : 0;
     t.style.bottom = `${nav + 14}px`;
     if (o.icon) t.appendChild(MM.icon(o.icon));
     MM.el("span", "", t, text);
-    setAt(t, o.at);
-    if (!MM.frozen) setTimeout(() => t.remove(), 1700 + Math.max(0, ((o.at || MM.now()) - MM.now()) * 1000));
+    const at = o.at != null ? o.at : MM.startT();
+    setAt(t, at);
+    if (!o.shop) sfx("ui_toast", { at });                    // popup_toast.gd:36 (Shop _Toast je tih)
+    const T = MM.motion.T;
+    const life = o.shop ? T.shopToast.in + T.shopToast.hold + T.shopToast.out : T.toast.hold + MM.motion.dur(T.toast.out);
+    if (!MM.frozen) setTimeout(() => t.remove(), (life + Math.max(0, at - MM.now())) * 1000 + 40);
     return t;
   };
 
-  /* ---------------- coini lete u chip (deterministički po vremenu) ---------------- */
-  ui.coinFly = (phone, fromEl, o = {}) => {
-    const n = o.n || 6, at = o.at != null ? o.at : MM.now(), dur = 0.6, stag = 0.06;
-    const chip = phone.coinChip;
-    if (!chip || !fromEl) return;
-    const scale = phone.phone.getBoundingClientRect().width / phone.phone.offsetWidth || 1;
+  /* ---------------- coini: potrošnja „−N" i nagrada (ScatterBurst) ---------------- */
+  const centerIn = (phone, el) => {
     const pr = phone.phone.getBoundingClientRect();
-    const rel = (el) => { const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale }; };
-    const a = rel(fromEl), b = rel(chip.querySelector("img") || chip);
-    const rnd = MM.rng(7);
-    const coins = [...Array(n)].map(() => {
-      const im = MM.icon("ui/chrome/icon_coin", "mm-fly");
-      phone.layer.appendChild(im);
-      return { im, dx: (rnd() - 0.5) * 70, dy: -40 - rnd() * 50 };
+    const scale = pr.width / phone.phone.offsetWidth || 1;
+    const r = el.getBoundingClientRect();
+    return { x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale, h: r.height / scale };
+  };
+  /** „−N" ispod coin čipa: pada 60 px igre i nestaje (CUBIC IN 0.6 s). Tiho. */
+  ui.spendPop = (phone, amount, o = {}) => {
+    const chip = phone.coinChip;
+    if (!chip) return null;
+    const c = centerIn(phone, chip);
+    const el = MM.el("div", "mm-float is-spend", phone.layer, "−" + amount);
+    el.prepend(MM.icon("ui/chrome/icon_coin"));
+    el.style.left = c.x + "px"; el.style.top = (c.y + c.h / 2 + 2) + "px";
+    el.style.transform = "translateX(-50%)";
+    const at = MM.startT(o.at);
+    MM.anim.spend(el, { at });
+    if (!MM.frozen) setTimeout(() => el.remove(), (MM.motion.T.spend.sec + Math.max(0, at - MM.now())) * 1000 + 40);
+    return el;
+  };
+  /** Nagrada leti u čip (ScatterBurst): o.n komada (max 6), reward_tick po komadu, čip odskoči na
+   *  zadnjem, pa se broj odbroji do o.to (count-up). o.chip: "coin" (default) | "seed" | "flower". */
+  ui.reward = (phone, fromEl, o = {}) => {
+    const chip = phone[(o.chip || "coin") + "Chip"];
+    if (!chip || !fromEl) return null;
+    const a = centerIn(phone, fromEl), b = centerIn(phone, chip.querySelector("img") || chip);
+    const icon = o.icon || { coin: "ui/chrome/icon_coin", seed: "ui/chrome/icon_seed", flower: "ui/chrome/icon_flower" }[o.chip || "coin"];
+    return MM.anim.scatter(phone.layer, a, { x: b.x, y: b.y, chip }, {
+      n: o.n || 6, at: o.at, icon, seed: o.seed, px: o.chip === "seed" ? MM.motion.T.scatter.seedPx : MM.motion.T.scatter.coinPx,
+      onDone: (t) => { if (o.to != null) chip.countTo(o.to, { at: t }); o.onDone && o.onDone(t); },
     });
-    const from = o.from != null ? o.from : (o.to != null && o.spend != null ? o.to + o.spend : null);
-    const to = o.to;
-    const spend = o.spend != null; // trošak: coini lete IZ chipa u dugme
-    const P0 = spend ? b : a, P1 = spend ? a : b;
-    const un = MM.onFrame((now) => {
-      let alive = false;
-      coins.forEach((c, i) => {
-        const p = (now - at - i * stag) / dur;
-        if (p < 0 || p > 1 || MM.reduceMotion && i > 0) { c.im.style.display = "none"; if (p < 1) alive = true; return; }
-        alive = true;
-        const e = p * p * (3 - 2 * p);
-        const cx = (P0.x + P1.x) / 2 + c.dx, cy = Math.min(P0.y, P1.y) + c.dy;
-        const x = (1 - e) * (1 - e) * P0.x + 2 * (1 - e) * e * cx + e * e * P1.x;
-        const y = (1 - e) * (1 - e) * P0.y + 2 * (1 - e) * e * cy + e * e * P1.y;
-        const s = 1 - 0.35 * e;
-        c.im.style.display = "";
-        c.im.style.transform = `translate(${(x - 12).toFixed(1)}px, ${(y - 12).toFixed(1)}px) scale(${s.toFixed(3)})`;
-      });
-      if (from != null && to != null) {
-        const k = Math.min(1, Math.max(0, (now - at - 0.15) / 0.55));
-        chip.setValue(Math.round(from + (to - from) * k));
-      }
-      if (!alive && !MM.frozen) { coins.forEach((c) => c.im.remove()); un(); }
-    });
+  };
+  /** Stari naziv (v1): potrošnja → spendPop + broj odmah; nagrada → ui.reward (ScatterBurst). */
+  ui.coinFly = (phone, fromEl, o = {}) => {
+    if (o.spend != null) {
+      ui.spendPop(phone, o.spend, { at: o.at });
+      if (o.to != null && phone.coinChip) phone.coinChip.setValue(o.to);
+      return null;
+    }
+    return ui.reward(phone, fromEl, o);
   };
 
   /* ---------------- ukrasi u bojama sezone ---------------- */

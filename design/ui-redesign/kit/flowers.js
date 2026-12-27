@@ -2,7 +2,7 @@
  *
  *   MM.Flower.list("frost_orchard")         → [{id, name, rarity}] roster sezone
  *   const f = new MM.Flower({ parent, id: "daisy", tier: 3, size: 96, sway: true, index: 2 });
- *   f.grow({ at: 0.5 })                      → rast kao na Home polju (UiSeasons.GROW 0.42 s, vrh 1.12)
+ *   f.grow({ at: 0.5 })                      → rast kao na Home polju (0.42 s BACK OUT, vrh ≈ 1.10)
  *   f.setTier(2)
  *   MM.Flower.url("daisy", 3)                → data: URL (za <img>)
  *
@@ -24,13 +24,16 @@
     return u;
   }
 
-  /** Rast: 0 → 1.12 → 1 (ease-out pa nazad), kao tween u UiSeasons. */
+  /** Rast kao `season_field_flower.gd:345` play_grow: 0 → 1 za 0.42 s, TRANS_BACK EASE_OUT
+   *  (Penner, s = 1.70158 → stvarni vrh ≈ 1.10; `GROW.peak` 1.12 igra ne čita). Reduce motion:
+   *  `UiMotion.trans` → CUBIC OUT, trajanje isto (igra ga ne skraćuje). */
   function growScale(p) {
     if (p <= 0) return 0;
     if (p >= 1) return 1;
-    if (p < 0.7) { const k = p / 0.7; return GROW.peak * (1 - Math.pow(1 - k, 3)); }
-    const k = (p - 0.7) / 0.3;
-    return GROW.peak + (1 - GROW.peak) * (k * k * (3 - 2 * k));
+    const q = p - 1;
+    if (MM.reduceMotion) return 1 + q * q * q;
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * q * q * q + c1 * q * q;
   }
 
   class Flower {
@@ -50,7 +53,7 @@
     grow(opt = {}) { this.growAt = opt.at != null ? opt.at : MM.now(); return this; }
     tick(now) {
       let s = 1, r = 0;
-      if (this.growAt != null) s = MM.reduceMotion ? (now >= this.growAt ? 1 : 0) : growScale((now - this.growAt) / GROW.sec);
+      if (this.growAt != null) s = growScale((now - this.growAt) / GROW.sec);
       if (this.o.sway && !MM.reduceMotion) {
         const per = SWAY.sec + (this.o.index % 5) * SWAY.step;
         r = SWAY.deg * Math.sin((now / per + this.o.index * 0.37) * Math.PI * 2);

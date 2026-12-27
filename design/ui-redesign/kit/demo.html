@@ -11,6 +11,9 @@
 <script src="gen/ui_data.js"></script>
 <script src="gen/flower_data.js"></script>
 <script src="kit.js"></script>
+<script src="gen/audio_data.js"></script>
+<script src="motion.js"></script>
+<script src="audio.js"></script>
 <script src="phone.js"></script>
 <script src="pip.js"></script>
 <script src="flowers.js"></script>
@@ -65,16 +68,18 @@
   }
   function lookCard(skin, o = {}) {
     const def = MM.Pip.skins().find((k) => k.key === skin);
+    let pip = null;
     const c = ui.card({
       title: def.title, sub: o.sub, mediaH: o.h || 168, yours: o.yours,
       media: (m) => {
         const sc = ui.scene(m, o.season || "country_bloom", { art: false, particles: false });
         sc.style.position = "absolute"; sc.style.inset = "0";
         const box = MM.el("div", "d-pip-box", m);
-        new MM.Pip({ parent: box, size: 132, skin, view: "three_q", loop: o.pose ? def.showcase_anim : "stage_idle", interactive: true });
+        pip = new MM.Pip({ parent: box, size: 132, skin, view: "three_q", loop: o.pose ? def.showcase_anim : "stage_idle", interactive: true });
       },
       corners: o.corners, action: o.action,
     });
+    c.pip = pip;
     return c;
   }
 
@@ -144,23 +149,16 @@
     pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: "looks" }));
     const list = ui.list({ sections: [{ title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), count: "2 of 9", items: [] }] });
     pg.appendChild(list);
-    const buy = ui.buy({ price: 2500, coins: 8641, mode });
-    const card = lookCard("blossom", { pose: true, action: buy, corners: { tl: ui.tag("new") } });
+    // tok i zvuk kao igra (shop_buy_button.gd + shop_screen.gd): wrap.tap(t) = dodir u trenutku t
+    let card = null;
+    const buy = ui.buy({ price: 2500, coins: 8641, mode, phone: ph, wearable: true,
+      onBought: (cfg, t) => card && card.pip && card.pip.play("stage_hop", { at: t }),            // card.show_bought()
+      onWear: (cfg, t) => ui.toast(ph, "Pip wears Blossom", { shop: true, at: t }) });           // _on_premium_wear
+    card = lookCard("blossom", { pose: true, action: buy, corners: { tl: ui.tag("new") } });
     list.inner.querySelector(".mm-sec").appendChild(card);
     list.inner.querySelector(".mm-sec").appendChild(lookCard("acorn", { season: "amber_canopy", action: ui.buy({ price: 4000 }) }));
-    const press = (t) => { const b = buy.querySelector(".mm-btn"); b && b.classList.add("is-pressed"); };
-    const done = (t0) => [
-      [t0, (t) => buy.setState("busy", t)],
-      [t0 + 0.5, (t) => {
-        buy.setState("bought", t);
-        ui.coinFly(ph, buy, { n: 6, at: t, spend: 2500, to: 8641 - 2500 });
-        MM.Particles.burst({ parent: card, x: card.offsetWidth - 90, y: card.offsetHeight - 40, at: t + 0.1, kind: "sparkle" });
-        ui.toast(ph, "Pip Blossom is yours", { icon: "ui/chrome/check_confirm", at: t + 0.1 });
-      }],
-      [t0 + 1.2, (t) => buy.setState("wear", t)],
-    ];
-    if (mode === "confirm") MM.timeline([[0.35, press], [0.43, (t) => buy.setState("confirm", t)], [1.35, press], ...done(1.43)]);
-    else MM.timeline([[0.35, press], ...done(0.43)]);
+    if (mode === "confirm") MM.timeline([[0.35, (t) => buy.tap(t)], [1.35, (t) => buy.tap(t)], [2.4, (t) => buy.tap(t)]]);
+    else MM.timeline([[0.35, (t) => buy.tap(t)], [1.5, (t) => buy.tap(t)]]);
   }
   S("buy-direct", () => buyFlow("direct"));
   S("buy-confirm", () => buyFlow("confirm"));
@@ -170,9 +168,9 @@
     pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: "looks" }));
     const list = ui.list({ sections: [{ title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), items: [] }] });
     pg.appendChild(list);
-    const buy = ui.buy({ price: 9500, coins: 8641 });
+    const buy = ui.buy({ price: 9500, coins: 8641, phone: ph });
     list.inner.querySelector(".mm-sec").appendChild(lookCard("frost", { season: "frost_orchard", action: buy }));
-    MM.timeline([[0.3, (t) => buy.setState("shake", t)]]);
+    MM.timeline([[0.3, (t) => buy.tap(t)]]);
   });
 
   /* 4 — sheet i pop-up (render: --seq 1.4 za ulaz; PNG na t=1) */

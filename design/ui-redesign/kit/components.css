@@ -92,7 +92,8 @@
 .mm-disc .mm-rarity { position: absolute; left: -3px; top: -3px; }
 
 /* ======================================================================
-   DUGME — jedna visina (52), jedna pilula, jedan pritisak (lice 3 px dolje, sjena 4 → 1)
+   DUGME — jedna visina (52), jedna pilula, jedan pritisak kao igra: TRENUTNO, lice 4 px igre
+   (1.5 px) dolje, sjena za toliko kraća (ui_coin_price.gd:120, hub_pressable — bez tweena)
    ====================================================================== */
 .mm-btn {
   --btn-bg: var(--peach);
@@ -109,10 +110,9 @@
   font-size: var(--fs-num); font-weight: var(--fw-black); letter-spacing: 0.01em;
   white-space: nowrap;
   box-shadow: var(--sh-hi), var(--btn-shadow);
-  transition: transform var(--t-press) linear, box-shadow var(--t-press) linear, background var(--t-fast) var(--ease-out);
   user-select: none;
 }
-.mm-btn:active, .mm-btn.is-pressed { transform: translateY(3px); box-shadow: var(--sh-hi), var(--sh-btn-press); }
+.mm-btn:active, .mm-btn.is-pressed { translate: 0 var(--m-press-px); box-shadow: var(--sh-hi), var(--sh-btn-press); }
 .mm-btn img { width: 24px; height: 24px; }
 .mm-btn.is-sm { height: var(--btn-h-sm); min-width: 96px; padding: 0 16px; font-size: 16px; }
 .mm-btn.is-wide { width: 100%; }
@@ -128,26 +128,53 @@
 }
 .mm-btn.is-owned   { --btn-bg: var(--mint-soft); --btn-ink: var(--ok-ink); }
 .mm-btn.is-wearing { --btn-bg: var(--peach-soft); --btn-ink: var(--wear-ink); }
-.mm-btn.is-owned:active, .mm-btn.is-wearing:active { transform: none; }
+.mm-btn.is-owned:active, .mm-btn.is-wearing:active { translate: none; }
 .mm-btn .mm-btn-hint { font-size: var(--fs-small); font-weight: 800; opacity: 0.8; }
 
-/* potvrda: dugme se proširi i pokaže kvačicu + cijenu (bez odbrojavanja na ekranu) */
-.mm-btn.is-confirm.is-anim { animation: mm-confirm-in var(--t-base) var(--ease-back) both; animation-delay: var(--at, 0s); }
-@keyframes mm-confirm-in { from { transform: scale(0.94); } to { transform: scale(1); } }
-/* pop poslije kupovine */
-.mm-btn.is-bought.is-anim { animation: mm-pop var(--t-pop) var(--ease-back) both; animation-delay: var(--at, 0s); }
-@keyframes mm-pop { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
-/* nema dovoljno: drhtaj 0.32 s (pa poruka „Need X more coins") */
-.mm-btn.is-shake.is-anim { animation: mm-shake 0.32s var(--ease-soft) both; animation-delay: var(--at, 0s); }
-@keyframes mm-shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
-/* zauzeto: tri tačke (jedina petlja na ekranu dok traje) */
+/* Svaka promjena stanja (buy → confirm → Yours, timeout) = pop 1 → 1.06 → 1, BACK OUT
+   0.088 + 0.132 s (shop_buy_button.gd:195). RM: peak = 1 → bez popa. */
+.mm-btn.is-anim:not(.is-shake) { animation: mm-state-pop calc(var(--m-pop-up) + var(--m-pop-down)) linear both; animation-delay: var(--at, 0s); }
+/* potvrda: traka se skupi za 3 s (T_CONFIRM_TIMEOUT), pa dugme tiho nazad — traka je otkazni
+   tajmer potvrde, ne odbrojavanje ponude (igra je ima isto) */
+.mm-btn-bar {
+  position: absolute; left: calc(var(--btn-h) / 2 - var(--bw)); bottom: var(--m-bar-bottom);
+  width: calc(100% - var(--btn-h) + 2 * var(--bw)); height: var(--m-bar-h);
+  border-radius: var(--m-bar-h); background: var(--gold); transform-origin: left center; pointer-events: none;
+  animation: mm-bar var(--m-confirm) linear both; animation-delay: var(--at, 0s);
+}
+@keyframes mm-bar { from { scale: 1 1; } to { scale: 0 1; } }
+/* kupljeno: prsten iz sredine, r = h · 0.3 → 1.6, 12 px igre, #FFF5D1, alpha 1 − k, CUBIC OUT 0.42 s */
+.mm-btn-ring {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2;
+  border-radius: 50%; border: var(--m-ring-w) solid #FFF5D1; pointer-events: none;
+  animation: mm-ring var(--m-ring) var(--mt-cubic-out) both; animation-delay: var(--at, 0s);
+}
+@keyframes mm-ring {
+  from { width: calc(var(--btn-h) * 0.6); height: calc(var(--btn-h) * 0.6); opacity: 1; }
+  to { width: calc(var(--btn-h) * 3.2); height: calc(var(--btn-h) * 3.2); opacity: 0; }
+}
+.mm-rm .mm-btn-ring { display: none; }   /* fx() = false */
+/* nema dovoljno: drhtaj 5 × 0.064 s linear, x −12 · 12 · −8 · 8 · 0 px igre (RM: bez drhtaja) */
+.mm-btn.is-shake.is-anim { animation: mm-shake-x var(--m-shake) linear both; animation-delay: var(--at, 0s); }
+/* zauzeto (novac): tri tačke, alpha 0.3 → 1 kosinusom, period 0.9 s, svaka kasni 0.15 s (samo alpha) */
 .mm-busy { display: inline-flex; gap: 5px; }
-.mm-busy i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.35;
-  animation: mm-dot 0.9s var(--ease-soft) infinite; }
+.mm-busy i { width: 7.5px; height: 7.5px; border-radius: 50%; background: currentColor; opacity: 0.3;
+  animation: mm-dot var(--m-busy) linear infinite; }
 .mm-busy i:nth-child(2) { animation-delay: 0.15s; } .mm-busy i:nth-child(3) { animation-delay: 0.3s; }
-@keyframes mm-dot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.mm-rm .mm-btn.is-anim.is-confirm, .mm-rm .mm-btn.is-anim.is-bought { animation-name: mm-fade-in; }
-.mm-rm .mm-btn.is-shake.is-anim { animation: none; }
+@keyframes mm-dot {
+  0% { opacity: 0.3; animation-timing-function: var(--mt-sine-in-out); }
+  50% { opacity: 1; animation-timing-function: var(--mt-sine-in-out); }
+  100% { opacity: 0.3; }
+}
+.mm-rm .mm-busy i { animation: none; opacity: 0.65; }   /* idle_loops() = false */
+/* „Need N more coins": 0.9 → 1 BACK OUT 0.15 s, živi 1.6 s, nestane odmah (need_coins_bubble.gd) */
+.mm-need.is-anim {
+  transform-origin: 100% 0;
+  animation: mm-need-in var(--m-need-in) var(--mt-back-out) both, mm-hide 0.001s linear forwards;
+  animation-delay: var(--at, 0s), calc(var(--at, 0s) + var(--m-need-life));
+}
+@keyframes mm-need-in { from { scale: var(--m-need-from); } to { scale: 1; } }
+@keyframes mm-hide { to { opacity: 0; visibility: hidden; } }
 
 /* ======================================================================
    CIJENA — coin + broj (tabularne cifre); „kratko" = siva + koliko fali
@@ -181,16 +208,16 @@
 .mm-tag.is-wearing img { width: 20px; height: 20px; margin-left: -6px; }
 .mm-tag.is-free { background: var(--mint-soft); color: var(--ok-ink); }
 .mm-tag.is-locked { background: var(--r0-bg); color: var(--ink-sub); }
-.mm-tag.is-new.is-anim { animation: mm-tag-in var(--t-pop) var(--ease-back) both; animation-delay: var(--at, 0s); }
-@keyframes mm-tag-in { from { transform: scale(0.6) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
-.mm-rm .mm-tag.is-new.is-anim { animation-name: mm-fade-in; }
-/* tačka na tabu / ikoni (diše 1 → 1.12 → 1, 1.6 s; RM: mirna) */
+/* „New" je u igri statičan (collection_journal_row.gd:254, ui_journal.gd:75) — bez ulazne animacije */
+/* tačka na tabu / ikoni; .is-live diše 1 → 1.12 → 1, 1.6 s sinus (notify_dot.gd:23; RM: mirna) */
 .mm-badge {
   min-width: 20px; height: 20px; padding: 0 5px;
   display: inline-grid; place-items: center;
   border-radius: 10px; background: var(--new-bg); color: var(--new-ink);
   border: 2px solid var(--ink); font-size: 12px; font-weight: 900; line-height: 1;
 }
+.mm-badge.is-live { animation: mm-breath var(--m-badge-breath) var(--mt-sine-in-out) infinite; }
+.mm-rm .mm-badge.is-live { animation: none; }
 
 /* znak rijetkosti (K10): krug / romb / šesterougao s fasetom — crta components.js (SVG) */
 .mm-rarity { display: block; flex: none; }
@@ -212,20 +239,29 @@
   filter: drop-shadow(0 2px 0 rgba(26, 26, 20, 0.16));
 }
 .mm-tabs.is-plain::after { display: none; }
-.mm-tabs-track { position: relative; display: flex; gap: 6px; }
+/* Palac aktivnog taba klizi do taba, CUBIC OUT 0.2 s (shop_tab_bar.gd:64, T_TAB); pritisak =
+   skala 0.97 odmah (shop_tab_bar.gd:144). Slojevi: bijela podloga dugmeta (0) < palac (1) < tekst (2). */
+.mm-tabs-track { position: relative; display: flex; gap: 6px; isolation: isolate; --n: 3; --pos: 0; }
+.mm-tabs-thumb {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; pointer-events: none;
+  width: calc((100% - (var(--n) - 1) * 6px) / var(--n));
+  translate: calc(var(--pos) * (100% + 6px)) 0;
+  border-radius: var(--r-pill); border: var(--bw) solid var(--ink);
+  background: var(--peach); box-shadow: var(--sh-hi), var(--sh-btn);
+}
 .mm-tabs-btn {
-  position: relative; z-index: 1;
+  position: relative;
   flex: 1 1 0; height: 48px;
   border-radius: var(--r-pill);
   border: var(--bw) solid var(--ink);
-  background: var(--white);
+  background: transparent;
   font-size: 16px; font-weight: var(--fw-black); color: var(--ink);
   box-shadow: var(--sh-btn);
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  transition: background var(--t-fast) var(--ease-out), transform var(--t-press) linear;
 }
-.mm-tabs-btn:active { transform: translateY(2px); }
-.mm-tabs-btn.is-active { background: var(--peach); box-shadow: var(--sh-hi), var(--sh-btn); }
+.mm-tabs-btn::before { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--white); }
+.mm-tabs-btn > * { position: relative; z-index: 2; }
+.mm-tabs-btn:active { scale: var(--m-press-scale-seg); }
 .mm-tabs-btn .mm-badge { position: absolute; top: -7px; right: 10px; }
 .mm-tabs-btn img { width: 20px; height: 20px; }
 
@@ -262,14 +298,18 @@
 }
 
 /* ======================================================================
-   SHEET (dno) i POP-UP (sredina) — veo + panel; ulaz 320 ms ease-out, izlaz 200 ms ease-in
+   SHEET (dno) i POP-UP (sredina) — kao igra (UiPopups.ANIM, sheet_slide.gd, popup_modal.gd):
+   sheet ulaz 0.32 s cubic-out + veo 0.22 s linear, izlaz 0.28 s CUBIC IN;
+   modal ulaz 0.22 s (0.9 → 1 BACK OUT, alpha linear), izlaz 0.16 s (→ 0.96 CUBIC IN). RM: tokeni.
    ====================================================================== */
 .mm-veil {
   position: absolute; inset: 0; z-index: 60;
   background: var(--veil);
-  animation: mm-fade-in var(--t-sheet-in) var(--ease-out) both; animation-delay: var(--at, 0s);
+  animation: mm-fade-in var(--m-sheet-dim) linear both; animation-delay: var(--at, 0s);
 }
-.mm-veil.is-out { animation: mm-fade-out var(--t-sheet-out) var(--ease-in) both; animation-delay: var(--at, 0s); }
+.mm-veil.is-out { animation: mm-fade-out var(--m-sheet-out) linear both; animation-delay: var(--at, 0s); }
+.mm-veil.is-pop { animation-duration: var(--m-modal-in); }
+.mm-veil.is-pop.is-out { animation-duration: var(--m-modal-out); }
 .mm-sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 61;
   max-height: 86%;
@@ -279,13 +319,11 @@
   border-radius: 26px 26px 0 0;
   box-shadow: var(--sh-sheet);
   padding: 10px var(--page-x) calc(var(--safe-bottom) + 16px);
-  animation: mm-sheet-in var(--t-sheet-in) var(--ease-out) both; animation-delay: var(--at, 0s);
+  animation: mm-sheet-in var(--m-sheet-in) var(--mt-cubic-out) both; animation-delay: var(--at, 0s);
 }
-.mm-sheet.is-out { animation: mm-sheet-out var(--t-sheet-out) var(--ease-in) both; animation-delay: var(--at, 0s); }
-@keyframes mm-sheet-in { from { transform: translateY(104%); } to { transform: translateY(0); } }
-@keyframes mm-sheet-out { from { transform: translateY(0); } to { transform: translateY(104%); } }
-@keyframes mm-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.mm-sheet.is-out { animation: mm-sheet-out var(--m-sheet-out) var(--mt-cubic-in) both; animation-delay: var(--at, 0s); }
+@keyframes mm-sheet-in { from { translate: 0 104%; } to { translate: 0 0; } }
+@keyframes mm-sheet-out { from { translate: 0 0; } to { translate: 0 104%; } }
 .mm-sheet-grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(45, 52, 54, 0.22); margin: 0 auto 8px; }
 .mm-sheet-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .mm-sheet-title { flex: 1; font-size: var(--fs-h1); font-weight: var(--fw-black); color: var(--ink-deep); }
@@ -307,17 +345,20 @@
   box-shadow: var(--sh-card-lg);
   padding: 16px;
   display: flex; flex-direction: column; gap: 12px; align-items: stretch;
-  animation: mm-pop-in 0.22s var(--ease-back) both; animation-delay: var(--at, 0s);
+  animation: mm-modal-in var(--m-modal-in) var(--mt-back-out) both, mm-fade-in var(--m-modal-in) linear both;
+  animation-delay: var(--at, 0s);
 }
-.mm-pop.is-out { animation: mm-pop-out 0.16s var(--ease-in) both; animation-delay: var(--at, 0s); }
-@keyframes mm-pop-in { from { opacity: 0; transform: translateY(-50%) scale(0.9); } to { opacity: 1; transform: translateY(-50%) scale(1); } }
-@keyframes mm-pop-out { from { opacity: 1; transform: translateY(-50%) scale(1); } to { opacity: 0; transform: translateY(-50%) scale(0.96); } }
-.mm-rm .mm-sheet, .mm-rm .mm-pop { animation-name: mm-fade-in; animation-duration: 0.12s; }
-.mm-rm .mm-sheet.is-out, .mm-rm .mm-pop.is-out { animation-name: mm-fade-out; animation-duration: 0.12s; }
-.mm-rm .mm-pop { transform: translateY(-50%); }
+.mm-pop.is-out {
+  animation: mm-modal-out var(--m-modal-out) var(--mt-cubic-in) both, mm-fade-out var(--m-modal-out) linear both;
+  animation-delay: var(--at, 0s);
+}
+@keyframes mm-modal-in { from { scale: var(--m-modal-from); } to { scale: 1; } }
+@keyframes mm-modal-out { from { scale: 1; } to { scale: var(--m-modal-to); } }
 
 /* ======================================================================
-   TOAST — ink pilula iznad navigacije, 1.6 s
+   TOAST — ink pilula iznad navigacije. PopupToast (popup_toast.gd): ulaz 0.18 s (y +24 px igre
+   → 0 CUBIC OUT + alpha), vidljiv do 1.6 s od početka, izlaz alpha 0.16 s; zvuk ui_toast.
+   .is-shop = Shop _Toast (shop_screen.gd:984): samo alpha 0.2 / 1.6 / 0.25 s, tih.
    ====================================================================== */
 .mm-toast {
   position: absolute; left: 50%; bottom: 14px; z-index: 70;
@@ -328,17 +369,25 @@
   background: var(--toast-bg); color: var(--toast-ink);
   font-size: 15px; font-weight: 800; white-space: nowrap;
   box-shadow: 0 4px 0 rgba(26, 26, 20, 0.3);
-  animation: mm-toast 1.6s var(--ease-out) both; animation-delay: var(--at, 0s);
+  animation: mm-rise var(--m-toast-in) var(--mt-cubic-out) both, mm-fade-in var(--m-toast-in) linear both,
+    mm-fade-out var(--m-toast-out) linear forwards;
+  animation-delay: var(--at, 0s), var(--at, 0s), calc(var(--at, 0s) + var(--m-toast-hold));
+}
+.mm-toast.is-shop {
+  animation: mm-fade-in 0.2s linear both, mm-fade-out 0.25s linear forwards;
+  animation-delay: var(--at, 0s), calc(var(--at, 0s) + 1.8s);
 }
 .mm-toast img { width: 22px; height: 22px; }
-@keyframes mm-toast {
-  0% { opacity: 0; transform: translate(-50%, 24px); }
-  11% { opacity: 1; transform: translate(-50%, 0); }
-  88% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 8px); }
+@keyframes mm-rise { from { translate: 0 var(--m-toast-rise); } to { translate: 0 0; } }
+/* „−N" potrošnja ispod coin čipa (float_pop.gd spend_at, meta_hub_controller.gd:913):
+   64 px igre (24 px), UiPopups.PINK #FFCCD5 s obrubom 10 px igre; pokret vodi MM.anim.spend */
+.mm-float {
+  position: absolute; z-index: 80; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 24px; font-weight: 900; color: #FFCCD5; white-space: nowrap; line-height: 1;
+  -webkit-text-stroke: 3.75px var(--ink); paint-order: stroke fill;
 }
-.mm-rm .mm-toast { animation-name: mm-toast-rm; }
-@keyframes mm-toast-rm { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+.mm-float img { width: 24px; height: 24px; }
 
 /* leteći coini (JS crta po vremenu) */
 .mm-fly { position: absolute; z-index: 80; width: 24px; height: 24px; pointer-events: none; }

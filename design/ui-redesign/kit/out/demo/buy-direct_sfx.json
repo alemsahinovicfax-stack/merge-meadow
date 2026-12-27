@@ -1,0 +1,36 @@
+[
+ {
+  "t_ms": 350,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0104,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 850,
+  "id": "purchase_ok",
+  "played": "purchase_ok",
+  "file": "res://assets/audio/sfx/purchase_ok.wav",
+  "gain": -7.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0,
+  "duck": [
+   -8,
+   1.2
+  ]
+ },
+ {
+  "t_ms": 1500,
+  "id": "wear",
+  "played": "wear",
+  "file": "res://assets/audio/sfx/wear.wav",
+  "gain": -8.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ }
+]
