@@ -21,6 +21,9 @@ extends SceneTree
 ## run / Arena. Save se vraća na kraju.
 ## MM_TEX=1: popis tekstura po fazi (čvorovi, njihove varijable i resursi, statički kešovi skripti;
 ## veličina = širina × visina × bajtova po pikselu formata, bez mipmapa) — „gdje su megabajti".
+## Popis sam privremeno zauzme ~26 MB static memorije: vrh čitati iz prolaza BEZ MM_TEX (katalog #133).
+## MM_PHONE=1440x3200: pravi ekran telefona (oversampling fonta); MM_JOURNAL=1: faza „journal" poslije
+## Homea; MM_LOW_RAM=1/0: LowRamMode (D4, grana claude/opt-mem-decisions) uključen / isključen.
 ## Najgori frejmovi: uz svaki koliko je čvorova i MB tekstura nastalo u tom frejmu i vrijeme
 ## skripti (TIME_PROCESS) — razlikuje instanciranje, pravljenje tekstura i zastoj van skripti.
 
@@ -85,8 +88,26 @@ func _mem(label: String) -> void:
 	print(row)
 	_rows.append(row)
 	_out["mem_" + label] = m
+	_atlas_row(label)
 	if OS.get_environment("MM_TEX") == "1":
 		_tex_census(label)
+
+
+## Pip atlasi: gotovi, crtani na glavnom threadu (posao na niti je prekoračio ATLAS_WAIT_MSEC) i napušteni
+## poslovi na niti — završen napušten posao drži svoju sliku (raster) dok ga niko ne sačeka.
+func _atlas_row(label: String) -> void:
+	var pip: Variant = load("res://scripts/visual/ui_pip.gd")
+	var abandoned: Array = pip._abandoned_tasks
+	var done := 0
+	for t in abandoned:
+		if WorkerThreadPool.is_task_completed(int(t)):
+			done += 1
+	var main_keys: Array = (pip._main_raster as Dictionary).keys()
+	var row := "ATLAS %-8s atlasi %s  na glavnom %s  napušteno %d (završeno %d)  na niti %s" % [
+		label, str((pip._atlas as Dictionary).keys()), str(main_keys), abandoned.size(), done,
+		str((pip._jobs as Dictionary).keys())]
+	print(row)
+	_rows.append(row)
 
 
 ## Kratka tačka oko prelaza hub → run: static sada i vrh procesa (vrh raste samo kad ga nešto pređe).
@@ -556,6 +577,14 @@ func _run() -> void:
 	await _sample("home", 6.0)
 	_shot("home")
 	_mem("home")
+	# MM_JOURNAL=1: swipe na Journal (susjed Shopa) i 6 s tamo — u „malom RAM" načinu (D4 / D1) se tu
+	# crtaju atlasi Shop pregleda; najgori frejmovi pokazuju gdje je otišao njihov upload.
+	if OS.get_environment("MM_JOURNAL") == "1":
+		hub.call("go_to_page", MetaHubPages.COLLECTION, false)
+		await _sample("journal", 6.0)
+		_mem("journal")
+		hub.call("go_to_page", MetaHubPages.MAIN, false)
+		await _frames(30)
 	if OS.get_environment("MM_STOP") == "home":
 		hub.queue_free()
 		await _frames(2)
