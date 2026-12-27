@@ -532,7 +532,14 @@ static func anim_state(p: Dictionary, t: float, still: bool) -> PackedFloat32Arr
 ## dijela u pikselima, UV = (indeks dijela, ugao 0..3). Parametri su u float teksturi (4 texela po
 ## dijelu): [sec, a, b, sway] · [rot, i, n, cy] · [uv0.x, uv0.y, uv1.x, uv1.y] · [w, h, ph, vrsta].
 ## CPU po frejmu: ništa (samo TIME); jedan draw poziv.
+## Jedan Shader za cijeli bench (u igri: jedan .gdshader resurs). Krug 1 je pravio novi pri svakom
+## pozivu, pa je gradnja stranice / detalja Journala uključivala i kompajliranje (~10 ms).
+static var _particle_shader_cache: Shader
+
+
 static func particle_shader() -> Shader:
+	if _particle_shader_cache != null:
+		return _particle_shader_cache
 	var sh := Shader.new()
 	sh.code = """
 shader_type canvas_item;
@@ -619,6 +626,7 @@ void fragment() {
 	COLOR = vec4(c.rgb, c.a * v_alpha);
 }
 """
+	_particle_shader_cache = sh
 	return sh
 
 
@@ -674,7 +682,14 @@ static func particle_mesh(parts: Array, regions: Array, atlas_size: Vector2i, k:
 ## pivot = dno-sredina teksture (TEXTURE_PIXEL_SIZE). Sprite2D mora biti centered = false.
 ## Napomena: u igri bi dva cvijeta na istom x imala istu fazu — faza po instanci tada ide kroz
 ## instance uniform ili boju (modulate.a skriven u COLOR.a nije dobar jer mijenja izgled).
+## Jedan Shader za cijeli bench (u igri: jedan .gdshader resurs). Krug 1 je pravio novi pri svakom
+## pozivu, pa je gradnja stranice / detalja Journala uključivala i kompajliranje (~10 ms).
+static var _sway_shader_cache: Shader
+
+
 static func sway_shader() -> Shader:
+	if _sway_shader_cache != null:
+		return _sway_shader_cache
 	var sh := Shader.new()
 	sh.code = """
 shader_type canvas_item;
@@ -691,6 +706,7 @@ void vertex() {
 	VERTEX = piv + vec2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a));
 }
 """
+	_sway_shader_cache = sh
 	return sh
 
 

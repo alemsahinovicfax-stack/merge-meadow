@@ -10,6 +10,16 @@ extends RefCounted
 ## Varijante: real (pravi čvorovi kao u Areni) · one_draw (sjemenke u JEDNOM _draw iz modela svaki
 ## frejm, ArenaChipDraw.draw_chip) · no_muncher (real bez Munchera — koliko košta rig).
 ## Reduce motion (real): 3 mirne slike (drži / označeno / spojeno), smjena svake 2,4 s.
+## hint_open — PRVO otvaranje (keš Arene hladan, svaka varijanta u svom procesu: MM_HINT_COLD=1,
+## MM_VARIANTS=<jedna>): cold_tap (na tap se gradi sve: Muncher atlas sinhrono na glavnom threadu,
+## pečenje sjemenki 12 frejmova poslije otvaranja) · warm_tap (od ulaska u Shop: atlas Munchera u
+## WorkerThreadPool + upload u jednom frejmu, pečenje sjemenki 12 frejmova; na tap gradnja sheeta)
+## · prebuilt (isto + sheet se gradi skriven, jedan komad po frejmu; na tap samo visible = true)
+## · prebuilt_drawn_split (isto, ali ispod pokrova se otkriva jedan dio sheeta po frejmu — koji dio
+##   je skup pri prvom crtanju i da li se taj trošak može razdvojiti po frejmovima)
+## · prebuilt_drawn (isto + sheet se JEDNOM iscrta ispod neprozirnog pokrova pa sakrije — prvo
+## crtanje: shaderi, glifovi, upload — prije tapa).
+## Tap je OPEN_AT s poslije gradnje case-a; bilježi se vrijeme komada i frejmova prije / poslije.
 
 const KIT := preload("res://scripts/dev/redesign_bench_kit.gd")
 
@@ -18,6 +28,8 @@ const LOOP := 10.0
 const MUNCH_SPEED := 110.5
 const EAT_SEC := 0.5
 const SPARKS := 12
+const OPEN_AT := 2.5
+const OPEN_WINDOW := 1.5
 
 var _host: Control
 var _root: Control
@@ -54,17 +66,65 @@ var _m_eat := 0.0
 var _m_state := ""
 var _m_frozen_until := -1.0
 var _rm_shot := -1
+# hint_open
+var _bake_host: Node
+var _build_us := 0
+var _step_t := 0.0
+var _opened := false
+var _last_us := 0
+var _cold_muncher := false
+var _cold_bake := false
+var _pw_state := 0
+var _pw_steps: Array[Callable] = []
+var _pw_ms := 0.0
+var _pw_piece_max := 0.0
+var _pw_piece_name := ""
+var _pw_upload_ms := -1.0
+var _pw_done_s := -1.0
+var _pre_max := 0.0
+var _pre_slow := 0
+var _open_ms := 0.0
+var _open_frame := -1.0
+var _open_max := 0.0
+var _open_slow := 0
+var _open_ready := ""
+var _pre_by: Dictionary = {}
+var _frame_label := ""
+var _cover: ColorRect
+var _predraw_hidden: Array[CanvasItem] = []
+var _open_slow_at: Array[String] = []
+var _predraw_queue: Array[CanvasItem] = []
+var _predraw_orig: Dictionary = {}
+var _predraw_names: Dictionary = {}
 
 
 func cases() -> Array:
 	return [
 		{"id": "hint_loop", "variants": ["real", "one_draw", "no_muncher"], "rm": [false], "secs": 10.0},
 		{"id": "hint_loop_rm", "variants": ["real"], "rm": [true], "secs": 7.2},
+		{"id": "hint_open", "variants": ["cold_tap", "warm_tap", "prebuilt", "prebuilt_drawn", "prebuilt_drawn_split"], "rm": [false], "secs": 4.0},
 	]
 
 
 func info() -> String:
-	return _info
+	if _case != "hint_open":
+		return _info
+	var pw := "bez prewarma"
+	if _variant != "cold_tap":
+		pw = "prewarm: glavni thread %.1f ms ukupno, najveći komad %.1f ms (%s), upload atlasa Munchera %.1f ms, gotov za %.2f s" % [
+			_pw_ms, _pw_piece_max, _pw_piece_name, _pw_upload_ms, _pw_done_s]
+	var by: Array[String] = []
+	for k in _pre_by:
+		var raw: Array = _pre_by[k]
+		var l: Array = raw.duplicate()
+		l.sort()
+		var at := raw.find(l[l.size() - 1]) + 1
+		by.append("%s %.1f / %.1f (×%d%s)" % [k, l[l.size() / 2], l[l.size() - 1], l.size(),
+			", max u #%d" % at if l.size() > 1 else ""])
+	return "hladno na startu: Muncher atlas %s, sjemenke %s; %s; frejm prije tapa max %.1f ms (>33 ms: %d) [frejm po fazi medijan / max: %s]; tap: %.1f ms na glavnom threadu (%s), frejm tapa %.1f ms, max u %.1f s poslije %.1f ms (>33 ms: %d; > 25 ms: %s)" % [
+		"da" if _cold_muncher else "ne", "da" if _cold_bake else "ne", pw, _pre_max, _pre_slow, "; ".join(by),
+		_open_ms, _open_ready, _open_frame, OPEN_WINDOW, _open_max, _open_slow,
+		", ".join(_open_slow_at) if not _open_slow_at.is_empty() else "nema"]
 
 
 func _tree() -> SceneTree:
@@ -74,6 +134,13 @@ func _tree() -> SceneTree:
 func prepare(size: Vector2) -> void:
 	_size = size
 	var guard := 0
+	if OS.get_environment("MM_HINT_COLD") == "1":
+		# Kao u hubu prije Arene: Pip classic je već tu (Home), Muncher atlas i sjemenke nisu.
+		while not UiPip.atlas_ready("classic") and guard < 900:
+			UiPip.request_atlas("classic")
+			await _tree().process_frame
+			guard += 1
+		return
 	while (not UiPip.atlas_ready("classic") or not MuncherRig.atlas_ready()) and guard < 900:
 		UiPip.request_atlas("classic")
 		MuncherRig.request_atlas()
@@ -117,7 +184,30 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_root.size = size
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(_root)
-	_build_sheet()
+	if case_id == "hint_open":
+		_begin_open_case()
+	else:
+		for st in _sheet_steps():
+			st.call()
+	_tick = _Ticker.new()
+	_tick.owner_ref = self
+	_root.add_child(_tick)
+	_info = "13 sjemenki (%s), Muncher %s, gradnja %.1f ms" % [
+		"ArenaSeedChip" if variant != "one_draw" else "jedan _draw", "da" if _muncher != null else "ne",
+		(Time.get_ticks_usec() - t0) / 1000.0]
+
+
+## Sheet u komadima (isti redoslijed kao ranije u build): prebuilt ih gradi po jedan u frejmu.
+func _sheet_steps() -> Array[Callable]:
+	var steps: Array[Callable] = [_build_sheet, _build_stage_bg, _build_seeds, _build_fx]
+	if _variant != "no_muncher":
+		steps.append(_build_muncher)
+	steps.append(_build_pip)
+	steps.append(_build_overlay)
+	return steps
+
+
+func _build_stage_bg() -> void:
 	_stage = Control.new()
 	_stage.name = "ArenaStage"
 	_stage.position = STAGE.position
@@ -129,7 +219,9 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_bg.size = STAGE.size
 	_stage.add_child(_bg)
 	_bg.set_season("country_bloom")
-	_build_seeds()
+
+
+func _build_fx() -> void:
 	_mark = MergeHintMark.new()
 	_stage.add_child(_mark)
 	_light = _Light.new()
@@ -143,12 +235,17 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 		s.visible = false
 		_stage.add_child(s)
 		_sparks.append(s)
-	if variant != "no_muncher":
-		_muncher = MuncherRig.new()
-		_muncher.position = _m_pos
-		_muncher.scale = Vector2.ONE * 0.9
-		_stage.add_child(_muncher)
-		_muncher.play("m_hunt_front")
+
+
+func _build_muncher() -> void:
+	_muncher = MuncherRig.new()
+	_muncher.position = _m_pos
+	_muncher.scale = Vector2.ONE * 0.9
+	_stage.add_child(_muncher)
+	_muncher.play("m_hunt_front")
+
+
+func _build_pip() -> void:
 	_pip = UiPip.new()
 	_pip.view = "front"
 	_pip.skin = "classic"
@@ -157,6 +254,9 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_pip.position = Vector2(110, STAGE.size.y - 40)
 	_stage.add_child(_pip)
 	_pip.set_loop("idle")
+
+
+func _build_overlay() -> void:
 	_wave = _Wave.new()
 	_wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wave.visible = false
@@ -179,18 +279,249 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	var frame := KIT.box(Color(0, 0, 0, 0), 32, 6)
 	frame.draw_center = false
 	_root.add_child(KIT.panel(frame, STAGE))
-	_tick = _Ticker.new()
-	_tick.owner_ref = self
-	_root.add_child(_tick)
-	_info = "13 sjemenki (%s), Muncher %s, gradnja %.1f ms" % [
-		"ArenaSeedChip" if variant != "one_draw" else "jedan _draw", "da" if _muncher != null else "ne",
-		(Time.get_ticks_usec() - t0) / 1000.0]
+
+
+# ── hint_open: prvo otvaranje ────────────────────────────────────────────────
+
+func _begin_open_case() -> void:
+	_build_us = Time.get_ticks_usec()
+	_step_t = 0.0
+	_opened = false
+	_last_us = 0
+	_cold_muncher = MuncherRig._atlas.is_empty() and MuncherRig._job.is_empty()
+	_cold_bake = not ArenaChipBake.is_ready()
+	_pw_state = 0
+	_pw_steps.clear()
+	if _variant.begins_with("prebuilt"):
+		_pw_steps = _sheet_steps()
+	_pw_ms = 0.0
+	_pw_piece_max = 0.0
+	_pw_piece_name = ""
+	_pw_upload_ms = -1.0
+	_pw_done_s = -1.0
+	_pre_max = 0.0
+	_pre_slow = 0
+	_open_ms = 0.0
+	_open_frame = -1.0
+	_open_max = 0.0
+	_open_slow = 0
+	_open_ready = ""
+	_open_slow_at.clear()
+	_pre_by = {}
+	_frame_label = "prazno"
+	_cover = null
+	# Pečenje ide pod vidljivi čvor domaćina (kao Arena), ne pod skriveni sheet.
+	_bake_host = Node.new()
+	_bake_host.name = "HintBakeHost"
+	_host.add_child(_bake_host)
+	if _variant.begins_with("prebuilt"):
+		_root.visible = false
+
+
+## Pravo vrijeme od gradnje; headless provjera skače step(t) po 0,25 s pa ide ispred njega.
+func _since_build() -> float:
+	return maxf((Time.get_ticks_usec() - _build_us) / 1000000.0, _step_t)
+
+
+func _pw_piece(name: String, fn: Callable) -> void:
+	var tb := Time.get_ticks_usec()
+	fn.call()
+	var ms := (Time.get_ticks_usec() - tb) / 1000.0
+	_pw_ms += ms
+	if ms > _pw_piece_max:
+		_pw_piece_max = ms
+		_pw_piece_name = name
+
+
+## Jedan korak prewarma u frejmu: atlas Munchera (worker) → upload → pečenje sjemenki (12 frejmova,
+## ArenaChipBake) → [prebuilt] komadi sheeta.
+func _prewarm_step() -> void:
+	match _pw_state:
+		0:
+			_pw_piece("request atlasa", func() -> void: MuncherRig.request_atlas())
+			_pw_state = 1
+		1:
+			var tb := Time.get_ticks_usec()
+			var ready := MuncherRig.atlas_ready()
+			var ms := (Time.get_ticks_usec() - tb) / 1000.0
+			_pw_ms += ms
+			if ready:
+				_pw_upload_ms = ms
+				if ms > _pw_piece_max:
+					_pw_piece_max = ms
+					_pw_piece_name = "upload atlasa"
+				_pw_state = 2
+		2:
+			_pw_piece("start pečenja", func() -> void: ArenaChipBake.ensure(_bake_host))
+			_pw_state = 3
+		3:
+			if ArenaChipBake.is_ready():
+				_pw_state = 4
+		4:
+			if _pw_steps.is_empty():
+				if _variant == "prebuilt_drawn_split":
+					_pw_piece("pokrov", _predraw_split_begin)
+					_frame_label = "crtanje: osnova sheeta"
+					_pw_state = 7
+					return
+				if _variant == "prebuilt_drawn":
+					_pw_piece("crtanje ispod pokrova", func() -> void:
+						_cover = ColorRect.new()
+						_cover.color = Color("fff8f0")
+						_cover.size = _size
+						_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+						_root.add_child(_cover)
+						# I skriveni elementi petlje (iskre, svjetlo, talas) jednom u istom frejmu.
+						_predraw_hidden.clear()
+						for n in _stage.find_children("*", "CanvasItem", true, false):
+							var ci := n as CanvasItem
+							if not ci.visible:
+								ci.visible = true
+								_predraw_hidden.append(ci)
+						_root.visible = true)
+					_frame_label = "crtanje ispod pokrova"
+					_pw_state = 6
+					return
+				_pw_state = 5
+				_pw_done_s = _since_build()
+				return
+			var st: Callable = _pw_steps.pop_front()
+			_pw_piece("komad sheeta %s" % st.get_method(), st)
+		7:
+			if _predraw_queue.is_empty():
+				_frame_label = "sakrij poslije crtanja"
+				_pw_state = 6
+				_prewarm_step()
+				return
+			var ci: CanvasItem = _predraw_queue.pop_front()
+			_frame_label = "crtanje: %s" % _predraw_name(ci)
+			_pw_piece(_frame_label, func() -> void: ci.visible = true)
+		6:
+			_root.visible = false
+			_predraw_restore()
+			for ci in _predraw_hidden:
+				if is_instance_valid(ci):
+					ci.visible = false
+			_predraw_hidden.clear()
+			if _cover != null:
+				_cover.queue_free()
+				_cover = null
+			_pw_state = 5
+			_pw_done_s = _since_build()
+
+
+## Pokrov + svi dijelovi sheeta skriveni; state 7 ih otkriva jedan po frejmu (i one koje petlja
+## inače skriva: iskre, svjetlo, talas), pa state 6 vraća prvobitnu vidljivost.
+func _predraw_split_begin() -> void:
+	_cover = ColorRect.new()
+	_cover.color = Color("fff8f0")
+	_cover.size = _size
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_predraw_orig.clear()
+	_predraw_queue.clear()
+	_predraw_names.clear()
+	for pair in [[_bg, "ArenaMeadowBg"], [_mark, "MergeHintMark"], [_light, "svjetlo T3"], [_wave, "talas"],
+			[_finger, "prst"], [_veil, "veo"], [_bar, "traka"], [_muncher, "MuncherRig"], [_pip, "UiPip"]]:
+		if pair[0] != null:
+			_predraw_names[pair[0]] = pair[1]
+	for sp in _sparks:
+		_predraw_names[sp] = "iskra"
+	for parent in [_root, _stage]:
+		for c in (parent as Node).get_children():
+			var ci := c as CanvasItem
+			if ci == null or ci == _stage:
+				continue
+			_predraw_orig[ci] = ci.visible
+			ci.visible = false
+			_predraw_queue.append(ci)
+	_stage.visible = true
+	_root.add_child(_cover)
+	_root.visible = true
+
+
+func _predraw_name(ci: CanvasItem) -> String:
+	if _predraw_names.has(ci):
+		return str(_predraw_names[ci])
+	if ci is Label:
+		return "tekst %d px" % (ci as Label).get_theme_font_size("font_size")
+	if ci is ArenaSeedChip:
+		return "ArenaSeedChip"
+	if ci.get_child_count() > 0 and ci.get_child(0) is Label:
+		return "panel + tekst"
+	return ci.get_class()
+
+
+func _predraw_restore() -> void:
+	for ci in _predraw_orig:
+		if is_instance_valid(ci):
+			(ci as CanvasItem).visible = bool(_predraw_orig[ci])
+	_predraw_orig.clear()
+	_predraw_queue.clear()
+
+
+func _open() -> void:
+	_opened = true
+	_open_ready = "atlas %s, sjemenke %s" % [
+		"gotov" if not MuncherRig._atlas.is_empty() else "NIJE", "pečene" if ArenaChipBake.is_ready() else "NISU"]
+	var tb := Time.get_ticks_usec()
+	if _variant.begins_with("prebuilt"):
+		while not _pw_steps.is_empty():
+			(_pw_steps.pop_front() as Callable).call()
+		_predraw_restore()
+		if _cover != null:
+			_cover.queue_free()
+			_cover = null
+		_root.visible = true
+	else:
+		for st in _sheet_steps():
+			st.call()
+		if not ArenaChipBake.is_ready():
+			ArenaChipBake.ensure(_bake_host)
+	_open_ms = (Time.get_ticks_usec() - tb) / 1000.0
+
+
+## Svaki frejm prije `tick` petlje: vrijeme frejma, prewarm, tap u OPEN_AT.
+func _tick_open() -> void:
+	var now := Time.get_ticks_usec()
+	var t := _since_build()
+	if _last_us > 0:
+		var ft := (now - _last_us) / 1000.0
+		if not _opened:
+			_pre_max = maxf(_pre_max, ft)
+			if ft > 33.4:
+				_pre_slow += 1
+			if not _pre_by.has(_frame_label):
+				_pre_by[_frame_label] = []
+			(_pre_by[_frame_label] as Array).append(ft)
+		elif t - OPEN_AT <= OPEN_WINDOW:
+			if _open_frame < 0.0:
+				_open_frame = ft
+			_open_max = maxf(_open_max, ft)
+			if ft > 33.4:
+				_open_slow += 1
+			if ft > 25.0:
+				# Frejm je završio sada; njegov korak petlje je bio ~ft ranije.
+				_open_slow_at.append("%.0f ms u %.2f s" % [ft, t - OPEN_AT - ft / 1000.0])
+	_last_us = now
+	if _opened:
+		_time = t - OPEN_AT
+		return
+	_frame_label = "prazno"
+	if _variant != "cold_tap" and _pw_state != 5:
+		_frame_label = ["atlas", "atlas", "pečenje", "pečenje", "komad sheeta", "", "sakrij poslije crtanja", "crtanje dijela"][_pw_state]
+		_prewarm_step()
+	if t >= OPEN_AT:
+		_open()
+		_time = 0.0
 
 
 func teardown() -> void:
 	if _root != null and is_instance_valid(_root):
 		_root.queue_free()
 	_root = null
+	if _bake_host != null and is_instance_valid(_bake_host):
+		_bake_host.queue_free()
+	_bake_host = null
 	_seeds.clear()
 
 
@@ -269,7 +600,11 @@ func _build_seeds() -> void:
 # ── Petlja ───────────────────────────────────────────────────────────────────
 
 func step(t: float) -> void:
-	_time = t
+	# hint_open broji svoje vrijeme od gradnje (runner kreće t ispočetka poslije zagrijavanja).
+	if _case != "hint_open":
+		_time = t
+	else:
+		_step_t = t
 
 
 func _once(key: String) -> bool:
@@ -280,6 +615,10 @@ func _once(key: String) -> bool:
 
 
 func tick(delta: float) -> void:
+	if _case == "hint_open" and _root != null:
+		_tick_open()
+		if not _opened:
+			return
 	# Teardown je već počistio model (Ticker živi još do kraja frejma — queue_free).
 	if _seeds.size() < 3 or _root == null:
 		return

@@ -14,9 +14,17 @@ extends RefCounted
 ## tekstura po krilu), subvp_baked_shader (kadar kroz SubViewport 1080 × 718 + isječak kamere).
 ## looks_switch: smjena sezone — rebuild_sync (apply_theme + učitavanje pejzaža u frejmu smjene),
 ## prepared (sljedeća sezona se sprema unaprijed: slike u WorkerThreadPool, tekstura po frejmu,
-## apply_theme rezervne staze 1 s prije), prebuilt8 (svih 8 unaprijed — memorija).
+## apply_theme rezervne staze 1 s prije), prebuilt8 (svih 8 unaprijed — memorija), prepared_split
+## (kao prepared, a pejzaž se gradi po komad u frejmu prije smjene: ljuska, jedna tekstura krila,
+## čestice krila; i apply_theme rezervne staze ide u 4 frejma — isti koraci kao
+## LaneBackground._build_kit: daleki sloj, bliski sloj, pločica staze, ambijent + slojevi);
+## prepared_fine (kao prepared_split, a daleki i bliski sloj i pločica staze se grade red po red,
+## spajanje mreže je svoj komad, počinje 1,6 s prije smjene — emulacija postepenog API-ja u
+## LaneBackground).
 ## looks_stage: bina Pip Blossom (6 slojeva ui-art skin_stages/blossom, UiPip blossom stage_idle,
-## 18 latica) — latice nodes vs shader.
+## 18 latica) — latice nodes vs shader; baked2 = sky + back + ground + side pečeni u JEDAN sloj iza
+## Pipa, front ostaje ispred (latice shader); baked2_crop = isto, a front isječen na svoj vidljivi
+## pravougaonik (get_used_rect).
 
 const KIT := preload("res://scripts/dev/redesign_bench_kit.gd")
 const LANE_SCRIPT := preload("res://scripts/visual/lane_background.gd")
@@ -86,6 +94,15 @@ var _fade := 1.0
 var _parts_nodes: Array = []
 var _prep: Dictionary = {}
 var _hitch_ms: Array[float] = []
+var _piece_ms: Array[float] = []
+var _theme_ms: Array[float] = []
+var _theme_piece_ms: Array[float] = []
+var _theme_by: Dictionary = {}
+var _frame_by: Dictionary = {}
+var _mark := ""
+var _prev_tick_us := 0
+var _split_late := 0
+var _stage_layers := 0
 var _tex_bytes := 0
 # Bina skina
 var _stage_petals: Array = []
@@ -94,8 +111,8 @@ var _stage_petals: Array = []
 func cases() -> Array:
 	return [
 		{"id": "looks_run", "variants": ["layers_nodes", "layers_shader", "baked_shader", "subvp_baked_shader"], "rm": [false, true], "secs": 6.4},
-		{"id": "looks_switch", "variants": ["rebuild_sync", "prepared", "prebuilt8"], "rm": [false], "secs": 9.6},
-		{"id": "looks_stage", "variants": ["nodes", "shader"], "rm": [false, true], "secs": 4.0},
+		{"id": "looks_switch", "variants": ["rebuild_sync", "prepared", "prebuilt8", "prepared_split", "prepared_fine"], "rm": [false], "secs": 9.6},
+		{"id": "looks_stage", "variants": ["nodes", "shader", "baked2", "baked2_crop"], "rm": [false, true], "secs": 4.0},
 	]
 
 
@@ -108,7 +125,40 @@ func info() -> String:
 			mx = maxf(mx, h)
 			sum += h
 		hitch = ", smjena sezone u frejmu %.1f ms prosj. / %.1f ms max (×%d)" % [sum / _hitch_ms.size(), mx, _hitch_ms.size()]
+	hitch += _ms_stats("komad pripreme", _piece_ms) + _ms_stats("apply_theme staze", _theme_ms)
+	hitch += _ms_stats("komad apply_theme", _theme_piece_ms)
+	if not _theme_by.is_empty():
+		var parts: Array[String] = []
+		for n in _theme_by:
+			var l: Array = _theme_by[n]
+			var mx := 0.0
+			for v in l:
+				mx = maxf(mx, float(v))
+			parts.append("%s %.1f" % [n, mx])
+		hitch += " [max po komadu: %s]" % ", ".join(parts)
+	if not _frame_by.is_empty():
+		var fr: Array[String] = []
+		for n in _frame_by:
+			var l: Array = _frame_by[n]
+			l.sort()
+			fr.append("%s %.1f / %.1f (×%d)" % [n, l[l.size() / 2], l[l.size() - 1], l.size()])
+		hitch += ", trajanje frejma medijan / max: %s" % ", ".join(fr)
+	if _split_late > 0:
+		hitch += ", %d× pejzaž nije stigao (ostatak u frejmu smjene)" % _split_late
+	if _case == "looks_stage":
+		hitch += ", slojeva bine %d" % _stage_layers
 	return "%s, teksture pejzaža %.1f MB%s" % [_info, _tex_bytes / 1048576.0, hitch]
+
+
+func _ms_stats(label: String, list: Array[float]) -> String:
+	if list.is_empty():
+		return ""
+	var mx := 0.0
+	var sum := 0.0
+	for v in list:
+		mx = maxf(mx, v)
+		sum += v
+	return ", %s %.2f ms prosj. / %.2f max (×%d)" % [label, sum / list.size(), mx, list.size()]
 
 
 func _tree() -> SceneTree:
@@ -130,6 +180,7 @@ func prepare(size: Vector2) -> void:
 		_live_parts(s)
 	_swish_image()
 	_blossom_images()
+	_blossom_behind()
 
 
 # ── Pejzaž: slike krila (keš PNG) ────────────────────────────────────────────
@@ -220,6 +271,15 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_land_old = {}
 	_prep = {}
 	_hitch_ms.clear()
+	_piece_ms.clear()
+	_theme_ms.clear()
+	_theme_piece_ms.clear()
+	_theme_by = {}
+	_frame_by = {}
+	_mark = ""
+	_prev_tick_us = 0
+	_split_late = 0
+	_stage_layers = 0
 	_tex_bytes = 0
 	_fade = 1.0
 	_season_i = 0
@@ -434,9 +494,47 @@ func _corners() -> Control:
 
 ## Pejzaž sezone: {back: Control (krila iza kadra), front: Control (rim + čestice), layers: [[TextureRect, faktor]], parts: […]}.
 func _make_land(season: String, land_mode: String, parts_mode: String, images: Dictionary = {}) -> Dictionary:
+	var job := _land_job(season, land_mode, parts_mode, images)
+	for st in job["steps"]:
+		(st as Callable).call()
+	return job["land"]
+
+
+## Pejzaž kao niz koraka (ljuska + isječci, jedna tekstura krila po koraku, čestice krila):
+## _make_land ih izvrši odmah, prepared_split po jedan u frejmu prije smjene.
+func _land_job(season: String, land_mode: String, parts_mode: String, images: Dictionary = {}) -> Dictionary:
 	if images.is_empty():
 		images = _wing_images(season, land_mode)
-	var land := {"season": season, "layers": [], "parts": [], "mats": []}
+	var land := {"season": season, "layers": [], "parts": [], "mats": [], "clips": []}
+	var steps: Array[Callable] = []
+	steps.append(func() -> void: _land_shell(land, season))
+	for side in 2:
+		for g in images:
+			var pair: Array = images[g]
+			var img: Image = pair[side]
+			var group := str(g)
+			steps.append(func() -> void: _land_layer(land, side, group, img))
+		steps.append(func() -> void: _land_parts(land, season, side, parts_mode))
+	return {"land": land, "steps": steps, "next": 0}
+
+
+## Jedan korak posla pejzaža (prepared_split); vrijeme koraka ide u _piece_ms.
+func _land_step(job: Dictionary) -> void:
+	var steps: Array = job["steps"]
+	var i: int = job["next"]
+	if i >= steps.size():
+		return
+	var tb := Time.get_ticks_usec()
+	(steps[i] as Callable).call()
+	_piece_ms.append((Time.get_ticks_usec() - tb) / 1000.0)
+	job["next"] = i + 1
+
+
+func _land_done(job: Dictionary) -> bool:
+	return int(job["next"]) >= (job["steps"] as Array).size()
+
+
+func _land_shell(land: Dictionary, season: String) -> void:
 	var back := Control.new()
 	back.name = "Land_%s" % season
 	back.size = STAGE.size
@@ -452,57 +550,65 @@ func _make_land(season: String, land_mode: String, parts_mode: String, images: D
 	land["back"] = back
 	land["front"] = front
 	var half := STAGE.size.x * 0.5
-	var wing_w := half + WING_MARGIN
 	for side in 2:
 		var bclip := _wing_clip(side, half)
 		back.add_child(bclip)
 		var fclip := _wing_clip(side, half)
 		front.add_child(fclip)
-		for g in images:
-			var pair: Array = images[g]
-			var tex := ImageTexture.create_from_image(pair[side])
-			_tex_bytes += pair[side].get_width() * pair[side].get_height() * 4
-			var tr := TextureRect.new()
-			tr.texture = tex
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var base_x := -WING_MARGIN * 0.5 if side == 0 else -(wing_w - half) + WING_MARGIN * 0.5
-			tr.position = Vector2(base_x, 0)
-			var is_front: bool = g == "rim" or g == "front"
-			(fclip if is_front else bclip).add_child(tr)
-			var fac: float = PARALLAX.get(g, 0.4 if g == "back" else 1.0)
-			land["layers"].append([tr, fac, base_x])
-		# Živi dijelovi u ovom krilu.
-		var parts: Array = _live_parts(season)[side]
-		if parts.is_empty():
-			continue
-		var origin := Vector2.ZERO if side == 0 else Vector2(-(KIT.ART_W * _ka - half), 0)
-		var at := KIT.pack_atlas(parts)
-		if parts_mode == "shader":
-			var pm := KIT.particle_mesh(parts, at["regions"], at["size"], _ka, origin)
-			var mi := MeshInstance2D.new()
-			mi.mesh = pm["mesh"]
-			mi.texture = at["tex"]
-			var mat := ShaderMaterial.new()
-			mat.shader = _particle_shader()
-			mat.set_shader_parameter("params", pm["params"])
-			mat.set_shader_parameter("k", _ka)
-			mat.set_shader_parameter("still", 1.0 if _rm else 0.0)
-			mi.material = mat
-			fclip.add_child(mi)
-			land["mats"].append(mat)
-			land["layers"].append([mi, 1.0, 0.0])
-		else:
-			var regions: Array = at["regions"]
-			for pi in parts.size():
-				var p: Dictionary = parts[pi]
-				var s := Sprite2D.new()
-				var atex := AtlasTexture.new()
-				atex.atlas = at["tex"]
-				atex.region = regions[pi]
-				s.texture = atex
-				fclip.add_child(s)
-				land["parts"].append({"s": s, "p": p, "base": origin + Vector2(float(p["cx"]) - KIT.ART_X0, float(p["cy"])) * _ka})
-	return land
+		land["clips"].append([bclip, fclip])
+
+
+func _land_layer(land: Dictionary, side: int, g: String, img: Image) -> void:
+	var half := STAGE.size.x * 0.5
+	var wing_w := half + WING_MARGIN
+	var tex := ImageTexture.create_from_image(img)
+	_tex_bytes += img.get_width() * img.get_height() * 4
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var base_x := -WING_MARGIN * 0.5 if side == 0 else -(wing_w - half) + WING_MARGIN * 0.5
+	tr.position = Vector2(base_x, 0)
+	var is_front: bool = g == "rim" or g == "front"
+	var clips: Array = land["clips"][side]
+	((clips[1] if is_front else clips[0]) as Control).add_child(tr)
+	var fac: float = PARALLAX.get(g, 0.4 if g == "back" else 1.0)
+	land["layers"].append([tr, fac, base_x])
+
+
+## Živi dijelovi u jednom krilu.
+func _land_parts(land: Dictionary, season: String, side: int, parts_mode: String) -> void:
+	var half := STAGE.size.x * 0.5
+	var parts: Array = _live_parts(season)[side]
+	if parts.is_empty():
+		return
+	var fclip: Control = (land["clips"][side] as Array)[1]
+	var origin := Vector2.ZERO if side == 0 else Vector2(-(KIT.ART_W * _ka - half), 0)
+	var at := KIT.pack_atlas(parts)
+	if parts_mode == "shader":
+		var pm := KIT.particle_mesh(parts, at["regions"], at["size"], _ka, origin)
+		var mi := MeshInstance2D.new()
+		mi.mesh = pm["mesh"]
+		mi.texture = at["tex"]
+		var mat := ShaderMaterial.new()
+		mat.shader = _particle_shader()
+		mat.set_shader_parameter("params", pm["params"])
+		mat.set_shader_parameter("k", _ka)
+		mat.set_shader_parameter("still", 1.0 if _rm else 0.0)
+		mi.material = mat
+		fclip.add_child(mi)
+		land["mats"].append(mat)
+		land["layers"].append([mi, 1.0, 0.0])
+	else:
+		var regions: Array = at["regions"]
+		for pi in parts.size():
+			var p: Dictionary = parts[pi]
+			var s := Sprite2D.new()
+			var atex := AtlasTexture.new()
+			atex.atlas = at["tex"]
+			atex.region = regions[pi]
+			s.texture = atex
+			fclip.add_child(s)
+			land["parts"].append({"s": s, "p": p, "base": origin + Vector2(float(p["cx"]) - KIT.ART_X0, float(p["cy"])) * _ka})
 
 
 static var _psh: Shader
@@ -560,6 +666,20 @@ func _blossom_images() -> Dictionary:
 	return out
 
 
+## sky + back + ground + side u jednoj slici (u igri: jedan PNG po bini, pečen pri izradi umjetnosti).
+func _blossom_behind() -> Image:
+	var kb := STAGE.size.y / 1080.0
+	return KIT.cached_image("blossom_behind_%d" % int(kb * 1000.0), func() -> Image:
+		var imgs := _blossom_images()
+		var base: Image = (imgs["sky"] as Image).duplicate() as Image
+		base.convert(Image.FORMAT_RGBA8)
+		for layer in ["back", "ground", "side"]:
+			var im: Image = (imgs[layer] as Image).duplicate() as Image
+			im.convert(Image.FORMAT_RGBA8)
+			base.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i.ZERO)
+		return base)
+
+
 func _blossom_parts(kb: float) -> Array:
 	var parts: Array = []
 	if KIT.has_art():
@@ -581,14 +701,16 @@ func _build_skin_stage() -> void:
 	var kb := STAGE.size.y / 1080.0
 	var imgs := _blossom_images()
 	var x0 := (STAGE.size.x - 1080.0 * kb) * 0.5
-	var order := ["sky", "back", "ground", "side"]
-	for layer in order:
+	var baked := _variant.begins_with("baked2")
+	var behind: Array = [_blossom_behind()] if baked else [imgs["sky"], imgs["back"], imgs["ground"], imgs["side"]]
+	for im in behind:
 		var tr := TextureRect.new()
-		tr.texture = ImageTexture.create_from_image(imgs[layer])
-		_tex_bytes += (imgs[layer] as Image).get_width() * (imgs[layer] as Image).get_height() * 4
+		tr.texture = ImageTexture.create_from_image(im)
+		_tex_bytes += (im as Image).get_width() * (im as Image).get_height() * 4
 		tr.position = Vector2(x0, 0)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_stage.add_child(tr)
+		_stage_layers += 1
 	_pip = UiPip.new()
 	_pip.view = "front"
 	_pip.skin = "blossom"
@@ -598,16 +720,24 @@ func _build_skin_stage() -> void:
 	_stage.add_child(_pip)
 	_pip.set_loop("stage_idle")
 	var front := TextureRect.new()
-	front.texture = ImageTexture.create_from_image(imgs["front"])
-	_tex_bytes += (imgs["front"] as Image).get_width() * (imgs["front"] as Image).get_height() * 4
-	front.position = Vector2(x0, 0)
+	var front_img: Image = imgs["front"]
+	var front_at := Vector2(x0, 0)
+	if _variant == "baked2_crop":
+		var used := front_img.get_used_rect()
+		if used.size.x > 0 and used.size.y > 0:
+			front_img = front_img.get_region(used)
+			front_at += Vector2(used.position)
+	front.texture = ImageTexture.create_from_image(front_img)
+	_tex_bytes += front_img.get_width() * front_img.get_height() * 4
+	front.position = front_at
 	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(front)
+	_stage_layers += 1
 	var parts := _blossom_parts(kb)
 	var at := KIT.pack_atlas(parts)
 	# Bina ima −60 preklop (viewBox −60): x umjetnosti 0 je na x0 + 60·kb; kit računa od −80.
 	var origin := Vector2(x0 + (60.0 - 80.0) * kb, 0)
-	if _variant == "shader":
+	if _variant != "nodes":
 		var pm := KIT.particle_mesh(parts, at["regions"], at["size"], kb, origin)
 		var mi := MeshInstance2D.new()
 		mi.mesh = pm["mesh"]
@@ -643,8 +773,16 @@ func tick(delta: float) -> void:
 	if _case == "looks_stage":
 		_tick_parts(_stage_petals, 0.0)
 		return
-	if _world == null:
+	# Teardown je već očistio staze (Ticker živi do kraja frejma — queue_free).
+	if _world == null or _lanes.is_empty():
 		return
+	var now_us := Time.get_ticks_usec()
+	if _mark != "" and _prev_tick_us > 0:
+		if not _frame_by.has(_mark):
+			_frame_by[_mark] = []
+		(_frame_by[_mark] as Array).append((now_us - _prev_tick_us) / 1000.0)
+	_mark = ""
+	_prev_tick_us = now_us
 	var dt := 0.0 if _rm else delta
 	_tick_lanes(dt)
 	_tick_pip(delta)
@@ -761,12 +899,13 @@ func _tick_seasons(delta: float) -> void:
 	var seasons := KIT.SEASONS
 	var nxt := (_season_i + 1) % seasons.size()
 	# „prepared": sljedeća sezona se sprema unaprijed, po komad po frejmu.
-	if _variant == "prepared":
+	if _variant.begins_with("prepared"):
 		_tick_prepare(seasons[nxt])
 	if _boundary < 0.0 and _time >= _next_switch:
 		var tb := Time.get_ticks_usec()
 		_begin_switch(seasons[nxt])
 		_hitch_ms.append((Time.get_ticks_usec() - tb) / 1000.0)
+		_mark = "smjena"
 		_boundary = 0.0
 		_fade = 0.0
 	if _boundary >= 0.0:
@@ -812,6 +951,14 @@ func _begin_switch(season: String) -> void:
 	GameState.active_season_id = season
 	for o in _obstacles:
 		(o.get_child(0) as CanvasItem).queue_redraw()
+	if _prep.has("job") and str(_prep.get("season", "")) == season:
+		# prepared_split nije stigao do kraja: ostatak sada (ulazi u zastoj smjene).
+		var job: Dictionary = _prep["job"]
+		while not _land_done(job):
+			_land_step(job)
+		_lands[season] = job["land"]
+		_prep.erase("job")
+		_split_late += 1
 	if not _lands.has(season):
 		var land_mode := "baked" if _variant.contains("baked") or _case == "looks_switch" else "layers"
 		var parts_mode := "nodes" if _variant.ends_with("nodes") else "shader"
@@ -860,14 +1007,195 @@ func _tick_prepare(season: String) -> void:
 		var res: Array = _prep["result"]
 		if not res.is_empty():
 			_prep["images"] = res[0]
+	elif _variant.begins_with("prepared_") and not (_prep["images"] as Dictionary).is_empty() and not _lands.has(season):
+		# Pejzaž po komad u frejmu (frejm u kojem su slike stigle ne gradi ništa).
+		if not _prep.has("job"):
+			_prep["job"] = _land_job(season, "baked", "nodes" if _variant.ends_with("nodes") else "shader", _prep["images"])
+		else:
+			var job: Dictionary = _prep["job"]
+			_land_step(job)
+			if _mark == "":
+				_mark = "komad"
+			if _land_done(job):
+				_lands[season] = job["land"]
+				_prep.erase("job")
+	if _variant == "prepared_split":
+		if not bool(_prep["lane"]) and _time >= _next_switch - 1.0:
+			_theme_piece(season)
+			_mark = "komad"
+		return
+	if _variant == "prepared_fine":
+		if not bool(_prep["lane"]) and _time >= _next_switch - 1.6:
+			_theme_fine(season)
+			_mark = "komad"
+		return
 	if not bool(_prep["lane"]) and _time >= _next_switch - 1.0:
 		_prep["lane"] = true
 		var lane: Sprite2D = _lanes[1] if _lanes[0] == _lane_cur else _lanes[0]
 		var keep := GameState.active_season_id
+		var tt := Time.get_ticks_usec()
 		GameState.active_season_id = season
 		lane.set_meta("season", season)
 		lane.call("apply_theme")
 		GameState.active_season_id = keep
+		_theme_ms.append((Time.get_ticks_usec() - tt) / 1000.0)
+		_mark = "apply_theme"
+
+
+## Jedan od 4 komada apply_theme rezervne staze (prepared_split); zadnji označi stazu spremnom.
+func _theme_piece(season: String) -> void:
+	var lane: Sprite2D = _lanes[1] if _lanes[0] == _lane_cur else _lanes[0]
+	var i: int = int(_prep.get("theme_i", 0))
+	var keep := GameState.active_season_id
+	var tt := Time.get_ticks_usec()
+	GameState.active_season_id = season
+	match i:
+		0:
+			lane.texture = null
+			lane.centered = false
+			lane.position = Vector2.ZERO
+			lane.scale = Vector2.ONE
+			var run: Dictionary = UiSeasons.run_def(season)
+			lane.set("_run", run)
+			lane.set("_amb", [])
+			lane.set_process(not run.is_empty())
+			if not run.is_empty():
+				var far: Dictionary = run["far"]
+				lane.set("_far", lane.call("_tile_mesh", UiSeasons.run_items(season, "far"), float(far.get("period", LANE_SCRIPT._FAR_PERIOD))))
+		1:
+			var run: Dictionary = lane.get("_run")
+			if not run.is_empty():
+				var near: Dictionary = run["near"]
+				lane.set("_near", lane.call("_tile_mesh", UiSeasons.run_items(season, "near"), float(near.get("period", LANE_SCRIPT._NEAR_PERIOD))))
+		2:
+			if not (lane.get("_run") as Dictionary).is_empty():
+				lane.set("_lane_tile", LANE_SCRIPT._lane_mesh(UiSeasons.lane_tile(season)))
+		3:
+			var run: Dictionary = lane.get("_run")
+			if not run.is_empty():
+				lane.set("_amb", SeasonAmbient.build_parts(run.get("ambient", {})))
+			lane.call("_apply_meadow_cosmetic")
+			lane.call("_ensure_layers")
+			lane.call("_redraw_all")
+			lane.set_meta("season", season)
+			_prep["lane"] = true
+	GameState.active_season_id = keep
+	var ms := (Time.get_ticks_usec() - tt) / 1000.0
+	_theme_piece_ms.append(ms)
+	_theme_note(["daleki sloj", "bliski sloj", "staza", "ambijent + slojevi"][mini(i, 3)], ms)
+	_prep["theme_i"] = i + 1
+
+
+func _theme_note(name: String, ms: float) -> void:
+	if not _theme_by.has(name):
+		_theme_by[name] = []
+	(_theme_by[name] as Array).append(ms)
+
+
+## prepared_fine: isti posao kao _theme_piece, a daleki / bliski sloj red po red pločica
+## (kao LaneBackground._tile_mesh), spajanje mreže svoj komad. Red poslova se pravi u prvom komadu.
+func _theme_fine(season: String) -> void:
+	var lane: Sprite2D = _lanes[1] if _lanes[0] == _lane_cur else _lanes[0]
+	var keep := GameState.active_season_id
+	GameState.active_season_id = season
+	var tt := Time.get_ticks_usec()
+	var name := ""
+	if not _prep.has("fine"):
+		name = "plan"
+		lane.texture = null
+		lane.centered = false
+		lane.position = Vector2.ZERO
+		lane.scale = Vector2.ONE
+		var run: Dictionary = UiSeasons.run_def(season)
+		lane.set("_run", run)
+		lane.set("_amb", [])
+		lane.set_process(not run.is_empty())
+		var q: Array = []
+		var acc := {"far": [], "near": [], "lane": []}
+		if not run.is_empty():
+			for which in ["far", "near"]:
+				var def: Dictionary = run[which]
+				var period := float(def.get("period", LANE_SCRIPT._FAR_PERIOD if which == "far" else LANE_SCRIPT._NEAR_PERIOD))
+				var items := UiSeasons.run_items(season, which)
+				var t := -1
+				while float(t) * period < LANE_SCRIPT._COVER_H + period:
+					q.append(["red", which, items, period, t])
+					t += 1
+				q.append(["spoj", which, period])
+			var tile: Dictionary = UiSeasons.lane_tile(season)
+			var titems: Array = tile.get("items", [])
+			var tper := float(tile.get("period", 0.0))
+			if titems.is_empty() or tper < 1.0:
+				q.append(["staza prazna"])
+			else:
+				var y0 := -tper
+				while y0 < LANE_SCRIPT._COVER_H + tper:
+					q.append(["staza red", titems, y0])
+					y0 += tper
+				q.append(["staza spoj", tper])
+			q.append(["ambijent"])
+		q.append(["slojevi"])
+		_prep["fine"] = {"q": q, "acc": acc}
+	else:
+		var fine: Dictionary = _prep["fine"]
+		var q: Array = fine["q"]
+		var job: Array = q.pop_front()
+		var acc: Dictionary = fine["acc"]
+		match str(job[0]):
+			"red":
+				name = "red %s" % job[1]
+				var meshes: Array = acc[job[1]]
+				var period: float = job[3]
+				var t: int = job[4]
+				for it in job[2]:
+					for a in it["at"]:
+						var rot := float(a[3]) if (a as Array).size() > 3 else 0.0
+						meshes.append(SeasonBackdrop.shape_at(str(it["shape"]), it["pal"], Vector2(float(a[0]), float(a[1]) + float(t) * period), float(a[2]), rot))
+			"spoj":
+				name = "spoj %s" % job[1]
+				var m := SeasonBackdrop.merge_meshes(acc[job[1]])
+				m["period"] = job[2]
+				lane.set("_" + str(job[1]), m)
+			"staza red":
+				name = "staza red"
+				var meshes: Array = acc["lane"]
+				var y0: float = job[2]
+				for it in job[1]:
+					var c := UiSeasons.col(str(it["f"]))
+					var x := LANE_SCRIPT._LANE_EDGE + float(it["x"])
+					var pts: PackedVector2Array
+					if str(it["k"]) == "circle":
+						pts = SeasonBackdrop._ellipse(Vector2(x, y0 + float(it["y"])), float(it["r"]), float(it["r"]))
+					else:
+						pts = SeasonBackdrop._rect_points(
+							x, y0 + float(it["y"]), float(it["w"]), float(it["h"]),
+							float(it.get("r", 0.0)), SeasonBackdrop.RECT_CORNER_STEPS)
+					var idx := PackedInt32Array()
+					for v in range(1, pts.size() - 1):
+						idx.append_array([0, v, v + 1])
+					meshes.append({"pts": pts, "idx": idx, "cols": SeasonBackdrop._filled(pts.size(), c)})
+			"staza spoj":
+				name = "staza spoj"
+				var m := SeasonBackdrop.merge_meshes(acc["lane"])
+				m["period"] = job[1]
+				lane.set("_lane_tile", m)
+			"staza prazna":
+				name = "staza"
+				lane.set("_lane_tile", {})
+			"ambijent":
+				name = "ambijent"
+				lane.set("_amb", SeasonAmbient.build_parts((lane.get("_run") as Dictionary).get("ambient", {})))
+			"slojevi":
+				name = "slojevi"
+				lane.call("_apply_meadow_cosmetic")
+				lane.call("_ensure_layers")
+				lane.call("_redraw_all")
+				lane.set_meta("season", season)
+				_prep["lane"] = true
+	GameState.active_season_id = keep
+	var ms := (Time.get_ticks_usec() - tt) / 1000.0
+	_theme_piece_ms.append(ms)
+	_theme_note(name, ms)
 
 
 class _ObsHolder:
