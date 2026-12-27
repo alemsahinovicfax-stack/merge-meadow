@@ -101,7 +101,7 @@ static func build_parts(def: Dictionary) -> Array:
 			var lv := vary_layer(L, rng)
 			out.append({
 				"layer": lv, "pos": p["pos"], "delay": -rng.randf() * float(lv["sec"]), "sec": float(lv["sec"]),
-				"pts": mesh["pts"], "idx": mesh["idx"], "cols": mesh["cols"],
+				"pts": mesh["pts"], "idx": mesh["idx"], "cols": mesh["cols"], "idx_at": {},
 			})
 		li += 1
 	return out
@@ -168,12 +168,30 @@ static func append_frame(
 		var xf := Transform2D(deg_to_rad(float(st["rot"])), Vector2(s, s), 0.0, anchor)
 		var base := pts.size()
 		pts.append_array(xf * (p["pts"] as PackedVector2Array))
-		for v in p["idx"]:
-			idx.append(base + v)
-		for c in p["cols"]:
-			var cc: Color = c
-			cc.a *= alpha
-			cols.append(cc)
+		idx.append_array(_idx_from(p, base))
+		var src: PackedColorArray = p["cols"]
+		for c in src:
+			c.a *= alpha
+			cols.append(c)
+
+
+## FPS b24: indeksi čestice pomaknuti za `base` (broj tačaka prije nje u kadru) — zapamćeni po
+## `base`, jer se `base` mijenja samo kad neka ranija čestica nije vidljiva. Ranije se petlja po
+## svakom indeksu vrtila svaki frejm (~70 % petlji kadra). Isti niz, bez petlje.
+static func _idx_from(p: Dictionary, base: int) -> PackedInt32Array:
+	if not p.has("idx_at"):
+		p["idx_at"] = {}
+	var memo: Dictionary = p["idx_at"]
+	var hit: Variant = memo.get(base)
+	if hit != null:
+		return hit
+	if memo.size() >= 16:
+		memo.clear()
+	var out := PackedInt32Array()
+	for v in p["idx"]:
+		out.append(base + v)
+	memo[base] = out
+	return out
 
 
 func _sync_process() -> void:
