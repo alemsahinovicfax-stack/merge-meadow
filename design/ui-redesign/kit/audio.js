@@ -6,7 +6,10 @@
 
      Sfx.play("ui_tap")                       // kao Sfx.play u igri: (id, step=-1, pitch=1, volume_db=0)
      Sfx.play("coin", { step: 3 })            // korak lanca zadat izvana
-     Sfx.play("shop_confirm")                 // planirani novi zvuk → svira rezervu dok fajl ne postoji
+     Sfx.play("journal_page")                 // novi zvuk redizajna („pending" u katalogu) — svira svoj fajl
+     Sfx.play("look_try")                     // planiran, nije u katalogu → svira rezervu (wear −6 dB)
+     Sfx.ambient("amb_shop_seasons")          // petlja ambijenta — SAMO uz ?amb=1 (igra u Shopu nema ambijent)
+     Sfx.ambientStop("amb_shop_seasons")      // odlazak s liste: pretapanje 0,5 s
      Sfx.log                                  // [{t_ms, id, file, gain, rate, ...}] — render.py pravi audio traku
 
    Pravila iz AudioManagera (audio_manager.gd):
@@ -17,6 +20,8 @@
      · glasovi: pool 12; isti zvuk najviše "max" (default 2) — krade se onaj koji najduže svira;
        bez slobodnog glasa krade se najstariji (l. 270–293)
    Slučajnost je deterministička (seed = id + vrijeme), pa render daje isti zvuk u svakom pokušaju.
+   Duck (catalog "duck": [dB, hold]) utiša Music bus: u kitu je to samo ambijent (muzike nema) —
+   0,06 s dolje, hold/2 drži, hold/2 nazad (audio_manager.gd:426–432).
 
    Zvučnici: u renderu (render=1) i s ?mute=1 kit je NIJEM — samo vodi log. Uživo svira tek
    poslije prvog dodira (pravilo preglednika). Nikad ne svira ništa sam od sebe pri učitavanju.
@@ -27,22 +32,30 @@
   if (!A) { console.warn("audio.js: nema gen/audio_data.js (python build_data.py --only audio)"); }
   const SFX = (A && A.sfx) || {};
   const FILES = (A && A.files) || {};
+  const AMB = (A && A.ambience) || {};
   const MIX = Object.assign({ pool_size: 12, default_max: 2, chain_window_ms: 600, chain_max_steps: 6,
-    sfx_bus_db: 0, master_limiter_db: -1 }, (A && A.mix) || {});
+    sfx_bus_db: 0, music_bus_db: -3.88, master_limiter_db: -1 }, (A && A.mix) || {});
+  const lin = (db) => Math.min(1, Math.pow(10, db / 20));
 
   const KIT_BASE = (document.currentScript && document.currentScript.src) ? new URL(".", document.currentScript.src).href : "";
   // kit je u design/ui-redesign/kit/ → igra je tri nivoa gore (radi i u worktreeu mockup sesije)
   const GAME_BASE = KIT_BASE ? new URL("../../../game/", KIT_BASE).href : "";
   const urlFor = (res) => (GAME_BASE ? new URL(res.replace("res://", ""), GAME_BASE).href : res);
 
-  /* ---------- Planirani novi zvukovi redizajna (pravi ih sesija „redesign-sfx")
-     Dok id nije u sounds.json, svira `fallback` (najbliži postojeći) s `db` pomakom. ---------- */
+  /* ---------- Novi zvukovi redizajna (docs/04-experience/ui-redesign/pokret-i-zvuk.md § 4.3)
+     · id u sounds.json („pending": "ui-redesign", grana redesign-sfx) → svira SVOJ fajl; ako fajla
+       nema u ovom worktreeu (mockup grana bez game/assets), uživo i u renderu svira `fallback`.
+     · id nije u katalogu → svira `fallback` s `db` pomakom; `fallback: null` = tiho, samo log.
+     Sve ostalo u redizajnu ima zvuk u igri. ---------- */
   const PLANNED = {
-    // docs/04-experience/ui-redesign/pokret-i-zvuk.md § Novi zvukovi — ostalo redizajna ima zvuk u igri
-    look_try: { fallback: "wear", db: -6, cat: "soft",
+    journal_page:   { fallback: "ui_swipe",   desc: "Journal: okret stranice (swipe, tab sezone u traci); grupa nav" },
+    journal_season: { fallback: "field_open", desc: "Journal: otvaranje poglavlja sezone (iz Seasons / Blooms liste, skok 2+ stranice)" },
+    collect_all:    { fallback: "gift",       desc: "Journal: „Collect N“ — sve nagrade sezone odjednom (duck −6 dB / 1 s)" },
+    // čeka provjeru sesije redesign-sfx: ako igra za isti korak ima zvuk, nov se ne pravi
+    look_try:   { fallback: "wear", db: -6, cat: "soft",
       desc: "Shop Looks: proba izgleda na Pipu u pregledu (nije obučen) — kratko šuškanje tkanine bez zvona; tiše od wear" },
-    journal_page: { fallback: "ui_swipe", db: 0, cat: "ui",
-      desc: "Journal: okret stranice / sezone u albumu — mekani papirni šuš; grupa nav kao ui_tab/ui_swipe" },
+    bloom_step: { fallback: null, cat: "soft",
+      desc: "Shop Seasons bina: tierovi se sami nižu (prijedlog mockupa) — igra rast cvijeta ne ozvučava, pa je do odluke tiho" },
   };
 
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -63,17 +76,22 @@
     PLANNED,
     catalog: SFX,
     mix: MIX,
+    ambience: AMB,
     has: (id) => !!SFX[id],
     ids: () => Object.keys(SFX),
     setMuted(b) { this.muted = !!b; if (b) this.stopAll(); },
-    stopAll() { state.voices.forEach((v) => { if (v.el) { try { v.el.pause(); } catch (e) { /* */ } } v.end = -1e9; }); },
+    stopAll() {
+      state.voices.forEach((v) => { if (v.el) { try { v.el.pause(); } catch (e) { /* */ } } v.end = -1e9; });
+      Object.values(amb).forEach((a) => { if (a.el) { try { a.el.pause(); } catch (e) { /* */ } a.el = null; } });
+    },
     /** Planirani zvuk: Sfx.plan("shop_confirm", {fallback: "ui_tap", db: 0, desc: "..."}) */
     plan(id, def) { PLANNED[id] = def; },
   };
 
   function resolve(id) {
-    if (SFX[id]) return { def: SFX[id], played: id, planned: null };
     const p = PLANNED[id];
+    if (SFX[id]) return { def: SFX[id], played: id, planned: null, alt: p && p.fallback && SFX[p.fallback] ? p : null };
+    if (p && p.fallback === null) return { silent: true, played: null, planned: p };
     if (p && SFX[p.fallback]) return { def: SFX[p.fallback], played: p.fallback, planned: p };
     return null;
   }
@@ -123,9 +141,15 @@
       if (!Sfx._warned[id]) { Sfx._warned[id] = true; console.warn("Sfx: nepoznat zvuk", id); }
       return false;
     }
-    const d = r.def;
     const t = MM ? MM.startT(o.at) : performance.now() / 1000;
     const nowMs = Math.round(t * 1000);
+    if (r.silent) {   // planiran bez rezerve: tiho, ali u logu (mockup vidi gdje bi zvuk bio)
+      const entry = { t_ms: nowMs, id, played: null, planned: true, silent: true, gain: 0, rate: 1 };
+      Sfx.log.push(entry);
+      (Sfx._listeners || []).forEach((fn) => fn(entry));
+      return false;
+    }
+    const d = r.def;
     const key = String(d.group || r.played);
     if (nowMs - (state.lastMs[key] != null ? state.lastMs[key] : -100000) < (d.cooldown_ms || 0)) return false;
     state.lastMs[key] = nowMs;
@@ -144,7 +168,13 @@
     const entry = { t_ms: nowMs, id, played: r.played, file, gain: +gain.toFixed(2), rate: +rate.toFixed(4),
       semis, voice: state.voices.indexOf(v) };
     if (r.planned) entry.planned = true;
-    if (d.duck) entry.duck = d.duck;
+    if (d.pending) entry.pending = d.pending;
+    if (r.alt) {      // pending zvuk: rezerva ako fajla nema (render.py i el.onerror)
+      const fd = SFX[r.alt.fallback];
+      const ff = (fd.files || [])[0];
+      if (ff) entry.alt = { id: r.alt.fallback, file: ff, gain: +((fd.db || 0) + (o.volume_db || 0)).toFixed(2) };
+    }
+    if (d.duck) { entry.duck = d.duck; duckLive(d.duck[0], d.duck[1]); }
     Object.assign(v, { id: r.played, start: nowMs, end: nowMs + (dur / rate) * 1000, rate, entry });
     Sfx.log.push(entry);
     if (!Sfx.muted && state.unlocked && !MM.frozen) {
@@ -155,7 +185,11 @@
         el.src = urlFor(file);
         el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false;
         el.playbackRate = rate;
-        el.volume = Math.min(1, Math.pow(10, (gain + MIX.sfx_bus_db) / 20));
+        el.volume = lin(gain + MIX.sfx_bus_db);
+        el.onerror = entry.alt ? () => {   // fajl novog zvuka nije u ovom worktreeu → rezerva
+          el.onerror = null; el.src = urlFor(entry.alt.file); el.volume = lin(entry.alt.gain + MIX.sfx_bus_db);
+          const p2 = el.play(); if (p2 && p2.catch) p2.catch(() => {});
+        } : null;
         el.currentTime = 0;
         const pp = el.play();
         if (pp && pp.catch) pp.catch(() => {});
@@ -167,8 +201,74 @@
   Sfx.on = (fn) => { (Sfx._listeners = Sfx._listeners || []).push(fn); };
   Sfx.url = urlFor;
 
+  /* ---------- Ambijent (catalog "ambience", Music bus, petlja) ----------
+     Igra ambijent nema (amb_shop_seasons je „pending" + „optional"), pa ga kit pušta SAMO kad je
+     tražen: ?amb=1 (varijanta mockupa) ili {force: true}. Glasnoća = db + Music bus (80 → −3,88 dB)
+     ≈ 0,053 linearno — ispod muzike, skoro nečujno bez nje. Ulaz/izlaz: pretapanje 0,5 s (izbor kita;
+     igra još nema kod za ambijent). U renderu nijem, a log nosi {loop, stop_ms} za audio traku. */
+  const AMB_FADE = 0.5;
+  const amb = {};
+  Sfx.ambientWanted = () => !!(MM && MM.param("amb") === "1");
+  function ambLive(a) {
+    if (Sfx.muted || !state.unlocked || (MM && MM.frozen) || a.el || !a.on) return;
+    try {
+      const el = new Audio(urlFor(a.entry.file));
+      el.loop = true;
+      el.volume = 0;
+      a.el = el; a.base = lin(a.entry.gain);
+      const pp = el.play(); if (pp && pp.catch) pp.catch(() => {});
+      fadeTo(a, a.base, AMB_FADE);
+    } catch (e) { /* */ }
+  }
+  // glasnoća petlje se pretapa tajmerom (HTMLAudio nema rampu; Web Audio ne smije na file:// zvuk)
+  function fadeTo(a, vol, sec, done) {
+    const el = a.el;
+    if (!el) return;
+    clearInterval(a.fadeId);
+    const v0 = el.volume, t0 = performance.now();
+    a.fadeId = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
+      el.volume = Math.max(0, Math.min(1, v0 + (vol - v0) * k));
+      if (k >= 1) { clearInterval(a.fadeId); if (done) done(); }
+    }, 30);
+  }
+  function duckLive(db, hold) {     // audio_manager.gd:426 — 0,06 s dolje, hold/2 drži, hold/2 nazad
+    Object.values(amb).forEach((a) => {
+      if (!a.el || !a.on) return;
+      const low = a.base * Math.pow(10, db / 20);
+      fadeTo(a, low, 0.06, () => setTimeout(() => a.on && fadeTo(a, a.base, hold * 0.5), hold * 500));
+    });
+  }
+  Sfx.ambient = function (id, o = {}) {
+    if (!o.force && !Sfx.ambientWanted()) return false;
+    const d = AMB[id];
+    if (!d || !d.file) { console.warn("Sfx: nema ambijenta", id); return false; }
+    if (amb[id] && amb[id].on) return true;
+    const t = MM ? MM.startT(o.at) : performance.now() / 1000;
+    const bus = d.bus || "Music";
+    const gain = +((d.db || 0) + (o.volume_db || 0) + (bus === "Music" ? MIX.music_bus_db : MIX.sfx_bus_db)).toFixed(2);
+    const entry = { t_ms: Math.round(t * 1000), id, played: id, file: d.file, gain, rate: 1, loop: true, bus,
+      fade_ms: AMB_FADE * 1000 };
+    if (d.pending) entry.pending = d.pending;
+    Sfx.log.push(entry);
+    amb[id] = { entry, el: null, on: true, base: lin(gain) };
+    ambLive(amb[id]);
+    (Sfx._listeners || []).forEach((fn) => fn(entry));
+    return true;
+  };
+  Sfx.ambientStop = function (id, o = {}) {
+    const a = amb[id];
+    if (!a || !a.on) return false;
+    const t = MM ? MM.startT(o.at) : performance.now() / 1000;
+    a.on = false;
+    a.entry.stop_ms = Math.round(t * 1000);
+    if (a.el) { const el = a.el; fadeTo(a, 0, AMB_FADE, () => el.pause()); a.el = null; }
+    return true;
+  };
+  Sfx.ambientOn = (id) => !!(amb[id] && amb[id].on);
+
   // Preglednik pušta zvuk tek poslije dodira korisnika — do tada se samo vodi log.
-  const unlock = () => { state.unlocked = true; };
+  const unlock = () => { state.unlocked = true; Object.values(amb).forEach(ambLive); };
   addEventListener("pointerdown", unlock, { once: true, capture: true });
   addEventListener("keydown", unlock, { once: true, capture: true });
 
