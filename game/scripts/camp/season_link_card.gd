@@ -664,12 +664,21 @@ func _on_unlock_clicked() -> void:
 	if not is_inside_tree():
 		_finish_unlock(id)
 		return
-	_burst = 0.0
+	_play_unlock_burst(id)
+
+
+## Prsten (burst) koji se širi, kratka pauza, pa Home. Reduce motion (audit b24): bez prstena —
+## ista pauza („Unlocked" / „✓ Yours" se vidi), pa Home.
+func _play_unlock_burst(season_id: String) -> void:
 	var tw := create_tween()
-	tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if UiMotion.fx():
+		_burst = 0.0
+		tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_interval(UiCamp.T_UNLOCK_BURST)
 	tw.tween_interval(UiCamp.T_UNLOCK_LINGER)
-	tw.tween_callback(_finish_unlock.bind(id))
+	tw.tween_callback(_finish_unlock.bind(season_id))
 
 
 func _set_burst(value: float) -> void:
@@ -772,12 +781,7 @@ func _on_purchase_completed(sku: String) -> void:
 	if not is_inside_tree():
 		_finish_unlock(def.id)
 		return
-	_burst = 0.0
-	var tw := create_tween()
-	tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(UiCamp.T_UNLOCK_LINGER)
-	tw.tween_callback(_finish_unlock.bind(def.id))
+	_play_unlock_burst(def.id)
 
 
 func _on_purchase_failed(sku: String, reason: String) -> void:

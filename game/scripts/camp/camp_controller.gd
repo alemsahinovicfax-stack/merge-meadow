@@ -1411,7 +1411,9 @@ func _sell_all_origin() -> Vector2:
 	return exchange_button.get_global_rect().get_center()
 
 
+## Reduce motion (audit b24): let je jedan komad (UiMotion.count), kao nagrada puta.
 func _fly_sell_all_coins(from: Vector2, count: int) -> void:
+	count = UiMotion.count(count)
 	if not is_inside_tree() or count <= 0:
 		return
 	var hubs := get_tree().get_nodes_in_group("meta_hub")
