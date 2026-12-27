@@ -233,6 +233,10 @@ func _on_lane_changed(lane: int) -> void:
 
 
 func _ready() -> void:
+	# D4 / D2 (LowRamMode): telefon s ≤ 3 GB RAM-a ne nosi u run atlase pregleda iz Shopa (hub je
+	# već obrisan; ostaje nošeni skin i skinovi živih Pipova).
+	if LowRamMode.on():
+		UiPip.release_unused_atlases()
 	Sfx.music_level("run")
 	player.hit_obstacle.connect(_on_player_hit_obstacle)
 	player.lane_changed.connect(_on_lane_changed)

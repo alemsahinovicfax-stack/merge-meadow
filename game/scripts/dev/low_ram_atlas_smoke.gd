@@ -1,0 +1,214 @@
+extends SceneTree
+
+## D4 (optimizacija memorije § 8) — „mali RAM" način u pravom hubu (LowRamMode.force(1)):
+##  1. Home, hub smiren: u keše UiPipa je samo nošeni skin (Shop pregledi NE traže atlas dva ekrana dalje);
+##  2. Journal (susjed Shopa): pregledi iz Looksa traže atlase, Pip se pojavi na karticama;
+##  3. Shop: vidljive kartice skinova imaju Pipa;
+##  4. run (SceneRouter, kao Play): ostaje samo nošeni skin (+ skinovi živih Pipova);
+##  5. povratak u hub na Home: opet samo nošeni skin dok igrač ne priđe Shopu.
+## Bez force(1) (normalan telefon) Shop traži atlase već na Homeu — provjerava se u 1b.
+## Pokretanje: godot --headless --path game -s res://scripts/dev/low_ram_atlas_smoke.gd
+
+const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SETTLE_CAP_MS := 90000
+## -s skripta se prevodi prije autoloada: item_preview.gd / ui_pip.gd (koriste GameState) se učitavaju tek u _run.
+const ITEM_PREVIEW_PATH := "res://scripts/ui/item_preview.gd"
+const UI_PIP_PATH := "res://scripts/visual/ui_pip.gd"
+
+var _backup := ""
+var _failed := false
+var _gs: Node
+var _pip: Variant
+var _preview_script: Script
+
+
+func _initialize() -> void:
+	_backup = CampSmokeUtil.backup_save()
+	call_deferred("_run")
+
+
+func _fail(msg: String) -> void:
+	_failed = true
+	push_error("low_ram_atlas_smoke: %s" % msg)
+
+
+func _frames(n: int) -> void:
+	for _i in n:
+		await process_frame
+
+
+func _wait(sec: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(sec * 1000.0):
+		await process_frame
+
+
+## Treba samo da postoje Home i Shop (kartice Looksa); ostale stranice nisu bitne za ovaj test.
+func _hub_ready(hub: Node) -> bool:
+	var loaded: Array = hub.get("_pages_loaded")
+	return loaded.size() > MetaHubPages.MAIN and bool(loaded[MetaHubPages.MAIN]) and bool(loaded[MetaHubPages.SHOP])
+
+
+func _wait_hub() -> Node:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < SETTLE_CAP_MS:
+		var cs := current_scene
+		if cs != null and cs.is_in_group("meta_hub") and _hub_ready(cs):
+			return cs
+		await process_frame
+	var cs2 := current_scene
+	print("low_ram_atlas_smoke: hub nije spreman — scena %s, stranice %s" % [
+		cs2.scene_file_path if cs2 != null else "—", str(cs2.get("_pages_loaded")) if cs2 != null else "—"])
+	return null
+
+
+func _atlas_keys() -> Array[String]:
+	var out: Array[String] = []
+	for k in _pip._atlas:
+		out.append(str(k))
+	for k in _pip._jobs:
+		out.append("%s (nit)" % k)
+	for k in _pip._job_queue:
+		out.append("%s (red)" % k)
+	out.sort()
+	return out
+
+
+func _only_equipped(where: String) -> void:
+	var eq := str(_pip.equipped_skin_key())
+	var keys := _atlas_keys()
+	var extra: Array[String] = []
+	for k in keys:
+		if k != eq:
+			extra.append(k)
+	if not extra.is_empty():
+		_fail("%s: only the equipped skin %s should have an atlas, also: %s" % [where, eq, ", ".join(PackedStringArray(extra))])
+	else:
+		print("low_ram_atlas_smoke: %s OK — atlasi %s" % [where, str(keys)])
+
+
+## Kartice skinova u Looksu (ItemPreview s Pipom, async).
+func _shop_previews(hub: Node) -> Array[Control]:
+	var out: Array[Control] = []
+	for n in hub.find_children("*", "Control", true, false):
+		if n.get_script() != _preview_script:
+			continue
+		var kind := str(n.get("kind"))
+		if bool(n.get("async_atlas")) and str(n.get("subject")) == "pip" and (kind == "companion" or kind == "meadow"):
+			out.append(n as Control)
+	return out
+
+
+func _run() -> void:
+	_gs = root.get_node("GameState")
+	_pip = load(UI_PIP_PATH)
+	_preview_script = load(ITEM_PREVIEW_PATH)
+	_gs.set("skip_debug_season_unlock", true)
+	_gs.set("tutorial_complete", true)
+	_gs.set("wallet_coins", 420)
+
+	# 1b. Normalan telefon: Shop pregledi traže atlase već dok je igrač na Homeu (build 24, katalog #126).
+	LowRamMode.force(0)
+	_pip.release_atlases_except([] as Array[String])
+	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
+	var hub := await _wait_hub()
+	if hub == null:
+		_fail("hub did not settle")
+		_finish()
+		return
+	await _wait(4.0)
+	var normal_keys := _atlas_keys()
+	if normal_keys.size() < 2:
+		_fail("normal mode: Shop previews should already request atlases on Home, got %s" % str(normal_keys))
+	else:
+		print("low_ram_atlas_smoke: normalan način — na Homeu atlasi %s" % str(normal_keys))
+
+	# 1. Mali RAM: novi hub, keš prazan.
+	LowRamMode.force(1)
+	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
+	await _frames(3)
+	_pip.release_atlases_except([] as Array[String])
+	hub = await _wait_hub()
+	if hub == null:
+		_fail("hub did not settle (low RAM)")
+		_finish()
+		return
+	await _wait(4.0)
+	_only_equipped("Home")
+
+	# 2. Journal je susjed Shopa: pregledi traže atlase.
+	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
+	var previews := _shop_previews(hub)
+	if previews.is_empty():
+		_fail("no Shop skin previews found in the hub")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000 and _atlas_keys().size() < 2:
+		await process_frame
+	if _atlas_keys().size() < 2:
+		_fail("Journal: Shop previews did not request atlases next to the Shop page")
+	else:
+		print("low_ram_atlas_smoke: Journal OK — atlasi %s" % str(_atlas_keys()))
+
+	# 3. Shop: vidljive kartice dobiju Pipa.
+	hub.call("go_to_page", MetaHubPages.SHOP, false)
+	t0 = Time.get_ticks_msec()
+	var shown := 0
+	while Time.get_ticks_msec() - t0 < 30000:
+		shown = 0
+		var want := 0
+		for p in previews:
+			if not is_instance_valid(p) or not p.is_visible_in_tree():
+				continue
+			var vr := p.get_viewport_rect()
+			if not vr.intersects(p.get_global_rect()):
+				continue
+			want += 1
+			var actor := p.get("actor") as Node2D
+			if actor != null and actor.visible:
+				shown += 1
+		if want > 0 and shown == want:
+			break
+		await process_frame
+	if shown == 0:
+		_fail("Shop: no skin preview shows Pip")
+	else:
+		print("low_ram_atlas_smoke: Shop OK — Pip na %d vidljivih kartica" % shown)
+
+	# 4. Run kao Play: ostaje nošeni skin.
+	_gs.call("set_active_season", "country_bloom")
+	_gs.call("begin_campaign_run")
+	root.get_node("SceneRouter").call("change_to", str(_gs.get("SCENE_RUN")))
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		var cs := current_scene
+		if cs != null and cs.scene_file_path == str(_gs.get("SCENE_RUN")) and cs.is_node_ready():
+			break
+		await process_frame
+	await _frames(30)
+	var cs2 := current_scene
+	if cs2 == null or cs2.scene_file_path != str(_gs.get("SCENE_RUN")):
+		_fail("run did not start")
+	else:
+		_only_equipped("run")
+
+	# 5. Nazad na Home.
+	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
+	hub = await _wait_hub()
+	if hub == null:
+		_fail("hub did not settle after the run")
+	else:
+		await _wait(4.0)
+		_only_equipped("Home poslije runa")
+	_finish()
+
+
+func _finish() -> void:
+	LowRamMode.force(-1)
+	CampSmokeUtil.restore_save(self, _backup)
+	await _frames(2)
+	if _failed:
+		print("low_ram_atlas_smoke FAILED")
+		quit(1)
+	else:
+		print("low_ram_atlas_smoke OK")
+		quit(0)

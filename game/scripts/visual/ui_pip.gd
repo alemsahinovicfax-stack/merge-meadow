@@ -404,6 +404,43 @@ static func _finish_job(key: String) -> void:
 	_atlas[key] = _atlas_from(job["raster"])
 
 
+## D4 / D2 (LowRamMode, optimizacija-memorija-start-paket § 8): osloboditi atlase svih skinova osim
+## `keep`. Tekstura nestane kad je ne drži nijedan AtlasTexture (pri ulasku u run je hub već obrisan).
+## Posao na niti za oslobođeni skin se napusti kao u _raster_on_main (_reap_abandoned ga sačeka čim
+## završi), red se očisti. Vraća broj oslobođenih atlasa.
+static func release_atlases_except(keep: Array[String]) -> int:
+	var released := 0
+	for key: String in _atlas.keys():
+		if not keep.has(key):
+			_atlas.erase(key)
+			released += 1
+	for key: String in _jobs.keys():
+		if not keep.has(key):
+			_abandoned_tasks.append(int(_jobs[key]["task"]))
+			_jobs.erase(key)
+	for key: String in _job_queue.duplicate():
+		if not keep.has(key):
+			_job_queue.erase(key)
+	for d: Dictionary in [_job_since, _main_raster]:
+		for key: String in d.keys():
+			if not keep.has(key):
+				d.erase(key)
+	_reap_abandoned()
+	return released
+
+
+## D2: zadržati nošeni skin i skinove živih Pipova (run: igrač, traka napretka), ostale osloboditi.
+static func release_unused_atlases() -> int:
+	var keep: Array[String] = [equipped_skin_key()]
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null:
+		for n in loop.get_nodes_in_group("ui_pip"):
+			var p := n as UiPip
+			if p != null and not p.is_queued_for_deletion() and not keep.has(p.skin):
+				keep.append(p.skin)
+	return release_atlases_except(keep)
+
+
 static func _atlas_from(raster: Dictionary) -> Dictionary:
 	var atlas: Image = raster["image"]
 	return {"texture": ImageTexture.create_from_image(atlas), "regions": raster["regions"], "subs": {}}
