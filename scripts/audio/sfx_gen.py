@@ -521,6 +521,19 @@ def s_collect_all():
                (sparkle(0.6, 7, 3500, 7000, seed=161), 0.34, 0.3))
 
 
+def s_bloom_step():
+    """Bina cvijeta u pop-upu sezone (Shop Seasons): cvijet sam poraste za jedan tier
+    (T1 → T2 → T3, korak 0,45 s, „pop" rast 0,42 s). Iz porodice `merge` (pop + zvono), ali
+    mekši i tiši, jer ga ne pravi igrač: pupoljak se otvori — mjehurić, nota harfe, odsjaj
+    zvona i dašak lišća. Lanac +2 polutona po koraku (step = tier − 1: C → D → E)."""
+    bud = pop(520, 860, 0.12, 0.035, seed=181)
+    harp = env_exp(pluck(note_hz("C6"), 0.4, 0.996, 0.5, seed=182), 0.001, 0.16)
+    glint = bell(note_hz("G6"), 0.3, 0.07, 2.0, 0.5)
+    leaf = grains(0.14, 5, 3200.0, 2.0, seed=183, curve=1.0, glen=0.008)
+    return lowpass(highpass(mix((bud, 0, 0.55), (harp, 0.012, 1.0), (glint, 0.03, 0.22), (leaf, 0, 0.12)),
+                            200.0), 8000)
+
+
 # ── katalog ───────────────────────────────────────────────────────────────────
 # cat → ciljna kratkoročna glasnoća (najglasnijih 150 ms, K-ponderisano, dBFS). UI je tih, nagrade najglasnije.
 TARGET = {"ui": -23.0, "soft": -21.0, "game": -18.0, "reward": -16.0, "big": -15.0}
@@ -604,6 +617,9 @@ SOUNDS = {
                                             "pending": "ui-redesign"}),
     "journal_season": (s_journal_season, "soft", {"cooldown_ms": 300, "pending": "ui-redesign"}),
     "collect_all": (s_collect_all, "reward", {"cooldown_ms": 600, "duck": [-6.0, 1.0], "pending": "ui-redesign"}),
+    "bloom_step": (s_bloom_step, "ui", {"pitch": [0.99, 1.01], "cooldown_ms": 120, "max": 2,
+                                        "chain": {"window_ms": 700, "step": 2, "max_steps": 2},
+                                        "pending": "ui-redesign"}),
 }
 
 

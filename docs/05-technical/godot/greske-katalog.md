@@ -1612,6 +1612,14 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
+## #128 — smoke puni vreću sjemenom jedne sezone, a aktivna je druga: tap na korpu otvori vrata
+
+**Datum:** 2026-12-27 (`audio_smoke`, grana `claude/redesign-sfx-dc426e` na osnovi builda 24)
+**Simptom:** „pour should play pour + seed_land (["ui_open"])" — tap na korpu u Areni otvori modal vrata umjesto sipanja. Pada na kopiji odigranog savea; na čistom saveu (`release-check`) prolazi, pa je izgledalo kao kvar builda 24.
+**Uzrok:** smoke stavi `seed_bag` s Country Bloom sjemenom, ali vrata Arene od P11-C broje samo sjeme **aktivne** sezone (`mergeable_seed_count()` → `active_season_bag()`). Na saveu s aktivnom `amber_canopy` to je 0, pa `_on_bag_clicked` pozove `_show_arena_gate()` (`ui_open`). Igra radi kako treba.
+**Rješenje:** smoke prije Arene postavi `active_season_id = "country_bloom"`, uz sjeme te sezone (kao što je već radio prije runa). A/B: stari smoke na istom saveu pada, novi prolazi i na odigranom i na čistom saveu. Ista grana: provjera pozadinskog učitavanja čeka uslov (red prazan; pada tek ako 15 s nijedan fajl nije gotov ili ukupno > 120 s) umjesto fiksnih 8 s, koje su padale na opterećenom laptopu.
+**Pravilo:** smoke koji puni vreću, stash ili polje sjemenom određene sezone postavlja i `active_season_id` na tu sezonu. Smoke ne smije zavisiti od toga koja je sezona aktivna u saveu na kojem se vrti.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
