@@ -130,6 +130,11 @@ var _meadow_rect: Rect2 = Rect2()
 static var _seen_grown: Dictionary = {}
 ## Stash rostera kakav je bio kad je polje zadnji put građeno (refresh_growth).
 var _built_stash: Dictionary = {}
+## FPS b24: zadnja POTPUNA gradnja cvijeća — sezona, granice i broj novih (rast) mjesta. Odgođena
+## gradnja iz apply_season je preskače kad bi napravila iste cvjetove.
+var _built_season: String = ""
+var _built_bounds: Rect2 = Rect2()
+var _built_fresh: int = 0
 ## Prvi sloj ambijenta sezone — oblik čestica kad Pip njuši cvijet.
 var _puff_layer: Dictionary = {}
 var _sway_t: float = 0.0
@@ -627,6 +632,7 @@ func clear_flowers() -> void:
 		child.queue_free()
 	_spot_count = 0
 	_grown_count = 0
+	_built_season = ""
 
 
 func dismiss_flowers() -> void:
@@ -791,6 +797,12 @@ func _on_resized() -> void:
 func _rebuild_flowers_deferred(season_id: String) -> void:
 	if _open_season_id != season_id:
 		return
+	# FPS b24: gradnja u apply_season je već bila potpuna, s istim granicama, istim uzgojem i
+	# fazama i bez novog izraslog mjesta → druga gradnja bi dala iste cvjetove (~10–20 ms u prvom
+	# frejmu polja). Kad je bilo novih mjesta, ostaje staro ponašanje (gradi ponovo).
+	if _built_season == season_id and _built_fresh == 0 and _meadow_bounds() == _built_bounds \
+			and _roster_stash(season_id) == _built_stash:
+		return
 	_rebuild_flowers(season_id)
 
 
@@ -915,6 +927,9 @@ func _rebuild_flowers(season_id: String) -> void:
 			add_child(soil)
 			seen.erase(i)
 	_seen_grown[season_id] = seen
+	_built_season = season_id
+	_built_bounds = bounds
+	_built_fresh = fresh.size()
 	_refresh_meadow_chrome(_grown_count)
 	apply_reveal(_reveal_u, _meadow_rect)
 	# Novo izraslo mjesto (prag pređen od zadnjeg prikaza): rast 0 → 1,12 → 1.
