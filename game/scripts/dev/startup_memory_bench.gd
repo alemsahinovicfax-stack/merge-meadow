@@ -7,7 +7,8 @@ extends SceneTree
 ## Faze (svaka: prosjek, p95, najgori frejm, frejmova > 33 ms i > 100 ms; pa memorija na kraju):
 ##   boot      — od kreiranja huba do „smirenog" Homea (sve stranice + Settings izgrađeni)
 ##   home      — Home u mirovanju 6 s
-##   run       — run (country_bloom) 12 s, promjena staze svakih 0,7 s; hub oslobođen kao u igri
+##   run       — run (country_bloom) 12 s, promjena staze svakih 0,7 s; hub se oslobodi PRIJE runa
+##               (igra ga oslobađa tek poslije instanciranja runa — vrh prelaza mjeri hub_run_transition_bench)
 ##   arena     — povratak na hub, stranica Arena: 3 s mirno + 4 s sipanja iz vreće
 ## Memorija: OS static (CPU, trenutno i vrh), teksture, bufferi i ukupno video (Performance),
 ## broj objekata i čvorova. Vrijeme pokretanja: ticks od starta procesa (engine + autoloadi) do
@@ -86,6 +87,15 @@ func _mem(label: String) -> void:
 	_out["mem_" + label] = m
 	if OS.get_environment("MM_TEX") == "1":
 		_tex_census(label)
+
+
+## Kratka tačka oko prelaza hub → run: static sada i vrh procesa (vrh raste samo kad ga nešto pređe).
+func _trans(label: String) -> void:
+	var row := "TRANS %-10s static %6.1f MB  vrh %6.1f MB  teksture %6.1f MB  čvorova %5d" % [
+		label, _mb(OS.get_static_memory_usage()), _mb(OS.get_static_memory_peak_usage()),
+		_mb(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
+	print(row)
+	_rows.append(row)
 
 
 ## Mjeri frejmove dok `until` ne vrati true ili istekne `seconds`; `step(t)` se zove svaki frejm.
@@ -480,9 +490,28 @@ func _run() -> void:
 	_gs.set("seed_bag", {"clover": 24, "daisy": 20, "buttercup": 16, "tulip": 12})
 	_svp = SubViewport.new()
 	_svp.size = Vector2i(1080, 1920)
+	# MM_PHONE=1440x3200: ekran telefona u pikselima. Igra (canvas_items, širina 1080) se na njemu
+	# vidi kao 1080 × (1080 · visina / širina) logičkih px, rastegnuto na fizičke — kao korijenski
+	# prozor na telefonu. Glifovi se crtaju u fizičkoj veličini (oversampling = širina / 1080).
+	var phone := OS.get_environment("MM_PHONE")
+	if phone.contains("x"):
+		var pw := int(phone.get_slice("x", 0))
+		var ph := int(phone.get_slice("x", 1))
+		var logical := Vector2i(1080, roundi(1080.0 * float(ph) / float(pw)))
+		_svp.size = Vector2i(pw, ph)
+		_svp.size_2d_override = logical
+		_svp.size_2d_override_stretch = true
+		_out["phone"] = {"w": pw, "h": ph, "logical_h": logical.y}
 	_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(_svp)
 	await _frames(2)
+	if _out.has("phone"):
+		var os_note := ""
+		if ClassDB.class_has_method("Viewport", "get_oversampling"):
+			os_note = "  oversampling %.3f" % float(_svp.call("get_oversampling"))
+		var pr := "PHONE %dx%d  logički 1080x%d%s" % [_svp.size.x, _svp.size.y, _svp.size_2d_override.y, os_note]
+		print(pr)
+		_rows.append(pr)
 	_mem("prazno")
 
 	# boot: hub kao glavna scena igre.
@@ -537,11 +566,18 @@ func _run() -> void:
 	# run: igra mijenja scenu (hub se oslobađa).
 	hub.queue_free()
 	await _frames(3)
+	_trans("hub_freed")
 	_gs.set("active_season_id", "country_bloom")
 	_gs.call("begin_campaign_run")
+	_trans("begin_run")
 	var run := (load(RUN_SCENE) as PackedScene).instantiate()
+	_trans("run_inst")
 	_svp.add_child(run)
-	await _frames(30)
+	_trans("run_ready")
+	for i in 30:
+		await process_frame
+		if i < 4 or i == 29:
+			_trans("run_f%d" % (i + 1))
 	run.set("_next_bush_at", 1.0)
 	var player: Node = run.get_node("Player")
 	var hit := Callable(run, "_on_player_hit_obstacle")

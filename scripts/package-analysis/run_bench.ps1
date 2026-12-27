@@ -5,12 +5,15 @@
 #   .\scripts\package-analysis\run_bench.ps1 -Tag after -Shots        # Home, run, Arena + slike
 #   .\scripts\package-analysis\run_bench.ps1 -Tag init -Stop init     # samo engine + autoloadi
 # -Env "MM_X=1,MM_Y=2": dodatne varijable za bench (npr. A/B prekidači).
+# -Script res://scripts/dev/hub_run_transition_bench.gd: druga bench skripta; -Resolution 540x960: veći prozor
+# (van ekrana); -Movie putanja.avi: Godot Movie Maker snima prozor (30 fps, tiho).
 # Pravilo: jedan Godot proces, samo kad je slobodno >= 1 GB RAM-a.
 # _console.exe je omotač: pravi Godot je njegovo dijete (Win32_Process ParentProcessId) — CPU i RAM se
 # čitaju s djeteta.
 param([string]$Tag, [string]$Stop = "", [switch]$Tex, [switch]$Shots, [switch]$Headless, [switch]$Game,
       [int]$QuitAfter = 0, [int]$TimeoutSec = 900,
-      [string]$Env = "", [string]$Out = "",
+      [string]$Env = "", [string]$Out = "", [string]$Script = "res://scripts/dev/startup_memory_bench.gd",
+      [string]$Resolution = "64x64", [string]$Movie = "",
       [string]$Wt = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path)
 $sp = if ($Out) { $Out } else { Join-Path $env:TEMP "mm_package_perf" }
 New-Item -ItemType Directory -Force $sp | Out-Null
@@ -32,7 +35,8 @@ if ($Shots) {
     $env:MM_SHOTS = $shotDir
 } else { $env:MM_SHOTS = "" }
 $gargs = @("--rendering-driver", "opengl3", "--audio-driver", "Dummy", "--position", "-12000,-12000",
-          "--resolution", "64x64", "--path", "`"$Wt\game`"", "-s", "res://scripts/dev/startup_memory_bench.gd")
+          "--resolution", $Resolution, "--path", "`"$Wt\game`"", "-s", $Script)
+if ($Movie) { $gargs = @("--write-movie", "`"$Movie`"", "--fixed-fps", "30") + $gargs }
 # -Game: prava igra (glavna scena = hub), bez bench skripte — za pravo vrijeme starta (bench skripta
 # sama prevodi pola koda prije autoloada). Igra se mora sama ugasiti (privremena oznaka) ili -QuitAfter N frejmova.
 if ($Game) {
@@ -83,5 +87,5 @@ $os = Get-CimInstance Win32_OperatingSystem
     $sw.Elapsed.TotalSeconds, $cpuS, ($peakWs / 1MB), $avgLoad, ($os.FreePhysicalMemory / 1KB), $p.ExitCode
 $meta = @{ tag = $Tag; wall_s = $sw.Elapsed.TotalSeconds; cpu_s = $cpuS; peak_ws_mb = $peakWs / 1MB; host_load_pct = $avgLoad; env = $Env }
 $meta | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $sp "perf_$Tag.meta.json")
-Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX)" | Select-Object -First 400 | ForEach-Object { $_.Line }
+Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX|PHONE|TRANS)" | Select-Object -First 400 | ForEach-Object { $_.Line }
 Get-Content (Join-Path $sp "perf_$Tag.err"), $log | Select-String -Pattern "SCRIPT ERROR|Parse Error|Invalid call|Invalid access" | Select-Object -First 8 | ForEach-Object { $_.Line }
