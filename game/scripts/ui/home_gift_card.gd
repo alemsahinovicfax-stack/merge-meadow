@@ -10,6 +10,9 @@ extends Control
 ## okovima i bravom: spreman = zatvoren + zlatni sjaj i iskrice, uzet = otvoren, prazan, prigušen,
 ## zaključan = zatvoren + čelični katanac. Bez teksture (nije importovana) crta se jednostavan
 ## drveni sanduk (ne više lavanda kutija).
+## FPS b24: sanduk i natpis su slojevi (Node2D) nacrtani jednom; njihanje je rotacija sloja sanduka.
+## Ranije je njihanje crtalo cijelu karticu iznova svaki frejm (nov StyleBox kartice, tekstura,
+## tekst): ~0,5 ms glavnog threada na laptopu dok je poklon spreman.
 
 const TEX_READY := "res://assets/home/daily_chest_ready.svg"
 const TEX_OPEN := "res://assets/home/daily_chest_open.svg"
@@ -37,14 +40,14 @@ var claimable: bool = false:
 		_sync_sway()
 		if _dot != null:
 			_dot.set_on(value)
-		queue_redraw()
+		_redraw_all()
 
 ## Tutorijal još traje — sanduk s katancem (main_menu: `not GameState.tutorial_complete`).
 var locked: bool = false:
 	set(value):
 		locked = value
 		_sync_sway()
-		queue_redraw()
+		_redraw_all()
 
 ## U polju sezone kartica dobija tvrdu sjenu naljepnice (0 8 0) — na biranju
 ## sezone stoji na kartici i sjena joj ne treba.
@@ -56,6 +59,19 @@ var drop: bool = false:
 var _sway_t: float = 0.0
 var _angle: float = 0.0
 var _dot: NotifyDot = null
+## Slojevi iznad kartice (redom: sanduk, natpis, pa tačka obavijesti) — isti redoslijed crtanja kao
+## kad je sve crtala kartica.
+var _chest: _Layer = null
+var _label: _Layer = null
+
+
+## Sloj koji crta jednom (dok ga kartica ne zatraži ponovo); rotacija ga ne precrtava.
+class _Layer:
+	extends Node2D
+	var paint: Callable
+
+	func _draw() -> void:
+		paint.call(self)
 
 
 func _init() -> void:
@@ -63,7 +79,16 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	set_process(false)
+	_chest = _Layer.new()
+	_chest.name = "Chest"
+	_chest.paint = _paint_chest
+	add_child(_chest)
+	_label = _Layer.new()
+	_label.name = "Label"
+	_label.paint = _paint_label
+	add_child(_label)
 	_dot = NotifyDot.attach(self, float(CARD_RADIUS))
+	resized.connect(_sync_layers)
 
 
 func notify_dot() -> NotifyDot:
@@ -73,6 +98,8 @@ func notify_dot() -> NotifyDot:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_ENTER_TREE:
 		_sync_sway()
+	if what == NOTIFICATION_ENTER_TREE:
+		_sync_layers()
 
 
 static func _texture(path: String) -> Texture2D:
@@ -121,7 +148,7 @@ func _sync_sway() -> void:
 	set_process(on)
 	if not on and _angle != 0.0:
 		_angle = 0.0
-		queue_redraw()
+		_chest.rotation = 0.0
 
 
 func _process(delta: float) -> void:
@@ -133,11 +160,31 @@ func _process(delta: float) -> void:
 		if _angle != 0.0:
 			_angle = 0.0
 			_sway_t = 0.0
-			queue_redraw()
+			_chest.rotation = 0.0
 		return
 	_sway_t = fmod(_sway_t + delta, SWAY_PERIOD)
 	_angle = deg_to_rad(SWAY_DEG) * sin(TAU * _sway_t / SWAY_PERIOD)
+	_chest.rotation = _angle
+
+
+## Stanje (sanduk / katanac) se promijenilo: kartica, sanduk i natpis iznova.
+func _redraw_all() -> void:
 	queue_redraw()
+	if _chest != null:
+		_chest.queue_redraw()
+		_label.queue_redraw()
+
+
+## Sanduk se njiše oko sredine dna (pivot sloja); natpis prati širinu kartice.
+func _sync_layers() -> void:
+	if _chest == null:
+		return
+	var h := CHEST_W * CHEST_ASPECT
+	var top := (size.y - h - LABEL_GAP - LABEL_H) * 0.5
+	_chest.position = Vector2(size.x * 0.5, top + h * PIVOT_Y)
+	_chest.rotation = _angle
+	_chest.queue_redraw()
+	_label.queue_redraw()
 
 
 func _draw() -> void:
@@ -148,23 +195,33 @@ func _draw() -> void:
 		card.shadow_size = 1
 		card.shadow_offset = Vector2(0, 8)
 	draw_style_box(card, r)
-	var label_top := 0.0
+	if chest_texture() == null:
+		_draw_fallback_box()
+
+
+func _paint_chest(ci: CanvasItem) -> void:
 	var tex := chest_texture()
-	if tex != null:
-		var h := CHEST_W * CHEST_ASPECT
-		var top := (size.y - h - LABEL_GAP - LABEL_H) * 0.5
-		var pivot := Vector2(size.x * 0.5, top + h * PIVOT_Y)
-		draw_set_transform(pivot, _angle, Vector2.ONE)
-		draw_texture_rect(tex, Rect2(-CHEST_W * 0.5, -h * PIVOT_Y, CHEST_W, h), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		label_top = top + h + LABEL_GAP
-	else:
-		label_top = _draw_fallback_box()
+	if tex == null:
+		return
+	var h := CHEST_W * CHEST_ASPECT
+	ci.draw_texture_rect(tex, Rect2(-CHEST_W * 0.5, -h * PIVOT_Y, CHEST_W, h), false)
+
+
+func _paint_label(ci: CanvasItem) -> void:
 	var f := UiStage.font(900, 38)
-	UiStage.draw_text_centered(self, f, 38, "Gift", Rect2(0.0, label_top, size.x, LABEL_H), UiStage.INK)
+	UiStage.draw_text_centered(ci, f, 38, "Gift", Rect2(0.0, _label_top(), size.x, LABEL_H), UiStage.INK)
+
+
+## Vrh natpisa „Gift": ispod sanduka (tekstura) ili ispod jednostavnog sanduka (bez teksture).
+func _label_top() -> float:
+	if chest_texture() != null:
+		var h := CHEST_W * CHEST_ASPECT
+		return (size.y - h - LABEL_GAP - LABEL_H) * 0.5 + h + LABEL_GAP
+	return (size.y - 84.0 - 10.0 - 38.0) * 0.5 + 84.0 + 10.0
 
 
 ## Bez teksture: jednostavan drveni sanduk (tijelo, zaobljen poklopac, zlatni obod); vraća vrh natpisa.
+## (Isti vrh računa `_label_top`.)
 func _draw_fallback_box() -> float:
 	var w := 96.0
 	var top := (size.y - 84.0 - 10.0 - 38.0) * 0.5
