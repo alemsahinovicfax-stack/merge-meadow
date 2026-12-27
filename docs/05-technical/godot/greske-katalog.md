@@ -1612,14 +1612,16 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
-## #128 — njihanje koje crta iznova: Control s `rotation` / `scale` / `queue_redraw()` svaki frejm
+## #132 — njihanje koje crta iznova: Control s `rotation` / `scale` / `queue_redraw()` svaki frejm
+
+> Broj #132, ne #128: grana „Optimizacija memorije, starta i paketa" (isti dan, ista baza `a483b75`) koristi #128–#131. Commit `b4e7ebf` u poruci još kaže „#128".
 
 **Datum:** 2026-12-27 (FPS b24, [[../fps-optimizacija-b24|fps-optimizacija-b24]])
 **Simptom:** na otvorenom Home polju glavni thread troši ~3,6 ms po frejmu dok se ništa ne dešava (ostale stranice 0,3–0,8 ms). `perf_suite_bench` s `MM_DIAG=1` pokazuje 6–7 ponovnih crtanja po frejmu (oblačić s poklonom, kartica poklona, cvjetovi), a `fps_attrib_bench` daje oblačiću s poklonom **1,4 ms**, kartici poklona 0,56 ms.
 **Uzrok (dva):**
 1. Animacija koja je samo pomak / nagib je pisana kao `_process` → promijeni broj → `queue_redraw()`, a `_draw` crta sve iznova (oblačić: 15 oblika, 2 nova `StyleBoxFlat`, AA linije; kartica: StyleBox kartice, tekstura, tekst).
 2. **Godot 4.7: promjena `rotation`, `scale` ili `pivot_offset` na `Control`u sama pozove `_draw`** (proba: 20 / 20 frejmova), isto kao promjena veličine. `position` i `modulate` ne. Na `Node2D` nijedna transformacija ne precrtava (0 / 20). Zato se njišući cvijet polja (Control, `rotation` svaki frejm) crta iznova svaki frejm iako niko ne zove `queue_redraw()`.
-**Rješenje:** crtež ide u dijete `Node2D` (sloj) koje se nacrta jednom; animacija mijenja `position` / `rotation` tog sloja. Redoslijed djece čuva redoslijed crtanja (kartica → sanduk → natpis → tačka). Piksel po piksel isto (`fps_component_capture.gd`, 24 / 24 slike oblačića, 14 / 14 kartice, `max 0/255`). A/B 3 kruga, glavni thread Home polja: oblačić 3,62–3,66 → 2,18–2,42 ms, pa kartica 2,53–2,80 → 1,81–1,96 ms.
+**Rješenje:** crtež ide u dijete `Node2D` (sloj) koje se nacrta jednom; animacija mijenja `position` / `rotation` tog sloja. Redoslijed djece čuva redoslijed crtanja (kartica → sanduk → natpis → tačka). Cvijet polja ostaje `Control` (raspored, pivot, skala, dodir), a sjena + biljka su u internom prvom djetetu „Art" (`Node2D`, `use_parent_material` zbog sivog shadera, `INTERNAL_MODE_FRONT` da `get_children()` ostane isti). Piksel po piksel isto (`fps_component_capture.gd`, 24 / 24 slike oblačića, 14 / 14 kartice, 40 / 40 cvijeća, `max 0/255`). A/B 3 kruga, glavni thread Home polja: oblačić 3,62–3,66 → 2,18–2,42 ms, pa kartica 2,53–2,80 → 1,81–1,96 ms; puno polje (`MM_FULL_FIELD=1`) cvijeće 3,93–4,12 → 2,07–2,28 ms.
 **Pravilo:**
 - Animacija koja samo pomjera / okreće / skalira gotov crtež ne zove `queue_redraw()` — crtež u `Node2D` dijete, animiraj njegovu transformaciju.
 - Na `Control`u s **skupim `_draw`** ne animiraj `rotation` / `scale` / `pivot_offset` u petlji (njihanje, puls): svaka promjena je novo crtanje. Kratak pop (0,2 s) je u redu; beskonačna petlja nije.
