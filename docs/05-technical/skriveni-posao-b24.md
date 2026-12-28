@@ -2,19 +2,19 @@
 type: tehnicko
 status: aktivan
 milestone: M8
-tags: [tehnicko, performanse, fps, animacije, audit, build-24]
+tags: [tehnicko, performanse, fps, animacije, audit, build-24, run]
 povezano:
   - fps-optimizacija-b24
   - reduce-motion-audit-b24
   - performanse
   - greske-katalog
   - _index
-ai_sažetak: "Audit b24 krug 3 (2026-12-28): posao koji se vrti, a ne vidi se. Settings preko huba ispod sebe je vrtio i crtao cijelo polje: popravljeno (main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms po frejmu, slika ista piksel po piksel). StageHint je vrtio _process cijelu igru iako je skriven: popravljeno. Skriveni Pip rigovi i oblačić s poklonom su u FPS fajlovima, pa su samo zapisani. Curenja tweenova nema."
+ai_sažetak: "Audit b24 krug 3 (2026-12-28): posao koji se vrti, a ne vidi se. Settings preko huba ispod sebe je vrtio i crtao cijelo polje: popravljeno (main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms po frejmu, slika ista piksel po piksel). StageHint je vrtio _process cijelu igru iako je skriven: popravljeno. Skriveni Pip rigovi i oblačić s poklonom su u FPS fajlovima, pa su samo zapisani. Curenja tweenova nema. Krug 5: Sound preko pauze u runu je ispod sebe vrtio i crtao run (pozadina staze): popravljeno (main 1,2 → 0,4 ms, GPU 5,0 → 1,6 ms, slika ista); ostala stanja (Arena gate, Journal detalj, Shop tabovi, Camp, Level Path, vodič u runu, loot) su čista ili u šumu."
 ---
 
-# Skriveni posao — audit build 24, krug 3 (2026-12-28)
+# Skriveni posao — audit build 24, krugovi 3 i 5 (2026-12-28)
 
-Cilj: naći animacije, tweenove, čestice, shadere s `TIME` i `_process` / `_physics_process` koji rade dok se njihov ekran ne vidi, i curenje tweenova. Popravlja se samo ono gdje se slika na vidljivom ekranu ne mijenja. Grana `claude/reduce-motion-gaps-4ee6ea`. Roditelj: [[05-technical/_index|Tehničko]] · prethodni krugovi: [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] · FPS grana: [[05-technical/fps-optimizacija-b24|fps-optimizacija-b24]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #152, #153.
+Cilj: naći animacije, tweenove, čestice, shadere s `TIME` i `_process` / `_physics_process` koji rade dok se njihov ekran ne vidi, i curenje tweenova. Popravlja se samo ono gdje se slika na vidljivom ekranu ne mijenja. Grana `claude/reduce-motion-gaps-4ee6ea`. Roditelj: [[05-technical/_index|Tehničko]] · prethodni krugovi: [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] · FPS grana: [[05-technical/fps-optimizacija-b24|fps-optimizacija-b24]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #152, #153, #211, #212. Krug 5 je na kraju ([[#Krug 5 — run, Arena, Journal, Shop, Level Path, Camp]]).
 
 ## Sažetak
 
@@ -57,7 +57,7 @@ Cilj: naći animacije, tweenove, čestice, shadere s `TIME` i `_process` / `_phy
   - **ne vrte se:** `process_mode = DISABLED`, pa tweenovi, AnimationPlayeri, tajmeri i `_process` ostaju na istoj fazi;
   - **ne crtaju se:** samo u RenderingServeru (`canvas_item_set_visible`), pa se `visible` i `VISIBILITY_CHANGED` ne mijenjaju i nijedna logika „skriven / prikazan" se ne okida.
 
-  `close()` sve vrati **prije** izlaznog slidea, a i izlazak iz stabla. Polje se zato nastavi tačno gdje je stalo. Ne dira se: CanvasLayer (vodič, layer 95, iznad Settingsa), sve što je dodano poslije Settingsa (iznad njega) i zvuk sound-only Settingsa u runu. Sav zvuk ide kroz autoload `AudioManager`, pa pauza stranica ne utiče na zvuk.
+  `close()` sve vrati **prije** izlaznog slidea, a i izlazak iz stabla. Polje se zato nastavi tačno gdje je stalo. Ne dira se: CanvasLayer (vodič, layer 95, iznad Settingsa) i sve što je dodano poslije Settingsa (iznad njega). Sound-only Settings u runu je u krugu 3 bio izuzet; krug 5 ga pokriva (vidi dolje). Sav zvuk ide kroz autoload `AudioManager`, pa pauza stranica ne utiče na zvuk.
 - **Brojevi:** tabela gore, nalazi 1 i 2.
 - **Slika:** `hidden_work_probe` uslika SubViewport dok je Settings gore, pokriveno ↔ otkriveno ↔ pokriveno, u istom frejmu stanja: **0 / 255, 0 piksela razlike** (preko polja i preko Homea). Najveći apsolutni z ispod je 120 (Settings 200), pa ništa ispod ne crta preko njega. Pri zatvaranju se `process_mode` svih braće vraća (`RESTORE … ok`).
 - **Test:** `settings_cover_smoke` (novi), sa i bez Reduce motiona:
@@ -101,9 +101,58 @@ Cilj: naći animacije, tweenove, čestice, shadere s `TIME` i `_process` / `_phy
 - **Shaderi s `TIME`** (`notify_dot`, `journal_claim_fx`, `season_field_flower`, `ui_camp`, `run_progress_rail`): skriven ili odsječen CanvasItem se ne crta, pa ni shader ne radi. Ispod Settingsa se sada ne crtaju ni oni.
 - **Arena, Camp, Journal, Shop:** nema skrivenog posla, osim jednog `IdleDetail` tajmera kartice van skrol liste u Shopu (zanemarivo).
 
+## Krug 5 — run, Arena, Journal, Shop, Level Path, Camp
+
+Stanja koja krug 3 nije obišao. Isti alat (`hidden_work_probe.gd`), sada i sa scenama van huba: run i loot ekran se instanciraju u isti SubViewport 1080 × 1920. Polazno stablo je opet sa izmjenama FPS grane (12 fajlova, uključujući `lane_background.gd`, `ui_pip.gd` sa #192 / #193), privremeno i bez commita, pa vraćeno.
+
+| # | Stanje / nalaz | Trošak prije → poslije | Status |
+|---|---|---|---|
+| 1 | **Sound preko pauze u runu**: ekran je neproziran, a ispod se vrti i crta run. Najviše košta pozadina staze (`lane_background`), koja i na pauzi crta ambijent svaki frejm: sama je 0,81 ms main i 1,43 ms GPU. Uz nju i meni pauze, TopHud, EndlessFx, PickupFx ×2 i GustFx. | A/B 3 kruga: main **1,21 / 1,29 / 1,19 → 0,41 / 0,42 / 0,33 ms**, GPU **5,04 / 5,06 / 5,04 → 1,55 / 1,56 / 1,58 ms** | popravljeno (#211) |
+| 2 | Isti ekran: ispod ostaju Pip, novčići i sjeme (`Player`, `World`, fizika) | Pip 0,15 ms, ostalo u šumu | namjerno ne dirano (fizika, #211) |
+| 3 | Pauza u runu: novčić pod karticom pauze | 0,04 ms main, 0,01 ms GPU | u šumu, nije mijenjano |
+| 4 | Level Path otvoren: `MeadowPip` (`season_field_pip.gd`) vrti `_process` dok je polje skriveno | 0,02 ms | u šumu, zapisano. Pauza bi tražila i reset `_last_x` pri povratku, inače Pip može pogrešno okrenuti lice |
+| 5 | Arena · gate modal (`need_more_overlay`), Journal · detalj cvijeta, Shop · Seasons / Boosters / Support (skriveni tabovi), Camp, vodič u runu (stablo pauzirano), loot poslije poraza (Revive) i pobjede | nema skrivenog posla | u redu |
+| 6 | Oglas (Revive / Double) | — | igra nema svoj pokrov. Oglas je zasebna Android aktivnost, Godot je tada pauziran, a muziku drži `Sfx.set_ad_playing` |
+
+### Popravka: `_cover_below` ide i uz stablo (`settings_screen.gd`, #211)
+
+- **Uzrok:** u krugu 3 Settings je pauzirao samo svoju braću u hubu, a `sound_only` je bio izuzet. U runu je ekran u `HUD/PopupRoot` (CanvasLayer 1), a run je u osnovnom canvasu (sloj 0). Pozadina staze, svijet i Pip zato nisu braća ekrana, ali su ispod njega.
+- **Izmjena:** od ekrana se ide uz stablo do viewporta.
+  - Na svakom nivou se pauziraju braća **prije** pretka, u istom canvasu, sa z ne većim. Na hubu je to isto kao prije: braća Settingsa, pa je hub korijen.
+  - Preko granice CanvasLayera (HUD → scena runa) pauziraju se **sva** CanvasItem braća u nižem sloju: `Background`, PickupFx, GustFx.
+  - Tu se preskače podstablo s fizikom (`Player`, `World`). `PROCESS_MODE_DISABLED` vadi `Area2D` iz fizike, a povratak bi ponovo okinuo `area_entered` za sve što se preklapa.
+  - Na hubu nema fizike i ništa se ne obilazi, pa otvaranje ne košta više.
+- **Slika:** proba uslika pokriveno ↔ otkriveno ↔ pokriveno: **0 / 255, 0 piksela razlike**. RESTORE: `process_mode` svih 7 je vraćen, run je i dalje na pauzi (stanje 2) s otvorenim menijem. Na hubu je i dalje 3 pokrivena, 0 piksela, RESTORE ok.
+- **Test:** `settings_cover_smoke`, novi dio za run:
+  - pozadina staze i meni pauze stoje, a probni tween na pozadini ne napreduje 0,5 s;
+  - `Player` i pickupi i dalje rade (fizika netaknuta);
+  - `close()` vrati sve prije izlaznog slidea, tween nastavi s iste faze;
+  - run ostaje na pauzi s otvorenim menijem.
+
+  **Snaga testa:**
+  - `settings_screen.gd` iz kruga 3 → „Sound settings does not pause the paused run", „run background … still processes", „pause menu … still processes";
+  - mutant koji ne preskače fiziku → „Player (physics) was paused".
+
+  Srodni smokeovi `run_pause_sound`, `run_revive_resume`, `run`, `settings_screen`, `settings_slider_touch` i `home_back_button` prolaze.
+
+### Zapisano (izgled ili tuđi fajl)
+
+1. **Pip na pauzi i dalje galopira.** Na pauzi (`_STATE_PAUSED`) svijet stoji, a Pipov AnimationPlayer i dalje vrti `run_gallop`, što se kroz scrim pauze vidi. Ambijent staze se isto i dalje kreće. To je izgled, pa ide kao pitanje vlasniku: da li Pip na pauzi treba stajati (npr. idle ili zamrznut kadar)? Nisam mijenjao.
+2. `lane_background.gd` (FPS fajl) na pauzi crta ambijent svaki frejm (~0,8 ms main). Dok se vidi kroz scrim, to je vidljiva animacija. Ispod Sound ekrana je sada pauziran (tačka 1 tabele).
+
+### Kako je mjereno (dopuna)
+
+- Proba je proširena:
+  - `_root_node` je hub ili scena stanja;
+  - Node2D dobija pravougaonik iz canvas transformacije, pa „covered" / „offscreen" rade i za svijet runa;
+  - `MM_ONLY=a|b|c` mjeri grupe jednu za drugom;
+  - `COVER` / `PIXEL` / `RESTORE` rade i za Sound u runu.
+- Run je endless, bez sudara (signal `hit_obstacle` je odspojen), da stanje traje koliko treba.
+- Prvi prolaz je dao lažne nalaze (dugmad Shopa u skrivenim tabovima), jer je proba pokvarila `HubPressable` (#212). Te rezultate nisam koristio.
+
 ## Povezano
 
 - [[05-technical/_index|← Tehničko]]
 - [[05-technical/fps-optimizacija-b24|fps-optimizacija-b24]] — mjera „main", alati `fps_attrib_bench` / `perf_suite_bench`
 - [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] — krugovi 1 i 2
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #152, #153
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #152, #153, #211, #212

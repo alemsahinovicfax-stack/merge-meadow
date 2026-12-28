@@ -1653,6 +1653,34 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Ne diraj CanvasLayer i ono što je iznad prekrivača.
 - Zvuk mora biti u autoloadu, inače bi ga pauza utišala.
 
+## #211 — prekrivač u CanvasLayeru: „braća ispod" nisu sve što je ispod (Sound preko pauze u runu)
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** dok je Sound (Settings samo sa zvukom) otvoren preko pauze u runu, glavni thread je trošio ~1,2 ms i GPU ~5,0 ms po frejmu, a vidi se samo Settings. Popravka #153 tu nije radila ništa.
+**Uzrok:**
+- #153 je pauzirala samo braću ekrana u istom roditelju. U runu je ekran u `HUD/PopupRoot` (CanvasLayer 1), a run je ispod, u osnovnom canvasu. Tu je pozadina staze (`lane_background`), koja i na pauzi crta ambijent svaki frejm. To nisu braća ekrana, a crtaju se ispod jer je njihov sloj niži.
+- Uz to je `sound_only` bio izričito isključen.
+
+**Rješenje:** `_cover_below` se penje uz stablo do viewporta:
+- na svakom nivou pauzira braću **prije** pretka u istom canvasu (z ne veći);
+- preko granice CanvasLayera pauzira **sva** CanvasItem braća u nižem sloju;
+- tu preskače podstablo s fizikom (`Player`, `World`), jer `PROCESS_MODE_DISABLED` vadi `CollisionObject2D` iz fizike (`disable_mode` REMOVE), a vraćanje bi ponovo okinulo `area_entered` za sve što se preklapa.
+
+A/B: main 1,2 → 0,4 ms, GPU 5,0 → 1,6 ms. Slika je ista (0 piksela razlike), a run ostaje na pauzi s otvorenim menijem. Test: `settings_cover_smoke` (dio za run).
+**Pravilo:**
+- Ono što je ispod prekrivača su: braća prije njega, braća prije svakog njegovog pretka, i sve u nižim CanvasLayerima.
+- Čvor s fizikom (ili njegovog pretka) ne pauziraj preko `process_mode` da bi uštedio crtanje. Preskoči ga, ili ga sakrij samo u RenderingServeru.
+
+## #212 — `-s` skripta s klasom koja zavisi od autoloada: proba pokvari hub i daje lažne nalaze
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** prvi prolaz `hidden_work_probe` je javio 18–21 dugme `shop_buy_button.gd` u skrivenim tabovima Shopa koja vrte `_process`. U stderr je bilo `Compile Error: Identifier not found: SceneRouter (hub_pressable.gd)`, pa `Nonexistent function '_ready'` za `HubIconButton` / `HubTab`. U ispravnom prolazu tih „nalaza" nema.
+**Uzrok:** proba je statički koristila `Guide.force_enabled`. `-s` skripta se kompajlira **prije** registracije autoloada, a `Guide` → `GuideOverlay` → `PopupButton` → `HubPressable` koristi autoload `SceneRouter`. `HubPressable` tada ostane nekompajliran do kraja procesa, pa sva dugmad huba (i Shopa) rade s pokvarenom skriptom.
+**Rješenje:** klasa se u probi uzima u toku rada, `load("res://scripts/ui/guide/guide.gd")`, a static var preko `script.set("force_enabled", 1)`.
+**Pravilo:**
+- U `-s` dev skriptama (smoke, probe, bench) ne koristi klasu čiji lanac dolazi do autoloada: ni preko `class_name`, ni `preload` (i on se kompajlira odmah), ni kao statički tip. Uzmi je sa `load()` u toku rada (isto vrijedi za tipove, vidi napomenu u `settings_cover_smoke`).
+- Ako stderr ima ijedan `Compile Error`, rezultate tog prolaza ne uzimaj.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
