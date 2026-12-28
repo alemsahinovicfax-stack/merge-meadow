@@ -437,7 +437,7 @@
     /** Loop seam, done the way the Arena does it: at the end the seeds left on the field fly back into
      *  the bag mouth (vacuum, mac:1938), at the start they pour out of it (pour, mac:1641 / chip:242).
      *  The preview has no bag, so the mouth is the game's fallback: bottom centre (mac:1934).
-     *  sc.sfx = [[loop time, id, opts]] — shop.js plays them (first two loops only). */
+     *  sc.sfx = [[loop time, id, opts]] — the Arena moments; the Shop preview stays silent (owner B1 A). */
     planLoop() {
       const sc = this.sc;
       sc.mouth = { x: this.W * 0.5, y: this.H - 24 };

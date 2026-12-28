@@ -7,7 +7,9 @@ Real CDP mouse presses / moves / releases on the live prototype (no frozen clock
     short and "na" only ui_denied;
   · X = ui_back on press + ui_close on release; veil = only ui_close;
   · tap slop 12 game px in a list; list drag-scroll threshold 12 game px and axis 1.2;
-  · Free coins row press (face 4 px) and the old live flow (sheet, two-tap buy, Support, ad, N/A, IAP).
+  · Free coins row press (face 4 px) and the old live flow (sheet, two-tap buy, Support, ad, N/A, IAP);
+  · owner decisions 2026-12-28: the preview loop is silent (B1 A); Loot Burst at its goal shows
+    "Open on Home" with ui_play and spends nothing (B3 B).
 
   python design/ui-redesign/shop-boosters/tools/live_test.py
 """
@@ -24,7 +26,10 @@ import cdp  # noqa: E402
 
 PAGE = HERE.parent / "index.html"
 UI = {"ui_tap", "ui_tab", "ui_back", "ui_close", "ui_open", "ui_denied", "coins_spend", "purchase_ok", "coin",
-      "upgrade", "reward_tick"}   # the Arena preview sounds (pour, merge, …) are left out of the checks
+      "upgrade", "reward_tick", "ui_play", "ui_toast"}
+ARENA = {"pour", "seed_land", "seed_pick", "seed_drop", "seed_wobble", "merge", "merge_t3", "crystal_fly",
+         "auto_merge", "vacuum", "muncher_chomp", "muncher_freeze", "muncher_thaw", "muncher_yawn",
+         "muncher_wake", "muncher_awake", "muncher_hmph"}   # B1 A: none of these may play in the preview
 WRAP = """(() => { window.__calls = []; const o = Sfx.play;
   Sfx.play = function (id, opt) { window.__calls.push(id); return o.call(this, id, opt); }; return true; })()"""
 
@@ -98,6 +103,9 @@ class Page:
         a = self.press(sel, 0.08)
         return a + self.release(wait)
 
+    def arena_calls(self) -> list[str]:
+        return [x for x in self.js("window.__calls") if x in ARENA]
+
     def close(self) -> None:
         try:
             self.tab.close()
@@ -123,6 +131,9 @@ def g_sheet_and_tabs():
         b = p.release(0.7)
         check("card in list: ui_tap + ui_open on release, sheet opens",
               b == ["ui_tap", "ui_open"] and p.js("!!document.querySelector('#sheet-layer')"), f"{b}")
+        time.sleep(4.0)   # hold, mark, drag, merge T2 (2.3 s), T3 (4.2 s) all play in this window
+        c = p.new_calls()
+        check("Merge Hint preview 4.7 s: silent (B1 A)", c == [] and p.arena_calls() == [], f"{c} {p.arena_calls()}")
 
         a = p.press("#sheet-layer .buy")
         check("sheet buy: ui_tap on press, no confirm yet", a == ["ui_tap"] and p.js("SHOP.S.confirm") is None, f"{a}")
@@ -147,6 +158,8 @@ def g_sheet_and_tabs():
               a == [] and b == ["ui_denied"] and bool(p.js("(document.querySelector('.need')||{}).textContent")), f"{a} {b}")
 
         p.tap('[data-b="auto_merge"] .vig', 0.7)
+        time.sleep(5.0)   # Auto Merge Lv 1 pair flies and merges inside this window
+        check("Auto Merge preview 5.7 s: silent (B1 A)", p.arena_calls() == [], f"{p.arena_calls()}")
         a = p.press("#sheet-layer .lvl:nth-child(3)")
         check("level chip in sheet: ui_tap on press", a == ["ui_tap"], f"{a}")
         b = p.release()
@@ -216,6 +229,27 @@ def g_list_buy_and_scroll():
         p.close()
 
 
+def g_loot_home():
+    p = Page("state=boosters-loot-goal")   # the state's script buys the last +5 at t 0 / 0.4 → 42 / 40
+    try:
+        time.sleep(1.2)
+        btn = "document.querySelector('[data-b=\"loot_burst\"] .buy')"
+        cls, txt = p.js(f"{btn}.className"), p.js(f"{btn}.textContent")
+        sub = p.js("document.querySelector('[data-b=\"loot_burst\"] .row2 p').textContent")
+        season, coins = p.js("SHOP.S.loot.season"), p.js("SHOP.S.coins")
+        check("goal reached: button 'Open on Home', subline 'ready to open' (B3 B)",
+              "play" in cls.split() and txt.strip() == "Open on Home" and sub == f"{season} is ready to open", f"{cls} · {txt} · {sub}")
+        a = p.press('[data-b="loot_burst"] .buy'); b = p.release(0.5)
+        toast = p.js("(document.querySelector('.toast')||{}).textContent") or ""
+        check("Open on Home: silent press, ui_play on release, silent toast",
+              a == [] and b == ["ui_play"] and f"Opening {season} on Home" in toast, f"{a} {b} · {toast}")
+        check("Open on Home spends nothing, no confirm", p.js("SHOP.S.coins") == coins and p.js("SHOP.S.confirm") is None
+              and p.js("SHOP.S.loot.have") == 42, f"coins {p.js('SHOP.S.coins')} have {p.js('SHOP.S.loot.have')}")
+        check("no page error", not p.js("window.__mmError || null"))
+    finally:
+        p.close()
+
+
 def g_support():
     p = Page("state=support-free-ready")
     try:
@@ -265,7 +299,7 @@ def g_support():
 def main() -> int:
     cdp.acquire()
     try:
-        for g in (g_sheet_and_tabs, g_list_buy_and_scroll, g_support):
+        for g in (g_sheet_and_tabs, g_list_buy_and_scroll, g_loot_home, g_support):
             print(g.__name__, flush=True)
             for attempt in range(2):            # shared Edge: one retry of the whole group
                 mark = len(results)

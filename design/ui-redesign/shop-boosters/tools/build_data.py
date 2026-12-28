@@ -29,7 +29,7 @@ ICONS = [
     "ui/chrome/icon_video.svg", "ui/chrome/check_confirm.svg", "ui/chrome/check_ink.svg",
     "ui/chrome/icon_close_light.svg", "ui/chrome/icon_chevron.svg", "ui/chrome/icon_external.svg",
     "ui/chrome/icon_special.svg",
-    "ui/chrome/tab_shop.svg", "ui/chrome/tab_journal_light.svg", "ui/chrome/tab_home_light.svg",
+    "ui/chrome/tab_shop.svg", "ui/chrome/tab_journal_light.svg", "ui/chrome/tab_home_light.svg", "ui/chrome/tab_home.svg",
     "ui/chrome/tab_camp_light.svg", "ui/chrome/tab_arena_light.svg",
     "ui/arena/icon_auto_merge.svg", "ui/arena/icon_target.svg", "ui/arena/icon_crystal.svg",
     "ui/arena/icon_check.svg",

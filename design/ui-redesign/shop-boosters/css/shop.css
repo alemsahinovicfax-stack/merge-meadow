@@ -97,6 +97,9 @@
 .buy.owned .ck { width: 52px; height: 52px; }
 .buy.na { background: var(--na); border-color: rgba(45,52,54,.35); color: var(--ink-sub); box-shadow: none; font-size: 44px; }
 .buy.na img { width: 44px; height: 44px; opacity: .7; }
+/* Open on Home (owner B3 B): peach like Seasons [data-k="play"], house icon tab_home */
+.buy.play { background: var(--peach); font-size: 44px; padding: 0 34px; gap: 12px; }
+.buy.play img.home { width: 60px; height: 60px; }
 .buy.big { height: 140px; border-radius: 70px; font-size: 56px; width: 100%; }
 
 /* ---------- Loot Burst card ---------- */

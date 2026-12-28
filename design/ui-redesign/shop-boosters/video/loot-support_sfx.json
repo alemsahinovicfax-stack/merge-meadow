@@ -20,12 +20,12 @@
   "voice": 0
  },
  {
-  "t_ms": 5320,
+  "t_ms": 5200,
   "id": "ui_tab",
   "played": "ui_tab",
   "file": "res://assets/audio/sfx/ui_tab.wav",
   "gain": -10.5,
-  "rate": 0.9978,
+  "rate": 0.9962,
   "semis": 0,
   "voice": 0
  },

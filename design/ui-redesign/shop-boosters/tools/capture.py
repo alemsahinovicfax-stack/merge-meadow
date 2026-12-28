@@ -33,6 +33,7 @@ SHOTS = [
     ("boosters-bought", 0.52, ""),
     ("boosters-loot-bought", 0.9, ""),
     ("boosters-loot-goal", 0.9, ""),
+    ("boosters-loot-home", 0.9, ""),
     ("boosters-all-open-stock", 0.5, ""),
     ("boosters-rm", 0.5, "rm"),
     ("hint-hold", 0.5, "16"),

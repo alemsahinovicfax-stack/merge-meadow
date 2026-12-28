@@ -31,7 +31,7 @@ Kartice u ovom mockupu:
 
 - **Merge Hint** — 1,500 coina, jednom zauvijek. Vinjeta: pet sjemenki, prst drži prvu, oznaka na najbližoj.
 - **Auto Merge** — nivoi 1–4 (svaka sezona svoj). Vinjeta: Pip sa značkom, Muncher jede, par leti jedan prema drugom. Ispod opisa četiri crtice nivoa. Cijena = cvijeće + coini, isto kao u Boosts sheetu na Home.
-- **Loot Burst** — 1,000 coina, ponovljivo. Nema pop-up. Kartica pokazuje: medaljon s bundevom, zrakama i „+5” (art s grane `claude/ui-capture-b98683`, `art/boosters/loot_burst/<season>/icon.svg`, kopija u `art/`) → traka „11 / 40” s isprekidanim duhom „+5” → zaključan medaljon Frost Orcharda (siv ★3 cvijet te sezone). Kad +5 daje dovoljno, opis postaje zelen: „Enough to open Frost Orchard”. Kad je cilj dostignut (42 / 40), opis je „Open Frost Orchard on Home”: Shop ne otključava, sezonu otvara igrač na Home (kao u igri, `boosters.gd:62`).
+- **Loot Burst** — 1,000 coina, ponovljivo. Nema pop-up. Kartica pokazuje: medaljon s bundevom, zrakama i „+5” (art s grane `claude/ui-capture-b98683`, `art/boosters/loot_burst/<season>/icon.svg`, kopija u `art/`) → traka „11 / 40” s isprekidanim duhom „+5” → zaključan medaljon Frost Orcharda (siv ★3 cvijet te sezone). Kad +5 daje dovoljno, opis postaje zelen: „Enough to open Frost Orchard”. Kad je cilj dostignut (42 / 40), opis je „Frost Orchard is ready to open”, a dugme postaje „Open on Home” (odluka vlasnika B3 B, 2026-12-28). Shop ne otključava, sezonu otvara igrač na Home (kao u igri, `boosters.gd:62`).
 - **Primjer boostera sa zalihom** (samo za skalabilnost, isključen po defaultu) — brojač „×3” na vinjeti, cijena po komadu.
 
 ### Stanja dugmeta
@@ -46,6 +46,7 @@ Kartice u ovom mockupu:
 | Imaš (Yours) | svijetlo mint `#DCF5EC`, tekst `#2E7A5E`, bez sjene, ✓ „Yours” | ništa |
 | Max | kao „Yours”, ✓ „Max” | ništa |
 | Zaliha (primjer) | dostupno + „×3” na vinjeti | kupi još jedan |
+| Open on Home (Loot Burst, cilj dostignut) | breskva `#FFB88C`, kućica `tab_home` + „Open on Home”, kao Seasons `[data-k="play"]` | `ui_play`, prelaz na Home; ništa se ne troši. Mockup nema Home, pa pokaže tihi toast „Opening Frost Orchard on Home” (odluka B3 B) |
 
 Kupovina iz pop-upa i sa kartice je ista funkcija, isto stanje, ista potvrda.
 
@@ -111,7 +112,7 @@ Ispod pozornice tri koraka: „Hold a seed” → „Closest match is marked” 
 
 Muncher za to vrijeme jede druge sjemenke na drugoj strani polja. To je traženi prikaz „Muncher jede, pomagalo spaja”. Iskri na spoju nema (igra ih nema).
 
-Zvuk pregleda: zvukovi Arene (`pour`, `seed_land`, `seed_pick`, `merge`, `merge_t3`, `crystal_fly`, `auto_merge`, `muncher_*`, `vacuum`), samo u prva dva kruga petlje, pa tiho. Promjena nivoa ili kupovina pokreće pregled ispočetka, pa i dva kruga zvuka. U Reduce motion pregled su mirne slike i nema zvuka.
+Zvuk pregleda: **pregled je tih** (odluka vlasnika B1 A, 2026-12-28; `novi-zvukovi.md` pravilo 4). Zvuk bez igračeve radnje zbunjuje. U sheetu sviraju samo igračevi tapovi (`ui_tap`, `ui_back`, `ui_close`, kupovina).
 
 Nivoi (4 dugmeta, 156 visoka): kupljeni su mint s ✓, sljedeći ima isprekidanu ivicu i „Next”, odabrani ima prsten. Tap na nivo → pregled te brzine u pravom intervalu (pošteno: igrač vidi tačno šta dobija). Ispod: „Preview: Lv 3, a pair every 4s · Now every 8s”.
 
@@ -188,7 +189,7 @@ Novi fajlovi:
 |---|---|
 | `game/scripts/economy/booster_catalog.gd` | katalog redova (gore), jedini izvor za Shop |
 | `game/scripts/ui/shop_booster_sheet.gd` | sheet: zaglavlje, pozornica, koraci/nivoi, `ShopBuyButton`; koristi `SheetSlide` |
-| `game/scripts/ui/booster_preview_stage.gd` | Control s pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, `UiPip`, `ArenaAutoMergeBadge`; poza = funkcija od t; `_process` samo dok je sheet otvoren; zvukovi Arene samo prva dva kruga; šav petlje = usisavanje + usipanje (`mac:1938`, `chip:242`) |
+| `game/scripts/ui/booster_preview_stage.gd` | Control s pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, `UiPip`, `ArenaAutoMergeBadge`; poza = funkcija od t; `_process` samo dok je sheet otvoren; bez zvuka (B1 A); šav petlje = usisavanje + usipanje (`mac:1938`, `chip:242`) |
 | `game/scripts/ui/shop_loot_card.gd` | Loot Burst kartica (portret iz `art/boosters/loot_burst/<season>/icon.svg`, traka, medaljon); bez leta, kao `ss:704` danas |
 
 Izmjene:

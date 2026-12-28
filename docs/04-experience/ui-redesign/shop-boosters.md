@@ -24,7 +24,7 @@ Mockup je u `design/ui-redesign/shop-boosters/`:
 - **Merge Hint pregled:** prst drži sjemenku, najbliža dobije oznaku, prevuče, spoji u T2, pa u T3. Muncher za to vrijeme jede druge sjemenke i zaledi se na T3 (kao u igri). Ispod tri koraka.
 - **Auto Merge pregled:** par leti jedan prema drugom i spoji se, a Muncher jede na drugoj strani polja. Tap na nivo pokaže pravu brzinu tog nivoa.
 - **Dugme kupuje direktno** sa kartice i iz sheeta. Ista potvrda u dva tapa kao u igri (zlatna traka od 3 s). Kad nema dovoljno: oblačić s tačnim manjkom („Need 6 more Sunflower”).
-- **Loot Burst bez pop-upa.** Kartica pokazuje šta dobiješ (+5 ★3, medaljon iz novog arta) i koliko te dijeli od sljedeće sezone. Kupovina radi kao danas u igri: traka skoči, „−1,000”, toast „+5 Pumpkin”. Shop ne otvara sezonu; kad je cilj dostignut, kartica kaže „Open Frost Orchard on Home”.
+- **Loot Burst bez pop-upa.** Kartica pokazuje šta dobiješ (+5 ★3, medaljon iz novog arta) i koliko te dijeli od sljedeće sezone. Kupovina radi kao danas u igri: traka skoči, „−1,000”, toast „+5 Pumpkin”. Shop ne otvara sezonu; kad je cilj dostignut, dugme postaje „Open on Home” i vodi na Home (odluka B3 B).
 - **Pokret i zvuk kao u igri** (Faza 2): pritisak 4 px, sheet klizi 0,32 s bez opruge, iskre izbačene, zvukovi iz `sounds.json` u istim trenucima kao u igri.
 - **Support kad kupovine ne rade:** mirna napomena i „Not available”. Restore se ne prikazuje.
 - **Free coins** (rewarded, grana `claude/b24-rewarded`) na vrhu Supporta. Tačkice umjesto odbrojavanja.
@@ -38,20 +38,27 @@ Mockup je u `design/ui-redesign/shop-boosters/`:
 3. **Support tab se prikazuje i kad kupovine ne rade**, sa „Not available” i napomenom. Razlog: traka od 4 taba ostaje stabilna, igrač zna šta postoji, a napomena kaže da se sve može zaraditi igrom. Skriveno bi izgledalo kao greška kad kupovine prorade.
 4. **Kartice su mirne, animacija je samo u sheetu.** Lista ne troši FPS.
 
+Odluke vlasnika (2026-12-28, prihvaćene preporuke iz `pitanja-zvuk-pokret-fps.md`):
+
+- **O1 · Support tab i kad kupovine ne rade** (pitanje 3): da. Mockup je to već imao. Seasons i Looks dodaju 4. tab.
+- **B1 A · Pregled je tih** (pitanje 6): zvukovi Arene u petlji izbačeni. Sviraju samo igračevi tapovi.
+- **B2 A · Muncher na šavu petlje izblijedi** (pitanje 7): ostaje kako jeste.
+- **B3 B · Loot Burst na cilju ima dugme „Open on Home”** (pitanje 9): breskva, kućica, `ui_play`, kao Seasons S1.
+
 ## Pitanja za vlasnika
 
 1. Auto Merge u Shopu: može li se kupiti i ovdje, ili samo pregled s linkom na Boosts sheet? (Preporuka: kupovina i ovdje.)
 2. Starter Pack: brišemo prozor od 7 dana? (Preporuka: da.)
-3. Support kad kupovine ne rade: prikazati sa „Not available” ili sakriti cijeli tab? (Preporuka: prikazati.)
+3. Support kad kupovine ne rade: prikazati sa „Not available” ili sakriti cijeli tab? (Preporuka: prikazati.) **Odlučeno 2026-12-28: prikazati (O1).**
 4. „Example booster” sa zalihom (×3) je samo pokazni primjer skalabilnosti. Ostaje van igre?
 5. Loot Burst kad su sve besplatne sezone otvorene: kartica i sekcija nestanu (kao sada). U redu?
 
 Pitanja iz Faze 2 (pokret i zvuk, 2026-12-27):
 
-6. **Zvuk u pregledu.** Prototip pušta zvukove Arene samo u prva dva kruga petlje (odluka 2026-12-27). `novi-zvukovi.md` pravilo 4 kaže da su demo petlje tihe (B19, B22). Koje važi? Ako važi „prva dva kruga”, treba ažurirati `novi-zvukovi.md`.
-7. **Muncher na šavu petlje** blijedi 0,3 s. Arena nema petlju, pa igra ovo ne pokazuje. U redu, ili da Muncher odšeta s polja?
+6. **Zvuk u pregledu.** Prototip pušta zvukove Arene samo u prva dva kruga petlje (odluka 2026-12-27). `novi-zvukovi.md` pravilo 4 kaže da su demo petlje tihe (B19, B22). Koje važi? Ako važi „prva dva kruga”, treba ažurirati `novi-zvukovi.md`. **Odlučeno 2026-12-28: tiho (B1 A).**
+7. **Muncher na šavu petlje** blijedi 0,3 s. Arena nema petlju, pa igra ovo ne pokazuje. U redu, ili da Muncher odšeta s polja? **Odlučeno 2026-12-28: izblijedi (B2 A).**
 8. **Loot Burst bez leta.** Igra danas nema let (`ss:704–715`): traka skoči, „−1,000”, toast „+5 Pumpkin”. Treba li ipak kratak let (npr. ScatterBurst cvijeća u traku) da se jasnije vidi šta je kupljeno?
-9. **Loot Burst kad je cilj dostignut.** Shop ne otključava, sezonu otvara igrač na Home. Prijedlog teksta: „Open Frost Orchard on Home”. Treba li dugme ili link na Home? I `novi-zvukovi.md` B14 („Loot Burst otključa sezonu → `unlock`”) onda ne važi za Shop.
+9. **Loot Burst kad je cilj dostignut.** Shop ne otključava, sezonu otvara igrač na Home. Prijedlog teksta: „Open Frost Orchard on Home”. Treba li dugme ili link na Home? I `novi-zvukovi.md` B14 („Loot Burst otključa sezonu → `unlock`”) onda ne važi za Shop. **Odlučeno 2026-12-28: dugme „Open on Home” (B3 B).**
 10. **Merge Hint kupljen:** bez toasta, kao coin kupovina izgleda u igri (`ss:540`): „✓ Yours” + prsten, pa „Yours”. `novi-zvukovi.md` B9/B24 traži toast sa `ui_toast`, a toast u Shopu je u igri tih. U redu ovako?
 11. **Kriva sheeta.** U zadatku je pisalo QUINT EASE_OUT. Kod igre (`sheet_slide.gd:70`) računa `1 − (1 − u)³`, to je CUBIC OUT. Prototip prati kod igre.
 12. **Auto Merge nivo iz Shopa** svira `upgrade` kao Boosts sheet na Home (`mm:871`), ne `coins_spend`. U redu?
@@ -96,7 +103,7 @@ Vremena su u sekundama, pomaci u px igre (širina 1080). Kolona „Status” ka�
 | Sheet · zatvaranje | od trenutne pozicije dolje 0,28 s CUBIC IN (kroz `dur`); zastor 0,28 s linearno (`mm:1583`) | isto | usklađeno | 0,154 s; zastor 0,28 s |
 | Sheet · povlačenje | > 160 px zatvara; inače nazad 0,18 s CUBIC OUT (`mm:1603`) | isto | usklađeno | isto |
 | Loot Burst · kupovina | bez leta i bez pop-upa: `coins_spend`, „−N”, traka i broj skoče, toast „+5 Pumpkin” (`ss:704–715`) | isto; let 5 cvjetova izbačen | usklađeno | isto |
-| Loot Burst · cilj dostignut | Shop ne otključava; kartica ostaje na istoj sezoni dok je igrač ne otvori na Home (`boosters.gd:62`, `season_stage.gd` `_unlock`) | traka puna „42 / 40”, opis „Open Frost Orchard on Home”; otključavanje i prelaz na Lantern Meadow izbačeni | usklađeno; tekst opisa je prijedlog (pitanje 9) | isto |
+| Loot Burst · cilj dostignut | Shop ne otključava; kartica ostaje na istoj sezoni dok je igrač ne otvori na Home (`boosters.gd:62`, `season_stage.gd` `_unlock`) | traka puna „42 / 40”, opis „Frost Orchard is ready to open”, dugme „Open on Home” (`ui_play`, tihi toast); otključavanje i prelaz na Lantern Meadow izbačeni | usklađeno; dugme po odluci B3 B | isto |
 | Zauzeto (tri tačke) | samo alfa 0,3 → 1 kosinusom, ciklus 0,9 s, svaka kasni 0,15 s (`sbb:271`) | isto; skakanje 8 px izbačeno | usklađeno | mirne, alfa 0,65 |
 | Vinjete na karticama | statične (`shop_booster_card.gd:133`) | statične | usklađeno | isto |
 
@@ -160,18 +167,19 @@ Svi zvukovi su iz `game/data/audio/sounds.json` i sviraju kroz `kit/audio.js` po
 | Free coins | `ui_tap`; `coin`; `reward_tick` po komadu (lanac) | grana `b24-rewarded`, `ss:292`, `scatter_burst.gd` | usklađeno |
 | Remove Ads / Starter Pack | `ui_tap`; `purchase_ok` (35 ms) | `audio_manager.gd:112` | usklađeno |
 | Restore purchases | `ui_tap`; toast tih | `ss:740` | usklađeno |
-| Pregled: početak petlje | `pour`, pa `seed_land` po sjemenki | `mac:997`, `chip:267` | usklađeno |
-| Pregled: podizanje sjemenke | `seed_pick` | `mac:766` | usklađeno |
-| Pregled: T2 | `merge` (combo 1) | `mac:1808` | usklađeno |
-| Pregled: T3 | `merge_t3` (40 ms), pa `crystal_fly` kad kristal krene | `mac:1802`, `mac:1892` | usklađeno |
+| Loot Burst „Open on Home” | `ui_play`; toast tih | `shop_buy_button.gd` `_tap_sound()`, kao Seasons | odluka B3 B |
+| Pregled: početak petlje | tiho (u Areni `pour`, pa `seed_land`) | `mac:997`, `chip:267` | tiho, B1 A |
+| Pregled: podizanje sjemenke | tiho (u Areni `seed_pick`) | `mac:766` | tiho, B1 A |
+| Pregled: T2 | tiho (u Areni `merge`) | `mac:1808` | tiho, B1 A |
+| Pregled: T3 | tiho (u Areni `merge_t3`, pa `crystal_fly`) | `mac:1802`, `mac:1892` | tiho, B1 A |
 | Pregled: oznaka se pojavi | tiho | `merge_hint_mark.gd` nema zvuk | usklađeno |
-| Pregled: Auto Merge | `auto_merge` kad let krene, `merge` na spoju | `mac:2360`, `mac:1805` | usklađeno |
-| Pregled: Muncher | `muncher_chomp` ×2 po zalogaju; `muncher_freeze`, `muncher_thaw`, `muncher_yawn` | `pest:272`, `pest:281`, `pest:508`, `pest:206`, `pest:511` | usklađeno |
-| Pregled: kraj petlje | `vacuum` po sjemenki (cooldown 90 ms: čuje se svaki drugi, kao u igri) | `mac:1955` | usklađeno |
+| Pregled: Auto Merge | tiho (u Areni `auto_merge`, pa `merge`) | `mac:2360`, `mac:1805` | tiho, B1 A |
+| Pregled: Muncher | tiho (u Areni `muncher_chomp` ×2, `muncher_freeze`, `muncher_thaw`, `muncher_yawn`) | `pest:272`, `pest:281`, `pest:508`, `pest:206`, `pest:511` | usklađeno |
+| Pregled: kraj petlje | tiho (u Areni `vacuum` po sjemenki) | `mac:1955` | tiho, B1 A |
 
 Pravila:
 
-- **Pregled svira samo prva dva kruga petlje**, pa tiho (odluka 2026-12-27). Promjena nivoa ili kupovina pokreće pregled ispočetka, pa i dva nova kruga zvuka.
+- **Pregled je tih** (odluka vlasnika B1 A, 2026-12-28; `novi-zvukovi.md` pravilo 4). Zvuk bez igračeve radnje zbunjuje. U sheetu sviraju samo igračevi tapovi.
 - Reduce motion ne mijenja zvuk igre. Ali pregled je u RM niz mirnih slika: tu nema pokreta, pa nema ni zvuka.
 - Iz `audio-direction.md`: greške su meke; muzika se stišava samo za T3, kupovinu i otključavanje; glasnoću drže busovi, ne kod.
 - Videi (`video/*.mp4`) imaju zvuk iz `Sfx.log`, limiter −1,5 dBFS. Spisak zvukova je u `video/*_sfx.json`.
@@ -305,7 +313,7 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 4. **Prozirnost grupe.** Kad sjemenka blijedi (Muncher jede, T3 odlazi), SVG je blijedio kao jedna slika. U Godotu `modulate` roditelja množi svako dijete, pa se slojevi providno preklope. Igra to izbjegava jer čip crta sebe u jednom `_draw` (`arena_chip_draw.gd`). Koristiti isti `ArenaSeedChip`, ne slagati čip od više čvorova. `CanvasGroup` samo ako baš mora (dodatni prolaz).
 5. **Prvi frejm sheeta.** Klizanje sheeta (0,32 s, kao `sheet_slide.gd`) i prvo crtanje pregleda padaju u isti frejm. Teksture cvijeća, Pipa i Munchera predučitati kad se Shop otvori.
 6. **Dva riga u sheetu** (Pip + Muncher) i do 12 sjemenki. Arena u igri crta više, pa je to u redu. Pip u Supportu ne smije animirati dok je sheet otvoren (§ 9: 1 animiran Pip po ekranu). Ovdje su na različitim tabovima, pa se ne sudaraju.
-7. **Zvuk u petlji pregleda** bi ponavljao `merge` / `merge_t3` / `muncher_chomp` svakih 10 s. Prototip zato svira samo prva 2 kruga (pitanje 6). U Godotu: brojač krugova u pregledu, a ne cooldown.
+7. **Pregled je tih** (B1 A). `BoosterPreviewStage` ne pušta zvukove Arene, pa ne treba ni brojač krugova ni cooldown.
 8. **Brojke nisu telefon.** Edge je ovdje rasterizovao softverski, na laptopu, dok su druge sesije radile. Tabela pokazuje odnos prije/poslije, ne fps na telefonu. Pravo mjerenje dolazi poslije implementacije: Godot headless bench sheeta (`--audio-driver Dummy`, 60 s).
 9. **Traka Loot Bursta** skoči na novu vrijednost, kao u igri (refresh kartice). U Godotu je to `ProgressBar`/NinePatch, jeftino.
 
@@ -315,5 +323,6 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 - Faza 1 (inventar, mapa zvukova, canvas za FPS) i Faza 2 (pokret i zvuk usklađeni s igrom, kit v1.1) su gotove 2026-12-27.
 - PNG-ovi i 3 videa (sa zvukom) su snimljeni poslije Faze 2.
 - Krug 6 (2026-12-28, usklađivanje s ostalim mockupima): kit `54677d6`. Van liste zvuk tapa ide na pritisak, a radnja na puštanje; × svira `ui_back`. U listi je prag tapa 12 px igre, a skrol ima prag 12 px i osu 1,2. Red Free coins ima pritisak. Živi test: `tools/live_test.py` (41 provjera). Stanja su piksel-ista. Merge Hint i Auto Merge videi su ponovo snimljeni zbog zvuka.
-- Otvoreno: pitanja 1–14 iznad. Odgovori na 6–14 mogu promijeniti pregled (zvuk, šav petlje), Loot Burst (let, tekst cilja) i pritisak/Esc u sheetu.
+- Odluke vlasnika (2026-12-28): O1 da, B1 A (pregled tih), B2 A, B3 B (dugme „Open on Home”). Novo stanje `boosters-loot-home`; od slika se mijenja samo `boosters-loot-goal` (prije/poslije: `png/_kontakt-odluke.png`). Sva 3 videa su ponovo snimljena: u pregledu sviraju samo tapovi. Živi test: 47 provjera.
+- Otvoreno: pitanja 1, 2, 4, 5, 8 i 10–14 iznad. Odgovori na 8 i 10–14 mogu promijeniti Loot Burst (let), Merge Hint toast i pritisak/Esc u sheetu.
 - Poslije odobrenja: plan po fajlovima je u `spec.md` § 6.

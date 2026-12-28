@@ -257,14 +257,14 @@
   // =========================================================== buy button
   /** Tap sound of a buy button by state (shop_buy_button.gd:176-182 _tap_sound): buy → ui_tap; confirm and owned
    *  are silent (the purchase plays its own); short and "na" play ui_denied in the action (_emit_clicked :166-171). */
-  const buySnd = (btn) => () => (btn._state === "coins.buy" || btn._state === "money.buy" ? "ui_tap" : "");
+  const buySnd = (btn) => () => (btn._state === "coins.buy" || btn._state === "money.buy" ? "ui_tap" : btn._state === "play" ? "ui_play" : "");
   /** cfg: {state, coins, flowers:[{type,n,miss}], label, money} */
   function setBuy(btn, cfg) {
     const key = JSON.stringify(cfg);
     if (btn._key === key) return;
     const prevState = btn._state;
     btn._key = key; btn._state = cfg.state;
-    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", bought: "owned bought", na: "na" }[cfg.state] || "");
+    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", bought: "owned bought", na: "na", play: "play" }[cfg.state] || "");
     let html = "";
     const coin = (cls = "coin") => `<img class="${cls}" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`;
     const fl = (f) => `<img class="fl${f.miss ? " miss" : ""}" style="background:${G.rarity[f.type] === 3 ? "#FFDB80" : "#DCC2FB"}" src="${window.flowerUrl(f.type, 3)}" alt="">`;
@@ -281,6 +281,7 @@
       case "owned": html = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>${cfg.label}</span>`; break;
       case "bought": html = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>${cfg.label}</span><i class="ring"></i>`; break;
       case "na": html = `<img src="${ic("ui/chrome/icon_lock_ink.svg")}" alt=""><span>Not available</span>`; break;
+      case "play": html = `<img class="home" src="${ic("ui/chrome/tab_home.svg")}" alt=""><span>Open on Home</span>`; break;
     }
     btn.innerHTML = html;
     if (cfg.state === "money.busy") animateDots(btn);
@@ -444,7 +445,14 @@
     }, c.flowers, { sound: "upgrade" });
   }
   function buyLoot(btn) {
+    if (btn._state === "play") return openOnHome();
     coinFlow("loot_burst", 1000, btn, () => lootGrant());
+  }
+  /** Goal reached (owner B3 B, 2026-12-28): the button leads to Home, same as Seasons "Open on Home"
+   *  (S1): ui_play comes from the tap (buySnd). The game switches to Home and the player opens the
+   *  season there; the mockup has no Home, so a silent Shop toast says where it goes. */
+  function openOnHome() {
+    toast(`Opening ${S.loot.season} on Home`);
   }
   function buyExample(btn) {
     coinFlow("example", 500, btn, () => { S.exampleCount = (S.exampleCount || 3) + 1; toast("+1 Example booster"); });
@@ -585,9 +593,10 @@
         add.style.display = a1 > a0 ? "" : "none";
         const ready = L.have >= L.need, unlocks = L.have + 5 >= L.need;
         card._sub.className = ready || unlocks ? "ok" : "";
-        card._sub.textContent = ready ? `Open ${L.season} on Home` : unlocks ? `Enough to open ${L.season}` : `+5 ★3 ${FLOWER_NAME[L.flower]}, right away`;
+        card._sub.textContent = ready ? `${L.season} is ready to open` : unlocks ? `Enough to open ${L.season}` : `+5 ★3 ${FLOWER_NAME[L.flower]}, right away`;
         card._cap.textContent = `★3 ${FLOWER_NAME[L.flower]} needed to open ${L.season}`;
-        setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price });
+        if (ready) { if (S.confirm === b.id) S.confirm = null; setBuy(card._btn, { state: "play" }); }
+        else setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price });
       }
     }
   }
@@ -612,7 +621,7 @@
     h("div", "chipl", sw, "Country Bloom · Arena");
     if (S.reduce) h("div", "chipl rm", sw, "Reduce motion");
     const ticker = h("div", "ticker", sw); const tick = h("i", "", ticker);
-    const s = { id, layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false, fired: new Set(), dragY: 0 };
+    const s = { id, layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false, dragY: 0 };
     if (id === "merge_hint") {
       const steps = h("div", "steps", sh);
       s.steps = ["Hold a seed", "Closest match is marked", "Drop to merge"].map((t, i) => h("div", "step", steps, `<span class="n">${i + 1}</span><span>${t}</span>`));
@@ -653,7 +662,6 @@
   function restartPreview(s, level) {
     s.stage.setLevel(level);
     s.stageT0 = CUR;
-    s.fired = new Set();
   }
   function sheetDrag(s, sh) {
     let y0 = 0, dy = 0, drag = false;
@@ -683,23 +691,8 @@
     tween(M.dur(TT.sheet.out), (f) => { s.sh.style.translate = `0 ${lerp(y0, hh, f).toFixed(1)}px`; }, cubicIn);
     tween(TT.sheet.out, (f) => { s.back.style.opacity = (1 - f).toFixed(3); }, lin, done);
   }
-  /** Preview sounds = the Arena's own (arena.js sc.sfx), only in the first two loops (decision
-   *  2026-12-27), then the preview runs silent. None in Reduce motion: the preview is stills there. */
-  function previewSounds(s, n) {
-    const sc = s.stage.sc;
-    if (S.reduce || !sc.sfx || !sc.sfx.length) return;
-    for (let loop = 0; loop < 2; loop++) {
-      for (let i = 0; i < sc.sfx.length; i++) {
-        const [te, id, o] = sc.sfx[i];
-        const at = s.stageT0 + loop * sc.L + te;
-        if (at > n + 1e-6) break;
-        const key = loop * 1000 + i;
-        if (at < s.t0 - 1e-6 || s.fired.has(key)) continue;
-        s.fired.add(key);
-        sfx(id, Object.assign({ at }, o || {}));
-      }
-    }
-  }
+  // The preview loop is silent (owner B1 A, 2026-12-28; novi-zvukovi.md rule 4): a sound with no
+  // player action reads as "something happened". Only the player's own taps sound in the sheet.
   function sheetFrame(n) {
     const s = sheet;
     if (!s) return;
@@ -713,7 +706,6 @@
       return;
     }
     const res = st.render(n - s.stageT0);
-    if (!s.closing) previewSounds(s, n);
     if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === res.step));
     s.sh.querySelector(".ticker i").style.transform = `scaleX(${(st.t / st.sc.L).toFixed(4)})`;
   }
@@ -974,6 +966,7 @@
   def("boosters-loot-confirm", null, () => atT(0, q('[data-b="loot_burst"] .buy')));
   def("boosters-loot-bought", null, () => { atT(0, q('[data-b="loot_burst"] .buy')); atT(0.4, q('[data-b="loot_burst"] .buy')); });
   def("boosters-loot-goal", (s) => { s.loot.have = 37; }, () => { atT(0, q('[data-b="loot_burst"] .buy')); atT(0.4, q('[data-b="loot_burst"] .buy')); });
+  def("boosters-loot-home", (s) => { s.loot.have = 42; }, () => atT(0, q('[data-b="loot_burst"] .buy')));   // owner B3 B
   def("boosters-all-open-stock", (s) => { s.loot.allOpen = true; s.example = true; s.hintOwned = true; s.amLevel = 2; });
   def("boosters-rm", (s) => { s.reduce = true; });
   // ---- Merge Hint sheet (stageT = time inside the 10 s preview loop)
