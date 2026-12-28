@@ -26,12 +26,16 @@ extends SceneTree
 ## Homea; MM_LOW_RAM=1/0: LowRamMode (D4, grana claude/opt-mem-decisions) uključen / isključen;
 ## MM_GLYPH_TRIM=0: bez brisanja glyph keša na 1,0 (A/B za katalog #142); MM_IDLE=11: Home i Arena još toliko
 ## sekundi mirno prije mjerenja (ustaljeno stanje — brisanje ide svakih 10 s, prvi frejm huba traje ~10 s).
+## MM_LOOT=4: poslije runa loot ekran toliko sekundi (faza „loot"), pa povratak na hub: red HUBBUILD (add_child
+## huba + prvih 11 frejmova, faza „hub_in11") i red PREWARM; MM_GLYPH_PREWARM=0: bez predgrijavanja glifova
+## huba na lootu (A/B za katalog #195).
 ## Najgori frejmovi: uz svaki koliko je čvorova i MB tekstura nastalo u tom frejmu i vrijeme
 ## skripti (TIME_PROCESS) — razlikuje instanciranje, pravljenje tekstura i zastoj van skripti.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const HUB_SCENE := "res://scenes/meta/meta_hub.tscn"
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
+const LOOT_SCENE := "res://scenes/ui/loot_screen.tscn"
 const SETTLE_CAP_S := 20.0
 const WORST_N := 4
 ## Bajtova po pikselu (Image.Format); komprimovani formati: prosjek po pikselu.
@@ -137,6 +141,16 @@ func _glyph_row(label: String) -> void:
 	var row := "GLYPH %-8s keš 1,0: unosa (po varijacijama) %d, slika %d = %.1f MB  (brisanje %s, oversampling %.3f)" % [
 		label, entries, images, _mb(bytes), "da" if bool(trim.enabled) and bool(trim.needed(float(trim.current_oversampling()))) else "ne",
 		float(trim.current_oversampling())]
+	print(row)
+	_rows.append(row)
+
+
+func _prewarm_row(label: String) -> void:
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	var st: Dictionary = trim.prewarm_stats()
+	var row := "PREWARM %-6s zapamćeno %d glifova (pamćenje ukupno %.1f ms), nacrtano %d u %d frejmova = %.1f ms (od toga brisanje ostataka %.1f ms)%s" % [
+		label, int(trim.remembered_count()), float(trim.remember_ms), int(st["done"]), int(st["frames"]),
+		float(st["ms"]), float(st["clear_ms"]), "" if bool(trim.prewarm_enabled) else "  (isključeno)"]
 	print(row)
 	_rows.append(row)
 
@@ -560,6 +574,7 @@ func _run() -> void:
 	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
 	trim.target = _svp
 	trim.enabled = OS.get_environment("MM_GLYPH_TRIM") != "0"
+	trim.prewarm_enabled = OS.get_environment("MM_GLYPH_PREWARM") != "0"
 	await _frames(2)
 	if _out.has("phone"):
 		var os_note := ""
@@ -666,10 +681,35 @@ func _run() -> void:
 	# arena: nazad na hub (kao poslije runa), stranica Arena.
 	run.queue_free()
 	await _frames(3)
+	var loot_s := float(OS.get_environment("MM_LOOT"))
+	if loot_s > 0.0:
+		# loot: kraj runa kao u igri, loot ekran loot_s sekundi (predgrijavanje glifova huba, katalog #195).
+		_gs.call("finish_run", {"clover": 2}, 2, true, 10.0)
+		var t_loot := Time.get_ticks_usec()
+		var loot := (load(LOOT_SCENE) as PackedScene).instantiate()
+		_svp.add_child(loot)
+		var lr := "LOOTBUILD instanciranje + _ready %.1f ms" % (float(Time.get_ticks_usec() - t_loot) / 1000.0)
+		print(lr)
+		_rows.append(lr)
+		await _sample("loot", loot_s)
+		_mem("loot")
+		_prewarm_row("loot")
+		_svp.remove_child(loot)
+		loot.queue_free()
 	_gs.set("meta_hub_pending_page", MetaHubPages.ARENA)
+	var t_hub2 := Time.get_ticks_usec()
 	var hub2 := (load(HUB_SCENE) as PackedScene).instantiate()
 	_svp.add_child(hub2)
-	await _frames(2)
+	var add_ms := float(Time.get_ticks_usec() - t_hub2) / 1000.0
+	if loot_s > 0.0:
+		var hc := {"n": 0}
+		var first_s := await _sample("hub_in11", 30.0, func(_t: float) -> void: hc["n"] = int(hc["n"]) + 1,
+			func() -> bool: return int(hc["n"]) >= 11)
+		var hb := "HUBBUILD add_child %.1f ms + 11 frejmova %.1f ms = %.1f ms" % [add_ms, first_s * 1000.0, add_ms + first_s * 1000.0]
+		print(hb)
+		_rows.append(hb)
+	else:
+		await _frames(2)
 	await _sample("arena_in", 8.0, Callable(), func() -> bool: return _arena_ctrl(hub2) != null and _hub_settled(hub2))
 	var ctrl := _arena_ctrl(hub2)
 	await _sample("arena", 3.0)
@@ -683,6 +723,8 @@ func _run() -> void:
 		await _sample("arena_idle", idle)
 	_shot("arena")
 	_mem("arena")
+	if loot_s > 0.0:
+		_prewarm_row("arena")
 
 	print("---- STARTUP / MEMORY SUMMARY ----")
 	for r in _rows:

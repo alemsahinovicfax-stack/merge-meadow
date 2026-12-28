@@ -9,6 +9,9 @@ extends SceneTree
 ##   B  — poslije brisanja keša na oversamplingu 1,0 I ponovnog rasporeda svog teksta (THEME_CHANGED
 ##        ponovo oblikuje tekst; raspored tada pravi novi keš na 1,0) — „poslije" popravke
 ## Brisanje je prisilno i na 1080 px (tamo se u igri ne briše, jer se iz tog keša crta) — najgori slučaj.
+## MM_PIX_PREWARM=1 (katalog #195): prije brisanja se zapamte glifovi keša na 1,0, poslije brisanja se odmah
+## ponovo rasterizuju (render_glyph, kao predgrijavanje na lootu), pa B crta njih — na 1080 px se crta upravo iz
+## tog keša, pa je to provjera da predgrijani glifovi izgledaju isto.
 ## Red: PIX <ekran> A-A2 <pikseli> A2-B <pikseli> ... Slike: MM_SHOTS=folder (<ekran>_A.png, _B.png, _diff.png).
 ##
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana, APPDATA kopija, bez zvuka:
@@ -105,9 +108,19 @@ func _compare(label: String, scene: Node) -> void:
 	var a2 := _svp.get_texture().get_image()
 	var noise := _diff_count(a, a2)
 	var before := _entries_at_1()
+	var prewarm := OS.get_environment("MM_PIX_PREWARM") == "1"
+	if prewarm:
+		_trim.call("forget")
+		for f: FontFile in _trim.call("fonts"):
+			_trim.call("remember_font", f)
 	var removed := 0
 	for f: FontFile in _trim.call("fonts"):
 		removed += int(_trim.call("trim_font", f))
+	if prewarm:
+		var warmed := int(_trim.call("prewarm_now"))
+		var wr := "PREWARM %-8s nacrtano %d zapamćenih glifova prije novog rasporeda" % [label, warmed]
+		print(wr)
+		_rows.append(wr)
 	scene.propagate_notification(Control.NOTIFICATION_THEME_CHANGED)
 	for n in scene.find_children("*", "CanvasItem", true, false):
 		(n as CanvasItem).queue_redraw()
