@@ -48,6 +48,9 @@ $outPath = Join-Path $gameDir $p.Out
 New-Item -ItemType Directory -Force (Split-Path $outPath -Parent) | Out-Null
 if (Test-Path $outPath) { Remove-Item $outPath -Force }
 
+# Keystore iz cfg ide u env tek za sam export (dolje, try/finally). Env koji je korisnik sam
+# postavio skripta ne dira.
+$keyEnv = @{}
 if ($p.Release -and -not $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD) {
     $cfg = Join-Path $gameDir "export_credentials\android_release.local.cfg"
     if (-not (Test-Path $cfg)) { throw "Release keystore nije podešen: nema $cfg ni GODOT_ANDROID_KEYSTORE_RELEASE_* env." }
@@ -55,9 +58,9 @@ if ($p.Release -and -not $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD) {
     foreach ($line in Get-Content $cfg) {
         if ($line -match '^\s*([a-z_]+)\s*=\s*(.*)$') { $kv[$Matches[1]] = $Matches[2].Trim() }
     }
-    $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = $kv["path"]
-    $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = $kv["user"]
-    $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = $kv["password"]
+    $keyEnv["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"] = $kv["path"]
+    $keyEnv["GODOT_ANDROID_KEYSTORE_RELEASE_USER"] = $kv["user"]
+    $keyEnv["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"] = $kv["password"]
 }
 
 if ($p.Release) {
@@ -81,10 +84,6 @@ $installArgs = @()
 if (-not (Test-Path $buildVersion) -or (Get-Content $buildVersion -Raw).Trim() -ne "4.7.stable") {
     $installArgs = @("--install-android-build-template")
 }
-# Gradle daemon naslijedi stdout pipe Godota, pa Godot console omotač nikad ne izađe i drži log
-# (sljedeći export: "file is being used by another process", exit -1). Bez daemona build traje
-# ~20 s duže, ali skripta se uredno završi.
-$env:GRADLE_OPTS = "-Dorg.gradle.daemon=false"
 $log = Join-Path $gameDir "export\android\export_$($Preset.ToLower()).log"
 New-Item -ItemType Directory -Force (Split-Path $log -Parent) | Out-Null
 
@@ -114,17 +113,26 @@ function Invoke-GodotExport([string[]]$extraArgs) {
 
 Write-Host "[android] $($p.Name) -> $outPath"
 Write-Host "[android] Godot: $godot"
-if (Test-Path $templateRes) { Copy-ExtraAndroidRes }
-$code = Invoke-GodotExport $installArgs
-if ($code -eq 0 -and $installArgs.Count -gt 0) {
-    Write-Host "[android] Template svježe instaliran - dodajem android_res i ponavljam export"
-    Copy-ExtraAndroidRes
-    if (Test-Path $outPath) { Remove-Item $outPath -Force }
-    $code = Invoke-GodotExport @()
-}
-
-if ($p.Release) {
-    Remove-Item Env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -ErrorAction SilentlyContinue
+# Keystore i GRADLE_OPTS su u env samo dok traje export. finally ih vraca na staro i kad export
+# padne ili ga prekine Ctrl+C - lozinka ne ostaje u terminalu iz kojeg je skripta pozvana.
+$envBefore = @{}
+foreach ($k in @(@($keyEnv.Keys) + "GRADLE_OPTS")) { $envBefore[$k] = [Environment]::GetEnvironmentVariable($k, "Process") }
+try {
+    foreach ($k in $keyEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $keyEnv[$k], "Process") }
+    # Gradle daemon naslijedi stdout pipe Godota, pa Godot console omotač nikad ne izađe i drži log
+    # (sljedeći export: "file is being used by another process", exit -1). Bez daemona build traje
+    # ~20 s duže, ali skripta se uredno završi.
+    $env:GRADLE_OPTS = "-Dorg.gradle.daemon=false"
+    if (Test-Path $templateRes) { Copy-ExtraAndroidRes }
+    $code = Invoke-GodotExport $installArgs
+    if ($code -eq 0 -and $installArgs.Count -gt 0) {
+        Write-Host "[android] Template svježe instaliran - dodajem android_res i ponavljam export"
+        Copy-ExtraAndroidRes
+        if (Test-Path $outPath) { Remove-Item $outPath -Force }
+        $code = Invoke-GodotExport @()
+    }
+} finally {
+    foreach ($k in $envBefore.Keys) { [Environment]::SetEnvironmentVariable($k, $envBefore[$k], "Process") }
 }
 
 if ($code -ne 0 -or -not (Test-Path $outPath)) {
