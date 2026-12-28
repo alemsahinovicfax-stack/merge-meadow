@@ -132,6 +132,8 @@ var _spawn_chance: float = SPAWN_CHANCE
 var _obstacle_chance: float = OBSTACLE_CHANCE
 var _pickup_seed_chance: float = PICKUP_SEED_CHANCE
 var _scroll_speed_base: float = BASE_SCROLL_SPEED
+## Trajanje ovog runa (s), iz configa levela na startu (_apply_run_level_config); Endless = INF.
+var _run_duration: float = INF
 var _speed_ramp: float = RAMP_STEP
 var _pair_chance: float = 0.0
 var _rare2: float = RunBalance.BASE_RARE2
@@ -606,8 +608,7 @@ func _process(delta: float) -> void:
 			k = revive_warm_factor()
 	delta *= k
 	elapsed += delta
-	var run_duration := GameState.get_run_duration()
-	if elapsed >= run_duration:
+	if elapsed >= _run_duration:
 		_end_run(false)
 		return
 
@@ -630,7 +631,7 @@ func _process(delta: float) -> void:
 	RunTelemetry.note_speed(_tele, scroll_speed, delta / k)
 
 	spawn_timer += delta
-	var open := _spawn_reaches_pip(run_duration)
+	var open := _spawn_reaches_pip(_run_duration)
 	if spawn_timer >= _spawn_interval:
 		spawn_timer = 0.0
 		if open:
@@ -640,7 +641,7 @@ func _process(delta: float) -> void:
 		if _obstacle_stream() and not is_revive_warming():
 			_update_obstacle_stream(delta)
 	else:
-		_update_finish_gate(delta, run_duration)
+		_update_finish_gate(delta, _run_duration)
 
 	_shift_world(delta, _full_speed)
 	# A3 nalet: staza skoči prema Pipu (px iz efekta, bez povratka).
@@ -650,7 +651,7 @@ func _process(delta: float) -> void:
 	_update_run_bonus()
 	# Brojevi u headeru se mijenjaju samo na pickupu; po frejmu ide samo traka. Endless čip
 	# nosi sat — tekst se mijenja jednom u sekundi.
-	_update_rail(run_duration)
+	_update_rail(_run_duration)
 	if GameState.is_endless_mode() and int(elapsed) != _clock_shown:
 		_update_hud()
 
@@ -700,8 +701,8 @@ func _guide_run_tick() -> bool:
 		if dy > GUIDE_AHEAD.x and dy < GUIDE_AHEAD.y:
 			_guide_tip("run_bush", "Bushes", "Run through a bush between two lanes for bonus loot.", _bush)
 			return true
-	if Guide.should("run_finish") and not GameState.is_endless_mode() and GameState.get_run_duration() - elapsed <= 8.0 \
-			and GameState.get_run_duration() > 20.0:
+	if Guide.should("run_finish") and not GameState.is_endless_mode() and _run_duration - elapsed <= 8.0 \
+			and _run_duration > 20.0:
 		var g: Control = progress_rail if progress_rail != null and progress_rail.visible else level_chip
 		Guide.start(self, "run_finish", [{
 			"title": "Reach the gate",
@@ -1257,6 +1258,9 @@ func _decorate_pair(a: Node, lane_a: int, b: Node, lane_b: int) -> void:
 
 
 func _apply_run_level_config() -> void:
+	# Build 24 pregled #12: trajanje se ne mijenja tokom runa (Endless = INF) — jednom ovdje, ne svaki
+	# frejm (Second wind bi svaki frejm pravio novu kopiju configa levela).
+	_run_duration = GameState.get_run_duration()
 	_scroll_speed_base = BASE_SCROLL_SPEED
 	_spawn_interval = SPAWN_INTERVAL
 	_spawn_chance = SPAWN_CHANCE
