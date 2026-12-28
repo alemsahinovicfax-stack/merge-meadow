@@ -473,6 +473,16 @@ func _run() -> void:
 			_fail("field tagline overlaps the corner tiles: %s" % str(r))
 		if tl.get_line_count() > 2:
 			_fail("field tagline should fit in two lines (got %d)" % tl.get_line_count())
+		# Build 24 pregled #11a: prelaz polja (svaki frejm) ne mijenja temu taglinea — Label bi
+		# svaki put ponovo oblikovao tekst; boja se postavi samo kad se promijeni sezona.
+		var themes := [0]
+		var count_theme := func() -> void: themes[0] += 1
+		tl.theme_changed.connect(count_theme)
+		for i in 10:
+			stage.call("_apply_tagline", str(_gs.get("active_season_id")), 0.7 + 0.03 * float(i))
+		tl.theme_changed.disconnect(count_theme)
+		if int(themes[0]) > 0:
+			_fail("field transition frames should not touch the tagline theme (%d changes in 10 frames)" % int(themes[0]))
 	stage.call("close_season_field", false)
 	await _frames(3)
 	if str(stage.call("tagline_text")) != "":
