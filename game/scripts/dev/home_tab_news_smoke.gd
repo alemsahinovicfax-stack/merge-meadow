@@ -17,6 +17,8 @@ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const NEWS := "res://scripts/ui/home_news.gd"
 const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 ## Hub osvježava tačke jednom u sekundi; rok je za spor računar (katalog #95), ne očekivano vrijeme.
+## Rok tačke u sekundama IGRE (hub je osvježava jednom u sekundi vremena procesa): pod opterećenjem
+## (test od 372 s) 6 s pravog vremena je bilo premalo, a vrijeme igre ostaje jednako strogo (#145).
 const DOT_SEC := 6.0
 
 var _backup := ""
@@ -36,12 +38,6 @@ func _fail(msg: String) -> void:
 	push_error("home_tab_news_smoke: %s" % msg)
 
 
-func _wait(sec: float) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < int(sec * 1000.0):
-		await process_frame
-
-
 func _home_tab() -> Node:
 	return (_hub.get("_tabs") as Array)[MetaHubPages.MAIN]
 
@@ -50,10 +46,9 @@ func _reasons() -> Array:
 	return _news.call("reasons")
 
 
-## Hub osvježava tačke jednom u sekundi — čeka do DOT_SEC (spor frejm pod opterećenjem) da tačka
-## dođe u stanje `want`.
+## Hub osvježava tačke jednom u sekundi — čeka do DOT_SEC sekundi igre da tačka dođe u stanje `want`.
 func _expect_dot(want: bool, label: String) -> void:
-	if await SmokeWait.until(func() -> bool: return bool(_home_tab().call("is_badge_dot_on")) == want, DOT_SEC):
+	if await SmokeWait.until_game(func() -> bool: return bool(_home_tab().call("is_badge_dot_on")) == want, DOT_SEC):
 		return
 	var tab := _home_tab()
 	_fail("%s: Home tab dot should be %s (reasons %s, any %s, dot_on %s, count %d, gift %s)" % [label, "on" if want else "off", _reasons(),
@@ -131,8 +126,9 @@ func _run() -> void:
 	_hub = current_scene
 	var stage: Node = home.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
-	await SmokeWait.until(func() -> bool: return bool(_gs.get("home_season_field_open")), 4.0)
-	await _wait(1.0)
+	# Polje otvoreno do kraja (otkrivanje gotovo, prima tapove), pa postavka ispočetka.
+	await SmokeWait.until(func() -> bool:
+		return bool(_gs.get("home_season_field_open")) and bool(stage.get_node("%SeasonField").call("is_harvest_on")), 30.0)
 	_all_off()
 	if not _reasons().is_empty():
 		_fail("setup: nothing should wait on Home, got %s" % _reasons())
@@ -185,12 +181,12 @@ func _run() -> void:
 		grown[tp] = 3
 	(_gs.get("field_harvest") as Object).call("reset")
 	stage.call("close_season_field", false)
-	await _wait(0.4)
+	await SmokeWait.until(func() -> bool: return not bool(_gs.get("home_season_field_open")), 15.0)
 	stage.call("open_season_field", "country_bloom", false)
 	# Polje gradi izrasle cvjetove poslije otvaranja: čeka dok ne ponudi koliko HomeNews broji
 	# (ako se nikad ne slože, test i dalje pada).
 	var want := int(_news.call("harvest_ready_count", "country_bloom"))
-	await SmokeWait.until(func() -> bool: return want > 0 and _field_ready_flowers(stage) == want, 6.0)
+	await SmokeWait.until(func() -> bool: return want > 0 and _field_ready_flowers(stage) == want, 30.0)
 	var shown := _field_ready_flowers(stage)
 	if want <= 0 or want != shown:
 		_fail("harvest: HomeNews counts %d ready blooms, the field offers %d" % [want, shown])
@@ -214,7 +210,7 @@ func _run() -> void:
 	kept["clover"] = 3
 	(_gs.get("journal_t3_claimed") as Dictionary).erase("clover")
 	var jtab: Node = (_hub.get("_tabs") as Array)[MetaHubPages.COLLECTION]
-	await SmokeWait.until(func() -> bool:
+	await SmokeWait.until_game(func() -> bool:
 		return int(jtab.call("get_badge_count")) >= 1 and bool(jtab.call("is_shimmering")), DOT_SEC)
 	if int(jtab.call("get_badge_count")) < 1:
 		_fail("Journal: a ★3 reward waiting should show the counter")
@@ -245,7 +241,7 @@ func _run() -> void:
 	var v: Dictionary = ui_settings.call("load_settings")
 	v["reduce_motion"] = true
 	ui_settings.call("apply", v)
-	await SmokeWait.until(func() -> bool: return not dot.is_moving(), 3.0)
+	await SmokeWait.until_game(func() -> bool: return not dot.is_moving(), 3.0)
 	if dot.is_moving():
 		_fail("Reduce motion: the Home tab dot should stand still")
 

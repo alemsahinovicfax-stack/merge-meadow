@@ -16,7 +16,10 @@ extends SceneTree
 ##   settings_*  — Settings: ulaz / izlaz, vučenje slidera, skrol
 ## Filter: MM_ONLY=arena,run (početak imena scenarija). MM_ROOT=1 crta u prozor igre (540 × 960,
 ## kao na laptopu) umjesto SubViewporta 1080 × 1920; MM_VSYNC=1 ostavlja vsync (60 Hz) — tada je
-## frejm > 20 ms stvarno preskočen frejm. Kolone cpu / gpu = vrijeme renderovanja viewporta.
+## frejm > 20 ms stvarno preskočen frejm. Kolone cpu / gpu = vrijeme renderovanja viewporta;
+## main = prosjek / p99 / najviše ms glavnog threada po frejmu prije crtanja (skripte, tweenovi,
+## _draw — bez GPU-a); step = ukupno / najviše ms u sinhronom dijelu akcije scenarija (otvaranje
+## Ormara, tap, merge…).
 ## MM_RARITY_SHAPES=0 gasi znak rijetkosti (Build 24 · K10, A/B prekidača „Rarity shapes“).
 ## Pokretanje BEZ --headless:
 ##   godot --path game --rendering-driver opengl3 -s scripts/dev/perf_suite_bench.gd
@@ -36,6 +39,18 @@ var _only: PackedStringArray = []
 var _rows: Array[String] = []
 var _vsync := false
 var _settings_backup := ""
+## MM_DIAG=1 (FPS b24): poslije svakog scenarija ispiše ko se crta iznova po frejmu (signal `draw`),
+## koliko čvorova vrti `_process`, najviše živih tweenova i vrijeme skripti. Ne zavisi od opterećenja
+## laptopa (broji, ne mjeri), pa pokazuje uzrok i kad su ms šum. Spojeni signali koštaju — brojevi ms
+## s MM_DIAG nisu za poređenje.
+var _diag := false
+var _diag_counts := {}
+var _diag_links: Array = []
+## main = CPU glavnog threada u frejmu: od početka frejma (fizika / process_frame) do
+## RenderingServer.frame_pre_draw (skripte, tweenovi, _draw, odgođeni pozivi). Ne uključuje GPU
+## ni render, pa je pouzdaniji A/B dok drugi program dijeli GPU.
+var _main_t0 := -1
+var _main_last := 0.0
 const SETTINGS_CFG := "user://settings.cfg"
 
 
@@ -73,13 +88,26 @@ func _sample(label: String, seconds: float, step: Callable = Callable()) -> void
 	var cpu := 0.0
 	var gpu := 0.0
 	var gpu_max := 0.0
+	var step_ms := 0.0
+	var step_max := 0.0
+	var tweens_max := 0
+	var mains: Array[float] = []
+	if _diag:
+		_diag_begin()
 	while Time.get_ticks_usec() - start < int(seconds * 1000000.0):
 		if step.is_valid():
-			step.call(float(Time.get_ticks_usec() - start) / 1000000.0)
+			var s0 := Time.get_ticks_usec()
+			step.call(float(s0 - start) / 1000000.0)
+			var sd := float(Time.get_ticks_usec() - s0) / 1000.0
+			step_ms += sd
+			step_max = maxf(step_max, sd)
 		await process_frame
 		var now := Time.get_ticks_usec()
 		dts.append(float(now - last) / 1000.0)
 		last = now
+		mains.append(_main_last)
+		if _diag:
+			tweens_max = maxi(tweens_max, get_processed_tweens().size())
 		calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid)
 		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
@@ -98,10 +126,123 @@ func _sample(label: String, seconds: float, step: Callable = Callable()) -> void
 			over16 += 1
 		if d > 33.3:
 			over33 += 1
-	var row := "PERF %-30s avg %5.2f  p95 %5.2f  p99 %6.2f  max %6.2f  >%dms %3d  >33ms %3d  n %4d  draw %4.0f  cpu %5.2f  gpu %5.2f/%5.2f" % [
+	# Prvi uzorak je frejm prije scenarija.
+	if mains.size() > 1:
+		mains.remove_at(0)
+	var msorted := mains.duplicate()
+	msorted.sort()
+	var mtotal := 0.0
+	for m in mains:
+		mtotal += m
+	var mn := maxi(1, mains.size())
+	var row := "PERF %-30s avg %5.2f  p95 %5.2f  p99 %6.2f  max %6.2f  >%dms %3d  >33ms %3d  n %4d  draw %4.0f  cpu %5.2f  gpu %5.2f/%5.2f  main %5.2f/%6.2f/%6.2f  step %5.1f/%5.1f" % [
 		label, total / n, sorted[int(n * 0.95)], sorted[mini(n - 1, int(n * 0.99))], sorted[n - 1],
-		int(limit), over16, over33, n, calls / n, cpu / n, gpu / n, gpu_max
+		int(limit), over16, over33, n, calls / n, cpu / n, gpu / n, gpu_max,
+		mtotal / mn, msorted[mini(mn - 1, int(mn * 0.99))] if not msorted.is_empty() else 0.0,
+		msorted.back() if not msorted.is_empty() else 0.0, step_ms, step_max
 	]
+	print(row)
+	_rows.append(row)
+	if _diag:
+		_diag_end(label, n, tweens_max)
+
+
+func _on_frame_start() -> void:
+	if _main_t0 < 0:
+		_main_t0 = Time.get_ticks_usec()
+
+
+func _on_pre_draw() -> void:
+	if _main_t0 >= 0:
+		_main_last = float(Time.get_ticks_usec() - _main_t0) / 1000.0
+		_main_t0 = -1
+
+
+func _diag_hook(node: Node) -> void:
+	var ci := node as CanvasItem
+	if ci == null:
+		return
+	var id := ci.get_instance_id()
+	var cb := _diag_on_draw.bind(id)
+	if not ci.draw.is_connected(cb):
+		ci.draw.connect(cb)
+		_diag_links.append([ci, cb])
+
+
+func _diag_on_draw(id: int) -> void:
+	_diag_counts[id] = int(_diag_counts.get(id, 0)) + 1
+
+
+func _diag_begin() -> void:
+	_diag_counts.clear()
+	_diag_links.clear()
+	_diag_hook(_host)
+	for n in _host.find_children("*", "", true, false):
+		_diag_hook(n)
+	if not node_added.is_connected(_diag_hook):
+		node_added.connect(_diag_hook)
+
+
+func _diag_end(label: String, frames: int, tweens_max: int) -> void:
+	if node_added.is_connected(_diag_hook):
+		node_added.disconnect(_diag_hook)
+	for link in _diag_links:
+		# Čvor je možda oslobođen u scenariju: provjera prije tipiziranja (inače SCRIPT ERROR).
+		if not is_instance_valid(link[0]):
+			continue
+		var ci := link[0] as CanvasItem
+		if ci.draw.is_connected(link[1]):
+			ci.draw.disconnect(link[1])
+	_diag_links.clear()
+	# Ko se crta iznova: grupisano po skripti (ili klasi) + najgori pojedinačni čvorovi.
+	var by_kind := {}
+	var top: Array = []
+	var total := 0
+	for id in _diag_counts:
+		var c := int(_diag_counts[id])
+		total += c
+		var o := instance_from_id(id)
+		var kind := "?"
+		var path := "?"
+		if o != null and is_instance_valid(o):
+			var scr: Script = (o as Object).get_script()
+			kind = scr.resource_path.get_file() if scr != null else (o as Object).get_class()
+			path = str((o as Node).name)
+			var p := (o as Node).get_parent()
+			if p != null:
+				path = "%s/%s" % [p.name, path]
+		by_kind[kind] = int(by_kind.get(kind, 0)) + c
+		top.append([c, "%s(%s)" % [path, kind]])
+	top.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	var kinds: Array = []
+	for k in by_kind:
+		kinds.append([int(by_kind[k]), str(k)])
+	kinds.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	var f := float(maxi(1, frames))
+	var ks := PackedStringArray()
+	for i in mini(8, kinds.size()):
+		ks.append("%s %.2f" % [kinds[i][1], float(kinds[i][0]) / f])
+	var ts := PackedStringArray()
+	for i in mini(6, top.size()):
+		ts.append("%s %.2f" % [top[i][1], float(top[i][0]) / f])
+	# Čvorovi koji vrte _process / _physics_process (vidljivi ili ne).
+	var procs := {}
+	var nproc := 0
+	for n in get_root().find_children("*", "", true, false):
+		if (n.is_processing() or n.is_physics_processing()) and n.can_process():
+			nproc += 1
+			var scr2: Script = n.get_script()
+			var k2 := scr2.resource_path.get_file() if scr2 != null else n.get_class()
+			procs[k2] = int(procs.get(k2, 0)) + 1
+	var pl: Array = []
+	for k in procs:
+		pl.append([int(procs[k]), str(k)])
+	pl.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	var ps := PackedStringArray()
+	for i in mini(10, pl.size()):
+		ps.append("%s×%d" % [pl[i][1], pl[i][0]])
+	var row := "DIAG %-30s redraw/frame %.2f · by kind: %s\n     top: %s\n     processing %d: %s · tweens max %d" % [
+		label, float(total) / f, ", ".join(ks), ", ".join(ts), nproc, ", ".join(ps), tweens_max]
 	print(row)
 	_rows.append(row)
 
@@ -109,7 +250,11 @@ func _sample(label: String, seconds: float, step: Callable = Callable()) -> void
 func _run() -> void:
 	Engine.max_fps = 0
 	OS.low_processor_usage_mode = false
+	physics_frame.connect(_on_frame_start)
+	process_frame.connect(_on_frame_start)
+	RenderingServer.frame_pre_draw.connect(_on_pre_draw)
 	_vsync = OS.get_environment("MM_VSYNC") == "1"
+	_diag = OS.get_environment("MM_DIAG") == "1"
 	if not _vsync:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var only := OS.get_environment("MM_ONLY")

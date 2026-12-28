@@ -450,16 +450,30 @@ static func shape_at(shape_id: String, pal: Array, pos: Vector2, size: float, ro
 
 ## Spaja mreže u jednu (jedan draw poziv): [{pts, idx, cols}] → {pts, idx, cols}.
 static func merge_meshes(meshes: Array) -> Dictionary:
-	var pts := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var cols := PackedColorArray()
+	var acc := {"pts": PackedVector2Array(), "idx": PackedInt32Array(), "cols": PackedColorArray()}
+	merge_into(acc, meshes)
+	return acc
+
+
+## Isto spajanje, dodano na kraj postojeće mreže `acc` — postepena gradnja (LaneBackground.step_theme)
+## spaja red po red i dobije iste nizove kao merge_meshes svih redova odjednom.
+static func merge_into(acc: Dictionary, meshes: Array) -> void:
+	# Nizovi se izvade iz rječnika prije dodavanja: inače bi append kopirao cijeli dijeljeni niz (COW).
+	var pts: PackedVector2Array = acc["pts"]
+	var idx: PackedInt32Array = acc["idx"]
+	var cols: PackedColorArray = acc["cols"]
+	acc["pts"] = PackedVector2Array()
+	acc["idx"] = PackedInt32Array()
+	acc["cols"] = PackedColorArray()
 	for m in meshes:
 		var base := pts.size()
 		pts.append_array(m["pts"])
 		for v in m["idx"]:
 			idx.append(base + v)
 		cols.append_array(m["cols"])
-	return {"pts": pts, "idx": idx, "cols": cols}
+	acc["pts"] = pts
+	acc["idx"] = idx
+	acc["cols"] = cols
 
 
 ## Linija sirine w kao niz cetvorouglova (isto kao u ArenaMeadowBg).

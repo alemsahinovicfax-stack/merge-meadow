@@ -37,6 +37,48 @@ static func peak_until(value: Callable, done: Callable, sec: float = DEFAULT_SEC
 	return [best, bool(done.call())]
 
 
+## Kao until(), ali rok je u sekundama IGRE: zbir skaliranih delta frejmova (Engine.time_scale), po
+## kojem idu tweenovi i AnimationPlayer. Za provjere tipa „klip krene najkasnije N s poslije": pod
+## opterećenjem (frejm 200–400 ms) pravo vrijeme i vrijeme igre se ne poklapaju, pa rok u pravom
+## vremenu ili pada bez greške ili čeka predugo (#145). Tweenovi ovog frejma idu poslije nastavka
+## korutine, pa se zadnji delta ne računa kao odrađen. `hard_sec` pravog vremena je zadnja granica.
+static func until_game(cond: Callable, game_sec: float, hard_sec: float = 120.0) -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var t := 0.0
+	var end := Time.get_ticks_msec() + int(hard_sec * 1000.0)
+	while not bool(cond.call()):
+		if t - tree.root.get_process_delta_time() >= game_sec or Time.get_ticks_msec() > end:
+			return false
+		await tree.process_frame
+		t += tree.root.get_process_delta_time()
+	return true
+
+
+## Mirovanje bez uslova koji bi se mogao provjeriti (npr. „pusti ekran da se slegne"): najmanje `sec`
+## pravog vremena I najmanje `min_frames` frejmova. Pod punim CPU-om (frejm 200–400 ms) samo
+## vrijeme znači 1–2 frejma, a gradnja koja ide frejm po frejm (call_deferred, budžet po frejmu)
+## ne stigne. Gdje postoji stanje koje se čeka, koristi until().
+static func settle(sec: float, min_frames: int = 10) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	var n := 0
+	while Time.get_ticks_msec() < end or n < min_frames:
+		await tree.process_frame
+		n += 1
+
+
+## Prije quit u smokeu koji obiđe hub: sačekaj pozadinska učitavanja (BackgroundLoad) i poslove
+## Pip / Muncher atlasa dok je stablo još cijelo — isto što igra radi na tree_exiting, samo ranije.
+## Na 4 jezgre sva učitavanja dijele jedan thread, pa je na kraju arena_tab_news još ~30 „u toku";
+## jednom (1 od 6 pokretanja bez kašnjenja) je test ispisao OK pa visio na quit 20 min bez CPU-a (#149).
+## Skripte se učitaju tek ovdje (load u pozivu): ova skripta se preloada u `-s` smokeovima, a UiPip
+## zove autoload po imenu (#108).
+static func drain_background() -> void:
+	(load("res://scripts/visual/background_load.gd") as GDScript).call("_drain")
+	(load("res://scripts/visual/ui_pip.gd") as GDScript).call("_drain_jobs")
+	(load("res://scripts/camp/muncher_rig.gd") as GDScript).call("_drain_job")
+
+
 ## Koliko je prošlo od `t0_msec` (za ispis kad je čekanje trajalo duže od očekivanog).
 static func since(t0_msec: int) -> int:
 	return Time.get_ticks_msec() - t0_msec

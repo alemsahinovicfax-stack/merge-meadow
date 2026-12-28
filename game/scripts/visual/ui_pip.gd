@@ -65,6 +65,12 @@ var _look := Vector3.ZERO
 var _face_left: bool = false
 var _after_pose: String = ""
 var _built: bool = false
+## Rig se ne vidi: AnimationPlayeri i IdleDetail stoje (_sync_hidden).
+var _paused_hidden: bool = false
+## Sagrađeni pogledi koji se sad ne vide (pogled → dijelovi, playeri, tajmer), van stabla. Polje
+## mijenja „front" ↔ „side" na svakom hodu; nova gradnja je 5–9 ms (37–41 čvor), a povratak
+## sagrađenog pogleda ~1,5 ms (FPS b24, greske-katalog #200).
+var _kept_views: Dictionary = {}
 ## Build 24 · § 8.5: zvukovi iz klipa — glasnoća (dB) i koliko ih smije još (−1 = bez ograničenja).
 ## Polje ih postavi za interakciju (−6 dB, jedan); tap i ostalo ostaju puni.
 var sfx_db: float = 0.0
@@ -272,6 +278,56 @@ func _on_cosmetics(_slots: Array) -> void:
 		set_skin(equipped_skin_key())
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_READY or what == NOTIFICATION_ENTER_TREE:
+		_sync_hidden()
+	elif what == NOTIFICATION_PREDELETE:
+		# Pogledi van stabla nisu djeca: bez ovoga bi ostali kao siročad.
+		_drop_kept_views()
+
+
+## Skriven rig (Pip livade dok je polje zatvoreno, Pip skrivenog Level Patha, pregled u Ormaru…) ne
+## vrti AnimationPlayere ni IdleDetail: stoje na istoj fazi i nastave kad se rig opet vidi
+## (FPS b24, greske-katalog #193). Pauza ide na kraju frejma (ne usred tuđe promjene vidljivosti), a
+## jednokratni klip se prije nje odradi do kraja: ne pusti se pri sljedećem prikazu, a ko čeka
+## animation_finished (polje, _after_pose) dobije ga kao i ranije.
+func _sync_hidden() -> void:
+	if not _built or not is_inside_tree():
+		return
+	var hidden := not is_visible_in_tree()
+	if hidden == _paused_hidden:
+		return
+	_paused_hidden = hidden
+	if hidden:
+		call_deferred("_pause_hidden")
+	else:
+		_set_parts_mode(Node.PROCESS_MODE_INHERIT)
+
+
+func _pause_hidden() -> void:
+	if not _paused_hidden or not is_inside_tree() or is_visible_in_tree():
+		return
+	_finish_one_shot(body)
+	_finish_one_shot(overlay)
+	_set_parts_mode(Node.PROCESS_MODE_DISABLED)
+
+
+func _finish_one_shot(p: AnimationPlayer) -> void:
+	if p == null or not p.is_playing() or not p.has_animation(p.current_animation):
+		return
+	var anim := p.get_animation(p.current_animation)
+	var speed := absf(p.get_playing_speed())
+	if anim.loop_mode != Animation.LOOP_NONE or speed <= 0.0:
+		return
+	p.advance((anim.length - p.current_animation_position) / speed + 0.01)
+
+
+func _set_parts_mode(mode: Node.ProcessMode) -> void:
+	for p: Node in [skin_layer, body, overlay, _idle_timer]:
+		if p != null and p.process_mode != mode:
+			p.process_mode = mode
+
+
 static func atlas_for(key: String) -> Dictionary:
 	data()
 	if _atlas.has(key):
@@ -378,7 +434,12 @@ static func _pump_jobs() -> void:
 		return
 	var key: String = _job_queue.pop_front()
 	var job := {}
-	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key))
+	# Visok prioritet (FPS b24, greske-katalog #147): poslovi niskog prioriteta dijele
+	# max(1, 0,3 × jezgre) threadova — na 4 jezgre JEDAN — s pozadinskim učitavanjem
+	# (BackgroundLoad: muzika, zvukovi, cvijeće svih sezona, stranice huba). Raster je čekao
+	# iza njih duže od ATLAS_WAIT_MSEC, pa ga je atlas_ready radio na glavnom threadu: 4 frejma
+	# po 265–300 ms u prvih 25 s na Homeu (Shop traži 5 skinova). I dalje jedan posao odjednom.
+	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key), true, "pip atlas")
 	_jobs[key] = job
 	_job_since[key] = Time.get_ticks_msec()
 	# GDScript u threadu dok se skripte gase pri izlasku = pad (exit 139): sačekaj posao.
@@ -548,14 +609,22 @@ static func sub(key: String, sprite: Dictionary) -> AtlasTexture:
 	return t
 
 
+## Nova gradnja trenutnog pogleda. Čuvani pogledi se brišu: build() se zove kad se promijeni
+## skin, Reduce motion ili prvi put.
 func build() -> void:
+	_drop_kept_views()
+	_build_view()
+
+
+func _build_view() -> void:
 	data()
 	while get_child_count() > 0:
 		var c := get_child(0)
 		remove_child(c)
 		c.free()
-	nodes.clear()
-	sprites.clear()
+	# Novi rječnici (ne clear): čuvan pogled (_kept_views) drži svoje.
+	nodes = {}
+	sprites = {}
 	body = null
 	overlay = null
 	skin_layer = null
@@ -611,8 +680,13 @@ func build() -> void:
 			s.scale = Vector2.ONE / RASTER
 			nd.add_child(s)
 			sprites[nd.name] = s
+			# Početni okvir: povratak čuvanog pogleda (_reset_parts) vraća ga poslije set_frame.
+			s.set_meta("tex0", s.texture)
+			s.set_meta("off0", s.offset)
 		if is_overlay and not show_overlay:
 			nd.visible = false
+		nd.set_meta("vis0", nd.visible)
+		nd.set_meta("rot0", nd.rotation)
 	_lib_view = view
 	_lib_rm = reduce_motion()
 	_lib_skin = skin if _skin_has_nodes(skin) else ""
@@ -646,6 +720,9 @@ func build() -> void:
 	set_process(false)
 	_built = true
 	_sync_skin_layer()
+	_sync_hidden()
+	if _paused_hidden:
+		_set_parts_mode(Node.PROCESS_MODE_DISABLED)
 
 
 ## Dodatak skina ide prije braće s istim Godot z i većim z iz paketa (Godot pri istom z
@@ -748,9 +825,12 @@ func set_facing(left: bool) -> void:
 func set_view(v: String) -> void:
 	if v == view and _built:
 		return
-	view = v
 	var cur: String = str(body.current_animation) if body != null else ""
-	build()
+	if _built:
+		_swap_view(v)
+	else:
+		view = v
+		build()
 	if not cur.is_empty():
 		play(cur)
 	elif not loop_id.is_empty():
@@ -769,6 +849,98 @@ func set_skin(key: String) -> void:
 		play(cur)
 	elif not loop_id.is_empty():
 		play(loop_id)
+
+
+## Trenutni pogled ide van stabla (čuva se), a traženi se vrati ako je sagrađen za isti skin,
+## Reduce motion, sjenu i atlas — inače se gradi. Vraćen pogled je kao tek sagrađen: dijelovi u
+## mirovanju, početni okviri, playeri zaustavljeni, IdleDetail od početka.
+func _swap_view(v: String) -> void:
+	var old := _take_view()
+	var kept: Dictionary = _kept_views.get(v, {})
+	_kept_views.erase(v)
+	view = v
+	if _kept_fits(kept):
+		_put_view(kept)
+	else:
+		_free_view(kept)
+		_build_view()
+	_kept_views[str(old["view"])] = old
+
+
+func _take_view() -> Dictionary:
+	for p: AnimationPlayer in [skin_layer, body, overlay]:
+		if p != null:
+			p.stop(true)
+	var kids: Array[Node] = []
+	for c in get_children():
+		kids.append(c)
+	for c in kids:
+		remove_child(c)
+	return {
+		"view": view, "kids": kids, "nodes": nodes, "sprites": sprites, "body": body,
+		"overlay": overlay, "skin_layer": skin_layer, "idle": _idle_timer, "skin": skin,
+		"rm": _lib_rm, "lib_skin": _lib_skin, "shadow": show_shadow, "atlas": _atlas.get(skin),
+	}
+
+
+func _kept_fits(k: Dictionary) -> bool:
+	return (not k.is_empty() and str(k["skin"]) == skin and bool(k["rm"]) == reduce_motion()
+		and bool(k["shadow"]) == show_shadow and is_same(k["atlas"], _atlas.get(skin)))
+
+
+func _put_view(k: Dictionary) -> void:
+	nodes = k["nodes"]
+	sprites = k["sprites"]
+	body = k["body"]
+	overlay = k["overlay"]
+	skin_layer = k["skin_layer"]
+	_idle_timer = k["idle"]
+	_lib_view = view
+	_lib_rm = bool(k["rm"])
+	_lib_skin = str(k["lib_skin"])
+	_apply_scale()
+	_reset_parts()
+	for c: Node in k["kids"]:
+		add_child(c)
+	for p: AnimationPlayer in [skin_layer, body, overlay]:
+		if p != null:
+			p.speed_scale = 1.0
+	if _idle_timer != null:
+		_idle_timer.start(float(skin_def(skin).get("idle_detail", {}).get("first_s", 2.5)))
+	set_process(false)
+	_sync_skin_layer()
+	_sync_hidden()
+	_set_parts_mode(Node.PROCESS_MODE_DISABLED if _paused_hidden else Node.PROCESS_MODE_INHERIT)
+
+
+## Sve što klipovi i polje mijenjaju na dijelovima (položaj, ugao, skala, vidljivost, prozirnost,
+## okvir) nazad na stanje iz gradnje.
+func _reset_parts() -> void:
+	for id in nodes:
+		var nd := nodes[id] as Node2D
+		var rest: Array = nd.get_meta("rest")
+		nd.position = rest[0]
+		# Radijani iz gradnje: rotation_degrees iz „rest" vraćen nazad nije bit-isti.
+		nd.rotation = float(nd.get_meta("rot0", deg_to_rad(float(rest[1]))))
+		nd.scale = rest[2]
+		nd.visible = bool(nd.get_meta("vis0", true))
+		nd.modulate = Color.WHITE
+	for id in sprites:
+		var s := sprites[id] as Sprite2D
+		s.texture = s.get_meta("tex0", null) as Texture2D
+		s.offset = s.get_meta("off0", Vector2.ZERO)
+
+
+func _free_view(k: Dictionary) -> void:
+	for c: Node in k.get("kids", []):
+		if is_instance_valid(c):
+			c.free()
+
+
+func _drop_kept_views() -> void:
+	for v in _kept_views:
+		_free_view(_kept_views[v])
+	_kept_views.clear()
 
 
 func place_feet_in(host: Control) -> void:
@@ -979,6 +1151,9 @@ func play(id: String) -> void:
 	if still:
 		body.pause()
 	_sync_skin_layer()
+	if _paused_hidden:
+		# Klip pušten skrivenom rigu: odradi se do kraja na kraju frejma (kao da je svirao skriven).
+		call_deferred("_pause_hidden")
 
 
 func _on_body_started(anim_name: StringName) -> void:
