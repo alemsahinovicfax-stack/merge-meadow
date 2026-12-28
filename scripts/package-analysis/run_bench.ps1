@@ -87,5 +87,5 @@ $os = Get-CimInstance Win32_OperatingSystem
     $sw.Elapsed.TotalSeconds, $cpuS, ($peakWs / 1MB), $avgLoad, ($os.FreePhysicalMemory / 1KB), $p.ExitCode
 $meta = @{ tag = $Tag; wall_s = $sw.Elapsed.TotalSeconds; cpu_s = $cpuS; peak_ws_mb = $peakWs / 1MB; host_load_pct = $avgLoad; env = $Env }
 $meta | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $sp "perf_$Tag.meta.json")
-Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX|PHONE|TRANS|ATLAS)" | Select-Object -First 400 | ForEach-Object { $_.Line }
+Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX|PHONE|TRANS|ATLAS|GLYPH)" | Select-Object -First 400 | ForEach-Object { $_.Line }
 Get-Content (Join-Path $sp "perf_$Tag.err"), $log | Select-String -Pattern "SCRIPT ERROR|Parse Error|Invalid call|Invalid access" | Select-Object -First 8 | ForEach-Object { $_.Line }

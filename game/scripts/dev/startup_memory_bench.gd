@@ -23,7 +23,9 @@ extends SceneTree
 ## veličina = širina × visina × bajtova po pikselu formata, bez mipmapa) — „gdje su megabajti".
 ## Popis sam privremeno zauzme ~26 MB static memorije: vrh čitati iz prolaza BEZ MM_TEX (katalog #133).
 ## MM_PHONE=1440x3200: pravi ekran telefona (oversampling fonta); MM_JOURNAL=1: faza „journal" poslije
-## Homea; MM_LOW_RAM=1/0: LowRamMode (D4, grana claude/opt-mem-decisions) uključen / isključen.
+## Homea; MM_LOW_RAM=1/0: LowRamMode (D4, grana claude/opt-mem-decisions) uključen / isključen;
+## MM_GLYPH_TRIM=0: bez brisanja glyph keša na 1,0 (A/B za katalog #142); MM_IDLE=11: Home i Arena još toliko
+## sekundi mirno prije mjerenja (ustaljeno stanje — brisanje ide svakih 10 s, prvi frejm huba traje ~10 s).
 ## Najgori frejmovi: uz svaki koliko je čvorova i MB tekstura nastalo u tom frejmu i vrijeme
 ## skripti (TIME_PROCESS) — razlikuje instanciranje, pravljenje tekstura i zastoj van skripti.
 
@@ -89,6 +91,7 @@ func _mem(label: String) -> void:
 	_rows.append(row)
 	_out["mem_" + label] = m
 	_atlas_row(label)
+	_glyph_row(label)
 	if OS.get_environment("MM_TEX") == "1":
 		_tex_census(label)
 
@@ -106,6 +109,34 @@ func _atlas_row(label: String) -> void:
 	var row := "ATLAS %-8s atlasi %s  na glavnom %s  napušteno %d (završeno %d)  na niti %s" % [
 		label, str((pip._atlas as Dictionary).keys()), str(main_keys), abandoned.size(), done,
 		str((pip._jobs as Dictionary).keys())]
+	print(row)
+	_rows.append(row)
+
+
+## Glyph keš Nunita na oversamplingu 1,0 (raspored teksta): unosa i jedinstvenih slika (CPU). Na ekranu
+## ≠ 1080 px se ne crta — GlyphCacheTrim ga briše svakih 10 s (katalog #142).
+func _glyph_row(label: String) -> void:
+	var f: FontFile = load("res://assets/fonts/nunito/Nunito-Variable.ttf")
+	var entries := 0
+	var images := 0
+	var bytes := 0
+	var seen := {}
+	for ci in f.get_cache_count():
+		for sz in f.get_size_cache_list(ci):
+			entries += 1
+			for ti in f.get_texture_count(ci, sz):
+				var img := f.get_texture_image(ci, sz, ti)
+				if img == null or seen.has(img.get_instance_id()):
+					continue
+				seen[img.get_instance_id()] = true
+				images += 1
+				bytes += img.get_data_size()
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	# Unosi se broje po kešu svake varijacije (povezane varijacije dijele isti unos — zbir je veći od stvarnog);
+	# slike su jedinstvene (instance_id).
+	var row := "GLYPH %-8s keš 1,0: unosa (po varijacijama) %d, slika %d = %.1f MB  (brisanje %s, oversampling %.3f)" % [
+		label, entries, images, _mb(bytes), "da" if bool(trim.enabled) and bool(trim.needed(float(trim.current_oversampling()))) else "ne",
+		float(trim.current_oversampling())]
 	print(row)
 	_rows.append(row)
 
@@ -525,6 +556,10 @@ func _run() -> void:
 		_out["phone"] = {"w": pw, "h": ph, "logical_h": logical.y}
 	_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(_svp)
+	# GlyphCacheTrim (katalog #142): tekst se crta u ovom SubViewportu; MM_GLYPH_TRIM=0 = bez brisanja (A/B).
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	trim.target = _svp
+	trim.enabled = OS.get_environment("MM_GLYPH_TRIM") != "0"
 	await _frames(2)
 	if _out.has("phone"):
 		var os_note := ""
@@ -575,6 +610,9 @@ func _run() -> void:
 		"from_start_first_ms": t_first, "from_start_settled_ms": t_settled}
 
 	await _sample("home", 6.0)
+	var idle := float(OS.get_environment("MM_IDLE"))
+	if idle > 0.0:
+		await _sample("home_idle", idle)
 	_shot("home")
 	_mem("home")
 	# MM_JOURNAL=1: swipe na Journal (susjed Shopa) i 6 s tamo — u „malom RAM" načinu (D4 / D1) se tu
@@ -641,6 +679,8 @@ func _run() -> void:
 			if t >= ps["next"]:
 				ps["next"] = t + 0.5
 				ctrl.call("_on_bag_clicked"))
+	if idle > 0.0:
+		await _sample("arena_idle", idle)
 	_shot("arena")
 	_mem("arena")
 
