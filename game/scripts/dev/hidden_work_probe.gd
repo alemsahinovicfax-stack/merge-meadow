@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Dev (audit b24, krug 3, 2026-12-28): posao koji se vrti, a igrač ga ne vidi.
+## Dev (audit b24, krug 3 i 5, 2026-12-28): posao koji se vrti, a igrač ga ne vidi.
 ## U svakom stanju (MM_STATES, zarezom; zadano sva) nabroji čvorove koji vrte _process /
 ## _physics_process, AnimationPlayer, čestice ili se iznova crtaju (signal draw), a NISU vidljivi:
 ##   hidden    — nije visible u stablu,
@@ -21,17 +21,29 @@ extends SceneTree
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##     -s res://scripts/dev/hidden_work_probe.gd
 ## Ispis: HID|stanje|razlog|putanja|skripta|zastave  ·  SUM|stanje|…  ·  COST|stanje|…  ·  MAIN|stanje|…
+## Krug 5: i stanja van huba — run, pauza, Sound preko pauze, vodič u runu, loot (poraz s Revive,
+## pobjeda) — scena se instancira u isti SubViewport (hub se tada oslobodi; stanja huba idu prva).
 ## Save se vraća na kraju (CampSmokeUtil). Nalazi: docs/05-technical/skriveni-posao-b24.md.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const HUB_SCENE := "res://scenes/meta/meta_hub.tscn"
+const RUN_SCENE := "res://scenes/run/run_scene.tscn"
+const LOOT_SCENE := "res://scenes/ui/loot_screen.tscn"
+## Guide preko load() u toku rada — statička referenca bi se kompajlirala prije autoloada (SceneRouter)
+## i pokvarila HubPressable / PopupButton za cijelu sesiju.
+const GUIDE_PATH := "res://scripts/ui/guide/guide.gd"
 const ALL_STATES := ["arena", "camp", "journal", "shop_looks", "home_idle", "home_field", "level_path",
-	"wardrobe_over_field", "settings_over_field", "settings_over_home"]
+	"wardrobe_over_field", "settings_over_field", "settings_over_home",
+	"arena_gate", "journal_detail", "shop_seasons", "shop_boosters", "shop_support", "camp_sell",
+	"level_path_top", "run", "run_paused", "run_sound", "run_guide", "loot_fail", "loot_win"]
 
 var _backup := ""
 var _svp: SubViewport
 var _gs: Node
 var _hub: Node
+## Šta se analizira: hub ili scena stanja (run, loot) u istom SubViewportu.
+var _root_node: Node
+var _scene: Node
 var _main_t0 := -1
 var _main_last := 0.0
 var _draws: Dictionary = {}
@@ -90,9 +102,6 @@ func _run() -> void:
 	_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_root().add_child(_svp)
 	RenderingServer.viewport_set_measure_render_time(_svp.get_viewport_rid(), true)
-	_hub = (load(HUB_SCENE) as PackedScene).instantiate()
-	_svp.add_child(_hub)
-	await _wait(6.0)
 	var states: Array = ALL_STATES
 	var only := OS.get_environment("MM_STATES")
 	if not only.is_empty():
@@ -107,7 +116,9 @@ func _run() -> void:
 			if OS.get_environment("MM_MEASURE") == "1":
 				await _measure(str(s), ctx)
 		await _leave(str(s), ctx)
-	_hub.queue_free()
+	for n in [_hub, _scene]:
+		if n != null and is_instance_valid(n):
+			(n as Node).queue_free()
 	await _frames(3)
 	CampSmokeUtil.restore_save(self, _backup)
 	print("hidden_work_probe done")
@@ -144,9 +155,77 @@ func _scroll_middle(sc: ScrollContainer) -> void:
 	sc.scroll_vertical = int(maxf(0.0, (bar.max_value - sc.size.y) * 0.5))
 
 
+func _is_scene_state(s: String) -> bool:
+	return s.begins_with("run") or s.begins_with("loot")
+
+
+func _use_hub() -> void:
+	if _scene != null and is_instance_valid(_scene):
+		_scene.queue_free()
+		_scene = null
+		await _frames(3)
+	if _hub == null or not is_instance_valid(_hub):
+		_hub = (load(HUB_SCENE) as PackedScene).instantiate()
+		_svp.add_child(_hub)
+		await _wait(6.0)
+	_root_node = _hub
+
+
+## Scena stanja: svaki put nova (hub se oslobodi — on bi inače radio uz nju).
+func _use_scene(path: String) -> void:
+	for n in [_hub, _scene]:
+		if n != null and is_instance_valid(n):
+			(n as Node).queue_free()
+	_hub = null
+	_scene = null
+	await _frames(3)
+	_scene = (load(path) as PackedScene).instantiate()
+	_svp.add_child(_scene)
+	_root_node = _scene
+
+
+func _find_with_method(n: Node, method: String) -> Node:
+	if n == null:
+		return null
+	if n.has_method(method):
+		return n
+	for c in n.get_children():
+		var f := _find_with_method(c, method)
+		if f != null:
+			return f
+	return null
+
+
+func _modal_ctx(ctx: Dictionary, modal: Node) -> void:
+	ctx.overlay = modal
+	var panel: Control = (modal.get("panel") as Control) if modal != null else null
+	ctx.cover = panel.get_global_rect() if panel != null else Rect2()
+
+
+## Endless run bez sudara (prepreke prolaze kroz Pipa), da stanje traje koliko treba.
+func _start_run() -> void:
+	_gs.call("begin_endless_run")
+	await _use_scene(RUN_SCENE)
+	var player: Node = _scene.get("player")
+	for conn in player.get_signal_connection_list("hit_obstacle"):
+		player.disconnect("hit_obstacle", conn["callable"])
+	await _wait(4.0)
+	print("RUN|state %d|speed %.1f|world children %d" % [int(_scene.get("_state")), float(_scene.call("full_speed")),
+		(_scene.get("world") as Node).get_child_count()])
+
+
 ## Ulaz u stanje; vrati {overlay: Control ili null, cover: Rect2 neprozirnog dijela}.
 func _enter(s: String) -> Dictionary:
 	var ctx := {"overlay": null, "cover": Rect2()}
+	if not _is_scene_state(s):
+		await _use_hub()
+	if s.begins_with("shop_") and s != "shop_looks":
+		_hub.call("go_to_page", MetaHubPages.SHOP, false)
+		await _frames(10)
+		var shop_p := _page(MetaHubPages.SHOP)
+		shop_p.call("select_tab", s.substr(5), false)
+		await _frames(10)
+		_scroll_middle(shop_p.call("page_node", s.substr(5)) as ScrollContainer)
 	match s:
 		"arena":
 			_hub.call("go_to_page", MetaHubPages.ARENA, false)
@@ -223,6 +302,68 @@ func _enter(s: String) -> Dictionary:
 			ctx.cover = Rect2(Vector2.ZERO, Vector2(_svp.size))
 			_cover_check(s, ctx.overlay)
 			await _pixel_check(s, ctx.overlay)
+		"arena_gate":
+			_hub.call("go_to_page", MetaHubPages.ARENA, false)
+			await _frames(10)
+			var arena := _find_with_method(_page(MetaHubPages.ARENA), "_show_arena_gate")
+			arena.call("_show_arena_gate")
+			await _wait(1.0)
+			_modal_ctx(ctx, arena.get("need_more_overlay"))
+		"journal_detail":
+			_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
+			await _wait(1.5)
+			var jr := _find_with_method(_page(MetaHubPages.COLLECTION), "open_flower_detail")
+			jr.call("open_flower_detail", "clover", false)
+			await _wait(1.0)
+			var det := jr.call("flower_detail") as Control
+			ctx.overlay = det
+			var sheet_d: Control = (det.call("sheet_node") as Control) if det != null else null
+			ctx.cover = sheet_d.get_global_rect() if sheet_d != null else Rect2()
+		"camp_sell":
+			_hub.call("go_to_page", MetaHubPages.CAMP, false)
+			await _frames(10)
+			var camp := _find_with_method(_page(MetaHubPages.CAMP), "open_sell_all_confirm")
+			camp.call("open_sell_all_confirm")
+			await _wait(1.0)
+			_modal_ctx(ctx, camp.call("sell_all_modal"))
+		"level_path_top":
+			_hub.call("go_to_page", MetaHubPages.MAIN, false)
+			await _frames(10)
+			_stage().call("open_season_field", "country_bloom", false)
+			await _frames(6)
+			_stage().call("open_level_path", false)
+			await _wait(1.0)
+			var lp_sc := _largest_scroll(_stage().get("level_path") as Node)
+			if lp_sc != null:
+				lp_sc.scroll_vertical = 0
+		"run":
+			await _start_run()
+		"run_paused", "run_sound":
+			await _start_run()
+			_scene.call("_on_pause_pressed")
+			await _wait(1.0)
+			_modal_ctx(ctx, _scene.get("pause_overlay"))
+			if s == "run_sound":
+				_scene.call("open_sound_settings")
+				await _wait(1.0)
+				ctx.overlay = _scene.get("_sound_screen")
+				ctx.cover = Rect2(Vector2.ZERO, Vector2(_svp.size))
+				ctx.saved = _cover_list(s, ctx.overlay)
+				await _pixel_check(s, ctx.overlay)
+		"run_guide":
+			await _start_run()
+			var guide: Script = load(GUIDE_PATH)
+			guide.set("force_enabled", 1)
+			_scene.call("_guide_tip", "probe_run_tip", "Coins", "Grab coins to buy looks.", _scene.get("player"))
+			await _wait(1.0)
+			print("GUIDE|%s|running=%s|tree paused=%s" % [s, guide.call("is_running"), paused])
+		"loot_fail", "loot_win":
+			_gs.set("run_is_endless", false)
+			_gs.call("finish_run", {"clover": 3, "daisy": 2}, 40, s == "loot_fail", 50.0, 0)
+			await _use_scene(LOOT_SCENE)
+			await _wait(3.0)
+			if s == "loot_fail":
+				print("LOOT|%s|shows_revive=%s" % [s, _scene.call("shows_revive")])
 	await _frames(10)
 	return ctx
 
@@ -251,6 +392,34 @@ func _leave(s: String, ctx: Dictionary) -> void:
 			var sc := _largest_scroll(_page(MetaHubPages.CAMP if s == "camp" else MetaHubPages.COLLECTION))
 			if sc != null:
 				sc.scroll_vertical = 0
+		"arena_gate", "camp_sell":
+			(ctx.overlay as Node).call("close", false)
+		"journal_detail":
+			var jr := _find_with_method(_page(MetaHubPages.COLLECTION), "close_flower_detail")
+			jr.call("close_flower_detail", false)
+		"level_path_top":
+			_stage().call("close_level_path", false)
+			_stage().call("close_season_field", false)
+		"run_sound":
+			(ctx.overlay as Node).call("close")
+			await _wait(0.8)
+			var bad := PackedStringArray()
+			for e in ctx.get("saved", []):
+				if is_instance_valid(e[0]) and (e[0] as Node).process_mode != int(e[1]):
+					bad.append(str(e[0].name))
+			var po := _scene.get("pause_overlay") as Node
+			print("RESTORE|%s|%s|run state %d|pause menu open %s" % [s, "ok" if bad.is_empty() else "MODE CHANGED " + ",".join(bad),
+				int(_scene.get("_state")), po.call("is_open")])
+		"run_guide":
+			var guide: Script = load(GUIDE_PATH)
+			if bool(guide.call("is_running")):
+				(guide.get("active") as Node).call("skip")
+			guide.set("force_enabled", -1)
+			paused = false
+	if _is_scene_state(s) and _scene != null and is_instance_valid(_scene):
+		_scene.queue_free()
+		_scene = null
+		_root_node = null
 	await _frames(10)
 
 
@@ -334,6 +503,19 @@ func _pixel_check(s: String, overlay: Node) -> void:
 	print("PIXEL|%s|covered vs uncovered vs covered: max %d/255, %d px differ (every 2nd px)" % [s, roundi(dmax * 255.0), ndiff])
 
 
+## Šta Settings drži pokriveno (SettingsScreen._below) — za stanja van huba (run).
+func _cover_list(s: String, overlay: Node) -> Array:
+	var below: Array = overlay.get("_below") if overlay != null and "_below" in overlay else []
+	var names := PackedStringArray()
+	var saved: Array = []
+	for e in below:
+		if is_instance_valid(e[0]):
+			names.append(str(_root_node.get_path_to(e[0])))
+			saved.append([e[0], e[1]])
+	print("COVER|%s|count %d|paused %s" % [s, below.size(), ",".join(names)])
+	return saved
+
+
 func _restore_check(s: String) -> void:
 	var bad := PackedStringArray()
 	for c in _hub.get_children():
@@ -356,6 +538,11 @@ func _rect_of(ci: CanvasItem) -> Rect2:
 		if p is Control:
 			return (p as Control).get_global_rect()
 		p = p.get_parent()
+	if ci is Node2D:
+		var xf := (ci as Node2D).get_global_transform_with_canvas()
+		if ci.has_method("get_rect"):
+			return xf * (ci.call("get_rect") as Rect2)
+		return Rect2(xf.origin - Vector2(2, 2), Vector2(4, 4))
 	return Rect2()
 
 
@@ -430,7 +617,7 @@ func _running_tweens() -> int:
 func _count_draws(frames: int) -> void:
 	_draws.clear()
 	var nodes: Array[Node] = []
-	_all(_hub, nodes)
+	_all(_root_node, nodes)
 	var conns: Array = []
 	for n in nodes:
 		if n is CanvasItem:
@@ -450,7 +637,7 @@ func _count_draws(frames: int) -> void:
 ## Čvorovi koji rade a ne vide se: najviši u svakoj grani (podstablo ispod njega se ne ponavlja).
 func _hidden_active(ctx: Dictionary) -> Array:
 	var nodes: Array[Node] = []
-	_all(_hub, nodes)
+	_all(_root_node, nodes)
 	var res: Array = []
 	for n in nodes:
 		var f := _flags(n)
@@ -513,9 +700,9 @@ func _tween_attr(s: String, n: Node, base: int, depth: int, ctx: Dictionary) -> 
 		for k in c.get_children(true):
 			kids += 1
 		if kids == 0 or depth == 14:
-			print("TW|%s|%s|%s|tweens=%d|why=%s" % [s, str(_hub.get_path_to(c)), _script_name(c), drop, _reason(c, ctx)])
+			print("TW|%s|%s|%s|tweens=%d|why=%s" % [s, str(_root_node.get_path_to(c)), _script_name(c), drop, _reason(c, ctx)])
 			continue
-		var leaf_mark := "TWN|%s|%s|%s|tweens=%d|why=%s" % [s, str(_hub.get_path_to(c)), _script_name(c), drop, _reason(c, ctx)]
+		var leaf_mark := "TWN|%s|%s|%s|tweens=%d|why=%s" % [s, str(_root_node.get_path_to(c)), _script_name(c), drop, _reason(c, ctx)]
 		print(leaf_mark)
 		await _tween_attr(s, c, base, depth + 1, ctx)
 
@@ -524,12 +711,12 @@ func _report(s: String, ctx: Dictionary) -> void:
 	var tws: Dictionary = await _tween_stats(10)
 	print("TWS|%s|processed %d→%d|advancing=%d|infinite=%d" % [s, int(tws.total0), int(tws.total1), int(tws.adv), int(tws.inf)])
 	if OS.get_environment("MM_TWEEN_ATTR") == "1" and int(tws.inf) > 0:
-		await _tween_attr(s, _hub, int(tws.inf), 0, ctx)
+		await _tween_attr(s, _root_node, int(tws.inf), 0, ctx)
 	await _count_draws(60)
 	var hid := _hidden_active(ctx)
 	var vis_active := 0
 	var nodes: Array[Node] = []
-	_all(_hub, nodes)
+	_all(_root_node, nodes)
 	for n in nodes:
 		if not _flags(n).is_empty() and _reason(n, ctx).is_empty():
 			vis_active += 1
@@ -538,7 +725,7 @@ func _report(s: String, ctx: Dictionary) -> void:
 		var n: Node = h.node
 		var key := "%s|%s" % [h.why, _script_name(n)]
 		by_script[key] = int(by_script.get(key, 0)) + 1
-		print("HID|%s|%s|%s|%s|%s" % [s, h.why, str(_hub.get_path_to(n)), _script_name(n), ",".join(h.flags)])
+		print("HID|%s|%s|%s|%s|%s" % [s, h.why, str(_root_node.get_path_to(n)), _script_name(n), ",".join(h.flags)])
 	var keys := by_script.keys()
 	keys.sort()
 	var parts := PackedStringArray()
@@ -578,7 +765,14 @@ func _main_only(s: String) -> void:
 
 
 ## Trošak: isti čvorovi ugašeni (process_mode DISABLED; covered i hidden još i visible=false).
+## MM_ONLY=a|b|c: grupe jedna za drugom u istom procesu.
 func _measure(s: String, ctx: Dictionary) -> void:
+	var groups := OS.get_environment("MM_ONLY").split("|")
+	for g in groups:
+		await _measure_group(s, ctx, g)
+
+
+func _measure_group(s: String, ctx: Dictionary, only: String) -> void:
 	var hid := _hidden_active(ctx)
 	if hid.is_empty():
 		print("COST|%s|nothing hidden is active" % s)
@@ -589,7 +783,6 @@ func _measure(s: String, ctx: Dictionary) -> void:
 	var off_gpu: Array = []
 	var saved: Array = []
 	var hide_covered := OS.get_environment("MM_COVER_HIDE") != "0"
-	var only := OS.get_environment("MM_ONLY")
 	for h in hid:
 		if not is_instance_valid(h.node):
 			continue
