@@ -10,10 +10,17 @@ extends Node
 ## keša se instancira svaki put iznova — stanje se ne prenosi, samo se ne prevodi ponovo.
 
 const INPUT_BLOCK_MS := 400
+## preload: nova klasa radi i prije nego je editor upiše u keš klasa.
+const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
 
 var _input_block_until_msec: int = 0
 ## putanja → PackedScene (drži skripte i resurse scene živim).
 var _kept: Dictionary = {}
+
+
+func _ready() -> void:
+	# Keš glifova na oversamplingu 1,0 koji se na ekranu ≠ 1080 px ne crta (GlyphCacheTrim, katalog #142).
+	GlyphTrim.start(self)
 
 
 func is_input_blocked() -> bool:
