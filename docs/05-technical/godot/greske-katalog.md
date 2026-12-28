@@ -1612,6 +1612,45 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
+## #155 — bench s razmakom `OS.delay_usec`: pola poziva odbije cooldown
+
+**Datum:** 2026-12-28 (audit zvuka, `audio_burst_bench.gd`, [[zvuk-audit-b24]])
+**Simptom:** `reward_tick` 30 puta svakih 45 ms (cooldown 30 ms) prođe samo 11–17 od 30 puta, a razmak u
+zbiru izgleda tačno (30 × 45 ms ≈ 1,3 s). Prva verzija je čekala frejmove i bila još gora, jer headless frejm
+na opterećenom laptopu traje 30–80 ms.
+**Uzrok:** `OS.delay_usec` na Windowsu spava u koracima od ~15 ms, pa 45 ms ispadne kao 31 ili 62 ms.
+Raspored je bio apsolutan (`start + i × razmak`), pa poslije kasnog poziva slijedi prekratak razmak
+(< 30 ms) i cooldown ga odbije. Usput: `print()` u petlji košta 40–130 ms kad je izlaz preusmjeren, pa je i
+debug ispis kvario razmak.
+**Rješenje:** zadnjih 20 ms se čeka u petlji (`while Time.get_ticks_usec() < cilj`), a razmak se računa od
+stvarnog prethodnog poziva (kao događaji u igri). Poslije toga prolazi 30/30.
+**Pravilo:** u benchu koji mjeri vrijeme između poziva ne oslanjaj se na `OS.delay_usec` ni na frejmove;
+koristi relativni raspored i čekanje u petlji, i ništa ne ispisuj unutar mjerene petlje.
+
+## #156 — ffmpeg `ebur128`: momentary LUFS prazan bez `-v verbose`
+
+**Datum:** 2026-12-28 (audit zvuka, mjerenje 63 efekta)
+**Simptom:** `ffmpeg -hide_banner -nostats -i x.wav -af ebur128=framelog=verbose -f null -` daje samo sažetak
+(I, LRA, vrh); redova `M: …` nema, pa je „najglasniji momentary” prazan za sve efekte. Mjerenje je trebalo
+ponoviti (~5 min na opterećenom laptopu).
+**Uzrok:** u ffmpeg 9 `framelog=verbose` piše redove na nivou loga `verbose`, a default nivo je `info`.
+**Rješenje:** dodati `-v verbose`, i `apad=pad_dur=0.5` ispred `ebur128`, da i zvuk kraći od 400 ms dobije
+bar jedan momentary prozor.
+**Pravilo:** za LUFS kratkih zvukova uz momentary uvijek gledaj i mjeru generatora (150 ms, `sfx_gen.short_term_db`).
+Momentary (400 ms) zvuk od 30–60 ms mjeri 4–7 LU niže nego što zvuči.
+
+## #157 — pun bazen AudioManagera prekine fanfaru
+
+**Datum:** 2026-12-28 (audit zvuka, `audio_burst_bench.gd` + simulacija, [[zvuk-audit-b24]] § 3)
+**Simptom:** u rafalu (coini + tick + merge, svakih 6–8 ms) dok svira `purchase_ok`, `field_clear` ili
+`unlock`, fanfara se prekine usred zvuka. Isto u 4 od 5 pokretanja i u simulaciji.
+**Uzrok:** `AudioManager._voice_for`: kad je svih 12 playera zauzeto, uzme se onaj s najvećom pozicijom
+reprodukcije, a to je najduži zvuk. Kategorija (`cat`) se ne gleda.
+**Rješenje:** još nije urađeno; čeka odluku vlasnika (pitanje Z1 u [[zvuk-audit-b24]]). Prijedlog: kad je
+bazen pun, prvo prekinuti najstariji `ui` / `soft` / `game` glas, a `reward` / `big` samo ako drugog nema.
+**Pravilo:** kad bazen glasova krade „najstariji”, najstariji je obično i najvažniji (fanfara traje 1–1,7 s,
+a tick 0,1 s). Krađa mora gledati prioritet. Bench: `audio_burst_bench.gd`, red „storm + long sounds”.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
