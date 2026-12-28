@@ -588,7 +588,7 @@ A/B naizmjenično na konačnom kodu (s čistačem), 720 × 1600 (tipičan ekran 
 Na 1080 × 2400 (1 + 1, prije čistača) isto: teksture Home 113,4 → 76,1, run 129,4 → 92,0, Arena 126,5 → 89,1 MB.
 Prvi A/B (prije čistača) je pokazivao i −20 MB static — to je bio napušten posao (katalog #141), ne D4.
 
-**D4 s brisanjem keša fonta na 1,0** (§ 3.6.1; grana rebase-ovana na `42509f6`, 2026-12-28). Brisanje ne dira
+**D4 s brisanjem keša fonta na 1,0** (§ 3.6.1; grana je 2026-12-28 rebase-ovana na vrh ove grane, i dalje 1 commit iznad nje). Brisanje ne dira
 atlase ni D4 kod, pa su uštede nezavisne i sabiraju se. A/B 720 × 1600, 2 + 2 naizmjenično, `MM_IDLE=11`,
 `MM_JOURNAL=1`, laptop 100 % CPU:
 
