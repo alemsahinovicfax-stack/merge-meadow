@@ -46,8 +46,16 @@ static func ensure(host: Node) -> void:
 
 
 ## Jedna varijanta po frejmu (12 frejmova, svaki ~1 readback) — pri otvaranju Arene, ne u igri.
+## FPS b24 (greske-katalog #190): počinje frejm POSLIJE poziva — Arena u frejmu poziva gradi
+## vreću, Munchera, combo i Auto Merge (~22 ms), a sam SubViewport je 10–18 ms; prvo crtanje je
+## frejm poslije viewporta. Crtanje i čitanje su isti kao ranije (jedan viewport iste veličine —
+## mreža svih 12 u jednom viewportu bi bila ±1 u nekoliko bajtova, druga projekcija).
 func bake() -> void:
 	_baking = true
+	await get_tree().process_frame
+	if not is_inside_tree():
+		_baking = false
+		return
 	var side := ArenaSeedChip.CHIP_RADIUS * 2.0
 	var vp := SubViewport.new()
 	vp.name = "BakeViewport"
@@ -59,6 +67,10 @@ func bake() -> void:
 	painter.size = Vector2(vp.size)
 	vp.add_child(painter)
 	add_child(vp)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		_baking = false
+		return
 	for tier in [1, 2]:
 		for rarity in [1, 2, 3]:
 			for dragging in [false, true]:
@@ -74,6 +86,13 @@ func bake() -> void:
 					_cache[key(tier, rarity, dragging)] = ImageTexture.create_from_image(img)
 	_baking = false
 	queue_free()
+
+
+## Baker oslobođen usred pečenja (hub zatvoren): sljedeći ensure počinje iznova umjesto da
+## _baking ostane true cijelu sesiju (tada se sjemenke crtaju starim, sporijim putem).
+func _exit_tree() -> void:
+	if _baking and not is_ready():
+		_baking = false
 
 
 class _Painter:
