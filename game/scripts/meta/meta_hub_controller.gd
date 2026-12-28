@@ -9,6 +9,7 @@ const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
 const UI_ASSETS := preload("res://scripts/visual/ui_assets.gd")
+const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
 ## Build 23 (F4): coini u headeru se odbroje naviše (docs/06-production/build-23/male-stavke.md).
 const CoinCountUpScript := preload("res://scripts/ui/coin_count_up.gd")
 
@@ -712,6 +713,8 @@ func _notify_arena_page_active(active: bool) -> void:
 func _exit_tree() -> void:
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
+	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).
+	GlyphTrim.remember_hub()
 
 
 func _update_tab_highlight(index: int) -> void:

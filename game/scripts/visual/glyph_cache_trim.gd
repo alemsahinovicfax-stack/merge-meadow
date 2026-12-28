@@ -8,9 +8,15 @@ extends RefCounted
 ## pikseli), a raspored keš na 1,0 napravi ponovo samo za tekst koji se ponovo rasporedi (iste mjere →
 ## isti raspored). Na ekranu od 1080 px je keš na 1,0 i keš za crtanje — tada se ne dira ništa.
 ## Cijena: tekst koji se ponovo rasporedi (npr. hub poslije runa) ponovo rasterizuje svoje glifove na 1,0 —
-## ponovna gradnja huba +70–110 ms CPU (+5–8 %) na opterećenom laptopu (izvještaj § 3.6.1).
+## ponovna gradnja huba +70–110 ms CPU (+5–8 %) na opterećenom laptopu (izvještaj § 3.6.1); za hub to vraća
+## predgrijavanje na lootu (niže).
 ## clear_textures (mjere ostaju, slike ne) NE pomaže: raspored ponovo napravi slike, a crtanje iz takvog keša na
 ## 1080 px (sklopivi telefon) daje pokvaren tekst (katalog #144).
+##
+## Predgrijavanje (katalog #195, § 3.6.2): glifovi koje je hub imao na 1,0 se pamte (pri brisanju dok je hub na
+## ekranu i kad hub izlazi). Loot ekran ih ponovo rasterizuje malo po malo (PREWARM_BUDGET_MS po frejmu, poslije
+## PREWARM_DELAY_S), a brisanje čeka dok je loot u stablu i HOLD_AFTER_S poslije — povratak na hub tada ne
+## rasterizuje glifove na 1,0 ponovo u frejmu gradnje.
 
 const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
 ## Koliko često se briše (Timer u SceneRouteru). Novi tekst između dva brisanja ponovo napuni dio keša.
@@ -20,12 +26,32 @@ const SAME_EPS := 0.01
 ## Stres-test (MM_GLYPH_TRIM=force u smokeovima): briše svakih FORCE_PERIOD_S i kad nije potrebno (i keš iz
 ## kog se crta, na 1080 px) — raspored i crtanje teksta moraju ostati ispravni.
 const FORCE_PERIOD_S := 0.5
+## Loot ekran: početak predgrijavanja poslije ulaza (modal i nagrade se animiraju), CPU po frejmu.
+const PREWARM_DELAY_S := 0.5
+const PREWARM_BUDGET_MS := 1.5
+## Brisanje čeka još ovoliko poslije loota (stranice huba koje stižu iz niti), a najviše HOLD_MAX_S na lootu.
+const HOLD_AFTER_S := 4.0
+const HOLD_MAX_S := 60.0
 
 ## Viewport u kom se crta tekst (null = glavni prozor). Bench crta hub u SubViewportu.
 static var target: Viewport = null
 ## Za A/B mjerenje (bench MM_GLYPH_TRIM=0).
 static var enabled: bool = true
 static var force: bool = false
+## Za A/B mjerenje (bench MM_GLYPH_PREWARM=0).
+static var prewarm_enabled: bool = true
+## Zbir vremena pamćenja od starta procesa (bench).
+static var remember_ms: float = 0.0
+
+## Zapamćeni glifovi huba: ključ keša i veličine → [FontFile, cache index, Vector2i veličina, {glif: true}].
+static var _hub_glyphs: Dictionary = {}
+static var _host: Node = null
+static var _prewarmer: Prewarmer = null
+## Stanje koje dijeli i Prewarmer: zadrška brisanja i brojači za bench (zbir od starta procesa). Prewarmer ga dobija
+## kao Dictionary, ne preko imena GlyphCacheTrim: novo ime klase nije u kešu globalnih klasa dok ga editor /
+## --import ne osvježi, a pad prevođenja ove skripte ruši SceneRouter i GameState (katalog #196).
+static var _state: Dictionary = {"holding": false, "hold_started_ms": 0, "hold_until_ms": 0,
+	"done": 0, "frames": 0, "ms": 0.0, "clear_ms": 0.0, "max_ms": 0.0}
 
 
 static func needed(oversampling: float) -> bool:
@@ -61,19 +87,140 @@ static func fonts() -> Array[FontFile]:
 	return out
 
 
-## Vraća broj obrisanih unosa (0 kad nije potrebno).
+static func active() -> bool:
+	return enabled and (force or needed(current_oversampling()))
+
+
+## Vraća broj obrisanih unosa (0 kad nije potrebno ili dok loot predgrijava hub).
 static func trim_if_needed() -> int:
-	if not enabled or not (force or needed(current_oversampling())):
+	if not active() or held():
 		return 0
+	if prewarm_enabled and hub_on_screen():
+		remember_hub()
 	var removed := 0
 	for f in fonts():
 		removed += trim_font(f)
 	return removed
 
 
+static func hub_on_screen() -> bool:
+	var loop := Engine.get_main_loop() as SceneTree
+	var gs := loop.root.get_node_or_null("GameState") if loop != null else null
+	return gs != null and bool(gs.get("meta_hub_active"))
+
+
+## Doda glifove keša na 1,0 u zapamćene (unija). Povezane varijacije dijele unose: ključ su parametri keša.
+static func remember_font(font: FontFile) -> int:
+	var added := 0
+	var done := {}
+	for ci in font.get_cache_count():
+		var base := "%d|%s|%s|%s|%d|" % [font.get_instance_id(), font.get_variation_coordinates(ci),
+			font.get_embolden(ci), font.get_transform(ci), font.get_face_index(ci)]
+		for sz in font.get_size_cache_list(ci):
+			var key := base + str(sz)
+			if done.has(key):
+				continue
+			done[key] = true
+			var gl := font.get_glyph_list(ci, sz)
+			if gl.is_empty():
+				continue  # prazan unos (npr. zadana veličina koju napravi FontVariation) — nema šta crtati
+			var e: Array = _hub_glyphs.get(key, [])
+			if e.is_empty():
+				e = [font, ci, sz, {}]
+				_hub_glyphs[key] = e
+			var seen: Dictionary = e[3]
+			for g in gl:
+				if not seen.has(g):
+					seen[g] = true
+					added += 1
+	return added
+
+
+## Hub izlazi (MetaHub._exit_tree) ili brisanje dok je hub na ekranu: zapamti njegove glifove na 1,0.
+static func remember_hub() -> int:
+	if not active() or not prewarm_enabled:
+		return 0
+	var t := Time.get_ticks_usec()
+	var added := 0
+	for f in fonts():
+		added += remember_font(f)
+	remember_ms += float(Time.get_ticks_usec() - t) / 1000.0
+	return added
+
+
+static func remembered_count() -> int:
+	var n := 0
+	for e in _hub_glyphs.values():
+		n += (e[3] as Dictionary).size()
+	return n
+
+
+static func forget() -> void:
+	_hub_glyphs.clear()
+
+
+## Odmah rasterizuje sve zapamćene glifove (alati i testovi; igra ide kroz prewarm_for). Vraća broj.
+static func prewarm_now() -> int:
+	var n := 0
+	for e in _hub_glyphs.values():
+		var f: FontFile = e[0]
+		for g in (e[3] as Dictionary):
+			f.render_glyph(int(e[1]), e[2], int(g))
+			n += 1
+	return n
+
+
+## Loot ekran (_ready): rasterizuj zapamćene glifove huba malo po malo dok je `watched` u stablu; brisanje
+## čeka. Vraća broj glifova na listi (0 = ništa, npr. ekran od 1080 px).
+static func prewarm_for(watched: Node, host: Node = null) -> int:
+	stop_prewarm()
+	if not active() or not prewarm_enabled or _hub_glyphs.is_empty() or watched == null:
+		return 0
+	var h := host if host != null else _host
+	if h == null or not is_instance_valid(h) or not h.is_inside_tree():
+		return 0
+	var jobs: Array = []
+	var n := 0
+	for e in _hub_glyphs.values():
+		var gl := PackedInt32Array((e[3] as Dictionary).keys())
+		jobs.append([e[0], e[1], e[2], gl])
+		n += gl.size()
+	_prewarmer = Prewarmer.new(jobs, fonts(), _state, PREWARM_DELAY_S, int(PREWARM_BUDGET_MS * 1000.0),
+		int(HOLD_AFTER_S * 1000.0))
+	h.add_child(_prewarmer)
+	_prewarmer.watch(watched)
+	_state["holding"] = true
+	_state["hold_started_ms"] = Time.get_ticks_msec()
+	return n
+
+
+static func stop_prewarm() -> void:
+	if _prewarmer != null and is_instance_valid(_prewarmer):
+		_prewarmer.queue_free()
+	_prewarmer = null
+	_state["holding"] = false
+
+
+static func prewarm_running() -> bool:
+	return _prewarmer != null and is_instance_valid(_prewarmer) and _prewarmer.is_processing()
+
+
+static func held() -> bool:
+	var now := Time.get_ticks_msec()
+	if bool(_state["holding"]) and now - int(_state["hold_started_ms"]) < int(HOLD_MAX_S * 1000.0):
+		return true
+	return now < int(_state["hold_until_ms"])
+
+
+## Brojači predgrijavanja: done (glifova), frames, ms, clear_ms, max_ms (najduži frejm predgrijavanja).
+static func prewarm_stats() -> Dictionary:
+	return _state
+
+
 ## Timer pod `host` (autoload): brisanje svakih PERIOD_S sekundi, i u pauzi.
 static func start(host: Node) -> Timer:
 	force = OS.get_environment("MM_GLYPH_TRIM") == "force"
+	_host = host
 	var timer := Timer.new()
 	timer.name = "GlyphCacheTrim"
 	timer.wait_time = FORCE_PERIOD_S if force else PERIOD_S
@@ -82,3 +229,70 @@ static func start(host: Node) -> Timer:
 	timer.timeout.connect(trim_if_needed)
 	host.add_child(timer)
 	return timer
+
+
+## Rasterizuje zapamćene glifove na 1,0 najviše `budget_us` po frejmu; kad `watched` (loot) izađe iz stabla,
+## pusti brisanje (još `tail_ms`) i nestane — ostatak tada napravi gradnja huba, kao bez ovoga. Prvi radni frejm
+## prvo obriše keš na 1,0 (ostaci runa i loota) — inače bi ih prvo brisanje na hubu zapamtilo kao glifove huba.
+class Prewarmer extends Node:
+	var jobs: Array = []
+	var _fonts: Array[FontFile] = []
+	var _state: Dictionary
+	var _cleared: bool = false
+	var _wait: float = 0.0
+	var _budget_us: int = 0
+	var _tail_ms: int = 0
+	var _job: int = 0
+	var _glyph: int = 0
+
+	func _init(p_jobs: Array, p_fonts: Array[FontFile], state: Dictionary, delay: float, budget_us: int,
+			tail_ms: int) -> void:
+		jobs = p_jobs
+		_fonts = p_fonts
+		_state = state
+		_wait = delay
+		_budget_us = budget_us
+		_tail_ms = tail_ms
+		name = "GlyphPrewarm"
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func watch(node: Node) -> void:
+		node.tree_exiting.connect(_on_watched_exiting, CONNECT_ONE_SHOT)
+
+	func _on_watched_exiting() -> void:
+		_state["holding"] = false
+		_state["hold_until_ms"] = Time.get_ticks_msec() + _tail_ms
+		queue_free()
+
+	func _process(delta: float) -> void:
+		if _wait > 0.0:
+			_wait -= delta
+			return
+		var t0 := Time.get_ticks_usec()
+		var done := 0
+		if not _cleared:
+			_cleared = true
+			for f in _fonts:
+				for ci in f.get_cache_count():
+					for sz in f.get_size_cache_list(ci):
+						f.remove_size_cache(ci, sz)
+			_state["clear_ms"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		while _job < jobs.size():
+			var j: Array = jobs[_job]
+			var gl: PackedInt32Array = j[3]
+			if _glyph >= gl.size():
+				_job += 1
+				_glyph = 0
+				continue
+			(j[0] as FontFile).render_glyph(int(j[1]), j[2], gl[_glyph])
+			_glyph += 1
+			done += 1
+			if Time.get_ticks_usec() - t0 >= _budget_us:
+				break
+		_state["done"] = int(_state["done"]) + done
+		_state["frames"] = int(_state["frames"]) + 1
+		var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+		_state["ms"] = float(_state["ms"]) + ms
+		_state["max_ms"] = maxf(float(_state["max_ms"]), ms)
+		if _job >= jobs.size():
+			set_process(false)
