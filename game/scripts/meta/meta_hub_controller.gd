@@ -9,6 +9,7 @@ const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
 const UI_ASSETS := preload("res://scripts/visual/ui_assets.gd")
+const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
 ## Build 23 (F4): coini u headeru se odbroje naviše (docs/06-production/build-23/male-stavke.md).
 const CoinCountUpScript := preload("res://scripts/ui/coin_count_up.gd")
 
@@ -94,6 +95,7 @@ func _ready() -> void:
 	GameState.meta_hub_pending_page = MetaHubPagesScript.MAIN
 	swipe_pager.start_page = start
 	swipe_pager.current_page = start
+	_request_neighbor_pages(start)
 	call_deferred("_finish_boot", start)
 	_setup_chrome()
 	if not get_viewport().size_changed.is_connected(_refresh_safe_insets):
@@ -128,6 +130,22 @@ func _input(event: InputEvent) -> void:
 	# FIX-TEL-9d: dodir bilo gdje gasi oznaku „fali za boost" (dodir i dalje radi svoje).
 	if _missing_active and _is_press(event):
 		clear_missing_highlight(true)
+
+
+## Start (2026-12-27, optimizacija-memorija-start-paket.md): susjedi početne stranice i dalje su
+## gotovi prije prvog frejma, ali se njihova scena (skripte, resursi) učitava u threadu dok glavni
+## thread gradi početnu stranicu — ranije je Journal (~1 s) i Camp (~2,5 s pod opterećenjem) išao
+## sinhrono POSLIJE Homea. _finish_boot ih preuzme preko _bg_pages (load_threaded_get čeka ostatak).
+## Hladni start samo: poslije runa su scene već u SceneRouteru.
+func _request_neighbor_pages(start: int) -> void:
+	for i: int in [start - 1, start + 1]:
+		if i < 0 or i >= MetaHubPagesScript.PAGE_COUNT or _pages_loaded[i] or _bg_pages.has(i):
+			continue
+		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
+		if SceneRouter.is_kept(path) or not ResourceLoader.exists(path):
+			continue
+		if BackgroundLoad.request(path):
+			_bg_pages.append(i)
 
 
 func _queue_background_pages() -> void:
@@ -695,6 +713,8 @@ func _notify_arena_page_active(active: bool) -> void:
 func _exit_tree() -> void:
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
+	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).
+	GlyphTrim.remember_hub()
 
 
 func _update_tab_highlight(index: int) -> void:

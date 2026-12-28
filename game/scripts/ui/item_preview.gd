@@ -64,6 +64,8 @@ var _atlas_wait: bool = false
 ## dijela skrola (pola ekrana unaprijed). Hub gradi Shop dok je igrač na Homeu: bez ovoga bi
 ## rasterizovao atlase svih skinova iz Looksa (9 skinova = 48 MB tekstura, kozmetika-2.md § 6).
 ## Horizontala se ne gleda, pa gornje kartice ostaju spremne prije prvog ulaska u Shop.
+## D4 / D1 (LowRamMode — telefon s ≤ 3 GB RAM-a): gleda se i horizontala — atlas tek kad je Shop
+## trenutna ili susjedna stranica huba (Journal), ne već na Homeu (~24 MB tekstura manje do Shopa).
 const NEAR_CHECK_FRAMES := 8
 var _scroll_host: ScrollContainer
 var _lock: Control
@@ -225,7 +227,7 @@ func _wait_for_atlas() -> void:
 			if not is_inside_tree():
 				break
 			await get_tree().process_frame
-		if not is_inside_tree() or _near_scroll_view():
+		if not is_inside_tree() or _may_request_atlas():
 			break
 	if is_inside_tree():
 		UiPip.request_atlas(_skin_for_preview())
@@ -240,6 +242,12 @@ func _wait_for_atlas() -> void:
 		_sync_actor()
 
 
+func _may_request_atlas() -> bool:
+	if not _near_scroll_view():
+		return false
+	return not LowRamMode.on() or near_hub_page(get_global_rect(), get_viewport_rect())
+
+
 ## Kartica je vertikalno u vidljivom dijelu skrola ili do pola ekrana ispod / iznad njega.
 func _near_scroll_view() -> bool:
 	if _scroll_host == null or not is_instance_valid(_scroll_host):
@@ -252,6 +260,12 @@ func _near_scroll_view() -> bool:
 	var ahead := view.size.y * 0.5
 	var r := get_global_rect()
 	return r.end.y >= view.position.y - ahead and r.position.y <= view.end.y + ahead
+
+
+## D1: stranice huba stoje jedna do druge vodoravno (SwipePager), pa je „trenutna ili susjedna stranica"
+## = kartica je najviše jednu širinu ekrana lijevo ili desno od vidljivog dijela.
+static func near_hub_page(card: Rect2, view: Rect2) -> bool:
+	return card.end.x > view.position.x - view.size.x and card.position.x < view.end.x + view.size.x
 
 
 func _gui_input(event: InputEvent) -> void:

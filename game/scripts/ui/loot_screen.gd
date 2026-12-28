@@ -10,6 +10,7 @@ extends Control
 ## „Was 4:25"; plijen CIJELI s mint pečatom „All yours". Retry je primarno, Revive nastavlja Endless.
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
+const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
 ## Build 23 (B15): Endless ciljevi — pilula ispod Pace / Best (docs/06-production/build-23/male-stavke.md).
 const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
 
@@ -64,6 +65,8 @@ func _ready() -> void:
 	_build()
 	modal.open(true)
 	tray.reveal()
+	# Dok igrač gleda plijen, glifovi huba se ponovo rasterizuju na 1,0 (GlyphCacheTrim, katalog #195).
+	GlyphTrim.prewarm_for(self)
 
 
 func _exit_tree() -> void:

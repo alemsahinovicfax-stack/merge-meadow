@@ -1652,6 +1652,173 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** `setup()` s drugom sezonom pozove `_kill_fx()` (alpha 1, skala 1). Test je `test_badge_shows_again_when_the_season_changes_during_its_pop` (`test_meadow_trophy.gd`).
 **Pravilo:** čvor koji se dijeli između više sadržaja (sezona) mora vratiti stanje animacije kad mu se sadržaj promijeni.
 
+## #128 — popis glyph keša sabira svaku varijaciju fonta: 203 MB umjesto 17 MB
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]])
+**Simptom:** bench javlja glyph keš Nunita od 203–257 MB i 321 teksturu, više od cijele memorije tekstura koju javlja renderer (93–117 MB). Na tome je zasnovana hipoteza „font je glavni trošak memorije".
+**Uzrok:** `UiStage.font()` pravi `FontVariation` za svaku kombinaciju težine i razmaka. Varijacije iste težine su „povezane" (`FontFile.find_variation`) i **dijele iste slike glifova**; bench je za svaki od 28 keševa sabirao `Image.get_data_size()` svih tekstura, pa je istu sliku brojao do 7 puta.
+**Rješenje:** popis broji svaku sliku jednom (`img.get_instance_id()`), grupiše keševe po (koordinate, embolden, transform, face) i ispisuje i broj bez dedupa radi poređenja. Stvarno: 31–32 teksture, 16,6–18,6 MB sirovo (~22–25 MB u brojaču renderera).
+**Pravilo:** zbir iz popisa resursa uvijek uporedi s brojem koji javlja renderer (`Performance.RENDER_TEXTURE_MEM_USED`); ako je popis veći od cjeline, broji se nešto dvaput — dedup po `get_instance_id()` / RID prije zaključka.
+
+## #129 — vremena mjerena na opterećenom laptopu ne govore ništa sama za sebe
+
+**Datum:** 2026-12-27 (build 24, start igre, `run_bench.ps1 -Game`)
+**Simptom:** „engine + autoloadi" traju 44–130 s, a cold start cilj je < 3 s; isti start dva puta zaredom daje 11,3 i 14,3 s do prvog frejma huba. CPU vrijeme procesa u `run_bench.ps1` je bilo 0.
+**Uzrok:** 9–14 drugih Godot procesa + Gradle drže CPU na 100 %. Prazan Godot projekat u istom satu treba 109–176 s do prvog frejma — razlika je okruženje, ne igra. `Get-Process` je čitao `_console.exe` omotač, ne pravi Godot proces (dijete omotača).
+**Rješenje:** vremena se porede samo **A/B naizmjenično** (A1 B1 A2 B2 A3 B3) u istom satu, uz prosječno opterećenje laptopa i CPU vrijeme pravog procesa (`Win32_Process` → `ParentProcessId` omotača). Izmjena se prihvata kad je svaki B bolji od svakog A i ukupni CPU nije veći.
+**Pravilo:** uz svako vrijeme zapiši CPU laptopa i CPU vrijeme procesa; apsolutno vrijeme s opterećenog laptopa ne upoređuj s ciljem ni s ranijim mjerenjem. Zaustavljanje bencha s `MM_STOP=init` uz `--benchmark` je visilo (451 s CPU) — ne koristi tu kombinaciju. Skripta koja čeka Godot s rokom mora ga **ugasiti** kad rok istekne (`run_bench.ps1` je samo prestajao čekati, pa je zaglavljeni bench vrtio CPU 2,5 h i sam pravio dio opterećenja); poslije mjerenja provjeri da nijedan tvoj Godot proces nije ostao (`Win32_Process`, putanja worktreea u komandnoj liniji).
+
+## #130 — PowerShell: `$shots` pregazi parametar `[switch]$Shots`
+
+**Datum:** 2026-12-27 (`scripts/package-analysis/run_bench.ps1`, prenesen s `claude/package-perf`)
+**Simptom:** `run_bench.ps1 -Shots` pada odmah: `Cannot convert value "System.String" to type "System.Management.Automation.SwitchParameter"`.
+**Uzrok:** imena varijabli u PowerShellu ne razlikuju velika i mala slova; `$shots = Join-Path …` je dodjela istom `$Shots` parametru tipa switch.
+**Rješenje:** folder slika je `$shotDir`.
+**Pravilo:** u PowerShell skripti nijedna lokalna varijabla ne smije imati ime parametra (ni s drugim velikim / malim slovima).
+
+## #131 — `RenderingServer.texture_debug_usage()` ne postoji u GDScriptu (4.7)
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd`, pokušaj tačnog popisa GPU tekstura)
+**Simptom:** skripta se ne parsira: „Static function "texture_debug_usage()" not found in base RenderingServer", pa se bench uopšte ne pokrene.
+**Uzrok:** metoda postoji u C++ (`RenderingServer::texture_debug_usage`), ali u Godotu 4.7 nije izložena skriptama.
+**Rješenje:** poziv je iza `ClassDB.class_has_method("RenderingServer", "texture_debug_usage")` i ide preko `RenderingServer.call(...)`; na 4.7 se preskoči, popis tekstura ostaje „stablo + statički kešovi".
+**Pravilo:** API koji nije u dokumentaciji klase za verziju projekta zovi samo preko `ClassDB` provjere i `call()` — direktan poziv obori parsiranje cijele skripte.
+
+## #133 — bench popis tekstura sam diže vrh static memorije; „vrh pri ulasku u run" nije postojao
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 8 U1)
+**Simptom:** bench javlja vrh static memorije 204,6 MB (1080 × 1920) / 209,7 MB (1080 × 2400) „u fazi runa", a na Homeu 181–184. Zaključak je bio: vrh je trenutak kad su hub i run oba živi, pa je predložena odluka U1 (osloboditi hub prije runa, procjena −45 do −55 MB vrha).
+**Uzrok:** vrh je napravio **sam popis** (`_tex_census` poslije reda „MEM home"): prolaz kroz ~3 000 čvorova, njihova svojstva i resurse privremeno zauzme ~26 MB (koji dio popisa tačno, nije izdvajano). Tačke `TRANS` pokazuju da je vrh već 209,7 kod `hub_freed`, prije runa. Bez `MM_TEX` vrh ostaje vrh iz boota (183,6 MB), a run ga ne pređe. Pravom putanjom igre (`hub_run_transition_bench.gd`, `SceneRouter`): run se instancira dok je hub živ (+0,3 MB), Godot obriše hub **prije** `_ready` runa, a run sam dodaje +3–6 MB tek poslije toga. Static u prelazu ostaje na nivou Homea.
+**Rješenje:** U1 nije napravljen (ne štedi ništa, a snimak ekrana za prelaz bi dodao ~10 MB). Vrh se čita samo iz mjerenja bez `MM_TEX`; `TRANS` tačke oko prelaza ostaju u benchu.
+**Pravilo:** alat za popis memorije mijenja memoriju koju mjeri. Vrh (`get_static_memory_peak_usage`) uzimaj iz prolaza **bez** popisa, a popis koristi samo za raspodjelu. Prije prijedloga koji se oslanja na „vrh u trenutku X" izmjeri baš taj trenutak (tačke prije / poslije), ne fazu oko njega.
+
+## #140 — glyph keš postoji dvaput na telefonu koji nije širok 1080 px, a popis vidi samo jedan
+
+**Datum:** 2026-12-27 (build 24, bench `MM_PHONE=1440x3200` / `720x1600`)
+**Simptom:** na 1440 × 3200 static je +29 do +41 MB veći nego na 1080 × 2400 (Home 186–190 MB umjesto 157), a popis fonta (`get_size_cache_list` + `get_texture_image`) javlja isti keš (31–32 teksture, 16,6–18,6 MB) na sve tri veličine ekrana. Na 720 × 1600 teksture su manje (−17 MB), a static je opet +5 do +9 MB veći.
+**Uzrok:** od Godota 4.5 keš fonta ima unose po oversamplingu viewporta. Na ekranu širine W (logička širina 1080) tekst se crta u veličini × W/1080, u posebnom kešu: proba je pokazala da veličina 32 na 1440 px dobije i unos 42 px s `viewport_oversampling` 1,328 i teksturu 1 MB umjesto 256 KB. Keš na 1,0 ostaje, jer ga koristi raspored teksta (minimalna veličina, oblikovanje). CPU kopija oba keša je u static memoriji, na GPU ide samo onaj koji se crta. `get_size_cache_list` vraća samo unose na 1,0; `TextServer.font_get_size_cache_info(rid)` vidi oba, ali `FontFile.get_rids()` daje RID samo osnovnog keša, ne svake varijacije.
+**Rješenje:** ništa nije mijenjano u igri. Uzrok je zapisan, a brojevi po veličini ekrana su u izvještaju § 3.6. Popis po oversamplingu je izbačen iz bencha, jer je pokazivao 0 MB. **Riješeno 2026-12-28 u #142** (keš na 1,0 nije potreban za raspored — raspored ga puni slikama, a briše se svakih 10 s).
+**Pravilo:** memoriju fonta mjeri na pravoj širini ekrana (bench `MM_PHONE`), ne samo na 1080. Na Godotu 4.5+ jedan font na telefonu od 1440 px košta otprilike 1 + 1,78 puta keš na 1080 px u RAM-u.
+
+## #141 — napušten posao atlasa na niti drži svoju sliku do izlaska iz igre (~16 MB static)
+
+**Datum:** 2026-12-27 (build 24, `UiPip._raster_on_main`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.3)
+**Simptom:** static memorija na Homeu je ~16 MB veća nego što atlasi i čvorovi objašnjavaju i ne pada do kraja igre; u D4 A/B se činilo da „mali RAM" štedi −20 MB static, a teksture i čvorovi na Journalu su bili isti u oba načina. Bench red `ATLAS home`: 4 od 7 atlasa crtana na glavnom threadu, „napušteno 4 (završeno 4)".
+**Uzrok:** kad posao na niti traje duže od `ATLAS_WAIT_MSEC` (1,2 s — na opterećenom laptopu skoro uvijek u bootu huba, na Androidu kad ThorVG stoji), `_raster_on_main` nacrta atlas na glavnom threadu i doda posao u `_abandoned_tasks`. Posao završi kasnije i upiše sliku (1024² RGBA, ~4 MB) u svoj `job` rječnik, a `WorkerThreadPool` drži callable posla (i preko njega `job` i sliku) **dok ga neko ne sačeka** — a čekao ga je samo `_drain_jobs` pri izlasku.
+**Rješenje:** `UiPip._reap_abandoned()`: dok ima napuštenih poslova, svaki frejm (`process_frame`) sačeka svaki koji je završio (završen posao se sačeka odmah, bez blokiranja) i izbaci ga iz liste; posao koji još radi ostaje za `_drain_jobs`. A/B 3 + 3 (720 × 1600): Home static 162,0 → 146,0 MB, run 146,5 → 130,4, Arena 166,4 → 149,6; teksture, čvorovi i izgled isti. Test `test_ui_pip_abandoned_jobs.gd`, commit `49cbc5a`.
+**Pravilo:** posao u `WorkerThreadPool` koji „pustiš" i dalje drži sve što njegov callable hvata dok ga ne sačekaš (`wait_for_task_completion`). Napušten posao čisti čim završi, ne tek pri izlasku. Kad static ne objašnjavaju teksture i čvorovi, prebroj napuštene poslove.
+
+## #142 — raspored teksta puni keš fonta na 1,0 slikama glifova koje se na ekranu ≠ 1080 px nikad ne crtaju (−29 do −32 MB static)
+
+**Datum:** 2026-12-28 (build 24, `GlyphCacheTrim`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.6; nastavak #140)
+**Simptom:** na 1440 × 3200 i 720 × 1600 static je veći nego na 1080 × 2400 iako se crta isti tekst (Home 174 / 147 prema 141 MB). Na 720 px je to suprotno očekivanju, jer se tamo crta manji keš.
+**Uzrok:** raspored teksta (oblikovanje u `Label` / `TextLine` / `TextParagraph`, minimalna veličina) traži svaki glif u kešu fonta na veličini fonta i oversamplingu **1,0** — i pri tome ga rasterizuje (slika u kešu, CPU kopija u static memoriji). Crtanje traži glif u drugom unosu, u oversamplingu viewporta (širina / 1080). Proba (`font_size 32`, 1440 px): samo raspored (`TextLine`, `get_minimum_size`, bez crtanja) napravi unos 32 px sa slikom od 256 KB; crtanje doda unos 42 px (`viewport_oversampling` 1,328). Na 1080 px su to isti unos. `FontFile.oversampling = 1,333` ne pomaže (oba unosa ostaju). `get_size_cache_list` vraća baš unose na 1,0 (bez oversamplinga viewporta).
+**Rješenje:** `GlyphCacheTrim` (`scripts/visual/glyph_cache_trim.gd`; tajmer pod `SceneRouter`-om, svakih 10 s): kad je |oversampling − 1| > 0,01, `remove_size_cache` za svaki unos iz `get_size_cache_list` (Nunito + zadani font teme). Na 1080 px ne radi ništa. Crtanje ostaje isto, jer ide iz svog keša: `glyph_trim_pixel_check.gd` na 3 veličine × 6 ekrana pokazuje 0 različitih piksela. Raspored ponovo napravi samo glifove teksta koji se ponovo rasporedi, s istim mjerama (GUT `test_glyph_cache_trim.gd`). A/B 3 + 3 u ustaljenom stanju: 1440 px Home 174,1 → 145,0, run 165–168 → 133–137, Arena 182–187 → 150–154 MB; 720 px Home 146,7 → 117,6, run 134–135 → 103, Arena 151–153 → 119–120 MB; 1080 px isto. Cijena: povratak na hub poslije runa ponovo rasterizuje glifove huba na 1,0. Gradnja huba traje +70–110 ms CPU (+5–8 %), u benchu `arena_in` najgori frejm je +10–40 ms (laptop 100 % CPU). U mirovanju trzaja nema.
+**Pravilo:** memorija fonta na telefonu = keš za raspored (uvijek 1,0) + keš za crtanje (oversampling ekrana); na 1080 px je to jedan keš. Keš na 1,0 se smije brisati cijelim unosima kad se iz njega ne crta. Ne briši samo slike (#144). U headless testovima je oversampling korijena 0,033 (prozor 64 px), pa brisanje radi i u svim headless smokeovima i GUT-u. `Timer.autostart` se vrati na `false` kad tajmer krene — u testu provjeri `is_stopped()`.
+
+## #143 — A/B periodičnog posla: dug prvi frejm huba poravna tajmer, pa bench uvijek mjeri prije brisanja
+
+**Datum:** 2026-12-28 (build 24, `startup_memory_bench.gd`, A/B za #142)
+**Simptom:** prvi A/B brisanja keša (#142) je pokazao Home static isti s brisanjem i bez njega (1440 px: 173,9 / 173,9 MB; 720 px: 146,2 / 146,2), s istim kešom na 1,0 (16,6 MB), a run −31 MB. Izgledalo je kao „brisanje na Homeu ne radi" ili „Home ga odmah ponovo napuni".
+**Uzrok:** tajmer od 10 s počinje u `_ready` autoloada. Prvi frejm huba traje ~10 s (instanciranje, pod opterećenjem), pa tajmer okine na kraju tog frejma i sljedeći put ~10 s kasnije. To je svaki put malo poslije reda „MEM home" (hub smiren za ~14 s, pa 6 s mjerenja). Dug frejm poravna fazu tajmera, pa je ishod u svim prolazima isti. Proba bez tajmera (ručno brisanje na smirenom hubu): Home 173,1 → 156,4 MB i ostaje tako 12 s; Shop, Camp i Arena isto, ništa se ne vrati.
+**Rješenje:** bench `MM_IDLE=11`: Home i Arena još 11 s mirno prije mjerenja, u obje varijante (ustaljeno stanje). Red `GLYPH` u benchu pokazuje koliko je unosa na 1,0 ostalo u trenutku mjerenja.
+**Pravilo:** kad A/B mjeri posao koji ide periodično, uz broj zapiši stanje tog posla u trenutku mjerenja (ovdje red `GLYPH`), ili prije mjerenja čekaj barem jedan period u obje varijante. Isti broj u A i B ne znači „nema efekta" dok nije provjereno da se posao uopšte desio.
+
+## #144 — `clear_textures` na kešu fonta: raspored ponovo pravi slike, a crtanje iz takvog keša daje pokvaren tekst
+
+**Datum:** 2026-12-28 (build 24, proba za #142)
+**Simptom:** ideja za jeftinije brisanje: zadržati mjere glifova (da raspored ništa ne rasterizuje ponovo), a obrisati samo slike (`FontFile.clear_textures(cache, size)`). Proba na 1440 px: poslije `clear_textures` novi raspored traje 11,3 ms (toplo 2,6, poslije `remove_size_cache` 21,4), a slike se vrate (8 tekstura). Kad se oversampling vrati na 1,0 (sklopivi telefon, promjena širine prozora), tekst se crta iz unosa bez slika: **203 987 pogrešnih piksela**, bez greške u logu. Poslije `remove_size_cache` je slika ista kao referenca (0).
+**Uzrok:** glif ostaje u mapi unosa s indeksom teksture koja više ne postoji, ili je ponovo zauzeta novim glifom. Crtanje to ne provjerava i ne crta ga ponovo; raspored dio glifova ipak rasterizuje ponovo.
+**Rješenje:** `GlyphCacheTrim` briše samo cijele unose (`remove_size_cache`); `clear_textures` se ne koristi.
+**Pravilo:** keš fonta briši cijelim unosima (`remove_size_cache` / `clear_size_cache`), nikad samo slike (`clear_textures` / `remove_texture`). Ako se oversampling promijeni, unos na 1,0 postaje keš za crtanje.
+
+## #195 — brisanje keša na 1,0 vraća trošak u gradnju huba poslije runa; loot ekran ga može platiti unaprijed
+
+**Datum:** 2026-12-28 (build 24, `GlyphCacheTrim` predgrijavanje, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.6.2; nastavak #142)
+**Simptom:** s brisanjem keša na 1,0 (#142) povratak u hub poslije runa je sporiji: `add_child` + prvih 11 frejmova +82 do +98 ms (720 px) i +50 do +53 ms (1440 px), najgori od tih frejmova +17 do +41 ms (A/B u istom procesu, `hub_loot_prewarm_bench.gd`).
+**Uzrok:** brisanje tokom runa (svakih 10 s) ukloni i glifove huba na 1,0. Hub se poslije runa gradi iznova, a raspored ih rasterizuje ponovo, u najtežim frejmovima gradnje.
+**Rješenje:** `GlyphCacheTrim` pamti glifove keša na 1,0 dok je hub na ekranu (pri brisanju) i kad hub izlazi (`MetaHub._exit_tree`). Loot ekran (`_ready` → `prewarm_for(self)`) ih poslije 0,5 s rasterizuje ponovo (`FontFile.render_glyph`), 1,5 ms po frejmu; prvi radni frejm prvo obriše ostatke runa i loota. Brisanje čeka dok je loot otvoren (najviše 60 s) i 4 s poslije. Gradnja huba je tada kao bez brisanja (B ≈ W). Loot nije sporiji: nijedan loot frejm > 33 ms nije imao predgrijavanje u sebi, a najduži frejm predgrijavanja je 2,1–5,8 ms. Cijena: dok je loot otvoren, static drži keš huba na 1,0 (+26 do +30 MB, kao bez brisanja). `render_glyph` daje iste mjere i piksele kao raspored (GUT) i ne pravi GPU teksture (proba).
+**Pravilo:** posao koji gradnja ekrana mora uraditi, a ne zavisi od tog ekrana, uradi unaprijed na mirnom ekranu prije njega: s odgodom poslije ulazne animacije, s budžetom po frejmu i redom „najvažnije prvo". Zaustavi periodično čišćenje dok čeka, da ne obriše urađeno. Za dokaz da prethodni ekran nije sporiji mjeri i koliko je posao trajao u svakom frejmu (#197). Prazan unos keša (veličina 16, bez glifova) pravi sama `FontVariation`: test koji poredi sadržaj keša preskače prazne unose.
+
+## #196 — novi `class_name` nije u kešu globalnih klasa worktreea: ime klase u skripti ruši i autoloade koji je preloadaju
+
+**Datum:** 2026-12-28 (build 24, `glyph_cache_trim.gd`, predgrijavanje #195)
+**Simptom:** probni bench je pokazao Home 173,9 MB static (kao bez brisanja #142), bez redova `GLYPH` i `PREWARM`. U `.err` logu: `Compile Error: Identifier not found: GlyphCacheTrim` (red u unutrašnjoj klasi `Prewarmer`), pa `Failed to compile depended scripts` za `scene_router.gd` i `game_state.gd` i `Nonexistent function 'start' in base 'GDScript'`. Igra je radila dalje, bez brisanja i s polomljenim autoloadima. `.log` (stdout) je izgledao normalno.
+**Uzrok:** `GlyphCacheTrim` je dodan u ovom worktreeu poslije zadnjeg importa. `.godot/global_script_class_cache.cfg` (27. 12. 14:34) ga nema, pa ime klase ne postoji ni unutar njenog fajla. `SceneRouter` je preloada (`const GlyphTrim := preload(...)`), pa pad prevođenja pređe na `SceneRouter`, a preko njega na `GameState`. U editoru i exportu bi se keš osvježio i greške ne bi bilo — zato se ne vidi svugdje.
+**Rješenje:** unutrašnja klasa ne koristi ime vanjske. Stanje (zadrška, brojači) dobija kao zajednički `Dictionary` i vrijednosti kroz konstruktor. Ostali fajlovi i dalje koriste `preload`, ne ime klase.
+**Pravilo:** u skripti s novim `class_name` (i u njenim unutrašnjim klasama) ne koristi to ime dok editor / `--import` ne osvježi keš globalnih klasa. Koristi `preload` ili prosljeđuj vrijednosti. Poslije izmjene skripte koju autoload preloada prvo pogledaj `.err` prvog pokretanja (`Compile Error`, `Failed to compile depended scripts`) prije čitanja brojeva.
+
+## #197 — najgori frejm ekrana pod opterećenjem skače nasumično: prije zaključka „posao X usporava" izmjeri koliko je X radio u tom frejmu
+
+**Datum:** 2026-12-28 (build 24, A/B predgrijavanja #195)
+**Simptom:** A/B između procesa (`startup_memory_bench.gd`, `MM_LOOT=4`, 1440 px) je pokazao loot s predgrijavanjem kao sporiji: najgori frejm 49–211 ms prema 28–53, frejmova > 33 ms 2–3 prema 0–1. To je ličilo na kršenje granice „loot ne smije biti sporiji".
+**Uzrok:** na laptopu sa 100 % CPU (druge sesije) frejmovi od 35–145 ms dolaze nasumično u svim varijantama: bez brisanja 82,7 ms (skripte 81,8 ms), bez predgrijavanja 51,9 ms. Tri prolaza po varijanti ne razdvajaju to od efekta. Skok od 211 ms je bio u 1,16 s, a predgrijavanje je tada već bilo gotovo; skok od 122 ms je bio u 0,12 s, prije njegovog početka.
+**Rješenje:** A/B u istom procesu, naizmjenično (`hub_loot_prewarm_bench.gd`). Uz svaki frejm se bilježi koliko je predgrijavanje radilo u njemu (razlika brojača `ms` u `prewarm_stats()`). Mjeri se i prozor u kom posao radi (0,5–1,5 s: prosjek i p95) i najduži frejm samog posla. Rezultat: svih 10 frejmova > 33 ms u 72 koraka imalo je 0,0 ms predgrijavanja; prosjek i p95 prozora isti su ±0,6 ms.
+**Pravilo:** granicu „ekran ne smije biti sporiji" dokazuj (1) CPU vremenom samog posla po frejmu (najduži frejm posla), (2) prosjekom i p95 u prozoru u kom posao radi, u istom procesu i naizmjenično, i (3) atribucijom svakog sporog frejma. Najgori frejm iz nekoliko prolaza između procesa na opterećenom laptopu nije dokaz ni za ni protiv.
+
+## #207 — keš fonta iz kog se crta: popis je na TextServeru i na RID-ovima varijacija, a unos na oversamplingu se ne briše pojedinačno
+
+**Datum:** 2026-12-28 (build 24, Arena na 1440 px, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.7; nastavak #140, #142)
+**Simptom:** Arena na 1440 × 3200 drži 150–154 MB static. Pokušaj da se nađe šta tačno u kešu fonta drži memoriju:
+- `FontFile.get_size_cache_info()` → `Nonexistent function`;
+- popis s RID-ova osnovnog Nunita (`get_rids()`) pokazuje samo prazan unos (16, 0);
+- `FontFile.remove_size_cache(ci, Vector2i(74, 0))` i `TextServer.font_remove_size_cache(rid, Vector2i(74, 0))` obrišu samo unos na 1,0 (−2 MB). Unos iz kog se crta (98 px na 1,328) ostaje.
+**Uzrok:**
+- Popis svih unosa, i onih na oversamplingu ekrana, daje `TextServerManager.get_primary_interface().font_get_size_cache_info(rid)`. Unos ekrana ima ključ `viewport_oversampling`, a `size_px` je već pomnožen. `textures_size` broji 4 B/px; LA8 slika je pola toga.
+- Keš se pravi na RID-u `FontVariation` (`fv.get_rids()`), ne na osnovnom fontu. Varijacije s istom težinom i emboldenom dijele keš.
+- API za brisanje pojedinačnog unosa ne prima oversampling. Unos ekrana briše samo `clear_size_cache` / `font_clear_size_cache` cijelog keša, sa svim tekstom te težine.
+- Stranica keša je `max(size × 8, 256)` zaokruženo na stepen dvojke, najviše 1024. Od 64 px na ekranu svaka veličina zato dobija 1024² (2 MB static + 2 MB GPU), i za 2–11 glifova.
+**Rezultat:** od 41,6–46,1 MB keša u Areni hub za svoj tekst treba 18–20 MB. Ostatak čine:
+- `ArenaComboMark.prewarm()`: 8 unosa, ~16 MB, namjerno — prvi combo ne smije zastati;
+- veliki tekstovi runa (Nunito 900, 56–96 px na ekranu): 5–7 MB. Oni su i razlika 150 / 154 MB.
+Izgled se ne može zadržati, a memorija osloboditi, bez posebnog primjerka fonta za run. Ništa nije mijenjano.
+**Pravilo:**
+- Keš fonta popisuj preko TextServera, na RID-ovima varijacija, i grupiši po parametrima keša.
+- Prije plana „obriši samo veličinu X" provjeri da li API briše unos na oversamplingu. Ne briše ga.
+- Tekst koji je kratko na ekranu u velikoj veličini (≥ 64 px na ekranu) košta ~4 MB po veličini dok god font živi.
+
+## #208 — sporiji telefon na laptopu: affinity na jednu jezgru ne usporava glavnu nit; skrati budžet po frejmu i mjeri posao, ne samo ms
+
+**Datum:** 2026-12-28 (build 24, predgrijavanje na lootu #195, § 3.6.3)
+**Simptom:**
+- Godot na jednoj logičkoj jezgri (`run_bench.ps1 -Affinity 1`) je predgrijavanje završio za 1,1–1,2 s od otvaranja loota, brže nego na cijelom laptopu (1,3–1,5 s). Simulacija sporijeg telefona nije uspjela.
+- A/B gradnje huba na tapu od 0,6 s je u četiri skupa dao B +5 do +16 ms. Rasponi su se preklapali, pa ms nisu mogli reći „gore" ili „isto".
+- Prvi brojač glifova koje gradnja rasterizuje dao je 4 930 umjesto 663.
+**Uzrok:**
+- Posao je na glavnoj niti. Jedna jezgra joj ne smanjuje takt, samo oduzme jezgre ostalim nitima, a druge sesije ionako opterećuju sve jezgre. Budžet predgrijavanja je vrijeme zida.
+- Pod 100 % CPU šum gradnje je ±30–60 ms (#197).
+- Povezane varijacije dijele keš. Brojač po cache indexu je isti glif brojao u svakoj varijaciji.
+**Rješenje:**
+- `GlyphCacheTrim.prewarm_budget_ms` (static var) i `MM_SLOW=k` u `hub_loot_prewarm_bench.gd`: budžet / k = isti posao po glifu, k× manje glifova po frejmu, kao k× sporiji CPU. Uz to loot na 60 fps (`MM_FPS`), tap u `MM_LOOT_S`.
+- Red `HUB` broji glifove koje gradnja (prvih 11 frejmova) mora rasterizovati, jednom po parametrima keša. A je stabilan: 661–666 u svakom krugu.
+- Rezultat: na tapu od 0,6 s B rasterizuje 633 glifa prema 663, na 1,0 s 553, a kad predgrijavanje završi 3.
+**Pravilo:**
+- Sporiji CPU simuliraj skraćivanjem budžeta ili produženjem posla po frejmu, ne affinityjem.
+- Za dokaz „nije gore" uz ms mjeri i posao koji se ne mijenja s opterećenjem (broj glifova, čvorova, bajtova).
+- Glif broji jednom po parametrima keša (težina, embolden, transform, veličina), ne po cache indexu.
+
+## #209 — MSDF font: manji keš na velikom ekranu, ali glif se pravi ~200× duže, a raspon mora pokriti obrub
+
+**Datum:** 2026-12-28 (build 24, ideja „MSDF za Nunito", § 3.8 — odbačeno, nije commitano)
+**Simptom:** MSDF Nunita (`multichannel_signed_distance_field`, `msdf_size` 48) smanji keš fonta u Areni na 1440 px s 87 na 59 MB (static + GPU, headless), a sa zadanim fontom na 17 MB. CPU Godota za isti bench ipak naraste 14–47 %. Na 720 px MSDF samo Nunita dodaje memoriju (+0,4 MB procjena s prozorom).
+**Uzrok:**
+- MSDF glif se računa iz konture, na glavnoj niti, kad se tekst prvi put pojavi: 5,2 ms po glifu s rasponom 8 i 11,6 ms s rasponom 20. Bitmap glif jedne veličine traje 0,03–0,1 ms.
+- MSDF keš je isti na svakom ekranu, pa štedi samo tamo gdje su bitmap glifovi veliki (1440 px, oversampling 1,33).
+- Shader obrub ograniči na `msdf_pixel_range / 2` piksela MSDF-a, a to je 48 px. Obrub 8 na fontu 40 px traži raspon ≥ 2 × 8 × 48 / 40 = 18,1; zadani 16 ga stanji.
+**Rješenje:** nije uvedeno. Ušteda (−15 MB static na 1440 px za Nunito) ne opravdava trzaj od ~230 ms za 20 novih znakova. Opcija koja nije mjerena: MSDF glifovi napravljeni pri importu („Pre-render configurations"). Izgled nije provjeren, jer slike čekaju dozvolu za prozor.
+**Pravilo:**
+- Prije prelaska na MSDF izmjeri cijenu jednog glifa (proba sa svježim fontom, `CACHE_MODE_IGNORE`) i uštedu na sve tri širine ekrana.
+- Raspon izračunaj iz najvećeg odnosa obrub / veličina u igri; popis daju unosi keša sa `size_px.y > 0`.
+- Bez glifova napravljenih unaprijed MSDF nije za tekst koji se mijenja tokom igre.
+
+## #210 — headless bench: static je ~80–90 MB veći nego s prozorom (dummy renderer drži kopiju svake teksture)
+
+**Datum:** 2026-12-28 (build 24, mjerenja bez prozora po pravilu vlasnika, § 2)
+**Simptom:** isti bench i isti kod na 1440 px headless pokaže Home 223 MB i Arenu 240–248 MB static. S prozorom je Home 145 MB, a Arena 150–154 MB. Izgleda kao da je memorija eksplodirala.
+**Uzrok:** headless koristi dummy renderer, koji uz svaku teksturu drži i njenu sliku u RAM-u (`DummyTexture`; na izlazu `RID allocations of type ... DummyTexture were leaked`). Ono što s prozorom ide u memoriju tekstura (GPU), headless je u static. Brisanje cijelog keša fonta u Areni headless oslobodi 83,1 MB static, a s prozorom 41,6 MB static i 41,5 MB tekstura. Memorija tekstura headless je 0.
+**Rješenje:** headless se poredi samo s headless (A/B u istim uslovima). Razlika u kešu fonta ili teksturama je zbir static i GPU memorije; s prozorom je pola u static, pola u teksturama. Apsolutni brojevi za cilj „static < 150 MB" i memorija tekstura traže prozor („čeka dozvolu za prozor").
+**Pravilo:** uz svaki headless broj memorije napiši da je headless. Ne poredi ga s ciljem ni s brojevima mjerenim s prozorom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
