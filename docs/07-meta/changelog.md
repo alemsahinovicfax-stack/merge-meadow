@@ -27,6 +27,8 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Svaki fajl ima tačno jednog vlasnika (mapa vlasništva, sonde za mješovite smokeove), pa sesije rade paralelno bez sukoba; rezervisani brojevi u katalogu grešaka #300–379.
   - Preduslovi na `claude/next-build-integration-88396f` (build 23/24 grane, `game-fps-opt`, `reduce-motion-gaps`, `audio-z3-z4`, dizajn grane) s rezultatom probnog spajanja na suho.
   - Rizici: veličina AAB-a (~77 Mpx pečenih slika; U5 mjeri prije talasa 2; budžet najviše +25 MB AAB-a, ponovo poslije mjerenja), FPS na telefonu (F1; vlasnik proba build na svom telefonu), ThorVG crtanje arta, analitika i save idu postojećim putevima, Pillar 2 OK.
+- **Plan ugradnje, dopuna (vlasnik, 28. 12. popodne):** Magnet, Twin seeds i Loot Boost dobijaju sheet s pregledom po šablonu Auto Mergea, u Shop › Boosters i u Boosts sheetu na Homeu (isti pop-up); kad fali cvijet ili coini, oba mjesta vode u Camp (FIX-TEL-9d), nikad u Shop. U3 podijeljen na **U3a** (Shop Boosters + Support, L) i **U3b** (Boosts, 4 traka, XL; vlasnik `main_menu.gd` samo za Boosts sheet, `upgrade_card.gd`, `upgrade_price_button.gd`, `field_upgrades_button.gd`, `boost_missing_to_camp_smoke`), zadnji u talasu 2 jer čeka krug 7 Boosters mockupa. Prozori su opet dozvoljeni (van ekrana) od ~14:30.
+- **Scope:** Boosts, 4 traka u Shopu i na Homeu, dodani u sljedeći build ([[06-production/scope-i-granice|scope-i-granice]]).
 - **Scope:** redizajn Shopa i Journala ušao u sljedeći build ([[06-production/scope-i-granice|scope-i-granice]] § UX / flow); Golden Album je OUT do kraja (radi se posljednji).
 
 ## 2026-12-25

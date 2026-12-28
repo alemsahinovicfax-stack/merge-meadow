@@ -13,7 +13,7 @@ povezano:
   - pitanja-zvuk-pokret-fps
   - vizuelni-jezik
   - pokret-i-zvuk
-ai_sažetak: "Plan ugradnje odobrenog redizajna Shopa (Seasons, Looks, Boosters + Support) i Journala u Godot za sljedeći build: 8 paketa (U0a, U0b, U5 → U1–U4 → UZ), svaki fajl ima tačno jednog vlasnika, preduslovi na integracionoj grani, redoslijed spajanja, FPS budžet po ekranu, zvuk, testovi, rizici (veličina paketa, analitika, save, Pillar 2, Reduce motion). Golden Album nije u ovom buildu."
+ai_sažetak: "Plan ugradnje odobrenog redizajna Shopa (Seasons, Looks, Boosters + Support), Boosts sheeta na Homeu i Journala u Godot za sljedeći build: 9 paketa (U0a, U0b, U5 → U1, U2, U3a, U3b, U4 → UZ), svaki fajl ima tačno jednog vlasnika, preduslovi na integracionoj grani, redoslijed spajanja, FPS budžet po ekranu, zvuk, testovi, rizici (veličina paketa, analitika, save, Pillar 2, Reduce motion). Golden Album nije u ovom buildu."
 ---
 
 # Plan ugradnje redizajna Shopa i Journala
@@ -26,16 +26,24 @@ Status: **plan, bez koda igre.** Napisan 2026-12-28 na grani `claude/redesign-po
 Looks, Boosters i Journal. Sve ide u **jedan sljedeći build**, zajedno s buildom 23, buildom 24 i
 optimizacijama.
 
+**Dopuna 28. 12. (vlasnik):**
+- Sheet s pregledom po šablonu Auto Mergea (pozornica u petlji, nivoi 1–4, cijena) dobijaju i Magnet,
+  Twin seeds i Loot Boost, u Shop › Boosters i u Boosts sheetu na Homeu. Pop-up je isti na oba mjesta.
+- Kad fali cvijet ili coini, oba mjesta vode u Camp (FIX-TEL-9d), nikad u Shop.
+- Zato je U3 podijeljen na **U3a** (Shop Boosters + Support) i **U3b** (Boosts, 4 traka, § 6.6b).
+- Mockup za to radi sesija Boosters, krug 7.
+
 ## Sažetak
 
-- **8 paketa** u 3 talasa. Talas 1: **U0a** (Shop školjka), **U0b** (zajedničko: skrol, pritisak,
+- **9 paketa** u 3 talasa. Talas 1: **U0a** (Shop školjka), **U0b** (zajedničko: skrol, pritisak,
   pokret, hub, zvuk), **U5** (art: pečenje i uvoz). Talas 2: **U1** Seasons, **U2** Looks,
-  **U3** Boosters + Support, **U4** Journal. Na kraju **UZ** (završni korak).
+  **U3a** Shop Boosters + Support, **U3b** Boosts (4 traka u Shopu i na Homeu), **U4** Journal. Na kraju
+  **UZ** (završni korak).
 - **Svaki fajl ima tačno jednog vlasnika** (§ 5). Dva paketa nikad ne mijenjaju isti fajl, pa sesije
   rade paralelno bez sukoba. Najveći zajednički fajl, `shop_screen.gd` (1005 linija), U0a prvo podijeli
   na školjku i jednu stranicu po tabu.
 - Paketi su u zadatku nazvani P0–P5. Ovdje se zovu **U** (ugradnja), da se ne miješaju s odlukama
-  vlasnika P1–P16 iz [[pitanja-zvuk-pokret-fps]]. Veza: P0 = U0a + U0b, P1–P5 = U1–U5.
+  vlasnika P1–P16 iz [[pitanja-zvuk-pokret-fps]]. Veza: P0 = U0a + U0b, P3 = U3a + U3b, ostali P1–P5 = U1–U5.
 - **Najveći rizik je veličina paketa.** Pečene slike redizajna imaju ~77 Mpx. U ASTC 4×4 to je ~77 MB,
   pa bi AAB (danas 72,8 MB) mogao biti dvostruko veći. U5 mjeri prije talasa 2 (§ 6.3, § 8.6).
 - **Golden Album nije u ovom buildu**; radi se posljednji. Stranice festivala i 9. sezone u Journalu se
@@ -53,15 +61,17 @@ Veličina je gruba procjena: **M** ≈ 1 sesija (~400–800 linija), **L** ≈ 1
 | **U5** Art | P5 | Alat za pečenje SVG → PNG (headless Godot), format manifesta, uvoz (`.import`), zajednički UI art, provjera ThorVG crtanja, **mjerenje veličine paketa** i prijedlog formata po grupi | novi `dev/redesign_bake.gd`, `scripts/redesign-bake.ps1`, `design/ui-redesign/bake/`, `assets/ui/redesign/common/**`, `design/ui-redesign/art/**` (u talasu 1) | Talas 0 | **M** | 1 |
 | **U1** Seasons | P1 | Lista sezona (3 kartice pune tab, animira samo kartica u fokusu), kartica sa svim stanjima, pop-up sezone (polje, Pip, ladica, bina cvijeta, kupovina), „Open on Home" | novi `ui/shop/season_shop_*`, `ui/shop/season_sheet.*`, `visual/season_card_art.gd`, `visual/ui_season_shop.gd`, `data/seasons/season_card_motions.json`, `assets/ui/redesign/seasons/**`; `shop_page_seasons.gd`, `season_field*.gd`, `season_stage.gd`; briše `season_pack_card.gd` | U0a, U0b, U5 | **XL** | 2 |
 | **U2** Looks | P2 | Traka sekcija, Spotlight, filter, mreža 2 kolone, kartica, pop-up izgleda (Pip bina, snimak runa, Compare, ‹ ›, Wear / Wearing / Take off), nijanse livade ×2, `pip_pop` | novi `ui/shop/look_*`, `ui/shop/looks_*`, `ui/shop/shop_look_*`, `visual/ui_shop_looks.gd`, `data/cosmetics/look_stages.json`, `assets/ui/redesign/looks/**`; `shop_page_looks.gd`, `item_preview.gd`, `cosmetics.json`; briše `shop_cosmetic_card.gd`, `shop_premium_look_card.gd` | U0a, U0b, U5 | **XL** | 2 |
-| **U3** Boosters + Support | P3 | Katalog boostera, sheet boostera sa živim pregledom (Merge Hint, Auto Merge, Muncher), Loot Burst kartica, Support tab i bez IAP-a (O1 da) | novi `economy/booster_catalog.gd`, `ui/shop/shop_booster_sheet.gd`, `ui/shop/booster_preview_stage.gd`, `ui/shop/shop_loot_card.gd`, `visual/ui_shop_boosters.gd`, `assets/ui/redesign/boosters/**`; `shop_page_boosters.gd`, `shop_page_support.gd`, `shop_booster_card.gd`, `shop_support_card.gd`, `shop_free_coins_row.gd`, `economy/boosters.gd` | U0a, U0b, U5 | **L** | 2 |
+| **U3a** Shop Boosters + Support | P3 | Katalog boostera, sheet Merge Hinta sa živim pregledom (Arena, Muncher), Loot Burst kartica, Support tab i bez IAP-a (O1 da), mjesto za sekciju Boosts iz U3b | novi `economy/booster_catalog.gd`, `ui/shop/shop_booster_sheet.gd`, `ui/shop/merge_hint_stage.gd`, `ui/shop/shop_loot_card.gd`, `visual/ui_shop_boosters.gd`, `assets/ui/redesign/boosters/**`; `shop_page_boosters.gd`, `shop_page_support.gd`, `shop_booster_card.gd`, `shop_support_card.gd`, `shop_free_coins_row.gd`, `economy/boosters.gd` | U0a, U0b, U5 | **L** | 2 |
+| **U3b** Boosts: 4 traka | P3 (dopuna 28. 12.) | Jedan sheet s pregledom za Auto Merge, Magnet, Twin seeds i Loot Boost (pozornica u petlji, nivoi 1–4, cijena); 4 pozornice (mini Arena za Auto Merge, mini run za ostala 3); iste 4 kartice u Shop › Boosters i u Boosts sheetu na Homeu; kad fali cvijet ili coini → Camp iz oba mjesta | novi `ui/boosts/*` (sheet, sekcija za Shop, pozornice, put u Camp), `visual/ui_boosts.gd`, `assets/ui/redesign/boosts/**`; `ui/main_menu.gd` (samo Boosts sheet), `scenes/main_menu.tscn`, `ui/field_upgrades_button.gd`, `ui/popup/upgrade_card.gd`, `ui/popup/upgrade_price_button.gd` | U0a, U0b, U5, **odobren krug 7 Boosters mockupa** | **XL** | 2 (zadnji) |
 | **U4** Journal | P4 | Knjiga s 3 taba (Album, Contents, Index), stranica, kartica cvijeta, traka sezona, okret stranice (shader), Collect N, detail preko stranice, pilula nagrade, okviri (osnovni, Pressed Petals, Night Sky) | `ui/collection_journal.gd` + `.tscn`, novi `ui/journal/*`, `visual/journal_frame_style.gd`, `shaders/redesign/journal_page_turn.gdshader`, `flower_detail_sheet.gd`, `journal_claim_fx.gd`, `visual/ui_journal.gd`, `data/journal/flower_notes.json`, `assets/ui/redesign/journal/**`; briše `collection_journal_row.gd` | **U0b, U5** (ne čeka U0a) | **XL** | 2 |
-| **UZ** Završni korak | — | Skida `"pending"` s 4 nova zvuka, prenosi unose u katalog grešaka i changelog, briše ostatke, pun test, FPS na pravim ekranima, slike na 6 omjera, mjeri veličinu paketa | `data/audio/sounds.json`, `scripts/audio/sfx_gen.py`, `dev/audio_smoke.gd`, mješoviti smokeovi, `greske-katalog.md`, `changelog.md`, `_index` stranice | U1–U4 | **M** | 3 |
+| **UZ** Završni korak | — | Skida `"pending"` s 4 nova zvuka, prenosi unose u katalog grešaka i changelog, briše ostatke, pun test, FPS na pravim ekranima, slike na 6 omjera, mjeri veličinu paketa | `data/audio/sounds.json`, `scripts/audio/sfx_gen.py`, `dev/audio_smoke.gd`, mješoviti smokeovi, `greske-katalog.md`, `changelog.md`, `_index` stranice | U1, U2, U3a, U3b, U4 | **M** | 3 |
 
 Putanje u tabeli: `ui/…`, `visual/…`, `economy/…`, `meta/…`, `autoload/…`, `dev/…` su u `game/scripts/`
 (npr. `ui/shop_screen.gd` = `game/scripts/ui/shop_screen.gd`); `assets/…`, `data/…`, `shaders/…` i `scenes/…`
 su u `game/`; `scripts/*.ps1`, `scripts/audio/…`, `design/…` i `docs/…` su u korijenu repoa.
 
-**Paralelno najviše 3 sesije** (vlasnik je 28. 12. smanjio roj na ~3 radne sesije):
+Koliko sesija radi paralelno određuje koordinator po RAM-u laptopa. Redoslijed starta u talasu 2:
+U4, U1, U2, U3a, pa U3b (čeka odobren krug 7 Boosters mockupa).
 
 ```
 Talas 0  integraciona sesija: preduslovi (§ 4)
@@ -69,8 +79,9 @@ Talas 1  U0a ─┐  U0b ─┐  U5 ─┐                 (3 paralelno)
 Talas 2        │       ├──────┴─► U4 Journal    (kreće čim su U0b i U5 spojeni)
                └───────┴──────┬─► U1 Seasons
                               ├─► U2 Looks
-                              └─► U3 Boosters   (kad se oslobodi mjesto)
-Talas 3  UZ (kad su U1–U4 spojeni)
+                              ├─► U3a Shop Boosters + Support
+                              └─► U3b Boosts, 4 traka  (+ odobren krug 7 Boosters mockupa)
+Talas 3  UZ (kad su U1, U2, U3a, U3b i U4 spojeni)
 ```
 
 Ako ima mjesta za više sesija, U2 i U4 se mogu podijeliti (§ 6.5, § 6.7).
@@ -88,10 +99,10 @@ Ako ima mjesta za više sesija, U2 i U4 se mogu podijeliti (§ 6.5, § 6.7).
    *Urađeno*, *Testovi*, *FPS*, *Za katalog* (unosi s rezervisanim brojevima, § 2.1) i *Za UZ*.
    UZ prenosi te unose u zajedničke dokumente.
 4. **Godot:** samo `--headless --audio-driver Dummy`, jedan Godot po sesiji (laptop ima 6 GB).
-   **Od 2026-12-28 vlasnik je zabranio sve prozore** (ni van ekrana, ni Godot, ni browser). Zato FPS
-   bench, `screen-matrix.ps1`, `phone-like-run.ps1` i `redesign-first-draw.ps1` **ne pokreće niko**
-   dok vlasnik ne ukine zabranu. U izvještaju piše „čeka prozor", a UZ to skupi. Headless provjere
-   (GUT, smoke-all, mjerenje koraka pripreme u kodu) rade se normalno.
+   **Prozori:** pravilo prati vlasnikovu zadnju riječ. Od ~14:30 28. 12. prozori su **opet dozvoljeni**,
+   samo van ekrana i uz `--audio-driver Dummy`. Mogu ići FPS bench na pravim ekranima,
+   `screen-matrix.ps1`, `phone-like-run.ps1` i `redesign-first-draw.ps1`. Ako vlasnik opet zabrani
+   prozore, ti koraci staju, u izvještaju piše „čeka prozor", a UZ to skupi.
 5. **Svjež worktree:** prije prvog `--import` kopiraj AdMob `android/bin` i `ios/bin` iz glavnog
    checkouta, inače import visi na preuzimanju. `--import` prepiše ~120 tuđih `.import` fajlova (samo
    kraj reda). Vrati ih prije commita i commitaj samo `.import` svojih novih asseta.
@@ -108,7 +119,7 @@ Ako ima mjesta za više sesija, U2 i U4 se mogu podijeliti (§ 6.5, § 6.7).
 
 Integracija je 28. 12. na **#234**, a grane koje čekaju spajanje koriste do #216. Da se brojevi ne
 sudare: U0a **#300–309**, U0b **#310–319**, U5 **#320–329**, U1 **#330–339**, U2 **#340–349**,
-U3 **#350–359**, U4 **#360–369**, UZ **#370–379**.
+U3a **#350–359**, U4 **#360–369**, UZ **#370–379**, U3b **#380–389**.
 
 ## 3. Odluke vlasnika koje plan primjenjuje
 
@@ -120,7 +131,7 @@ Gdje vlasnik nije rekao drugačije, važe preporuke iz [[pitanja-zvuk-pokret-fps
 | Zvuk | **Z1** novi zvukovi odobreni · **Z2 A** `bloom_step` ostaje · **Z3 A** fanfara se ne prekida rafalom · **Z4 C** svaki dodatni coin 2 dB tiši (Z3 i Z4 = spajanje `claude/audio-z3-z4`) | talas 0, U1 |
 | Seasons | **S1 A** pravi prelaz na Home · **S2 B** kupovina = `coins_spend`, pa `unlock` 0,3 s kasnije (i na Home kartici) · **S3 A** Pip skoči od radosti poslije kupovine · **P1** traka potvrde 3 s ostaje · **P2** slobodan skrol bez snapa · **P3** ambijent Shopa isključen · **P4** bez praska čestica na kupovini · **P12** CUBIC kriva sheeta · **P14** RM: pop-up odmah pokaže T3, tiho · pitanja 1–5 iz mockupa: stalni redoslijed, besplatne sezone u Shopu, kupovina s kartice i iz pop-upa, Coming soon kartica bez datuma, Pip u pop-upu nosi tvoj skin | U0b (S2 B), U1 |
 | Looks | **L1 A** `pip_pop` na tap Pipa, i u igri · **L2 A** ukras staze svakih ~1,6 s · **L3 A** pejzaž je jedna pečena slika (1 iza + 1 ispred po krilu) · **P6** bez paralakse · **P7** bez swisha · **P8** tap na ukras = `ui_tap` · **P9** `wear` punom jačinom · **O6** jedan zvuk (`wear`) na ‹ › · pitanja 1–3: nijanse ×2, Wear iz Shopa + Take off, poslije kupovine „Wear" · pitanje 4: Sir Pip ostaje za coine · 5–6: Spotlight i filter kao u mockupu · 10–11: da · 8 (`look_view`): **ne** (odgovor 2026-12-28) | U2 |
-| Boosters + Support | **B1 A** pregled je tih (i O3) · **B2 A** Muncher izblijedi na šavu petlje · **B3 B** dugme na Home kad je cilj Loot Bursta dostignut · **P5** u pregledu bez iskri, bljeska, opruge, leta cvijeta i vela · **P10** Loot Burst bez leta · **P11** Merge Hint kupljen bez toasta · **P13** kupljen nivo Auto Mergea pušta `upgrade` · **O1 da**: Support tab (4 taba) i bez IAP-a, „Not available" + napomena, Restore sakriven · pitanja 1–5: Auto Merge u Shopu, Starter Pack bez prozora od 7 dana, Support vidljiv, primjer boostera iz zalihe ostaje vani, Loot Burst nestane kad su sve besplatne sezone otvorene | U3 (O1 kroz stranicu Support, § 6.6) |
+| Boosters + Support | **B1 A** pregled je tih (i O3) · **B2 A** Muncher izblijedi na šavu petlje · **B3 B** dugme na Home kad je cilj Loot Bursta dostignut · **P5** u pregledu bez iskri, bljeska, opruge, leta cvijeta i vela · **P10** Loot Burst bez leta · **P11** Merge Hint kupljen bez toasta · **P13** kupljen nivo Auto Mergea pušta `upgrade` · **O1 da**: Support tab (4 taba) i bez IAP-a, „Not available" + napomena, Restore sakriven · pitanja 1–5: Auto Merge u Shopu, Starter Pack bez prozora od 7 dana, Support vidljiv, primjer boostera iz zalihe ostaje vani, Loot Burst nestane kad su sve besplatne sezone otvorene · **Dopuna 28. 12.:** šablon Auto Mergea (pozornica u petlji, nivoi 1–4, cijena) dobijaju i Magnet, Twin seeds i Loot Boost, u Shopu i u Boosts sheetu na Homeu (isti pop-up); P13 (`upgrade`) važi za sva 4 traka; kad fali cvijet ili coini, oba mjesta vode u Camp (FIX-TEL-9d), nikad u Shop | U3a (O1 kroz stranicu Support, § 6.6a), U3b (4 traka, § 6.6b) |
 | Journal | **J1 A** 16 čestica u velikoj slici detalja · **J2 A** pečat „Complete" tih · **J3 A** i `journal_page` i `journal_season` · **P15** nagrade trepere svaka u svojoj fazi (`hash(type_id) % 997 / 997 · 1,9`) · **P16** coini Journala sviraju `reward_tick` · **O5** najviše 2 toasta · pitanja 1–4: tri taba, Collect N, samo „See in the Shop" (bez cijene), swipe u knjizi lista stranice (ne tabove huba) | U4 |
 | Kit (svi) | **K2** jedan TouchScroller · **K3** sheet: povlačenje > 160 px i Esc · **K4** položaj toasta · **K5** token pritiska 0,08 s · **K6** tab skalira samo natpis · **K7** RM tabSwitch bez pomaka 48 px · **O2** radnja na puštanje · **O4** prag swipea kao `swipe_pager.gd` (18 % / 320 px/s, os 1,15) · **O7** pritisak kartice 0,08 s kao u Ormaru | U0a, U0b |
 | FPS | § 8 pojednostavljenja i § 9 pravila iz `fps-budzet-godot.md` (sažetak u § 6 po paketu) | svi |
@@ -139,17 +150,17 @@ master 627b2d3, `claude/b23-review-fixes`, `claude/opt-mem-decisions` (u njoj je
 | Red | Grana (vrh 28. 12.) | Zašto je potrebna redizajnu |
 |---|---|---|
 | 1 | `claude/b23-test-hardening` (ba86eb2) | testovi builda 23 |
-| 2 | `claude/b24-run` (3b69cb5) | `scatter_burst.gd`, `ui_pip.gd` |
-| 3 | `claude/b24-arena-c9892b` (b2445df) | Arena: U3 pregled koristi prave čvorove Arene |
+| 2 | `claude/b24-run` (3b69cb5) | `scatter_burst.gd`, `ui_pip.gd`; dira i `upgrade_price_button.gd` i `upgrade_sheet_v2_smoke.gd` (U3b) |
+| 3 | `claude/b24-arena-c9892b` (b2445df) | Arena: pregledi u U3a (Merge Hint) i U3b (Auto Merge) koriste prave čvorove Arene |
 | 4 | `claude/b24-journal-season-a60a0c` (f21b450) | `season_field*.gd`: U1 ih koristi u pop-upu |
 | 5 | `claude/b24-cosmetics-3` (d1ff52e) | Trail ukrasi, paket 3: Looks mockup ga podrazumijeva |
-| 6 | `claude/b24-rewarded` (5be36bb) | `shop_free_coins_row.gd` (U3), `shop_screen.gd` +123 (U0a dijeli tu verziju) |
+| 6 | `claude/b24-rewarded` (5be36bb) | `shop_free_coins_row.gd` (U3a), `shop_screen.gd` +123 (U0a dijeli tu verziju) |
 | 7 | `claude/game-fps-opt-b656cb` (dc47aac), pa `claude/fps-f3-wardrobe-save` (f3ec60e) | postepeni API-ji: `LaneBackground.begin_theme/step_theme/finish_theme`, `ArenaMeadowBg.prepare_step/is_prepared`, polje sezone |
 | 8 | `claude/reduce-motion-gaps-4ee6ea` (0c1d8a0) | RM rupe u Shopu, toastu i Ormaru: dira `shop_screen.gd`, `shop_buy_button.gd`, `shop_tab_bar.gd` |
 | 9 | `claude/audio-z3-z4` (cce8efa) | Z3 A, Z4 C |
 | 10 | `claude/redesign-sfx-dc426e` (0a903cf) | 4 nova zvuka + ambijent u `sounds.json` s `"pending"`, WAV-ovi, `audio_smoke` razumije `pending` |
 | 11 | `claude/ui-kit-f5144a` (f381960) | kit, `vizuelni-jezik.md`, `pokret-i-zvuk.md`, `pitanja-zvuk-pokret-fps.md` |
-| 12 | 4 mockupa: `claude/mock-shop-seasons-d6f2bf` (c42613d), `claude/mock-shop-looks-5266e5` (d69e746), `claude/mock-shop-boosters-cf6204` (765c4ca), `claude/mock-journal-b1da3d` (9aff0d4) | specovi (`design/ui-redesign/*/spec.md`), `_konzistentnost.md` (samo na seasons grani) |
+| 12 | 4 mockupa: `claude/mock-shop-seasons-d6f2bf` (c42613d), `claude/mock-shop-looks-5266e5` (d69e746), `claude/mock-shop-boosters-cf6204` (15e7cdb; za U3b treba vrh poslije kruga 7), `claude/mock-journal-b1da3d` (9aff0d4) | specovi (`design/ui-redesign/*/spec.md`), `_konzistentnost.md` (samo na seasons grani) |
 | 13 | `claude/ui-art-0421fe` (8d7027e), pa `claude/ui-capture-b98683` (49bb679) | SVG art (kartice sezona, bine skinova, pozadine cvijeća, nijanse livade, Journal, boosteri, UI ukrasi, fx) |
 | 14 | `claude/redesign-godot-perf-15636b` (6180ac9) | bench (`redesign_bench_*.gd`, `redesign-bench.ps1`), telefon (`phone-perf-run.ps1`, preset „Android Phone Perf"), `fps-budzet-godot.md` |
 
@@ -197,20 +208,22 @@ samo tom paketu. Svaki paket smije dodati novi smoke `game/scripts/dev/<ime>_smo
 | `scripts/ui/item_preview.gd` | U2 | L1 A „i u igri" |
 | `data/cosmetics/cosmetics.json`, `trail_decor.json` | U2 | nijanse ×2 |
 | `scripts/visual/lane_background.gd`, `run_trail_decor.gd`, `trail_decor_art.gd` | U2 | samo ako snimak runa traži izmjenu |
-| `scripts/ui/shop_booster_card.gd`, `shop_support_card.gd`, `shop_free_coins_row.gd` | U3 | `shop_free_coins_row.gd` dolazi s `b24-rewarded` |
-| `scripts/economy/boosters.gd` | U3 | |
+| `scripts/ui/shop_booster_card.gd`, `shop_support_card.gd`, `shop_free_coins_row.gd` | U3a | `shop_free_coins_row.gd` dolazi s `b24-rewarded` |
+| `scripts/economy/boosters.gd` | U3a | |
+| `scripts/ui/main_menu.gd`, `scenes/main_menu.tscn` | U3b | **samo** Boosts sheet (dio Home stranice); ostatak Homea se ne mijenja |
+| `scripts/ui/field_upgrades_button.gd`, `scripts/ui/popup/upgrade_card.gd`, `upgrade_price_button.gd` | U3b | iste kartice u Shopu i na Homeu |
 | `scripts/ui/collection_journal.gd`, `scenes/ui/collection_journal.tscn`, `collection_journal_row.gd` (briše se), `flower_detail_sheet.gd`, `journal_claim_fx.gd` | U4 | |
 | `scripts/visual/ui_journal.gd`, `data/journal/flower_notes.json` | U4 | |
 | `scripts/autoload/game_state.gd` | U4 | **samo** jedna nova funkcija za Collect N s jednim saveom; ostali paketi ga ne diraju |
 | `data/audio/sounds.json`, `scripts/dev/audio_smoke.gd`, repo: `scripts/audio/sfx_gen.py` | UZ | skidanje `"pending"` |
-| repo: `design/ui-redesign/art/**` | U5 u talasu 1; poslije: `season_cards/`, `flower_bg/` → U1 · `skin_stages/`, `meadow_tint/` → U2 · `boosters/` → U3 · `journal/` → U4 · ostalo → U5 | |
+| repo: `design/ui-redesign/art/**` | U5 u talasu 1; poslije: `season_cards/`, `flower_bg/` → U1 · `skin_stages/`, `meadow_tint/` → U2 · `boosters/` → U3a · novi art 4 traka iz kruga 7 → U3b · `journal/` → U4 · ostalo → U5 | |
 | repo: `docs/05-technical/godot/greske-katalog.md`, `docs/07-meta/changelog.md`, `docs/05-technical/_index.md`, `docs/04-experience/_index.md` | UZ | paketi pišu u svoj izvještaj |
 
 **Niko ne dira** (svi čitaju): `ui_pip.gd`, `ui_seasons.gd`, `scatter_burst.gd`, `album_ornaments.gd`,
-`flower_assets.gd`, `swipe_pager.gd`, `popup_toast.gd`, `shop_flower_portrait.gd` (koriste ga U1 i U3),
+`flower_assets.gd`, `swipe_pager.gd`, `popup_toast.gd`, `shop_flower_portrait.gd` (koriste ga U1 i U3a),
 `wardrobe_sheet.gd`, `ui_wardrobe.gd`, `item_card.gd`, `economy/cosmetics.gd`, `arena_seed_chip.gd`,
 `merge_hint_mark.gd`, `muncher_rig.gd`, `arena_meadow_bg.gd`, `arena_auto_merge_badge.gd`,
-`popup/upgrade_*.gd` (Boosts sheet), `monetization/iap_manager.gd`, `analytics*.gd`,
+skripte runa (`scripts/run/*`; U3b ih samo čita za mini run), `monetization/iap_manager.gd`, `analytics*.gd`,
 `project.godot`, `export_presets.cfg`, `redesign_bench_*.gd` (prototipovi; paketi prave svoje benche
 na istom `redesign_bench_runner.gd`).
 
@@ -223,12 +236,13 @@ na istom `redesign_bench_runner.gd`).
 | U5 | `scripts/dev/redesign_bake.gd`, `assets/ui/redesign/common/**`; repo: `scripts/redesign-bake.ps1`, `design/ui-redesign/bake/README.md` + `common.json` |
 | U1 | `scripts/ui/shop/season_shop_list.gd`, `season_shop_card.gd`, `season_sheet.gd`; `scenes/ui/shop/season_shop_card.tscn`, `season_sheet.tscn`; `scripts/visual/season_card_art.gd`, `ui_season_shop.gd`; `data/seasons/season_card_motions.json`; `assets/ui/redesign/seasons/**`; repo: `design/ui-redesign/bake/seasons.json`; smokeovi `season_shop_*`, `season_sheet_*`, `touch_scroll_seasons_smoke`; dev `redesign_real_seasons_bench.gd`, `seasons_matrix_capture.gd` |
 | U2 | `scripts/ui/shop/shop_look_card.gd`, `shop_look_window.gd`, `look_sheet.gd`, `look_stage_pip.gd`, `look_stage_run.gd`, `looks_rail.gd`, `looks_filter_menu.gd`; `scripts/visual/ui_shop_looks.gd`; `data/cosmetics/look_stages.json`; `assets/ui/redesign/looks/**`; repo: `design/ui-redesign/bake/looks.json`; smokeovi `shop_looks_v3_smoke`, `look_sheet_*`; dev `redesign_real_looks_bench.gd`, `looks_matrix_capture.gd` |
-| U3 | `scripts/economy/booster_catalog.gd`; `scripts/ui/shop/shop_booster_sheet.gd`, `booster_preview_stage.gd`, `shop_loot_card.gd`; `scripts/visual/ui_shop_boosters.gd`; `assets/ui/redesign/boosters/**`; repo: `design/ui-redesign/bake/boosters.json`; smokeovi `shop_booster_sheet_*`, `shop_support_*`, `touch_scroll_boosters_smoke`; dev `redesign_real_boosters_bench.gd`, `boosters_matrix_capture.gd` |
+| U3a | `scripts/economy/booster_catalog.gd`; `scripts/ui/shop/shop_booster_sheet.gd`, `merge_hint_stage.gd`, `shop_loot_card.gd`; `scripts/visual/ui_shop_boosters.gd`; `assets/ui/redesign/boosters/**`; repo: `design/ui-redesign/bake/boosters.json`; smokeovi `shop_booster_sheet_*`, `shop_support_*`, `touch_scroll_boosters_smoke`; dev `redesign_real_boosters_bench.gd`, `boosters_matrix_capture.gd` |
+| U3b | `scripts/ui/boosts/boost_track_sheet.gd`, `boost_track_section.gd`, `boost_missing_route.gd`, `boost_stage_automerge.gd`, `boost_stage_run.gd`, `boost_stage_magnet.gd`, `boost_stage_twin.gd`, `boost_stage_loot.gd`; `scripts/visual/ui_boosts.gd`; `assets/ui/redesign/boosts/**`; repo: `design/ui-redesign/bake/boosts.json`; smokeovi `boost_track_sheet_*`, `boost_same_level_*`, `touch_scroll_boosts_smoke`; GUT `test_boost_tracks`; dev `redesign_real_boosts_bench.gd`, `boosts_matrix_capture.gd` |
 | U4 | `scripts/ui/journal/journal_album.gd`, `journal_page.gd`, `journal_flower_card.gd`, `journal_season_rail.gd`, `journal_contents.gd`, `journal_index.gd`; `scripts/visual/journal_frame_style.gd`; `shaders/redesign/journal_page_turn.gdshader`; `assets/ui/redesign/journal/**`; repo: `design/ui-redesign/bake/journal.json`; smokeovi `journal_book_*`, `journal_collect_*`, `touch_scroll_journal_smoke`; dev `redesign_real_journal_bench.gd`, `journal_matrix_capture.gd` |
 
 \* U0a pravi ove fajlove. Poslije spajanja U0a vlasništvo prelazi: `shop_page_seasons.gd` i
 `shop_probes/seasons_probe.gd` → U1; `shop_page_looks.gd` i `looks_probe.gd` → U2;
-`shop_page_boosters.gd`, `shop_page_support.gd`, `boosters_probe.gd` i `support_probe.gd` → U3;
+`shop_page_boosters.gd`, `shop_page_support.gd`, `boosters_probe.gd` i `support_probe.gd` → U3a;
 `journal_probe.gd` → U4.
 
 ### 5.3 Postojeći testovi
@@ -239,7 +253,8 @@ na istom `redesign_bench_runner.gd`).
 | U0b | `reduce_motion_smoke`, `meta_hub_smoke`, GUT `test_touch_emulated_click` |
 | U1 | `season_iap_smoke`, `ads_only_design_smoke`, `plant_frame_fit_smoke`, `rarity_colors_home_smoke`, `rarity_marks_smoke` (zadnja tri koriste `SeasonPackCard`) |
 | U2 | `touch_scroll_smoke` (dio Shopa je Looks), `shop_looks_v2_smoke`, `shop_cosmetic_buy_smoke`, `premium_pip_smoke`, `wardrobe_smoke`, `cosmetics_2_bench.gd`, `cosmetics_2_capture.gd`, GUT `test_cosmetics_catalog` |
-| U3 | `shop_booster_guard_smoke` |
+| U3a | `shop_booster_guard_smoke` |
+| U3b | `boost_missing_to_camp_smoke`, `upgrade_sheet_v2_smoke`, `boost_price_smoke`, `upgrades_per_season_smoke`, `loot_boost_twin_smoke`, `home_field_overlay_smoke`, `season_meadow_smoke`, `fix_tel8e_capture.gd`, `fix_tel9d_capture.gd` |
 | U4 | `collection_journal_smoke`, `journal_claim_smoke`, `journal_detail_smoke`, `journal_new_snapshot_smoke`, `journal_run_seed_smoke`, `fix_tel5_smoke`, `meta_hub_flow_smoke`, `journal_claim_capture.gd`, `journal_season_capture.gd`, GUT `test_flower_notes` |
 | UZ (U0a ih u talasu 1 prebaci na sonde) | mješoviti: `coin_offers_smoke` (Seasons, Looks, Boosters), `iap_off_smoke` (Seasons, Support, Boosters), `ember_fen_smoke` (Seasons, Journal), `fixes_1016_smoke` (Boosters, Support), `text_clip_audit_smoke` (svi), `audio_smoke`, `screen_matrix_capture.gd` |
 
@@ -248,9 +263,19 @@ na istom `redesign_bench_runner.gd`).
 `is_buying`, `has_savings`, `savings_text`, `refresh`, polja `buy` / `confirm`, i naziv čvora
 `SeasonCard_<id>`. U0a ih prebaci na sonde `scripts/dev/shop_probes/<tab>_probe.gd` (statičke
 funkcije: stanje kartice, pritisak na kupovinu, iznos koji fali kao broj, očekivana vidljivost taba…).
-Kad paket promijeni karticu ili namjerno promijeni ponašanje (npr. U3: Support vidljiv i bez IAP-a),
+Kad paket promijeni karticu ili namjerno promijeni ponašanje (npr. U3a: Support vidljiv i bez IAP-a),
 mijenja **samo svoju sondu**, nikad mješoviti smoke. `text_clip_audit_smoke` se ne mijenja: ako pukne,
 tekst se stvarno siječe i paket popravlja svoj kod.
+
+**Ugovor Home Boosts sheeta (U3b).** Tuđi testovi (`rarity_marks_smoke` U1, `fixes_1016_smoke` i
+`text_clip_audit_smoke` UZ, više `*_capture.gd`) otvaraju Boosts sheet direktno. Zato ostaju:
+`main_menu._open_upgrades_sheet()`, `get_upgrade_card(kind)` (s `.title` i `.button`), čvorovi
+`UpgradesButton`, `UpgradesPanel` i jedinstvena imena `%MagnetButton`, `%MagnetTitle`,
+`%LootBoostButton`, `%LootBoostTitle`, `%TwinButton`, `%AutoMergeButton`.
+
+**`touch_scroll_smoke` ostaje U2-ov** (dio Shopa u njemu je Looks). Boosteri dobijaju svoje smokeove po
+istom obrascu, da ne dijele fajl s U2: `touch_scroll_boosters_smoke` (U3a) i `touch_scroll_boosts_smoke`
+(U3b: sekcija u Shopu i Boosts sheet na Homeu).
 
 ## 6. Paketi
 
@@ -292,14 +317,14 @@ mijenja: U0a je **čisto premještanje** plus novi dijelovi koje stare stranice 
   `is_tab_visible() -> bool`, `build()` (gradi se van frejma tapa), `refresh()`,
   `prewarm_step() -> bool` (≤ 2,5 ms po pozivu), `on_shown()`, `on_hidden()`, `get_card(id)`.
   Školjka pita stranicu da li je njen tab vidljiv. Zato O1 (Support i bez IAP-a) kasnije mijenja samo
-  `shop_page_support.gd` (U3), ne školjku ni tab traku.
+  `shop_page_support.gd` (U3a), ne školjku ni tab traku.
 - `shop/shop_purchase_flow.gd`: tok potvrde (`_request_confirm`, `_cancel_confirm`, traka 3 s, P1),
   „Need N more coins" s tačnim iznosom, `hub.show_coin_spend_pop`, IAP signali, kupovina za coine
   (`IAPManager.buy_with_coins` i `GameState.buy_cosmetic_with_coins`, isti putevi kao danas, zbog
   analitike § 8.1).
 - `shop/shop_toast.gd` (iz `_Toast`): tih, alfa 0,2 / 1,6 / 0,25 s, jedan po jedan, mint disk ✓,
   položaj po K4.
-- `shop/shop_sheet.gd`, generički sheet za U2 i U3: veo 0,198, ulaz 0,32 s, izlaz 0,28 s, CUBIC (P12),
+- `shop/shop_sheet.gd`, generički sheet za U2, U3a i U3b (U3b ga otvara i iz Boosts sheeta na Homeu): veo 0,198, ulaz 0,32 s, izlaz 0,28 s, CUBIC (P12),
   zatvaranje povlačenjem > 160 px (K3), Esc / Back (samo zvuk zatvaranja), X (`ui_back` na pritisak +
   `ui_close`), ekran ispod dobije `visible = false` (pravilo 5), sadržaj se gradi unaprijed (pravilo 6),
   `SheetSlide` topli frejmovi, RM kroz UiMotion.
@@ -332,7 +357,7 @@ provjere), novi `shop_shell_smoke` (tabovi 3 / 4, sheet: povlačenje, Esc, X sa 
 po jedan, RM), GUT `test_shop_purchase_flow`.
 
 **Gotovo je kad:** testovi zeleni, A/B u šumu, izvještaj `ugradnja/u0a-shop-skoljka.md` s interfejsom
-(`ShopPage`, `ShopPurchaseFlow`, `ShopSheet`, `ShopToast`, stanja dugmeta) za U1–U3.
+(`ShopPage`, `ShopPurchaseFlow`, `ShopSheet`, `ShopToast`, stanja dugmeta) za U1, U2, U3a i U3b.
 **Veličina: L.**
 
 ### 6.2 U0b · Zajedničko: skrol, pritisak, pokret, hub, zvuk
@@ -532,22 +557,26 @@ runa: `look_stage_run.gd`, `assets/ui/redesign/looks/run/**`, `lane_background.g
 `run_trail_decor.gd`, `trail_decor_art.gd`). U2-b kreće kad U2-a objavi mjesto za binu u
 `look_sheet.gd`.
 
-### 6.6 U3 · Boosters + Support
+### 6.6a U3a · Shop Boosters + Support
 
-**Izvor:** `design/ui-redesign/shop-boosters/spec.md` § 6 (765c4ca), `docs/04-experience/ui-redesign/shop-boosters.md`.
+**Izvor:** `design/ui-redesign/shop-boosters/spec.md` § 1–3 i § 6 (15e7cdb), `docs/04-experience/ui-redesign/shop-boosters.md`.
 
 **Pravi:** fajlovi iz § 5.2.
-- `booster_catalog.gd`: sekcije i redoslijed. Loot Burst nestane kad su sve besplatne sezone otvorene.
-  Primjer boostera iz zalihe ostaje vani.
-- `shop_booster_sheet.gd` na `ShopSheet`.
-- `booster_preview_stage.gd` sa pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, UiPip i
-  `ArenaAutoMergeBadge`. `_process` radi samo dok je sheet otvoren. Muncher izblijedi na šavu petlje
-  (B2 A). Bez iskri, bljeska, opruge, leta cvijeta i vela (P5).
+- `booster_catalog.gd`: sekcije i redoslijed (redoslijed sa sekcijom Boosts iz kruga 7). Loot Burst
+  nestane kad su sve besplatne sezone otvorene. Primjer boostera iz zalihe ostaje vani.
+- `shop_booster_sheet.gd` na `ShopSheet`, samo za Merge Hint.
+- `merge_hint_stage.gd` sa pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig` i UiPip. `_process`
+  radi samo dok je sheet otvoren. Muncher izblijedi na šavu petlje (B2 A). Bez iskri, bljeska, opruge,
+  leta cvijeta i vela (P5). Pozornica Auto Mergea je U3b-ova.
 - `shop_loot_card.gd`: Loot Burst bez leta (P10). Kad je cilj dostignut, dugme vodi na Home (B3 B).
 - Tokeni `ui_shop_boosters.gd`, assets `assets/ui/redesign/boosters/**`.
 
 **Mijenja:**
 - `shop_page_boosters.gd`, `boosters_probe.gd`.
+- **Mjesto za sekciju Boosts** (4 traka, U3b): `shop_page_boosters.gd` učita
+  `res://scripts/ui/boosts/boost_track_section.gd` po putanji, samo ako postoji
+  (`ResourceLoader.exists`), i pozove `setup("shop")`. Zato U3a i U3b ne čekaju jedan drugog i ne
+  dijele fajl. Ako U3b promijeni ime ili putanju, javlja U3a prije spajanja.
 - `shop_page_support.gd`: `is_tab_visible()` vraća `true` i bez IAP-a (O1).
 - `support_probe.gd`: očekivana vidljivost se mijenja, pa `iap_off_smoke` ostaje netaknut.
 - `shop_booster_card.gd`: vinjeta se peče jednom.
@@ -555,8 +584,6 @@ runa: `look_stage_run.gd`, `assets/ui/redesign/looks/run/**`, `lane_background.g
   odbrojavanja 6 / 7 dana; bez IAP-a „Not available" + napomena) → Restore (sakriven bez IAP-a).
 - `shop_free_coins_row.gd`: tačke; „done" bez odbrojavanja.
 - `boosters.gd` samo ako katalog traži.
-- **Auto Merge** u Shopu zove **isti** `GameState.try_upgrade_automerge()` kao Boosts sheet i pušta
-  `upgrade` (P13). Provjeri da zvuk ne svira dvaput.
 - Merge Hint se kupuje bez toasta (P11).
 
 **Zvuk:** pregled je tih (B1 A). Ostalo po `novi-zvukovi.md` § Boosters / Support.
@@ -568,17 +595,112 @@ runa: `look_stage_run.gd`, `assets/ui/redesign/looks/run/**`, `lane_background.g
 - T3 prsten i kristal idu u 2 frejma, T3 tekstura se dohvati unaprijed (`FlowerAssets.prefetch`,
   pravilo 16). `ArenaMeadowBg.prepare_step/is_prepared` (§ 8).
 - Praskovi iz poola (pravilo 9). Pravilo 18 se mjeri na telefonu (UZ).
-- Bench `MM_ONLY=merge_hint`, `auto_merge`.
+- Bench `MM_ONLY=merge_hint`.
 
 **Testovi:**
 - `shop_booster_sheet_smoke`: otvori / zatvori, petlja stane kad se sheet zatvori, RM bez petlje.
-- „Shop i Boosts sheet daju isti nivo" (GUT ili smoke).
 - `shop_support_smoke`: IAP isključen i uključen, redoslijed, Restore.
 - `touch_scroll_boosters_smoke`. `shop_booster_guard_smoke`, `iap_off_smoke` i `fixes_1016_smoke`
-  zeleni. Slike na 6 omjera.
+  zeleni. Tab Boosters radi i bez U3b (sekcija se samo ne pojavi). Slike na 6 omjera.
 
 **Gotovo je kad:** sve zeleno, tap Merge Hinta izmjeren (≤ 10 ms, cilj 6 ms), izvještaj
-`ugradnja/u3-boosters-support.md`. **Veličina: L.**
+`ugradnja/u3a-boosters-support.md`. **Veličina: L.**
+
+### 6.6b U3b · Boosts: 4 traka u Shopu i na Homeu
+
+**Izvor:**
+- Krug 7 Boosters mockupa (`claude/mock-shop-boosters-cf6204`, poslije 15e7cdb; 28. 12. još nije
+  commitan): šablon sheeta Auto Merge iz `spec.md` § 2 (pozornica u petlji, nivoi 1–4, cijena) za sva 4
+  traka.
+- Današnji Boosts sheet na Homeu:
+  - `main_menu.gd`: `UPGRADE_KINDS` = magnet, loot, twin, automerge; `_build_upgrade_cards`,
+    `_on_upgrade_buy`, `_flash_upgrade`, `_deny_upgrade`, `_route_missing_to_camp`;
+  - `upgrade_card.gd`, `upgrade_price_button.gd`, `field_upgrades_button.gd` (dugme u ćošku polja).
+- Prelaz u Camp FIX-TEL-9d (`boost_missing_to_camp_smoke.gd`).
+
+**Pravi:** fajlovi iz § 5.2.
+- `boost_track_sheet.gd` na `ShopSheet` (U0a): **jedan** sheet za sva 4 traka. Ima zaglavlje,
+  pozornicu u petlji, nivoe 1–4 (trenutni i sljedeći), cijenu (★3 cvijeće + coini) i kupovinu. Isti
+  sheet se otvara iz Shop › Boosters i iz Boosts sheeta na Homeu. Naslov pokazuje sezonu čiji se trak
+  kupuje.
+- Pozornice. Za sve vrijedi: `_process` radi samo dok je sheet otvoren, pregled je tih (B1 A), bez
+  efekata iz P5. Tačan sadržaj daje krug 7.
+  - `boost_stage_automerge.gd`: mini Arena (pravi `ArenaSeedChip`, `ArenaAutoMergeBadge`, UiPip).
+  - `boost_stage_run.gd`: baza mini runa (pečena traka sezone, UiPip, sjemenke kao pečeni sprite-ovi).
+    `lane_background.gd` (U2) i skripte runa samo čita.
+  - `boost_stage_magnet.gd`: sjemenke prilaze Pipu u radijusu nivoa.
+  - `boost_stage_twin.gd`: dupla sjemenka.
+  - `boost_stage_loot.gd`: veći plijen.
+- `boost_track_section.gd`: sekcija „Boosts" u Shop › Boosters. Ima iste 4 kartice kao Home, a U3a je
+  učita po putanji (§ 6.6a).
+- `boost_missing_route.gd`: logika FIX-TEL-9d iz `main_menu._route_missing_to_camp`, premještena u
+  jedan pomoćnik.
+  - Redoslijed: `ui_denied`, shake dugmeta, pa
+    `hub.show_missing_resources(GameState.upgrade_shortfall(kind))` → Camp s istaknutim onim što fali.
+  - Zovu ga sekcija u Shopu, sheet s pregledom (iz Shopa i s Homea) i Home Boosts sheet.
+  - Odredište je uvijek Camp, **nikad Shop**. Ni oblačić „Need N more coins" iz Shopa se za ova 4
+    traka ne koristi.
+- Tokeni `ui_boosts.gd`, assets `assets/ui/redesign/boosts/**` (manifest `boosts.json`).
+
+**Mijenja:**
+- `upgrade_card.gd`, `upgrade_price_button.gd`: kartica dobija novi izgled, istu u Shopu i na Homeu.
+  Tap na karticu (van dugmeta) otvara sheet s pregledom, a dugme kupuje kao danas. Ugovor iz § 5.3
+  ostaje.
+- `main_menu.gd`, **samo** Boosts sheet:
+  - nove kartice;
+  - tap na karticu otvara `BoostTrackSheet`;
+  - `_route_missing_to_camp` ide u `BoostMissingRoute`;
+  - Boosts sheet ispod pop-upa je sakriven (pravilo 5).
+
+  Ostatak Homea se ne dira.
+- `scenes/main_menu.tscn` i `field_upgrades_button.gd` samo ako novi izgled to traži.
+- **Kupovina** iz oba mjesta zove **iste** funkcije: `GameState.try_upgrade_magnet`,
+  `try_upgrade_multiplier` (Loot Boost), `try_upgrade_twin` i `try_upgrade_automerge`. Nivo je zato
+  isti, a `boost_up` i ponor `upgrade` idu kao danas.
+  - Sezona dolazi iz `upgrade_sheet_season_id()`: na Homeu je to otvoreno polje, a u Shopu aktivna
+    sezona. Provjeri da naslov sheeta pokazuje tu sezonu.
+  - `game_state.gd` se ne dira. Ako zatreba izmjena, javi koordinatoru.
+
+**Zvuk:**
+- Kupljen nivo: `upgrade` + haptika 25, kao `_flash_upgrade` danas (P13, za sva 4 traka).
+- Kad fali: `ui_denied` + shake, pa prelaz u Camp.
+- Pregled je tih (B1 A).
+- Ostalo po `novi-zvukovi.md` § Boosters.
+
+**FPS:**
+- Pozornice mini runa niko nije mjerio (prototip bench ih nema). Cilj je kao svugdje: GPU ≤ 5,5 ms,
+  main + render ≤ 6 ms. Referenca su snimak runa u Looksu (4,75 / 1,59) i petlja Auto Mergea.
+- Okvir sheeta i pozornice se pripremaju unaprijed, u komadima ≤ 2,5 ms po frejmu (pravila 6, 12,
+  14), dok je otvoren tab Boosters u Shopu ili Boosts sheet na Homeu. Tap samo pokaže pripremljeno.
+- Sprite-ovi su pečeni (pravilo 7), dijelovi se miču kroz `PartMotion` (pravilo 1), praskovi iz poola
+  (pravilo 9).
+- RM: petlja stoji i pokazuje krajnje stanje nivoa (pravilo 10).
+- Bench `MM_ONLY=auto_merge`, `boost_magnet`, `boost_twin`, `boost_loot` (`redesign_real_boosts_bench.gd`).
+
+**Testovi:**
+- `boost_missing_to_camp_smoke`, proširen. Ulazi: sekcija u Shopu, sheet s pregledom (otvoren iz Shopa
+  i s Homea) i novi Home Boosts sheet. Uvijek Camp, nikad Shop; otkazivanje kao danas.
+- `upgrade_sheet_v2_smoke` prilagođen novoj kartici (imena ostaju).
+- `boost_track_sheet_smoke`: sva 4 traka, nivoi 1–4, kupovina, zatvaranje (povlačenje, Esc, X), RM bez
+  petlje.
+- **„Kupovina iz Shopa i s Home daje isti nivo"** (`boost_same_level_smoke` + GUT `test_boost_tracks`):
+  - kupi u Shopu, pa Home kartica pokazuje novi nivo, i obrnuto;
+  - ista sezona na oba mjesta;
+  - `boost_up` jednom po kupovini.
+- `touch_scroll_boosts_smoke` pravim dodirom: tap na karticu dok se lista skrola ne otvara sheet.
+- Zeleni: `boost_price_smoke`, `upgrades_per_season_smoke`, `loot_boost_twin_smoke`,
+  `home_field_overlay_smoke` i `season_meadow_smoke`. Tuđi `rarity_marks_smoke`, `fixes_1016_smoke` i
+  `text_clip_audit_smoke` ostaju zeleni bez izmjena (ugovor).
+- Slike na 6 omjera: sekcija u Shopu, Home Boosts sheet, sheet s pregledom za sva 4 traka.
+
+**Zavisnosti:**
+- U0a (`ShopSheet`, `ShopBuyButton`), U0b, U5.
+- Preduslov `b24-run`, jer dira `upgrade_price_button.gd` i `upgrade_sheet_v2_smoke.gd`.
+- **Odobren krug 7 Boosters mockupa, spojen u integraciju** (spec i art pozornica).
+- Ne čeka U3a.
+
+**Gotovo je kad:** sve zeleno, FPS 4 pozornice izmjeren i u budžetu (prozor van ekrana), izvještaj
+`ugradnja/u3b-boosts.md`. **Veličina: XL.**
 
 ### 6.7 U4 · Journal
 
@@ -652,7 +774,7 @@ stranice (`journal_page.gd`).
    osamljenih `.uid` / `.import`.
 4. **Pun test:** cijeli GUT; `smoke-all.ps1 -CleanSave -Workers 1` (pod opterećenjem neki smokeovi
    trepere); mješoviti smokeovi i `text_clip_audit_smoke`.
-5. **Kad su prozori dozvoljeni:** FPS na pravim ekranima (`redesign-bench.ps1 -Script ...` po
+5. **Prozori** (van ekrana; dozvoljeni od ~14:30 28. 12.): FPS na pravim ekranima (`redesign-bench.ps1 -Script ...` po
    paketu); slike na 6 omjera (`screen-matrix.ps1` + skripte paketa); `phone-like-run.ps1`. Telefon
    (`phone-perf-run.ps1`) kad se zna model; do tada vlasnik sam proba build na svom telefonu (F1).
 6. **Veličina paketa:** `--export-pack` prema mjerenju iz U5; mora biti u dogovorenom budžetu.
@@ -668,6 +790,9 @@ stranice (`journal_page.gd`).
 3. **Talas 2**, kako koji završi (ne dijele fajlove). Prije spajanja paket napravi `merge` integracije u
    svoju granu i pusti svoje testove + mješovite. Integraciona sesija poslije spajanja pusti pun
    smoke-all.
+   - U3a i U3b se spajaju bilo kojim redom (sekcija se uključi po putanji).
+   - U3b kreće kad je krug 7 Boosters mockupa odobren i spojen. Ako kasni, ostatak talasa 2 ide bez
+     njega, a UZ čeka U3b.
 4. **Talas 3:** UZ na integraciji (ili na svojoj grani od vrha integracije, pa spajanje).
 
 ## 8. Rizici i pitanja
@@ -680,7 +805,7 @@ stranice (`journal_page.gd`).
   - izgled: `GameState.buy_cosmetic_with_coins` → `look_buy {it, c, d}` i ponor `look`;
   - sezona: `IAPManager.buy_with_coins` → `season_unlock` i ponor `season`;
   - booster: ponor `shop`;
-  - Auto Merge: `try_upgrade_automerge` → `boost_up` i ponor `upgrade`;
+  - 4 traka (Auto Merge, Magnet, Twin, Loot Boost): `try_upgrade_*` → `boost_up` i ponor `upgrade`, isto iz Shopa i s Homea;
   - Journal: `claim_journal_t3`, isti izvor coina.
 - U0a test toka kupovine provjerava da se analitika i dalje zove (GUT `test_shop_purchase_flow`).
 
@@ -706,6 +831,8 @@ U redu kako je odobreno, uz ove uslove:
 - Loot Burst nestane kad više ne pomaže.
 - Nijanse ×2 i bine su samo izgled, ne snaga.
 - Free coins (rewarded) je opcionalan i bez odbrojavanja.
+- Kad za trak boosta fali cvijet ili coini, igra vodi u Camp, gdje se to zarađuje igranjem, i to iz
+  Shopa i s Homea (FIX-TEL-9d). Nikad u Shop.
 - Cijene i ekonomija se ne mijenjaju.
 
 ### 8.4 Stari ekrani koji se brišu
@@ -715,7 +842,8 @@ U redu kako je odobreno, uz ove uslove:
 | `season_pack_card.gd` | U1 | `plant_frame_fit_smoke`, `rarity_colors_home_smoke`, `rarity_marks_smoke` (U1 ih prilagodi) |
 | `shop_cosmetic_card.gd`, `shop_premium_look_card.gd` | U2 | `premium_pip_smoke`, `coin_offers_smoke` (sonda) |
 | `collection_journal_row.gd` | U4 | Journal smokeovi |
-| stari kod `_queue_*` | U1–U3 u svojim stranicama | — |
+| stari kod `_queue_*` | U1, U2, U3a u svojim stranicama | — |
+| `main_menu._route_missing_to_camp` | U3b (premješta u `boost_missing_route.gd`) | `boost_missing_to_camp_smoke` |
 
 `shop_flower_portrait.gd` ostaje (koristi ga kartica boostera). UZ provjerava da ništa nije ostalo
 (§ 6.8).
@@ -737,7 +865,7 @@ U redu kako je odobreno, uz ove uslove:
   +25 MB AAB-a** (§ 8.9) i ponovo se gleda poslije mjerenja U5.
 - Memorija: teksture samo dok je ekran otvoren, najviše trenutna + sljedeća sezona (pravilo 7). Pip
   atlasi lijeno (b24 #126). „Mali RAM" način (M1, D4) se poštuje.
-- Laptop ima 6 GB: najviše 3 sesije i po jedan Godot u svakoj.
+- Laptop ima 6 GB: broj sesija određuje koordinator po RAM-u, po jedan Godot u svakoj.
 
 ### 8.7 FPS na telefonu
 
@@ -745,7 +873,8 @@ U redu kako je odobreno, uz ove uslove:
   sezona, okret stranice, detalj) najrizičniji.
 - Vlasnik sam proba build na svom telefonu; model još nije poznat. Mjerenje (F1,
   `phone-perf-run.ps1`, komplet je spreman) čeka model.
-- Prvo crtanje (`redesign-first-draw.ps1`) i cijena VRAM crtanja čekaju dozvolu za prozor.
+- Prvo crtanje (`redesign-first-draw.ps1`) i cijena VRAM crtanja sada mogu ići (prozori van ekrana).
+- Pozornice mini runa u U3b (Magnet, Twin, Loot) niko još nije mjerio.
 
 ### 8.8 Ostalo
 
@@ -758,6 +887,11 @@ U redu kako je odobreno, uz ove uslove:
 - **Nijanse ×2** mijenjaju i izgled runa kod igrača koji već imaju nijansu. To je namjera (pitanje 1),
   ali vlasnik to vidi u buildu.
 - **Coming soon** kartica (Ember Fen) obećava sadržaj, pa je bez datuma.
+- **Krug 7 Boosters mockupa** 28. 12. još nije commitan. U3b počinje tek s odobrenim specom; ako
+  kasni, ostali paketi idu bez njega.
+- **Sezona boostova:** na Homeu se kupuje za otvoreno polje, a u Shopu za aktivnu sezonu
+  (`upgrade_sheet_season_id()`). Ako igrač gleda polje druge sezone, Shop i Home pokazuju različite
+  nivoe, pa naslov sheeta mora jasno reći o kojoj je sezoni riječ.
 - **`text_clip_audit_smoke`** hvata isječen tekst na novim ekranima. To je stvarna greška paketa, ne
   testa.
 
@@ -767,9 +901,8 @@ U redu kako je odobreno, uz ove uslove:
    osnovu vlasnikove dozvole („ako se odlučiš na nešto bitno, radi"). Budžet se ponovo gleda poslije
    mjerenja U5, prije talasa 2.
 2. **`look_view`** (Looks pitanje 8): **ne.**
-3. **Prozori:** **i dalje zabranjeni.** Koordinator će pitati vlasnika kad bude slobodan. Do tada važi
-   § 2, tačka 4: FPS na pravim ekranima, slike na 6 omjera i `phone-like-run` čekaju, a build bez njih
-   nema te provjere.
+3. **Prozori:** od ~14:30 28. 12. **opet dozvoljeni**, van ekrana i uz `--audio-driver Dummy`. FPS na
+   pravim ekranima, slike na 6 omjera i `phone-like-run` sada mogu ići (§ 2, tačka 4).
 4. **Telefon (F1):** vlasnik sam proba build na svom telefonu. Model još nije poznat, pa
    `phone-perf-run.ps1` čeka.
 
