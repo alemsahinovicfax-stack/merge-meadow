@@ -7,8 +7,9 @@ extends SceneTree
 ##   oluja       = sve odjednom + ui_tap: pun bazen od 12 glasova, koga AudioManager prekine
 ## Mjeri: koliko poziva prođe (cooldown), najviše glasova istog zvuka, pun bazen, prekinuti
 ## tuđi zvukovi, i trajanje Sfx.play (µs) na glavnom threadu.
-## `stack` = najglasniji zbir glasova istog zvuka (snaga, po volume_db playera) iznad jednog glasa:
-## 4 jednaka glasa = +6,0 dB; Z4 (coin, stack_db −2) = +3,6 dB. `kept` = da li dugi zvukovi s
+## `stack` = najglasniji zbir glasova istog zvuka (snaga, po volume_db playera) iznad jednog glasa
+## na jačini iz kataloga: 4 glasa = +6,0 dB; Z4 (coin, stack_db −2) = +3,6 dB na početku rafala, a
+## `stack end` = zbir na kraju rafala (Z4: 4 glasa po −6 dB = 0,0). `kept` = da li dugi zvukovi s
 ## početka (fanfare) i dalje sviraju bez prekida poslije rafala (Z3).
 ## Pokretanje (tiho, na kopiji savea):
 ##   APPDATA=<scratch> Godot --headless --audio-driver Dummy --path game -s res://scripts/dev/audio_burst_bench.gd
@@ -93,18 +94,18 @@ func _voices(id: String) -> int:
 	return n
 
 
-## Zbir glasova istog zvuka koji sviraju (snaga po volume_db), u dB iznad najglasnijeg od njih.
+## Zbir glasova istog zvuka koji sviraju (snaga po volume_db), u dB iznad jednog glasa na jačini
+## iz kataloga.
 func _stack_db(id: String) -> float:
+	var one := float((_am.get("_sfx") as Dictionary).get(id, {}).get("db", 0.0))
 	var power := 0.0
-	var loudest := -1000.0
 	for p in _pool:
 		var q := p as AudioStreamPlayer
 		if q.playing and str(q.get_meta("sfx", "")) == id:
-			power += pow(10.0, q.volume_db / 10.0)
-			loudest = maxf(loudest, q.volume_db)
+			power += pow(10.0, (q.volume_db - one) / 10.0)
 	if power <= 0.0:
-		return 0.0
-	return 10.0 * log(power) / log(10.0) - loudest
+		return -100.0
+	return 10.0 * log(power) / log(10.0)
 
 
 ## Razmak unutar istog frejma (headless frejm na opterećenom laptopu traje 30–80 ms, pa bi
@@ -162,14 +163,14 @@ func _scenario(label: String, ids: Array, calls: int, spacing_us: int, combo: bo
 		max_busy = maxi(max_busy, _busy())
 		for sid in ids:
 			max_voices[sid] = maxi(int(max_voices.get(sid, 0)), _voices(str(sid)))
-			max_stack[sid] = maxf(float(max_stack.get(sid, 0.0)), _stack_db(str(sid)))
+			max_stack[sid] = maxf(float(max_stack.get(sid, -100.0)), _stack_db(str(sid)))
 	var elapsed_ms := (Time.get_ticks_usec() - start) / 1000.0
 	var kept := {}
 	for id in first:
 		kept[str(id)] = _voices(str(id)) > 0
 	var stack_txt := {}
 	for sid in max_stack:
-		stack_txt[sid] = "+%.1f" % float(max_stack[sid])
+		stack_txt[sid] = "%+.1f / end %+.1f" % [float(max_stack[sid]), maxf(_stack_db(str(sid)), -99.0)]
 	times.sort()
 	var total := 0
 	for v in times:
