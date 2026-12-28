@@ -87,9 +87,11 @@ Ako ima mjesta za više sesija, U2 i U4 se mogu podijeliti (§ 6.5, § 6.7).
    `docs/04-experience/ui-redesign/ugradnja/<paket>.md` (npr. `u1-seasons.md`) sa sekcijama
    *Urađeno*, *Testovi*, *FPS*, *Za katalog* (unosi s rezervisanim brojevima, § 2.1) i *Za UZ*.
    UZ prenosi te unose u zajedničke dokumente.
-4. **Godot:** samo `--headless --audio-driver Dummy`, jedan Godot po sesiji (laptop ima 6 GB). Prozori
-   (FPS bench, `screen-matrix.ps1`, `phone-like-run.ps1`) **samo kad vlasnik dozvoli prozore**. Do tada
-   u izvještaju piše „čeka prozor", a UZ to skupi.
+4. **Godot:** samo `--headless --audio-driver Dummy`, jedan Godot po sesiji (laptop ima 6 GB).
+   **Od 2026-12-28 vlasnik je zabranio sve prozore** (ni van ekrana, ni Godot, ni browser). Zato FPS
+   bench, `screen-matrix.ps1`, `phone-like-run.ps1` i `redesign-first-draw.ps1` **ne pokreće niko**
+   dok vlasnik ne ukine zabranu. U izvještaju piše „čeka prozor", a UZ to skupi. Headless provjere
+   (GUT, smoke-all, mjerenje koraka pripreme u kodu) rade se normalno.
 5. **Svjež worktree:** prije prvog `--import` kopiraj AdMob `android/bin` i `ios/bin` iz glavnog
    checkouta, inače import visi na preuzimanju. `--import` prepiše ~120 tuđih `.import` fajlova (samo
    kraj reda). Vrati ih prije commita i commitaj samo `.import` svojih novih asseta.
@@ -763,7 +765,8 @@ U redu kako je odobreno, uz ove uslove:
 1. **Budžet veličine paketa** za art redizajna (prijedlog: AAB +25 MB). Odgovor treba poslije mjerenja
    U5, prije talasa 2.
 2. **`look_view`** (Looks pitanje 8): podrazumijevano ne.
-3. **Dozvola za prozore** (FPS bench, slike na 6 omjera, `phone-like-run`). Potrebna do UZ.
+3. **Ukidanje zabrane prozora** (od 2026-12-28 nikakvi prozori): bez toga nema FPS mjerenja na pravim
+   ekranima, slika na 6 omjera ni `phone-like-run`. Potrebno do UZ, inače build ide bez tih provjera.
 4. **Telefon za mjerenje** (F1).
 
 ## 9. Šta nije u ovom buildu
