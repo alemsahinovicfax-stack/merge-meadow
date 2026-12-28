@@ -1,0 +1,47 @@
+[
+ {
+  "t_ms": 0,
+  "id": "amb_shop_seasons",
+  "played": "amb_shop_seasons",
+  "file": "res://assets/audio/ambience/shop_seasons.ogg",
+  "gain": -25.48,
+  "rate": 1,
+  "loop": true,
+  "bus": "Music",
+  "fade_ms": 500,
+  "pending": "ui-redesign",
+  "stop_ms": 2600
+ },
+ {
+  "t_ms": 2600,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 0.9856,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 3600,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 1.0135,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 3600,
+  "id": "amb_shop_seasons",
+  "played": "amb_shop_seasons",
+  "file": "res://assets/audio/ambience/shop_seasons.ogg",
+  "gain": -25.48,
+  "rate": 1,
+  "loop": true,
+  "bus": "Music",
+  "fade_ms": 500,
+  "pending": "ui-redesign"
+ }
+]
