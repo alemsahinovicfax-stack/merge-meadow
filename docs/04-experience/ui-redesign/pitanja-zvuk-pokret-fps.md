@@ -6,6 +6,7 @@ tags: [ui, redizajn, zvuk, animacija, fps, reduce-motion, memorija, paket, odluk
 povezano:
   - pokret-i-zvuk
   - zvuk-audit-b24
+  - slusanje-z3-z4
   - novi-zvukovi
   - vizuelni-jezik
   - CHECKPOINT
@@ -147,7 +148,8 @@ Journal ima zvuk okreta stranice i drugi, puniji zvuk (harfa) za otvaranje pogla
 ## Zvuk (6)
 
 Z3–Z6 su iz audita zvuka cijele igre (build 24): glasnoća svih 60 efekata i 24 teme je na cilju, a
-u zvuku nije ništa mijenjano.
+u zvuku nije ništa mijenjano. Z3 i Z4 su već urađeni na grani `claude/audio-z3-z4` i mogu se preslušati:
+[[slusanje-z3-z4]] (fajlovi u `docs/04-experience/ui-redesign/slusanje/` na toj grani).
 
 ### Z1 · Poslušaj nove zvukove
 Četiri nova zvuka redizajna niko nije slušao uživo; provjereni su samo mjerenjem glasnoće i spektra. To su:
@@ -177,16 +179,23 @@ zvukova (coini, otkucaji, spajanja) svira preko fanfare.
 - **Opcije:** A) zaštititi nagrade i fanfare: prvo prekinuti kratke zvukove, a fanfaru samo ako su svih 12
   fanfare · B) ostaviti.
 - **Preporuka:** A. Oko 10 redova koda; čuje se samo u tom rijetkom trenutku, i to na bolje.
-- **Sada:** B.
-- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z3; [[greske-katalog]] #157.
+- **Sada:** B u igri. Spremno na grani `claude/audio-z3-z4` (`cf6f5b7`); odgovor A = spajanje.
+  Za slušanje: [[slusanje-z3-z4]] (`z3_b_danas` i `z3_a_zastita_fanfare`).
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z3; [[greske-katalog]] #157 ·
+  `claude/audio-z3-z4`: `zvuk-audit-b24.md` § 9 (A/B, GUT), `slusanje-z3-z4.md`.
 
 ### Z4 · Rafal coina je glasniji od fanfare
 Kad se skupi više coina (Level Path nagrada, „Sell” u Campu, coini u runu), sviraju 4 coina zajedno i ton
-raste. Taj rafal je ~6,5 dB glasniji od fanfara, pa je najglasniji trenutak u igri.
-- **Opcije:** A) ostaviti · B) najviše 2 coina zajedno · C) svaki dodatni coin 2 dB tiši (rafal ≈ fanfara).
+raste. Taj rafal je ~3 dB glasniji od fanfare (najviše ~4), pa je nadjača. Audit je prvo izmjerio ~6,5 dB,
+ali to važi samo kad svi coini imaju isti ton. Igra svakom coinu daje malo drugi ton, pa je razlika manja
+([[greske-katalog]] #214).
+- **Opcije:** A) ostaviti · B) najviše 2 coina zajedno (+1,2 dB iznad fanfare) · C) svaki dodatni coin 2 dB
+  tiši (rafal ≈ fanfara, −0,1 dB).
 - **Preporuka:** C, poslije slušanja. Rafal i dalje zvuči bogato, ali ne nadjača fanfaru.
-- **Sada:** A.
-- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z4.
+- **Sada:** A u igri. Spremno na grani `claude/audio-z3-z4` (`4e85940`); odgovor C = spajanje.
+  Za slušanje: [[slusanje-z3-z4]] (`z4_a_danas`, `z4_b_najvise_2_coina`, `z4_c_minus_2db_po_coinu`).
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z4 ·
+  `claude/audio-z3-z4`: `zvuk-audit-b24.md` § 3 (ispravka) i § 9, `slusanje-z3-z4.md`.
 
 ### Z5 · Muzika manjeg kvaliteta (32 kbps) za manji paket
 Muzika je 5,2 MB od 72,8 MB paketa. Na 32 kbps (danas ~45) bila bi 2,3 MB manja, ali zvona i harfa gube sjaj.
@@ -383,5 +392,6 @@ Mockupi imaju i pitanja o sadržaju i rasporedu. Ona su u svojim dokumentima:
 - [[pokret-i-zvuk]] — pokret i zvuk redizajna (kit, igra je uzor)
 - [[novi-zvukovi]] — novi zvukovi redizajna
 - [[zvuk-audit-b24]] — audit zvuka cijele igre, build 24 (Z3–Z6; grana `claude/audio-opt-b24`)
+- [[slusanje-z3-z4]] — fajlovi za slušanje Z3 i Z4 (grana `claude/audio-z3-z4`)
 - [[vizuelni-jezik]] — § 9 budžet pokreta
 - [[06-production/CHECKPOINT|CHECKPOINT]]
