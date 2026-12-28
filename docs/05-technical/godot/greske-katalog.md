@@ -1862,6 +1862,35 @@ Stara verzija pada na prva dva. Postojeći testovi (postepeno `==` jednokratno) 
 
 **Pravilo:** kad ista stvar ima postepeni i jednokratni put, oba dijele jedno stanje „šta je zadnje traženo". Jednokratni poziv poništi postepeni u toku, a postepeni na kraju provjeri da je njegov zahtjev još važeći.
 
+## #202 — korutina i statična zastavica: čvor izađe iz stabla i vrati se usred `await`, pa peku dva (`ArenaChipBake`)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5; review `sljedeci-build/review-bug-security.md` N-10)
+**Simptom (uspavano: stranice huba se danas ne vade iz stabla):** domaćin bakea (stranica Arene) izađe iz stabla i vrati se usred pečenja. `ensure()` pokrene drugi baker, pa oba pišu u `_cache` i svaki pravi svoj SubViewport.
+**Uzrok:**
+- `_exit_tree` spusti statični `_baking`, a korutina `bake()` čeka `process_frame` / `frame_post_draw`. Ako je čvor tada opet u stablu, nastavi, jer je `is_inside_tree()` jedina provjera.
+- Stari baker koji se probudi van stabla spusti `_baking` i dok novi peče. Sljedeći `ensure()` bi tada pokrenuo i treći.
+
+**Rješenje:** broj bakea (statični `_gen`), a svaki baker pamti svoj (`_my_gen`).
+- Poslije svakog `await` ide `_still_current()`:
+  - ako je u međuvremenu pokrenut noviji bake, stari se ukloni (`queue_free`) i ne dira `_baking`;
+  - ako je van stabla, stane (kao i ranije).
+- `_exit_tree` spušta `_baking` samo za zadnji pokrenuti bake.
+- Baker koji se vrati u stablo a niko ne pozove `ensure()` peče dalje kao i ranije.
+
+**Provjereno:** GUT `test_arena_chip_bake`, 3 testa (headless nema `frame_post_draw`, pa test broji bakere i viewporte):
+- povratak u stablo pa `ensure()` → radi jedan baker s jednim viewportom (stara verzija: 2 i 2);
+- stari baker van stabla ne spušta zastavicu novom i ukloni se;
+- izlazak usred pečenja → `ensure()` kreće iznova.
+
+Stara verzija pada na prva dva.
+
+**Zamka u testu:** `wait_frames()` u GUT-u broji fizikalne frejmove, a ne `process_frame`. Kad je frejm dug (CPU 100 %), Godot u jednom frejmu odradi više fizikalnih koraka, pa `wait_frames(4)` može završiti prije ijednog `process_frame`. Prva verzija testa zato nije vidjela nijedan nastavak korutine (0 viewporta i u staroj i u novoj verziji). Test sada čeka `get_tree().process_frame`.
+
+**Pravilo:**
+- Korutina koja preživi `await` provjeri da je i dalje važeća (broj generacije), ne samo `is_inside_tree()`: čvor se može vratiti u stablo.
+- Statičnu zastavicu „posao u toku" mijenja samo zadnji pokrenuti posao.
+- U GUT-u za kod koji čeka `process_frame` čekaj `get_tree().process_frame`, ne `wait_frames()`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
