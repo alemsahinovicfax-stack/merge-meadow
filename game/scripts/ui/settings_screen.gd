@@ -1065,6 +1065,11 @@ func _animate_in() -> void:
 ## tweenovi, animacije i _process ostaju na istoj fazi — i ne crtaju se (samo u RenderingServeru:
 ## `visible` i VISIBILITY_CHANGED se ne mijenjaju). Vrate se prije izlaska i nastave gdje su stali.
 ## CanvasLayer (vodič) i sve što je dodano poslije ekrana (iznad njega) se ne dira.
+## Krug 5 (#211): Sound preko pauze u runu (sound_only) je u PopupRoot HUD-a (CanvasLayer), a ispod je
+## run — pozadina staze je i na pauzi crtala ambijent svaki frejm (~0,8 ms glavnog threada, ~1,4 ms
+## GPU-a). Zato se ide i uz stablo: na svakom nivou braća prije pretka (isti canvas, z ne veći), a
+## preko granice CanvasLayera sva CanvasItem braća u nižem sloju. Tu se preskače podstablo s fizikom
+## (svijet runa, Pip): DISABLED bi ga izvadio iz fizike, a povratak bi ponovo okinuo preklapanja.
 func _cover_below(on: bool) -> void:
 	if not on:
 		for e in _below:
@@ -1075,20 +1080,50 @@ func _cover_below(on: bool) -> void:
 			RenderingServer.canvas_item_set_visible(ci.get_canvas_item(), ci.visible)
 		_below.clear()
 		return
-	if sound_only or _closing or not visible or not _below.is_empty() or position.y != 0.0 or modulate.a < 1.0:
+	if _closing or not visible or not _below.is_empty() or position.y != 0.0 or modulate.a < 1.0:
 		return
+	var me: Node = self
 	var host := get_parent()
-	if host == null:
-		return
-	for c in host.get_children():
-		if c == self:
-			break
-		var ci := c as CanvasItem
-		if ci == null or not ci.visible or ci.top_level or ci.z_index >= z_index:
-			continue
-		_below.append([ci, ci.process_mode])
-		ci.process_mode = Node.PROCESS_MODE_DISABLED
-		RenderingServer.canvas_item_set_visible(ci.get_canvas_item(), false)
+	while host != null and not (host is Viewport):
+		var same_canvas := me is CanvasItem
+		var lower_layer := me is CanvasLayer and (me as CanvasLayer).layer > _layer_of(host)
+		var me_z: int = (me as CanvasItem).z_index if same_canvas else 0
+		for c in host.get_children():
+			if c == me:
+				if same_canvas:
+					break
+				continue
+			var ci := c as CanvasItem
+			if ci == null or not ci.visible or ci.top_level:
+				continue
+			if same_canvas and ci.z_index > me_z:
+				continue
+			if not same_canvas and (not lower_layer or _has_physics(ci)):
+				continue
+			_below.append([ci, ci.process_mode])
+			ci.process_mode = Node.PROCESS_MODE_DISABLED
+			RenderingServer.canvas_item_set_visible(ci.get_canvas_item(), false)
+		me = host
+		host = host.get_parent()
+
+
+## Sloj (CanvasLayer.layer) u kojem se crta čvor; 0 = osnovni canvas viewporta.
+static func _layer_of(n: Node) -> int:
+	var p := n
+	while p != null:
+		if p is CanvasLayer:
+			return (p as CanvasLayer).layer
+		p = p.get_parent()
+	return 0
+
+
+static func _has_physics(n: Node) -> bool:
+	if n is CollisionObject2D or n is CollisionObject3D:
+		return true
+	for c in n.get_children():
+		if _has_physics(c):
+			return true
+	return false
 
 
 ## Testovi / probe: koliko čvorova ispod trenutno stoji.
