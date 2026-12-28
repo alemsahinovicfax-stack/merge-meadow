@@ -5,10 +5,11 @@ milestone: M8
 tags: [ui, redizajn, zvuk, animacija, fps, reduce-motion, memorija, paket, odluke]
 povezano:
   - pokret-i-zvuk
+  - zvuk-audit-b24
   - novi-zvukovi
   - vizuelni-jezik
   - CHECKPOINT
-ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motionu, saveu, memoriji i paketu iz redizajna Shopa/Journala i optimizacija builda 24, na jednom mjestu: top 5, 30 pitanja po temama (kontekst, opcije, preporuka, šta je sada, izvor), odluke donesene po pravilu „igra je uzor” i već riješeno."
+ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motionu, saveu, memoriji i paketu iz redizajna Shopa/Journala i optimizacija builda 24, na jednom mjestu: top 5, 34 pitanja po temama (kontekst, opcije, preporuka, šta je sada, izvor), odluke donesene po pravilu „igra je uzor” i već riješeno."
 ---
 
 # Pitanja za vlasnika: zvuk, pokret i FPS
@@ -16,7 +17,8 @@ ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motion
 Roditelj: [[04-experience/_index|Iskustvo]] · zvuk i pokret redizajna: [[pokret-i-zvuk]] · novi zvukovi: [[novi-zvukovi]].
 
 Sva pitanja iz posla na zvuku, animacijama i brzini (FPS), skupljena 2026-12-28 iz 10 grana i bilješki
-za predaju. Duplikati su spojeni.
+za predaju. Duplikati su spojeni. Istog dana dopunjeno sa 4 pitanja iz audita zvuka (Z3–Z6) i provjerom F3
+prema FPS grani `604e8ae`.
 
 **Kako odgovoriti:** dovoljno je napisati oznaku i slovo, npr. „S2: B, R4: da, M1: čekaj”. Ako na nešto ne
 odgovoriš, ostaje ono što piše pod **Sada**. Preporuke su iz izvora; gdje izvor nije dao preporuku,
@@ -37,7 +39,7 @@ urađen, još nije spojena u glavnu igru.
 4. **S2 — Zvuk kad sezona postane tvoja.** Danas plaćena sezona zvuči skromnije od besplatne. Ovo je
    najvažniji trenutak kupovine u Shopu.
 5. **F3 — Save Ormara u pozadini.** Svako zatvaranje Ormara danas zaledi igru 12–16 ms, a nekad i do
-   93 ms. Popravka je mala, ali dira snimanje odjeće.
+   32–93 ms. Popravka je mala, ali dira snimanje odjeće.
 
 ---
 
@@ -142,7 +144,10 @@ Journal ima zvuk okreta stranice i drugi, puniji zvuk (harfa) za otvaranje pogla
 - **Sada:** A.
 - **Izvor:** `claude/redesign-sfx-dc426e`: `novi-zvukovi.md`, pitanje 5.
 
-## Zvuk (2)
+## Zvuk (6)
+
+Z3–Z6 su iz audita zvuka cijele igre (build 24): glasnoća svih 60 efekata i 24 teme je na cilju, a
+u zvuku nije ništa mijenjano.
 
 ### Z1 · Poslušaj nove zvukove
 Četiri nova zvuka redizajna niko nije slušao uživo; provjereni su samo mjerenjem glasnoće i spektra. To su:
@@ -164,6 +169,40 @@ nov: tih, svira na T2 i T3, a svaki korak je malo viši ton.
   su tihi.
 - **Izvor:** `claude/mock-shop-seasons-d6f2bf`: `shop-seasons.md`, pitanje 8 · `claude/redesign-sfx-dc426e`:
   `novi-zvukovi.md`, pitanje 6.
+
+### Z3 · Fanfara se ne smije prekinuti rafalom
+Igra može svirati najviše 12 zvukova odjednom. Kad su svih 12 zauzeti, prekine se zvuk koji najduže svira,
+a to je obično fanfara (kupovina, otključavanje, čisto polje). Desi se rijetko, samo kad rafal kratkih
+zvukova (coini, otkucaji, spajanja) svira preko fanfare.
+- **Opcije:** A) zaštititi nagrade i fanfare: prvo prekinuti kratke zvukove, a fanfaru samo ako su svih 12
+  fanfare · B) ostaviti.
+- **Preporuka:** A. Oko 10 redova koda; čuje se samo u tom rijetkom trenutku, i to na bolje.
+- **Sada:** B.
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z3; [[greske-katalog]] #157.
+
+### Z4 · Rafal coina je glasniji od fanfare
+Kad se skupi više coina (Level Path nagrada, „Sell” u Campu, coini u runu), sviraju 4 coina zajedno i ton
+raste. Taj rafal je ~6,5 dB glasniji od fanfara, pa je najglasniji trenutak u igri.
+- **Opcije:** A) ostaviti · B) najviše 2 coina zajedno · C) svaki dodatni coin 2 dB tiši (rafal ≈ fanfara).
+- **Preporuka:** C, poslije slušanja. Rafal i dalje zvuči bogato, ali ne nadjača fanfaru.
+- **Sada:** A.
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 3 i pitanje Z4.
+
+### Z5 · Muzika manjeg kvaliteta (32 kbps) za manji paket
+Muzika je 5,2 MB od 72,8 MB paketa. Na 32 kbps (danas ~45) bila bi 2,3 MB manja, ali zvona i harfa gube sjaj.
+- **Opcije:** A) ne · B) da: prvo preslušati 3 teme na telefonu, pa ako je dobro, ponovo izgenerisati sve.
+- **Preporuka:** A dok paket ne postane problem. Ušteda je mala, a čuje se; veća ušteda je M4.
+- **Sada:** A.
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 4.3 i pitanje Z5.
+
+### Z6 · Šest kratkih zvukova tiših od ostalih
+Po standardnom mjerenju glasnoće 6 kratkih zvukova je ≥ 3 dB tiše od ostalih iste vrste: slijetanje
+sjemenke, slider, uzimanje sjemenke, žvakanje munchera, sjemenka u runu, prelazak trake. Po mjeri za kratke
+zvukove su na cilju, a tri su namjerno stišana poslije slušanja miksa (2026-10-14).
+- **Opcije:** A) ostaviti · B) dići za 2–3 dB.
+- **Preporuka:** A.
+- **Sada:** A.
+- **Izvor:** `claude/audio-opt-b24`: `docs/05-technical/zvuk-audit-b24.md`, § 2.3 i pitanje Z6.
 
 ## Reduce motion (7)
 
@@ -236,7 +275,9 @@ sezone se i dalje snima odmah.
 - **Izvor:** `claude/game-fps-opt-b656cb`: `fps-optimizacija-b24.md`, izmjena 5.
 
 ### F3 · Zatvaranje Ormara: save u pozadini
-Zatvaranje Ormara snima save u istom frejmu: 12–16 ms, a nekad i do 93 ms (vidljiv trzaj).
+Zatvaranje Ormara snima cijeli save u istom frejmu: prosjek 12–16 ms, a najviše 32–93 ms, zavisno od
+opterećenja (vidljiv trzaj). FPS grana ga nije dirala ni u krugovima 2 i 3 (do `604e8ae`). Odgođeni save
+koji bi B koristio već postoji (F2, 919c279) i isprazni se na pauzi, izlasku i promjeni ekrana.
 - **Opcije:** A) kao sada · B) kao F2: 0,5 s kasnije u pozadini, a odmah na pauzi i izlasku.
 - **Preporuka ◇:** B. Rizik: ako igra padne baš u tih 0,5 s, izgubi se samo zadnja promjena odjeće.
 - **Sada:** A. Nije dirano, jer je odjeća izbor igrača.
@@ -341,5 +382,6 @@ Mockupi imaju i pitanja o sadržaju i rasporedu. Ona su u svojim dokumentima:
 
 - [[pokret-i-zvuk]] — pokret i zvuk redizajna (kit, igra je uzor)
 - [[novi-zvukovi]] — novi zvukovi redizajna
+- [[zvuk-audit-b24]] — audit zvuka cijele igre, build 24 (Z3–Z6; grana `claude/audio-opt-b24`)
 - [[vizuelni-jezik]] — § 9 budžet pokreta
 - [[06-production/CHECKPOINT|CHECKPOINT]]
