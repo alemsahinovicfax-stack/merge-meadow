@@ -147,3 +147,20 @@ func test_rescued_seed_back_to_finger_pose() -> void:
 	_touch(a, false)
 	await wait_seconds(0.3)
 	assert_almost_eq(a.scale.x, 1.0, 0.02, "released: normal size")
+
+
+## Build 24 pregled #9: spašena sjemenka puštena odmah (brz tap, prije kraja povratka od 0,15 s)
+## sjedne ravno na polje — ne ostane podignuta i nagnuta kao u prstu.
+func test_quick_tap_rescue_lands_flat() -> void:
+	var a := _chip(1, Vector2(540, 700))
+	_start_eating(a)
+	await wait_seconds(0.2)
+	_touch(a, true)
+	_pest.tick(DT)
+	assert_false(a.is_being_eaten(), "setup: the seed is rescued")
+	_touch(a, false)
+	assert_false(a.is_dragging())
+	await wait_seconds(0.35)
+	assert_almost_eq(a.scale.x, 1.0, 0.02, "released at once: normal size")
+	assert_almost_eq(a.rotation, 0.0, 0.005, "released at once: no tilt")
+	assert_almost_eq(a.modulate.a, 1.0, 0.02, "full colour")
