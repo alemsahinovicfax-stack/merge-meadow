@@ -198,6 +198,17 @@ func test_leaving_schedules_two_and_coming_back_cancels() -> void:
 	assert_eq(fake.scheduled.size(), 0)
 
 
+## Build 24 pregled #10: izlaz Back dugmetom gasi igru bez APPLICATION_PAUSED — autoload izlazi
+## iz stabla, pa se podsjetnici zakažu i tada.
+func test_quit_by_back_schedules_on_exit_tree() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	remove_child(rem)
+	assert_eq(fake.scheduled.size(), 2, "the game shuts down (autoload leaves the tree): tomorrow + day 3")
+	add_child(rem)
+	assert_eq(fake.scheduled.size(), 2, "entering the tree again schedules nothing new")
+
+
 func test_leaving_schedules_nothing_without_consent_tutorial_or_android() -> void:
 	fake.enabled = true
 	rem.leave()
