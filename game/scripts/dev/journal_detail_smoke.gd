@@ -160,7 +160,9 @@ func _run() -> void:
 	var t2 := str(top[1]["type_id"])
 	var t1 := str(top[0]["type_id"])
 	var locked := str(top[2]["type_id"])
-	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true})
+	# Viđen (T1) cvijet druge sezone: T2 njegovog detalja mora biti unaprijed u pozadini (#11b).
+	var other := str((order[1]["entries"] as Array)[0]["type_id"])
+	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true, other: true})
 	_gs.set("collection_kept_tiers", {t3: 3, t2: 2})
 	_gs.set("collection_journal_pending", {})
 	_gs.set("journal_t3_claimed", {})
@@ -188,6 +190,14 @@ func _run() -> void:
 	while bool(_journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _frames(4)
+	# Build 24 pregled #11b: red viđenog cvijeta (samo T1) zatraži T2 u pozadini — detalj crta i
+	# siluetu T2, i bez ovoga bi je prvo otvaranje učitalo sinhrono.
+	if _row(other) == null:
+		_fail("setup: the %s row (second season) was not built" % other)
+	else:
+		var k2 := "%s_t2" % other
+		if not (FlowerAssets._cache.has(k2) or FlowerAssets._pending.has(k2)):
+			_fail("the T1-only %s row should prefetch its T2 art for the detail" % other)
 	var scroll: ScrollContainer = _journal.get("list_scroll")
 	scroll.scroll_vertical = 0
 	await _frames(3)

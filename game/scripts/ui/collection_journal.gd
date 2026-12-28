@@ -194,8 +194,14 @@ func _build_tick() -> void:
 		var entry: Dictionary = entries[ri]
 		# Tekstura prije reda: crtež cvijeta se učita ovdje, u budžetu, a ne u _draw.
 		var filled := UiJournal.filled_tiers(str(entry.get("state", "locked")))
+		var row_type := str(entry.get("type_id", ""))
 		for tier in range(1, filled + 1):
-			FlowerAssets.get_texture(str(entry.get("type_id", "")), tier)
+			FlowerAssets.get_texture(row_type, tier)
+		# Build 24 pregled #11b: detalj cvijeta crta i siluete viših tierova. T3 hub učita unaprijed
+		# (prefetch_rosters); T2 cvijeta koji je samo viđen ide ovdje, u pozadinskom threadu, pa ga
+		# prvo otvaranje detalja ne učita sinhrono u _draw (~6 ms na telefonu).
+		if filled == 1:
+			FlowerAssets.prefetch([row_type], 2)
 		var row := JournalRow.new()
 		row.details_requested.connect(open_flower_detail)
 		_size_row(row)
