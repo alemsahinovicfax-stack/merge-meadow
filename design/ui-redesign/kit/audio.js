@@ -7,7 +7,8 @@
      Sfx.play("ui_tap")                       // kao Sfx.play u igri: (id, step=-1, pitch=1, volume_db=0)
      Sfx.play("coin", { step: 3 })            // korak lanca zadat izvana
      Sfx.play("journal_page")                 // novi zvuk redizajna („pending" u katalogu) — svira svoj fajl
-     Sfx.play("look_try")                     // planiran, nije u katalogu → svira rezervu (wear −6 dB)
+     Sfx.play("bloom_step", { step: 1 })      // bina: T2 = step 1, T3 = step 2 (T1, ručni tap i RM tihi)
+     Sfx.play("look_try")                     // alias: proba izgleda = wear punom jačinom (kao Ormar)
      Sfx.ambient("amb_shop_seasons")          // petlja ambijenta — SAMO uz ?amb=1 (igra u Shopu nema ambijent)
      Sfx.ambientStop("amb_shop_seasons")      // odlazak s liste: pretapanje 0,5 s
      Sfx.log                                  // [{t_ms, id, file, gain, rate, ...}] — render.py pravi audio traku
@@ -42,20 +43,20 @@
   const GAME_BASE = KIT_BASE ? new URL("../../../game/", KIT_BASE).href : "";
   const urlFor = (res) => (GAME_BASE ? new URL(res.replace("res://", ""), GAME_BASE).href : res);
 
-  /* ---------- Novi zvukovi redizajna (docs/04-experience/ui-redesign/pokret-i-zvuk.md § 4.3)
-     · id u sounds.json („pending": "ui-redesign", grana redesign-sfx) → svira SVOJ fajl; ako fajla
-       nema u ovom worktreeu (mockup grana bez game/assets), uživo i u renderu svira `fallback`.
-     · id nije u katalogu → svira `fallback` s `db` pomakom; `fallback: null` = tiho, samo log.
-     Sve ostalo u redizajnu ima zvuk u igri. ---------- */
+  /* ---------- Novi zvukovi redizajna (docs/04-experience/ui-redesign/pokret-i-zvuk.md § 4.3) — lista je
+     zatvorena (redesign-sfx 7a2a80a). Svi su u sounds.json („pending": "ui-redesign") i sviraju SVOJ fajl.
+     `fallback` svira samo ako fajla nema u ovom worktreeu (mockup grana bez game/assets), uživo i u
+     renderu; `fallback: null` = tada tiho. Id koji nije u katalogu: Sfx.plan(id, {fallback, db}). ---------- */
   const PLANNED = {
     journal_page:   { fallback: "ui_swipe",   desc: "Journal: okret stranice (swipe, tab sezone u traci); grupa nav" },
     journal_season: { fallback: "field_open", desc: "Journal: otvaranje poglavlja sezone (iz Seasons / Blooms liste, skok 2+ stranice)" },
     collect_all:    { fallback: "gift",       desc: "Journal: „Collect N“ — sve nagrade sezone odjednom (duck −6 dB / 1 s)" },
-    // čeka provjeru sesije redesign-sfx: ako igra za isti korak ima zvuk, nov se ne pravi
-    look_try:   { fallback: "wear", db: -6, cat: "soft",
-      desc: "Shop Looks: proba izgleda na Pipu u pregledu (nije obučen) — kratko šuškanje tkanine bez zvona; tiše od wear" },
-    bloom_step: { fallback: null, cat: "soft",
-      desc: "Shop Seasons bina: tierovi se sami nižu (prijedlog mockupa) — igra rast cvijeta ne ozvučava, pa je do odluke tiho" },
+    // bez rezerve: dok fajla nema, bina je tiha (kao rast na Home polju)
+    bloom_step:     { fallback: null,         desc: "Shop Seasons bina: tier se sam niže — T2 {step: 1}, T3 {step: 2}; T1, ručni tap i Reduce motion tihi" },
+  };
+  /* Alias: id mockupa koji je u igri postojeći zvuk — svira njega, punom jačinom, s njegovim cooldownom. */
+  const ALIAS = {
+    look_try: "wear",   // proba izgleda na Pipu = Ormar (wardrobe_sheet.gd:245–258); isti izgled ponovo: ui_tap
   };
 
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -74,6 +75,7 @@
     enabled: true,
     log: [],
     PLANNED,
+    ALIAS,
     catalog: SFX,
     mix: MIX,
     ambience: AMB,
@@ -89,6 +91,7 @@
   };
 
   function resolve(id) {
+    if (ALIAS[id] && SFX[ALIAS[id]]) return { def: SFX[ALIAS[id]], played: ALIAS[id], planned: null, alias: true };
     const p = PLANNED[id];
     if (SFX[id]) return { def: SFX[id], played: id, planned: null, alt: p && p.fallback && SFX[p.fallback] ? p : null };
     if (p && p.fallback === null) return { silent: true, played: null, planned: p };
@@ -168,6 +171,7 @@
     const entry = { t_ms: nowMs, id, played: r.played, file, gain: +gain.toFixed(2), rate: +rate.toFixed(4),
       semis, voice: state.voices.indexOf(v) };
     if (r.planned) entry.planned = true;
+    if (r.alias) entry.alias = true;
     if (d.pending) entry.pending = d.pending;
     if (r.alt) {      // pending zvuk: rezerva ako fajla nema (render.py i el.onerror)
       const fd = SFX[r.alt.fallback];

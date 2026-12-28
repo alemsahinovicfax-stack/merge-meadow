@@ -69,7 +69,7 @@
     if (MM.param("log") !== "1") return;
     const box = MM.el("div", "m-log", ph.layer);
     Sfx.on((e) => {
-      const via = e.silent ? " → tiho" : e.planned ? " → " + e.played : "";
+      const via = e.silent ? " → tiho" : e.planned || e.alias ? " → " + e.played : "";
       const tag = (e.loop ? " ⟲" : "") + (e.pending ? " · novo" : "");
       const d = MM.el("div", "", box, `♪ <b>${e.id}</b>${via}${tag} <i>${e.silent ? "—" : e.gain + " dB"}${e.semis ? " +" + e.semis + " st" : ""}</i>`);
       d.style.setProperty("--at", (e.t_ms / 1000 - (MM.frozen ? 0 : MM.now())) + "s");
