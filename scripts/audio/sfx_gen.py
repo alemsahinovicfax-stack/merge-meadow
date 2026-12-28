@@ -479,7 +479,8 @@ MAX_DB = -0.5
 def target_db(sound_id, kind, loud):
     return round(min(MAX_DB, TARGET[kind] - loud + TRIM.get(sound_id, 0.0)), 1)
 
-# id: (funkcija, kategorija, {pitch: [min,max], cooldown_ms, max, group, chain})
+# id: (funkcija, kategorija, {pitch: [min,max], cooldown_ms, max, group, chain, duck, stack_db})
+# stack_db: svaki glas istog zvuka koji već svira utiša novi za toliko dB (rafal coina, Z4).
 SOUNDS = {
     "ui_tap": (s_ui_tap, "ui", {"pitch": [0.96, 1.05], "cooldown_ms": 40, "max": 3}),
     "ui_back": (s_ui_back, "ui", {"pitch": [0.97, 1.03], "cooldown_ms": 60}),
@@ -495,7 +496,8 @@ SOUNDS = {
     "ui_play": (s_ui_play, "game", {"cooldown_ms": 300}),
     "field_open": (s_field_open, "soft", {"cooldown_ms": 300}),
     "field_close": (s_field_close, "soft", {"cooldown_ms": 300}),
-    "coin": (s_coin, "game", {"pitch": [0.99, 1.01], "cooldown_ms": 35, "max": 4, "chain": {"window_ms": 700, "step": 1, "max_steps": 7}}),
+    "coin": (s_coin, "game", {"pitch": [0.99, 1.01], "cooldown_ms": 35, "max": 4, "chain": {"window_ms": 700, "step": 1, "max_steps": 7},
+                              "stack_db": -2.0}),
     "coins_spend": (s_coins_spend, "reward", {"cooldown_ms": 200}),
     "purchase_ok": (s_purchase_ok, "reward", {"cooldown_ms": 500, "duck": [-8.0, 1.2]}),
     "purchase_fail": (s_purchase_fail, "soft", {"cooldown_ms": 400}),
@@ -634,7 +636,7 @@ def main():
             continue
         files, loud, sec = render(sid, fn)
         new = {"files": files, "source": "synth", "cat": kind, "db": target_db(sid, kind, loud), "sec": round(sec, 2)}
-        for k in ("pitch", "cooldown_ms", "max", "group", "chain", "duck"):
+        for k in ("pitch", "cooldown_ms", "max", "group", "chain", "duck", "stack_db"):
             if k in opts:
                 new[k] = opts[k]
         sfx[sid] = new
