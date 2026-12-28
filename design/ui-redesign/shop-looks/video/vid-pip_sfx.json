@@ -21,23 +21,13 @@
  },
  {
   "t_ms": 11000,
-  "id": "ui_swipe",
-  "played": "ui_swipe",
-  "file": "res://assets/audio/sfx/ui_swipe.wav",
-  "gain": -11,
-  "rate": 0.9216,
-  "semis": 0,
-  "voice": 0
- },
- {
-  "t_ms": 11000,
   "id": "wear",
   "played": "wear",
   "file": "res://assets/audio/sfx/wear.wav",
   "gain": -8.3,
   "rate": 1,
   "semis": 0,
-  "voice": 1
+  "voice": 0
  },
  {
   "t_ms": 14500,
@@ -45,7 +35,7 @@
   "played": "ui_tap",
   "file": "res://assets/audio/sfx/ui_tap.wav",
   "gain": -10.6,
-  "rate": 1.0395,
+  "rate": 0.9991,
   "semis": 0,
   "voice": 0
  },
@@ -75,7 +65,7 @@
   "played": "ui_back",
   "file": "res://assets/audio/sfx/ui_back.wav",
   "gain": -10.5,
-  "rate": 1.0093,
+  "rate": 0.9806,
   "semis": 0,
   "voice": 0
  },

@@ -1,6 +1,8 @@
 {
  "png": {
-  "1-01_list_top.png": "Vrh liste Looks: traka sekcija, Spotlight Trail decor, Pip kartice",
+  "_pregled_20x9.png": "Sva stanja na jednoj slici (1080×2400)",
+  "_pregled_16x9.png": "Sva stanja na jednoj slici (1080×1920)",
+  "1-01_list_top.png": "Vrh liste Looks: tabovi Shopa (Looks aktivan), traka sekcija, Spotlight Trail decor, Pip kartice",
   "1-01_list_top_16x9.png": "Vrh liste na 1080×1920: traka sekcija, Spotlight, Pip kartice",
   "1-02_list_pip_more.png": "Pip sekcija niže: Sir Pip (Special), Frost, Lantern, Acorn",
   "1-02_list_pip_more_16x9.png": "Pip sekcija niže na 1080×1920: Sir Pip, Frost, Lantern, Acorn",
@@ -19,7 +21,7 @@
   "1-09_list_card_confirm.png": "Tap na cijenu Frost Pipa: potvrda (mint) i zlatna traka 3 s, kao u igri",
   "1-10_list_card_short.png": "Tap na Gardener Pip 6,000: nema dovoljno, „Need 1,180 more coins”",
   "1-11_list_card_bought.png": "Drugi tap: Little Windmills kupljen s kartice, 4,820 → 2,820",
-  "1-12_list_card_wear_toast.png": "Tap Wear na kartici Pip Sky: obučen, toast „Pip wears Pip Sky”",
+  "1-12_list_card_wear_toast.png": "Tap Wear na kartici Pip Sky: obučen, toast Shopa s kvačicom „Pip wears Pip Sky”",
   "2-meadow_states_1.png": "Meadow kartica (snimak runa): cijena, potvrda, nema dovoljno, kupljeno",
   "2-meadow_states_2.png": "Meadow kartica: Wear, Wearing, druga nijansa, nema dovoljno",
   "2-pip_states_1.png": "Pip kartica u stanjima: cijena, potvrda, nema dovoljno, kupljeno",
@@ -56,7 +58,7 @@
   "6-06_buy_confirm.png": "Tap na cijenu u pop-upu: potvrda „Buy · 2,500” (mint) i traka 3 s",
   "6-07_buy_short.png": "Tap na 6,000 bez dovoljno coina: „Need 1,180 more coins”",
   "6-08_buy_bought.png": "Kupljen Lantern Pip: „✓ Yours”, prsten, „−N” ispod čipa, Pip skoči",
-  "6-09_wear_toast.png": "Tapnut Wear: Pip Sky obučen, toast „Pip wears Pip Sky”",
+  "6-09_wear_toast.png": "Tapnut Wear: Pip Sky obučen, toast Shopa s kvačicom „Pip wears Pip Sky”",
   "6-10_wearing_take_off.png": "Nošeni Pip Blossom: „Wearing” i dugme „Take off”",
   "6-11_tint_compare_hold.png": "Drži „Hold to compare”: staza bez nijanse (Season colors)",
   "6-12_tint_proposed_x2.png": "Moonbeam na Frost Orchardu, prijedlog: nijansa ×2",

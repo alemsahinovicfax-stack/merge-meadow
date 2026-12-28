@@ -33,14 +33,14 @@ ai_sažetak: "Spec mockupa Shop · Looks v3: sticky traka sekcija + filter, mre�
 
 Album (slot `journal_frame`) **nije u ovom mockupu**: sekcija stoji na kraju liste kao rezervisano mjesto (3 prazne kartice „Comes after the Journal"). Radi se poslije Journal mockupa.
 
-Sve je usklađeno s UI kitom v1 (`design/ui-redesign/kit/`, `docs/04-experience/ui-redesign/vizuelni-jezik.md`): NEW = roza pilula, potvrda = mint, „Wear" = breskva, „Wearing" = breskva blijeda, toast = tamna pilula 1,6 s, zastor plum 48 %.
+Sve je usklađeno s UI kitom v1.2 (`54677d6`, `design/ui-redesign/kit/`, `docs/04-experience/ui-redesign/vizuelni-jezik.md`) i s ostalim mockupima (`design/ui-redesign/_konzistentnost.md`, krug 6): NEW = roza pilula, potvrda = mint, „Wear" = breskva, „Wearing" = breskva blijeda, toast = pilula Shopa s mint diskom i kvačicom 1,6 s, zastor plum 48 %.
 
 ## 1. Ekran Looks
 
 ### 1.1 Raspored (od vrha)
 
 1. Hub zaglavlje (kit `phone.js`): coini, sjemenke, cvijeće, postavke.
-2. **Tenda** (prugasta breskva/krem, rub s valovima) s tabovima Seasons · **Looks** · Boosters. Tab 44 visok (+2 + 2 nevidljivo = 48 dodir), aktivan breskva. Tačka NEW na tabu kad ima novih stavki.
+2. **Tenda** (prugasta breskva/krem, rub s valovima) s tabovima Seasons · **Looks** · Boosters, kao `shop_tab_bar.gd`: bijeli slotovi, jedan breskvin palac klizi 0,2 s CUBIC OUT, labela 0,97 dok je prst na njoj, `ui_tab` na dodir i na aktivnom tabu, radnja na puštanje. Sadržaj ulazi kroz kit `tabSwitch`, a promjena taba otkaže potvrdu kupovine. Seasons i Boosters su svoji mockupi, pa tab pokaže napomenu. Tri taba, jer igra bez IAP-a nema Support. Tenda 70 visoka; tab 44 visok (+2 + 2 nevidljivo = 48 dodir). Tačka NEW na tabu kad ima novih stavki.
 3. **Traka sekcija** (sticky, 64 s razmakom) — §1.2.
 4. **Spotlight** „New in the meadow" (108 visok) — §1.3.
 5. Sekcije po slotu, redom iz `cosmetics.json` (`order`): **Pip looks · Meadow tints · Trail decor · Album frames** (rezervisano).
@@ -114,9 +114,9 @@ Rub stranice 12. Pozadina: papir `--paper` s tačkastom teksturom. Mreža: 2 kol
 
 ### 2.6 Dodir kartice
 
-- **Tap na karticu** (bilo gdje osim dugmeta) → pop-up te stavke (§5). Dok je prst na njoj, kartica je na skali 0,97 (kao kartica Ormara, `item_card.gd:31`), odmah.
+- **Tap na karticu** (bilo gdje osim dugmeta) → pop-up te stavke (§5). Dok je prst na njoj, kartica je na skali 0,97 (kao kartica Ormara, `item_card.gd:31`). Ide tamo kroz 0,08 s linear i isto tako nazad (`wardrobe_pressable.gd:92`, `UiWardrobe.T_PRESS`). Isto uz RM, jer ga igra ne vodi kroz `UiMotion`.
 - **Tap na dugme** → kupovina direktno (§3); pop-up se ne otvara.
-- Okida na **puštanje**; pomak > 10 px = skrol, nije tap. Dugi pritisak: ništa.
+- Okida na **puštanje**; pomak > 12 px igre (4,5 CSS px, `TAP_SLOP`) = skrol, nije tap. Dugi pritisak: ništa. Lista nema gumu na krajevima (kao `TouchScroller`).
 
 ## 3. Dugme i stanja kupovine (kartica i pop-up isto)
 
@@ -164,7 +164,7 @@ Jedan komponent za sve slotove; mijenja se samo bina.
 ### 5.1 Okvir
 
 - Sheet odozdo, vrh 28 od vrha ekrana (20:9 i 16:9), radius 28 gore, papir, obrub 2,5, sjena `--sh-sheet`. Zastor plum 48 %.
-- Ulaz (`ui_open`): sheet klizi gore 0,32 s CUBIC OUT, zastor 0,2 s (`SheetSlide`, kao Ormar). Izlaz (`ui_close`; × još `ui_back` na pritisak): 0,28 s CUBIC IN, zastor linear 0,28 s. Reduce motion: ulaz kroz `UiMotion.dur` (0,18 / 0,11 s), izlaz isti (igra tu ne zove `UiMotion`).
+- Ulaz (`ui_open`): sheet klizi gore 0,32 s CUBIC OUT, zastor 0,2 s (`SheetSlide`, kao Ormar). Izlaz (`ui_close`; × još `ui_back` na pritisak): 0,28 s CUBIC IN, zastor linear 0,28 s. Reduce motion: ulaz i izlaz kroz `UiMotion.dur` (0,18 / 0,11 s; izlaz 0,154 s, kit `sheetOut`). Ormar u igri izlaz danas ne skraćuje — to je stavka za igru.
 - Zatvaranje: X (48) gore desno, tap na zastor, sistemsko „nazad". (U Godotu i povlačenje drške > 120 px.)
 - Gornja traka 60: lijevo coin čip (38 visok, isti broj kao u zaglavlju), u sredini drška 44 × 5, desno X.
 
@@ -172,7 +172,7 @@ Jedan komponent za sve slotove; mijenja se samo bina.
 
 1. **Bina** — ostatak visine (20:9 ≈ 381 × 520, 16:9 ≈ 381 × 334), radius 24, obrub 2,5. Gore lijevo oznake (NEW / Special).
 2. **Kontrole** (48): skin → prekidač `Stage | In a run` (segmenti 44 + dodir 48); Meadow/Trail → 8 tačaka sezona (42 × 48 svaka, krug 20 u boji tla te sezone; aktivna 28 sa zlatnim prstenom).
-3. **Ime** 26/900 + strelice ‹ › (48) desno od imena: prethodna/sljedeća stavka iste sekcije (`ui_swipe`; bina ulazi kao sadržaj Shop taba: alpha + ±48 px igre, CUBIC OUT 0,2 s, `T_TAB`). Ispod imena tačke stranica (aktivna 18 × 7 ink).
+3. **Ime** 26/900 + strelice ‹ › (48) desno od imena: prethodna/sljedeća stavka iste sekcije. Zvuk: na skinu samo `wear` probe (kao izbor u Ormaru; › iz snimka runa vraća na binu), na livadi i stazi `ui_swipe`. Bina ulazi kao sadržaj Shop taba (alpha + ±48 px igre, CUBIC OUT 0,2 s, `T_TAB`). Ispod imena tačke stranica (aktivna 18 × 7 ink).
 4. **Opis** 15/650, do 2 reda (Trail dodaje „Shows beside the run lane.").
 5. **Shows in** + čipovi površina iz `surfaces` (Home · Arena · Runs · Camp).
 6. „Looks only — no effect on play" (13, ikona listića).
@@ -226,19 +226,21 @@ Sve iz igre (kit v1.2 `MM.motion.T` = tokeni `UiMotion`, `UiShopV2`, `UiPopups`,
 
 | Šta | Trajanje | Krivulja | Reduce motion (`UiMotion`) |
 |---|---|---|---|
-| Pritisak dugmeta / kartice | dok je prst dolje: lice 4 px igre / skala 0,97 | odmah | isto |
+| Pritisak dugmeta | dok je prst dolje: lice 4 px igre | odmah | isto |
+| Pritisak kartice | skala 0,97 dok je prst dolje; 0,08 s tamo i nazad (`T_PRESS`) | linear | isto |
 | Pop dugmeta (buy → confirm, nazad) | 0,088 + 0,132 s, 1,06 | BACK OUT | nema (`peak` 1) |
 | Traka potvrde | 3 s, 1 → 0 | linear | isto |
 | Prsten kupovine / „buying" | 0,42 / 0,6 s, r 0,3 → 1,6 h | CUBIC OUT | bez prstena (`fx`) |
 | „−N" ispod čipa | 0,6 s, 60 px igre dolje | CUBIC IN | kao kit |
 | Short: drhtaj | 5 × 0,064 s, −12 / 12 / −8 / 8 / 0 px igre | linear | bez drhtaja |
-| Short: puls čipa | 0,12 + 0,18 s, 1,06; prsten 0,3 s | BACK OUT | bez skale |
+| Short: puls čipa (u pop-upu čip pop-upa) | 0,12 + 0,18 s, 1,06; prsten 0,3 s | BACK OUT | bez skale |
 | Short: oblačić | ulaz 0,15 s iz 0,9, stoji 1,6 s | BACK OUT | skala 1, CUBIC |
 | Toast | 0,2 / 1,6 / 0,25 s, samo alpha | linear | isto |
 | Izlog / Pip na bini skoči (kupljeno, Wear) | `stage_hop` 0,28 s, 1,12 | iz klipa | Pip rig RM |
 | Skok na sekciju / bljesak | odmah / 1,2 s | — | isto |
 | Filter meni | odmah | — | isto |
-| Sheet ulaz / izlaz | 0,32 (zastor 0,2) / 0,28 s | CUBIC OUT / CUBIC IN | ulaz 0,18 s; izlaz isti |
+| Sheet ulaz / izlaz | 0,32 (zastor 0,2) / 0,28 s | CUBIC OUT / CUBIC IN | 0,18 / 0,154 s |
+| Tab Shopa: palac / sadržaj | 0,2 s / alpha + 48 px igre 0,2 s | CUBIC OUT | palac isto; sadržaj samo alpha |
 | Stavka ‹ ›, Stage / In a run | 0,2 s, alpha + 48 px igre | CUBIC OUT | samo alpha |
 | Proba izgleda (ulaz Pipa) | `apply` 0,56 s kad sheet stane | iz klipa | Pip rig RM |
 | Pip idle | `stage_idle` petlja | iz klipa | samo izraz |
@@ -255,11 +257,11 @@ Sve iz igre (kit v1.2 `MM.motion.T` = tokeni `UiMotion`, `UiShopV2`, `UiPopups`,
 
 ## 7. Reduce motion
 
-Pravila `UiMotion` kroz kit (`MM.motion`): trajanje × 0,55 (najmanje 0,06 s), bez prebačaja (`peak` 1, `from_scale` 1), BACK/ELASTIC → CUBIC, drhtaj 0, `fx()` i petlje mirovanja isključeni. Gdje igra ne zove `UiMotion` (toast Shopa, zatvaranje sheeta, palac taba), prototip je isti i u RM.
+Pravila `UiMotion` kroz kit (`MM.motion`): trajanje × 0,55 (najmanje 0,06 s), bez prebačaja (`peak` 1, `from_scale` 1), BACK/ELASTIC → CUBIC, drhtaj 0, `fx()` i petlje mirovanja isključeni. Gdje igra ne zove `UiMotion` (toast Shopa, palac taba), prototip je isti i u RM. Zatvaranje sheeta ide kroz `dur` po kitu (zajedničko pravilo 11).
 
 - Ništa se ne kreće samo od sebe: bina mirna, staza stoji, nema čestica, nema auto-smjene sezona. Snimak runa: Pip stoji usred svoje sezone, pejzaž miran, bez parallaxa; tap na traku pomjeri Pipa i kameru odmah.
 - Odgovor na dodir ostaje: tap na Pipa pusti potpis (Pip rig mijenja izraz), hod klizi bez odskoka, tačke sezona i Compare rade, kupovina mijenja stanje dugmeta, traka potvrde i „−N" ostaju.
-- Nema: popa dugmeta, prstena kupovine, drhtaja, skoka ukrasa. Sheet klizi kraće (0,18 s), ‹ › i Stage / In a run se samo pretope. PNG: `1-08`, `6-03`, `6-16`, `6-17`.
+- Nema: popa dugmeta, prstena kupovine, drhtaja, skoka ukrasa. Sheet klizi kraće (ulaz 0,18 s, izlaz 0,154 s), ‹ ›, Stage / In a run i tabovi Shopa se samo pretope (palac taba klizi isto). PNG: `1-08`, `6-03`, `6-16`, `6-17`.
 
 ## 8. Skalabilnost
 
@@ -274,7 +276,7 @@ Pravila `UiMotion` kroz kit (`MM.motion`): trajanje × 0,55 (najmanje 0,06 s), b
 ## 9. Pristupačnost i dodir
 
 - Dodir ≥ 48: dugmad 48/52, pilule i tabovi 44 + nevidljivo 48, filter 48, X 48, strelice 48, tačke sezona 42 × 48, segmenti 44 + 48, Compare 48, opcije menija 48.
-- Dugmad u skrol listi okidaju na puštanje; pomak > 10 px = skrol (`touch_scroll_smoke`).
+- Dugmad u skrol listi okidaju na puštanje; pomak > 12 px igre = skrol (`TAP_SLOP`, `touch_scroll_smoke`). Dugme van liste (×, tabovi): zvuk na dodir, radnja na puštanje (kit).
 - Tekst ≥ 13. Stanja se ne razlikuju samo bojom: buy ima coin, confirm kvačicu, wearing kvačicu + riječ, short oblačić s brojem.
 
 ## 10. Performanse (procjena za slabije telefone)
@@ -328,12 +330,12 @@ Analitika: ništa novo obavezno. Opcija: rijedak događaj `look_view` (otvoren p
 | `runlane.js` | mini run (`LaneBackground` iz Season Kita, nijansa, ukras, Pip top, kamera; swish postoji, Looks ga ne pali) |
 | `clip.js` | snimak runa: pejzaž sezone oko kadra (krila, parallax, pretapanje), okvir kadra |
 | `build_data.py` | `gen/looks_data.js` (katalog paketa 3, sezone, prepreke, ukrasi) + `gen/stage_art.js` (bine) + `gen/season_land.js` (pejzaži sezona + swish iz ui-art) |
-| `render_all.py` | svih 65 PNG (`png/`) i 2 videa sa zvukom (`--video` → `video/`, audio iz `Sfx.log` kroz kit `render.add_audio`); dijeljeni Edge iz kita |
+| `render_all.py` | svih 65 PNG (`png/`), pregled svih (`--sheet` → `png/_pregled_20x9.png`, `_pregled_16x9.png`) i 2 videa sa zvukom (`--video` → `video/`, audio iz `Sfx.log` kroz kit `render.add_audio`); dijeljeni Edge iz kita |
 | `dev_run.html` | test stranica za `runlane.js` (sezone, smjena, bine) |
 
 URL parametri `index.html`: `?state=live|list|sheet|cards|vid-pip|vid-tint`, `item=pip_frost`, `mode=stage|run`, `scroll=meadow_bg|end|<item>`, `filter=notyours|yours`, `menu=1`, `act=confirm|short|bought|wear|tap|walk|wave|compare|decor|season`, `season=<id>`, `tintv=today`, `tintk=2`, `rm=1` (Reduce motion), `ratio=16x9`, `t=<s>` (zamrznut kadar).
 
-PNG (65): `1-*` lista (8 stanja × 2 omjera + 4 kupovine s kartice), `2-*` ploče stanja kartica (3 slota × 2), `3-*` pop-up svih 8 skinova, `4-*` svih 5 nijansi, `5-*` svih 6 ukrasa, `*_16x9` pop-upi na 1080 × 1920, `6-*` interakcije (tap na Pipa, hod i mahanje, hod u RM, hod, run, confirm, short, kupljeno, Wear, Wearing, Compare, ×2 vs danas, tačka sezone, tap na ukras, Reduce motion).
+PNG (65 + 2 pregleda `_pregled_*`): `1-*` lista (8 stanja × 2 omjera + 4 kupovine s kartice), `2-*` ploče stanja kartica (3 slota × 2), `3-*` pop-up svih 8 skinova, `4-*` svih 5 nijansi, `5-*` svih 6 ukrasa, `*_16x9` pop-upi na 1080 × 1920, `6-*` interakcije (tap na Pipa, hod i mahanje, hod u RM, hod, run, confirm, short, kupljeno, Wear, Wearing, Compare, ×2 vs danas, tačka sezone, tap na ukras, Reduce motion).
 
 Video (MP4 sa zvukom iz igre, GIF bez): `vid-pip` (Pip u pop-upu: otvaranje i proba, potpis, hod lijevo/desno s mahanjem, › Lantern, potpis, kupovina, Wear, zatvaranje ×) i `vid-tint` (snimak runa Moonbeam od Moonlit Warrena kroz 8 sezona, pejzaž se mijenja sa sezonom, Compare, upravljanje trakama). Uz svaki MP4 `video/<ime>_sfx.json` = log zvukova.
 

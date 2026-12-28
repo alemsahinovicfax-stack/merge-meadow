@@ -3,6 +3,7 @@
   python design/ui-redesign/shop-looks/render_all.py            # svi PNG-ovi → png/
   python design/ui-redesign/shop-looks/render_all.py --only 2   # samo imena koja počinju s "2"
   python design/ui-redesign/shop-looks/render_all.py --video    # oba videa → video/ (+ GIF-ovi, MP4 sa zvukom)
+  python design/ui-redesign/shop-looks/render_all.py --sheet    # pregled: png/_pregled_20x9.png i _16x9.png (bez Edgea)
   python design/ui-redesign/kit/cdp.py --close                  # ugasi pozadinski Edge
 
 Razlika od kit/render.py: zakup dijeljenog Edgea (cdp.acquire) dok traje, svaki PNG/kadar do 3
@@ -255,6 +256,32 @@ def audio_track(state: str, n: int, fps: int, mp4: Path, out_dir: Path, q: str =
     return res
 
 
+def sheet(src: Path) -> None:
+    """Pregled (kontakt sheet): sva stanja kao sličice po 9 u redu, jedna slika po omjeru (kao Journal)."""
+    from PIL import Image, ImageDraw, ImageFont
+    groups = {"20x9": [f for f in sorted(src.glob("[0-9]*.png")) if not f.stem.endswith("_16x9")],
+              "16x9": sorted(src.glob("[0-9]*_16x9.png"))}
+    try:
+        font = ImageFont.truetype(str(KIT / "fonts" / "Nunito-Variable.ttf"), 15)
+    except Exception:
+        font = ImageFont.load_default()
+    for ratio, files in groups.items():
+        h = 2400 if ratio == "20x9" else 1920
+        w, th, lab, cols = 216, round(h * 216 / 1080), 26, 9
+        rows = (len(files) + cols - 1) // cols
+        im_s = Image.new("RGB", (cols * (w + 10) + 10, rows * (th + lab + 10) + 10), (37, 31, 44))
+        d = ImageDraw.Draw(im_s)
+        for i, f in enumerate(files):
+            im = Image.open(f).convert("RGB").resize((w, th), Image.LANCZOS)
+            x, y = 10 + (i % cols) * (w + 10), 10 + (i // cols) * (th + lab + 10)
+            im_s.paste(im, (x, y + lab))
+            d.text((x + 2, y + 4), f.stem.replace("_16x9", "")[:28], fill=(243, 236, 248), font=font)
+        out = src / f"_pregled_{ratio}.png"
+        im_s.save(out)
+        shrink(out)
+        print(f"  {out.name}: {len(files)} stanja, {out.stat().st_size / 1e6:.1f} MB")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
@@ -263,7 +290,11 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true", help="preskoči gotove PNG-ove / kadrove")
     ap.add_argument("--vid", default="", help="samo ovaj video (vid-pip ili vid-tint)")
     ap.add_argument("--out", default="", help="folder za PNG-ove (default: png/ u ovom folderu)")
+    ap.add_argument("--sheet", action="store_true", help="samo pregled svih PNG-ova (bez Edgea)")
     a = ap.parse_args()
+    if a.sheet:
+        sheet(Path(a.out) if a.out else HERE / "png")
+        return 0
     cdp.acquire()  # zakup: tuđi cdp.py --close ne gasi Edge dok ovo radi
     try:
         port = cdp.browser_port(start=True)

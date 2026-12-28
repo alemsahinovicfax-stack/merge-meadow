@@ -21,6 +21,8 @@ Pravila: [[01-vision/design-pillars|design-pillars]] (Pillar 2), [[04-experience
 
 Status: **čeka tvoje odobrenje**. Kod u `game/` nije diran.
 
+**Krug 6 (2026-12-28):** Looks je usklađen s ostala tri mockupa (Seasons, Boosters, Journal) po `design/ui-redesign/_konzistentnost.md` (grana Seasons, `c42613d`). Tabovi Shopa su živi (Seasons i Boosters pokažu napomenu), toast je pilula Shopa s kvačicom, × i ‹ › se pritisnu, prag tapa je 12 px igre, lista nema gumu, a uz RM se pop-up zatvara kroz `UiMotion`. Kit `54677d6`. Prihvatio si pitanja E i F: ‹ › na skinu sada sviraju samo `wear`, a kartica se pritisne kroz 0,08 s, kao u Ormaru. Detalji: § Krug 6.
+
 **Faza 2 (2026-12-27):** svaki pokret i zvuk je kao u igri (tokeni `UiMotion`, zvukovi iz `sounds.json`); video je sa zvukom. Izbačeno ono što igra nema, a nisi tražio: prasak poslije kupovine, swish, njihanje hinta. Detalji: § Pokret, zvuk i FPS.
 
 **v2 (2026-12-26):** Meadow tint i Trail su prepravljeni. Pip skinovi su ostali isti.
@@ -30,12 +32,13 @@ Status: **čeka tvoje odobrenje**. Kod u `game/` nije diran.
 ## Gdje je
 
 - Prototip: `design/ui-redesign/shop-looks/index.html` (otvori u Edgeu; sve se tapka mišem).
-- Slike: `design/ui-redesign/shop-looks/png/` (65: lista na 1080×2400 i 1080×1920, svaka kartica u svim stanjima, pop-up svakog skina, svake nijanse i svakog ukrasa, interakcije).
+- Slike: `design/ui-redesign/shop-looks/png/` (pregled svih: `_pregled_20x9.png` i `_pregled_16x9.png`; 65 stanja: lista na 1080×2400 i 1080×1920, svaka kartica u svim stanjima, pop-up svakog skina, svake nijanse i svakog ukrasa, interakcije).
 - Video: `design/ui-redesign/shop-looks/video/` — Pip u pop-upu (20 s) i nijansa kroz sezone (17 s), MP4 **sa zvukom iz igre** + GIF. Uz svaki MP4 `*_sfx.json` = koji zvuk kad svira.
 - Puna specifikacija (mjere, stanja, trajanja, Godot plan): `design/ui-redesign/shop-looks/spec.md`.
 
 ## Šta je novo
 
+- **Tabovi Shopa** u tendi rade kao u igri: palac klizi, `ui_tab` na dodir. Seasons i Boosters su svoji mockupi, pa tab pokaže napomenu.
 - **Traka sekcija** ispod tende: Pip · Meadow · Trail (skok na sekciju) i **filter** (All / Not yours yet / Yours). Ostaje gore dok skrolaš.
 - **Spotlight „New in the meadow"** kad stigne paket (sad Trail decor). Samo vijest, bez tajmera.
 - **Kartice su izlozi** u 2 kolone: luk, okvir u boji slota, daska. Pip stoji na svojoj bini (dvorac, snijeg, lampioni…), Meadow i Trail pokazuju mali snimak runa u svojoj sezoni (pejzaž + kadar sa stazom).
@@ -68,20 +71,29 @@ B. **Prsten kupovine u Reduce motion (igra danas).** U igri se prsten širi i ka
 C. **Tap na ukras staze:** sada `ui_tap` i skok kao lik na pozornici. Treba li poseban zvuk (novi `decor_tap`)? **Preporuka: ne, `ui_tap` je dovoljan.**
 D. **Swish iza Pipa** (ui-art motiv pri promjeni trake) je izbačen jer ga igra nema. Ako ga želiš u runu, to je nova stvar i za igru. **Preporuka: bez njega.**
 
+### Pitanja iz kruga 6 (usklađivanje mockupa)
+
+U `_konzistentnost.md` su to O6 i O7. Vlasnik je 2026-12-28 prihvatio obje preporuke. Urađene su u istom krugu.
+
+E. **‹ › na skinu: jedan zvuk ili dva?** Bilo je `ui_swipe` i `wear` u istom trenutku. U Ormaru izbor izgleda nosi samo `wear` (`wardrobe_pressable.gd:14`). Igra strelice nema. **Odluka: samo `wear`**, kao Ormar. Važi za svaki skin: › iz snimka runa vraća pop-up na binu, pa i tada svira proba. Livada i staza nemaju probu, pa tamo ‹ › i dalje sviraju `ui_swipe`. Tako svaki pritisak ima tačno jedan zvuk.
+F. **Pritisak kartice:** bila je skala 0,97 odmah. Kartica Ormara ide na 0,97 kroz 0,08 s linear i isto nazad (`wardrobe_pressable.gd:92`). **Odluka: da, 0,08 s kao Ormar.** Kit još nema token (K5), pa je 0,08 s za sada u `looks.css`. Igra ovaj pritisak ne vodi kroz `UiMotion`, pa je isti i uz RM.
+
 ## Pokret, zvuk i FPS
 
 Faza 1 (2026-12-27, `8faa0cc`): popis svakog pokreta, šta igra radi za isti tip interakcije i koji zvuk ide uz njega; FPS prije i poslije optimizacije.
-Faza 2 (2026-12-27, ovaj commit): **igra je uzor, ne smije se odstupati.** Pokret ide kroz kit v1.2 (`MM.motion` = `UiMotion`, tokeni iz igre), zvuk kroz `Sfx` (pravila `AudioManagera`, `sounds.json`). Interakcija koju igra ima radi kao u igri. Ono što je vlasnik tražio, a igra nema (bina i pop-up skina, snimak runa kroz sezone, poređenje nijanse), napravljeno je tokenima igre i u budžetu. Ukrasi koje igra nema i koje vlasnik nije tražio su izbačeni.
+Faza 2 (2026-12-27, `3a47155`): **igra je uzor, ne smije se odstupati.** Pokret ide kroz kit v1.2 (`MM.motion` = `UiMotion`, tokeni iz igre), zvuk kroz `Sfx` (pravila `AudioManagera`, `sounds.json`). Interakcija koju igra ima radi kao u igri. Ono što je vlasnik tražio, a igra nema (bina i pop-up skina, snimak runa kroz sezone, poređenje nijanse), napravljeno je tokenima igre i u budžetu. Ukrasi koje igra nema i koje vlasnik nije tražio su izbačeni.
 
 Kratice: **RM** = Reduce motion. **Igra RM** = `UiMotion`: trajanje × 0,55 (najmanje 0,06 s), bez prebačaja (`peak` 1, `from_scale` 1), BACK/ELASTIC → CUBIC, drhtaj 0, bez fx i petlji mirovanja. Pip rig u RM mijenja samo izraz lica. „px igre" = piksel ekrana 1080 širine (u prototipu × 0,375).
 
-### Inventar pokreta (stanje poslije faze 2)
+Krug 6 (2026-12-28, ovaj commit): usklađivanje s ostalim mockupima (zajednička pravila 1–12 iz `_konzistentnost.md`). Redovi koje je krug promijenio imaju oznaku „krug 6”; redovi 36–40 su novi.
+
+### Inventar pokreta (stanje poslije kruga 6)
 
 | # | Element · okidač | Prototip: trajanje · krivulja | RM | Igra (izvor) | Zvuk | Faza 2 |
 |---|---|---|---|---|---|---|
 | 1 | Traka sekcija (Pip / Meadow / Trail) · tap | skok na sekciju **odmah** + naslov svijetli 1,2 s (pali se i gasi odmah) | isto | `_scroll_to_slot` + `head.flash`, `SLOT_FLASH_SEC` 1,2 (`shop_screen.gd:19`) | `ui_tap` | **usklađeno** |
 | 2 | Filter (All / Not yours yet / Yours) · tap | meni se otvori / zatvori **odmah** | isto | igra nema filter | `ui_tap` (meni i opcija) | **usklađeno**: animacija menija izbačena (igra je nema); sam filter čeka pitanje 6 |
-| 3 | Kartica · pritisak | skala **0,97 odmah** | isto | kartica Ormara `press_scale` 0,97 (`item_card.gd:31`) | — (tap otvara pop-up: `ui_open`) | **usklađeno** (kao kartica Ormara; Shop kartica danas nema tap) |
+| 3 | Kartica · pritisak | skala 0,97 kroz **0,08 s linear**, nazad isto | isto (igra ne zove `UiMotion`) | kartica Ormara `press_scale` 0,97 (`item_card.gd:31`), tween `UiWardrobe.T_PRESS` 0,08 (`wardrobe_pressable.gd:92`) | — (tap otvara pop-up: `ui_open`) | **usklađeno** (krug 6, odluka F / O7: bila odmah; token kita K5 još nema) |
 | 4 | Dugme cijene · prvi tap | pop 1 → 1,06 → 1, BACK OUT 0,088 + 0,132 s; zlatna traka potvrde 3 s linear; bez drugog tapa → cijena + pop | bez popa (`peak` 1); traka ostaje | `shop_buy_button.gd:195` `_pop`, `ui_coin_price.gd:137` traka, `T_CONFIRM_TIMEOUT` 3,0 | `ui_tap` | **usklađeno**. Traka je tajmer drugog tapa iz igre, ne odbrojavanje ponude (Pillar 2) |
 | 5 | Dugme cijene · drugi tap (kupovina) | „✓ Yours" + prsten: krug r = visina × 0,3 → 1,6, rub 12 px igre `#FFF5D1`, alpha 1 − k, CUBIC OUT 0,42 s; „buying" 0,6 s pa „Wear"; pop | **bez prstena** (`UiMotion.fx()`) | `ui_coin_price.gd:160`, `UiCoinPrice.T_BUYING` 0,6 | `coins_spend` + vibracija 25 ms | **usklađeno s kitom.** Igra danas crta prsten i u RM (`shop_buy_button.gd:93–106` nema `UiMotion.fx()`) → prijedlog za igru, pitanje B |
 | 6 | Čip coina poslije kupovine | broj pada **odmah**, čip se ne animira | isto | `shop_screen.gd:540`: `pulse_coin_chip` je samo kad fali | (u #5) | **usklađeno** (faza 1 je pogrešno vodila puls i ovdje) |
@@ -90,13 +102,13 @@ Kratice: **RM** = Reduce motion. **Igra RM** = `UiMotion`: trajanje × 0,55 (naj
 | 9 | Pip u pop-upu poslije kupovine | `stage_hop` 0,28 s; **prasak izbačen** | Pip rig RM | Ormar: izbor = `stage_hop` (`wardrobe_sheet.gd:258`); prasak igra nema | (u #5) | **usklađeno**. Ostali su samo prsten i „✓ Yours"; nestalo je i prekoračenje od 34 čestice |
 | 10 | Nema dovoljno coina · tap | drhtaj x **−12 / 12 / −8 / 8 / 0 px igre**, 5 × 0,064 s linear | bez drhtaja | `shop_buy_button.gd:147` `T_SHAKE` 0,32 | `ui_denied` | **usklađeno** |
 | 11 | Oblačić „Need N more coins" | `#FFE8B8`, rub tinte, tvrda sjena; desni rub uz dugme, rep na sredini dugmeta; skala 0,9 → 1 BACK OUT 0,15 s od repa; stoji 1,6 s pa nestaje odmah | skala 1 (`from_scale`) | `need_coins_bubble.gd` | (u #10) | **usklađeno** |
-| 12 | Čip coina kad fali | kit `coinChip.pulse`: 1,06 za 0,12 s BACK, nazad 0,18 s + prsten 6 px `#FFD56B` 0,3 s | bez skale; prsten ostaje | `meta_hub_controller.gd:870` `pulse_coin_chip` (`shop_screen.gd:579`) | (u #10) | **usklađeno** |
+| 12 | Čip coina kad fali | kit `coinChip.pulse`: 1,06 za 0,12 s BACK, nazad 0,18 s + prsten 6 px `#FFD56B` 0,3 s; **u pop-upu pulsira čip pop-upa** (zaglavlje je iza zastora) | bez skale; prsten ostaje | `meta_hub_controller.gd:870` `pulse_coin_chip` (`shop_screen.gd:579`) | (u #10) | **usklađeno** (krug 6: u pop-upu je pulsirao čip iza zastora) |
 | 13 | Wear / Take off · tap | zvuk + toast + skok Pipa (#8 / #9) | Pip rig RM | Shop premium Wear: `wear` + `show_bought` + toast (`shop_screen.gd:560`); Take off = „Default" u Ormaru | `wear` | **usklađeno** (Take off je novo mjesto za postojeću radnju Ormara, pitanje 2) |
-| 14 | Toast („Wearing …") | samo alpha: ulaz 0,2 s, drži 1,6 s, izlaz 0,25 s; jedan u isto vrijeme | isto | Shop `_Toast` (`shop_screen.gd:984`), bez `UiMotion` | tih (zvuk nosi `wear`) | **usklađeno** |
+| 14 | Toast („Wearing …") | kit `ui.toast` (Shop): pilula s mint diskom i kvačicom; samo alpha: ulaz 0,2 s, drži 1,6 s, izlaz 0,25 s; nova poruka odmah zamijeni staru | isto | Shop `_Toast` (`shop_screen.gd:984`, `show_text` :989) → `PopupToast` pilula „check”, bez `UiMotion` | tih (zvuk nosi `wear`) | **usklađeno** (krug 6: bila tamna pilula bez kvačice) |
 | 15 | Pop-up · otvaranje | klizi gore 0,32 s CUBIC OUT, zastor 0,2 s | 0,18 / 0,11 s (`UiMotion.dur`) | `SheetSlide.run` (`wardrobe_sheet.gd`, `T_OPEN` 0,32, zastor × 0,62) | `ui_open` | **usklađeno** (u fazi 1 RM se samo pretapao) |
-| 16 | Pop-up · zatvaranje (×, zastor) | 0,28 s CUBIC IN, zastor linear 0,28 s | isto | `wardrobe_sheet.gd` `T_CLOSE` 0,28, bez `UiMotion` | `ui_back` na pritisak × (+ `ui_close`); zastor: `ui_close` | **usklađeno** |
-| 17 | Strelice ‹ › (sljedeća stavka) | bina ulazi kao sadržaj Shop taba: alpha 0 → 1 + x ±48 px igre, CUBIC OUT 0,2 s | samo alpha | `T_TAB` (`shop_screen.gd:340`, kit `tabSwitch`) | `ui_swipe` | **usklađeno po tokenu** (strelice su navigacija pop-upa koji je vlasnik tražio; igra ih nema) |
-| 18 | Stage / In a run · tap | palac segmenta klizi 0,2 s CUBIC OUT; bina ulazi kao #17 | palac klizi isto (igra ne zove `UiMotion`); bina samo alpha | tabovi Shopa (`shop_tab_bar.gd:64`, `T_TAB`) | `ui_tab` | **usklađeno** |
+| 16 | Pop-up · zatvaranje (×, zastor) | 0,28 s CUBIC IN, zastor linear 0,28 s | **0,154 s** (`UiMotion.dur`, kit `sheetOut`) | `wardrobe_sheet.gd` `T_CLOSE` 0,28, bez `UiMotion` | `ui_back` na pritisak × (+ `ui_close`); zastor: `ui_close` | **usklađeno s kitom** (krug 6, pravilo 11). Ormar u igri izlaz ne skraćuje uz RM: to je stavka za igru (`pokret-i-zvuk.md` § 3) |
+| 17 | Strelice ‹ › (sljedeća stavka) | bina ulazi kao sadržaj Shop taba: alpha 0 → 1 + x ±48 px igre, CUBIC OUT 0,2 s | samo alpha | `T_TAB` (`shop_screen.gd:340`, kit `tabSwitch`) | skin: samo `wear` (proba; › iz snimka runa vraća na binu); livada, staza: `ui_swipe` | **usklađeno po tokenu** (strelice su navigacija pop-upa koji je vlasnik tražio; igra ih nema). Krug 6, odluka E / O6: bila oba zvuka odjednom |
+| 18 | Stage / In a run · tap | labela 0,97 dok je prst na njoj; palac segmenta klizi 0,2 s CUBIC OUT; bina ulazi kao #17 | palac klizi isto (igra ne zove `UiMotion`); bina samo alpha | tabovi Shopa (`shop_tab_bar.gd:64`, `:146`, `T_TAB`) | `ui_tab`, **i na aktivnom** | **usklađeno** (krug 6: bez pritiska i tih na aktivnom) |
 | 19 | Pip na bini · mirovanje | `stage_idle` petlja | samo izraz | Ormar: ista bina i `stage_idle` | iz događaja animacije | **usklađeno** |
 | 20 | Pip ulazi u pop-up (proba izgleda) | kad sheet stane: `apply` 0,56 s | kad sheet stane (0,18 s) | `apply` = Pip dobija izgled (`season_field_pip.gd:108`); Ormar: izbor izgleda = `wear` | `wear` **punom jačinom** (`look_try` = `wear`, kao Ormar `wardrobe_sheet.gd:245–258`) | **usklađeno** |
 | 21 | „Tap Pip!" | jednom, kad proba završi: CoachBubble skala 0,85 → 1 BACK OUT + alpha 0,18 s od repa; na prvi tap alpha → 0 za 0,14 s; **bez njihanja** | 0,1 s, skala 1 | `ui_popups.gd:280` `tween_coach_in` / `pop_out` | tih | **usklađeno po tokenu** (vlasnik je tražio interaktivnog Pipa; hint je CoachBubble igre, petlja njihanja izbačena) |
@@ -114,6 +126,11 @@ Kratice: **RM** = Reduce motion. **Igra RM** = `UiMotion`: trajanje × 0,55 (naj
 | 33 | Tačke sezona · tap | skok na sezonu; tačka se promijeni **odmah** | isto | — | `ui_tap` | **usklađeno**: tranzicija 140 ms izbačena |
 | 34 | Ukras staze (Trail) | prolazi kroz sezone; dio se okreće / njiše / blista | dio stoji | run: isti ukras i isti pokret dijela | — | **usklađeno** |
 | 35 | Tap na ukras | skok kao lik na pozornici: 0,28 s, luk sin, skala 1 → 1,12 od stopala, podignut 11 % visine; dio ne ubrzava | **bez skoka** (`peak` 1, `fx()` false) | `item_preview.gd:334`, `UiWardrobe.T_STAGE_HOP` 0,28 | `ui_tap` | **usklađeno po tokenu** (vlasnik: „ukras uz stazu"; RM kroz `UiMotion`). Poseban zvuk: pitanje C |
+| 36 | Tabovi Shopa (Seasons · Looks · Boosters) · tap | labela 0,97 dok je prst na njoj; jedan breskvin palac klizi 0,2 s CUBIC OUT; sadržaj kroz kit `tabSwitch` (alpha + x ±48 px igre, 0,2 s CUBIC OUT); radnja na puštanje; potvrda kupovine se otkaže | palac klizi isto; sadržaj samo alpha (kit, K7) | `shop_tab_bar.gd:72`, `:137`, `:146`; `shop_screen.gd:339–346` `_cancel_confirm`; tri taba jer IAP ne radi (`ui_shop_v2.gd:145`) | `ui_tab` na dodir, i na aktivnom | **usklađeno** (krug 6, pravilo 7; bili statični). Seasons i Boosters pokažu napomenu „in its own mockup” |
+| 37 | Skrol liste | nativni skrol **bez gume** (`overscroll-behavior: none`) | isto | `TouchScroller`: prag 12 px, os 1,2, inercija, bez gume | — | **usklađeno djelimično** (pravilo 9): guma izbačena; prag, os i inercija čekaju zajednički port u kitu (K2) |
+| 38 | Tap u listi · prag | pomak prsta > **12 px igre** (4,5 CSS px) = skrol, nije tap | isto | `drag_scroll.gd:7` `TAP_SLOP` | — | **usklađeno** (krug 6, pravilo 4; bio 10 CSS px ≈ 27 px igre) |
+| 39 | × i ‹ › · pritisak | lice 4 px igre dolje (1,5 CSS px) dok je prst dolje | isto | `ui_coin_price.gd:120` (kit `--m-press-px`) | × `ui_back` na pritisak; ‹ › kao #17 | **usklađeno** (krug 6, pravilo 1; bili bez pritiska) |
+| 40 | Dugme van liste · zvuk i radnja | zvuk na dodir (×, tabovi), radnja na puštanje | isto | igra okida i radnju na dodir (`hub_pressable.gd:92–94`) | — | **kao kit** (pravila 2–3). Radnja na dodir je odluka za kit i sva četiri mockupa zajedno (K1) |
 
 ### Mapa zvukova
 
@@ -128,8 +145,8 @@ Usklađeno s [[04-experience/ui-redesign/novi-zvukovi|novi-zvukovi]] (krug 2, `7
 | proba izgleda na ulazu u pop-up i ‹ › | `wear` | Ormar `pick` (`wardrobe_sheet.gd:245–258`) |
 | Wear, Take off | `wear` | `shop_screen`, `wardrobe_sheet` |
 | pop-up: × (pritisak) / zatvaranje | `ui_back` / `ui_close` | `wardrobe_sheet` (`CloseButton`) |
-| Stage / In a run | `ui_tab` | tabovi Shopa |
-| strelice ‹ › | `ui_swipe` | — |
+| tab Shopa, Stage / In a run (i na aktivnom) | `ui_tab` na dodir | `shop_tab_bar.gd:137` |
+| strelice ‹ › na livadi i stazi (na skinu zvuk nosi samo `wear`, red iznad) | `ui_swipe` | — |
 | Hold to compare | `ui_toggle_off` (pritisak) / `ui_toggle_on` (puštanje) | prekidač u Settingsu |
 | Pip: događaji animacija (`sfx:land` …) | `pip_land` … | `ui_pip.gd:745` (samo „živ" Pip u pop-upu; Pipovi na karticama su tihi) |
 | Pip: `sig_*`, `greet` | tiho (nema `sfx:` događaja) | izlog u Shopu je tih |
@@ -140,6 +157,37 @@ Usklađeno s [[04-experience/ui-redesign/novi-zvukovi|novi-zvukovi]] (krug 2, `7
 ### Razlike iz faze 1 → šta je urađeno u fazi 2
 
 1. Drhtaj ±12 px igre (bio pola). 2. Pop cijene BACK OUT 0,4 / 0,6 (bio sinus). 3. Čip coina: puls samo kad fali (kit `pulse`), poslije kupovine broj samo padne. 4. „−N" iz kita: 0,6 s, 60 px igre, CUBIC IN. 5. Izlog poslije kupovine: `stage_hop` 0,28 s, 1,12 (samo lik). 6. Oblačić „Need…": boje i mjesto iz igre, ulaz 0,15 s iz 0,9. 7. Toast Shopa: alpha 0,2 / 1,6 / 0,25, bez pomaka. 8. Zatvaranje pop-upa 0,28 s. 9. Skok na sekciju odmah + bljesak 1,2 s. 10. Stage / In a run i ‹ ›: `T_TAB` 0,2 s. 11. RM kroz `UiMotion` (kit): prsten kupovine i skok ukrasa u RM ne postoje, pop-up klizi 0,18 s. 12. Tačka sezone: bez tranzicije. 13. Prasak kupovine izbačen. 14. Pejzaž dijeli budžet 24 s ambijentom. 15. Swish, njihanje hinta, krug animacija na tap Pipa, 2× okret dijela ukrasa i meni filtera izbačeni. 16. Zvukovi spojeni kroz kit `Sfx` (do faze 1 prototip nije puštao zvuk).
+
+### Krug 6: usklađivanje s ostalim mockupima
+
+Izvor: `design/ui-redesign/_konzistentnost.md` na grani `claude/mock-shop-seasons-d6f2bf` (`c42613d`), § Looks. Svih 10 pravih razlika je urađeno tačno po listi (fajl, red, staro → novo). Dvije stavke za vlasnika (O6, O7 = pitanja E i F) vlasnik je prihvatio istog dana, pa su urađene u istom krugu.
+
+| # | Razlika | Prije | Sada |
+|---|---|---|---|
+| L1 | Tabovi Shopa | statični, aktivan tab obojen | živi (red 36): palac klizi, labela 0,97, `ui_tab` na dodir i na aktivnom, sadržaj kroz `tabSwitch`, potvrda se otkaže; Seasons i Boosters pokažu napomenu. Tenda je 13 px niža (83 → 70) |
+| L2 | Toast | tamna pilula bez kvačice | kit `ui.toast` (Shop) + mint disk s kvačicom; jedan u isto vrijeme |
+| L3 | Puls čipa kad fali (pop-up) | pulsirao čip zaglavlja iza zastora | pulsira čip pop-upa |
+| L4 | Prag tapa u listi | 10 CSS px (≈ 27 px igre) | 12 px igre (`TAP_SLOP`) |
+| L5 | Segment Stage / In a run | bez pritiska | 0,97 dok je prst na njemu |
+| L6 | × i ‹ › | bez pritiska | lice 1,5 px dolje |
+| L7 | Zatvaranje pop-upa uz RM | 0,28 s | 0,154 s (`UiMotion.dur`, kit `sheetOut`) |
+| L8 | Aktivni segment | tih | `ui_tab` (kao tab Shopa) |
+| L9 | Lista | guma na kraju | bez gume |
+| L10 | Kit | `b58d5a1` | `54677d6` (merge `d69e746`; `look_try` je alias `wear`, zvuk se ne mijenja) |
+| O6 | ‹ › na skinu | `ui_swipe` + `wear` odjednom | samo `wear`, tačno po prijedlogu iz `_konzistentnost.md` (`looks.js:673`). › iz snimka runa vraća na binu, pa i tada svira samo proba. Livada i staza: `ui_swipe` |
+| O7 | Pritisak kartice | 0,97 odmah | 0,97 kroz 0,08 s linear, nazad isto (`wardrobe_pressable.gd:92`); u `looks.css` dok kit ne doda token K5 |
+
+Provjera (headless Edge preko zakupa kita, `?mute=1` + `--mute-audio`, ponovi pri padu Edgea):
+- novi živi test 29/29, normalno i uz RM. Provjerava:
+  - tri taba i tendu od 70 px, `ui_tab` prije puštanja, labelu 0,97, palac (klizi i uz RM);
+  - ulaz sadržaja (najviše 15,3 od 18 px; uz RM 0 px), napomene, tap na aktivni tab, otkazanu potvrdu;
+  - toast, prag (6 px = skrol, 3 px = tap), pritisak ‹ › i ×, segment, puls čipa pop-upa (čip zaglavlja miruje);
+  - zatvaranje 0,30 s (RM 0,16 s), bez JS grešaka;
+  - O7: kartica ide na 0,97 kroz 0,08 s linear i nazad isto (dva `transitionend` od 0,08 s, i uz RM), a pomak od 8 px poslije pritiska nije tap;
+  - O6: ‹ › na skinu sviraju samo `wear`, i kad › krene iz snimka runa; na livadi samo `ui_swipe`;
+- postojeći živi test faze 2: 25/25, normalno i uz RM. Provjera za › sada traži `wear` bez `ui_swipe` (O6).
+
+Nije dirano (stavke kita, `_konzistentnost.md` § Kit): Esc / Android back i povlačenje pop-upa dolje (K3), puni TouchScroller (K2), radnja dugmeta na dodir (K1), mjesto toasta (K4).
 
 ### FPS prije i poslije
 

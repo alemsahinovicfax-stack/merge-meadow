@@ -16,7 +16,7 @@
   · list · sheet · cards · vid-pip · vid-tint. Parametri: vidi MM.state(...) niže i spec.md § 12.
   tintv=today → nijanse kao u igri danas; default = prijedlog (odstupanje × 2, tintk=2.5 za jače).
 -->
-<!-- kit v1.1 redom (pokret-i-zvuk.md): podaci, kit, pokret (UiMotion), zvuk (Sfx), telefon, Pip, komponente -->
+<!-- kit v1.2 (54677d6) redom (pokret-i-zvuk.md): podaci, kit, pokret (UiMotion), zvuk (Sfx), telefon, Pip, komponente -->
 <script src="../kit/gen/pip_data.js"></script>
 <script src="../kit/gen/ui_data.js"></script>
 <script src="../kit/gen/flower_data.js"></script>
@@ -196,7 +196,7 @@
     tap(3.3, pipCenter(), (t) => S.pipStage.tapPip(t));                               // potpis skina
     tap(5.3, () => stagePt(270, 930), (t) => S.pipStage.walkTo(270, t));             // hoda lijevo → mahne
     tap(7.6, () => stagePt(690, 930), (t) => S.pipStage.walkTo(690, t));             // hoda desno → mahne
-    tap(11.0, () => S.next, (t) => LK.step(1, t));                                    // › Lantern Pip (ui_swipe · wear)
+    tap(11.0, () => S.next, (t) => LK.step(1, t));                                    // › Lantern Pip (samo wear, O6)
     tap(12.7, pipCenter(), (t) => S.pipStage.tapPip(t));                              // potpis
     tap(14.5, () => S.btn, (t) => LK.press(LK.itemById(S.id), S.btn, t));             // cijena → potvrda (ui_tap)
     tap(15.4, () => S.btn, (t) => LK.press(LK.itemById(S.id), S.btn, t));             // kupljeno (coins_spend)
