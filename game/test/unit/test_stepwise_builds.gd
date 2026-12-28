@@ -49,6 +49,70 @@ func test_lane_finish_theme_swaps_in_the_prepared_kit() -> void:
 	assert_eq(int(lane.call("ambient_count")), int(once.call("ambient_count")), "ambient too")
 
 
+## Sezona s kitom koja nije aktivna (za smjenu u testu).
+func _other_season(than: String) -> String:
+	for sid in SEASONS:
+		if sid != than:
+			return sid
+	return ""
+
+
+## Review N-09: apply_theme poslije begin_theme je noviji zahtjev — finish_theme ne vraća stariju
+## pripremljenu sezonu.
+func test_apply_theme_cancels_a_pending_begin_theme() -> void:
+	var lane: Node2D = add_child_autofree(LaneBg.new())
+	var active := GameState.active_season_id
+	var other := _other_season(active)
+	lane.call("begin_theme", other)
+	for _i in 5:
+		lane.call("step_theme", 0)
+	lane.call("apply_theme")
+	assert_true((lane.get("_next") as Dictionary).is_empty(), "apply_theme drops the pending kit")
+	lane.call("finish_theme")
+	var want: Node = autofree(LaneBg.new())
+	want.call("_build_kit", active)
+	assert_true(lane.get("_run") == want.get("_run"), "active season stays after finish_theme")
+	assert_true(lane.get("_far") == want.get("_far"), "active season meshes stay")
+
+
+## Review N-09: begin_theme() bez sezone prati aktivnu — promjena aktivne prije finish_theme
+## gradi novu aktivnu, ne zastarjelu pripremu. Save se ne dira (samo polje u memoriji).
+func test_finish_theme_builds_the_new_active_season() -> void:
+	var lane: Node2D = add_child_autofree(LaneBg.new())
+	var was := GameState.active_season_id
+	var other := _other_season(was)
+	lane.call("begin_theme")
+	for _i in 5:
+		lane.call("step_theme", 0)
+	GameState.active_season_id = other
+	lane.call("finish_theme")
+	GameState.active_season_id = was
+	var want: Node = autofree(LaneBg.new())
+	want.call("_build_kit", other)
+	assert_true(lane.get("_run") == want.get("_run"), "kit of the season active at finish")
+	assert_true(lane.get("_far") == want.get("_far"), "its meshes")
+	assert_true((lane.get("_next") as Dictionary).is_empty(), "nothing pending")
+
+
+## Izričita sezona (snimak u Looksu) se ne mijenja kad se aktivna promijeni.
+func test_finish_theme_keeps_an_explicit_season() -> void:
+	var lane: Node2D = add_child_autofree(LaneBg.new())
+	var was := GameState.active_season_id
+	var other := _other_season(was)
+	var third := ""
+	for sid in SEASONS:
+		if sid != was and sid != other:
+			third = sid
+			break
+	lane.call("begin_theme", other)
+	GameState.active_season_id = third
+	lane.call("finish_theme")
+	GameState.active_season_id = was
+	var want: Node = autofree(LaneBg.new())
+	want.call("_build_kit", other)
+	assert_true(lane.get("_far") == want.get("_far"), "explicit season kept")
+
+
 func test_meadow_prepare_steps_build_the_same_cache_as_first_draw() -> void:
 	for sid in SEASONS:
 		var once := ArenaMeadowBg.new()

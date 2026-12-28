@@ -62,6 +62,9 @@ func _ready() -> void:
 
 
 func apply_theme() -> void:
+	# Ovo je noviji zahtjev od pripreme u toku (begin_theme): finish_theme poslije ovoga ne vraća
+	# stariju sezonu (review N-09).
+	_next = {}
 	texture = null
 	centered = false
 	position = Vector2.ZERO
@@ -216,10 +219,12 @@ static func _lane_item(it: Dictionary, y0: float) -> Dictionary:
 ## samo više poziva). step_theme zovi jednom po (mirnom) frejmu dok ne vrati true; finish_theme samo
 ## zamijeni mreže i nacrta (nedovršeno prvo završi sam). Mreže su iste kao iz apply_theme.
 ## Ne iz threada: SeasonBackdrop._shape_cache i boje UiSeasons pune se lijeno (statični rječnici).
+## Bez season_id priprema ide za aktivnu sezonu i prati je: ako se aktivna promijeni prije
+## finish_theme, gradi se nova aktivna. apply_theme u međuvremenu poništi pripremu (N-09).
 func begin_theme(season_id: String = "") -> void:
 	var id := season_id if not season_id.is_empty() else GameState.active_season_id
 	var run := UiSeasons.run_def(id)
-	_next = {"id": id, "run": run, "far": {}, "near": {}, "lane": {}, "amb": [], "stage": "" if run.is_empty() else "far"}
+	_next = {"id": id, "follow": season_id.is_empty(), "run": run, "far": {}, "near": {}, "lane": {}, "amb": [], "stage": "" if run.is_empty() else "far"}
 	if not run.is_empty():
 		_begin_tiles("far", _FAR_PERIOD)
 
@@ -286,6 +291,10 @@ func is_theme_ready() -> bool:
 ## Zamjena pripremljenog kita (isto stanje kao poslije apply_theme za tu sezonu).
 func finish_theme() -> void:
 	if _next.is_empty():
+		return
+	# Pripremljena je bivša aktivna sezona: tražena je sada druga, pa se gradi ona (N-09).
+	if bool(_next["follow"]) and str(_next["id"]) != GameState.active_season_id:
+		apply_theme()
 		return
 	while not step_theme():
 		pass

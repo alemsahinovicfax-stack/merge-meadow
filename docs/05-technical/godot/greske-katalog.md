@@ -1840,6 +1840,28 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Svako svojstvo koje animacije ili kod mijenjaju vrati na vrijednost iz gradnje, ne na pročitanu i ponovo upisanu (`rotation_degrees` nije bit-ista).
 - Ne `clear()`-aj rječnik koji je neko drugi sačuvao.
 
+## #201 — postepena priprema (`begin_theme` … `finish_theme`) nije znala za noviji `apply_theme`: stara sezona može prepisati noviju (`LaneBackground`)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5; review `sljedeci-build/review-bug-security.md` N-09)
+**Simptom (uspavano: igra ovaj API još ne zove, koristiće ga redizajn):** snimak runa u Looksu pokrene `begin_theme(amber_canopy)`. Igrač u međuvremenu promijeni aktivnu sezonu, pa `apply_theme()` nacrta novu. Zatim `finish_theme()` vrati Amber stazu.
+**Uzrok:**
+- `apply_theme` (jednokratna gradnja) nije dirao pripremu u toku (`_next`). `finish_theme` je poslije njega zamijenio noviji kit starijim.
+- `begin_theme()` bez sezone uzme aktivnu sezonu u trenutku poziva. Ako se aktivna promijeni prije `finish_theme`, ugradi se zastarjela.
+
+**Rješenje:**
+- `apply_theme` na početku poništi pripremu (`_next = {}`): zadnji zahtjev pobjeđuje.
+- `begin_theme()` bez sezone zapamti da prati aktivnu (`follow`). `finish_theme` tada provjeri da je pripremljena sezona još aktivna, a ako nije, gradi aktivnu (`apply_theme`).
+- Izričita sezona (`begin_theme(id)`) ostaje ona koja je tražena.
+
+**Provjereno:** GUT `test_stepwise_builds`, +3 testa:
+- `apply_theme` poništi pripremu u toku;
+- promjena aktivne sezone prije `finish_theme` → kit nove aktivne;
+- izričita sezona ostaje.
+
+Stara verzija pada na prva dva. Postojeći testovi (postepeno `==` jednokratno) prolaze.
+
+**Pravilo:** kad ista stvar ima postepeni i jednokratni put, oba dijele jedno stanje „šta je zadnje traženo". Jednokratni poziv poništi postepeni u toku, a postepeni na kraju provjeri da je njegov zahtjev još važeći.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
