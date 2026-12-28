@@ -3,9 +3,12 @@
 #   .\scripts\redesign-bench.ps1                                  # sve: 3 grupe, 3 ponavljanja
 #   .\scripts\redesign-bench.ps1 -Groups "empty,list_focus" -Shots
 #   .\scripts\redesign-bench.ps1 -Check -Groups "journal"        # headless provjera (bez GPU-a)
+#   .\scripts\redesign-bench.ps1 -Scene -Groups "empty,base"      # isto kroz dev scenu za telefon (krug 5:
+#       redesign_phone_bench.tscn kao glavna scena, ista jezgra) - provjera da scena mjeri kao bench
 #
 # - APPDATA = prazna kopija pod -Out (pravi save se ne dira; bench sam postavi stanje igre)
 # - --rendering-driver opengl3 --audio-driver Dummy, prozor van ekrana (-12000,-12000), bez zvuka
+#   (bez -Check otvara prozor: od 2026-12-28 samo kad vlasnik dozvoli prozore; -Check je headless)
 # - čeka >= -MinFreeMB slobodnog RAM-a; ne gasi nijedan Godot (ni vlasnikovu igru)
 # - typeperf svake sekunde (CPU ukupno, GPU 3D po procesu, slobodan RAM) -> <Out>\perf.csv
 #   + petlja: CPU bench procesa i broj drugih Godot procesa -> <Out>\NN_grupa.load.csv
@@ -20,6 +23,7 @@ param(
     [string]$ArtDir = "",
     [switch]$Shots,
     [switch]$Check,
+    [switch]$Scene,
     [int]$CheckFrames = 26,
     [int]$MinFreeMB = 1024,
     [int]$TimeoutSec = 3600
@@ -48,7 +52,7 @@ function Invoke-BenchGodot([string]$Log, [string]$Script, [bool]$Headless, [stri
     }
     $gargs = @("--path", $game, "--rendering-driver", "opengl3", "--audio-driver", "Dummy")
     if ($Headless) { $gargs += "--headless" } else { $gargs += @("--position", "-12000,-12000") }
-    $gargs += @("-s", $Script)
+    if ($Script.EndsWith(".tscn")) { $gargs += $Script } else { $gargs += @("-s", $Script) }
     $saved = @{}
     $pairs = @("APPDATA=$appdata") + $EnvPairs
     try {
@@ -127,7 +131,7 @@ try {
             $envs += @("MM_REPS=$Reps", "MM_SECS=$Secs", "MM_SIZE=$Size", "MM_OUT=$(Join-Path $Out "$name.csv")")
             if ($Shots) { $envs += "MM_SHOTS=$(Join-Path $Out "shots")" }
             if ($Variants -ne "") { $envs += "MM_VARIANTS=$Variants" }
-            $script = "res://scripts/dev/redesign_bench.gd"
+            $script = if ($Scene) { "res://scripts/dev/redesign_phone_bench.tscn" } else { "res://scripts/dev/redesign_bench.gd" }
         }
         "$(Get-Date -Format o) START $name" | Out-File $progress -Append -Encoding utf8
         $code = Invoke-BenchGodot $log $script ([bool]$Check) $envs

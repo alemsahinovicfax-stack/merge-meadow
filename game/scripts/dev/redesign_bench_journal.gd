@@ -523,7 +523,7 @@ func _hero_tex(season: String) -> Texture2D:
 		else:
 			img.convert(Image.FORMAT_RGBA8)
 			base.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
-	var tex: Texture2D = ImageTexture.create_from_image(base) if base != null else null
+	var tex: Texture2D = KIT.baked_tex(base) if base != null else null
 	_hero_cache[key] = tex
 	return tex
 

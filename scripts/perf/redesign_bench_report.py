@@ -14,6 +14,9 @@ Poslije scripts/redesign-bench.ps1 (piše sve u -Out):
 --max-empty-gpu MS: preskoči cijelo pokretanje (jedan .csv = jedan Godot proces) čiji prazan ekran
   (`empty`, prvi case svake grupe) ima GPU iznad MS — tada je GPU dijelio neki drugi program (krug 3:
   prazan ekran 2,8 ms umjesto ~1,1, a sve u tom procesu +3 ms). Preskočeni se ispišu.
+Krug 5: redovi `hint_open` (Merge Hint prvo otvaranje, svaki u svom procesu) dobiju i tabelu po procesu
+  iz info teksta: tap na glavnom threadu, frejm tapa, najgori frejm u prozoru poslije tapa, frejm prije tapa
+  (medijan i raspon). Telefon: scripts/phone-perf-run.ps1 piše iste CSV-ove (laptop → telefon: --runs-b).
 """
 import argparse
 import csv
@@ -197,6 +200,61 @@ def _group(rows):
     return g
 
 
+HINT_FIELDS = [
+    ("tap ms (glavni thread)", r"tap: ([\d.]+) ms na glavnom threadu"),
+    ("frejm tapa ms", r"frejm tapa ([\d.]+) ms"),
+    ("najgori frejm poslije tapa ms", r"max u [\d.]+ s poslije ([\d.]+) ms"),
+    ("frejmova > 33 ms poslije", r"max u [\d.]+ s poslije [\d.]+ ms \(>33 ms: (\d+)"),
+    ("frejm prije tapa max ms", r"frejm prije tapa max ([\d.]+) ms"),
+]
+
+
+def _hint_vals(rs, pattern):
+    out = []
+    for r in rs:
+        m = re.search(pattern, str(r.get("info", "")))
+        if m:
+            out.append(float(m.group(1)))
+    return out
+
+
+def _fmt_med(v):
+    if not v:
+        return "–"
+    if len(v) == 1:
+        return "%.1f" % v[0]
+    return "%.1f (%.1f–%.1f)" % (st.median(v), min(v), max(v))
+
+
+def hint_open_lines(sets):
+    """sets = [(oznaka, redovi)] — Merge Hint prvo otvaranje po varijanti (svaki red = jedan proces)."""
+    by = []
+    for label, rows in sets:
+        g = OrderedDict()
+        for r in rows:
+            if r.get("case") == "hint_open":
+                g.setdefault(r["variant"], []).append(r)
+        by.append((label, g))
+    variants = []
+    for _, g in by:
+        for v in g:
+            if v not in variants:
+                variants.append(v)
+    if not variants:
+        return []
+    head = "| varijanta | mjerenje | " + " | ".join("%s (n)" % label for label, _ in by) + " |"
+    lines = ["", "Merge Hint prvo otvaranje (`hint_open`, jedan proces = jedan red; medijan (min–max)):", "",
+             head, "|" + "---|" * (2 + len(by))]
+    for v in variants:
+        for name, pat in HINT_FIELDS:
+            cells = []
+            for _, g in by:
+                rs = g.get(v, [])
+                cells.append("%s (%d)" % (_fmt_med(_hint_vals(rs, pat)), len(rs)) if rs else "–")
+            lines.append("| %s | %s | %s |" % (v, name, " | ".join(cells)))
+    return lines
+
+
 def write_ab(rows_a, rows_b, labels, out):
     ga, gb = _group(rows_a), _group(rows_b)
     keys = list(ga.keys()) + [k for k in gb.keys() if k not in ga]
@@ -232,6 +290,7 @@ def write_ab(rows_a, rows_b, labels, out):
         ia = ga[key][0]["info"] if ga.get(key) else "–"
         ib = gb[key][0]["info"] if gb.get(key) else "–"
         lines.append("- `%s / %s%s`: %s → %s" % (case, var, " / RM" if rm in ("1", "true", "True") else "", ia, ib))
+    lines += hint_open_lines([(la, rows_a), (lb, rows_b)])
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("ok A/B", len(rows_a), "/", len(rows_b), "redova,", len(keys), "grupa ->", out)
@@ -276,6 +335,7 @@ def write_table(rows, a):
     lines += ["", "Info po case/varijanti (prvo ponavljanje):", ""]
     for (case, var, rm), rs in groups.items():
         lines.append("- `%s / %s%s`: %s" % (case, var, " / RM" if rm in ("1", "true", "True") else "", rs[0]["info"]))
+    lines += hint_open_lines([("mjereno", rows)])
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     if a.rows_out and rows:

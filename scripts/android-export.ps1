@@ -3,6 +3,9 @@
 #   .\scripts\android-export.ps1 -Preset Aab      -> game\export\android\merge_meadow.aab
 #   .\scripts\android-export.ps1 -Preset Apk      -> game\export\android\merge_meadow_release.apk
 #   .\scripts\android-export.ps1 -Preset Debug    -> game\merge_meadow_debug.apk
+#   .\scripts\android-export.ps1 -Preset PhonePerf -> game\export\android\merge_meadow_phone_perf.apk
+#       (debug APK, paket com.mergemeadow.game.perf, glavna = dev scena za mjerenje redizajna;
+#        pokreće ga scripts\phone-perf-run.ps1 — nikad na Play)
 # Release potpis: env GODOT_ANDROID_KEYSTORE_RELEASE_PATH/_USER/_PASSWORD, inače
 # game\export_credentials\android_release.local.cfg (gitignore; pravi ga keystore korak, vidi credentials.local.md).
 
@@ -13,7 +16,7 @@
 # Taj fajl NE ide na Play. Apk i Debug (emulator) nisu zakljucani.
 
 param(
-    [ValidateSet("Aab", "Apk", "Debug")]
+    [ValidateSet("Aab", "Apk", "Debug", "PhonePerf")]
     [string]$Preset = "Aab",
     [switch]$NoGate
 )
@@ -28,6 +31,7 @@ $presets = @{
     Aab   = @{ Name = "Android Release AAB"; Out = "export\android\merge_meadow.aab"; Release = $true }
     Apk   = @{ Name = "Android Release APK"; Out = "export\android\merge_meadow_release.apk"; Release = $true }
     Debug = @{ Name = "Android Debug"; Out = "merge_meadow_debug.apk"; Release = $false }
+    PhonePerf = @{ Name = "Android Phone Perf"; Out = "export\android\merge_meadow_phone_perf.apk"; Release = $false }
 }
 $p = $presets[$Preset]
 if ($Preset -eq "Aab") {
@@ -141,6 +145,7 @@ try {
             if ($w -eq 1152) { $sharpSplash++ }
         }
     }
+    $phoneScene = @($zip.Entries | Where-Object { $_.FullName -like "*assets/scripts/dev/redesign_phone_bench.tscn*" }).Count
     $cl = $zip.Entries | Where-Object { $_.FullName -like "*assets/_cl_" } | Select-Object -First 1
     $clText = ""
     if ($cl) {
@@ -158,6 +163,14 @@ if ($clText -notmatch "--disable_godot_splash") {
     throw "Export pokazuje dva ekrana pri pokretanju - splash_screen/disable_godot_boot_splash=true u export_presets.cfg."
 }
 Write-Host "[android] Splash: jedan ekran, oštra značka (xxxhdpi)"
+if ($Preset -eq "PhonePerf") {
+    # Dev scena mora biti u paketu i biti glavna (command_line/extra_args preseta 'Android Phone Perf').
+    if ($phoneScene -lt 1) { throw "PhonePerf APK nema scripts/dev/redesign_phone_bench.tscn (exclude_filter preseta?)." }
+    if ($clText -notmatch "redesign_phone_bench\.tscn") { throw "PhonePerf APK ne pokreće dev scenu - command_line/extra_args preseta 'Android Phone Perf'." }
+    Write-Host "[android] PhonePerf: dev scena u paketu i glavna (paket com.mergemeadow.game.perf)"
+} elseif ($phoneScene -gt 0 -and $outPath.EndsWith(".aab")) {
+    throw "AAB sadrži dev scenu za mjerenje (scripts/dev/redesign_phone_bench.tscn) - exclude_filter AAB preseta mora imati scripts/dev/*."
+}
 $svgWant = @(Get-ChildItem (Join-Path $gameDir "data\svg_src") -Filter "*.svgsrc" -File -Recurse).Count
 if ($svgSrc -lt $svgWant -or $svgWant -eq 0) {
     throw "Export nema SVG tekst: $svgSrc od $svgWant .svgsrc fajlova u paketu (include_filter *.svgsrc u export_presets.cfg)."

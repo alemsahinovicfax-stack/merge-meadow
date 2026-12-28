@@ -18,6 +18,17 @@ const ART_W := 1240.0
 const ART_H := 720.0
 const ART_X0 := -80.0
 const CACHE_DIR := "user://rb_cache/"
+## Krug 5 (§ 10.10): MM_VRAM=s3tc|bptc|etc2|astc|astc8 — pečene slike (slojevi kartice sezone, bina skina,
+## krila pejzaža, hero Journala) idu u GPU kao uvoz „VRAM Compressed" (Image.compress, isti kompresori kao
+## import). Prazno / none = RGBA8 kao do sada. Format koji GPU ne podržava (ETC2 / ASTC na laptopu, S3TC / BPTC
+## na telefonu) se ne kompresuje — Godot bi ga raspakovao u RGBA8 uz grešku po teksturi; info to kaže.
+const VRAM_MODES := {
+	"s3tc": [Image.COMPRESS_S3TC, Image.ASTC_FORMAT_4x4],
+	"bptc": [Image.COMPRESS_BPTC, Image.ASTC_FORMAT_4x4],
+	"etc2": [Image.COMPRESS_ETC2, Image.ASTC_FORMAT_4x4],
+	"astc": [Image.COMPRESS_ASTC, Image.ASTC_FORMAT_4x4],
+	"astc8": [Image.COMPRESS_ASTC, Image.ASTC_FORMAT_8x8],
+}
 
 ## Vrste pokreta (kodovi su isti u shaderu).
 enum K {
@@ -73,6 +84,59 @@ static func phase() -> int:
 
 static func p2() -> bool:
 	return phase() >= 2
+
+
+static var _vram_cache := {}
+static var _vram_stats := {"n": 0, "raw": 0, "packed": 0, "ms": 0.0, "fail": 0}
+
+
+static func vram_mode() -> String:
+	var m := OS.get_environment("MM_VRAM")
+	return m if VRAM_MODES.has(m) else ""
+
+
+static func vram_supported(mode: String) -> bool:
+	var feat := {"s3tc": "s3tc", "bptc": "bptc", "etc2": "etc2", "astc": "astc", "astc8": "astc"}
+	return feat.has(mode) and RenderingServer.has_os_feature(feat[mode])
+
+
+## Pečena slika → tekstura; uz MM_VRAM kompresovana (keš u procesu po sadržaju, kompresija nije u mjerenju).
+static func baked_tex(img: Image) -> ImageTexture:
+	if img == null or img.is_empty():
+		return null
+	var mode := vram_mode()
+	var raw := img.get_width() * img.get_height() * 4
+	_vram_stats["n"] += 1
+	_vram_stats["raw"] += raw
+	if mode.is_empty() or not vram_supported(mode):
+		_vram_stats["packed"] += raw
+		return ImageTexture.create_from_image(img)
+	var key := "%s_%d_%d_%d" % [mode, img.get_width(), img.get_height(), hash(img.get_data())]
+	if not _vram_cache.has(key):
+		var c := img.duplicate() as Image
+		if c.get_format() != Image.FORMAT_RGBA8:
+			c.convert(Image.FORMAT_RGBA8)
+		var t0 := Time.get_ticks_usec()
+		var m: Array = VRAM_MODES[mode]
+		if c.compress(m[0], Image.COMPRESS_SOURCE_SRGB, m[1]) != OK or not c.is_compressed():
+			_vram_stats["fail"] += 1
+			c = img
+		_vram_stats["ms"] += (Time.get_ticks_usec() - t0) / 1000.0
+		_vram_cache[key] = c
+	var packed: Image = _vram_cache[key]
+	_vram_stats["packed"] += packed.get_data_size()
+	return ImageTexture.create_from_image(packed)
+
+
+## Za info efekta: koliko pečenih tekstura, MB prije / poslije, podrška GPU-a.
+static func vram_info() -> String:
+	var mode := vram_mode()
+	var sup := ""
+	if not mode.is_empty():
+		sup = ", GPU podržava %s: %s" % [mode, "da" if vram_supported(mode) else "ne (ostalo RGBA8, nije mjereno)"]
+	return "VRAM %s: pečenih tekstura u procesu do sada %d, %.1f MB RGBA8 -> %.1f MB%s%s" % [
+		mode if not mode.is_empty() else "none (RGBA8)", int(_vram_stats["n"]), _vram_stats["raw"] / 1048576.0,
+		_vram_stats["packed"] / 1048576.0, sup, ", kompresija nije uspjela %d" % int(_vram_stats["fail"]) if int(_vram_stats["fail"]) > 0 else ""]
 
 
 # ── Umjetnost ────────────────────────────────────────────────────────────────
@@ -248,7 +312,7 @@ static func card_layers(season_id: String, k: float, mode: String) -> Dictionary
 		var img := cached_image("%s_%s_%s_%d" % [season_id, g, mode, int(round(k * 1000.0))], func() -> Image:
 			return _compose_layers(season_id, groups[g], k, mode))
 		if img != null:
-			out[g] = ImageTexture.create_from_image(img)
+			out[g] = baked_tex(img)
 	_layer_cache[key] = out
 	return out
 

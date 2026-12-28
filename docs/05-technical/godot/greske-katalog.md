@@ -1627,6 +1627,39 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Na `Control`u s **skupim `_draw`** ne animiraj `rotation` / `scale` / `pivot_offset` u petlji (njihanje, puls): svaka promjena je novo crtanje. Kratak pop (0,2 s) je u redu; beskonačna petlja nije.
 - Provjera: `perf_suite_bench` s `MM_DIAG=1` — red `DIAG … redraw/frame` i `top:` pokazuju ko se crta iznova; `fps_attrib_bench` (MM_STATE) koliko ms nosi koje podstablo.
 
+## #204 — lambda na signalu `RenderingServer` drži RefCounted objekat: pad pri izlazu (0xC0000005)
+
+> Brojeve #204–#206 je dodijelio koordinator sesija; #133–#203 su na drugim granama.
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14)
+**Simptom:** bench napiše sve rezultate (CSV, JSON), pa proces padne pri izlazu s 0xC0000005. Pada i laptop skripta (`-s`) i dev scena za telefon. Prije izdvajanja jezgra bencha u `RefCounted` (`redesign_bench_runner.gd`) nije padao.
+**Uzrok:** jezgro spoji lambdu na `RenderingServer.frame_pre_draw` (u jednom načinu i na `frame_post_draw`). Lambda drži `self`, a signal servera drži lambdu, pa objekat ne umre ni kad posao završi (krug signal → lambda → objekat). Server pri gašenju procesa još drži Callable objekta koji se gasi.
+**Rješenje:** Callable lambde se čuva u varijabli, a na kraju posla se odspoji (`disconnect`) i obriše (`_cb = Callable()`). Poslije toga oba puta izlaze s 0, a poruke o curenju su iste kao prije.
+**Pravilo:** lambda koju `RefCounted` objekat spoji na signal singletona (`RenderingServer`, `Engine`, autoload) se uvijek odspoji kad posao završi. Signal singletona živi do kraja procesa i drži sve što lambda drži.
+
+## #205 — dev scena i `-s` skripta ne vide istu igru: vodič (Guide), i ime klase u preloadu ruši hub
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14.1)
+**Simptom:** isto mjerenje osnovice (pravi hub) u dev sceni za telefon ima +4–10 draw callova i +0,5–1,1 ms GPU-a u odnosu na laptop skriptu (`-s`), u sva 3 kruga A/B. Prvi pokušaj ispravke (`Guide.force_enabled = 0` u jezgru bencha) je pod `-s` srušio hub: 266 grešaka `_super_implicit_constructor: Parameter "p_script->implicit_initializer" is null` i `HubTab._ready: Nonexistent function '_ready'`. U dev sceni je isti kod radio.
+**Uzrok:**
+1. `Guide.enabled()` vraća `false` kad je u argumentima `-s` / `--script`, da overlay ne smeta smoke testovima. U sceni je vodič uključen, pa je hub nacrtao lekciju „home_*" (`GuideLayer`, CanvasLayer, 7 čvorova). Nađeno poređenjem stabla huba (`MM_DUMP_TREE`): razlika je bila samo `GuideLayer` i lijeno građeni pregledi na skrivenom Looks tabu.
+2. Ime klase `Guide` u skripti koju `-s` skripta preloada (`const RUNNER := preload(...)`) se rješava dok se glavna skripta kompajlira, prije nego što su globalne klase spremne. `guide.gd` povuče `GuideOverlay` i skripte huba, i one ostanu poluučitane.
+**Rješenje:** jezgro na početku mjerenja postavi env `MM_GUIDE=0` (`Guide.enabled` ga čita), a na kraju vrati staru vrijednost. Bez imena klase. Poslije toga je draw isti u svih 11 grupa, a GPU ×1,00–1,05 (A/B 3 kruga).
+**Pravilo:**
+- Dev scena i `-s` alat se razlikuju u svemu što čita `OS.get_cmdline_args()`. Prije poređenja uporedi bar draw callove, a bolje stablo čvorova.
+- U skripti koju `-s` skripta preloada ne koristi imena klasa igre koja vuku UI (Guide i sl.). Koristi env prekidač ili `load()` u toku rada.
+
+## #206 — ETC2 / ASTC tekstura na laptopu: Godot je raspakuje uz grešku po teksturi
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14.3)
+**Simptom:** bench s `MM_VRAM=etc2` (pečene teksture kompresovane prije prikaza) na laptopu završi s exit 2. Log ima 61× `Image format ETC2_RGB8 / ETC2_RGBA8 not supported by hardware, converting to RGBA8` (`texture_storage.cpp:987`), jednom po teksturi.
+**Uzrok:** AMD iGPU (OpenGL 3.3) nema ETC2 ni ASTC. Godot takvu teksturu pri uploadu raspakuje u RGBA8, tako da memorija ne padne, a svaka tekstura ispiše grešku. Na telefonu je obrnuto: S3TC i BPTC nisu podržani.
+**Rješenje:** bench pita `RenderingServer.has_os_feature("etc2" | "astc" | "s3tc" | "bptc")`. Format koji GPU ne podržava ostavi kao RGBA8 i kaže to u infou („GPU podržava etc2: ne (ostalo RGBA8, nije mjereno)"). Ne mjeri se, i nema greške.
+**Pravilo:**
+- VRAM-kompresovane teksture igre se uvoze za oba skupa formata. U projektu je `import_etc2_astc=true` za telefon, a S3TC / BPTC za desktop su podrazumijevani. Ne ručno samo jedan.
+- Mjerenje memorije kompresovanih tekstura ima smisla samo na GPU-u koji taj format čita.
+- Kompresija mijenja veličinu slike čija strana nije višekratnik bloka. S3TC, BPTC i ETC2 je dopune do višekratnika 4, ASTC je skalira (1411 → 1412). Pečene slike peci u višekratniku 4.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

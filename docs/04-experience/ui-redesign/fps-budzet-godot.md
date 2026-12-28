@@ -12,7 +12,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se; krug 4: zastoj od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije usipanje nego crtanje + swap (drajver) kad se sheet poslije pauze opet crta, i u fazi 1 — uklanja ga samo sheet nacrtan bez pauze (+3,5–8 ms po frejmu dok čeka), pa se u igri mjeri na telefonu; prsten T3 i kristal idu u 2 frejma, a kristal je prvo crtanje teksture cvijeta T3."
+ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se; krug 4: zastoj od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije usipanje nego crtanje + swap (drajver) kad se sheet poslije pauze opet crta, i u fazi 1 — uklanja ga samo sheet nacrtan bez pauze (+3,5–8 ms po frejmu dok čeka), pa se u igri mjeri na telefonu; prsten T3 i kristal idu u 2 frejma, a kristal je prvo crtanje teksture cvijeta T3; krug 5: mjerenje na telefonu je jedna komanda (dev scena + debug APK + scripts/phone-perf-run.ps1, dev scena mjeri isto kao laptop skripta), a pečeno nebo i bine idu kao VRAM Compressed + High Quality (ASTC 4×4 na telefonu: ×4 manje memorije bez vidljive razlike; ETC2 pravi trake na sjaju) u veličini koja je višekratnik 4; prvo crtanje ostalih ekrana i cijena crtanja kompresovanih tekstura čekaju dozvolu za prozor."
 ---
 
 # FPS budžet redizajna u Godotu (Shop + Journal)
@@ -26,7 +26,8 @@ ne mijenja; bench je u `game/scripts/dev/redesign_bench*.gd`. **Krug 2** (isti d
 uvlačenja FPS prolaza igre `claude/game-fps-opt-b656cb`): § 4.1, 5.1–5.2, 6.1, 7.1–7.3, pravila 12–15.
 **Krug 3** (2026-12-28, potvrda poslije faze 2 sva 4 mockupa, A/B faza 1 → faza 2): § 12, pravila 16–17,
 konačna tabela odmah ispod. **Krug 4** (2026-12-28, Merge Hint: zastoj poslije tapa, prsten T3 i kristal u 2
-frejma): § 13, pravila 16–18.
+frejma): § 13, pravila 16–18. **Krug 5** (2026-12-28, komplet za telefon, VRAM kompresija; usred kruga
+vlasnik je zabranio prozore, pa dio čeka): § 14, pravilo 7.
 
 ## Sažetak
 
@@ -53,6 +54,17 @@ cilja od 5,5 ms (pravilo 11). Frejm od ~50 ms u Merge Hintu je **prva debela lin
 Frejm od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije trošak faze 2 ni usipanja (krug 4, § 13.1): ima ga
 i faza 1, a sav je u crtanju + swapu kad se sheet poslije pauze opet crta. Pouzdano ga uklanja samo sheet
 nacrtan bez pauze, što košta 3,5–8 ms po frejmu dok čeka — zato se u igri mjeri na telefonu (pravilo 18).
+
+### Krug 5 — telefon i VRAM (§ 14)
+
+- **Telefon:** kad vlasnik odabere telefon, mjerenje je jedna komanda (`scripts/phone-perf-run.ps1`): debug APK s
+  dev scenom kao glavnom, isti efekti i ista tabela kao na laptopu. Dev scena i laptop skripta mjere isto (GPU
+  ×1,00–1,05, isti draw u 11 grupa).
+- **VRAM:** pečeno nebo, bine i pejzaži kao `VRAM Compressed` + `High Quality` → ASTC 4×4 na telefonu: **×4 manje
+  memorije** (bina Blossom 7,6 → 1,9 MB), razlika se ne vidi (56–68 dB). ETC2 (bez High Quality) štedi ×8, ali
+  pravi **trake** na sjaju bine i oreolu mjeseca. Peći u veličini koja je višekratnik 4 (inače Godot ASTC sliku
+  skalira i zamuti ivice).
+- **Čeka prozor:** prvo crtanje pop-upa, detalja cvijeta i bine (§ 10.6) i cijena crtanja kompresovanih tekstura.
 
 ### Krug 1–2 (prije faze 2)
 
@@ -644,7 +656,11 @@ van ekrana ne animira). Mjerenje dodaje:
 7. **Teksture po ekranu:** pejzaži, bine i scene pečeni u 1–2 sloja (iza / ispred; sloj ispred
    isječen na svoj vidljivi dio — bina Pip Blossom 38 → 8,1 MB i −1,7 ms GPU-a), u veličini u kojoj se
    prikazuju, učitani samo dok je pop-up otvoren; najviše tekuća + sljedeća sezona u memoriji
-   (ne svih 8). Velike pozadine uvesti kao VRAM Compressed (ETC2/ASTC) ako izgled dozvoli.
+   (ne svih 8). Velike pozadine, nebo i bine se uvoze kao **`VRAM Compressed` + `High Quality`** (ASTC 4×4 na
+   telefonu, BPTC na desktopu: ×4 manje memorije, razlika se ne vidi), ne kao `VRAM Compressed` bez High
+   Quality (ETC2 / S3TC: ×8, ali trake na sjaju i oreolu). Pečena slika ima stranice koje su **višekratnik 4**
+   (za ASTC 8×8 višekratnik 8): inače je Godot pri kompresiji dopuni ili skalira (ASTC), a skaliranje zamuti
+   ivice (krug 5, § 14.3).
 8. **Bez SubViewporta za kadrove i okretanje stranica**, osim ako mjerenje na telefonu pokaže da
    je GPU tijesan (snimak runa: −0,7 ms GPU, +6 MB i složenost; okret stranice snimkom: vidi § 7).
 9. **Kratki praskovi (claim, merge) iz bazena** (`ScatterBurst` i sl., prewarm), ne novi čvorovi i
@@ -654,7 +670,7 @@ van ekrana ne animira). Mjerenje dodaje:
     `set_process(false)`, bez pisanja u čvorove svaki frejm „da ostanu na mjestu".
 11. **Mjerenje na telefonu prije puštanja** (cilj: GPU ≤ 5,5 ms i main + CPU rendera ≤ 6 ms na
     ovom laptopu po ekranu, vidi § 1) — bench se pokreće s `MM_ONLY=<efekat>` na svakom koraku
-    prenosa (§ 10.3 vizuelnog jezika, korak 6).
+    prenosa (§ 10.3 vizuelnog jezika, korak 6); na telefonu `scripts/phone-perf-run.ps1` (§ 14.1).
 12. **Gradnja „unaprijed" ide po komadima: ≤ ~2,5 ms po frejmu na laptopu, najviše ~4,5.** Jedan
     veliki poziv u „mirnom" frejmu je i dalje zastoj: `LaneBackground.apply_theme` 18–21 ms,
     `ArenaMeadowBg.set_season` 22–29 ms. Obrazac je `JournalSkeleton` / pozadinske stranice huba:
@@ -702,10 +718,10 @@ van ekrana ne animira). Mjerenje dodaje:
 
 ## 10. Šta ostaje otvoreno
 
-1. **Mjerenje na pravom telefonu.** Sve ovdje je laptop + procjena (§ 1). Bench je `SceneTree`
-   skripta (`-s`), pa na Androidu ne radi kako jeste: za telefon treba mala dev scena koja
-   pokrene isti efekat (ili mjerenje ugrađenog ekrana kad dođe korak 6 prenosa iz § 10.3
-   vizuelnog jezika). Emulator na ovom laptopu nije mjerodavan za GPU.
+1. **Mjerenje na pravom telefonu.** Sve ovdje je laptop + procjena (§ 1). ~~Bench je `SceneTree`
+   skripta (`-s`), pa na Androidu ne radi kako jeste.~~ Krug 5 (§ 14.1): dev scena, debug APK i
+   `scripts/phone-perf-run.ps1` su gotovi, APK je izgrađen, scena mjeri isto kao laptop skripta. Čeka se
+   izbor telefona (pitanje 2). Emulator na ovom laptopu nije mjerodavan za GPU.
 2. **Home livada (`SeasonField`)** — riješeno FPS prolazom igre (`claude/game-fps-opt-b656cb`):
    Home polje 5,1 → 2,2 ms, pop-up sezone 4,3 → 2,0 ms glavne petlje (§ 4.1). Livada je i dalje
    ~87 % glavne petlje pop-upa (~1,7 ms), ali to je sada u budžetu.
@@ -722,8 +738,9 @@ van ekrana ne animira). Mjerenje dodaje:
    podizanja ga uklanja (5 od 6 pokretanja). Za igru ostaje tačka 11. Kasniji događaji petlje
    (T3, usisavanje) u toploj petlji ne prave zastoj (§ 12.2).
 6. **Prvo crtanje drugih ekrana redizajna** (pop-up sezone, detalj cvijeta, bina skina) nije
-   mjereno odvojeno — mjereni su ekrani poslije 0,6 s zagrijavanja. Pravilo 14 važi i za njih;
-   provjeriti u krugu potvrde na novim mockupima.
+   mjereno odvojeno — mjereni su ekrani poslije 0,6 s zagrijavanja. Pravilo 14 važi i za njih.
+   Krug 5 (§ 14.2): alat je spreman (`MM_FIRST=1`, hladan i topao keš shadera), mjerenje **čeka dozvolu
+   za prozor** (bez crtanja nema prvog crtanja).
 7. **Bine ostalih skinova** nisu mjerene (samo Pip Blossom, jedina s punom umjetnošću na
    ui-art grani); pravilo 7 važi za sve.
 8. Bench mjeri tehnike na **umjetnosti iz ui-art grane rasterizovanoj u bench-u** (keš u
@@ -732,8 +749,10 @@ van ekrana ne animira). Mjerenje dodaje:
 9. ~~Mockupi su mjereni prije svojih faza 1–2.~~ Krug 3 (§ 12) je izmjerio efekte poslije faze 2
    (A/B s ponašanjem kruga 2 u istom krugu): ništa se ne pogoršava, pop-up −0,45–0,8 ms GPU-a,
    Journal +0,2 (pravi sjaj nagrade). Konačna tabela je na vrhu sažetka.
-10. **VRAM kompresija** (ETC2 / ASTC) pečenih bina i pejzaža nije mjerena (bina Pip Blossom
-    8,1 MB → ~2 MB po procjeni; izgled gradijenta neba provjeriti okom).
+10. ~~**VRAM kompresija** (ETC2 / ASTC) pečenih bina i pejzaža nije mjerena.~~ Krug 5 (§ 14.3): memorija i
+    izgled izmjereni — ASTC 4×4 (`High Quality`) ×4 bez vidljive razlike, ETC2 trake na sjaju; pravilo 7.
+    Slike za ocjenu okom su u § 14.3 (pitanje 3). **Cijena crtanja** kompresovanih tekstura čeka prozor
+    (laptop) i telefon; bench je spreman (`MM_VRAM`).
 11. **Prva debela linija u igri** (pravilo 17): gdje igra prvi put crta `draw_line` sa širinom i koliko
     to košta na telefonu, nije mjereno. Debele linije crtaju npr. `endless_button_face.gd`,
     `shop_card.gd`, `shop_buy_button.gd`, `upgrade_card.gd`. Ako prva padne usred ekrana (npr. prvi
@@ -752,7 +771,13 @@ van ekrana ne animira). Mjerenje dodaje:
    cijelo krilo, ne svaki od 5 slojeva posebno. Razlika se vidi samo na rubu kadra (±11 dp).
    Može li tako?
 2. **Telefon za mjerenje:** na kojem telefonu srednje klase (model) da se izmjeri prije
-   puštanja redizajna? Bez toga su brojevi za telefon procjena 2–3× od laptopa.
+   puštanja redizajna? Bez toga su brojevi za telefon procjena 2–3× od laptopa. Mjerenje je spremno
+   (§ 14.1): telefon na USB, debugging uključen, ekran upaljen — oko 30–40 min.
+3. **VRAM, ocjena okom (§ 14.3):** pogledaj 5 slika (gore format, dolje razlika ×8). Prijedlog je ASTC 4×4
+   (`High Quality`) za sve pečeno. Može li ASTC 8×8 (×16 manje memorije) za pejzaže kartica, gdje je razlika
+   mala, a ASTC 4×4 za bine sa sjajem?
+4. **Prozor za mjerenje:** prvo crtanje ekrana (§ 14.2) i cijena crtanja kompresovanih tekstura traže Godot
+   s prozorom van ekrana (~20–30 min, prozor uzme fokus kad se otvori). Kad smije?
 
 ## 11. Slike (prvo ponavljanje, 1080 × 2400 umanjeno)
 
@@ -1098,10 +1123,217 @@ $env:MM_HINT_T3_SPLIT = "1"   # pa "0", naizmjenično; isto za MM_HINT_PREFETCH 
 .\scripts\redesign-bench.ps1 -Groups "hint_open" -Variants "prebuilt_drawn_lift" -Reps 1 -ArtDir <ui-art>\design\ui-redesign\art -Out <run> -Shots
 ```
 
+## 14. Krug 5 — telefon jednom komandom, VRAM kompresija (2026-12-28)
+
+Usred kruga vlasnik je zabranio prozore (svaki prozor, i onaj van ekrana, uzme fokus). Od tada Godot radi samo
+headless, bez Android exporta, Gradlea i adb-a. Zato je dio kruga gotov, a dio čeka:
+
+| Stavka | Stanje |
+|---|---|
+| § 10.1 komplet za telefon | **gotov**: APK izgrađen (prije zabrane), scena radi na desktopu i headless, mjeri isto kao laptop skripta; čeka telefon |
+| § 10.6 prvo crtanje pop-upa, detalja cvijeta i bine | **čeka dozvolu za prozor** (alat spreman) |
+| § 10.10 VRAM: memorija i izgled | **gotovo** (CPU, headless) |
+| § 10.10 VRAM: cijena crtanja | **čeka prozor** (laptop) i telefon; bench spreman (`MM_VRAM`) |
+
+### 14.1 Komplet za mjerenje na telefonu (§ 10.1)
+
+Dijelovi:
+
+- **`redesign_bench_runner.gd`** — jezgro bencha, izdvojeno iz `redesign_bench.gd` bez promjene mjerenja. Laptop
+  skripta (`-s`) i dev scena ga zovu isto.
+- **`redesign_phone_bench.tscn`** — dev scena. Čita `user://phone_perf/config.json` (`{"tag", "env": {MM_…}}`), drži
+  ekran upaljen, utiša zvuk, isključi analitiku i pokrene runner. Piše `user://phone_perf/out/<tag>.csv` (isti
+  format kao laptop), `<tag>.json` i `<tag>.done`, a u logcat (tag `godot`) redove `RB_JSON …`.
+- **Preset „Android Phone Perf"** (`export_presets.cfg`): debug APK, paket `com.mergemeadow.game.perf` („MM Perf"),
+  dev scena je glavna kroz `command_line/extra_args`. Prava igra (`com.mergemeadow.game`) i njen save se ne diraju.
+- **`android-export.ps1 -Preset PhonePerf`**: poslije exporta provjeri da je dev scena u paketu i da je glavna. Ako
+  se dev scena nađe u `.aab`, skripta baci grešku.
+- **`scripts/phone-perf-run.ps1`** radi ovim redom:
+  - export i `adb install`;
+  - umjetnost redizajna ide u `user://phone_perf/art`;
+  - svako mjerenje je svoje pokretanje aplikacije (svjež proces);
+  - skupi CSV, JSON i logcat, plus opterećenje: CPU aplikacije, temperaturu baterije i thermal status;
+  - napravi `phone_report.md`, a uz `-RunLaptop` ili `-LaptopDir` i `compare.md` (laptop → telefon).
+
+  Između pokretanja pravi pauzu i čeka da baterija padne ispod 38 °C.
+- **Poslovi** (18 po defaultu):
+  - 3 grupe kao na laptopu;
+  - prvo otvaranje Merge Hinta (`cold_tap`, `prebuilt_drawn_lift`) × 3, naizmjenično (pravilo 18);
+  - VRAM `none` / `etc2` / `astc` × 3, naizmjenično.
+- **`-DryRun`**: suhi hod bez exporta, adb-a i Godota. Napiše svaki `config.json` i plan, i provjeri APK.
+
+Provjereno:
+
+- **APK** `merge_meadow_phone_perf.apk` (258 MB): Gradle 1 min 9 s, cijeli export ~10 min.
+  - `_cl_` ima dev scenu kao glavnu; scena i runner su u paketu.
+  - Paket je `com.mergemeadow.game.perf`, debuggable.
+- **Release ostaje čist.** Paket „Android Release AAB" iz ove grane (`--export-pack`) ima 2318 fajlova, 0 iz
+  `scripts/dev` i `tools`. `release-check.ps1` već pada ako AAB ima `scripts/dev` (redovi 162–163). Release APK
+  namjerno nosi `scripts/dev` (testovi iz paketa u release-checku), ali ne ide na Play.
+- **Dev scena kao na telefonu** (`config.json`, umjetnost iz `user://`, `MM_VRAM`, snimci): na desktopu s prozorom
+  (prije zabrane) 0 grešaka, exit 0, CSV / JSON / `done`. Headless: 12 redova, 0 grešaka.
+- **Suhi hod:** 18 pokretanja, `PHONE PERF DRY RUN OK`.
+- **Dev scena i laptop skripta mjere isto.** A/B na laptopu (prozor, prije zabrane), 3 kruga naizmjenično, 11
+  grupa, 0 grešaka, medijan:
+
+| Grupa | GPU ms skripta → scena | main ms | draw |
+|---|---|---|---|
+| prazno | 2,08 → 2,07 | 0,43 → 0,40 | 1 → 1 |
+| pop-up miruje (RM) | 6,54 → 6,55 (6,54 → 6,54) | 2,23 → 2,41 (0,38 → 0,38) | 65 → 65 |
+| Merge Hint petlja (RM) | 6,58 → 6,58 (6,50 → 6,54) | 1,03 → 1,00 (0,45 → 0,46) | 72 → 72 |
+| Home kartica | 12,07 → 12,07 | 0,83 → 0,79 | 102 → 102 |
+| Home polje | 16,05 → 16,00 | 2,95 → 2,85 | 334 → 334 |
+| Shop miruje / skrol | 12,44 → 12,42 / 12,77 → 12,82 | 0,35 → 0,46 / 1,19 → 1,20 | 230 → 230 / 264 → 264 |
+| Journal miruje / skrol | 6,98 → 7,22 / 6,42 → 6,77 | 0,34 → 0,33 / 3,92 → 3,74 | 98 → 98 / 106 → 106 |
+
+GPU je u ovoj seriji ~2× veći nego ujutro (prazno 2,1 umjesto 1,2–1,9 ms; 2–4 druga Godot procesa drugih sesija),
+pa se poredi samo unutar serije.
+
+**Nalaz:** prva serija nije bila ista. U dev sceni je osnovica imala +4–10 draw callova i +0,5–1,1 ms GPU-a
+(×1,09–1,27).
+
+- Uzrok: vodič (`Guide.enabled()`) je pod `-s` isključen, a u sceni uključen, pa je hub nacrtao lekciju „home_*"
+  (katalog #205).
+- Rješenje: runner za cijelo mjerenje postavi `MM_GUIDE=0`.
+- Zamka u ispravci: `Guide.force_enabled` u runneru je pod `-s` srušio hub (266 grešaka), jer ime klase u skripti
+  koju `-s` skripta preloada učita skripte huba prerano. Zato ispravka ide kroz env.
+
+Komanda kad vlasnik odabere telefon (USB debugging uključen, telefon otključan, ekran upaljen):
+
+```powershell
+.\scripts\phone-perf-run.ps1 -ArtDir <ui-art>\design\ui-redesign\art -RunLaptop          # laptop treba prozor
+.\scripts\phone-perf-run.ps1 -ArtDir <ui-art>\design\ui-redesign\art -LaptopDir <Out>    # postojeće laptop mjerenje
+.\scripts\phone-perf-run.ps1 -DryRun -ArtDir <ui-art>\design\ui-redesign\art             # suhi hod
+```
+
+### 14.2 Prvo crtanje pop-upa, detalja cvijeta i bine (§ 10.6) — čeka prozor
+
+Alat je spreman. `MM_FIRST=1` (runner) mjeri prvih `MM_FIRST_S` sekundi (1,0) poslije gradnje, bez zagrijavanja,
+po frejmu: trajanje, proces, crtanje + swap i GPU. Ispiše frejm 1, najgori frejm i broj frejmova > 33 i > 16,7 ms.
+
+Plan je spreman kao jedna komanda, `scripts/redesign-first-draw.ps1` (otvara prozor van ekrana, pa tek uz dozvolu).
+Svako mjerenje ide u svježem procesu, s hladnim i toplim kešom shadera × 3, naizmjenično, a na kraju napravi
+tabelu `first_draw.md`:
+
+- `popup_open` / `prebuilt`
+- `journal_detail` / `baked_hide`
+- `looks_stage` / `baked2_crop`
+- `hint_open` / `prebuilt_drawn_lift` sa `MM_HINT_LINE_BOOT=1`
+
+Odgovor „treba li im pravilo 14" čeka ovo mjerenje.
+
+```powershell
+.\scripts\redesign-first-draw.ps1 -ArtDir <ui-art>\design\ui-redesign\art    # ~25 min, prozor van ekrana
+```
+
+Važno za čitanje ranijih krugova: svako mjerenje u svježem APPDATA ima prazan GL keš shadera
+(`user://shader_cache`). Zato su sva „prva otvaranja" iz krugova 2–4 mjerena s **hladnim** kešom. Na telefonu je
+keš topao već od drugog pokretanja aplikacije. Koliki dio prvog crtanja (npr. 45–50 ms prve debele linije,
+pravilo 17) je kompajliranje shadera, mjeri ovaj korak.
+
+### 14.3 VRAM kompresija pečenih bina i pejzaža (§ 10.10)
+
+Postupak:
+
+- `redesign_vram_crops.gd` (headless) uzme pečene slike iz keša bencha i kompresuje ih istim kompresorima kao
+  import (`Image.compress`, sRGB). Zatim ih dekompresuje (tako ih GPU prikaže) i snimi.
+- `redesign_vram_sheet.py` pravi isječke 1:1, razliku ×8 i metrike.
+
+Slike:
+
+- bina Pip Blossom iza (sjaj u luku);
+- bina Pip Blossom ispred (prozirni rub; poredi se nacrtana preko bine iza);
+- pejzaž kartice Country Bloom (dan);
+- pejzaž kartice Moonlit Warren (noć, oreol mjeseca);
+- krilo pejzaža snimka runa Moonlit Warren (noćno nebo).
+
+Ispod su slike odsječene na višekratnik 8 (`MM_VRAM_ALIGN=1`), da se vidi sama kompresija.
+
+| Format (uvoz) | Gdje | Memorija | PSNR (5 slika) | Najveća greška u isječku (od 255) | Gradijent |
+|---|---|---|---|---|---|
+| RGBA8 (sada) | svuda | bina 7,56 MB, kartica 2,97 MB | – | – | – |
+| ETC2 = `VRAM Compressed` | telefon | **×8** (sa prozirnošću ×4) | 34,3–48,1 dB | 19–80 | **trake** na sjaju bine i oreolu mjeseca |
+| **ASTC 4×4** = `VRAM Compressed` + `High Quality` | telefon | **×4** (bina 1,89 MB) | **56,6–68,4 dB** | 4–20 | kao original |
+| ASTC 8×8 (samo ručno) | telefon | ×16 (bina 0,47 MB) | 40,3–53,4 dB | 19–74 | pejzaži dobri, blage trake na sjaju bine |
+| S3TC = `VRAM Compressed` | desktop | ×8 | 34,7–49,6 dB | 21–45 | trake |
+| BPTC = `VRAM Compressed` + `High Quality` | desktop | ×4 | 51,7–58,9 dB | 7–24 | kao original |
+
+Zaključci:
+
+- **Prijedlog:** pečeno nebo, bine i pejzaži idu kao `VRAM Compressed` + `High Quality` (pravilo 7). To je ×4 manje
+  memorije bez vidljive razlike.
+  - Bina Blossom (2 sloja) 8,1 → ~2,0 MB.
+  - Pejzaž kartice 2,97 → 0,74 MB.
+  - Projekt već uvozi ETC2 / ASTC (`import_etc2_astc=true`); nijedna tekstura igre još nije VRAM-kompresovana.
+- **ETC2 ne za nebo i sjaj:** kad se pogleda okom, krugovi su vidljivi na sjaju bine i oko mjeseca.
+- **Veličina:** stranica koja nije višekratnik bloka se mijenja.
+  - S3TC, BPTC i ETC2 je dopune do višekratnika 4.
+  - ASTC je **skalira** (1411 → 1412; ASTC 8×8 → 1416).
+  - Skaliranje samo po sebi zamuti ivice: ASTC 4×4 na bini od 1411 px ima 38,3 dB, a na 1408 px 56,6 dB.
+  - Zato se peče u veličini koja je višekratnik 4, a za ASTC 8×8 višekratnik 8.
+- **Vrijeme kompresije** (jednom, pri uvozu u editoru, CPU ovog laptopa, po slici): ETC2 i S3TC 20–113 ms, ASTC 4×4
+  0,19–1,5 s, BPTC 1,5–4,9 s. U igri se ne kompresuje.
+- **Cijena crtanja čeka prozor.** Bench je spreman: `MM_VRAM=s3tc|bptc|etc2|astc|astc8` (kit `baked_tex`)
+  kompresuje pečene teksture prije prikaza: slojeve kartice sezone, bine, krila pejzaža i hero Journala.
+  - Varijanta dobije `@<format>`, a info memoriju prije i poslije.
+  - Format koji GPU ne podržava (ETC2 i ASTC na laptopu, S3TC i BPTC na telefonu) ostaje RGBA8, uz napomenu u infou.
+    Godot bi ga inače raspakovao uz grešku po teksturi (katalog #206).
+
+Slike (gore isječak 1:1 u svakom formatu, dolje razlika ×8 prema originalu; crno = isto):
+
+bina Blossom iza: sjaj u luku:
+
+![[fps-budzet-godot-ref/vram_blossom_bina_iza.png]]
+
+bina Blossom ispred, preko bine iza:
+
+![[fps-budzet-godot-ref/vram_blossom_sloj_ispred.png]]
+
+kartica Country Bloom: sunce i nebo:
+
+![[fps-budzet-godot-ref/vram_kartica_country_bloom.png]]
+
+kartica Moonlit Warren: oreol mjeseca:
+
+![[fps-budzet-godot-ref/vram_kartica_moonlit_warren.png]]
+
+krilo pejzaža snimka runa: noćno nebo:
+
+![[fps-budzet-godot-ref/vram_krilo_moonlit_warren.png]]
+
+
+### 14.4 Alati kruga 5
+
+| Fajl | Šta |
+|---|---|
+| `game/scripts/dev/redesign_bench_runner.gd` | jezgro bencha; `MM_JSON`, `MM_FIRST` / `MM_FIRST_S`, `MM_DUMP_TREE` (stablo huba za poređenje), `MM_GUIDE=0` za vrijeme mjerenja |
+| `game/scripts/dev/redesign_bench.gd` | tanki omotač za laptop (`-s`) |
+| `game/scripts/dev/redesign_phone_bench.tscn` / `.gd` | dev scena za telefon (§ 14.1) |
+| `game/scripts/dev/redesign_bench_kit.gd` | `MM_VRAM`: `baked_tex`, `vram_info`, `vram_supported` |
+| `game/scripts/dev/redesign_vram_crops.gd` | VRAM kompresija na CPU-u; `MM_SHOTS`, `MM_RB_CACHE`, `MM_VRAM_ALIGN` |
+| `game/export_presets.cfg` | preset „Android Phone Perf" (nije u `runnable_presets`) |
+| `scripts/phone-perf-run.ps1` | telefon jednom komandom; `-DryRun`, `-RunLaptop`, `-LaptopDir`, `-VramModes` |
+| `scripts/android-export.ps1` | `-Preset PhonePerf` + provjera paketa |
+| `scripts/redesign-bench.ps1` | `-Scene` — isto mjerenje kroz dev scenu |
+| `scripts/redesign-first-draw.ps1` | prvo crtanje: hladan / topao keš shadera, svjež proces po mjerenju (§ 14.2) |
+| `scripts/perf/redesign_bench_report.py` | tabela prvog otvaranja Merge Hinta po varijanti (medijan, min–max, n) |
+| `scripts/perf/redesign_vram_sheet.py` | isječci 1:1, razlike ×8, PSNR (§ 14.3) |
+
+Headless provjera (`redesign-bench.ps1 -Check`) je **OK** sa svim novim skriptama.
+
+Zamke:
+
+- Lambda spojena na signal `RenderingServer` iz RefCounted objekta drži taj objekat živim, pa proces pri izlazu
+  padne (katalog #204).
+- `-s` i dev scena ne vide istu igru: vodič. Ime klase `Guide` u preloadu pod `-s` ruši hub (katalog #205).
+- ETC2 i ASTC na laptopu Godot raspakuje uz grešku po teksturi (katalog #206).
+- JSON proslijeđen kroz komandnu liniju drugom `powershell.exe` izgubi navodnike (scena tada javi „config.json nije
+  ispravan JSON" i radi bez njega). `config.json` se piše u fajl.
+
 ## Povezano
 
 - [[04-experience/_index|Iskustvo]] — roditelj
 - [[vizuelni-jezik]] § 9 (budžet animacije) i § 10 (prenos u Godot) — ovaj dokument ih dopunjuje (§ 9 ovdje)
 - [[shop-seasons]], [[journal]] — mockupi; `design/ui-redesign/shop-looks/spec.md`, `shop-boosters/spec.md`
 - [[05-technical/performanse|performanse]] — bench tabela i pravila 1–20 za animacije
-- [[05-technical/godot/greske-katalog|greske-katalog]] #96 (pisanje transforma Controla u `_process`)
+- [[05-technical/godot/greske-katalog|greske-katalog]] #96 (pisanje transforma Controla u `_process`); #204–#206 (krug 5: lambda na signalu servera, `-s` i dev scena, ETC2 / ASTC na laptopu)

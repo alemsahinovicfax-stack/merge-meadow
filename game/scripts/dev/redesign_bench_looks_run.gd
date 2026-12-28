@@ -626,7 +626,7 @@ func _land_shell(land: Dictionary, season: String) -> void:
 func _land_layer(land: Dictionary, side: int, g: String, img: Image) -> void:
 	var half := STAGE.size.x * 0.5
 	var wing_w := half + WING_MARGIN
-	var tex := ImageTexture.create_from_image(img)
+	var tex := KIT.baked_tex(img)
 	_tex_bytes += img.get_width() * img.get_height() * 4
 	var tr := TextureRect.new()
 	tr.texture = tex
@@ -779,7 +779,7 @@ func _build_skin_stage() -> void:
 	var behind: Array = [_blossom_behind()] if baked else [imgs["sky"], imgs["back"], imgs["ground"], imgs["side"]]
 	for im in behind:
 		var tr := TextureRect.new()
-		tr.texture = ImageTexture.create_from_image(im)
+		tr.texture = KIT.baked_tex(im)
 		_tex_bytes += (im as Image).get_width() * (im as Image).get_height() * 4
 		tr.position = Vector2(x0, 0)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -801,7 +801,7 @@ func _build_skin_stage() -> void:
 		if used.size.x > 0 and used.size.y > 0:
 			front_img = front_img.get_region(used)
 			front_at += Vector2(used.position)
-	front.texture = ImageTexture.create_from_image(front_img)
+	front.texture = KIT.baked_tex(front_img)
 	_tex_bytes += front_img.get_width() * front_img.get_height() * 4
 	front.position = front_at
 	front.mouse_filter = Control.MOUSE_FILTER_IGNORE

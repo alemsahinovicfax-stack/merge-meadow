@@ -14,6 +14,9 @@ extends SceneTree
 const SCRIPTS := [
 	"res://scripts/dev/redesign_bench_kit.gd",
 	"res://scripts/dev/redesign_bench.gd",
+	"res://scripts/dev/redesign_bench_runner.gd",
+	"res://scripts/dev/redesign_phone_bench.gd",
+	"res://scripts/dev/redesign_vram_crops.gd",
 	"res://scripts/dev/redesign_bench_seasons_list.gd",
 	"res://scripts/dev/redesign_bench_season_popup.gd",
 	"res://scripts/dev/redesign_bench_looks_run.gd",
