@@ -1646,7 +1646,7 @@ Momentary (400 ms) zvuk od 30–60 ms mjeri 4–7 LU niže nego što zvuči.
 `unlock`, fanfara se prekine usred zvuka. Isto u 4 od 5 pokretanja i u simulaciji.
 **Uzrok:** `AudioManager._voice_for`: kad je svih 12 playera zauzeto, uzme se onaj s najvećom pozicijom
 reprodukcije, a to je najduži zvuk. Kategorija (`cat`) se ne gleda.
-**Rješenje:** još nije urađeno; čeka odluku vlasnika (pitanje Z1 u [[zvuk-audit-b24]]). Prijedlog: kad je
+**Rješenje:** još nije urađeno; čeka odluku vlasnika (pitanje Z3 u [[zvuk-audit-b24]] i [[pitanja-zvuk-pokret-fps]]). Prijedlog: kad je
 bazen pun, prvo prekinuti najstariji `ui` / `soft` / `game` glas, a `reward` / `big` samo ako drugog nema.
 **Pravilo:** kad bazen glasova krade „najstariji”, najstariji je obično i najvažniji (fanfara traje 1–1,7 s,
 a tick 0,1 s). Krađa mora gledati prioritet. Bench: `audio_burst_bench.gd`, red „storm + long sounds”.

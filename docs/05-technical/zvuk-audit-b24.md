@@ -38,7 +38,7 @@ Urađeno 2026-12-28 na grani `claude/audio-opt-b24` (iz `claude/build24-integrat
   moguća ušteda je muzika na 32 kbps (−2,3 MB), ali se čuje.
 - **Urađeno:** u zvuku i kodu igre nije mijenjano ništa, jer ništa nije trebalo. Dodan je test
   `audio_burst_bench.gd` za rafale.
-- **Za vlasnika:** 4 pitanja (§ 6).
+- **Za vlasnika:** 4 pitanja (§ 6), u glavnom spisku pitanja kao Z3–Z6.
 
 ## 1. Kako je mjereno
 
@@ -137,9 +137,9 @@ simulacije, a ostalo iz Godota (5 pokretanja, isti obrazac).
   jer je mjereno s Dummy driverom. Limiter radi samo u vještačkoj oluji (do 2,9 dB).
 - **Fanfara se prekida.** U `_voice_for`, kad je bazen pun, prekine se „najstariji” glas, a to je baš
   najduži i najvažniji zvuk. U igri se to desi kad fanfara (kupovina, otključavanje, čisto polje) svira dok
-  se puni rafal od 12 kratkih zvukova. To je rijetko, ali baš u trenucima nagrade. → pitanje **Z1**.
+  se puni rafal od 12 kratkih zvukova. To je rijetko, ali baš u trenucima nagrade. → pitanje **Z3**.
 - **Rafal coina je preglasan.** −8,5 dB u 150 ms je 6,5 dB iznad cilja fanfara (−15), jer 4 coina
-  sviraju zajedno, a ton raste. → pitanje **Z2**:
+  sviraju zajedno, a ton raste. → pitanje **Z4**:
 
   | Varijanta | Rafal coina (150 ms) | Iznad jednog coina |
   |---|---:|---:|
@@ -194,7 +194,7 @@ Pojedinačne veličine efekata su u § 8 (trajanje). Najveći je `run_finish.sam
 
 | Prijedlog | Ušteda u AAB-u | Šta se mijenja | Preporuka |
 |---|---:|---|---|
-| Muzika 24 kHz mono **32 kbps** (sada ~45) | **−2,3 MB** (5,15 → 2,83 MB izvor) | Vorbis na 32 kbps gubi sjaj zvona i harfe. Ponovno kodiranje postojećeg OGG-a = gubitak još jednom; treba `music_gen.py` iz izvora | **ne sada**; pitanje Z3 |
+| Muzika 24 kHz mono **32 kbps** (sada ~45) | **−2,3 MB** (5,15 → 2,83 MB izvor) | Vorbis na 32 kbps gubi sjaj zvona i harfe. Ponovno kodiranje postojećeg OGG-a = gubitak još jednom; treba `music_gen.py` iz izvora | **ne sada**; pitanje Z5 |
 | Efekti na **22,05 kHz** | −0,29 MB (0,57 → ~0,29 MB) | 31 od 63 efekta ima zvuk iznad 11 kHz (iskre, led, zvona: `muncher_thaw`, `muncher_freeze`, `crystal_fly`, `field_clear`, `gift`…), on bi nestao | ne |
 | Efekti u **OGG Vorbis** (q4) | −0,06 MB | Vorbis ima zaglavlje ~3–4 KB po fajlu pa kod kratkih zvukova skoro ništa ne štedi; dekodiranje sporije od QOA | ne |
 | Efekti na **IMA-ADPCM** | 0 | ista veličina kao QOA, lošiji zvuk | ne |
@@ -226,7 +226,11 @@ Testovi su na grani bez izmjena u igri, jedan Godot proces, tiho, `APPDATA` na k
 
 ## 6. Pitanja za vlasnika
 
-### Z1 · Fanfara se ne smije prekinuti rafalom
+Ova 4 pitanja su u glavnom spisku [[pitanja-zvuk-pokret-fps]] (grana `claude/ui-kit-f5144a`) pod istim
+oznakama, **Z3–Z6**, u grupi Zvuk. Z1 i Z2 tamo su pitanja redizajna (novi zvukovi, `bloom_step`).
+Odgovara se tamo.
+
+### Z3 · Fanfara se ne smije prekinuti rafalom
 Kad je svih 12 glasova zauzeto, AudioManager prekine zvuk koji najduže svira. To je obično fanfara
 kupovine, otključavanja ili čistog polja.
 - **Opcije:** A) zaštititi nagrade i fanfare: prekinuti najstariji od UI / mekih / zvukova igre, a fanfaru
@@ -235,7 +239,7 @@ kupovine, otključavanja ili čistog polja.
   bolje.
 - **Sada:** B.
 
-### Z2 · Rafal coina je glasniji od fanfare
+### Z4 · Rafal coina je glasniji od fanfare
 Četiri coina zajedno s penjanjem tona su +9,5 dB iznad jednog coina i ~6,5 dB iznad fanfara.
 - **Opcije:** A) ostaviti · B) najviše 2 glasa (+5,6 dB) · C) svaki dodatni glas istog zvuka tiši za 2 dB
   (+3,5 dB, rafal ≈ fanfara).
@@ -243,13 +247,13 @@ kupovine, otključavanja ili čistog polja.
   fanfaru. Isto pravilo bi važilo za svaki zvuk sa `max` ≥ 3.
 - **Sada:** A.
 
-### Z3 · Muzika na 32 kbps (−2,3 MB paketa)
+### Z5 · Muzika na 32 kbps (−2,3 MB paketa)
 - **Opcije:** A) ne · B) da: preslušati 3 teme na 32 kbps na telefonu, pa ako je dobro, ponovo
   izgenerisati sve teme iz `music_gen.py`.
 - **Preporuka:** A dok paket ne postane problem. Ušteda je mala prema ~46 MB skidanja, a čuje se.
 - **Sada:** A.
 
-### Z4 · Kratki zvukovi tiši po LUFS-u (§ 2.3)
+### Z6 · Kratki zvukovi tiši po LUFS-u (§ 2.3)
 `seed_land`, `ui_slider`, `seed_pick` i namjerno stišani `muncher_chomp`, `run_seed`, `lane`.
 - **Opcije:** A) ostaviti · B) dići za 2–3 dB.
 - **Preporuka:** A. Po mjeri za kratke zvukove su na cilju, a korekcije su iz slušanja miksa 2026-10-14.
@@ -336,6 +340,7 @@ Glasnoća „u igri” = fajl + `db`, SFX slider 100. „Od sredine” = LUFS-M 
 
 ## Povezano
 
+- [[pitanja-zvuk-pokret-fps]] — glavni spisak pitanja vlasniku (ova pitanja su tamo Z3–Z6)
 - [[zvuk-izvjestaj]] — kako je zvuk napravljen i prvo mjerenje miksa (2026-10-14)
 - [[audio-direction]] — ciljevi kategorija, pravila miksa
 - [[performanse]] — ciljevi RAM / paket
