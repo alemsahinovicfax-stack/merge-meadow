@@ -7,13 +7,15 @@
 # -Env "MM_X=1,MM_Y=2": dodatne varijable za bench (npr. A/B prekidači).
 # -Script res://scripts/dev/hub_run_transition_bench.gd: druga bench skripta; -Resolution 540x960: veći prozor
 # (van ekrana); -Movie putanja.avi: Godot Movie Maker snima prozor (30 fps, tiho).
+# -Affinity 1: Godot proces (dijete omotača) samo na tim logičkim jezgrama (bit maska; 1 = jedna jezgra) —
+# grubo „sporiji telefon" (krug 5, hub_loot_prewarm_bench).
 # Pravilo: jedan Godot proces, samo kad je slobodno >= 1 GB RAM-a.
 # _console.exe je omotač: pravi Godot je njegovo dijete (Win32_Process ParentProcessId) — CPU i RAM se
 # čitaju s djeteta.
 param([string]$Tag, [string]$Stop = "", [switch]$Tex, [switch]$Shots, [switch]$Headless, [switch]$Game,
       [int]$QuitAfter = 0, [int]$TimeoutSec = 900,
       [string]$Env = "", [string]$Out = "", [string]$Script = "res://scripts/dev/startup_memory_bench.gd",
-      [string]$Resolution = "64x64", [string]$Movie = "",
+      [string]$Resolution = "64x64", [string]$Movie = "", [int]$Affinity = 0,
       [string]$Wt = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path)
 $sp = if ($Out) { $Out } else { Join-Path $env:TEMP "mm_package_perf" }
 New-Item -ItemType Directory -Force $sp | Out-Null
@@ -59,6 +61,9 @@ while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
             Where-Object { $_.Name -like "Godot*" } | Select-Object -First 1
         if ($c) {
             try { $child = Get-Process -Id $c.ProcessId -ErrorAction Stop; $null = $child.Handle } catch { $child = $null }
+            if ($child -and $Affinity -gt 0) {
+                try { $child.ProcessorAffinity = [IntPtr]$Affinity; $child.Refresh(); "AFFINITY Godot $($child.Id) = $($child.ProcessorAffinity)" } catch { "AFFINITY nije postavljen: $_" }
+            }
         }
     }
     if ($child -and -not $child.HasExited) {
@@ -87,5 +92,5 @@ $os = Get-CimInstance Win32_OperatingSystem
     $sw.Elapsed.TotalSeconds, $cpuS, ($peakWs / 1MB), $avgLoad, ($os.FreePhysicalMemory / 1KB), $p.ExitCode
 $meta = @{ tag = $Tag; wall_s = $sw.Elapsed.TotalSeconds; cpu_s = $cpuS; peak_ws_mb = $peakWs / 1MB; host_load_pct = $avgLoad; env = $Env }
 $meta | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $sp "perf_$Tag.meta.json")
-Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX|PHONE|TRANS|ATLAS|GLYPH|HUBBUILD|LOOTBUILD|PREWARM)" | Select-Object -First 400 | ForEach-Object { $_.Line }
+Get-Content $log | Select-String -Pattern "^(BOOTT|BOOT|MEM|FRAMES|TEX|  TEX|  SPIKE|  FONT|RUN|LOAD|RSTEX|  RSTEX|PHONE|TRANS|ATLAS|GLYPH|HUBBUILD|LOOTBUILD|PREWARM|ATTRIB|FONTKE|FONTNOVO|SLOW|LOOT |HUB |SUM )" | Select-Object -First 400 | ForEach-Object { $_.Line }
 Get-Content (Join-Path $sp "perf_$Tag.err"), $log | Select-String -Pattern "SCRIPT ERROR|Parse Error|Invalid call|Invalid access" | Select-Object -First 8 | ForEach-Object { $_.Line }

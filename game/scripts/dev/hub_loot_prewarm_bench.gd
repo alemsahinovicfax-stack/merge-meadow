@@ -12,6 +12,12 @@ extends SceneTree
 ## frejmova, ms, najduži frejm predgrijavanja), HUB (add_child, prvih 11 frejmova zbir i najgori, do smirenog huba +
 ## 30 frejmova, static). Na kraju SUM po varijanti (prosjek krugova 2..N). Periodično brisanje (tajmer SceneRoutera)
 ## je zaustavljeno — briše samo ovaj alat.
+## Sporiji telefon (krug 5): MM_LOOT_S=0.6 — igrač tapne nazad u hub poslije toliko sekundi (zadano 2); MM_FPS=60 —
+## loot ide najviše 60 frejmova u sekundi kao na telefonu (gradnja huba bez ograničenja, mjeri CPU); MM_SLOW=4 —
+## predgrijavanje dobije 1/4 budžeta po frejmu (toliko glifova po frejmu uradi 4× sporiji CPU za puni budžet);
+## MM_ARMS=A,B — samo te varijante. (`run_bench.ps1 -Affinity 1` — jedna logička jezgra — se pokazao kao
+## laptop: ne usporava jednu nit, katalog #208.) Radi i s --headless (raspored i rasterizacija su na CPU-u).
+## Red PREWARM tada kaže i kad je predgrijavanje završeno (od otvaranja loota) ili koliko je urađeno do tapa.
 ##
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana, APPDATA kopija, bez zvuka:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
@@ -30,6 +36,8 @@ var _svp: SubViewport
 var _gs: Node
 var _trim: GDScript
 var _sum := {}
+var _loot_s := LOOT_S
+var _loot_fps := 0
 
 
 func _initialize() -> void:
@@ -115,13 +123,46 @@ func _hub_settled(hub: Node) -> bool:
 	return loaded.count(false) == 0 and st != null and not bool(st.call("is_building"))
 
 
+## Glifovi u kešu na 1,0 (ključ unosa → {glif: true}); bez praznih unosa. Ključ su parametri keša (kao
+## GlyphCacheTrim.remember_font): povezane varijacije dijele unose, pa bi brojanje po cache indexu isti glif
+## brojalo više puta.
+func _glyphs_at_1() -> Dictionary:
+	var out := {}
+	for f: FontFile in _trim.call("fonts"):
+		for ci in f.get_cache_count():
+			var base := "%d|%s|%s|%s|%d|" % [f.get_instance_id(), f.get_variation_coordinates(ci), f.get_embolden(ci),
+				f.get_transform(ci), f.get_face_index(ci)]
+			for sz in f.get_size_cache_list(ci):
+				var gl := f.get_glyph_list(ci, sz)
+				if gl.is_empty():
+					continue
+				var d: Dictionary = out.get(base + str(sz), {})
+				for g in gl:
+					d[g] = true
+				out[base + str(sz)] = d
+	return out
+
+
+## Koliko glifova u `after` nema u `before` (= rasterizovano između).
+func _new_glyphs(before: Dictionary, after: Dictionary) -> int:
+	var n := 0
+	for k in after:
+		var b: Dictionary = before.get(k, {})
+		for g in (after[k] as Dictionary):
+			if not b.has(g):
+				n += 1
+	return n
+
+
 func _build_hub(arm: String, cycle: int) -> Node:
 	_gs.set("meta_hub_pending_page", MetaHubPages.ARENA)
+	var g_before := _glyphs_at_1()
 	var t0 := Time.get_ticks_usec()
 	var hub := (load(HUB_SCENE) as PackedScene).instantiate()
 	_svp.add_child(hub)
 	var add_ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	var f11 := _stats(await _frame_times(30.0, func(n: int) -> bool: return n >= 11))
+	var raster11 := _new_glyphs(g_before, _glyphs_at_1())
 	var rest: Array = []
 	var tail := 0
 	var settled := false
@@ -137,15 +178,16 @@ func _build_hub(arm: String, cycle: int) -> Node:
 			tail += 1
 	var rs := _stats(rest)
 	var total := add_ms + float(f11["sum"]) + float(rs["sum"])
-	print("HUB  %s k%d  add_child %5.1f ms  prvih 11: zbir %6.1f ms najgori %6.1f ms  do smirenog+30: %7.1f ms (%d frejmova, najgori %6.1f)  static %6.1f MB" % [
+	print("HUB  %s k%d  add_child %5.1f ms  prvih 11: zbir %6.1f ms najgori %6.1f ms  do smirenog+30: %7.1f ms (%d frejmova, najgori %6.1f)  static %6.1f MB  glifova na 1,0 nacrtala gradnja (prvih 11) %d" % [
 		arm, cycle, add_ms, f11["sum"], f11["worst"], total, 11 + int(rs["n"]), maxf(f11["worst"], rs["worst"]),
-		_mb(OS.get_static_memory_usage())])
+		_mb(OS.get_static_memory_usage()), raster11])
 	if cycle > 1:
 		_add(arm, "add", add_ms)
 		_add(arm, "f11_sum", f11["sum"])
 		_add(arm, "f11_worst", f11["worst"])
 		_add(arm, "build_11", add_ms + float(f11["sum"]))
 		_add(arm, "total", total)
+		_add(arm, "raster11", float(raster11))
 	return hub
 
 
@@ -161,7 +203,9 @@ func _show_loot(arm: String, cycle: int) -> void:
 	var loot := (load(LOOT_SCENE) as PackedScene).instantiate()
 	_svp.add_child(loot)
 	var build_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	var ft := await _frame_times(LOOT_S)
+	Engine.max_fps = _loot_fps
+	var ft := await _frame_times(_loot_s)
+	Engine.max_fps = 0
 	var all := _stats(ft)
 	var win := _stats(ft, WIN.x, WIN.y)
 	var static_mb := _mb(OS.get_static_memory_usage())
@@ -170,8 +214,14 @@ func _show_loot(arm: String, cycle: int) -> void:
 		win["p95"], win["avg"], win["o33"], static_mb])
 	if not (all["spikes"] as Array).is_empty():
 		print("  SPIKES %s k%d  %s" % [arm, cycle, ", ".join(all["spikes"])])
-	print("PREWARM %s k%d  glifova %d  frejmova %d  %.1f ms  najduži frejm predgrijavanja %.2f ms" % [
-		arm, cycle, int(st["done"]) - d0, int(st["frames"]) - fr0, float(st["ms"]) - ms0, float(st["max_ms"])])
+	var total := int(st["total"]) if arm == "B" else 0
+	var done_n := int(st["done"]) - d0
+	var fin_ms := int(st["finished_ms"])
+	var fin_s := float(fin_ms - int(st["hold_started_ms"])) / 1000.0 if fin_ms > 0 and arm == "B" else -1.0
+	var pct := 100.0 * float(done_n) / float(total) if total > 0 else 0.0
+	print("PREWARM %s k%d  glifova %d od %d (%.0f %%)  frejmova %d  %.1f ms  najduži frejm predgrijavanja %.2f ms  %s" % [
+		arm, cycle, done_n, total, pct, int(st["frames"]) - fr0, float(st["ms"]) - ms0, float(st["max_ms"]),
+		("završeno u %.2f s od otvaranja loota" % fin_s) if fin_s >= 0.0 else "nije završeno do tapa (%.2f s)" % _loot_s])
 	if cycle > 1:
 		_add(arm, "loot_worst", all["worst"])
 		_add(arm, "loot_avg", all["avg"])
@@ -181,6 +231,10 @@ func _show_loot(arm: String, cycle: int) -> void:
 		_add(arm, "loot_o33", float(all["o33"]))
 		_add(arm, "loot_static", static_mb)
 		_add(arm, "pw_max", float(st["max_ms"]))
+		if arm == "B":
+			_add(arm, "pw_pct", pct)
+			if fin_s >= 0.0:
+				_add(arm, "pw_fin_s", fin_s)
 	_svp.remove_child(loot)
 	loot.queue_free()
 
@@ -216,6 +270,18 @@ func _run() -> void:
 	var os := _svp.get_oversampling()
 	print("PHONE %s  oversampling %.3f  predgrijavanje moguće: %s  tajmer brisanja zaustavljen: %s" % [
 		phone, os, "da" if bool(_trim.call("needed", os)) else "ne (1080 px)", "da" if timer != null else "nema ga"])
+	if OS.get_environment("MM_LOOT_S").is_valid_float():
+		_loot_s = OS.get_environment("MM_LOOT_S").to_float()
+	_loot_fps = int(OS.get_environment("MM_FPS"))
+	var slow := OS.get_environment("MM_SLOW").to_float() if OS.get_environment("MM_SLOW").is_valid_float() else 1.0
+	_trim.set("prewarm_budget_ms", float(_trim.get_script_constant_map()["PREWARM_BUDGET_MS"]) / maxf(1.0, slow))
+	var arms: Array[String] = ARMS.duplicate()
+	if not OS.get_environment("MM_ARMS").is_empty():
+		arms.clear()
+		for a in OS.get_environment("MM_ARMS").split(","):
+			arms.append(a.strip_edges())
+	print("SLOW loot %.2f s  fps loota %s  budžet predgrijavanja %.3f ms (MM_SLOW %.1f)  varijante %s" % [
+		_loot_s, str(_loot_fps) if _loot_fps > 0 else "bez ograničenja", float(_trim.get("prewarm_budget_ms")), slow, ",".join(arms)])
 	var cycles := int(OS.get_environment("MM_CYCLES"))
 	if cycles <= 0:
 		cycles = 4
@@ -229,7 +295,7 @@ func _run() -> void:
 		guard += 1
 	await _frames(30)
 	for c in range(1, cycles + 1):
-		for arm in ARMS:
+		for arm in arms:
 			# Izlaz huba: pamćenje radi samo kad je predgrijavanje uključeno (B).
 			_trim.set("prewarm_enabled", arm == "B")
 			hub.queue_free()
@@ -245,12 +311,12 @@ func _run() -> void:
 			(_trim.call("prewarm_stats") as Dictionary)["hold_until_ms"] = 0
 			await _frames(10)
 	print("---- SUM (prosjek krugova 2..%d) ----" % cycles)
-	for arm in ARMS:
+	for arm in arms:
 		if not _sum.has(arm):
 			continue
 		var d: Dictionary = _sum[arm]
 		var parts: Array[String] = []
-		for k in ["build_11", "f11_worst", "total", "add", "loot_worst", "loot_o33", "win_worst", "win_p95", "win_avg", "loot_avg", "loot_static", "pw_max"]:
+		for k in ["build_11", "f11_worst", "raster11", "total", "add", "loot_worst", "loot_o33", "win_worst", "win_p95", "win_avg", "loot_avg", "loot_static", "pw_max", "pw_pct", "pw_fin_s"]:
 			if not d.has(k):
 				continue
 			var arr: Array = d[k]

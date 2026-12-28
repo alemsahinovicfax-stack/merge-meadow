@@ -29,6 +29,10 @@ extends SceneTree
 ## MM_LOOT=4: poslije runa loot ekran toliko sekundi (faza „loot"), pa povratak na hub: red HUBBUILD (add_child
 ## huba + prvih 11 frejmova, faza „hub_in11") i red PREWARM; MM_GLYPH_PREWARM=0: bez predgrijavanja glifova
 ## huba na lootu (A/B za katalog #195).
+## MM_ATTRIB=1: uz svaki MEM keš fonta po oversamplingu i unosi nastali od prethodne faze (FONTKEŠ, FONTNOVO);
+## poslije Arene redom oslobodi keš fonta (pa hub sve ponovo nacrta: FONTMRTAV = unosi koje hub ne crta),
+## sakrivene stranice huba, statičke keševe i scene koje drži SceneRouter i ispiše static / teksture poslije
+## svakog koraka (red ATTRIB) — šta drži memoriju Arene. Destruktivno: samo za mjerenje, bench tada završava.
 ## Najgori frejmovi: uz svaki koliko je čvorova i MB tekstura nastalo u tom frejmu i vrijeme
 ## skripti (TIME_PROCESS) — razlikuje instanciranje, pravljenje tekstura i zastoj van skripti.
 
@@ -96,6 +100,8 @@ func _mem(label: String) -> void:
 	_out["mem_" + label] = m
 	_atlas_row(label)
 	_glyph_row(label)
+	if OS.get_environment("MM_ATTRIB") == "1":
+		_font_phase(label)
 	if OS.get_environment("MM_TEX") == "1":
 		_tex_census(label)
 
@@ -521,6 +527,185 @@ func _rs_census(label: String, found: Dictionary) -> void:
 	_out["rstex_" + label] = {"total_mb": _mb(total), "count": info.size(), "top": top}
 
 
+var _attrib_last := {}
+var _fe_seen := {}
+
+
+## MM_ATTRIB=1 uz svaki MEM: keš fonta po oversamplingu i unosi koji su nastali od prethodne faze.
+func _font_phase(label: String) -> void:
+	var ent := _font_entries()
+	_font_entries_row(label, ent)
+	var fresh: Array = []
+	for k: String in ent:
+		if not _fe_seen.has(k):
+			fresh.append([k, ent[k][0], ent[k][1]])
+		_fe_seen[k] = true
+	fresh.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) > float(b[2]))
+	var b := 0.0
+	for f in fresh:
+		b += float(f[2])
+	print("FONTNOVO %-8s %d unosa %.1f MB" % [label, fresh.size(), _mb(b)])
+	for f in fresh.slice(0, 25):
+		print("  FONTNOVO %-8s %-40s glifova %4d  %.2f MB" % [label, f[0], f[1], _mb(f[2])])
+
+
+func _attrib_row(step: String) -> void:
+	var st := _mb(OS.get_static_memory_usage())
+	var tx := _mb(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var row := "ATTRIB %-14s static %6.1f MB" % [step, st]
+	if not _attrib_last.is_empty():
+		row += " (%+5.1f)" % (st - float(_attrib_last["st"]))
+	row += "  teksture %6.1f MB" % tx
+	if not _attrib_last.is_empty():
+		row += " (%+5.1f)" % (tx - float(_attrib_last["tx"]))
+	row += "  čvorova %5d" % nodes
+	_attrib_last = {"st": st, "tx": tx}
+	print(row)
+	_rows.append(row)
+
+
+func _redraw_all(n: Node) -> void:
+	n.propagate_notification(Control.NOTIFICATION_THEME_CHANGED)
+	for c in n.find_children("*", "CanvasItem", true, false):
+		(c as CanvasItem).queue_redraw()
+
+
+func _clear_static(path: String, names: Array) -> void:
+	var sc := load(path) as GDScript
+	if sc == null:
+		return
+	for nm in names:
+		var v: Variant = sc.get(nm)
+		if v is Dictionary:
+			(v as Dictionary).clear()
+		elif v is Array:
+			(v as Array).clear()
+
+
+## Unosi keša fonta (i iz kog se crta, s oversamplingom): ključ grupa|px|oversampling → [glifova, bajtova].
+## Keš iz kog se crta je na RID-ovima FontVariationa (UiStage.font, teme kontrola; UiChrome.heavy_font i
+## UiCamp.tight_font su zadani font teme s embolden), a TextServer.font_get_size_cache_info ga daje s
+## viewport_oversampling. Povezane varijacije iste težine dijele unose, pa se broji jedna po težini / emboldenu.
+## textures_size broji 4 bajta po pikselu; LA8 slika u static memoriji je pola toga (katalog #207).
+func _font_entries() -> Dictionary:
+	var groups := {}
+	var base := load("res://assets/fonts/nunito/Nunito-Variable.ttf") as FontFile
+	groups["base"] = base.get_rids()
+	var stage := load("res://scripts/visual/ui_stage.gd") as GDScript
+	var cands: Array = []
+	var sf: Variant = stage.get("_fonts")
+	if sf is Dictionary:
+		cands.append_array((sf as Dictionary).values())
+	for c in root.find_children("*", "Control", true, false):
+		var f := (c as Control).get_theme_font("font")
+		if f is FontVariation:
+			cands.append(f)
+	for f in cands:
+		var fv := f as FontVariation
+		if fv == null:
+			continue
+		var g := "w%s|e%.2f" % [str(fv.variation_opentype.values()), fv.variation_embolden]
+		if not groups.has(g):
+			groups[g] = fv.get_rids()
+	var out := {}
+	var ts := TextServerManager.get_primary_interface()
+	for g: String in groups:
+		var rids: Array = groups[g]
+		if rids.is_empty():
+			continue
+		for e: Dictionary in ts.font_get_size_cache_info(rids[0]):
+			var key := "%s|%s|%.3f" % [g, str(e.get("size_px", Vector2i.ZERO)), float(e.get("viewport_oversampling", 1.0))]
+			out[key] = [int(e.get("glyphs", 0)), float(e.get("textures_size", 0))]
+	return out
+
+
+func _font_entries_row(step: String, ent: Dictionary, other: Dictionary = {}) -> void:
+	var total := 0.0
+	var by_os := {}
+	for k: String in ent:
+		var b: float = ent[k][1]
+		total += b
+		var os := k.get_slice("|", 3)
+		by_os[os] = float(by_os.get(os, 0.0)) + b
+	var parts: Array[String] = []
+	for os in by_os:
+		parts.append("os %s %.1f MB" % [os, _mb(by_os[os])])
+	print("FONTKEŠ %-10s unosa %d  %.1f MB  [%s]" % [step, ent.size(), _mb(total), ", ".join(parts)])
+	if other.is_empty():
+		return
+	# Unosi kojih nema u `other` (hub ih ne crta) — po veličini.
+	var gone: Array = []
+	for k: String in ent:
+		if not other.has(k):
+			gone.append([k, ent[k][0], ent[k][1]])
+	gone.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) > float(b[2]))
+	var gone_b := 0.0
+	for g in gone:
+		gone_b += float(g[2])
+	print("FONTKEŠ ne crta hub: %d unosa %.1f MB" % [gone.size(), _mb(gone_b)])
+	for g in gone:
+		print("  FONTMRTAV %-40s glifova %4d  %.2f MB" % [g[0], g[1], _mb(g[2])])
+	var less: Array = []
+	for k: String in ent:
+		if other.has(k) and float(other[k][1]) < float(ent[k][1]):
+			less.append("%s %.2f→%.2f MB (glifova %d→%d)" % [k, _mb(ent[k][1]), _mb(other[k][1]), ent[k][0], other[k][0]])
+	for l in less:
+		print("  FONTMANJE %s" % l)
+
+
+## MM_ATTRIB=1: šta drži static memoriju Arene (redom, svaki korak oslobađa još nešto).
+func _attrib(hub: Node) -> void:
+	var trim_script := load("res://scripts/visual/glyph_cache_trim.gd")
+	var fonts: Array = trim_script.call("fonts")
+	_attrib_last = {}
+	_attrib_row("arena")
+	var ent_arena := _font_entries()
+	_font_entries_row("arena", ent_arena)
+	# 1) Cijeli keš fonta (i iz kog se crta): mjereno u istom frejmu, prije ponovnog crtanja.
+	for f in fonts:
+		var ff := f as FontFile
+		for ci in ff.get_cache_count():
+			ff.clear_size_cache(ci)
+	_attrib_row("font_sve")
+	# 2) Hub ponovo nacrta sav svoj tekst (sve stranice), pa se keš na 1,0 obriše kao u igri: ostaje ono što hub
+	#    stvarno crta. Razlika prema „arena" = glifovi koje hub ne treba (run, loot, prolazni tekst).
+	_redraw_all(hub)
+	await _frames(20)
+	for f in fonts:
+		trim_script.call("trim_font", f)
+	await _frames(2)
+	_attrib_row("font_hub")
+	var ent_hub := _font_entries()
+	_font_entries_row("hub", ent_hub)
+	_font_entries_row("arena-hub", ent_arena, ent_hub)
+	# 3) Sakrivene stranice huba (sve osim Arene).
+	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
+	for c in host.get_children():
+		if c.name != "Page_%d" % MetaHubPages.ARENA:
+			c.queue_free()
+	await _frames(3)
+	_attrib_row("stranice")
+	# 4) Statički keševi tekstura.
+	_clear_static("res://scripts/visual/ui_pip.gd", ["_atlas"])
+	await _frames(2)
+	_attrib_row("pip_atlasi")
+	_clear_static("res://scripts/camp/arena_chip_bake.gd", ["_cache"])
+	await _frames(2)
+	_attrib_row("chip_bake")
+	_clear_static("res://scripts/camp/muncher_rig.gd", ["_atlas"])
+	await _frames(2)
+	_attrib_row("muncher")
+	# 5) Scene koje drži SceneRouter (run, loot…).
+	var router := root.get_node_or_null("SceneRouter")
+	if router != null:
+		var kept: Variant = router.get("_kept")
+		if kept is Dictionary:
+			(kept as Dictionary).clear()
+	await _frames(2)
+	_attrib_row("router")
+
+
 func _page(hub: Node, index: int) -> Node:
 	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	return host.get_node_or_null("Page_%d" % index)
@@ -725,6 +910,8 @@ func _run() -> void:
 	_mem("arena")
 	if loot_s > 0.0:
 		_prewarm_row("arena")
+	if OS.get_environment("MM_ATTRIB") == "1":
+		await _attrib(hub2)
 
 	print("---- STARTUP / MEMORY SUMMARY ----")
 	for r in _rows:

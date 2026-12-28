@@ -40,6 +40,8 @@ static var enabled: bool = true
 static var force: bool = false
 ## Za A/B mjerenje (bench MM_GLYPH_PREWARM=0).
 static var prewarm_enabled: bool = true
+## CPU po frejmu (alati: sporiji telefon = manje glifova po frejmu, hub_loot_prewarm_bench MM_SLOW).
+static var prewarm_budget_ms: float = PREWARM_BUDGET_MS
 ## Zbir vremena pamćenja od starta procesa (bench).
 static var remember_ms: float = 0.0
 
@@ -51,7 +53,7 @@ static var _prewarmer: Prewarmer = null
 ## kao Dictionary, ne preko imena GlyphCacheTrim: novo ime klase nije u kešu globalnih klasa dok ga editor /
 ## --import ne osvježi, a pad prevođenja ove skripte ruši SceneRouter i GameState (katalog #196).
 static var _state: Dictionary = {"holding": false, "hold_started_ms": 0, "hold_until_ms": 0,
-	"done": 0, "frames": 0, "ms": 0.0, "clear_ms": 0.0, "max_ms": 0.0}
+	"done": 0, "frames": 0, "ms": 0.0, "clear_ms": 0.0, "max_ms": 0.0, "total": 0, "finished_ms": 0}
 
 
 static func needed(oversampling: float) -> bool:
@@ -185,12 +187,14 @@ static func prewarm_for(watched: Node, host: Node = null) -> int:
 		var gl := PackedInt32Array((e[3] as Dictionary).keys())
 		jobs.append([e[0], e[1], e[2], gl])
 		n += gl.size()
-	_prewarmer = Prewarmer.new(jobs, fonts(), _state, PREWARM_DELAY_S, int(PREWARM_BUDGET_MS * 1000.0),
+	_prewarmer = Prewarmer.new(jobs, fonts(), _state, PREWARM_DELAY_S, int(prewarm_budget_ms * 1000.0),
 		int(HOLD_AFTER_S * 1000.0))
 	h.add_child(_prewarmer)
 	_prewarmer.watch(watched)
 	_state["holding"] = true
 	_state["hold_started_ms"] = Time.get_ticks_msec()
+	_state["total"] = n
+	_state["finished_ms"] = 0
 	return n
 
 
@@ -212,7 +216,8 @@ static func held() -> bool:
 	return now < int(_state["hold_until_ms"])
 
 
-## Brojači predgrijavanja: done (glifova), frames, ms, clear_ms, max_ms (najduži frejm predgrijavanja).
+## Brojači predgrijavanja: done (glifova), frames, ms, clear_ms, max_ms (najduži frejm predgrijavanja); zadnji
+## loot: total (glifova na listi), hold_started_ms (početak), finished_ms (kraj; 0 = nije završeno).
 static func prewarm_stats() -> Dictionary:
 	return _state
 
@@ -295,4 +300,5 @@ class Prewarmer extends Node:
 		_state["ms"] = float(_state["ms"]) + ms
 		_state["max_ms"] = maxf(float(_state["max_ms"]), ms)
 		if _job >= jobs.size():
+			_state["finished_ms"] = Time.get_ticks_msec()
 			set_process(false)
