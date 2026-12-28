@@ -372,7 +372,7 @@ Povratak pogleda razložen (medijan): skidanje starog 0,44, reset dijelova 0,32,
 **Izgled:**
 - `pip_kept_probe`: 9 skinova × 10 koraka kroz svih 5 pogleda (klip s rekvizitom, hod, nazad, three_q, njuškanje, top…), svaki korak zaustavljen na istom trenutku. 90 / 90 slika identične, a staro protiv starog takođe 0.
 - `pip_screens_probe`, pravi ekrani (Home, polje, Level Path, Ormar, Shop), Pip izolovan na slici. Identični su Pipovi na Homeu, Level Pathu, sličice Ormara i Shop.
-- Pip polja hoda na nasumično mjesto (podpiksel), pa se razlikuje i staro protiv starog. Ponavljanje s Pipom na fiksnom mjestu nije urađeno (laptop na bateriji, Godot s prozorom se ne pokreće).
+- Pip polja hoda na nasumično mjesto (podpiksel), pa se razlikuje i staro protiv starog. Ponavljanje s Pipom na fiksnom mjestu (`process_mode` polja ugašen, Pip na istom pikselu) **čeka dozvolu za prozor**.
 - Loot ekran nema Pipa.
 
 **Testovi:** GUT `test_pip_kept_views`, 7 testova:
@@ -386,20 +386,20 @@ Pri pisanju je test uhvatio grešku: `nodes.clear()` je praznio i rječnik čuva
 
 GUT 573 / 573; 15 smokeova s Pipom (`-Workers 1`, kopija vlasnikovog savea) OK.
 
-### 20. `perf_suite_bench` p99 ostalih scenarija — nije izmjereno
+### 20. `perf_suite_bench` p99 ostalih scenarija — čeka dozvolu za prozor
 
 Pokušano 2026-12-28 oko 11:40, ali nije moglo:
-- Bench treba prozor. Od 11:05 se Godot s prozorom gasi na startu (exit −1 za 3–4 s, odmah poslije „AccessKit driver loaded"; i `opengl3` i `opengl3_angle`). Laptop je na bateriji, a daljnje pokretanje s prozorom nije dozvoljeno (tihi rad, samo headless).
+- Bench treba prozor. Od 2026-12-28 11:04 vlasnik ne dozvoljava nijedan prozor, ni van ekrana (prozor uzme fokus i prekine video). Čuvar koordinatora odmah gasi svaki Godot s prozorom, pa run s prozorom završi s exit −1 za 3–4 s, bez greške u logu.
 - Headless prolaz (kopija vlasnikovog savea) ne daje upotrebljive brojeve:
   - bez crtanja nema `frame_pre_draw`, pa je kolona `main` 0;
-  - frejm i `step` su 4–20× veći nego u tabeli „Poslije" (npr. `save_player_save()` 61 ms prema 13–16 ms; `home_field_idle` p99 96 ms prema 4,8 ms `main`): baterija, CPU 100 % i 7 sesija.
+  - frejm i `step` su 4–20× veći nego u tabeli „Poslije" (npr. `save_player_save()` 61 ms prema 13–16 ms; `home_field_idle` p99 96 ms prema 4,8 ms `main`): laptop na bateriji, CPU 100 % i 7 sesija.
 - Na tim brojevima ne može se odlučiti šta je vrh > 16,7 ms. Zato ništa nije mijenjano.
 
-Ponoviti s punjačem, kad je slobodan prozor:
+Kad vlasnik dozvoli prozor (i po mogućnosti s punjačem):
 - `MM_ONLY=hub_camp,hub_arena,hub_journal,hub_shop,camp,journal,shop,settings,arena,run_pause,loot`;
 - dopuniti red „ostale stranice" u tabeli „Poslije".
 
-Isto važi za A/B `release_pip` kroz `fps_spike_probe` (polje). `set_pose` na pravom polju (gore) je izmjeren prije nego što je prozor otkazao.
+Isto **čeka dozvolu za prozor**: A/B `release_pip` kroz `fps_spike_probe` (polje). `set_pose` na pravom polju (gore) je izmjeren prije zabrane prozora.
 
 ### 21. F3 — save pri zatvaranju Ormara (grana `claude/fps-f3-wardrobe-save`, za odluku vlasnika)
 
@@ -430,10 +430,10 @@ Grana = vrh ove grane + 1 commit. Ova grana to nema.
 
 1. **Ormar, tab Pip skin: 80–91 ms** po promjeni taba (gradi kartice s rigom Pipa po skinu). Rješenje bi bio keš mreže po slotu (više memorije) ili gradnja kartica kroz više frejmova — sačekati redizajn Looks (`mock-shop-looks`).
 2. **Ulazak na Shop: 27–61 ms** sinhrono — sačekati redizajn Shopa.
-3. **`release_pip`, prvi put u sesiji:** `UiPip` sad čuva sagrađen pogled (izmjena 19), ali prvi prelaz na pogled „side" je i dalje gradnja (5–9 ms; obično prvi hod Pipa poslije prvog otvaranja polja). Moguće: sagraditi drugi pogled unaprijed dok je polje skriveno (miran frejm). Nije rađeno. A/B `release_pip` kroz `fps_spike_probe` čeka prozor (izmjena 20).
+3. **`release_pip`, prvi put u sesiji:** `UiPip` sad čuva sagrađen pogled (izmjena 19), ali prvi prelaz na pogled „side" je i dalje gradnja (5–9 ms; obično prvi hod Pipa poslije prvog otvaranja polja). Moguće: sagraditi drugi pogled unaprijed dok je polje skriveno (miran frejm). Nije rađeno. A/B `release_pip` kroz `fps_spike_probe` i slika Pipa polja čekaju dozvolu za prozor (izmjene 19, 20).
 4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — odluka vlasnika. Pripremljeno na grani `claude/fps-f3-wardrobe-save` (izmjena 21); ova grana to nema.
 5. **Postepena gradnja nije uključena u igru** (izmjena 13): u trenutnoj igri nema smjene sezone usred runa ni Merge Hint sheeta. U Areni bi `prepare_step` skinuo ~5 ms s frejma gradnje stranice samo ako se livada ne crta u tom frejmu — nije rađeno.
-6. **`perf_suite_bench` p99 ostalih scenarija** — nije izmjereno: Godot s prozorom se ne pokreće, a headless nema `main` (izmjena 20). Ponoviti s punjačem.
+6. **`perf_suite_bench` p99 ostalih scenarija** — čeka dozvolu za prozor; headless nema `main` (izmjena 20).
 7. ~~`arena_redesign_smoke` pada na kopiji vlasnikovog savea~~ — riješeno u krugu 5 (izmjena 18, #194).
 8. **Prva debela linija 45–50 ms (redizajn § 12.3)** — ovdje nije reprodukovana (izmjena 17); ako se u Merge Hintu ponovi, mjeriti šta je još prvo u tom frejmu.
 9. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
