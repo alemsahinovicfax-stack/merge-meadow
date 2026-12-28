@@ -20,6 +20,22 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-28
+
+- **Build 24 · run, drugi talas (grana `claude/b24-run`, ide u sljedeći build; [[06-production/build-24/run|run]] § 8–11):**
+  - **#14 korpa na Pipovim leđima (B8):** kad je korpa u loadoutu, Pip je nosi na leđima, s cvijetom te vrste. Važi u runu (odozgo) i na traci napretka (sprijeda), za sva 4 skina. Art je iz koda (`pip_basket_gen.py`).
+  - **#17 let cvijeta pri nadogradnji (D6):** pri kupovini nivoa boosta 3–5 cvjetića plaćene vrste i coin polete od cijene do tačke novog nivoa (0,45 s + 0,05 s razmak). Tačka se upali kad stignu i „popne". Reduce motion: bez leta.
+  - **#18 Endless Calm / Brisk (B14):**
+    - uz rekord sezone ≥ 4:00 dodir na Endless nudi `Start: Calm` · `Start: Brisk` („Skip the easy first 2 minutes."), uz zapamćen izbor po sezoni; Calm je default;
+    - Brisk kreće od sata i težine 2:00, uz isti plijen i zajednički rekord; polje broji stvarno odigrano vrijeme;
+    - obrisan je stari enum `EndlessDifficulty` (EASY / NORMAL / HARD) i ključ `endless_difficulty` u saveu.
+  - **Testovi:**
+    - GUT 350 / 350 (novih 15: `test_upgrade_flight` 7, `test_endless_brisk` 8);
+    - novi smokeovi `run_basket_back`, `endless_start_choice` i `upgrade_sheet_v2` § 3b (pravi dodir);
+    - 10 povezanih smokeova i `text_clip_audit` OK; mutacije padaju.
+  - **FPS A/B:** korpa ≤ +0,6 ms (šum), let ±0,5 ms (poziv 0,7–3 ms jednom na dodiru), Brisk +0,4–0,6 ms (gušća staza na 2:00).
+  - Katalog grešaka #250, #251. Odluke za vlasnika 9–14 su u [[06-production/build-24/run|run]].
+
 ## 2026-12-25
 
 - **Build 24 · run (grana `claude/b24-run`, čeka spajanje; [[06-production/build-24/run|run]]):**
