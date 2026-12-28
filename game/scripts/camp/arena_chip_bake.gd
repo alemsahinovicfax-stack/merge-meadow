@@ -14,6 +14,11 @@ const VARIANTS := 12
 
 static var _cache: Dictionary = {}
 static var _baking: bool = false
+## Broj zadnjeg pokrenutog bakea (review N-10): stariji baker koji se vrati u stablo izađe umjesto
+## da peče uporedo s novim, i ne dira _baking novog.
+static var _gen: int = 0
+
+var _my_gen: int = 0
 
 
 static func key(tier: int, rarity: int, dragging: bool) -> String:
@@ -51,10 +56,11 @@ static func ensure(host: Node) -> void:
 ## frejm poslije viewporta. Crtanje i čitanje su isti kao ranije (jedan viewport iste veličine —
 ## mreža svih 12 u jednom viewportu bi bila ±1 u nekoliko bajtova, druga projekcija).
 func bake() -> void:
+	_gen += 1
+	_my_gen = _gen
 	_baking = true
 	await get_tree().process_frame
-	if not is_inside_tree():
-		_baking = false
+	if not _still_current():
 		return
 	var side := ArenaSeedChip.CHIP_RADIUS * 2.0
 	var vp := SubViewport.new()
@@ -68,8 +74,7 @@ func bake() -> void:
 	vp.add_child(painter)
 	add_child(vp)
 	await get_tree().process_frame
-	if not is_inside_tree():
-		_baking = false
+	if not _still_current():
 		return
 	for tier in [1, 2]:
 		for rarity in [1, 2, 3]:
@@ -78,8 +83,7 @@ func bake() -> void:
 				painter.queue_redraw()
 				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 				await RenderingServer.frame_post_draw
-				if not is_inside_tree():
-					_baking = false
+				if not _still_current():
 					return
 				var img := vp.get_texture().get_image()
 				if img != null and not img.is_empty():
@@ -88,10 +92,23 @@ func bake() -> void:
 	queue_free()
 
 
+## Poslije svakog awaita: true ako ovaj bake i dalje peče. Noviji bake ga je zamijenio → ovaj
+## baker se ukloni (N-10). Van stabla → stane (zastavicu je već spustio _exit_tree).
+func _still_current() -> bool:
+	if _my_gen != _gen:
+		queue_free()
+		return false
+	if not is_inside_tree():
+		_baking = false
+		return false
+	return true
+
+
 ## Baker oslobođen usred pečenja (hub zatvoren): sljedeći ensure počinje iznova umjesto da
 ## _baking ostane true cijelu sesiju (tada se sjemenke crtaju starim, sporijim putem).
+## Samo zadnji pokrenuti bake: stari baker koji izlazi ne spušta zastavicu novom (N-10).
 func _exit_tree() -> void:
-	if _baking and not is_ready():
+	if _my_gen == _gen and _baking and not is_ready():
 		_baking = false
 
 

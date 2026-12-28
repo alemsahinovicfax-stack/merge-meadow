@@ -2038,7 +2038,8 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Slike:
   - 90 / 90 identične (9 skinova × 10 koraka kroz svih 5 pogleda, svaki korak zaustavljen na istom trenutku);
   - na pravim ekranima identični su Pipovi na Homeu i Level Pathu, sličice Ormara i Shop;
-  - Pip polja hoda na nasumično mjesto, pa se razlikuje i staro protiv starog.
+  - Pip polja na fiksnom mjestu (polje zaustavljeno, prozor van ekrana): Pip izolovan 19 / 19 isti, staro protiv novog i staro protiv starog. Bez fiksnog mjesta se razlikuje i staro protiv starog, jer Pip hoda na nasumično mjesto.
+- `release_pip` kroz `fps_spike_probe`: s prozorom 9,4 → 5,4 ms medijan (3 kruga), headless 7,4 → 4,3 ms. Zatvaranje polja (headless) 20,6 → 10,2 ms.
 - GUT 573/573 i 15 smokeova s Pipom: OK.
 - GUT `test_pip_kept_views`: vraćen pogled je u svakom svojstvu isti kao tek sagrađen rig (Classic, Sir Pip), i poslije 0,37 s animacije.
 
@@ -2202,6 +2203,57 @@ skripta (10 testova, ~30 s).
 **Uzrok:** smoke stavi `seed_bag` s Country Bloom sjemenom, ali vrata Arene od P11-C broje samo sjeme **aktivne** sezone (`mergeable_seed_count()` → `active_season_bag()`). Na saveu s aktivnom `amber_canopy` to je 0, pa `_on_bag_clicked` pozove `_show_arena_gate()` (`ui_open`). Igra radi kako treba.
 **Rješenje:** smoke prije Arene postavi `active_season_id = "country_bloom"`, uz sjeme te sezone (kao što je već radio prije runa). A/B: stari smoke na istom saveu pada, novi prolazi i na odigranom i na čistom saveu. Ista grana: provjera pozadinskog učitavanja čeka uslov (red prazan; pada tek ako 15 s nijedan fajl nije gotov ili ukupno > 120 s) umjesto fiksnih 8 s, koje su padale na opterećenom laptopu.
 **Pravilo:** smoke koji puni vreću, stash ili polje sjemenom određene sezone postavlja i `active_season_id` na tu sezonu. Smoke ne smije zavisiti od toga koja je sezona aktivna u saveu na kojem se vrti.
+
+## #201 — postepena priprema (`begin_theme` … `finish_theme`) nije znala za noviji `apply_theme`: stara sezona može prepisati noviju (`LaneBackground`)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5; review `sljedeci-build/review-bug-security.md` N-09)
+**Simptom (uspavano: igra ovaj API još ne zove, koristiće ga redizajn):** snimak runa u Looksu pokrene `begin_theme(amber_canopy)`. Igrač u međuvremenu promijeni aktivnu sezonu, pa `apply_theme()` nacrta novu. Zatim `finish_theme()` vrati Amber stazu.
+**Uzrok:**
+- `apply_theme` (jednokratna gradnja) nije dirao pripremu u toku (`_next`). `finish_theme` je poslije njega zamijenio noviji kit starijim.
+- `begin_theme()` bez sezone uzme aktivnu sezonu u trenutku poziva. Ako se aktivna promijeni prije `finish_theme`, ugradi se zastarjela.
+
+**Rješenje:**
+- `apply_theme` na početku poništi pripremu (`_next = {}`): zadnji zahtjev pobjeđuje.
+- `begin_theme()` bez sezone zapamti da prati aktivnu (`follow`). `finish_theme` tada provjeri da je pripremljena sezona još aktivna, a ako nije, gradi aktivnu (`apply_theme`).
+- Izričita sezona (`begin_theme(id)`) ostaje ona koja je tražena.
+
+**Provjereno:** GUT `test_stepwise_builds`, +3 testa:
+- `apply_theme` poništi pripremu u toku;
+- promjena aktivne sezone prije `finish_theme` → kit nove aktivne;
+- izričita sezona ostaje.
+
+Stara verzija pada na prva dva. Postojeći testovi (postepeno `==` jednokratno) prolaze.
+
+**Pravilo:** kad ista stvar ima postepeni i jednokratni put, oba dijele jedno stanje „šta je zadnje traženo". Jednokratni poziv poništi postepeni u toku, a postepeni na kraju provjeri da je njegov zahtjev još važeći.
+
+## #202 — korutina i statična zastavica: čvor izađe iz stabla i vrati se usred `await`, pa peku dva (`ArenaChipBake`)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5; review `sljedeci-build/review-bug-security.md` N-10)
+**Simptom (uspavano: stranice huba se danas ne vade iz stabla):** domaćin bakea (stranica Arene) izađe iz stabla i vrati se usred pečenja. `ensure()` pokrene drugi baker, pa oba pišu u `_cache` i svaki pravi svoj SubViewport.
+**Uzrok:**
+- `_exit_tree` spusti statični `_baking`, a korutina `bake()` čeka `process_frame` / `frame_post_draw`. Ako je čvor tada opet u stablu, nastavi, jer je `is_inside_tree()` jedina provjera.
+- Stari baker koji se probudi van stabla spusti `_baking` i dok novi peče. Sljedeći `ensure()` bi tada pokrenuo i treći.
+
+**Rješenje:** broj bakea (statični `_gen`), a svaki baker pamti svoj (`_my_gen`).
+- Poslije svakog `await` ide `_still_current()`:
+  - ako je u međuvremenu pokrenut noviji bake, stari se ukloni (`queue_free`) i ne dira `_baking`;
+  - ako je van stabla, stane (kao i ranije).
+- `_exit_tree` spušta `_baking` samo za zadnji pokrenuti bake.
+- Baker koji se vrati u stablo a niko ne pozove `ensure()` peče dalje kao i ranije.
+
+**Provjereno:** GUT `test_arena_chip_bake`, 3 testa (headless nema `frame_post_draw`, pa test broji bakere i viewporte):
+- povratak u stablo pa `ensure()` → radi jedan baker s jednim viewportom (stara verzija: 2 i 2);
+- stari baker van stabla ne spušta zastavicu novom i ukloni se;
+- izlazak usred pečenja → `ensure()` kreće iznova.
+
+Stara verzija pada na prva dva.
+
+**Zamka u testu:** `wait_frames()` u GUT-u broji fizikalne frejmove, a ne `process_frame`. Kad je frejm dug (CPU 100 %), Godot u jednom frejmu odradi više fizikalnih koraka, pa `wait_frames(4)` može završiti prije ijednog `process_frame`. Prva verzija testa zato nije vidjela nijedan nastavak korutine (0 viewporta i u staroj i u novoj verziji). Test sada čeka `get_tree().process_frame`.
+
+**Pravilo:**
+- Korutina koja preživi `await` provjeri da je i dalje važeća (broj generacije), ne samo `is_inside_tree()`: čvor se može vratiti u stablo.
+- Statičnu zastavicu „posao u toku" mijenja samo zadnji pokrenuti posao.
+- U GUT-u za kod koji čeka `process_frame` čekaj `get_tree().process_frame`, ne `wait_frames()`.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 
