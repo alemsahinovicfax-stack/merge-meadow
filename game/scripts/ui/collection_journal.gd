@@ -15,6 +15,9 @@ extends Control
 const JournalRow := preload("res://scripts/ui/collection_journal_row.gd")
 ## Build 24 (§ 8.6 · H5): detalj cvijeta (sheet odozdo) na tap reda otkrivenog cvijeta.
 const FlowerDetailSheet := preload("res://scripts/ui/flower_detail_sheet.gd")
+## Build 24 (§ 12.6 · I5): motiv plaćene teme u zaglavlju sezone, odmah iza imena.
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MotifBadge := preload("res://scripts/ui/theme_motif_badge.gd")
 
 const SEASONS_PER_CHUNK := 3
 ## Rad po frejmu (µs): učitavanje tekstura + gradnja redova; uvijek bar jedan red.
@@ -474,6 +477,12 @@ func _season_header(season_id: String, count: Dictionary) -> HBoxContainer:
 	name.text = def.display_name if def else season_id
 	UiStage.style(name, 900, UiJournal.SEASON_NAME_FONT, UiJournal.INK)
 	header.add_child(name)
+	if ThemeMotif.has_motif(season_id):
+		var motif: Control = MotifBadge.new()
+		motif.name = "ThemeMotif"
+		motif.call("setup", season_id, ThemeMotif.JOURNAL_D)
+		motif.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(motif)
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(0, 3)
 	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL

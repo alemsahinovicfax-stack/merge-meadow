@@ -4,8 +4,8 @@ extends RefCounted
 ## „Special", noćno plava sredina) s jednim statičnim crtežom teme: Moonlit Warren polumjesec,
 ## Coral Tide školjka, Starfall Glade zvijezda padalica, Ember Fen žar (tek kad tema izađe — dok je
 ## test-zaključana, motiva nema). Besplatne sezone nemaju motiv.
-## Mjesta: gornji desni ugao kartice sezone (Home i Camp), Journal zaglavlje sezone, naslov ekrana
-## plijena kad je run bio u toj temi. Crtež se rasterizuje iz SVG teksta (SvgSource — u exportu nema
+## Mjesta: gornji desni ugao Home kartice sezone, iza imena na Camp kartici (ona reže sve van okvira,
+## a ugao drži cijena), Journal zaglavlje sezone, naslov ekrana plijena kad je run bio u toj temi. Crtež se rasterizuje iz SVG teksta (SvgSource — u exportu nema
 ## sirovog .svg) jednom po veličini i ostaje u kešu; poslije toga je medaljon 3 kruga + 1 tekstura.
 
 const MOTIFS := {
@@ -27,16 +27,18 @@ const ICON_K := 0.74
 
 ## Veličine medaljona po mjestu.
 const HOME_D := 84.0
-const CAMP_D := 64.0
+const CAMP_D := 56.0
 const JOURNAL_D := 48.0
 const LOOT_D := 72.0
 
+## Samo za A/B bench (premium_motif_bench): false = nijedna tema nema motiv.
+static var enabled: bool = true
 static var _tex: Dictionary = {}
 
 
 ## Ima li sezona motiv: plaćena tema s crtežom koja nije test-zaključana.
 static func has_motif(season_id: String) -> bool:
-	if not MOTIFS.has(season_id):
+	if not enabled or not MOTIFS.has(season_id):
 		return false
 	var def := SeasonCatalog.get_def(season_id)
 	if def == null or not def.is_paid():

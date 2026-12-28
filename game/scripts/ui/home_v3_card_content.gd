@@ -14,6 +14,10 @@ extends Control
 ## dugme cijene = UiCoinPrice L (buy / short / confirm + traka 3 s / buying + prsten / „✓ Yours",
 ## € u IAP režimu) i iznad njega mirna pilula štednje „4,200 / 10,000" (B3; ne u IAP režimu).
 
+## Build 24 (§ 12.6 · I5): motiv plaćene teme u gornjem desnom uglu, unutar plavog ruba.
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MOTIF_INSET := 16.0
+
 const ST_ACTIVE := "active"
 const ST_OPEN := "open"
 const ST_LOCKED := "locked"
@@ -583,6 +587,18 @@ func _draw() -> void:
 			_draw_owned()
 		ST_SOON:
 			_draw_soon()
+	var motif := motif_rect()
+	if motif.size.x > 0.0:
+		ThemeMotif.draw_badge(self, motif, str(data.get("season_id", "")))
+
+
+## Medaljon motiva plaćene teme (lokalno); prazno kad sezona nema motiv.
+func motif_rect() -> Rect2:
+	if data.is_empty() or not ThemeMotif.has_motif(str(data.get("season_id", ""))):
+		return Rect2()
+	var d := ThemeMotif.HOME_D
+	var edge := UiHomeV3.PREMIUM_RIM_INSET + float(UiHomeV3.PREMIUM_RIM_WIDTH) + MOTIF_INSET
+	return Rect2(Vector2(size.x - edge - d, edge), Vector2(d, d))
 
 
 ## Ime nosi SVAKI cvijet koji se vidi, i nadjen i onaj koji fali — igrac zna

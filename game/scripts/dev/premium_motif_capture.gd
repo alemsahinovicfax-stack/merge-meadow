@@ -125,7 +125,7 @@ func _run() -> void:
 		_gs.call("grant_paid_season", sid)
 	# Ekran plijena poslije runa u Coral Tide.
 	_gs.call("set_active_season", "coral_tide")
-	var seeds: Array = SeasonCatalog.types_for_season("coral_tide")
+	var seeds: Array = SeedCatalog.types_for_season("coral_tide")
 	_gs.call("finish_run", {str(seeds[0]): 3, str(seeds[1]): 1}, 4, true, 42.0)
 	change_scene_to_file("res://scenes/ui/loot_screen.tscn")
 	await _wait(1.6)
