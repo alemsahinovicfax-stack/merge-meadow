@@ -17,6 +17,7 @@ tags: [hub, tehnicko]
 - [[fps-optimizacija-b24|fps-optimizacija-b24]] — build 24: kraće vrijeme frejma bez vizuelne promjene (A/B, alati)
 - [[reduce-motion-audit-b24|reduce-motion-audit-b24]] — Reduce motion audit build 24: tabela svih animacija, popravke, otvorena pitanja
 - [[skriveni-posao-b24|skriveni-posao-b24]] — posao koji se vrti a ne vidi se (build 24, krugovi 3 i 5): Settings pauzira hub i run ispod sebe, StageHint, nalazi za FPS granu
+- [[zvuk-audit-b24|zvuk-audit-b24]] — audit zvuka build 24: glasnoća, rafali, paket (2026-12-28)
 - [[arhitektura|arhitektura]] — sistemi, moduli
 - [[engine-odluka|engine-odluka]] — usporedba i finalni izbor
 - [[sigurnost|sigurnost]] — v1 minimum (M8); duboka sigurnost post-launch

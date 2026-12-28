@@ -166,7 +166,8 @@
     "window_ms": 700,
     "step": 1,
     "max_steps": 7
-   }
+   },
+   "stack_db": -2.0
   },
   "coins_spend": {
    "files": [
