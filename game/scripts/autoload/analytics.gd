@@ -3,8 +3,9 @@ extends Node
 ## AnalyticsEvents (scripts/analytics/analytics_events.gd); plan: docs/06-production/procjena-igraca.md § 8.
 ##
 ## Radi samo na Androidu s pravim ključem (AnalyticsEvents.should_enable) — editor, PC build iz
-## release kapije i headless testovi ne šalju ništa. Red čekanja je na disku (user://analytics.json):
-## Android smije ubiti igru u pozadini, a `day` mora stići i kad je mreža bila ugašena.
+## release kapije, headless testovi i mjerni APK (feature `phone_perf`) ne šalju ništa. Red
+## čekanja je na disku (user://analytics.json): Android smije ubiti igru u pozadini, a `day` mora
+## stići i kad je mreža bila ugašena.
 ## Vlastiti klijent umjesto aptabase-godot addona: addon drži red samo u memoriji i ne šalje na pauzi.
 ##
 ## Build 23 (analitika v2, docs/06-production/build-23/analitika-v2.md): zbir `summary` (coini po izvoru
@@ -48,7 +49,7 @@ var marker_path: String = SessionMarker.PATH
 
 func _ready() -> void:
 	if not AnalyticsEvents.should_enable(APP_KEY, OS.has_feature("android"),
-			DisplayServer.get_name() == "headless"):
+			DisplayServer.get_name() == "headless", OS.has_feature("phone_perf")):
 		return
 	_start(APP_KEY, AnalyticsEvents.host_for_key(APP_KEY), STATE_PATH)
 

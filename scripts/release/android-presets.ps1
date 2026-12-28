@@ -7,6 +7,8 @@
 #   . "$PSScriptRoot\release\android-presets.ps1"
 #   $gate = Get-GateAndroidPresetVersions (Get-Content game\export_presets.cfg -Raw)
 #
+# Feature tagovi paketa (phone_perf, review N-08): Get-PackageCustomFeatures niže.
+#
 # Proba: scripts\release\android-presets-test.ps1 (bez Godota).
 
 function Get-GateAndroidPresetNames {
@@ -44,4 +46,32 @@ function Get-GateAndroidPresetVersions([string]$CfgText) {
         $out += [pscustomobject]@{ Name = $want; Index = [int]$i; Code = $codes[$i]; VersionName = [string]$versionNames[$i] }
     }
     return ,$out
+}
+
+# Feature tagovi paketa (custom_features preseta): Godot ih upiše u assets/project.binary kao
+# `_custom_features` (String "a,b"), a OS.has_feature() ih čita na telefonu. Mjerni APK mora
+# imati `phone_perf` (inače Analytics šalje na ključ igre, review N-08); paket za Play ga ne smije
+# imati (igra bi ugasila analitiku). Vraća listu tagova, prazno kad ih nema.
+function Get-ProjectBinaryCustomFeatures([byte[]]$Bytes) {
+    $name = [Text.Encoding]::ASCII.GetBytes("_custom_features")
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($Bytes)   # 1 bajt = 1 znak, indeksi isti
+    $ix = $text.IndexOf("_custom_features", [StringComparison]::Ordinal)
+    if ($ix -lt 0) { return ,@() }
+    # Poslije imena: dužina vrijednosti (int32), tip Varianta (4 = String), dužina teksta, tekst.
+    $at = $ix + $name.Length
+    if ($at + 12 -gt $Bytes.Length) { throw "project.binary: _custom_features bez vrijednosti" }
+    $type = [BitConverter]::ToInt32($Bytes, $at + 4)
+    $len = [BitConverter]::ToInt32($Bytes, $at + 8)
+    if ($type -ne 4 -or $len -lt 0 -or $at + 12 + $len -gt $Bytes.Length) { throw "project.binary: _custom_features nije String (tip $type)" }
+    $value = [Text.Encoding]::UTF8.GetString($Bytes, $at + 12, $len)
+    return ,@($value -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+# Isto iz otvorenog APK / AAB zipa (assets/project.binary ili base/assets/project.binary).
+function Get-PackageCustomFeatures([IO.Compression.ZipArchive]$Zip) {
+    $entry = $Zip.Entries | Where-Object { $_.FullName -like "*assets/project.binary" } | Select-Object -First 1
+    if (-not $entry) { throw "Paket nema assets/project.binary" }
+    $ms = New-Object IO.MemoryStream
+    $st = $entry.Open(); $st.CopyTo($ms); $st.Dispose()
+    return ,(Get-ProjectBinaryCustomFeatures $ms.ToArray())
 }

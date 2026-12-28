@@ -57,6 +57,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
+. "$PSScriptRoot\release\android-presets.ps1"
 $repo = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $repo "game"
 $pkg = "com.mergemeadow.game.perf"
@@ -106,9 +107,12 @@ if (-not (Test-Path $apk)) {
         $cl = $zip.Entries | Where-Object { $_.FullName -eq "assets/_cl_" } | Select-Object -First 1
         $clText = ""
         if ($cl) { $rd = New-Object IO.BinaryReader($cl.Open()); $clText = [Text.Encoding]::UTF8.GetString($rd.ReadBytes([int]$cl.Length)); $rd.Close() }
+        $features = Get-PackageCustomFeatures $zip
     } finally { $zip.Dispose() }
     if (-not $hasScene -or $clText -notmatch "redesign_phone_bench\.tscn") { throw "APK nije PhonePerf build (nema dev scene ili nije glavna): $apk" }
-    Log "APK: dev scena u paketu i glavna"
+    # Review N-08: bez phone_perf autoload Analytics šalje mjerenja na ključ igre.
+    if ($features -notcontains "phone_perf") { throw "APK nema feature phone_perf - analitika bi slala na ključ igre (preset 'Android Phone Perf'): $apk" }
+    Log "APK: dev scena u paketu i glavna, feature phone_perf (bez analitike)"
 }
 if ($ExportOnly) { Log "ExportOnly: gotovo."; exit 0 }
 if ($DryRun) {

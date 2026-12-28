@@ -1,6 +1,7 @@
 ﻿# Proba za scripts\release\android-presets.ps1 (review N-03): kapija gleda version/code samo
 # tri Android preseta po imenu, mjerni "Android Phone Perf" je ne blokira, a kapija i dalje
-# pada na različit code, preimenovan ili obrisan preset. Bez Godota, ništa ne piše na disk.
+# pada na različit code, preimenovan ili obrisan preset. Uz to feature tagovi paketa (review
+# N-08): phone_perf iz project.binary, koji gasi analitiku. Bez Godota, ništa ne piše na disk.
 #
 #   .\scripts\release\android-presets-test.ps1    # na kraju "ANDROID PRESETS TEST OK", exit 0
 
@@ -81,6 +82,42 @@ $noPerf = [regex]::new("(?ms)^\[preset\.$perfIdx\]\s*$.*?(?=^\[preset\.(?!$perfI
 $noPerf = [regex]::new("(?ms)^\[preset\.$perfIdx\.options\]\s*$.*?(?=^\[preset\.|\z)").Replace($noPerf, '', 1)
 Check "bez perf preseta: perf obrisan iz kopije" ((Get-PresetIndex $noPerf "Android Phone Perf") -lt 0)
 Check "bez perf preseta: tri preseta, jedan code" (((Get-GateAndroidPresetVersions $noPerf).Count -eq 3) -and ((Get-NewGateCodes $noPerf).Count -eq 1))
+
+Write-Host "=== feature tagovi paketa (N-08: phone_perf gasi analitiku) ==="
+# Isti zapis kao Godotov project.binary: ime, dužina vrijednosti, tip 4 (String), dužina teksta, tekst.
+function New-ProjectBinary([string]$features, [int]$type = 4) {
+    $ms = New-Object IO.MemoryStream
+    $w = New-Object IO.BinaryWriter($ms)
+    $w.Write([Text.Encoding]::ASCII.GetBytes("ECFG")); $w.Write([int]2)
+    $w.Write([int]8); $w.Write([Text.Encoding]::ASCII.GetBytes("app/name")); $w.Write([int]12); $w.Write([int]4); $w.Write([int]4); $w.Write([Text.Encoding]::ASCII.GetBytes("Game"))
+    if ($null -ne $features) {
+        $txt = [Text.Encoding]::UTF8.GetBytes($features)
+        $pad = (4 - ($txt.Length % 4)) % 4
+        $w.Write([int]16); $w.Write([Text.Encoding]::ASCII.GetBytes("_custom_features"))
+        $w.Write([int](8 + $txt.Length + $pad)); $w.Write([int]$type); $w.Write([int]$txt.Length); $w.Write($txt); $w.Write((New-Object byte[] $pad))
+    }
+    $w.Flush()
+    return ,$ms.ToArray()
+}
+$f1 = Get-ProjectBinaryCustomFeatures (New-ProjectBinary "phone_perf")
+Check "perf paket: phone_perf" ($f1 -contains "phone_perf") "([$($f1 -join ', ')])"
+$f2 = Get-ProjectBinaryCustomFeatures (New-ProjectBinary "low_ram, phone_perf")
+Check "dva taga: oba pročitana" ($f2.Count -eq 2 -and $f2 -contains "phone_perf" -and $f2 -contains "low_ram") "([$($f2 -join ', ')])"
+$f3 = Get-ProjectBinaryCustomFeatures (New-ProjectBinary "phone_perf_old")
+Check "slično ime nije phone_perf" ($f3 -notcontains "phone_perf") "([$($f3 -join ', ')])"
+$f4 = Get-ProjectBinaryCustomFeatures (New-ProjectBinary $null)
+Check "paket igre bez tagova: prazno" ($f4.Count -eq 0 -and $f4 -notcontains "phone_perf")
+try { [void](Get-ProjectBinaryCustomFeatures (New-ProjectBinary "phone_perf" 2)); Check "pogrešan tip vrijednosti" $false "(nije bacilo grešku)" }
+catch { Check "pogrešan tip vrijednosti: greška" ($_.Exception.Message -like "*nije String*") "-> $($_.Exception.Message)" }
+$apk = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "game\export\android\merge_meadow_phone_perf.apk"
+if (Test-Path $apk) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($apk)
+    try { $fa = Get-PackageCustomFeatures $zip } finally { $zip.Dispose() }
+    Check "izgrađen PhonePerf APK: phone_perf" ($fa -contains "phone_perf") "([$($fa -join ', ')], $((Get-Item $apk).LastWriteTime.ToString('yyyy-MM-dd HH:mm')))"
+} else {
+    Write-Host "  --   izgrađen PhonePerf APK: nema ga ($apk), preskočeno"
+}
 
 if ($failures -gt 0) { Write-Host "ANDROID PRESETS TEST FAIL: $failures"; exit 1 }
 Write-Host "ANDROID PRESETS TEST OK"

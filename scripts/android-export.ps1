@@ -23,6 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
+. "$PSScriptRoot\release\android-presets.ps1"
 
 $repo = Get-RepoRoot
 $gameDir = Get-GameDir
@@ -146,6 +147,7 @@ try {
         }
     }
     $phoneScene = @($zip.Entries | Where-Object { $_.FullName -like "*assets/scripts/dev/redesign_phone_bench.tscn*" }).Count
+    $features = Get-PackageCustomFeatures $zip
     $cl = $zip.Entries | Where-Object { $_.FullName -like "*assets/_cl_" } | Select-Object -First 1
     $clText = ""
     if ($cl) {
@@ -167,9 +169,14 @@ if ($Preset -eq "PhonePerf") {
     # Dev scena mora biti u paketu i biti glavna (command_line/extra_args preseta 'Android Phone Perf').
     if ($phoneScene -lt 1) { throw "PhonePerf APK nema scripts/dev/redesign_phone_bench.tscn (exclude_filter preseta?)." }
     if ($clText -notmatch "redesign_phone_bench\.tscn") { throw "PhonePerf APK ne pokreće dev scenu - command_line/extra_args preseta 'Android Phone Perf'." }
-    Write-Host "[android] PhonePerf: dev scena u paketu i glavna (paket com.mergemeadow.game.perf)"
+    # Review N-08: bez feature-a phone_perf autoload Analytics šalje mjerenja na ključ igre.
+    if ($features -notcontains "phone_perf") { throw "PhonePerf APK nema feature phone_perf (custom_features preseta 'Android Phone Perf') - analitika bi slala na ključ igre." }
+    Write-Host "[android] PhonePerf: dev scena u paketu i glavna, feature phone_perf (bez analitike; paket com.mergemeadow.game.perf)"
 } elseif ($phoneScene -gt 0 -and $outPath.EndsWith(".aab")) {
     throw "AAB sadrži dev scenu za mjerenje (scripts/dev/redesign_phone_bench.tscn) - exclude_filter AAB preseta mora imati scripts/dev/*."
+}
+if ($Preset -ne "PhonePerf" -and $features -contains "phone_perf") {
+    throw "Preset $($p.Name) ima feature phone_perf - igra iz tog paketa ne bi slala analitiku (custom_features u export_presets.cfg)."
 }
 $svgWant = @(Get-ChildItem (Join-Path $gameDir "data\svg_src") -Filter "*.svgsrc" -File -Recurse).Count
 if ($svgSrc -lt $svgWant -or $svgWant -eq 0) {

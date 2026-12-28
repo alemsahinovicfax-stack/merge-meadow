@@ -30,6 +30,7 @@ const COLOR_FAIL := Color(0.52, 0.14, 0.14)
 
 var _tag := "desk"
 var _done_path := ""
+var _analytics_note := ""
 
 @onready var _status: Label = $Status
 
@@ -47,11 +48,17 @@ func _ready() -> void:
 	call_deferred("_go")
 
 
-## Analitika debug builda ide u Aptabase „Debug" (isDebug), ali i to je šum na mreži i CPU-u za
-## vrijeme mjerenja: dev scena je gasi (samo u ovom procesu, save se ne mijenja).
+## Mjerni APK ima feature `phone_perf`, pa autoload Analytics ni ne počne (review N-08,
+## AnalyticsEvents.should_enable). Ako je ipak uključen (paket bez preseta „Android Phone Perf"),
+## dev scena ga gasi i to piše u START red: sesija je možda već otišla na ključ igre.
 func _quiet_analytics() -> void:
+	_analytics_note = "isključena (phone_perf)" if OS.has_feature("phone_perf") else "isključena"
 	var an := get_node_or_null("/root/Analytics")
-	if an != null and "_enabled" in an:
+	if an == null or not an.has_method("is_enabled") or not bool(an.call("is_enabled")):
+		return
+	push_warning("phone bench: analitika je bila uključena (nema feature phone_perf) — gasim je")
+	_analytics_note = "BILA UKLJUČENA, ugašena"
+	if "_enabled" in an:
 		an.set("_enabled", false)
 
 
@@ -88,8 +95,8 @@ func _go() -> void:
 	await get_tree().process_frame
 	_status.visible = false
 	RenderingServer.set_default_clear_color(COLOR_RUN)
-	print("PHONE PERF START %s | %s | %s | %s" % [_tag, OS.get_model_name(), RenderingServer.get_video_adapter_name(),
-		OS.get_environment("MM_ONLY")])
+	print("PHONE PERF START %s | %s | %s | %s | analitika %s" % [_tag, OS.get_model_name(),
+		RenderingServer.get_video_adapter_name(), OS.get_environment("MM_ONLY"), _analytics_note])
 	var runner: RefCounted = RUNNER.new(get_tree())
 	var code: int = await runner.call("run")
 	var f := FileAccess.open(_done_path, FileAccess.WRITE)
