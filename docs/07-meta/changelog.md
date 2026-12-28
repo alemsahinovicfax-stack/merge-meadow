@@ -26,7 +26,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Vlasnik je odobrio mockupe Shop › Seasons, Looks, Boosters i Journal; idu u sljedeći build. Plan ih dijeli na 8 paketa: U0a Shop školjka, U0b zajedničko (skrol, pritisak, pokret, kuke huba, S2 B), U5 art (pečenje i uvoz), pa U1 Seasons, U2 Looks, U3 Boosters + Support, U4 Journal, i UZ završni korak.
   - Svaki fajl ima tačno jednog vlasnika (mapa vlasništva, sonde za mješovite smokeove), pa sesije rade paralelno bez sukoba; rezervisani brojevi u katalogu grešaka #300–379.
   - Preduslovi na `claude/next-build-integration-88396f` (build 23/24 grane, `game-fps-opt`, `reduce-motion-gaps`, `audio-z3-z4`, dizajn grane) s rezultatom probnog spajanja na suho.
-  - Rizici: veličina AAB-a (~77 Mpx pečenih slika; U5 mjeri prije talasa 2, prijedlog budžeta +25 MB), FPS na telefonu (F1), ThorVG crtanje arta, analitika i save idu postojećim putevima, Pillar 2 OK.
+  - Rizici: veličina AAB-a (~77 Mpx pečenih slika; U5 mjeri prije talasa 2; budžet najviše +25 MB AAB-a, ponovo poslije mjerenja), FPS na telefonu (F1; vlasnik proba build na svom telefonu), ThorVG crtanje arta, analitika i save idu postojećim putevima, Pillar 2 OK.
 - **Scope:** redizajn Shopa i Journala ušao u sljedeći build ([[06-production/scope-i-granice|scope-i-granice]] § UX / flow); Golden Album je OUT do kraja (radi se posljednji).
 
 ## 2026-12-25

@@ -119,7 +119,7 @@ Gdje vlasnik nije rekao drugačije, važe preporuke iz [[pitanja-zvuk-pokret-fps
 |---|---|---|
 | Zvuk | **Z1** novi zvukovi odobreni · **Z2 A** `bloom_step` ostaje · **Z3 A** fanfara se ne prekida rafalom · **Z4 C** svaki dodatni coin 2 dB tiši (Z3 i Z4 = spajanje `claude/audio-z3-z4`) | talas 0, U1 |
 | Seasons | **S1 A** pravi prelaz na Home · **S2 B** kupovina = `coins_spend`, pa `unlock` 0,3 s kasnije (i na Home kartici) · **S3 A** Pip skoči od radosti poslije kupovine · **P1** traka potvrde 3 s ostaje · **P2** slobodan skrol bez snapa · **P3** ambijent Shopa isključen · **P4** bez praska čestica na kupovini · **P12** CUBIC kriva sheeta · **P14** RM: pop-up odmah pokaže T3, tiho · pitanja 1–5 iz mockupa: stalni redoslijed, besplatne sezone u Shopu, kupovina s kartice i iz pop-upa, Coming soon kartica bez datuma, Pip u pop-upu nosi tvoj skin | U0b (S2 B), U1 |
-| Looks | **L1 A** `pip_pop` na tap Pipa, i u igri · **L2 A** ukras staze svakih ~1,6 s · **L3 A** pejzaž je jedna pečena slika (1 iza + 1 ispred po krilu) · **P6** bez paralakse · **P7** bez swisha · **P8** tap na ukras = `ui_tap` · **P9** `wear` punom jačinom · **O6** jedan zvuk (`wear`) na ‹ › · pitanja 1–3: nijanse ×2, Wear iz Shopa + Take off, poslije kupovine „Wear" · pitanje 4: Sir Pip ostaje za coine · 5–6: Spotlight i filter kao u mockupu · 10–11: da · 8 (`look_view`): **otvoreno**, podrazumijevano bez novog događaja | U2 |
+| Looks | **L1 A** `pip_pop` na tap Pipa, i u igri · **L2 A** ukras staze svakih ~1,6 s · **L3 A** pejzaž je jedna pečena slika (1 iza + 1 ispred po krilu) · **P6** bez paralakse · **P7** bez swisha · **P8** tap na ukras = `ui_tap` · **P9** `wear` punom jačinom · **O6** jedan zvuk (`wear`) na ‹ › · pitanja 1–3: nijanse ×2, Wear iz Shopa + Take off, poslije kupovine „Wear" · pitanje 4: Sir Pip ostaje za coine · 5–6: Spotlight i filter kao u mockupu · 10–11: da · 8 (`look_view`): **ne** (odgovor 2026-12-28) | U2 |
 | Boosters + Support | **B1 A** pregled je tih (i O3) · **B2 A** Muncher izblijedi na šavu petlje · **B3 B** dugme na Home kad je cilj Loot Bursta dostignut · **P5** u pregledu bez iskri, bljeska, opruge, leta cvijeta i vela · **P10** Loot Burst bez leta · **P11** Merge Hint kupljen bez toasta · **P13** kupljen nivo Auto Mergea pušta `upgrade` · **O1 da**: Support tab (4 taba) i bez IAP-a, „Not available" + napomena, Restore sakriven · pitanja 1–5: Auto Merge u Shopu, Starter Pack bez prozora od 7 dana, Support vidljiv, primjer boostera iz zalihe ostaje vani, Loot Burst nestane kad su sve besplatne sezone otvorene | U3 (O1 kroz stranicu Support, § 6.6) |
 | Journal | **J1 A** 16 čestica u velikoj slici detalja · **J2 A** pečat „Complete" tih · **J3 A** i `journal_page` i `journal_season` · **P15** nagrade trepere svaka u svojoj fazi (`hash(type_id) % 997 / 997 · 1,9`) · **P16** coini Journala sviraju `reward_tick` · **O5** najviše 2 toasta · pitanja 1–4: tri taba, Collect N, samo „See in the Shop" (bez cijene), swipe u knjizi lista stranice (ne tabove huba) | U4 |
 | Kit (svi) | **K2** jedan TouchScroller · **K3** sheet: povlačenje > 160 px i Esc · **K4** položaj toasta · **K5** token pritiska 0,08 s · **K6** tab skalira samo natpis · **K7** RM tabSwitch bez pomaka 48 px · **O2** radnja na puštanje · **O4** prag swipea kao `swipe_pager.gd` (18 % / 320 px/s, os 1,15) · **O7** pritisak kartice 0,08 s kao u Ormaru | U0a, U0b |
@@ -412,8 +412,8 @@ prije talasa 2**.
      manje). Ako ne može, smanji veličinu pečenja.
    - Male, lijeno učitane grupe (`flower_bg` 320 px, 144 komada, ~40 KB po PNG-u): Lossless je manji
      na disku, a u RAM-u je samo trenutna sezona.
-   - Grupa ide u talas 2 kad je zbir u budžetu. **Prijedlog budžeta: AAB +25 MB.** Ako je više,
-     koordinator pita vlasnika prije talasa 2.
+   - Grupa ide u talas 2 kad je zbir u budžetu. **Budžet: AAB najviše +25 MB** (odluka 2026-12-28,
+     § 8.9). Ako mjerenje pokaže više, budžet se ponovo gleda prije talasa 2.
 4. **VRAM** otvorenog ekrana (`Performance.TEXTURE_MEM`) za trenutnu + sljedeću sezonu.
 
 **Ne dira:** ništa u `game/scripts/` osim svog dev alata, foldere asseta drugih paketa.
@@ -654,7 +654,7 @@ stranice (`journal_page.gd`).
    trepere); mješoviti smokeovi i `text_clip_audit_smoke`.
 5. **Kad su prozori dozvoljeni:** FPS na pravim ekranima (`redesign-bench.ps1 -Script ...` po
    paketu); slike na 6 omjera (`screen-matrix.ps1` + skripte paketa); `phone-like-run.ps1`. Telefon
-   (`phone-perf-run.ps1`) kad vlasnik izabere telefon (F1).
+   (`phone-perf-run.ps1`) kad se zna model; do tada vlasnik sam proba build na svom telefonu (F1).
 6. **Veličina paketa:** `--export-pack` prema mjerenju iz U5; mora biti u dogovorenom budžetu.
    `release-check.ps1` (kapija za AAB) pokreće onaj ko pravi build, poslije UZ.
 
@@ -675,7 +675,7 @@ stranice (`journal_page.gd`).
 ### 8.1 Analitika
 
 - Novih događaja nema. Analitički fajlovi su u „niko ne dira" (§ 5.1).
-- `look_view` (Looks pitanje 8) je otvoreno pitanje. Ako ga vlasnik odobri, analitiku dobija U2.
+- `look_view` (Looks pitanje 8): **ne** (odgovor 2026-12-28). U ovom buildu nema novog događaja.
 - Kupovine moraju ići **istim putem kao danas**, inače se izgubi analitika:
   - izgled: `GameState.buy_cosmetic_with_coins` → `look_buy {it, c, d}` i ponor `look`;
   - sezona: `IAPManager.buy_with_coins` → `season_unlock` i ponor `season`;
@@ -733,8 +733,8 @@ U redu kako je odobreno, uz ove uslove:
 ### 8.6 Veličina paketa i memorija
 
 - **Veličina AAB-a je najveći otvoreni rizik**: niko je nije mjerio. ~77 Mpx pečenih slika u ASTC 4×4 je
-  ~77 MB uz današnjih 72,8 MB. U5 mjeri i predlaže format po grupi (§ 6.3). Prijedlog budžeta je
-  **+25 MB**, a odluku donosi vlasnik.
+  ~77 MB uz današnjih 72,8 MB. U5 mjeri i predlaže format po grupi (§ 6.3). **Budžet je
+  +25 MB AAB-a** (§ 8.9) i ponovo se gleda poslije mjerenja U5.
 - Memorija: teksture samo dok je ekran otvoren, najviše trenutna + sljedeća sezona (pravilo 7). Pip
   atlasi lijeno (b24 #126). „Mali RAM" način (M1, D4) se poštuje.
 - Laptop ima 6 GB: najviše 3 sesije i po jedan Godot u svakoj.
@@ -743,7 +743,8 @@ U redu kako je odobreno, uz ove uslove:
 
 - Sva mjerenja su s laptopa. Procjena za telefon je 2–3× GPU, pa su ekrani blizu 5 ms GPU (lista
   sezona, okret stranice, detalj) najrizičniji.
-- Mjerenje na telefonu (F1) čeka izbor telefona. Komplet je spreman (`phone-perf-run.ps1`).
+- Vlasnik sam proba build na svom telefonu; model još nije poznat. Mjerenje (F1,
+  `phone-perf-run.ps1`, komplet je spreman) čeka model.
 - Prvo crtanje (`redesign-first-draw.ps1`) i cijena VRAM crtanja čekaju dozvolu za prozor.
 
 ### 8.8 Ostalo
@@ -760,21 +761,24 @@ U redu kako je odobreno, uz ove uslove:
 - **`text_clip_audit_smoke`** hvata isječen tekst na novim ekranima. To je stvarna greška paketa, ne
   testa.
 
-### 8.9 Pitanja za vlasnika (preko koordinatora)
+### 8.9 Pitanja za vlasnika i odgovori (2026-12-28, preko koordinatora)
 
-1. **Budžet veličine paketa** za art redizajna (prijedlog: AAB +25 MB). Odgovor treba poslije mjerenja
-   U5, prije talasa 2.
-2. **`look_view`** (Looks pitanje 8): podrazumijevano ne.
-3. **Ukidanje zabrane prozora** (od 2026-12-28 nikakvi prozori): bez toga nema FPS mjerenja na pravim
-   ekranima, slika na 6 omjera ni `phone-like-run`. Potrebno do UZ, inače build ide bez tih provjera.
-4. **Telefon za mjerenje** (F1).
+1. **Budžet veličine paketa** za art redizajna: **najviše +25 MB AAB-a.** Koordinator je odlučio na
+   osnovu vlasnikove dozvole („ako se odlučiš na nešto bitno, radi"). Budžet se ponovo gleda poslije
+   mjerenja U5, prije talasa 2.
+2. **`look_view`** (Looks pitanje 8): **ne.**
+3. **Prozori:** **i dalje zabranjeni.** Koordinator će pitati vlasnika kad bude slobodan. Do tada važi
+   § 2, tačka 4: FPS na pravim ekranima, slike na 6 omjera i `phone-like-run` čekaju, a build bez njih
+   nema te provjere.
+4. **Telefon (F1):** vlasnik sam proba build na svom telefonu. Model još nije poznat, pa
+   `phone-perf-run.ps1` čeka.
 
 ## 9. Šta nije u ovom buildu
 
 - **Golden Album** (okvir i Looks sekcija Album): radi se posljednji. Sekcija je sakrivena.
 - Stranice festivala i 9. sezone u Journalu: pojave se samo ako postoje podaci (sada ne).
 - Ambijent Shopa `amb_shop_seasons` (P3) i paralaksa u Looksu (P6).
-- Novi analitički događaji (`look_view` čeka odgovor).
+- Novi analitički događaji (`look_view`: ne).
 - R1–R7, F2, M2–M5: odvojene odluke, nisu dio ovih paketa.
 
 ## Povezano
