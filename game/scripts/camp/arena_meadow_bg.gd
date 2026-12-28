@@ -10,6 +10,9 @@ extends Control
 
 const MAX_LEVEL := 4.0
 const CROSSFADE_SEC := 0.6
+## Postepena priprema (prepare_step): rasutih elemenata po pod-koraku i vrijeme po pozivu (µs).
+const PREP_SCATTER_STEP := 2
+const PREP_STEP_USEC := 1000
 const ELLIPSE_STEPS := 20
 const ARC_STEPS := 8
 const RECT_CORNER_STEPS := 4
@@ -37,6 +40,10 @@ var _colors: Dictionary = {}
 var _chunks: Array = []
 var _cache_size: Vector2 = Vector2.ZERO
 var _dirty: bool = false
+## Poligoni sezone triangulisani (lijeno: set_season ih ne radi, radi ih prvi korak gradnje keša).
+var _tris_ready: bool = false
+## Gradnja keša u toku (prepare_step / _build_cache): {size, stage, li, si, ii, chunks, chunk}.
+var _prep: Dictionary = {}
 ## Rasuti elementi (cvjetići, kamenčići…) crtaju se u svom sloju: naklon pri combou mijenja samo
 ## njih, pa brda i slojevi ostaju kao keširan crtež (perf 2026-10-09: naklon je svaki frejm
 ## iznova slao cijelu livadu, 1,2–2,6 ms).
@@ -80,12 +87,8 @@ func set_season(season_id: String) -> void:
 	_season_id = id
 	_field = UiArenaV2.field(id)
 	_layer_tris.clear()
-	for layer in _field["layers"]:
-		var tris: Array = []
-		if str(layer["kind"]) == "poly":
-			for poly in layer["polys"]:
-				tris.append(Geometry2D.triangulate_polygon(_pct_points(poly, Vector2(100.0, 100.0))))
-		_layer_tris.append(tris)
+	_tris_ready = false
+	_prep = {}
 	if _combo_light != null:
 		_combo_light.color = UiArenaV2.col(str(_field["combo"]["light"]))
 	_cache_size = Vector2.ZERO
@@ -98,6 +101,7 @@ func get_season_id() -> String:
 
 ## Svi poligoni sezone su triangulisani (headless provjera recepta).
 func all_layers_triangulated() -> bool:
+	_ensure_tris()
 	for i in _layer_tris.size():
 		for tri in _layer_tris[i]:
 			if (tri as PackedInt32Array).is_empty():
@@ -241,72 +245,174 @@ func _emit_colors(e: Dictionary, cols: PackedColorArray) -> void:
 				cols.append_array(_filled(part["n"], c))
 
 
+## Keš mreže za trenutnu veličinu — odjednom (prvi _draw); dovrši i pripremu koja je u toku.
 func _build_cache() -> void:
-	_cache_size = size
-	_chunks.clear()
-	var chunk := _new_chunk()
-	var base_pts := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)])
-	_add_entry(chunk, {"k": 0, "pts": base_pts, "n": 4, "fill": _field["base"]}, PackedInt32Array([0, 1, 2, 0, 2, 3]))
-	var layers: Array = _field["layers"]
-	for li in layers.size():
-		var layer: Dictionary = layers[li]
-		var kind := str(layer["kind"])
-		if kind == "shape":
-			var at: Array = layer["at"]
-			var pos := Vector2(float(at[0]) * size.x / 100.0, float(at[1]) * size.y / 100.0)
-			var xf := Transform2D(0.0, Vector2.ONE * float(layer["size"]), 0.0, pos)
-			for part in _shape_mesh(str(layer["shape"])):
-				var pal: Array = layer["palette"]
-				var c := _color(str(pal[mini(int(part["ci"]), pal.size() - 1)]))
-				var pts: PackedVector2Array = xf * (part["pts"] as PackedVector2Array)
-				_add_entry(chunk, {"k": 1, "pts": pts, "cols": _filled(pts.size(), c)}, part["idx"])
+	if _prep.is_empty() or _prep["size"] != size:
+		_prep_begin()
+	while not _prep_step(true):
+		pass
+
+
+## Postepena priprema keša (FPS b24, greske-katalog #191) — za livadu koja se pokaže tek
+## kasnije (redizajn: Merge Hint mini-Arena; dok je skrivena, _draw se ne zove). Prvi _draw je
+## ranije gradio sve odjednom (u Areni ~5–6 ms + crtanje, u benchu Merge Hinta 22–29 ms); ovdje je
+## ista gradnja po pod-koracima (triangulacija jednog sloja, osnova, jedan sloj, PREP_SCATTER_STEP
+## rasutih elemenata) koliko stane u `budget_usec` po pozivu (PREP_STEP_USEC; 0 = tačno jedan).
+## Zovi jednom po (mirnom) frejmu dok ne vrati true; keš je isti kao iz _build_cache.
+## Nova sezona ili veličina počinje ispočetka; _draw prije kraja sam dovrši ostatak.
+func prepare_step(budget_usec: int = PREP_STEP_USEC) -> bool:
+	if _field.is_empty() or is_prepared():
+		return true
+	if _prep.is_empty() or _prep["size"] != size:
+		_prep_begin()
+	var t0 := Time.get_ticks_usec()
+	while true:
+		if _prep_step():
+			return true
+		if Time.get_ticks_usec() - t0 >= budget_usec:
+			return false
+	return false
+
+
+func is_prepared() -> bool:
+	return not _field.is_empty() and _cache_size == size and _prep.is_empty()
+
+
+func _ensure_tris() -> void:
+	if _tris_ready:
+		return
+	_layer_tris.clear()
+	for layer in _field.get("layers", []):
+		_layer_tris.append(_layer_triangles(layer))
+	_tris_ready = true
+
+
+static func _layer_triangles(layer: Dictionary) -> Array:
+	var tris: Array = []
+	if str(layer["kind"]) == "poly":
+		for poly in layer["polys"]:
+			tris.append(Geometry2D.triangulate_polygon(_pct_points(poly, Vector2(100.0, 100.0))))
+	return tris
+
+
+func _prep_begin() -> void:
+	_prep = {"size": size, "stage": "tris", "li": 0, "si": 0, "ii": 0, "chunks": [], "chunk": _new_chunk()}
+
+
+## Jedan korak gradnje keša; true kad je keš gotov (tada je _chunks zamijenjen). `whole` (prvi
+## _draw): triangulacija i rasuti elementi jedne vrste u jednom koraku — isti rezultat, manje režije.
+func _prep_step(whole: bool = false) -> bool:
+	var p := _prep
+	var sz: Vector2 = p["size"]
+	match str(p["stage"]):
+		"tris":
+			if whole:
+				_ensure_tris()
+			# Jedan sloj po pod-koraku (isti rezultat kao _ensure_tris).
+			if not _tris_ready:
+				var layers: Array = _field["layers"]
+				if _layer_tris.size() < layers.size():
+					_layer_tris.append(_layer_triangles(layers[_layer_tris.size()]))
+					return false
+				_tris_ready = true
+			p["stage"] = "base"
+			return false
+		"base":
+			var base_pts := PackedVector2Array([Vector2.ZERO, Vector2(sz.x, 0.0), sz, Vector2(0.0, sz.y)])
+			_add_entry(p["chunk"], {"k": 0, "pts": base_pts, "n": 4, "fill": _field["base"]}, PackedInt32Array([0, 1, 2, 0, 2, 3]))
+			p["stage"] = "layers"
+			return false
+		"layers":
+			var li := int(p["li"])
+			if li < (_field["layers"] as Array).size():
+				_prep_layer(p, li, sz)
+				p["li"] = li + 1
+				return false
+			# Rasuti elementi su uvijek zadnji — idu u svoj dio, koji crta _ScatterLayer.
+			(p["chunks"] as Array).append(p["chunk"])
+			var sc := _new_chunk()
+			sc["scatter"] = true
+			p["chunk"] = sc
+			p["stage"] = "scatter"
+			return false
+		"scatter":
+			var specs: Array = _field["scatter"]
+			var si := int(p["si"])
+			if si < specs.size():
+				var s: Dictionary = specs[si]
+				var n_total := int((s["n"] as Array)[1])
+				var i0 := int(p["ii"])
+				var i1 := n_total if whole else mini(i0 + PREP_SCATTER_STEP, n_total)
+				_prep_scatter(p["chunk"], s, i0, i1, sz)
+				if i1 >= n_total:
+					p["si"] = si + 1
+					p["ii"] = 0
+				else:
+					p["ii"] = i1
+				return false
+			(p["chunks"] as Array).append(p["chunk"])
+			_chunks = p["chunks"]
+			_cache_size = sz
+			_prep = {}
+			return true
+	return true
+
+
+func _prep_layer(p: Dictionary, li: int, sz: Vector2) -> void:
+	var layer: Dictionary = (_field["layers"] as Array)[li]
+	var kind := str(layer["kind"])
+	if kind == "shape":
+		var at: Array = layer["at"]
+		var pos := Vector2(float(at[0]) * sz.x / 100.0, float(at[1]) * sz.y / 100.0)
+		var xf := Transform2D(0.0, Vector2.ONE * float(layer["size"]), 0.0, pos)
+		for part in _shape_mesh(str(layer["shape"])):
+			var pal: Array = layer["palette"]
+			var c := _color(str(pal[mini(int(part["ci"]), pal.size() - 1)]))
+			var pts: PackedVector2Array = xf * (part["pts"] as PackedVector2Array)
+			_add_entry(p["chunk"], {"k": 1, "pts": pts, "cols": _filled(pts.size(), c)}, part["idx"])
+		return
+	var polys: Array = layer["polys"]
+	for k in polys.size():
+		var pts := _pct_points(polys[k], sz)
+		if kind == "line":
+			(p["chunks"] as Array).append(p["chunk"])
+			(p["chunks"] as Array).append({"line": true, "pts": pts, "fill": layer["fill"], "w": float(layer.get("w", 4.0))})
+			p["chunk"] = _new_chunk()
 			continue
-		var polys: Array = layer["polys"]
-		for k in polys.size():
-			var pts := _pct_points(polys[k], size)
-			if kind == "line":
-				_chunks.append(chunk)
-				_chunks.append({"line": true, "pts": pts, "fill": layer["fill"], "w": float(layer.get("w", 4.0))})
-				chunk = _new_chunk()
-				continue
-			var tris: Array = _layer_tris[li] if li < _layer_tris.size() else []
-			var idx: PackedInt32Array = tris[k] if k < tris.size() else PackedInt32Array()
-			if idx.is_empty():
-				for v in range(1, pts.size() - 1):
-					idx.append_array([0, v, v + 1])
-			_add_entry(chunk, {"k": 0, "pts": pts, "n": pts.size(), "fill": layer["fill"]}, idx)
-	# Rasuti elementi su uvijek zadnji — idu u svoj dio, koji crta _ScatterLayer.
-	_chunks.append(chunk)
-	chunk = _new_chunk()
-	chunk["scatter"] = true
-	for s in _field["scatter"]:
-		var parts := _shape_mesh(str(s["shape"]))
-		var n: Array = s["n"]
-		for i in int(n[1]):
-			var it := UiArenaV2.scatter_instance(s, i)
-			if bool(it["avoided"]):
-				continue
-			var p: Vector2 = it["pos"]
-			var rot := Transform2D(deg_to_rad(float(it["rot"])), Vector2.ZERO)
-			var pal: Array = it["palette"]
-			var inst_parts: Array = []
-			var idx := PackedInt32Array()
-			var offset := 0
-			for part in parts:
-				var pts: PackedVector2Array = rot * (part["pts"] as PackedVector2Array)
-				inst_parts.append({
-					"pts": pts, "n": pts.size(),
-					"color": _color(str(pal[mini(int(part["ci"]), pal.size() - 1)])),
-				})
-				for v in part["idx"]:
-					idx.append(offset + v)
-				offset += pts.size()
-			var entry := {
-				"k": 2, "s": s, "i": i, "size": float(it["size"]),
-				"pos": Vector2(p.x * size.x / 100.0, p.y * size.y / 100.0), "parts": inst_parts,
-			}
-			_add_entry(chunk, entry, idx, offset)
-	_chunks.append(chunk)
+		var tris: Array = _layer_tris[li] if li < _layer_tris.size() else []
+		var idx: PackedInt32Array = tris[k] if k < tris.size() else PackedInt32Array()
+		if idx.is_empty():
+			for v in range(1, pts.size() - 1):
+				idx.append_array([0, v, v + 1])
+		_add_entry(p["chunk"], {"k": 0, "pts": pts, "n": pts.size(), "fill": layer["fill"]}, idx)
+
+
+func _prep_scatter(chunk: Dictionary, s: Dictionary, i0: int, i1: int, sz: Vector2) -> void:
+	var parts := _shape_mesh(str(s["shape"]))
+	for i in range(i0, i1):
+		var it := UiArenaV2.scatter_instance(s, i)
+		if bool(it["avoided"]):
+			continue
+		var p: Vector2 = it["pos"]
+		var rot := Transform2D(deg_to_rad(float(it["rot"])), Vector2.ZERO)
+		var pal: Array = it["palette"]
+		var inst_parts: Array = []
+		var idx := PackedInt32Array()
+		var offset := 0
+		for part in parts:
+			var pts: PackedVector2Array = rot * (part["pts"] as PackedVector2Array)
+			inst_parts.append({
+				"pts": pts, "n": pts.size(),
+				"color": _color(str(pal[mini(int(part["ci"]), pal.size() - 1)])),
+			})
+			for v in part["idx"]:
+				idx.append(offset + v)
+			offset += pts.size()
+		var entry := {
+			"k": 2, "s": s, "i": i, "size": float(it["size"]),
+			"pos": Vector2(p.x * sz.x / 100.0, p.y * sz.y / 100.0), "parts": inst_parts,
+		}
+		_add_entry(chunk, entry, idx, offset)
 
 
 func _new_chunk() -> Dictionary:

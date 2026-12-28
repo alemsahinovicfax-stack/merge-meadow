@@ -88,23 +88,38 @@ func calm_alpha() -> float:
 ## Seed = sloj + indeks, pa je slika ista pri svakom pokretanju. ambient_at ostaje CD-ov.
 static func build_parts(def: Dictionary) -> Array:
 	var out: Array = []
+	for job in part_jobs(def):
+		out.append(build_part(job))
+	return out
+
+
+## Čestice kao lista poslova [sloj, čestica, indeks sloja], istim redom kao build_parts — za
+## postepenu gradnju (LaneBackground.step_theme: jedna čestica po pod-koraku).
+static func part_jobs(def: Dictionary) -> Array:
+	var jobs: Array = []
 	var li := 0
 	for entry in UiSeasons.ambient_layers(def):
-		var L: Dictionary = entry["layer"]
-		var pal2: Array = L.get("pal2", [])
 		for p in entry["parts"]:
-			var pal: Array = [p["col"]]
-			pal.append_array(pal2)
-			var mesh := SeasonBackdrop.shape_at(str(L["shape"]), pal, Vector2.ZERO, float(p["size"]), float(p["angle"]))
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash("%s:%d:%d" % [str(L["shape"]), li, int(p["i"])])
-			var lv := vary_layer(L, rng)
-			out.append({
-				"layer": lv, "pos": p["pos"], "delay": -rng.randf() * float(lv["sec"]), "sec": float(lv["sec"]),
-				"pts": mesh["pts"], "idx": mesh["idx"], "cols": mesh["cols"], "idx_at": {},
-			})
+			jobs.append([entry["layer"], p, li])
 		li += 1
-	return out
+	return jobs
+
+
+static func build_part(job: Array) -> Dictionary:
+	var L: Dictionary = job[0]
+	var p: Dictionary = job[1]
+	var li := int(job[2])
+	var pal2: Array = L.get("pal2", [])
+	var pal: Array = [p["col"]]
+	pal.append_array(pal2)
+	var mesh := SeasonBackdrop.shape_at(str(L["shape"]), pal, Vector2.ZERO, float(p["size"]), float(p["angle"]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d:%d" % [str(L["shape"]), li, int(p["i"])])
+	var lv := vary_layer(L, rng)
+	return {
+		"layer": lv, "pos": p["pos"], "delay": -rng.randf() * float(lv["sec"]), "sec": float(lv["sec"]),
+		"pts": mesh["pts"], "idx": mesh["idx"], "cols": mesh["cols"], "idx_at": {},
+	}
 
 
 ## Varijanta sloja za jednu česticu. Smjer vjetra (drift po x kod „drift") i pravac
