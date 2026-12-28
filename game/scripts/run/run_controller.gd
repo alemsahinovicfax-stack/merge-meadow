@@ -830,7 +830,7 @@ func _end_run(failed: bool) -> void:
 	_state = _STATE_ENDED
 	player.set_input_enabled(false)
 	pause_overlay.close(false)
-	GameState.finish_run(seeds_by_type.duplicate(), coin_count, failed, elapsed, twin_count)
+	GameState.finish_run(seeds_by_type.duplicate(), coin_count, failed, elapsed, twin_count, failed and _end_reason == "quit")
 	RunTelemetry.log_run(_tele, _telemetry_row(failed))
 	_play_end_and_leave(failed)
 

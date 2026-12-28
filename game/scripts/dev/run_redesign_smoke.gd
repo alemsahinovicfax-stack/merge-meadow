@@ -228,12 +228,22 @@ func _check_pause_quit(run: Node, gs: Node) -> void:
 		await process_frame
 	if not is_equal_approx(float(run.get("elapsed")), elapsed_before):
 		_fail("paused run kept the clock running")
+	# Build 24 pregled #5: izlaz nije pad za niz padova (Second wind, podaci BAL-01).
+	var sid := str(gs.get("active_season_id"))
+	var lvl := int(gs.get("run_level"))
+	var paths: Object = gs.get("level_path_domain")
+	var frontier := int(paths.call("level_of", sid)) == lvl
+	var streak_before := int(paths.call("fail_streak_of", sid, lvl))
 	run.call("_on_quit_to_camp")
 	await create_timer(1.0).timeout
 	for _i in 10:
 		await process_frame
 	if bool(gs.get("revive_used_this_run")) != rev_before:
 		_fail("quit must not spend a revive")
+	if not frontier:
+		_fail("setup: the run should be on the level Pip stands on (level %d, path %d)" % [lvl, int(paths.call("level_of", sid))])
+	elif int(paths.call("fail_streak_of", sid, lvl)) != streak_before:
+		_fail("quit must not count as a fail in a row (streak %d -> %d)" % [streak_before, int(paths.call("fail_streak_of", sid, lvl))])
 	if not bool(gs.get("last_failed")):
 		_fail("quit should resolve as a failed run (50% loot)")
 	var scene := current_scene

@@ -2112,7 +2112,9 @@ func scale_loot_coins(raw_coins: int, mult: float) -> int:
 	return maxi(raw_coins, int(round(float(raw_coins) * mult)))
 
 
-func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float, twins: int = 0) -> void:
+## `quit` = igrač je izašao iz runa (Pauza → Quit): plijen kao pad, ali nije pad za niz padova
+## (Second wind) ni za analitiku pada (build 24 pregled #5 — BAL-01 se odlučuje iz tih podataka).
+func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float, twins: int = 0, quit: bool = false) -> void:
 	# FIX-TEL-9h: kraj poslije Revivea je kraj ISTOG runa — prvi pad ga je već prebrojao (polje,
 	# statistika, Endless runovi). Bez ovoga je jedan revive pomjerao polje kao 2 runa.
 	var already_counted := revive_used_this_run
@@ -2166,7 +2168,7 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	var played_level := run_level
 	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
 	var frontier := not run_is_endless and level_path_domain.level_of(active_season_id) == played_level
-	if frontier:
+	if frontier and not quit:
 		_note_fail_streak(played_level, last_failed, already_counted)
 	tutorial.advance_after_run()
 	if run_is_endless:
@@ -2188,7 +2190,7 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		"level": played_level, "season": active_season_id, "failed": last_failed,
 		"endless": run_is_endless, "counted": not already_counted, "frontier": frontier,
 		"second_wind": frontier and run_second_wind_cut > 0.0,
-		"golden": _golden_to_note(),
+		"golden": _golden_to_note(), "quit": quit,
 	})
 	save_player_save()
 

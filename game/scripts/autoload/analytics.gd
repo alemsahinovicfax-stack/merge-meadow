@@ -289,7 +289,7 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 			if events.note_run(int(data.get("level", 0)), bool(data.get("failed", false)),
 					bool(data.get("endless", false)), bool(data.get("counted", true)),
 					bool(data.get("frontier", false)), day, minutes, runs, _stamp(),
-					bool(data.get("second_wind", false)), int(data.get("golden", 0))):
+					bool(data.get("second_wind", false)), int(data.get("golden", 0)), bool(data.get("quit", false))):
 				_queued()
 		"second_wind":
 			if events.note_second_wind(int(data.get("level", 0)), int(data.get("fails", 0)),

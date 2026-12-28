@@ -304,8 +304,10 @@ func note_camp_sale(flowers: int, seeds: int, day: int) -> void:
 ## Kraj runa. `frontier` = level je bio onaj na kojem Pip stoji (ne ponavljanje pređenog); `counted` =
 ## prvi kraj ovog runa (false = kraj poslije Revivea, pad je već brojan). Levele 10–25 broji u zbir
 ## (`f<L>` / `p<L>`); prvi pad u levelu (T16) jednom po instalaciji. true = `first_fail` u redu.
+## `quit` = izlaz iz runa (Pauza → Quit): nije pad ni pokušaj (bez `f<L>`, `swr`, `first_fail`; #5).
 func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: bool,
-		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false, golden: int = 0) -> bool:
+		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false, golden: int = 0,
+		quit: bool = false) -> bool:
 	# Build 24 (§ 8.1): zlatni grmovi uzeti u runu (i u Endlessu) — zbir `gb`, bez novog događaja.
 	if golden > 0 and day >= 0:
 		_tally_add("gb", golden, day)
@@ -314,15 +316,15 @@ func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: 
 	if frontier and level >= LEVEL_TALLY_FROM and level <= LEVEL_TALLY_TO:
 		if not failed:
 			_tally_add("p%d" % level, 1, day)
-		elif counted:
+		elif counted and not quit:
 			_tally_add("f%d" % level, 1, day)
 	# Build 24: pokušaj s manje prepreka (prvi kraj) i prolaz s njim.
-	if frontier and second_wind:
+	if frontier and second_wind and not quit:
 		if counted:
 			_tally_add("swr", 1, day)
 		if not failed:
 			_tally_add("swp", 1, day)
-	if not failed or not counted or marks.has("first_fail"):
+	if not failed or not counted or quit or marks.has("first_fail"):
 		return false
 	marks["first_fail"] = true
 	_enqueue("first_fail", {"l": level, "r": maxi(0, runs), "d": day, "m": maxi(0, minutes)}, stamp)
