@@ -122,10 +122,10 @@ func _spawn(entries: Array) -> Array:
 	return chips
 
 
-## Ugao crteža (stvarni, iz čvora Art).
+## Ugao crteža (stvarni, iz čvora Tilt — roditelja crteža Art).
 func _art_rot(chip: Control) -> float:
-	var art := chip.get_node_or_null("Art") as Control
-	return art.rotation if art != null else 0.0
+	var tilt := chip.get_node_or_null("Tilt") as Node2D
+	return tilt.rotation if tilt != null else 0.0
 
 
 func _leaning(chips: Array) -> Array:

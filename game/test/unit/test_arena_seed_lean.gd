@@ -82,9 +82,12 @@ func test_lean_moves_only_the_art() -> void:
 	_run(lean, 0.1)
 	assert_gt(absf(c.get_lean()), 0.0, "half way after 0.1 s")
 	assert_lt(absf(c.get_lean()), deg_to_rad(ArenaSeedLean.LEAN_DEG), "not there yet after 0.1 s (0.2 s ease)")
-	var art := c.get_node("Art") as Control
-	assert_almost_eq(art.rotation, c.get_lean(), 0.0001, "the drawing is rotated")
-	assert_eq(art.pivot_offset, c.size * 0.5, "around its center")
+	var tilt := c.get_node("Tilt") as Node2D
+	assert_almost_eq(tilt.rotation, c.get_lean(), 0.0001, "the drawing is rotated")
+	assert_eq(tilt.position, c.size * 0.5, "around its center")
+	var art := tilt.get_node("Art") as Control
+	assert_eq(art.rotation, 0.0, "through a Node2D, not the Control (no redraw every frame)")
+	assert_eq(art.position, -c.size * 0.5, "the drawing still covers the seed rect")
 	assert_eq(c.rotation, 0.0, "the chip node is not rotated (hit area, wobble and pop unchanged)")
 	assert_eq(c.position, pos, "position unchanged")
 

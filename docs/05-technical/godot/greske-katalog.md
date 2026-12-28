@@ -1447,6 +1447,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
 **Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
+## #171 — rotacija Controla svaki frejm ga ponovo iscrta (+0,75 ms za 8 sjemenki)
+
+**Datum:** 2026-12-29 (build 24 · C7 nagib istih sjemenki, `arena_seed_lean_bench.gd`)
+**Simptom:** nagib do 8 sjemenki prema podignutoj (samo promjena ugla crteža, ≤ 16 čvorova) je s 200 sjemenki u Areni dizao medijan frejma za +0,75 ms, a CPU samog `ArenaSeedLean.tick` je bio ~0,1 ms; draw calls isti. FPS uslov (≤ +0,3 ms) pada.
+**Uzrok:** ugao se mijenjao na Controlu crteža (`_art.rotation`). `Control.set_rotation` (kao i `scale`, `pivot_offset`) zove `queue_redraw()`, pa je svaka nagnuta sjemenka svaki frejm dok se ugao kreće iznova izvršavala svoj `_draw` (sjemenka, prsten rijetkosti, oznaka oblika).
+**Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
+**Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

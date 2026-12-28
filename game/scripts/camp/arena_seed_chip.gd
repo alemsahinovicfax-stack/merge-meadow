@@ -79,6 +79,10 @@ var _pouring: bool = false
 ## Build 24 · C7: nagib crteža prema sjemenci u ruci (ArenaSeedLean). Samo crtež: dodir, pozicija i
 ## rotacija čvora (vučenje, wobble, pop) ostaju iste.
 var _lean: float = 0.0
+## C7: nagib okreće ovaj Node2D (roditelj crteža, u centru sjemenke), ne Control `_art` — rotacija
+## Controla ga svaki frejm ponovo iscrta (queue_redraw), a Node2D samo promijeni transform
+## (bench 2026-12-28: s rotacijom Controla 200 sjemenki +0,75 ms po frejmu).
+var _tilt: Node2D = null
 
 
 ## Crta sjemenku u svom rectu; let pomjera ovaj čvor, ne crtež.
@@ -123,14 +127,17 @@ func setup(id: int, seed_type: String, at: Vector2, seed_tier: int = 1, lazy_art
 func _ensure_art() -> void:
 	if _art != null:
 		return
+	_tilt = Node2D.new()
+	_tilt.name = "Tilt"
+	_tilt.position = size * 0.5
+	_tilt.rotation = _lean
+	add_child(_tilt)
 	_art = _Art.new()
 	_art.name = "Art"
 	_art.chip = self
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.size = size
-	_art.pivot_offset = size * 0.5
-	_art.rotation = _lean
-	add_child(_art)
+	_tilt.add_child(_art)
 	if _ring != null:
 		move_child(_ring, -1)
 	_set_fly_offset(_fly_offset)
@@ -245,8 +252,8 @@ func is_pouring_in() -> bool:
 ## Build 24 · C7: ugao crteža u radijanima (0 = uspravno).
 func set_lean(rad: float) -> void:
 	_lean = rad
-	if _art != null:
-		_art.rotation = rad
+	if _tilt != null:
+		_tilt.rotation = rad
 
 
 func get_lean() -> float:
@@ -424,7 +431,8 @@ func _kill_tweens() -> void:
 func _set_fly_offset(value: Vector2) -> void:
 	_fly_offset = value
 	if _art != null:
-		_art.position = _fly_offset / maxf(scale.x, 0.01)
+		# Crtež je u `_tilt` (centar sjemenke) — lijevi gornji ugao je −size / 2 od njega.
+		_art.position = _fly_offset / maxf(scale.x, 0.01) - size * 0.5
 	if _ring != null:
 		_ring.position = _fly_offset / maxf(scale.x, 0.01)
 

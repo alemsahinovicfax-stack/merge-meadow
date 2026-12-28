@@ -44,8 +44,9 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 - **Build 24 · Iste sjemenke se „pogledaju“ (§ 12.10 / C7, ista grana):** [[06-production/build-24/sjemenke-se-gledaju|sjemenke-se-gledaju]]
   - Dok igrač drži sjemenku u Areni, do **8 najbližih iste vrste i tiera** nagne crtež do **±6°** prema njoj za 0,2 s; prate prst, na puštanje se vrate. Dodatak na puls istih (C1).
   - Ne naginju se: par Auto Mergea (nišan i let), sjemenka koju Nibbs jede, sjemenka u letu iz vreće; Reduce motion isključuje. Rotira se samo crtež (dodir, magnet, Auto Merge isti).
-  - Kod: `ArenaSeedLean` (izbor 8 najbližih jednim prolazom svakih 0,15 s), `ArenaSeedChip.set_lean`.
-  - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 308 / 308. **WIP — ne ide u master:** FPS uslov (200 sjemenki ≤ +0,3 ms) nije potvrđen; na zauzetoj mašini Δ +1,83 ms prvi pokušaj, +0,59 ms poslije optimizacije (šum ~1 ms). Stanje: [[06-production/wip/b24-arena|wip/b24-arena]].
+  - Kod: `ArenaSeedLean` (kandidati pri hvatanju, izbor 8 najbližih jednim prolazom najviše svakih 0,15 s i tek kad se prst pomjeri ≥ 12 px), `ArenaSeedChip.set_lean` okreće `Node2D` „Tilt“ (roditelj crteža), ne Control — rotacija Controla ga svaki frejm ponovo iscrta (katalog #171).
+  - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 314 / 314 (2026-12-29).
+  - FPS uslov (200 sjemenki ≤ +0,3 ms) **prošao** 2026-12-29, A/B naizmjenično u istom polju, 8 blokova po stanju: medijan Δ −0,02 ms, prema susjednim blokovima +0,23 ms; draw calls isti (849). Isti nagib kroz rotaciju Controla: +0,67 / +0,75 ms. Historija: prvi pokušaj +1,83 ms, pa +0,59 ms (pod opterećenjem).
 
 ## 2026-12-24
 
