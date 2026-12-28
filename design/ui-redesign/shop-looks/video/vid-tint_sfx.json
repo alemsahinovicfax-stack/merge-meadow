@@ -1,0 +1,52 @@
+[
+ {
+  "t_ms": 800,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 5600,
+  "id": "ui_toggle_off",
+  "played": "ui_toggle_off",
+  "file": "res://assets/audio/sfx/ui_toggle_off.wav",
+  "gain": -13.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 7000,
+  "id": "ui_toggle_on",
+  "played": "ui_toggle_on",
+  "file": "res://assets/audio/sfx/ui_toggle_on.wav",
+  "gain": -13.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9200,
+  "id": "lane",
+  "played": "lane",
+  "file": "res://assets/audio/sfx/lane.wav",
+  "gain": -9.1,
+  "rate": 0.9622,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10600,
+  "id": "lane",
+  "played": "lane",
+  "file": "res://assets/audio/sfx/lane.wav",
+  "gain": -9.1,
+  "rate": 1.0644,
+  "semis": 0,
+  "voice": 0
+ }
+]
