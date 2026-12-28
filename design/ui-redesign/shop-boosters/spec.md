@@ -10,6 +10,7 @@ Kratki pregled i pitanja: `docs/04-experience/ui-redesign/shop-boosters.md`.
 - Pokret i zvuk su iz kita v1.1 (`0e91e5e`, Faza 2): `kit/motion.js` daje trajanja i krive igre (`MM.motion.T`, svaki token s izvorom u kodu igre) i Reduce motion kao `UiMotion`; `kit/audio.js` pušta zvukove igre iz `game/data/audio/sounds.json` po pravilima `AudioManager`-a. Pravilo: igra je uzor. Šta igra već ima radi isto kao u igri.
 - Sadržaj je crtan u pravim pikselima igre (širina 1080) i skaliran na telefon. Brojevi u ovom dokumentu su pikseli igre.
 - Snimanje: `python design/ui-redesign/shop-boosters/tools/capture.py` (PNG) i `--videos` (MP4 + GIF).
+- Živi test (dijeljeni headless Edge, kit zakup, bez zvuka): `python design/ui-redesign/shop-boosters/tools/live_test.py` — tapovi, zvuk na pritisak/puštanje, prag 12 px, skrol, Support.
 - Podaci igre (SVG sjemenki, cvijeća, Pip, Muncher, animacije rig-a): `tools/build_data.py` → `js/game-data.js`.
 
 ## 1. Boosters tab
@@ -57,7 +58,7 @@ Kupovina iz pop-upa i sa kartice je ista funkcija, isto stanje, ista potvrda.
 | Loot Burst kartica | nema sheet; samo dugme kupuje |
 | Tab u tendi | prebacuje stranicu |
 
-Dugme i kartica okidaju na puštanje prsta. Pomak > 8 px poništava tap (lista se skrola).
+Dugme i kartica okidaju na puštanje prsta. Van liste (tabovi, sheet) zvuk tapa ide na pritisak, kao kit ui.tapSound. U listi pomak > 12 px igre poništava tap, a povlačenje preko dugmeta skrola listu (prag 12 px, os 1,2).
 
 ## 2. Sheet s pregledom (Merge Hint, Auto Merge)
 

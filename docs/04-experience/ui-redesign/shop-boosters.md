@@ -56,6 +56,11 @@ Pitanja iz Faze 2 (pokret i zvuk, 2026-12-27):
 11. **Kriva sheeta.** U zadatku je pisalo QUINT EASE_OUT. Kod igre (`sheet_slide.gd:70`) računa `1 − (1 − u)³`, to je CUBIC OUT. Prototip prati kod igre.
 12. **Auto Merge nivo iz Shopa** svira `upgrade` kao Boosts sheet na Home (`mm:871`), ne `coins_spend`. U redu?
 
+Iz poređenja 4 mockupa (`design/ui-redesign/_konzistentnost.md`, krug 6, 2026-12-28):
+
+13. **Pritisak za čip nivoa i karticu s pregledom.** Igra te elemente nema. Danas se ne pomjeraju na pritisak. Prijedlog: lice 4 px kao HubPressable.
+14. **Esc / Android back za sheet.** Prototip ga nema. Prijedlog: samo zatvori sheet (`ui_close`, bez `ui_back`), kao Journal. Bolje da dođe iz kita (`ui.sheet`, stavka K3).
+
 ## Pokret, zvuk i FPS
 
 Faza 1 (2026-12-27) je popisala svaku animaciju i zvuk prototipa i uporedila ih s kodom igre.
@@ -78,7 +83,7 @@ Vremena su u sekundama, pomaci u px igre (širina 1080). Kolona „Status” ka�
 
 | Element · okidač | Igra (uzor) | Prototip, Faza 2 | Status | Reduce motion |
 |---|---|---|---|---|
-| Pritisak dugmeta | lice 4 px dolje, odmah; donji rub sjene ostaje (`sbb:185`) | isto (sjena 10 → 6); okida na puštanje | usklađeno | isto (igra isto) |
+| Pritisak dugmeta | lice 4 px dolje, odmah; donji rub sjene ostaje (`sbb:185`) | isto (sjena 10 → 6); radnja na puštanje; van liste (tabovi, sheet) zvuk na pritisak (kit `ui.tapSound`), u listi i zvuk na puštanje; prag 12 px igre | usklađeno | isto (igra isto) |
 | Pritisak taba | labela ×0,97, odmah (`shop_tab_bar.gd:144`) | isto | usklađeno | isto |
 | Promjena stanja dugmeta | ×1,06 za 0,088 s, nazad 0,132 s, BACK OUT (`sbb:195`) | isto | usklađeno | bez popa (`peak` = 1) |
 | Potvrda u dva tapa | traka 8 px, 12 px iznad dna, 1 → 0 linearno za 3,0 s (`sbb:76`) | isto; boja mint (kit v1) | usklađeno (pokret); boju je odlučio kit | traka ostaje |
@@ -147,7 +152,7 @@ Svi zvukovi su iz `game/data/audio/sounds.json` i sviraju kroz `kit/audio.js` po
 | Auto Merge nivo kupljen | `upgrade` (25 ms) umjesto `coins_spend` | Boosts sheet, `mm:871` (isti čin) | usklađeno (pitanje 12) |
 | Nema dovoljno · „Not available” | `ui_denied` | `sbb:169` | usklađeno |
 | Tap na karticu s pregledom | `ui_tap`, pa `ui_open` | `hub_pressable.gd:119`, `mm:1573` | usklađeno |
-| Sheet zatvaranje (×, zastor, povlačenje) | `ui_close`; tap na × je tih | `mm:1590`, × `tap_sfx = ""` | usklađeno |
+| Sheet zatvaranje (×, zastor, povlačenje) | × `ui_back`, pa `ui_close`; zastor i povlačenje samo `ui_close` | `mm:1590`, × `wardrobe_sheet.gd:932` (kit `ui.sheet`) | usklađeno |
 | Tab | `ui_tab` | `shop_tab_bar.gd:137` | usklađeno |
 | Nivo u Auto Merge sheetu | `ui_tap` | `hub_pressable.gd:119` | usklađeno |
 | Toast u Shopu | tih | `ss:979` (`_Toast` nema zvuk) | usklađeno |
@@ -309,5 +314,6 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 - Mockup gotov, čeka odobrenje. U `game/` ništa nije mijenjano.
 - Faza 1 (inventar, mapa zvukova, canvas za FPS) i Faza 2 (pokret i zvuk usklađeni s igrom, kit v1.1) su gotove 2026-12-27.
 - PNG-ovi i 3 videa (sa zvukom) su snimljeni poslije Faze 2.
-- Otvoreno: pitanja 1–12 iznad. Odgovori na 6–12 mogu promijeniti pregled (zvuk, šav petlje) i Loot Burst (let, tekst cilja).
+- Krug 6 (2026-12-28, usklađivanje s ostalim mockupima): kit `54677d6`. Van liste zvuk tapa ide na pritisak, a radnja na puštanje; × svira `ui_back`. U listi je prag tapa 12 px igre, a skrol ima prag 12 px i osu 1,2. Red Free coins ima pritisak. Živi test: `tools/live_test.py` (41 provjera). Stanja su piksel-ista. Merge Hint i Auto Merge videi su ponovo snimljeni zbog zvuka.
+- Otvoreno: pitanja 1–14 iznad. Odgovori na 6–14 mogu promijeniti pregled (zvuk, šav petlje), Loot Burst (let, tekst cilja) i pritisak/Esc u sheetu.
 - Poslije odobrenja: plan po fajlovima je u `spec.md` § 6.

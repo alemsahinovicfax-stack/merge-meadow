@@ -190,12 +190,12 @@
   "voice": 1
  },
  {
-  "t_ms": 8520,
+  "t_ms": 8400,
   "id": "ui_tap",
   "played": "ui_tap",
   "file": "res://assets/audio/sfx/ui_tap.wav",
   "gain": -10.6,
-  "rate": 0.9851,
+  "rate": 0.9701,
   "semis": 0,
   "voice": 0
  },
@@ -207,7 +207,7 @@
   "gain": -6.4,
   "rate": 0.9725,
   "semis": 0,
-  "voice": 1
+  "voice": 0
  },
  {
   "t_ms": 8940,
@@ -217,7 +217,7 @@
   "gain": -13,
   "rate": 0.9278,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 8980,
@@ -237,7 +237,7 @@
   "gain": -13,
   "rate": 0.974,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 9060,
@@ -257,7 +257,7 @@
   "gain": -13,
   "rate": 1.0381,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 9140,
@@ -277,7 +277,7 @@
   "gain": -13,
   "rate": 1.0848,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 9220,
@@ -422,12 +422,12 @@
   "voice": 2
  },
  {
-  "t_ms": 14320,
+  "t_ms": 14200,
   "id": "ui_tap",
   "played": "ui_tap",
   "file": "res://assets/audio/sfx/ui_tap.wav",
   "gain": -10.6,
-  "rate": 1.0376,
+  "rate": 1.0123,
   "semis": 0,
   "voice": 0
  },
@@ -439,7 +439,7 @@
   "gain": -6.4,
   "rate": 0.9949,
   "semis": 0,
-  "voice": 1
+  "voice": 0
  },
  {
   "t_ms": 14819,
@@ -449,7 +449,7 @@
   "gain": -13,
   "rate": 1.0366,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 14859,
@@ -469,7 +469,7 @@
   "gain": -13,
   "rate": 0.9228,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 14939,
@@ -489,7 +489,7 @@
   "gain": -13,
   "rate": 1.0382,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 15019,
@@ -509,7 +509,7 @@
   "gain": -13,
   "rate": 1.112,
   "semis": 0,
-  "voice": 0
+  "voice": 1
  },
  {
   "t_ms": 15120,

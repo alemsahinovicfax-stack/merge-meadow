@@ -155,24 +155,35 @@
     A[name]();
   };
 
-  // =========================================================== press handling (fires on release)
-  function onTap(el, fn, pressEl) {
+  // =========================================================== press handling: action on release; outside a list the tap sound plays on press (kit ui.tapSound)
+  /** snd = tap sound id, or a function that returns it by state (tap_sfx / _tap_sound()); "" = silent, the action plays its own.
+   *  Outside a list (.page): sound on pointerdown, action on release (kit components.js:45-50).
+   *  In a list: sound and action on release; the touch goes on to the list's drag-scroll (hub_pressable.gd:79-101). */
+  function onTap(el, fn, pressEl, snd) {
     el._tap = fn;
     el._press = pressEl || el;
-    let sx = 0, sy = 0, down = false;
-    el.addEventListener("pointerdown", (e) => { down = true; sx = e.clientX; sy = e.clientY; (el._press).classList.add("pressed"); e.stopPropagation(); });
-    el.addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { down = false; el._press.classList.remove("pressed"); } });
+    el._snd = () => (typeof snd === "function" ? snd() : snd || "");
+    let sx = 0, sy = 0, down = false, pre = false;
+    el.addEventListener("pointerdown", (e) => {
+      if (e._mmTap || e.button !== 0) { down = false; return; }   // the deepest onTap takes the tap (button before its card)
+      e._mmTap = true; down = true; sx = e.clientX; sy = e.clientY; (el._press).classList.add("pressed");
+      pre = !el.closest(".page");
+      if (pre) { e.stopPropagation(); const id = el._snd(); if (id) sfx(id); }
+    });
+    el.addEventListener("pointermove", (e) => { if (down && !pre && Math.hypot(e.clientX - sx, e.clientY - sy) > 12 * gp.getBoundingClientRect().width / 1080) { down = false; el._press.classList.remove("pressed"); } });   // DragScroll.TAP_SLOP 12 game px, only in a list (drag_scroll.gd:7)
     el.addEventListener("pointerleave", () => { down = false; el._press.classList.remove("pressed"); });
-    el.addEventListener("pointerup", (e) => {
+    el.addEventListener("pointerup", () => {          // no stopPropagation: the list's drag-scroll must see the release (B4)
       el._press.classList.remove("pressed");
-      if (!down) return; down = false; e.stopPropagation();
-      live(); fn();
+      if (!down) return; down = false;
+      live();
+      if (!pre) { const id = el._snd(); if (id) sfx(id); }
+      fn();
     });
   }
   function enableDragScroll(page) {
-    let y0 = 0, s0 = 0, drag = false;
-    page.addEventListener("pointerdown", (e) => { drag = true; y0 = e.clientY; s0 = page.scrollTop; });
-    addEventListener("pointermove", (e) => { if (drag) page.scrollTop = s0 - (e.clientY - y0) / (gp.getBoundingClientRect().width / 1080); });
+    let y0 = 0, x0 = 0, s0 = 0, drag = false, on = false;
+    page.addEventListener("pointerdown", (e) => { drag = true; on = false; x0 = e.clientX; y0 = e.clientY; s0 = page.scrollTop; });
+    addEventListener("pointermove", (e) => { if (!drag) return; const k = gp.getBoundingClientRect().width / 1080, dx = (e.clientX - x0) / k, dy = (e.clientY - y0) / k; if (!on) { if (Math.abs(dy) <= 12) { if (Math.abs(dx) > 24) drag = false; return; } if (Math.abs(dy) < Math.abs(dx) * 1.2) { drag = false; return; } on = true; } page.scrollTop = s0 - dy; });   // TouchScroller: 12 game px threshold, axis 1.2 (touch_scroller.gd:105-122)
     addEventListener("pointerup", () => { drag = false; });
   }
   /** Element centre in overlay game px. */
@@ -192,7 +203,9 @@
     dot.style.left = p.x + "px"; dot.style.top = p.y + "px";
     tween(0.45, (f, raw) => { dot.style.transform = `scale(${lerp(0.6, 1.15, f)})`; dot.style.opacity = (1 - raw).toFixed(3); }, E.cubicOut, () => dot.remove());
     el._press.classList.add("pressed");
-    after(0.12, () => { el._press.classList.remove("pressed"); el._tap(); });
+    const pre = !el.closest(".page"), snd = () => { const id = el._snd(); if (id) sfx(id); };
+    if (pre) snd();                                  // like a real press: outside a list the sound comes on press
+    after(0.12, () => { el._press.classList.remove("pressed"); if (!pre) snd(); el._tap(); });
   }
 
   // =========================================================== tabs (awning)
@@ -211,7 +224,7 @@
     for (const [id, label] of TAB_IDS) {
       const b = h("button", "tab" + (id === S.tab ? " on" : ""), tabsRow, label);
       b.dataset.tab = id;
-      onTap(b, () => { sfx("ui_tab"); selectTab(id); });   // ShopTab.tap_sfx = "ui_tab" (shop_tab_bar.gd:137)
+      onTap(b, () => selectTab(id), null, "ui_tab");   // ShopTab.tap_sfx = "ui_tab" (shop_tab_bar.gd:137)
     }
     setThumb(tabIndex(S.tab) * TAB_STEP);
   }
@@ -242,6 +255,9 @@
   }
 
   // =========================================================== buy button
+  /** Tap sound of a buy button by state (shop_buy_button.gd:176-182 _tap_sound): buy → ui_tap; confirm and owned
+   *  are silent (the purchase plays its own); short and "na" play ui_denied in the action (_emit_clicked :166-171). */
+  const buySnd = (btn) => () => (btn._state === "coins.buy" || btn._state === "money.buy" ? "ui_tap" : "");
   /** cfg: {state, coins, flowers:[{type,n,miss}], label, money} */
   function setBuy(btn, cfg) {
     const key = JSON.stringify(cfg);
@@ -388,7 +404,6 @@
       return;
     }
     if (S.confirm !== id) {
-      sfx("ui_tap");
       S.confirm = id; const stamp = CUR; S.confirmAt = stamp; refresh();
       after(TT.confirm.sec, () => { if (S.confirm === id && S.confirmAt === stamp) { S.confirm = null; refresh(); } });
       return;
@@ -490,8 +505,8 @@
     const btn = h("button", "buy", row);
     card._btn = btn;
     const buyFn = b.id === "merge_hint" ? buyHint : b.id === "auto_merge" ? buyAuto : buyExample;
-    onTap(btn, () => buyFn(btn), btn);
-    if (b.preview) onTap(card, () => { sfx("ui_tap"); openSheet(b.id); }, card);   // HubPressable tap_sfx
+    onTap(btn, () => buyFn(btn), btn, buySnd(btn));
+    if (b.preview) onTap(card, () => openSheet(b.id), card, "ui_tap");   // HubPressable tap_sfx
     else card.classList.add("flat");
     return card;
   }
@@ -523,7 +538,7 @@
     card._sub = h("p", "", nm, "");
     const btn = h("button", "buy", row);
     card._btn = btn;
-    onTap(btn, () => buyLoot(btn), btn);
+    onTap(btn, () => buyLoot(btn), btn, buySnd(btn));
     return card;
   }
 
@@ -606,16 +621,16 @@
       const lv = h("div", "levels", sh);
       s.lvls = [1, 2, 3, 4].map((l) => {
         const e = h("button", "lvl", lv, `<b>Lv ${l}</b><small>every ${AM_SEC[l]}s</small>`);
-        onTap(e, () => { sfx("ui_tap"); S.amSel = l; restartPreview(s, l); refreshSheet(); });
+        onTap(e, () => { S.amSel = l; restartPreview(s, l); refreshSheet(); }, null, "ui_tap");
         return e;
       });
       s.say = h("p", "say", sh, "");
     }
     const row = h("div", "buyrow", sh);
     s.btn = h("button", "buy big", row);
-    onTap(s.btn, () => (id === "merge_hint" ? buyHint(s.btn) : buyAuto(s.btn)), s.btn);
+    onTap(s.btn, () => (id === "merge_hint" ? buyHint(s.btn) : buyAuto(s.btn)), s.btn, buySnd(s.btn));
     s.fine = h("p", "fine", sh, id === "merge_hint" ? "Yours for good, in every season." : "Each season has its own Auto Merge level.");
-    onTap(close, () => closeSheet());       // close: tap_sfx "" — the sheet plays ui_close
+    onTap(close, () => closeSheet(), null, "ui_back");       // X: ui_back on press (wardrobe_sheet.gd:932, kit ui.sheet); closeSheet plays ui_close on release
     onTap(back, () => closeSheet());
     sheetDrag(s, sh);
     sheet = s;
@@ -743,7 +758,7 @@
       const t = h("div", "t", fc); h("h4", "", t, "Free coins"); sup.fcSub = h("p", "", t, "");
       const r = h("div", "r", fc); sup.fcPill = h("div", "pill", r); sup.fcLeft = h("div", "left", r);
       sup.fc = fc;
-      onTap(fc, () => freeCoinsTap());          // the row is a HubPressable: ui_tap when it acts
+      onTap(fc, () => freeCoinsTap(), null, () => (S.fc.state === "ready" || S.fc.state === "none" ? "ui_tap" : ""));   // ShopFreeCoinsRow (HubPressable): ui_tap, silent while not tappable
     }
     const head = h("div", "sec" + (S.freeCoins ? " later" : ""), page);
     const i = h("div", "ic", head); img(ic("ui/chrome/icon_special.svg"), "", i);
@@ -755,7 +770,7 @@
     const d = h("div", "disc", rr); img(ic("ui/chrome/icon_video.svg"), "", d); h("span", "x", d);
     const nm = h("div", "nm", rr); nm.style.flex = "1"; h("h4", "", nm, "Remove Ads"); sup.raSub = h("p", "", nm, "No ads between runs");
     sup.raBtn = h("button", "buy", rr);
-    onTap(sup.raBtn, () => moneyTap("remove_ads", sup.raBtn), sup.raBtn);
+    onTap(sup.raBtn, () => moneyTap("remove_ads", sup.raBtn), sup.raBtn, buySnd(sup.raBtn));
     sup.ra = ra;
     // Starter Pack
     const sp = h("div", "card flat", page);
@@ -779,10 +794,10 @@
     const row = h("div", "row2", sp);
     const nm2 = h("div", "nm", row); h("h4", "", nm2, "Starter Pack"); sup.spSub = h("p", "", nm2, "Coins, a look for Pip and seeds");
     sup.spBtn = h("button", "buy", row);
-    onTap(sup.spBtn, () => moneyTap("starter_pack", sup.spBtn), sup.spBtn);
+    onTap(sup.spBtn, () => moneyTap("starter_pack", sup.spBtn), sup.spBtn, buySnd(sup.spBtn));
     sup.sp = sp;
     sup.restore = h("div", "restore", page, "Restore purchases");
-    onTap(sup.restore, () => restoreTap());
+    onTap(sup.restore, () => restoreTap(), null, () => (S.iap && !S.restoring && !S.busy ? "ui_tap" : ""));   // _RestoreLink: disabled while busy (shop_screen.gd:906-909)
     h("div", "", page).style.height = "40px";
     // idle loop only while the tile is on screen (pause off-screen, FPS rule)
     sup.pipSeen = true;
@@ -823,7 +838,6 @@
   function freeCoinsTap() {
     const f = S.fc;
     if (f.state !== "ready" && f.state !== "none") return;
-    sfx("ui_tap");
     f.state = "loading"; refresh();
     after(0.8, () => {
       if (f.noFill) { f.state = "none"; f.noFill = false; refresh(); return; }
@@ -854,7 +868,6 @@
     clearNeed();
     if (!S.iap) { sfx("ui_denied"); shake(btn); showNeed(btn, "Not available in your country yet"); return; }
     if (S.busy || S.restoring || (sku === "remove_ads" ? S.removeAds : S.starter)) return;
-    sfx("ui_tap");
     S.busy = sku; refresh();
     // store answers -> purchase_ok (audio_manager.gd:112, + haptic 35) and the Shop toast (shop_screen.gd:709)
     after(1.6, () => {
@@ -867,7 +880,6 @@
   }
   function restoreTap() {
     if (!S.iap || S.restoring || S.busy) return;
-    sfx("ui_tap");
     S.restoring = true; refresh();
     after(1.4, () => { S.restoring = false; refresh(); toast("Purchases restored"); });
   }

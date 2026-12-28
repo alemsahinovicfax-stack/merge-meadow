@@ -127,6 +127,7 @@
 .note { display: flex; gap: 20px; align-items: flex-start; background: var(--disc); border: 4px solid var(--ink); border-radius: 28px; padding: 22px 26px; margin: 0 0 28px; font-weight: 800; font-size: 36px; line-height: 1.25; }
 .note .i { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--disc); display: grid; place-items: center; font-weight: 900; font-size: 38px; flex: none; }
 .fc { width: 1032px; height: 156px; border-radius: 32px; background: var(--disc); border: 6px solid var(--ink); box-shadow: 0 6px 0 var(--shadow-card); display: flex; align-items: center; gap: 24px; padding: 0 28px; margin-bottom: 36px; cursor: pointer; position: relative; }
+.fc.pressed:not(.done) { translate: 0 4px; box-shadow: 0 2px 0 var(--shadow-card); } /* ShopFreeCoinsRow: face 4 px, shadow 6 → 2 (b24 shop_free_coins_row.gd:134-139) */
 .fc.done { background: #EDE6DA; box-shadow: none; cursor: default; }
 .fc .vid { width: 96px; height: 96px; border-radius: 24px; background: #C2E2FA; /* kit --ad: reklame su nebo, lavanda samo pravi novac */ border: 6px solid var(--ink); display: grid; place-items: center; flex: none; }
 .fc .vid img { width: 60px; height: 60px; }

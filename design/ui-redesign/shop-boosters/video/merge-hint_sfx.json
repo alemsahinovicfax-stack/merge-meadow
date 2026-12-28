@@ -405,12 +405,12 @@
   "voice": 0
  },
  {
-  "t_ms": 12720,
+  "t_ms": 12600,
   "id": "ui_tap",
   "played": "ui_tap",
   "file": "res://assets/audio/sfx/ui_tap.wav",
   "gain": -10.6,
-  "rate": 1.0312,
+  "rate": 1.0109,
   "semis": 0,
   "voice": 0
  },
@@ -499,6 +499,16 @@
   "voice": 2
  },
  {
+  "t_ms": 16000,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 0.9981,
+  "semis": 0,
+  "voice": 1
+ },
+ {
   "t_ms": 16070,
   "id": "muncher_thaw",
   "played": "muncher_thaw",
@@ -506,7 +516,7 @@
   "gain": -9,
   "rate": 1,
   "semis": 0,
-  "voice": 1
+  "voice": 2
  },
  {
   "t_ms": 16120,
@@ -516,6 +526,6 @@
   "gain": -10.7,
   "rate": 1,
   "semis": 0,
-  "voice": 2
+  "voice": 1
  }
 ]
