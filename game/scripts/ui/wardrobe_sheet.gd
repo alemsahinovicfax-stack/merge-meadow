@@ -148,10 +148,12 @@ func close(animated: bool = true) -> void:
 	if not animated or u <= 0.001:
 		_finish_close()
 		return
+	# Reduce motion (audit b24): zatvaranje ~55 % vremena, kao otvaranje (SheetSlide → UiMotion.dur).
+	var sec := UiMotion.dur(UiWardrobe.T_CLOSE * u)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(_sheet, "position:y", size.y, UiWardrobe.T_CLOSE * u) \
+	_tween.tween_property(_sheet, "position:y", size.y, sec) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_scrim, "modulate:a", 0.0, UiWardrobe.T_CLOSE * u)
+	_tween.tween_property(_scrim, "modulate:a", 0.0, sec)
 	_tween.chain().tween_callback(_finish_close)
 
 

@@ -2047,6 +2047,75 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Svako svojstvo koje animacije ili kod mijenjaju vrati na vrijednost iz gradnje, ne na pročitanu i ponovo upisanu (`rotation_degrees` nije bit-ista).
 - Ne `clear()`-aj rječnik koji je neko drugi sačuvao.
 
+## #150 — nova jednokratna animacija zaobiđe `UiMotion`, a Reduce motion smoke gleda samo mirovanje
+
+**Datum:** 2026-12-27 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]])
+**Simptom:** vlasnik igra s uključenim Reduce motion. Ipak vidi prsten koji se širi kod „✓ Yours” (Shop i Home kartica), „−500” koji pada ispod coin čipa, prsten pri otključavanju sezone u Campu, 5 novčića pri Sell all, najavu levela s „popom” i klizanjem i Pipa koji na Level Pathu skače lukom. Uz to prelazi Camp i Shop taba, zatvaranje Ormara, modal, baner u runu i pomak toasta traju punim trajanjem. `reduce_motion_smoke` je prolazio.
+**Uzrok:** ove animacije su dodane poslije FIX-TEL-6b (build 22–24) i ne pitaju `UiMotion`. Smoke je gledao samo **mirovanje** (90 frejmova bez dodira), a jednokratna animacija (na kupovinu, prelaz, skok) se u mirovanju ne vidi. Usput je nađena i zamka u smokeu: poslije Arene `go_to_page` ne radi ništa, jer runda drži navigaciju zaključanom (`set_nav_locked`), a stranica van ekrana ima `PROCESS_MODE_DISABLED`. Njeni tweenovi zato stoje, pa provjera „ništa se ne pomjera” prolazi naprazno.
+**Rješenje:** 15 mjesta je prepravljeno kroz postojeće funkcije (`fx()`, `count()`, `dur()`, `on()`, `from_scale()`); tabela je u [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]]. Bez Reduce motiona frame dump (`reduce_motion_frames.gd`, `--fixed-fps 60`) daje identičan ispis prije i poslije izmjene. `reduce_motion_smoke._one_shots` s RM okida 13 jednokratnih animacija. `_goto` otključa navigaciju i provjeri da je stranica zaista otvorena, a trajanje se mjeri u vremenu igre do stanja (`_expect_short`, bez „sačekaj N s”). A/B: na starom kodu pada svih 12 koje su bile pokvarene (puls coin čipa je već bio u redu); novi prolazi i sa `-FrameDelayMs 80`.
+**Pravilo:**
+- Svaki novi tween, `_process` efekat ili čestica ide kroz `UiMotion` već kad se piše: prsten, iskre i prasak kroz `fx()`; odskok kroz `peak()`, `from_scale()` i `trans()`; prelaz kroz `dur()`; let kroz `count()`; tresenje kroz `shake()`; pomak koji je samo ukras kroz `on()`.
+- Nova jednokratna animacija dobije i slučaj u `reduce_motion_smoke._one_shots`; test mirovanja je ne vidi.
+- Smoke koji provjerava nešto na stranici huba prvo provjeri da je ta stranica aktivna (`current_page_index()`). Na neaktivnoj stranici tween stoji, pa test „ne miče se” prolazi i kad je kod pogrešan.
+
+## #151 — GUT test puni vreću sjemenkama jedne sezone, a vrata Arene broje samo aktivnu sezonu iz savea
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] § Rezultati)
+**Simptom:** `test_game_state_tutorial.gd` `test_merge_prompt_only_when_arena_gate_open` pada kad GUT radi s kopijom vlasnikovog savea (asserti na linijama 87–89 i 95: vrata zatvorena i s 8 sjemenki). Na čistom saveu prolazi, i na baznom kodu isto pada.
+**Uzrok:** od P11-C vrata Arene broje samo sjeme **aktivne** sezone (`active_season_bag()`). Test stavi `clover` i `daisy` (Country Bloom) u vreću, ali ne postavi sezonu. Na čistom saveu aktivna je `country_bloom` (default), pa test prolazi slučajno. Vlasnikov save ima `amber_canopy`, pa se broji 0. To je isti uzorak koji je `audio_smoke` imao s točenjem u Areni (844e917).
+**Rješenje:** test sam postavi `active_season_id = "country_bloom"`; `before_each`/`after_each` je sačuvaju i vrate. Uz to provjerava da su njegove sjemenke iz aktivne sezone, i da iste sjemenke dok je aktivna druga sezona **ne** otvaraju vrata. Test je tako strožiji. A/B: kad se `mergeable_seed_count` ručno pokvari da broji sve sezone, novi assert padne. Cijeli GUT: 555/555 i na kopiji vlasnikovog savea i na čistom saveu.
+**Pravilo:**
+- Test koji puni vreću, stash ili polje sjemenkama određene sezone **sam postavi aktivnu sezonu** (i vrati je). Sve što ide kroz `active_season_bag()`, `active_season_stash()`, `in_active_season()` ili `arena_gate_*()` zavisi od nje.
+- GUT i smoke pusti i na kopiji odigranog savea, ne samo na čistom: čist save ima default sezonu i prazan napredak, pa zavisnost od savea tu prolazi slučajno.
+
+## #152 — čvor skriven iz scene vrti `_process` cijelu igru: Godot ga sam uključi na `_ready`, a `VISIBILITY_CHANGED` ne stigne
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** `HomeStageHint` (prsten oko Play u prvoj sesiji) je u `main_menu.tscn` `visible = false`, a vrtio je `_process` (+ `queue_redraw`) svaki frejm cijelu igru, na svakoj stranici huba. Isto radi oblačić s poklonom (`pip_gift_bubble.gd`) dok je polje zatvoreno.
+**Uzrok:** skripta gasi `_process` u `_init` (ili na `NOTIFICATION_ENTER_TREE`) i pali ga samo na `NOTIFICATION_VISIBILITY_CHANGED`. Godot 4 **prije `_ready`** sam pozove `set_process(true)` za svaku skriptu koja ima `_process`, a `ENTER_TREE` stiže prije `READY`. Ako se vidljivost poslije nikad ne promijeni (hint je skriven od starta, oblačić je dodan pod skrivenog Pipa), notifikacija ne stigne i `_process` ostaje uključen.
+**Rješenje:** ista provjera i u `_ready` (`_sync_process()`: vidljiv u stablu i bez Reduce motiona). Oblačić je u FPS fajlu: zapisano (dodati `NOTIFICATION_READY` u uslov `_notification`).
+**Pravilo:** kad se `_process` pali i gasi po vidljivosti, sinhronizuj ga u `_ready` (ili na `NOTIFICATION_READY`), ne samo u `_init` / `ENTER_TREE` / `VISIBILITY_CHANGED`. Druga mogućnost je da `_process` sam provjeri uslov i ugasi se prvog frejma, kao `run_*` efekti i `home_gift_card`. Brza provjera: `hidden_work_probe.gd` nabroji čvorove koji rade a ne vide se.
+
+## #153 — neprozirni ekran preko cijelog huba, a ispod sve radi i crta se
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** dok je Settings otvoren preko polja, glavni thread je trošio ~1,7 ms i GPU ~9 ms po frejmu, a vidi se samo Settings.
+**Uzrok:** Settings je dijete huba s neprozirnom pozadinom preko cijelog ekrana. Hub nije znao da je pokriven: polje se njihalo, ambijent i Pip su se vrtjeli i sve se crtalo ispod. Godot ne preskače crtanje onoga što je potpuno prekriveno.
+**Rješenje:** kad je Settings potpuno gore (kraj ulaznog tweena), braća ispod njega (CanvasItem, niži z, prije njega u stablu) dobiju `process_mode = DISABLED` i `RenderingServer.canvas_item_set_visible(…, false)`. `visible` se ne dira, pa se `VISIBILITY_CHANGED` hookovi ne okidaju. `close()` sve vrati prije izlaznog slidea, pa se nastavi s iste faze. A/B: main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms. Slika dok je Settings gore je ista piksel po piksel. Test: `settings_cover_smoke`.
+**Pravilo:**
+- Ekran ili sheet koji je **potpuno** neproziran preko drugog sadržaja mora pauzirati ono ispod sebe dok je gore: process DISABLED zadržava fazu, a skrivanje u RenderingServeru štedi GPU bez okidanja logike vidljivosti.
+- Ne pauziraj dok ekran ulazi ili izlazi, jer se tada ispod vidi.
+- Ne diraj CanvasLayer i ono što je iznad prekrivača.
+- Zvuk mora biti u autoloadu, inače bi ga pauza utišala.
+
+## #211 — prekrivač u CanvasLayeru: „braća ispod" nisu sve što je ispod (Sound preko pauze u runu)
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** dok je Sound (Settings samo sa zvukom) otvoren preko pauze u runu, glavni thread je trošio ~1,2 ms i GPU ~5,0 ms po frejmu, a vidi se samo Settings. Popravka #153 tu nije radila ništa.
+**Uzrok:**
+- #153 je pauzirala samo braću ekrana u istom roditelju. U runu je ekran u `HUD/PopupRoot` (CanvasLayer 1), a run je ispod, u osnovnom canvasu. Tu je pozadina staze (`lane_background`), koja i na pauzi crta ambijent svaki frejm. To nisu braća ekrana, a crtaju se ispod jer je njihov sloj niži.
+- Uz to je `sound_only` bio izričito isključen.
+
+**Rješenje:** `_cover_below` se penje uz stablo do viewporta:
+- na svakom nivou pauzira braću **prije** pretka u istom canvasu (z ne veći);
+- preko granice CanvasLayera pauzira **sva** CanvasItem braća u nižem sloju;
+- tu preskače podstablo s fizikom (`Player`, `World`), jer `PROCESS_MODE_DISABLED` vadi `CollisionObject2D` iz fizike (`disable_mode` REMOVE), a vraćanje bi ponovo okinulo `area_entered` za sve što se preklapa.
+
+A/B: main 1,2 → 0,4 ms, GPU 5,0 → 1,6 ms. Slika je ista (0 piksela razlike), a run ostaje na pauzi s otvorenim menijem. Test: `settings_cover_smoke` (dio za run).
+**Pravilo:**
+- Ono što je ispod prekrivača su: braća prije njega, braća prije svakog njegovog pretka, i sve u nižim CanvasLayerima.
+- Čvor s fizikom (ili njegovog pretka) ne pauziraj preko `process_mode` da bi uštedio crtanje. Preskoči ga, ili ga sakrij samo u RenderingServeru.
+
+## #212 — `-s` skripta s klasom koja zavisi od autoloada: proba pokvari hub i daje lažne nalaze
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** prvi prolaz `hidden_work_probe` je javio 18–21 dugme `shop_buy_button.gd` u skrivenim tabovima Shopa koja vrte `_process`. U stderr je bilo `Compile Error: Identifier not found: SceneRouter (hub_pressable.gd)`, pa `Nonexistent function '_ready'` za `HubIconButton` / `HubTab`. U ispravnom prolazu tih „nalaza" nema.
+**Uzrok:** proba je statički koristila `Guide.force_enabled`. `-s` skripta se kompajlira **prije** registracije autoloada, a `Guide` → `GuideOverlay` → `PopupButton` → `HubPressable` koristi autoload `SceneRouter`. `HubPressable` tada ostane nekompajliran do kraja procesa, pa sva dugmad huba (i Shopa) rade s pokvarenom skriptom.
+**Rješenje:** klasa se u probi uzima u toku rada, `load("res://scripts/ui/guide/guide.gd")`, a static var preko `script.set("force_enabled", 1)`.
+**Pravilo:**
+- U `-s` dev skriptama (smoke, probe, bench) ne koristi klasu čiji lanac dolazi do autoloada: ni preko `class_name`, ni `preload` (i on se kompajlira odmah), ni kao statički tip. Uzmi je sa `load()` u toku rada (isto vrijedi za tipove, vidi napomenu u `settings_cover_smoke`).
+- Ako stderr ima ijedan `Compile Error`, rezultate tog prolaza ne uzimaj.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

@@ -70,7 +70,7 @@ func set_active(tab_id: String, animated: bool = true) -> void:
 		_set_thumb(goal)
 		return
 	_thumb_tween = create_tween()
-	_thumb_tween.tween_method(_set_thumb, _thumb_x, goal, UiShopV2.T_TAB).set_trans(Tween.TRANS_CUBIC).set_ease(
+	_thumb_tween.tween_method(_set_thumb, _thumb_x, goal, UiMotion.dur(UiShopV2.T_TAB)).set_trans(Tween.TRANS_CUBIC).set_ease(
 		Tween.EASE_OUT
 	)
 

@@ -92,14 +92,19 @@ func _set_bar(k: float) -> void:
 
 
 ## Kupljeno iz potvrde: 0,6 s mint „✓ Yours" + prsten (0,42 s), pa krajnje stanje.
+## Reduce motion (audit b24): bez prstena koji se širi; „✓ Yours" ostaje isto vrijeme.
 func _play_buying() -> void:
 	if _buy_tween != null and _buy_tween.is_valid():
 		_buy_tween.kill()
 	_buying = true
-	_ring_k = 0.0
 	_buy_tween = create_tween()
-	_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	if UiMotion.fx():
+		_ring_k = 0.0
+		_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	else:
+		_ring_k = -1.0
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING)
 	_buy_tween.tween_callback(func() -> void:
 		_buying = false
 		_ring_k = -1.0

@@ -46,6 +46,9 @@ const HOP_WAIT := 0.12
 const HOP_JUMP := 0.7
 const HOP_SETTLE := 0.18
 const HOP_ARC := 74.0
+## Reduce motion: Pip prelazi na sljedeći kamen fadeom (isti brojevi kao traka runa).
+const RM_HOP_FADE_OUT := 0.12
+const RM_HOP_FADE_IN := 0.18
 const LAND_POP := 1.12
 const LAND_POP_SEC := 0.2
 const HIGHLIGHT := 1.22
@@ -738,6 +741,14 @@ func _hop_jump(from: int, to: int) -> void:
 	var b := LevelPathKit.pip_feet(to)
 	_dust(a, 2)
 	_pip_free = false
+	if UiMotion.on():
+		# Reduce motion (audit b24), kao traka runa: bez skoka lukom — Pip nestane i pojavi se na
+		# novom kamenu (_hop_land ga postavi), pa ostatak (pop kamena, sanduk) ide isto.
+		var q := create_tween()
+		q.tween_property(_pip_slot, "modulate:a", 0.0, RM_HOP_FADE_OUT)
+		q.tween_callback(_hop_land.bind(from, to))
+		q.tween_property(_pip_slot, "modulate:a", 1.0, RM_HOP_FADE_IN)
+		return
 	var t := create_tween()
 	t.tween_method(func(u: float) -> void:
 		var e := _io2(clampf((u * HOP_JUMP - 0.1) / 0.44, 0.0, 1.0))

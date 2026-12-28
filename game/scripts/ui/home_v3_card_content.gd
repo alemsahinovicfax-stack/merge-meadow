@@ -391,10 +391,15 @@ func _play_buying() -> void:
 	if not is_inside_tree():
 		return
 	_buying_anim = true
-	_ring_k = 0.0
 	_buy_tween = create_tween()
-	_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	# Reduce motion (audit b24): bez prstena koji se širi; „✓ Yours" ostaje isto vrijeme.
+	if UiMotion.fx():
+		_ring_k = 0.0
+		_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	else:
+		_ring_k = -1.0
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING)
 	_buy_tween.tween_callback(_stop_buying)
 
 

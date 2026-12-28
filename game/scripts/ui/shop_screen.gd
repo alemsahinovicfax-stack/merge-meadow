@@ -361,10 +361,12 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	var dir := 1.0 if UiShopV2.TABS.find(tab_id) > UiShopV2.TABS.find(old) else -1.0
 	incoming.modulate.a = 0.0
 	incoming.position.x = dir * UiShopV2.TAB_SLIDE_PX
+	# Reduce motion (audit b24): prelaz taba ~55 % vremena (UiMotion.dur), kao stranice huba.
+	var sec := UiMotion.dur(UiShopV2.T_TAB)
 	_page_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_page_tween.tween_property(outgoing, "modulate:a", 0.0, UiShopV2.T_TAB)
-	_page_tween.tween_property(incoming, "modulate:a", 1.0, UiShopV2.T_TAB)
-	_page_tween.tween_property(incoming, "position:x", 0.0, UiShopV2.T_TAB)
+	_page_tween.tween_property(outgoing, "modulate:a", 0.0, sec)
+	_page_tween.tween_property(incoming, "modulate:a", 1.0, sec)
+	_page_tween.tween_property(incoming, "position:x", 0.0, sec)
 	_page_tween.chain().tween_callback(func() -> void:
 		outgoing.visible = false
 		outgoing.modulate.a = 1.0

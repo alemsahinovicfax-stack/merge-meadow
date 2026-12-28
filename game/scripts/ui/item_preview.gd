@@ -108,6 +108,10 @@ func hop() -> void:
 		return
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
+	# Reduce motion (audit b24): lik koji nije Pip ne skače (Pip rig ima svoju RM verziju klipa).
+	if UiMotion.on():
+		_set_hop(0.0)
+		return
 	_hop_tween = create_tween()
 	_hop_tween.tween_method(_set_hop, 0.0, 1.0, UiWardrobe.T_STAGE_HOP)
 	_hop_tween.tween_callback(_set_hop.bind(0.0))

@@ -9,6 +9,7 @@ var _step_before: int
 var _arena_pest_before: bool
 var _merged_before: bool
 var _bag_before: Dictionary
+var _season_before: String
 
 
 func before_each() -> void:
@@ -18,6 +19,7 @@ func before_each() -> void:
 	_arena_pest_before = _gs.tutorial.arena_pest_shown
 	_merged_before = _gs.tutorial.merged
 	_bag_before = _gs.seed_bag.duplicate()
+	_season_before = _gs.active_season_id
 
 
 func after_each() -> void:
@@ -26,6 +28,7 @@ func after_each() -> void:
 	_gs.tutorial.arena_pest_shown = _arena_pest_before
 	_gs.tutorial.merged = _merged_before
 	_gs.seed_bag = _bag_before
+	_gs.active_season_id = _season_before
 	super.after_each()
 
 
@@ -76,14 +79,22 @@ func test_old_saves_stuck_waiting_for_merge_move_on() -> void:
 	assert_true(t.merged, "old completed tutorial required a merge")
 
 
+## Vrata broje samo sjeme AKTIVNE sezone (P11-C), pa test sam postavi sezonu svojih sjemenki — inače
+## zavisi od savea (vlasnikov save: amber_canopy → 0 sjemenki, greske-katalog #151).
 func test_merge_prompt_only_when_arena_gate_open() -> void:
 	_gs.tutorial.merged = false
+	_gs.active_season_id = "country_bloom"
+	assert_true(_gs.in_active_season("clover") and _gs.in_active_season("daisy"), "test seeds belong to the active season")
 	_gs.seed_bag = {"clover": 4, "daisy": 3}
 	assert_eq(_gs.arena_gate_min(), 8, "first round gate = two piles of 4 (build 21, 10h T7)")
 	assert_false(_gs.arena_gate_open())
 	assert_false(_gs.should_prompt_merge_tutorial())
 	assert_false(_gs.should_offer_merge_arena(), "To Camp must not lead to closed Arena gates")
 	_gs.seed_bag = {"clover": 4, "daisy": 4}
+	_gs.active_season_id = "frost_orchard"
+	assert_false(_gs.arena_gate_open(), "seeds of another season do not open the active season's gate")
+	assert_false(_gs.should_prompt_merge_tutorial())
+	_gs.active_season_id = "country_bloom"
 	assert_true(_gs.arena_gate_open())
 	assert_true(_gs.should_prompt_merge_tutorial())
 	assert_true(_gs.should_offer_merge_arena())

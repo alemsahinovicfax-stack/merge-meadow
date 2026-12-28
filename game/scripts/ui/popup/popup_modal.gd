@@ -126,10 +126,12 @@ func open(animated: bool = true) -> void:
 	box.pivot_offset = box.size * 0.5
 	box.scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	box.modulate.a = 0.0
+	# Reduce motion (audit b24): ulaz ~55 % vremena, kao UiPopups.tween_modal_in.
+	var sec := UiMotion.dur(UiPopups.ANIM.modal_in)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(scrim, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
-	_tween.tween_property(box, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(box, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
+	_tween.tween_property(scrim, "modulate:a", 1.0, sec)
+	_tween.tween_property(box, "scale", Vector2.ONE, sec).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(box, "modulate:a", 1.0, sec)
 
 
 func close(animated: bool = true) -> void:
@@ -144,10 +146,12 @@ func close(animated: bool = true) -> void:
 		closed.emit()
 		return
 	box.pivot_offset = box.size * 0.5
+	# Reduce motion (audit b24): izlaz ~55 % vremena, bez skale (kao UiPopups.tween_modal_out).
+	var sec := UiMotion.dur(UiPopups.ANIM.modal_out)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(box, "scale", Vector2.ONE * UiMotion.peak(0.96), UiPopups.ANIM.modal_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(box, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
-	_tween.tween_property(scrim, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
+	_tween.tween_property(box, "scale", Vector2.ONE * UiMotion.from_scale(0.96), sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(box, "modulate:a", 0.0, sec)
+	_tween.tween_property(scrim, "modulate:a", 0.0, sec)
 	_tween.chain().tween_callback(func() -> void:
 		visible = false
 		closed.emit()
