@@ -8,6 +8,9 @@ extends SceneTree
 const SAVE_PATH := "user://player_save.json"
 const HUB_PAGE := Vector2(1080.0, 1633.0)
 const TOLERANCE := 1.5
+## Sjemenke ispod (djetelina, tratinčica…) su Country Blooma. Vreća, vrata i kristali Arene idu po
+## aktivnoj sezoni, pa postavka sama bira ovu sezonu (greske-katalog #194).
+const SEASON := "country_bloom"
 
 var _failed: bool = false
 
@@ -19,6 +22,10 @@ func _initialize() -> void:
 func _run() -> void:
 	var gs := get_root().get_node_or_null("GameState")
 	var backup := _backup_save()
+	if gs == null or not _arrange_state(gs):
+		_fail("GameState setup failed")
+		_finish(backup, gs)
+		return
 	var err := change_scene_to_file("res://scenes/camp/merge_arena.tscn")
 	if err != OK or gs == null:
 		_fail("arena load failed %d" % err)
@@ -35,6 +42,18 @@ func _run() -> void:
 	await _check_full_pour(arena, gs)
 	await _check_t3_moment(arena, gs)
 	_finish(backup, gs)
+
+
+## Stanje koje test ne smije naslijediti od savea (kopija vlasnikovog savea u smoke-all-u):
+## aktivna sezona druge vreće (npr. Amber Canopy → 0 sjemenki, vrata zatvorena, kristal u drugoj
+## ostavi) i Auto Merge te sezone, koji bi sam spojio par usred provjere. _finish vraća save.
+func _arrange_state(gs: Node) -> bool:
+	if not bool(gs.call("set_active_season", SEASON)):
+		push_error("arena_redesign_smoke: %s is not playable" % SEASON)
+		return false
+	(gs.call("_upgrade_row", SEASON) as Dictionary)["automerge"] = 0
+	gs.set("seed_bag", {})
+	return true
 
 
 func _check_layout(arena: Control) -> void:
@@ -68,6 +87,9 @@ func _check_layout(arena: Control) -> void:
 func _check_full_pour(arena: Control, gs: Node) -> void:
 	arena.call("_clear_field_chips")
 	gs.set("seed_bag", {"clover": 26, "daisy": 8, "buttercup": 8, "tulip": 8})
+	if not bool(gs.call("arena_gate_open")):
+		_fail("Arena gate closed with 50 %s seeds (season %s, gate %d)" % [
+			SEASON, str(gs.get("active_season_id")), int(gs.call("arena_gate_min"))])
 	arena.call("_on_bag_clicked")
 	for _i in 6:
 		await process_frame
