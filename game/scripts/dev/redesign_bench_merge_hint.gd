@@ -55,7 +55,13 @@ const T3_RING_SEC := 0.22
 const T3_FLY_SEC := 0.52
 const T3_FLY_END_SCALE := 0.45
 const OPEN_AT := 2.5
+## Krug 4, MM_HINT_TAP_EXP: hold = nacrtan ispod pokrova još HOLD_S poslije pred-crtanja;
+## rewarm = ponovo nacrtan ispod pokrova REWARM_S prije tapa.
+const HOLD_S := 0.3
+const REWARM_S := 0.3
 const OPEN_WINDOW := 1.5
+## Krug 4: vremenska linija frejmova poslije tapa (info: „poslije tapa …").
+const TL_WINDOW := 0.5
 
 var _host: Control
 var _root: Control
@@ -129,6 +135,26 @@ var _lift_step := 0
 var _lift_nodes: Array[Node] = []
 var _t3_count := 0
 var _vac_count := 0
+# Krug 4: vremenska linija poslije tapa (frejm, vrijeme skripte, GPU, događaji tog frejma).
+var _ev: Array[String] = []
+var _open_tl: Array[String] = []
+var _tick_ms_prev := 0.0
+var _st_proc := 0
+var _st_pre := 0
+var _st_post := 0
+var _seg_prev := Vector3(-1, -1, -1)
+var _vis_prev := -1
+var _m_seen := false
+var _f_seen := false
+var _lift_left: Array[String] = ["nije provjereno"]
+var _cover_free_at := -1.0
+var _hold_until := -1.0
+var _rewarmed := false
+var _boot_line_ms := -1.0
+var _prefetch_s := -1.0
+## Krug 4: po trenutku pred-crtanja vrijeme samog poziva (skripta) i dijelovi njegovog frejma.
+var _moment_ms: Dictionary = {}
+var _moment_detail: Array[String] = []
 
 
 func cases() -> Array:
@@ -157,7 +183,15 @@ func info() -> String:
 	return "hladno na startu: Muncher atlas %s, sjemenke %s; %s; frejm prije tapa max %.1f ms (>33 ms: %d) [frejm po fazi medijan / max: %s]; tap: %.1f ms na glavnom threadu (%s), frejm tapa %.1f ms, max u %.1f s poslije %.1f ms (>33 ms: %d; > 25 ms: %s)" % [
 		"da" if _cold_muncher else "ne", "da" if _cold_bake else "ne", pw, _pre_max, _pre_slow, "; ".join(by),
 		_open_ms, _open_ready, _open_frame, OPEN_WINDOW, _open_max, _open_slow,
-		", ".join(_open_slow_at) if not _open_slow_at.is_empty() else "nema"]
+		", ".join(_open_slow_at) if not _open_slow_at.is_empty() else "nema"] + (
+		"; prekidači: %s" % ", ".join(_switches()) if not _switches().is_empty() else "") + (
+		"; debela linija pri startu: frejm %.1f ms" % _boot_line_ms if _boot_line_ms >= 0.0 else "") + (
+		"; trenuci (frejm ms (poziv; proces / crtanje + swap)): %s" % " | ".join(_moment_detail) if not _moment_detail.is_empty() else "") + (
+		"; T3 cvijeće unaprijed (prefetch_rosters) gotovo za %.2f s" % _prefetch_s if _prefetch_s >= 0.0 else "") + (
+		"; vraćanje poslije pred-crtanja: %s" % ("čisto" if _lift_left.is_empty() else ", ".join(_lift_left))
+		if _variant == "prebuilt_drawn_lift" else "") + (
+		"; poslije tapa (≤ %.1f s; početak frejma s, trajanje ms (skripta bencha; proces / crtanje + swap / ostalo; GPU) [događaji]): %s" % [
+			TL_WINDOW, " | ".join(_open_tl)] if not _open_tl.is_empty() else "")
 
 
 func _tree() -> SceneTree:
@@ -166,6 +200,30 @@ func _tree() -> SceneTree:
 
 func prepare(size: Vector2) -> void:
 	_size = size
+	if OS.get_environment("MM_HINT_LINE_BOOT") == "1":
+		# Krug 4 (pravilo 17): prva debela linija u procesu se plati ovdje, kao ispod splash ekrana igre.
+		var pd := _ProbeDraw.new()
+		pd.kind = _ProbeDraw.LINE
+		pd.position = Vector2(10, 10)
+		pd.size = Vector2(240, 120)
+		_tree().root.add_child(pd)
+		var tl := Time.get_ticks_usec()
+		if DisplayServer.get_name() == "headless":
+			await _tree().process_frame   # headless provjera ne crta: frame_post_draw ne dolazi
+		else:
+			await RenderingServer.frame_post_draw
+		_boot_line_ms = (Time.get_ticks_usec() - tl) / 1000.0
+		await _tree().process_frame
+		pd.queue_free()
+	if OS.get_environment("MM_HINT_PREFETCH") == "1":
+		# Kao `MetaHubController._finish_boot`: T3 cvijeće svih sezona u pozadini, frejm poslije starta.
+		var tp := Time.get_ticks_usec()
+		FlowerAssets.prefetch_rosters()
+		var pg := 0
+		while BackgroundLoad.in_progress() > 0 and pg < 600:
+			await _tree().process_frame
+			pg += 1
+		_prefetch_s = (Time.get_ticks_usec() - tp) / 1000000.0
 	var guard := 0
 	if OS.get_environment("MM_HINT_COLD") == "1":
 		# Kao u hubu prije Arene: Pip classic je već tu (Home), Muncher atlas i sjemenke nisu.
@@ -352,6 +410,23 @@ func _begin_open_case() -> void:
 	_open_slow = 0
 	_open_ready = ""
 	_open_slow_at.clear()
+	_ev.clear()
+	_open_tl.clear()
+	_tick_ms_prev = 0.0
+	_st_proc = 0
+	_st_pre = 0
+	_st_post = 0
+	_seg_prev = Vector3(-1, -1, -1)
+	_seg_connect(true)
+	_vis_prev = -1
+	_m_seen = false
+	_f_seen = false
+	_lift_left = ["nije provjereno"]
+	_cover_free_at = -1.0
+	_hold_until = -1.0
+	_rewarmed = false
+	_moment_ms = {}
+	_moment_detail = []
 	_pre_by = {}
 	_frame_label = "prazno"
 	_cover = null
@@ -373,6 +448,8 @@ func _pw_piece(name: String, fn: Callable) -> void:
 	fn.call()
 	var ms := (Time.get_ticks_usec() - tb) / 1000.0
 	_pw_ms += ms
+	if name.begins_with("trenutak: "):
+		_moment_ms[name] = ms
 	if ms > _pw_piece_max:
 		_pw_piece_max = ms
 		_pw_piece_name = name
@@ -459,15 +536,21 @@ func _prewarm_step() -> void:
 			_frame_label = "trenutak: %s" % mo[0]
 			_pw_piece(_frame_label, mo[1])
 		6:
-			_root.visible = false
+			var keep := _tap_exp() == "keepdrawn" or _tap_exp() == "hold"
+			if _tap_exp() == "hold":
+				_hold_until = _since_build() + HOLD_S
+			if not keep:
+				_root.visible = false
 			_predraw_restore()
 			for ci in _predraw_hidden:
 				if is_instance_valid(ci):
 					ci.visible = false
 			_predraw_hidden.clear()
-			if _cover != null:
+			if _cover != null and not keep:
 				_cover.queue_free()
 				_cover = null
+			if keep and _cover != null:
+				_root.move_child(_cover, -1)
 			_pw_state = 5
 			_pw_done_s = _since_build()
 
@@ -542,7 +625,7 @@ func _lift_moments() -> Array:
 				cb.pulse_highlight = true],
 	])
 	if KIT.p2():
-		out.append(["prsten T3 + kristal", func() -> void:
+		var ring_fn := func() -> void:
 			var ring := Panel.new()
 			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ring.z_index = 70
@@ -552,6 +635,7 @@ func _lift_moments() -> Array:
 			ring.modulate.a = 0.75
 			_stage.add_child(ring)
 			_lift_nodes.append(ring)
+		var crystal_fn := func() -> void:
 			var ghost := ArenaVacuumFly.new()
 			_stage.add_child(ghost)
 			ghost.setup(str(d["type"]), 3, d["center"])
@@ -559,7 +643,55 @@ func _lift_moments() -> Array:
 			var ghost2 := ArenaVacuumFly.new()
 			_stage.add_child(ghost2)
 			ghost2.setup(str(a["type"]), 1, a["center"])
-			_lift_nodes.append(ghost2)])
+			_lift_nodes.append(ghost2)
+		if _t3_split():
+			# Krug 4: prsten i kristal (+ usisana sjemenka) svaki u svom frejmu — zajedno su 10–13 ms.
+			out.append(["prsten T3", ring_fn])
+			if OS.get_environment("MM_HINT_T3_SPLIT") == "2":
+				# Učitavanje teksture cvijeta T3 (prvi put) odvojeno od crteža kristala.
+				out.append(["tekstura cvijeta T3", func() -> void:
+					FlowerAssets.get_texture(str(d["type"]), 3)])
+			out.append(["kristal T3 + usisana sjemenka", crystal_fn])
+		else:
+			out.append(["prsten T3 + kristal", func() -> void:
+				ring_fn.call()
+				crystal_fn.call()])
+	return out
+
+
+static func _switches() -> Array[String]:
+	var out: Array[String] = []
+	for k in ["MM_HINT_T3_SPLIT", "MM_HINT_PROBE", "MM_HINT_TAP_EXP", "MM_HINT_LINE_BOOT", "MM_HINT_PREFETCH"]:
+		var v := OS.get_environment(k)
+		if not v.is_empty() and v != "0":
+			out.append("%s=%s" % [k, v])
+	return out
+
+
+static func _tap_exp() -> String:
+	return OS.get_environment("MM_HINT_TAP_EXP")
+
+
+static func _t3_split() -> bool:
+	return OS.get_environment("MM_HINT_T3_SPLIT") in ["1", "2"]
+
+
+## Krug 4: poslije vraćanja trenutaka ništa od pred-crtanja ne smije ostati vidljivo.
+func _lift_leftovers() -> Array[String]:
+	var out: Array[String] = []
+	var ca: ArenaSeedChip = (_seeds[0] as Dictionary)["chip"]
+	if ca != null and ca.is_dragging():
+		out.append("sjemenka A i dalje u ruci")
+	var cb: ArenaSeedChip = (_seeds[1] as Dictionary)["chip"]
+	if cb != null and cb.pulse_highlight:
+		out.append("prsten para B i dalje upaljen")
+	if _mark != null and _mark.visible and _mark.modulate.a > 0.01:
+		out.append("oznaka i dalje vidljiva")
+	for n in _stage.get_children():
+		if n.is_queued_for_deletion() or _fx_nodes.has(n):
+			continue
+		if n is ArenaVacuumFly or (n is Panel and (n as Panel).z_index == 70) or n is _ProbeDraw:
+			out.append("čvor %s ostao na pozornici" % n.get_class())
 	return out
 
 
@@ -599,6 +731,7 @@ func _predraw_restore() -> void:
 
 func _open() -> void:
 	_opened = true
+	_ev.append("tap")
 	_open_ready = "atlas %s, sjemenke %s" % [
 		"gotov" if not MuncherRig._atlas.is_empty() else "NIJE", "pečene" if ArenaChipBake.is_ready() else "NISU"]
 	var tb := Time.get_ticks_usec()
@@ -607,11 +740,25 @@ func _open() -> void:
 			(_pw_steps.pop_front() as Callable).call()
 		if _pw_state == 8:
 			_lift_restore()
+		if _variant == "prebuilt_drawn_lift":
+			_lift_left = _lift_leftovers()
 		_predraw_restore()
-		if _cover != null:
+		if _tap_exp() == "keepcover":
+			# Kontrola: pokrov preko sheeta još 0,15 s poslije tapa (sheet se crta ispod), pa se skine.
+			if _cover == null:
+				_cover = ColorRect.new()
+				_cover.color = Color("fff8f0")
+				_cover.size = _size
+				_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_root.add_child(_cover)
+			_root.move_child(_cover, -1)
+			_cover_free_at = 0.15
+		elif _cover != null:
 			_cover.queue_free()
 			_cover = null
 		_root.visible = true
+		if _tap_exp() == "noreset":
+			_cycle = 0
 	else:
 		for st in _sheet_steps():
 			st.call()
@@ -633,6 +780,9 @@ func _tick_open() -> void:
 			if not _pre_by.has(_frame_label):
 				_pre_by[_frame_label] = []
 			(_pre_by[_frame_label] as Array).append(ft)
+			if _frame_label.begins_with("trenutak: ") and _moment_ms.has(_frame_label):
+				_moment_detail.append("%s %.1f (%.1f; %.1f / %.1f)" % [_frame_label.substr(10), ft,
+					float(_moment_ms[_frame_label]), _seg_prev.x, _seg_prev.y])
 		elif t - OPEN_AT <= OPEN_WINDOW:
 			if _open_frame < 0.0:
 				_open_frame = ft
@@ -642,6 +792,14 @@ func _tick_open() -> void:
 			if ft > 25.0:
 				# Frejm je završio sada; njegov korak petlje je bio ~ft ranije.
 				_open_slow_at.append("%.0f ms u %.2f s" % [ft, t - OPEN_AT - ft / 1000.0])
+			var start := t - OPEN_AT - ft / 1000.0
+			if start <= TL_WINDOW and (ft > 12.0 or not _ev.is_empty()):
+				var vp := _host.get_viewport().get_viewport_rid()
+				_open_tl.append("%.3f %.1f (%.1f; %.1f / %.1f / %.1f; %.1f)%s" % [start, ft, _tick_ms_prev,
+					_seg_prev.x, _seg_prev.y, _seg_prev.z,
+					RenderingServer.viewport_get_measured_render_time_gpu(vp),
+					" [" + ", ".join(_ev) + "]" if not _ev.is_empty() else ""])
+	_ev.clear()
 	_last_us = now
 	if _opened:
 		_time = t - OPEN_AT
@@ -650,6 +808,27 @@ func _tick_open() -> void:
 	if _variant != "cold_tap" and _pw_state != 5:
 		_frame_label = ["atlas", "atlas", "pečenje", "pečenje", "komad sheeta", "", "sakrij poslije crtanja", "crtanje dijela", "trenutak petlje"][_pw_state]
 		_prewarm_step()
+	if _pw_state == 5 and _hold_until >= 0.0 and t >= _hold_until:
+		_hold_until = -1.0
+		_frame_label = "sakrij poslije zadrške"
+		_root.visible = false
+		if _cover != null:
+			_cover.queue_free()
+			_cover = null
+	if _pw_state == 5 and _tap_exp() == "rewarm" and not _rewarmed and t >= OPEN_AT - REWARM_S:
+		_rewarmed = true
+		_frame_label = "ponovo ispod pokrova"
+		_cover = ColorRect.new()
+		_cover.color = Color("fff8f0")
+		_cover.size = _size
+		_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_cover)
+		_root.visible = true
+	if _frame_label == "prazno":
+		if _rewarmed:
+			_frame_label = "ispod pokrova prije tapa"
+		elif _hold_until >= 0.0 or (_pw_state == 5 and _cover != null and _root.visible):
+			_frame_label = "nacrtan ispod pokrova"
 	if t >= OPEN_AT:
 		_open()
 		_time = 0.0
@@ -672,6 +851,7 @@ func phase_check() -> Array[String]:
 
 
 func teardown() -> void:
+	_seg_connect(false)
 	if _root != null and is_instance_valid(_root):
 		_root.queue_free()
 	_root = null
@@ -772,10 +952,73 @@ func _once(key: String) -> bool:
 
 
 func tick(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_tick_body(delta)
+	_tick_ms_prev = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Krug 4: dijelovi frejma (samo hint_open). Proces = process_frame → frame_pre_draw (svi `_process`,
+## tweenovi, AnimationPlayer), crtanje = frame_pre_draw → frame_post_draw, ostalo = do sljedećeg frejma.
+func _seg_connect(on: bool) -> void:
+	var tree := _tree()
+	if tree == null:
+		return
+	var pairs := [[tree.process_frame, _seg_proc], [RenderingServer.frame_pre_draw, _seg_pre],
+		[RenderingServer.frame_post_draw, _seg_post]]
+	for pr in pairs:
+		var sig: Signal = pr[0]
+		var cb: Callable = pr[1]
+		if on and _case == "hint_open" and not sig.is_connected(cb):
+			sig.connect(cb)
+		elif not on and sig.is_connected(cb):
+			sig.disconnect(cb)
+
+
+func _seg_proc() -> void:
+	var now := Time.get_ticks_usec()
+	if _st_proc > 0 and _st_pre > _st_proc and _st_post > _st_pre:
+		_seg_prev = Vector3((_st_pre - _st_proc) / 1000.0, (_st_post - _st_pre) / 1000.0, (now - _st_post) / 1000.0)
+	else:
+		_seg_prev = Vector3(-1, -1, -1)
+	_st_proc = now
+
+
+func _seg_pre() -> void:
+	_st_pre = Time.get_ticks_usec()
+
+
+func _seg_post() -> void:
+	_st_post = Time.get_ticks_usec()
+
+
+## Krug 4: šta se u ovom frejmu promijenilo na pozornici (vremenska linija poslije tapa).
+func _note_open_frame(fp: Vector2) -> void:
+	var vis := 0
+	for m in _seeds:
+		var c: ArenaSeedChip = m["chip"]
+		if c != null and c.visible and c._art != null and c._art.visible:
+			vis += 1
+	if vis != _vis_prev:
+		_ev.append("sjemenki vidljivo %d" % vis)
+		_vis_prev = vis
+	if _muncher != null and not _m_seen and _muncher.modulate.a > 0.0:
+		_m_seen = true
+		_ev.append("Muncher alfa %.2f" % _muncher.modulate.a)
+	if not _f_seen and fp.x < STAGE.size.x:
+		_f_seen = true
+		_ev.append("prst")
+
+
+func _tick_body(delta: float) -> void:
 	if _case == "hint_open" and _root != null:
 		_tick_open()
 		if not _opened:
 			return
+		if _cover_free_at >= 0.0 and _time >= _cover_free_at and _cover != null:
+			_cover.queue_free()
+			_cover = null
+			_cover_free_at = -1.0
+			_ev.append("pokrov skinut")
 	# Teardown je već počistio model (Ticker živi još do kraja frejma — queue_free).
 	if _seeds.size() < 3 or _root == null:
 		return
@@ -788,7 +1031,10 @@ func tick(delta: float) -> void:
 	if n != _cycle:
 		_cycle = n
 		_events = {}
+		var tr := Time.get_ticks_usec()
 		_reset_seeds(p2)
+		if _case == "hint_open" and _time < TL_WINDOW:
+			_ev.append("reset%s %.1f ms" % [" + usipanje" if p2 else "", (Time.get_ticks_usec() - tr) / 1000.0])
 	var a: Dictionary = _seeds[0]
 	var b: Dictionary = _seeds[1]
 	var d: Dictionary = _seeds[2]
@@ -814,6 +1060,8 @@ func tick(delta: float) -> void:
 	elif t >= 2.95 and t < 4.25:
 		fp = b["center"]
 	_finger.position = fp + Vector2(4, 10)
+	if _case == "hint_open" and _time < TL_WINDOW:
+		_note_open_frame(fp)
 	if t >= 0.9 and _once("press"):
 		_wave.position = a["center"]
 		_wave.visible = true

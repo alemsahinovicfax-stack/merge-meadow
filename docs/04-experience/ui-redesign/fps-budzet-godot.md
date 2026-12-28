@@ -12,7 +12,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se."
+ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se; krug 4: zastoj od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije usipanje nego crtanje + swap (drajver) kad se sheet poslije pauze opet crta, i u fazi 1 — uklanja ga samo sheet nacrtan bez pauze (+3,5–8 ms po frejmu dok čeka), pa se u igri mjeri na telefonu; prsten T3 i kristal idu u 2 frejma, a kristal je prvo crtanje teksture cvijeta T3."
 ---
 
 # FPS budžet redizajna u Godotu (Shop + Journal)
@@ -25,7 +25,8 @@ Izmjereno 2026-12-27 na HP laptopu (AMD Radeon iGPU, OpenGL 3.3), **prije ugradn
 ne mijenja; bench je u `game/scripts/dev/redesign_bench*.gd`. **Krug 2** (isti dan, poslije
 uvlačenja FPS prolaza igre `claude/game-fps-opt-b656cb`): § 4.1, 5.1–5.2, 6.1, 7.1–7.3, pravila 12–15.
 **Krug 3** (2026-12-28, potvrda poslije faze 2 sva 4 mockupa, A/B faza 1 → faza 2): § 12, pravila 16–17,
-konačna tabela odmah ispod.
+konačna tabela odmah ispod. **Krug 4** (2026-12-28, Merge Hint: zastoj poslije tapa, prsten T3 i kristal u 2
+frejma): § 13, pravila 16–18.
 
 ## Sažetak
 
@@ -38,7 +39,7 @@ konačna tabela odmah ispod.
 | Looks — snimak runa | pejzaž pečen, smjena po komadima, pretapanje 0,22 s, bez swisha | 4,75 | 1,59 | 56 | isto (budžet 24 u benchu ništa ne siječe, § 12.4) |
 | Looks — bina Pip Blossom | pečena u 2 sloja, front isječen | 2,96 (krug 2) | 0,2–0,4 | 22 | nije ponovo mjereno: faza 2 je ne mijenja (18 latica ≤ 22) |
 | Boosters — Merge Hint petlja | pravi kod Arene; T3 kao Arena (prsten + kristal), usipanje / usisavanje na šavu | 3,63 | 0,61 | 58 | isto |
-| Boosters — Merge Hint prvo otvaranje | sheet po komadima + prvo crtanje + **trenutak podizanja** pred-crtani pri ulasku u Shop | tap 6,5–9,5 ms | | | frejm od 51–57 ms na 1,00 s nestaje (5 od 6 pokretanja, § 12.3) |
+| Boosters — Merge Hint prvo otvaranje | sheet po komadima + prvo crtanje + **trenutak podizanja** pred-crtani pri ulasku u Shop; **prsten T3 i kristal u 2 frejma**, tekstura cvijeta T3 unaprijed (krug 4) | tap ~10 ms (medijan 9,8) | | | frejm od 51–57 ms na 1,00 s nestaje (5 od 6, § 12.3); ostaje jedan frejm od 20–30 ms ~0,06 s poslije tapa u ~pola pokretanja, i u fazi 1 — drajver, ne usipanje (§ 13.1) |
 | Journal — stranica | vertex shader; cvijeće stoji, sjaj nagrade = `JournalClaimFx` igre | 4,50 | 0,16 | 80 | +0,2 ms GPU (pravi sjaj nagrade umjesto panela) |
 | Journal — okret | `scale.x` + sjena, sljedeća stranica gotova / po komadima; 0,52 s CUBIC IN-OUT | 5,06 / 5,20 | 0,22 / 0,34 | 96 | +0,2 (isti sjaj) |
 | Journal — claim / Collect N | `ScatterBurst` iz bazena, bez bljeska i poskoka | 4,30 / 4,38 | 0,47 / 1,20 | 81 / 95 | Collect N −0,3 main |
@@ -49,7 +50,9 @@ dijelio drugi program su izbačena i ponovljena (§ 12). **Faza 2 ne pogoršava 
 ne treba izbaciti: najteži ekran je okret stranice Journala (5,1–5,2 ms GPU-a na laptopu), sve je ispod
 cilja od 5,5 ms (pravilo 11). Frejm od ~50 ms u Merge Hintu je **prva debela linija u procesu**
 (`draw_line` sa širinom, 45–50 ms jednom) i nestaje kad se prvi trenutak pred-crta (pravila 16–17).
-Jedini novi jednokratni trošak faze 2 je frejm od 26–27 ms na početku usipanja u Merge Hintu (§ 12.3).
+Frejm od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije trošak faze 2 ni usipanja (krug 4, § 13.1): ima ga
+i faza 1, a sav je u crtanju + swapu kad se sheet poslije pauze opet crta. Pouzdano ga uklanja samo sheet
+nacrtan bez pauze, što košta 3,5–8 ms po frejmu dok čeka — zato se u igri mjeri na telefonu (pravilo 18).
 
 ### Krug 1–2 (prije faze 2)
 
@@ -677,14 +680,25 @@ van ekrana ne animira). Mjerenje dodaje:
     `modulate.a` ≈ 0 ni dio van `clip_contents` roditelja: `MergeHintMark` (alfa 0 dok nema mete) u
     krugu 2 je bio „pred-crtan", a nije. Pred-crtati **stanje prvog trenutka** (oznaka vidljiva na meti,
     sjemenka u ruci, prsten para, prsten T3, kristal), **jedan trenutak po frejmu** ispod pokrova, pa
-    ga vratiti (§ 12.3). Trenutak skuplji od ~6 ms dijeli se na više frejmova (prsten T3 + kristal
-    zajedno: 10–13 ms → 2 frejma).
+    ga vratiti (§ 12.3). Trenutak skuplji od ~6 ms dijeli se na više frejmova: prsten T3 i kristal idu u
+    **2 frejma** (krug 4, § 13.2). Prsten T3 je ~2 ms CPU-a,
+    a kristal je skoro sav prvo učitavanje teksture cvijeta T3 (~9 ms): tekstura se učita unaprijed
+    (`FlowerAssets.prefetch`, hub to već radi za roster pri startu), pa je kristal ~2,5 ms.
 17. **Prva debela linija u procesu košta 45–50 ms** na ovom laptopu: prvi `draw_line(…, width, …)`,
     s antialiasingom ili bez; `draw_circle` nije okidač (§ 12.3, proba obrnutim redom). Plaća se jednom
     po procesu, na mjestu gdje se prva debela linija nacrta. U benchu je to bilo prvo podizanje
     sjemenke (oznaka Merge Hinta). U igri debele linije crtaju i drugi ekrani, pa je trošak možda već
     plaćen ranije — gdje tačno, nije mjereno (§ 10 tačka 11). Ako padne usred ekrana, jedna debela
-    linija nacrtana jednom ispod splash ekrana ili pokrova ga sakrije.
+    linija nacrtana jednom ispod splash ekrana ili pokrova ga sakrije. Izmjereno u krugu 4 (§ 13.3): jedna
+    debela linija u frejmu pri startu procesa (tada 94–109 ms) spusti trenutak oznake s 58–92 na 10–43 ms
+    (isti period).
+18. **Prvi frejmovi poslije pauze.** Sheet koji je pred-crtan pa sakriven (pravilo 14), kad se opet
+    pokaže, 3–13 frejmova kasnije može imati jedan frejm od 20–30 ms na laptopu, sav u crtanju + swapu
+    (drajver; GDScript i proces < 1 ms), i ispod pokrova. Ne zavisi od usipanja, pokrova ni faze, a
+    javlja se u ~pola pokretanja, zavisno od stanja laptopa (§ 13.1). Uklanja ga samo sheet koji ostane
+    nacrtan bez pauze, a to košta 3,5–8 ms po frejmu dok čeka — u igri ne. Zato se sheet pokaže u
+    frejmu tapa (kao sada), a prvi frejmovi otvaranja se mjere na telefonu. Tek ako su tamo > 33 ms,
+    sheet se crta ispod pokrova dok je Boosters tab miran na ekranu (i samo tada).
 
 ## 10. Šta ostaje otvoreno
 
@@ -725,10 +739,12 @@ van ekrana ne animira). Mjerenje dodaje:
     `shop_card.gd`, `shop_buy_button.gd`, `upgrade_card.gd`. Ako prva padne usred ekrana (npr. prvi
     ulazak u Shop), jedan frejm ispod splash ekrana s jednom debelom linijom je sakrije. Kandidat za
     FPS sesiju igre; isto pitanje važi za druge „prve varijante" crtanja.
-12. **Merge Hint, faza 2:** početak usipanja ima frejm od 26–27 ms na 0,06 s poslije tapa (3 od 6
-    pokretanja faze 2, 0 od 6 faze 1) — uzrok nije nađen (`_art` se ne gradi ponovo). Prijedlog:
-    početak usipanja pred-crtati jednom ispod pokrova, a prsten T3 i kristal pred-crtati u 2 frejma.
-    Nije mjereno.
+12. **Merge Hint, zastoj ~0,06 s poslije tapa** (krug 4, § 13.1): nije usipanje ni faza 2 — ima ga i
+    faza 1 (krug 3 je brojao samo > 25 ms). Sav je u crtanju + swapu, 3–13 frejmova poslije nastavka
+    crtanja sheeta poslije pauze (29 od 56 pokretanja ≥ 19 ms). Pouzdano ga uklanja samo sheet nacrtan bez pauze
+    (2 od 21), uz +3,5–8 ms po frejmu dok čeka. Tačan uzrok u drajveru nije dokazan (treba GPU alat s
+    prozorom). Otvoreno: prvi frejm otvaranja izmjeriti na telefonu (pravilo 18). Prsten T3 i kristal
+    su izmjereni u 2 frejma (§ 13.2).
 
 ## Pitanja za vlasnika
 
@@ -848,7 +864,7 @@ kristal (`ArenaVacuumFly`); pa sve vrati. 3 kruga × 2 faze × 2 varijante, naiz
 | frejm tapa, split / lift | 7,0–10,0 / 8,5–9,3 ms | 8,7–9,6 / 6,5–9,5 ms |
 | pred-crtanje: trenutak „oznaka MergeHintMark" | 46–50 ms | 43–48 ms |
 | pred-crtanje: trenutak „prsten T3 + kristal" | — | 9,9–13,4 ms |
-| novi frejm na 0,06 s (početak usipanja) | 0 od 6 | 26–27 ms, 3 od 6 |
+| novi frejm na 0,06 s (početak usipanja) | 0 od 6 (prag > 25 ms; krug 4: 22–26 ms i ovdje) | 26–27 ms, 3 od 6 |
 
 Jedno pokretanje faze 2 (lift, krug 1) je imalo 4 zastoja razbacana po prozoru (41–77 ms na
 0,20–1,10 s), ne na 1,00 s — to je opterećenje laptopa. Jedno pokretanje faze 2 je imalo i frejm
@@ -877,6 +893,7 @@ AMD-a) — nije dokazano, a na telefonu (keš shadera drajvera) može biti druga
 3. Početak usipanja u fazi 2 (frejm od 26–27 ms na 0,06 s): 13 sjemenki se sakrije i pojavi u skali
    0,6 jedna za drugom (`play_pour_in`); `_art` se ne gradi ponovo, pa uzrok nije gradnja čvora.
    Nije dalje istraženo; prijedlog je i početak usipanja pred-crtati jednom (§ 10 tačka 12).
+   **Krug 4 (§ 13.1): nije usipanje** — isti frejm ima i faza 1, a sav je u crtanju + swapu.
 
 ### 12.4 Alati kruga 3
 
@@ -909,6 +926,177 @@ Slike faze 2 (snimci bencha, kao § 11):
 |---|---|---|
 | ![[fps-budzet-godot-ref/popup_idle_shader_p2.jpg\|240]] | ![[fps-budzet-godot-ref/journal_idle_shader_p2.jpg\|240]] | ![[fps-budzet-godot-ref/hint_loop_real_p2.jpg\|240]] |
 | pop-up, mirna bina (3,64 ms GPU) | Journal, sjaj nagrade = `JournalClaimFx` (4,50) | Merge Hint petlja, faza 2 (3,63) |
+
+## 13. Krug 4 — Merge Hint: zastoj poslije tapa i T3 u 2 frejma (2026-12-28)
+
+Krug 3 je ostavio dva otvorena nalaza (§ 12.3):
+
+- frejm od 26–27 ms na ~0,06 s poslije tapa;
+- trenutak „prsten T3 + kristal" od 10–13 ms u pred-crtanju.
+
+Postupak je isti kao u § 12.3: svjež proces, hladan keš, varijanta `prebuilt_drawn_lift`, faza 2 (dio i
+faza 1). Svako pokretanje je svoj proces, a kraci idu naizmjenično.
+
+- 94 pokretanja u 11 serija; u svakoj seriji svaki krak ≥ 3 puta (osim kontrola od 2).
+- Uz svako pokretanje zabilježeni su CPU bench procesa i broj drugih Godot procesa.
+- Laptop je cijelu noć bio pod punim opterećenjem (0–4 druga Godot procesa, 3 druge sesije), pa se
+  brojevi porede samo unutar iste serije.
+
+### 13.1 Zastoj ~0,06 s poslije tapa: crtanje + swap, ne usipanje
+
+**Mjerenje po koracima.** Za svaki frejm u prvih 0,5 s poslije tapa bench bilježi koliko traje skripta
+bencha i kako se frejm dijeli:
+
+- proces: `process_frame` → `frame_pre_draw`, tu su i `_draw` i učitavanja;
+- crtanje + swap: `frame_pre_draw` → `frame_post_draw`, tj. render, drajver i `SwapBuffers`;
+- ostalo;
+- GPU tajmer viewporta.
+
+Bilježe se i događaji: broj vidljivih sjemenki, alfa Munchera, prst i reset petlje.
+
+| Frejm na ~0,06 s (primjeri) | ukupno | skripta | proces | **crtanje + swap** | ostalo | GPU |
+|---|---|---|---|---|---|---|
+| faza 2 | 30,1 | 0,2 | 0,5 | **29,5** | 0,1 | 4,8 |
+| faza 1 | 24,9 | 0,2 | 0,4 | **24,4** | 0,1 | 5,2 |
+| faza 2 | 23,9 | 0,2 | 0,5 | **23,3** | 0,2 | 4,8 |
+
+- **Cijeli zastoj je u crtanju + swapu.** GDScript i proces ostaju ispod 1 ms, a GPU tajmer viewporta
+  pokazuje samo 4–6 ms. Dakle radi drajver na CPU strani, ili CPU čeka GPU u swapu.
+- **Isti frejm ima i faza 1** (22–26 ms, 5 od 8 pokretanja), gdje usipanja nema. Krug 3 je brojao samo
+  frejmove > 25 ms, pa ga je u fazi 1 promašio (ispravljeno u § 12.3 i § 10 tačka 12).
+- Pada 3–13 frejmova poslije prvog crtanja sheeta poslije pauze, ne u frejmu tapa.
+
+**Eksperimenti** (`MM_HINT_TAP_EXP`). Mjeri se najduži frejm koji počinje 0,04–0,10 s poslije tapa:
+
+| Krak | pokretanja | frejm ≥ 19 ms | medijan najdužeg |
+|---|---|---|---|
+| osnova: pred-crtan, sakriven ~1,6 s, pokazan na tap (sve serije, obje faze) | 56 | **29** | 19,6 ms |
+| bez reseta petlje na tap (`noreset`, faza 1) | 2 | 1 | — |
+| pokrov ostaje 0,15 s poslije tapa, sheet se crta ispod (`keepcover`) | 3 | 1 (+1 na 0,135 s) | 10,4 ms |
+| nacrtan još 0,3 s poslije pred-crtanja, pa sakriven (`hold`) | 4 | 0 (osnova te serije isto 0 od 4) | 6,9 ms |
+| ponovo ispod pokrova 0,3 s prije tapa (`rewarm`) | 8 | 2 | 7,5 ms |
+| **bez pauze**: nacrtan ispod pokrova od pred-crtanja do tapa (`keepdrawn`) | 21 | **2** | **5,6 ms** |
+
+Zaključak:
+
+- **Nije usipanje** (frejm je isti bez reseta petlje i u fazi 1) i **nije skidanje pokrova**: s
+  `keepcover` se zastoj desi i ispod pokrova.
+- **Okidač je nastavak crtanja sheeta poslije pauze.**
+  - S `rewarm` zastoj padne ispod pokrova, 3.–13. frejm poslije ponovnog prikaza (12,7–32,3 ms, 5 od
+    8). Poslije tapa ga ipak ostane u 2 od 8, pa nije pouzdan.
+  - Kad se sheet crta bez pauze (`keepdrawn`), zastoj ostaje u 2 od 21. Jedan od njih (85 ms) se
+    poklopio sa startom dva Godot procesa drugih sesija.
+- **Učestalost zavisi od stanja laptopa:**
+  - rano u noći 13 od 16;
+  - u jednoj kasnijoj seriji 0 od 8 (`tap_base`, `tap_hold`);
+  - u zadnjim serijama 8 od 18.
+  Najvjerovatnije drajver ili Windows (WDDM) iznova priprema resurse sheeta poslije pauze, a CPU to
+  plati čekanjem u swapu kad se red frejmova napuni. Nije dokazano: za to treba GPU alat s prozorom.
+
+**Cijena „bez pauze".** Sheet nacrtan ispod pokrova košta svaki frejm dok čeka. Prazan frejm prije tapa
+tada ima medijan 4,7–9,4 ms umjesto 0,9–1,4 (+3,5–8 ms). Zato to u igri nije rješenje za čekanje od
+nekoliko sekundi ili minuta.
+
+### 13.2 Prsten T3 i kristal u 2 frejma
+
+Prekidač `MM_HINT_T3_SPLIT`:
+
+- `0` = jedan trenutak, kao u krugu 3;
+- `1` = prsten T3 u jednom frejmu, kristal (+ usisana sjemenka) u sljedećem;
+- `2` = još i učitavanje teksture cvijeta T3 (`FlowerAssets.get_texture`) u svom frejmu.
+
+Uz to, `MM_HINT_PREFETCH=1` radi isto što i hub igre pri startu: `FlowerAssets.prefetch_rosters()`
+učitava T3 cvijeće svih sezona u pozadinskom threadu (0,19–0,34 s).
+
+Frejm trenutka sadrži i cijeli sheet nacrtan ispod pokrova (4–11 ms crtanja + swapa, a pod opterećenjem
+i 20+). Zato je vlastiti trošak trenutka **proces** tog frejma (CPU: `_draw`, učitavanje). Ista serija,
+naizmjenično, 3 po kraku:
+
+| Trenutak: proces (frejm), ms | `0` jedan frejm | `1` dva frejma | `2` tri frejma | `2` + prefetch (kao igra) |
+|---|---|---|---|---|
+| prsten T3 + kristal | **9,2–10,0** (14,6–16,5) | — | — | — |
+| prsten T3 | — | 1,9–2,7 (8,1–13,3) | 2,2–2,6 | 1,8–2,4 (8,8–21,3) |
+| tekstura cvijeta T3 | — | — | **6,4–9,8**, od toga poziv 4,3–7,4 | **1,5–1,9**, poziv 0,1 |
+| kristal T3 + usisana sjemenka | — | **8,9–11,6** (17,4–26,9) | 1,4–4,5 | **2,2–2,6** (9,8–14,0) |
+| za poređenje: sjemenka u ruci / prsten para / oznaka | 1,6–3,4 | 1,7–4,3 | 1,9–6,1 | 1,7–5,9 |
+
+Šire (sve serije, frejm cijelog trenutka, medijan):
+
+- jedan frejm „prsten T3 + kristal": 11,0 ms (n 14);
+- u 2 frejma: prsten T3 6,0 (n 20), kristal 12,2 (n 20);
+- isti krug A/B 4 + 4: najgori trenutak (bez oznake) 13,4 → 11,1 ms.
+
+Šta to znači:
+
+- **Prsten T3 je jeftin** (~2 ms CPU-a). **Kristal je skoro sav prvo učitavanje teksture cvijeta T3**
+  (sinhroni `load()` uvezenog SVG-a, 4–7 ms poziva + ostatak u procesu).
+- **Sa učitavanjem unaprijed (kao igra) kristal košta koliko i ostali trenuci** (2,2–2,6 ms
+  CPU-a), a tekstura 0,1 ms. Podjela na 2 frejma sama spusti najgori frejm samo ~2 ms. Pravi dobitak
+  je tekstura unaprijed: ~9 → ~2,5 ms CPU-a u frejmu kristala.
+- **Izgled je isti:**
+  - Vraćanje poslije pred-crtanja je „čisto" u svih 87 pokretanja koja ga provjeravaju (sjemenka u
+    povlačenju, puls, oznaka, ostaci `ArenaVacuumFly` / prstena; `_lift_leftovers`).
+  - Završni snimci (2 frejma prema 1 frejmu) razlikuju se 0,12–0,30 % piksela. Dva snimka iste
+    postavke razlikuju se 0,00–0,28 %, samo u području koje se animira (vrijeme snimka).
+
+### 13.3 Prva debela linija pri startu (`MM_HINT_LINE_BOOT`)
+
+Jedan čvor s debelom `draw_line` se crta jedan frejm pri startu procesa, prije Merge Hinta. To je kao
+predloženi frejm ispod splash ekrana iz pravila 17.
+
+| | bez (`0`) | s linijom pri startu (`1`) |
+|---|---|---|
+| frejm pri startu | — | 72–138 ms, jednom (n 59; 94–109 u seriji A/B) |
+| trenutak „oznaka MergeHintMark", serija A/B (isti period) | 58–92 ms (n 8) | **10–43** ms (n 4) |
+| isto, ranije serije (bez: diag / exp; s: t3 / tap) | 50,2 (41–67, n 14) | **7,8** (5,4–17,9, n 24) |
+
+Ovo potvrđuje pravilo 17: trošak se plaća jednom po procesu i može se pomjeriti na start. Na zastoj
+poslije tapa nema uticaja (javlja se jednako često s linijom i bez nje).
+
+### 13.4 Za igru
+
+1. **Prsten T3 i kristal u 2 frejma, s teksturom cvijeta T3 unaprijed.**
+   - Prije pred-crtanja kristala tekstura mora biti učitana (`FlowerAssets.prefetch([tip], 3)` u
+     pozadini) ili bar dohvaćena u svom frejmu (`FlowerAssets.get_texture`).
+   - Hub već zove `FlowerAssets.prefetch_rosters()` pri startu (`MetaHubController._finish_boot`), pa
+     Merge Hint samo provjeri da je tekstura tu (pravilo 16).
+2. **Prva debela linija** ide u frejm ispod splash ekrana, ako mjerenje na telefonu pokaže da pada usred
+   ekrana (pravilo 17, § 10 tačka 11).
+3. **Zastoj poslije tapa** (~20–30 ms na laptopu, ~0,06 s nakon početka otvaranja, u ~pola pokretanja)
+   se pred-crtanjem ne uklanja pouzdano bez cijene (pravilo 18, § 10 tačka 12):
+   - sheet se pokaže u frejmu tapa (kao sada);
+   - prvi frejm otvaranja se izmjeri na telefonu;
+   - tek ako je tamo > 33 ms, sheet se crta ispod pokrova dok je Boosters tab miran na ekranu (i samo
+     tada).
+
+### 13.5 Alati kruga 4
+
+Prekidači u `redesign_bench_merge_hint.gd`, svi podrazumijevano isključeni (ponašanje kao u krugu 3).
+Postavljeni prekidači se ispisuju u info mjerenja („prekidači: …").
+
+- `MM_HINT_T3_SPLIT=0|1|2` — § 13.2.
+- `MM_HINT_PREFETCH=1` — T3 cvijeće unaprijed, kao hub; § 13.2.
+- `MM_HINT_TAP_EXP=keepdrawn|keepcover|noreset|hold|rewarm` — § 13.1.
+- `MM_HINT_LINE_BOOT=1` — § 13.3.
+
+Info `hint_open` sada ima i:
+
+- **vremensku liniju poslije tapa**: za frejmove u prvih 0,5 s koji traju > 12 ms ili imaju događaj —
+  početak, trajanje (skripta; proces / crtanje + swap / ostalo; GPU) [događaji];
+- **trenutke pred-crtanja**: frejm ms (poziv; proces / crtanje + swap);
+- provjeru „vraćanje poslije pred-crtanja";
+- frejmove čekanja po fazi („nacrtan ispod pokrova", „ispod pokrova prije tapa").
+
+Headless provjera (`redesign-bench.ps1 -Check -Groups "hint_loop,hint_open"`) je **OK** u 5 kombinacija:
+faza 1 i 2 bez prekidača, faza 2 sa `T3_SPLIT=2` + `PREFETCH` + `LINE_BOOT` + `rewarm`, faza 2 s `keepcover`, i
+faza 1 s `hold`. Zamka: `await RenderingServer.frame_post_draw` u `--headless` nikad ne dođe, jer se ne
+crta. Zato `LINE_BOOT` u headless provjeri čeka `process_frame`.
+
+```powershell
+$env:MM_HINT_COLD = "1"; $env:MM_PHASE = "2"; $env:MM_HINT_LINE_BOOT = "1"
+$env:MM_HINT_T3_SPLIT = "1"   # pa "0", naizmjenično; isto za MM_HINT_PREFETCH / MM_HINT_TAP_EXP
+.\scripts\redesign-bench.ps1 -Groups "hint_open" -Variants "prebuilt_drawn_lift" -Reps 1 -ArtDir <ui-art>\design\ui-redesign\art -Out <run> -Shots
+```
 
 ## Povezano
 
