@@ -85,6 +85,8 @@ const S := {
 	"tap_to_move": "Tap to move",
 	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
 	"rarity_shapes": "Rarity shapes", "rarity_shapes_sub": "Shows a shape next to each rarity color.",
+	"left_handed": "Left-handed",
+	"left_handed_sub": "Pause on the left and progress on the right in a run. Pip on the right in the Arena.",
 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
@@ -148,7 +150,12 @@ const DEFAULTS := {
 	"vibration": true, "reduce_motion": false, "tap_to_move": false,
 	# Build 24 · K10 (Q9): znak oblika uz boju rijetkosti, po defaultu uključen.
 	"rarity_shapes": true,
+	# Build 24 · K11: mod za ljevake, po defaultu isključen.
+	"left_handed": false,
 }
+
+## Build 24 · K11: čvorovi čiji raspored zavisi od moda za ljevake (Arena, run) — `on_left_handed_changed`.
+const LEFT_HANDED_GROUP := "left_handed_layout"
 
 static var _styles: Dictionary = {}
 
@@ -270,6 +277,13 @@ static func apply(values: Dictionary) -> void:
 		var tree2 := Engine.get_main_loop() as SceneTree
 		if tree2 != null:
 			tree2.call_group(UiPalette.RARITY_MARK_GROUP, "queue_redraw")
+	# Build 24 · K11: mod za ljevake — otvorena Arena (hub stranica) se odmah presloži.
+	var lh := bool(values.get("left_handed", false))
+	if lh != GameState.left_handed:
+		GameState.left_handed = lh
+		var tree3 := Engine.get_main_loop() as SceneTree
+		if tree3 != null:
+			tree3.call_group(LEFT_HANDED_GROUP, "on_left_handed_changed")
 
 
 static func vibrate(ms: int = 30) -> void:

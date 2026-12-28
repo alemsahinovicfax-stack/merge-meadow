@@ -203,6 +203,12 @@ func _case_run(lh: bool) -> void:
 		var want := _vis(rail)
 		_check(hole.grow(2.0).encloses(want) and want.grow(80.0).encloses(hole), "the spotlight is on the rail (hole %s, rail %s)" % [hole, want])
 		_check((hole.get_center().x > view.size.x * 0.5) == lh, "the spotlight is on the %s side (hole %s)" % ["right" if lh else "left", hole])
+		# Nezavisno od Guide.rect_of (katalog #170): tačke trake kroz njen transform moraju biti u rupi.
+		var xf := rail.get_global_transform_with_canvas()
+		for local in [Vector2(10, 10), rail.size * 0.5, rail.size - Vector2(10, 10), Vector2(rail.size.x - 10, 10), Vector2(10, rail.size.y - 10)]:
+			var at: Vector2 = xf * local
+			_check(hole.has_point(at), "the spotlight covers the rail point %s → %s (hole %s)" % [local, at, hole])
+			_check(view.has_point(at), "the rail point %s is on the screen: %s" % [local, at])
 		ov.call("skip")
 		await _frames(4)
 	_guide.set("force_enabled", -1)

@@ -156,6 +156,7 @@ func _ready() -> void:
 	_pair_buzz = ArenaPairBuzz.new(func(ms: int) -> void: Sfx.haptic(ms))
 	_seed_lean = ArenaSeedLean.new()
 	_cue = ArenaCue.new(self)
+	add_to_group(UiSettings.LEFT_HANDED_GROUP)
 	_build_need_more_overlay()
 	playfield.resized.connect(_layout_playfield_chrome)
 	call_deferred("_deferred_boot")
@@ -263,12 +264,20 @@ func _layout_arena_pip() -> void:
 	var pip_size := Vector2(UiArena.PIP_SIZE, UiArena.PIP_SIZE)
 	arena_pip.custom_minimum_size = pip_size
 	arena_pip.size = pip_size
-	arena_pip.position = Vector2(UiArena.PIP_INSET.x, playfield.size.y - UiArena.PIP_INSET.y - pip_size.y)
+	arena_pip.position = UiArena.pip_position(playfield.size, GameState.left_handed)
 	arena_pip.pivot_offset = pip_size * 0.5
 	arena_pip.z_index = 4
 	arena_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _auto_badge != null:
-		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size))
+		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size), GameState.left_handed)
+
+
+## Build 24 · K11: Settings → Left-handed dok je Arena otvorena (hub stranica): Pip i značka pređu na
+## drugu stranu odmah, a sjemenka koja bi ostala ispod Pipa se izgura (kao iz zone korpe).
+func on_left_handed_changed() -> void:
+	_geo_frame = -1
+	_layout_arena_pip()
+	_repel_chips_from_bag()
 
 
 func _add_session_t3() -> void:

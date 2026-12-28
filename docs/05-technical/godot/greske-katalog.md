@@ -1447,6 +1447,14 @@ U drugom prolazu, pod opterećenjem, padnu i `camp_sell_sections` („jump: the 
 **Rješenje:** smoke prije Arene postavi `_gs.set("_debug_leftover_bag_applied", true)` i sačeka `get_auto_merge() != null` (+4 frejma); poslije ručnog čišćenja polja isprazni vreću i pozove `_hub.call("set_nav_locked", false)`, pa provjeri `current_page_index`.
 **Pravilo:** smoke koji ide u Arenu gasi probnu vreću i otključava navigaciju kad sam čisti polje; poslije `go_to_page` uvijek provjeri da je stranica stvarno promijenjena.
 
+## #170 — reflektor vodiča promaši zrcaljen čvor (negativna širina)
+
+**Datum:** 2026-12-28 (build 24 · K11 mod za ljevake; #150–#157 su uzele druge grane)
+**Simptom:** traka napretka ljevaka je zrcaljena (`scale.x < 0`) i stoji desno (x 940–1056), ali `Guide.rect_of(traka)` vrati pravougaonik x 1056–1172 i y prema GORE od trake — reflektor vodiča „Reach the gate“, tap kroz rupu i `Guide.union` bi gađali prazno mjesto desno od ekrana.
+**Uzrok:** `rect_of` je pravio `Rect2(xf.origin, size * xf.get_scale())`. Godot `Transform2D.get_scale()` znak zrcaljenja stavlja na **Y**, ne na X (zrcaljenje po X čita kao okret 180° + scale `(1, −1)`), pa je i prvi pokušaj ispravke (`.abs()` na rezultat) bio pogrešan — GUT ga je uhvatio (lijeva ivica 1056 umjesto 940).
+**Rješenje:** `xf * Rect2(Vector2.ZERO, size)` — omeđujući pravougaonik transformisanog recta (isti rezultat kao prije za nezrcaljen čvor, i za skaliran). GUT `test_left_handed` (zrcaljen, nezrcaljen, skaliran čvor), `left_handed_smoke` provjerava rupu vodiča na traci desno.
+**Pravilo:** pravougaonik čvora iz transforma računaj kao `xf * Rect2(Vector2.ZERO, size)`, ne `size * xf.get_scale()` (ni `get_global_rect()`, isti problem) — čvor može biti zrcaljen ili zarotiran.
+
 ## #171 — rotacija Controla svaki frejm ga ponovo iscrta (+0,75 ms za 8 sjemenki)
 
 **Datum:** 2026-12-29 (build 24 · C7 nagib istih sjemenki, `arena_seed_lean_bench.gd`)

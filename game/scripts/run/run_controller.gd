@@ -195,6 +195,7 @@ func _ready() -> void:
 	player.lane_changed.connect(_on_lane_changed)
 	player.tap_gate = _tap_allowed
 	pause_button.clicked.connect(_on_pause_pressed)
+	add_to_group(UiSettings.LEFT_HANDED_GROUP)
 	_build_popups()
 	keep_button.clicked.connect(_on_keep_running)
 	quit_button.clicked.connect(_on_quit_to_camp)
@@ -1767,7 +1768,7 @@ func _layout_level_chip() -> void:
 		mode_label.custom_minimum_size.x = room
 	var w := clampf(level_chip.get_combined_minimum_size().x / maxf(s, 0.01),
 		UiRun.LEVEL_CHIP_RECT.size.x, float(UiRun.LEVEL_CHIP_MAX_W))
-	var r := UiRun.LEVEL_CHIP_RECT
+	var r := UiRun.hud_rect(UiRun.LEVEL_CHIP_RECT, GameState.left_handed)
 	_place_rect(level_chip, Rect2(r.position, Vector2(w, r.size.y)), s)
 
 
@@ -1786,15 +1787,22 @@ func _sum_run_seeds() -> int:
 	return total
 
 
+## Build 24 · K11: Settings → Left-handed (Settings se iz runa ne otvara, ali raspored ne smije zaostati).
+func on_left_handed_changed() -> void:
+	_layout_hud()
+
+
 func _layout_hud() -> void:
 	var s := _ui_scale()
-	_place_rect(coin_chip, UiRun.COIN_CHIP_RECT, s)
-	_place_rect(seed_chip, UiRun.SEED_CHIP_RECT, s)
-	_place_rect(pause_button, UiRun.PAUSE_RECT, s)
-	_place_rect(pickup_feed, UiRun.FEED_RECT, s)
+	# Build 24 · K11: mod za ljevake — pauza lijevo, čipovi desno, traka u desnom pojasu (UiRun).
+	var lh := GameState.left_handed
+	_place_rect(coin_chip, UiRun.hud_rect(UiRun.COIN_CHIP_RECT, lh), s)
+	_place_rect(seed_chip, UiRun.hud_rect(UiRun.SEED_CHIP_RECT, lh), s)
+	_place_rect(pause_button, UiRun.pause_rect(lh), s)
+	_place_rect(pickup_feed, UiRun.hud_rect(UiRun.FEED_RECT, lh), s)
 	if progress_rail:
-		progress_rail.scale = Vector2(s, s)
-		progress_rail.position = UiRun.RAIL_RECT.position * s
+		progress_rail.scale = UiRun.rail_scale(lh, s)
+		progress_rail.position = UiRun.rail_position(lh, s)
 	_layout_level_chip()
 	_layout_popup_root()
 

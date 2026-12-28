@@ -1,6 +1,6 @@
 ---
 type: produkcija
-status: draft
+status: arhiva
 milestone: M8
 tags: [build-24, wip]
 povezano: [b24-arena]
@@ -8,6 +8,7 @@ povezano: [b24-arena]
 
 # b24-arena: #20 (C7) + #19 (K11) — bilješka sesije
 
+> **Zatvoreno 2026-12-29:** oba ušla (vidi [[06-production/wip/b24-arena|wip/b24-arena]]); `k11/` je primijenjen i obrisan; katalog #150 je postao **#170** (#150 je uzela druga grana), plus #171.
 > Premješteno 2026-12-25 iz zajedničkih bilješki sesija (`side-session-notes`) u repo. Glavni status je u [[06-production/wip/b24-arena|wip/b24-arena]]; ova bilješka je samo historija rada.
 
 Grana `claude/b24-arena-c9892b`. Merge `claude/design-next-wave-f58516` je u `9956356`. Grana je pushana kao WIP 2026-12-25. Master nije diran.

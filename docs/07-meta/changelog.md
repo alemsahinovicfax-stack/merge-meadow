@@ -47,6 +47,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Kod: `ArenaSeedLean` (kandidati pri hvatanju, izbor 8 najbližih jednim prolazom najviše svakih 0,15 s i tek kad se prst pomjeri ≥ 12 px), `ArenaSeedChip.set_lean` okreće `Node2D` „Tilt“ (roditelj crteža), ne Control — rotacija Controla ga svaki frejm ponovo iscrta (katalog #171).
   - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 314 / 314 (2026-12-29).
   - FPS uslov (200 sjemenki ≤ +0,3 ms) **prošao** 2026-12-29, A/B naizmjenično u istom polju, 8 blokova po stanju: medijan Δ −0,02 ms, prema susjednim blokovima +0,23 ms; draw calls isti (849). Isti nagib kroz rotaciju Controla: +0,67 / +0,75 ms. Historija: prvi pokušaj +1,83 ms, pa +0,59 ms (pod opterećenjem).
+- **Build 24 · Mod za ljevake (§ 12.9 / K11, ista grana, 2026-12-28):** [[06-production/build-24/mod-za-ljevake|mod-za-ljevake]]
+  - Settings → Gameplay **Left-handed** (default off, djeluje odmah): u runu pauza lijevo, Level · Coin · Seed pomjereni desno istim redom, traka napretka zrcalno u desnom pojasu; pauza → Sound: X nad pauzom lijevo, naslov desno od X. U Areni Pip i značka Auto Mergea dolje desno (korpa ostaje u sredini). Swipe, tap i staze isti.
+  - Kod: `UiRun.pause_rect / hud_rect / rail_position / rail_scale`, `UiArena.pip_position`, grupa `UiSettings.LEFT_HANDED_GROUP` → `on_left_handed_changed` (Arena, run), `GameState.left_handed`.
+  - `Guide.rect_of` = omeđujući pravougaonik transformisanog recta (katalog #170: `get_scale()` zrcaljenje stavlja na Y).
+  - Testovi: GUT `test_left_handed` (6; GUT 314 / 314), smoke `left_handed_smoke` pravim dodirom (3 omjera × oba moda: run, Arena, Settings), `text_clip_audit_smoke` i srodni smokeovi OK; slike 16:9 / 18:9 / 20:9 pregledane.
 
 ## 2026-12-24
 

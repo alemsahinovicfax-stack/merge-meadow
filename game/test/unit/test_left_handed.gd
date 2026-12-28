@@ -51,7 +51,9 @@ func test_top_row_has_no_overlaps_in_both_modes() -> void:
 				assert_false(a.grow(6.0).intersects(b), "%s and %s keep a gap (lh %s): %s / %s" % [keys[i], keys[j], lh, a, b])
 		var feed := UiRun.hud_rect(UiRun.FEED_RECT, lh)
 		assert_true(feed.position.x >= 0.0 and feed.end.x <= UiRun.BASE_W, "pickup toast inside the screen (lh %s): %s" % [lh, feed])
-		assert_almost_eq(feed.get_center().x, (row["seed"] as Rect2).get_center().x, 100.0, "toast stays under the Seed chip (lh %s)" % lh)
+		# Pilula toasta je centrirana na CENTER_X (lokalno) u svom rectu — ispod centra Seed čipa.
+		var center_x := float(load("res://scripts/ui/run_pickup_feed.gd").get_script_constant_map()["CENTER_X"])
+		assert_almost_eq(feed.position.x + center_x, (row["seed"] as Rect2).get_center().x, 1.0, "toast stays under the Seed chip (lh %s)" % lh)
 	var lh_row := _row(true)
 	assert_lt((lh_row["pause"] as Rect2).end.x, (lh_row["level_max"] as Rect2).position.x, "left-handed: pause is the first item on the left")
 	assert_eq((lh_row["pause"] as Rect2).position.x, UiRun.LEVEL_CHIP_RECT.position.x, "same 40 px margin as the level chip had")
@@ -89,6 +91,8 @@ func test_guide_rect_of_a_mirrored_node_is_a_real_rect() -> void:
 	c.scale = Vector2.ONE
 	c.position = Vector2(24, 200)
 	assert_eq(Guide.rect_of(c), Rect2(24, 200, 116, 1540), "unmirrored node unchanged")
+	c.scale = Vector2(2, 2)
+	assert_eq(Guide.rect_of(c), Rect2(24, 200, 232, 3080), "scaled node: size × scale as before")
 
 
 func test_arena_pip_and_badge_swap_sides() -> void:

@@ -291,6 +291,9 @@ func _build_bar() -> void:
 	if sound_only:
 		# Pauza u runu je niža od zupčanika u hubu: X ostaje iznad pauze (x), ali u traci (y).
 		_close.position.y = _inset_top + (UiSettings.BAR_H - close_rect.size.y) * 0.5
+	if close_rect.get_center().x < 540.0:
+		# Build 24 · K11: X lijevo (pauza ljevaka) — naslov počinje desno od njega, ne ispod.
+		_bar_title.position.x = close_rect.end.x + 24.0
 	_close.set_icon(_icon("icon_close_light"))
 	_close.tap_sfx = ""
 	_close.clicked.connect(_on_close_pressed)
@@ -583,6 +586,8 @@ func _build_gameplay() -> void:
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
 	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
+	# Build 24 · K11: mod za ljevake (pauza / traka napretka / Pip na drugoj strani), po defaultu isključen.
+	rows.add_child(_toggle_row("left_handed", UiSettings.S.left_handed, UiSettings.S.left_handed_sub))
 	# Build 24 · K10 (Q9): rijetkost i oblikom, ne samo bojom — po defaultu uključeno.
 	rows.add_child(_toggle_row("rarity_shapes", UiSettings.S.rarity_shapes, UiSettings.S.rarity_shapes_sub))
 
