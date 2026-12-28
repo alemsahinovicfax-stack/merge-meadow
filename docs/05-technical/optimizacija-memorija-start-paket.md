@@ -588,6 +588,22 @@ A/B naizmjenično na konačnom kodu (s čistačem), 720 × 1600 (tipičan ekran 
 Na 1080 × 2400 (1 + 1, prije čistača) isto: teksture Home 113,4 → 76,1, run 129,4 → 92,0, Arena 126,5 → 89,1 MB.
 Prvi A/B (prije čistača) je pokazivao i −20 MB static — to je bio napušten posao (katalog #141), ne D4.
 
+**D4 s brisanjem keša fonta na 1,0** (§ 3.6.1; grana rebase-ovana na `42509f6`, 2026-12-28). Brisanje ne dira
+atlase ni D4 kod, pa su uštede nezavisne i sabiraju se. A/B 720 × 1600, 2 + 2 naizmjenično, `MM_IDLE=11`,
+`MM_JOURNAL=1`, laptop 100 % CPU:
+
+| | Normalno | D4 |
+|---|---:|---:|
+| Home teksture / static | 85,2 / 117,7–117,8 MB | **47,9** / 116,0 MB |
+| Journal teksture / static | 89,6 / 114,9–115,1 MB | 89,6 / 114,9–115,0 MB |
+| run teksture / static | 98,8–99,3 / 99,3–101,9 MB | **61,3–62,0** / 100,0–101,8 MB |
+| Arena teksture / static | 94,8–95,8 / 119,1–120,4 MB | **57,7–58,4** / 117,9–118,8 MB |
+| Vrh static | 191,9–195,4 MB | 182,5 MB |
+| Vrh RAM-a procesa (laptop) | 461–462 MB | 428–431 MB |
+
+Testovi grane na novom vrhu: GUT **570 / 570** (9 950 asserta); smokeovi `low_ram_atlas`, `menu_play`, `run`
+normalno 3 / 3 i `menu_play`, `run`, `shop_open` s `MM_LOW_RAM=1` 3 / 3.
+
 Testovi grane: GUT `test_low_ram_mode.gd` (prag, prekidač, `near_hub_page`, oslobađanje, napušteni poslovi, živi
 Pipovi), smoke `low_ram_atlas_smoke` (Home samo nošeni skin, Journal crta atlase, Shop pokazuje Pipa na vidljivim
 karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi u oba načina (§ 6).
