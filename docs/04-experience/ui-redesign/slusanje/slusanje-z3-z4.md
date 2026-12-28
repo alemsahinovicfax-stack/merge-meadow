@@ -6,6 +6,7 @@ tags: [zvuk, slusanje, audio, odluke, build-24]
 povezano:
   - pitanja-zvuk-pokret-fps
   - zvuk-audit-b24
+  - slusanje
   - greske-katalog
 ai_sažetak: "Fajlovi za slušanje pitanja Z3 (rafal prekida fanfaru) i Z4 (rafal coina): 5 M4A fajlova iz offline miksa s pravilima AudioManagera, šta slušati, izmjereni vrh i LUFS. Obje izmjene su spremne na grani claude/audio-z3-z4, pa odgovor Z3: A / Z4: C znači samo spajanje grane."
 ---
@@ -54,6 +55,10 @@ raste. U 4,6 s opet fanfara, a 0,25 s kasnije isti rafal coina (nagrada, pa coin
 ![[z4_c_minus_2db_po_coinu.m4a]]
 
 ## Izmjereno
+
+LUFS je mjeren na mono fajlu (ffmpeg `ebur128`). [[slusanje]] (Z1, Z2, S2, L1, J3, B1, grana
+`claude/redesign-sfx-dc426e`) mjeri „dual mono” kao snimak iz igre, što daje +3 LU. Za poređenje s tim
+brojevima dodaj 3 na LUFS ovdje. Vrh i true peak se ne mijenjaju.
 
 **Cijeli fajl** (efekti + muzika, poslije limitera, WAV prije AAC-a):
 
