@@ -134,6 +134,11 @@ func _run() -> void:
 	_gs = root.get_node("GameState")
 	await process_frame
 	_gs.set("tutorial_complete", true)
+	# Pipov poklon (G4) danas uzet: dok Pip drži poklon, nalaz čeka (korak 5 to provjerava
+	# pip_gift_check-om). Bez ovoga test zavisi od savea — na čistom saveu poklon čeka (#145).
+	(_gs.get("daily_gift") as Object).set("pip_day", str(_gs.call("today_key")))
+	(_gs.get("daily_gift") as Object).set("last_seen_day", str(_gs.call("today_key")))
+	(_gs.get("daily_gift") as Object).set("comeback_days", 0)
 	_gs.set("reduce_motion", false)
 	_gs.set("skip_debug_season_unlock", true)
 	_gs.call("reset_seasons_to_s1")

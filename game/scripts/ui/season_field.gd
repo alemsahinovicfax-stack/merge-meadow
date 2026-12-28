@@ -1743,8 +1743,8 @@ func _season_life_id() -> String:
 	return _open_season_id
 
 
-## G4 (grana daily-streak): Pip drži poklon (oblačić iznad glave). Na ovoj grani GameState još nema
-## pip_gift_kind → false; poslije spajanja radi sam.
+## G4: Pip drži poklon (oblačić iznad glave) — GameState.pip_gift_kind. pip_gift_check zamjenjuje
+## provjeru u testovima.
 func _pip_gift_pending() -> bool:
 	if pip_gift_check.is_valid():
 		return bool(pip_gift_check.call())
