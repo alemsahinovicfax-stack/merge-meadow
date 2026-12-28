@@ -8,7 +8,7 @@ povezano:
   - paket-i-performanse
   - greske-katalog
   - scope-i-granice
-ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), a loot ekran ponovo rasterizuje glifove huba pa povratak u hub ne plaća to brisanje (gradnja huba −50 do −98 ms; § 3.6.2), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8). Krug 5: Arena na 1440 px objašnjena (combo oznaka i tekst runa, bez izmjene, § 3.7); predgrijavanje na 2–4× sporijem CPU-u traje 2–6 s, a prekinuto nije gore od A (§ 3.6.3); MSDF odbačen zbog CPU-a, izgled čeka dozvolu za prozor (§ 3.8)."
+ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), a loot ekran ponovo rasterizuje glifove huba pa povratak u hub ne plaća to brisanje (gradnja huba −50 do −98 ms; § 3.6.2), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) na grani claude/opt-mem-decisions, odobren 2026-12-28 za sljedeći build (§ 8). Krug 5: Arena na 1440 px objašnjena (combo oznaka i tekst runa, bez izmjene, § 3.7); teksture na 1440 px s prozorom potvrđene, D4 tamo −37 MB tekstura (§ 3.7.1); predgrijavanje na 2–4× sporijem CPU-u traje 2–6 s, a prekinuto nije gore od A (§ 3.6.3); MSDF odbačen zbog CPU-a, slike ivica preskočene (§ 3.8)."
 ---
 
 # Optimizacija memorije, starta i paketa (build 24)
@@ -62,7 +62,8 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
   loot 163 MB), a Home, run i Arena u ustaljenom stanju i vrh static su isti. Teksture rastu s ekranom (+26 MB na 1440 px, −28 na 720 px) i nisu
   mijenjane.
 - **D4** („mali RAM": D1 + D2 samo na telefonima s ≤ 3 GB) je napravljen i testiran na zasebnoj grani
-  `claude/opt-mem-decisions`: −37 MB tekstura na Homeu, u runu i Areni; čeka odluku (§ 8.1).
+  `claude/opt-mem-decisions`: −37 MB tekstura na Homeu, u runu i Areni (i na 720 i na 1440 px). Vlasnik ga je
+  odobrio 2026-12-28 (M1 = D4) za sljedeći build (§ 8.1).
 - Hipoteza iz zadatka („glyph keš Nunita, 321 tekstura, 203 MB") je **pogrešno brojanje**: stvarno je 31–32
   teksture, ~22 MB u memoriji tekstura (+ ~17 MB kopija u RAM-u). Najveći pojedinačni trošak je 6 Pip atlasa
   (~37 MB), od kojih 5 služi samo Shopu.
@@ -74,7 +75,9 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
     Najbrži tap (0,6 s) ga ne dočeka, ali gradnja huba tada nije gora: rasterizuje 30 glifova manje, a razlika u
     vremenu dolazi od redoslijeda mjerenja (§ 3.6.3).
   - MSDF je odbačen. Na 1440 px štedi ~15 MB static (Nunito), na 720 px ništa, a jedan glif se pravi ~200× duže,
-    pa bi svaki novi tekst pravio trzaj. Izgled nije provjeren, jer slike čekaju dozvolu za prozor (§ 3.8).
+    pa bi svaki novi tekst pravio trzaj. Slike ivica su preskočene, jer je odbačen već zbog CPU-a (§ 3.8).
+  - Teksture na 1440 px, izmjerene s prozorom: isto kao u § 3.6–3.7 (Home 139,5 MB, Arena 152,6–157,9 MB), pa se
+    zaključak ne mijenja. D4 tamo štedi 37,4 MB tekstura u svim fazama (§ 3.7.1).
 
 ## 2. Kako je mjereno
 
@@ -559,6 +562,47 @@ izmjereno. Combo oznaka i stranice huba ostaju kakve jesu (namjerno). Na 1080 i 
 tekstovi runa (API ih ne može izdvojiti). Telefoni s ekranom 1440 px su uglavnom skuplji modeli s više RAM-a, pa je
 cilj tamo manje važan nego na 720 px (119–120 MB, ispunjen).
 
+### 3.7.1 Teksture na 1440 px s prozorom (2026-12-28 popodne)
+
+Ovo mjerenje je čekalo dozvolu za prozor. Prozor je bio van ekrana, 1440 × 3200, `--audio-driver Dummy`, uz
+`MM_LOOT=4` i `MM_IDLE=11`. Laptop je bio na 100 % CPU-a, a radio je samo jedan Godot. Na glavnoj grani
+(`ca6e465`) urađena su 4 prolaza: 3 s `MM_ATTRIB=1` i 1 s popisom tekstura (`MM_TEX=1`). Na grani D4 (`b5a2ae8`)
+prolazi su išli naizmjenično, 2 isključen i 2 uključen.
+
+Drugi prolaz s uključenim D4 ugašen je izvana tokom sipanja u Areni (exit −1, ~13:50). Tada su prozori opet
+zabranjeni, pa je to vjerovatno bio čuvar. Zato za D4 uključen postoji samo jedan red Arene.
+
+| Static / teksture (MB) | Glavna grana (4) | D4 isključen (2) | D4 uključen (2) |
+|---|---|---|---|
+| Prazna scena | 47,2 / 35,2 | 47,2 / 35,2 | 47,2 / 35,2 |
+| Home | 145,2–145,3 / **139,5** | 145,0–145,1 / 139,5 | 143,1–143,6 / **102,1** |
+| run | 133,5–137,7 / 151,5–155,0 | 132,7–133,7 / 151,5–151,9 | 132,4–132,6 / **114,1** |
+| loot | 160,4–163,3 / 147,7–151,3 | 160,0 / 147,7–148,1 | 159,6 / **110,3** |
+| Arena | 150,5–154,9 / **152,6–157,9** | 150,2 / 152,6–153,1 | 148,4 / **115,3** (1) |
+| Vrh static | 210,8–216,7 (popis tekstura 227,4) | 214,2–214,7 | 210,5 |
+| Vrh RAM-a procesa (laptop) | 504–515 (popis 567) | 507–516 | 465–481 |
+| Gradnja huba (`HUBBUILD`) | 490–613 ms | 530–551 ms | 526–554 ms |
+
+- **Glavna grana:** isto kao u § 3.6 i § 3.7. Home ima 139,5 MB tekstura, a Arena 152,6–157,9 MB. Raspon static Arene
+  (150,5–154,9 MB) je isti kao u § 3.7 i ima isti uzrok: veliki tekstovi runa. Koraci `MM_ATTRIB` daju iste
+  razlike: keš fonta −46,1 MB static i −46,2 MB tekstura, hub ponovo +18,6 do +18,9 MB, stranice −16,4 MB static,
+  Pip atlasi −37,3 MB tekstura, chip bake −1,7 MB tekstura.
+- **Popis tekstura u Areni** (`MM_TEX=1`): renderer javlja 152,6 MB, a popis nađe 141 teksturu sa 56,9 MB.
+  - Najveće stavke: 53 cvijeta (13,3 MB), Pip atlasi u Sprite2D (jedan 1024 × 2048 od 8 MB i šest 1024² po 4 MB,
+    ukupno 32 MB), Muncher (3,3 MB) i keš chipova (1,3 MB).
+  - Ostatak su keš fonta (~46 MB, nije `Texture2D`, pa ga popis ne vidi) i prazna scena (35,2 MB).
+  - Popis ne pripisuje ~14 MB.
+  - Na lootu se 7 Pip atlasa vidi kao statični keš `UiPip` (32,0 MB).
+- **D4 na 1440 px:** teksture su niže za 37,4–37,8 MB u svakoj fazi: Home, run, loot i Arena. To je isti iznos kao na
+  720 px (§ 8.1), jer su atlasi iste veličine na svakom ekranu.
+  - Static je niži za 0,4–2,0 MB: Home −1,4 do −2,0, Arena −1,8, run i loot do −1,3. Home ima 465 čvorova manje
+    (3 094 → 2 629).
+  - Vrh static je niži za ~4 MB (214,2–214,7 → 210,5), a vrh RAM-a procesa pada s 507–516 na 465–481 MB.
+  - Gradnja huba ostaje ista.
+  - Telefoni od 3 GB rijetko imaju ekran od 1440 px. Ovo samo potvrđuje da ušteda ne zavisi od ekrana.
+- **Zaključak se ne mijenja.** Na normalnoj putanji Arena na 1440 px ostaje 150–155 MB static, a uzroci su oni iz
+  § 3.7.
+
 ### 3.8 MSDF za Nunito (krug 5, katalog #209 — odbačeno, ništa nije commitano)
 
 **Ideja (§ 10):** MSDF font ima jedan keš za sve veličine i sve oversamplinge, pa bi keš fonta bio manji, posebno na
@@ -606,10 +650,11 @@ Arena 239,6 / 247,9 — dvije vrijednosti kao u § 3.7):
   natpis) je ~230 ms na laptopu, a na telefonu više. To je vidljiv trzaj.
 - CPU Godota za cijeli bench (start, Home, run, loot, Arena): 720 px 41,6 → 48,3 / 52,5 s, 1080 px 37,3 → 46,4 /
   55,0 s, 1440 px 43,1 → 49,2 / 57,9 s (Nunito / svi; **+14 do +47 %**).
-- GPU cijena shadera (medijan tri kanala po pikselu) headless se ne vidi. Čeka dozvolu za prozor.
+- GPU cijena shadera (medijan tri kanala po pikselu) se headless ne vidi. Nije mjerena, jer je MSDF odbačen već
+  zbog CPU-a.
 
-**Izgled: nije provjeren.** Slike ivica 1:1 trebaju pravi renderer, a od 28. 12. nema prozora. Zapisano kao
-„čeka dozvolu za prozor". Poznato bez slika: obrub je tačan tek s rasponom ≥ 18,1 (zadani 16 stanji obrub teksta
+**Izgled: nije provjeren.** Slike ivica 1:1 su preskočene: 28. 12. popodne je dogovoreno da ne trebaju, jer je MSDF
+ionako odbačen zbog CPU-a. Poznato bez slika: obrub je tačan tek s rasponom ≥ 18,1 (zadani 16 stanji obrub teksta
 runa). MSDF nema hintinga, pa se mali tekst (720 px: 16–20 px na ekranu) crta drugačije nego FreeType bitmap.
 
 **Odluka: odbačeno u ovom obliku.** Ušteda je velika samo na 1440 px (−15 MB static za Nunito, −35 za sve), a na
@@ -620,7 +665,7 @@ configurations"), pa se u igri samo učitaju. Trebalo bi izmjeriti:
 - koliko naraste paket;
 - vrijeme učitavanja;
 - da li import pokriva sve težine (`wght` 700/800/900) i embolden zadanog fonta;
-- izgled (slike — čeka dozvolu za prozor).
+- izgled (slike ivica 1:1 na 720, 1080 i 1440 px).
 
 ## 4. Start i učitavanje
 
@@ -785,6 +830,8 @@ dok ga nisam našao. Sada ugasi svoj proces (provjereno s `-TimeoutSec 30`, niš
   samo privremene. Vraćene su `git checkout`-om i nisu u grani.
 - Smokeovi nisu pokretani (dogovor: bez smoke-all), jer se ponašanje igre ne mijenja.
 - D4 (`claude/opt-mem-decisions`) je rebaseovan na novi vrh ove grane, a GUT je pokrenut i na njemu (§ 8.1).
+- Popodne (prozor dozvoljen): izmjerene su teksture na 1440 px na glavnoj grani i na D4 (§ 3.7.1). Ovaj krug nije
+  mijenjao igru, pa nema provjere piksela ni novih testova.
 
 ## 7. Paket
 
@@ -884,7 +931,7 @@ tekstura renderera (≈ × 1,33 sirovog) na telefonu 1080 px.
 | **D1** | Pregledi Pipa u Shop → Looks traže atlas tek kad je Shop trenutna ili susjedna stranica (ne već na Homeu) | **~32 MB** na Homeu i u runu (dok igrač ne otvori Shop) | Pri prvom swipeu Journal → Shop kartice Looksa 1–2 s pokazuju rezervu dok se atlasi crtaju; 5 uploada atlasa (svaki frejm ~270 ms na opterećenom laptopu, katalog #126) pada dok igrač gleda Journal/Shop umjesto na startu. Poništava namjernu odluku iz #126 („spremne prije prvog ulaska"). | S |
 | **D2** | Pri ulasku u run osloboditi atlase svih skinova osim opremljenog | **~32 MB** tokom runa (run je faza s najviše tekstura, 116 MB) | Poslije runa Shop ponovo crta preglede (CPU na pomoćnoj niti + upload na glavnoj) → kartice opet kratko prazne; Wardrobe/izbor skina može sinhrono crtati atlas (trzaj). | S–M |
 | **D3** | Pri ulasku u run `clear_size_cache()` na Nunitu (na ekranu ≠ 1080 px keš na 1,0 se već briše — § 3.6.1; D3 bi tamo štedio samo keš iz kog se crta) | do ~25 MB tekstura + ~19 MB static tokom runa (manje za veličine koje run sam crta) | Prvi frejmovi runa crtaju svoje veličine (mali trzaj); povratak u hub ponovo crta ~30 veličina ≈ 125 ms na opterećenom laptopu (vidljiv trzaj na ulazu u hub). | S |
-| **D4** | „Mali RAM" način: D1 + D2 samo na telefonima s ≤ 3 GB RAM-a (`OS.get_memory_info()`). **Napravljen na grani `claude/opt-mem-decisions`** (1 commit na vrhu te grane, nije na ovoj grani) — § 8.1 | **−37 MB tekstura** na Homeu, u runu i u Areni (dok igrač ne ode na Journal / Shop); static ~isto (−1,6 MB); vrh static −4 do −9 MB | Na jačim telefonima sve ostaje isto; na slabim: kartice Looksa se crtaju tek kad igrač dođe na Journal (frejmovi Journala do ~78 ms dok se atlasi uploadaju), poslije runa opet. Dvije putanje koda. | M (gotovo) |
+| **D4** | „Mali RAM" način: D1 + D2 samo na telefonima s ≤ 3 GB RAM-a (`OS.get_memory_info()`). **Napravljen na grani `claude/opt-mem-decisions`** (1 commit na vrhu te grane, nije na ovoj grani) — § 8.1. **Odobren 2026-12-28 (M1 = D4), ide u integraciju sljedećeg builda.** | **−37 MB tekstura** na Homeu, u runu i u Areni (dok igrač ne ode na Journal / Shop); static ~isto (−1,6 MB); vrh static −4 do −9 MB | Na jačim telefonima sve ostaje isto; na slabim: kartice Looksa se crtaju tek kad igrač dođe na Journal (frejmovi Journala do ~78 ms dok se atlasi uploadaju), poslije runa opet. Dvije putanje koda. | M (gotovo) |
 | ~~U1~~ | ~~Osloboditi hub **prije** instanciranja runa~~ — **odbačeno mjerenjem, nije napravljeno** | **0** — Godot već obriše hub prije `_ready` runa; preklapanje je samo instanciranje runa (+0,3 MB), static u prelazu ostaje na nivou Homea (183,7 MB), vrh procesa je vrh iz boota (192,8). Raniji broj „204,6 → ~150–160 MB" je bio artefakt bencha (katalog #133). | U1 bi **dodao** snimak ekrana za prelaz (~10 MB slika + tekstura na 1080 × 2400) i jedan frejm kašnjenja. | — |
 | A1 | Manje slike: `title_bloom_album.png` 2160 → 1080 px, `seed.png` 512 → 256 | −0,7 + −0,75 MB sirovo | Blago mekše na 1440 px telefonima — treba pogledati. | S |
 | A2 | Cvijeće 256² → 192² | ~−5,7 MB sirovo | Detalj cvijeta u Journalu crta veće → mekše; mijenja izgled. | S |
@@ -938,6 +985,9 @@ atlase ni D4 kod, pa su uštede nezavisne i sabiraju se. A/B 720 × 1600, 2 + 2 
 | Vrh static | 191,9–195,4 MB | 182,5 MB |
 | Vrh RAM-a procesa (laptop) | 461–462 MB | 428–431 MB |
 
+**Na 1440 × 3200 s prozorom** (2 + 2 naizmjenično, § 3.7.1) ušteda je ista: −37,4 MB tekstura u svim fazama
+(Home 139,5 → 102,1, Arena 152,6–153,1 → 115,3 MB). Static je niži za 0,4–2,0 MB, a vrh RAM-a procesa pada s 507–516 na 465–481 MB.
+
 Testovi grane na novom vrhu: GUT **570 / 570** (9 950 asserta); smokeovi `low_ram_atlas`, `menu_play`, `run`
 normalno 3 / 3 i `menu_play`, `run`, `shop_open` s `MM_LOW_RAM=1` 3 / 3.
 
@@ -970,12 +1020,13 @@ karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi
 - **Raniji početak predgrijavanja** (0,5 s → ~0,25 s, odmah poslije ulaza modala) nije proban. Na tapu od 0,6 s bi
   dao ~2× više predgrijanih glifova, ali bi radio u frejmovima ulazne animacije.
 - **MSDF:** odbačen zbog CPU-a (§ 3.8). Ako vlasnik želi opciju s glifovima napravljenim pri importu,
-  treba izmjeriti paket, import i izgled. Slike ivica 1:1 na 720, 1080 i 1440 px **čekaju dozvolu za prozor**.
-- **Čeka dozvolu za prozor:** memorija tekstura na 1440 px u ovom krugu i slike MSDF ivica. Od 28. 12. nijedan
-  Godot ne smije otvoriti prozor (pravilo vlasnika); headless se ne crta.
+  treba izmjeriti paket, import i izgled. Slike ivica 1:1 su preskočene, jer je MSDF odbačen već zbog CPU-a.
+- **Teksture na 1440 px s prozorom** izmjerene su 28. 12. popodne (§ 3.7.1). Isto je kao u § 3.6–3.7, pa se zaključak
+  ne mijenja.
 
-- Odluke D1–D4, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika (U1 je odbačen mjerenjem). D4 je
-  gotov na grani `claude/opt-mem-decisions` (= ova grana + 1 commit).
+- **D4 je odobren** 2026-12-28 (M1 = D4) i ide u integraciju sljedećeg builda. Grana je `claude/opt-mem-decisions`
+  (= ova grana + 1 commit).
+- Odluke D1–D3, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika. U1 je odbačen mjerenjem.
 - Sve izmjene su provjerene na laptopu (A/B, GUT, smokeovi); na telefonu nisu probane.
 
 ## Povezano
