@@ -9,6 +9,10 @@ extends RefCounted
 ## kamera 500 px igre prati Pipa (0,6 · pomak, glatko), staza 520 px/s, Pip sam mijenja trake (swish
 ## iz ui-art lane_swish.svg), smjena sezone svakih 3,2 s (granica dolazi odozgo sa stazom, pejzaž se
 ## pretopi 0,5 s), ≤ 30 živih čestica pejzaža, parallax krila pri pomaku kamere.
+## Faza 2 (MM_PHASE, podrazumijevano; shop-looks.md § Pokret, zvuk i FPS, clip.js): swish izbačen;
+## pejzaž dobija 24 − ambijent staze te sezone (UiSeasons.AMBIENT_MAX), naizmjenično lijevo / desno
+## krilo; novi pejzaž se pretopi 0,22 s (UiHomeV3.SWAP_SEC), a stari dotle stoji (alfa 1, ništa se
+## ne animira), pa se skloni. Parallax krila ostaje (tako je i u fazi 2).
 ## Varijante (looks_run): layers_nodes (5 slojeva × 2 krila, čestice Sprite2D + GDScript),
 ## layers_shader (5 × 2, čestice u vertex shaderu), baked_shader (pečeno: iza kadra 1 + ispred 1
 ## tekstura po krilu), subvp_baked_shader (kadar kroz SubViewport 1080 × 718 + isječak kamere).
@@ -43,6 +47,8 @@ const PIP_BOX := 150.0
 const WING_MARGIN := 32.0
 const PARALLAX := {"sky": 0.12, "far": 0.3, "mid": 0.55, "near": 0.8, "rim": 1.0}
 const WING_LIVE := 15
+const LIVE_MAX := 24
+const SWAP_SEC := 0.22
 
 var _host: Control
 var _root: Control
@@ -178,9 +184,16 @@ func prepare(size: Vector2) -> void:
 		for mode in ["layers", "baked"]:
 			_wing_images(s, mode)
 		_live_parts(s)
-	_swish_image()
+	if not KIT.p2():
+		_swish_image()
 	_blossom_images()
 	_blossom_behind()
+	# Budžet čestica po sezoni (staza + pejzaž) — u log, za dokument.
+	var parts_log: Array[String] = []
+	for s in KIT.SEASONS:
+		var lp: Array = _live_parts(s)
+		parts_log.append("%s %d+%d/%d" % [s, lane_ambient_count(s), (lp[0] as Array).size(), (lp[1] as Array).size()])
+	print("looks čestice (faza %d, staza + pejzaž lijevo / desno): %s" % [KIT.phase(), ", ".join(parts_log)])
 
 
 # ── Pejzaž: slike krila (keš PNG) ────────────────────────────────────────────
@@ -213,22 +226,56 @@ func _wing_images(season: String, mode: String) -> Dictionary:
 	return out
 
 
-## Živi dijelovi pejzaža: fx-* iz season_cards koji padaju u vidljiva krila, ≤ 15 po krilu.
+## Živi dijelovi pejzaža: fx-* iz season_cards koji padaju u vidljiva krila.
+## Faza 1: ≤ 15 po krilu. Faza 2: ukupno 24 − ambijent staze, naizmjenično lijevo / desno (clip.js).
 func _live_parts(season: String) -> Array:
 	var all: Array = KIT.card_parts(season, _ka)
 	var wing_art := (STAGE.size.x * 0.5 + WING_MARGIN) / _ka
 	var left: Array = []
 	var right: Array = []
+	var p2 := KIT.p2()
 	for p in all:
 		var kind := int(p["kind"])
 		if kind > KIT.K.STREAK:
 			continue
 		var cx := float(p["cx"])
-		if cx < KIT.ART_X0 + wing_art and left.size() < WING_LIVE:
+		if cx < KIT.ART_X0 + wing_art and (p2 or left.size() < WING_LIVE):
 			left.append(p)
-		elif cx > KIT.ART_X0 + KIT.ART_W - wing_art and right.size() < WING_LIVE:
+		elif cx > KIT.ART_X0 + KIT.ART_W - wing_art and (p2 or right.size() < WING_LIVE):
 			right.append(p)
-	return [left, right]
+	if not p2:
+		return [left, right]
+	var budget := maxi(0, LIVE_MAX - lane_ambient_count(season))
+	var keep: Array = [[], []]
+	var lists := [left, right]
+	var i := 0
+	while budget > 0:
+		var any := false
+		for w in 2:
+			if i < (lists[w] as Array).size() and budget > 0:
+				(keep[w] as Array).append(lists[w][i])
+				budget -= 1
+				any = true
+		if not any:
+			break
+		i += 1
+	return keep
+
+
+static var _amb_count: Dictionary = {}
+
+
+## Broj čestica ambijenta staze u sezoni (SeasonAmbient na LaneBackgroundu, ≤ AMBIENT_MAX).
+static func lane_ambient_count(season: String) -> int:
+	if _amb_count.has(season):
+		return int(_amb_count[season])
+	var n := 0
+	var run: Dictionary = UiSeasons.run_def(season)
+	if not run.is_empty():
+		for entry in UiSeasons.ambient_layers(run.get("ambient", {})):
+			n += (entry["parts"] as Array).size()
+	_amb_count[season] = n
+	return n
 
 
 var _swish_tex: Texture2D
@@ -290,6 +337,7 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_pip_from = _pip_x
 	_pip_t = 1.0
 	_swish_t = 9.0
+	_swish = null
 	_cam = 540.0
 	_next_lane_t = 0.6
 	_svp = null
@@ -310,6 +358,22 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_info = "bina %dx%d, kadar %dx%d (pogled %dx%d px igre, k %.3f), gradnja %.1f ms (pejzaž %.1f ms)" % [
 		int(STAGE.size.x), int(STAGE.size.y), int(FRAME.size.x), int(FRAME.size.y), int(_view.x), int(_view.y), _k,
 		(Time.get_ticks_usec() - t0) / 1000.0, _info_land_ms]
+
+
+## Headless provjera (redesign_bench_check.gd): šta faza 2 ne smije imati. Prazno = u redu.
+func phase_check() -> Array[String]:
+	var out: Array[String] = []
+	if not KIT.p2():
+		return out
+	if _swish != null:
+		out.append("faza 2: swish postoji")
+	for s in KIT.SEASONS:
+		var lp: Array = _live_parts(s)
+		var n: int = (lp[0] as Array).size() + (lp[1] as Array).size()
+		var amb := lane_ambient_count(s)
+		if n + amb > LIVE_MAX:
+			out.append("faza 2: %s pejzaž %d + staza %d > %d" % [s, n, amb, LIVE_MAX])
+	return out
 
 
 func teardown() -> void:
@@ -438,10 +502,11 @@ func _build_run() -> void:
 		c.position = Vector2(UiRun.lane_x((i + 1) % 3, 1080.0), -40.0 - i * 190.0)
 		_world.add_child(c)
 		_coins.append(c)
-	_swish = Sprite2D.new()
-	_swish.texture = _swish_image()
-	_swish.modulate.a = 0.0
-	_world.add_child(_swish)
+	if not KIT.p2():
+		_swish = Sprite2D.new()
+		_swish.texture = _swish_image()
+		_swish.modulate.a = 0.0
+		_world.add_child(_swish)
 	_pip = UiPip.new()
 	_pip.view = "top"
 	_pip.skin = "classic"
@@ -629,6 +694,15 @@ func _wing_clip(side: int, half: float) -> Control:
 	return c
 
 
+## Faza 2: stari pejzaž stane dok se novi pretapa (čestice ne idu dalje, ne broje se dvaput).
+func _freeze_land(land: Dictionary) -> void:
+	if land.is_empty():
+		return
+	land["frozen"] = true
+	for mat in land["mats"]:
+		(mat as ShaderMaterial).set_shader_parameter("still", 1.0)
+
+
 func _show_land(land: Dictionary, alpha: float) -> void:
 	if land.is_empty():
 		return
@@ -798,7 +872,8 @@ func tick(delta: float) -> void:
 				(node as Control).position.x = float(l[2]) - par * float(l[1])
 			else:
 				(node as Node2D).position.x = -par * float(l[1])
-		_tick_parts(land["parts"], -par)
+		if not bool(land.get("frozen", false)):
+			_tick_parts(land["parts"], -par)
 
 
 func _tick_parts(list: Array, dx: float) -> void:
@@ -845,12 +920,15 @@ func _tick_pip(delta: float) -> void:
 			_pip_from = _pip_x
 			_pip_lane = target
 			_pip_t = 0.0
-			_swish_t = 0.0
-			_swish.flip_h = UiRun.lane_x(target, 1080.0) < _pip_from
+			if _swish != null:
+				_swish_t = 0.0
+				_swish.flip_h = UiRun.lane_x(target, 1080.0) < _pip_from
 	if _pip_t < 1.0:
 		_pip_t = minf(1.0, _pip_t + delta / 0.12)
 		_pip_x = lerpf(_pip_from, UiRun.lane_x(_pip_lane, 1080.0), KIT.ease_out(_pip_t))
 	_pip.position.x = _pip_x
+	if _swish == null:
+		return
 	if _swish_t < 0.42:
 		_swish_t += delta
 		_swish.position = Vector2(_pip_x + (60.0 if _swish.flip_h else -60.0), _pip.position.y + 40.0)
@@ -914,12 +992,16 @@ func _tick_seasons(delta: float) -> void:
 		_pill.position.y = _boundary * _k * (1.0 if _svp == null else _screen.size.y / _view.y) - 32.0
 		if _boundary >= _view.y * 0.66 and _fade <= 0.0:
 			_fade = 0.0001
+			if KIT.p2():
+				_freeze_land(_land_old)
 		if _boundary >= _view.y + 200.0:
 			_end_switch(nxt)
 	if _fade > 0.0 and _fade < 1.0:
-		_fade = minf(1.0, _fade + delta / 0.5)
+		var p2 := KIT.p2()
+		_fade = minf(1.0, _fade + delta / (SWAP_SEC if p2 else 0.5))
 		_show_land(_land_cur, _fade)
-		_show_land(_land_old, 1.0 - _fade)
+		# Faza 2: stari pejzaž stoji (alfa 1) dok se novi pretapa preko njega.
+		_show_land(_land_old, 1.0 if p2 else 1.0 - _fade)
 		if _fade >= 1.0:
 			_show_land(_land_old, 0.0)
 			if _variant != "prebuilt8":
@@ -966,6 +1048,11 @@ func _begin_switch(season: String) -> void:
 		_lands[season] = _make_land(season, land_mode, parts_mode, imgs)
 	_land_old = _land_cur
 	_land_cur = _lands[season]
+	if bool(_land_cur.get("frozen", false)):
+		# prebuilt8: isti pejzaž se vraća — opet živ.
+		_land_cur["frozen"] = false
+		for mat in _land_cur["mats"]:
+			(mat as ShaderMaterial).set_shader_parameter("still", 1.0 if _rm else 0.0)
 	_show_land(_land_cur, 0.0)
 	_lane_next = lane
 	if _chip != null:

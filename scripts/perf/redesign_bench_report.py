@@ -9,6 +9,11 @@ Poslije scripts/redesign-bench.ps1 (piše sve u -Out):
   <Out>/perf.csv   typeperf cijele serije: CPU ukupno, GPU 3D po procesu, slobodan RAM
   <run>.load.csv   CPU bench procesa, broj drugih Godot procesa
 --sheet: kontakt-list PNG snimaka (MM_SHOTS), treba Pillow.
+--runs-b <run> ...: A/B tabela (krug 3: faza 1 → faza 2) — medijan A → B po case / varijanti / RM
+  za GPU, main, p95, >16,7, >33, draw; --labels "faza 1" "faza 2" imenuje kolone.
+--max-empty-gpu MS: preskoči cijelo pokretanje (jedan .csv = jedan Godot proces) čiji prazan ekran
+  (`empty`, prvi case svake grupe) ima GPU iznad MS — tada je GPU dijelio neki drugi program (krug 3:
+  prazan ekran 2,8 ms umjesto ~1,1, a sve u tom procesu +3 ms). Preskočeni se ispišu.
 """
 import argparse
 import csv
@@ -131,24 +136,108 @@ def main():
     ap.add_argument("--rows-out", default="")
     ap.add_argument("--sheet", nargs=2, metavar=("SHOTS_DIR", "OUT_JPG"))
     ap.add_argument("--sheet-filter", default="")
+    ap.add_argument("--runs-b", nargs="+", default=[])
+    ap.add_argument("--labels", nargs=2, default=["A", "B"])
+    ap.add_argument("--max-empty-gpu", type=float, default=0.0)
     a = ap.parse_args()
     if a.sheet:
         contact_sheet(a.sheet[0], a.sheet[1], [f for f in a.sheet_filter.split(",") if f])
+    rows = read_rows(a.runs, a.max_empty_gpu)
+    if a.runs_b:
+        write_ab(rows, read_rows(a.runs_b, a.max_empty_gpu), a.labels, a.out)
+        return
+    write_table(rows, a)
+
+
+def read_rows(runs, max_empty_gpu=0.0):
     rows = []
-    for run in a.runs:
+    for run in runs:
         pid = read_meta(run + ".log.meta")
         perf = read_perf(os.path.join(os.path.dirname(run), "perf.csv"), pid) or read_perf(run + ".perf.csv", pid)
         load = read_load(run + ".load.csv")
         with open(run + ".csv", encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                t0, t1 = float(r["t0"]), float(r["t1"])
-                r["run"] = os.path.basename(run)
-                r["cpu_sys"] = window(perf, t0, t1, 1)
-                r["gpu_others"] = window(perf, t0, t1, 2)
-                r["mem_mb"] = window(perf, t0, t1, 4)
-                r["cpu_godot"] = nearest(load, t0, t1, 1)
-                r["others"] = nearest(load, t0, t1, 2)
-                rows.append(r)
+            file_rows = list(csv.DictReader(f))
+        empty_gpu = _vals([r for r in file_rows if r["case"] == "empty"], "gpu")
+        if max_empty_gpu > 0.0 and empty_gpu and st.median(empty_gpu) > max_empty_gpu:
+            print("preskočeno (prazan ekran GPU %.2f > %.2f ms): %s" % (st.median(empty_gpu), max_empty_gpu, run))
+            continue
+        for r in file_rows:
+            t0, t1 = float(r["t0"]), float(r["t1"])
+            r["run"] = os.path.basename(run)
+            r["cpu_sys"] = window(perf, t0, t1, 1)
+            r["gpu_others"] = window(perf, t0, t1, 2)
+            r["mem_mb"] = window(perf, t0, t1, 4)
+            r["cpu_godot"] = nearest(load, t0, t1, 1)
+            r["others"] = nearest(load, t0, t1, 2)
+            rows.append(r)
+    return rows
+
+
+def _vals(rs, k):
+    out = []
+    for x in rs:
+        try:
+            v = float(x[k])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if v == v:
+            out.append(v)
+    return out
+
+
+def _med(rs, k):
+    v = _vals(rs, k)
+    return st.median(v) if v else float("nan")
+
+
+def _group(rows):
+    g = OrderedDict()
+    for r in rows:
+        g.setdefault((r["case"], r["variant"], r["rm"]), []).append(r)
+    return g
+
+
+def write_ab(rows_a, rows_b, labels, out):
+    ga, gb = _group(rows_a), _group(rows_b)
+    keys = list(ga.keys()) + [k for k in gb.keys() if k not in ga]
+    la, lb = labels
+
+    def pair(rs_a, rs_b, k, fmt="%.2f"):
+        va, vb = _med(rs_a, k), _med(rs_b, k)
+        sa = fmt % va if va == va else "–"
+        sb = fmt % vb if vb == vb else "–"
+        return "%s → %s" % (sa, sb)
+
+    def ratio(rs_a, rs_b, k):
+        va, vb = _med(rs_a, k), _med(rs_b, k)
+        if not (va == va and vb == vb) or va <= 0:
+            return "–"
+        return "×%.2f" % (vb / va)
+
+    lines = [
+        "| case | varijanta | RM | n (%s / %s) | GPU ms | omjer GPU | main ms | p95 ms | >16,7 | >33 | draw | CPU sist. %% | drugi Godot |" % (la, lb),
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key in keys:
+        case, var, rm = key
+        a, b = ga.get(key, []), gb.get(key, [])
+        lines.append("| %s | %s | %s | %d / %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            case, var, "da" if rm in ("1", "true", "True") else "", len(a), len(b),
+            pair(a, b, "gpu"), ratio(a, b, "gpu"), pair(a, b, "main"), pair(a, b, "p95"),
+            pair(a, b, "over16", "%.0f"), pair(a, b, "over33", "%.0f"), pair(a, b, "draw", "%.0f"), pair(a, b, "cpu_sys", "%.0f"),
+            pair(a, b, "others", "%.1f")))
+    lines += ["", "Info (%s → %s, prvo ponavljanje):" % (la, lb), ""]
+    for key in keys:
+        case, var, rm = key
+        ia = ga[key][0]["info"] if ga.get(key) else "–"
+        ib = gb[key][0]["info"] if gb.get(key) else "–"
+        lines.append("- `%s / %s%s`: %s → %s" % (case, var, " / RM" if rm in ("1", "true", "True") else "", ia, ib))
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print("ok A/B", len(rows_a), "/", len(rows_b), "redova,", len(keys), "grupa ->", out)
+
+
+def write_table(rows, a):
     groups = OrderedDict()
     for r in rows:
         groups.setdefault((r["case"], r["variant"], r["rm"]), []).append(r)

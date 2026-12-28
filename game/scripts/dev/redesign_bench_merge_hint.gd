@@ -17,9 +17,22 @@ extends RefCounted
 ## · prebuilt (isto + sheet se gradi skriven, jedan komad po frejmu; na tap samo visible = true)
 ## · prebuilt_drawn_split (isto, ali ispod pokrova se otkriva jedan dio sheeta po frejmu — koji dio
 ##   je skup pri prvom crtanju i da li se taj trošak može razdvojiti po frejmovima)
+## · prebuilt_drawn_lift (krug 3: kao prebuilt_drawn_split, a poslije dijelova sheeta se ispod pokrova
+##   nacrta i prvi trenutak petlje, jedan po frejmu: oznaka MergeHintMark VIDLJIVA (alfa 1 — sa
+##   alfom 0 je Godot ne crta, pa je predraw kruga 2 nije zagrijao), sjemenka u ruci (_begin_drag),
+##   prsten para (pulse_highlight → novi _Ring čvor), u fazi 2 prsten T3 + kristal (ArenaVacuumFly);
+##   pa se sve vrati — prvo podizanje sjemenke na 1,00 s je bilo zadnji frejm od 57–73 ms)
 ## · prebuilt_drawn (isto + sheet se JEDNOM iscrta ispod neprozirnog pokrova pa sakrije — prvo
 ## crtanje: shaderi, glifovi, upload — prije tapa).
 ## Tap je OPEN_AT s poslije gradnje case-a; bilježi se vrijeme komada i frejmova prije / poslije.
+## Faza 2 (MM_PHASE, podrazumijevano; shop-boosters.md § Pokret, zvuk i FPS — pokreti Arene):
+## nema iskri (8 + 12) ni bljeska T3; T3 čip odmah ode, prsten 260 px (0,4 → 1,9, alfa 0,75 → 0,
+## 0,22 s CUBIC OUT, UiArena.ring_style), kristal (ArenaVacuumFly) čeka 0,22 s pa leti 0,52 s CUBIC IN
+## u (širina − 120, 90), skala → 0,45, blijedi u drugoj polovini (merge_arena_controller
+## _play_t3_moment). Veo izbačen: 0,9 s prije kraja petlje usisavanje (ArenaVacuumFly, 0,38 s CUBIC IN,
+## razmak 0,05 s, skala → 0,34), na početku petlje usipanje (ArenaSeedChip.play_pour_in, 0,42 s BACK,
+## razmak 0,04 s), oboje iz sredine dna. Muncher na šavu blijedi 0,3 s; zalogaj koji ne bi stigao
+## prije usisavanja ne počinje (m_doze). Prst ulazi 0,55 s.
 
 const KIT := preload("res://scripts/dev/redesign_bench_kit.gd")
 
@@ -28,6 +41,19 @@ const LOOP := 10.0
 const MUNCH_SPEED := 110.5
 const EAT_SEC := 0.5
 const SPARKS := 12
+# Faza 2: konstante Arene (merge_arena_controller.gd, arena_seed_chip.gd).
+const POUR_STAGGER := 0.04
+const VACUUM_LEAD := 0.9
+const VACUUM_SEC := 0.38
+const VACUUM_STAGGER := 0.05
+const VACUUM_END_SCALE := 0.34
+const T3_RING_SIZE := 260.0
+const T3_RING_WIDTH := 12.0
+const T3_RING_START := 0.4
+const T3_RING_END := 1.9
+const T3_RING_SEC := 0.22
+const T3_FLY_SEC := 0.52
+const T3_FLY_END_SCALE := 0.45
 const OPEN_AT := 2.5
 const OPEN_WINDOW := 1.5
 
@@ -96,13 +122,20 @@ var _open_slow_at: Array[String] = []
 var _predraw_queue: Array[CanvasItem] = []
 var _predraw_orig: Dictionary = {}
 var _predraw_names: Dictionary = {}
+# Faza 2: čvorovi efekata (prsten T3, kristal, usisane sjemenke) — oslobode se sami ili na šavu.
+var _fx_nodes: Array[Node] = []
+var _m_doze := false
+var _lift_step := 0
+var _lift_nodes: Array[Node] = []
+var _t3_count := 0
+var _vac_count := 0
 
 
 func cases() -> Array:
 	return [
 		{"id": "hint_loop", "variants": ["real", "one_draw", "no_muncher"], "rm": [false], "secs": 10.0},
 		{"id": "hint_loop_rm", "variants": ["real"], "rm": [true], "secs": 7.2},
-		{"id": "hint_open", "variants": ["cold_tap", "warm_tap", "prebuilt", "prebuilt_drawn", "prebuilt_drawn_split"], "rm": [false], "secs": 4.0},
+		{"id": "hint_open", "variants": ["cold_tap", "warm_tap", "prebuilt", "prebuilt_drawn", "prebuilt_drawn_split", "prebuilt_drawn_lift"], "rm": [false], "secs": 4.0},
 	]
 
 
@@ -178,6 +211,14 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_rm_shot = -1
 	_muncher = null
 	_canvas = null
+	_light = null
+	_veil = null
+	_fx_nodes.clear()
+	_m_doze = false
+	_t3_count = 0
+	_vac_count = 0
+	_lift_step = 0
+	_lift_nodes.clear()
 	var t0 := Time.get_ticks_usec()
 	_root = Control.new()
 	_root.name = "HintBench"
@@ -192,8 +233,9 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_tick = _Ticker.new()
 	_tick.owner_ref = self
 	_root.add_child(_tick)
-	_info = "13 sjemenki (%s), Muncher %s, gradnja %.1f ms" % [
+	_info = "13 sjemenki (%s), Muncher %s, %s, gradnja %.1f ms" % [
 		"ArenaSeedChip" if variant != "one_draw" else "jedan _draw", "da" if _muncher != null else "ne",
+		"faza 2: prsten T3 + let kristala, usipanje / usisavanje" if KIT.p2() else "faza 1: iskre, bljesak, veo",
 		(Time.get_ticks_usec() - t0) / 1000.0]
 
 
@@ -224,6 +266,8 @@ func _build_stage_bg() -> void:
 func _build_fx() -> void:
 	_mark = MergeHintMark.new()
 	_stage.add_child(_mark)
+	if KIT.p2():
+		return
 	_light = _Light.new()
 	_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_light.visible = false
@@ -266,11 +310,12 @@ func _build_overlay() -> void:
 	_finger.size = Vector2(90, 90)
 	_finger.position = Vector2(STAGE.size.x + 100, STAGE.size.y + 100)
 	_stage.add_child(_finger)
-	_veil = ColorRect.new()
-	_veil.color = Color(0.165, 0.133, 0.2, 0.48)
-	_veil.size = STAGE.size
-	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_veil)
+	if not KIT.p2():
+		_veil = ColorRect.new()
+		_veil.color = Color(0.165, 0.133, 0.2, 0.48)
+		_veil.size = STAGE.size
+		_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stage.add_child(_veil)
 	_bar = ColorRect.new()
 	_bar.color = Color("ffb88c")
 	_bar.position = Vector2(0, STAGE.size.y - 10)
@@ -359,7 +404,7 @@ func _prewarm_step() -> void:
 				_pw_state = 4
 		4:
 			if _pw_steps.is_empty():
-				if _variant == "prebuilt_drawn_split":
+				if _variant == "prebuilt_drawn_split" or _variant == "prebuilt_drawn_lift":
 					_pw_piece("pokrov", _predraw_split_begin)
 					_frame_label = "crtanje: osnova sheeta"
 					_pw_state = 7
@@ -389,6 +434,11 @@ func _prewarm_step() -> void:
 			_pw_piece("komad sheeta %s" % st.get_method(), st)
 		7:
 			if _predraw_queue.is_empty():
+				if _variant == "prebuilt_drawn_lift":
+					_pw_state = 8
+					_lift_step = 0
+					_prewarm_step()
+					return
 				_frame_label = "sakrij poslije crtanja"
 				_pw_state = 6
 				_prewarm_step()
@@ -396,6 +446,18 @@ func _prewarm_step() -> void:
 			var ci: CanvasItem = _predraw_queue.pop_front()
 			_frame_label = "crtanje: %s" % _predraw_name(ci)
 			_pw_piece(_frame_label, func() -> void: ci.visible = true)
+		8:
+			var moments := _lift_moments()
+			if _lift_step >= moments.size():
+				_pw_piece("vrati trenutke", _lift_restore)
+				_frame_label = "sakrij poslije crtanja"
+				_pw_state = 6
+				_prewarm_step()
+				return
+			var mo: Array = moments[_lift_step]
+			_lift_step += 1
+			_frame_label = "trenutak: %s" % mo[0]
+			_pw_piece(_frame_label, mo[1])
 		6:
 			_root.visible = false
 			_predraw_restore()
@@ -439,6 +501,82 @@ func _predraw_split_begin() -> void:
 	_root.visible = true
 
 
+## prebuilt_drawn_lift: prvi trenuci petlje ispod pokrova (svaki svoj frejm), pa _lift_restore.
+func _lift_moments() -> Array:
+	var a: Dictionary = _seeds[0]
+	var b: Dictionary = _seeds[1]
+	var d: Dictionary = _seeds[2]
+	var out: Array = []
+	var probe := OS.get_environment("MM_HINT_PROBE")
+	if probe == "1" or probe == "2":
+		# Proba (krug 3): šta u prvom crtanju oznake košta. 1 = AA linija, linija bez AA, krug;
+		# 2 = obrnuto (krug prvi), da se vidi je li trošak u AA liniji ili u prvom poligonu uopšte.
+		var probes: Array = [["proba: AA linija 18 px", _ProbeDraw.LINE_AA], ["proba: linija bez AA", _ProbeDraw.LINE],
+				["proba: krug", _ProbeDraw.CIRCLE]]
+		if probe == "2":
+			probes.reverse()
+		for pr in probes:
+			var kind: int = pr[1]
+			out.append([pr[0], func() -> void:
+				var pd := _ProbeDraw.new()
+				pd.kind = kind
+				pd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				pd.position = Vector2(300, 300)
+				pd.size = Vector2(240, 120)
+				_stage.add_child(pd)
+				_lift_nodes.append(pd)])
+	out.append_array([
+		["oznaka MergeHintMark", func() -> void:
+			_mark.position = (b["center"] as Vector2) - _mark.size * 0.5
+			_mark.scale = Vector2.ONE
+			_mark.modulate.a = 1.0
+			_mark.visible = true
+			_mark.queue_redraw()],
+		["sjemenka u ruci", func() -> void:
+			var ca: ArenaSeedChip = a["chip"]
+			if ca != null:
+				ca._begin_drag(ca.size * 0.5)],
+		["prsten para", func() -> void:
+			var cb: ArenaSeedChip = b["chip"]
+			if cb != null:
+				cb.pulse_highlight = true],
+	])
+	if KIT.p2():
+		out.append(["prsten T3 + kristal", func() -> void:
+			var ring := Panel.new()
+			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ring.z_index = 70
+			ring.add_theme_stylebox_override("panel", UiArena.ring_style(999.0, T3_RING_WIDTH, UiArena.FLASH))
+			ring.size = Vector2(T3_RING_SIZE, T3_RING_SIZE)
+			ring.position = (d["center"] as Vector2) - ring.size * 0.5
+			ring.modulate.a = 0.75
+			_stage.add_child(ring)
+			_lift_nodes.append(ring)
+			var ghost := ArenaVacuumFly.new()
+			_stage.add_child(ghost)
+			ghost.setup(str(d["type"]), 3, d["center"])
+			_lift_nodes.append(ghost)
+			var ghost2 := ArenaVacuumFly.new()
+			_stage.add_child(ghost2)
+			ghost2.setup(str(a["type"]), 1, a["center"])
+			_lift_nodes.append(ghost2)])
+	return out
+
+
+func _lift_restore() -> void:
+	var ca: ArenaSeedChip = (_seeds[0] as Dictionary)["chip"]
+	if ca != null and ca.is_dragging():
+		ca._end_drag()
+	var cb: ArenaSeedChip = (_seeds[1] as Dictionary)["chip"]
+	if cb != null:
+		cb.pulse_highlight = false
+	_mark.clear_now()
+	for n in _lift_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_lift_nodes.clear()
+
+
 func _predraw_name(ci: CanvasItem) -> String:
 	if _predraw_names.has(ci):
 		return str(_predraw_names[ci])
@@ -467,6 +605,8 @@ func _open() -> void:
 	if _variant.begins_with("prebuilt"):
 		while not _pw_steps.is_empty():
 			(_pw_steps.pop_front() as Callable).call()
+		if _pw_state == 8:
+			_lift_restore()
 		_predraw_restore()
 		if _cover != null:
 			_cover.queue_free()
@@ -508,11 +648,27 @@ func _tick_open() -> void:
 		return
 	_frame_label = "prazno"
 	if _variant != "cold_tap" and _pw_state != 5:
-		_frame_label = ["atlas", "atlas", "pečenje", "pečenje", "komad sheeta", "", "sakrij poslije crtanja", "crtanje dijela"][_pw_state]
+		_frame_label = ["atlas", "atlas", "pečenje", "pečenje", "komad sheeta", "", "sakrij poslije crtanja", "crtanje dijela", "trenutak petlje"][_pw_state]
 		_prewarm_step()
 	if t >= OPEN_AT:
 		_open()
 		_time = 0.0
+
+
+## Headless provjera (redesign_bench_check.gd): šta faza 2 ne smije imati. Prazno = u redu.
+## Petlja prođe T3 (4,15 s) i usisavanje (9,1 s) tek kad check vrti ≥ 40 frejmova po 0,25 s.
+func phase_check() -> Array[String]:
+	var out: Array[String] = []
+	if not KIT.p2():
+		return out
+	if not _sparks.is_empty() or _light != null or _veil != null:
+		out.append("faza 2: iskre %d, bljesak %s, veo %s" % [_sparks.size(), _light != null, _veil != null])
+	var t_end := _time
+	if not _rm and t_end >= 4.5 and _t3_count == 0:
+		out.append("faza 2: T3 prsten + kristal nisu pokrenuti (t %.1f s)" % t_end)
+	if not _rm and t_end >= 9.5 and _vac_count == 0:
+		out.append("faza 2: usisavanje nije pokrenuto (t %.1f s)" % t_end)
+	return out
 
 
 func teardown() -> void:
@@ -523,6 +679,7 @@ func teardown() -> void:
 		_bake_host.queue_free()
 	_bake_host = null
 	_seeds.clear()
+	_fx_nodes.clear()
 
 
 func _build_sheet() -> void:
@@ -625,24 +782,29 @@ func tick(delta: float) -> void:
 	if _rm:
 		_tick_rm()
 		return
+	var p2 := KIT.p2()
 	var t := fposmod(_time, LOOP)
 	var n := int(_time / LOOP)
 	if n != _cycle:
 		_cycle = n
 		_events = {}
-		_reset_seeds()
+		_reset_seeds(p2)
 	var a: Dictionary = _seeds[0]
 	var b: Dictionary = _seeds[1]
 	var d: Dictionary = _seeds[2]
-	# Veo i traka.
-	_veil.visible = t < 0.35 or t > 9.65
-	_veil.modulate.a = (1.0 - t / 0.35) if t < 0.35 else ((t - 9.65) / 0.35 if t > 9.65 else 0.0)
+	# Veo (faza 1) ili usipanje / usisavanje (faza 2) i traka.
+	if _veil != null:
+		_veil.visible = t < 0.35 or t > 9.65
+		_veil.modulate.a = (1.0 - t / 0.35) if t < 0.35 else ((t - 9.65) / 0.35 if t > 9.65 else 0.0)
+	if p2:
+		_tick_seam(t)
 	_bar.size.x = STAGE.size.x * t / LOOP
 	_set_step(0 if t < 1.0 else (1 if t < 2.2 else 2) if t < 5.0 else -1)
 	# Prst.
 	var fp := Vector2(STAGE.size.x + 100, STAGE.size.y + 100)
-	if t >= 0.5 and t < 0.9:
-		fp = (Vector2(STAGE.size.x, STAGE.size.y) * 0.9).lerp(a["home"], KIT.ease_out((t - 0.5) / 0.4))
+	var f_in := 0.35 if p2 else 0.5
+	if t >= f_in and t < 0.9:
+		fp = (Vector2(STAGE.size.x, STAGE.size.y) * 0.9).lerp(a["home"], KIT.ease_out((t - f_in) / (0.9 - f_in)))
 	elif t >= 0.9 and t < 2.3:
 		fp = a["center"]
 	elif t >= 2.3 and t < 2.55:
@@ -673,7 +835,8 @@ func tick(delta: float) -> void:
 		_move(a, (a["home"] as Vector2).lerp(b["center"], u) + Vector2(0, -60.0 * sin(PI * u)))
 	if t >= 2.2 and _once("merge_1"):
 		_merge(a, b, 2)
-		_burst(b["center"], 8)
+		if not p2:
+			_burst(b["center"], 8)
 		_pip.play("merge_t2")
 	# Spajanje 2: B (T2) → D (T2) → T3.
 	if t >= 3.05 and _once("lift_b"):
@@ -686,25 +849,35 @@ func tick(delta: float) -> void:
 		var u2 := KIT.ease_out((t - 3.4) / 0.75)
 		_move(b, (b["home"] as Vector2).lerp(d["center"], u2) + Vector2(0, -50.0 * sin(PI * u2)))
 	if t >= 4.15 and _once("merge_2"):
-		_merge(b, d, 3)
-		_burst(d["center"], 12)
+		if p2:
+			# Arena: T3 čip odmah ode (bez popa i set_tier), prsten + kristal.
+			_lift(b, false)
+			_hide(b)
+			_pulse(d, false)
+			_mark.set_target(null)
+			_mark.clear_now()
+			_hide(d)
+			_t3_moment(d)
+		else:
+			_merge(b, d, 3)
+			_burst(d["center"], 12)
+			_light.position = d["center"]
+			_light.visible = true
+			_light.set_meta("t0", _time)
 		_pip.play("merge_t3")
-		_light.position = d["center"]
-		_light.visible = true
-		_light.set_meta("t0", _time)
 		_m_frozen_until = _time + 1.0
 		if _muncher != null:
 			_muncher.play("m_freeze")
-	if _light.visible:
+	if _light != null and _light.visible:
 		var lt := (_time - float(_light.get_meta("t0", _time))) / 0.6
 		_light.scale = Vector2.ONE * lerpf(70.0, 170.0, KIT.ease_out(lt)) / 100.0
 		_light.modulate.a = clampf(1.0 - lt, 0.0, 1.0)
 		_light.visible = lt < 1.0
-	if t >= 4.95 and t < 5.55:
+	if not p2 and t >= 4.95 and t < 5.55:
 		var u3 := KIT.ease_out((t - 4.95) / 0.6)
 		_move(d, (d["home"] as Vector2).lerp(Vector2(STAGE.size.x - 60, 60), u3))
 		_scale(d, lerpf(1.0, 0.4, u3))
-	if t >= 5.55 and _once("t3_gone"):
+	if not p2 and t >= 5.55 and _once("t3_gone"):
 		_hide(d)
 	_tick_sparks(delta)
 	_tick_muncher(delta)
@@ -713,7 +886,12 @@ func tick(delta: float) -> void:
 		_canvas.queue_redraw()
 
 
-func _reset_seeds() -> void:
+func _reset_seeds(pour: bool = false) -> void:
+	for fx in _fx_nodes:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_fx_nodes.clear()
+	_m_doze = false
 	for i in _seeds.size():
 		var m: Dictionary = _seeds[i]
 		m["tier"] = m["tier0"]
@@ -725,6 +903,9 @@ func _reset_seeds() -> void:
 		m["eaten"] = false
 		m["visible"] = true
 		m["gone_t"] = -1.0
+		m.erase("pour_t0")
+		m.erase("vac_t0")
+		m.erase("vac_from")
 		var chip: ArenaSeedChip = m["chip"]
 		if chip != null:
 			chip.visible = true
@@ -737,6 +918,15 @@ func _reset_seeds() -> void:
 				chip._end_drag()
 			chip.set_tier(m["tier0"])
 			chip.set_center(m["home"])
+	if pour:
+		# Faza 2: početak petlje = usipanje iz sredine dna (ArenaSeedChip.play_pour_in, razmak 0,04 s).
+		var mouth := _mouth()
+		for i in _seeds.size():
+			var m2: Dictionary = _seeds[i]
+			m2["pour_t0"] = _time + i * POUR_STAGGER
+			var chip2: ArenaSeedChip = m2["chip"]
+			if chip2 != null:
+				chip2.play_pour_in(mouth, i * POUR_STAGGER)
 	_mark.clear_now()
 	if _muncher != null:
 		_m_target = -1
@@ -848,7 +1038,8 @@ func _tick_muncher(delta: float) -> void:
 	# Pojedene sjemenke se vrate (sipanje iz korpe) poslije 2 s.
 	for i in range(3, _seeds.size()):
 		var s: Dictionary = _seeds[i]
-		if not bool(s["visible"]) and float(s["gone_t"]) > 0.0 and _time - float(s["gone_t"]) > 2.0:
+		if not bool(s["visible"]) and float(s["gone_t"]) > 0.0 and _time - float(s["gone_t"]) > 2.0 \
+				and (not KIT.p2() or fposmod(_time, LOOP) < LOOP - VACUUM_LEAD - ArenaSeedChip.POUR_SEC):
 			s["visible"] = true
 			s["eaten"] = false
 			s["gone_t"] = -1.0
@@ -877,6 +1068,13 @@ func _tick_muncher(delta: float) -> void:
 	var tgt: Dictionary = _seeds[_m_target]
 	var to: Vector2 = tgt["center"]
 	var dv := to - _m_pos
+	if KIT.p2() and fposmod(_time, LOOP) + EAT_SEC > LOOP - VACUUM_LEAD:
+		# Zalogaj ne bi završio prije usisavanja → zadrijema (faza 2).
+		if not _m_doze:
+			_m_doze = true
+			_m_state = "m_doze"
+			_muncher.play("m_doze")
+		return
 	if dv.length() < 30.0:
 		_m_eat = EAT_SEC
 		tgt["eaten"] = true
@@ -895,6 +1093,107 @@ func _tick_muncher(delta: float) -> void:
 		_muncher.play(view, dv.x < 0.0)
 
 
+## Sredina dna pozornice (igra uzima nju kad vreće nema: merge_arena_controller._bag_mouth_local).
+func _mouth() -> Vector2:
+	return Vector2(STAGE.size.x * 0.5, STAGE.size.y - 24.0)
+
+
+## Faza 2, šav petlje: one_draw usipanje iz modela; 0,9 s prije kraja usisavanje; Muncher blijedi 0,3 s.
+func _tick_seam(t: float) -> void:
+	if _canvas != null:
+		for m in _seeds:
+			var pu := (_time - float(m.get("pour_t0", -9.0))) / ArenaSeedChip.POUR_SEC
+			if pu >= 0.0 and pu < 1.0:
+				m["center"] = _mouth().lerp(m["home"], KIT.back_out(pu))
+				m["scale"] = lerpf(ArenaSeedChip.POUR_START_SCALE, 1.0, KIT.back_out(pu))
+			elif pu >= 1.0 and m.has("pour_t0"):
+				m.erase("pour_t0")
+				m["center"] = m["home"]
+				m["scale"] = 1.0
+			var vu := (_time - float(m.get("vac_t0", 1e9))) / VACUUM_SEC
+			if vu >= 0.0 and bool(m["visible"]):
+				if vu >= 1.0:
+					m["visible"] = false
+				else:
+					m["center"] = (m["vac_from"] as Vector2).lerp(_mouth(), KIT.ease_in(vu))
+					m["scale"] = lerpf(1.0, VACUUM_END_SCALE, KIT.ease_in(vu))
+	if t >= LOOP - VACUUM_LEAD and _once("vacuum"):
+		_vac_count += 1
+		var k := 0
+		for m in _seeds:
+			if not bool(m["visible"]) or bool(m["eaten"]):
+				continue
+			var chip: ArenaSeedChip = m["chip"]
+			if chip == null:
+				m["vac_t0"] = _time + k * VACUUM_STAGGER
+				m["vac_from"] = m["center"]
+			else:
+				_vacuum_fly(m, k * VACUUM_STAGGER)
+			k += 1
+	if _muncher != null:
+		var fade_out := clampf((t - (LOOP - VACUUM_LEAD)) / 0.3, 0.0, 1.0)
+		var fade_in := clampf(t / 0.3, 0.0, 1.0)
+		_muncher.modulate.a = minf(fade_in, 1.0 - fade_out)
+
+
+## Arena: sjemenka postane ArenaVacuumFly i uleti u vreću (merge_arena_controller._vacuum_fly_chip).
+func _vacuum_fly(m: Dictionary, delay: float) -> void:
+	var chip: ArenaSeedChip = m["chip"]
+	var ghost := ArenaVacuumFly.new()
+	_stage.add_child(ghost)
+	ghost.setup(str(m["type"]), int(m["tier"]), chip.get_center())
+	_fx_nodes.append(ghost)
+	_hide(m)
+	var tw := ghost.create_tween()
+	tw.tween_interval(maxf(0.001, delay))
+	tw.tween_property(ghost, "position", _mouth() - ghost.size * 0.5, VACUUM_SEC).set_trans(
+		Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(ghost, "scale", Vector2.ONE * VACUUM_END_SCALE, VACUUM_SEC).set_trans(
+		Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(_free_fx.bind(ghost))
+
+
+## Arena T3 (merge_arena_controller._play_t3_moment + _fly_t3_ghost): prsten pa kristal u ugao.
+func _t3_moment(m: Dictionary) -> void:
+	_t3_count += 1
+	var origin: Vector2 = m["center"]
+	var ring := Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = 70
+	ring.add_theme_stylebox_override("panel", UiArena.ring_style(999.0, T3_RING_WIDTH, UiArena.FLASH))
+	ring.size = Vector2(T3_RING_SIZE, T3_RING_SIZE)
+	ring.pivot_offset = ring.size * 0.5
+	ring.position = origin - ring.size * 0.5
+	ring.scale = Vector2.ONE * T3_RING_START
+	ring.modulate.a = 0.75
+	_stage.add_child(ring)
+	_fx_nodes.append(ring)
+	var ring_tw := ring.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	ring_tw.tween_property(ring, "scale", Vector2.ONE * UiMotion.peak(T3_RING_END), T3_RING_SEC)
+	ring_tw.tween_property(ring, "modulate:a", 0.0, T3_RING_SEC)
+	ring_tw.chain().tween_callback(_free_fx.bind(ring))
+	var ghost := ArenaVacuumFly.new()
+	_stage.add_child(ghost)
+	ghost.setup(str(m["type"]), 3, origin)
+	ghost.z_index = 71
+	_fx_nodes.append(ghost)
+	var target := Vector2(STAGE.size.x - UiArena.CRYSTAL_EXIT_INSET.x, UiArena.CRYSTAL_EXIT_INSET.y)
+	var fly := ghost.create_tween()
+	fly.tween_interval(T3_RING_SEC)
+	fly.tween_property(ghost, "position", target - ghost.size * 0.5, T3_FLY_SEC).set_trans(
+		Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	fly.parallel().tween_property(ghost, "scale", Vector2.ONE * T3_FLY_END_SCALE, T3_FLY_SEC).set_trans(
+		Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	fly.parallel().tween_property(ghost, "modulate:a", 0.0, T3_FLY_SEC * 0.5).set_delay(T3_FLY_SEC * 0.5)
+	fly.tween_callback(_free_fx.bind(ghost))
+
+
+func _free_fx(node: Node) -> void:
+	_fx_nodes.erase(node)
+	if is_instance_valid(node):
+		node.queue_free()
+
+
 func _set_step(i: int) -> void:
 	for k in _steps.size():
 		_steps[k].self_modulate = Color("ffcfae") if k == i else Color.WHITE
@@ -907,7 +1206,8 @@ func _tick_rm() -> void:
 		return
 	_rm_shot = shot
 	_reset_seeds()
-	_veil.visible = false
+	if _veil != null:
+		_veil.visible = false
 	var a: Dictionary = _seeds[0]
 	var b: Dictionary = _seeds[1]
 	_finger.position = (a["home"] as Vector2) + Vector2(4, 10)
@@ -949,6 +1249,24 @@ class _SeedCanvas:
 			ArenaChipDraw.draw_chip(self, Vector2.ZERO, str(m["type"]), int(m["tier"]), int(m["rarity"]),
 				ArenaChipDraw.Ring.NONE, 1.0, bool(m["drag"]), bool(m["eaten"]))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Proba prvog crtanja (MM_HINT_PROBE=1 ili 2): ono od čega je MergeHintMark (UiShopV2.draw_merge_hint).
+class _ProbeDraw:
+	extends Control
+	const LINE_AA := 0
+	const LINE := 1
+	const CIRCLE := 2
+	var kind := 0
+
+	func _draw() -> void:
+		match kind:
+			LINE_AA:
+				draw_line(Vector2(10, 10), Vector2(200, 40), Color("2d3436"), 18.0, true)
+			LINE:
+				draw_line(Vector2(10, 60), Vector2(200, 90), Color("2d3436"), 18.0, false)
+			CIRCLE:
+				draw_circle(Vector2(60, 60), 9.0, Color("2d3436"))
 
 
 class _Finger:

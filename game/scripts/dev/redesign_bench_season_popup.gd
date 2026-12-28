@@ -15,6 +15,11 @@ extends RefCounted
 ## (ulaz/izlaz svakih 1,6 s pravim prelazom SeasonField.apply_reveal(u, rect kartice), talas rasta,
 ## ladica; build_on_open = livada se gradi pri svakom otvaranju, prebuilt = jednom),
 ## popup_over_list (lista ispod: skrivena / vidljiva s ambijentom / vidljiva mirna).
+## Faza 2 (MM_PHASE, podrazumijevano; shop-seasons.md § Pokret, zvuk i FPS): pop-up = ambijent +
+## njihanje + Pip. Izbačene latice preko polja, puls prstena (prsten stoji), zrake, prsten zvjezdica,
+## iskrice i latice bine (bina = samo pretapanje dvije pozadine 0,22 s CUBIC IN-OUT i rast cvijeta
+## 0,42 s BACK). Ulaz kao Home kartica → polje: 0,56 s CUBIC IN-OUT, izlaz 0,44 s, ladica i natpisi
+## u 0,60–0,92 ulaza (+16 px); Reduce motion = isti put × 0,55 (faza 1: odmah).
 
 const KIT := preload("res://scripts/dev/redesign_bench_kit.gd")
 const LIST := preload("res://scripts/dev/redesign_bench_seasons_list.gd")
@@ -26,6 +31,8 @@ const DRAWER_H := 880.0
 const STAGE_PX := 309.0
 const OPEN_SEC := 0.38
 const CLOSE_SEC := 0.26
+const OPEN_SEC_P2 := 0.56
+const CLOSE_SEC_P2 := 0.44
 const LOOP_SEC := 1.6
 const PETALS := 9
 const SPARKS := 15
@@ -60,6 +67,7 @@ var _stage_petals: Array[Sprite2D] = []
 var _field_petals: Array = []
 var _stage_mat: ShaderMaterial
 var _rings: Array[Sprite2D] = []
+var _over: Control
 var _big: TextureRect
 var _big_grow := 1.0
 var _flower_bg: Dictionary = {}
@@ -170,6 +178,7 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_stage_petals.clear()
 	_field_petals.clear()
 	_rings.clear()
+	_over = null
 	_stage_mat = null
 	_bg_a = null
 	_bg_b = null
@@ -213,8 +222,9 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_tick = _Ticker.new()
 	_tick.owner_ref = self
 	_root.add_child(_tick)
-	_info = "SeasonField %s %.1f ms (%d mjesta), bina+latice %s, polje %dx%d" % [
-		SEASON, field_ms, _count_flowers(), stage_variant, int(_field_rect.size.x), int(_field_rect.size.y)]
+	_info = "SeasonField %s %.1f ms (%d mjesta), %s %s, polje %dx%d" % [
+		SEASON, field_ms, _count_flowers(), "mirna bina (faza 2)" if KIT.p2() else "bina+latice", stage_variant,
+		int(_field_rect.size.x), int(_field_rect.size.y)]
 
 
 func _count_flowers() -> int:
@@ -249,6 +259,25 @@ func _open_field(field: Control) -> void:
 	field.call("apply_season", SEASON)
 	field.call("apply_reveal", 1.0)
 	field.call("release_pip")
+
+
+## Headless provjera (redesign_bench_check.gd): šta faza 2 ne smije imati. Prazno = u redu.
+func phase_check() -> Array[String]:
+	var out: Array[String] = []
+	if not KIT.p2():
+		return out
+	var extra := _rays.size() + _sparks.size() + _stage_petals.size() + _field_petals.size()
+	if extra > 0:
+		out.append("faza 2: bina / latice imaju %d dijelova (zrake, iskrice, latice)" % extra)
+	if _over != null and not _over.find_children("*", "MeshInstance2D", true, false).is_empty():
+		out.append("faza 2: latice preko polja (MeshInstance2D) postoje")
+	if _stage_mat != null and str(_stage_mat.shader.code).contains("TIME"):
+		out.append("faza 2: shader bine koristi TIME (bina mora biti mirna)")
+	for r in _rings:
+		if absf(r.scale.x - 1.6) > 0.001:
+			out.append("faza 2: prsten izabranog cvijeta pulsira")
+			break
+	return out
 
 
 func teardown() -> void:
@@ -299,6 +328,7 @@ func _build_overlay(stage_variant: String) -> void:
 	over.size = _field_rect.size
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(over)
+	_over = over
 	over.add_child(KIT.panel(KIT.box(Color("fff8f0"), 40, 5, Color("2d3436"), 6), Rect2(32, 40, 300, 100)))
 	over.add_child(KIT.panel(KIT.box(Color("fff8f0"), 64, 5, Color("2d3436"), 6), Rect2(_size.x - 160, 32, 128, 128)))
 	var badge := KIT.panel(KIT.box(Color("d4a5ff"), 30, 5), Rect2(32, 170, 360, 72))
@@ -322,7 +352,9 @@ func _build_overlay(stage_variant: String) -> void:
 			over.add_child(r)
 			_rings.append(r)
 			spots += 1
-	# 9 latica u boji cvijeta preko polja (9 s).
+	# 9 latica u boji cvijeta preko polja (9 s) — faza 1; u fazi 2 izbačene.
+	if KIT.p2():
+		return
 	if stage_variant == "shader":
 		var parts: Array = []
 		for i in PETALS:
@@ -386,7 +418,7 @@ func _build_drawer(stage_variant: String) -> void:
 		cr.size = _stage.size
 		cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_stage_mat = ShaderMaterial.new()
-		_stage_mat.shader = _stage_shader()
+		_stage_mat.shader = _stage_shader_calm() if KIT.p2() else _stage_shader()
 		_stage_mat.set_shader_parameter("bg_a", _bg_tex(f, 2))
 		_stage_mat.set_shader_parameter("bg_b", _bg_tex(f, 3))
 		_stage_mat.set_shader_parameter("mixv", 1.0)
@@ -404,6 +436,7 @@ func _build_drawer(stage_variant: String) -> void:
 		_bg_b.size = _stage.size
 		_bg_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_stage.add_child(_bg_b)
+	if stage_variant != "shader" and not KIT.p2():
 		for r in 2:
 			var s := Sprite2D.new()
 			s.texture = _ray_tex
@@ -462,6 +495,24 @@ func _build_drawer(stage_variant: String) -> void:
 
 
 static var _ssh: Shader
+static var _ssh_calm: Shader
+
+
+## Faza 2: mirna bina — samo pretapanje dvije pozadine (bez TIME, nema posla po frejmu).
+static func _stage_shader_calm() -> Shader:
+	if _ssh_calm == null:
+		_ssh_calm = Shader.new()
+		_ssh_calm.code = """
+shader_type canvas_item;
+uniform sampler2D bg_a : filter_linear;
+uniform sampler2D bg_b : filter_linear;
+uniform float mixv = 1.0;
+uniform float still = 0.0;
+void fragment() {
+	COLOR = mix(texture(bg_a, UV), texture(bg_b, UV), mixv);
+}
+"""
+	return _ssh_calm
 
 
 static func _stage_shader() -> Shader:
@@ -568,17 +619,21 @@ func _open_loop(t: float) -> void:
 		else:
 			_field.call("hold_pip")
 		_was_open = false
-	var hold_end := LOOP_SEC - CLOSE_SEC - 0.1
+	var p2 := KIT.p2()
+	var k_rm := 0.55 if p2 and _rm else 1.0
+	var open_sec := (OPEN_SEC_P2 if p2 else OPEN_SEC) * k_rm
+	var close_sec := (CLOSE_SEC_P2 if p2 else CLOSE_SEC) * k_rm
+	var hold_end := LOOP_SEC - close_sec - 0.1
 	var u := 0.0
-	if cyc < OPEN_SEC:
-		u = KIT.ease_out(cyc / OPEN_SEC)
+	if cyc < open_sec:
+		u = KIT.ease_in_out(cyc / open_sec) if p2 else KIT.ease_out(cyc / open_sec)
 	elif cyc < hold_end:
 		u = 1.0
 	elif cyc < LOOP_SEC - 0.1:
-		var c2 := (cyc - hold_end) / CLOSE_SEC
-		u = 1.0 - c2 * c2
-	if _rm:
-		# Reduce motion: bez rasta, kratko pretapanje (ovdje odmah).
+		var c2 := (cyc - hold_end) / close_sec
+		u = 1.0 - (KIT.ease_in_out(c2) if p2 else c2 * c2)
+	if _rm and not p2:
+		# Reduce motion (faza 1): bez rasta, kratko pretapanje (ovdje odmah).
 		u = 1.0 if cyc < LOOP_SEC - 0.1 else 0.0
 	var full := Rect2(Vector2.ZERO, _size)
 	var r := Rect2(_card_rect.position.lerp(full.position, u), _card_rect.size.lerp(full.size, u))
@@ -604,7 +659,14 @@ func _open_loop(t: float) -> void:
 		_was_open = false
 		_field.call("hold_pip")
 	var du := clampf((cyc - 0.10) / 0.42, 0.0, 1.0) if cyc < hold_end else u
-	if _rm:
+	if p2:
+		# Ladica i natpisi u 0,60–0,92 ulaza (+16 px), izlaz istim putem.
+		var w := clampf((cyc / open_sec - 0.60) / 0.32, 0.0, 1.0) if cyc < hold_end else u
+		du = w
+		if _over != null:
+			_over.modulate.a = w
+			_over.position.y = 16.0 * (1.0 - KIT.ease_out(w))
+	elif _rm:
 		du = u
 	_drawer.position.y = _size.y - DRAWER_H * KIT.ease_out(du)
 
@@ -612,12 +674,14 @@ func _open_loop(t: float) -> void:
 func tick(delta: float) -> void:
 	var t := _time
 	# Pretapanje bine i rast velikog cvijeta (stanje, ne ukras: s Reduce motion odmah).
+	var p2 := KIT.p2()
 	if _mix < 1.0:
-		_mix = 1.0 if _rm else minf(1.0, _mix + delta / 0.3)
+		_mix = 1.0 if _rm else minf(1.0, _mix + delta / (0.22 if p2 else 0.3))
+		var mv := KIT.ease_in_out(_mix) if p2 else _mix
 		if _stage_mat != null:
-			_stage_mat.set_shader_parameter("mixv", _mix)
+			_stage_mat.set_shader_parameter("mixv", mv)
 		elif _bg_b != null:
-			_bg_b.modulate.a = _mix
+			_bg_b.modulate.a = mv
 	if _tier < 3 and t - _tier_t >= 0.45:
 		_tier += 1
 		_tier_t = t
@@ -626,7 +690,7 @@ func tick(delta: float) -> void:
 		_big_grow = 0.0
 	if _big_grow < 1.0 and _big != null:
 		_big_grow = 1.0 if _rm else minf(1.0, _big_grow + delta / 0.42)
-		_big.scale = Vector2.ONE * lerpf(0.6, 1.0, KIT.ease_out(_big_grow))
+		_big.scale = Vector2.ONE * lerpf(0.6, 1.0, KIT.back_out(_big_grow) if p2 else KIT.ease_out(_big_grow))
 	if _rm:
 		return
 	for i in _rays.size():
@@ -650,6 +714,8 @@ func tick(delta: float) -> void:
 		s2.position = Vector2(float(p["cx"]) - KIT.ART_X0 + st[0], float(p["cy"]) + st[1]) * ks
 		s2.rotation_degrees = st[2]
 		s2.modulate.a = st[5]
+	if p2:
+		return
 	for r in _rings:
 		var w2 := 0.5 + 0.5 * sin(TAU * t / 1.6)
 		r.modulate.a = 0.35 + 0.65 * w2

@@ -7,6 +7,9 @@ extends SceneTree
 ##   godot --headless --path game --audio-driver Dummy -s res://scripts/dev/redesign_bench_check.gd
 ## Env: MM_ONLY=list,popup,… (efekti) ili prefiksi case-a (npr. list_focus), MM_CHECK_FRAMES=12.
 ## Provjera koja ne pokrene nijedan case pada (pogrešan filter ne smije dati „OK").
+## Krug 3: efekat može imati phase_check() → lista prekršaja faze (MM_PHASE, podrazumijevano 2: npr.
+## latice ili zrake u pop-upu, swish, iskre / bljesak / veo u Merge Hintu, njihanje u Journalu). Merge
+## Hint T3 i usisavanje traže MM_CHECK_FRAMES ≥ 40.
 
 const SCRIPTS := [
 	"res://scripts/dev/redesign_bench_kit.gd",
@@ -112,6 +115,9 @@ func _run() -> void:
 						effect.call("step", float(f) * 0.25)
 						await process_frame
 					var nfo := str(effect.call("info"))
+					if effect.has_method("phase_check"):
+						for issue in (effect.call("phase_check") as Array):
+							_fails.append("%s/%s/%s rm%d: %s" % [key, cs["id"], v, int(bool(rm)), issue])
 					await effect.call("teardown")
 					await _frames(3)
 					if host.get_child_count() != n0:

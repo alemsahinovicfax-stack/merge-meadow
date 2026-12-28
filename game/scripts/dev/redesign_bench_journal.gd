@@ -24,6 +24,20 @@ extends RefCounted
 ##                    pečen hero + stranica ispod sakrivena dok je detalj otvoren do kraja · baked_hidden
 ##                    (detail_idle) = pečen hero + stranica skrivena
 
+##
+## Faza 2 (MM_PHASE, podrazumijevano; journal.md § Pokret, zvuk i FPS — „igra je uzor"):
+##   stranica — cvijeće na karticama i ★3 cvijet u baneru stoje (njihanje izbačeno); kartica s
+##     nagradom ima PRAVI shader igre (JournalClaimFx.SHADER_CODE: sjaj 1,2 s alfa 0,35–0,75, tamnozlatna
+##     ivica 0,8–1, 4 iskre na uglovima 1,6 s s pomakom 0,27) i crtež koji zatitra svakih 2,4 s (5°,
+##     0,5 s); faza po cvijetu = hash(id) % 997 / 997 · 1,9 s, kao red igre
+##   okret — 0,52 s CUBIC IN-OUT; Reduce motion = isti okret × 0,55 (0,29 s), ne pretapanje
+##   nagrada — bez bljeska i poskoka kartice i bez „+60"; pilula → tačkice odmah, sjaj nestane;
+##     prsten + 8 iskri, crtež 1,18 (0,12 QUAD OUT → 0,2 BACK), 6 coina (ScatterBurst igre);
+##     Collect N: razmak 0,09 s, min(6, 24 / 6) = 4 coina po cvijetu; RM: 1 coin, bez prstena i popa
+##   detalj — sheet igre (flower_detail_sheet SheetSlide): 2 frejma ispod ekrana, pa odozdo 0,32 s
+##     CUBIC OUT, zastor 0,2 s linearno; zatvaranje 0,28 s CUBIC IN. Nema FLIP-a, ulaza blok po blok
+##     ni disanja / njihanja cvijeta; hero zadržava 16 čestica. RM: odmah.
+
 const KIT := preload("res://scripts/dev/redesign_bench_kit.gd")
 
 const DP := 2.6667
@@ -34,6 +48,12 @@ const TURN_LOOP := 1.3
 const CLAIM_LOOP := 1.4
 const DETAIL_LOOP := 1.6
 const SEASONS_ORDER := ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy"]
+# Faza 2: tokeni igre.
+const CLAIM_MARGIN := 36.0
+const SHEET_OPEN := 0.32
+const SHEET_CLOSE := 0.28
+const SHEET_SCRIM := 0.2
+const SHEET_FRAMES_BELOW := 2
 
 var _host: Control
 var _root: Control
@@ -78,6 +98,8 @@ var _job: Dictionary = {}
 var _step_ms: Array[float] = []
 var _step_by: Dictionary = {}
 var _hero_baked := false
+var _sheet_wait := -1
+var _claim_glows: Array[CanvasItem] = []
 
 
 func cases() -> Array:
@@ -153,6 +175,8 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_step_ms.clear()
 	_step_by.clear()
 	_hero_baked = variant in ["hero_baked", "baked_hide", "baked_hidden"]
+	_sheet_wait = -1
+	_claim_glows.clear()
 	_snap_vp = null
 	_snap_rect = null
 	_page_next = null
@@ -242,8 +266,35 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_tick = _Ticker.new()
 	_tick.owner_ref = self
 	_root.add_child(_tick)
-	_info = "stranica %dx%d (6 kartica %dx%d, scena + ≤12 čestica, livada 13), gradnja %.1f ms" % [
-		int(PAGE.size.x), int(PAGE.size.y), int(CARD.x), int(CARD.y), (Time.get_ticks_usec() - t0) / 1000.0]
+	_info = "stranica %dx%d (6 kartica %dx%d, scena + ≤12 čestica, livada 13), %s, gradnja %.1f ms" % [
+		int(PAGE.size.x), int(PAGE.size.y), int(CARD.x), int(CARD.y),
+		"faza 2: cvijeće stoji, sjaj nagrade = shader igre, detalj = sheet" if KIT.p2() else "faza 1: njihanje, sjaj 1,6 s, FLIP",
+		(Time.get_ticks_usec() - t0) / 1000.0]
+
+
+## Headless provjera (redesign_bench_check.gd): šta faza 2 ne smije imati. Prazno = u redu.
+func phase_check() -> Array[String]:
+	var out: Array[String] = []
+	if not KIT.p2() or _root == null:
+		return out
+	var sway := 0
+	for n in _root.find_children("*", "CanvasItem", true, false):
+		var m := (n as CanvasItem).material as ShaderMaterial
+		if m != null and m.shader == _sway_sh and _sway_sh != null:
+			sway += 1
+	if sway > 0:
+		out.append("faza 2: %d čvorova se njiše (sway shader)" % sway)
+	for e in _process_nodes:
+		if str(e["kind"]) in ["sway", "glow"]:
+			out.append("faza 2: process čvor „%s“ (njihanje / stari sjaj)" % e["kind"])
+			break
+	if _page_cur != null and is_instance_valid(_page_cur) and _case != "journal_detail_idle":
+		var glow := _page_cur.get_node_or_null("Card_1/ClaimGlow") as CanvasItem
+		if glow == null:
+			out.append("faza 2: kartica s nagradom nema ClaimGlow")
+		elif (glow.material as ShaderMaterial).shader.code != JournalClaimFx.SHADER_CODE:
+			out.append("faza 2: ClaimGlow nije shader igre")
+	return out
 
 
 func teardown() -> void:
@@ -366,7 +417,7 @@ func _page_scene(page: Control, season: String, process_anim: bool) -> void:
 	scene.add_child(chap)
 	var roster := KIT.roster(season)
 	var hero_id: String = roster[roster.size() - 1] if not roster.is_empty() else "clover"
-	scene.add_child(_flower(hero_id, 3, Rect2(scene.size.x - 250, 30, 220, 230), process_anim))
+	scene.add_child(_flower(hero_id, 3, Rect2(scene.size.x - 250, 30, 220, 230), process_anim and not KIT.p2()))
 
 
 func _page_strip(page: Control, season: String) -> void:
@@ -392,7 +443,9 @@ func _page_card(page: Control, season: String, i: int, process_anim: bool) -> vo
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(card)
 	var rarity: Color = [Color("9cc8ff"), Color("c9a8ff"), Color("ffd66b")][i % 3]
-	if i == 1:
+	var fid: String = roster[i % roster.size()] if not roster.is_empty() else "clover"
+	var p2 := KIT.p2()
+	if i == 1 and not p2:
 		var glow := Panel.new()
 		glow.add_theme_stylebox_override("panel", KIT.box(Color(1, 0.84, 0.3, 1), 40, 0))
 		glow.position = Vector2(-14, -14)
@@ -404,11 +457,16 @@ func _page_card(page: Control, season: String, i: int, process_anim: bool) -> vo
 			glow.material = _glow_mat
 		card.add_child(glow)
 	card.add_child(KIT.panel(KIT.box(Color("fff8f0"), 30, 5, Color("2d3436"), 6), Rect2(Vector2.ZERO, CARD)))
+	var ph := float(hash(fid) % 997) / 997.0 * 1.9
+	if i == 1 and p2:
+		card.add_child(_claim_glow(ph, process_anim))
 	var plate := KIT.panel(KIT.box(rarity, 24, 4), Rect2(14, 14, CARD.x - 28, 261))
 	plate.name = "Plate"
 	card.add_child(plate)
-	var fid: String = roster[i % roster.size()] if not roster.is_empty() else "clover"
-	card.add_child(_flower(fid, 3 if i < 4 else 2, Rect2(40, 40, CARD.x - 80, 230), process_anim))
+	var fl := _flower(fid, 3 if i < 4 else 2, Rect2(40, 40, CARD.x - 80, 230), process_anim and not p2, 0.0,
+		ph if (i == 1 and p2) else -1.0, process_anim)
+	fl.name = "Flower"
+	card.add_child(fl)
 	var nm := KIT.label(SeedCatalog.display_name(fid), 37, 800)
 	nm.position = Vector2(20, 290)
 	nm.size = Vector2(CARD.x - 40, 90)
@@ -523,8 +581,21 @@ func _fx(season: String, n: int) -> Dictionary:
 ## Cvijet koji se njiše. process: TextureRect (Control) kojem GDScript svaki frejm piše rotaciju —
 ## obrazac koji greske-katalog #96 zabranjuje (mjeri se koliko košta). shader: Sprite2D s pivotom
 ## u dnu (offset), njihanje u vertex shaderu iz TIME, faza iz položaja — CPU 0 po frejmu.
-func _flower(type_id: String, tier: int, rect: Rect2, process_anim: bool, breathe: float = 0.0) -> CanvasItem:
+func _flower(type_id: String, tier: int, rect: Rect2, process_anim: bool, breathe: float = 0.0,
+		wobble_ph: float = -1.0, wobble_process: bool = false) -> CanvasItem:
 	var tex := KIT.flower_tex(type_id, tier)
+	if wobble_ph >= 0.0 and wobble_process:
+		# Faza 2, varijanta process: titranje nagrade piše GDScript (kao tween igre).
+		var tw := TextureRect.new()
+		tw.texture = tex
+		tw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tw.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tw.position = rect.position
+		tw.size = rect.size
+		tw.pivot_offset = Vector2(rect.size.x * 0.5, rect.size.y)
+		tw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_process_nodes.append({"kind": "wobble", "n": tw, "ph": wobble_ph})
+		return tw
 	if process_anim:
 		var tr := TextureRect.new()
 		tr.texture = tex
@@ -544,7 +615,15 @@ func _flower(type_id: String, tier: int, rect: Rect2, process_anim: bool, breath
 	var k := minf(rect.size.x / ts.x, rect.size.y / ts.y)
 	s.scale = Vector2(k, k)
 	s.position = rect.position + Vector2(rect.size.x * 0.5, rect.size.y)
-	if breathe > 0.0:
+	if wobble_ph >= 0.0:
+		var wm := ShaderMaterial.new()
+		wm.shader = _wobble_shader()
+		wm.set_shader_parameter("phase", wobble_ph)
+		wm.set_shader_parameter("still", 1.0 if _rm else 0.0)
+		s.material = wm
+	elif KIT.p2():
+		pass
+	elif breathe > 0.0:
 		var m := ShaderMaterial.new()
 		m.shader = _sway_shader()
 		m.set_shader_parameter("still", 1.0 if _rm else 0.0)
@@ -555,8 +634,68 @@ func _flower(type_id: String, tier: int, rect: Rect2, process_anim: bool, breath
 	return s
 
 
+## Faza 2: sjaj / ivica / 4 iskre nagrade — pravi shader igre (JournalClaimFx), oko cijele kartice.
+func _claim_glow(ph: float, process_anim: bool) -> CanvasItem:
+	var cr := ColorRect.new()
+	cr.name = "ClaimGlow"
+	cr.color = Color.WHITE
+	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cr.position = Vector2(-CLAIM_MARGIN, -CLAIM_MARGIN)
+	cr.size = CARD + Vector2.ONE * CLAIM_MARGIN * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = _claim_shader()
+	m.set_shader_parameter("node_size", cr.size)
+	m.set_shader_parameter("box_size", CARD)
+	m.set_shader_parameter("margin", CLAIM_MARGIN)
+	m.set_shader_parameter("radius", 30.0)
+	m.set_shader_parameter("ring_w", JournalClaimFx.RING_W)
+	m.set_shader_parameter("glow_w", JournalClaimFx.GLOW_W)
+	m.set_shader_parameter("glow_grow", JournalClaimFx.GLOW_GROW)
+	m.set_shader_parameter("spark", JournalClaimFx.SPARK)
+	m.set_shader_parameter("gold", JournalClaimFx.GOLD)
+	m.set_shader_parameter("gold_deep", JournalClaimFx.GOLD_DEEP)
+	m.set_shader_parameter("motion", 0.0 if _rm else 1.0)
+	m.set_shader_parameter("phase", ph)
+	m.set_shader_parameter("glow_period", JournalClaimFx.GLOW_PERIOD)
+	m.set_shader_parameter("spark_period", JournalClaimFx.SPARK_PERIOD)
+	cr.material = m
+	if process_anim:
+		# varijanta process: vrijeme piše GDScript svaki frejm (time_override), kao #96 obrazac.
+		_process_nodes.append({"kind": "claim_glow", "n": cr, "m": m})
+	_claim_glows.append(cr)
+	return cr
+
+
 static var _sway_sh: Shader
 static var _glow_sh: Shader
+static var _claim_sh: Shader
+static var _wobble_sh: Shader
+
+
+static func _claim_shader() -> Shader:
+	if _claim_sh == null:
+		_claim_sh = Shader.new()
+		_claim_sh.code = JournalClaimFx.SHADER_CODE
+	return _claim_sh
+
+
+## Faza 2: crtež nagrade zatitra svakih 2,4 s (5°, 0,5 s; sin(k·2π·2)·(1 − k), kao
+## JournalClaimFx._wobble_at), pivot = dno-sredina (Sprite2D offset −w/2, −h).
+static func _wobble_shader() -> Shader:
+	if _wobble_sh == null:
+		_wobble_sh = Shader.new()
+		_wobble_sh.code = """
+shader_type canvas_item;
+uniform float phase = 0.0;
+uniform float still = 0.0;
+void vertex() {
+	float t = still > 0.5 ? 0.0 : TIME + phase;
+	float k = mod(t, 2.4) / 0.5;
+	float a = k < 1.0 ? radians(5.0) * sin(k * 6.2831853 * 2.0) * (1.0 - k) : 0.0;
+	VERTEX = vec2(VERTEX.x * cos(a) - VERTEX.y * sin(a), VERTEX.x * sin(a) + VERTEX.y * cos(a));
+}
+"""
+	return _wobble_sh
 
 
 ## Njihanje Sprite2D čiji je pivot (0, 0) = dno-sredina (offset −w/2, −h): ±2,6°, period 3–3,8 s,
@@ -635,6 +774,10 @@ func step(t: float) -> void:
 func tick(_delta: float) -> void:
 	if not _job.is_empty():
 		_job_step()
+	if _sheet_wait >= 0:
+		_sheet_wait -= 1
+		if _sheet_wait < 0:
+			_slide_sheet_in()
 	if _process_nodes.is_empty() or _rm:
 		return
 	for e in _process_nodes:
@@ -646,6 +789,12 @@ func tick(_delta: float) -> void:
 				c.rotation_degrees = 2.6 * sin(TAU * (_time / (3.0 + floor(ph * 5.0) * 0.2) + ph))
 			"glow":
 				n.modulate.a = 0.35 + 0.35 * sin(TAU * _time / 1.6)
+			"claim_glow":
+				(e["m"] as ShaderMaterial).set_shader_parameter("time_override", _time)
+			"wobble":
+				var ph2: float = e["ph"]
+				var kw := fposmod(_time + ph2, JournalClaimFx.WOBBLE_EVERY) / JournalClaimFx.WOBBLE_SEC
+				(n as Control).rotation = deg_to_rad(JournalClaimFx.WOBBLE_DEG) * sin(kw * TAU * 2.0) * (1.0 - kw) if kw < 1.0 else 0.0
 			"part":
 				var p: Dictionary = e["p"]
 				var st := KIT.anim_state(p, _time, false)
@@ -667,10 +816,11 @@ func _turn_loop(t: float) -> void:
 		_turning = true
 	if not _turning:
 		return
-	var dur := 0.16 if _rm else TURN_SEC
+	var p2 := KIT.p2()
+	var dur := (TURN_SEC * 0.55 if _rm else TURN_SEC) if p2 else (0.16 if _rm else TURN_SEC)
 	var u := clampf(c / dur, 0.0, 1.0)
-	var e := u * u * (3.0 - 2.0 * u)
-	if _rm:
+	var e := KIT.ease_in_out(u) if p2 else u * u * (3.0 - 2.0 * u)
+	if _rm and not p2:
 		_page_cur.modulate.a = 1.0 - e
 		if u >= 1.0:
 			_finish_turn()
@@ -752,7 +902,11 @@ func _claim_loop(t: float, collect_n: bool) -> void:
 	if n == _claim_n:
 		return
 	_claim_n = n
-	if collect_n:
+	if collect_n and KIT.p2():
+		# Faza 2: razmak 0,09 s (modal igre), min(6, 24 / 6) = 4 coina po cvijetu → ≤ 24 u zraku.
+		for i in 6:
+			_claim_card(i, mini(6, 24 / 6), 0.09 * i)
+	elif collect_n:
 		# Collect N: 6 cvjetova po 140 ms, po cvijetu max(3, 12 / 6) = 3 coina → ≤ 12 u zraku.
 		for i in 6:
 			_claim_card(i, 3, 0.14 * i)
@@ -770,6 +924,9 @@ func _claim_card(i: int, coins: int, delay: float) -> void:
 		return
 	var center := _page_cur.global_position + card.position + card.size * 0.5
 	_coins += 60
+	if KIT.p2():
+		_claim_card_p2(card, center, coins, delay)
+		return
 	if _rm:
 		# Jedan coin kod brojača (300 ms), broj odmah nov.
 		var s := Sprite2D.new()
@@ -822,6 +979,55 @@ func _claim_card(i: int, coins: int, delay: float) -> void:
 			_naive_coin(center, ci, coins, delay + 0.1 + 0.05 * ci)
 	var tcount := _root.create_tween()
 	tcount.tween_interval(delay + 0.9)
+	tcount.tween_callback(func() -> void:
+		if is_instance_valid(_counter_label):
+			_counter_label.text = str(_coins))
+
+
+## Faza 2 (journal.md § 7): pilula → tačkice i sjaj nestanu odmah; prsten + 8 iskri; crtež 1,18;
+## coini ScatterBurstom igre; broj se odbroji kad stigne zadnji. RM: 1 coin, bez prstena i popa.
+func _claim_card_p2(card: Control, center: Vector2, coins: int, delay: float) -> void:
+	var pill := card.get_node_or_null("Pill") as CanvasItem
+	var glow := card.get_node_or_null("ClaimGlow") as CanvasItem
+	var hidden: Array[CanvasItem] = []
+	for ci in [pill, glow]:
+		if ci != null and ci.visible:
+			hidden.append(ci)
+	var th := _root.create_tween()
+	th.tween_interval(maxf(0.001, delay))
+	th.tween_callback(func() -> void:
+		for ci in hidden:
+			ci.visible = false)
+	# Petlja benča: stanje se vrati prije sljedeće nagrade.
+	th.tween_interval(1.1)
+	th.tween_callback(func() -> void:
+		for ci in hidden:
+			if is_instance_valid(ci):
+				ci.visible = true)
+	var n := 1 if _rm else coins
+	if not _rm:
+		var ring := _take_ring()
+		ring.position = center
+		ring.call("play", delay)
+		var fl := card.get_node_or_null("Flower") as CanvasItem
+		if fl != null:
+			var base: Vector2 = fl.get_meta("base_scale", fl.get("scale"))
+			fl.set_meta("base_scale", base)
+			var tf := fl.create_tween()
+			tf.tween_interval(maxf(0.001, delay))
+			tf.tween_property(fl, "scale", base * 1.18, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tf.tween_property(fl, "scale", base, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _variant == "pool":
+		var tc := _root.create_tween()
+		tc.tween_interval(maxf(0.001, delay))
+		tc.tween_callback(func() -> void:
+			if _burst != null and is_instance_valid(_burst):
+				_burst.play(center, _coin_texture(), n, _counter, 64.0, null, false))
+	else:
+		for ci in n:
+			_naive_coin(center, ci, n, delay + 0.045 * ci)
+	var tcount := _root.create_tween()
+	tcount.tween_interval(delay + (0.35 if _rm else 0.75))
 	tcount.tween_callback(func() -> void:
 		if is_instance_valid(_counter_label):
 			_counter_label.text = str(_coins))
@@ -921,7 +1127,7 @@ func _make_detail(process_rot: bool, baked: bool = false) -> Control:
 	var roster := KIT.roster(season)
 	var fid: String = roster[0] if not roster.is_empty() else "clover"
 	var frect := Rect2(48 + hero.size.x * 0.5 - 237, 24 + 90, 475, 475)
-	_detail_flower = _flower(fid, 3, frect, process_rot, 0.018)
+	_detail_flower = _flower(fid, 3, frect, process_rot and not KIT.p2(), 0.0 if KIT.p2() else 0.018)
 	_detail_flower.set_meta("rest", _detail_flower.get("position"))
 	_detail_flower.set_meta("rect", frect)
 	_detail_card.add_child(_detail_flower)
@@ -962,6 +1168,9 @@ func _detail_loop(t: float) -> void:
 
 func _open_detail() -> void:
 	_detail.visible = true
+	if KIT.p2():
+		_open_sheet_p2()
+		return
 	var card := _card(0)
 	var from := (_page_cur.position + card.position + Vector2(40, 40)) if card != null else Vector2(100, 600)
 	var rest: Vector2 = _detail_flower.get_meta("rest")
@@ -1023,6 +1232,53 @@ func _open_detail() -> void:
 		td.tween_property(_detail_card, "position:y", 100.0, 0.22).set_ease(Tween.EASE_IN)
 		td.tween_property(_detail_card, "modulate:a", 0.0, 0.22)
 		_detail_scrim.create_tween().tween_property(_detail_scrim, "modulate:a", 0.0, 0.22))
+
+
+## Faza 2: sheet igre (flower_detail_sheet.gd: SheetSlide T_OPEN 0,32 CUBIC OUT, zastor 0,2 linear,
+## T_CLOSE 0,28 CUBIC IN). Sheet stoji 2 frejma ispod ekrana (prvo crtanje), pa klizi gore.
+func _open_sheet_p2() -> void:
+	var hide_page := _variant == "baked_hide"
+	_detail.modulate.a = 1.0
+	_detail_flower.set("position", _detail_flower.get_meta("rest"))
+	for it in _detail_items:
+		it.position.y = float(it.get_meta("rest_y"))
+		it.modulate.a = 1.0
+	_detail_card.modulate.a = 1.0
+	var tclose := _detail.create_tween()
+	if _rm:
+		_detail_scrim.modulate.a = 1.0
+		_detail_card.position.y = 40.0
+		if hide_page:
+			_page_cur.visible = false
+		tclose.tween_interval(DETAIL_LOOP - 0.1)
+		tclose.tween_callback(func() -> void:
+			_page_cur.visible = true
+			_detail.visible = false)
+		return
+	_detail_scrim.modulate.a = 0.0
+	_detail_card.position.y = PAGE.size.y
+	_sheet_wait = SHEET_FRAMES_BELOW
+	if hide_page:
+		tclose.tween_interval(SHEET_OPEN + 0.05)
+		tclose.tween_callback(func() -> void: _page_cur.visible = false)
+		tclose.tween_interval(DETAIL_LOOP - SHEET_CLOSE - 0.1 - SHEET_OPEN - 0.05)
+	else:
+		tclose.tween_interval(DETAIL_LOOP - SHEET_CLOSE - 0.1)
+	tclose.tween_callback(func() -> void:
+		_page_cur.visible = true
+		var td := _detail_card.create_tween()
+		td.tween_property(_detail_card, "position:y", PAGE.size.y, SHEET_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_detail_scrim.create_tween().tween_property(_detail_scrim, "modulate:a", 0.0, SHEET_CLOSE))
+	tclose.tween_interval(SHEET_CLOSE)
+	tclose.tween_callback(func() -> void: _detail.visible = false)
+
+
+func _slide_sheet_in() -> void:
+	if _detail_card == null or not is_instance_valid(_detail_card):
+		return
+	var tc := _detail_card.create_tween()
+	tc.tween_property(_detail_card, "position:y", 40.0, SHEET_OPEN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_detail_scrim.create_tween().tween_property(_detail_scrim, "modulate:a", 1.0, SHEET_SCRIM)
 
 
 class _RingFx:

@@ -12,7 +12,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop."
+ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se."
 ---
 
 # FPS budžet redizajna u Godotu (Shop + Journal)
@@ -24,8 +24,34 @@ Mockupi: `design/ui-redesign/shop-seasons/`, `shop-looks/`, `shop-boosters/`, `j
 Izmjereno 2026-12-27 na HP laptopu (AMD Radeon iGPU, OpenGL 3.3), **prije ugradnje** — u igri se ništa
 ne mijenja; bench je u `game/scripts/dev/redesign_bench*.gd`. **Krug 2** (isti dan, poslije
 uvlačenja FPS prolaza igre `claude/game-fps-opt-b656cb`): § 4.1, 5.1–5.2, 6.1, 7.1–7.3, pravila 12–15.
+**Krug 3** (2026-12-28, potvrda poslije faze 2 sva 4 mockupa, A/B faza 1 → faza 2): § 12, pravila 16–17,
+konačna tabela odmah ispod.
 
 ## Sažetak
+
+### Konačno — poslije faze 2 (krug 3)
+
+| Efekat | Tehnika | GPU ms | main ms | draw | Faza 2 prema fazi 1 (isti krug) |
+|---|---|---|---|---|---|
+| Seasons lista (3 kartice) | slojevi pečeni, dijelovi = mreža + vertex shader, kreće se kartica u fokusu; inercija kao `TouchScroller` | 4,88–4,92 | 0,68–0,69 | 92 | isto; bez paralakse −5 draw |
+| Pop-up sezone | prava livada Homea, **mirna bina** (pretapanje + rast cvijeta, shader bez `TIME`), lista ispod skrivena | 3,64 miruje / 1,94 ulaz–izlaz | 1,69 / 1,61 | 64 / 36 | **−0,45 ms GPU** miruje; ulaz kao Home kartica: −0,8 GPU, −0,5 main |
+| Looks — snimak runa | pejzaž pečen, smjena po komadima, pretapanje 0,22 s, bez swisha | 4,75 | 1,59 | 56 | isto (budžet 24 u benchu ništa ne siječe, § 12.4) |
+| Looks — bina Pip Blossom | pečena u 2 sloja, front isječen | 2,96 (krug 2) | 0,2–0,4 | 22 | nije ponovo mjereno: faza 2 je ne mijenja (18 latica ≤ 22) |
+| Boosters — Merge Hint petlja | pravi kod Arene; T3 kao Arena (prsten + kristal), usipanje / usisavanje na šavu | 3,63 | 0,61 | 58 | isto |
+| Boosters — Merge Hint prvo otvaranje | sheet po komadima + prvo crtanje + **trenutak podizanja** pred-crtani pri ulasku u Shop | tap 6,5–9,5 ms | | | frejm od 51–57 ms na 1,00 s nestaje (5 od 6 pokretanja, § 12.3) |
+| Journal — stranica | vertex shader; cvijeće stoji, sjaj nagrade = `JournalClaimFx` igre | 4,50 | 0,16 | 80 | +0,2 ms GPU (pravi sjaj nagrade umjesto panela) |
+| Journal — okret | `scale.x` + sjena, sljedeća stranica gotova / po komadima; 0,52 s CUBIC IN-OUT | 5,06 / 5,20 | 0,22 / 0,34 | 96 | +0,2 (isti sjaj) |
+| Journal — claim / Collect N | `ScatterBurst` iz bazena, bez bljeska i poskoka | 4,30 / 4,38 | 0,47 / 1,20 | 81 / 95 | Collect N −0,3 main |
+| Journal — detalj cvijeta | **sheet igre** (0,32 / 0,28 s), hero pečen, stranica ispod skrivena | 4,79 ulaz–izlaz / 4,06 otvoren | 0,21 / 0,16 | 51 / 25 | isto |
+
+Medijan 3 naizmjenična pokretanja po fazi, laptop pod punim opterećenjem; pokretanja u kojima je GPU
+dijelio drugi program su izbačena i ponovljena (§ 12). **Faza 2 ne pogoršava nijedan efekat** i ništa
+ne treba izbaciti: najteži ekran je okret stranice Journala (5,1–5,2 ms GPU-a na laptopu), sve je ispod
+cilja od 5,5 ms (pravilo 11). Frejm od ~50 ms u Merge Hintu je **prva debela linija u procesu**
+(`draw_line` sa širinom, 45–50 ms jednom) i nestaje kad se prvi trenutak pred-crta (pravila 16–17).
+Jedini novi jednokratni trošak faze 2 je frejm od 26–27 ms na početku usipanja u Merge Hintu (§ 12.3).
+
+### Krug 1–2 (prije faze 2)
 
 | Efekat | Preporučena tehnika | GPU ms | main ms | draw | Memorija | Jednokratno | Poređenje (danas) |
 |---|---|---|---|---|---|---|---|
@@ -422,7 +448,8 @@ procesa **prvi** od 13 (93–130 ms: novi `SubViewport` + prvo čitanje slike iz
 8–15 ms. Spori frejm poslije tapa je u sva 4 procesa **tačno u 1,00 s petlje** (57–73 ms, i u
 `prebuilt` uz 139 ms frejma tapa) — prvo podizanje sjemenke: sjemenka prelazi na pečenu teksturu
 `dragging` i prvi put se pokaže `MergeHintMark`. Pred-crtanje sheeta to ne pokriva, jer to stanje
-u mirnom sheetu još ne postoji.
+u mirnom sheetu još ne postoji. **Krug 3 (§ 12.3):** skupa je prva debela `draw_line` u procesu
+(linije oznake, 45–50 ms); pred-crtanje trenutka podizanja je uklanja.
 
 **Zaključak i gdje ide:**
 
@@ -641,11 +668,23 @@ van ekrana ne animira). Mjerenje dodaje:
     tapa. Sheet / pop-up koji se otvara na tap jednom se iscrta ispod neprozirnog ekrana (iza
     stranice u redoslijedu crtanja), **jedan dio po frejmu**, pa `visible = false` — i elementi
     koje petlja pokazuje tek kasnije (iskre, svjetlo, talas), a vjerovatno i prvo stanje događaja
-    (sjemenka u povlačenju + oznaka, § 10 tačka 5). Tap je tada samo `visible = true`.
+    (sjemenka u povlačenju + oznaka — izmjereno u krugu 3, § 12.3). Tap je tada samo `visible = true`.
 15. **Merge Hint (Boosters):** zavisnosti (atlas Munchera, pečene sjemenke) već grije stranica
     Arene u pozadini huba — Merge Hint ih samo provjeri, a `ensure` / `request_atlas` zove kao
     rezervu. Sheet se gradi i prvi put crta **pri ulasku u Shop** (ili prvom prikazu Boosters taba),
     u mirnim frejmovima, po pravilima 12 i 14 — ne pri startu huba i ne na tap (§ 6.1).
+16. **Pred-crtanje vrijedi samo ako se dio stvarno nacrta.** Godot ne crta `CanvasItem` s
+    `modulate.a` ≈ 0 ni dio van `clip_contents` roditelja: `MergeHintMark` (alfa 0 dok nema mete) u
+    krugu 2 je bio „pred-crtan", a nije. Pred-crtati **stanje prvog trenutka** (oznaka vidljiva na meti,
+    sjemenka u ruci, prsten para, prsten T3, kristal), **jedan trenutak po frejmu** ispod pokrova, pa
+    ga vratiti (§ 12.3). Trenutak skuplji od ~6 ms dijeli se na više frejmova (prsten T3 + kristal
+    zajedno: 10–13 ms → 2 frejma).
+17. **Prva debela linija u procesu košta 45–50 ms** na ovom laptopu: prvi `draw_line(…, width, …)`,
+    s antialiasingom ili bez; `draw_circle` nije okidač (§ 12.3, proba obrnutim redom). Plaća se jednom
+    po procesu, na mjestu gdje se prva debela linija nacrta. U benchu je to bilo prvo podizanje
+    sjemenke (oznaka Merge Hinta). U igri debele linije crtaju i drugi ekrani, pa je trošak možda već
+    plaćen ranije — gdje tačno, nije mjereno (§ 10 tačka 11). Ako padne usred ekrana, jedna debela
+    linija nacrtana jednom ispod splash ekrana ili pokrova ga sakrije.
 
 ## 10. Šta ostaje otvoreno
 
@@ -664,11 +703,10 @@ van ekrana ne animira). Mjerenje dodaje:
    postojeće ponašanje igre: dešava se kad hub u pozadini učita stranicu Arene, dok igrač možda
    gleda Home. Kandidat za FPS sesiju igre (npr. pečenje u trenutku prelaza ekrana ili jedna
    tekstura sa svih 12 varijanti u jednom renderu); redizajn ga ne mijenja.
-5. **Merge Hint: jedan frejm od 57–83 ms u 1. sekundi petlje** i kad je sheet unaprijed nacrtan —
-   prvo podizanje sjemenke (tekstura `dragging`, `MergeHintMark` se prvi put pokaže). Pred-crtati
-   i to stanje ispod Shopa (jedan frejm sa sjemenkom u stanju povlačenja i oznakom) — nije mjereno.
-   Isto važi za kasnije događaje petlje (spajanje T2 / T3, svjetlo, Pip `merge_t2` / `merge_t3`),
-   koji nisu u prozoru od 1,5 s poslije tapa.
+5. **Merge Hint: jedan frejm od 51–83 ms u 1. sekundi petlje** — riješeno u krugu 3 (§ 12.3):
+   uzrok je prva debela `draw_line` u procesu (oznaka `MergeHintMark`), a pred-crtanje trenutka
+   podizanja ga uklanja (5 od 6 pokretanja). Za igru ostaje tačka 11. Kasniji događaji petlje
+   (T3, usisavanje) u toploj petlji ne prave zastoj (§ 12.2).
 6. **Prvo crtanje drugih ekrana redizajna** (pop-up sezone, detalj cvijeta, bina skina) nije
    mjereno odvojeno — mjereni su ekrani poslije 0,6 s zagrijavanja. Pravilo 14 važi i za njih;
    provjeriti u krugu potvrde na novim mockupima.
@@ -677,13 +715,20 @@ van ekrana ne animira). Mjerenje dodaje:
 8. Bench mjeri tehnike na **umjetnosti iz ui-art grane rasterizovanoj u bench-u** (keš u
    `user://rb_cache`); u igri će teksture biti uvezene (`.import`), što ne mijenja cijenu crtanja,
    ali mijenja vrijeme gradnje (uvoz je brži od rasterizacije SVG-a).
-9. Mockupi su mjereni u stanju prije svoje „Faze 1 — pokret, zvuk, FPS" (2026-12-27). Ta faza ih
-   dodatno smiruje (Seasons: bina pop-upa se smiri poslije 1,1 s, prsten bez pulsa, prasak 24
-   čestice; Boosters: iskre na T2 / T3 se uklanjaju, kao u igri), pa su brojevi ovdje **gornja
-   granica** za te efekte. Kad Faza 2 (kit v1.1, usklađivanje s igrom) završi, jedan krug
-   `.\scripts\redesign-bench.ps1` s izmijenjenim efektima potvrdi brojeve (koordinator javlja).
+9. ~~Mockupi su mjereni prije svojih faza 1–2.~~ Krug 3 (§ 12) je izmjerio efekte poslije faze 2
+   (A/B s ponašanjem kruga 2 u istom krugu): ništa se ne pogoršava, pop-up −0,45–0,8 ms GPU-a,
+   Journal +0,2 (pravi sjaj nagrade). Konačna tabela je na vrhu sažetka.
 10. **VRAM kompresija** (ETC2 / ASTC) pečenih bina i pejzaža nije mjerena (bina Pip Blossom
     8,1 MB → ~2 MB po procjeni; izgled gradijenta neba provjeriti okom).
+11. **Prva debela linija u igri** (pravilo 17): gdje igra prvi put crta `draw_line` sa širinom i koliko
+    to košta na telefonu, nije mjereno. Debele linije crtaju npr. `endless_button_face.gd`,
+    `shop_card.gd`, `shop_buy_button.gd`, `upgrade_card.gd`. Ako prva padne usred ekrana (npr. prvi
+    ulazak u Shop), jedan frejm ispod splash ekrana s jednom debelom linijom je sakrije. Kandidat za
+    FPS sesiju igre; isto pitanje važi za druge „prve varijante" crtanja.
+12. **Merge Hint, faza 2:** početak usipanja ima frejm od 26–27 ms na 0,06 s poslije tapa (3 od 6
+    pokretanja faze 2, 0 od 6 faze 1) — uzrok nije nađen (`_art` se ne gradi ponovo). Prijedlog:
+    početak usipanja pred-crtati jednom ispod pokrova, a prsten T3 i kristal pred-crtati u 2 frejma.
+    Nije mjereno.
 
 ## Pitanja za vlasnika
 
@@ -712,6 +757,158 @@ broj slojeva, čestice i raspored su kao u mockupu.
 | okret stranice (5,3) | claim ★3 (4,5) | detalj cvijeta, stranica ispod (7,5) |
 | ![[fps-budzet-godot-ref/journal_detail_idle_page_hidden.jpg\|240]] | ![[fps-budzet-godot-ref/journal_detail_idle_baked_hidden.jpg\|240]] | ![[fps-budzet-godot-ref/looks_stage_baked2_crop.jpg\|240]] |
 | detalj, stranica skrivena (4,6) | krug 2: hero pečen + stranica skrivena (4,2) | krug 2: bina pečena u 2 sloja (3,0; 8,1 MB) |
+
+## 12. Krug 3 — potvrda poslije faze 2 (2026-12-28)
+
+Faza 2 je gotova u sva 4 mockupa: pokret i zvuk sada kopiraju igru (`UiMotion`, `TouchScroller`,
+Arena, `SheetSlide`, `JournalClaimFx`). Bench je usklađen s njom (§ 12.1), a ponašanje kruga 2 je
+ostalo iza prekidača `MM_PHASE=1`, pa je svaka razlika izmjerena A/B u istom krugu.
+
+- 3 kruga naizmjenično (1 → 2, 2 → 1, 1 → 2), svaki krug 4 procesa po fazi (lista + pop-up, Looks,
+  Merge Hint petlja, Journal), `-Reps 1`, umjetnost iz ui-art grane, `APPDATA` = scratch.
+- Laptop je cijelo vrijeme bio na 100 % CPU-a (2–8 drugih Godot procesa, ~9 sesija).
+- **Pokretanja u kojima je GPU dijelio drugi program su izbačena** (`--max-empty-gpu 2.0`): prazan
+  ekran istog procesa tada pokaže 2,8–42 ms umjesto ~1,1, a svi efekti u tom procesu +3 ms. Bilo ih
+  je 4 od 29 (Journal faza 1 u krugovima 1 i 2, Looks faza 2 u krugu 2, jedno dopunsko). Za njih je
+  urađen 4. krug, pa svaka faza ima ≥ 3 čista pokretanja.
+- **p95 i broj frejmova > 16,7 ms ovdje ne porede faze.** Kad je laptop zagušen, spor je cijeli
+  proces, i prazan ekran (prosjek praznog ekrana 8,8 ms u jednom procesu, 2,3 u drugom). Faze se
+  porede po GPU-u, glavnoj petlji i draw pozivima; jednokratni zastoji ciljanim mjerenjem (§ 12.3).
+
+### 12.1 Šta je bench promijenio (usklađeno s fazom 2)
+
+Izvor za svaku stavku: odjeljak „Pokret, zvuk i FPS" u [[shop-seasons]], [[shop-looks]],
+[[shop-boosters]], [[journal]] (faza 2, vrhovi grana `cf511cb`, `3a47155`, `f21ca50`, `a21a024`) i
+kod igre koji mockup sad kopira. Isti case i varijante kao u krugu 1–2; prekidač `MM_PHASE`
+(`1` = stanje kruga 2, podrazumijevano `2`) bira fazu, pa A/B ide po procesima.
+
+| Efekat | Faza 1 (krug 1–2) | Faza 2 (krug 3) |
+|---|---|---|
+| Seasons lista | lijepljenje po kartici 0,36 s; paralaksa 3 sloja (24 / 4 / 4 px); boja stranice po sezoni | inercija kao `TouchScroller` (v·e^(−4,5t)), lista klizi cijelih 0,9 s; **bez paralakse**; stranica mirna `#FBEDD7`. Ambijent kartice u fokusu (≤ 24) i njihanje isti |
+| Pop-up sezone | 9 latica preko polja; prsten pod cvijetom pulsira 1,6 s; bina: 2 zrake koje se vrte, prsten zvjezdica, 15 iskrica, 5 latica; ulaz 0,38 s, RM odmah | polje = ambijent + njihanje + Pip; **prsten stoji**; bina = pretapanje dvije pozadine 0,22 s CUBIC IN-OUT + rast cvijeta 0,42 s BACK (shader bez `TIME`); ulaz kao Home kartica → polje 0,56 s CUBIC IN-OUT, izlaz 0,44 s, ladica i natpisi u 0,60–0,92 ulaza (+16 px), RM = isti put × 0,55 |
+| Looks — snimak runa | ≤ 15 živih dijelova po krilu (≤ 30); swish iza Pipa; pretapanje pejzaža 0,5 s (oba blijede) | pejzaž dobija **24 − ambijent staze** te sezone, naizmjenično lijevo / desno krilo (`clip.js`); **bez swisha**; pretapanje **0,22 s**, stari pejzaž stoji (alfa 1, čestice stanu) dok se novi pretapa. U benchu: staza 10–14, pejzaž 0–7 živih dijelova po krilu, ukupno 13–20 po sezoni (u logu `looks čestice …`) |
+| Looks — bina Blossom | 18 latica | isto (≤ 22 živa dijela; prasak kupovine nije bio u benchu) |
+| Merge Hint | 8 iskri na T2; T3: 12 iskri + krug svjetla, T3 čip leti 0,6 s; veo na šavu petlje | **bez iskri i bljeska**; T3 kao Arena: čip odmah ode, prsten 260 px (0,22 s) + kristal `ArenaVacuumFly` 0,52 s CUBIC IN u ugao; šav = **usipanje** (`play_pour_in`, razmak 0,04 s) i **usisavanje** 0,9 s prije kraja (`ArenaVacuumFly`, 0,38 s, razmak 0,05 s); Muncher blijedi 0,3 s na šavu, zalogaj koji ne stiže ne počinje (`m_doze`); prst ulazi 0,55 s |
+| Journal — stranica | cvijeće na karticama i ★3 cvijet u baneru se njišu; sjaj nagrade = panel, alfa 1,6 s | cvijeće **stoji**; nagrada = **pravi shader igre** `JournalClaimFx.SHADER_CODE` (sjaj 1,2 s, tamnozlatna ivica, 4 iskre na uglovima, pomak faze po cvijetu) + crtež koji zatitra svakih 2,4 s (5°, 0,5 s; vertex shader) |
+| Journal — okret | smoothstep; RM = pretapanje 0,16 s | 0,52 s CUBIC IN-OUT; RM = isti okret × 0,55 (0,29 s) |
+| Journal — nagrada / Collect N | bljesak i poskok kartice, „+60", prsten, iskre, 6 coina; Collect N razmak 0,14 s, 3 coina po cvijetu | bez bljeska, poskoka i „+60"; pilula i sjaj nestanu odmah; prsten + 8 iskri, crtež 1,18; 6 coina (`ScatterBurst`); Collect N razmak **0,09 s**, **4** coina po cvijetu (≤ 24 u zraku); RM: 1 coin |
+| Journal — detalj | FLIP cvijeta 0,34 s, kartica 46 px + fade 0,32 s, 7 stavki jedna po jedna; cvijet diše i njiše se | **sheet igre**: 2 frejma ispod ekrana, pa odozdo 0,32 s CUBIC OUT, zastor 0,2 s; zatvaranje 0,28 s CUBIC IN; cvijet stoji; hero zadržava 16 čestica; RM odmah |
+
+Headless provjera (`redesign_bench_check.gd`) sad zove `phase_check()` svakog efekta: u fazi 2 pada
+ako se vrati paralaksa, latica / zraka / iskrica u pop-upu, swish ili pejzaž + staza preko 24, iskre /
+bljesak / veo u Merge Hintu (i traži da T3 prsten i usisavanje stvarno krenu), njihanje u Journalu ili
+sjaj nagrade koji nije shader igre.
+
+### 12.2 Rezultat: faza 1 → faza 2 (medijan, isti krug)
+
+| Efekat (case / varijanta) | GPU ms | main ms | draw | Zaključak |
+|---|---|---|---|---|
+| Seasons lista, skrol (`shader`) | 4,90 → 4,92 | 0,67 → 0,69 | 97 → 92 | isto; bez paralakse −5 draw |
+| Seasons lista, fokus (`shader_focus`) | 4,90 → 4,88 | 0,66 → 0,68 | 97 → 92 | isto |
+| Seasons lista, Reduce motion | 4,88 → 4,90 | 0,38 → 0,67 | 101 → 92 | u fazi 2 lista i uz RM klizi (inercija igre), pa main kao bez RM |
+| Pop-up miruje, bina `shader` | 4,09 → **3,64** | 1,80 → 1,69 | 65 → 64 | −0,45 ms GPU: bez latica preko polja, zraka i iskrica |
+| Pop-up miruje, bina `nodes` | 3,76 → 3,67 | 1,98 → **1,61** | 90 → 65 | bina bez zraka / iskrica / latica: −0,4 main, −25 draw |
+| Pop-up, igra (tap svakih 1,1 s, `shader`) | 4,13 → 3,59 | 1,74 → 1,67 | 68 → 67 | |
+| Pop-up ulaz / izlaz (`prebuilt`) | 2,73 → **1,94** | 2,10 → **1,61** | 69 → 36 | put kao Home kartica → polje, ladica tek u 0,60–0,92 ulaza |
+| Looks snimak runa (`baked_shader`) | 4,79 → 4,75 | 1,51 → 1,59 | 57 → 56 | isto |
+| Looks snimak runa (`layers_shader`) | 6,25 → 6,16 | 1,56 → 1,60 | 63 → 62 | isto |
+| Looks smjena sezone (`prepared_fine`) | 4,82 → 4,76 | 1,71 → 1,66 | 57 → 57 | isto; pretapanje 0,22 s umjesto 0,5 |
+| Merge Hint petlja (`real`) | 3,67 → 3,63 | 0,62 → 0,61 | 60 → 58 | isto; T3 i usisavanje u toploj petlji bez zastoja |
+| Merge Hint petlja (`one_draw`) | 3,64 → 3,64 | 1,22 → 1,24 | 59 → 58 | isto |
+| Merge Hint, Reduce motion | 3,70 → 3,67 | 0,30 → 0,31 | 71 → 70 | |
+| Journal stranica (`shader`) | 4,29 → 4,50 | 0,17 → 0,16 | 80 → 80 | +0,2 ms GPU: sjaj nagrade je pravi `JournalClaimFx` (392 × 547 px) umjesto panela |
+| Journal stranica (`process`) | 4,32 → 4,56 | 0,65 → 0,57 | 82 → 82 | |
+| Journal okret (`scale_prebuilt`) | 4,86 → 5,06 | 0,21 → 0,22 | 95 → 96 | +0,2 (isti sjaj) |
+| Journal okret (`scale_chunked`) | 4,80 → 5,20 | 0,28 → 0,34 | 95 → 96 | |
+| Journal claim (`pool`) | 4,33 → 4,30 | 0,55 → 0,47 | 83 → 81 | bez bljeska, poskoka i „+60" |
+| Journal Collect N (`pool`) | 4,40 → 4,38 | 1,51 → **1,20** | 103 → 95 | −0,3 main |
+| Journal detalj ulaz / izlaz (`baked_hide`) | 4,71 → 4,79 | 0,22 → 0,21 | 46 → 51 | sheet igre umjesto FLIP-a: isto |
+| Journal detalj otvoren (`baked_hidden`) | 4,10 → 4,06 | 0,16 → 0,16 | 25 → 25 | isto |
+| Journal detalj otvoren, stranica ispod (`sway_shader`) | 7,36 → 7,65 | 0,18 → 0,16 | 94 → 94 | i dalje ne smije (pravilo 5) |
+
+Faza 1 u krugu 3 je isto ponašanje kao krug 2, izmjereno dan kasnije: GPU je 0,1–0,5 ms niži nego u
+krugu 2 (npr. lista 5,07 → 4,90, Looks 5,33 → 4,79, Merge Hint 3,88 → 3,67), jer su pokretanja sa
+zauzetim GPU-om sada izbačena. Zato se faza 2 poredi samo s fazom 1 istog kruga.
+
+Sirovo: `redesign_bench_report.py --runs <faza 1> --runs-b <faza 2> --labels "faza 1" "faza 2"
+--max-empty-gpu 2.0` (scratch, nije u repou; postupak u § 12.4).
+
+### 12.3 Merge Hint: frejm od 51–57 ms na 1,00 s (prvo podizanje sjemenke)
+
+Svjež proces, hladan keš (atlas Munchera + pečenje sjemenki), sheet građen po komadima i pred-crtan
+ispod pokrova (krug 2: `prebuilt_drawn_split`). Nova varijanta `prebuilt_drawn_lift` poslije toga
+pred-crta i **stanje prvog trenutka**, jedan po frejmu ispod pokrova: oznaka `MergeHintMark` vidljiva
+na meti, sjemenka u ruci (`_begin_drag`), prsten para (`pulse_highlight`), u fazi 2 i prsten T3 +
+kristal (`ArenaVacuumFly`); pa sve vrati. 3 kruga × 2 faze × 2 varijante, naizmjenično.
+
+| | faza 1 | faza 2 |
+|---|---|---|
+| split: frejm na 1,00 s | 51 / 52 / 51 ms (3 od 3) | 57 / 53 / 51 ms (3 od 3) |
+| **lift: frejm na 1,00 s** | — / 61 / — (1 od 3) | — / — / — (0 od 3) |
+| frejm tapa, split / lift | 7,0–10,0 / 8,5–9,3 ms | 8,7–9,6 / 6,5–9,5 ms |
+| pred-crtanje: trenutak „oznaka MergeHintMark" | 46–50 ms | 43–48 ms |
+| pred-crtanje: trenutak „prsten T3 + kristal" | — | 9,9–13,4 ms |
+| novi frejm na 0,06 s (početak usipanja) | 0 od 6 | 26–27 ms, 3 od 6 |
+
+Jedno pokretanje faze 2 (lift, krug 1) je imalo 4 zastoja razbacana po prozoru (41–77 ms na
+0,20–1,10 s), ne na 1,00 s — to je opterećenje laptopa. Jedno pokretanje faze 2 je imalo i frejm
+prije tapa od 246 ms: prvo pečenje `ArenaChipBake` (§ 10 tačka 4).
+
+**Uzrok je prva debela linija u procesu.** Oznaka se crta debelim linijama i krugovima
+(`UiShopV2.draw_merge_hint`, linija 18 px). Proba `MM_HINT_PROBE` crta ispod pokrova, prije oznake,
+tri mala čvora, svaki u svom frejmu:
+
+| Redoslijed probe | 1. | 2. | 3. | oznaka poslije |
+|---|---|---|---|---|
+| AA linija 18 px → linija bez AA → krug | **50,5** | 3,3 | 7,0 | 8,2 ms |
+| krug → linija bez AA → AA linija | 6,2 | **45,0** | 6,5 | 5,0 ms |
+
+Prvi `draw_line` sa širinom, s antialiasingom ili bez, košta 45–50 ms jednom po procesu; `draw_circle`
+ne. Najvjerovatnije je to prvo kompajliranje varijante canvas shadera u gl_compatibility (drajver
+AMD-a) — nije dokazano, a na telefonu (keš shadera drajvera) može biti drugačije.
+
+**Za igru:**
+
+1. Trošak se plaća jednom po procesu, gdje god se prva debela linija nacrta. U igri debele linije
+   crtaju i drugi ekrani, pa je možda već plaćen prije Merge Hinta — gdje tačno, nije mjereno
+   (§ 10 tačka 11, pravilo 17).
+2. Pred-crtanje trenutka (lift) i dalje vrijedi za Merge Hint (pravilo 16): **jedan trenutak po
+   frejmu**, a prsten T3 i kristal u **dva** frejma (zajedno 10–13 ms, iznad pravila 12).
+3. Početak usipanja u fazi 2 (frejm od 26–27 ms na 0,06 s): 13 sjemenki se sakrije i pojavi u skali
+   0,6 jedna za drugom (`play_pour_in`); `_art` se ne gradi ponovo, pa uzrok nije gradnja čvora.
+   Nije dalje istraženo; prijedlog je i početak usipanja pred-crtati jednom (§ 10 tačka 12).
+
+### 12.4 Alati kruga 3
+
+- **`MM_PHASE=1|2`** (podrazumijevano 2): prekidač u `redesign_bench_kit.gd` (`KIT.phase()`,
+  `KIT.p2()`); svaki efekat ima obje putanje, a info svakog mjerenja počinje s „faza N".
+- **`phase_check()`** u svakom efektu; `redesign_bench_check.gd` ga zove poslije frejmova i pada ako
+  se u fazi 2 vrati nešto izbačeno (§ 12.1). Headless provjera obje faze: 102 kombinacije, 48
+  frejmova, s umjetnošću — **OK**.
+- **`redesign_bench_report.py --runs-b … --labels "faza 1" "faza 2"`**: A/B tabela (GPU, omjer, main,
+  p95, > 16,7, > 33, draw, CPU sistema, drugi Godot). **`--max-empty-gpu MS`** izbaci pokretanje
+  čiji prazan ekran pokazuje zauzet GPU (i ispiše koje).
+- **`prebuilt_drawn_lift`** (`hint_open`) i **`MM_HINT_PROBE=1|2`** (proba prvog crtanja, § 12.3).
+- Looks piše budžet čestica po sezoni u log (`looks čestice (faza N, staza + pejzaž lijevo /
+  desno)`): staza 10–14, pejzaž 0–7 po krilu, ukupno 13–20. Budžet 24 u benchu ništa ne siječe;
+  mockup je u fazi 1 imao do 27, jer ima više živih dijelova pejzaža. Razlika je nekoliko malih
+  četvorouglova u istom vertex shaderu, ispod šuma mjerenja.
+
+Postupak (jedan Godot u isto vrijeme, tiho):
+
+```powershell
+$env:MM_PHASE = "1"   # pa isto sa "2", naizmjenično
+.\scripts\redesign-bench.ps1 -Groups "empty,list_scroll,list_focus,popup_idle,popup_play,popup_open","empty,looks_run,looks_switch","empty,hint_loop","empty,journal" -Reps 1 -Secs "1.0" -ArtDir <ui-art>\design\ui-redesign\art -Out <run>
+$env:MM_HINT_COLD = "1"   # prvo otvaranje: svaka varijanta svoj proces
+.\scripts\redesign-bench.ps1 -Groups "hint_open" -Variants "prebuilt_drawn_lift" -Reps 1 -ArtDir <ui-art>\design\ui-redesign\art -Out <run> -Shots
+```
+
+Slike faze 2 (snimci bencha, kao § 11):
+
+| | | |
+|---|---|---|
+| ![[fps-budzet-godot-ref/popup_idle_shader_p2.jpg\|240]] | ![[fps-budzet-godot-ref/journal_idle_shader_p2.jpg\|240]] | ![[fps-budzet-godot-ref/hint_loop_real_p2.jpg\|240]] |
+| pop-up, mirna bina (3,64 ms GPU) | Journal, sjaj nagrade = `JournalClaimFx` (4,50) | Merge Hint petlja, faza 2 (3,63) |
 
 ## Povezano
 

@@ -31,6 +31,7 @@ const PAD_BOTTOM := 32.0
 const RADIUS := 53
 const SNAP_SEC := 0.36
 const STEP_SEC := 0.9
+const INERTIA_K := 4.5
 const CARD_COUNT := 9
 
 var _host: Control
@@ -52,6 +53,7 @@ var _page_bg: ColorRect
 var _info := ""
 var _ticker: Node
 var _focus_only := false
+var _parallax_writes := 0
 var _focus := -1
 const FOCUS_MAX := 24
 
@@ -108,7 +110,7 @@ func build(case_id: String, variant: String, rm: bool, host: Control, size: Vect
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(_root)
 	_page_bg = ColorRect.new()
-	_page_bg.color = Color("f6edff")
+	_page_bg.color = Color("fbedd7") if KIT.p2() else Color("f6edff")
 	_page_bg.size = size
 	_root.add_child(_page_bg)
 	# Chrome: zaglavlje, tenda, navigacija (statično, kao u igri).
@@ -156,6 +158,14 @@ func _visible_parts() -> int:
 	return n
 
 
+## Headless provjera (redesign_bench_check.gd): šta faza 2 ne smije imati. Prazno = u redu.
+func phase_check() -> Array[String]:
+	var out: Array[String] = []
+	if KIT.p2() and _parallax_writes > 0:
+		out.append("faza 2: paralaksa kartica je pisana %d puta" % _parallax_writes)
+	return out
+
+
 func teardown() -> void:
 	if _root != null and is_instance_valid(_root):
 		_root.queue_free()
@@ -163,20 +173,25 @@ func teardown() -> void:
 	_cards.clear()
 
 
-## Skrol: svakih 0,9 s jedna kartica (0,36 s ease-out), na krajevima nazad — kao lijepljenje.
+## Skrol: svakih 0,9 s jedna kartica, na krajevima nazad.
+## Faza 1: lijepljenje po kartici (0,36 s ease-out). Faza 2: inercija kao `TouchScroller` igre
+## (v·e^(−4,5t), bez lijepljenja) — lista klizi cijelih 0,9 s i usporava (više frejmova u pokretu).
 func step(t: float) -> void:
 	_time = t
 	if _scrolling:
 		var pitch := _card_h + GAP
 		var steps := CARD_COUNT - 3
 		var n := int(floor(t / STEP_SEC))
-		var f := KIT.ease_out((t - n * STEP_SEC) / SNAP_SEC)
+		var tau := t - n * STEP_SEC
+		var f := KIT.ease_out(tau / SNAP_SEC)
+		if KIT.p2():
+			f = (1.0 - exp(-INERTIA_K * tau)) / (1.0 - exp(-INERTIA_K * STEP_SEC))
 		var cyc := steps * 2
 		var a := n % cyc
 		var b := (n + 1) % cyc
 		var pa := float(a if a <= steps else cyc - a)
 		var pb := float(b if b <= steps else cyc - b)
-		_scroll = lerpf(pa, pb, 1.0 if _rm else f) * pitch
+		_scroll = lerpf(pa, pb, 1.0 if _rm and not KIT.p2() else f) * pitch
 		_apply_scroll()
 
 
@@ -200,16 +215,18 @@ func _apply_scroll() -> void:
 		if not vis:
 			continue
 		var rel := (y + _card_h * 0.5 - mid) / _list_rect.size.y
-		if not _rm:
+		if not _rm and not KIT.p2():
 			for ln in c["layers"]:
 				var tr: TextureRect = c["layers"][ln]
 				tr.position.y = float(c["layer_y"]) - rel * float(PARALLAX.get(ln, 0.0)) * _k
+				_parallax_writes += 1
 		var d := absf(rel)
 		if d < best:
 			best = d
 			page = c["page"]
 			best_i = i
-	_page_bg.color = page
+	if not KIT.p2():
+		_page_bg.color = page
 	if _focus_only and best_i != _focus:
 		_set_focus(best_i)
 

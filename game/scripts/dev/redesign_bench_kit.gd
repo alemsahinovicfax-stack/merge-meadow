@@ -61,6 +61,20 @@ static var _part_cache: Dictionary = {}
 static var _layer_cache: Dictionary = {}
 
 
+# ── Faza dizajna ─────────────────────────────────────────────────────────────
+
+## Koju fazu mockupa bench prati (env MM_PHASE). 1 = efekti kakvi su bili do kruga 2 (faza 1
+## mockupa: paralaksa, lijepljenje, latice, zrake, iskre, bljesak, njihanje…). 2 (podrazumijevano)
+## = faza 2 (2026-12-27, „igra je uzor"): ukrasi koje igra nema su izbačeni, pokreti iz `UiMotion`.
+## Isti case i varijanta u obje faze, pa A/B ide po procesima (MM_PHASE=1 / 2).
+static func phase() -> int:
+	return 1 if OS.get_environment("MM_PHASE").strip_edges() == "1" else 2
+
+
+static func p2() -> bool:
+	return phase() >= 2
+
+
 # ── Umjetnost ────────────────────────────────────────────────────────────────
 
 static func art_dir() -> String:
@@ -762,3 +776,23 @@ static func panel(sb: StyleBox, rect: Rect2) -> Panel:
 static func ease_out(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return 1.0 - pow(1.0 - x, 3.0)
+
+
+## CUBIC IN (Tween.TRANS_CUBIC + EASE_IN).
+static func ease_in(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * x
+
+
+## CUBIC IN-OUT (Tween.TRANS_CUBIC + EASE_IN_OUT).
+static func ease_in_out(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return 4.0 * x * x * x if x < 0.5 else 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5
+
+
+## BACK OUT (Tween.TRANS_BACK + EASE_OUT, Godotova konstanta 1,70158).
+static func back_out(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0)

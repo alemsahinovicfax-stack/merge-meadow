@@ -125,8 +125,8 @@ func _run() -> void:
 	_host.size = Vector2(_size)
 	_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_svp.add_child(_host)
-	print("redesign_bench: SubViewport %dx%d, vsync off, reps %d, secs x%.2f, GPU %s, art %s (%s)" % [
-		_size.x, _size.y, _reps, _secs, RenderingServer.get_video_adapter_name(),
+	print("redesign_bench: faza %d, SubViewport %dx%d, vsync off, reps %d, secs x%.2f, GPU %s, art %s (%s)" % [
+		KIT.phase(), _size.x, _size.y, _reps, _secs, RenderingServer.get_video_adapter_name(),
 		"ui-art" if KIT.has_art() else "rezerva", KIT.art_dir()])
 	await _frames(5)
 	if _wants("empty"):
@@ -304,7 +304,7 @@ func _run_one(effect: RefCounted, case_id: String, variant: String, rm: bool, re
 	# Zagrijavanje (upload tekstura, kompajliranje shadera) — ne ulazi u mjerenje.
 	await _sample(_warm, step)
 	var m: Dictionary = await _sample(secs, step)
-	var info := "build %.1f ms; %s" % [build_ms, str(effect.call("info"))]
+	var info := "faza %d; build %.1f ms; %s" % [KIT.phase(), build_ms, str(effect.call("info"))]
 	_record(case_id, variant, rm, rep, m, info)
 	if rep == 0:
 		await _shot("%s__%s%s" % [case_id, variant, "__rm" if rm else ""])
