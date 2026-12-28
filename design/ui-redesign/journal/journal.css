@@ -176,7 +176,7 @@
   background: linear-gradient(90deg, rgba(26, 26, 20, 0.10), transparent);
 }
 .jr-sheet {
-  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: none;
   background: var(--jf-paper);
   transform-origin: 0 50%;
 }
@@ -349,7 +349,7 @@
 }
 
 /* ============================================================ Seasons (sadržaj) */
-.jr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; position: relative; }
+.jr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: none; position: relative; }
 .jr-scroll::-webkit-scrollbar { display: none; }
 .jr-seasons { padding: 4px 10px 20px; }
 .jr-sum { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 14px 12px; border-radius: 18px; background: var(--cream); border: 2.5px solid rgba(45, 52, 54, 0.14); box-shadow: 0 4px 0 rgba(26, 26, 20, 0.12); }
@@ -449,7 +449,7 @@
 .mm .jd-x svg { width: 24px; height: 24px; }
 .jd-crumb { flex: 1; text-align: center; font-size: 13px; font-weight: 850; color: var(--ink-sub); }
 .jd-grab { position: absolute; left: 50%; top: 6px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(45, 52, 54, 0.2); }
-.jd-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 0 12px 14px; }
+.jd-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: none; padding: 0 12px 14px; }
 .jd-scroll::-webkit-scrollbar { display: none; }
 .jd-hero { position: relative; height: var(--hero-h); border-radius: 18px; overflow: hidden; border: 2.5px solid rgba(26, 26, 20, 0.18); background: var(--s-sky-3); }
 .jd-hero > img.bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }

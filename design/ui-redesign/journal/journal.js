@@ -37,11 +37,8 @@
   // Krive samo za prst i skrol u video scenarijima (nisu dio dizajna); pokret dizajna ide kroz G.
   const E = {
     lin: (p) => p,
-    out: (p) => 1 - Math.pow(1 - p, 4),
     in: (p) => p * p * p,
     inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
-    soft: (p) => 0.5 - 0.5 * Math.cos(Math.PI * p),
-    back: (p) => { const c1 = 1.70158 * 1.1, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); },
   };
   JR.E = E;
 
@@ -1075,6 +1072,7 @@
       if (D.dragY > T.sheet.closePx * GPX) { JR.closeDetail(); return; }
       const y = D.dragY;
       D.dragY = 0;
+      if (RM()) { D.card.style.transform = ""; return; } // RM: nazad odmah (flower_detail_sheet.gd:441–443)
       JR.tween({ dur: T.sheet.snap, ease: G.cubicOut, update: (e) => (D.card.style.transform = `translateY(${lerp(y, 0, e).toFixed(1)}px)`), done: () => (D.card.style.transform = "") });
     };
     D.root.addEventListener("pointerup", up);
@@ -1158,7 +1156,7 @@
     c.style.setProperty("--jf-paper", getComputedStyle(JR.root).getPropertyValue("--jf-paper"));
     c.innerHTML = `<div class="jm-art"><img src="${JR.silhouetteUrl(fid, 3)}"></div><b>???</b><span class="s">Not found yet</span>
       <p>${play ? `Keep playing ${s.name} runs to discover this bloom.` : ss.status === "theme" ? `Part of the ${s.name} theme pack.` : `Unlock ${s.name} to discover this bloom.`}</p>`;
-    const b = el("button", "jr-btn peach wide", c, "Got it");
+    const b = tapSound(el("button", "jr-btn peach wide", c, "Got it")); // ui_tap na pritisak (hub_pressable.gd:11); zatvaranje doda ui_close
     const me = { root, card: c, btn: b };
     const close = () => {
       if (JR.mystery !== me) return;
@@ -1395,4 +1393,6 @@
 
   /* ================================================================== jedan tik */
   MM.onFrame((now) => { stepScenario(now); stepTweens(now); stepLoops(now); });
+  // Android back / Esc zatvara gornji sheet, samo ui_close (flower_detail_sheet.gd:201–210)
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (JR.mystery) JR.mystery.close(); else if (JR.detail) JR.closeDetail(); });
 })();

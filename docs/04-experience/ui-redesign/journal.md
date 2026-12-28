@@ -4,7 +4,7 @@ status: draft
 milestone: M8
 tags: [ui-redesign, journal, mockup]
 povezano: [_index, collection_journal, journal-sezona, dizajn-build-25, sezona-9]
-ai_sažetak: "Novi Journal (mockup 2026-12-26, čeka odobrenje): knjiga sa stranicom po sezoni + sadržaj + indeks cvjetova; detalj cvijeta, nagrada s letom coina, listanje stranica, čestice po sezoni, okvir mijenja samo papir i ukrase. Pokret i zvuk usklađeni s igrom (faza 2, 2026-12-27). 4 pitanja o dizajnu + 2 o pokretu."
+ai_sažetak: "Novi Journal (mockup 2026-12-26, čeka odobrenje): knjiga sa stranicom po sezoni + sadržaj + indeks cvjetova; detalj cvijeta, nagrada s letom coina, listanje stranica, čestice po sezoni, okvir mijenja samo papir i ukrase. Pokret i zvuk usklađeni s igrom (faza 2, 2026-12-27). 4 pitanja o dizajnu + 4 o pokretu (O4, O5 iz kruga 6)."
 ---
 
 # Novi Journal — mockup
@@ -51,6 +51,7 @@ Sve što se stalno miče (njihanje, sjaj, iskre) ide u shader, kao ★3 sjaj u b
 ## Pokret, zvuk i FPS
 
 **Faza 1** (2026-12-27, `71b776c`): popis svakog pokreta, isti tip u kodu igre, zvuk iz `game/data/audio/sounds.json`, FPS mjerenje i ubrzanja.
+**Krug 6** (2026-12-28): usklađeno sa zajedničkim pravilima 4 mockupa (`design/ui-redesign/_konzistentnost.md` na grani `claude/mock-shop-seasons-d6f2bf`): kit `54677d6`, „Got it" svira `ui_tap`, Esc / Android back zatvara gornji sheet, povratak sheeta uz Reduce motion je odmah, skrol bez gume, izbačene neiskorištene krive.
 **Faza 2** (2026-12-27): pravilo vlasnika „igra je uzor, ne smije se odstupati". Svaka interakcija koju igra ima radi kao u igri: trajanja, krive i Reduce motion iz kita (`design/ui-redesign/kit/motion.js` = `UiMotion`), zvukovi su pravi WAV-ovi igre (`kit/audio.js`, pravila `AudioManager`-a). Ono što je vlasnik tražio a igra nema (knjiga sa stranicama, tabovi, detalj cvijeta) ostaje, napravljeno tokenima igre. Ukrasi koje igra nema i niko ih nije tražio su izbačeni. Izvor za svaku vrijednost: `docs/04-experience/ui-redesign/pokret-i-zvuk.md`.
 
 ### Inventar pokreta
@@ -66,7 +67,7 @@ Trajanja su u sekundama. „Igra" = isti tip interakcije u kodu igre. Kolona **F
 | Tabovi Album / Seasons / Blooms | tap | palac klizi 0,2 · cubic out; staro alpha → 0, novo alpha 0 → 1 i 48 px igre → 0 iz smjera taba, 0,2 · cubic out | isto trajanje, bez pomaka | `ui_tab` na pritisak (i na aktivnom) | tab ekrana Shopa: `shop_tab_bar.gd:72`, `shop_screen.gd:339` (igra tu ne zove `UiMotion.dur`) | **usklađeno** |
 | Filteri (All · Rewards · New · Missing) | tap na čip | pločice se odmah sakriju / pokažu | isto | `ui_tap` | Journal igre nema filtere; lista igre se ne animira | **usklađeno**: pritisak i zvuk kao dugme igre, bez animacije liste |
 | Otvaranje detalja | tap na karticu | sheet 2 kadra ispod ekrana, pa odozdo 0,32 · cubic out; zastor 0,2 linear | odmah | `ui_open`; tap na karticu tih | `flower_detail_sheet.gd:132` (`SheetSlide`, `T_OPEN`) | **usklađeno** (FLIP slike, dizanje kartice i ulaz blokova jedan po jedan izbačeni) |
-| Zatvaranje detalja | „⌄", zastor, povlačenje dolje | 0,28 · u · cubic in, zastor linear; povlačenje > 160 px igre zatvara, kraće se vrati 0,18 · cubic out | odmah | `ui_back` („⌄") + `ui_close` | `flower_detail_sheet.gd:159, 416` (`T_CLOSE`, `T_SNAP`, `DRAG_CLOSE_PX`) | **usklađeno** |
+| Zatvaranje detalja | „⌄", zastor, povlačenje dolje, Esc / Android back | 0,28 · u · cubic in, zastor linear; povlačenje > 160 px igre zatvara, kraće se vrati 0,18 · cubic out | odmah (i povratak poslije kratkog povlačenja) | `ui_back` („⌄") + `ui_close`; zastor, povlačenje i Esc samo `ui_close` | `flower_detail_sheet.gd:159, 201, 416, 441` (`T_CLOSE`, `T_SNAP`, `DRAG_CLOSE_PX`) | **usklađeno** (krug 6: Esc i RM povratak) |
 | T1 / T2 / T3 u detalju | tap na krug | crtež se zamijeni odmah i „popne" 1 → 1,06 → 1 (0,088 + 0,132 · back) | bez popa | `ui_tap` | krugovi tiera u igri nisu dugmad; pop = promjena stanja dugmeta (`shop_buy_button.gd:195`) | **nov element** (traženi detalj), tokeni igre; fade 0,12 izbačen |
 | Sljedeći / prethodni cvijet | strelica | klizanje 0,28 · cubic out, širina kartice + 12 px | × 0,55 | `ui_swipe`; neotkriven: toast + `ui_toast` | nema; stranica huba 0,28 · cubic out | **nov element** (traženi detalj), tokeni stranice huba |
 | Nagrada na kartici (+30) | tap na zlatnu pilulu | pilula → tačkice odmah; prsten 46 px igre + 8 iskri 80 px igre, 0,45 · ease-out cubic; crtež 1,18 (0,12 quad out → 0,2 back); 6 coina: lepeza 0,16 (razmak 0,045), let 0,35 · sine in; čip 1,08; broj se odbroji kad stigne zadnji | 1 coin, let × 0,55, bez prstena, iskri i popa; broj skoči | `seed_pick` + `gift`; `reward_tick` po coinu (lanac) | `collection_journal_row.gd:362`, `JournalClaimFx.play_burst`, `ScatterBurst`, `CoinCountUp` | **usklađeno** (coini `reward_tick` kao igra: `collection_journal_row.gd:390`, `scatter_burst.gd:145`) |
@@ -77,10 +78,11 @@ Trajanja su u sekundama. „Igra" = isti tip interakcije u kodu igre. Kolona **F
 | Njihanje kartica i cvijeta u baneru | — | izbačeno u fazi 1, ostaje izbačeno | — | — | red u igri stoji | **usklađeno** |
 | Cvijet u detalju (njihanje, disanje, iskre) | — | izbačeno | — | — | sheet detalja nema stalnih animacija | **usklađeno** |
 | Toast | strelica na neotkriven cvijet; dugmad „Opens …" | ulaz 0,18 (24 px igre · cubic out + alpha), do 1,6, izlaz 0,16 | ulaz / izlaz × 0,55 | `ui_toast` samo za „Not found yet"; „Opens …" tih (zamjenjuje prelaz koji u igri ima svoj zvuk) | `popup_toast.gd:35` | **usklađeno** |
-| Neotkriven cvijet (???) | tap | sheet odozdo 0,32 · cubic out, zastor 0,22; zatvaranje 0,28 · cubic in | odmah, kao sheet detalja | `ui_open` / `ui_close` | sheet tokeni (`UiWardrobe`) | **usklađeno** |
+| Neotkriven cvijet (???) | tap | sheet odozdo 0,32 · cubic out, zastor 0,22; zatvaranje 0,28 · cubic in | odmah, kao sheet detalja | `ui_open`; „Got it" `ui_tap` na pritisak + `ui_close`; zastor i Esc samo `ui_close` | sheet tokeni (`UiWardrobe`), `hub_pressable.gd:11` | **usklađeno** (krug 6: zvuk „Got it", Esc) |
 | Pritisak dugmeta | dodir | trenutan: lice 1,5 px dolje (4 px igre), sjena kraća; tab, čip, jezičak, tier skala 0,97 | isto | na pritisak; u skrol listi na puštanje | `hub_pressable.gd`, `ui_coin_price.gd:120`, `shop_tab_bar.gd:144` | **usklađeno** (bilo: nema) |
 | NEW oznaka | cvijet nov od prošle posjete | ružičasta oznaka, mirna; ulazak u Journal svira `discover` | isto | `discover` jednom po posjeti | `NEW_PINK`, `collection_journal.gd:268` | **usklađeno** |
 | Zalijepljeno zaglavlje | skrol | traka sezone i zaglavlje u Blooms se zalijepe, sjenka 4 px; bez animacije | isto | tiho | `collection_journal._update_sticky` | **usklađeno** |
+| Skrol liste | prevlačenje gore / dolje | skrol preglednika, bez gume na krajevima (`overscroll-behavior: none`) | isto | tiho | `TouchScroller`: bez gume, prag 12 px igre, inercija | **djelimično**: guma izbačena (krug 6); prag i inercija čekaju zajednički port u kitu (K2) |
 
 Izbačeno u fazi 2 (igra nema, niko nije tražio): FLIP slike i ulaz blokova u detalju, njihanje / disanje / iskre cvijeta u detalju, odskok na kraju knjige, „+N" iznad kartice, bljesak i poskok kartice, fade tiera, pretapanje umjesto okreta u Reduce motion, tab bez palca. Zlatni okvir (Golden Album) nije diran.
 
@@ -93,8 +95,8 @@ Svi zvukovi su iz `game/data/audio/sounds.json` (s grane `redesign-sfx`: `journa
 | `ui_tab` | tabovi Album / Seasons / Blooms, na pritisak (J1) | `ShopTabButton.tap_sfx` |
 | `journal_page` | listanje prstom; jezičak susjedne sezone (J4–J7) | novi zvuk redizajna |
 | `journal_season` | jezičak 2+ stranice dalje; red poglavlja u Seasons; „Open ›" u Blooms (J4, J26, J29) | novi zvuk redizajna |
-| `ui_tap` | filteri (J27); T1–T3 (J34); traka sezone (na vrh); „Show"; „See it on Home", „See in the Shop", vijenac (J12–J25) | `HubPressable`: na pritisak, u skrol listi na puštanje |
-| `ui_open` / `ui_close` | detalj cvijeta (J22, J36); sheet „???" (J23, J37) | sheet detalja (b24) |
+| `ui_tap` | filteri (J27); T1–T3 (J34); traka sezone (na vrh); „Show"; „See it on Home", „See in the Shop", vijenac (J12–J25); „Got it" u sheetu „???" | `HubPressable`: na pritisak, u skrol listi na puštanje |
+| `ui_open` / `ui_close` | detalj cvijeta (J22, J36); sheet „???" (J23, J37); Esc / Android back zatvara gornji sheet samo s `ui_close` | sheet detalja (b24), `flower_detail_sheet.gd:201` |
 | `ui_back` | „⌄" u detalju, pa `ui_close` | `CloseButton.tap_sfx` |
 | `ui_swipe` | sljedeći / prethodni cvijet (J35) | swipe huba |
 | `ui_toast` | „Not found yet" (strelica na neotkriven) | `PopupToast` |
@@ -110,6 +112,9 @@ Idem s preporukom ako ne kažeš drugačije.
 
 1. **Čestice sezone u heroju detalja.** Sheet detalja u igri nema čestica; `SeasonAmbient` igra koristi samo na polju sezone. Prototip ih u heroju drži (16, isti `SeasonAmbient`, mirne u Reduce motion) kao dio scene sezone u traženom detalju. Preporuka: **zadržati**. Ako ne, hero je mirna slika scene.
 2. **„Dvije nagrade dijele isti takt."** U igri svi sjajevi idu na istom satu i s istim periodom (1,2 s), ali svaki red ima svoj pomak faze iz id-a cvijeta (`collection_journal_row.gd:303`), pa dvije nagrade ne trepću zajedno. Prototip radi kao igra (jedna petlja za stranicu, faza po cvijetu). Preporuka: **kao igra**. Ako želiš da trepću zajedno, faza 0 za sve (izmjena i u igri).
+
+3. **O4 · Prag listanja prstom** (iz kruga 6, `_konzistentnost.md`). Sada: 50 px ekrana, omjer osa 1,4, bez brzog poteza. Igra (`swipe_pager.gd:15, 320–322`): 18 % širine stranice ili 320 px/s, omjer 1,15. Prijedlog: **kao igra**. Nije mijenjano do odluke.
+4. **O5 · Slaganje toastova.** Igra drži najviše 2 PopupToasta, korak 116 px igre (`popup_toast.gd:44, 96`); Journal ih stavlja jedan preko drugog. Prijedlog: **najviše 2, kao igra**; treba odlučiti smjer (toast je gore, igra slaže prema dolje). Nije mijenjano do odluke.
 
 Riješeno u toku faze 2: coini poslije nagrade i „Collect N" sviraju `reward_tick`, ne `coin`. Igra tako radi (`collection_journal_row.gd:390–392`, `scatter_burst.gd:145`, provjerava `journal_claim_smoke.gd:265`); `coin` iz `journal_claim_fx.gd:368` svira samo bez huba (testovi). Koordinator je ispravio zadatak.
 
@@ -228,7 +233,7 @@ Ukratko: faza 2 je u okviru šuma (×0,86–1,07) svugdje osim Reduce motion.
 - **Nagrada čeka:** jedna petlja za cijelu stranicu (sjaj, ivica, 4 iskre i titranje svih kartica s nagradom), umjesto jedne po kartici.
 - **Blooms skrol ×0,17** nije stvarna razlika: zastoji kao u fazi 1 (rizik 3), u obje verzije.
 
-**Provjera ponašanja.** Smoke faze 2, živi sat, i s punim pokretom i s Reduce motion: 32 koraka. Provjerava stanje poslije svake radnje i redoslijed zvukova iz `Sfx.log`: listanje, jezičak (susjedni i skok), tabovi (palac), filter, „Open ›", detalj (otvori, tier, sljedeći, kratko i dugo povlačenje, „⌄"), nagrada (`seed_pick` + `gift` + 6 / 1 `reward_tick`, brojač = novčanik), Collect N (`collect_all` jednom, bez `seed_pick`), čišćenje efekata, „???", gumica na kraju knjige i toast. Svih 14 zvukova svira svoj fajl iz `game/assets/audio/sfx/`, nijedan rezervu. JS grešaka nema.
+**Provjera ponašanja.** Smoke faze 2, živi sat, i s punim pokretom i s Reduce motion: 33 koraka (31 iz faze 2 + 2 za Esc u krugu 6; „Got it" sada traži `ui_tap` + `ui_close`, a uz Reduce motion povratak kratkog povlačenja mora biti odmah). Provjerava stanje poslije svake radnje i redoslijed zvukova iz `Sfx.log`: listanje, jezičak (susjedni i skok), tabovi (palac), filter, „Open ›", detalj (otvori, tier, sljedeći, kratko i dugo povlačenje, „⌄"), nagrada (`seed_pick` + `gift` + 6 / 1 `reward_tick`, brojač = novčanik), Collect N (`collect_all` jednom, bez `seed_pick`), čišćenje efekata, „???", gumica na kraju knjige i toast. Svih 14 zvukova svira svoj fajl iz `game/assets/audio/sfx/`, nijedan rezervu. JS grešaka nema.
 
 **Snimci.** Svih 53 stanja su ponovo snimljena na 20:9 i 16:9 (106 PNG-ova, ukupno 18,1 MB); kadrovi animacija 48 i 51 su pomjereni (1,3 s / 1,1 s) da pokažu prsten s coinima i sheet na pola puta. Tri videa imaju AAC audio traku iz `Sfx.log` (kit `render.py`, limiter), provjereno s `ffprobe` / `volumedetect`:
 

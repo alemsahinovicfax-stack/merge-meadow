@@ -174,7 +174,8 @@ Kao sheet detalja cvijeta u igri (`flower_detail_sheet.gd`, `SheetSlide`):
 ### 6.2 Zatvaranje
 - „⌄" (`ui_back` na pritisak), tap na zastor, povlačenje sheeta dolje, Android back. Svako zatvaranje svira `ui_close`.
 - Sheet pada 280 ms · u, cubic in (u = dio puta koji je ostao), zastor linearno isto toliko. Reduce motion: odmah.
-- Povlačenje vrha ili heroja: sheet ide za prstom; puštanje poslije 160 px igre (60 px) zatvara, kraće se vrati za 180 ms cubic out.
+- Povlačenje vrha ili heroja: sheet ide za prstom; puštanje poslije 160 px igre (60 px) zatvara, kraće se vrati za 180 ms cubic out (Reduce motion: odmah).
+- Esc / Android back zatvara gornji sheet („???" pa detalj), samo `ui_close`.
 
 ### 6.3 Tier
 - Tap na T1/T2/T3: `ui_tap`, skala 0,97 dok je prst dolje. Veliki cvijet se zamijeni odmah i „popne" 1 → 1,06 → 1 (88 + 132 ms, back out — promjena stanja dugmeta u igri). Reduce motion: bez popa.
