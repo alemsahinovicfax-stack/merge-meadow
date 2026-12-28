@@ -2255,6 +2255,48 @@ Stara verzija pada na prva dva.
 - Statičnu zastavicu „posao u toku" mijenja samo zadnji pokrenuti posao.
 - U GUT-u za kod koji čeka `process_frame` čekaj `get_tree().process_frame`, ne `wait_frames()`.
 
+## #235 — paralelne grane uzmu iste brojeve u katalogu: build 23 #130–#134 se sudario s memorijom, FPS-om i zvukom
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda, [[06-production/sljedeci-build/integracija|integracija]])
+**Simptom:** poslije spajanja grane `claude/b23-review-fixes` katalog je imao po dva unosa #130, #131, #132, #133 i #134. Git je pokazao samo sukob teksta u katalogu; reference u kodu (`# katalog #131`) i testovima su pokazivale na pogrešan unos.
+**Uzrok:** brojevi su bili podijeljeni po granama (memorija #128–#131 i #133, FPS #132, zvuk #134), ali je pregled builda 23 uzeo sljedeće slobodne brojeve na svojoj osnovi (#130–#134), ne iz podjele.
+**Rješenje:** unosi pregleda builda 23 su prenumerisani na **#230–#234**. Promijenjene su i sve reference: `pregled-koda.md`, `wip/b23-review-fixes.md`, komentari u `daily_gift.gd`, `main_menu.gd`, `meadow_trophy_badge.gd`, `season_stage.gd`, testovi i smokeovi. Red **Datum** svakog unosa kaže i bivši broj.
+**Pravilo:**
+- Poslije svakog spajanja provjeri duple brojeve: `grep -o '^## #[0-9]*' greske-katalog.md | sort | uniq -d` (mora biti prazno).
+- Prenumeriši granu koja nije uzela svoj dio podjele, i to u cijelom stablu (`git grep -n '#13[0-4]'`), ne samo u katalogu.
+
+## #236 — spajanje bez sukoba, a smoke se ne parsira: jedna grana obriše pomoćnu funkciju koju druga tek počne zvati
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda)
+**Simptom:** poslije spajanja FPS grane `daily_gift_smoke` je pao s `Parse Error: Function "_wait()" not found`. Git nije javio nijedan sukob u tom fajlu.
+**Uzrok:** FPS grana je zamijenila fiksna čekanja (`_wait(sec)`) čekanjem stanja (`SmokeWait`, #145) i obrisala `_wait`. Pregled builda 23 je u isti smoke dodao četiri nova `_wait(...)`, u drugim redovima. Tekstualno se spaja čisto, a skripta je pokvarena.
+**Rješenje:** četiri poziva idu kroz `SmokeWait.until(...)` sa stanjem koje se čeka (poklon uzet i prozor otvoren, naslov „Welcome back!“). Jedno namjerno čekanje vremena (0,6 s ulaza) je `SmokeWait.until_game(func() -> bool: return false, …)` s komentarom (commit `763eec9`).
+**Pravilo:** poslije spajanja pokreni smokeove fajlova koje su mijenjale **obje** grane, ne samo one iz sukoba. Za svaku funkciju koju grana briše uradi `git grep` po spojenom stablu.
+
+## #237 — smoke ispiše „ime: OK“, a smoke-all traži „ime OK“: test koji prolazi se vodi kao pao
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda)
+**Simptom:** `smoke-all` je za `run_golden_bush_smoke` i `run_near_miss_smoke` javljao `no OK line`, a u logu je stajalo `run_golden_bush_smoke: OK` i exit 0.
+**Uzrok:** `smoke-all.ps1` traži red `<ime> OK` (ili `<ime s razmacima> OK`). Dvotačka između imena i OK ne odgovara uzorku. Oba smokea iz builda 24 su tako ispisivala od početka.
+**Rješenje:** oba ispisuju `<ime> OK` ili `<ime> FAILED`.
+**Pravilo:** zadnji red smokea je tačno `<ime_smokea> OK` (ili `FAILED`). Novi smoke prvi put pokreni kroz `smoke-all -Filter`, ne samo direktno.
+
+## #238 — „sjemenka sedmice“ se računa iz liste koja raste usred sedmice: izbor skoči na drugu vrstu
+
+**Datum:** 2026-12-28 (pregled koda build 24 #3, [[06-production/build-24/sjemenka-sedmice|sjemenka-sedmice]])
+**Simptom:** nov igrač u ponedjeljak ima Barn Tulip kao sjemenku sedmice. U srijedu otključa Sunfence, a naljepnica na Homeu, oznaka u Journalu i bonus ×1,5 pređu na drugu vrstu.
+**Uzrok:** `seed_for_season` je svaki put računao `posmod(formula sedmice, broj kandidata)`. Kandidati su samo otključane ★2 / ★3 vrste, pa se broj kandidata mijenja kad se vrsta otključa.
+**Rješenje:** prvi izbor u sedmici se pamti po sezoni (`weekly_seed.picks_week` / `picks`, u saveu; stari save učita prazno). Važi dok je vrsta kandidat. Nova sedmica bira iz pune liste. Test je `test_unlock_mid_week_keeps_the_seed`.
+**Pravilo:** dnevni ili sedmični izbor iz liste koja se u tom periodu može promijeniti (otključavanje, kupovina, novi sadržaj) se zapamti i spremi pri prvom prikazu, ne računa se ponovo.
+
+## #239 — dva tweena na istom svojstvu: pobijedi onaj koji završi zadnji, ne onaj koji je zadnji pokrenut
+
+**Datum:** 2026-12-28 (pregled koda build 24 #9)
+**Simptom:** sjemenka koju igrač spasi od Nibbsa vrlo brzim tapom ostane podignuta i nagnuta na polju (skala 1,12, −3°), kao da je još u prstu.
+**Uzrok:** spašavanje je vodilo skalu i nagib u `_fx_tween` (0,15 s). Puštanje (`_end_drag`) ubije samo `_pose_tween` i pokrene novi (0,12 s do 1,0 / 0°). Oba rade, a `_fx_tween` završi kasnije i zadnji upiše pozu u prstu.
+**Rješenje:** skala i nagib idu samo kroz `_pose_tween` (koji `_end_drag` zamijeni). `_fx_tween` vodi samo providnost. Test je `test_quick_tap_rescue_lands_flat`.
+**Pravilo:** jedno svojstvo čvora (scale, rotation, position) ima jednog vlasnika tweena. Ako ga dva efekta mijenjaju, idu kroz istu funkciju koja ubije prethodni tween tog svojstva.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
