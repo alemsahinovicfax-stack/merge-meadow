@@ -12,7 +12,7 @@ povezano:
   - optimizacija-memorija-start-paket
   - reduce-motion-audit-b24
   - zvuk-audit-b24
-ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28, samo čitanje, tuđe grane nisu mijenjane): 3 važna nalaza (b23 popravke nisu ni u jednoj integraciji, release-check ne provjerava plugin podsjetnika, perf preset s version/code 22 blokira kapiju), 8 sitnih i 1 vjerovatan; tajni u repou nema, kapija AAB-a ostaje zaključana."
+ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28, tuđe grane nisu mijenjane): 3 važna nalaza (b23 popravke nisu ni u jednoj integraciji, release-check ne provjerava plugin podsjetnika, perf preset s version/code 22 blokira kapiju), 7 sitnih i 1 vjerovatan; tajni u repou nema, kapija AAB-a ostaje zaključana. Release skripte su popravljene prije faze 2: N-02 0f672e3, N-05 3c2a3a3, N-03 na perf grani 7decfed (§ 2a)."
 ---
 
 # Sljedeći build — bug i security review, faza 1
@@ -31,7 +31,7 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
   2. kapija ne provjerava plugin podsjetnika;
   3. novi perf preset će blokirati kapiju čim se podigne version code.
 - **Tajni u repou nema.** Keystore, `.env` i `*.local.*` nisu ni u jednoj grani ni u stablu `a483b75`, a `.gitignore` ih pokriva.
-- **Kapija AAB-a i dalje je zaključana.** `android-export.ps1 -Preset Aab` bez `release-check.ps1` odbija posao. Novi `PhonePerf` je debug APK s drugim paketom (`com.mergemeadow.game.perf`), a skripta odbija AAB koji sadrži dev scenu. Postojeća rupa: ako se export prekine sa Ctrl+C, okolina terminala ostaje otključana (N-05).
+- **Kapija AAB-a i dalje je zaključana.** `android-export.ps1 -Preset Aab` bez `release-check.ps1` odbija posao. Novi `PhonePerf` je debug APK s drugim paketom (`com.mergemeadow.game.perf`), a skripta odbija AAB koji sadrži dev scenu. Postojeća rupa: ako se export prekine sa Ctrl+C, okolina terminala ostaje otključana (N-05, popravljeno u `3c2a3a3`).
 
 ## 1. Pregledane grane
 
@@ -52,16 +52,56 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
 | ID | Težina | Grana · commit | Gdje | Šta | Status |
 |---|---|---|---|---|---|
 | N-01 | **važno** | `claude/b23-review-fixes` `3d428b0` | integracija | popravke #130–#134 builda 23 nisu ni u b24 ni u sljedećoj integraciji | potvrđeno (git) |
-| N-02 | **važno** · security/release | build 24 `a483b75` | `scripts/release-check.ps1:177-199` | kapija ne provjerava plugin `MeadowNotify` (podsjetnici) | potvrđeno (čitanje) |
-| N-03 | **važno** · release | `redesign-godot-perf` `6180ac9` | `game/export_presets.cfg:1016`, `release-check.ps1:124-125` | 4. Android preset s `version/code=22` ruši kapiju pri podizanju koda | potvrđeno (proba) |
+| N-02 | **važno** · security/release | build 24 `a483b75` | `scripts/release-check.ps1:177-199` | kapija ne provjerava plugin `MeadowNotify` (podsjetnici) | **popravljeno** `0f672e3` (proba) |
+| N-03 | **važno** · release | `redesign-godot-perf` `6180ac9` | `game/export_presets.cfg:1016`, `release-check.ps1:124-125` | 4. Android preset s `version/code=22` ruši kapiju pri podizanju koda | **popravljeno** na perf grani `7decfed` (proba) |
 | N-04 | sitno | `opt-mem-start-pkg` `b5a2ae8` | `scripts/package-analysis/run_bench.ps1:27-38` | bench ostavlja `APPDATA` i `MM_*` u terminalu | potvrđeno (proba) |
-| N-05 | sitno · security (postojeće) | master / b22 | `release-check.ps1:147-150`, `android-export.ps1:56-59` | `MM_RELEASE_GATE=1` i lozinka keystorea ostaju u okolini terminala | potvrđeno (čitanje + proba istog obrasca) |
+| N-05 | sitno · security (postojeće) | master / b22 | `release-check.ps1:147-150`, `android-export.ps1:56-59` | `MM_RELEASE_GATE=1` i lozinka keystorea ostaju u okolini terminala | **popravljeno** `3c2a3a3` (proba: 8/16 pada na starom kodu) |
 | N-06 | sitno | b23 fixes ↔ opt-mem ↔ FPS ↔ sfx | `docs/05-technical/godot/greske-katalog.md` | brojevi u katalogu grešaka se sudaraju (#128–#134) | potvrđeno (git) |
 | N-07 | sitno · test | `redesign-sfx` `0a903cf` | `game/scripts/dev/audio_smoke.gd:132-148`; `sounds.json` „ambience" | `pending` gasi provjeru poziva; ambijent ide u AAB bez ijednog poziva | potvrđeno (čitanje) |
 | N-08 | sitno · privatnost/podaci | `redesign-godot-perf` `6180ac9` | `game/scripts/autoload/analytics.gd:50` | perf APK šalje analitiku na produkcijski Aptabase ključ | potvrđeno (čitanje) |
 | N-09 | sitno | `game-fps-opt` `dc47aac` | `game/scripts/visual/lane_background.gd:64, 219, 287` | `finish_theme` može prepisati noviji `apply_theme` | potvrđeno (čitanje), danas uspavano |
 | N-10 | sitno | `game-fps-opt` `dc47aac` | `game/scripts/camp/arena_chip_bake.gd:94` | bake čipova se može pokrenuti dvaput poslije izlaska i povratka u stablo | potvrđeno (čitanje), danas uspavano |
 | N-11 | sitno | build 24 `a483b75` | `game/scripts/dev/field_pip_life_smoke.gd:199` | smoke pada i bez novih grana (prijave dvije sesije) | **vjerovatno** (nije pokretano ovdje) |
+
+### 2a. Popravke prije faze 2 (2026-12-28)
+
+Koordinator je tražio da se release skripte poprave odmah, prije faze 2. Ostale nalaze su dobile sesije koje drže taj kod. Svaka popravka je u svom commitu, s probom. Ništa nije pushano.
+
+| ID | Ko popravlja | Commit | Proba | Stanje |
+|---|---|---|---|---|
+| N-02 | ova sesija | `0f672e3` na `claude/review-bug-sec-e13111` | `scripts/release/release-gate-test.ps1 -Only plugins`: 7/7; pravi paketi: AAB builda 22 pada (fale PlayInAppReview i MeadowNotify), AAB builda 24 prolazi | gotovo |
+| N-05 | ova sesija | `3c2a3a3` na `claude/review-bug-sec-e13111` | `release-gate-test.ps1 -Only env`: 16/16 na novom kodu, 8/16 pada na `a483b75` | gotovo |
+| N-03 | perf sesija (dogovor niže) | `7decfed` na `claude/redesign-godot-perf-15636b` | `scripts/release/android-presets-test.ps1` (njihova); ovdje ponovljeno na pravom presets fajlu iz `6180ac9` | gotovo |
+| N-04 | opt-mem sesija | — | — | dodijeljeno |
+| N-06, N-11 | integracija | — | — | dodijeljeno |
+| N-07 | završni korak redizajna (UZ) | — | — | dodijeljeno |
+| N-08 | perf sesija | `03dbe28` (vidljiv na perf grani, ovdje nije pregledan) | — | kod njih |
+| N-09, N-10 | FPS sesija | — | — | dodijeljeno |
+
+**Dogovor za N-03.** Popravak je trebao imati dvije strane: preset (perf sesija) i kapiju (ova sesija). Perf sesija je u `7decfed` već popravila i stranu kapije:
+- `scripts/release/android-presets.ps1` čita `version/code` i `version/name` samo iz preseta „Android Debug", „Android Release AAB" i „Android Release APK", po imenu;
+- kapija pada kad se ta tri razlikuju, kad jedan fali ili postoji dvaput, ili kad nema `version/code`;
+- verzija za Play i za poređenje s `project.godot` uzima se iz AAB preseta.
+
+Zato je dogovoreno ovako:
+- **perf preset ne mora pratiti code** i smije ostati na svom, jer ga kapija ne gleda;
+- moja verzija istog popravka je povučena, da se dvije izmjene istih redova u `release-check.ps1` ne sudare;
+- perf sesija je obaviještena.
+
+Provjereno: na pravom `export_presets.cfg` iz `6180ac9` tri release preseta su podignuta na 23, a perf je ostao na 22. Stara kapija tada pada s „različit version/code: 22, 23", a nova prolazi s code 23.
+
+**Spajanje.**
+- `git merge-tree` ove grane (`3c2a3a3`) sa `claude/redesign-godot-perf-15636b` (`6e569ac`), `claude/next-build-integration-88396f`, `claude/opt-mem-decisions` i `claude/game-fps-opt-b656cb`: 0 konflikata.
+- Na spojenom stablu ove i perf grane prolaze oba testa kapije: `release-gate-test.ps1` 23/23 i `android-presets-test.ps1`.
+- `android-plugins.ps1` se učitava tek u koraku 5, da ne bude u istom redu kao `android-presets.ps1` s perf grane.
+
+**Kapija ostaje zaključana za ručni AAB.**
+- `android-export.ps1 -Preset Aab` bez kapije i dalje odbija posao (test „rucni -Preset Aab bez kapije je odbijen").
+- Poslije prekinute kapije odbija i iz istog terminala; na starom kodu je tu prolazio.
+- Kapija i dalje postavlja `MM_RELEASE_GATE=1` samo dok traje njen AAB export; test potvrđuje da ga `android-export` tada dobije.
+- `-SkipSmokes` i dalje dobija `-NoGate`.
+
+`release-check.ps1` u cjelini nije pokretan (treba Godot i ~20 min). Testirani su njegovi dijelovi: lažni repo, lažni Godot, lažni paketi.
 
 ### N-01 · Popravke builda 23 nisu ni u jednoj integraciji — važno
 
@@ -93,6 +133,7 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
   - u provjeru manifesta dodati `org\.godotengine\.plugin\.v2\.MeadowNotify` i `android\.permission\.POST_NOTIFICATIONS`;
   - u `$dexWant` dodati `Lcom/mergemeadow/meadownotify/MeadowNotifyPlugin;`, `Lcom/mergemeadow/meadownotify/ReminderWorker;` i `Landroidx/work/WorkManager;`.
 - **Test:** proba s privremeno isključenim pluginom mora dati `RELEASE BLOCKED`.
+- **Popravljeno (`0f672e3`):** lista pluginova je u `scripts/release/android-plugins.ps1`: meta-data i dozvola u manifestu, klase u dexu, za sva tri plugina. Kapija pada s imenom plugina koji fali. Test `scripts/release/release-gate-test.ps1 -Only plugins` ima lažne pakete: bez plugina, bez dozvole, bez `ReminderWorker`, multidex i APK raspored. Na pravim paketima AAB builda 22 (2026-12-24) pada jer fale PlayInAppReview i MeadowNotify, a AAB builda 24 (opt-mem, 2026-12-27) prolazi.
 
 ### N-03 · Perf preset s `version/code=22` blokira kapiju — važno (release)
 
@@ -106,6 +147,7 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
   - `release-check.ps1` čita `version/code` samo iz preseta po imenu (Android Debug / Release AAB / Release APK) i provjerava ih;
   - ili perf preset prati isti kod, a poruka kaže „sva četiri".
 - **Test:** proba na kopiji `export_presets.cfg` s perf presetom na drugom kodu.
+- **Popravljeno na perf grani (`7decfed`):** kapija čita samo tri preseta po imenu (prva opcija), a perf preset ne mora pratiti code. Dogovor je u § 2a.
 
 ### N-04 · `run_bench.ps1` ostavlja `APPDATA` i `MM_*` u terminalu — sitno
 
@@ -125,8 +167,18 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
 - **Scenarij:**
   - Ctrl+C dok traje export AAB-a (više minuta) prekine skriptu prije reda 150, pa u terminalu ostane `MM_RELEASE_GATE=1`. Sljedeći ručni `android-export.ps1 -Preset Aab` u tom terminalu napravi `merge_meadow.aab`, AAB s **pravim** imenom, bez testova. Ostaje samo pravilo da se ne uploada ručno.
   - Lozinka keystorea je u okolini svakog procesa koji se kasnije pokrene iz tog terminala (Godot, Python, agent alati).
-- **Dokaz:** obrazac curenja je dokazan probom kod N-04; prekid prije reda 150 slijedi iz koda (nema `finally`).
+- **Dokaz (proba, `release-gate-test.ps1 -Only env -From <a483b75>`):** prava skripta se pusti u lažnom repou i prekine kao Ctrl+C (`PowerShell.Stop` u istom procesu). Na starom kodu pada 8 od 16 provjera:
+  - poslije prekida AAB exporta u terminalu ostaje `MM_RELEASE_GATE=1`, pa ručni `-Preset Aab` iz tog terminala prođe kapiju;
+  - poslije Ctrl+C usred exporta ostaje lozinka keystorea, a path i user ostaju i poslije običnog pada;
+  - `GRADLE_OPTS` ostaje promijenjen;
+  - keystore env koji je korisnik sam postavio skripta briše;
+  - **dodatno nađeno:** Ctrl+C usred GUT-a ostavi `APPDATA` na scratch kopiji, pa igra iz tog terminala čita prazan save.
 - **Popravka:** `try { … } finally { Remove-Item Env:MM_RELEASE_GATE … }` u `release-check.ps1`; u `android-export.ps1` vratiti (obrisati) `GODOT_ANDROID_KEYSTORE_RELEASE_*` u `finally` poslije exporta, ili ih dati samo Godot procesu.
+- **Popravljeno (`3c2a3a3`):**
+  - `release-check.ps1` vraća `MM_RELEASE_GATE` i `APPDATA` u `finally`;
+  - `android-export.ps1` drži keystore iz cfg i `GRADLE_OPTS` u okolini samo dok traje export, a u `finally` vraća sve na staro;
+  - env koji je korisnik sam postavio skripta više ne dira.
+  - Ista proba na novom kodu: 16/16.
 
 ### N-06 · Brojevi u katalogu grešaka se sudaraju — sitno
 
@@ -226,7 +278,7 @@ Interakcije provjerene čitanjem, bez nalaza:
 
 1. Spojiti `claude/b23-review-fixes` (N-01) i renumerisati katalog (N-06). To radi integraciona sesija ili koordinator.
 2. Ponoviti review na `master...claude/next-build-integration` (redizajn Shopa i Journala uključen).
-3. Popraviti N-02, N-03, N-04, N-05, N-07, N-08 i, ako ih redizajn počne koristiti, N-09 i N-10. Svaki nalaz dobija test i svoj commit.
+3. N-02 i N-05 su gotovi ovdje, a N-03 na perf grani (§ 2a). U integraciji provjeriti da su sve tri grane spojene, pa pustiti `scripts\release\release-gate-test.ps1` i `scripts\release\android-presets-test.ps1`. Ostali nalazi su kod sesija iz § 2a; u fazi 2 provjeriti njihove popravke. Svaki nalaz dobija test i svoj commit.
 4. N-11: pokrenuti smoke na bazi i na integraciji, pa odlučiti.
 
 ## Povezano
