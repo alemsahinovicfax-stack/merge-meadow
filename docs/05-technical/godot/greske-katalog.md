@@ -1831,7 +1831,8 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Slike:
   - 90 / 90 identične (9 skinova × 10 koraka kroz svih 5 pogleda, svaki korak zaustavljen na istom trenutku);
   - na pravim ekranima identični su Pipovi na Homeu i Level Pathu, sličice Ormara i Shop;
-  - Pip polja hoda na nasumično mjesto, pa se razlikuje i staro protiv starog.
+  - Pip polja na fiksnom mjestu (polje zaustavljeno, prozor van ekrana): Pip izolovan 19 / 19 isti, staro protiv novog i staro protiv starog. Bez fiksnog mjesta se razlikuje i staro protiv starog, jer Pip hoda na nasumično mjesto.
+- `release_pip` kroz `fps_spike_probe`: s prozorom 9,4 → 5,4 ms medijan (3 kruga), headless 7,4 → 4,3 ms. Zatvaranje polja (headless) 20,6 → 10,2 ms.
 - GUT 573/573 i 15 smokeova s Pipom: OK.
 - GUT `test_pip_kept_views`: vraćen pogled je u svakom svojstvu isti kao tek sagrađen rig (Classic, Sir Pip), i poslije 0,37 s animacije.
 

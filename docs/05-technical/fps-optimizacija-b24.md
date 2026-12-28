@@ -6,12 +6,12 @@ tags: [tehnicko, performanse, fps, build-24]
 povezano:
   - performanse
   - greske-katalog
-ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); krug 5: Pip rig čuva sagrađen pogled (prelaz hod ↔ stajanje 5–7 → ~2 ms), arena_redesign_smoke sam postavlja sezonu, F3 na zasebnoj grani; A/B pod punim CPU-om, otvoreno."
+ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); krug 5: Pip rig čuva sagrađen pogled (prelaz hod ↔ stajanje 5–7 → ~2 ms, release_pip 9,4 → 5,4 ms, slike iste i za Pipa polja), arena_redesign_smoke sam postavlja sezonu, F3 na zasebnoj grani (vlasnik odobrio), review N-09 / N-10 popravljene; perf_suite p99 ostalih scenarija čeka prozor."
 ---
 
 # FPS optimizacija — build 24 (2026-12-27)
 
-Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #132, #145–#149, #190–#193. Krugovi 2–4 (2026-12-27/28): [[#Krug 2 (2026-12-27)]], [[#Krug 3 — nalazi drugih sesija (2026-12-28)]], [[#Krug 4 — skriveni posao i prva debela linija (2026-12-28)]].
+Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #132, #145–#149, #190–#194, #200–#202. Krugovi 2–5 (2026-12-27/28): [[#Krug 2 (2026-12-27)]], [[#Krug 3 — nalazi drugih sesija (2026-12-28)]], [[#Krug 4 — skriveni posao i prva debela linija (2026-12-28)]], [[#Krug 5 — stavke iz „Otvoreno" (2026-12-28)]].
 
 ## Sažetak
 
@@ -29,6 +29,7 @@ Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Gran
 | 10 | Postepena gradnja staze i livade Arene — API za redizajn (krug 3) | `956901b` | korak p95 2,7–3,0 ms umjesto jednog komada od 18–29 ms; igra još ide starim putem |
 | 11 | Oblačić s poklonom: `_process` ugašen i na `READY` (krug 4) | `48862c6` | Home (polje zatvoreno) main 0,36 → 0,31 ms |
 | 12 | Skriveni Pip rigovi: AnimationPlayeri i IdleDetail stoje (krug 4) | `b82e57c` | Home main 0,31 → 0,27 ms (ukupno −23 %) |
+| 13 | Pip rig čuva sagrađen pogled (krug 5) | `4ac74f2` | `release_pip` 9,4 → 5,4 ms; prelaz hod ↔ stajanje 5–7 → ~2 ms |
 
 Testovi i alati (krug 2): smokeovi bez fiksnog čekanja `ae40b64`, `run_perf_bench` `e38856b`, `restore_save` čeka pozadinski save `aca1e5f`.
 
@@ -156,7 +157,7 @@ Isti bench kao polazno stanje, ali **neupareno** (drugo vrijeme dana): CPU je ov
 |---|---|---|---|
 | Otvori polje (animirano) | 34–45 ms → 24–29 | 31–43 → 26–31 | ispravljeno (5, 6) |
 | Otvori polje, prvi put u sesiji | `set_u` 68–84 ms → ~2 | 104–317 → tap…F2 99–124 ukupno | ispravljeno (krug 2, izmjena 11) |
-| Kraj otvaranja polja (`release_pip`) | 10–11 (rig 5–9) | — | rig: prvi put i dalje gradnja; svaki sljedeći prelaz hod ↔ stajanje 5–7 → ~2 ms (krug 5, izmjena 19) |
+| Kraj otvaranja polja (`release_pip`) | 9,4 → 5,4 (medijan; prvi put u procesu gradnja, 9–15) | 17 → 20 (v. izmjena 19) | ispravljeno (krug 5, izmjena 19); prvi put u sesiji otvoreno |
 | Učitavanje Arene u hubu (`Page_4` → pečenje) | — | najgori 79–173 → 55–69 | ispravljeno (krug 3, izmjena 12) |
 | Zatvori polje | 17–24 | ~21 | nije dirano |
 | Ormar (Looks) otvori | 6–16 | 32–35 (prvi put 92) | nije dirano |
@@ -367,12 +368,31 @@ Na polju se to plaća na svakom polasku i zaustavljanju Pipa i na kraju otvaranj
 | pravo polje, `set_pose` walk (10 puta, medijan) | 5,0 / 7,0 / 7,2 / 5,2 ms | 2,2 / 2,0 ms |
 | pravo polje, `set_pose` idle (medijan) | 6,3 / 7,1 / 7,3 / 7,1 ms | 2,0 / 4,0 ms |
 
+**A/B `release_pip`** kroz `fps_spike_probe` (`MM_PART=field`, kopija vlasnikovog savea, CPU 100 %; otvaranja 1–4 imaju pogled već sagrađen):
+
+| Mjerenje (medijan [min–max]) | staro | novo |
+|---|---|---|
+| `release_pip`, prozor van ekrana, 3 kruga naizmjenično (12 otvaranja) | 9,40 [6,6–10,3] ms | 5,42 [3,7–7,3] ms |
+| `release_pip`, headless, 2 kruga (16 otvaranja) | 7,38 ms | 4,28 ms |
+| prvo otvaranje u procesu (pogled se gradi), prozor | 9,0 / 10,6 / 10,9 ms | 14,7 / 11,6 / 10,5 ms |
+| zatvaranje polja (`close_season_field`), headless | 20,6 ms | 10,2 ms |
+| prvi frejm poslije `release_pip` | 17,1 ms (prozor) · 7,7 ms (headless) | 19,8 · 8,5 ms |
+
+S prozorom je u novim runovima sporiji bio i `sync_content` (14,7 → 18,5 ms), u sva tri kruga. Zato je otvaranje razloženo headless (`hold_pip` / `apply_season` / `notify`):
+- `hold_pip` je 0,3 ms u oba, dakle ne prolazi kroz izmijenjeni kod;
+- `apply_season` je 6,1 → 3,9 ms, a `notify` 10,3 → 10,5 ms.
+
+Višak `sync_content` s prozorom je, dakle, opterećenje laptopa, a ne izmjena. Prvi frejm je u novom malo veći u oba mjerenja (+2,7 / +0,8 ms medijan), ali se opsezi preklapaju. To nije ni dokazano ni isključeno (Otvoreno 3).
+
 Povratak pogleda razložen (medijan): skidanje starog 0,44, reset dijelova 0,32, kačenje 0,54, play 0,08 ms. Prvi prelaz na pogled koji nije sagrađen je i dalje gradnja (5–9 ms): u sesiji je to prvi hod Pipa poslije prvog otvaranja polja.
 
 **Izgled:**
 - `pip_kept_probe`: 9 skinova × 10 koraka kroz svih 5 pogleda (klip s rekvizitom, hod, nazad, three_q, njuškanje, top…), svaki korak zaustavljen na istom trenutku. 90 / 90 slika identične, a staro protiv starog takođe 0.
 - `pip_screens_probe`, pravi ekrani (Home, polje, Level Path, Ormar, Shop), Pip izolovan na slici. Identični su Pipovi na Homeu, Level Pathu, sličice Ormara i Shop.
-- Pip polja hoda na nasumično mjesto (podpiksel), pa se razlikuje i staro protiv starog. Ponavljanje s Pipom na fiksnom mjestu (`process_mode` polja ugašen, Pip na istom pikselu) **čeka dozvolu za prozor**.
+- Pip polja hoda na nasumično mjesto (podpiksel), pa se bez fiksnog mjesta razlikuje i staro protiv starog. Zato je ponovljeno s Pipom na fiksnom mjestu (`process_mode` polja ugašen, Pip na istom pikselu; prozor van ekrana, kad je vlasnik nakratko dozvolio prozor):
+  - Pip izolovan: **19 / 19 slika identične**, staro protiv novog i staro protiv starog. To su Home, polje (hod, stajanje, reakcija na tap), Level Path, Ormar (Pip polja i kartice three_q) i Shop (3 Pipa).
+  - S okolinom se 5 slika razlikuje i staro protiv starog (pozadinske animacije, 5–152 px), a staro protiv novog isto tih 5 (14–100 px).
+  - Uslov za `4ac74f2` (slika Pipa polja) je ispunjen, popravka ne treba.
 - Loot ekran nema Pipa.
 
 **Testovi:** GUT `test_pip_kept_views`, 7 testova:
@@ -399,7 +419,7 @@ Kad vlasnik dozvoli prozor (i po mogućnosti s punjačem):
 - `MM_ONLY=hub_camp,hub_arena,hub_journal,hub_shop,camp,journal,shop,settings,arena,run_pause,loot`;
 - dopuniti red „ostale stranice" u tabeli „Poslije".
 
-Isto **čeka dozvolu za prozor**: A/B `release_pip` kroz `fps_spike_probe` (polje). `set_pose` na pravom polju (gore) je izmjeren prije zabrane prozora.
+Vlasnik je 2026-12-28 popodne nakratko dozvolio prozor. Tada su urađeni slika Pipa polja na fiksnom mjestu i A/B `release_pip` (izmjena 19). `perf_suite_bench` nije stigao, jer je zabrana prozora vraćena prije njega. I dalje **čeka dozvolu za prozor**.
 
 ### 21. F3 — save pri zatvaranju Ormara (grana `claude/fps-f3-wardrobe-save`, za odluku vlasnika)
 
@@ -414,6 +434,23 @@ Grana = vrh ove grane + 1 commit. Ova grana to nema.
 - Dobitak: save iz frejma zatvaranja (12–16 ms, do 93 ms pod opterećenjem) ide van tog frejma.
 - Rizik: ako se igra sruši (ne pauza ni izlaz) u 0,5 s poslije zatvaranja, odjeća se ne snimi.
 - Provjereno na grani: GUT 578 / 578, 7 smokeova Ormara i kozmetike OK (`wardrobe`, `shop_looks_v2`, `shop_cosmetic_buy`, `premium_pip`, `companion_picker`, `notify_dots`, `iap_off`).
+
+### 22. Review: dvije uspavane greške u kodu ove grane (N-09 `20731f4`, N-10 `c74a1a1`)
+
+Review sljedećeg builda (`claude/review-bug-sec-e13111`, `docs/06-production/sljedeci-build/review-bug-security.md`) našao je dvije greške u kodu iz kruga 3. Igra danas nijednu ne okida.
+
+- **N-09, `lane_background.gd` (#201):** `finish_theme` je mogao vratiti stariju sezonu poslije novijeg `apply_theme`.
+  - `apply_theme` sad poništi pripremu u toku.
+  - `begin_theme()` bez sezone prati aktivnu: ako se aktivna promijeni prije `finish_theme`, gradi se nova aktivna.
+  - Izričita sezona ostaje.
+  - GUT `test_stepwise_builds` +3.
+- **N-10, `arena_chip_bake.gd` (#202):** domaćin izađe iz stabla i vrati se usred pečenja, pa `ensure()` pokrene drugi baker i peku dva.
+  - Uveden je broj bakea: stari baker poslije `await` vidi da je zamijenjen, ukloni se i ne dira zastavicu novog.
+  - Novi GUT `test_arena_chip_bake` (3).
+
+Stara verzija pada na novim testovima (4 od 10 u ta dva fajla), a nova prolazi 10 / 10.
+
+Poslije kruga 5: GUT 579 / 579; srodni smokeovi 7 / 7 (`arena_redesign`, `arena_tab_news`, `arena_v2_fields`, `merge_arena`, `run_redesign`, `run`, `season_run`; `-Workers 1`, headless).
 
 ## Nalazi za sesiju „Optimizacija memorije, starta i paketa" (zapisano, nije mijenjano)
 
@@ -430,7 +467,7 @@ Grana = vrh ove grane + 1 commit. Ova grana to nema.
 
 1. **Ormar, tab Pip skin: 80–91 ms** po promjeni taba (gradi kartice s rigom Pipa po skinu). Rješenje bi bio keš mreže po slotu (više memorije) ili gradnja kartica kroz više frejmova — sačekati redizajn Looks (`mock-shop-looks`).
 2. **Ulazak na Shop: 27–61 ms** sinhrono — sačekati redizajn Shopa.
-3. **`release_pip`, prvi put u sesiji:** `UiPip` sad čuva sagrađen pogled (izmjena 19), ali prvi prelaz na pogled „side" je i dalje gradnja (5–9 ms; obično prvi hod Pipa poslije prvog otvaranja polja). Moguće: sagraditi drugi pogled unaprijed dok je polje skriveno (miran frejm). Nije rađeno. A/B `release_pip` kroz `fps_spike_probe` i slika Pipa polja čekaju dozvolu za prozor (izmjene 19, 20).
+3. **`release_pip`, prvi put u sesiji:** `UiPip` sad čuva sagrađen pogled (izmjena 19), ali prvi prelaz na pogled „side" je i dalje gradnja (5–9 ms; obično prvi hod Pipa poslije prvog otvaranja polja). Moguće: sagraditi drugi pogled unaprijed dok je polje skriveno (miran frejm). Nije rađeno. A/B `release_pip` (9,4 → 5,4 ms) i slika Pipa polja su urađeni (izmjena 19). Prvi frejm poslije `release_pip` je u novom malo veći (+0,8–2,7 ms, opsezi se preklapaju): provjeriti s prozorom kad laptop nije pod punim opterećenjem.
 4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — odluka vlasnika. Pripremljeno na grani `claude/fps-f3-wardrobe-save` (izmjena 21); ova grana to nema.
 5. **Postepena gradnja nije uključena u igru** (izmjena 13): u trenutnoj igri nema smjene sezone usred runa ni Merge Hint sheeta. U Areni bi `prepare_step` skinuo ~5 ms s frejma gradnje stranice samo ako se livada ne crta u tom frejmu — nije rađeno.
 6. **`perf_suite_bench` p99 ostalih scenarija** — čeka dozvolu za prozor; headless nema `main` (izmjena 20).
@@ -442,7 +479,7 @@ Grana = vrh ove grane + 1 commit. Ova grana to nema.
 
 - [[05-technical/_index|← Tehničko]]
 - [[performanse]] — pravila 20–22
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #132, #145–#149, #190–#193
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #132, #145–#149, #190–#194, #200–#202
 - `skriveni-posao-b24.md` (grana `claude/reduce-motion-gaps-4ee6ea`) — skriveni posao, izvor nalaza za krug 4
 - `fps-budzet-godot.md` (grana `claude/redesign-godot-perf-15636b`) — FPS budžet redizajna, izvor nalaza za krug 3
 - [[optimizacija-memorija-start-paket]] — memorija, start i paket (druga grana, isti dan)
