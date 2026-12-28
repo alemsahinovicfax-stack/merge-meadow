@@ -7,6 +7,7 @@ extends SceneTree
 ##   b14_none — isti run bez korpe; b14_rm — Reduce motion
 ##   b17_before / _spread / _fly / _pop / _after / _rm — kupovina Loot Lv3 u sheetu (+ *_card 2×).
 ##   b17 hvata prozor (Home je prava scena): za oštru sliku --resolution 540x960.
+##   b18_choice_calm / _brisk / _rm — izbor Calm · Brisk (+ *_card panel 2×); b18_run_calm / _brisk — HUD 0:03 / 2:03.
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana, bez zvuka:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##         --resolution 360x640 -s res://scripts/dev/b24_items_capture.gd
@@ -235,3 +236,59 @@ func _upgrade_shots() -> void:
 	await _wait(0.1)
 	await _root_shot("b17_rm", card)
 	_gs.set("reduce_motion", false)
+
+
+# --- #18 Endless Calm / Brisk --------------------------------------------------------------
+
+func _start_endless_run(brisk: bool) -> Node:
+	await _clear()
+	_gs.call("set_active_season", SID)
+	_gs.set("loadout_type_id", "")
+	_gs.call("begin_endless_run", brisk)
+	var run := (load("res://scenes/run/run_scene.tscn") as PackedScene).instantiate()
+	_svp.add_child(run)
+	var player := run.get_node("Player")
+	var hit := Callable(run, "_on_player_hit_obstacle")
+	if player.is_connected("hit_obstacle", hit):
+		player.disconnect("hit_obstacle", hit)
+	# Staza se popuni (prepreke i plijen za taj sat), pa slika.
+	await _wait(3.0)
+	return run
+
+
+## b18_choice_calm (rekord 4:12, Calm default) · b18_choice_brisk (zapamćen Brisk) ·
+## b18_choice_rm (Reduce motion) · b18_run_calm (0:03) · b18_run_brisk (2:03, Pace 12).
+func _brisk_shots() -> void:
+	await _clear()
+	_gs.call("reset_seasons_to_s1")
+	_gs.call("set_active_season", SID)
+	_gs.set("reduce_motion", false)
+	var d: LevelPathDomain = _gs.get("level_path_domain")
+	d.reset()
+	d.set_level(SID, 16)
+	d.record_endless(SID, 252.0)
+	_gs.set("endless_brisk_seasons", {})
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _wait(1.0)
+	var home := current_scene
+	home.get_node("%SeasonStage").call("open_season_field")
+	await _wait(2.0)
+	home.call("_refresh_endless_button")
+	for pair in [["b18_choice_calm", false, false], ["b18_choice_brisk", true, false], ["b18_choice_rm", false, true]]:
+		_gs.call("set_endless_brisk_choice", SID, pair[1])
+		_gs.set("reduce_motion", pair[2])
+		home.call("open_endless_start_choice")
+		await _wait(0.5)
+		var modal := home.call("get_endless_start_choice") as Control
+		await _root_shot(str(pair[0]), modal.get("panel") as Control)
+		modal.call("close", false)
+		await _wait(0.2)
+	_gs.set("reduce_motion", false)
+	_gs.call("set_endless_brisk_choice", SID, false)
+	await _start_endless_run(false)
+	await _shot("b18_run_calm")
+	await _start_endless_run(true)
+	await _shot("b18_run_brisk")
+	await _clear()
+	_gs.set("run_is_endless", false)
+	_gs.set("endless_start_sec", 0.0)

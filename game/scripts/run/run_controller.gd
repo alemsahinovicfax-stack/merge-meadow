@@ -354,14 +354,15 @@ func _set_icon(rect: TextureRect, tex: Texture2D) -> void:
 func start_run() -> void:
 	_pip_play("run_start")
 	Sfx.play("run_go")
-	elapsed = 0.0
+	# #18: Brisk Endless kreće od sata 2:00 (težina, Pace, ciljevi i rekord idu po satu).
+	elapsed = GameState.run_start_clock()
 	coin_count = 0
 	seeds_by_type = {}
 	twin_count = 0
 	_rows_spawned = 0
 	_guaranteed_seed_done = false
 	_next_obstacle_stump = false
-	_next_bush_at = UiRun.BUSH_FIRST_AFTER
+	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
 	_start_run_bonus()
 	await _reset_common()
 	_play_level_intro()
@@ -1704,7 +1705,8 @@ func _update_bush_spawn() -> void:
 ## nizovi od nule.
 func _start_run_bonus() -> void:
 	if GameState.is_endless_mode():
-		golden_plan.start_endless()
+		# #18: raspored od sata na startu runa (Brisk 2:00 → prvi na 2:45), ne od trenutnog sata.
+		golden_plan.start_endless(GameState.run_start_clock())
 	else:
 		golden_plan.start_level(GameState.get_run_duration(), GameState.is_first_run(), randf())
 	bush_combo = RunBonusScript.BushCombo.new()
@@ -2021,6 +2023,7 @@ func _telemetry_row(failed: bool) -> Dictionary:
 		"mode": "endless" if endless else "level",
 		"first_run": GameState.is_first_run(),
 		"elapsed": elapsed,
+		"start_sec": GameState.run_start_clock(),
 		"end": _end_reason if failed else "finish",
 		"magnet": GameState.magnet_level,
 		"loot": GameState.multiplier_level,

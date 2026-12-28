@@ -33,11 +33,15 @@ class GoldenPlan:
 		var allowed := not first_run and roll_chance < RunBalance.GOLDEN_BUSH_CHANCE and duration > 0.0
 		next_at = RunBalance.golden_bush_level_at(duration, roll_time) if allowed else INF
 
-	func start_endless() -> void:
+	## #18: Brisk (start_sec 120) zadrži ritam Calma — prvi zlatni grm 45 s od starta (165 s).
+	func start_endless(start_sec: float = 0.0) -> void:
 		endless = true
 		seen = 0
 		taken = 0
-		next_at = RunBalance.golden_bush_endless_at(0)
+		var k := 0
+		while RunBalance.golden_bush_endless_at(k) < start_sec + RunBalance.GOLDEN_BUSH_ENDLESS_FIRST:
+			k += 1
+		next_at = RunBalance.golden_bush_endless_at(k)
 
 	func is_due(elapsed: float) -> bool:
 		return elapsed >= next_at

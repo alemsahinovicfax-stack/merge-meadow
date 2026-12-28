@@ -93,9 +93,11 @@ const MOCHI_UNLOCK_CAMP_LEVEL := 2
 
 enum TutorialStep { RUN1, CAMP1, RUN2, CAMP_MERGE, FREE }
 
-## Legacy: Endless je od balansa ciklus 1 jedna rampa (RunLevelLibrary.get_endless_config_at);
-## enum i "endless_difficulty" ostaju samo zbog starih saveova.
-enum EndlessDifficulty { EASY, NORMAL, HARD }
+## Build 24 #18 (B14): Endless „Brisk" kreće od sata i težine 2:00 (preskače laganu rampu);
+## nudi se kad je rekord Endlessa te sezone ≥ 4:00. Calm (od 0:00) je uvijek default.
+## Stari enum EASY / NORMAL / HARD je obrisan — ključ "endless_difficulty" iz starih saveova se ignoriše.
+const ENDLESS_BRISK_START_SEC := 120.0
+const ENDLESS_BRISK_UNLOCK_SEC := 240.0
 
 ## Endless se završava samo padom ili izlaskom — plijen ostaje cijeli (ne pola kao u levelu).
 const ENDLESS_KEEPS_FULL_LOOT := true
@@ -257,7 +259,10 @@ var level_path_open: bool = false
 ## Pređen level čeka skok Pipa na putu: {season, from, to}; prazno = nema skoka.
 var level_path_hop: Dictionary = {}
 var endless_runs_completed: int = 0
-var endless_difficulty: int = EndlessDifficulty.NORMAL
+## #18: sezone u kojima je zadnji izbor bio Brisk (season_id → true); nema ključa = Calm.
+var endless_brisk_seasons: Dictionary = {}
+## #18: sat na startu ovog Endless runa (0 Calm, 120 Brisk). Retry ga zadržava, level ga vraća na 0.
+var endless_start_sec: float = 0.0
 var run_is_endless: bool = false
 ## Zadnji run je bio Endless: preživljeno (s) i da li je to novi rekord sezone (Loot ekran).
 var last_run_endless: bool = false
@@ -666,7 +671,7 @@ func _build_save_text() -> String:
 		"granted_purchase_tokens": granted_purchase_tokens.duplicate(),
 		"first_launch_unix": first_launch_unix,
 		"endless_runs_completed": endless_runs_completed,
-		"endless_difficulty": endless_difficulty,
+		"endless_brisk_seasons": endless_brisk_seasons.duplicate(),
 		"seed_unlock_index": seed_unlock_index,
 		"lifetime_seeds_collected": lifetime_seeds_collected.duplicate(),
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
@@ -977,11 +982,12 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	granted_purchase_tokens = _parse_string_array(data.get("granted_purchase_tokens", []))
 	first_launch_unix = maxi(0, int(data.get("first_launch_unix", 0)))
 	endless_runs_completed = maxi(0, int(data.get("endless_runs_completed", 0)))
-	endless_difficulty = clampi(
-		int(data.get("endless_difficulty", EndlessDifficulty.NORMAL)),
-		EndlessDifficulty.EASY,
-		EndlessDifficulty.HARD,
-	)
+	endless_brisk_seasons = {}
+	var brisk_raw: Variant = data.get("endless_brisk_seasons", {})
+	if brisk_raw is Dictionary:
+		for k in brisk_raw:
+			if k is String and brisk_raw[k] is bool and brisk_raw[k]:
+				endless_brisk_seasons[k] = true
 	seed_unlock_index = clampi(int(data.get("seed_unlock_index", 0)), 0, SeedUnlockConfig.chain_size() - 1)
 	lifetime_seeds_collected = _parse_string_int_dict(data.get("lifetime_seeds_collected", {}))
 	save_migrations.drop_retired_seed_keys()
@@ -2009,7 +2015,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	_add_coins(last_run_coins)
 	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
 	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
-	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
+	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s).
+	if not field_counted_this_run and run_counts_for_field(failed, elapsed - run_start_clock(), run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
 	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
@@ -2057,6 +2064,28 @@ func is_endless_unlocked(season_id: String) -> bool:
 
 func endless_best_sec(season_id: String) -> float:
 	return level_path_domain.endless_best_of(season_id)
+
+
+## #18: izbor Calm / Brisk se nudi tek uz rekord sezone ≥ 4:00.
+func is_endless_brisk_open(season_id: String) -> bool:
+	return endless_best_sec(season_id) >= ENDLESS_BRISK_UNLOCK_SEC
+
+
+## #18: zapamćeni izbor sezone — true samo ako je Brisk otvoren i zadnji put izabran.
+func endless_brisk_chosen(season_id: String) -> bool:
+	return is_endless_brisk_open(season_id) and bool(endless_brisk_seasons.get(season_id, false))
+
+
+func set_endless_brisk_choice(season_id: String, brisk: bool) -> void:
+	if brisk:
+		endless_brisk_seasons[season_id] = true
+	else:
+		endless_brisk_seasons.erase(season_id)
+
+
+## #18: sat na startu runa — 0 za level i Calm, 120 za Brisk.
+func run_start_clock() -> float:
+	return endless_start_sec if run_is_endless else 0.0
 
 
 ## Pređeno levela prema Endlessu (0…15) — prsten na zaključanom dugmetu.
@@ -2138,12 +2167,13 @@ func has_pending_loot() -> bool:
 
 func begin_campaign_run() -> void:
 	run_is_endless = false
+	endless_start_sec = 0.0
 	begin_fresh_run()
 
 
-## `difficulty` je legacy (jedna rampa za sve) — čuva se samo u saveu.
-func begin_endless_run(difficulty: int = EndlessDifficulty.NORMAL) -> void:
-	endless_difficulty = clampi(difficulty, EndlessDifficulty.EASY, EndlessDifficulty.HARD)
+## #18: `brisk` = start od 2:00 (samo ako je Brisk otvoren u aktivnoj sezoni; inače Calm).
+func begin_endless_run(brisk: bool = false) -> void:
+	endless_start_sec = ENDLESS_BRISK_START_SEC if brisk and is_endless_brisk_open(active_season_id) else 0.0
 	run_is_endless = true
 	begin_fresh_run()
 	save_player_save()

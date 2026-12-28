@@ -76,6 +76,8 @@ var _apply_toast: ApplyToast
 var _field_toast: ApplyToast
 ## Lice Endless dugmeta (zaključano / otključano / rekord) i oblačić „Endless unlocked!".
 var endless_face: EndlessButtonFace
+## #18: otvoren izbor Calm / Brisk (null = zatvoren).
+var _endless_choice: PopupModal = null
 var _unlock_bubble: CoachBubble
 
 
@@ -503,11 +505,85 @@ func _on_endless_play_pressed() -> void:
 		_show_field_toast(UiLevels.S_LOCKED_TOAST, UiAssets.get_chrome_icon("icon_lock"), "lock",
 			ENDLESS_TOAST_Y, ENDLESS_TOAST_HOLD)
 		return
+	# #18: uz rekord sezone ≥ 4:00 pita Calm / Brisk; inače kreće odmah (Calm), kao i prije.
+	if GameState.is_endless_brisk_open(_endless_season_id()):
+		open_endless_start_choice()
+		return
+	_begin_endless(false)
+
+
+func _begin_endless(brisk: bool) -> void:
 	var field_id := GameState.home_season_field_id
 	if not field_id.is_empty():
 		GameState.set_active_season(field_id)
-	GameState.begin_endless_run()
+	GameState.begin_endless_run(brisk)
 	SceneRouter.change_to(GameState.SCENE_RUN)
+
+
+## #18 (B14): modal „Endless" s dva dugmeta — zapamćeni izbor sezone je primary (istaknut), red je
+## uvijek Calm pa Brisk; ispod Brisk podnaslov. Tap van modala zatvara (ništa ne kreće).
+func open_endless_start_choice() -> void:
+	if _endless_choice != null:
+		return
+	var brisk_first := GameState.endless_brisk_chosen(_endless_season_id())
+	var modal := PopupModal.new()
+	modal.name = "EndlessStartChoice"
+	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal.z_index = 60
+	modal.dismiss_on_scrim = true
+	add_child(modal)
+	modal.setup(UiLevels.S_ENDLESS, "endless")
+	modal.set_plate_icon(UiLevels.tex("endless/rings.svg"), Vector2(64, 36))
+	_set_block_hub_swipe(modal, true)
+	var col := VBoxContainer.new()
+	col.name = "ModalButtons"
+	col.add_theme_constant_override("separation", 24)
+	var calm := PopupButton.new()
+	calm.name = "StartCalm"
+	calm.configure("secondary" if brisk_first else "primary", UiLevels.S_START_CALM)
+	calm.glyph = "play"
+	calm.clicked.connect(_choose_endless_start.bind(false))
+	col.add_child(calm)
+	var brisk := PopupButton.new()
+	brisk.name = "StartBrisk"
+	brisk.configure("primary" if brisk_first else "secondary", UiLevels.S_START_BRISK)
+	brisk.glyph = "play"
+	brisk.clicked.connect(_choose_endless_start.bind(true))
+	col.add_child(brisk)
+	var sub := Label.new()
+	sub.name = "BriskSub"
+	sub.text = UiLevels.S_BRISK_SUB
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_override("font", UiPopups.font(800, 36))
+	sub.add_theme_font_size_override("font_size", 36)
+	sub.add_theme_color_override("font_color", UiPopups.INK_SOFT)
+	col.add_child(sub)
+	modal.content.add_child(col)
+	modal.closed.connect(_on_endless_choice_closed.bind(modal), CONNECT_ONE_SHOT)
+	_endless_choice = modal
+	modal.open(true)
+
+
+func get_endless_start_choice() -> PopupModal:
+	return _endless_choice
+
+
+func _choose_endless_start(brisk: bool) -> void:
+	if _endless_choice == null:
+		return
+	GameState.set_endless_brisk_choice(_endless_season_id(), brisk)
+	var modal := _endless_choice
+	_endless_choice = null
+	modal.queue_free()
+	_begin_endless(brisk)
+
+
+func _on_endless_choice_closed(modal: PopupModal) -> void:
+	if _endless_choice == modal:
+		_endless_choice = null
+	modal.queue_free()
 
 
 

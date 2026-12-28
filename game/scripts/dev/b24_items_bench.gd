@@ -160,3 +160,33 @@ func _bench_upgrade() -> void:
 	await _frames(90)
 	var none := func() -> void: pass
 	await _ab("upgrade", none, pop, none, fly, 1.0)
+
+
+# --- #18 Endless Calm / Brisk --------------------------------------------------------------
+
+## Svjež Endless run (Calm od 0:00 ili Brisk od 2:00), Pip prolazi kroz prepreke (run ne staje).
+func _start_endless(brisk: bool) -> void:
+	_gs.call("set_active_season", "country_bloom")
+	_gs.call("begin_endless_run", brisk)
+	change_scene_to_file("res://scenes/run/run_scene.tscn")
+	await _frames(90)
+	_run = current_scene
+	var player := _run.get_node("Player")
+	var hit := Callable(_run, "_on_player_hit_obstacle")
+	if player.is_connected("hit_obstacle", hit):
+		player.disconnect("hit_obstacle", hit)
+
+
+## A = prve sekunde Calma (0:01–0:04), B = prve sekunde Brisk (2:01–2:04: brža i gušća staza).
+func _bench_brisk() -> void:
+	_gs.set("loadout_type_id", "")
+	var d: LevelPathDomain = _gs.get("level_path_domain")
+	d.record_endless("country_bloom", 300.0)
+	var calm := func() -> void:
+		await _start_endless(false)
+	var brisk := func() -> void:
+		await _start_endless(true)
+	var none := func() -> void: pass
+	await _ab("brisk", calm, none, brisk, none, 0.0)
+	_gs.set("run_is_endless", false)
+	_gs.set("endless_start_sec", 0.0)
