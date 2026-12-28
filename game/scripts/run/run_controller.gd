@@ -830,6 +830,9 @@ func _end_run(failed: bool) -> void:
 	_state = _STATE_ENDED
 	player.set_input_enabled(false)
 	pause_overlay.close(false)
+	# Build 24 pregled #4: najava zlatnog grma i naljepnice ne idu preko banera ni u snimak plijena.
+	if bonus_fx != null:
+		bonus_fx.clear()
 	GameState.finish_run(seeds_by_type.duplicate(), coin_count, failed, elapsed, twin_count, failed and _end_reason == "quit")
 	RunTelemetry.log_run(_tele, _telemetry_row(failed))
 	_play_end_and_leave(failed)
@@ -980,6 +983,10 @@ func _on_pause_pressed() -> void:
 	_state = _STATE_PAUSED
 	gust_fx.set_paused(true)
 	player.set_input_enabled(false)
+	# #4: najava i naljepnice (z 45) su iznad menija pauze — sklone se; najava se vrati poslije
+	# pauze (_update_run_bonus) dok je zlatni grm još iznad ekrana.
+	if bonus_fx != null:
+		bonus_fx.clear()
 	_fill_pause()
 	pause_overlay.open(true)
 

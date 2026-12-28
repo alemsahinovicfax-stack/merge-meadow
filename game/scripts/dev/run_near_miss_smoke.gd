@@ -104,7 +104,7 @@ func _run() -> void:
 	await _check_hit_blocks(run, player, fx)
 	if _hits > 0:
 		_fail("Pip was hit %d times in a near miss (the test obstacles must be dodgeable)" % _hits)
-	print("run_near_miss_smoke: %s" % ("FAIL" if _failed else "OK"))
+	print("run_near_miss_smoke FAILED" if _failed else "run_near_miss_smoke OK")
 	_quit(1 if _failed else 0)
 
 

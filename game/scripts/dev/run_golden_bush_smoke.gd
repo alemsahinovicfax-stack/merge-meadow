@@ -82,8 +82,9 @@ func _run() -> void:
 	_check_miss(run, player)
 	_check_revive(run)
 	await _check_reduce_motion(run, player, fx)
-	_check_loot(run)
-	print("run_golden_bush_smoke: %s" % ("FAIL" if _failed else "OK"))
+	_check_pause_hides_fx(run, player, fx)
+	_check_loot(run, player, fx)
+	print("run_golden_bush_smoke FAILED" if _failed else "run_golden_bush_smoke OK")
 	_quit(1 if _failed else 0)
 
 
@@ -298,10 +299,39 @@ func _check_reduce_motion(run: Node, player: Node2D, fx: Node2D) -> void:
 	_gs.set("reduce_motion", false)
 
 
-# 7 · kraj runa
-func _check_loot(run: Node) -> void:
+# 6b · build 24 pregled #4: pauza skloni najavu i naljepnice (ne pulsiraju preko menija pauze);
+# poslije pauze najava se vrati dok je zlatni grm još iznad ekrana.
+func _check_pause_hides_fx(run: Node, player: Node2D, fx: Node2D) -> void:
+	_clear_world(run)
+	run.set("_bush", null)
+	run.call("_spawn_bush", _seam_near(player), -500.0, run.call("golden_reward"))
 	run.set("_state", 0)
+	run.call("_update_run_bonus")
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
+	var herald: Sprite2D = fx.get("herald")
+	if not herald.visible or (fx.call("live_stickers") as Array).is_empty():
+		_fail("setup: herald and a sticker should show before the pause (live %s)" % str(fx.call("live_stickers")))
+		return
+	run.call("_on_pause_pressed")
+	if int(run.get("_state")) != 2:
+		_fail("setup: pause did not open")
+		return
+	if herald.visible or int(fx.call("live_parts")) != 0:
+		_fail("pause should hide the herald and stickers (herald %s, %d parts)" % [str(herald.visible), int(fx.call("live_parts"))])
+	run.call("_on_keep_running")
+	run.call("skip_resume_countdown")
+	run.call("_update_run_bonus")
+	if not herald.visible:
+		_fail("after the pause the herald should show again while the golden bush is above the screen")
+
+
+# 7 · kraj runa (i #4: kraj runa skloni najavu i naljepnice — ne idu preko banera ni u snimak plijena)
+func _check_loot(run: Node, player: Node2D, fx: Node2D) -> void:
+	run.set("_state", 0)
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
 	run.call("_end_run", false)
+	if (fx.get("herald") as Sprite2D).visible or int(fx.call("live_parts")) != 0:
+		_fail("the end of the run should hide the herald and stickers (%d parts)" % int(fx.call("live_parts")))
 	var golden := int(_gs.get("last_run_golden"))
 	if golden != 2:
 		_fail("loot should know 2 golden bushes, got %d" % golden)
