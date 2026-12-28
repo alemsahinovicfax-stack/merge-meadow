@@ -1,0 +1,143 @@
+---
+type: produkcija
+status: aktivan
+milestone: M8
+tags: [produkcija, sesije, grane, build-23, build-24, build-25]
+povezano:
+  - CHECKPOINT
+  - play-uploads
+  - scope-i-granice
+ai_sažetak: "Gdje je stao rad svih paralelnih sesija (25. 12. 2026): grane na GitHubu, šta je gotovo i testirano, šta je nedovršeno i kako se nastavlja. Prije nastavka builda 23/24/25 čitaj ovo."
+---
+
+# Stanje paralelnih sesija (25. 12. 2026)
+
+> Roditelj: [[06-production/_index|06-production]] · Operativni hub: [[06-production/CHECKPOINT|CHECKPOINT]]
+
+**Ukratko.** Build 22 je na `master` (RELEASE OK, čeka upload). Build 23 je spojen na grani `claude/build23-integration`. Build 24 se spajao na `claude/build24-integration` kad je rad zaustavljen. Dizajn builda 25, 9. sezona, pregled koda builda 24, plan zvuka i Play Games dostignuća su gotovi na `cloud/*` granama. Ništa od toga nije u masteru.
+
+**Sve grane su na GitHubu** (`origin`), jer je vlasnik odobrio push grana sesija da se rad ne izgubi. Nedovršen rad je commitan kao `WIP` na grani svoje sesije. Uz svaku granu je status fajl `docs/06-production/wip/<grana>.md` (šta je gotovo, šta je netestirano, koraci za nastavak).
+
+**Sesije su sačuvane** (nisu arhivirane). Svaka se može nastaviti porukom u istoj sesiji; ima cijeli kontekst svog posla.
+
+## 1. Kako nastaviti
+
+1. Pročitaj ovaj fajl i status fajl grane (`git show <grana>:docs/06-production/wip/<ime>.md`).
+2. Nastavi u istoj sesiji (link u tabeli) ili u novoj, iz te grane.
+3. Redoslijed spajanja: build 23 → master (uz vlasnikovu riječ, version bump, `release-check.ps1`), pa build 24 integracija na build 23, pa build 25.
+4. Pravila paralelnog rada: jedan Godot proces po sesiji, pokreni ga tek kad je ≥ 1 GB RAM-a slobodno, puni smoke-all samo na integracionoj grani.
+
+## 2. Build 23 (spojen, čeka merge u master)
+
+| Grana | Šta | Stanje |
+|---|---|---|
+| `claude/build23-integration` | Spoj 8 grana builda 23 | Gotovo. GUT 418/418, smoke-all 146/151 (5 palih prošlo na ponovljeni test). Izvještaj `docs/06-production/build-23/integracija.md`. Preview pck pravljen iz `37c6ab9`. |
+| `claude/daily-goals-7795df` | G1 Daily Goals | Gotovo, spojeno |
+| `claude/daily-streak-b30d57` | G2–G4 niz dana, poklon za povratak, Pipov poklon | Gotovo, spojeno |
+| `claude/ember-fen-trophy-34fbdf` | E1 Ember Fen, D3 vijenac livade | Gotovo, spojeno |
+| `claude/in-app-review-tech-1e71f2` | K1 ocjena u igri, zaštita savea | Gotovo, spojeno |
+| `claude/analytics-v2-a41dcb` | Analitika v2 | Gotovo, spojeno |
+| `claude/small-polish-0d1dcf` | B9, F4, C3, B15 | Gotovo, spojeno |
+| `claude/featuring-store-ad4e4d` | Featuring prijava, listing, release notes (bez koda) | Gotovo, spojeno |
+| `claude/design-next-wave-f58516` | Dizajn builda 24, 58 odluka za vlasnika | Gotovo. `docs/06-production/build-23/dizajn-sljedeci-talas.md`, `odluke-za-vlasnika.md` |
+
+**Popravke i testovi za build 23 (nedovršeno):**
+
+| Grana | Sesija | Šta je urađeno | Šta ostaje |
+|---|---|---|---|
+| `claude/b23-review-fixes` | Dizajn sljedećeg talasa (`local_3726bcb1-cc8f-4c70-8dce-f963a07aea9a`) | `3d428b0`. Pregled koda builda 23 gotov (`docs/06-production/build-23/pregled-koda.md`). 5 grešaka popravljeno, svaka s testom (#130–#134): stari sanduk iz builda 22 = dan 1 niza; Gift poslije ponoći; Back dok je otvoren prozor zadataka; „Welcome back!“ preko prozora poklona; nevidljiv vijenac. GUT 421/421, 8 smokeova | Spojiti u integraciju, pun smoke-all. Vlasnik: In-App Review čeka 60 dana i kad Play ne pokaže karticu; provjeriti Back na Homeu na telefonu |
+| `claude/b23-test-hardening` | Ocjena u igri (`local_0aa964b5-2a77-4b4c-93c0-f11f8168edee`) | `ba86eb2` (WIP). 45 smokeova čeka stanje umjesto fiksnog vremena; 13 pokrenuto i prolazi (3 i sa `-FrameDelayMs 80`). Alati u `docs/06-production/wip/b23-test-hardening/` | 32 smokea nikad pokrenuta (9 run, 14 home/polje, 9 arena/kamp). Prvo `run_pickups`, `run_revive_resume`, `audio`, `levels_endless`, `tutorial_flow`, `home_layout`, `arena_session_end`. Pa svih 45 sa `-FrameDelayMs 80`, ključne 3× zaredom, A/B, GUT |
+
+## 3. Build 24 (u izradi)
+
+| Grana | Sesija | Šta je gotovo i testirano | Šta je nedovršeno |
+|---|---|---|---|
+| `claude/build24-integration` | Daily Goals (`local_7fcfa14b-c4c0-4502-b0e7-1b0db7499b6c`) | `a483b75` (WIP). Svih 6 b24 grana spojeno, katalog #118–#127, analitika `gb`, `weekly_bloom`, `look_buy`, `e_week`. GUT 555/555. Popravljen sudar: slogan sezone preko vijenca „Claim 300“ (vijenac sad ispod). Home na 3 omjera bez preklapanja. Ekonomija 23+24: Amber casual 61 → 45 dana, average 44,6 → 34,6 | Pun smoke-all `-CleanSave -Workers 1` (164 smokea, ~1,5–2 h), `journal_detail_smoke` poslije izmjene slogana, pale ponovo, A/B na build 23, dopuniti `build-24/integracija.md` (nacrt) |
+| `claude/b24-run` | Male dorade (`local_040d7539-b5fa-41d8-947d-c4a74644bd7e`) | `3b69cb5` (WIP). #14 korpa na Pipovim leđima: gotovo, 5 smokeova + GUT 342/342, FPS u šumu. #17 let cvijeta: 7 GUT testova prolazi | #17: `upgrade_sheet_v2_smoke` nije pokrenut, `main_menu.gd` nije kompajliran, fali bench i slike. #18 Endless Calm/Brisk: nije počet, plan sa mjestima u kodu je u status fajlu |
+| `claude/b24-arena-c9892b` | Arena (`local_800a3a1f-bba2-4a3a-a20e-c0b579fb81b0`) | `b2445df` (WIP). #20 sjemenke se nagnu prema podignutoj: kod u igri, GUT 308/308, smoke pravim dodirom, slike | #20 FPS nije potvrđen (prvo +1,83 ms, optimizovano +0,59 / medijan +0,25 ms, uslov +0,3 ms, mjereno pod opterećenjem) — ne ide u master dok mjerenje na mirnoj mašini ne prođe. #19 mod za ljevake: dva patcha u `docs/06-production/wip/b24-arena/k11/` (`git apply --check` prolazi), nije primijenjen |
+| `claude/b24-journal-season-a60a0c` | Journal i sezona (`local_7ce6706b-820a-4dde-912f-74a5a6126648`) | `3b0d348`: #15 Pip drži najbolji plijen, 11 smokeova, GUT 20/20, FPS p95 isti (14,48 ms) | `f21b450` (WIP): #16 motivi plaćenih tema — patch za 5 fajlova i 5 skripti u `docs/06-production/wip/b24-journal/`, netestirano. Prvo probno spojiti #15 sa G4 granom `claude/daily-streak-b30d57`; ideja za sjeme y −42 → −52, okvir 60 → 64 |
+| `claude/b24-cosmetics-3` | Ember Fen (`local_19213df6-77cf-4c47-97df-a8c4b5c1665d`) | `d1ff52e`. Paket 3, slot Trail: 6 ukrasa staze za 14 500 C (Flower Arches 1500, Paper Lanterns 2000, Little Windmills 2000, Mushroom Rings 2500, Bunting Flags 2500, Crystal Posts 4000), Shop/Ormar/run/pregled. GUT 309/309, 16 smokeova, FPS u budžetu (vjetrenjača +0,22 ms) | Slike (`cosmetics_3_capture`), `.uid` za tu skriptu, ponovno mjerenje memorije huba na mirnoj mašini, spajanje poslije paketa 2 |
+| `claude/b24-rewarded` | Analitika v2 (`local_b7aa900e-663f-4d5f-93f5-dd84f40abf25`) | `540eec1` (kod i testovi) + `5be36bb` (status i model). J2 „Free coins“ i „×2 coins“, isključeno po defaultu (`game/data/ads/rewarded_spots.json`). GUT 326/326, `test_ad_placements` 16/16, `rewarded_spots_smoke`, 13 srodnih smokeova | Spajanje s drugim b24 granama, emulator, `release-check`. Uključiti tek poslije ≥ 7 dana i 300 zahtjeva. Preporuka: Free coins 2 × 40 i ×2 samo na sanducima 5–15 (spec kako je napisan ubrzava besplatne sezone 24–28 %). `level_path_smoke` pada i na osnovnom kodu |
+| `claude/b24-cosmetics` | — | H3 paket 2: 10 izgleda, 23 100 C | Gotovo (spojeno u integraciju) |
+| `claude/b24-level-difficulty` | — | Blaža kriva L15–25 + Second wind iza prekidača (isključeno) | Gotovo; uključiti tek po podacima analitike |
+| `claude/notifications` | — | G5 MeadowNotify plugin, GUT 323/323, APK provjeren | Gotovo; čeka odluku vlasnika |
+| `claude/package-perf` | Niz dana (`local_69b03b92-e3f6-48c3-8f8e-60a4e6c1604d`) | `6828eb6` (WIP). Izmjereno: AAB 72,8 MB (Godot biblioteke za 2 ABI-ja 68 %), skidanje ~45 MB, instalacija ~108 MB; memorija tekstura Home 93 MB, run 104, Arena 107. Glavni sumnjivac: glyph keš fonta Nunito (321 tekstura) | Ništa nije primijenjeno. Uštede: S1 −0,11 MB, S2 −0,46 MB, S3 stari splash. Za odluku vlasnika: samo arm64 (−25,5 MB), template bez 3D (−7…−10 MB), R8 (−2,5…−3,5 MB). Vremena ponoviti na mirnoj mašini |
+| `claude/store-media` | Featuring i store (`local_d0de3684-84ef-4099-b19b-17fa24c89f47`) | `23e467c`. K3: 8 screenshotova 1080×1920 + završni kadar, HTML izvori, sirovi kadrovi; video 28,2 s (16,3 MB) i 13,8 s (8,4 MB) commitani | Niko nije pogledao video do kraja; provjeriti natpis „nothing to buy“ (igra ima plaćene sezone). Upload tek kad je build 23 u produkciji. Sirovi AVI (572 MB) samo lokalno u worktreeju |
+
+**Greške builda 24 koje treba popraviti prije merga** (pregled iz oblaka, `cloud/b24-review`): slogan sezone preko vijenca (popravljeno na integraciji, necommitano u trenutku pregleda), tap na zalijepljeno zaglavlje Journala otvori skriveni red, sjemenka sedmice se mijenja usred sedmice kod novih igrača, izlaz iz runa se broji kao pad (kvari podatke za BAL-01). Još 10 malih.
+
+## 4. Build 25 i dalje (dizajn, sesije u oblaku)
+
+| Grana | Šta |
+|---|---|
+| `cloud/design-b25` | `docs/06-production/build-25/dizajn-build-25.md`: top 10 (Bloom festival 18. 3.–7. 4. 2027, kartica za dijeljenje, brojači za dostignuća, korpa s 3 pregrade, kozmetika 3, pravi zvuk, formacije prepreka, Pip drži plijen, motivi tema, Pipov sedmični dnevnik), 15 pitanja, sim `b25_sim_report.py` |
+| `cloud/season-9` | `docs/06-production/build-25/sezona-9.md`: preporuka Rainpetal Hollow kao 5. besplatna sezona (8500 C + 55 Amber Magnolia), build 26 |
+| `cloud/b24-review` | `docs/06-production/build-24/pregled-koda-oblak.md` |
+| `cloud/zvuk-plan` | `docs/04-experience/plan-zvuka.md`: 84 sintetizovana zvuka, 17 prvih za zamjenu (CC0), ambijent po sezoni, +2,3 MB |
+| `cloud/g7-dostignuca` | `docs/06-production/build-25/play-games-dostignuca.md`: 22 dostignuća, CSV, plugin `MeadowGames` |
+| `claude/liveops-research-762262` | `docs/06-production/build-25/istrazivanje-eventi-liveops.md`: Play promotivni sadržaj, eventi bez FOMO-a, kalendar 2027 |
+| `claude/design-b25-01be43` | Lokalne izmjene sima (`scripts/analytics/b24_economy_sim.py`: festival, korpa, vrijeme u runu, Bramble) i nova `scripts/analytics/b25_sim_report.py` — **necommitano**, sesija (`local_8511806a-dbb8-4287-a281-948010013875`) čeka vlasnikovu potvrdu za WIP bilješku, commit i push. Uporedi sa `cloud/design-b25` |
+| `claude/season-9-design-145f2b` | `df86090`. Simulacija 9. sezone (`docs/06-production/wip/season-9-sim.md`, `scripts/analytics/season9_sim.py`): besplatna → otključa 60/47/27 dana (casual/average/skilled), kao tema 10 000 C → 128/98/55. Besplatna sezona odgađa sve 4 teme 9–16 dana. Dopune za `cloud/season-9`: smokeovi sa listama sezona, `surfaces` u kitu, rezervna tema Kitewind Heights |
+
+## 5. Odluke koje čekaju vlasnika
+
+- Upload builda 22 (AAB SHA `BF6078A1…`), pa red u [[play-uploads]].
+- Merge builda 23 u master, verzija (preporuka 1.1), A1 politika privatnosti prije uploada builda 23. Sve u `odluke-za-vlasnika.md` (58 odluka).
+- 9. sezona: besplatna ili tema (preporuka besplatna).
+- Top 10 builda 25 i festival.
+
+## 6. UI redizajn (počeo 25. 12. 2026)
+
+Shop i Journal, mockupi za odobrenje. Golden Album se radi zadnji. Rezultati: `design/ui-redesign/` i `docs/04-experience/ui-redesign/`. Grane su pushane na GitHub 27. 12. 2026.
+
+| Grana | Sesija | Stanje 26. 12. |
+|---|---|---|
+| `claude/ui-capture-b98683` | ui-capture (`local_4582b64c-ac52-46c9-b4f1-72d655337883`) | Gotovo: 138 snimaka (Shop 57, Journal 46, ostalo 35), `inventar-shop-journal.md`, `vizuelni-snimak-stila.md` (`f658c73`); ponovo ih pravi `scripts/ui-redesign-capture.ps1`. Art tačke 5–7 (`49bb679`): boosteri (Merge Hint polje, ruka, Muncher jede, Loot Burst), čestice i ukrasi kartica, Journal papir/okviri sa `frames.json`; spisak u `design/ui-redesign/art/README-5-7.md` |
+| `claude/ui-kit-f5144a` | ui-kit (`local_4ce9790b-a401-445e-a381-8dcde175a448`) | Gotovo: kit v1 (`73715d1`) — tokeni, telefon 20:9 i 16:9, pravi Pip/Muncher rig, cvijeće, komponente, 10 preseta čestica, `demo.html`, `gallery.html`, Edge render u PNG/MP4/GIF; `docs/04-experience/ui-redesign/vizuelni-jezik.md`. Poslije spajanja: red u `ui-redesign/_index.md` i `python design/ui-redesign/kit/gallery.py` |
+| `claude/ui-art-0421fe` | ui-art (`local_196064fb-4d7e-42da-aa4b-6279e391c810`) | Gotovo (`8d7027e`): kartice 8 sezona sa slojevima i motivima, `palettes.json`, bine za 9 skinova, pozadine za 48 cvjetova × 3 tiera, Meadow tint staza (6 izgleda + staze 8 sezona). Nije probano u Godotu (validator: bez rastera, filtera, teksta) |
+| `claude/mock-shop-seasons-d6f2bf` | mock-seasons (`local_9e05ca6c-4bd2-487d-92eb-4c9a54f24973`) | Gotovo (`6344dd1`): 37 PNG (30 na 20:9, 7 na 1080×1920), 2 videa (demo, tura kroz listu), prototip i spec. 5 pitanja u `shop-seasons.md` |
+| `claude/mock-shop-looks-5266e5` | mock-looks (`local_b662590c-bfd1-4819-8e21-f5c627508b03`) | Gotovo, v2 (`4e9c9b9`; v1 `4ca95b2`): 65 PNG, 2 videa; pop-upi sa snimkom runa u pejzažu sezone, Pip 1.8× veći, svaka kartica u svojoj sezoni. 11 pitanja u `shop-looks.md` |
+| `claude/mock-shop-boosters-cf6204` | mock-boosters (`local_60477599-475b-4f3c-b4a6-c6abbf71bb16`) | Gotovo (`8e0aaf3`): 45 PNG (40 + 5 na 1080×1920), 3 videa (Merge Hint, Auto Merge, Loot Burst + Support), plan po fajlovima u `spec.md` § 6. 5 pitanja u `shop-boosters.md` |
+| `claude/mock-journal-b1da3d` | mock-journal (`local_98b52e53-1ca5-4e12-a1e7-af2d8bac3f7c`) | Gotovo (`368f337`): 53 stanja × 20:9 i 16:9 (106 PNG), 3 videa, `opis.json`; prvi prijedlog Golden Album okvira (`27_frame_golden_temp`). 4 pitanja u `journal.md` |
+
+Pregled svih mockupa za vlasnika: `design/ui-redesign/_pregled/` (lokalno, ne commita se) i privatna galerija na claude.ai, ažurirana 26. 12. 2026.
+
+## 7. Zvuk, animacije i FPS redizajna (počelo 27. 12. 2026)
+
+Vlasnikov zahtjev: uskladiti zvuk i animacije novih dizajna s ostatkom igre (igra je uzor) i optimizovati FPS i ostalo. Vlasnik je prije toga dobio pregled builda 24 (paket `%TEMP%\mm_preview_b24\merge_meadow_b24.pck`, probni save, pravi save netaknut).
+
+| Sesija | Grana | Zadatak |
+|---|---|---|
+| ui-kit (`local_4ce9790b-a401-445e-a381-8dcde175a448`) | `claude/ui-kit-f5144a` | Referenca pokreta i zvuka iz koda igre, `kit/motion.js`, `kit/audio.js`, video sa zvukom, `docs/04-experience/ui-redesign/pokret-i-zvuk.md` |
+| mock-seasons / mock-looks / mock-boosters / mock-journal | svoje mock grane | Faza 1: inventar animacija, mapa zvukova, FPS prototipa (CPU 4×/6×) i optimizacija. Faza 2 (kad je kit gotov): usklađivanje s tokenima igre, zvuk u videima |
+| redesign-godot-perf (`local_6983ce43-bbb7-4f66-a381-29916fc4f774`) | `claude/redesign-godot-perf-15636b` | Bench najtežih efekata redizajna u Godotu, `docs/04-experience/ui-redesign/fps-budzet-godot.md` |
+| game-fps-opt (`local_75a43913-bef1-4e0e-bb06-35590040be24`) | `claude/game-fps-opt-b656cb` | Vrijeme frejma cijele igre (build 24), `docs/05-technical/fps-optimizacija-b24.md` |
+| opt-mem-start (`local_3a073977-7f1e-416a-b64b-2385e4ceaab0`) | `claude/opt-mem-start-pkg-33cc01` | Memorija (glyph keš Nunito), start, paket (S1–S3), `docs/05-technical/optimizacija-memorija-start-paket.md` |
+| redesign-sfx (`local_bbbdfb24-b4e3-4acd-867b-b7ce1c93cb2f`) | `claude/redesign-sfx-dc426e` | Novi sintetizovani zvukovi za nove interakcije, `docs/04-experience/ui-redesign/novi-zvukovi.md` |
+
+Nove grane su iz `claude/build24-integration` (`a483b75`). Ništa nije u masteru.
+
+Dodatne sesije (krug 2): `reduce-motion-gaps` (`local_5052d1d3-e865-4d9a-a90f-c7cdd79626dc`, grana `claude/reduce-motion-gaps-4ee6ea`) za rupe u Reduce motionu, i grana `claude/opt-mem-decisions` (D4 „mali RAM” način) iz sesije opt-mem-start.
+
+### Stanje 28. 12. 2026 (poslije 4. kruga)
+
+| Grana | Zadnji commit | Šta je urađeno |
+|---|---|---|
+| `claude/ui-kit-f5144a` | `54677d6` | Kit svira zvukove iz kataloga igre (`bloom_step`, `look_try` = `wear` punom jačinom, ambijent samo uz `?amb=1`). Jedan spisak pitanja za vlasnika: `docs/04-experience/ui-redesign/pitanja-zvuk-pokret-fps.md` (34 pitanja sa Z3–Z6 iz audita zvuka, top 5, 16 odluka po pravilu) |
+| `claude/redesign-sfx-dc426e` | `e8eefa8` | Novi zvukovi `journal_page`, `journal_season`, `collect_all`, `bloom_step`, ambijent `amb_shop_seasons`; popravljen `audio_smoke` (zavisio od savea); katalog #134 |
+| `claude/audio-opt-b24` | `97c88de` | Audit zvuka cijele igre (`docs/05-technical/zvuk-audit-b24.md`): svih 60 efekata na cilju, zvuk je 5,7 MB od 72,8 MB AAB-a, nema uštede koja se ne čuje; nalazi za vlasnika Z3–Z6 (pun bazen prekida fanfaru, rafal coina preglasan). Zvuk i kod igre nisu mijenjani; katalog #155–#157 |
+| `claude/mock-shop-seasons-d6f2bf` | `cf511cb` | Faza 2: inercija bez lijepljenja (`?snap=1` varijanta), bez praska, pop-up se otvara kao polje na Home; live test 40/40; 39 slika, 2 videa |
+| `claude/mock-shop-looks-5266e5` | `3a47155` | Faza 2: 35 redova usklađeno, bez praska pri kupovini, ≤ 24 čestice; live test 25/25; 52 slike, 2 videa sa zvukom |
+| `claude/mock-shop-boosters-cf6204` | `f21ca50` | Faza 2: pritisak 4 px, sheet 0,32 s / 0,28 s CUBIC kao u igri, bez iskri, Loot Burst kao danas; 45 slika, 3 videa sa zvukom |
+| `claude/mock-journal-b1da3d` | `a21a024` | Faza 2: smoke 32 koraka (sa i bez Reduce motiona), 53 stanja, 3 videa sa zvukom, coini sviraju `reward_tick` kao u igri |
+| `claude/redesign-godot-perf-15636b` | `16b7fc7` | Faza 2 ništa ne pogoršava (A/B, konačna tabela u `fps-budzet-godot.md`); zastoj ~50 ms pri prvom podizanju u Merge Hintu = prvo crtanje debele linije, pred-crtanje ga uklanja; zastoj poslije tapa je drajver (pravilo 18); kristal T3 = učitavanje teksture (igra ga već radi unaprijed). Samo bench i dokument |
+| `claude/game-fps-opt-b656cb` | `0acc980` | Home polje 5,2 → 2,0 ms; prvo otvaranje polja 240 → ~110 ms; najgori frejm učitavanja Arene 79–173 → 55–69 ms; postepena gradnja staze i livade (API za redizajn); skriveni oblačić i Pip rigovi stoje (Home 0,36 → 0,27 ms). GUT 566/566. Katalog #145–#149, #190–#193 |
+| `claude/opt-mem-start-pkg-33cc01` | `19cd5bb` | Hub 20 % brže, paket −0,57 MB, curenje atlas poslova (#141) −16 MB; dupli keš slova (#140) uklonjen: −29–32 MB na 720 i 1440 px, pikseli isti; predgrijavanje glifova na loot ekranu vraća gradnju huba na staro vrijeme. GUT 570/570. Katalog #142–#144, #195–#197 |
+| `claude/opt-mem-decisions` | `57aacff` | D4: „mali RAM” način za telefone ≤ 3,2 GiB, teksture −37 MB; rebase na `19cd5bb`; GUT 577/577. Čeka odluku vlasnika (M1) |
+| `claude/reduce-motion-gaps-4ee6ea` | `ed12661` | 15 rupa u Reduce motionu popravljeno; GUT test kapije Arene ne zavisi od savea (#151); Settings ne vrti i ne crta hub ispod sebe (main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms preko polja), skriveni StageHint stoji (#152, #153). GUT 555/555 |
+
+Sve grane su pushane na GitHub 28. 12. 2026. Ništa nije u masteru. Galerija mockupa (artifact „Merge Meadow redizajn: Shop i Journal”) je ažurirana 28. 12. 2026: 474 fajla, 10 videa sa zvukom igre.
+
+Odluke koje čekaju vlasnika su sve na jednom mjestu: `pitanja-zvuk-pokret-fps.md` na grani `claude/ui-kit-f5144a`. Top 5: F1 telefon za mjerenje, M1 „mali RAM” način (D4), M4 manji paket (V2 + V3), S2 zvuk kad sezona postane tvoja, F3 save Ormara u pozadini. Sve sesije su mjerile samo na laptopu; mjerenje na telefonu je otvoreno.
+
+Slobodni brojevi kataloga: #154, #194 i od #198 dalje (provjeriti grepom po granama prije upotrebe; #160–#161 i #180–#181 su na granama builda 24).
