@@ -119,22 +119,25 @@ Nove grane su iz `claude/build24-integration` (`a483b75`). Ništa nije u masteru
 
 Dodatne sesije (krug 2): `reduce-motion-gaps` (`local_5052d1d3-e865-4d9a-a90f-c7cdd79626dc`, grana `claude/reduce-motion-gaps-4ee6ea`) za rupe u Reduce motionu, i grana `claude/opt-mem-decisions` (D4 „mali RAM” način) iz sesije opt-mem-start.
 
-### Stanje 28. 12. 2026 (poslije 2. kruga, 3. krug u toku)
+### Stanje 28. 12. 2026 (poslije 4. kruga)
 
 | Grana | Zadnji commit | Šta je urađeno |
 |---|---|---|
-| `claude/ui-kit-f5144a` | `fcf5375` | Kit svira zvukove iz kataloga igre (`bloom_step`, `look_try` = `wear` punom jačinom, ambijent samo uz `?amb=1`). Jedan spisak pitanja za vlasnika: `docs/04-experience/ui-redesign/pitanja-zvuk-pokret-fps.md` (30 pitanja, top 5, 16 odluka po pravilu) |
+| `claude/ui-kit-f5144a` | `54677d6` | Kit svira zvukove iz kataloga igre (`bloom_step`, `look_try` = `wear` punom jačinom, ambijent samo uz `?amb=1`). Jedan spisak pitanja za vlasnika: `docs/04-experience/ui-redesign/pitanja-zvuk-pokret-fps.md` (34 pitanja sa Z3–Z6 iz audita zvuka, top 5, 16 odluka po pravilu) |
 | `claude/redesign-sfx-dc426e` | `e8eefa8` | Novi zvukovi `journal_page`, `journal_season`, `collect_all`, `bloom_step`, ambijent `amb_shop_seasons`; popravljen `audio_smoke` (zavisio od savea); katalog #134 |
+| `claude/audio-opt-b24` | `97c88de` | Audit zvuka cijele igre (`docs/05-technical/zvuk-audit-b24.md`): svih 60 efekata na cilju, zvuk je 5,7 MB od 72,8 MB AAB-a, nema uštede koja se ne čuje; nalazi za vlasnika Z3–Z6 (pun bazen prekida fanfaru, rafal coina preglasan). Zvuk i kod igre nisu mijenjani; katalog #155–#157 |
 | `claude/mock-shop-seasons-d6f2bf` | `cf511cb` | Faza 2: inercija bez lijepljenja (`?snap=1` varijanta), bez praska, pop-up se otvara kao polje na Home; live test 40/40; 39 slika, 2 videa |
 | `claude/mock-shop-looks-5266e5` | `3a47155` | Faza 2: 35 redova usklađeno, bez praska pri kupovini, ≤ 24 čestice; live test 25/25; 52 slike, 2 videa sa zvukom |
 | `claude/mock-shop-boosters-cf6204` | `f21ca50` | Faza 2: pritisak 4 px, sheet 0,32 s / 0,28 s CUBIC kao u igri, bez iskri, Loot Burst kao danas; 45 slika, 3 videa sa zvukom |
 | `claude/mock-journal-b1da3d` | `a21a024` | Faza 2: smoke 32 koraka (sa i bez Reduce motiona), 53 stanja, 3 videa sa zvukom, coini sviraju `reward_tick` kao u igri |
-| `claude/redesign-godot-perf-15636b` | `4d41188` | Pop-up sezone 4,3 → 2,0 ms; bina Pip Blossom u dva sloja 38 → 8,1 MB; zajednički shader; prewarm Merge Hinta pri ulasku u Shop. 3. krug: provjera mockupa faze 2 i frejm od 57–73 ms |
-| `claude/game-fps-opt-b656cb` | `a879c31` (origin `aca1e5f`) | Home polje 5,2 → 2,0 ms bez razlike u slici; GUT 555/555; smokeovi čekaju stanje umjesto vremena; prvo otvaranje polja zagrijano. 3. krug u toku: pečenje sjemenki, postepena izgradnja pozadina |
-| `claude/opt-mem-start-pkg-33cc01` | `538fd54` | Hub se pojavi 20 % brže, paket −0,57 MB, curenje atlas poslova (#141) popravljeno, −16 MB; U1 odbačen (#133). 3. krug u toku: dupli glyph keš (#140) |
-| `claude/opt-mem-decisions` | `9b4da8e` | D4: „mali RAM” način za telefone ≤ 3,2 GiB, teksture −37 MB; GUT 564/564. Čeka odluku vlasnika (M1) |
-| `claude/reduce-motion-gaps-4ee6ea` | `50e2885` | 15 rupa u Reduce motionu popravljeno, smoke hvata svih 12 starih grešaka; obrisan mrtav kod u `ui_wardrobe.gd`; GUT test kapije Arene više ne zavisi od savea (#151); GUT 555/555 na oba savea |
+| `claude/redesign-godot-perf-15636b` | `16b7fc7` | Faza 2 ništa ne pogoršava (A/B, konačna tabela u `fps-budzet-godot.md`); zastoj ~50 ms pri prvom podizanju u Merge Hintu = prvo crtanje debele linije, pred-crtanje ga uklanja; zastoj poslije tapa je drajver (pravilo 18); kristal T3 = učitavanje teksture (igra ga već radi unaprijed). Samo bench i dokument |
+| `claude/game-fps-opt-b656cb` | `0acc980` | Home polje 5,2 → 2,0 ms; prvo otvaranje polja 240 → ~110 ms; najgori frejm učitavanja Arene 79–173 → 55–69 ms; postepena gradnja staze i livade (API za redizajn); skriveni oblačić i Pip rigovi stoje (Home 0,36 → 0,27 ms). GUT 566/566. Katalog #145–#149, #190–#193 |
+| `claude/opt-mem-start-pkg-33cc01` | `19cd5bb` | Hub 20 % brže, paket −0,57 MB, curenje atlas poslova (#141) −16 MB; dupli keš slova (#140) uklonjen: −29–32 MB na 720 i 1440 px, pikseli isti; predgrijavanje glifova na loot ekranu vraća gradnju huba na staro vrijeme. GUT 570/570. Katalog #142–#144, #195–#197 |
+| `claude/opt-mem-decisions` | `57aacff` | D4: „mali RAM” način za telefone ≤ 3,2 GiB, teksture −37 MB; rebase na `19cd5bb`; GUT 577/577. Čeka odluku vlasnika (M1) |
+| `claude/reduce-motion-gaps-4ee6ea` | `ed12661` | 15 rupa u Reduce motionu popravljeno; GUT test kapije Arene ne zavisi od savea (#151); Settings ne vrti i ne crta hub ispod sebe (main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms preko polja), skriveni StageHint stoji (#152, #153). GUT 555/555 |
 
-Sve grane osim nove lokalne glave `game-fps-opt` su pushane na GitHub. Galerija mockupa (artifact „Merge Meadow redizajn: Shop i Journal”) je ažurirana 28. 12. 2026: 474 fajla, 10 videa sa zvukom igre.
+Sve grane su pushane na GitHub 28. 12. 2026. Ništa nije u masteru. Galerija mockupa (artifact „Merge Meadow redizajn: Shop i Journal”) je ažurirana 28. 12. 2026: 474 fajla, 10 videa sa zvukom igre.
 
-Odluke koje čekaju vlasnika su sve na jednom mjestu: `pitanja-zvuk-pokret-fps.md` na grani `claude/ui-kit-f5144a`. Top 5: F1 telefon za mjerenje, M1 „mali RAM” način (D4), M4 manji paket (V2 + V3), S2 zvuk kad sezona postane tvoja, F3 save Ormara u pozadini.
+Odluke koje čekaju vlasnika su sve na jednom mjestu: `pitanja-zvuk-pokret-fps.md` na grani `claude/ui-kit-f5144a`. Top 5: F1 telefon za mjerenje, M1 „mali RAM” način (D4), M4 manji paket (V2 + V3), S2 zvuk kad sezona postane tvoja, F3 save Ormara u pozadini. Sve sesije su mjerile samo na laptopu; mjerenje na telefonu je otvoreno.
+
+Slobodni brojevi kataloga: #154, #194 i od #198 dalje (provjeriti grepom po granama prije upotrebe; #160–#161 i #180–#181 su na granama builda 24).
