@@ -7,6 +7,9 @@ extends SceneTree
 ##   oluja       = sve odjednom + ui_tap: pun bazen od 12 glasova, koga AudioManager prekine
 ## Mjeri: koliko poziva prođe (cooldown), najviše glasova istog zvuka, pun bazen, prekinuti
 ## tuđi zvukovi, i trajanje Sfx.play (µs) na glavnom threadu.
+## `stack` = najglasniji zbir glasova istog zvuka (snaga, po volume_db playera) iznad jednog glasa:
+## 4 jednaka glasa = +6,0 dB; Z4 (coin, stack_db −2) = +3,6 dB. `kept` = da li dugi zvukovi s
+## početka (fanfare) i dalje sviraju bez prekida poslije rafala (Z3).
 ## Pokretanje (tiho, na kopiji savea):
 ##   APPDATA=<scratch> Godot --headless --audio-driver Dummy --path game -s res://scripts/dev/audio_burst_bench.gd
 
@@ -56,6 +59,7 @@ func _scenarios() -> void:
 	await _scenario("merge x20 / 90 ms (combo steps)", ["merge"], 20, 90000, true)
 	await _scenario("storm: reward_tick+coin+merge+ui_tap x60 / 8 ms", ["reward_tick", "coin", "merge", "ui_tap"], 60, 8000)
 	await _scenario("storm + long sounds (purchase_ok, field_clear, unlock first)", ["reward_tick", "coin", "merge", "seed_land"], 60, 6000, false, ["purchase_ok", "field_clear", "unlock"])
+	await _scenario("storm + one fanfare (unlock first)", ["reward_tick", "coin", "merge", "seed_land"], 60, 6000, false, ["unlock"])
 
 
 ## Dummy driver mora miksati (pozicija ide, zvuk završi), inače brojevi glasova ne vrijede.
@@ -89,6 +93,20 @@ func _voices(id: String) -> int:
 	return n
 
 
+## Zbir glasova istog zvuka koji sviraju (snaga po volume_db), u dB iznad najglasnijeg od njih.
+func _stack_db(id: String) -> float:
+	var power := 0.0
+	var loudest := -1000.0
+	for p in _pool:
+		var q := p as AudioStreamPlayer
+		if q.playing and str(q.get_meta("sfx", "")) == id:
+			power += pow(10.0, q.volume_db / 10.0)
+			loudest = maxf(loudest, q.volume_db)
+	if power <= 0.0:
+		return 0.0
+	return 10.0 * log(power) / log(10.0) - loudest
+
+
 ## Razmak unutar istog frejma (headless frejm na opterećenom laptopu traje 30–80 ms, pa bi
 ## await frejma spojio više poziva u jedan trenutak); audio thread miksa paralelno.
 ## OS.delay_usec na Windowsu spava u koracima ~15 ms (razmak 45 ms ispadne 31 + 62 i cooldown
@@ -113,6 +131,7 @@ func _scenario(label: String, ids: Array, calls: int, spacing_us: int, combo: bo
 	var cut_same := 0
 	var cut_other: Dictionary = {}
 	var max_voices := {}
+	var max_stack := {}
 	var max_busy := 0
 	var start := Time.get_ticks_usec()
 	var prev := start
@@ -143,13 +162,20 @@ func _scenario(label: String, ids: Array, calls: int, spacing_us: int, combo: bo
 		max_busy = maxi(max_busy, _busy())
 		for sid in ids:
 			max_voices[sid] = maxi(int(max_voices.get(sid, 0)), _voices(str(sid)))
+			max_stack[sid] = maxf(float(max_stack.get(sid, 0.0)), _stack_db(str(sid)))
 	var elapsed_ms := (Time.get_ticks_usec() - start) / 1000.0
+	var kept := {}
+	for id in first:
+		kept[str(id)] = _voices(str(id)) > 0
+	var stack_txt := {}
+	for sid in max_stack:
+		stack_txt[sid] = "+%.1f" % float(max_stack[sid])
 	times.sort()
 	var total := 0
 	for v in times:
 		total += v
-	print("bench: %s | %.0f ms | played %d/%d | max voices %s | pool busy max %d/12 | cut same %d | cut other %s | play() us median %d mean %.1f p95 %d max %d" % [
-		label, elapsed_ms, ok, calls, str(max_voices), max_busy, cut_same, str(cut_other),
+	print("bench: %s | %.0f ms | played %d/%d | max voices %s | stack dB %s | pool busy max %d/12 | cut same %d | cut other %s | kept %s | play() us median %d mean %.1f p95 %d max %d" % [
+		label, elapsed_ms, ok, calls, str(max_voices), str(stack_txt), max_busy, cut_same, str(cut_other), str(kept),
 		times[times.size() / 2], float(total) / float(times.size()), times[int(times.size() * 0.95)], times[-1]])
 	await create_timer(0.6).timeout
 
