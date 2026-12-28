@@ -12,7 +12,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se; krug 4: zastoj od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije usipanje nego crtanje + swap (drajver) kad se sheet poslije pauze opet crta, i u fazi 1 — uklanja ga samo sheet nacrtan bez pauze (+3,5–8 ms po frejmu dok čeka), pa se u igri mjeri na telefonu; prsten T3 i kristal idu u 2 frejma, a kristal je prvo crtanje teksture cvijeta T3; krug 5: mjerenje na telefonu je jedna komanda (dev scena + debug APK + scripts/phone-perf-run.ps1, dev scena mjeri isto kao laptop skripta), a pečeno nebo i bine idu kao VRAM Compressed + High Quality (ASTC 4×4 na telefonu: ×4 manje memorije bez vidljive razlike; ETC2 pravi trake na sjaju) u veličini koja je višekratnik 4; prvo crtanje ostalih ekrana i cijena crtanja kompresovanih tekstura čekaju dozvolu za prozor."
+ai_sažetak: "Mjerenje u Godotu 4.7 (gl_compatibility, 1080×2400) najtežih efekata redizajna Shopa i Journala prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3 pod opterećenjem: svi efekti staju u budžet ako se pokret radi u vertex shaderu, ekran ispod pop-upa sakrije, a gradnja i prvo crtanje rade unaprijed i po komadima (≤ ~2,5–4,5 ms po frejmu); krug 2: pop-up poslije FPS prolaza 2,0 ms main, smjena sezone u Looksu po komadima 0,1 ms, bina Blossom pečena 38 → 8 MB, Merge Hint tap ~10 ms uz gradnju i prvo crtanje pri ulasku u Shop; krug 3 (poslije faze 2 mockupa): ništa se ne pogoršava, pop-up −0,45 ms GPU-a, Journal +0,2 (pravi sjaj nagrade), a frejm od ~50 ms u Merge Hintu je prva debela draw_line u procesu — pred-crta se; krug 4: zastoj od 20–30 ms ~0,06 s poslije tapa Merge Hinta nije usipanje nego crtanje + swap (drajver) kad se sheet poslije pauze opet crta, i u fazi 1 — uklanja ga samo sheet nacrtan bez pauze (+3,5–8 ms po frejmu dok čeka), pa se u igri mjeri na telefonu; prsten T3 i kristal idu u 2 frejma, a kristal je prvo crtanje teksture cvijeta T3; krug 5: mjerenje na telefonu je jedna komanda (dev scena + debug APK + scripts/phone-perf-run.ps1, dev scena mjeri isto kao laptop skripta), a pečeno nebo i bine idu kao VRAM Compressed + High Quality (ASTC 4×4 na telefonu: ×4 manje memorije bez vidljive razlike; ETC2 pravi trake na sjaju) u veličini koja je višekratnik 4; prvo crtanje ostalih ekrana, cijena crtanja kompresovanih tekstura i novi build APK-a čekaju dozvolu za prozor; poslije reviewa kapija čita version/code samo tri Android preseta po imenu (N-03), a mjerni APK ne šalje analitiku (N-08)."
 ---
 
 # FPS budžet redizajna u Godotu (Shop + Journal)
@@ -64,7 +64,10 @@ nacrtan bez pauze, što košta 3,5–8 ms po frejmu dok čeka — zato se u igri
   memorije** (bina Blossom 7,6 → 1,9 MB), razlika se ne vidi (56–68 dB). ETC2 (bez High Quality) štedi ×8, ali
   pravi **trake** na sjaju bine i oreolu mjeseca. Peći u veličini koja je višekratnik 4 (inače Godot ASTC sliku
   skalira i zamuti ivice).
-- **Čeka prozor:** prvo crtanje pop-upa, detalja cvijeta i bine (§ 10.6) i cijena crtanja kompresovanih tekstura.
+- **Čeka prozor:** prvo crtanje pop-upa, detalja cvijeta i bine (§ 10.6), cijena crtanja kompresovanih tekstura i
+  novi build APK-a (stari je od prije popravke N-08, § 14.5).
+- **Review (§ 14.5):** kapija čita `version/code` samo iz tri Android preseta po imenu, pa mjerni preset ne blokira
+  izdavanje (N-03). Mjerni APK ne šalje analitiku na ključ igre (N-08).
 
 ### Krug 1–2 (prije faze 2)
 
@@ -720,8 +723,8 @@ van ekrana ne animira). Mjerenje dodaje:
 
 1. **Mjerenje na pravom telefonu.** Sve ovdje je laptop + procjena (§ 1). ~~Bench je `SceneTree`
    skripta (`-s`), pa na Androidu ne radi kako jeste.~~ Krug 5 (§ 14.1): dev scena, debug APK i
-   `scripts/phone-perf-run.ps1` su gotovi, APK je izgrađen, scena mjeri isto kao laptop skripta. Čeka se
-   izbor telefona (pitanje 2). Emulator na ovom laptopu nije mjerodavan za GPU.
+   `scripts/phone-perf-run.ps1` su gotovi, scena mjeri isto kao laptop skripta. APK treba izgraditi ponovo
+   poslije popravke N-08 (§ 14.5; čeka dozvolu za Gradle). Čeka se izbor telefona (pitanje 2). Emulator na ovom laptopu nije mjerodavan za GPU.
 2. **Home livada (`SeasonField`)** — riješeno FPS prolazom igre (`claude/game-fps-opt-b656cb`):
    Home polje 5,1 → 2,2 ms, pop-up sezone 4,3 → 2,0 ms glavne petlje (§ 4.1). Livada je i dalje
    ~87 % glavne petlje pop-upa (~1,7 ms), ali to je sada u budžetu.
@@ -777,7 +780,8 @@ van ekrana ne animira). Mjerenje dodaje:
    (`High Quality`) za sve pečeno. Može li ASTC 8×8 (×16 manje memorije) za pejzaže kartica, gdje je razlika
    mala, a ASTC 4×4 za bine sa sjajem?
 4. **Prozor za mjerenje:** prvo crtanje ekrana (§ 14.2) i cijena crtanja kompresovanih tekstura traže Godot
-   s prozorom van ekrana (~20–30 min, prozor uzme fokus kad se otvori). Kad smije?
+   s prozorom van ekrana (~20–30 min, prozor uzme fokus kad se otvori). Novi build mjernog APK-a (§ 14.5) traži
+   Gradle, koji otvara konzole (~10 min, ≥ 2,5 GB slobodnog RAM-a). Kad smije?
 
 ## 11. Slike (prvo ponavljanje, 1080 × 2400 umanjeno)
 
@@ -1126,11 +1130,14 @@ $env:MM_HINT_T3_SPLIT = "1"   # pa "0", naizmjenično; isto za MM_HINT_PREFETCH 
 ## 14. Krug 5 — telefon jednom komandom, VRAM kompresija (2026-12-28)
 
 Usred kruga vlasnik je zabranio prozore (svaki prozor, i onaj van ekrana, uzme fokus). Od tada Godot radi samo
-headless, bez Android exporta, Gradlea i adb-a. Zato je dio kruga gotov, a dio čeka:
+headless, bez Android exporta, Gradlea i adb-a. Oko 15 h je prozor na kratko bio dozvoljen, ali je zabrana vraćena
+prije nego što je ijedno mjerenje počelo (nijedan prozor nije otvoren). Zato je dio kruga gotov, a dio čeka:
 
 | Stavka | Stanje |
 |---|---|
-| § 10.1 komplet za telefon | **gotov**: APK izgrađen (prije zabrane), scena radi na desktopu i headless, mjeri isto kao laptop skripta; čeka telefon |
+| § 10.1 komplet za telefon | **gotov**: scena radi na desktopu i headless, mjeri isto kao laptop skripta; čeka telefon |
+| § 10.1 build APK-a | APK od 12:12 je izgrađen prije zabrane, ali i prije popravke N-08 (§ 14.5): **novi build čeka dozvolu** (Gradle) |
+| review N-03, N-08 | **popravljeno** (§ 14.5) |
 | § 10.6 prvo crtanje pop-upa, detalja cvijeta i bine | **čeka dozvolu za prozor** (alat spreman) |
 | § 10.10 VRAM: memorija i izgled | **gotovo** (CPU, headless) |
 | § 10.10 VRAM: cijena crtanja | **čeka prozor** (laptop) i telefon; bench spreman (`MM_VRAM`) |
@@ -1142,12 +1149,13 @@ Dijelovi:
 - **`redesign_bench_runner.gd`** — jezgro bencha, izdvojeno iz `redesign_bench.gd` bez promjene mjerenja. Laptop
   skripta (`-s`) i dev scena ga zovu isto.
 - **`redesign_phone_bench.tscn`** — dev scena. Čita `user://phone_perf/config.json` (`{"tag", "env": {MM_…}}`), drži
-  ekran upaljen, utiša zvuk, isključi analitiku i pokrene runner. Piše `user://phone_perf/out/<tag>.csv` (isti
+  ekran upaljen, utiša zvuk, provjeri da analitika ne radi (§ 14.5) i pokrene runner. Piše `user://phone_perf/out/<tag>.csv` (isti
   format kao laptop), `<tag>.json` i `<tag>.done`, a u logcat (tag `godot`) redove `RB_JSON …`.
 - **Preset „Android Phone Perf"** (`export_presets.cfg`): debug APK, paket `com.mergemeadow.game.perf` („MM Perf"),
   dev scena je glavna kroz `command_line/extra_args`. Prava igra (`com.mergemeadow.game`) i njen save se ne diraju.
-- **`android-export.ps1 -Preset PhonePerf`**: poslije exporta provjeri da je dev scena u paketu i da je glavna. Ako
-  se dev scena nađe u `.aab`, skripta baci grešku.
+- **`android-export.ps1 -Preset PhonePerf`**: poslije exporta provjeri da je dev scena u paketu i da je glavna, i
+  da paket ima feature `phone_perf` (§ 14.5). Ako se dev scena nađe u `.aab`, ili `phone_perf` u bilo kojem
+  drugom presetu, skripta baci grešku.
 - **`scripts/phone-perf-run.ps1`** radi ovim redom:
   - export i `adb install`;
   - umjetnost redizajna ide u `user://phone_perf/art`;
@@ -1313,7 +1321,9 @@ krilo pejzaža snimka runa: noćno nebo:
 | `game/scripts/dev/redesign_vram_crops.gd` | VRAM kompresija na CPU-u; `MM_SHOTS`, `MM_RB_CACHE`, `MM_VRAM_ALIGN` |
 | `game/export_presets.cfg` | preset „Android Phone Perf" (nije u `runnable_presets`) |
 | `scripts/phone-perf-run.ps1` | telefon jednom komandom; `-DryRun`, `-RunLaptop`, `-LaptopDir`, `-VramModes` |
-| `scripts/android-export.ps1` | `-Preset PhonePerf` + provjera paketa |
+| `scripts/android-export.ps1` | `-Preset PhonePerf` + provjera paketa (dev scena, `_cl_`, feature `phone_perf`) |
+| `scripts/release/android-presets.ps1` | tri Android preseta kapije po imenu (N-03); feature tagovi paketa iz `project.binary` (N-08) |
+| `scripts/release/android-presets-test.ps1` | proba za oboje, bez Godota (19 provjera) |
 | `scripts/redesign-bench.ps1` | `-Scene` — isto mjerenje kroz dev scenu |
 | `scripts/redesign-first-draw.ps1` | prvo crtanje: hladan / topao keš shadera, svjež proces po mjerenju (§ 14.2) |
 | `scripts/perf/redesign_bench_report.py` | tabela prvog otvaranja Merge Hinta po varijanti (medijan, min–max, n) |
@@ -1329,6 +1339,57 @@ Zamke:
 - ETC2 i ASTC na laptopu Godot raspakuje uz grešku po teksturi (katalog #206).
 - JSON proslijeđen kroz komandnu liniju drugom `powershell.exe` izgubi navodnike (scena tada javi „config.json nije
   ispravan JSON" i radi bez njega). `config.json` se piše u fajl.
+
+### 14.5 Poslije reviewa: N-03 i N-08 (2026-12-28)
+
+Review grana za sljedeći build (`claude/review-bug-sec-e13111`, `docs/06-production/sljedeci-build/review-bug-security.md`)
+je našao dvije stvari u mjernom presetu. Obje su popravljene, svaka u svom commitu, s probom ili testom.
+
+**N-03 — mjerni preset blokira kapiju** (`7decfed`).
+
+- **Problem:** `release-check.ps1` je uzimao svaki `version/code=` iz `export_presets.cfg` i tražio da su svi
+  isti. Kad vlasnik podigne code u tri preseta, mjerni preset ostane na starom, pa kapija stane s porukom
+  „22, 25".
+- **Popravka:** `scripts/release/android-presets.ps1` traži po imenu „Android Debug", „Android Release AAB" i
+  „Android Release APK" i vraća njihov code i ime verzije.
+  - Kapija i dalje pada kad se ta tri razlikuju.
+  - Novo: pada i kad nekog nema, kad je preimenovan, dupli ili bez `version/code`. Preset ne može tiho ispasti
+    iz provjere.
+  - Verzija koja se poredi s `project.godot` dolazi iz AAB preseta, jer on ide na Play.
+  - Mjerni preset vodi svoj code (drugi paket, nikad na Play).
+- **Proba:** `scripts/release/android-presets-test.ps1` radi na kopijama `export_presets.cfg`. Scenarij iz reviewa
+  (tri preseta na novom code-u, perf na starom): stara logika pada, nova pušta. Oba bloka kapije su pokrenuta i na
+  kopiji, staro protiv novog. Sam `release-check` nije pokretan.
+
+**N-08 — mjerni APK šalje analitiku na ključ igre** (`03dbe28`, `6e569ac`).
+
+- **Problem:** preset je cijela igra sa svim autoloadima, a dev scena je samo glavna scena. Autoload `Analytics`
+  se zato na telefonu uključi i šalje sesije mjerenja na `APP_KEY` igre.
+- **Popravka u kodu:** `AnalyticsEvents.should_enable(…, perf_build)`, a autoload predaje
+  `OS.has_feature("phone_perf")`. Preset to već ima (`custom_features="phone_perf"`). Buildovi igre se ne mijenjaju.
+  - Dev scena samo provjerava: ako je analitika ipak uključena, ugasi je uz upozorenje. Stanje upiše u red
+    `PHONE PERF START … | analitika …` (logcat).
+- **Provjera paketa:** feature se čita iz `assets/project.binary` (`_custom_features`).
+  - `android-export.ps1 -Preset PhonePerf` i `phone-perf-run.ps1` odbiju APK bez `phone_perf`.
+  - `android-export.ps1` odbije `phone_perf` u svakom drugom presetu, jer igra iz takvog paketa ne bi slala
+    analitiku.
+- **Stari APK:**
+  - APK od 12:12 ima feature, ali ima i stari `should_enable`, pa bi slao. `.gdc` je komprimovan, pa skripta ne
+    može pročitati kod.
+  - Zato `phone-perf-run.ps1` odbije APK stariji od zadnjeg commita analitike. U `-DryRun` to je samo upozorenje.
+  - **Prije mjerenja na telefonu APK se pravi ponovo** (`phone-perf-run.ps1` bez `-SkipExport`). To čeka dozvolu
+    za Gradle.
+- **Proba:**
+
+| Provjera | Rezultat |
+|---|---|
+| GUT `test_analytics_events` | 12 / 12. Kad se zastavica ignoriše, novi assert pada: 11 / 1 |
+| `android-presets-test.ps1` | 19 / 19, s izgrađenim APK-om (`[phone_perf]`) |
+| Release AAB i APK builda 22 (glavni checkout, samo čitanje) | feature `[]` |
+| Dev scena headless | exit 0, „analitika isključena" |
+| `phone-perf-run -DryRun` | OK, uz upozorenje za stari APK |
+| `-SkipExport -ExportOnly` | stane na starom APK-u, prije adb-a |
+| `redesign-bench -Check` | OK |
 
 ## Povezano
 
