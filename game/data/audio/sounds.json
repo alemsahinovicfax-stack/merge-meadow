@@ -763,6 +763,70 @@
     1.03
    ],
    "cooldown_ms": 200
+  },
+  "journal_page": {
+   "files": [
+    "res://assets/audio/sfx/journal_page.wav"
+   ],
+   "source": "synth",
+   "cat": "ui",
+   "db": -14.8,
+   "sec": 0.53,
+   "pitch": [
+    0.94,
+    1.06
+   ],
+   "cooldown_ms": 150,
+   "max": 2,
+   "group": "nav",
+   "pending": "ui-redesign"
+  },
+  "journal_season": {
+   "files": [
+    "res://assets/audio/sfx/journal_season.wav"
+   ],
+   "source": "synth",
+   "cat": "soft",
+   "db": -9.0,
+   "sec": 0.94,
+   "cooldown_ms": 300,
+   "pending": "ui-redesign"
+  },
+  "collect_all": {
+   "files": [
+    "res://assets/audio/sfx/collect_all.wav"
+   ],
+   "source": "synth",
+   "cat": "reward",
+   "db": -7.7,
+   "sec": 1.06,
+   "cooldown_ms": 600,
+   "duck": [
+    -6.0,
+    1.0
+   ],
+   "pending": "ui-redesign"
+  },
+  "bloom_step": {
+   "files": [
+    "res://assets/audio/sfx/bloom_step.wav"
+   ],
+   "source": "synth",
+   "cat": "ui",
+   "db": -10.8,
+   "sec": 0.41,
+   "pitch": [
+    0.99,
+    1.01
+   ],
+   "cooldown_ms": 120,
+   "max": 2,
+   "chain": {
+    "window_ms": 700,
+    "step": 2,
+    "max_steps": 2
+   },
+   "pending": "ui-redesign"
   }
  },
  "music": {
@@ -1055,5 +1119,20 @@
    "db": -10.1
   }
  },
- "note": "Generisano: scripts/audio/sfx_gen.py (efekti) i music_gen.py (muzika). db = pomak do ciljne glasnoće kategorije; source real = pravi zvuk, generator ga ne dira."
+ "note": "Generisano: scripts/audio/sfx_gen.py (efekti), music_gen.py (muzika) i ambience_gen.py (ambijent). db = pomak do ciljne glasnoće kategorije; source real = pravi zvuk, generator ga ne dira; pending = zvuk za dio koji još nije u igri (audio_smoke ne traži poziv u kodu).",
+ "ambience": {
+  "amb_shop_seasons": {
+   "file": "res://assets/audio/ambience/shop_seasons.ogg",
+   "source": "synth",
+   "loop": true,
+   "bus": "Music",
+   "cat": "ui",
+   "sec": 20.0,
+   "pending": "ui-redesign",
+   "optional": true,
+   "where": "Shop → Seasons, lista sezona (UI redizajn)",
+   "lufs": -16.4,
+   "db": -21.6
+  }
+ }
 }

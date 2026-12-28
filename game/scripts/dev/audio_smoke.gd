@@ -15,6 +15,12 @@ const AUDIO_BUDGET_KB := 8192
 const SEASONS := ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy",
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen"]
 const LEVELS := ["home", "arena", "run"]
+## Pozadinsko učitavanje: čeka se dok red ne bude prazan. Pada ako red stoji (nijedan fajl gotov)
+## LOAD_STALL_MS, ili ako ukupno traje duže od LOAD_MAX_MS. Fiksnih 8 s je padalo na opterećenom
+## laptopu iako je učitavanje išlo (#30 i dalje hvata: zaglavljen fajl = red stoji).
+const LOAD_STALL_MS := 15000
+const LOAD_MAX_MS := 120000
+const LOAD_SLOW_NOTE_MS := 8000
 
 var _backup := ""
 var _failed := false
@@ -123,16 +129,26 @@ func _check_catalog() -> void:
 
 
 ## Svaki efekat iz kataloga se negdje pušta (ime kao string u kodu); pip_* idu kroz Pip
-## događaje (provjereno gore), pa se ovdje preskaču.
+## događaje (provjereno gore), pa se ovdje preskaču. Efekat s poljem "pending" pravljen je za
+## dio koji još nije u igri (UI redizajn: docs/04-experience/ui-redesign/novi-zvukovi.md) —
+## poziv se ne traži dok se "pending" ne obriše iz kataloga (i sfx_gen.py SOUNDS).
 func _check_call_sites() -> void:
 	var code := ""
 	for path in _gd_files("res://scripts"):
 		if not path.begins_with("res://scripts/dev/"):
 			code += FileAccess.get_file_as_string(path)
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/audio/sounds.json"))
+	var sfx: Dictionary = (raw as Dictionary).get("sfx", {}) if raw is Dictionary else {}
+	var pending := 0
 	for id in _am.call("sound_ids"):
 		var sid := str(id)
+		if str((sfx.get(sid, {}) as Dictionary).get("pending", "")) != "":
+			pending += 1
+			continue
 		if not sid.begins_with("pip_") and not code.contains("\"%s\"" % sid):
 			_fail("sound %s is in the catalog but nothing plays it" % sid)
+	if pending > 0:
+		print("audio_smoke: %d pending sfx (not wired yet, call site not required)" % pending)
 
 
 func _gd_files(dir_path: String) -> Array[String]:
@@ -149,27 +165,48 @@ func _gd_files(dir_path: String) -> Array[String]:
 
 
 ## Efekti se učitaju u threadu (po jedan, greske-katalog #30) bez ijednog poziva play();
-## početna tema (home aktivne sezone) je tražena već u _ready.
+## početna tema (home aktivne sezone) je tražena već u _ready. Čeka se uslov (red prazan), ne sat.
 func _check_background_load() -> void:
 	var streams: Dictionary = _am.get("_streams")
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 8000:
-		if str(_am.get("_sfx_loading")).is_empty() and (_am.get("_sfx_queue") as Array).is_empty() \
-				and (_am.get("_music_loading") as Array).is_empty():
-			break
+	var left := _load_left()
+	var t_progress := t0
+	var stalled := false
+	while left > 0:
 		await process_frame
+		var now := Time.get_ticks_msec()
+		var n := _load_left()
+		if n < left:
+			left = n
+			t_progress = now
+		if now - t_progress > LOAD_STALL_MS or now - t0 > LOAD_MAX_MS:
+			stalled = true
+			break
+	var ms := Time.get_ticks_msec() - t0
 	var missing := 0
 	for id in _am.call("sound_ids"):
 		for f in (_am.get("_sfx") as Dictionary)[id].get("files", []):
 			if not streams.get(str(f), null) is AudioStream:
 				missing += 1
-	if missing > 0:
-		_fail("%d sfx files not preloaded in the background after %d ms" % [missing, Time.get_ticks_msec() - t0])
+	if stalled:
+		_fail("background load stuck: %d files left after %d ms, last file done %d ms ago (loading %s)"
+			% [left, ms, Time.get_ticks_msec() - t_progress, str(_am.get("_sfx_loading"))])
+	elif missing > 0:
+		_fail("%d sfx files not preloaded in the background after %d ms" % [missing, ms])
 	var boot_id := str(_am.call("track_for", "home"))
 	var boot_music := str((_am.get("_music") as Dictionary).get(boot_id, {}).get("file", ""))
 	if not streams.get(boot_music, null) is AudioStream:
 		_fail("boot theme (%s) should be loaded in the background" % boot_id)
-	print("audio_smoke: background load %d ms" % (Time.get_ticks_msec() - t0))
+	print("audio_smoke: background load %d ms%s" % [ms,
+		" (slow: over %d ms, machine under load?)" % LOAD_SLOW_NOTE_MS if ms > LOAD_SLOW_NOTE_MS else ""])
+
+
+## Koliko fajlova pozadinsko učitavanje još nije završilo (red + trenutni efekat + teme).
+func _load_left() -> int:
+	var n := (_am.get("_sfx_queue") as Array).size() + (_am.get("_music_loading") as Array).size()
+	if not str(_am.get("_sfx_loading")).is_empty():
+		n += 1
+	return n
 
 
 func _check_sfx_rules() -> void:
@@ -350,7 +387,10 @@ func _check_hooks() -> void:
 	if _played("pip_sneeze"):
 		_fail("a posed (still) Pip must stay silent")
 	pip.queue_free()
-	# Arena: sipanje + slijetanje + led munchera
+	# Arena: sipanje + slijetanje + led munchera. Vrata broje samo sjeme AKTIVNE sezone (P11-C):
+	# na odigranom saveu (npr. aktivna amber_canopy) sjeme Country Bloom = 0 → modal vrata
+	# (ui_open) umjesto sipanja. Zato sezona ide uz sjeme, kao kod runa niže.
+	gs.set("active_season_id", "country_bloom")
 	gs.set("seed_bag", {"clover": 16, "daisy": 12, "buttercup": 10, "tulip": 12})
 	var arena: Node = (load("res://scenes/camp/merge_arena.tscn") as PackedScene).instantiate()
 	root.add_child(arena)
