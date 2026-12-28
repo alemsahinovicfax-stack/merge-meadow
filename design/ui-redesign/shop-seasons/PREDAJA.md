@@ -67,3 +67,16 @@ Skripta u scratchpadu sesije (`live2.py`): CDP miš i točkić, bez zamrzavanja,
 potvrdu i traku, „✓ Yours" + „−N" + skok coina, zvukove (`ui_tap` → tih drugi tap → `coins_spend`; `ui_denied`;
 `field_open` + `bloom_step` ×2; `ui_tab` bez `bloom_step`; `ui_back` + `field_close`), mjehur i puls čipa,
 pop-up isječak, Pip hod i tap, Esc. 2026-12-27: 40/40 OK.
+
+## Živa provjera (krug 5)
+
+`live_k5.py` (scratchpad, isti način kao `live2.py`) provjerava novo iz kruga 5:
+- tabove: `ui_tab` prije puštanja, labela 0,97, palac `--pos`, napomena vidljiva, lista skrivena, sadržaj sa strane;
+- tap na aktivni tab; promjena taba otkaže potvrdu kupovine;
+- jedan toast;
+- čip, tier i X: zvuk na dodir, radnja na puštanje, bez duplog zvuka;
+- RM: tab bez pomaka.
+
+2026-12-28: 29/29 OK. `live2.py` i `smoke2.py` (13 stanja) bez regresije.
+
+Pazi: stranica taba mora dobiti `visibility: inherit`, ne `""`. Prazno vrati CSS `hidden`, pa stranica ostane nevidljiva.

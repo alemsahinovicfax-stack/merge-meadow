@@ -16,15 +16,31 @@
     radial-gradient(circle at 11px 0, var(--mint) 9px, rgba(45,52,54,.55) 9.5px, transparent 10.5px) 0 0 / 44px 9px repeat-x,
     radial-gradient(circle at 33px 0, var(--cream) 9px, rgba(45,52,54,.55) 9.5px, transparent 10.5px) 0 0 / 44px 9px repeat-x;
 }
+/* kao shop_tab_bar.gd: bijeli slotovi, jedan breskvin palac klizi ispod labela (--pos 0..2), labele navrhu */
 .ss-tabs { position: absolute; left: 9px; right: 9px; top: 6px; display: flex; gap: 6px; }
 .ss-tab {
   flex: 1 1 0; height: 44px; border-radius: var(--r-pill);
   background: var(--white); border: var(--bw) solid var(--ink);
   box-shadow: var(--sh-btn), var(--sh-hi);
-  font-size: 16px; font-weight: 900; color: var(--ink);
-  display: grid; place-items: center;
 }
-.ss-tab.is-active { background: var(--peach); }
+.ss-thumb {
+  position: absolute; left: 9px; top: 6px; width: calc((100% - 18px - (var(--n, 3) - 1) * 6px) / var(--n, 3)); height: 44px; box-sizing: border-box;
+  border-radius: var(--r-pill); background: var(--peach); border: var(--bw) solid var(--ink);
+  box-shadow: var(--sh-btn), var(--sh-hi);
+  translate: calc(var(--pos, 0) * (100% + 6px)) 0;
+}
+.ss-tabrow { z-index: 1; }
+.mm .ss-tablbl {
+  flex: 1 1 0; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: 900; color: var(--ink);
+}
+.mm .ss-tablbl.is-pressed { scale: var(--m-press-scale-seg); }   /* shop_tab_bar.gd:146 — samo labela, odmah */
+.ss-tabpage { position: absolute; left: 0; right: 0; top: 60px; bottom: 0; visibility: hidden; opacity: 0; padding: 24px 14px 0; }
+.ss-tabnote {
+  display: flex; gap: 8px; align-items: flex-start; background: var(--cream); border: var(--bw-thin) solid var(--ink);
+  border-radius: 10.5px; padding: 8px 10px; font-size: 13.5px; font-weight: 800; line-height: 1.25; color: var(--ink);
+}
+.ss-tabnote .i { width: 21px; height: 21px; border-radius: 50%; background: var(--ink); color: var(--cream); display: grid; place-items: center; font-weight: 900; font-size: 14px; flex: none; }
 
 /* ---------- Lista ---------- */
 .ss-list { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; }
@@ -112,6 +128,8 @@
    „top" a ne translate: translate / scale vode MM.anim.pop i shake (motion.js) */
 .mm .ss-btn.is-pressed { top: 1.5px; box-shadow: var(--sh-btn-press), var(--sh-hi); }
 .mm .ss-close.is-pressed span { translate: 0 1.5px; box-shadow: var(--sh-btn-press); }
+/* čip cvijeta i tier: skala 0,97 dok je prst na njemu, odmah (item_card.gd:31, kit --m-press-scale-seg) */
+.mm .ss-fchip.is-pressed, .mm button.ss-tier.is-pressed { scale: var(--m-press-scale-seg); }
 .ss-btn img { width: 22px; height: 22px; flex: none; }
 .ss-btn[data-k="short"], .ss-btn[data-k="locked"] { background: #F1EAE0; color: var(--ink-sub); border-color: rgba(45,52,54,.38); box-shadow: none; transform: translateY(3px); }
 .ss-btn[data-k="short"] img, .ss-btn[data-k="locked"] img { opacity: .55; }

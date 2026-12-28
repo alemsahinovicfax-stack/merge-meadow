@@ -96,8 +96,7 @@
     layer = ph.layer;
     const shop = (shopEl = el("div", "ss-shop", ph.page));
     const awn = el("div", "ss-awning", shop);
-    const tabs = el("div", "ss-tabs", awn);
-    ["Seasons", "Looks", "Boosters"].forEach((n, i) => el("div", "ss-tab" + (i === 0 ? " is-active" : ""), tabs, n));
+    buildTabs(awn);
     listEl = el("div", "ss-list", shop);
     listEl.style.background = PAGE_BG;
     trackEl = el("div", "ss-track", listEl);   // igra nema traku skrola (TouchScroller) — nema je ni ovdje
@@ -105,7 +104,62 @@
     ALL.forEach((s, i) => cards.push(makeCard(s, i)));
     trackEl.style.height = L.PT + ALL.length * (L.cardH + L.GAP) - L.GAP + L.PB + "px";
     bindList();
+    buildTabPages(shop);
     MM.onFrame(frame);
+  }
+
+  /* ---------- Tabovi Shopa (shop_tab_bar.gd, shop_screen.gd:340) ----------
+     Bijeli slotovi i jedan breskvin palac koji klizi T_TAB 0,2 s CUBIC OUT. Tap: ui_tab na dodir, i na aktivnom
+     tabu (ShopTab.tap_sfx); labela se skupi na 0,97 dok je prst na njoj (shop_tab_bar.gd:146).
+     Sadržaj: staro alpha → 0, novo alpha 0 → 1 i x ±48 px igre → 0, CUBIC OUT 0,2 s (kit MM.anim.tabSwitch;
+     uz RM bez pomaka). Potvrda kupovine se gasi (_cancel_confirm). Looks i Boosters su svoji mockupi:
+     njihov tab ovdje pokaže samo napomenu, kao tab Seasons u mockupu Boosters. */
+  const TABS = [["seasons", "Seasons"], ["looks", "Looks"], ["boosters", "Boosters"]];
+  const TAB = { id: "seasons", pages: {}, awn: null, row: null, tw: null, pos: 0 };
+  const tabIdx = (id) => TABS.findIndex((x) => x[0] === id);
+  function setThumb(v) { TAB.pos = v; TAB.awn.style.setProperty("--pos", v.toFixed(4)); }
+  function buildTabs(awn) {
+    TAB.awn = awn;
+    awn.style.setProperty("--n", TABS.length);   // Support (4. tab) samo ako vlasnik usvoji Boosters pitanje 3
+    const slots = el("div", "ss-tabs", awn);
+    TABS.forEach(() => el("span", "ss-tab", slots));
+    el("i", "ss-thumb", awn);
+    TAB.row = el("div", "ss-tabs ss-tabrow", awn);
+    TABS.forEach(([id, label]) => {
+      const b = el("button", "ss-tablbl" + (id === TAB.id ? " is-active" : ""), TAB.row, label);
+      b.dataset.tab = id;
+      pressOnPointer(b, true);
+      soundOnPress(b, () => "ui_tab");
+      b.addEventListener("click", () => tabTap(id, MM.now(), takePre(b)));
+    });
+    setThumb(tabIdx(TAB.id));
+  }
+  function buildTabPages(shop) {
+    TAB.pages.seasons = listEl;
+    ["looks", "boosters"].forEach((id) => {
+      const p = el("div", "ss-tabpage", shop);
+      p.style.background = PAGE_BG;
+      const label = TABS[tabIdx(id)][1];
+      el("div", "ss-tabnote", p, `<span class="i">i</span><span>The ${label} tab is in its own mockup (mock-shop-${id}).</span>`);
+      TAB.pages[id] = p;
+    });
+  }
+  // „inherit": stranica prati Shop (pop-up preko cijelog ekrana sakrije Shop), CSS je inače drži skrivenom
+  function showPage(p, on) { p.style.visibility = on ? "inherit" : "hidden"; }
+  function tabTap(id, T, q) {
+    if (!q) sfx("ui_tab", T);
+    if (id === TAB.id) return;
+    const old = TAB.id, dir = tabIdx(id) > tabIdx(old) ? 1 : -1;
+    TAB.id = id;
+    TAB.row.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === id));
+    if (TAB.tw) TAB.tw.kill();
+    TAB.tw = MM.tween({ at: T }).prop(null, setThumb, TAB.pos, tabIdx(id), TOK.tab.sec, "CUBIC", "OUT");
+    const pIn = TAB.pages[id], pOut = TAB.pages[old];
+    Object.keys(TAB.pages).forEach((k) => { if (k !== id && k !== old) showPage(TAB.pages[k], false); });
+    showPage(pIn, true);
+    MM.anim.tabSwitch(pOut, pIn, dir, { at: T });
+    at(T + TOK.tab.sec, () => { if (TAB.id !== old) showPage(pOut, false); });
+    if (S.confirm) { S.confirm = null; refreshAll(T); }
   }
 
   /** Tri kartice = cijela visina taba (nikad fiksna 1920): kartica = (lista − rubovi − 2 razmaka) / 3. */
@@ -732,7 +786,7 @@
      Staje kad pop-up prekrije listu, vrati se kad se zatvori. */
   function tickAmbLoop(t) {
     if (!P_AMB || !window.Sfx || !Sfx.ambient) return;
-    const want = !L.covered, on = Sfx.ambientOn("amb_shop_seasons");
+    const want = !L.covered && TAB.id === "seasons", on = Sfx.ambientOn("amb_shop_seasons");
     if (want && !on) Sfx.ambient("amb_shop_seasons", { at: t });
     else if (!want && on) Sfx.ambientStop("amb_shop_seasons", { at: t });
   }
@@ -740,11 +794,11 @@
   /* =====================================================================================
      KUPOVINA (kartica i pop-up dijele isti tok — kao danas: dva tapa, „Need N more coins")
      ===================================================================================== */
-  function onButton(s, T, src) {
+  function onButton(s, T, src, q) {
     const st = stateOf(s);
     if (st === "buy" || st === "ready") {
-      // 1. tap: ui_tap (zvuk dugmeta na puštanje) → potvrda; traka 3 s; bez drugog tapa tiho nazad s popom
-      sfx("ui_tap", T);
+      // 1. tap: ui_tap (u listi na puštanje, u pop-upu na dodir — q) → potvrda; traka 3 s; bez drugog tapa tiho nazad s popom
+      if (!q) sfx("ui_tap", T);
       S.confirm = s.id; S.confirmAt = T;
       at(T + TOK.confirm.sec, (t) => { if (S.confirm === s.id && S.confirmAt === T) { S.confirm = null; refreshAll(t); } });
     } else if (st === "confirm") {
@@ -770,7 +824,7 @@
     } else if (st === "owned" || st === "active") {
       // Play: ui_play (shop_buy_button.gd _tap_sound); igra prelazi na Home — mockup nema Home, pa tihi
       // Shop toast (shop_screen.gd _Toast: 0,2 / 1,6 / 0,25, samo alpha) kaže kuda ide
-      sfx("ui_play", T);
+      if (!q) sfx("ui_play", T);
       S.active = s.id;
       toast(T, `Opening ${s.name} on Home`);
       if (SH) closeSheet(T, "play");
@@ -833,9 +887,12 @@
     MM.tween({ at: T }).prop(node, "scale", MOT.from_scale(TOK.need.from), 1, TOK.need.in, MOT.trans("BACK"), "OUT");
     floaters.push({ kind: "bubble", node, t0: T, dur: TOK.need.life });
   }
-  /** Shop toast (shop_screen.gd _Toast): tih, samo alpha 0,2 / 1,6 / 0,25 — kit ui.toast({shop: true}). */
+  /** Shop toast (shop_screen.gd _Toast): tih, samo alpha 0,2 / 1,6 / 0,25 — kit ui.toast({shop: true}).
+   *  Igra ima jedan čvor: nova poruka odmah zamijeni staru i kreće od alpha 0 (show_text), ne slažu se. */
+  let lastToast = null;
   function toast(T, text) {
-    const t = MM.ui.toast(ph, text, { shop: true, at: T });
+    if (lastToast) lastToast.remove();
+    const t = (lastToast = MM.ui.toast(ph, text, { shop: true, at: T }));
     if (t && t.prepend) { const d = el("span", "ss-tdisc"); d.innerHTML = `<img src="${ICON("check_ink")}">`; t.prepend(d); }   // metvica s kvačicom (PopupToast „check")
   }
   /** Oznaka dodira (samo u demo snimku): krug na mjestu „prsta". */
@@ -922,7 +979,8 @@
     o.note = el("div", "ss-note", buy);
     o.btn = el("button", "ss-btn is-big", buy);
     pressOnPointer(o.btn);
-    o.btn.addEventListener("click", () => onButton(s, MM.now(), "sheet"));
+    soundOnPress(o.btn, () => pressSfx(s));
+    o.btn.addEventListener("click", () => onButton(s, MM.now(), "sheet", takePre(o.btn)));
     s.roster.forEach((f) => {
       const b = el("button", "ss-fchip" + (s.soon ? " is-q" : ""), o.chips);
       if (s.soon) { b.textContent = "?"; return; }
@@ -931,7 +989,9 @@
       const im = el("img", "", b); im.src = MM.Flower.url(f.id, 3);
       b.insertAdjacentHTML("beforeend", rarityMark(f.rarity, "mk"));
       b.dataset.fid = f.id;
-      b.addEventListener("click", () => chipTap(f.id, MM.now()));
+      pressOnPointer(b, true);
+      soundOnPress(b, () => "ui_tap");
+      b.addEventListener("click", () => chipTap(f.id, MM.now(), takePre(b)));
     });
     o.dh = dr.offsetHeight;
 
@@ -996,8 +1056,9 @@
     const close = el("button", "ss-close", row);
     close.setAttribute("aria-label", "Close");
     close.innerHTML = `<span>${CLOSE_SVG}</span>`;
-    pressOnPointer(close);
-    close.addEventListener("click", () => closeTap(MM.now()));
+    pressOnPointer(close, true);
+    soundOnPress(close, () => "ui_back");
+    close.addEventListener("click", () => closeTap(MM.now(), takePre(close)));
     const head = el("div", "ss-head", top);
     o.kind = el("div", "ss-kind", head);
     el("div", "ss-title", head, s.name);
@@ -1009,10 +1070,29 @@
     o.buildMs = performance.now() - tb;   // bench: koliko traje gradnja pop-upa
     return o;
   }
-  /** Dugme van skrol liste: lice dolje dok je prst na njemu (hub_pressable), klik na puštanje. */
-  function pressOnPointer(b) {
-    b.addEventListener("pointerdown", () => { if (pressable(b) || b.classList.contains("ss-close")) press(b, true); });
+  /** Dugme van skrol liste: lice dolje dok je prst na njemu (hub_pressable), radnja na puštanje (click).
+   *  `always`: X, čip i tier (nemaju stanja dugmeta kupovine). */
+  function pressOnPointer(b, always) {
+    b.addEventListener("pointerdown", () => { if (always || pressable(b)) press(b, true); });
     ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, () => press(b, false)));
+  }
+  /** Zvuk dugmeta van skrola ide na dodir, kao kit ui.tapSound i hub_pressable (dodir van skrola okida odmah).
+   *  Radnja ostaje na puštanju (click), kao u kitu; takePre() kaže radnji da je zvuk već pušten.
+   *  Dugme u listi (skrol: zvuk na puštanje) i skriptovan demo zovu radnju bez toga. */
+  let preTap = null;
+  function soundOnPress(b, idFn) {
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      preTap = { b, ms: performance.now() };
+      const id = idFn();
+      if (id) sfx(id, MM.now());
+    });
+  }
+  const takePre = (b) => { const ok = !!preTap && preTap.b === b && performance.now() - preTap.ms < 3000; preTap = null; return ok; };
+  /** Zvuk tapa dugmeta kupovine po stanju (shop_buy_button.gd _tap_sound): potvrda je tiha, „fali" zvuči u radnji. */
+  function pressSfx(s) {
+    const st = stateOf(s);
+    return st === "buy" || st === "ready" ? "ui_tap" : st === "owned" || st === "active" ? "ui_play" : "";
   }
 
   function rarityMark(r, cls) {
@@ -1024,10 +1104,10 @@
   }
 
   /* Dodiri u pop-upu — isti put za prst i za skriptovan demo (zvuk se čuje i u videu). */
-  function chipTap(fid, T) { sfx("ui_tap", T); selectFlower(fid, T, { walk: true }); }
+  function chipTap(fid, T, q) { if (!q) sfx("ui_tap", T); selectFlower(fid, T, { walk: true }); }
   function groundTap(x, y, T) { sfx("ui_tap", T); if (SH) SH.pipCtl.walkTo(x, y, T); }       // season_field.gd: ui_tap
-  function closeTap(T) { sfx("ui_back", T); closeSheet(T); }                                 // dugme X + nazad
-  function tierTap(n, T) { if (!SH) return; sfx("ui_tab", T); SH.stAuto = null; setStageTier(SH, n, T, true); }
+  function closeTap(T, q) { if (!q) sfx("ui_back", T); closeSheet(T); }                     // dugme X
+  function tierTap(n, T, q) { if (!SH) return; if (!q) sfx("ui_tab", T); SH.stAuto = null; setStageTier(SH, n, T, true); }
   /** Tap na cvijet polja (season_field.gd): ui_tap + play_nudge (6°·sin(2π·2t)·(1−t), 0,36 s; RM bez);
    *  cvijet postane izabran i Pip ga obiđe (VISIT brzina) pa ga onjuši / divi mu se. */
   function tapFlower(sp, T) {
@@ -1098,7 +1178,9 @@
       el("b", "", tb, "T" + n);
       if (hasBg) {
         tb.setAttribute("aria-label", `Tier ${n}`);
-        tb.addEventListener("click", (e) => { e.stopPropagation(); tierTap(n, MM.now()); });
+        pressOnPointer(tb, true);
+        soundOnPress(tb, () => "ui_tab");
+        tb.addEventListener("click", (e) => { e.stopPropagation(); tierTap(n, MM.now(), takePre(tb)); });
         o.tierBtns.push(tb);
       }
     });

@@ -81,6 +81,11 @@ Izvor brojeva iz igre: `TouchScroller`, `UiCoinPrice`, `ShopBuyButton`, `NeedCoi
 Varijante (dev panel › Compare): `?snap=1` stara lista s lijepljenjem · `?amb=1` ambijent Shopa ·
 `?parallax=1` paralaksa kartica · `?mute=1` bez zvuka. Zvuk kreće tek poslije prvog tapa (pravilo preglednika).
 
+**Krug 5 (konzistentnost 4 mockupa):** sva četiri mockupa su upoređena međusobno, s kitom i s igrom.
+Tabela i liste izmjena su u `design/ui-redesign/_konzistentnost.md`.
+U Seasons je popravljeno pet stvari: tabovi Shopa su živi (red 29), zvuk dugmadi u pop-upu ide na dodir (red 9),
+čip i tier imaju pritisak 0,97, toast je jedan u isto vrijeme (red 19), a kit je 54677d6.
+
 ### Inventar animacija (prototip ↔ igra) — stanje poslije faze 2
 
 | # | Element · okidač | Faza 2 u prototipu (trajanje, kriva, RM) | Igra (isti tip) | Status |
@@ -93,7 +98,7 @@ Varijante (dev panel › Compare): `?snap=1` stara lista s lijepljenjem · `?amb
 | 6 | Kartica u fokusu · ambijent (talasi, padalice, mjesec, žar, fenjeri, inje, lišće, latice) | kao faza 1: samo kartica u sredini, 1 petlja, ≤ 24 stvari; RM stoji | kartice statične (§ 9) | **ostaje — tražio vlasnik** |
 | 7 | Kartica · njihanje cvijeća | ±3°, 3–5 s (`UiSeasons.SWAY`); RM stoji | isto na polju | **usklađeno** |
 | 8 | Kartice van fokusa / ekrana | stoje / ne crtaju se | isto | **usklađeno** |
-| 9 | Dugme · pritisak | odmah, lice 4 px igre dolje (1,5 px CSS), sjena kraća; tap na puštanje | isto | **usklađeno** |
+| 9 | Dugme · pritisak | odmah, lice 4 px igre dolje (1,5 px CSS), sjena kraća. U listi zvuk i radnja na puštanje. U pop-upu (X, dugme, čip, tier) zvuk na dodir, radnja na puštanje (kit `ui.tapSound`); čip i tier 0,97 dok je prst na njima | isto; igra van liste okida i radnju na dodir (stavka kita K1) | **usklađeno** (krug 5) |
 | 10 | Dugme · Buy → Confirm | traka 3 s linearno; pop 1,06 (0,088 + 0,132 s BACK) na svaku promjenu stanja; RM bez popa | isto | **usklađeno** |
 | 11 | Dugme · nema coina | koraci −12 / +12 / −8 / +8 / 0 px igre, po 0,064 s; RM bez tresenja | isto | **usklađeno** |
 | 12 | Mjehur „Need N more coins" | oblik `NeedCoinsBubble` (#FFE8B8, 64 px, rep 28×14); scale 0,9 → 1, 0,15 s BACK; 1,6 s; nestane odmah; RM samo pojava | isto | **usklađeno** |
@@ -103,7 +108,7 @@ Varijante (dev panel › Compare): `?snap=1` stara lista s lijepljenjem · `?amb
 | 16 | Kupovina · oznaka „pečat" | uklonjen | nema | **usklađeno** (izašlo) |
 | 17 | Kupovina · „−N" | kit `spendPop`: pada 60 px, 0,6 s CUBIC IN | isto | **usklađeno** |
 | 18 | Zaglavlje · coin čip | trošenje: broj skoči, bez popa; nema coina: puls 0,12 BACK → 1,06, 0,18 → 1 + prsten | isto | **usklađeno** |
-| 19 | Toast | kit Shop toast: 0,2 s, drži 1,6 s, tih, bez pomaka; plaćena kupovina **bez toasta**; samo „X unlocked" (besplatna) i „Opening X on Home" | za kupljenu sezonu nema toasta | **usklađeno** za plaćenu; 2 toasta su zamjena (pitanja 9–10) |
+| 19 | Toast | kit Shop toast: 0,2 s, drži 1,6 s, tih, bez pomaka; jedan u isto vrijeme (nova poruka zamijeni staru, `show_text`); plaćena kupovina **bez toasta**; samo „X unlocked" (besplatna) i „Opening X on Home" | za kupljenu sezonu nema toasta | **usklađeno** za plaćenu; 2 toasta su zamjena (pitanja 9–10) |
 | 20 | Pop-up · ulaz | kao Home kartica → polje (`_run_field_tween`): isječak iz kartice 0,56 s CUBIC IN-OUT, ugao 20 → 0; dugmad i natpisi 0,60–0,92 (+16 px); RM × 0,55 | Home kartica → polje | **usklađeno** |
 | 21 | Pop-up · izlaz | ista putanja nazad, 0,44 s × koliko je otvoren; X ili Android back / Esc | Home polje → kartica | **usklađeno** |
 | 22 | Polje · niče | formula igre (početak 0,2, korak 12/560, alpha 100/560, skala 200/560); T2 / T3 talasi rasta 0,42 s BACK, razmak 0,08 s; RM odmah T3 | `season_field.gd` | **usklađeno** |
@@ -113,6 +118,7 @@ Varijante (dev panel › Compare): `?snap=1` stara lista s lijepljenjem · `?amb
 | 26 | Bina cvijeta | pozadina 0,22 s; tier sam T1 → T2 → T3 (rast 0,42 s BACK), zvuk `bloom_step`; smirivanje zraka izbačeno; RM odmah T3, tiho | Journal sheet statičan | **ostaje — tražio vlasnik** („tierovi, rijetkosti"), tokeni igre |
 | 27 | Tap na cvijet u polju | 6°·sin(2π·2t)·(1−t), 0,36 s + `ui_tap`; RM bez | `play_nudge` + `ui_tap` (cvijet nije spreman) | **usklađeno** |
 | 28 | Pip · ulaz, hod, tap | hod 280 px igre/s (`PIP_VISIT_SPEED`), 0,35–2,8 s, ubrzanje 0,15 s; tap na Pipa reaguje odmah, niz giggle → hop → huff → flop u prozoru 3 s, odmor 0,3 s; klipovi života −6 dB, reakcije 0 dB; RM klizi bez skoka | `season_field.gd` `_pip_visit`, `_tap_pip` | **usklađeno** za brzinu, tap niz i zvuk. Hod na tap tla i do izabranog cvijeta **traži vlasnik** („tap → hoda, gleda cvijet"); u igri Pip ide do cvijeta tek kad ga bereš |
+| 29 | Tabovi Shopa (Seasons · Looks · Boosters) | živi: `ui_tab` na dodir, i na aktivnom tabu; labela 0,97; palac 0,2 s CUBIC OUT; sadržaj kit `tabSwitch` (staro alpha → 0, novo ±48 px igre, 0,2 s CUBIC OUT; RM bez pomaka); potvrda kupovine se otkaže; Looks i Boosters pokažu napomenu (svoji mockupi) | `shop_tab_bar.gd`, `shop_screen.gd:340` | **usklađeno** (krug 5; bili statični) |
 
 Ukupno po ekranu: **lista** = ambijent kartice u fokusu + njihanje = 2 petlje, ≤ 24 stvari.
 **Pop-up** = ambijent + njihanje = 2 petlje, ≤ 24 stvari, plus jedan Pip rig. Sve ostalo je jednokratno.
@@ -138,7 +144,8 @@ Sve je iz `game/data/audio/sounds.json` preko kit `audio.js` (glasnoća, visina,
 | Potvrda istekla (3 s) | — | |
 | Play / „Open on Home" | `ui_play` | |
 | Toast | — | Shop toast u igri je tih |
-| Čip cvijeta u ladici, tap na cvijet, tap na tlo | `ui_tap` | kao `season_field.gd` (cvijet nije spreman, tap na zemlju) |
+| Čip cvijeta u ladici, tap na cvijet, tap na tlo | `ui_tap` | kao `season_field.gd` (cvijet nije spreman, tap na zemlju); čip svira na dodir, polje na puštanje (kratak tap) |
+| Tab Shopa | `ui_tab` | na dodir, i na aktivnom tabu (`shop_tab_bar.gd:137`) |
 | T1 / T2 / T3 (ručni tap) | `ui_tab` | bez `bloom_step` |
 | Bina: tierovi se sami nižu | `bloom_step` (novi, iz `redesign-sfx`) | T1 tih (nosi ga otvaranje ili tap), T2 `step 1`, T3 `step 2`; RM nema niza → tiho |
 | Polje niče | — | rast polja na Homeu je tih |

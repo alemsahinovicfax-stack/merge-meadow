@@ -35,6 +35,8 @@ Mjere su u CSS px telefona širine 405 (1 CSS px ≈ 1 dp). U igri: × 2,667 (40
 ### Raspored
 - Zaglavlje igre (coini, sjeme, cvijeće, zupčanik) i donja navigacija ostaju kao danas.
 - Tenda: 60 px, pruge mint/krem 22 px, čipka 8 px. Tri taba: **Seasons** (aktivan, breskva), Looks, Boosters.
+  Tabovi su živi kao `shop_tab_bar.gd`: bijeli slotovi, breskvin palac klizi 0,2 s CUBIC OUT, `ui_tab` na dodir.
+  Looks i Boosters pokažu napomenu da su svoji mockupi (krug 5, `../_konzistentnost.md`).
 - Lista ispod tende: rub gore 16, dolje 12, razmak 9.
 - **Tri kartice uvijek pune cijeli tab:** `visina kartice = floor((visina liste − 16 − 12 − 2·9) / 3)`.
   Visina liste se čita iz stvarnog prostora, nikad konstanta.
