@@ -283,17 +283,22 @@ func _max_dev(sec: float, getter: Callable, rest: float) -> float:
 func _expect_short(label: String, full: float, done: Callable, limit: float = 3.0) -> void:
 	var t := 0.0
 	var last := 0.0
+	var prev := 0.0
 	var ok := false
 	while t < limit:
 		await process_frame
+		prev = last
 		last = get_root().get_process_delta_time()
 		t += last
 		if bool(done.call()):
 			ok = true
 			break
+	# Tween završi u frejmu k (poslije signala process_frame), a ovdje se to vidi u k+1, pa je
+	# t − delta(k+1) − delta(k) < trajanje tweena. Fiksnih 0,02 s umjesto delta(k) je padalo pod punim
+	# CPU-om (frejm 40+ ms, #115); ovo je tačna granica i ne propušta neskraćen prelaz.
 	if not ok:
 		_fail("%s: did not finish in %.1f s" % [label, limit])
-	elif t > UiMotion.dur(full) + last + 0.02:
+	elif t - last - prev > UiMotion.dur(full) + 0.02:
 		_fail("%s should take ~55 %% of %.2f s with Reduce motion on (took %.3f s)" % [label, full, t])
 
 
