@@ -1692,6 +1692,30 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** `GlyphCacheTrim` briše samo cijele unose (`remove_size_cache`); `clear_textures` se ne koristi.
 **Pravilo:** keš fonta briši cijelim unosima (`remove_size_cache` / `clear_size_cache`), nikad samo slike (`clear_textures` / `remove_texture`). Ako se oversampling promijeni, unos na 1,0 postaje keš za crtanje.
 
+## #195 — brisanje keša na 1,0 vraća trošak u gradnju huba poslije runa; loot ekran ga može platiti unaprijed
+
+**Datum:** 2026-12-28 (build 24, `GlyphCacheTrim` predgrijavanje, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.6.2; nastavak #142)
+**Simptom:** s brisanjem keša na 1,0 (#142) povratak u hub poslije runa je sporiji: `add_child` + prvih 11 frejmova +82 do +98 ms (720 px) i +50 do +53 ms (1440 px), najgori od tih frejmova +17 do +41 ms (A/B u istom procesu, `hub_loot_prewarm_bench.gd`).
+**Uzrok:** brisanje tokom runa (svakih 10 s) ukloni i glifove huba na 1,0. Hub se poslije runa gradi iznova, a raspored ih rasterizuje ponovo, u najtežim frejmovima gradnje.
+**Rješenje:** `GlyphCacheTrim` pamti glifove keša na 1,0 dok je hub na ekranu (pri brisanju) i kad hub izlazi (`MetaHub._exit_tree`). Loot ekran (`_ready` → `prewarm_for(self)`) ih poslije 0,5 s rasterizuje ponovo (`FontFile.render_glyph`), 1,5 ms po frejmu; prvi radni frejm prvo obriše ostatke runa i loota. Brisanje čeka dok je loot otvoren (najviše 60 s) i 4 s poslije. Gradnja huba je tada kao bez brisanja (B ≈ W). Loot nije sporiji: nijedan loot frejm > 33 ms nije imao predgrijavanje u sebi, a najduži frejm predgrijavanja je 2,1–5,8 ms. Cijena: dok je loot otvoren, static drži keš huba na 1,0 (+26 do +30 MB, kao bez brisanja). `render_glyph` daje iste mjere i piksele kao raspored (GUT) i ne pravi GPU teksture (proba).
+**Pravilo:** posao koji gradnja ekrana mora uraditi, a ne zavisi od tog ekrana, uradi unaprijed na mirnom ekranu prije njega: s odgodom poslije ulazne animacije, s budžetom po frejmu i redom „najvažnije prvo". Zaustavi periodično čišćenje dok čeka, da ne obriše urađeno. Za dokaz da prethodni ekran nije sporiji mjeri i koliko je posao trajao u svakom frejmu (#197). Prazan unos keša (veličina 16, bez glifova) pravi sama `FontVariation`: test koji poredi sadržaj keša preskače prazne unose.
+
+## #196 — novi `class_name` nije u kešu globalnih klasa worktreea: ime klase u skripti ruši i autoloade koji je preloadaju
+
+**Datum:** 2026-12-28 (build 24, `glyph_cache_trim.gd`, predgrijavanje #195)
+**Simptom:** probni bench je pokazao Home 173,9 MB static (kao bez brisanja #142), bez redova `GLYPH` i `PREWARM`. U `.err` logu: `Compile Error: Identifier not found: GlyphCacheTrim` (red u unutrašnjoj klasi `Prewarmer`), pa `Failed to compile depended scripts` za `scene_router.gd` i `game_state.gd` i `Nonexistent function 'start' in base 'GDScript'`. Igra je radila dalje, bez brisanja i s polomljenim autoloadima. `.log` (stdout) je izgledao normalno.
+**Uzrok:** `GlyphCacheTrim` je dodan u ovom worktreeu poslije zadnjeg importa. `.godot/global_script_class_cache.cfg` (27. 12. 14:34) ga nema, pa ime klase ne postoji ni unutar njenog fajla. `SceneRouter` je preloada (`const GlyphTrim := preload(...)`), pa pad prevođenja pređe na `SceneRouter`, a preko njega na `GameState`. U editoru i exportu bi se keš osvježio i greške ne bi bilo — zato se ne vidi svugdje.
+**Rješenje:** unutrašnja klasa ne koristi ime vanjske. Stanje (zadrška, brojači) dobija kao zajednički `Dictionary` i vrijednosti kroz konstruktor. Ostali fajlovi i dalje koriste `preload`, ne ime klase.
+**Pravilo:** u skripti s novim `class_name` (i u njenim unutrašnjim klasama) ne koristi to ime dok editor / `--import` ne osvježi keš globalnih klasa. Koristi `preload` ili prosljeđuj vrijednosti. Poslije izmjene skripte koju autoload preloada prvo pogledaj `.err` prvog pokretanja (`Compile Error`, `Failed to compile depended scripts`) prije čitanja brojeva.
+
+## #197 — najgori frejm ekrana pod opterećenjem skače nasumično: prije zaključka „posao X usporava" izmjeri koliko je X radio u tom frejmu
+
+**Datum:** 2026-12-28 (build 24, A/B predgrijavanja #195)
+**Simptom:** A/B između procesa (`startup_memory_bench.gd`, `MM_LOOT=4`, 1440 px) je pokazao loot s predgrijavanjem kao sporiji: najgori frejm 49–211 ms prema 28–53, frejmova > 33 ms 2–3 prema 0–1. To je ličilo na kršenje granice „loot ne smije biti sporiji".
+**Uzrok:** na laptopu sa 100 % CPU (druge sesije) frejmovi od 35–145 ms dolaze nasumično u svim varijantama: bez brisanja 82,7 ms (skripte 81,8 ms), bez predgrijavanja 51,9 ms. Tri prolaza po varijanti ne razdvajaju to od efekta. Skok od 211 ms je bio u 1,16 s, a predgrijavanje je tada već bilo gotovo; skok od 122 ms je bio u 0,12 s, prije njegovog početka.
+**Rješenje:** A/B u istom procesu, naizmjenično (`hub_loot_prewarm_bench.gd`). Uz svaki frejm se bilježi koliko je predgrijavanje radilo u njemu (razlika brojača `ms` u `prewarm_stats()`). Mjeri se i prozor u kom posao radi (0,5–1,5 s: prosjek i p95) i najduži frejm samog posla. Rezultat: svih 10 frejmova > 33 ms u 72 koraka imalo je 0,0 ms predgrijavanja; prosjek i p95 prozora isti su ±0,6 ms.
+**Pravilo:** granicu „ekran ne smije biti sporiji" dokazuj (1) CPU vremenom samog posla po frejmu (najduži frejm posla), (2) prosjekom i p95 u prozoru u kom posao radi, u istom procesu i naizmjenično, i (3) atribucijom svakog sporog frejma. Najgori frejm iz nekoliko prolaza između procesa na opterećenom laptopu nije dokaz ni za ni protiv.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

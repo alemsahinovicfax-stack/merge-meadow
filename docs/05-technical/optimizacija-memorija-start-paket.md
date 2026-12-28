@@ -8,7 +8,7 @@ povezano:
   - paket-i-performanse
   - greske-katalog
   - scope-i-granice
-ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
+ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), a loot ekran ponovo rasterizuje glifove huba pa povratak u hub ne plaća to brisanje (gradnja huba −50 do −98 ms; § 3.6.2), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
 ---
 
 # Optimizacija memorije, starta i paketa (build 24)
@@ -38,6 +38,8 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 | Static: napušteni poslovi atlasa više ne drže slike (A/B 3 + 3, 720 × 1600) | 162–166 / 146–150 / 166–170 MB | **146 / 130–131 / 150–151 MB**, −16 MB | `49cbc5a` |
 | Static Home / run / Arena: keš fonta na 1,0 se briše na ekranu ≠ 1080 px (A/B 3 + 3, ustaljeno, § 3.6.1) — 720 × 1600 | 147 / 134–135 / 151–153 MB | **118 / 103 / 119–120 MB**, −29 do −32 MB | `8ee076f` |
 | isto — 1440 × 3200 (1080 × 2400: brisanje se ne pali, isto) | 174 / 165–168 / 182–187 MB | **145 / 133–137 / 150–154 MB**, −29 do −32 MB | isti |
+| Povratak u hub poslije runa: add_child + prvih 11 frejmova (A/B u istom procesu, 12 + 12, § 3.6.2) — 720 × 1600 | 636–640 ms (bez brisanja: 526–557) | **542–554 ms**, −82 do −98 ms | `b1cc3b8` |
+| isto — 1440 × 3200 (1080 × 2400: predgrijavanje se ne pali) | 544–620 ms (bez brisanja: 475–532) | **494–567 ms**, −50 do −53 ms | isti |
 
 - **Izgled se nije mijenjao:** jedina izmjena koja dira font je brisanje keša na 1,0 (§ 3.6.1). Iz tog keša se na
   ekranu ≠ 1080 px ne crta; slike prije / poslije na 720, 1080 i 1440 px (hub sa 5 stranica i run) su **iste
@@ -53,8 +55,12 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
   je ispunjen (72,7 MB AAB).
 - Na telefonu širokom 1440 px static je bio **+30 do +33 MB** veći nego na 1080 px, a na 720 px +5 do +9 MB:
   raspored teksta puni keš fonta na 1,0 slikama koje se tamo nikad ne crtaju (katalog #140, #142). Brisanje tog keša
-  ga uklanja; cijena je ponovna rasterizacija glifova huba pri povratku iz runa (+70–110 ms CPU gradnje huba na
-  opterećenom laptopu) — § 3.6.1. Teksture rastu s ekranom (+26 MB na 1440 px, −28 na 720 px) i nisu mijenjane.
+  ga uklanja; cijena je bila ponovna rasterizacija glifova huba pri povratku iz runa (+70–110 ms CPU gradnje huba na
+  opterećenom laptopu) — § 3.6.1. **Predgrijavanje na loot ekranu (§ 3.6.2) tu cijenu vraća:** gradnja huba je opet
+  kao bez brisanja, najgori od prvih 11 frejmova −17 do −41 ms, loot ekran nije sporiji (frejmovi predgrijavanja
+  ≤ 5,8 ms). Za to dok je loot otvoren static drži keš huba na 1,0 (+26 do +30 MB, kao bez brisanja; na 1440 px
+  loot 163 MB), a Home, run i Arena u ustaljenom stanju i vrh static su isti. Teksture rastu s ekranom (+26 MB na 1440 px, −28 na 720 px) i nisu
+  mijenjane.
 - **D4** („mali RAM": D1 + D2 samo na telefonima s ≤ 3 GB) je napravljen i testiran na zasebnoj grani
   `claude/opt-mem-decisions`: −37 MB tekstura na Homeu, u runu i Areni; čeka odluku (§ 8.1).
 - Hipoteza iz zadatka („glyph keš Nunita, 321 tekstura, 203 MB") je **pogrešno brojanje**: stvarno je 31–32
@@ -79,8 +85,15 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
   - `GLYPH` red uz svaki `MEM`: unosi i slike keša fonta na 1,0 u tom trenutku i da li se briše (§ 3.6.1);
     `MM_GLYPH_TRIM=0` isključi brisanje (A/B), `MM_IDLE=11` doda 11 s mira prije mjerenja Homea i Arene (ustaljeno
     stanje, katalog #143).
+  - `MM_LOOT=4`: poslije runa pravi loot ekran 4 s (faza `loot`), pa povratak u hub; red `HUBBUILD` (`add_child` huba
+    + prvih 11 frejmova, faza `hub_in11`) i red `PREWARM` (zapamćeni glifovi, koliko je nacrtano, u koliko frejmova);
+    `MM_GLYPH_PREWARM=0` isključi predgrijavanje (A/B, § 3.6.2).
+- **`game/scripts/dev/hub_loot_prewarm_bench.gd`** (§ 3.6.2): A/B predgrijavanja u **istom procesu** — izlaz huba →
+  brisanje → pravi loot ekran 2 s → gradnja huba, varijante A (brisanje), B (+ predgrijavanje), W (bez brisanja)
+  naizmjenično; uz svaki spori loot frejm piše koliko je predgrijavanje radilo baš u njemu.
 - **`game/scripts/dev/glyph_trim_pixel_check.gd`**: slike prije / poslije brisanja keša na 1,0, piksel po piksel, na
-  hubu i u runu (`run_bench.ps1 -Script … -Shots -Env "MM_PHONE=1440x3200"`).
+  hubu i u runu (`run_bench.ps1 -Script … -Shots -Env "MM_PHONE=1440x3200"`); `MM_PIX_PREWARM=1`: poslije brisanja
+  odmah ponovo rasterizuje zapamćene glifove (kao loot), pa B crta njih (§ 3.6.2).
   - **Vrh static memorije se čita samo iz prolaza bez `MM_TEX`**: popis sam privremeno zauzme ~26 MB i podigne vrh
     (katalog #133).
 - **`game/scripts/dev/hub_run_transition_bench.gd`**: prava putanja tap na Play → `SceneRouter` → run, static / vrh
@@ -308,6 +321,7 @@ runa (SceneRouter ga instancira iznova) cijena postoji:
   (720 i 1440 px); na 1080 px bez razlike.
 
 Na telefonu je to jedan kratak trošak po povratku iz runa, uz gradnju huba koja već traje sekundu ili više.
+**Riješeno u § 3.6.2:** loot ekran te glifove rasterizuje unaprijed.
 
 **Zašto ne samo slike (`clear_textures`):** mjere bi ostale, pa raspored ne bi rasterizovao ponovo — ali proba
 pokazuje da ih raspored ipak dijelom napravi ponovo (11,3 ms prema 21,4 ms), a kad se oversampling vrati na 1,0
@@ -318,7 +332,93 @@ unos: ako oversampling postane 1,0, brisanje stane, a keš se crta i puni normal
 Home 145 i run 133–137, a **Arena 150,0–154,4** (na granici). Razlika 1440 / 1080 u Areni (+4–8 MB) je keš iz kog se
 crta (oversampling 1,333, ~1,78 × veći od keša na 1,0). Njega se može osloboditi samo uz trzaj pri sljedećem crtanju
 (D3, § 8). Ostale stavke static memorije su skripte i scene koje drži `SceneRouter` (katalog #78). I one mijenjaju
-ponašanje, pa ništa dalje bez promjene ponašanja nije nađeno.
+ponašanje, pa ništa dalje bez promjene ponašanja nije nađeno. Predgrijavanje (§ 3.6.2) ovo ne mijenja; dok je loot
+otvoren, static je kao bez brisanja (1440 px: 163 MB).
+
+### 3.6.2 Predgrijavanje glifova huba na loot ekranu (katalog #195, commit `b1cc3b8`)
+
+**Problem:** brisanje (§ 3.6.1) svakih 10 s tokom runa ukloni i glifove huba na 1,0. Hub se poslije runa gradi
+iznova i raspored ih rasterizuje ponovo, u frejmovima gradnje.
+
+**Izmjena** (`glyph_cache_trim.gd`, 1 red u `meta_hub_controller.gd` `_exit_tree`, 1 red u `loot_screen.gd` `_ready`):
+- **Pamćenje:** pri svakom brisanju dok je hub na ekranu (`GameState.meta_hub_active`) i kad hub izlazi iz stabla,
+  `GlyphCacheTrim` zapamti koje glifove keš na 1,0 ima (po kešu varijacije i veličini; unija). Trošak: 5–10 ms
+  ukupno za cijeli bench, ~1 000 brojeva u memoriji.
+- **Predgrijavanje:** loot ekran u `_ready` pozove `prewarm_for(self)`. Čvor `GlyphPrewarm` pod `SceneRouter`-om
+  čeka 0,5 s (modal i nagrade se animiraju), u prvom radnom frejmu obriše keš na 1,0 (ostaci runa i loota, 0,2–0,3
+  ms), pa po frejmu rasterizuje zapamćene glifove (`FontFile.render_glyph`) dok ne potroši 1,5 ms. Redoslijed je
+  redoslijed pamćenja, pa prvo idu glifovi prve gradnje huba. Kad loot izađe iz stabla, čvor nestane; što nije
+  stigao, napravi gradnja huba, kao prije.
+- **Zadrška brisanja:** dok je loot otvoren (najviše 60 s) i još 4 s poslije (hub se gradi, susjedne stranice stižu
+  iz niti), periodično brisanje ne briše. Poslije toga briše kao prije, pa Home, run i Arena u ustaljenom stanju
+  imaju istu static memoriju.
+- Samo kad brisanje radi (ekran ≠ 1080 px ili stres `force`); na 1080 px se ne dešava ništa. Glavna nit, bez
+  dodatne niti: TextServer i FreeType sa dvije niti nad istim fontom su rizik koji se na laptopu ne vidi, a 1,5 ms po
+  frejmu na mirnom ekranu se ne primijeti.
+- Prvi pokušaj je u unutrašnjoj klasi koristio ime `GlyphCacheTrim` — u ovom worktreeu klasa nije u kešu globalnih
+  klasa, pa skripta nije prevedena, a s njom ni `SceneRouter` i `GameState` (katalog #196). Unutrašnja klasa sada
+  dobija stanje kao `Dictionary`.
+
+**A/B u istom procesu** (`hub_loot_prewarm_bench.gd`, 2 procesa × 6 brojanih krugova po varijanti, laptop 91–100 %
+CPU). A = brisanje bez predgrijavanja (stanje poslije § 3.6.1), B = s predgrijavanjem, W = bez brisanja:
+
+| | 720 × 1600 A | **B** | W | 1440 × 3200 A | **B** | W |
+|---|---:|---:|---:|---:|---:|---:|
+| Gradnja huba: `add_child` + prvih 11 frejmova | 636 / 640 ms | **542 / 554** | 526 / 557 | 544 / 620 | **494 / 567** | 475 / 532 |
+| Najgori od prvih 11 frejmova | 234 / 237 ms | **193 / 208** | 188 / 198 | 196 / 224 | **176 / 207** | 172 / 190 |
+| Do smirenog huba + 30 frejmova | 1 054 / 1 075 ms | **924 / 950** | 881 / 953 | 1 106 / 1 188 | **1 047 / 1 139** | 1 017 / 1 091 |
+| Loot, prozor 0,5–1,5 s: prosjek / p95 frejma | 3,3–3,5 / 5,1–5,6 ms | **3,5–3,6 / 5,7–5,8** | 3,3 / 5,2 | 9,3 / 10,4–10,5 | **9,3–9,4 / 10,4–10,5** | 9,3 / 10,2–10,4 |
+| Najduži frejm samog predgrijavanja | — | **3,6–5,8 ms** | — | — | **2,1–5,7 ms** | — |
+| Static na lootu (2 s) | 93,7 MB | 112,0 | 112,0 | 123,5 | 141,8 | 141,8 |
+
+(Dva broja = dva procesa; rasponi su prosjeci po procesu.)
+- Gradnja huba s predgrijavanjem je **kao bez brisanja** (B ≈ W, razlika manja od šuma između procesa); prema A
+  **−82 do −98 ms** na 720 px i **−50 do −53 ms** na 1440 px, najgori od prvih 11 frejmova −29 do −41 / −17 do −20 ms.
+- **Loot nije sporiji:** svih 10 loot frejmova > 33 ms u 72 koraka (A 4, B 2, W 3, nasumično) je imalo **0,0 ms**
+  predgrijavanja u sebi (B: 75 ms u 0,26 s — prije početka; 65 ms u 1,12 s — poslije kraja). Najsporiji frejm u
+  prozoru u kom je predgrijavanje radilo: 8,1 ms (od toga 5,8 ms predgrijavanje) na 720 px; najgori loot frejm je
+  uvijek ulazni (8–29 ms). Najduži frejm predgrijavanja je ~1,5 ms budžeta + jedan skup glif (nova veličina ili nova
+  stranica teksture) — na telefonu taj jedan frejm može biti 2–3× duži.
+- Static na lootu je s predgrijavanjem **isti kao bez brisanja** (W): hub keš na 1,0 je opet tu, malo ranije nego
+  bi ga napravila gradnja huba.
+
+**A/B između procesa** (`startup_memory_bench.gd`, `MM_LOOT=4`, `MM_IDLE=11`, 3 + 3, P0 = brisanje, P1 = + predgrijavanje,
+T0 = bez brisanja; laptop 100 % CPU):
+
+| | 720 × 1600 P0 → **P1** (T0) | 1080 × 2400 P0 → P1 | 1440 × 3200 P0 → **P1** (T0) |
+|---|---|---|---|
+| `HUBBUILD` prosjek (raspon) | 549 (502–640) → **481** (398–628) (494) | 553 → 577 (isti kod: šum ±25) | 639 (581–695) → **613** (559–677) (611) |
+| Najgori od prvih 11 frejmova, prosjek | 204 → **183** (178) | 197 → 209 | 234 → **228** (225) |
+| Static Home | 117,6–117,9 → 117,7–118,0 | 141,2–141,3 → isto | 144,8–145,0 → 144,9–145,1 |
+| Static run | 103,4–105,0 → 102,3–103,3 | 127,4–129,2 → 127,7–128,9 | 132,8–136,3 → 135,9–137,4 |
+| Static loot (4 s) | 102,3–104,1 → **128,7–129,8** (131,6–132,8) | 124,7–126,4 → isto | 133,1–136,1 → **162,8–162,9** (162,2–165,3) |
+| Static Arena (ustaljeno) | 119,6–120,4 → 119,4–119,9 | 144,1–146,0 → 144,5–145,9 | 150,2–154,5 → 154,7–154,9 |
+| Vrh static (boot huba) | 185–192 → 186–191 | 180–181 → 179–181 | 211–214 → 212–216 |
+| Predgrijavanje na lootu | 1 020 glifova, 49–59 frejmova, 94–121 ms | — | 1 014 glifova, 52–55 frejmova, 107–113 ms |
+
+- Između procesa je šum gradnje huba ±25 ms (1080 px, isti kod u obje varijante); na 720 px se dobit vidi i ovdje.
+- Arena na 1440 px ima dvije vrijednosti, 150 i 154,5–155 MB, i ranije (§ 3.6.1: 150,0–154,4). Ide zajedno s
+  memorijom tekstura (152,6 prema 157,3 MB), a keš na 1,0 je u Areni prazan u svim prolazima. Proba: predgrijavanje
+  **ne pravi GPU teksture** (hub 1440 px: teksture 137,62 MB prije i poslije, static 141,2 → 170,1 = keš smirenog
+  huba 169,5; 3 kruga predgrijavanja i brisanja vraćaju static na 141,38).
+- Zapamćeni skup raste kako hub prikazuje novi tekst: 1 014–1 020 glifova poslije prvog huba, 1 554–1 561 poslije
+  povratka u Arenu sa sipanjem (brojevi, +N natpisi, tekst loota). Ograničen je sadržajem igre; predgrijavanje ide
+  od najstarijih, pa kratko zadržavanje na lootu preskoči samo kraj liste.
+
+**Izgled:** predgrijavanje dira samo keš na 1,0, iz kog se na ekranu ≠ 1080 px ne crta. Na 1080 px se uz `force`
+crta upravo iz njega, pa je tamo provjera stroga: `glyph_trim_pixel_check.gd` s `MM_PIX_PREWARM=1` (pamćenje →
+brisanje → `render_glyph` svih zapamćenih glifova → novi raspored i crtanje) na **720, 1080 i 1440 px × 6 ekrana (hub
+sa 5 stranica i run): 0 različitih piksela, šum 0** (1 014–1 611 predgrijanih glifova po ekranu). GUT poredi i mjere i
+piksele svakog glifa (`test_prewarm_bitmaps_match_layout`).
+
+**Cijena i granice:**
+- Dok je loot otvoren, static drži keš huba na 1,0: **+26 do +30 MB** (720 px 129–130, 1440 px 163 MB — na 1440 px
+  iznad 150 dok traje loot). To je ista memorija koju hub drži prvih ~10 s poslije gradnje i bez ovoga; Home, run i
+  Arena u ustaljenom stanju i vrh static se ne mijenjaju.
+- Igrač koji ode s loota prije kraja predgrijavanja (laptop ~0,5 s; telefon vjerovatno 1–2 s) dobije djelimičnu
+  korist. Retry s loota: predgrijavanje bude uzalud (≤ 1,5 ms po frejmu), a sljedeće brisanje ga ukloni.
+- Na telefonu nije mjereno. Za D4 („mali RAM", § 8.1) prirodno je predgrijavanje isključiti (`prewarm_enabled = false`
+  u `LowRamMode`), jer ta grana štedi baš memoriju — nije urađeno, odluka uz D4.
 
 ## 4. Start i učitavanje
 
@@ -448,6 +548,26 @@ dok ga nisam našao. Sada ugasi svoj proces (provjereno s `-TimeoutSec 30`, niš
   svakom novom rasporedu) nije stigao do kraja za 0,6 s koliko audit čeka. Audit mjeri položaje kontrola, ne keš.
 - Provjera piksela (§ 3.6.1): 18 / 18 ekrana isto.
 - `run_bench.ps1` propušta i redove `GLYPH`.
+
+### 6.3 Predgrijavanje glifova na lootu (2026-12-28)
+
+- GUT (scratch APPDATA, cijeli paket): **570 / 570**, 9 954 asserta. `test_glyph_cache_trim.gd` ima 13 testova, 7
+  novih: predgrijavanje vraća iste glifove u keš na 1,0, a novi raspored poslije njega ne dodaje nijedan; isti
+  raspored poslije predgrijavanja; **iste mjere i pikseli** svakog glifa (`render_glyph` prema rasporedu, 160
+  glifova); brisanje čeka dok je loot otvoren i 4 s poslije; zadrška prestaje poslije 60 s; ništa se ne dešava kad je
+  brisanje isključeno ili na 1080 px; brisanje dok je hub na ekranu pamti glifove.
+- Smokeovi (`smoke-all.ps1 -Workers 1 -CleanSave`), svi koji otvaraju loot ili izlaze iz huba: normalno **20 / 21**
+  (`collection_journal`, `endless_goals`, `field_run_gate`, `fix_tel6`, `home_layout`, `hub_chrome`, `levels_endless`,
+  `loot_ad_retry`, `loot_camp_nav`, `loot_next_level`, `menu_play`, `meta_hub_flow`, `run_hud_v2`, `run_redesign`,
+  `run_revive_resume`, `run`, `settings_screen`, `shop_open`, `text_clip_audit`, `tutorial_flow`).
+  `run_golden_bush_smoke` je javljen kao „no OK line": ispisuje `run_golden_bush_smoke: OK` (s dvotačkom), a
+  `smoke-all.ps1` traži `<ime> OK`. Izašao je s 0, a u logu piše OK, pa je smoke prošao. Neslaganje je postojalo i
+  prije (`3a3b2f4`) i nije dirano.
+- Stres `MM_GLYPH_TRIM=force` (brisanje svakih 0,5 s; zadrška i predgrijavanje rade na svakom lootu): **7 / 7**
+  (`levels_endless`, `loot_ad_retry`, `loot_camp_nav`, `loot_next_level`, `meta_hub_flow`, `run_revive_resume`,
+  `text_clip_audit`).
+- Provjera piksela s `MM_PIX_PREWARM=1`: 18 / 18 ekrana isto (§ 3.6.2). Slike za 1080 px (A = prije, B = crtano iz
+  predgrijanih glifova) su u bilješkama sesije (`glyph-prewarm-slike/1080`).
 
 ## 7. Paket
 
@@ -627,8 +747,8 @@ karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi
   telefonu: Play Console → Android vitals → vrijeme pokretanja, ili `adb shell am start -W` na pravom uređaju.
 - **Memorija na 1440 px i 720 px telefonu** izmjerena (§ 3.6). Drugi glyph keš se briše (§ 3.6.1, −29 do −32 MB
   static); Arena na 1440 px je ostala na 150–154 MB. Ideja, nije probana: MSDF font za Nunito (jedan keš za sve
-  veličine; mijenja ivice teksta). Moguće poslije: glifove huba na 1,0 rasterizovati na pomoćnoj niti dok traje
-  loot ekran, da povratak u hub ne plati +70–110 ms (nije mjereno koliko bi uštedilo na telefonu).
+  veličine; mijenja ivice teksta). Cijenu brisanja pri povratku u hub vraća predgrijavanje na lootu (§ 3.6.2);
+  koliko traje na telefonu nije mjereno (laptop ~0,5 s loota).
 - Odluke D1–D4, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika (U1 je odbačen mjerenjem). D4 je
   gotov na grani `claude/opt-mem-decisions` (= ova grana + 1 commit).
 - Sve izmjene su provjerene na laptopu (A/B, GUT, smokeovi); na telefonu nisu probane.
