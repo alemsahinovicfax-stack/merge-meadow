@@ -14,6 +14,8 @@ ai_sažetak: "Gdje je stao rad svih paralelnih sesija (25. 12. 2026): grane na G
 
 > Roditelj: [[06-production/_index|06-production]] · Operativni hub: [[06-production/CHECKPOINT|CHECKPOINT]]
 
+**Novo 28. 12. 2026:** sve se spaja u jedan sljedeći build, vidi § 8.
+
 **Ukratko.** Build 22 je na `master` (RELEASE OK, čeka upload). Build 23 je spojen na grani `claude/build23-integration`. Build 24 se spajao na `claude/build24-integration` kad je rad zaustavljen. Dizajn builda 25, 9. sezona, pregled koda builda 24, plan zvuka i Play Games dostignuća su gotovi na `cloud/*` granama. Ništa od toga nije u masteru.
 
 **Sve grane su na GitHubu** (`origin`), jer je vlasnik odobrio push grana sesija da se rad ne izgubi. Nedovršen rad je commitan kao `WIP` na grani svoje sesije. Uz svaku granu je status fajl `docs/06-production/wip/<grana>.md` (šta je gotovo, šta je netestirano, koraci za nastavak).
@@ -141,3 +143,46 @@ Sve grane su pushane na GitHub 28. 12. 2026. Ništa nije u masteru. Galerija moc
 Odluke koje čekaju vlasnika su sve na jednom mjestu: `pitanja-zvuk-pokret-fps.md` na grani `claude/ui-kit-f5144a`. Top 5: F1 telefon za mjerenje, M1 „mali RAM” način (D4), M4 manji paket (V2 + V3), S2 zvuk kad sezona postane tvoja, F3 save Ormara u pozadini. Sve sesije su mjerile samo na laptopu; mjerenje na telefonu je otvoreno.
 
 Slobodni brojevi kataloga: #154, #194 i od #198 dalje (provjeriti grepom po granama prije upotrebe; #160–#161 i #180–#181 su na granama builda 24).
+
+### Stanje 28. 12. 2026 (poslije 6. kruga)
+
+| Grana | Zadnji commit | Šta je urađeno |
+|---|---|---|
+| `claude/ui-kit-f5144a` | `258369c` | Kit v1.3: K2–K6 kao opcije (skrol prstom kao TouchScroller, povlačenje sheeta, položaj toasta, pritisak kartice 0,08 s, tab skalira samo natpis); `selftest.py` 38/38, A/B 92/92 identičnih kadrova. Spisak pitanja ima 40 pitanja i odgovore vlasnika |
+| `claude/redesign-sfx-dc426e` | `0a903cf` | 6 MP3 fajlova za slušanje i `slusanje.md` (opcije Z1, Z2, S2, L1, J3, B1) |
+| `claude/audio-z3-z4` | `cce8efa` | Z3 A (fanfara se ne prekida), Z4 C (svaki dodatni coin 2 dB tiši), `test_audio_voices.gd` |
+| `claude/mock-shop-seasons-d6f2bf` | `c42613d` | `_konzistentnost.md`: 12 zajedničkih pravila, razlike po mockupu, K1–K7, O1–O7 |
+| `claude/mock-shop-looks-5266e5` | `89b5f49` | Krug 6: L1–L10, O6 (‹ › svira samo `wear`), O7; živi test 29/29 i 25/25 (i uz RM) |
+| `claude/mock-shop-boosters-cf6204` | `15e7cdb` | Krug 6: 6/6 razlika; B1 A (tih pregled), B3 B („Open on Home”); živi test 47/47 |
+| `claude/mock-journal-b1da3d` | `9aff0d4` | Krug 6: 6/6 razlika; smoke 33/33 sa i bez RM |
+| `claude/game-fps-opt-b656cb` | `4275809` | UiPip čuva izgrađene poglede (#200): `release_pip` 9,4 → 5,4 ms; slike Pipa 19/19 iste; popravke reviewa N-09 (#201) i N-10 (#202); GUT 579/579 |
+| `claude/fps-f3-wardrobe-save` | `f3ec60e` | F3: Ormar snima izgled kad se zatvori, u pozadini |
+| `claude/opt-mem-decisions` | `3d436c4` | D4 na 1440 px: teksture −37,4 do −37,8 MB u svakoj fazi; popravka N-04 u `run_bench.ps1` |
+| `claude/reduce-motion-gaps-4ee6ea` | `0c1d8a0` | Ekran zvuka preko pauziranog runa pauzira run ispod (main 1,21 → 0,41 ms, GPU 5,04 → 1,56 ms, #211) |
+| `claude/redesign-godot-perf-15636b` | `c57b1d2` | Preset „Android Phone Perf”, `-Preset PhonePerf`; N-03 (kapija čita kod samo iz tri Android preseta po imenu, `7decfed`); N-08 (perf APK nikad ne šalje analitiku; `phone-perf-run` odbija stari APK) |
+| `claude/review-bug-sec-e13111` | `160495a` | Bug i security review faze 1: 11 nalaza (N-01–N-11), svaki dodijeljen; N-02 (kapija traži plugin `MeadowNotify`) i N-05 (zastavica kapije i lozinka keystorea ne ostaju u terminalu) |
+| `claude/redesign-port-plan-cdd1d0` | `b46e297` | `docs/04-experience/ui-redesign/plan-ugradnje.md`: talas 0 (preduslovi), paketi U0a, U0b, U5 (talas 1), U1–U4 (talas 2), UZ (talas 3), mapa vlasništva fajlova |
+| `claude/next-build-integration-88396f` | `5640bd7` (u toku) | Integracija sljedećeg builda, vidi § 8 |
+
+Sve grane su pushane na GitHub 28. 12. 2026.
+
+## 8. Sljedeći build (od 28. 12. 2026)
+
+**Odluka vlasnika (28. 12.).** Sve se spaja odjednom u jedan sljedeći build: build 23, build 24, optimizacije (FPS, memorija, D4, F3, Reduce motion, zvuk Z3/Z4) i redizajn Shopa i Journala. Golden Album ide poslije. Vlasnik proba build na svom telefonu, javi popravke, pa ide javni upload. Build 22 ostaje gotov za upload, ako ga vlasnik želi prije.
+
+**Odgovori vlasnika:** zvukovi po preporuci (Z1, Z2 A, Z3 A, Z4 C, Z5 A, Z6 A, S2 B, L1 A, J3 A, J2 A, B1 A), M1 = A (D4 uključen), F3 = B, mockupi odobreni, sva ostala pitanja po preporuci. Koordinator je po dozvoli „ako se odlučiš na nešto bitno, radi” odlučio: budžet paketa za art do +25 MB AAB-a, bez događaja `look_view`.
+
+**Sesije:**
+
+| Sesija | Grana | Posao |
+|---|---|---|
+| Integracija (`local_1f4460dc-1d1e-475d-b818-942a19a29d6b`) | `claude/next-build-integration-88396f` | Talas 0 iz plana ugradnje, § 4: build 24 grane, sve optimizacije, dizajn grane; popravke pregleda builda 24; GUT i `smoke-all -CleanSave` |
+| Plan ugradnje (`local_1c74b4a3-8351-422a-a1ad-fcc179ab0d18`) | `claude/redesign-port-plan-cdd1d0` | Gotovo; paketi kreću kao nove sesije kad je talas 0 zelen |
+| Review (`local_c00302f8-424a-4039-9cb4-65a293d58e6b`) | `claude/review-bug-sec-e13111` | Faza 2 kad se sve spoji: review cijelog `master...integracija`, pa popravke |
+| b24-run, b24-arena, b24-journal | svoje grane | Završavaju #16–#20 (motivi tema, let cvijeta, Endless Calm/Brisk, mod za ljevake, nagib sjemenki) |
+
+**Redoslijed:** talas 0 zelen → talas 1 (U0b, U5, U0a) → talas 2 (U1 Seasons, U2 Looks, U3 Boosters + Support, U4 Journal) → UZ → review faza 2 i popravke → version bump → `release-check.ps1` → build za telefon vlasnika.
+
+**Prozori:** zabranjeni od ~13:55, ponovo dozvoljeni od ~14:30 28. 12. (van ekrana, uvijek `--audio-driver Dummy`). Pravilo se mijenja s onim što vlasnik radi; ako nije jasno, radi headless.
+
+**Za vlasnika:** keystore prebaciti iz Grok chata na USB ili privatni Drive; W-8BEN u AdMobu; Featuring prijava do sredine januara; model telefona i USB debugging za mjerenje (F1).
