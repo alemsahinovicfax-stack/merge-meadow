@@ -112,6 +112,20 @@ if (-not (Test-Path $apk)) {
     if (-not $hasScene -or $clText -notmatch "redesign_phone_bench\.tscn") { throw "APK nije PhonePerf build (nema dev scene ili nije glavna): $apk" }
     # Review N-08: bez phone_perf autoload Analytics šalje mjerenja na ključ igre.
     if ($features -notcontains "phone_perf") { throw "APK nema feature phone_perf - analitika bi slala na ključ igre (preset 'Android Phone Perf'): $apk" }
+    # Feature sam ne dokazuje da kod u paketu zna za njega (.gdc je komprimovan): APK stariji od
+    # zadnje izmjene analitike (npr. 12:12 2026-12-28, prije N-08) bi slao. Takav se pravi ponovo.
+    $anaCt = ""
+    try { $anaCt = "$(& git -C $repo log -1 --format=%ct -- game/scripts/analytics game/scripts/autoload/analytics.gd)".Trim() } catch { }
+    if ($anaCt -match '^\d+$') {
+        $anaTime = [DateTimeOffset]::FromUnixTimeSeconds([long]$anaCt).LocalDateTime
+        $apkTime = (Get-Item $apk).LastWriteTime
+        if ($apkTime -lt $anaTime) {
+            $msg = "APK ($($apkTime.ToString('yyyy-MM-dd HH:mm'))) je stariji od zadnje izmjene analitike ($($anaTime.ToString('yyyy-MM-dd HH:mm'))) - pokreni bez -SkipExport"
+            if ($DryRun) { Write-Warning "suho: $msg (pravo pokretanje ga odbija)" } else { throw $msg }
+        }
+    } else {
+        Write-Warning "git ne daje vrijeme zadnje izmjene analitike - provjeri da je APK izgrađen poslije nje"
+    }
     Log "APK: dev scena u paketu i glavna, feature phone_perf (bez analitike)"
 }
 if ($ExportOnly) { Log "ExportOnly: gotovo."; exit 0 }
