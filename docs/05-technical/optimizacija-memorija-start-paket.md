@@ -8,7 +8,7 @@ povezano:
   - paket-i-performanse
   - greske-katalog
   - scope-i-granice
-ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), a loot ekran ponovo rasterizuje glifove huba pa povratak u hub ne plaća to brisanje (gradnja huba −50 do −98 ms; § 3.6.2), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
+ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), a loot ekran ponovo rasterizuje glifove huba pa povratak u hub ne plaća to brisanje (gradnja huba −50 do −98 ms; § 3.6.2), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8). Krug 5: Arena na 1440 px objašnjena (combo oznaka i tekst runa, bez izmjene, § 3.7); predgrijavanje na 2–4× sporijem CPU-u traje 2–6 s, a prekinuto nije gore od A (§ 3.6.3); MSDF odbačen zbog CPU-a, izgled čeka dozvolu za prozor (§ 3.8)."
 ---
 
 # Optimizacija memorije, starta i paketa (build 24)
@@ -66,6 +66,15 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 - Hipoteza iz zadatka („glyph keš Nunita, 321 tekstura, 203 MB") je **pogrešno brojanje**: stvarno je 31–32
   teksture, ~22 MB u memoriji tekstura (+ ~17 MB kopija u RAM-u). Najveći pojedinačni trošak je 6 Pip atlasa
   (~37 MB), od kojih 5 služi samo Shopu.
+- **Krug 5 (2026-12-28), bez izmjene igre:**
+  - Arena na 1440 px ostaje 150–154 MB static. Hub za svoj tekst treba 18–20 MB keša fonta. Ostatak čine combo
+    oznaka Arene (~16 MB, namjerno) i veliki tekstovi runa (5–7 MB). Pojedinačni unos keša na oversamplingu
+    ekrana se ne može obrisati (§ 3.7).
+  - Predgrijavanje na lootu traje 1,3–1,5 s na laptopu, ~2–3 s na 2× sporijem i 3–6 s na 4× sporijem CPU-u.
+    Najbrži tap (0,6 s) ga ne dočeka, ali gradnja huba tada nije gora: rasterizuje 30 glifova manje, a razlika u
+    vremenu dolazi od redoslijeda mjerenja (§ 3.6.3).
+  - MSDF je odbačen. Na 1440 px štedi ~15 MB static (Nunito), na 720 px ništa, a jedan glif se pravi ~200× duže,
+    pa bi svaki novi tekst pravio trzaj. Izgled nije provjeren, jer slike čekaju dozvolu za prozor (§ 3.8).
 
 ## 2. Kako je mjereno
 
@@ -109,6 +118,25 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 - **Paket:** `scripts/package-analysis/aab_table.py` (kategorije, komprimovano), `aab_diff.py` (razlika dva AAB-a po
   fajlu), `dex_pkgs.py`, `unused_assets.py`, `ogg_info.py`. UNCHECKED AAB je potpisan Godotovim **debug**
   keystoreom (`android-export.ps1 -Preset Aab -NoGate`) — veličina ista, a na Play ne može.
+- **Krug 5 (2026-12-28):**
+  - `startup_memory_bench.gd` `MM_ATTRIB=1`:
+    - uz svaki `MEM` red ide popis keša fonta: unosi po grupi težine, i oni iz kojih se crta (redovi `FONTKEŠ` i
+      `FONTNOVO`; `TextServer.font_get_size_cache_info` na RID-ovima `FontVariation`, katalog #207);
+    - poslije Arene oslobađa dio po dio i mjeri, redovi `ATTRIB` (§ 3.7). Ide na kraj jer mijenja stanje.
+  - `hub_loot_prewarm_bench.gd`:
+    - nove varijable: `MM_LOOT_S` (tap), `MM_FPS` (fps loota), `MM_SLOW` (budžet predgrijavanja / k), `MM_ARMS`
+      (varijante i njihov redoslijed);
+    - red `PREWARM` kaže koliko je predgrijavanje stiglo i kad je završilo;
+    - red `HUB` kaže koliko glifova gradnja huba mora rasterizovati (§ 3.6.3).
+  - `run_bench.ps1 -Affinity N` drži Godot na izabranim jezgrama, ali glavnu nit ne usporava (#208).
+- **Headless:** od 28. 12. se mjeri samo tako, bez prozora (pravilo vlasnika).
+  - Raspored i rasterizacija glifova rade na CPU-u, pa su keš fonta i broj glifova isti kao s prozorom. Vremena
+    gradnje su duža i imaju veći šum, pa se porede samo međusobno.
+  - Static je ~80–90 MB veći nego s prozorom (1440 px: Home 223 prema 145, Arena 240 prema 150–154 MB). Dummy
+    renderer drži kopiju slike svake teksture: brisanje keša fonta u Areni headless oslobodi 83,1 MB static, a s
+    prozorom 41,6 MB static i 41,5 MB tekstura (katalog #210). Headless se zato poredi samo s headless, a razlika u
+    kešu fonta je zbir static i GPU memorije (s prozorom pola-pola).
+  - GPU vrijeme i pikseli se headless ne mogu mjeriti.
 
 ## 3. Memorija
 
@@ -257,9 +285,8 @@ uvijek 1080 (stretch u igri), pa se razlikuje samo oversampling fonta i veličin
   `viewport_oversampling` 1,328 i teksturom 1 MB umjesto 256 KB.
 - **Cilj „static < 150 MB"** na 1440 px telefonu je bio dalje nego na 1080: Home ~186–190 MB, Arena ~197 MB (prije
   čistača i brisanja; poslije — § 3.6.1).
-- Opcija (nije mjerena ni probana): MSDF font (`multichannel_signed_distance_field` na Nunitu) ima jedan keš za sve
-  veličine i sve oversamplinge; ivice teksta se crtaju drugačije (mijenja izgled, treba pogledati na telefonu) →
-  samo kao ideja u § 10.
+- MSDF font (`multichannel_signed_distance_field` na Nunitu) ima jedan keš za sve veličine i sve oversamplinge.
+  Izmjeren je u krugu 5 i odbačen zbog CPU-a (§ 3.8).
 
 ### 3.6.1 Brisanje keša fonta na 1,0 — `GlyphCacheTrim` (katalog #142, commit `8ee076f`)
 
@@ -415,10 +442,185 @@ piksele svakog glifa (`test_prewarm_bitmaps_match_layout`).
 - Dok je loot otvoren, static drži keš huba na 1,0: **+26 do +30 MB** (720 px 129–130, 1440 px 163 MB — na 1440 px
   iznad 150 dok traje loot). To je ista memorija koju hub drži prvih ~10 s poslije gradnje i bez ovoga; Home, run i
   Arena u ustaljenom stanju i vrh static se ne mijenjaju.
-- Igrač koji ode s loota prije kraja predgrijavanja (laptop ~0,5 s; telefon vjerovatno 1–2 s) dobije djelimičnu
-  korist. Retry s loota: predgrijavanje bude uzalud (≤ 1,5 ms po frejmu), a sljedeće brisanje ga ukloni.
+- Igrač koji ode s loota prije kraja predgrijavanja dobije djelimičnu korist, a gradnja nije gora nego bez njega.
+  Predgrijavanje traje 1,3–1,5 s od otvaranja loota na laptopu i 2–6 s na 2–4× sporijem CPU-u (§ 3.6.3). Retry s loota: predgrijavanje bude uzalud (≤ 1,5 ms po frejmu), a sljedeće brisanje ga ukloni.
 - Na telefonu nije mjereno. Za D4 („mali RAM", § 8.1) prirodno je predgrijavanje isključiti (`prewarm_enabled = false`
   u `LowRamMode`), jer ta grana štedi baš memoriju — nije urađeno, odluka uz D4.
+
+### 3.6.3 Predgrijavanje na sporijem telefonu (krug 5, katalog #208)
+
+**Pitanja:** koliko traje predgrijavanje na lootu, završi li prije najbržeg tapa na „To camp", i ako ne završi, da
+li je gradnja huba gora nego bez njega.
+
+**Kako je mjereno** (`hub_loot_prewarm_bench.gd`, 1440 × 3200, A = brisanje bez predgrijavanja, B = s njim, u istom
+procesu, naizmjenično; laptop 94–100 % CPU):
+- Loot je ograničen na 60 fps kao na telefonu (`MM_FPS=60`), a tap dolazi poslije `MM_LOOT_S` sekundi.
+- **Sporiji CPU:** budžet predgrijavanja po frejmu je podijeljen s k (`MM_SLOW`; k = 2 → 0,75 ms, k = 4 → 0,375 ms).
+  Budžet je vrijeme zida, pa je to isti posao po glifu, ali k× manje glifova po frejmu, kao na k× sporijem CPU-u.
+  Druga metoda, Godot na jednoj logičkoj jezgri (`run_bench.ps1 -Affinity 1`), glavnu nit ne usporava:
+  predgrijavanje je tada završilo za 1,1–1,2 s, isto kao na cijelom laptopu (katalog #208).
+- **Najbrži realni tap:** dugme „To camp" radi od prvog frejma, modal ulazi 0,22 s, a nagrade se otkrivaju redom.
+  Prst stiže najranije za ~0,6 s. Predgrijavanje počinje na 0,5 s.
+- Novi brojač: koliko glifova gradnja huba (`add_child` + prvih 11 frejmova) mora rasterizovati. Svaki glif se broji
+  jednom po parametrima keša. To je posao, ne vrijeme, pa ne zavisi od opterećenja laptopa (A: 661–666 u svakom krugu).
+- S1–S4 su mjereni s prozorom van ekrana. Redovi „headless" su mjereni poslije pravila vlasnika od 28. 12. (od
+  tada nijedan prozor). Headless gradnja traje duže i ima veći šum, pa se poredi samo headless s headless.
+
+**Koliko traje** (loot otvoren 8 s, samo B, 4 kruga po CPU-u, vrijeme od otvaranja loota):
+
+| CPU | Završeno | Frejmova | Najduži frejm predgrijavanja | Loot u prozoru 0,5–1,5 s: najgori / p95 |
+|---|---:|---:|---:|---:|
+| laptop (k = 1) | 1,3–1,5 s | 52–58 | 4,4–4,8 ms | 30–51 / 18–36 ms |
+| 2× sporiji (k = 2) | 2,1–2,9 s | 93–101 | 4,6–7,6 ms | 25–62 / 18–52 ms |
+| 4× sporiji (k = 4) | 3,2–5,6 s | 160–194 | 3,7–5,6 ms | 19–24 / 18–19 ms |
+
+- U svakom sporom loot frejmu (do 795 ms; to opterećuju druge sesije, katalog #197) predgrijavanje je radilo
+  ≤ 3,1 ms, a u većini 0,0–1,5 ms. Na k = 4 je loot u prozoru predgrijavanja praktično na 60 fps (p95 18,4 ms).
+
+**Tap na 0,6 s: predgrijavanje nije gotovo ni na laptopu** (stiglo je 0,1–17 % glifova):
+
+| Skup | Krugova A + B | Predgrijano do tapa | Gradnja A → B (prosjek, raspon) | Najgori frejm A → B | Glifova koje gradnja rasterizuje A → B |
+|---|---:|---:|---|---:|---:|
+| k = 4 (S2) | 6 + 6 | 2–5 % | 654 (597–776) → 660 (645–681) ms | 244 → 247 ms | — |
+| 1 jezgra (S3) | 6 + 6 | 13–17 % | 636 (597–744) → 652 (592–704) ms | 225 → 233 ms | — |
+| k = 4 (S4, prekinut poslije 8 krugova) | 7 + 7 | ~3 % | 564 (535–585) → 570 (547–606) ms | 218 → 220 ms | (stari brojač) |
+| k = 4, headless | 12 + 12 | 0,1–6,5 % | 1 096 (696–1 706) → 1 102 (631–2 073) ms | 450 → 493 ms | **663 → 633** |
+
+- U svakom skupu je B **+5 do +16 ms** (1–2,5 %), unutar raspona A. Šum gradnje na laptopu je ±30–60 ms.
+- Gradnja B pri tome radi **manje posla**: rasterizuje 30 glifova manje (663 → 633). Predgrijavanje ne ostavlja posao
+  hubu: njegov čvor nestaje s lootom. Brisanje ostataka na 1,0 u prvom radnom frejmu (0,2–0,3 ms) ne uzima glifove
+  koje bi gradnja iskoristila. Da uzima, B bi rasterizovao više glifova, a ne manje.
+- U tim skupovima je redoslijed u krugu uvijek bio A pa B. Provjera s obrnutim redom (B pa A, headless, k = 4,
+  12 + 12): B **1 071** (313–1 495) prema A 1 088 (581–1 619) ms, najgori frejm 458 prema 484 ms, rasterizuje 638
+  prema 663. Kad A ide prvi, B je +6 ms; kad B ide prvi, B je −18 ms. Razlika dolazi od redoslijeda, ne od
+  predgrijavanja.
+
+**Kasniji tap:**
+
+| Tap | Skup | Predgrijano | Gradnja A → B | Najgori frejm A → B | Rasterizuje A → B |
+|---|---|---:|---|---:|---:|
+| 1,0 s | k = 4 (S2) | 16–21 % | 646 → **586** ms | 238 → 219 ms | — |
+| 1,0 s | k = 4, headless | 14–19 % | 929 → 950 ms (šum ±450) | 406 → 409 ms | 664 → **553** |
+| 1,2 s | 1 jezgra (S3) | 100 % (gotovo za 1,1–1,2 s) | 615 → **584** ms | 230 → 215 ms | — |
+| 1,5 s | k = 4 (S2) | 38–41 % | 637 → **574** ms | 244 → 215 ms | — |
+| 8 s | laptop, headless (samo B) | 100 % (1,2–1,4 s) | B 486 ms | B 196 ms | (663) → **3** |
+
+**Zaključak:**
+- Predgrijavanje traje 1,3–1,5 s od otvaranja loota na laptopu, ~2–3 s na 2× sporijem i 3–6 s na 4× sporijem
+  CPU-u. Najbrži tap (0,6 s) ga ne dočeka ni na jednom.
+- Kad ne završi, gradnja huba nije gora. Gradnja rasterizuje onoliko glifova manje koliko ih je predgrijavanje
+  stiglo. Vrijeme na tapu od 0,6 s je u šumu: B je +5 do +16 ms kad ide drugi, a −18 ms kad ide prvi. Od tapa
+  na ~1 s gradnja je 30–60 ms brža. Kad predgrijavanje završi, rasterizacija u gradnji padne sa 663 na 3 glifa.
+- Granica tapa od 0,6 s je i granica mjerenja: tu predgrijavanje radi samo 0,1 s. Raniji početak (sada 0,5 s, a
+  modal ulazi 0,22 s) bi dao više, ali u frejmovima ulazne animacije. Nije mijenjano (§ 10).
+
+### 3.7 Arena na 1440 px: šta drži memoriju (krug 5, katalog #207 — ništa nije mijenjano)
+
+Zadatak: Arena na 1440 × 3200 ispod 150 MB static, bez promjene izgleda. Izmjereno je 150,0–154,3 MB (dvije
+vrijednosti, kao u § 3.6.1–3.6.2). Novi korak bencha `MM_ATTRIB=1` poslije Arene (run, povratak, sipanje, 11 s
+mira) oslobađa dio po dio i mjeri static i teksture. Bila su 4 prolaza, s prozorom van ekrana, prije pravila
+vlasnika da nema prozora:
+
+| Korak (redom) | Static | Teksture |
+|---|---:|---:|
+| Arena (ustaljeno) | 150,0 / 151,3 / 154,2 / 154,3 MB | 152,6 / 154,6 / 157,3 / 157,3 MB |
+| − cijeli keš fonta (i 1,0 i iz kog se crta) | **−41,6 / −43,1 / −46,1 / −46,1** | −41,5 / −43,2 / −46,2 / −46,2 |
+| + hub ponovo nacrta sav svoj tekst (sve stranice), keš na 1,0 obrisan | +18,1 / +19,6 / +19,7 / +19,0 | +18,5 / +20,2 / +20,2 / +20,2 |
+| − sakrivene stranice huba (Home, Shop, Journal, Camp: 2 655 čvorova) | −16,2 do −16,4 | 0 |
+| − Pip atlasi (7) | −0,2 | −37,3 |
+| − keš chipova Arene (`ArenaChipBake`) | 0 | −1,7 |
+| − Muncher atlas | 0 | 0 |
+| − scene koje drži `SceneRouter` | −0,1 | 0 |
+
+**Keš fonta iz kog se crta je najveća stavka:** 41,6–46,1 MB static, a hub kad sve ponovo nacrta treba 18,1–19,7 MB.
+Razlika (~23–27 MB) su unosi koje hub u mirovanju ne crta. Popis po unosu (`TextServer.font_get_size_cache_info` na
+RID-ovima FontVariationa, s `viewport_oversampling`; red FONTMRTAV) ih dijeli ovako (1440 px, oversampling 1,328;
+svaki unos je bar jedna stranica teksture, a od 64 px na ekranu stranica je 1024² = 2 MB LA8 u static + isto na GPU-u):
+
+| Odakle | Unosi (veličina na ekranu) | ≈ static | Može li se ukloniti bez promjene izgleda |
+|---|---|---:|---|
+| `ArenaComboMark.prewarm()` — „×0123456789" u 4 veličine combo oznake (52/58/64/70 px) s obrubom 8 px, zadani font teme s embolden 0,5 | 8 (69–92 px, sa i bez obruba) | **~16 MB** | Ne: namjerno, da prvi combo u Areni ne zastane (crtanje glifova + nova tekstura 1024² u frejmu spajanja). Arena ih stvarno treba; hub ih nije nacrtao samo jer je oznaka prazna dok nema comboa. |
+| Veliki tekstovi runa (Nunito 900: 96 px, 56 px i 56 px s obrubom, 40 i 44 px s obrubom) | 5 | **~5–7 MB** | Ne preko API-ja (niže). Ovo je i razlika 150 / 155 MB: kad run pokaže 96 px i 56 px s obrubom, Arena je ~4,5 MB viša. |
+| Prolazni tekst Homea (Nunito 800: 40 i 44 px) | 2 | ~1 MB | Isto kao run. |
+
+**Zašto ni run ne može:** unos na oversamplingu ekrana se ne briše pojedinačno. Proba (74 px na 1,328 = unos 98 px):
+`FontFile.remove_size_cache(ci, (74, 0))` i `(98, 0)` ga ne diraju, a `TextServer.font_remove_size_cache(rid, (74, 0))`
+obriše samo unos na 1,0 (−2 MB), dok unos 98 px na 1,328 ostaje. Briše ga samo `clear_size_cache` cijelog keša, a
+taj keš dijeli sav tekst iste težine (run i hub su oba Nunito 900) → to je D3 (§ 8): hub ponovo crta sve, ~125 ms.
+
+**Moguće, nije urađeno (odluka):** veliki tekstovi runa u svom primjerku Nunita (`NUNITO.duplicate()` — isti podaci i
+postavke, pa isti pikseli) i `clear_cache()` tog primjerka kad run izađe: **−5 do −7 MB** u hubu poslije runa na
+1440 px (Arena ~148–150 MB). Cijena: svaki run ponovo crta te tekstove (glifovi + nova stranica od 2 MB) u frejmu u
+kom se prvi put pojave, umjesto jednom po sesiji — to je vrijeme frejma u runu, posao sesije za FPS, i nije
+izmjereno. Combo oznaka i stranice huba ostaju kakve jesu (namjerno). Na 1080 i 720 px combo stranice su manje
+(52/58 px → 512²): procjena ~10 i ~4 MB.
+
+**Zaključak:** Arena na 1440 px ostaje 150–155 MB. Ostatak iznad 150 MB su combo stranice (potrebne u Areni) i veliki
+tekstovi runa (API ih ne može izdvojiti). Telefoni s ekranom 1440 px su uglavnom skuplji modeli s više RAM-a, pa je
+cilj tamo manje važan nego na 720 px (119–120 MB, ispunjen).
+
+### 3.8 MSDF za Nunito (krug 5, katalog #209 — odbačeno, ništa nije commitano)
+
+**Ideja (§ 10):** MSDF font ima jedan keš za sve veličine i sve oversamplinge, pa bi keš fonta bio manji, posebno na
+1440 px.
+
+**Kako je mjereno:**
+- Samo na privremenom stanju, vraćeno `git checkout`-om. U `startup_memory_bench.gd` je bio prekidač `MM_MSDF`:
+  - `1`: Nunito (`multichannel_signed_distance_field`, `msdf_size` 48);
+  - `all`: Nunito i zadani font teme, koji koriste `UiChrome.heavy_font` i `UiCamp.tight_font` (combo oznaka,
+    bedževi, chipovi).
+- `GlyphCacheTrim.fonts()` je privremeno preskakao MSDF fontove. Brisanje keša na 1,0 bi im brisalo jedini keš, a
+  za bitmap font je radilo kao u igri.
+- **Raspon:** `msdf_pixel_range` mora biti bar dvostruki obrub izražen u pikselima MSDF-a (48 px). Inače shader
+  obrub skrati, i obrub je vidljivo tanji. Najveći obrub u igri je Nunito 900, 40 px s obrubom 8 (tekst runa):
+  2 × 8 × 48 / 40 = **18,1**, pa je mjereno s rasponom 20. Godotov zadani 16 bi taj obrub stanjio.
+- Headless, 3 varijante naizmjenično × 2 ponavljanja na 720, 1080 i 1440 px, `MM_LOOT=4`, `MM_IDLE=11`,
+  `MM_ATTRIB=1`, laptop 94–100 % CPU. Headless static sadrži i kopiju svake teksture (§ 2, katalog #210). Zato je
+  razlika u kešu fonta zbir static i GPU memorije; s prozorom je pola u static, pola u teksturama.
+
+**Memorija** (headless static, prosjek 2 prolaza; prolazi se razlikuju ≤ 1,2 MB, osim 1440 px bez MSDF-a, gdje je
+Arena 239,6 / 247,9 — dvije vrijednosti kao u § 3.7):
+
+| | 720 × 1600 | 1080 × 2400 | 1440 × 3200 |
+|---|---:|---:|---:|
+| Keš fonta u Areni (static + GPU): bez MSDF / Nunito / svi fontovi | 19,9 / 21,2 / 17,0 MB | 45,2 / 32,0 / 17,0 | 87,3 / 58,6 / 17,0 |
+| Home static: bez / Nunito / svi | 167,9 / 171,2 / 167,4 | 191,4 / 181,5 / 167,7 | 223,0 / 206,8 / 167,4 |
+| Arena static: bez / Nunito / svi | 176,7 / 177,5 / 173,2 | 201,2 / 188,2 / 173,5 | 243,8 / 214,7 / 173,9 |
+| **Procjena s prozorom**, Arena static (pola razlike; isto toliko i u teksturama): Nunito / svi | **+0,4 / −1,8 MB** | **−6,5 / −13,9** | **−14,6 / −35,0** |
+
+- MSDF ne zavisi od ekrana: sa svim fontovima keš je 17 MB na svakoj veličini. Na 720 px su bitmap glifovi mali, pa
+  MSDF samo Nunita čak dodaje memoriju.
+- Na 1440 px bi samo Nunito spustio Arenu ispod 150 MB (~136–140), a svi fontovi na ~115–119.
+
+**Cijena crtanja, CPU** (proba u istom procesu, svjež Nunito 900, 62 znaka A–Z a–z 0–9, laptop 100 % CPU):
+
+| | Po glifu | Napomena |
+|---|---:|---|
+| Bitmap, jedna veličina (24–98 px) | **0,03–0,1 ms** (2,0–6,1 ms za 62 glifa) | svaka nova veličina ponovo |
+| MSDF, raspon 8 | **5,2–5,4 ms** | jednom za sve veličine |
+| MSDF, raspon 20 (potreban za obrube) | **11,5–11,6 ms** | jednom za sve veličine |
+
+- MSDF glif je **~200×** skuplji od bitmap glifa jedne veličine. Čak i kad se bitmap plaća za 7 veličina, MSDF je
+  ~30× skuplji. U trećem ponavljanju, pod skokom opterećenja, MSDF je bio 75 i 141 ms po glifu.
+- Glifovi se prave na glavnoj niti, u frejmu u kom se tekst prvi put pojavi. Novih 20 znakova (popup, broj,
+  natpis) je ~230 ms na laptopu, a na telefonu više. To je vidljiv trzaj.
+- CPU Godota za cijeli bench (start, Home, run, loot, Arena): 720 px 41,6 → 48,3 / 52,5 s, 1080 px 37,3 → 46,4 /
+  55,0 s, 1440 px 43,1 → 49,2 / 57,9 s (Nunito / svi; **+14 do +47 %**).
+- GPU cijena shadera (medijan tri kanala po pikselu) headless se ne vidi. Čeka dozvolu za prozor.
+
+**Izgled: nije provjeren.** Slike ivica 1:1 trebaju pravi renderer, a od 28. 12. nema prozora. Zapisano kao
+„čeka dozvolu za prozor". Poznato bez slika: obrub je tačan tek s rasponom ≥ 18,1 (zadani 16 stanji obrub teksta
+runa). MSDF nema hintinga, pa se mali tekst (720 px: 16–20 px na ekranu) crta drugačije nego FreeType bitmap.
+
+**Odluka: odbačeno u ovom obliku.** Ušteda je velika samo na 1440 px (−15 MB static za Nunito, −35 za sve), a na
+720 px je nema. Pravljenje MSDF glifa u igri je ~200× skuplje i daje trzaj svaki put kad se pojavi novi tekst.
+
+**Opcija (nije mjerena):** MSDF glifovi napravljeni unaprijed pri importu fonta (`.import`, „Pre-render
+configurations"), pa se u igri samo učitaju. Trebalo bi izmjeriti:
+- koliko naraste paket;
+- vrijeme učitavanja;
+- da li import pokriva sve težine (`wght` 700/800/900) i embolden zadanog fonta;
+- izgled (slike — čeka dozvolu za prozor).
 
 ## 4. Start i učitavanje
 
@@ -482,7 +684,9 @@ A/B (prava igra, naizmjenično A1 B1 A2 B2 A3 B3, laptop 100 % CPU u svakom; vri
 
 ## 5. Šta je probano i odbačeno
 
-- **Glyph keš:** trim / manje veličina / MSDF — § 3.2 (trzaj ili promjena izgleda).
+- **Glyph keš:** trim / manje veličina / MSDF — § 3.2 (trzaj ili promjena izgleda). MSDF je izmjeren u krugu 5:
+  odbačen zbog CPU-a (~200× skuplji glif, trzaj na novom tekstu), § 3.8.
+- **Affinity na jednu jezgru kao „sporiji telefon"** ne usporava glavnu nit (§ 3.6.3, #208).
 - **`MM_STOP=init` s `--benchmark`:** proces je vrtio CPU 451 s i nije izašao (vjerovatno `quit()` u `_initialize`);
   bench se ne zaustavlja u toj fazi.
 - **`RenderingServer.texture_debug_usage()`** (tačan popis GPU tekstura): u Godotu 4.7 nije dostupan iz GDScripta;
@@ -568,6 +772,19 @@ dok ga nisam našao. Sada ugasi svoj proces (provjereno s `-TimeoutSec 30`, niš
   `text_clip_audit`).
 - Provjera piksela s `MM_PIX_PREWARM=1`: 18 / 18 ekrana isto (§ 3.6.2). Slike za 1080 px (A = prije, B = crtano iz
   predgrijanih glifova) su u bilješkama sesije (`glyph-prewarm-slike/1080`).
+
+### 6.4 Krug 5 (2026-12-28)
+
+- Jedina izmjena igre (`8fbed5f`): `GlyphCacheTrim.prewarm_budget_ms` je `static var` sa zadanom vrijednošću
+  `PREWARM_BUDGET_MS`, a `prewarm_stats()` ima i `total` i `finished_ms`. Igra radi isto kao prije, pa ne treba
+  provjera piksela. GUT headless (scratch APPDATA, cijeli paket): **570 / 570**, 9 954 asserta;
+  `test_glyph_cache_trim.gd` 13 / 13.
+- Bench skripte (`startup_memory_bench.gd`, `hub_loot_prewarm_bench.gd`) prolaze `--check-only` bez greške i koriste
+  ih sva mjerenja ovog kruga.
+- MSDF izmjene (`startup_memory_bench.gd` `MM_MSDF`, `glyph_cache_trim.gd` `fonts()`) i proba cijene glifa su bile
+  samo privremene. Vraćene su `git checkout`-om i nisu u grani.
+- Smokeovi nisu pokretani (dogovor: bez smoke-all), jer se ponašanje igre ne mijenja.
+- D4 (`claude/opt-mem-decisions`) je rebaseovan na novi vrh ove grane, a GUT je pokrenut i na njemu (§ 8.1).
 
 ## 7. Paket
 
@@ -746,9 +963,17 @@ karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi
 - **Cold start < 3 s** se na ovom laptopu ne može provjeriti (prazan projekat 109–176 s). Treba mjerenje na
   telefonu: Play Console → Android vitals → vrijeme pokretanja, ili `adb shell am start -W` na pravom uređaju.
 - **Memorija na 1440 px i 720 px telefonu** izmjerena (§ 3.6). Drugi glyph keš se briše (§ 3.6.1, −29 do −32 MB
-  static); Arena na 1440 px je ostala na 150–154 MB. Ideja, nije probana: MSDF font za Nunito (jedan keš za sve
-  veličine; mijenja ivice teksta). Cijenu brisanja pri povratku u hub vraća predgrijavanje na lootu (§ 3.6.2);
-  koliko traje na telefonu nije mjereno (laptop ~0,5 s loota).
+  static). Arena na 1440 px ostaje 150–154 MB (§ 3.7): combo stranice (namjerno) i veliki tekstovi runa. Opcija:
+  poseban primjerak fonta za run (−5 do −7 MB); njena cijena u frejmovima runa nije mjerena. Cijenu brisanja pri
+  povratku u hub vraća predgrijavanje na lootu (§ 3.6.2). Na simuliranom 2–4× sporijem CPU-u traje 2–6 s, a kad ga
+  tap prekine, gradnja huba nije gora (§ 3.6.3). Na pravom telefonu nije mjereno.
+- **Raniji početak predgrijavanja** (0,5 s → ~0,25 s, odmah poslije ulaza modala) nije proban. Na tapu od 0,6 s bi
+  dao ~2× više predgrijanih glifova, ali bi radio u frejmovima ulazne animacije.
+- **MSDF:** odbačen zbog CPU-a (§ 3.8). Ako vlasnik želi opciju s glifovima napravljenim pri importu,
+  treba izmjeriti paket, import i izgled. Slike ivica 1:1 na 720, 1080 i 1440 px **čekaju dozvolu za prozor**.
+- **Čeka dozvolu za prozor:** memorija tekstura na 1440 px u ovom krugu i slike MSDF ivica. Od 28. 12. nijedan
+  Godot ne smije otvoriti prozor (pravilo vlasnika); headless se ne crta.
+
 - Odluke D1–D4, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika (U1 je odbačen mjerenjem). D4 je
   gotov na grani `claude/opt-mem-decisions` (= ova grana + 1 commit).
 - Sve izmjene su provjerene na laptopu (A/B, GUT, smokeovi); na telefonu nisu probane.

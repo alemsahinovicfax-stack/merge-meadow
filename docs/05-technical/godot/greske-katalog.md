@@ -1716,6 +1716,69 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 **Rješenje:** A/B u istom procesu, naizmjenično (`hub_loot_prewarm_bench.gd`). Uz svaki frejm se bilježi koliko je predgrijavanje radilo u njemu (razlika brojača `ms` u `prewarm_stats()`). Mjeri se i prozor u kom posao radi (0,5–1,5 s: prosjek i p95) i najduži frejm samog posla. Rezultat: svih 10 frejmova > 33 ms u 72 koraka imalo je 0,0 ms predgrijavanja; prosjek i p95 prozora isti su ±0,6 ms.
 **Pravilo:** granicu „ekran ne smije biti sporiji" dokazuj (1) CPU vremenom samog posla po frejmu (najduži frejm posla), (2) prosjekom i p95 u prozoru u kom posao radi, u istom procesu i naizmjenično, i (3) atribucijom svakog sporog frejma. Najgori frejm iz nekoliko prolaza između procesa na opterećenom laptopu nije dokaz ni za ni protiv.
 
+## #207 — keš fonta iz kog se crta: popis je na TextServeru i na RID-ovima varijacija, a unos na oversamplingu se ne briše pojedinačno
+
+**Datum:** 2026-12-28 (build 24, Arena na 1440 px, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.7; nastavak #140, #142)
+**Simptom:** Arena na 1440 × 3200 drži 150–154 MB static. Pokušaj da se nađe šta tačno u kešu fonta drži memoriju:
+- `FontFile.get_size_cache_info()` → `Nonexistent function`;
+- popis s RID-ova osnovnog Nunita (`get_rids()`) pokazuje samo prazan unos (16, 0);
+- `FontFile.remove_size_cache(ci, Vector2i(74, 0))` i `TextServer.font_remove_size_cache(rid, Vector2i(74, 0))` obrišu samo unos na 1,0 (−2 MB). Unos iz kog se crta (98 px na 1,328) ostaje.
+**Uzrok:**
+- Popis svih unosa, i onih na oversamplingu ekrana, daje `TextServerManager.get_primary_interface().font_get_size_cache_info(rid)`. Unos ekrana ima ključ `viewport_oversampling`, a `size_px` je već pomnožen. `textures_size` broji 4 B/px; LA8 slika je pola toga.
+- Keš se pravi na RID-u `FontVariation` (`fv.get_rids()`), ne na osnovnom fontu. Varijacije s istom težinom i emboldenom dijele keš.
+- API za brisanje pojedinačnog unosa ne prima oversampling. Unos ekrana briše samo `clear_size_cache` / `font_clear_size_cache` cijelog keša, sa svim tekstom te težine.
+- Stranica keša je `max(size × 8, 256)` zaokruženo na stepen dvojke, najviše 1024. Od 64 px na ekranu svaka veličina zato dobija 1024² (2 MB static + 2 MB GPU), i za 2–11 glifova.
+**Rezultat:** od 41,6–46,1 MB keša u Areni hub za svoj tekst treba 18–20 MB. Ostatak čine:
+- `ArenaComboMark.prewarm()`: 8 unosa, ~16 MB, namjerno — prvi combo ne smije zastati;
+- veliki tekstovi runa (Nunito 900, 56–96 px na ekranu): 5–7 MB. Oni su i razlika 150 / 154 MB.
+Izgled se ne može zadržati, a memorija osloboditi, bez posebnog primjerka fonta za run. Ništa nije mijenjano.
+**Pravilo:**
+- Keš fonta popisuj preko TextServera, na RID-ovima varijacija, i grupiši po parametrima keša.
+- Prije plana „obriši samo veličinu X" provjeri da li API briše unos na oversamplingu. Ne briše ga.
+- Tekst koji je kratko na ekranu u velikoj veličini (≥ 64 px na ekranu) košta ~4 MB po veličini dok god font živi.
+
+## #208 — sporiji telefon na laptopu: affinity na jednu jezgru ne usporava glavnu nit; skrati budžet po frejmu i mjeri posao, ne samo ms
+
+**Datum:** 2026-12-28 (build 24, predgrijavanje na lootu #195, § 3.6.3)
+**Simptom:**
+- Godot na jednoj logičkoj jezgri (`run_bench.ps1 -Affinity 1`) je predgrijavanje završio za 1,1–1,2 s od otvaranja loota, brže nego na cijelom laptopu (1,3–1,5 s). Simulacija sporijeg telefona nije uspjela.
+- A/B gradnje huba na tapu od 0,6 s je u četiri skupa dao B +5 do +16 ms. Rasponi su se preklapali, pa ms nisu mogli reći „gore" ili „isto".
+- Prvi brojač glifova koje gradnja rasterizuje dao je 4 930 umjesto 663.
+**Uzrok:**
+- Posao je na glavnoj niti. Jedna jezgra joj ne smanjuje takt, samo oduzme jezgre ostalim nitima, a druge sesije ionako opterećuju sve jezgre. Budžet predgrijavanja je vrijeme zida.
+- Pod 100 % CPU šum gradnje je ±30–60 ms (#197).
+- Povezane varijacije dijele keš. Brojač po cache indexu je isti glif brojao u svakoj varijaciji.
+**Rješenje:**
+- `GlyphCacheTrim.prewarm_budget_ms` (static var) i `MM_SLOW=k` u `hub_loot_prewarm_bench.gd`: budžet / k = isti posao po glifu, k× manje glifova po frejmu, kao k× sporiji CPU. Uz to loot na 60 fps (`MM_FPS`), tap u `MM_LOOT_S`.
+- Red `HUB` broji glifove koje gradnja (prvih 11 frejmova) mora rasterizovati, jednom po parametrima keša. A je stabilan: 661–666 u svakom krugu.
+- Rezultat: na tapu od 0,6 s B rasterizuje 633 glifa prema 663, na 1,0 s 553, a kad predgrijavanje završi 3.
+**Pravilo:**
+- Sporiji CPU simuliraj skraćivanjem budžeta ili produženjem posla po frejmu, ne affinityjem.
+- Za dokaz „nije gore" uz ms mjeri i posao koji se ne mijenja s opterećenjem (broj glifova, čvorova, bajtova).
+- Glif broji jednom po parametrima keša (težina, embolden, transform, veličina), ne po cache indexu.
+
+## #209 — MSDF font: manji keš na velikom ekranu, ali glif se pravi ~200× duže, a raspon mora pokriti obrub
+
+**Datum:** 2026-12-28 (build 24, ideja „MSDF za Nunito", § 3.8 — odbačeno, nije commitano)
+**Simptom:** MSDF Nunita (`multichannel_signed_distance_field`, `msdf_size` 48) smanji keš fonta u Areni na 1440 px s 87 na 59 MB (static + GPU, headless), a sa zadanim fontom na 17 MB. CPU Godota za isti bench ipak naraste 14–47 %. Na 720 px MSDF samo Nunita dodaje memoriju (+0,4 MB procjena s prozorom).
+**Uzrok:**
+- MSDF glif se računa iz konture, na glavnoj niti, kad se tekst prvi put pojavi: 5,2 ms po glifu s rasponom 8 i 11,6 ms s rasponom 20. Bitmap glif jedne veličine traje 0,03–0,1 ms.
+- MSDF keš je isti na svakom ekranu, pa štedi samo tamo gdje su bitmap glifovi veliki (1440 px, oversampling 1,33).
+- Shader obrub ograniči na `msdf_pixel_range / 2` piksela MSDF-a, a to je 48 px. Obrub 8 na fontu 40 px traži raspon ≥ 2 × 8 × 48 / 40 = 18,1; zadani 16 ga stanji.
+**Rješenje:** nije uvedeno. Ušteda (−15 MB static na 1440 px za Nunito) ne opravdava trzaj od ~230 ms za 20 novih znakova. Opcija koja nije mjerena: MSDF glifovi napravljeni pri importu („Pre-render configurations"). Izgled nije provjeren, jer slike čekaju dozvolu za prozor.
+**Pravilo:**
+- Prije prelaska na MSDF izmjeri cijenu jednog glifa (proba sa svježim fontom, `CACHE_MODE_IGNORE`) i uštedu na sve tri širine ekrana.
+- Raspon izračunaj iz najvećeg odnosa obrub / veličina u igri; popis daju unosi keša sa `size_px.y > 0`.
+- Bez glifova napravljenih unaprijed MSDF nije za tekst koji se mijenja tokom igre.
+
+## #210 — headless bench: static je ~80–90 MB veći nego s prozorom (dummy renderer drži kopiju svake teksture)
+
+**Datum:** 2026-12-28 (build 24, mjerenja bez prozora po pravilu vlasnika, § 2)
+**Simptom:** isti bench i isti kod na 1440 px headless pokaže Home 223 MB i Arenu 240–248 MB static. S prozorom je Home 145 MB, a Arena 150–154 MB. Izgleda kao da je memorija eksplodirala.
+**Uzrok:** headless koristi dummy renderer, koji uz svaku teksturu drži i njenu sliku u RAM-u (`DummyTexture`; na izlazu `RID allocations of type ... DummyTexture were leaked`). Ono što s prozorom ide u memoriju tekstura (GPU), headless je u static. Brisanje cijelog keša fonta u Areni headless oslobodi 83,1 MB static, a s prozorom 41,6 MB static i 41,5 MB tekstura. Memorija tekstura headless je 0.
+**Rješenje:** headless se poredi samo s headless (A/B u istim uslovima). Razlika u kešu fonta ili teksturama je zbir static i GPU memorije; s prozorom je pola u static, pola u teksturama. Apsolutni brojevi za cilj „static < 150 MB" i memorija tekstura traže prozor („čeka dozvolu za prozor").
+**Pravilo:** uz svaki headless broj memorije napiši da je headless. Ne poredi ga s ciljem ni s brojevima mjerenim s prozorom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
