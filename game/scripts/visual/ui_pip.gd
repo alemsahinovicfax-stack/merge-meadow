@@ -65,6 +65,8 @@ var _look := Vector3.ZERO
 var _face_left: bool = false
 var _after_pose: String = ""
 var _built: bool = false
+## Rig se ne vidi: AnimationPlayeri i IdleDetail stoje (_sync_hidden).
+var _paused_hidden: bool = false
 ## Build 24 · § 8.5: zvukovi iz klipa — glasnoća (dB) i koliko ih smije još (−1 = bez ograničenja).
 ## Polje ih postavi za interakciju (−6 dB, jedan); tap i ostalo ostaju puni.
 var sfx_db: float = 0.0
@@ -270,6 +272,53 @@ func _ready() -> void:
 func _on_cosmetics(_slots: Array) -> void:
 	if follow_equipped:
 		set_skin(equipped_skin_key())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_READY or what == NOTIFICATION_ENTER_TREE:
+		_sync_hidden()
+
+
+## Skriven rig (Pip livade dok je polje zatvoreno, Pip skrivenog Level Patha, pregled u Ormaru…) ne
+## vrti AnimationPlayere ni IdleDetail: stoje na istoj fazi i nastave kad se rig opet vidi
+## (FPS b24, greske-katalog #193). Pauza ide na kraju frejma (ne usred tuđe promjene vidljivosti), a
+## jednokratni klip se prije nje odradi do kraja: ne pusti se pri sljedećem prikazu, a ko čeka
+## animation_finished (polje, _after_pose) dobije ga kao i ranije.
+func _sync_hidden() -> void:
+	if not _built or not is_inside_tree():
+		return
+	var hidden := not is_visible_in_tree()
+	if hidden == _paused_hidden:
+		return
+	_paused_hidden = hidden
+	if hidden:
+		call_deferred("_pause_hidden")
+	else:
+		_set_parts_mode(Node.PROCESS_MODE_INHERIT)
+
+
+func _pause_hidden() -> void:
+	if not _paused_hidden or not is_inside_tree() or is_visible_in_tree():
+		return
+	_finish_one_shot(body)
+	_finish_one_shot(overlay)
+	_set_parts_mode(Node.PROCESS_MODE_DISABLED)
+
+
+func _finish_one_shot(p: AnimationPlayer) -> void:
+	if p == null or not p.is_playing() or not p.has_animation(p.current_animation):
+		return
+	var anim := p.get_animation(p.current_animation)
+	var speed := absf(p.get_playing_speed())
+	if anim.loop_mode != Animation.LOOP_NONE or speed <= 0.0:
+		return
+	p.advance((anim.length - p.current_animation_position) / speed + 0.01)
+
+
+func _set_parts_mode(mode: Node.ProcessMode) -> void:
+	for p: Node in [skin_layer, body, overlay, _idle_timer]:
+		if p != null and p.process_mode != mode:
+			p.process_mode = mode
 
 
 static func atlas_for(key: String) -> Dictionary:
@@ -594,6 +643,9 @@ func build() -> void:
 	set_process(false)
 	_built = true
 	_sync_skin_layer()
+	_sync_hidden()
+	if _paused_hidden:
+		_set_parts_mode(Node.PROCESS_MODE_DISABLED)
 
 
 ## Dodatak skina ide prije braće s istim Godot z i većim z iz paketa (Godot pri istom z
@@ -927,6 +979,9 @@ func play(id: String) -> void:
 	if still:
 		body.pause()
 	_sync_skin_layer()
+	if _paused_hidden:
+		# Klip pušten skrivenom rigu: odradi se do kraja na kraju frejma (kao da je svirao skriven).
+		call_deferred("_pause_hidden")
 
 
 func _on_body_started(anim_name: StringName) -> void:
