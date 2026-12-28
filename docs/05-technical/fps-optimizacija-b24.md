@@ -300,7 +300,6 @@ Svih 9 shadera iz koda (`run_progress_rail` ×4, `journal_claim_fx`, `notify_dot
 6. **`perf_suite_bench` p99 ostalih scenarija** (zadatak 5 kruga 2) — nije stignuto.
 7. **`arena_redesign_smoke` pada na kopiji vlasnikovog savea** (`full pour expected 30 chips, got 0`, `T3 should add 1 crystal`): save ima `active_season_id = amber_canopy`, a smoke sipa sjemenke Country Bloom, pa vrata Arene ostaju zatvorena. Pada isto i sa starim kodom (provjereno 2026-12-28) — obrazac #117 / #145: postavka smokea treba postaviti sezonu.
 8. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
-9. Katalog: #190 / #191 su uzeti iz slobodnog bloka (bez dodjele koordinatora) — vidi napomenu u katalogu.
 
 ## Povezano
 

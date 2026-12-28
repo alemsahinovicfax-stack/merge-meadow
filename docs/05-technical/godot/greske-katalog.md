@@ -1695,7 +1695,7 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 
 ## #190 — skup posao kreće u istom frejmu u kojem se scena gradi u pozadini (`ArenaChipBake`: novi SubViewport u boot frejmu Arene)
 
-> Broj #190 / #191: blok #145–#149 je potrošen, a #150–#181 koriste druge grane. Uzet je prvi slobodan blok (#190); ako koordinator dodijeli drugi, promijeni broj i u komentaru koda (`arena_chip_bake.gd`, `lane_background.gd`, `arena_meadow_bg.gd`).
+> Broj #190 / #191 iz bloka #190–#194 (koordinator, 2026-12-28).
 
 **Datum:** 2026-12-28 (FPS b24, krug 3, [[../fps-optimizacija-b24|fps-optimizacija-b24]] § Krug 3)
 **Simptom:** prvi frejm pozadinskog učitavanja Arene traje ~90 ms (83–273) u svakom svježem procesu (sesija FPS budžeta redizajna, `fps-budzet-godot.md` § 7). U hubu: frejm `Page_4` (Arena) 79–173 ms.
