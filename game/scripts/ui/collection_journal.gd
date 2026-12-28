@@ -688,7 +688,10 @@ func _build_sticky() -> void:
 	_sticky_bg = ColorRect.new()
 	_sticky_bg.name = "StickyBg"
 	_sticky_bg.color = UiJournal.PAGE_BG
-	_sticky_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Build 24 pregled #2: traka zaglavlja guta dodir — inače ide redu skrolovanom ispod nje (meta
+	# se bira po stablu, katalog #97) i otvori detalj ili uzme kristal koji se ne vidi. Skrol radi
+	# i dalje: TouchScroller i swipe huba čitaju dodir u _input, prije GUI-ja.
+	_sticky_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sticky.add_child(_sticky_bg)
 
 

@@ -14,6 +14,7 @@ extends SceneTree
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
 ##   6. zaključan red („???") nema detalj;
 ##   7. zaglavlje sezone ima tagline; skrol kroz sezonu drži zalijepljeno zaglavlje te sezone na vrhu;
+##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
@@ -374,6 +375,42 @@ func _run() -> void:
 	var st_tag := sticky.find_child("SeasonTagline", true, false) as Label if sticky != null else null
 	if st_tag == null or st_tag.text != tagline:
 		_fail("sticky header should carry the tagline too")
+	# 7b · build 24 #2: tap na zalijepljeno zaglavlje ne ide redu koji je skrolovan ispod njega.
+	# Pravi dodir: Godot bira metu po stablu i filteru, ne po onome što se vidi (katalog #97).
+	if sticky != null and sticky.visible:
+		var sr2 := sticky.get_global_rect()
+		var under := row2.get_global_rect()
+		scroll.scroll_vertical += int(under.get_center().y - sr2.get_center().y)
+		await _frames(3)
+		sr2 = sticky.get_global_rect()
+		under = row2.get_global_rect()
+		var p := Vector2(under.position.x + 220.0, sr2.get_center().y)
+		if not sticky.visible or not under.has_point(p) or not sr2.has_point(p):
+			_fail("setup: the %s row should lie under the sticky header (sticky %s, row %s)" % [t2, str(sr2), str(under)])
+		else:
+			var coins := int(_gs.get("wallet_coins"))
+			await _tap(_screen(p))
+			await _frames(4)
+			if _is_open():
+				_fail("a tap on the sticky header must not open the row hidden under it")
+				_journal.call("close_flower_detail", false)
+				await _await_closed()
+			if int(_gs.get("wallet_coins")) != coins:
+				_fail("a tap on the sticky header must not claim anything (wallet %d -> %d)" % [coins, int(_gs.get("wallet_coins"))])
+			# Potez prstom koji počne na zaglavlju i dalje skrola listu (TouchScroller čita _input).
+			var sv := scroll.scroll_vertical
+			var p_end := p + Vector2(0.0, 240.0)
+			_touch(_screen(p), true)
+			await process_frame
+			await _drag(_screen(p), _screen(p_end))
+			_touch(_screen(p_end), false)
+			await _wait(1.5)
+			if scroll.scroll_vertical > sv - 100:
+				_fail("a drag that starts on the sticky header should still scroll the list (%d -> %d)" % [sv, scroll.scroll_vertical])
+			if _is_open():
+				_fail("a drag from the sticky header must not open a row")
+				_journal.call("close_flower_detail", false)
+				await _await_closed()
 	if groups.size() > 1:
 		var g1: Control = groups[1]["group"]
 		var list: Control = _journal.get("list")
