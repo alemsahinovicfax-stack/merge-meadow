@@ -1787,6 +1787,59 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 
 **Pravilo:** čvor koji živi skriven (sloj polja, skriven panel) a ima AnimationPlayer, Timer ili petlju tweena stavi u `PROCESS_MODE_DISABLED` dok se ne vidi. `visible = false` gasi samo crtanje. Jednokratnu animaciju prije pauze dovedi do kraja, da se ne pusti pri sljedećem prikazu.
 
+## #194 — smoke sipa sjemenke jedne sezone, a Arena gleda aktivnu sezonu iz savea (`arena_redesign_smoke`)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5)
+**Simptom:** `arena_redesign_smoke` na kopiji vlasnikovog savea javlja „full pour expected 30 chips, got 0" i „T3 should add 1 crystal to the stash (0 → 0)". Na čistom saveu prolazi.
+**Uzrok:**
+- Smoke stavlja u vreću djetelinu, tratinčicu, ljutić i tulipan, a to su sjemenke Country Blooma.
+- Vreća, vrata i ostava kristala Arene gledaju samo aktivnu sezonu (`active_season_bag`, `active_season_stash`). Vlasnikov save ima `active_season_id = amber_canopy`.
+- Zato Arena vidi praznu vreću, vrata ostaju zatvorena, a kristal od spajanja ide u ostavu Country Blooma, koju test ne broji.
+- Uz to bi Auto Merge te sezone mogao sam spojiti par usred provjere.
+
+**Rješenje:**
+- Postavka smokea prije učitavanja Arene sama izabere Country Bloom (`set_active_season`), ugasi njen Auto Merge i isprazni vreću.
+- Provjera sipanja kaže kad su vrata zatvorena i zašto.
+- Igra nije mijenjana. Save se vraća na kraju, kao i ranije.
+
+**Provjereno:** prolazi na čistom saveu i na kopiji vlasnikovog savea; stara verzija na istoj kopiji pada.
+
+**Pravilo:** smoke koji koristi sjemenke ili kristale jedne sezone postavi tu sezonu kao aktivnu, isto kao i ostala stanja iz savea (#117, #145). Arena, vreća, vrata i Auto Merge idu po aktivnoj sezoni.
+
+## #200 — `UiPip.set_view` je gradio cijeli rig za svaki prelaz pogleda (polje: hod ↔ stajanje)
+
+**Datum:** 2026-12-28 (FPS b24, krug 5)
+**Simptom:** `release_pip` na kraju otvaranja polja traje 10–11 ms, od toga je rig 5–9 ms. Isto se plaća svaki put kad Pip na polju krene ili stane. `set_pose` walk / idle na pravom polju: medijan 5–7 ms.
+**Uzrok:**
+- Polje mijenja pogled riga: „side" dok hoda, „front" dok stoji, njuši, spava, reaguje.
+- `set_view` je zvao `build()`, koji oslobodi sve dijelove (1–3,5 ms) i napravi 37–41 nov čvor i 3 AnimationPlayera (3,4–7 ms).
+
+**Rješenje:** `UiPip` čuva sagrađen pogled van stabla (`_kept_views`).
+- Prelaz na već sagrađen pogled ga vrati umjesto nove gradnje. Vraćen pogled je kao tek sagrađen:
+  - dijelovi u mirovanju (položaj, ugao iz radijana iz gradnje, skala, vidljivost, `modulate`);
+  - početni okviri sprajtova;
+  - playeri zaustavljeni, `speed_scale` 1;
+  - IdleDetail od početka;
+  - ista pauza kao skriven rig (#193).
+- Pogled je važeći samo za isti skin, Reduce motion, sjenu i atlas. Inače se gradi iznova.
+- `build()` (skin, Reduce motion, prvi put) briše čuvane poglede, a `NOTIFICATION_PREDELETE` ih oslobađa.
+- `_build_view` pravi nove rječnike `nodes` / `sprites`. `clear()` bi ispraznio i rječnik čuvanog pogleda: tako je pogled „front" pokazivao na čvorove pogleda „side". Ovo je uhvatio test poređenja.
+
+**Provjereno:**
+- `set_view` front ↔ side, A/B: 5,4–6,6 → 1,3–1,8 ms medijan.
+- Pravo polje `set_pose`: walk 5,0–7,2 → 2,0–2,2 ms, idle 5,4–7,3 → 2,0–4,0 ms.
+- Slike:
+  - 90 / 90 identične (9 skinova × 10 koraka kroz svih 5 pogleda, svaki korak zaustavljen na istom trenutku);
+  - na pravim ekranima identični su Pipovi na Homeu i Level Pathu, sličice Ormara i Shop;
+  - Pip polja hoda na nasumično mjesto, pa se razlikuje i staro protiv starog.
+- GUT 573/573 i 15 smokeova s Pipom: OK.
+- GUT `test_pip_kept_views`: vraćen pogled je u svakom svojstvu isti kao tek sagrađen rig (Classic, Sir Pip), i poslije 0,37 s animacije.
+
+**Pravilo:**
+- Ne gradi čvorove iznova za stanje koje se ponavlja: sagrađen dio sačuvaj van stabla i vrati ga na početno stanje.
+- Svako svojstvo koje animacije ili kod mijenjaju vrati na vrijednost iz gradnje, ne na pročitanu i ponovo upisanu (`rotation_degrees` nije bit-ista).
+- Ne `clear()`-aj rječnik koji je neko drugi sačuvao.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

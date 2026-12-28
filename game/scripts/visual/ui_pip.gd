@@ -69,7 +69,7 @@ var _built: bool = false
 var _paused_hidden: bool = false
 ## Sagrađeni pogledi koji se sad ne vide (pogled → dijelovi, playeri, tajmer), van stabla. Polje
 ## mijenja „front" ↔ „side" na svakom hodu; nova gradnja je 5–9 ms (37–41 čvor), a povratak
-## sagrađenog pogleda ~0,3 ms (FPS b24, greske-katalog #200).
+## sagrađenog pogleda ~1,5 ms (FPS b24, greske-katalog #200).
 var _kept_views: Dictionary = {}
 ## Build 24 · § 8.5: zvukovi iz klipa — glasnoća (dB) i koliko ih smije još (−1 = bez ograničenja).
 ## Polje ih postavi za interakciju (−6 dB, jedan); tap i ostalo ostaju puni.

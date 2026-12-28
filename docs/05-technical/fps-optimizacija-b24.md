@@ -6,7 +6,7 @@ tags: [tehnicko, performanse, fps, build-24]
 povezano:
   - performanse
   - greske-katalog
-ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); A/B pod punim CPU-om, otvoreno."
+ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); krug 5: Pip rig čuva sagrađen pogled (prelaz hod ↔ stajanje 5–7 → ~2 ms), arena_redesign_smoke sam postavlja sezonu, F3 na zasebnoj grani; A/B pod punim CPU-om, otvoreno."
 ---
 
 # FPS optimizacija — build 24 (2026-12-27)
@@ -156,7 +156,7 @@ Isti bench kao polazno stanje, ali **neupareno** (drugo vrijeme dana): CPU je ov
 |---|---|---|---|
 | Otvori polje (animirano) | 34–45 ms → 24–29 | 31–43 → 26–31 | ispravljeno (5, 6) |
 | Otvori polje, prvi put u sesiji | `set_u` 68–84 ms → ~2 | 104–317 → tap…F2 99–124 ukupno | ispravljeno (krug 2, izmjena 11) |
-| Kraj otvaranja polja (`release_pip`) | 10–11 (rig 5–9) | — | istraženo, prijedlog (Otvoreno 3) |
+| Kraj otvaranja polja (`release_pip`) | 10–11 (rig 5–9) | — | rig: prvi put i dalje gradnja; svaki sljedeći prelaz hod ↔ stajanje 5–7 → ~2 ms (krug 5, izmjena 19) |
 | Učitavanje Arene u hubu (`Page_4` → pečenje) | — | najgori 79–173 → 55–69 | ispravljeno (krug 3, izmjena 12) |
 | Zatvori polje | 17–24 | ~21 | nije dirano |
 | Ormar (Looks) otvori | 6–16 | 32–35 (prvi put 92) | nije dirano |
@@ -329,6 +329,92 @@ Gdje igra prvi put crta debelu liniju (`first_thick_probe`, prvih 60 frejmova hu
 
 **Testovi kruga 4:** GUT 566 / 566 (+7 `test_hidden_pip_work`); 14 / 14 srodnih smokeova (`daily_gift`, `field_pip_life`, `field_pip_tap`, `home_field_overlay`, `home_layout`, `level_path_swipe`, `meta_hub`, `pip_rig`, `premium_pip`, `run_progress_stones`, `season_home`, `season_meadow`, `shop_looks_v2`, `wardrobe`). Otvoreno polje (1 krug, pod opterećenjem): vidljiv Pip i oblačić rade kao prije, skriveni PathPip i TravelPip stoje; main 2,20 → 1,96 → 1,80 ms.
 
+## Krug 5 — stavke iz „Otvoreno" (2026-12-28)
+
+### 18. `arena_redesign_smoke` sam postavlja sezonu (#194)
+
+Smoke sipa sjemenke Country Blooma, a vreća, vrata i ostava kristala Arene gledaju aktivnu sezonu. Na kopiji vlasnikovog savea (`amber_canopy`) je pao. Postavka sad prije Arene:
+
+- izabere Country Bloom (`set_active_season`);
+- ugasi Auto Merge te sezone;
+- isprazni vreću.
+
+Provjera sipanja kaže kad su vrata zatvorena. Igra nije mijenjana.
+
+Smoke prolazi na čistom saveu i na kopiji vlasnikovog savea, a stara verzija na istoj kopiji pada. U `smoke-all` (koji koristi kopiju vlasnikovog savea) je OK.
+
+### 19. `UiPip.set_view` bez nove gradnje (`ui_pip.gd`, #200)
+
+Pogled koji rig napusti čeka van stabla. Prelaz na već sagrađen pogled ga vrati umjesto da gradi 37–41 čvor i 3 AnimationPlayera.
+
+Vraćen pogled je u svakom svojstvu kao tek sagrađen:
+- dijelovi u mirovanju (ugao iz radijana iz gradnje);
+- vidljivost i `modulate`;
+- početni okviri sprajtova;
+- playeri zaustavljeni;
+- IdleDetail od početka;
+- pauza skrivenog riga (#193).
+
+Pogled važi samo za isti skin, Reduce motion, sjenu i atlas. `build()` (skin, Reduce motion) briše čuvane poglede, a `PREDELETE` ih oslobađa.
+
+Na polju se to plaća na svakom polasku i zaustavljanju Pipa i na kraju otvaranja polja (`release_pip`). Ostali ekrani ne mijenjaju pogled.
+
+**A/B** (pod opterećenjem CPU 100 %):
+
+| Mjerenje | staro | novo |
+|---|---|---|
+| `set_view` front ↔ side, rig sam (38 prelaza, medijan / p90) | 5,4–6,6 / 7,5–7,7 ms | 1,3–1,8 / 3,9 ms |
+| pravo polje, `set_pose` walk (10 puta, medijan) | 5,0 / 7,0 / 7,2 / 5,2 ms | 2,2 / 2,0 ms |
+| pravo polje, `set_pose` idle (medijan) | 6,3 / 7,1 / 7,3 / 7,1 ms | 2,0 / 4,0 ms |
+
+Povratak pogleda razložen (medijan): skidanje starog 0,44, reset dijelova 0,32, kačenje 0,54, play 0,08 ms. Prvi prelaz na pogled koji nije sagrađen je i dalje gradnja (5–9 ms): u sesiji je to prvi hod Pipa poslije prvog otvaranja polja.
+
+**Izgled:**
+- `pip_kept_probe`: 9 skinova × 10 koraka kroz svih 5 pogleda (klip s rekvizitom, hod, nazad, three_q, njuškanje, top…), svaki korak zaustavljen na istom trenutku. 90 / 90 slika identične, a staro protiv starog takođe 0.
+- `pip_screens_probe`, pravi ekrani (Home, polje, Level Path, Ormar, Shop), Pip izolovan na slici. Identični su Pipovi na Homeu, Level Pathu, sličice Ormara i Shop.
+- Pip polja hoda na nasumično mjesto (podpiksel), pa se razlikuje i staro protiv starog. Ponavljanje s Pipom na fiksnom mjestu nije urađeno (laptop na bateriji, Godot s prozorom se ne pokreće).
+- Loot ekran nema Pipa.
+
+**Testovi:** GUT `test_pip_kept_views`, 7 testova:
+- vraćen pogled = tek sagrađen rig (Classic i Sir Pip), i poslije 0,37 s animacije;
+- `nodes` / `sprites` pripadaju prikazanom pogledu;
+- oslobađanje sa rigom;
+- skin i Reduce motion;
+- skriven rig.
+
+Pri pisanju je test uhvatio grešku: `nodes.clear()` je praznio i rječnik čuvanog pogleda.
+
+GUT 573 / 573; 15 smokeova s Pipom (`-Workers 1`, kopija vlasnikovog savea) OK.
+
+### 20. `perf_suite_bench` p99 ostalih scenarija — nije izmjereno
+
+Pokušano 2026-12-28 oko 11:40, ali nije moglo:
+- Bench treba prozor. Od 11:05 se Godot s prozorom gasi na startu (exit −1 za 3–4 s, odmah poslije „AccessKit driver loaded"; i `opengl3` i `opengl3_angle`). Laptop je na bateriji, a daljnje pokretanje s prozorom nije dozvoljeno (tihi rad, samo headless).
+- Headless prolaz (kopija vlasnikovog savea) ne daje upotrebljive brojeve:
+  - bez crtanja nema `frame_pre_draw`, pa je kolona `main` 0;
+  - frejm i `step` su 4–20× veći nego u tabeli „Poslije" (npr. `save_player_save()` 61 ms prema 13–16 ms; `home_field_idle` p99 96 ms prema 4,8 ms `main`): baterija, CPU 100 % i 7 sesija.
+- Na tim brojevima ne može se odlučiti šta je vrh > 16,7 ms. Zato ništa nije mijenjano.
+
+Ponoviti s punjačem, kad je slobodan prozor:
+- `MM_ONLY=hub_camp,hub_arena,hub_journal,hub_shop,camp,journal,shop,settings,arena,run_pause,loot`;
+- dopuniti red „ostale stranice" u tabeli „Poslije".
+
+Isto važi za A/B `release_pip` kroz `fps_spike_probe` (polje). `set_pose` na pravom polju (gore) je izmjeren prije nego što je prozor otkazao.
+
+### 21. F3 — save pri zatvaranju Ormara (grana `claude/fps-f3-wardrobe-save`, za odluku vlasnika)
+
+Grana = vrh ove grane + 1 commit. Ova grana to nema.
+- `cosmetics.apply_wardrobe` i `mark_wardrobe_seen` (zovu se samo pri zatvaranju Ormara) koriste odgođeni save iz F2 (`save_player_save_soon`, 0,5 s, pozadinska nit).
+- Pauza, izlaz i promjena ekrana (`go_to_scene`) ga snime odmah: isti flush kao za polje i Arenu.
+- GUT `test_wardrobe_close_save` (5 testova):
+  - zatvaranje ne piše u svom frejmu;
+  - izlaz i pauza 0,1 s poslije zatvaranja upišu odjeću;
+  - bez izlaza je odjeća na disku poslije 0,5 s;
+  - bez promjene nema savea.
+- Dobitak: save iz frejma zatvaranja (12–16 ms, do 93 ms pod opterećenjem) ide van tog frejma.
+- Rizik: ako se igra sruši (ne pauza ni izlaz) u 0,5 s poslije zatvaranja, odjeća se ne snimi.
+- Provjereno na grani: GUT 578 / 578, 7 smokeova Ormara i kozmetike OK (`wardrobe`, `shop_looks_v2`, `shop_cosmetic_buy`, `premium_pip`, `companion_picker`, `notify_dots`, `iap_off`).
+
 ## Nalazi za sesiju „Optimizacija memorije, starta i paketa" (zapisano, nije mijenjano)
 
 - `hub_load` 12,7 s pod opterećenjem; `hub_home_idle` main 3,0 ms zbog gradnje stranica u pozadini (ta grana je već prebacila susjedne stranice u thread).
@@ -344,11 +430,11 @@ Gdje igra prvi put crta debelu liniju (`first_thick_probe`, prvih 60 frejmova hu
 
 1. **Ormar, tab Pip skin: 80–91 ms** po promjeni taba (gradi kartice s rigom Pipa po skinu). Rješenje bi bio keš mreže po slotu (više memorije) ili gradnja kartica kroz više frejmova — sačekati redizajn Looks (`mock-shop-looks`).
 2. **Ulazak na Shop: 27–61 ms** sinhrono — sačekati redizajn Shopa.
-3. **`release_pip` 5–9 ms** (izmjena 10): `UiPip.set_view` gradi rig iznova (37–41 čvor). Prijedlog: rig drži oba pogleda kao podstabla ili ponovo koristi čvorove — mijenja `UiPip` (svi ekrani s Pipom), pa zaseban korak s A/B na svim ekranima.
-4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — odluka vlasnika; ne dira se.
+3. **`release_pip`, prvi put u sesiji:** `UiPip` sad čuva sagrađen pogled (izmjena 19), ali prvi prelaz na pogled „side" je i dalje gradnja (5–9 ms; obično prvi hod Pipa poslije prvog otvaranja polja). Moguće: sagraditi drugi pogled unaprijed dok je polje skriveno (miran frejm). Nije rađeno. A/B `release_pip` kroz `fps_spike_probe` čeka prozor (izmjena 20).
+4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — odluka vlasnika. Pripremljeno na grani `claude/fps-f3-wardrobe-save` (izmjena 21); ova grana to nema.
 5. **Postepena gradnja nije uključena u igru** (izmjena 13): u trenutnoj igri nema smjene sezone usred runa ni Merge Hint sheeta. U Areni bi `prepare_step` skinuo ~5 ms s frejma gradnje stranice samo ako se livada ne crta u tom frejmu — nije rađeno.
-6. **`perf_suite_bench` p99 ostalih scenarija** (zadatak 5 kruga 2) — nije stignuto.
-7. **`arena_redesign_smoke` pada na kopiji vlasnikovog savea** (`full pour expected 30 chips, got 0`, `T3 should add 1 crystal`): save ima `active_season_id = amber_canopy`, a smoke sipa sjemenke Country Bloom, pa vrata Arene ostaju zatvorena. Pada isto i sa starim kodom (provjereno 2026-12-28) — obrazac #117 / #145: postavka smokea treba postaviti sezonu.
+6. **`perf_suite_bench` p99 ostalih scenarija** — nije izmjereno: Godot s prozorom se ne pokreće, a headless nema `main` (izmjena 20). Ponoviti s punjačem.
+7. ~~`arena_redesign_smoke` pada na kopiji vlasnikovog savea~~ — riješeno u krugu 5 (izmjena 18, #194).
 8. **Prva debela linija 45–50 ms (redizajn § 12.3)** — ovdje nije reprodukovana (izmjena 17); ako se u Merge Hintu ponovi, mjeriti šta je još prvo u tom frejmu.
 9. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
 
