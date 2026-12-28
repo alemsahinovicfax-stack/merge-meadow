@@ -1,0 +1,104 @@
+{
+  "_comment": "Kozmetika paket 3 (Trail): crtež i pokret po ukrasu. Pravi scripts/art/trail_decor_gen.py; pravila u docs/06-production/build-23/kozmetika-paket-3.md § 4-5.",
+  "decor": {
+    "flower_arch": {
+      "base": "res://assets/run/trail/flower_arch.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        210
+      ],
+      "anim": "none"
+    },
+    "paper_lanterns": {
+      "base": "res://assets/run/trail/paper_lanterns_base.svg",
+      "part": "res://assets/run/trail/paper_lanterns_part.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        46,
+        208
+      ],
+      "part_pivot": [
+        108,
+        46
+      ],
+      "anim": "sway",
+      "amp": 4.0,
+      "period": 2.0
+    },
+    "windmill": {
+      "base": "res://assets/run/trail/windmill_base.svg",
+      "part": "res://assets/run/trail/windmill_blades.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        86
+      ],
+      "anim": "spin",
+      "period": 3.0
+    },
+    "mushroom_ring": {
+      "base": "res://assets/run/trail/mushroom_ring.svg",
+      "size": [
+        150,
+        150
+      ],
+      "foot": [
+        75,
+        140
+      ],
+      "anim": "none"
+    },
+    "bunting": {
+      "base": "res://assets/run/trail/bunting_base.svg",
+      "part": "res://assets/run/trail/bunting_flags.svg",
+      "size": [
+        150,
+        180
+      ],
+      "foot": [
+        75,
+        172
+      ],
+      "part_pivot": [
+        75,
+        74
+      ],
+      "anim": "flutter",
+      "amp": 6.0,
+      "period": 1.2
+    },
+    "crystal_post": {
+      "base": "res://assets/run/trail/crystal_post_base.svg",
+      "part": "res://assets/run/trail/crystal_post_glint.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        90,
+        44
+      ],
+      "anim": "glint",
+      "period": 2.0,
+      "glint_sec": 0.6
+    }
+  }
+}

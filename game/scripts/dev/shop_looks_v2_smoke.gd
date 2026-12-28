@@ -8,6 +8,9 @@ extends SceneTree
 ##     kartici nestane, tačka ostaje dok ima drugih novih;
 ##  4. premalo coina (Gardener 6000): tap ne troši, oblačić „Need N more coins";
 ##  5. svaki novi skin se rasterizuje (atlas ima sve dijelove) i potpis mu postoji;
+##  5b. paket 3 (slot Trail, build 24 · kozmetika 3): sekcija Trail, NEW na 6 ukrasa, tap na
+##     pregled pusti pokret ukrasa (ne kupuje), kupovina u dva tapa oprema ukras, Crystal Posts
+##     (4000) bez dovoljno coina = „Need N more coins";
 ##  6. sljedeći ulazak u Shop: nema NEW ni tačke;
 ##  7. hub: tačka na Shop tabu donjeg menija dok Looks nije viđen; ulazak u Shop je ugasi.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/shop_looks_v2_smoke.gd
@@ -16,6 +19,10 @@ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const PACK_2 := [
 	"pip_frost", "pip_lantern", "pip_acorn", "pip_honey", "pip_gardener",
 	"meadow_moon", "meadow_peach", "meadow_mint", "journal_pressed", "journal_night",
+]
+const PACK_3 := [
+	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
+	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post",
 ]
 const START_COINS := 2600
 
@@ -102,6 +109,59 @@ func _open_shop() -> Node:
 	return shop
 
 
+## Build 24 · kozmetika 3: sekcija Trail u Looksu, pregled, kupovina i premalo coina.
+func _check_trail(shop: Node) -> void:
+	if shop.find_child("LooksSlot_trail", true, false) == null:
+		_fail("Looks should have a Trail section")
+		return
+	_gs.set("wallet_coins", START_COINS)
+	shop.call("refresh_shop")
+	await _frames(3)
+	var mill := shop.call("get_cosmetic_card", "trail_windmill") as Control
+	await _scroll_to(shop, mill)
+	var preview := mill.get("preview") as Control
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3000 and not bool(preview.call("decor_loaded")):
+		await process_frame
+	if not bool(preview.call("decor_loaded")):
+		_fail("windmill preview should load its art near the screen")
+	else:
+		await _phone_tap(preview.get_global_rect().get_center() + Vector2(0.0, 40.0))
+		if not bool(preview.call("is_playing_decor")):
+			_fail("tap on the windmill preview should spin the blades once")
+		if int(_gs.get("wallet_coins")) != START_COINS or bool(_gs.call("owns_cosmetic", "trail_windmill")):
+			_fail("tap on a Trail preview must not buy")
+		await _wait(TrailDecorArt.TAP_SEC + 0.2)
+		if bool(preview.call("is_playing_decor")):
+			_fail("decor animation should stop after %.1f s" % TrailDecorArt.TAP_SEC)
+	var lanterns := shop.call("get_cosmetic_card", "trail_paper_lanterns") as Control
+	await _scroll_to(shop, lanterns)
+	var buy := lanterns.call("get_buy_button") as Control
+	await _tap(buy.get_global_rect().get_center())
+	if str(lanterns.call("get_state")) != "coins.confirm":
+		_fail("Trail: first touch should arm confirm, state %s" % str(lanterns.call("get_state")))
+	await _tap(buy.get_global_rect().get_center())
+	await _frames(4)
+	var price := CosmeticCatalog.get_coin_cost("trail_paper_lanterns")
+	if int(_gs.get("wallet_coins")) != START_COINS - price:
+		_fail("Trail: wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
+	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
+		_fail("Paper Lanterns should be bought and shown in runs")
+	if bool(lanterns.call("is_new_shown")):
+		_fail("NEW should go away on the bought Trail card")
+	var crystal := shop.call("get_cosmetic_card", "trail_crystal_post") as Control
+	await _scroll_to(shop, crystal)
+	if str(crystal.call("get_state")) != "coins.short":
+		_fail("Crystal Posts with %d coins should be coins.short, got %s" % [int(_gs.get("wallet_coins")), str(crystal.call("get_state"))])
+	await _tap((crystal.call("get_buy_button") as Control).get_global_rect().get_center())
+	await _frames(4)
+	var short_by := CosmeticCatalog.get_coin_cost("trail_crystal_post") - int(_gs.get("wallet_coins"))
+	if not str(shop.call("get_need_text")).contains(UiChrome.format_count(short_by)):
+		_fail("Trail need bubble should say %d more coins, got '%s'" % [short_by, str(shop.call("get_need_text"))])
+	if int(_gs.get("wallet_coins")) != START_COINS - price:
+		_fail("Trail short tap must not spend")
+
+
 func _run() -> void:
 	_gs = root.get_node("GameState")
 	await process_frame
@@ -111,8 +171,8 @@ func _run() -> void:
 	var shop: Node = await _open_shop()
 	var version := CosmeticCatalog.catalog_version()
 
-	# 1. NEW na paketu 2, tačka na Looks, „viđeno" upisano, oznake ostaju u posjeti.
-	for iid: String in PACK_2:
+	# 1. NEW na paketu 2 i 3, tačka na Looks, „viđeno" upisano, oznake ostaju u posjeti.
+	for iid: String in PACK_2 + PACK_3:
 		var c: Node = shop.call("get_cosmetic_card", iid)
 		if c == null:
 			_fail("card %s missing on Looks" % iid)
@@ -194,9 +254,12 @@ func _run() -> void:
 		if UiPip.anim_length(UiPip.signature_for_skin(key)) <= 0.0:
 			_fail("%s has no signature" % key)
 
+	# 5b. Paket 3: slot Trail.
+	await _check_trail(shop)
+
 	# 6. Sljedeći ulazak: nema NEW ni tačke.
 	shop = await _open_shop()
-	for iid: String in PACK_2:
+	for iid: String in PACK_2 + PACK_3:
 		var c: Node = shop.call("get_cosmetic_card", iid)
 		if c != null and bool(c.call("is_new_shown")):
 			_fail("%s should not show NEW on the next visit" % iid)
