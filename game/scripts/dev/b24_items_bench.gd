@@ -4,7 +4,7 @@ extends SceneTree
 ## istom procesu, naizmjenično (A, B, A, B po 2,5 s), da drift mašine ne uđe u razliku.
 ## MM_BENCH bira dio (prazno = svi):
 ##   basket  — run teče (galop, staza): Pip i traka bez korpe vs s korpom (+ Reduce motion)
-##   upgrade — sheet nadogradnji: kupovina bez leta vs let cvjetića i coina (svakih 0,8 s)
+##   upgrade — sheet nadogradnji: pop tačke kao prije vs let 5 cvjetića + coin (svakih 1,0 s)
 ##   brisk   — Endless: prvih 6 s od 0:00 (Calm) vs od 2:00 (Brisk, gušća staza)
 ## Prosjek i najgori frejm (ms). Pokretanje BEZ --headless (treba renderer):
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy -s scripts/dev/b24_items_bench.gd
@@ -127,3 +127,36 @@ func _bench_basket() -> void:
 	await _ab("basket_rm", off, none, on, none, 0.0)
 	_gs.set("reduce_motion", false)
 	_gs.set("loadout_type_id", "")
+
+
+# --- #17 let cvijeta pri nadogradnji -------------------------------------------------------
+
+## A = stari odziv kupovine (pop tačke 0,4 s), B = let 5 cvjetića + coin pa pop (0,65 + 0,2 s),
+## oba svakih 1,0 s na otvorenom sheetu. Reduce motion = A (let se ne pušta).
+func _bench_upgrade() -> void:
+	_gs.set("skip_debug_season_unlock", true)
+	_gs.call("reset_seasons_to_s1")
+	_gs.call("set_active_season", "country_bloom")
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _frames(60)
+	var home := current_scene
+	var stage: Node = home.get_node("%SeasonStage")
+	stage.call("open_season_field")
+	for _w in 240:
+		if bool(stage.call("is_field_transitioning")):
+			await create_timer(0.02).timeout
+		else:
+			break
+	home.call("_open_upgrades_sheet")
+	await _frames(90)
+	var card: Node = home.call("get_upgrade_card", "loot")
+	var f3 := str(_gs.call("season_flower_by_slot", "country_bloom", 2))
+	var pop := func() -> void:
+		card.call("_play_pop", 1, 0.35, 0.4)
+	var fly := func() -> void:
+		card.call("play_buy_flight", 2, f3, 5)
+	# Zagrijavanje: prvi let pravi ScatterBurst, bazen i isječak teksture cvijeta.
+	fly.call()
+	await _frames(90)
+	var none := func() -> void: pass
+	await _ab("upgrade", none, pop, none, fly, 1.0)

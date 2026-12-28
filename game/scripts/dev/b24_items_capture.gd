@@ -5,6 +5,8 @@ extends SceneTree
 ## MM_TAG = prefiks imena, MM_PART = basket / upgrade / brisk (prazno = sve).
 ##   b14_classic / b14_blossom / b14_sky / b14_knight — Pip u runu i mali Pip na traci s korpom (tulip)
 ##   b14_none — isti run bez korpe; b14_rm — Reduce motion
+##   b17_before / _spread / _fly / _pop / _after / _rm — kupovina Loot Lv3 u sheetu (+ *_card 2×).
+##   b17 hvata prozor (Home je prava scena): za oštru sliku --resolution 540x960.
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana, bez zvuka:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##         --resolution 360x640 -s res://scripts/dev/b24_items_capture.gd
@@ -164,3 +166,72 @@ func _basket_shots() -> void:
 	_gs.set("reduce_motion", false)
 	await _start_run("")
 	await _shot("b14_none")
+
+
+# --- #17 let cvijeta pri nadogradnji -----------------------------------------------------------
+
+## Slika prozora (Home je prava scena, ne SubViewport) + isječak kartice uvećan 2×.
+func _root_shot(name: String, card: Control) -> void:
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	img.save_png(_out.path_join("%s_%s.png" % [_tag, name]))
+	var k := float(img.get_width()) / float(card.get_viewport_rect().size.x)
+	var rr := card.get_global_rect().grow(16.0)
+	var r := Rect2i(Vector2i(rr.position * k), Vector2i(rr.size * k)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	if r.size.x > 0 and r.size.y > 0:
+		var crop := img.get_region(r)
+		crop.resize(crop.get_width() * 2, crop.get_height() * 2, Image.INTERPOLATE_LANCZOS)
+		crop.save_png(_out.path_join("%s_%s_card.png" % [_tag, name]))
+	print("captured %s_%s.png" % [_tag, name])
+
+
+func _set_loot_level(level: int) -> void:
+	_gs.set("multiplier_level", level)
+	var row: Dictionary = _gs.call("_upgrade_row", SID)
+	row["loot"] = level
+
+
+## b17_before (Loot Lv2, može Lv3) · b17_spread (0,1 s: cvjetići i coin se rasipaju s cijene)
+## · b17_fly (0,3 s: u letu, tačka Lv3 još prazna) · b17_pop (stigli, tačka „pop") · b17_after
+## · b17_rm (Reduce motion: bez leta, tačka odmah upaljena). Uz svaku i *_card (kartica 2×).
+func _upgrade_shots() -> void:
+	await _clear()
+	_gs.call("reset_seasons_to_s1")
+	_gs.call("set_active_season", SID)
+	_gs.set("reduce_motion", false)
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _wait(1.0)
+	var home := current_scene
+	var stage: Node = home.get_node("%SeasonStage")
+	stage.call("open_season_field")
+	await _wait(2.0)
+	var f1 := str(_gs.call("season_flower_by_slot", SID, 1))
+	var f3 := str(_gs.call("season_flower_by_slot", SID, 2))
+	_gs.set("garden_crystal_stash", {f1: 20, f3: 6})
+	_gs.set("wallet_coins", 2000)
+	_set_loot_level(2)
+	home.call("_open_upgrades_sheet")
+	await _wait(0.9)
+	var card: Control = home.call("get_upgrade_card", "loot")
+	await _root_shot("b17_before", card)
+	home.call("_on_field_loot_boost_pressed")
+	await _wait(0.08)
+	await _root_shot("b17_spread", card)
+	await _wait(0.18)
+	await _root_shot("b17_fly", card)
+	while bool(card.call("is_flying")):
+		await process_frame
+	await _wait(0.06)
+	await _root_shot("b17_pop", card)
+	await _wait(0.8)
+	await _root_shot("b17_after", card)
+	_gs.set("reduce_motion", true)
+	_set_loot_level(2)
+	_gs.set("garden_crystal_stash", {f1: 20, f3: 6})
+	_gs.set("wallet_coins", 2000)
+	home.call("_refresh_field_upgrades")
+	await _wait(0.5)
+	home.call("_on_field_loot_boost_pressed")
+	await _wait(0.1)
+	await _root_shot("b17_rm", card)
+	_gs.set("reduce_motion", false)
