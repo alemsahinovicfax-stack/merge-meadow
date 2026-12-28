@@ -8,7 +8,7 @@ povezano:
   - paket-i-performanse
   - greske-katalog
   - scope-i-granice
-ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Glyph keš Nunita je ~22 MB tekstura + 17 MB CPU (ne 203 MB) i postoji dvaput na ekranima koji nisu 1080 px (1440 px: +30 MB static), Pip atlasi Shopa ~37 MB na Homeu. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), S1 i S2 (paket −0,57 MB). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
+ai_sažetak: "Build 24: memorija, start i paket izmjereni; izgled i ponašanje nepromijenjeni. Primijenjeno: susjedne stranice huba u threadu (prvi frejm huba −20 %), napušteni poslovi atlasa više ne drže slike (−16 MB static), keš fonta na 1,0 se na ekranima ≠ 1080 px briše (−29 do −32 MB static, isti pikseli; § 3.6.1), S1 i S2 (paket −0,57 MB). Static < 150 MB sada na 720 i 1080 px u svim fazama, na 1440 px osim Arene (150–154). U1 odbačen mjerenjem; D4 (mali RAM) gotov na grani claude/opt-mem-decisions i čeka odluku vlasnika (§ 8)."
 ---
 
 # Optimizacija memorije, starta i paketa (build 24)
@@ -36,19 +36,25 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
 | Memorija tekstura Home / run / Arena | 104 / 116 / 117 MB | **isto** — veće uštede mijenjaju ponašanje → § 8 | — |
 | Static memorija Home / run / Arena | 152 / 140 / 155 MB | isto | — |
 | Static: napušteni poslovi atlasa više ne drže slike (A/B 3 + 3, 720 × 1600) | 162–166 / 146–150 / 166–170 MB | **146 / 130–131 / 150–151 MB**, −16 MB | `49cbc5a` |
+| Static Home / run / Arena: keš fonta na 1,0 se briše na ekranu ≠ 1080 px (A/B 3 + 3, ustaljeno, § 3.6.1) — 720 × 1600 | 147 / 134–135 / 151–153 MB | **118 / 103 / 119–120 MB**, −29 do −32 MB | `8ee076f` |
+| isto — 1440 × 3200 (1080 × 2400: brisanje se ne pali, isto) | 174 / 165–168 / 182–187 MB | **145 / 133–137 / 150–154 MB**, −29 do −32 MB | isti |
 
-- **Izgled se nije mijenjao:** nijedna izmjena ne dira crtanje, font, teksture ni raspored, pa slike prije / poslije
-  nisu potrebne (font je izmjeren, ali nije mijenjan — § 3.2).
+- **Izgled se nije mijenjao:** jedina izmjena koja dira font je brisanje keša na 1,0 (§ 3.6.1). Iz tog keša se na
+  ekranu ≠ 1080 px ne crta; slike prije / poslije na 720, 1080 i 1440 px (hub sa 5 stranica i run) su **iste
+  piksel po piksel**. Ostale izmjene ne diraju crtanje, teksture ni raspored.
 - **Ponašanje:** igrač na startu vidi isti hub, s istim stranicama spremnim prije prvog frejma; samo se dio učitavanja
   radi u threadu dok glavni thread gradi Home. Čistač napuštenih poslova (§ 3.3) samo ranije pušta sliku koju niko
   ne koristi.
-- Cilj „RAM < 150 MB" (static) je bio na Homeu i Areni **malo prekoračen** (152 / 155 MB, 1080 × 1920); s čistačem je
-  na 720 × 1600 Home 146, Arena 150–151 MB (1080 × 1920 s čistačem nije posebno mjeren). Static spušta i D3
+- Cilj „RAM < 150 MB" (static) je bio na Homeu i Areni **malo prekoračen** (152 / 155 MB, 1080 × 1920). S čistačem
+  (§ 3.3) i brisanjem keša na 1,0 (§ 3.6.1) je **ispunjen na 720 px (Home 118, run 103, Arena 120) i 1080 px (141 /
+  128–130 / 144–146)**, a na 1440 px na Homeu (145) i u runu (133–137); Arena na 1440 px je na granici (150–154 MB). Static spušta i D3
   (glyph keš, −19 MB u runu); D1 / D2 štede memoriju tekstura (~32 MB), ne static — § 8. U1 („hub prije runa")
   je **odbačen mjerenjem**: prelaz hub → run ne pravi vrh memorije (§ 4.3, katalog #133). Cilj „paket < 80 MB"
   je ispunjen (72,7 MB AAB).
-- Na telefonu širokom 1440 px static je **+30 do +33 MB** veći nego na 1080 px (glyph keš fonta postoji dvaput,
-  katalog #140), a teksture +26 MB; na 720 px teksture su −28 do −31 MB manje, a static +9 MB — § 3.6.
+- Na telefonu širokom 1440 px static je bio **+30 do +33 MB** veći nego na 1080 px, a na 720 px +5 do +9 MB:
+  raspored teksta puni keš fonta na 1,0 slikama koje se tamo nikad ne crtaju (katalog #140, #142). Brisanje tog keša
+  ga uklanja; cijena je ponovna rasterizacija glifova huba pri povratku iz runa (+70–110 ms CPU gradnje huba na
+  opterećenom laptopu) — § 3.6.1. Teksture rastu s ekranom (+26 MB na 1440 px, −28 na 720 px) i nisu mijenjane.
 - **D4** („mali RAM": D1 + D2 samo na telefonima s ≤ 3 GB) je napravljen i testiran na zasebnoj grani
   `claude/opt-mem-decisions`: −37 MB tekstura na Homeu, u runu i Areni; čeka odluku (§ 8.1).
 - Hipoteza iz zadatka („glyph keš Nunita, 321 tekstura, 203 MB") je **pogrešno brojanje**: stvarno je 31–32
@@ -70,6 +76,11 @@ Cilj iz [[performanse]]: RAM < 150 MB (Godot profiler = static memorija), cold s
   - `MM_JOURNAL=1`: poslije Homea 6 s na Journalu (susjed Shopa) — tu D4 crta atlase pregleda (§ 8).
   - `ATLAS` red uz svaki `MEM`: Pip atlasi, koji su crtani na glavnom threadu i koliko je napuštenih poslova na
     niti (§ 3.3). `TRANS` tačke: static i vrh oko prelaza hub → run.
+  - `GLYPH` red uz svaki `MEM`: unosi i slike keša fonta na 1,0 u tom trenutku i da li se briše (§ 3.6.1);
+    `MM_GLYPH_TRIM=0` isključi brisanje (A/B), `MM_IDLE=11` doda 11 s mira prije mjerenja Homea i Arene (ustaljeno
+    stanje, katalog #143).
+- **`game/scripts/dev/glyph_trim_pixel_check.gd`**: slike prije / poslije brisanja keša na 1,0, piksel po piksel, na
+  hubu i u runu (`run_bench.ps1 -Script … -Shots -Env "MM_PHONE=1440x3200"`).
   - **Vrh static memorije se čita samo iz prolaza bez `MM_TEX`**: popis sam privremeno zauzme ~26 MB i podigne vrh
     (katalog #133).
 - **`game/scripts/dev/hub_run_transition_bench.gd`**: prava putanja tap na Play → `SceneRouter` → run, static / vrh
@@ -156,8 +167,9 @@ Arene), **76**.
   stranica → mnoge 512² postanu 1024²). Na takvom telefonu je glyph keš procjena ~35–45 MB u brojaču. Isključiti
   oversampling = mutniji tekst → ne.
 
-Zaključak: glyph keš je drugi trošak po veličini, ali svaka ušteda na njemu mijenja izgled ili dodaje trzaj; ostaje
-kakav jeste, opcija D3 je u § 8.
+Zaključak: glyph keš je drugi trošak po veličini, ali svaka ušteda na **kešu iz kog se crta** mijenja izgled ili
+dodaje trzaj; ostaje kakav jeste, opcija D3 je u § 8. Na ekranu ≠ 1080 px postoji i drugi keš (na 1,0, za raspored),
+koji se briše bez promjene izgleda — § 3.6.1.
 
 ### 3.3 Pip atlasi (najveći pojedinačni trošak)
 
@@ -226,14 +238,87 @@ uvijek 1080 (stretch u igri), pa se razlikuje samo oversampling fonta i veličin
 - **Teksture** rastu s pikselima ekrana: render target (prazna scena 8,8 → 35,2 MB) i GPU kopija glyph keša koji se
   crta (u oversamplingu ekrana). Popis tekstura po čvorovima je isti na sve tri veličine (50,8 MB).
 - **Static** je najmanji na 1080: na svakoj drugoj širini glyph keš fonta postoji **dvaput** (katalog #140). Keš na
-  1,0 ostaje jer ga koristi raspored teksta, a crta se iz keša u oversamplingu ekrana; CPU kopija oba je u static
-  memoriji. Na 720 px drugi keš je 0,667² ≈ 0,44 osnovnog (+9 MB), na 1440 px 1,333² ≈ 1,78 osnovnog (+30–33 MB).
+  1,0 pravi raspored teksta (i pri tome rasterizuje glifove — #142), a crta se iz keša u oversamplingu ekrana; CPU
+  kopija oba je u static memoriji. Riješeno u § 3.6.1. Na 720 px drugi keš je 0,667² ≈ 0,44 osnovnog (+9 MB), na 1440 px 1,333² ≈ 1,78 osnovnog (+30–33 MB).
   Ostatak (glyphi bez razlike) je isti. Proba (`font_size 32`) to potvrđuje: na 1440 px postoji i unos od 42 px s
   `viewport_oversampling` 1,328 i teksturom 1 MB umjesto 256 KB.
-- **Cilj „static < 150 MB"** na 1440 px telefonu je dalje nego na 1080: Home ~186–190 MB, Arena ~197 MB.
+- **Cilj „static < 150 MB"** na 1440 px telefonu je bio dalje nego na 1080: Home ~186–190 MB, Arena ~197 MB (prije
+  čistača i brisanja; poslije — § 3.6.1).
 - Opcija (nije mjerena ni probana): MSDF font (`multichannel_signed_distance_field` na Nunitu) ima jedan keš za sve
-  veličine i sve oversamplinge, pa bi drugi keš nestao; ivice teksta se crtaju drugačije (mijenja izgled, treba
-  pogledati na telefonu) → samo kao ideja u § 10.
+  veličine i sve oversamplinge; ivice teksta se crtaju drugačije (mijenja izgled, treba pogledati na telefonu) →
+  samo kao ideja u § 10.
+
+### 3.6.1 Brisanje keša fonta na 1,0 — `GlyphCacheTrim` (katalog #142, commit `8ee076f`)
+
+**Uzrok drugog keša** (proba `font_size 32`, 1440 px): samo raspored (`TextLine`, `get_minimum_size`, bez crtanja)
+napravi unos 32 px **sa slikom** od 256 KB — raspored rasterizuje svaki glif na veličini fonta i oversamplingu 1,0.
+Crtanje doda unos 42 px (`viewport_oversampling` 1,328, slika 1 MB). Na 1080 px je to jedan unos. Na svakoj drugoj
+širini slike na 1,0 samo stoje u RAM-u. Iz njih se ne crta, pa ne idu na GPU, i zato se teksture ne mijenjaju.
+`FontFile.oversampling = 1,333` ne pomaže (oba unosa ostaju).
+
+**Izmjena:** `scripts/visual/glyph_cache_trim.gd` + tajmer pod `SceneRouter`-om (autoload). Svakih 10 s, ako je
+|oversampling korijena − 1| > 0,01, obriše svaki unos koji vraća `FontFile.get_size_cache_list`. To su baš unosi na
+1,0, za Nunito i zadani font teme. Crtanje ostaje iz svog keša. Raspored poslije toga ponovo napravi samo glifove
+teksta koji se ponovo rasporedi, s istim mjerama: GUT poredi redove, veličine i položaje svih glifova prije i poslije.
+Na 1080 px ne radi ništa. Na mirnom hubu se poslije brisanja ništa ne vrati: proba je 12 s gledala Home, Shop, Camp i
+Arenu, i keš je ostao 0. Na Homeu na 1440 px static pada 173,1 → 156,4 MB.
+
+**Izgled — piksel po piksel** (`game/scripts/dev/glyph_trim_pixel_check.gd`). Pravi hub (Home, Shop, Journal, Camp,
+Arena) i run se crtaju u SubViewportu veličine telefona. Za svaki ekran: stablo je na pauzi, a shaderi s `TIME` su
+privremeno bez materijala. Zatim slika **A2** (prije), pa brisanje keša na 1,0 i ponovni raspored **svog** teksta
+(`NOTIFICATION_THEME_CHANGED` ponovo oblikuje tekst), pa slika **B** (poslije). Šum se mjeri kao A → A2, tri frejma
+bez brisanja, i mora biti 0. Brisanje je prisilno i na 1080 px, gdje se briše i keš iz kog se crta (najgori slučaj).
+
+| Ekran (oversampling) | Ekrana | Šum A → A2 | **Prije A2 → poslije B** | Obrisano unosa na 1,0 (hub / run) |
+|---|---:|---:|---:|---:|
+| 720 × 1600 (0,667) | 6 (Home, Shop, Journal, Camp, Arena, run) | 0 piksela | **0 piksela** | 88 → 44 po stranici / 46 |
+| 1080 × 2400 (1,000, prisilno) | 6 | 0 | **0** | 92 → 44 / 46 |
+| 1440 × 3200 (1,333) | 6 | 0 | **0** | 88 → 44 / 46 |
+
+Svih 18 parova slika je i bajt po bajt isti PNG. Slike su u bilješkama koordinatora (`glyph-trim-slike/<širina>/<ekran>_A.png`
+i `_B.png`), a u scratch folderu sesije uz `pix.txt`. Bijeli pravougaonici na slikama su čvorovi sa shaderom koji
+koristi `TIME`, namjerno bez materijala tokom provjere (isti na A i B; u igri se crtaju normalno).
+
+**Memorija** — A/B naizmjenično 3 + 3 po ekranu, ustaljeno stanje (`MM_IDLE=11`: Home i Arena još 11 s mirno prije
+mjerenja, katalog #143), čist save, s čistačem (§ 3.3), laptop 100 % CPU:
+
+| Static | 720 × 1600: bez → s brisanjem | 1080 × 2400: bez → s | 1440 × 3200: bez → s brisanjem |
+|---|---:|---:|---:|
+| Home | 146,6–146,8 → **117,5–117,7** MB | 141,2–141,5 → 141,2–141,5 | 174,1 → **144,9–145,0** |
+| run | 134,4–135,2 → **103,0–103,4** | 127,6–129,7 → 127,5–129,6 | 165,0–167,8 → **133,1–136,8** |
+| Arena | 151,1–152,5 → **119,2–120,4** | 143,9–146,2 → 144,0–146,1 | 181,7–186,5 → **150,0–154,4** |
+| Vrh static (boot huba) | 187–192 → 187–192 | 179–182 → 180–181 | 212–215 → 212–213 |
+| Teksture Home | 85,7 → 85,2 | 113,4 → 113,4 | 139,5 → 139,5 |
+| Vrh RAM-a procesa (laptop) | 450–476 → 445–464 | 459–472 → 459–472 | 515–534 → 510–514 |
+
+- Ušteda: **−29 MB na Homeu, −31 do −32 MB u runu i Areni**, na 720 i na 1440 px. To je više od samih slika
+  (16,6–18,6 MB): s unosom odu i podaci po veličini (mapa glifova, FreeType / HarfBuzz objekti za tu veličinu).
+- 720 px je sada **ispod** 1080 px: crta se manji keš, a drugog keša nema.
+- Vrh static se ne mijenja; pravi ga boot huba prije prvog brisanja.
+- Prvi A/B (bez `MM_IDLE`) je pokazao Home isti s brisanjem i bez njega. Dug prvi frejm huba je poravnao tajmer, pa
+  se brisanje svaki put desilo poslije mjerenja Homea (katalog #143).
+
+**Cijena:** tekst koji se ponovo rasporedi ponovo rasterizuje svoje glifove na 1,0. U mirovanju toga nema: frejmovi
+Homea i Arene u 11 s mira imaju isto ili manje frejmova > 100 ms nego bez brisanja. Kod ponovne gradnje huba poslije
+runa (SceneRouter ga instancira iznova) cijena postoji:
+- proba u istom procesu, 1440 px, naizmjenično 3 + 3: gradnja huba od instanciranja do smirenog 1 268–1 706 ms
+  toplo prema 1 369–1 816 ms poslije brisanja, **+70–110 ms CPU (+5–8 %)**; najgori frejm +2–25 ms, frejmova
+  > 100 ms isto;
+- bench, faza `arena_in` (prvih 11 frejmova huba poslije runa): prosjek 23–27 → 26–37 ms, najgori 66–76 → 79–118 ms
+  (720 i 1440 px); na 1080 px bez razlike.
+
+Na telefonu je to jedan kratak trošak po povratku iz runa, uz gradnju huba koja već traje sekundu ili više.
+
+**Zašto ne samo slike (`clear_textures`):** mjere bi ostale, pa raspored ne bi rasterizovao ponovo — ali proba
+pokazuje da ih raspored ipak dijelom napravi ponovo (11,3 ms prema 21,4 ms), a kad se oversampling vrati na 1,0
+(sklopivi telefon), tekst se crta iz unosa bez slika: 203 987 pogrešnih piksela (katalog #144). Briše se zato cijeli
+unos: ako oversampling postane 1,0, brisanje stane, a keš se crta i puni normalno.
+
+**Cilj „static < 150 MB":** ispunjen na 720 px (najviše 120,4) i 1080 px (najviše 146,2) u svim fazama; na 1440 px
+Home 145 i run 133–137, a **Arena 150,0–154,4** (na granici). Razlika 1440 / 1080 u Areni (+4–8 MB) je keš iz kog se
+crta (oversampling 1,333, ~1,78 × veći od keša na 1,0). Njega se može osloboditi samo uz trzaj pri sljedećem crtanju
+(D3, § 8). Ostale stavke static memorije su skripte i scene koje drži `SceneRouter` (katalog #78). I one mijenjaju
+ponašanje, pa ništa dalje bez promjene ponašanja nije nađeno.
 
 ## 4. Start i učitavanje
 
@@ -348,6 +433,22 @@ dok ga nisam našao. Sada ugasi svoj proces (provjereno s `-TimeoutSec 30`, niš
   čekanju „smirenog" huba (Settings se pod opterećenjem gradi > 40 s); sada klase učitava u toku rada i čeka samo
   Home i Shop.
 
+### 6.2 Brisanje keša fonta na 1,0 (2026-12-28)
+
+- GUT (scratch APPDATA, cijeli paket): **563 / 563**, 9 922 asserta — novi `test_glyph_cache_trim.gd` (6: kad se
+  briše, briše li sve unose na 1,0, **isti raspored** poslije brisanja za težine 400 / 800 i 24 / 37 / 64 px — redovi,
+  veličine i položaji glifova, prati `target` i prekidač, `force`, tajmer). U headless testovima je oversampling
+  korijena 0,033 (prozor 64 px), pa brisanje radi svakih 10 s i u cijelom GUT-u i svim headless smokeovima.
+- Smokeovi (`smoke-all.ps1 -Workers 1 -CleanSave`): normalno **11 / 11** (`collection_journal`, `home_layout`,
+  `hub_chrome`, `loot_next_level`, `menu_play`, `meta_hub_flow`, `run`, `run_hud_v2`, `settings_screen`,
+  `shop_open`, `text_clip_audit` — 1 584 teksta na 116 ekrana i 4 veličine prozora).
+- Stres `MM_GLYPH_TRIM=force` (brisanje svakih 0,5 s, i na 1,0): 6 / 7 u prvom prolazu. `text_clip_audit` je javio
+  „Twin Seeds" 16 px ispod ruba stranice u sheetu nadogradnji, a ponovljen prolaz je bio **OK**. Sheet ulazi preko
+  `SheetSlide`, koji na sporim frejmovima namjerno usporava. Uz brisanje svakih 0,5 s (ponovna rasterizacija pri
+  svakom novom rasporedu) nije stigao do kraja za 0,6 s koliko audit čeka. Audit mjeri položaje kontrola, ne keš.
+- Provjera piksela (§ 3.6.1): 18 / 18 ekrana isto.
+- `run_bench.ps1` propušta i redove `GLYPH`.
+
 ## 7. Paket
 
 ### 7.1 S1 — nekorišten `assets/backgrounds/lane_background.png` (commit `5eeafe2`)
@@ -445,7 +546,7 @@ tekstura renderera (≈ × 1,33 sirovog) na telefonu 1080 px.
 |---|---|---:|---|---|
 | **D1** | Pregledi Pipa u Shop → Looks traže atlas tek kad je Shop trenutna ili susjedna stranica (ne već na Homeu) | **~32 MB** na Homeu i u runu (dok igrač ne otvori Shop) | Pri prvom swipeu Journal → Shop kartice Looksa 1–2 s pokazuju rezervu dok se atlasi crtaju; 5 uploada atlasa (svaki frejm ~270 ms na opterećenom laptopu, katalog #126) pada dok igrač gleda Journal/Shop umjesto na startu. Poništava namjernu odluku iz #126 („spremne prije prvog ulaska"). | S |
 | **D2** | Pri ulasku u run osloboditi atlase svih skinova osim opremljenog | **~32 MB** tokom runa (run je faza s najviše tekstura, 116 MB) | Poslije runa Shop ponovo crta preglede (CPU na pomoćnoj niti + upload na glavnoj) → kartice opet kratko prazne; Wardrobe/izbor skina može sinhrono crtati atlas (trzaj). | S–M |
-| **D3** | Pri ulasku u run `clear_size_cache()` na Nunitu | do ~25 MB tekstura + ~19 MB static tokom runa (manje za veličine koje run sam crta) | Prvi frejmovi runa crtaju svoje veličine (mali trzaj); povratak u hub ponovo crta ~30 veličina ≈ 125 ms na opterećenom laptopu (vidljiv trzaj na ulazu u hub). | S |
+| **D3** | Pri ulasku u run `clear_size_cache()` na Nunitu (na ekranu ≠ 1080 px keš na 1,0 se već briše — § 3.6.1; D3 bi tamo štedio samo keš iz kog se crta) | do ~25 MB tekstura + ~19 MB static tokom runa (manje za veličine koje run sam crta) | Prvi frejmovi runa crtaju svoje veličine (mali trzaj); povratak u hub ponovo crta ~30 veličina ≈ 125 ms na opterećenom laptopu (vidljiv trzaj na ulazu u hub). | S |
 | **D4** | „Mali RAM" način: D1 + D2 samo na telefonima s ≤ 3 GB RAM-a (`OS.get_memory_info()`). **Napravljen na grani `claude/opt-mem-decisions`** (1 commit na vrhu te grane, nije na ovoj grani) — § 8.1 | **−37 MB tekstura** na Homeu, u runu i u Areni (dok igrač ne ode na Journal / Shop); static ~isto (−1,6 MB); vrh static −4 do −9 MB | Na jačim telefonima sve ostaje isto; na slabim: kartice Looksa se crtaju tek kad igrač dođe na Journal (frejmovi Journala do ~78 ms dok se atlasi uploadaju), poslije runa opet. Dvije putanje koda. | M (gotovo) |
 | ~~U1~~ | ~~Osloboditi hub **prije** instanciranja runa~~ — **odbačeno mjerenjem, nije napravljeno** | **0** — Godot već obriše hub prije `_ready` runa; preklapanje je samo instanciranje runa (+0,3 MB), static u prelazu ostaje na nivou Homea (183,7 MB), vrh procesa je vrh iz boota (192,8). Raniji broj „204,6 → ~150–160 MB" je bio artefakt bencha (katalog #133). | U1 bi **dodao** snimak ekrana za prelaz (~10 MB slika + tekstura na 1080 × 2400) i jedan frejm kašnjenja. | — |
 | A1 | Manje slike: `title_bloom_album.png` 2160 → 1080 px, `seed.png` 512 → 256 | −0,7 + −0,75 MB sirovo | Blago mekše na 1440 px telefonima — treba pogledati. | S |
@@ -508,8 +609,10 @@ karticama, run samo nošeni, Home poslije runa samo nošeni) i povezani smokeovi
 
 - **Cold start < 3 s** se na ovom laptopu ne može provjeriti (prazan projekat 109–176 s). Treba mjerenje na
   telefonu: Play Console → Android vitals → vrijeme pokretanja, ili `adb shell am start -W` na pravom uređaju.
-- **Memorija na 1440 px i 720 px telefonu** izmjerena (§ 3.6): static +30–33 MB na 1440 px zbog drugog glyph keša
-  (katalog #140). Ideja, nije probana: MSDF font za Nunito (jedan keš za sve veličine; mijenja ivice teksta).
+- **Memorija na 1440 px i 720 px telefonu** izmjerena (§ 3.6). Drugi glyph keš se briše (§ 3.6.1, −29 do −32 MB
+  static); Arena na 1440 px je ostala na 150–154 MB. Ideja, nije probana: MSDF font za Nunito (jedan keš za sve
+  veličine; mijenja ivice teksta). Moguće poslije: glifove huba na 1,0 rasterizovati na pomoćnoj niti dok traje
+  loot ekran, da povratak u hub ne plati +70–110 ms (nije mjereno koliko bi uštedilo na telefonu).
 - Odluke D1–D4, A1–A2, S-P1 (§ 8) i paket V1–V3, S3-W (§ 7.4) čekaju vlasnika (U1 je odbačen mjerenjem). D4 je
   gotov na grani `claude/opt-mem-decisions` (= ova grana + 1 commit).
 - Sve izmjene su provjerene na laptopu (A/B, GUT, smokeovi); na telefonu nisu probane.
