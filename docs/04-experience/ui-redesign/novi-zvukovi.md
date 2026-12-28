@@ -288,7 +288,7 @@ Kao svaki efekat ([[04-experience/audio-direction|audio-direction]] § Zamjena p
 
 ## Otvoreno
 
-- **Niko nije slušao.** Sve je provjereno samo mjerenjem i slikama.
+- **Niko nije slušao.** Sve je provjereno samo mjerenjem i slikama. Za slušanje: [[04-experience/ui-redesign/slusanje/slusanje|slusanje]] — MP3 po pitanju (Z1, Z2, S2, L1, J3, B1), miks po pravilima igre.
 - Pečat „Complete" (J19) i stari Merge Hint u Areni nemaju zvuk — namjerno, kao igra.
 - **`audio_smoke` — riješeno (2026-12-27):**
   - **Sipanje u Areni nije bug igre, test je zavisio od savea.**
@@ -329,4 +329,5 @@ Kao svaki efekat ([[04-experience/audio-direction|audio-direction]] § Zamjena p
 - [[04-experience/_index|← 04-experience]]
 - [[04-experience/audio-direction|audio-direction]] · [[04-experience/zvuk-izvjestaj|zvuk-izvjestaj]] · [[04-experience/plan-zvuka|plan-zvuka]] (grana `cloud/zvuk-plan`)
 - [[vizuelni-jezik]] · [[pokret-i-zvuk]] (grana `claude/ui-kit-f5144a`)
+- [[04-experience/ui-redesign/slusanje/slusanje|slusanje]]: fajlovi za slušanje odluka o zvuku (`scripts/audio/listen_mix.py`)
 - Specovi mockupa: `design/ui-redesign/{shop-seasons,shop-looks,shop-boosters,journal}/spec.md` na granama `claude/mock-*`
