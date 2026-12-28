@@ -1764,6 +1764,9 @@ func _update_run_bonus() -> void:
 			bonus_fx.show_herald(Vector2(b.global_position.x, y))
 		else:
 			bonus_fx.hide_herald()
+	# Build 24 pregled #8: naljepnica preko prepreke postane providna (prepreka se vidi kroz nju).
+	if bonus_fx != null and bonus_fx.has_live_sticker():
+		bonus_fx.see_through(obstacle_rects())
 	# B2: grm prošao ispod Pipa nepokupljen → niz se prekida (jednom po grmu).
 	if b != null and b.get_instance_id() != _bush_judged and b.global_position.y > player.global_position.y + BUSH_MISS_PAST * _ui_scale():
 		_bush_judged = b.get_instance_id()
@@ -1778,6 +1781,21 @@ func _header_bottom() -> float:
 		if c != null and c.is_visible_in_tree():
 			y = maxf(y, c.get_global_rect().end.y)
 	return y
+
+
+## #8: tijela prepreka na ekranu (HUD prostor = prostor svijeta), za providne naljepnice.
+func obstacle_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if world == null:
+		return out
+	var body := UiRun.OBSTACLE_BODY
+	for child in world.get_children():
+		if not child.is_in_group("obstacle") or child.is_queued_for_deletion():
+			continue
+		var p := (child as Node2D).global_position
+		# Tijelo je centrirano 6 px iznad čvora (obstacle_visual.gd KIT_BODY_Y).
+		out.append(Rect2(p + Vector2(-body.x * 0.5, -6.0 - body.y * 0.5), body))
+	return out
 
 
 ## Centar Pipa na stazi u HUD prostoru (naljepnice idu iznad njega).

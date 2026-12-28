@@ -83,6 +83,7 @@ func _run() -> void:
 	_check_revive(run)
 	await _check_reduce_motion(run, player, fx)
 	_check_pause_hides_fx(run, player, fx)
+	_check_sticker_see_through(run, player, fx)
 	_check_loot(run, player, fx)
 	print("run_golden_bush_smoke FAILED" if _failed else "run_golden_bush_smoke OK")
 	_quit(1 if _failed else 0)
@@ -323,6 +324,43 @@ func _check_pause_hides_fx(run: Node, player: Node2D, fx: Node2D) -> void:
 	run.call("_update_run_bonus")
 	if not herald.visible:
 		_fail("after the pause the herald should show again while the golden bush is above the screen")
+
+
+# 6c · build 24 pregled #8: naljepnica preko prepreke u Pipovoj stazi postane providna (prepreka se
+# vidi kroz nju); kad prepreka prođe, naljepnica je opet puna.
+func _check_sticker_see_through(run: Node, player: Node2D, fx: Node2D) -> void:
+	_clear_world(run)
+	run.set("_bush", null)
+	run.set("_state", 0)
+	fx.call("clear")
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
+	var rects: Array = fx.call("sticker_rects")
+	if rects.is_empty():
+		_fail("setup: the Close! sticker should show")
+		return
+	var sr: Rect2 = rects[0]
+	var lane := int(player.get("lane_index"))
+	var ob := run.call("_spawn_obstacle_at_lane", lane) as Node2D
+	ob.global_position = Vector2(ob.global_position.x, sr.get_center().y)
+	run.call("_update_run_bonus")
+	var a := _live_sticker_alpha(fx)
+	if a > float(fx.get_script().get_script_constant_map()["STICKER_SEE_THROUGH"]) + 0.01:
+		_fail("a sticker over an obstacle in Pip's lane should turn see-through (alpha %.2f)" % a)
+	ob.global_position = Vector2(ob.global_position.x, player.global_position.y + 400.0)
+	run.call("_update_run_bonus")
+	if _live_sticker_alpha(fx) < 0.99:
+		_fail("once the obstacle has passed, the sticker should be solid again (alpha %.2f)" % _live_sticker_alpha(fx))
+	_clear_world(run)
+	fx.call("clear")
+
+
+## Najmanja providnost vidljivih naljepnica (self_modulate; modulate:a vodi tween nestajanja).
+func _live_sticker_alpha(fx: Node2D) -> float:
+	var a := 1.0
+	for s in fx.get_children():
+		if s is PanelContainer and (s as Control).visible:
+			a = minf(a, (s as Control).self_modulate.a)
+	return a
 
 
 # 7 · kraj runa (i #4: kraj runa skloni najavu i naljepnice — ne idu preko banera ni u snimak plijena)
