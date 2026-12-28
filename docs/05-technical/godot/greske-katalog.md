@@ -1749,6 +1749,44 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Izlaz uporedi `==` s jednokratnom gradnjom u GUT-u.
 - Thread samo kad nijedan statični keš nije lijen.
 
+## #192 — `_process` uključen „sam od sebe": sinhronizacija na `ENTER_TREE`, a Godot pali `_process` tek na `READY` (oblačić s poklonom)
+
+**Datum:** 2026-12-28 (FPS b24, krug 4; nalaz sesije Reduce motion, `skriveni-posao-b24.md`)
+**Simptom:** na Homeu (polje zatvoreno) skriven oblačić s poklonom iznad Pipa livade radi `_process` svaki frejm. U `hidden_pip_probe` piše `vis=false processing=true`.
+**Uzrok:** `PipGiftBubble._notification` uskladi `_process` s vidljivošću na `NOTIFICATION_ENTER_TREE` i `VISIBILITY_CHANGED`. Godot poslije toga, na `NOTIFICATION_READY`, sam uključi `_process` svakoj skripti koja ga ima. Ako se vidljivost poslije više ne promijeni (oblačić ima poklon, a polje je zatvoreno), `_process` ostaje uključen do kraja.
+**Rješenje:** u uslov je dodat `NOTIFICATION_READY`. Skriptin `_notification(READY)` ide poslije Godotovog uključivanja, pa ga ugasi.
+
+**Provjereno:**
+- A/B 3 kruga, main na Homeu: 0,352 / 0,360 / 0,361 → 0,307 / 0,303 / 0,308 ms.
+- GUT `test_hidden_pip_work`: oblačić s poklonom u zatvorenom polju ne radi, a otvoreno polje ga uključi.
+
+**Pravilo:**
+- Skripta koja sama pali i gasi `_process` uskladi ga i na `NOTIFICATION_READY`, ne samo na `ENTER_TREE`.
+- Druga mogućnost je da sam `_process` provjeri uslov i ugasi se (kao `home_gift_card.gd`).
+- Isti obrazac je StageHint (#152).
+
+## #193 — skriven `UiPip` vrti AnimationPlayere i `IdleDetail` tajmer
+
+**Datum:** 2026-12-28 (FPS b24, krug 4; nalaz sesije Reduce motion)
+**Simptom:** na Homeu rade dva skrivena riga (Pip livade dok je polje zatvoreno, Pip skrivenog Level Patha), uz to TravelPip dok je polje otvoreno i pregled u Ormaru. Body svira petlju mirovanja koju niko ne vidi.
+**Uzrok:** `visible = false` (na rigu ili roditelju) ne zaustavlja AnimationPlayer ni Timer. Oni rade dok im je `process_mode` aktivan.
+**Rješenje:**
+- `UiPip._sync_hidden()` na `VISIBILITY_CHANGED` / `READY` / `ENTER_TREE` i na kraju `build()`: dok rig nije `is_visible_in_tree()`, Skin / Body / Overlay i IdleDetail dobiju `PROCESS_MODE_DISABLED`. Kad se rig vidi, odmah idu nazad na `INHERIT` i nastave s iste faze.
+- Pauza ide na kraju frejma (`call_deferred`), a ne usred tuđe promjene vidljivosti.
+- Jednokratni klip (`binky`, `stage_hop`…) se prije pauze odradi do kraja (`advance`): `animation_finished` dođe kao i ranije (polje, `_after_pose`), a pri sljedećem prikazu se klip ne ponavlja.
+- Klip pušten skrivenom rigu završi na kraju tog frejma, kao da je svirao skriven.
+
+**Provjereno:**
+- A/B 3 kruga, main na Homeu (uz #192): 0,307 / 0,303 / 0,308 → 0,266 / 0,274 / 0,280 ms. Ukupno s #192: 0,36 → 0,27 ms, −23 % glavnog threada Homea u mirovanju.
+- GUT `test_hidden_pip_work`, 7 testova:
+  - pauza i nastavak s iste faze;
+  - skriven roditelj, i rig skriven od početka;
+  - jednokratni klip prije pauze;
+  - `play_then_pose` dok je rig skriven;
+  - nova gradnja (`set_view`) dok je rig skriven.
+
+**Pravilo:** čvor koji živi skriven (sloj polja, skriven panel) a ima AnimationPlayer, Timer ili petlju tweena stavi u `PROCESS_MODE_DISABLED` dok se ne vidi. `visible = false` gasi samo crtanje. Jednokratnu animaciju prije pauze dovedi do kraja, da se ne pusti pri sljedećem prikazu.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

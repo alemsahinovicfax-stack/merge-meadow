@@ -6,12 +6,12 @@ tags: [tehnicko, performanse, fps, build-24]
 povezano:
   - performanse
   - greske-katalog
-ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; A/B pod punim CPU-om, otvoreno."
+ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); A/B pod punim CPU-om, otvoreno."
 ---
 
 # FPS optimizacija — build 24 (2026-12-27)
 
-Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #132, #145–#149, #190–#191. Krug 2 i 3 (2026-12-27/28): [[#Krug 2 (2026-12-27)]], [[#Krug 3 — nalazi drugih sesija (2026-12-28)]].
+Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #132, #145–#149, #190–#193. Krugovi 2–4 (2026-12-27/28): [[#Krug 2 (2026-12-27)]], [[#Krug 3 — nalazi drugih sesija (2026-12-28)]], [[#Krug 4 — skriveni posao i prva debela linija (2026-12-28)]].
 
 ## Sažetak
 
@@ -27,6 +27,8 @@ Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Gran
 | 8 | Prvo otvaranje polja: sadnice i sivi shader unaprijed (krug 2) | `a879c31` | tap → kraj F2 236–241 → 99–124 ms (shader: frejm 42–106 ms u mirnom trenutku poslije starta) |
 | 9 | Arena: pečenje sjemenki van boot frejma (krug 3) | `ff49105` | najgori frejm učitavanja Arene 79–173 → 55–69 ms |
 | 10 | Postepena gradnja staze i livade Arene — API za redizajn (krug 3) | `956901b` | korak p95 2,7–3,0 ms umjesto jednog komada od 18–29 ms; igra još ide starim putem |
+| 11 | Oblačić s poklonom: `_process` ugašen i na `READY` (krug 4) | `48862c6` | Home (polje zatvoreno) main 0,36 → 0,31 ms |
+| 12 | Skriveni Pip rigovi: AnimationPlayeri i IdleDetail stoje (krug 4) | `b82e57c` | Home main 0,31 → 0,27 ms (ukupno −23 %) |
 
 Testovi i alati (krug 2): smokeovi bez fiksnog čekanja `ae40b64`, `run_perf_bench` `e38856b`, `restore_save` čeka pozadinski save `aca1e5f`.
 
@@ -279,6 +281,54 @@ Svih 9 shadera iz koda (`run_progress_rail` ×4, `journal_claim_fx`, `notify_dot
 - Poslije izmjene 11: GUT 555 / 555; 10 / 10 srodnih smokeova (`collection_journal`, `field_grey`, `field_harvest_fast_tap`, `field_harvest`, `home_field_overlay`, `home_tab_news`, `level_path_swipe`, `meta_hub_flow`, `meta_hub`, `season_meadow`).
 - Poslije izmjena 12 i 13: GUT 559 / 559 (+4 testa `test_stepwise_builds`); 11 / 12 smokeova OK (`arena_feel_a`, `arena_tab_news`, `arena_v2_fields`, `merge_arena`, `meta_hub`, `rarity_colors_camp`, `run_redesign`, `run`, `season_kit_all`, `season_run`, `shop_booster_guard`). `arena_redesign` pada isto i sa starim kodom (Otvoreno 7).
 
+## Krug 4 — skriveni posao i prva debela linija (2026-12-28)
+
+Nalazi drugih sesija: Reduce motion (`skriveni-posao-b24.md`, nalazi 4 i 5) i FPS budžet redizajna (`fps-budzet-godot.md` § 12.3).
+
+### 15. Oblačić s poklonom ne radi dok je polje zatvoreno (`pip_gift_bubble.gd`, #192)
+
+`_process` je bio usklađen s vidljivošću na `ENTER_TREE`, a Godot ga sam uključi tek na `READY`. Ako je poklon čekao, a polje bilo zatvoreno, skriveni oblačić je radio svaki frejm. Sada se uslov provjerava i na `READY` (jedan red).
+
+### 16. Skriveni Pip rigovi stoje (`ui_pip.gd`, #193)
+
+Dok rig nije `is_visible_in_tree()`, AnimationPlayeri (Skin / Body / Overlay) i `IdleDetail` dobiju `PROCESS_MODE_DISABLED`. Kad se rig vidi, odmah idu nazad i nastave s iste faze. Na Homeu su to Pip livade (polje zatvoreno) i Pip skrivenog Level Patha; uz to i TravelPip dok je polje otvoreno, te pregled u Ormaru.
+
+- Pauza ide na kraju frejma.
+- Jednokratni klip se prije pauze odradi do kraja (`advance`). `animation_finished` dođe kao i ranije, a pri sljedećem prikazu se klip ne ponavlja.
+- Klip pušten skrivenom rigu (`play`, `play_then_pose`) završi na kraju tog frejma, kao da je svirao skriven.
+- Jedina razlika koja se može vidjeti: petlja mirovanja se pokaže na fazi na kojoj je stala, a ne na fazi do koje bi skrivena odsvirala. Faza je ionako slučajna.
+
+**A/B** (`hidden_pip_probe`, Home, polje zatvoreno, main medijan, 4 bloka × 120 frejmova po pokretanju, 3 kruga naizmjenično):
+
+| | krug 1 | krug 2 | krug 3 |
+|---|---|---|---|
+| prije | 0,352 | 0,360 | 0,361 ms |
+| + oblačić (#192) | 0,307 | 0,303 | 0,308 ms |
+| + rigovi (#193) | 0,266 | 0,274 | 0,280 ms |
+
+Ukupno je glavni thread Homea u mirovanju 0,36 → 0,27 ms (−23 %). Ista proba u istom procesu pokazuje isto: bez skrivenog posla stari kod daje 0,268–0,276 ms, a novi kod „kako jeste" već 0,266–0,280 ms.
+
+### 17. Prva debela linija — nije reprodukovano, nema izmjene
+
+Redizajn je izmjerio da prvi `draw_line` sa širinom u procesu košta jednom 45–50 ms. `thick_line_probe` je to provjerio, a svaka vrsta se crta u svom frejmu:
+
+| Gdje | Prvo crtanje (render frejma) |
+|---|---|
+| svjež proces, glavni prozor (3 redoslijeda) | linija 18 px AA 0,9–16,5 ms, bez AA 1,0–14,2, luk 6 px 3,1–16,2, polilinija 3 px 1,0–3,3, krug 3,0–4,8, poligon 1,0–18,4 (osnova 0,7–1,0) |
+| svjež proces, SubViewport 1080 × 1920 (neprozirni i providni) | linija 1,1–3,7 ms, luk 1,0–3,1, krug 1,6–3,7 (osnova 0,7–1,0) |
+| poslije starta huba (20 s) | linija 6,5, luk 6,4, polilinija 6,0, bez AA 6,5 ms (osnova 5,9) |
+
+Nijedno prvo crtanje debele linije nije iskočilo iznad šuma ni iznad prvog kruga ili poligona. Skok od 45–50 ms se ovdje ne vidi. Vjerovatno ga u Merge Hintu daje nešto drugo u istom frejmu; to je zapisano sesiji redizajna.
+
+Gdje igra prvi put crta debelu liniju (`first_thick_probe`, prvih 60 frejmova huba):
+
+- Na Homeu sa zatvorenim poljem nijedan vidljiv čvor ne crta debelu liniju.
+- Svi takvi čvorovi su na stranicama van ekrana (Camp `season_link_card`, Shop, Journal `collection_bloom_icon`, Arena), a njih Godot ne crta.
+- Prva vidljiva debela linija dolazi tek s otvaranjem polja (dugmad polja, korpa, naljepnica, oblačić), prelaskom na drugu stranicu ili runom.
+- Pošto ta linija ne košta ništa mjerljivo, prewarm ispod splasha nije dodat: nema skoka koji bi se mogao izmjeriti prije i poslije.
+
+**Testovi kruga 4:** GUT 566 / 566 (+7 `test_hidden_pip_work`); 14 / 14 srodnih smokeova (`daily_gift`, `field_pip_life`, `field_pip_tap`, `home_field_overlay`, `home_layout`, `level_path_swipe`, `meta_hub`, `pip_rig`, `premium_pip`, `run_progress_stones`, `season_home`, `season_meadow`, `shop_looks_v2`, `wardrobe`). Otvoreno polje (1 krug, pod opterećenjem): vidljiv Pip i oblačić rade kao prije, skriveni PathPip i TravelPip stoje; main 2,20 → 1,96 → 1,80 ms.
+
 ## Nalazi za sesiju „Optimizacija memorije, starta i paketa" (zapisano, nije mijenjano)
 
 - `hub_load` 12,7 s pod opterećenjem; `hub_home_idle` main 3,0 ms zbog gradnje stranica u pozadini (ta grana je već prebacila susjedne stranice u thread).
@@ -299,12 +349,14 @@ Svih 9 shadera iz koda (`run_progress_rail` ×4, `journal_claim_fx`, `notify_dot
 5. **Postepena gradnja nije uključena u igru** (izmjena 13): u trenutnoj igri nema smjene sezone usred runa ni Merge Hint sheeta. U Areni bi `prepare_step` skinuo ~5 ms s frejma gradnje stranice samo ako se livada ne crta u tom frejmu — nije rađeno.
 6. **`perf_suite_bench` p99 ostalih scenarija** (zadatak 5 kruga 2) — nije stignuto.
 7. **`arena_redesign_smoke` pada na kopiji vlasnikovog savea** (`full pour expected 30 chips, got 0`, `T3 should add 1 crystal`): save ima `active_season_id = amber_canopy`, a smoke sipa sjemenke Country Bloom, pa vrata Arene ostaju zatvorena. Pada isto i sa starim kodom (provjereno 2026-12-28) — obrazac #117 / #145: postavka smokea treba postaviti sezonu.
-8. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
+8. **Prva debela linija 45–50 ms (redizajn § 12.3)** — ovdje nije reprodukovana (izmjena 17); ako se u Merge Hintu ponovi, mjeriti šta je još prvo u tom frejmu.
+9. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
 
 ## Povezano
 
 - [[05-technical/_index|← Tehničko]]
 - [[performanse]] — pravila 20–22
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #132, #145–#149, #190–#191
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #132, #145–#149, #190–#193
+- `skriveni-posao-b24.md` (grana `claude/reduce-motion-gaps-4ee6ea`) — skriveni posao, izvor nalaza za krug 4
 - `fps-budzet-godot.md` (grana `claude/redesign-godot-perf-15636b`) — FPS budžet redizajna, izvor nalaza za krug 3
 - [[optimizacija-memorija-start-paket]] — memorija, start i paket (druga grana, isti dan)
