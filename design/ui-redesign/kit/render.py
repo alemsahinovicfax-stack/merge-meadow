@@ -95,33 +95,84 @@ MASTER_LIMIT = 0.84   # −1,5 dBFS: igra ima limiter −1 dB na masteru; 0,5 dB
 SFX_BUS_DB = 0.0      # UiSettings sfx 100 → 0 dB
 
 
+def _duck_expr(ducks: list) -> str:
+    """Duck Music busa kao audio_manager.gd:426 — 0,06 s dolje do A dB, hold/2 drži, hold/2 linearno
+    nazad; preklapanje uzima dublji. Vraća izraz za `volume` (linearno, eval=frame)."""
+    terms = []
+    for t0, a, hold in ducks:
+        t1 = t0 + 0.06
+        t2 = t1 + hold * 0.5
+        t3 = t2 + hold * 0.5
+        terms.append(f"if(between(t,{t0:.3f},{t1:.3f}),{a}*(t-{t0:.3f})/0.06,"
+                     f"if(between(t,{t1:.3f},{t2:.3f}),{a},"
+                     f"if(between(t,{t2:.3f},{t3:.3f}),{a}*(1-(t-{t2:.3f})/{max(t3 - t2, 1e-3):.3f}),0)))")
+    db = terms[0]
+    for tm in terms[1:]:
+        db = f"min({db},{tm})"
+    return f"pow(10,({db})/20)"
+
+
 def add_audio(ff: str, mp4: Path, log: list, t0: float, dur: float, log_out: Path) -> dict:
     """Svaki zvuk iz loga: pitch kao Godot pitch_scale (asetrate), dB iz kataloga, kašnjenje,
-    prekid ukradenog glasa; zbir bez normalizacije (amix normalize=0) → bus → limiter → AAC u MP4."""
+    prekid ukradenog glasa; ambijent (loop) kao petlja s pretapanjem i duckom Music busa; zbir bez
+    normalizacije (amix normalize=0) → limiter → AAC u MP4. Pending zvuk čiji fajl nije u ovom
+    worktreeu svira rezervu (`alt` u logu); planiran zvuk bez rezerve (`silent`) se preskače."""
+    end_ms = (t0 + dur) * 1000.0
+    ducks = [(float(e["t_ms"]) / 1000.0 - t0, float(e["duck"][0]), float(e["duck"][1]))
+             for e in log if e.get("duck") and not e.get("loop")]
     ev = []
     for e in log:
-        rel = (float(e["t_ms"]) - t0 * 1000.0)
-        if rel < 0 or rel >= dur * 1000.0:
+        if e.get("silent") or not e.get("file"):
             continue
+        rel = float(e["t_ms"]) - t0 * 1000.0
         f = GAME / str(e["file"]).replace("res://", "")
+        gain = float(e["gain"])
+        if not f.exists() and e.get("alt"):
+            print(f"    ~ {e['id']}: nema {f.name} u ovom worktreeu → rezerva {e['alt']['id']}")
+            f = GAME / str(e["alt"]["file"]).replace("res://", "")
+            gain = float(e["alt"]["gain"])
         if not f.exists():
             print(f"    ! nema zvuka {f}")
             continue
-        ev.append((rel, f, float(e["rate"]), float(e["gain"]),
-                   (float(e["cut_ms"]) - float(e["t_ms"])) / 1000.0 if e.get("cut_ms") is not None else None))
+        if e.get("loop"):
+            stop = float(e["stop_ms"]) if e.get("stop_ms") is not None else end_ms + 1000.0
+            if stop <= t0 * 1000.0 or rel >= dur * 1000.0:
+                continue
+            ev.append({"loop": True, "rel": max(0.0, rel), "off": max(0.0, -rel) / 1000.0, "f": f, "gain": gain,
+                       "len": (min(stop, end_ms) - max(float(e["t_ms"]), t0 * 1000.0)) / 1000.0,
+                       "fade_in": rel >= 0, "fade_out": stop <= end_ms, "fade": float(e.get("fade_ms", 500)) / 1000.0,
+                       "music": e.get("bus") == "Music"})
+            continue
+        if rel < 0 or rel >= dur * 1000.0:
+            continue
+        ev.append({"loop": False, "rel": rel, "f": f, "rate": float(e["rate"]), "gain": gain,
+                   "cut": (float(e["cut_ms"]) - float(e["t_ms"])) / 1000.0 if e.get("cut_ms") is not None else None})
     log_out.write_text(json.dumps(log, indent=1, ensure_ascii=False), encoding="utf-8")
     if not ev:
         return {}
     wav = mp4.with_suffix(".sfx.wav")
     args = [ff, "-y", "-loglevel", "error"]
     chains = []
-    for i, (rel, f, rate, gain, cut) in enumerate(ev):
-        args += ["-i", str(f)]
+    for i, x in enumerate(ev):
+        if x["loop"]:
+            args += ["-stream_loop", "-1", "-i", str(x["f"])]
+            c = (f"[{i}:a]aformat=sample_fmts=fltp:channel_layouts=mono,aresample=48000,"
+                 f"atrim=start={x['off']:.3f}:end={x['off'] + x['len']:.3f},asetpts=PTS-STARTPTS")
+            if x["fade_in"]:
+                c += f",afade=t=in:d={x['fade']:.2f}"
+            if x["fade_out"]:
+                c += f",afade=t=out:st={max(0.0, x['len'] - x['fade']):.3f}:d={x['fade']:.2f}"
+            c += f",volume={x['gain']:.2f}dB,adelay={x['rel']:.1f}:all=1"
+            if x["music"] and ducks:
+                c += f",volume='{_duck_expr(ducks)}':eval=frame"
+            chains.append(c + f"[a{i}]")
+            continue
+        args += ["-i", str(x["f"])]
         c = (f"[{i}:a]aformat=sample_fmts=fltp:channel_layouts=mono,aresample=44100,"
-             f"asetrate={44100 * rate:.3f},aresample=48000")
-        if cut is not None:
-            c += f",atrim=end={max(0.0, cut):.4f}"
-        c += f",volume={gain + SFX_BUS_DB:.2f}dB,adelay={rel:.1f}:all=1[a{i}]"
+             f"asetrate={44100 * x['rate']:.3f},aresample=48000")
+        if x["cut"] is not None:
+            c += f",atrim=end={max(0.0, x['cut']):.4f}"
+        c += f",volume={x['gain'] + SFX_BUS_DB:.2f}dB,adelay={x['rel']:.1f}:all=1[a{i}]"
         chains.append(c)
     mix = "".join(f"[a{i}]" for i in range(len(ev)))
     chains.append(f"{mix}amix=inputs={len(ev)}:normalize=0:duration=longest:dropout_transition=0,"
@@ -140,7 +191,8 @@ def add_audio(ff: str, mp4: Path, log: list, t0: float, dur: float, log_out: Pat
     wav.unlink(missing_ok=True)
     graph.unlink(missing_ok=True)
     peak = audio_peak(ff, mp4)
-    print(f"    ♪ {len(ev)} zvukova u MP4 · vrh {peak:.1f} dBFS · log {log_out.name}")
+    n_loop = sum(1 for x in ev if x["loop"])
+    print(f"    ♪ {len(ev) - n_loop} zvukova{f' + {n_loop} ambijent' if n_loop else ''} u MP4 · vrh {peak:.1f} dBFS · log {log_out.name}")
     return {"audio_events": len(ev), "audio_peak_db": peak}
 
 

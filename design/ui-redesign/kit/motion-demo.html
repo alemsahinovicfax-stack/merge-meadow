@@ -41,6 +41,17 @@
                animation: mm-fade-out 0.4s linear forwards; animation-delay: calc(var(--at, 0s) + 1.6s); }
   .m-log div b { color: #FFD56B; }
   .m-log div i { font-style: normal; color: #A8E6CF; }
+  /* Journal (novi zvukovi redizajna): traka sezona + knjiga s 3 stranice */
+  .m-strip { display: flex; gap: 6px; padding: 8px var(--page-x) 0; }
+  .m-strip span { flex: 1; height: 48px; border-radius: 14px; border: var(--bw) solid var(--ink); background: var(--white);
+                  display: grid; place-items: center; font-weight: 900; font-size: 13px; color: var(--ink-sub); }
+  .m-strip span.on { background: var(--peach); color: var(--ink-deep); }
+  .m-book { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .m-book-row { position: absolute; inset: 0 auto 0 0; width: 300%; display: flex; }
+  .m-book-pg { width: calc(100% / 3); padding: 12px var(--page-x); display: flex; flex-direction: column; gap: 12px; }
+  .m-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; justify-items: center; }
+  .m-grid .m-slot { width: 76px; height: 76px; }
+  .m-grid .m-slot img { width: 50px; height: 50px; }
   /* krivulje */
   .m-curves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .m-curve { border: 2px solid var(--ink); border-radius: 12px; background: var(--white); padding: 4px 4px 2px; }
@@ -58,7 +69,9 @@
     if (MM.param("log") !== "1") return;
     const box = MM.el("div", "m-log", ph.layer);
     Sfx.on((e) => {
-      const d = MM.el("div", "", box, `♪ <b>${e.id}</b>${e.planned ? " → " + e.played : ""} <i>${e.gain} dB${e.semis ? " +" + e.semis + " st" : ""}</i>`);
+      const via = e.silent ? " → tiho" : e.planned || e.alias ? " → " + e.played : "";
+      const tag = (e.loop ? " ⟲" : "") + (e.pending ? " · novo" : "");
+      const d = MM.el("div", "", box, `♪ <b>${e.id}</b>${via}${tag} <i>${e.silent ? "—" : e.gain + " dB"}${e.semis ? " +" + e.semis + " st" : ""}</i>`);
       d.style.setProperty("--at", (e.t_ms / 1000 - (MM.frozen ? 0 : MM.now())) + "s");
       while (box.children.length > 6) box.firstChild.remove();
     });
@@ -89,8 +102,14 @@
     let cur = o.tab || "looks";
     const tabs = ui.tabs({
       items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: cur,
-      onChange: (id, dir, at) => { MM.anim.tabSwitch(panes[cur], panes[id], dir, { at }); cur = id; },   // shop_screen.gd:340
+      onChange: (id, dir, at) => {
+        MM.anim.tabSwitch(panes[cur], panes[id], dir, { at });   // shop_screen.gd:340
+        // ambijent liste sezona: samo uz ?amb=1 (igra ga nema) — ulaz/izlaz pretapanje 0,5 s
+        if (id === "seasons") Sfx.ambient("amb_shop_seasons", { at }); else Sfx.ambientStop("amb_shop_seasons", { at });
+        cur = id;
+      },
     });
+    if (cur === "seasons") Sfx.ambient("amb_shop_seasons", { at: 0 });
     pg.appendChild(tabs);
     const host = MM.el("div", "m-panes", pg);
     const mk = (id, sections) => {
@@ -248,7 +267,58 @@
       MM.el("span", "", c, `${tr} ${ea}${peak > 1.001 ? " · vrh " + peak.toFixed(2) : ""}`);
     });
   });
-  /* 10 — tura za MP4 sa zvukom (render: --seq 11): tab, kupovina, fali, sheet, poklon + coini, toast */
+  /* 10 — Journal, novi zvukovi redizajna (redesign-sfx, „pending"): swipe → journal_page; tab sezone u
+          traci → journal_page (tap tih); skok 2+ stranice → journal_season (bez journal_page);
+          „Collect N" → collect_all jednom + ScatterBurst (reward_tick po komadu, kao claim u igri) */
+  S("journal", () => {
+    const ph = MM.phone.mount({ tab: "journal", coins: 8641 }); soundLog(ph);
+    const pg = MM.el("div", "m-page", ph.page);
+    const seasons = ["country_bloom", "frost_orchard", "lantern_meadow"];
+    const strip = MM.el("div", "m-strip", pg);
+    const chips = seasons.map((id) => MM.el("span", "", strip, MM.Flower.season(id).name.split(" ")[0]));
+    const book = MM.el("div", "m-book", pg);
+    const row = MM.el("div", "m-book-row", book);
+    let collect = null;
+    const ready = [];
+    seasons.forEach((id, i) => {
+      const p = MM.el("div", "m-book-pg", row);
+      MM.el("div", "t-h1", p, MM.Flower.season(id).name);
+      MM.el("div", "t-sub", p, i === 0 ? "3 rewards ready" : "Chapter " + (i + 1));
+      const g = MM.el("div", "m-grid", p);
+      MM.Flower.list(id).slice(0, 6).forEach((f, k) => {
+        const sl = MM.el("div", "m-slot", g);
+        const im = MM.el("img", "", sl); im.src = MM.Flower.url(f.id, 3); im.alt = "";
+        if (i === 0 && k < 3) ready.push(sl);
+      });
+      if (i === 0) { collect = ui.button({ label: "Collect 3", variant: "primary", wide: true, sfx: "" }); p.appendChild(collect); }
+    });
+    let cur = 0;
+    const show = (i, at) => {
+      chips.forEach((c, k) => c.classList.toggle("on", k === i));
+      MM.anim.page((v) => { row.style.transform = `translateX(${v.toFixed(3)}%)`; }, -cur * 100 / 3, -i * 100 / 3, { at });
+      cur = i;
+    };
+    chips[0].classList.add("on");
+    const turn = (i, t) => { Sfx.play(Math.abs(i - cur) >= 2 ? "journal_season" : "journal_page", { at: t }); show(i, t); };
+    MM.timeline([
+      [0.4, (t) => turn(1, t)],                     // swipe
+      [1.3, (t) => turn(2, t)],                     // tab u traci (tap tih)
+      [2.2, (t) => turn(0, t)],                     // skok preko 2 stranice → poglavlje
+      [3.2, (t) => {                                // Collect 3: jedan zvuk, pa komadi u čip
+        Sfx.play("collect_all", { at: t });
+        // slotovi skoče kao claim u igri (1 → 1.18 → 1, collection_journal_row.gd:384–388), bez seed_pick/gift po cvijetu
+        ready.forEach((sl) => MM.anim.claim(sl, { at: t, peak: MM.motion.T.claim.slot }));
+        ui.reward(ph, ready[1], { n: 6, at: t + MM.motion.T.claim.up + MM.motion.T.claim.down, to: 8641 + 180 });
+      }],
+    ]);
+  });
+  /* 11 — Shop Seasons s ambijentom: SAMO uz ?amb=1 (render: --q "amb=1&log=1"); bez toga je tiho kao igra */
+  S("seasons-amb", () => {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 }); soundLog(ph);
+    const s = shop(ph, { tab: "seasons" });
+    MM.timeline([[2.6, (t) => s.tabs.tap("looks", t)], [3.6, (t) => s.tabs.tap("seasons", t)]]);
+  });
+  /* 12 — tura za MP4 sa zvukom (render: --seq 11): tab, kupovina, fali, sheet, poklon + coini, toast */
   S("tour", () => {
     const ph = MM.phone.mount({ tab: "shop", coins: 8641 }); soundLog(ph);
     const s = shop(ph, { tab: "seasons" });
