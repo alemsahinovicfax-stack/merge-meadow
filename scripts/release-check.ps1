@@ -68,12 +68,16 @@ if ($SkipSmokes) {
     Write-Warning "Smoke testovi PRESKOČENI (-SkipSmokes) - ovaj prolaz ne vrijedi za upload."
 } else {
     # GUT pise u user:// (test atomarnog savea) - na kopiju, ne na pravi save igraca.
+    # finally: i poslije Ctrl+C terminal opet vidi pravi APPDATA (inace igra iz njega cita kopiju).
     $realAppData = $env:APPDATA
     $gutAppData = Join-Path ([IO.Path]::GetTempPath()) "mm_release_gut_appdata"
     New-Item -ItemType Directory -Force (Join-Path $gutAppData "Godot\app_userdata\Merge Meadow") | Out-Null
-    $env:APPDATA = $gutAppData
-    $gutCode = Run "gut-run.ps1"
-    $env:APPDATA = $realAppData
+    try {
+        $env:APPDATA = $gutAppData
+        $gutCode = Run "gut-run.ps1"
+    } finally {
+        $env:APPDATA = $realAppData
+    }
     if ($gutCode -ne 0) { Fail "GUT testovi padaju." }
     # Smoke testovi zavise od savea (stanje 2026-11-11): dio trazi napredak igraca, dio cist
     # save. Zato dva prolaza: kopija tvog savea, pa samo pali jos jednom na cistom saveu.
@@ -138,16 +142,21 @@ Write-Host "  verzija $name, code $code (zadnji uploadan: $lastCode)"
 Step "5/6 AAB + sadržaj"
 # android-export.ps1 pravi AAB samo uz MM_RELEASE_GATE=1 (postavlja ga jedino ova skripta).
 # Proba (-SkipSmokes) nije prosla testove, pa dobija -NoGate i ime ..._UNCHECKED.aab.
+# finally: MM_RELEASE_GATE nestaje i kad export padne ili ga prekine Ctrl+C - inace bi rucni
+# "android-export.ps1 -Preset Aab" iz istog terminala prosao kapiju bez ijednog testa.
 if ($SkipSmokes) {
     $aabArgs = @("-Preset", "Aab", "-NoGate")
     $aab = Join-Path $gameDir "export\android\merge_meadow_UNCHECKED.aab"
 } else {
     $aabArgs = @("-Preset", "Aab")
     $aab = Join-Path $gameDir "export\android\merge_meadow.aab"
-    $env:MM_RELEASE_GATE = "1"
 }
-$exportCode = Run "android-export.ps1" $aabArgs
-Remove-Item Env:MM_RELEASE_GATE -ErrorAction SilentlyContinue
+try {
+    if (-not $SkipSmokes) { $env:MM_RELEASE_GATE = "1" }
+    $exportCode = Run "android-export.ps1" $aabArgs
+} finally {
+    Remove-Item Env:MM_RELEASE_GATE -ErrorAction SilentlyContinue
+}
 if ($exportCode -ne 0) { Fail "Export AAB-a nije uspio." }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($aab)
