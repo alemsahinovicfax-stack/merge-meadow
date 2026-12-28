@@ -14,6 +14,7 @@ tags: [hub, tehnicko]
 - [[godot/_index|Godot priručnik]] — konvencije koda, scene, fizika, signali, workflow, katalog grešaka
 - [[performanse|performanse]] — FPS, memorija, baterija
 - [[reduce-motion-audit-b24|reduce-motion-audit-b24]] — Reduce motion audit build 24: tabela svih animacija, popravke, otvorena pitanja
+- [[skriveni-posao-b24|skriveni-posao-b24]] — posao koji se vrti a ne vidi se (build 24, krug 3): Settings pauzira hub ispod sebe, StageHint, nalazi za FPS granu
 - [[arhitektura|arhitektura]] — sistemi, moduli
 - [[engine-odluka|engine-odluka]] — usporedba i finalni izbor
 - [[sigurnost|sigurnost]] — v1 minimum (M8); duboka sigurnost post-launch

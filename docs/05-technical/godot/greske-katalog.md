@@ -1633,6 +1633,26 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Test koji puni vreću, stash ili polje sjemenkama određene sezone **sam postavi aktivnu sezonu** (i vrati je). Sve što ide kroz `active_season_bag()`, `active_season_stash()`, `in_active_season()` ili `arena_gate_*()` zavisi od nje.
 - GUT i smoke pusti i na kopiji odigranog savea, ne samo na čistom: čist save ima default sezonu i prazan napredak, pa zavisnost od savea tu prolazi slučajno.
 
+## #152 — čvor skriven iz scene vrti `_process` cijelu igru: Godot ga sam uključi na `_ready`, a `VISIBILITY_CHANGED` ne stigne
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** `HomeStageHint` (prsten oko Play u prvoj sesiji) je u `main_menu.tscn` `visible = false`, a vrtio je `_process` (+ `queue_redraw`) svaki frejm cijelu igru, na svakoj stranici huba. Isto radi oblačić s poklonom (`pip_gift_bubble.gd`) dok je polje zatvoreno.
+**Uzrok:** skripta gasi `_process` u `_init` (ili na `NOTIFICATION_ENTER_TREE`) i pali ga samo na `NOTIFICATION_VISIBILITY_CHANGED`. Godot 4 **prije `_ready`** sam pozove `set_process(true)` za svaku skriptu koja ima `_process`, a `ENTER_TREE` stiže prije `READY`. Ako se vidljivost poslije nikad ne promijeni (hint je skriven od starta, oblačić je dodan pod skrivenog Pipa), notifikacija ne stigne i `_process` ostaje uključen.
+**Rješenje:** ista provjera i u `_ready` (`_sync_process()`: vidljiv u stablu i bez Reduce motiona). Oblačić je u FPS fajlu: zapisano (dodati `NOTIFICATION_READY` u uslov `_notification`).
+**Pravilo:** kad se `_process` pali i gasi po vidljivosti, sinhronizuj ga u `_ready` (ili na `NOTIFICATION_READY`), ne samo u `_init` / `ENTER_TREE` / `VISIBILITY_CHANGED`. Druga mogućnost je da `_process` sam provjeri uslov i ugasi se prvog frejma, kao `run_*` efekti i `home_gift_card`. Brza provjera: `hidden_work_probe.gd` nabroji čvorove koji rade a ne vide se.
+
+## #153 — neprozirni ekran preko cijelog huba, a ispod sve radi i crta se
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** dok je Settings otvoren preko polja, glavni thread je trošio ~1,7 ms i GPU ~9 ms po frejmu, a vidi se samo Settings.
+**Uzrok:** Settings je dijete huba s neprozirnom pozadinom preko cijelog ekrana. Hub nije znao da je pokriven: polje se njihalo, ambijent i Pip su se vrtjeli i sve se crtalo ispod. Godot ne preskače crtanje onoga što je potpuno prekriveno.
+**Rješenje:** kad je Settings potpuno gore (kraj ulaznog tweena), braća ispod njega (CanvasItem, niži z, prije njega u stablu) dobiju `process_mode = DISABLED` i `RenderingServer.canvas_item_set_visible(…, false)`. `visible` se ne dira, pa se `VISIBILITY_CHANGED` hookovi ne okidaju. `close()` sve vrati prije izlaznog slidea, pa se nastavi s iste faze. A/B: main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms. Slika dok je Settings gore je ista piksel po piksel. Test: `settings_cover_smoke`.
+**Pravilo:**
+- Ekran ili sheet koji je **potpuno** neproziran preko drugog sadržaja mora pauzirati ono ispod sebe dok je gore: process DISABLED zadržava fazu, a skrivanje u RenderingServeru štedi GPU bez okidanja logike vidljivosti.
+- Ne pauziraj dok ekran ulazi ili izlazi, jer se tada ispod vidi.
+- Ne diraj CanvasLayer i ono što je iznad prekrivača.
+- Zvuk mora biti u autoloadu, inače bi ga pauza utišala.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
