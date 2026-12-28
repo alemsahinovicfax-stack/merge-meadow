@@ -356,6 +356,16 @@ func _case_journal_badge() -> void:
 				var name_lab := r.get("_name") as Control
 				_check(name_lab.get_global_rect().end.x <= badge.get_global_rect().position.x + 0.5,
 					"5: name and badge do not overlap")
+				# Build 24 pregled #6: bedž je naljepnica u gornjem desnom uglu reda (kao NEW), pa ime
+				# sjemenke sedmice nije skraćeno („Harvest Pu…“).
+				var lab := name_lab as Label
+				var natural := UiStage.text_w(UiStage.font(900, UiJournal.NAME_FONT), UiJournal.NAME_FONT, lab.text)
+				_check(lab.custom_minimum_size.x >= natural - 0.5,
+					"5: the name of the seed of the week is not shortened (%.0f of %.0f px)" % [lab.custom_minimum_size.x, natural])
+				var rr := (r as Control).get_global_rect()
+				var br := badge.get_global_rect()
+				_check(br.end.x <= rr.end.x + 0.5 and br.position.y < rr.position.y and br.end.y > rr.position.y,
+					"5: This week sits on the top-right corner of the row (badge %s, row %s)" % [str(br), str(rr)])
 		else:
 			_check(not on, "5: Journal row of %s has no This week badge" % t)
 	_check(seen >= 6, "5: all Country Bloom rows were built (%d)" % seen)
