@@ -30,6 +30,11 @@
 .mm-card.is-r2 { --card-edge: var(--r2-edge); }
 .mm-card.is-r3 { --card-edge: var(--r3-edge); }
 .mm-card[class*="is-r"]::after { border-color: var(--card-edge); border-style: solid; opacity: 0.55; }
+/* K5 · pritisak kartice Ormara (opt-in klasa, i za druge elemente): 0.97 i nazad kroz 0.08 s linear, oko
+   centra (wardrobe_pressable.gd:92, T_PRESS — ne ide kroz UiMotion, pa je isto uz RM). MM.tween na `scale`
+   ide na unutrašnji omot, ne na ovaj element (prelaz bi ga usporio). */
+.mm-press-card { transition: scale var(--m-press-card) linear; }
+.mm-press-card:active, .mm-press-card.is-pressed { scale: var(--m-press-scale-card); }
 
 .mm-card-media {
   position: relative;
@@ -262,6 +267,9 @@
 .mm-tabs-btn::before { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--white); }
 .mm-tabs-btn > * { position: relative; z-index: 2; }
 .mm-tabs-btn:active { scale: var(--m-press-scale-seg); }
+/* K6 · press:"label" — kao igra: skupi se samo labela, pilula ostaje (shop_tab_bar.gd:146) */
+.mm-tabs.is-press-label .mm-tabs-btn:active { scale: none; }
+.mm-tabs.is-press-label .mm-tabs-btn:active > * { scale: var(--m-press-scale-seg); }
 .mm-tabs-btn .mm-badge { position: absolute; top: -7px; right: 10px; }
 .mm-tabs-btn img { width: 20px; height: 20px; }
 
@@ -275,6 +283,13 @@
   overscroll-behavior: contain;
 }
 .mm-scroll::-webkit-scrollbar { display: none; }
+/* K2 · TouchScroller (ui.touchScroll / ui.list({touch:true})): prst vodi listu iz JS-a, bez gume i bez
+   lanca skrola (igra nema gumu). Pritisnuto lice drži .is-pressed (pointer capture je na listi). */
+.mm-scroll.is-ts { touch-action: none; overscroll-behavior: none; }
+/* cancel_press: Chromium drži :active na dugmetu i uz pointer capture, pa .is-cancel (skrol ili gesta
+   nije liste) vraća lice gore odmah; kartica se vraća svojim prelazom 0.08 s (wardrobe_pressable.gd:92) */
+.mm-scroll.is-cancel .mm-btn:active:not(.is-owned):not(.is-wearing) { translate: none; box-shadow: var(--sh-hi), var(--btn-shadow); }
+.mm-scroll.is-cancel .mm-press-card:active { scale: none; }
 .mm-scroll-inner { padding: 4px var(--page-x) 28px; display: flex; flex-direction: column; gap: 14px; }
 .mm-sec { display: flex; flex-direction: column; gap: 12px; }
 .mm-sec-head {
@@ -325,6 +340,10 @@
 @keyframes mm-sheet-in { from { translate: 0 104%; } to { translate: 0 0; } }
 @keyframes mm-sheet-out { from { translate: 0 0; } to { translate: 0 104%; } }
 .mm-sheet-grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(45, 52, 54, 0.22); margin: 0 auto 8px; }
+/* K3 · ui.sheet({drag}) — prst vuče sheet (transform; ulaz / izlaz su `translate`, pa se slažu) */
+.mm-sheet.is-drag .mm-sheet-grab, .mm-sheet.is-drag .mm-sheet-head { touch-action: none; }
+.mm-sheet.is-drag-panel { touch-action: none; }
+.mm-sheet.is-drag-panel .mm-sheet-body { touch-action: pan-y; }
 .mm-sheet-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .mm-sheet-title { flex: 1; font-size: var(--fs-h1); font-weight: var(--fw-black); color: var(--ink-deep); }
 .mm-close {

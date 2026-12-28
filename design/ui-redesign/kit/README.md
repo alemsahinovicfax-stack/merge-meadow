@@ -1,4 +1,4 @@
-# Merge Meadow · UI kit (v1.2 — pokret i zvuk iz igre, novi zvukovi redizajna)
+# Merge Meadow · UI kit (v1.3 — zajednički dodir: lista, sheet, toast, pritisak; v1.2 pokret i zvuk iz igre)
 
 Zajednički kit za mockupe redizajna (Shop: sezone, izgledi, boosteri; Journal; ostalo).
 Sve se crta iz **pravih podataka igre**: Pip i Muncher iz rig JSON-a i SVG dijelova, cvijeće iz
@@ -178,6 +178,7 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
 | `gallery.py` / `gallery.html` | galerija rendera |
 | `build_data.py` | `gen/*.js` iz `game/data` + `game/assets` (pokreni kad se promijeni rig, skin, katalog ili SVG) |
 | `demo.html` / `index.html` / `motion-demo.html` | primjeri (stanja niže) |
+| `selftest.html` / `selftest.py` | test kita: svako stanje primjera se učita bez greške + K2–K6 pravim dodirom (miš, prst, Esc) u headless Edgeu |
 | `fonts/` | Nunito Variable (OFL) iz igre |
 
 ### Stanja primjera
@@ -192,6 +193,8 @@ Fajl je generisan i gitignorisan: poslije spajanja grana pokreni `gallery.py` je
   liste sezona, gasi se na Looks)
 - `index.html`: `phone` · `pip-skins` (9 skinova) · `pip-actions` (idle, mahanje, skok, tap, hod) ·
   `flowers` (`&season=` roster t1–t3, t3 raste)
+- `selftest.html` (za `selftest.py`, može i rukom): `ts` (lista s TouchScrollerom) · `ts-native` ·
+  `sheet` (`drag`, `back`) · `sheet-panel` · `sheet-plain` · `tabs` (stari i `press:"label"`) · `toast` (`above`)
 
 ## API
 
@@ -244,12 +247,15 @@ Tabovi nav trake: `shop`, `journal`, `home`, `camp`, `arena`.
 | `ui.card({title, sub, media, mediaH, corners, lead, action, rarity, yours, locked})` | `media`: element ili `fn(mediaEl)`; `corners: {tl, tr, bl, br}` elementi; `yours` = krem „tvoje" |
 | `ui.row({title, sub, icon, iconEl, action, rarity, locked})` | kompaktni red (boosteri, liste) |
 | `ui.buy({price, coins, mode, state, phone, skin, wearable, confirmBar, at, onBought, onWear})` | `mode`: `confirm` (default = coini, kao Shop) · `direct` (pravi novac / IAP); `state`: `idle` `confirm` `busy` `bought` `owned` `wear` `wearing` `short` `shake`; **`wrap.tap(at)`** = dodir prstom (cijeli tok igre sa zvukom); `wrap.setState(s, at)` samo izgled |
-| `ui.tabs({items:[{id,label,icon,badge}], active, plain, onChange(id, dir, at)})` | tenda (mint/krem pruge, valoviti rub); palac klizi 0,2 s; `bar.tap(id, at)` (sa `ui_tab`); `bar.set(id)`; sadržaj: `MM.anim.tabSwitch(staro, novo, dir, {at})` |
-| `ui.list({sections:[{title, icon, count, ribbon, season, items}], scroll})` | skrol lista, sticky zaglavlja sekcija |
+| `ui.tabs({items:[{id,label,icon,badge}], active, plain, press, onChange(id, dir, at)})` | tenda (mint/krem pruge, valoviti rub); palac klizi 0,2 s; `bar.tap(id, at)` (sa `ui_tab`); `bar.set(id)`; sadržaj: `MM.anim.tabSwitch(staro, novo, dir, {at})`; **`press:"label"`** = kao igra, pritisak skupi samo labelu (K6) |
+| `ui.list({sections:[{title, icon, count, ribbon, season, items}], scroll, touch})` | skrol lista, sticky zaglavlja sekcija; **`touch:true`** = TouchScroller igre (K2) |
+| `ui.touchScroll(scrollEl)` | TouchScroller (K2) na bilo kojoj `.mm-scroll`; vraća `{stop, fling(v0, at), swipeTo(y, at), pos(t), last, lastUp}` |
 | `ui.sectionHead({title, icon, count, ribbon})` | zaglavlje sekcije sa ukrasnom linijom |
-| `ui.sheet(phone, {title, body(fn), at, closeAt, onClose})` | donji panel (`ui_open`; X = `ui_back` + `ui_close`); vraća `{veil, panel, body, close(at)}` |
-| `ui.pop(phone, {...})` | pop-up u sredini, isto (modal 0,22 / 0,16) |
-| `ui.toast(phone, text, {icon, at, shop})` | PopupToast: 0,18 ulaz, do 1,6 s, `ui_toast`; `shop:true` = tihi Shop toast (samo alpha) |
+| `ui.sheet(phone, {title, body(fn), at, closeAt, closeBy, onClose, drag, back})` | donji panel (`ui_open`; X = `ui_back` + `ui_close`); vraća `{veil, panel, body, close(at, how)}`; **`drag:true`** povlačenje za ručicu i zaglavlje, **`drag:"panel"`** bilo gdje (K3) → `api.drag(dy, at)`; **`back:true`** Esc zatvara (K3) |
+| `ui.pop(phone, {...})` | pop-up u sredini, isto (modal 0,22 / 0,16); `back:true` radi i ovdje |
+| `ui.back(at)` | Esc / Android back: zatvori gornji otvoreni sheet / pop-up ako ima `back:true` (samo `ui_close`); `true` ako je zatvorio |
+| `ui.toast(phone, text, {icon, at, shop, above, bottom})` | PopupToast: 0,18 ulaz, do 1,6 s, `ui_toast`; `shop:true` = tihi Shop toast (samo alpha); **`above: el`** 14 px iznad elementa, **`bottom: px`** od dna (K4); default iznad nav trake |
+| klasa `.mm-press-card` | pritisak kartice Ormara: 0,97 i nazad kroz 0,08 s linear (K5, `--m-press-card`, `T.cardPress`) |
 | `ui.reward(phone, fromEl, {n, at, to, chip, icon, seed, onDone})` | ScatterBurst: lepeza → let u čip, `reward_tick` po komadu (lanac), čip odskoči, broj broji |
 | `ui.spendPop(phone, n, {at})` | „−N" ispod coin čipa (0,6 s CUBIC IN), broj skače — kao potrošnja u igri |
 | `ui.coinFly(phone, fromEl, {n, at, spend})` | stari poziv (v1): zarada → `ui.reward`, `spend` → `ui.spendPop` |
@@ -301,6 +307,29 @@ MM.Particles.burst({ parent, x, y, at, kind: "sparkle" | "petals" | "coins", n: 
 
 Najviše 24 čestice po sloju; sve je funkcija vremena (determinističko). Reduce motion: čestice
 stoje na pola prozirnosti, nema meteora ni praska.
+
+## Dodir (v1.3) — K2–K6 iz poređenja mockupa
+
+Poređenje četiri mockupa (`_konzistentnost.md`, grana `claude/mock-shop-seasons-d6f2bf`, c42613d)
+našlo je pet stvari koje svaki mockup pravi za sebe. Kit ih sada ima **kao opciju**: mockup koji
+je ne uključi radi tačno kao do v1.2 (`selftest.py` to provjerava, A/B kadrova je identičan).
+
+| # | Šta | Kako uključiti | Kao igra |
+|---|---|---|---|
+| K2 | TouchScroller | `ui.list({touch:true})` ili `ui.touchScroll(sc)` | prag 12 px igre, os 1,2, lista prati prst 1:1, bez gume (`overscroll-behavior: none`), `cancel_press`, inercija v·e^(−4,5 t) 240…6000 px/s igre, prst stajao > 0,08 s → bez inercije, tap okida na puštanje, skrol je tih (`touch_scroller.gd`, port Seasons `bindList`) |
+| K3 | sheet: povlačenje i Esc | `ui.sheet(ph, {drag:true, back:true})` | > 160 px igre (`T.sheet.closePx`) zatvara samo uz `ui_close`; inače nazad 0,18 s CUBIC OUT (`T.sheet.snap`), uz RM odmah; Esc zatvara gornji sheet samo uz `ui_close` (`flower_detail_sheet.gd:410–447`, `main_menu.gd:1604`) |
+| K4 | položaj toasta | `ui.toast(ph, t, {above: el})` / `{bottom: px}` | Looks: toast iznad bine sheeta |
+| K5 | pritisak kartice | klasa `.mm-press-card` | 0,97 i nazad 0,08 s linear, isto uz RM (`wardrobe_pressable.gd:92`, `T_PRESS`) |
+| K6 | pritisak taba | `ui.tabs({press:"label"})` | skupi se samo labela, pilula ostaje (`shop_tab_bar.gd:146`) |
+
+Svjesne razlike od igre, ostaju kako jesu dok vlasnik ne odluči (`pokret-i-zvuk.md` § 5.1):
+
+- **K1** Dugme van liste okida na **click** (puštanje); igra na dodir (`hub_pressable.gd:92–94`).
+  Zvuk je i u kitu na dodir. Pitanje vlasniku: `pitanja-zvuk-pokret-fps.md` (D1).
+- **K7** `MM.anim.tabSwitch` uz Reduce motion gasi pomak novog sadržaja (48 px igre → 0, `shake()`);
+  igra `T_TAB` ne pušta kroz UiMotion, pa ga ima. Pravilo kita: RM ide po `UiMotion` (§ 3).
+
+Provjera: `python design/ui-redesign/kit/selftest.py` (sve) ili `--only k2` (grupa); headless, bez prozora.
 
 ## Sezone i art kartice
 

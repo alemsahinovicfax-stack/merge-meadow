@@ -9,11 +9,13 @@
  *  MM.ui.row({icon|iconEl, title, sub, rarity, locked, action})
  *  MM.ui.buy({price, coins, mode:"direct"|"confirm", state, phone, at, onBought})
  *       stanja: idle · confirm · busy · bought · owned · wearing · short
- *  MM.ui.tabs({items:[{id,label,badge,icon}], active, plain, onChange})
- *  MM.ui.list({sections:[{title, icon, count, items:[el], ribbon}], scroll})
- *  MM.ui.sheet(phone, {title, body:(el)=>{}, at, closeAt})    dno ekrana
- *  MM.ui.pop(phone, {title, body, at, closeAt})                sredina
- *  MM.ui.toast(phone, text, {icon, at})
+ *  MM.ui.tabs({items:[{id,label,badge,icon}], active, plain, press:"label", onChange})
+ *  MM.ui.list({sections:[{title, icon, count, items:[el], ribbon}], scroll, touch})
+ *  MM.ui.touchScroll(scrollEl)                                 TouchScroller igre (K2, opt-in)
+ *  MM.ui.sheet(phone, {title, body:(el)=>{}, at, closeAt, drag, back})    dno ekrana
+ *  MM.ui.pop(phone, {title, body, at, closeAt, back})          sredina
+ *  MM.ui.back(at)                                              Esc / Android back: zatvori gornji (K3)
+ *  MM.ui.toast(phone, text, {icon, at, shop, above, bottom})
  *  MM.ui.coinFly(phone, fromEl, {n, at, gain})                 coini lete u chip + broj raste
  *  MM.ui.scene(el, seasonId, {art, flowers, particles, pip})   scena sezone (art kartica ili crtež)
  *  MM.ui.orn("sprig"|"rule", {w, h})                           ukras u bojama sezone
@@ -269,8 +271,10 @@
   };
 
   /* ---------------- tabovi (Shop: palac klizi 0.2 s CUBIC OUT, ui_tab) ---------------- */
+  /* K6: press:"label" = kao igra — pritisak skupi samo labelu (ShopTabButton crta samo tekst; pilule i
+   * palac crta traka, shop_tab_bar.gd:146). Bez opcije se skuplja cijeli slot (kit do v1.2). */
   ui.tabs = (o = {}) => {
-    const bar = MM.el("div", "mm-tabs" + (o.plain ? " is-plain" : ""));
+    const bar = MM.el("div", "mm-tabs" + (o.plain ? " is-plain" : "") + (o.press === "label" ? " is-press-label" : ""));
     const track = MM.el("div", "mm-tabs-track", bar);
     const thumb = MM.el("i", "mm-tabs-thumb", track);
     const items = o.items || [];
@@ -334,12 +338,200 @@
     });
     if (o.scroll) MM.wait(new Promise((r) => requestAnimationFrame(() => { sc.scrollTop = o.scroll; r(); })));
     sc.inner = inner;
+    if (o.touch) ui.touchScroll(sc);
     return sc;
+  };
+
+  /* ---------------- TouchScroller (K2) — touch_scroller.gd; port Seasons bindList (app.js) ----------------
+   * Opt-in: ui.touchScroll(sc) ili ui.list({touch:true}). Bez toga .mm-scroll skrola nativno, kao do v1.2.
+   * · pritisak → prati; pomak > 12 px igre (drag_scroll.gd:7) i |dy| ≥ 1,2·|dx| → skrol: lista prati prst
+   *   1:1, bez gume (stegne na rub); dugme pod prstom dobije cancel_press (lice gore, ne klikne);
+   * · pretežno vodoravno (> 24 px igre prije praga, ili os < 1,2) → gesta nije liste: ni skrol ni tap;
+   * · puštanje → inercija v·e^(−4,5 t), 240…6000 px/s igre, staje ispod 30 px/s ili na rubu, bez lijepljenja;
+   *   prst stajao > 0,08 s → bez inercije; novi dodir zaustavlja inerciju;
+   * · tap bez pomaka → klik na PUŠTANJE (zvuk tapa tada, ui.tapSound u skrolu); skrol je tih;
+   * · točkić (pregled na kompjuteru): korak 1/8 visine bez inercije; mali pomaci touchpada 1:1.
+   * Inercija je funkcija MM.now() — isti kadar uživo i u renderu. Vraća
+   * { stop(), fling(v0, at), swipeTo(y, at), pos(t), last, lastUp } (v0 u px igre/s; za MM.timeline i testove).
+   * Pritisnuto lice: .is-pressed na `.mm-btn`, `.mm-press-card`, `[data-mm-press]` (pointer capture ga drži na listi).
+   */
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const PRESS_SEL = ".mm-btn, .mm-press-card, [data-mm-press]";
+  const pressEl = (b, on) => { if (b) b.classList.toggle("is-pressed", !!on); };
+  ui.touchScroll = (sc, o = {}) => {
+    if (sc._ts) return sc._ts;
+    const S = MM.motion.T.scroll, G = MM.motion.GPX, k = S.k;
+    const slop = S.slop * G, vmin = S.min * G, vmax = S.max * G, vstop = S.stop * G;
+    sc.classList.add("is-ts");
+    let d = null, fl = null, un = null, lastSet = null, guardUntil = 0, guard = false;
+    const max = () => Math.max(0, sc.scrollHeight - sc.clientHeight);
+    const fit = () => { const r = sc.getBoundingClientRect(); return (sc.offsetHeight && r.height / sc.offsetHeight) || 1; };
+    const set = (p) => { sc.scrollTop = p; lastSet = sc.scrollTop; };
+    const stop = () => { if (un) un(); un = null; fl = null; };
+    const pos = (t) => {
+      if (!fl) return sc.scrollTop;
+      const dt = clamp(t - fl.t0, 0, fl.dur);
+      return clamp(fl.p0 + (fl.v0 / k) * (1 - Math.exp(-k * dt)), 0, max());
+    };
+    const startFling = (p0, v0, t0) => {
+      stop();
+      v0 = clamp(v0, -vmax, vmax);
+      if (Math.abs(v0) <= vstop) return null;
+      let dur = Math.log(Math.abs(v0) / vstop) / k;
+      const bound = v0 > 0 ? max() : 0, reach = p0 + (v0 / k) * (1 - Math.exp(-k * dur));
+      if ((v0 > 0 && reach > bound) || (v0 < 0 && reach < bound)) {   // kraj liste: inercija staje na rubu
+        const x = 1 - ((bound - p0) * k) / v0;
+        dur = x > 0 ? -Math.log(x) / k : 0;
+      }
+      fl = { p0, v0, t0, dur: Math.max(0, dur) };
+      api.last = fl;
+      lastSet = null;
+      un = MM.onFrame((now) => {
+        if (!fl || now < fl.t0) return;
+        // neko drugi je pomjerio listu (skok, promjena taba) — inercija staje (touch_scroller.gd:151)
+        if (lastSet != null && !MM.frozen && Math.abs(sc.scrollTop - lastSet) > 2) { stop(); return; }
+        set(pos(now));
+        if (now >= fl.t0 + fl.dur && !MM.frozen) stop();
+      });
+      return fl;
+    };
+    const api = {
+      stop,
+      pos: (t) => pos(t != null ? t : MM.now()),
+      /** Inercija od trenutnog položaja; v0 u px igre/s (+ = lista ide naprijed / scrollTop raste). */
+      fling: (v0, at) => startFling(sc.scrollTop, v0 * G, MM.startT(at)),
+      /** Skriptovan potez (demo, tura): prst povuče dio puta 1:1, ostatak je prava inercija koja stane tačno na y. */
+      swipeTo: (target, at) => {
+        target = clamp(target, 0, max());
+        const t = MM.startT(at), p0 = sc.scrollTop, D = target - p0;
+        stop();
+        if (Math.abs(D) < 1) return;
+        const fl0 = Math.sign(D) * Math.min(Math.abs(D), ((vmax - vstop) / k) * 0.92);
+        const drag = D - fl0, dragSec = drag ? clamp(Math.abs(drag) / 900, 0.12, 0.3) : 0;
+        const v0 = Math.sign(fl0) * (Math.abs(fl0) * k + vstop);
+        if (!dragSec) { startFling(p0, v0, t); return; }
+        MM.tween({ at: t }).prop(sc, (v) => set(v), p0, p0 + drag, dragSec)
+          .callback(() => startFling(p0 + drag, v0, t + dragSec));
+      },
+      last: null, lastUp: null,
+    };
+    sc.addEventListener("pointerdown", (e) => {
+      if (d || (e.pointerType === "mouse" && e.button !== 0)) return;
+      try { sc.setPointerCapture(e.pointerId); } catch (_) { /* sintetički događaj */ }
+      stop();                                               // dodir zaustavlja inerciju prošle geste
+      guard = true;
+      const b = e.target.closest ? e.target.closest(PRESS_SEL) : null;
+      // lice diramo samo ako ga je spustio ovaj dodir (npr. busy dugme kupovine već nosi .is-pressed)
+      const own = b && sc.contains(b) && !b.disabled && !b.classList.contains("is-pressed") ? b : null;
+      d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: sc.scrollTop, scrolling: false, active: true,
+            target: e.target, btn: own, vel: 0, lastY: e.clientY, lastTs: e.timeStamp };
+      pressEl(d.btn, true);
+    });
+    // lice gore: .is-pressed skinut; :active (Chromium ga drži i uz pointer capture) gasi .is-cancel u CSS-u
+    const cancelPress = () => { pressEl(d.btn, false); sc.classList.add("is-cancel"); };
+    sc.addEventListener("pointermove", (e) => {
+      if (!d || e.pointerId !== d.id || !d.active) return;
+      const f = fit(), dx = (e.clientX - d.x0) / f, dy = (e.clientY - d.y0) / f;
+      if (!d.scrolling) {
+        if (Math.abs(dy) <= slop) { if (Math.abs(dx) > slop * 2) { d.active = false; cancelPress(); } return; }
+        if (Math.abs(dy) < Math.abs(dx) * S.dom) { d.active = false; cancelPress(); return; }
+        d.scrolling = true;
+        cancelPress();                                      // cancel_press: dugme pod prstom ne klikne
+        sc.classList.add("is-dragging");
+      }
+      set(clamp(d.p0 - dy, 0, max()));
+      // brzina po vremenu samog događaja (e.timeStamp), ne po trenutku obrade
+      const dt = (e.timeStamp - d.lastTs) / 1000;
+      if (dt > 0.0005) { d.vel += (((e.clientY - d.lastY) / f) / dt - d.vel) * S.lerp; d.lastY = e.clientY; d.lastTs = e.timeStamp; }
+    });
+    const end = (e, cancelled) => {
+      if (!d || e.pointerId !== d.id) return;
+      const g = d;
+      d = null;
+      guardUntil = performance.now() + 400;
+      sc.classList.remove("is-dragging", "is-cancel");
+      pressEl(g.btn, false);
+      if (cancelled || !g.active) return;
+      if (!g.scrolling) {                                   // dugme u skrol listi okida na PUŠTANJE
+        guard = false;
+        if (g.target.isConnected) g.target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, clientX: e.clientX, clientY: e.clientY, detail: 1 }));
+        guard = true;
+        return;
+      }
+      api.lastUp = { vel: Math.round(g.vel / G), rest: Math.round(e.timeStamp - g.lastTs) };
+      if ((e.timeStamp - g.lastTs) / 1000 > S.rest) return; // prst je stajao > 0,08 s → bez inercije
+      if (Math.abs(g.vel) >= vmin) startFling(sc.scrollTop, -g.vel, MM.now());
+    };
+    sc.addEventListener("pointerup", (e) => end(e, false));
+    sc.addEventListener("pointercancel", (e) => end(e, true));
+    // pravi klik poslije geste ide na listu (capture), ne na dugme: tap je gore sintetički klik — pravi se guta
+    sc.addEventListener("click", (e) => {
+      if (e.isTrusted && guard && performance.now() < guardUntil) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    // miš: povlačenje slike bi pokrenulo „drag & drop" pregledača (pointercancel) — telefon to nema
+    sc.addEventListener("dragstart", (e) => e.preventDefault());
+    if (o.wheel !== false) sc.addEventListener("wheel", (e) => {
+      if (e.ctrlKey) return;                                // zum pregleda
+      e.preventDefault();
+      stop();
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * sc.clientHeight : e.deltaY;
+      const step = Math.abs(px) < 40 ? px : Math.sign(px) * sc.clientHeight * S.wheel;   // touchpad 1:1, točkić 1/8
+      set(clamp(sc.scrollTop + step, 0, max()));
+    }, { passive: false });
+    sc._ts = api;
+    return api;
   };
 
   /* ---------------- sheet / pop-up / toast ----------------
    * Zvuk: ui_open na početku ulaza, ui_close na početku izlaza (popup_modal.gd:124/139,
-   * main_menu.gd:1573/1590); X dugme prvo ui_back (wardrobe_sheet.gd:932), pa ui_close. */
+   * main_menu.gd:1573/1590); X dugme prvo ui_back (wardrobe_sheet.gd:932), pa ui_close.
+   * K3 (opt-in, kao igra):
+   *   drag: true    → povlačenje dolje za ručicu i zaglavlje (Ormar, wardrobe_sheet.gd:622);
+   *   drag: "panel" → bilo gdje na sheetu osim dugmadi i liste koja skrola (detalj cvijeta, Boosts / Basket);
+   *         > 160 px igre (T.sheet.closePx) zatvara samo uz ui_close; inače nazad T.sheet.snap 0.18 s CUBIC OUT,
+   *         uz Reduce motion odmah (flower_detail_sheet.gd:441); api.drag(dy, at) = simulate_drag (px igre).
+   *   back: true    → Esc (Android back) zatvara GORNJI otvoreni sheet / pop-up samo uz ui_close (bez ui_back);
+   *         MM.ui.back(at) radi isto iz koda / vremenske linije. */
+  const OPEN = [];   // otvoreni sheet / pop-up redom otvaranja; Esc gleda samo zadnji
+  let escBound = false;
+  ui.back = (at) => {
+    const top = OPEN[OPEN.length - 1];
+    if (!top || !top.back) return false;
+    top.close(at, "back");
+    return true;
+  };
+  function sheetDrag(p, body, mode, close, api) {
+    const S = MM.motion.T.sheet, G = MM.motion.GPX;
+    let g = null, tw = null, y = 0;
+    p.classList.add(mode === "panel" ? "is-drag-panel" : "is-drag");
+    const setY = (v) => { y = v; p.style.transform = v > 0.01 ? `translateY(${v.toFixed(2)}px)` : ""; };
+    const kill = () => { if (tw) tw.kill(); tw = null; };
+    const fit = () => { const r = p.getBoundingClientRect(); return (p.offsetHeight && r.height / p.offsetHeight) || 1; };
+    const release = (at) => {
+      kill();
+      if (y > S.closePx * G) { close(at, "drag"); return; }   // izlaz kreće s mjesta gdje je prst pustio
+      if (y <= 0.5 || MM.reduceMotion) { setY(0); return; }
+      tw = MM.tween({ at }).prop(p, (v) => setY(v), y, 0, S.snap, "CUBIC", "OUT");
+    };
+    p.addEventListener("pointerdown", (e) => {
+      if (g || (e.pointerType === "mouse" && e.button !== 0) || p.classList.contains("is-out")) return;
+      const tg = e.target;
+      if (tg.closest("button, a, input, select, textarea, .mm-close, [data-no-drag], .mm-scroll")) return;
+      if (mode !== "panel" && !tg.closest(".mm-sheet-head, .mm-sheet-grab")) return;
+      if (mode === "panel" && body.contains(tg) && body.scrollHeight > body.clientHeight + 1) return;   // tijelo skrola
+      try { p.setPointerCapture(e.pointerId); } catch (_) { /* sintetički događaj */ }
+      kill();
+      g = { id: e.pointerId, y0: e.clientY, from: y };
+    });
+    p.addEventListener("pointermove", (e) => {
+      if (g && e.pointerId === g.id) setY(Math.max(0, g.from + (e.clientY - g.y0) / fit()));
+    });
+    const up = (e) => { if (g && e.pointerId === g.id) { g = null; release(); } };
+    p.addEventListener("pointerup", up);
+    p.addEventListener("pointercancel", up);
+    api.drag = (dy, at) => { kill(); setY(Math.max(0, dy * G)); release(at); };
+    api.dragY = () => y / G;
+  }
   function overlay(phone, kind, o) {
     const veil = MM.el("div", "mm-veil" + (kind === "pop" ? " is-pop" : ""), phone.layer);
     const p = MM.el("div", kind === "sheet" ? "mm-sheet" : "mm-pop", phone.layer);
@@ -355,9 +547,18 @@
     const body = MM.el("div", "mm-sheet-body", p);
     if (o.body) o.body(body);
     let closed = false;
+    const entry = { back: !!o.back, close: null };
+    OPEN.push(entry);
+    if (o.back && !escBound) {
+      escBound = true;
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.repeat && ui.back()) e.preventDefault(); });
+    }
+    /** how: "x" (X dugme: ui_back pa ui_close) · "drag" / "back" / veo / kod: samo ui_close */
     const close = (at, how) => {
       if (closed) return;
       closed = true;
+      const i = OPEN.indexOf(entry);
+      if (i >= 0) OPEN.splice(i, 1);
       const t = at != null ? at : MM.startT();
       if (how === "x" && at != null) sfx("ui_back", { at: t });
       if (o.sfx !== false) sfx("ui_close", { at: t });
@@ -367,20 +568,31 @@
       if (!MM.frozen) setTimeout(() => { veil.remove(); p.remove(); }, (out + Math.max(0, t - MM.now())) * 1000 + 40);
       o.onClose && o.onClose(t);
     };
+    entry.close = close;
     x.addEventListener("click", () => close(null, "x"));
     veil.addEventListener("click", () => close());
+    const api = { veil, panel: p, body, close };
+    if (kind === "sheet" && o.drag) sheetDrag(p, body, o.drag, close, api);
     if (o.closeAt != null) MM.timeline([[o.closeAt, (t) => close(t, o.closeBy || "x")]]);
-    return { veil, panel: p, body, close };
+    return api;
   }
   ui.sheet = (phone, o = {}) => overlay(phone, "sheet", o);
   ui.pop = (phone, o = {}) => overlay(phone, "pop", o);
 
-  /** Toast: PopupToast (ui_toast, ulaz 0.18 s, vidljiv 1.6 s) ili o.shop = Shop _Toast (tih, samo alpha). */
+  /** Toast: PopupToast (ui_toast, ulaz 0.18 s, vidljiv 1.6 s) ili o.shop = Shop _Toast (tih, samo alpha).
+   *  Položaj (K4): default iznad donje navigacije; o.above: el → 14 px iznad gornje ivice tog elementa
+   *  (Looks: iznad bine sheeta; mjeri se u trenutku poziva); o.bottom: px od dna sloja. */
   ui.toast = (phone, text, o = {}) => {
     const t = MM.el("div", "mm-toast" + (o.shop ? " is-shop" : ""), phone.layer);
     // iznad donje navigacije (visina trake se mjeri — nikad fiksni piksel od dna ekrana)
     const nav = phone.nav && phone.nav.offsetHeight ? phone.nav.offsetHeight : 0;
-    t.style.bottom = `${nav + 14}px`;
+    let bottom = nav + 14;
+    if (o.bottom != null) bottom = o.bottom;
+    else if (o.above && o.above.getBoundingClientRect) {
+      const L = phone.layer, lr = L.getBoundingClientRect(), s = (L.offsetHeight && lr.height / L.offsetHeight) || 1;
+      bottom = (lr.bottom - o.above.getBoundingClientRect().top) / s + 14;
+    }
+    t.style.bottom = `${bottom.toFixed(1)}px`;
     if (o.icon) t.appendChild(MM.icon(o.icon));
     MM.el("span", "", t, text);
     const at = o.at != null ? o.at : MM.startT();

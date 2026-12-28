@@ -32,7 +32,9 @@
   --m-press: 0s;               /* hub_pressable / ui_click_button / shop_buy_button.gd:185 — instant */
   --m-press-px: 1.5px;         /* lice 4 px igre dolje (ui_coin_price.gd:120 press × 4), sjena ostaje */
   --m-press-scale-tab: 0.96;   /* hub_tab.gd:106 */
-  --m-press-scale-seg: 0.97;   /* shop_tab_bar.gd:144 (tab u ekranu), item_card.gd:31 */
+  --m-press-scale-seg: 0.97;   /* shop_tab_bar.gd:144 (tab u ekranu) — trenutno */
+  --m-press-card: 0.08s;       /* K5: kartica Ormara 0.97 i nazad, linear (wardrobe_pressable.gd:92, T_PRESS; ne ide kroz UiMotion) */
+  --m-press-scale-card: 0.97;  /* item_card.gd:31 press_scale */
   --m-pop-up: 0.088s;          /* shop_buy_button.gd:195 — T_POP 0.22 × 0.4, BACK OUT, 1 → 1.06 */
   --m-pop-down: 0.132s;        /* T_POP × 0.6, BACK OUT, 1.06 → 1 */
   --m-pop-peak: 1.06;
@@ -57,7 +59,7 @@
   --m-sheet-in: 0.32s;         /* sheet_slide.gd — cubic-out, sheet odozdo */
   --m-sheet-out: 0.28s;        /* main_menu.gd:1583 — CUBIC IN */
   --m-sheet-dim: 0.22s;        /* veo 0 → 1 linear (Basket/Upgrades; Ormar 0.198) */
-  --m-sheet-snap: 0.18s;       /* povlačenje nazad, CUBIC OUT; zatvara se poslije 160 px */
+  --m-sheet-snap: 0.18s;       /* povlačenje nazad, CUBIC OUT; zatvara se poslije 160 px igre (ui.sheet({drag}) uz RM: odmah) */
   --m-modal-in: 0.22s;         /* popup_modal.gd:114 — kutija 0.9 → 1 BACK OUT, alpha linear */
   --m-modal-out: 0.16s;        /* → 0.96 CUBIC IN, alpha linear */
   --m-modal-from: 0.9;

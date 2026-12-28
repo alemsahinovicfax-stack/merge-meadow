@@ -45,7 +45,9 @@ Trajanja u sekundama; pikseli u px igre (1080 širina; u kitu ÷ 2,667). „Kit"
 | Interakcija | Igra (izvor) | Trajanje · krivulja · vrijednosti | Kit | Godot poziv |
 |---|---|---|---|---|
 | Pritisak dugmeta | `shop_buy_button.gd:185`, `ui_coin_price.gd:120`, `hub_pressable.gd` | **trenutno** (zamjena stila); lice 4 px dolje, sjena za toliko kraća | `--m-press: 0s`, `--m-press-px` | `press * 4.0` u `_draw`, stil `pressed` |
-| Pritisak taba | `hub_tab.gd:106`, `shop_tab_bar.gd:144` | trenutno; skala 0,96 (hub) / 0,97 (Shop) | `--m-press-scale-tab/-seg` | `scale = Vector2.ONE * 0.96` |
+| Pritisak taba | `hub_tab.gd:106`, `shop_tab_bar.gd:144` | trenutno; skala 0,96 (hub) / 0,97 (Shop); u Shopu se skupi samo labela (pilule i palac crta traka, `:146`) | `--m-press-scale-tab/-seg`; samo labela: `ui.tabs({press:"label"})` (K6) | `scale = Vector2.ONE * 0.96` |
+| Pritisak kartice Ormara | `wardrobe_pressable.gd:92`, `item_card.gd:31`, `ui_wardrobe.gd:88` | 0,08 linear → 0,97 i nazad, oko centra; ne ide kroz UiMotion (isto uz RM) | `.mm-press-card`, `--m-press-card`, `T.cardPress` (K5) | `create_tween().tween_property(self, "scale", ONE * press_scale, T_PRESS)` |
+| Skrol liste prstom | `touch_scroller.gd:15–18, 105–147`, `drag_scroll.gd:7` | prag 12 px i \|dy\| ≥ 1,2·\|dx\|; prst 1:1, bez gume; `cancel_press`; inercija v·e^(−4,5 t), 240…6000 px/s, staje < 30 px/s; prst stajao > 0,08 → bez inercije; tiho | `ui.list({touch:true})` / `ui.touchScroll` (K2), `T.scroll` | `TouchScroller.attach(scroll)` |
 | Pop promjene stanja (buy → potvrda → Yours, timeout) | `shop_buy_button.gd:195` | 0,088 + 0,132 BACK OUT; 1 → 1,06 → 1 | `mm-state-pop`, `MM.anim.pop` | `tween_property(self, "scale", ONE * UiMotion.peak(1.06), T_POP * 0.4).set_trans(UiMotion.trans(TRANS_BACK))` |
 | Traka potvrde | `ui_shop_v2.gd:86`, `shop_buy_button.gd:77` | 3,0 linear, 1 → 0; zlatna, 8 px, 12 px od dna | `--m-confirm`, `.mm-btn-bar` | `tween_method(_set_bar, 1.0, 0.0, T_CONFIRM_TIMEOUT)` |
 | Kupljeno: prsten i „✓ Yours" | `ui_coin_price.gd:48–55, 160`, `shop_buy_button.gd:95` | prsten 0,42 CUBIC OUT, r = h · 0,3 → 1,6, 12 px, `#FFF5D1`, alpha 1 − k; lice 0,6 | `--m-ring`, `.mm-btn-ring`, `--m-buying` | `_play_buying()` |
@@ -60,10 +62,11 @@ Trajanja u sekundama; pikseli u px igre (1080 širina; u kitu ÷ 2,667). „Kit"
 | Hub tab aktivan | `hub_tab.gd:96`, `meta_hub_controller.gd:700` | trenutno (ikona 64 → 72 px, −2 px, alpha 0,82 → 1) | `ph.setTab(id)` | — |
 | Sheet ulaz | `sheet_slide.gd:70`, `main_menu.gd:1571` | 0,32 cubic-out od +visina; veo 0 → 1 linear 0,22; 2 kadra zagrijavanja | `.mm-sheet`, `MM.anim.sheetIn` | `SheetSlide.run(sheet, from_y, to_y, ANIM.sheet_in, dim, ANIM.modal_in)` |
 | Sheet izlaz | `main_menu.gd:1583–1600` | 0,28 CUBIC IN; veo linear | `.mm-sheet.is-out`, `MM.anim.sheetOut` | `tween_property(…, "position:y", …, UiMotion.dur(ANIM.sheet_out))` |
-| Sheet povlačenje | `main_menu.gd:1604–1624` | > 160 px dolje zatvara; inače nazad 0,18 CUBIC OUT | `--m-sheet-snap`, `T.sheet.closePx` | isto |
+| Sheet povlačenje | `main_menu.gd:1604–1624`, `flower_detail_sheet.gd:410–447` | > 160 px dolje zatvara (samo `ui_close`); inače nazad 0,18 CUBIC OUT, uz RM odmah | `ui.sheet({drag})` (K3), `--m-sheet-snap`, `T.sheet.closePx` | isto |
+| Sheet: Esc / Android back | `flower_detail_sheet.gd:204–214` | zatvara gornji sheet, samo `ui_close` | `ui.sheet({back:true})`, `MM.ui.back()` (K3) | `ui_cancel` / `NOTIFICATION_WM_GO_BACK_REQUEST` |
 | Modal ulaz / izlaz | `popup_modal.gd:114–154` | 0,22: kutija 0,9 → 1 BACK OUT + alpha, veo linear · 0,16: → 0,96 CUBIC IN + alpha | `.mm-pop`, `MM.anim.modalIn/Out` | `PopupModal` |
 | Coach oblačić | `popup/coach_bubble.gd:7`, `ui_popups.gd:280` | 0,18 BACK OUT 0,85 → 1 (pivot vrh repa); izlaz 0,14 alpha | `--m-coach-*` | `UiPopups.tween_coach_in` |
-| Toast (PopupToast) | `popup_toast.gd:35–56`, `ui_popups.gd:289` | ulaz 0,18 (y +24 CUBIC OUT + alpha); vidljiv do 1,6 **od početka**; izlaz 0,16 alpha; najviše 2, korak 116 px | `ui.toast`, `MM.anim.toast` | `UiPopups.tween_toast_in` |
+| Toast (PopupToast) | `popup_toast.gd:35–56`, `ui_popups.gd:289` | ulaz 0,18 (y +24 CUBIC OUT + alpha); vidljiv do 1,6 **od početka**; izlaz 0,16 alpha; najviše 2, korak 116 px | `ui.toast`, `MM.anim.toast`; položaj `{above: el}` / `{bottom}` (K4) | `UiPopups.tween_toast_in` |
 | Shop toast | `shop_screen.gd:979–999` | samo alpha: 0,2 / 1,6 / 0,25 linear | `ui.toast(…, {shop: true})` | `_Toast` |
 | Nagrade u modalu | `ui_popups.gd:299–312` | čip 0,24 BACK OUT 0,6 → 1 + alpha; stagger 0,09 | `MM.anim.rewardChips` | `UiPopups.tween_reward_reveal` |
 | Rasipanje nagrade (berba, ★3, ciljevi, trofej) | `scatter_burst.gd:22–37, 77–139` | lepeza 0,16 (poz. QUAD OUT, skala 0,6 → 1 BACK OUT, nagib ±16°, −160°…−20°, 64–112 px) → čeka 0,05 + 0,045·i → let 0,35 SINE IN, luk 140·clamp(d/900; 0,35; 1), skala → 0,7; ≤ 6 komada, ≤ 24 živa; coin 64 px, sjeme 92 px | `MM.anim.scatter`, `ui.reward` | `ScatterBurst.play()` |
@@ -233,6 +236,16 @@ Uz MP4 ide `<stanje>_sfx.json` (log). `--no-audio` preskače traku.
 | „New" iskoči i zarotira | statično (igra) |
 | RM: sheet / modal = fade 0,12 s; sve tranzicije 0,12 s | `UiMotion`: isti pokret × 0,55 (min 0,06), bez popa i drhtaja |
 
+### 5.1 Svjesne razlike kita od igre (ostaju dok vlasnik ne odluči)
+
+Iz poređenja četiri mockupa (`design/ui-redesign/_konzistentnost.md`, grana `claude/mock-shop-seasons-d6f2bf`,
+c42613d, „Kit — stavke"). K2–K6 su u kitu v1.3 kao opcija (README kita § Dodir); ove dvije su pravilo:
+
+| # | Igra | Kit | Zašto ostaje |
+|---|---|---|---|
+| K1 | dugme van liste okida radnju na **dodir** (`hub_pressable.gd:92–94`) | radnja na **click** (puštanje); zvuk tapa je i u kitu na dodir | svi mockupi prate kit; promjena ide u `ui.tapSound` / `ui.button` i sva četiri mockupa zajedno — pitanje vlasniku D1 (`pitanja-zvuk-pokret-fps.md`) |
+| K7 | Shop tab: pomak novog sadržaja 48 px **i uz RM** (`shop_screen.gd:365`, `T_TAB` ne ide kroz UiMotion) | `MM.anim.tabSwitch` uz RM: pomak 0 (`shake()`), trajanje isto kao igra | pravilo kita: Reduce motion ide po `UiMotion` (§ 3); igra je ovdje nedosljedna (§ 7) |
+
 ## 6. Budžet — izmjereno
 
 `bench.py --seek` (2026-12-27): rad **stranice** po kadru — za svaki kadar 60 fps-a `MM.seek` (tickeri,
@@ -282,7 +295,7 @@ teksture.
 - Toast: 5 stilova (PopupToast, ApplyToast, Shop `_Toast`, Home „Unlocked", NeedCoinsBubble).
   Kit: PopupToast, uz `shop: true` za Shop.
 - Drhtaj: 5 izvedbi (Shop, Camp kartica, Camp „fali", korpa ±10 px, Endless ±8 px sinus). Kit: Shop.
-- Tab u ekranu: Shop 0,2 s / 48 px u smjeru taba; Camp 0,16 s / 24 px uvijek zdesna.
+- Tab u ekranu: Shop 0,2 s / 48 px u smjeru taba; Camp 0,16 s / 24 px uvijek zdesna. Shop pomak ostaje i uz RM (kit ga gasi, K7).
 - Veo sheeta 0,198 s (Ormar, detalj cvijeta) ili 0,22 s (Korpa, Nadogradnje). Kit: 0,22.
 - Sheet pod RM: četiri ponašanja (odmah / kraći ulaz / kraći ulaz bez kraćeg izlaza / fade).
 - Signal „tapni me" ★3: Journal (sjaj 1,2, iskre 1,6, klimanje svake 2,4) ≠ polje (2,4 / 1,8 / 4,2+).

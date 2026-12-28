@@ -10,7 +10,7 @@ povezano:
   - novi-zvukovi
   - vizuelni-jezik
   - CHECKPOINT
-ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motionu, saveu, memoriji i paketu iz redizajna Shopa/Journala i optimizacija builda 24, na jednom mjestu: top 5, 34 pitanja po temama (kontekst, opcije, preporuka, šta je sada, izvor), odluke donesene po pravilu „igra je uzor” i već riješeno."
+ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motionu, saveu, memoriji i paketu iz redizajna Shopa/Journala i optimizacija builda 24, na jednom mjestu: odgovori vlasnika od 28. 12. (sve odlučeno: zvuk po preporukama, M1 da, F3 B, mockupi odobreni), top 5, 40 pitanja po temama (kontekst, opcije, preporuka, šta je sada, izvor), odluke donesene po pravilu „igra je uzor”, već riješeno i napomene za spajanje."
 ---
 
 # Pitanja za vlasnika: zvuk, pokret i FPS
@@ -18,8 +18,9 @@ ai_sažetak: "Sva pitanja za vlasnika o zvuku, animacijama, FPS-u, Reduce motion
 Roditelj: [[04-experience/_index|Iskustvo]] · zvuk i pokret redizajna: [[pokret-i-zvuk]] · novi zvukovi: [[novi-zvukovi]].
 
 Sva pitanja iz posla na zvuku, animacijama i brzini (FPS), skupljena 2026-12-28 iz 10 grana i bilješki
-za predaju. Duplikati su spojeni. Istog dana dopunjeno sa 4 pitanja iz audita zvuka (Z3–Z6) i provjerom F3
-prema FPS grani `604e8ae`.
+za predaju. Duplikati su spojeni. Istog dana dopunjeno sa 4 pitanja iz audita zvuka (Z3–Z6), provjerom F3
+prema FPS grani `604e8ae` i sa 6 pitanja iz poređenja četiri mockupa (O1–O7 → D1, D2, L4, L5, J4, J5; O3 je
+B1, a O2 je isto što i stavka kita K1, pa je to jedno pitanje D1).
 
 **Kako odgovoriti:** dovoljno je napisati oznaku i slovo, npr. „S2: B, R4: da, M1: čekaj”. Ako na nešto ne
 odgovoriš, ostaje ono što piše pod **Sada**. Preporuke su iz izvora; gdje izvor nije dao preporuku,
@@ -28,6 +29,23 @@ preporuka je moja i označena sa ◇.
 Riječi: **RM** = Reduce motion (postavka „manje pokreta”). **ms** = hiljaditi dio sekunde; jedan frejm na
 60 fps traje 16,7 ms, pa sve preko toga igrač vidi kao trzaj. „Grana" = verzija koda u kojoj je posao
 urađen, još nije spojena u glavnu igru.
+
+## Odgovori vlasnika (28. 12.)
+
+Vlasnik je odgovorio na sve. Gdje ispod pod **Sada** piše drugačije, vrijedi odgovor odavde.
+
+| Tema | Odgovor |
+|---|---|
+| Zvuk | „Ti izaberi po svom”, pa vrijede preporuke: **Z1** odobreno · **Z2** A · **Z3** A · **Z4** C · **Z5** A · **Z6** A · **S2** B · **L1** A · **J2** A · **J3** A · **B1** A |
+| M1 — „mali RAM” (D4) | **A**: uključiti sada |
+| F3 — save Ormara | **B**: 0,5 s kasnije u pozadini, odmah na pauzi i izlasku |
+| Mockupi | **odobreni**; redizajn ide u sljedeći build |
+| F1 — telefon | vlasnik sam proba build na svom telefonu; model telefona još ne znamo |
+| Sve ostalo (S, L, B, J, R, F, M, D; O1–O7) | **preporuka**: S1 A · S3 A · L2 A · L3 A · L4 A · L5 A · B2 A · B3 B · J1 A · J4 A · J5 A · D1 A · D2 A · R1–R7 A · F2 A · M2 A · M3 A · M4 A · M5 B · M6 A (kad se zna telefon, F1) |
+
+Šta to znači za grane: Z3 i Z4 C = spajanje `claude/audio-z3-z4`; M1 = spajanje `claude/opt-mem-decisions`
+(9b4da8e); F3 = nova izmjena na FPS grani (kao F2). K1 ostaje kako jeste (D1 A), a Looks uzima pritisak
+kartice iz kita (L5 A, `.mm-press-card`).
 
 ## Top 5 odluka koje najviše utiču
 
@@ -71,7 +89,7 @@ Poslije kupovine Pip u pop-upu skoči (binky), pa mahne. Igra u Shopu nema Pipa,
 - **Sada:** A.
 - **Izvor:** `claude/mock-shop-seasons-d6f2bf`: `shop-seasons.md`, pitanje 11.
 
-## Shop › Looks (3)
+## Shop › Looks (5)
 
 ### L1 · Zvuk kad tapneš Pipa u pop-upu izgleda
 Danas je tap tih, kao tap na izlog skina u Shopu. Na polju sezone isti tap ima zvuk („pop”).
@@ -96,6 +114,23 @@ brzinom. Razlika se vidi samo na rubu kadra (±11 dp).
 - **Sada:** mockup ima 5 slojeva; plan za igru je A.
 - **Izvor:** `claude/redesign-godot-perf-15636b`: `fps-budzet-godot.md`, pitanje 1 i § 8.
 
+### L4 · ‹ › na skinu: jedan zvuk ili dva (O6)
+Strelice ‹ › na skinu sviraju `ui_swipe` i `wear` u istom trenutku (`looks.js:617` i `:885`). U Ormaru izbor
+skina ima samo zvuk oblačenja (`wardrobe_pressable.gd:14`). Igra strelice nema, pa nema ni uzora.
+- **Opcije:** A) jedan zvuk (`wear`), kao Ormar · B) oba zvuka.
+- **Preporuka:** A. Dva zvuka u istom trenutku zvuče kao jedan mutan zvuk.
+- **Sada:** B.
+- **Izvor:** `claude/mock-shop-seasons-d6f2bf`: `design/ui-redesign/_konzistentnost.md` (c42613d), O6 (prijedlog
+  za `looks.js:617`).
+
+### L5 · Pritisak kartice kroz 0,08 s, kao Ormar (O7)
+Kartica Ormara se pri dodiru skupi na 0,97 kroz 0,08 s i vrati isto tako (`wardrobe_pressable.gd:92`). Looks
+je skupi odmah (`looks.css:195–196`). Kit sada ima token i klasu za to: `.mm-press-card` (stavka K5).
+- **Opcije:** A) da, kao Ormar · B) ostaviti odmah.
+- **Preporuka:** A. Ista kartica u igri se tako ponaša, a promjena je jedna klasa.
+- **Sada:** B.
+- **Izvor:** `_konzistentnost.md` (c42613d), O7 i K5 · kit `claude/ui-kit-f5144a` v1.3.
+
 ## Shop › Boosters (3)
 
 ### B1 · Zvuk u pregledu boostera (Merge Hint, Auto Merge)
@@ -106,7 +141,7 @@ prva dva kruga, a `novi-zvukovi.md` kaže da je pregled tih (Merge Hint je i u i
   desilo. Ako ipak želiš zvuk, onda C.
 - **Sada:** B u prototipu. Poslije odluke se usklađuju oba dokumenta.
 - **Izvor:** `claude/mock-shop-boosters-cf6204`: `shop-boosters.md`, pitanje 6 · `claude/redesign-sfx-dc426e`:
-  `novi-zvukovi.md`, pitanje 3.
+  `novi-zvukovi.md`, pitanje 3 · `_konzistentnost.md` (c42613d), O3 (isto pitanje).
 
 ### B2 · Muncher na kraju petlje pregleda
 Kad se petlja vrati na početak, Muncher izblijedi za 0,3 s. Arena nema petlju, pa nema uzora.
@@ -122,7 +157,7 @@ Shop ne otključava sezonu; igrač je otvara na Home. Kartica tada piše „Open
 - **Sada:** A (tekst je prijedlog).
 - **Izvor:** `claude/mock-shop-boosters-cf6204`: `shop-boosters.md`, pitanje 9.
 
-## Journal (3)
+## Journal (5)
 
 ### J1 · Čestice sezone u velikoj slici detalja cvijeta
 Detalj cvijeta u igri danas nema čestica (latice, snijeg…); igra ih ima samo na polju sezone. Prototip ih drži
@@ -144,6 +179,44 @@ Journal ima zvuk okreta stranice i drugi, puniji zvuk (harfa) za otvaranje pogla
 - **Preporuka ◇:** A. Skok na poglavlje je veći događaj, kao otvaranje polja na Home.
 - **Sada:** A.
 - **Izvor:** `claude/redesign-sfx-dc426e`: `novi-zvukovi.md`, pitanje 5.
+
+### J4 · Prag za okret stranice prstom (O4)
+Journal okrene stranicu kad prst pređe 50 px ekrana (zavisi od zuma pregleda), uz omjer osa 1,4 i bez brzog
+poteza. Igra okreće na 18 % širine stranice ili na brz potez (320 px/s), uz omjer 1,15
+(`swipe_pager.gd:15, 320–322`).
+- **Opcije:** A) kao igra, bez brzog poteza (18 %, 1,15) · B) A i brz potez (traži praćenje brzine prsta) ·
+  C) ostaviti.
+- **Preporuka:** A. Isti pokret prsta onda radi isto u mockupu i u igri, bez obzira na zum.
+- **Sada:** C.
+- **Izvor:** `_konzistentnost.md` (c42613d), O4 (prijedlog za `journal.js:716–717`).
+
+### J5 · Dva toasta jedan za drugim (O5)
+Igra drži najviše 2 toasta; drugi stoji 116 px ispod prvog (`popup_toast.gd:44, 96`). Journal ih stavlja
+jedan preko drugog (`journal.js:1339–1344`), a toast je na vrhu ekrana.
+- **Opcije:** A) najviše 2, drugi ispod prvog (kao igra) · B) najviše 2, drugi iznad prvog · C) ostaviti.
+- **Preporuka:** A (najviše 2, kao igra). Smjer ◇: ispod prvog, jer je toast gore, pa drugi ostaje na ekranu.
+- **Sada:** C.
+- **Izvor:** `_konzistentnost.md` (c42613d), O5.
+
+## Svi mockupi (2)
+
+### D1 · Dugme van liste: radnja na dodir ili na puštanje (O2, kit K1)
+Igra okida radnju dugmeta van liste već kad prst dotakne dugme (`hub_pressable.gd:92–94`). Kit i sva četiri
+mockupa je okidaju kad se prst digne. Zvuk tapa je i u kitu na dodir; razlika je samo trenutak radnje.
+- **Opcije:** A) ostaviti kit (radnja na puštanje) · B) kao igra (na dodir); tada se mijenja `ui.tapSound` /
+  `ui.button` u kitu i sva četiri mockupa zajedno.
+- **Preporuka:** A. Zvuk već daje odziv na dodir, a promjena bi dirala sve mockupe odjednom.
+- **Sada:** A.
+- **Izvor:** `_konzistentnost.md` (c42613d), K1 i O2 · [[pokret-i-zvuk]] § 5.1.
+
+### D2 · Support tab (4. tab) u sva tri Shop mockupa (O1)
+Igra bez kupovina za pravi novac nema Support tab (`ui_shop_v2.gd:145`). Boosters ga predlaže kao 4. tab;
+Seasons i Looks imaju 3 taba.
+- **Opcije:** A) prikazati u sva tri (jedan red u Seasons i Looks) · B) ne prikazivati dok kupovine ne rade.
+- **Preporuka:** A (po Boosters pitanju 3).
+- **Sada:** Boosters ima 4 taba, Seasons i Looks 3.
+- **Izvor:** `_konzistentnost.md` (c42613d), O1 · `claude/mock-shop-boosters-cf6204`: `shop-boosters.md`,
+  pitanje 3.
 
 ## Zvuk (6)
 
@@ -384,8 +457,16 @@ Ovo je odlučeno jer igra za isti korak već radi tako. Ako želiš drugačije, 
 Mockupi imaju i pitanja o sadržaju i rasporedu. Ona su u svojim dokumentima:
 - Seasons 1–5 (redoslijed sezona, besplatne sezone, „Coming soon”, Pip u pop-upu);
 - Looks 1–11 (nijanse livade, „Wear”, Sir Pip, filter, analitika …);
-- Boosters 1–5 (Auto Merge u Shopu, Starter Pack, Support);
+- Boosters 1–5 (Auto Merge u Shopu, Starter Pack, Support; Support u sva tri Shop mockupa je D2);
 - Journal 1–4 (tabovi, „Collect N”, tema koju nemaš, prevlačenje).
+
+## Napomene za spajanje
+
+- `claude/redesign-sfx-dc426e` (0a903cf), `docs/04-experience/ui-redesign/slusanje/slusanje.md`, § Povezano: piše da
+  je `slusanje-z3-z4.md` „na toj grani”, tj. na kit grani (`claude/ui-kit-f5144a`). Fajl je na grani
+  `claude/audio-z3-z4`, u istom folderu (`docs/04-experience/ui-redesign/slusanje/slusanje-z3-z4.md`). Kad se obje
+  grane spoje, fajlovi stoje jedan do drugog; tada „na toj grani” zamijeniti s „u istom folderu”. Ispraviti pri
+  spajanju, ne na toj grani.
 
 ## Povezano
 

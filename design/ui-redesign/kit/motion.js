@@ -266,8 +266,14 @@
     need:      { in: 0.15, from: 0.9, life: 1.6, src: "need_coins_bubble.gd:23–24, 81" },
     tab:       { sec: 0.2, slide: 48, trans: "CUBIC", ease: "OUT", src: "shop_screen.gd:340 · shop_tab_bar.gd:64 (T_TAB, TAB_SLIDE_PX)" },
     tabPress:  { hub: 0.96, seg: 0.97, src: "hub_tab.gd:106 · shop_tab_bar.gd:144 (trenutno)" },
+    // K5: kartica Ormara se skuplja i vraća kroz 0.08 s linear (tween bez set_trans; T_PRESS ne ide kroz UiMotion → isto uz RM)
+    cardPress: { scale: 0.97, sec: 0.08, trans: "LINEAR", src: "wardrobe_pressable.gd:16, 92 · item_card.gd:31 · ui_wardrobe.gd:88 T_PRESS" },
+    // K2: TouchScroller (px igre; kit množi s GPX): prag, os, inercija v·e^(−k·t), bez gume i lijepljenja
+    scroll:    { slop: 12, dom: 1.2, min: 240, max: 6000, k: 4.5, stop: 30, rest: 0.08, lerp: 0.6, wheel: 0.125,
+                 src: "touch_scroller.gd:15–18, 105–147 · drag_scroll.gd:7 TAP_SLOP" },
     page:      { sec: 0.28, trans: "CUBIC", ease: "OUT", src: "swipe_pager.gd:11, 159 (SNAP_DURATION)" },
-    sheet:     { in: 0.32, out: 0.28, dim: 0.22, snap: 0.18, closePx: 160, src: "sheet_slide.gd:70 · main_menu.gd:1571–1624" },
+    // snap / closePx: povlačenje dolje (K3, ui.sheet({drag})) — > 160 px igre zatvara, inače nazad 0.18 CUBIC OUT, uz RM odmah
+    sheet:     { in: 0.32, out: 0.28, dim: 0.22, snap: 0.18, closePx: 160, src: "sheet_slide.gd:70 · main_menu.gd:1571–1624 · flower_detail_sheet.gd:410–447 · ui_popups.gd:65" },
     modal:     { in: 0.22, out: 0.16, from: 0.9, to: 0.96, src: "popup_modal.gd:114–154" },
     coach:     { in: 0.18, out: 0.14, from: 0.85, src: "coach_bubble.gd:92 · ui_popups.gd:280" },
     toast:     { in: 0.18, hold: 1.6, out: 0.16, rise: 24, src: "popup_toast.gd:35–56 · ui_popups.gd:289" },
