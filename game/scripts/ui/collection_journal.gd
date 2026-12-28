@@ -551,6 +551,9 @@ func _apply_frame() -> void:
 	$Bg.color = paper
 	for cap: ColorRect in [cap_top, cap_bottom, cap_left, cap_right]:
 		cap.color = paper
+	# #7: zalijepljeno zaglavlje je „na pozadini stranice" (journal-sezona § 8.8) — isti papir.
+	if _sticky_bg != null:
+		_sticky_bg.color = paper
 	if _ornaments != null:
 		_ornaments.kind = CosmeticCatalog.get_album_ornament(frame_id) if golden else ""
 	title_accent.visible = not golden

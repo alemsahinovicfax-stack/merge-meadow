@@ -14,7 +14,8 @@ extends SceneTree
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
 ##   6. zaključan red („???") nema detalj;
 ##   7. zaglavlje sezone ima tagline; skrol kroz sezonu drži zalijepljeno zaglavlje te sezone na vrhu;
-##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2);
+##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2); njegova pozadina prati
+##      papir albuma (b24 #7);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
@@ -411,6 +412,23 @@ func _run() -> void:
 				_fail("a drag from the sticky header must not open a row")
 				_journal.call("close_flower_detail", false)
 				await _await_closed()
+	# 7c · build 24 #7: pozadina zalijepljenog zaglavlja prati papir albuma (Night Sky = lavanda).
+	var sticky_bg: ColorRect = _journal.get("_sticky_bg")
+	var was_frame := str(_gs.call("get_equipped_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME))
+	(_gs.get("cosmetics").get("owned") as Dictionary)["journal_night"] = true
+	_gs.call("equip_cosmetic", "journal_night")
+	await _frames(2)
+	var night := CosmeticCatalog.get_album_paper("journal_night", Color.BLACK)
+	if sticky_bg == null or not sticky_bg.color.is_equal_approx(night):
+		_fail("sticky header background should follow the album paper %s (got %s)" % [str(night), "null" if sticky_bg == null else str(sticky_bg.color)])
+	if was_frame.is_empty():
+		_gs.call("unequip_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME)
+	else:
+		_gs.call("equip_cosmetic", was_frame)
+	await _frames(2)
+	var page_bg: Color = (_journal.get_node("Bg") as ColorRect).color
+	if sticky_bg != null and not sticky_bg.color.is_equal_approx(page_bg):
+		_fail("after the frame change the sticky header should match the page again (%s vs %s)" % [str(sticky_bg.color), str(page_bg)])
 	if groups.size() > 1:
 		var g1: Control = groups[1]["group"]
 		var list: Control = _journal.get("list")
