@@ -99,6 +99,11 @@ const T_HINT_OUT := 0.12
 
 # --- Tekst (strings_en iz exporta) ---
 const S_COMING_SOON := "Coming soon"
+## Build 24 (J2): red „Free coins" na vrhu Looks (iza prekidača free_coins). Bez odbrojavanja.
+const S_FREE_COINS := "Free coins"
+const S_FREE_COINS_SUB := "Watch a short video"
+const S_FREE_COINS_LEFT := "%d / %d today"
+const S_FREE_COINS_DONE := "Come back tomorrow"
 const S_PLAY := "Play"
 const S_YOURS := "Yours"
 const S_WEARING := "Wearing"
