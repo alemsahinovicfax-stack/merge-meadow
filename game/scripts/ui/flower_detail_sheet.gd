@@ -68,6 +68,10 @@ var _close: Control
 func _ready() -> void:
 	name = "FlowerDetailOverlay"
 	z_index = 20
+	# Build 24 pregled #13: sheet klizi odozdo — dio ispod dna stranice (otvaranje, zatvaranje,
+	# vučenje dolje) se ne crta preko trake tabova. Scrim i sheet su unutar stranice, pa rez ništa
+	# drugo ne skriva (katalog #86).
+	clip_contents = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false

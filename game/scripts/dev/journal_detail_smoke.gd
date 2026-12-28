@@ -233,6 +233,10 @@ func _run() -> void:
 	var close_btn: Control = d.call("close_button")
 	if close_btn.get_global_rect().end.y > vis.size.y + 1.0:
 		_fail("Close button below the screen: %s" % str(close_btn.get_global_rect()))
+	# Build 24 pregled #13: sheet ne klizi preko trake tabova — overlay reže crtanje na stranicu.
+	var page_rect := (_journal as Control).get_global_rect()
+	if not d.clip_contents or d.get_global_rect().end.y > page_rect.end.y + 0.5:
+		_fail("the detail overlay should clip the sheet to the Journal page (clip %s, overlay %s, page %s)" % [str(d.clip_contents), str(d.get_global_rect()), str(page_rect)])
 	print("journal_detail_smoke: detail %s — '%s' · %s · %s · %s" % [t2, str(tx["note"]), str(tx["rarity"]), str(tx["grown"]), str(tx["found"])])
 
 	# 4b · dok je sheet otvoren, potez preko njega ne skrola listu
