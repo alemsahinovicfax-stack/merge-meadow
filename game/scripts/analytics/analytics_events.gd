@@ -111,9 +111,10 @@ static func host_for_key(key: String) -> String:
 
 
 ## Šalje samo prava igra na Androidu: PC build iz kapije (testovi iz paketa), editor i headless
-## testovi nikad ne zovu server.
-static func should_enable(key: String, on_android: bool, headless: bool) -> bool:
-	return on_android and not headless and not host_for_key(key).is_empty()
+## testovi nikad ne zovu server. Ni mjerni APK (preset „Android Phone Perf", feature `phone_perf`,
+## review N-08): to je cijela igra s dev scenom kao glavnom, a ne smije slati na ključ igre.
+static func should_enable(key: String, on_android: bool, headless: bool, perf_build: bool = false) -> bool:
+	return on_android and not headless and not perf_build and not host_for_key(key).is_empty()
 
 
 ## "ok" = server primio, "drop" = server odbio (4xx, ponavljanje ne pomaže), "retry" = mreža ili 5xx.

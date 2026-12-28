@@ -40,6 +40,7 @@ Pokretanje BEZ `--headless` (treba renderer), na laptopu s OpenGL-om:
 | **Ko troši glavni thread** (FPS b24) | `… -s res://scripts/dev/fps_attrib_bench.gd` (`MM_STATE=home_field / home_idle / arena_field / run`, `MM_MAIN_ONLY=1`, `MM_FULL_FIELD=1`) | gasi podstablo po podstablo i mjeri ms glavnog threada koje nosi; `MM_MAIN_ONLY=1` = samo jedan broj za brzi A/B |
 | Ambijent sezone (CPU) | `godot --headless --path game -s res://scripts/dev/ambient_cpu_bench.gd` | µs po kadru `SeasonAmbient.append_frame` (8 sezona × polje i run) + kontrolni zbir izlaza (izmjena ne smije promijeniti zbir) |
 | Slike animiranih elemenata | `… -s res://scripts/dev/fps_component_capture.gd` (`MM_OUT`, `MM_COMPARE`, `MM_PARTS=bubble,card,flower`) | oblačić s poklonom, kartica poklona, cvjetovi polja u zadanoj fazi; poređenje piksel po piksel |
+| Redizajn Shop + Journal | `.\scripts\redesign-bench.ps1` (`-Groups "empty,list"`, `-Check`) → `redesign_bench.gd` | efekti redizajna prije ugradnje, ≥ 2 tehnike po efektu, naizmjenično × 3, uz opterećenje laptopa — [[04-experience/ui-redesign/fps-budzet-godot\|fps-budzet-godot]] |
 
 - **`MM_ROOT=1 MM_VSYNC=1`** = kao igra na laptopu (prozor 540 × 960, 60 Hz): kolona `>20ms` su stvarno preskočeni frejmovi — to je „štekanje". Bez toga (SubViewport 1080 × 1920, vsync off) mjeri se propusnost.
 - Sa vsyncom iGPU spušta takt, pa je `gpu` kolona tada viša nego stvarna cijena — GPU porediti bez vsynca.

@@ -23,6 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
+. "$PSScriptRoot\release\android-presets.ps1"
 
 $repo = Get-RepoRoot
 $gameDir = Get-GameDir
@@ -42,8 +43,12 @@ $packSmokes = @("svg_source_smoke", "touch_scroll_smoke", "shop_open_smoke")
 
 # Brze provjere na početku (prije ~20 min testova).
 $presetsEarly = Get-Content (Join-Path $gameDir "export_presets.cfg") -Raw
-$name = ([regex]::Match($presetsEarly, '(?m)^version/name="([^"]+)"')).Groups[1].Value
-$code = ([regex]::Match($presetsEarly, '(?m)^version/code=(\d+)')).Groups[1].Value
+# Verzija iz tri Android preseta po imenu (Debug, Release AAB, Release APK); mjerni "Android
+# Phone Perf" ima svoj paket i code i ne ide na Play (review N-03). Na Play ide AAB.
+try { $gateEarly = Get-GateAndroidPresetVersions $presetsEarly } catch { Fail $_.Exception.Message }
+$aabEarly = $gateEarly | Where-Object { $_.Name -eq "Android Release AAB" }
+$name = $aabEarly.VersionName
+$code = $aabEarly.Code
 # Analitika i ekran verzije čitaju project.godot (export_presets.cfg nije u paketu) - moraju se slagati.
 $project = Get-Content (Join-Path $gameDir "project.godot") -Raw
 $projName = ([regex]::Match($project, '(?m)^config/version="([^"]+)"')).Groups[1].Value
@@ -121,10 +126,12 @@ if ($Matrix) {
 
 Step "4/6 Version code"
 $presets = Get-Content (Join-Path $gameDir "export_presets.cfg") -Raw
-$codes = @([regex]::Matches($presets, '(?m)^version/code=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
-if ($codes.Count -ne 1) { Fail "Android preseti imaju različit version/code: $($codes -join ', ')." }
+# Samo tri preseta po imenu (scripts\release\android-presets.ps1; proba: android-presets-test.ps1).
+try { $gatePresets = Get-GateAndroidPresetVersions $presets } catch { Fail $_.Exception.Message }
+$codes = @($gatePresets | ForEach-Object { $_.Code } | Sort-Object -Unique)
+if ($codes.Count -ne 1) { Fail "Android preseti imaju različit version/code: $(($gatePresets | ForEach-Object { "$($_.Name) $($_.Code)" }) -join ', ')." }
 $code = $codes[0]
-$name = ([regex]::Match($presets, '(?m)^version/name="([^"]+)"')).Groups[1].Value
+$name = ($gatePresets | Where-Object { $_.Name -eq "Android Release AAB" }).VersionName
 $uploads = Join-Path $repo "docs\06-production\play-uploads.md"
 $lastCode = 0
 if (Test-Path $uploads) {
@@ -132,7 +139,7 @@ if (Test-Path $uploads) {
         $lastCode = [math]::Max($lastCode, [int]$m.Groups[1].Value)
     }
 }
-if ($code -le $lastCode) { Fail "version/code $code nije veći od zadnjeg uploadanog ($lastCode, docs\06-production\play-uploads.md). Podigni ga u export_presets.cfg (sva tri Android preseta)." }
+if ($code -le $lastCode) { Fail "version/code $code nije veći od zadnjeg uploadanog ($lastCode, docs\06-production\play-uploads.md). Podigni ga u export_presets.cfg (sva tri Android preseta: Debug, Release AAB, Release APK)." }
 Write-Host "  verzija $name, code $code (zadnji uploadan: $lastCode)"
 
 Step "5/6 AAB + sadržaj"
