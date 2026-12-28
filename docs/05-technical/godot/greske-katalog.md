@@ -1646,10 +1646,50 @@ Momentary (400 ms) zvuk od 30–60 ms mjeri 4–7 LU niže nego što zvuči.
 `unlock`, fanfara se prekine usred zvuka. Isto u 4 od 5 pokretanja i u simulaciji.
 **Uzrok:** `AudioManager._voice_for`: kad je svih 12 playera zauzeto, uzme se onaj s najvećom pozicijom
 reprodukcije, a to je najduži zvuk. Kategorija (`cat`) se ne gleda.
-**Rješenje:** još nije urađeno; čeka odluku vlasnika (pitanje Z3 u [[zvuk-audit-b24]] i [[pitanja-zvuk-pokret-fps]]). Prijedlog: kad je
-bazen pun, prvo prekinuti najstariji `ui` / `soft` / `game` glas, a `reward` / `big` samo ako drugog nema.
+**Rješenje:** spremno na grani `claude/audio-z3-z4` (`cf6f5b7`), čeka odluku vlasnika (pitanje Z3 u
+[[pitanja-zvuk-pokret-fps]], slušanje [[slusanje-z3-z4]]). Kad je bazen pun, prekida se najstariji `ui` /
+`soft` / `game` glas, a `reward` / `big` (`KEEP_CATS`) samo kad sviraju svih 12. Bench: prije 3/3 pokretanja
+s prekinutom fanfarom, poslije 0/4. GUT `test_audio_voices.gd` pada na starom kodu.
 **Pravilo:** kad bazen glasova krade „najstariji”, najstariji je obično i najvažniji (fanfara traje 1–1,7 s,
 a tick 0,1 s). Krađa mora gledati prioritet. Bench: `audio_burst_bench.gd`, red „storm + long sounds”.
+
+## #214 — simulacija rafala s istim tonom svakog glasa precijeni glasnoću za ~3 dB
+
+**Datum:** 2026-12-28 (slušanje Z3/Z4, `scripts/audio/listen_z3_z4.py`)
+**Simptom:** audit ([[zvuk-audit-b24]] § 3) je izmjerio rafal coina na −8,5 dB (najglasnijih 150 ms), tj.
+~6,5 dB iznad fanfare. Fajl za slušanje, koji svakom coinu daje nasumičan pitch kao igra, dao je −11,5.
+**Uzrok:** `audit_burst_sim.py` je svakom pozivu davao sredinu raspona pitcha (`(min + max) / 2`). Kad lanac
+dođe do vrha (7 polutonova), svi coini imaju potpuno isti ton i isti talas, pa se sabiraju koherentno.
+U igri `randf_range(0.99, 1.01)` daje svakom glasu malo drugi ton i zbir je manji.
+**Rješenje:** u `listen_z3_z4.py` je pitch nasumičan (isti niz za sve varijante). Za 24 pokretanja s
+nasumičnim pitchem: danas −12,0 dB (raspon −12,2 do −10,8), +3,0 dB iznad fanfare. Brojevi u auditu su
+ispravljeni (§ 3, ispravka); −8,5 ostaje kao najgori slučaj.
+**Pravilo:** simulacija miksa mora imati istu slučajnost kao igra (pitch, varijante fajla). Sredina raspona
+daje najgori slučaj, a ne tipičan zvuk. Izmjeri raspon preko više nasumičnih pokretanja.
+
+## #215 — GUT: redoslijed glasova se ne može testirati po poziciji reprodukcije
+
+**Datum:** 2026-12-28 (GUT za Z3/Z4, `test_audio_voices.gd`)
+**Simptom:** test „u dugom rafalu je svaki coin na −6 dB” je pao: zbir je ostao +1,85 dB umjesto 0,0.
+Bench je u isto vrijeme pokazao 0,0.
+**Uzrok:** u testu se svi pozivi dese u istom frejmu, a Dummy driver miksa u velikim komadima.
+`get_playback_position()` je zato isti (0) za sve glasove. `_voice_for` kod izjednačenja uzme prvi u bazenu,
+pa se uvijek krade isti glas, a ne najstariji. Bench ide u stvarnom vremenu, pa tamo radi.
+**Rješenje:** GUT provjerava samo ono što ne zavisi od pozicije (fanfara ostaje, koliko glasova svira,
+jačina novog glasa, zbir ≤ +3,6 dB). Ponašanje kroz vrijeme mjeri `audio_burst_bench.gd`.
+**Pravilo:** u GUT-u sa zvukom ne testiraj „najstariji glas” ni ništa što traži da pozicija napreduje.
+Bez čekanja svi glasovi imaju istu poziciju, a i s čekanjem je pozicija gruba.
+
+## #216 — GUT: `-gtest=<putanja>` pokrene svih ~560 testova
+
+**Datum:** 2026-12-28 (GUT za Z3/Z4)
+**Simptom:** `gut_cmdln.gd -gexit -gtest=res://test/unit/test_audio_voices.gd` je pokrenuo cijeli paket
+(560 testova, ~4 min) umjesto jedne skripte.
+**Uzrok:** `.gutconfig.json` zadaje `dirs: ["res://test/unit"]`, a `-gtest` skriptu doda na taj spisak,
+umjesto da ga zamijeni.
+**Rješenje:** za jednu skriptu koristi `-gselect=test_audio_voices` (ime bez putanje). Tada ide samo ta
+skripta (10 testova, ~30 s).
+**Pravilo:** za brzu provjeru jedne GUT skripte koristi `-gselect`, a cijeli paket pokreni jednom na kraju.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

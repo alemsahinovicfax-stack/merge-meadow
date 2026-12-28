@@ -9,7 +9,7 @@ povezano:
   - performanse
   - greske-katalog
   - CHECKPOINT
-ai_sažetak: "Audit zvuka cijele igre na build 24 (2026-12-28): glasnoća svih 60 efekata i 24 teme je na cilju, rafali rade po pravilima, ali pun bazen od 12 glasova prekine fanfaru, a rafal coina je ~6 dB glasniji od fanfara; zvuk je 5,7 MB od 72,8 MB AAB-a i nema uštede koja se ne čuje. U zvuku i kodu igre ništa nije mijenjano; 4 pitanja za vlasnika."
+ai_sažetak: "Audit zvuka cijele igre na build 24 (2026-12-28): glasnoća svih 60 efekata i 24 teme je na cilju, rafali rade po pravilima, ali pun bazen od 12 glasova prekine fanfaru, a rafal coina je ~3 dB glasniji od fanfara (do 6,5 kad se tonovi poklope); zvuk je 5,7 MB od 72,8 MB AAB-a i nema uštede koja se ne čuje. 4 pitanja za vlasnika; Z3 i Z4 su spremni na grani claude/audio-z3-z4 (§ 9)."
 ---
 
 # Audit zvuka — build 24
@@ -29,15 +29,17 @@ Urađeno 2026-12-28 na grani `claude/audio-opt-b24` (iz `claude/build24-integrat
 - **Rafali rade po pravilima** (cooldown, najviše 3–4 glasa istog zvuka, lanac tona). Imaju dva nalaza:
   1. **Pun bazen prekida fanfaru.** Kad 12 glasova svira, AudioManager prekine onaj koji najduže svira. To
      je obično fanfara (`purchase_ok`, `field_clear`, `unlock`). Simulacija i Godot daju isto.
-  2. **Rafal coina je najglasniji trenutak igre.** Četiri preklopljena coina s penjanjem tona su +9,5 dB
-     iznad jednog coina, što je ~6,5 dB glasnije od fanfara.
+  2. **Rafal coina je glasniji od fanfare.** Do četiri coina sviraju zajedno, a ton raste. S nasumičnim
+     pitchem kao u igri rafal je ~3 dB glasniji od fanfare (najviše ~4). Samo kad svi coini imaju isti ton,
+     razlika je ~6,5 dB (ispravka u § 3, [[greske-katalog]] #214).
 - **CPU je zanemariv.** `play()` traje ~0,2 ms na laptopu (sam Godot ~0,1 ms). Poziv koji cooldown odbije
   traje 5 µs. Više od 12 glasova nikad ne svira.
 - **Paket:** zvuk je **5,7 MB od 72,8 MB AAB-a** (muzika 5,17 MB, efekti 0,54 MB). Efekti su već mono i
   kompresovani (QOA), a nijedan od 63 fajla nema tišinu na kraju. **Nema uštede koja se ne čuje.** Najveća
   moguća ušteda je muzika na 32 kbps (−2,3 MB), ali se čuje.
-- **Urađeno:** u zvuku i kodu igre nije mijenjano ništa, jer ništa nije trebalo. Dodan je test
-  `audio_burst_bench.gd` za rafale.
+- **Urađeno:** u auditu u zvuku i kodu igre nije mijenjano ništa, jer ništa nije trebalo. Dodan je test
+  `audio_burst_bench.gd` za rafale. Poslije toga su Z3 i Z4 urađeni na grani `claude/audio-z3-z4`, gdje
+  čekaju odluku (§ 9).
 - **Za vlasnika:** 4 pitanja (§ 6), u glavnom spisku pitanja kao Z3–Z6.
 
 ## 1. Kako je mjereno
@@ -139,7 +141,7 @@ simulacije, a ostalo iz Godota (5 pokretanja, isti obrazac).
   najduži i najvažniji zvuk. U igri se to desi kad fanfara (kupovina, otključavanje, čisto polje) svira dok
   se puni rafal od 12 kratkih zvukova. To je rijetko, ali baš u trenucima nagrade. → pitanje **Z3**.
 - **Rafal coina je preglasan.** −8,5 dB u 150 ms je 6,5 dB iznad cilja fanfara (−15), jer 4 coina
-  sviraju zajedno, a ton raste. → pitanje **Z4**:
+  sviraju zajedno, a ton raste. To je najgori slučaj; tipično je ~3 dB (ispravka ispod). → pitanje **Z4**:
 
   | Varijanta | Rafal coina (150 ms) | Iznad jednog coina |
   |---|---:|---:|
@@ -148,6 +150,19 @@ simulacije, a ostalo iz Godota (5 pokretanja, isti obrazac).
   | najviše 2 glasa | −12,4 | +5,6 dB |
   | 4 glasa, svaki dodatni −2 dB | −14,5 | +3,5 dB |
   | 4 glasa, svaki dodatni −3 dB | −15,9 | +2,2 dB |
+
+  **Ispravka (2026-12-28, slušanje Z3/Z4):** brojevi iznad su najgori slučaj. Simulacija je svakom coinu davala
+  isti ton (sredinu raspona pitcha), pa se talasi sabiraju koherentno. Igra daje svakom coinu nasumičan pitch
+  0,99–1,01. S tim (24 nasumična pokretanja, 16 coina svakih 40 ms, `scripts/audio/listen_z3_z4.py`) je:
+
+  | Varijanta | Rafal coina (150 ms), medijana | Iznad fanfare `unlock` (−15,0) | Najviše |
+  |---|---:|---:|---:|
+  | sada: najviše 4 glasa | −12,0 | +3,0 dB | +4,2 dB |
+  | najviše 2 glasa | −13,8 | +1,2 dB | +1,8 dB |
+  | 4 glasa, svaki dodatni −2 dB | −15,1 | −0,1 dB | 0,0 dB |
+
+  Zaključak ostaje isti: samo −2 dB po glasu daje rafal glasan kao fanfara. Razlika danas je ~3 dB, a ne 6,5
+  ([[greske-katalog]] #214).
 
 ### 3.1 CPU
 
@@ -237,15 +252,18 @@ kupovine, otključavanja ili čistog polja.
   samo ako su svih 12 fanfare · B) ostaviti.
 - **Preporuka:** A. Malo koda u `_voice_for` (~10 redova), čuje se samo u tom rijetkom trenutku, i to na
   bolje.
-- **Sada:** B.
+- **Sada:** B u igri. A je spremno na grani `claude/audio-z3-z4` (`cf6f5b7`), a odgovor A znači spajanje
+  (§ 9). Za slušanje: [[slusanje-z3-z4]].
 
 ### Z4 · Rafal coina je glasniji od fanfare
-Četiri coina zajedno s penjanjem tona su +9,5 dB iznad jednog coina i ~6,5 dB iznad fanfara.
-- **Opcije:** A) ostaviti · B) najviše 2 glasa (+5,6 dB) · C) svaki dodatni glas istog zvuka tiši za 2 dB
-  (+3,5 dB, rafal ≈ fanfara).
+Do četiri coina sviraju zajedno i ton raste. Rafal je ~3 dB glasniji od fanfare (najviše ~4), a kad se tonovi
+poklope, do 6,5 dB (§ 3, ispravka).
+- **Opcije:** A) ostaviti · B) najviše 2 glasa (+1,2 dB iznad fanfare) · C) svaki dodatni glas istog zvuka
+  tiši za 2 dB (−0,1 dB, rafal ≈ fanfara).
 - **Preporuka:** C, poslije slušanja. Rafal i dalje zvuči bogato (4 glasa, ton raste), ali ne nadjača
-  fanfaru. Isto pravilo bi važilo za svaki zvuk sa `max` ≥ 3.
-- **Sada:** A.
+  fanfaru. Isto pravilo bi važilo za svaki zvuk sa `max` ≥ 3, ali je na grani uključeno samo za `coin`.
+- **Sada:** A u igri. C je spremno na grani `claude/audio-z3-z4` (`4e85940`), a odgovor C znači spajanje
+  (§ 9). Za slušanje: [[slusanje-z3-z4]].
 
 ### Z5 · Muzika na 32 kbps (−2,3 MB paketa)
 - **Opcije:** A) ne · B) da: preslušati 3 teme na 32 kbps na telefonu, pa ako je dobro, ponovo
@@ -269,6 +287,11 @@ APPDATA=<scratch> Godot_console --headless --rendering-driver opengl3 --audio-dr
 ```
 
 Nije smoke (nema „OK” ni pad), ne ide u `smoke-all`. Lekcije iz mjerenja su u [[greske-katalog]] #155–#157.
+Od Z3/Z4 ispisuje i `stack dB`, tj. zbir glasova istog zvuka iznad jednog glasa na početku i na kraju rafala,
+i `kept`, tj. da li fanfare s početka i dalje sviraju.
+
+`scripts/audio/listen_z3_z4.py`: offline miks s pravilima AudioManagera i fajlovi za slušanje
+([[slusanje-z3-z4]]).
 
 ## 8. Svi efekti
 
@@ -338,6 +361,54 @@ Glasnoća „u igri” = fajl + `db`, SFX slider 100. „Od sredine” = LUFS-M 
 | `unlock` | big | −4,8 | −15,0 | −15,0 | −16,8 | +0,1 | −5,8 | 1,50 s |
 | `field_clear` | big | −7,2 | −15,0 | −15,0 | −15,8 | +1,1 | −8,2 | 1,22 s |
 
+## 9. Z3 i Z4 na grani `claude/audio-z3-z4`
+
+Urađeno 2026-12-28, odmah poslije audita. Grana je napravljena iz `claude/audio-opt-b24` (`97c88de`). Odgovor
+vlasnika „Z3: A, Z4: C” znači samo spajanje grane.
+
+| Commit | Šta |
+|---|---|
+| `2bf1a2d` | bench: `kept` (da li fanfare prežive rafal) i oluja s jednom fanfarom |
+| `cf6f5b7` | **Z3:** pun bazen prekida najstariji kratki zvuk (`ui` / `soft` / `game`), a fanfaru ili nagradu (`reward` / `big`, `KEEP_CATS`) samo kad sviraju svih 12 |
+| `4e85940` | **Z4 (C):** `stack_db` u katalogu, a novi glas je tiši za `stack_db` po svakom glasu istog zvuka koji već svira. Samo `coin`: −2 dB. Isto upisuje i `sfx_gen.py` |
+| `6fe89aa` | bench: `stack dB` prema jačini iz kataloga, na početku i na kraju rafala |
+
+Z3 i Z4 su odvojeni commiti, pa se mogu uzeti i posebno (vidi [[slusanje-z3-z4]] § Drugi odgovori).
+
+**Kod.** Z3 je ~10 redova u `_voice_for`, a svaki glas pamti `keep` u meta podacima. Z4 je `_stack_db()`,
+koji prolazi kroz 12 playera samo za zvuk sa `stack_db`, tj. samo za coin. Prva 4 coina su 0 / −2 / −4 / −6 dB
+(zbir +3,6 dB iznad jednog umjesto +6,0). U dužem rafalu novi coin uvijek dođe uz 3 koja sviraju, pa ide s
+−6 dB i zbir je ≈ jedan coin na punoj jačini.
+
+**A/B, `audio_burst_bench.gd`** (Godot headless, Dummy driver, kopija savea, opterećen laptop):
+
+| Pokretanje | Kod | Oluja s 3 fanfare: prekinute | Oluja s `unlock`: fanfara | coin: zbir na početku / kraju rafala | `play()` medijana (p95), µs | `_voice_for` medijana, µs |
+|---|---|---:|---|---|---:|---:|
+| prije 1 | `97c88de` | 3 / 3 | prekinuta | +6,0 | 249 (1725) | 29 |
+| prije 2 | `97c88de` | 3 / 3 | prekinuta | +6,0 | 269 (1061) | 33 |
+| prije 3 | `97c88de` | 3 / 3 | prekinuta | +6,0 / +6,0 | 225 (351) | 26 |
+| Z3 | `cf6f5b7` | 0 / 3 | traje | +6,0 (Z4 još nije tu) | 238 (1080) | 28 |
+| Z3 + Z4 | `4e85940` | 0 / 3 | traje | — (stara mjera) | 272 (555) | 31 |
+| Z3 + Z4 | `6fe89aa` | 0 / 3 | traje | +3,6 / +0,0 | 295 (1862) | 31 |
+| Z3 + Z4 | `6fe89aa` | 0 / 3 | traje | +3,6 / +0,0 | 252 (401) | 28 |
+
+- Poslije Z3 se umjesto fanfara prekidaju `coin`, `merge` i `reward_tick` (2–6 po oluji). Taj glas odmah
+  zamijeni sljedeći kratki zvuk iz rafala.
+- CPU: nema razlike koja se može izmjeriti. `play()` je prije 225–269 µs, a poslije 238–295 µs, što je šum
+  opterećenja (raspon između pokretanja istog koda je veći). `_voice_for` je 26–33 µs prije i 28–31 µs poslije.
+- Prvo mjerenje „Z3 + Z4” je još imalo staru mjeru `stack dB`, relativnu prema najglasnijem glasu. Ona je
+  pokazivala +6,0, jer su u dugom rafalu svi glasovi jednako tihi (−6 dB). Zato je mjera promijenjena u `6fe89aa`.
+
+**GUT:** 565 / 565 (10 novih u `test_audio_voices.gd`: 5 za Z3, 5 za Z4). Testovi za Z3 padaju na starom kodu
+(3 od 5), pa hvataju bag. Testovi ne zavise od pozicije reprodukcije ([[greske-katalog]] #215).
+
+**Smokeovi** (čist save, jedan po jedan, tiho): svih 14 kao u § 5 prolazi: `audio_smoke`, `journal_claim`,
+`hub_coin_count`, `run_golden_bush`, `arena_pest_rescue`, `daily_goals`, `meadow_trophy`, `new_seed_toast`,
+`run_near_miss`, `endless_goals`, `ember_fen`, `arena_tab_news`, `fix_tel6`, `app_update`. `smoke-all` nije pokretan.
+
+**Slušanje:** [[slusanje-z3-z4]] — 5 M4A fajlova u `docs/04-experience/ui-redesign/slusanje/` (`z3_*`, `z4_*`),
+s tablicom šta slušati i izmjerenim vrhom i LUFS-om.
+
 ## Povezano
 
 - [[pitanja-zvuk-pokret-fps]] — glavni spisak pitanja vlasniku (ova pitanja su tamo Z3–Z6)
@@ -345,4 +416,5 @@ Glasnoća „u igri” = fajl + `db`, SFX slider 100. „Od sredine” = LUFS-M 
 - [[audio-direction]] — ciljevi kategorija, pravila miksa
 - [[performanse]] — ciljevi RAM / paket
 - [[optimizacija-memorija-start-paket]] — V2 + V3, veće uštede paketa (grana `claude/opt-mem-start-pkg-33cc01`)
-- [[05-technical/godot/greske-katalog|greske-katalog]] #155–#157
+- [[slusanje-z3-z4]] — fajlovi za slušanje Z3 i Z4
+- [[05-technical/godot/greske-katalog|greske-katalog]] #155–#157, #214–#216
