@@ -245,7 +245,8 @@ func _part_new_day(gift_domain: Variant) -> void:
 		_fail("new day: after resume the Gift tile should show its dot (chest ready)")
 	# b) tap na „staru" pločicu (stanje još uzeto) poslije ponoći: poklon se otvori.
 	await _touch(gift.get_global_rect().get_center())
-	await _wait(1.0)
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
 	await _close_gift()
 	if str(_gs.get("last_daily_chest_day")) != str(_gs.call("today_key")):
 		_fail("new day: after resume a tap should open today's gift (got '%s')" % _menu.call("get_gift_text"))
@@ -255,7 +256,8 @@ func _part_new_day(gift_domain: Variant) -> void:
 	var coins0 := _wallet()
 	var want: Dictionary = DailyGiftDomain.ladder_reward(day)
 	await _touch(gift.get_global_rect().get_center())
-	await _wait(1.0)
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
 	var text := str(_menu.call("get_gift_text"))
 	if text.contains("Tomorrow"):
 		_fail("new day: a tap on the Gift tile after midnight should open the gift, not '%s'" % text)
@@ -478,12 +480,15 @@ func _part_comeback_waits() -> void:
 		"seed_type": "", "added": 0, "seeds": 0, "rare": true, "days": 4}
 	_menu.call("_on_pip_gift_given", got)
 	_menu.call("show_gift_tomorrow")
-	await _wait(UiMotion.dur(0.6) + 0.8)
+	# Negativna provjera: „Welcome back!" kreće tajmerom od 0,6 s u vremenu igre, pa se i ovdje čeka
+	# vrijeme igre (pod opterećenjem pravo vrijeme ne prati tajmer, #145).
+	await SmokeWait.until_game(func() -> bool: return false, UiMotion.dur(0.6) + 0.8)
 	var text := str(_menu.call("get_gift_text"))
 	if not text.contains("Tomorrow"):
 		_fail("G3 race: the open gift window must not be replaced by 'Welcome back!' (got '%s')" % text)
 	await _close_gift()
-	await _wait(0.6)
+	await SmokeWait.until(func() -> bool:
+		return bool(_menu.call("is_gift_open")) and str(_menu.call("get_gift_text")).contains(UiPopups.S_PIP_WELCOME_TITLE), UI_SEC)
 	if not bool(_menu.call("is_gift_open")) or not str(_menu.call("get_gift_text")).contains(UiPopups.S_PIP_WELCOME_TITLE):
 		_fail("G3 race: 'Welcome back!' should open once the gift window is closed (got '%s')" % _menu.call("get_gift_text"))
 	await _close_gift()
