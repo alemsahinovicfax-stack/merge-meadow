@@ -1627,6 +1627,128 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Na `Control`u s **skupim `_draw`** ne animiraj `rotation` / `scale` / `pivot_offset` u petlji (njihanje, puls): svaka promjena je novo crtanje. Kratak pop (0,2 s) je u redu; beskonačna petlja nije.
 - Provjera: `perf_suite_bench` s `MM_DIAG=1` — red `DIAG … redraw/frame` i `top:` pokazuju ko se crta iznova; `fps_attrib_bench` (MM_STATE) koliko ms nosi koje podstablo.
 
+## #145 — smoke ovisi o tuđem stanju savea i o trajanju frejma: poklon kod Pipa, tap od 2 frejma, rok u pravom vremenu
+
+**Datum:** 2026-12-27 (FPS b24, krug 2, [[../fps-optimizacija-b24|fps-optimizacija-b24]] § Krug 2)
+**Simptom:** `field_pip_life` pada i na mirnom laptopu s „no seasonal interaction" za svih 7 sezona i „tap mid-interaction: want tap_giggle / TAP, got 'cb_butterfly'". Pod opterećenjem (`smoke-all.ps1 -FrameDelayMs 250`): `field_pip_tap` „tap 1: Pip plays 'hop', want 'tap_giggle'" (svih 5 tapova), `ember_fen` „touching a ready Ember bloom should pay coins", `arena_tab_news` „50 seeds: Arena tab dot should be on"; memorija je vidjela `home_tab_news` / `arena_tab_news` kako padaju na tački taba u testu od 355–372 s.
+**Uzrok (tri):**
+1. **Stanje savea koje test ne postavlja.** `smoke-all` pravi kopiju vlasnikovog savea. Ako vlasnik danas nije uzeo Pipov poklon, Pip ga drži: sezonska interakcija namjerno ne kreće (`_season_life_id`), a tap predaje poklon (binky) umjesto reakcije. Test je padao samo nekim danima — isti obrazac kao #117.
+2. **Tap držan 2 frejma.** Polje broji tap samo do `TAP_MS` (650 ms po satu). Kad frejm traje 300–400 ms, pritisak + 2 frejma + puštanje je „držanje" — Pip ne reaguje i nastavi hodati. Uz to je provjera reakcije išla 2 frejma poslije puštanja, kad je reakcija (0,6–1 s) pod opterećenjem već mogla biti gotova.
+3. **Rok u pravom vremenu za nešto što ide u vremenu igre.** Tačka taba se osvježava jednom u sekundi vremena procesa (`_badge_acc`), FSM Pipa i klipovi idu po tweenovima (skalirani delta, `Engine.time_scale`). Rok od 3 s pravog vremena je pod opterećenjem 3–5 frejmova; rok u pravom vremenu uz `time_scale = 3` ne znači isto na brzom i sporom računaru.
+**Rješenje:**
+- `field_pip_life`: postavka gasi Pipov poklon (kao `field_pip_tap`, `home_tab_news`).
+- Tap na polje (Pip, cvijet, kutija s poklonom) je pritisak i puštanje u istom frejmu, a reakcija se provjerava odmah (krene sinhrono) — `field_pip_life`, `field_pip_tap`, `daily_gift`, `ember_fen` (`_tap_field`). Dugmad i pločice zadržavaju 1 frejm držanja.
+- `SmokeWait.until_game(uslov, sekunde_igre)` — rok u vremenu igre (zbir skaliranih delta), uz `hard_sec` pravog vremena kao zadnju granicu. Tweenovi tekućeg frejma idu poslije nastavka korutine, pa se zadnji delta ne računa kao odrađen. Rokovi tački ostaju isti (3 s Arena / Ember, 6 s Home), samo u vremenu igre.
+- `SmokeWait.settle(sec, min_frames)` — mirovanje bez uslova: i vrijeme i najmanje N frejmova.
+- „Sačekaj N s pa provjeri" zamijenjeno uslovom: hub (`hub_page`), polje otvoreno do kraja (`is_harvest_on` + Pip s rigom), prozor poklona otvoren i animacija gotova, kraj reakcije (stanje ≠ TAP), berba gotova (`_any_flower_picking`), let nagrade sletio (`ScatterBurst.active_pieces`).
+- Provjera „Pip stoji dok reaguje / tokom klipa" ide svaki frejm, ali samo dok je gornja granica odrađenog vremena manja od dužine klipa — poslije toga tween (klip + odmor) smije završiti i Pip krenuti.
+**Provjereno:** `-FrameDelayMs 250` — stari: `field_pip_tap`, `ember_fen`, `arena_tab_news` padaju (i `field_pip_life` već na 80 ms); novi: svih 6 prolazi. Bez kašnjenja svih 6 prolazi. Ubačena greška u igri (tap na Pipa ne reaguje, tačka Arene se ne gasi) i dalje obara nove testove.
+**Nije trajanje frejma:** provjera skrola u Shopu u `ember_fen` („Ember buy button should be on screen after scrolling to it", viđena jednom pod pravim teretom) ne pada ni na 80 ni na 250 ms. Ostala je ista; poruka sad ispisuje okvir stranice, dugmeta, skrol i tab, za sljedeći put.
+**Pravilo:**
+- Smoke koji dira Pipa na polju ili Home tačku gasi Pipov poklon u postavci (#117) — save iz kojeg `smoke-all` pravi kopiju je vlasnikov i mijenja se svaki dan.
+- Tap na polje u smokeu: pritisak i puštanje u istom frejmu, provjera reakcije u tom frejmu.
+- Rok za nešto što ide po tweenu / `_process` deltu / `time_scale` → `SmokeWait.until_game`, ne `until` / `_wait`.
+- Novi ili izmijenjen smoke s Pipom ili tačkom pusti i s `smoke-all.ps1 -FrameDelayMs 250 -Filter <ime>` (80 ms ne hvata tap od 2 frejma).
+
+**Dopuna (isti dan):** `CampSmokeUtil.restore_save` je gasio `_save_soon_pending`, ali nije čekao save koji je već u threadu. U benchu / probi s prozorom (headless testovi snimaju sinhrono) thread je još radio tmp → .bak → rename dok se backup vraćao: „live save missing or unreadable — restored player_save.json.bak" ili stanje bencha preko vraćenog savea. Sad prvo `_join_save_task` (`aca1e5f`). **Pravilo:** prije vraćanja / brisanja savea u testu sačekaj pozadinski save, ne samo zastavicu.
+
+## #146 — `run_perf_bench`: „Cannot call method 'get_node_or_null' on a previously freed instance" u `_breakdown`
+
+**Datum:** 2026-12-27 (FPS b24, krug 2)
+**Simptom:** bench ispiše 2 od 4 reda `PART` pa `SCRIPT ERROR … previously freed instance` u `_breakdown` / `_avg_ms`; pod opterećenjem češće.
+**Uzrok:** Pip u benchu ne mijenja trake, pa udari u prvu prepreku. Run završi (`_end_run` → plijen), scena se oslobodi, a `_breakdown` drži referencu na staru scenu i mjeri ono što se tada crta (pad, prelaz), ne run.
+**Rješenje:** kao `perf_suite_bench` i `balance_perf_bench` — odmah kad run scena postane trenutna, odspoji `hit_obstacle` → `_on_player_hit_obstacle`. `_breakdown(run)` prima scenu i prije svakog dijela provjeri da run i dalje traje (kraj po vremenu runa); ako ne, ispiše koliko dijelova je stigao.
+**Pravilo:** bench koji mjeri run odspoji udarac u prepreku i drži run kao argument, ne `current_scene` usred mjerenja.
+
+## #147 — posao u threadu koji neko čeka ide kao „niski prioritet" i stoji iza svih učitavanja (Pip atlas na glavnom threadu, 265–330 ms)
+
+**Datum:** 2026-12-27 (FPS b24, krug 2, [[../fps-optimizacija-b24|fps-optimizacija-b24]] § Krug 2)
+**Simptom:** u prvih ~25 s na Homeu poslije starta 3–4 frejma po 265–330 ms, svaki +5,3 MB tekstura. Sesija za memoriju ih je zapisala kao „upload Pip atlasa na glavnom threadu" ([[../optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 9). `boot_timeline_probe` pokazuje da je to `_raster_on_main`: cijeli SVG raster skina (blossom, knight, frost, lantern) na glavnom threadu.
+**Uzrok:** `WorkerThreadPool.add_task(fn)` je po defaultu **niski prioritet**. Godot za niski prioritet drži `max(1, 0,3 × jezgre)` threadova — na 4 jezgre **jedan** — a dijeli ga sa svakim `ResourceLoader.load_threaded_request` (`BackgroundLoad`: muzika, ~25 zvukova, cvijeće ★3 svih sezona, stranice huba, run scena). Pip raster je čekao iza tog reda duže od `ATLAS_WAIT_MSEC` (1,2 s), pa je `atlas_ready` uradio raster sam, na glavnom threadu. Shop stranica (gradi se u pozadini) traži 5 skinova → 3–4 takva frejma. Isti red: na kraju `arena_tab_news` smokea (~100 s) je još ~30 učitavanja „u toku", a Pip posao „blossom" nije ni krenuo.
+**Rješenje:** Pip raster ide kao posao **visokog prioriteta** (`add_task(fn, true, "pip atlas")`), i dalje jedan po jedan. Isti `_raster`, isti atlasi (MD5 piksela svih 6 atlasa isti prije i poslije). A/B 4 kruga: rasteri na glavnom threadu 4/4/3/3 → 0/0/0/0, zbir frejmova > 40 ms 1312–1817 → 349–996 ms, najgori 284–331 → 102–199 ms.
+**Pravilo:**
+- `WorkerThreadPool.add_task(fn)` bez drugog argumenta = niski prioritet = jedan thread na 4 jezgre, iza svih pozadinskih učitavanja. Niski prioritet samo za posao koji niko ne čeka.
+- Posao koji glavni thread čeka (`wait_for_task_completion`, `_join_*`) ili koji ima rezervu „poslije X ms uradi na glavnom" → `add_task(fn, true, "opis")`.
+- Brojeve skokova na startu provjeri s `boot_timeline_probe` (zapisuje i `MAIN_RASTER`), ne samo po memoriji tekstura — +5,3 MB je i raster i upload.
+**Otvoreno (nije mijenjano):** `GameState._save_task` (odgođeni save) i `MuncherRig` raster su i dalje niski prioritet. Save je malen (~7 ms), ali `_join_save_task` na pauzi / izlazu / sljedećem saveu čeka da prođe red učitavanja ispred njega — kandidat za isti popravak (odluka koordinatora, save se ovdje nije dirao).
+
+## #148 — „prewarm" koji se radi u istom frejmu kao ono što treba ubrzati (prvo otvaranje polja ~240 ms)
+
+**Datum:** 2026-12-27 (FPS b24, krug 2)
+**Simptom:** prvo otvaranje polja u sesiji: `set_u` 68–84 ms + prvi frejm 104–317 ms; drugo otvaranje `set_u` ~2 ms, prvi frejm ~20 ms.
+**Uzrok:** kad otkrivanje dođe do kraja (`u = 1`), `season_field._sync_harvest` zove `hub.prewarm_harvest_fx(types)` „prije prvog tapa". To je u **istom frejmu** kao kraj otvaranja: sinhrono učitavanje sadnica ★1 i ★2 svih vrsta sezone (`PickupArt.plant` + `FlowerAssets.get_texture`, ~70–80 ms) i `SeasonFieldFlower.prewarm_grey`, čiji se shader kompajlira na prvo crtanje (~50–60 ms u F1/F2). Rastavljeno probom: slike unaprijed → `set_u` ~2 ms; sivi shader unaprijed → F1 + F2 60 + 47 → 16 + 4 ms; rasipanje i isječci sadnica — zanemarivo.
+**Rješenje:** hub poslije starta (frejm poslije `_finish_boot`, prije roster cvijeća i stranica u pozadini) traži ★1 / ★2 sezone s Home karte kroz `FlowerAssets.prefetch` (pozadinski thread); sivi shader se zagrije u prvom mirnom trenutku (`FIELD_PREWARM_DELAY_SEC` 1,5 s, ne dok igrač vuče ili skrola — `UiActivity.busy`). Polje i dalje zove `prewarm_harvest_fx` (za drugu sezonu / kasni tap) — sad nađe gotovo. A/B 3 kruga, tap 3 s poslije starta: tap → kraj F2 **236–241 → 99–124 ms** (sinhrono 110–123 → 39–46 ms); tap poslije 1 s: 237 → 170 ms (slike gotove, shader još ne).
+**Pravilo:**
+- Prewarm mora biti u frejmu **prije** onog koji štiti — „prije prvog tapa" u frejmu kad se ekran otvori je samo drugi frejm istog trzaja.
+- Teksture → pozadinski thread (`FlowerAssets.prefetch` / `BackgroundLoad`) čim se zna da će trebati; shader → mirni trenutak (tajmer + `UiActivity.busy`), jer kompajliranje ide samo na glavnom threadu.
+- Red u pozadini je FIFO i jedan thread na 4 jezgre (#147): što treba prvo, traži prvo.
+
+## #149 — smoke ispiše OK pa visi na `quit()` (20 min, bez CPU-a) dok je ~30 pozadinskih učitavanja u toku
+
+**Datum:** 2026-12-27 (FPS b24, krug 2)
+**Simptom:** `arena_tab_news_smoke` bez kašnjenja: log ima samo `arena_tab_news_smoke OK`, pa ništa — ni upozorenja o curenju koja Godot ispiše na samom kraju gašenja. `smoke-all` ga ubije poslije `-TimeoutSec` (FAIL „timeout"). Proces stoji: CPU vrijeme raste ~0,001 s u 20 s, glavni thread u stanju „Wait". Viđeno 1 od 6 pokretanja.
+**Šta se zna:** na kraju testa (Arena, sipanje) je u `BackgroundLoad` još 28–38 učitavanja „u toku" (muzika, ~25 zvukova, `shop_screen.tscn`, `merge_arena.tscn`, cvijeće ★3) i Pip posao za Shop (blossom + 4 u redu): sva učitavanja dijele jedan thread niskog prioriteta (#147). Kad ih test sam sačeka prije `quit` (`BackgroundLoad._drain`, `UiPip._drain_jobs`, `MuncherRig._drain_job` — isto što igra radi na `tree_exiting`), to traje 6,8–15,6 s i završi; 0 od 3 + 3 pokretanja nije viselo.
+**Šta se ne zna:** na čemu tačno stoji gašenje (nema debuggera na laptopu; `--verbose` ne kaže gdje). Kandidati: čekanje na učitavanje u `tree_exiting` / `ResourceLoader::clear_thread_load_tasks` dok se stablo gasi.
+**Rješenje (smoke):** `SmokeWait.drain_background()` u `_finish` Arena smokea — pozadina se isprazni dok je stablo cijelo, pa tek onda `quit`. Uslovi testa su isti.
+**Pravilo:** smoke koji obiđe hub (Arena, Shop, stranice u pozadini) i odmah izađe → `SmokeWait.drain_background()` prije `quit`. Ako smoke visi poslije OK linije, gledaj šta je još u toku (`BackgroundLoad.in_progress()`, `UiPip._jobs`), ne uslove testa.
+**Otvoreno:** isto gašenje u pravoj igri na desktopu (Android ne izlazi preko `quit` iz huba) — nije reprodukovano van smokea.
+
+## #190 — skup posao kreće u istom frejmu u kojem se scena gradi u pozadini (`ArenaChipBake`: novi SubViewport u boot frejmu Arene)
+
+> Broj #190 / #191: blok #145–#149 je potrošen, a #150–#181 koriste druge grane. Uzet je prvi slobodan blok (#190); ako koordinator dodijeli drugi, promijeni broj i u komentaru koda (`arena_chip_bake.gd`, `lane_background.gd`, `arena_meadow_bg.gd`).
+
+**Datum:** 2026-12-28 (FPS b24, krug 3, [[../fps-optimizacija-b24|fps-optimizacija-b24]] § Krug 3)
+**Simptom:** prvi frejm pozadinskog učitavanja Arene traje ~90 ms (83–273) u svakom svježem procesu (sesija FPS budžeta redizajna, `fps-budzet-godot.md` § 7). U hubu: frejm `Page_4` (Arena) 79–173 ms.
+**Uzrok:** `ArenaChipBake.bake()` kreće iz `_deferred_boot` Arene, u istom frejmu kao ostatak gradnje (torba, štetočine, kombo, Auto Merge ~22 ms). Napravi SubViewport i painter (10–18 ms: render target, prvi `_draw`), pa odmah prvu varijantu. Readback svake od 12 varijanti (`get_image`) je 6–20 ms, ali svaki je već u svom frejmu.
+**Rješenje:** `bake()` prvo sačeka frejm (boot Arene završi sam), napravi viewport i painter, pa sačeka još jedan frejm prije petlje varijanti. Petlja je ista. Ako Arena izađe iz stabla prije kraja, `_exit_tree` vrati stanje (`_baking = false`), pa sljedeći `bake()` kreće ispočetka.
+**Provjereno:** A/B u hubu, 3 kruga: najgori frejm od `Page_4` do kraja pečenja 173 / 79 / 104 → 69 / 55 / 67 ms. Zbir frejmova je isti (769 / 414 / 473 → 419 / 431 / 410 ms), a pečenje je gotovo 2 frejma kasnije (15 → 17). MD5 svih 12 pečenih slika je isti u svih 8 logova.
+**Odbačeno:**
+- Sve varijante u mreži u jednom viewportu (1 readback): druga projekcija daje ±1 LSB u 2–121 bajtova po slici. Izgled nije isti bit po bit, pa je odbačeno.
+- 12 viewporta u jednom frejmu: isti pikseli, ali postavka košta 67 ms.
+
+**Pravilo:**
+- Posao koji scena pokreće iz `_ready` / boot frejma (pečenje, novi Viewport, raster) ne smije biti u istom frejmu kao gradnja scene: sačekaj `process_frame`.
+- Napravi Viewport u jednom frejmu, a prvi render i readback radi tek u sljedećem.
+- Pečenje provjeri MD5 slika prije/poslije. Promjena projekcije ili rasporeda u viewportu mijenja piksele.
+
+## #191 — gradnja mreže u jednom pozivu (`LaneBackground` 18–21 ms, `ArenaMeadowBg` 22–29 ms): postepeno, s vremenskim budžetom, ne u threadu
+
+**Datum:** 2026-12-28 (FPS b24, krug 3)
+**Simptom:** sesija FPS budžeta redizajna (`fps-budzet-godot.md` § 5.1, § 6, § 9) izmjerila je dva zastoja:
+- smjena sezone u snimku runa (Looks): `LaneBackground.apply_theme` traje 18–21 ms u jednom frejmu, i kad je pripremljen sekundu ranije;
+- najveći komad Merge Hint sheeta: `ArenaMeadowBg` (`set_season` + prvi `_draw`) traje 22–29 ms.
+
+Bench je to emulirao privatnim API-jem u ~100 komada.
+
+**Uzrok:** obje klase grade cijelu mrežu u jednom pozivu: `_build_kit` (daljina, blizina, staza, ambijent) i triangulacija u `set_season` + `_build_cache`. Thread nije opcija. `SeasonBackdrop._shape_cache` i boje `UiSeasons` su lijeni statični rječnici, a pune se pri prvoj gradnji.
+**Rješenje (API, igra ga zasad zove samo kroz stari put):**
+- `LaneBackground.begin_theme(sezona)`, `step_theme(budget_usec = 1000) -> bool`, `is_theme_ready()` i `finish_theme()`.
+  - Pod-korak je jedan oblik daljine/blizine, jedna pločica staze ili jedna čestica ambijenta (`SeasonAmbient.part_jobs` / `build_part`), i odmah se spoji.
+  - `finish_theme` samo zamijeni mreže i nacrta. Ako nešto nije gotovo, prvo to dovrši sam.
+- `ArenaMeadowBg.prepare_step(budget_usec = 1000) -> bool` i `is_prepared()`.
+  - Pod-korak je triangulacija jednog sloja, osnova, jedan sloj ili 2 rasuta elementa.
+  - Nova sezona ili veličina počinje ispočetka. `_draw` prije kraja sam dovrši ostatak (`whole` put, bez sitnih koraka).
+- `set_season` više ne triangulira, nego to radi prvi `_draw` / `prepare_step`. Booster kartica koja zove `set_season` dvaput sada triangulira jednom.
+- Budžet je vrijeme, ne broj koraka: telefon je 3–4× sporiji pa uradi manje pod-koraka po pozivu, ali frejm ostaje isti.
+
+**Provjereno:**
+- Mreže `_build_kit` / `_build_cache` za svih 8 sezona imaju isti MD5 prije/poslije, i slike livade (SubViewport) su iste.
+- Postepeni rezultat je `==` jednokratnom u svih 16 slučajeva (probe i GUT `test_stepwise_builds`).
+- Jednokratna gradnja, naizmjenično u istom procesu, 8 krugova, zbir 8 sezona:
+  - lane A 165,6 / 161,8 → B 170,9 / 163,6 ms;
+  - meadow A 65,5 / 65,4 → B 67,5 / 62,7 ms (isto u šumu).
+- Postepeno, CPU 100 %: korak p50 1,05 ms, p95 2,7–3,0 ms, najveći 3,5–3,9 ms. Bilo je 446–471 koraka za lane i 167–172 za livadu (24 izgradnje).
+
+**Zamke na putu:**
+1. Fiksni korak „jedan red pločica" / „24 rasuta" / „cijeli ambijent" daje 3–6 ms po koraku: redovi nisu jednaki, a ambijent je jedan komad od 3,4 ms. Pod-korak mora biti najmanja jedinica, a granica vrijeme.
+2. Spajanje skupljenih mreža na kraju poziva je van budžeta. Spoji svaki oblik odmah.
+3. `PackedVector2Array` u rječniku je COW: `acc["pts"].append_array(...)` kopira cijeli niz svaki put. Zato `SeasonBackdrop.merge_into` izvadi nizove, doda ih, pa vrati.
+
+**Pravilo:**
+- Gradnja > ~3 ms koju treba rasporediti po frejmovima: pod-korak najmanje jedinice + vremenski budžet po pozivu, a nikad fiksan broj koraka.
+- Izlaz uporedi `==` s jednokratnom gradnjom u GUT-u.
+- Thread samo kad nijedan statični keš nije lijen.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

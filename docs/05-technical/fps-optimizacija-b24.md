@@ -6,12 +6,12 @@ tags: [tehnicko, performanse, fps, build-24]
 povezano:
   - performanse
   - greske-katalog
-ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja: oblačić, kartica poklona, cvjetovi; ambijent −34 %), otvaranje polja ~20 ms kraće (save odgođen, cvijeće se ne gradi dvaput); A/B pod punim CPU-om, alati, otvoreno."
+ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; A/B pod punim CPU-om, otvoreno."
 ---
 
 # FPS optimizacija — build 24 (2026-12-27)
 
-Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcija: [[05-technical/godot/greske-katalog|greske-katalog]] #132.
+Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Grana `claude/game-fps-opt-b656cb` (iz `claude/build24-integration`, `a483b75`). Roditelj: [[05-technical/_index|Tehničko]] · pravila: [[performanse]] · lekcije: [[05-technical/godot/greske-katalog|greske-katalog]] #132, #145–#149, #190–#191. Krug 2 i 3 (2026-12-27/28): [[#Krug 2 (2026-12-27)]], [[#Krug 3 — nalazi drugih sesija (2026-12-28)]].
 
 ## Sažetak
 
@@ -23,8 +23,14 @@ Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Gran
 | 4 | Cvjetovi polja: crtež u sloj „Art", njihanje bez crtanja | `b35a138` | puno polje −1,81 ms |
 | 5 | Otvaranje polja: save odgođen kad je sezona već aktivna | `919c279` | −10 ms na tapu |
 | 6 | Otvaranje polja: bez druge iste gradnje cvijeća | `f3ae575` | prvi frejm −5…−14 ms |
+| 7 | Pip atlas kao posao visokog prioriteta (krug 2) | `407c6e5` | start: rasteri na glavnom threadu 3–4 → 0, najgori frejm 284–331 → 102–199 ms |
+| 8 | Prvo otvaranje polja: sadnice i sivi shader unaprijed (krug 2) | `a879c31` | tap → kraj F2 236–241 → 99–124 ms (shader: frejm 42–106 ms u mirnom trenutku poslije starta) |
+| 9 | Arena: pečenje sjemenki van boot frejma (krug 3) | `ff49105` | najgori frejm učitavanja Arene 79–173 → 55–69 ms |
+| 10 | Postepena gradnja staze i livade Arene — API za redizajn (krug 3) | `956901b` | korak p95 2,7–3,0 ms umjesto jednog komada od 18–29 ms; igra još ide starim putem |
 
-Ukupno: Home polje u mirovanju **5,2 → 2,0 ms** glavnog threada; otvaranje polja (tap → prvi frejm) **~70–88 → ~50–60 ms** s punim poljem. Izgled: sve slike piksel po piksel iste (24 + 14 + 40), ambijent bajt po bajt isti (MD5). GUT 555 / 555 poslije svake izmjene; povezani smokeovi OK.
+Testovi i alati (krug 2): smokeovi bez fiksnog čekanja `ae40b64`, `run_perf_bench` `e38856b`, `restore_save` čeka pozadinski save `aca1e5f`.
+
+Ukupno (krug 1): Home polje u mirovanju **5,2 → 2,0 ms** glavnog threada; otvaranje polja (tap → prvi frejm) **~70–88 → ~50–60 ms** s punim poljem. Izgled: sve slike piksel po piksel iste (24 + 14 + 40), ambijent bajt po bajt isti (MD5). GUT 555 / 555 poslije svake izmjene; povezani smokeovi OK.
 
 ## Uslovi mjerenja (važno za čitanje brojeva)
 
@@ -147,7 +153,9 @@ Isti bench kao polazno stanje, ali **neupareno** (drugo vrijeme dana): CPU je ov
 | Akcija | Sinhrono | Prvi frejm | Stanje |
 |---|---|---|---|
 | Otvori polje (animirano) | 34–45 ms → 24–29 | 31–43 → 26–31 | ispravljeno (5, 6) |
-| Otvori polje, prvi put u sesiji | `set_u` 68–84 ms | 104–317 | otvoreno — prva gradnja polja / Pipa (vidi niže) |
+| Otvori polje, prvi put u sesiji | `set_u` 68–84 ms → ~2 | 104–317 → tap…F2 99–124 ukupno | ispravljeno (krug 2, izmjena 11) |
+| Kraj otvaranja polja (`release_pip`) | 10–11 (rig 5–9) | — | istraženo, prijedlog (Otvoreno 3) |
+| Učitavanje Arene u hubu (`Page_4` → pečenje) | — | najgori 79–173 → 55–69 | ispravljeno (krug 3, izmjena 12) |
 | Zatvori polje | 17–24 | ~21 | nije dirano |
 | Ormar (Looks) otvori | 6–16 | 32–35 (prvi put 92) | nije dirano |
 | Ormar zatvori | save 12–16 ms | ~19 | otvoreno — pitanje za vlasnika |
@@ -164,25 +172,140 @@ Isti bench kao polazno stanje, ali **neupareno** (drugo vrijeme dana): CPU je ov
 - **`app_update` / `in_app_review` `_process`** — trivijalno.
 - **Puni ambijent bez petlje po vrhu** (svaka čestica svoj `canvas_item` s transformom i `modulate`): moguće još ~0,1–0,2 ms, ali boja bi išla kroz `modulate` umjesto kroz vrh (rizik 1/255 razlike) — nije rađeno.
 
+## Krug 2 (2026-12-27)
+
+Zadaci koordinatora: nestabilni smokeovi, greška u `run_perf_bench`, `release_pip`, prvo otvaranje polja, p99 ostalih scenarija.
+
+### 7. Pip atlas: posao visokog prioriteta (`ui_pip.gd`, #147)
+
+`boot_timeline_probe` je pokazao da 3–4 frejma od 265–330 ms u prvih ~25 s na Homeu nisu „upload atlasa" nego `_raster_on_main`: cijeli SVG raster skina na glavnom threadu. `WorkerThreadPool.add_task(fn)` je po defaultu niski prioritet, a to je jedan thread na 4 jezgre. Taj thread dijele sva `BackgroundLoad` učitavanja, pa Pip posao čeka duže od `ATLAS_WAIT_MSEC` i rezerva ga uradi na glavnom threadu. Pip raster sad ide kao `add_task(fn, true, "pip atlas")`. Atlasi su isti (MD5 piksela svih 6).
+
+| A/B 4 kruga, start → 25 s | prije | poslije |
+|---|---|---|
+| rasteri na glavnom threadu | 4 / 4 / 3 / 3 | 0 / 0 / 0 / 0 |
+| zbir frejmova > 40 ms | 1312–1817 ms | 349–996 ms |
+| najgori frejm | 284–331 ms | 102–199 ms |
+
+### 8. Smokeovi bez fiksnog čekanja (#145, #149)
+
+`field_pip_life`, `field_pip_tap`, `daily_gift`, `home_tab_news`, `arena_tab_news` i `ember_fen` sada čekaju uslov (`SmokeWait.until`, `until_game` za ono što ide po tweenu, `settle`). Uslovi su isti. Pored vremena su nađena još dva uzroka: Pipov poklon iz kopije vlasnikovog savea i tap držan 2 frejma.
+
+- `smoke-all -FrameDelayMs 250`: prije padaju `field_pip_tap`, `ember_fen` i `arena_tab_news` (`field_pip_life` već na 80 ms); poslije prolazi svih 6.
+- Ubačena greška u igri i dalje obara nove testove.
+- Shop skrol u `ember_fen` ne pada ni na 250 ms (nije vrijeme). Poruka sad ispisuje okvire za sljedeći put.
+- `arena_tab_news` je jednom visio na `quit()` poslije OK. Popravak je `SmokeWait.drain_background()` prije izlaza (#149); uzrok u Godotu nije nađen.
+- `restore_save` sačeka pozadinski save prije vraćanja test-savea (`aca1e5f`).
+
+### 9. `run_perf_bench` (#146)
+
+Pip u benchu udari u prvu prepreku, run završi i `_breakdown` mjeri oslobođenu scenu. Bench sad odspoji `hit_obstacle` (kao `perf_suite_bench`) i prima run kao argument.
+
+### 10. `release_pip` — istraženo, nije mijenjano
+
+Frejm na kraju otvaranja polja (10–11 ms) je `_enter_pip_state(WALK)` → `_set_pip_pose("walk")` → `UiPip.set_view("side")` → `build()`. Rig se gradi iznova za drugi pogled i to traje 5–9 ms:
+
+- oslobađanje starih dijelova 1–3,5 ms;
+- 37–41 nova čvora 3,4–7 ms;
+- AnimationPlayeri 0,4 ms.
+
+`_pick_walk_dest` (0,02 ms) i `_plan_path` (0,1–0,3 ms) su zanemarivi, a isječci atlasa su već keširani. Ubrzanje bi bilo da rig drži oba pogleda (prednji i bočni) kao podstabla, ili da ponovo koristi čvorove. To mijenja `UiPip`, koji koriste svi ekrani s Pipom, pa je ostavljeno kao prijedlog (Otvoreno 3).
+
+### 11. Prvo otvaranje polja u sesiji (`meta_hub_controller.gd`, #148)
+
+Kad otvaranje dođe do kraja (`u = 1`), `_sync_harvest` zove `hub.prewarm_harvest_fx` u istom frejmu. Tu se sinhrono učitaju sadnice ★1 i ★2 (~70–80 ms) i kompajlira sivi shader na prvo crtanje (~50–60 ms).
+
+Sada hub poslije starta traži sadnice sezone s Home karte kroz `FlowerAssets.prefetch`, u pozadini. Sivi shader se zagrije u prvom mirnom trenutku: `FIELD_PREWARM_DELAY_SEC` 1,5 s, a ne dok igrač vuče ili skrola.
+
+| A/B | prije | poslije |
+|---|---|---|
+| tap 3 s poslije starta, tap → kraj F2 (3 kruga) | 236–241 ms | 99–124 ms |
+| isto, 4. krug s MD5 tekstura | 194 ms | 81 ms |
+| tap 1 s poslije starta | 237 ms | 170 ms (slike gotove, shader još ne) |
+| prvi frejm huba (3 kruga) | — | isti |
+
+Cijena: kompajliranje shadera je sada jedan frejm od 42–106 ms ~1,3 s poslije starta, dok igrač ništa ne dira. Trzaj nije nestao, nego je premješten s tapa u mirni trenutak (shader se kompajlira samo na glavnom threadu). MD5 svih 12 sadnica je isti.
+
+## Krug 3 — nalazi drugih sesija (2026-12-28)
+
+### 12. Arena: pečenje sjemenki frejm kasnije (`arena_chip_bake.gd`, #190)
+
+Prvi frejm pozadinskog učitavanja Arene je ~90 ms (83–273), mjereno u sesiji redizajna (`fps-budzet-godot.md` § 7). U hubu je to rastavljeno ovako:
+
+- `ArenaChipBake` u boot frejmu Arene pravi SubViewport i painter (8–18 ms) uz ostalu gradnju Arene (~22 ms torba / štetočine / kombo / Auto Merge);
+- livada u tom frejmu: `set_season` 0,45, keš 4,5–5,8 i crtanje ~8 ms;
+- readback svake varijante (6–20 ms) je već u svom frejmu.
+
+`bake()` sad prvo pusti boot frejm, pa napravi viewport, pa tek u sljedećem frejmu kreće petlja varijanti. Petlja je ista.
+
+| A/B u hubu, 3 kruga, od `Page_4` do kraja pečenja | prije | poslije |
+|---|---|---|
+| najgori frejm | 173 / 79 / 104 ms | 69 / 55 / 67 ms |
+| zbir frejmova | 769 / 414 / 473 ms | 419 / 431 / 410 ms |
+| pečenje gotovo poslije | 15 frejmova | 17 frejmova |
+| MD5 12 pečenih slika | — | isti u svih 8 logova |
+
+Odbačeno:
+
+- **Mreža varijanti u jednom viewportu:** ±1 LSB u 2–121 bajtova po slici, nije isto bit po bit.
+- **12 viewporta odjednom:** isti pikseli, ali postavka košta 67 ms.
+
+Ostatak boot frejma Arene (~55–69 ms) je postavka same Arene, i nije dirana.
+
+### 13. Postepena gradnja staze i livade (`lane_background.gd`, `arena_meadow_bg.gd`, #191)
+
+Redizajn je izmjerio dva zastoja u jednom frejmu: `LaneBackground.apply_theme` 18–21 ms (smjena sezone u snimku runa) i `ArenaMeadowBg` 22–29 ms (Merge Hint sheet). Thread nije siguran, jer su `SeasonBackdrop._shape_cache` i boje `UiSeasons` lijeni statični rječnici. Zato je dodan API po pod-koracima s vremenskim budžetom (1 ms po pozivu):
+
+- `LaneBackground.begin_theme(sezona)` → `step_theme()` po frejmu dok ne vrati `true` → `finish_theme()`. Pod-korak je jedan oblik daljine/blizine, jedna pločica staze ili jedna čestica ambijenta (`SeasonAmbient.part_jobs` / `build_part`).
+- `ArenaMeadowBg.prepare_step()` po frejmu dok ne vrati `true` (`is_prepared()`). Pod-korak je triangulacija jednog sloja, osnova, jedan sloj ili 2 rasuta elementa. `set_season` više ne triangulira; to radi prvi `_draw` / `prepare_step`.
+- `SeasonBackdrop.merge_into` spaja u postojeću mrežu bez COW kopije packed nizova.
+
+Igra još uvijek ide starim putem (`apply_theme`, `_draw` → `_build_cache`). Novi API koristi redizajn (Looks, Merge Hint) umjesto svoje emulacije.
+
+| Provjera | Rezultat |
+|---|---|
+| MD5 mreža `_build_kit` / `_build_cache`, 8 sezona, prije / poslije | isti |
+| MD5 slike livade (SubViewport), 8 sezona | isti |
+| postepeno `==` jednokratno (probe + GUT `test_stepwise_builds`) | 16 / 16 |
+| jednokratna gradnja, naizmjenično u istom procesu, 8 krugova × 8 sezona | lane 165,6 / 161,8 → 170,9 / 163,6 ms; livada 65,5 / 65,4 → 67,5 / 62,7 ms (šum) |
+| korak (CPU 100 %, 24 izgradnje) | p50 1,05 · p95 2,7–3,0 · najveći 3,5–3,9 ms (prije: jedan komad 18–29 ms) |
+
+Prva verzija (fiksni korak: red pločica, 24 rasuta, cijeli ambijent) imala je korak do 6 ms. Pouke su u katalogu (#191).
+
+### 14. Shaderi — provjereno, nema promjene
+
+Svih 9 shadera iz koda (`run_progress_rail` ×4, `journal_claim_fx`, `notify_dot`, `season_field_flower` siva / sjaj / iskra) su `static var` i prave se jednom po procesu. Nema `.gdshader` fajlova ni `Shader` pod-resursa u scenama. `ShaderMaterial` po instanci (tačka, claim, traka) dijeli isti `Shader`, pa nema ponovnog kompajliranja. Jedini trošak je prvo kompajliranje, a za sivi shader cvijeća to je izmjena 11.
+
+**Testovi kruga 2 i 3:**
+- Poslije izmjene 11: GUT 555 / 555; 10 / 10 srodnih smokeova (`collection_journal`, `field_grey`, `field_harvest_fast_tap`, `field_harvest`, `home_field_overlay`, `home_tab_news`, `level_path_swipe`, `meta_hub_flow`, `meta_hub`, `season_meadow`).
+- Poslije izmjena 12 i 13: GUT 559 / 559 (+4 testa `test_stepwise_builds`); 11 / 12 smokeova OK (`arena_feel_a`, `arena_tab_news`, `arena_v2_fields`, `merge_arena`, `meta_hub`, `rarity_colors_camp`, `run_redesign`, `run`, `season_kit_all`, `season_run`, `shop_booster_guard`). `arena_redesign` pada isto i sa starim kodom (Otvoreno 7).
+
 ## Nalazi za sesiju „Optimizacija memorije, starta i paketa" (zapisano, nije mijenjano)
 
 - `hub_load` 12,7 s pod opterećenjem; `hub_home_idle` main 3,0 ms zbog gradnje stranica u pozadini (ta grana je već prebacila susjedne stranice u thread).
 - `UiStage.box` / `UiPopups._box` / `UiShopV2.box` / `UiWardrobe._box` prave nov `StyleBoxFlat` na svaki poziv (pozivaoci ga mijenjaju, pa keš nije trivijalan); `UiSettings.box` kešira.
-- Prvo otvaranje polja u sesiji: `set_u` 68–84 ms + prvi frejm 104–317 ms (gradnja polja, Pip na livadi, atlas) — vjerovatno isti uzrok kao „upload Pip atlasa na glavnom threadu" iz njihove bilješke.
+- Prvo otvaranje polja u sesiji: uzrok nije bio Pip atlas, nego sinhrone sadnice + kompajliranje sivog shadera u frejmu kraja otvaranja (izmjena 11, #148).
+- „Upload Pip atlasa na glavnom threadu" (njihova § 9) je bio `_raster_on_main` — Pip posao je čekao iza jedinog low-priority threada (izmjena 7, #147). Politika koja tekstura ostaje u memoriji (D1) nije dirana.
+- Isti red (niski prioritet) i dalje koriste `GameState._save_task` (odgođeni save; `_join_save_task` čeka red učitavanja ispred sebe) i `MuncherRig` raster — kandidati za `add_task(fn, true, …)`.
+- Hub na startu gradi atlase 5 Pip skinova za kartice Shopa (+26 MB, #126 / D1) — njihova odluka.
+- Pozadinska učitavanja u headless procesu kasne mnogo više nego s prozorom (na kraju `arena_tab_news` ~30 još „u toku"); brojeve starta mjeriti s prozorom van ekrana.
+- Ostatak boot frejma Arene (~55–69 ms poslije izmjene 12) je postavka same Arene (torba, štetočine, kombo, Auto Merge ~22 ms + livada ~13 ms).
 
 ## Otvoreno
 
 1. **Ormar, tab Pip skin: 80–91 ms** po promjeni taba (gradi kartice s rigom Pipa po skinu). Rješenje bi bio keš mreže po slotu (više memorije) ili gradnja kartica kroz više frejmova — sačekati redizajn Looks (`mock-shop-looks`).
 2. **Ulazak na Shop: 27–61 ms** sinhrono — sačekati redizajn Shopa.
-3. **`release_pip` 10–11 ms** na kraju otvaranja polja (Pip na livadi: poza, šetnja) — pada u frejm kad se animacija otvaranja završi. Nije istraženo do kraja.
-4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — isto rješenje kao izmjena 5 je moguće, ali tu se mijenja nešto što igrač bira (odjeća), pa je to odluka vlasnika.
-5. **Tri smokea čekaju fiksno vrijeme** (`field_pip_life`, `field_pip_tap`, `daily_gift` G3) i padaju pod punim CPU-om i sa starim kodom (#115) — trebaju `SmokeWait.until`.
-6. **`run_perf_bench`**: `SCRIPT ERROR` u `_breakdown` (run se završi dok bench mjeri, čvor je oslobođen) — postojeći bug bencha; ispisuje samo 2 od 4 PART reda.
-7. Katalog: unos je **#132** (grana memorije koristi #128–#131); poruka commita `b4e7ebf` još kaže #128.
+3. **`release_pip` 5–9 ms** (izmjena 10): `UiPip.set_view` gradi rig iznova (37–41 čvor). Prijedlog: rig drži oba pogleda kao podstabla ili ponovo koristi čvorove — mijenja `UiPip` (svi ekrani s Pipom), pa zaseban korak s A/B na svim ekranima.
+4. **Save na glavnoj niti pri zatvaranju Ormara** (12–16 ms, do 93 ms) — odluka vlasnika; ne dira se.
+5. **Postepena gradnja nije uključena u igru** (izmjena 13): u trenutnoj igri nema smjene sezone usred runa ni Merge Hint sheeta. U Areni bi `prepare_step` skinuo ~5 ms s frejma gradnje stranice samo ako se livada ne crta u tom frejmu — nije rađeno.
+6. **`perf_suite_bench` p99 ostalih scenarija** (zadatak 5 kruga 2) — nije stignuto.
+7. **`arena_redesign_smoke` pada na kopiji vlasnikovog savea** (`full pour expected 30 chips, got 0`, `T3 should add 1 crystal`): save ima `active_season_id = amber_canopy`, a smoke sipa sjemenke Country Bloom, pa vrata Arene ostaju zatvorena. Pada isto i sa starim kodom (provjereno 2026-12-28) — obrazac #117 / #145: postavka smokea treba postaviti sezonu.
+8. **Visenje na `quit()`** poslije OK u Arena smokeu (#149) — zaobiđeno u smokeu, uzrok u Godotu nepoznat.
+9. Katalog: #190 / #191 su uzeti iz slobodnog bloka (bez dodjele koordinatora) — vidi napomenu u katalogu.
 
 ## Povezano
 
 - [[05-technical/_index|← Tehničko]]
 - [[performanse]] — pravila 20–22
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #132
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #132, #145–#149, #190–#191
+- `fps-budzet-godot.md` (grana `claude/redesign-godot-perf-15636b`) — FPS budžet redizajna, izvor nalaza za krug 3
 - [[optimizacija-memorija-start-paket]] — memorija, start i paket (druga grana, isti dan)
