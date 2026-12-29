@@ -2561,13 +2561,15 @@ func try_grant_arena_combo_coins() -> int:
 	return arena_domain.grant_combo_coins()
 
 
+## Datum vraćen unazad nije novi dan (review N-16): sanduk i niz čekaju dok kalendar ne pređe
+## dan zadnjeg otvaranja.
 func can_claim_daily_chest() -> bool:
-	return tutorial_complete and last_daily_chest_day != _today_key()
+	return tutorial_complete and ActivityLog.is_new_day(last_daily_chest_day, _today_key())
 
 
 ## Build 23 (G2): dan niza (1…7) koji sanduk daje sljedeći put (ili je dao danas, kad je uzet).
 func daily_gift_day() -> int:
-	if not can_claim_daily_chest() and last_daily_chest_day == _today_key():
+	if not last_daily_chest_day.is_empty() and not ActivityLog.is_new_day(last_daily_chest_day, _today_key()):
 		return posmod(daily_gift.step - 1, DailyGiftDomain.LADDER.size()) + 1
 	return daily_gift.step_for(_today_key()) + 1
 

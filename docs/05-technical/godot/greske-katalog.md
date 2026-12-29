@@ -2418,6 +2418,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `RunTrailDecor.center_x(left_handed)` (995 → 85 px baze, uz lijevi rub; pregled u Shopu / Ormaru isto, `ItemPreview._trail_x(…, left_handed)`), `UiRun.feed_rect(left_handed)` — desni rub poruke = desni rub staza (910). `left_handed_smoke` (3 omjera) provjerava da se poruka i ukras ne sijeku s trakom (bez popravke 6 padova); GUT `test_trail_decor_spawn`, `test_left_handed`. Slike prije / poslije: `docs/06-production/sljedeci-build/review-popravke-slike/`.
 **Pravilo:** kad uvodiš zrcaljen raspored, potraži sve što je mjesto biralo RELATIVNO prema onome što se zrcali (komentari tipa „desno, jer je lijevo X") i dodaj provjeru preklapanja za oba moda u smoke koji vidi pravu scenu.
 
+## #403 — „novi dan" kao „drugi datum": sat vraćen unazad ponovo daje dnevne limite
+
+**Datum:** 2026-12-29 (sljedeći build · review N-16)
+**Simptom:** igrač 30.12. iskoristi 3 × Free coins, vrati datum na 29.12. i dobije još 3, pa na 30.12. još 3. Isto je bilo i kod dnevnih ciljeva (novo izvlačenje i isplata nepokupljenog), Pipovog poklona G4, dnevnog sanduka G2 (niz ide korak naprijed), Arena combo coina (dnevni strop 30), Arena dnevnog badgea (niz +1) i sjemena s mjesta na polju.
+**Uzrok:** svaki dnevni brojač je pitao `zadnji_dan != danas`. Vraćen datum je „drugi datum", pa novi dan. Samo `DailyGiftDomain.touch` (G3) je ignorisao sat unazad.
+**Rješenje:** `ActivityLog.is_new_day(last, today)`: novi dan je samo dan POSLIJE zadnjeg (`day_number`). Za neispravan ili prazan ključ vrijedi staro pravilo, da pokvaren save nikad ne zaključa poklon. Koriste ga `RewardedSpots`, `DailyGoals.needs_roll`, `DailyGiftDomain.pip_kind`, `GameState.can_claim_daily_chest` / `daily_gift_day`, `ArenaDomain` (combo strop, dnevni zadatak, badge, red na Homeu) i `FieldHarvestDomain` (`can_drop_seed`; `prune` čuva budući dan). GUT `test_clock_moved_back` ima 7 testova; bez popravke pada njih 6.
+**Pravilo:** dnevni limit poredi dane po redoslijedu (`day_number(today) > day_number(last)`), nikad samo po različitosti ključa. Novi dnevni brojač ide kroz `ActivityLog.is_new_day`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

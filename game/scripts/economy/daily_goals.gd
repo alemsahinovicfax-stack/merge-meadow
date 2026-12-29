@@ -98,8 +98,11 @@ func ensure(today: String, ctx: Dictionary) -> Dictionary:
 
 ## Treba li za `today` izvući nove zadatke (GameState tek tada računa kontekst — hub i pločica
 ## pitaju svake sekunde).
+## Datum vraćen unazad nije novi dan (review N-16): zadaci zadnjeg dana ostaju, bez nove isplate.
 func needs_roll(today: String) -> bool:
-	return not today.is_empty() and not (day == today and goals.size() == SLOTS)
+	if today.is_empty():
+		return false
+	return goals.size() != SLOTS or ActivityLog.is_new_day(day, today)
 
 
 ## Šta bi igrač dobio da sad pokupi sve gotovo: {coins, seeds}.
