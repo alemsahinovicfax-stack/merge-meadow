@@ -35,7 +35,9 @@ Kartice u ovom mockupu:
 - **Magnet** (krug 7) — nivoi 1–4 po sezoni. Vinjeta: staza, Pip u trku, prsten dometa, coin leti Pipu. Oznaka „Lv 1 · reach 95”.
 - **Loot Boost** (krug 7) — nivoi 1–4. Vinjeta: kraj trke, mala ladica nagrada i zlatna pilula „Loot Boost ×1.5”.
 - **Twin Seeds** (krug 7) — nivoi 1–4. Vinjeta: Pip upravo uhvatio par (dvije sadnice, „x2”).
-- Cijena sva četiri nivo-boosta (Magnet, Loot Boost, Twin Seeds, Auto Merge) je ista tabela kao Boosts sheet na Home (`boosters.gd`, `game_state.gd`): Lv 1 = 5 Barn Tulip + 100, Lv 2 = 10 Sunfence + 250, Lv 3 = 2 Harvest Pumpkin + 500, Lv 4 = 5 Harvest Pumpkin + 800 (Country Bloom; cvijeće je iz sezone). Kupljen nivo je isti na oba mjesta.
+- Cijena sva četiri nivo-boosta (Magnet, Loot Boost, Twin Seeds, Auto Merge) je ista tabela kao Boosts sheet na Home: Lv 1 = 5 Barn Tulip + 100, Lv 2 = 10 Sunfence + 250, Lv 3 = 2 Harvest Pumpkin + 500, Lv 4 = 5 Harvest Pumpkin + 800 (Country Bloom). Kupljen nivo je isti na oba mjesta.
+  - Izvor u igri (grana `claude/next-build-integration-88396f`), ne prepisivati brojeve: količina `UiCamp.upgrade_flower_cost(level)`, coini `UiCamp.upgrade_coin_cost(level)`, cvijet `GameState.upgrade_flower_type(season, level)` (nivo 0 → prvi ★2, 1 → drugi ★2, 2–3 → ★3 sezone), stanje `UiCamp.upgrade_state(...)`, manjak `GameState.upgrade_shortfall(track)`.
+  - Sezona je `GameState.upgrade_sheet_season_id()`: na Homeu otvoreno polje, inače aktivna sezona. Naslov pregleda i pilula Boosts sheeta pokazuju tu sezonu.
 - **Loot Burst** — 1,000 coina, ponovljivo. Nema pop-up. Kartica pokazuje: medaljon s bundevom, zrakama i „+5” (art s grane `claude/ui-capture-b98683`, `art/boosters/loot_burst/<season>/icon.svg`, kopija u `art/`) → traka „11 / 40” s isprekidanim duhom „+5” → zaključan medaljon Frost Orcharda (siv ★3 cvijet te sezone). Kad +5 daje dovoljno, opis postaje zelen: „Enough to open Frost Orchard”. Kad je cilj dostignut (42 / 40), opis je „Frost Orchard is ready to open”, a dugme postaje „Open on Home” (odluka vlasnika B3 B, 2026-12-28). Shop ne otključava, sezonu otvara igrač na Home (kao u igri, `boosters.gd:62`).
 - **Primjer boostera sa zalihom** (samo za skalabilnost, isključen po defaultu) — brojač „×3” na vinjeti, cijena po komadu.
 
@@ -138,7 +140,7 @@ Jedna scena trke, crtana kao u igri (`lane_background.gd`, `ui_run.gd`, `player.
 | HUD | 2 chipa 180 × 128 (coini, sjeme) gore desno; komadi lete u chip 0.35 s, broj skoči |
 | Kraj trke (Loot) | ladica nagrada + zlatna pilula „Loot Boost ×1.5” (`loot_screen.gd`, `reward_tray.gd`) |
 
-Brojevi (tačno iz koda):
+Brojevi (tačno iz koda; u Godotu se čitaju iz ovih funkcija, ne prepisuju): domet `GameState.get_magnet_radius_for_level(lv)`, šansa `UiCamp.twin_chance(lv)`, množilac `GameState.get_loot_multiplier_for_level(lv)`, interval Auto Mergea `UiCamp.auto_merge_interval(lv)`, raspodjela plijena `GameState.scale_loot_coins` / `scale_loot_seeds`.
 
 | Boost | Lv 0 | Lv 1 | Lv 2 | Lv 3 | Lv 4 |
 |---|---|---|---|---|---|
@@ -151,8 +153,29 @@ Scenariji (petlja, pa ponovo):
 - **Magnet** (8.6 s): coini u srednjoj traci, Pip skrene desno (2.2 s) pa nazad (4.4 s). Coini koje ostavi iza sebe dolaze sami ako su u dometu. Na Lv 4 domet hvata i kolonu u susjednoj traci. Izmjereno u kodu (Lv 1 / 2 / 3 / 4): trag A 2 / 2 / 3 / 5 coina, trag B 1 / 2 / 2 / 4, susjedna kolona 0 / 0 / 0 / 3; ukupno 5 / 6 / 7 / 14 coina (Lv 0: 4).
 - **Twin Seeds** (11.5 s): 25 sjemenki u srednjoj traci. Parova je tačno round(šansa × 25): 2 / 4 / 6 / 8 (izmjereno), raspoređeni ravnomjerno. Par = dvije sadnice ±24, pečat „x2”, chip +2. Brojač „N pairs in M seeds”.
 - **Loot Boost** (10.6 s): 12 coina i 4 sjemenke; na 6.35 s trka stane, ekran se zatamni, ladica pokaže pojačan broj i ispod „from 12”. Coini = round(n × množilac), sjeme po metodi najvećeg ostatka (prenijeto iz `game_state.gd`). Izmjereno: 12 coina → 15 / 18 / 21 / 24; 4 sjemenke → 5 / 6 / 7 / 8.
-- Twin i Loot drže Magnet na Lv 0 (domet 40), da se vidi samo taj boost.
-- Reduce motion: mirne slike (Magnet 4, Twin 4, Loot 3), smjena svake 2.4 s.
+- **Odluka 16:** pregled jednog boosta drži sve ostale boostove trke na Lv 0, bez obzira na nivoe igrača (Magnet domet 40, Twin 0 %, Loot ×1.0). Svi igrači vide iste brojeve, kao u tabeli.
+- Reduce motion: mirne slike, bez pokreta i bez zvuka, smjena svake 2.4 s (bez pretapanja). Trenuci petlje (s): Magnet 2.27 / 4.47 / 6.0 / 7.3; Twin: prvo hvatanje, prvi par, polovina niza, kraj niza; Loot 2.0 / 4.0 / 7.6 (ladica). Isto kao Merge Hint i Auto Merge (U3a), pa je ponašanje jedno za svih 5 pozornica.
+  - Godot: `Timer` 2.4 s, `_process` isključen, jedno crtanje po smjeni (pravilo 10 iz `fps-budzet-godot.md` § 9). U mockupu je to izmjereno: JS 0,19 ms po frejmu, isto kao prazna stranica.
+  - `plan-ugradnje.md` § 6.6b kaže „petlja stoji i pokazuje krajnje stanje nivoa”. Plan na istom mjestu kaže da tačan sadržaj daje krug 7, pa važi ovo: mirne slike koje se smjenjuju. One ne pokreću ništa, a igrač s Reduce motion i dalje vidi kako boost radi.
+
+### Tekstovi (engleski, tačno kao u igri)
+
+| Mjesto | Auto Merge | Magnet | Twin Seeds | Loot Boost |
+|---|---|---|---|---|
+| Opis u zaglavlju sheeta | Merges a matching pair for you, in the Arena | Pulls nearby pickups to Pip, in runs | A seed can drop as a pair, in runs | More coins & seeds at the end of every run |
+| Oznaka na vinjeti kartice | `Lv 2 · every 6s` / `Off` | `Lv 1 · reach 95` / `Off` | `Lv 1 · 8% pairs` / `Off` | `Lv 1 · loot ×1.25` / `Off` |
+| Mali red na čipu nivoa | `every 8s` | `reach 95` | `8%` | `×1.25` |
+| Red ispod nivoa | `Preview: Lv 3, a pair every 4s · Now every 8s` | `Preview: Lv 4, reach 260 · Now reach 95` | `Preview: Lv 2, 16% of seeds drop as a pair · Now 8%` | `Preview: Lv 1, loot ×1.25 at run end · Now off` |
+
+- Na Lv 0 „Now” je `off`, osim Magneta: `Now reach 40` (osnovni domet radi i bez boosta).
+- Red ispod dugmeta: `Upgrade to Lv 2: reach 150.` + jedna rečenica:
+  - pregled otvoren iz Shopa: `Same price as in Boosts on Home.`
+  - pregled otvoren s Homea: `Same price as in the Shop.`
+  - kupovina se može platiti, a troši ★3 cvijeće ispod onoga što čuva sljedeća sezona: `Uses flowers saved for Frost Orchard.` (odluka 17). To je isti uslov kao `GameState.upgrade_uses_kept_flowers`, samo za jedan trak: cvijet nivoa je ★3, rezerva `upgrade_flower_reserve(type) > 0`, a `stash[type] − upgrade_flower_cost(level) < rezerva`. Tekst je `UiHomeField.S_UPGRADE_USES_KEPT`. Kupovina iz pregleda zaobilazi Boosts sheet, pa bi se upozorenje inače izgubilo.
+  - max nivo: `Top level. Each season has its own Magnet level.`
+  - Red je sitni tekst 34, centriran, širine sheeta. Može preći u dva reda (`png/magnet-kept.png`), pa labela u Godotu treba `autowrap`, a ispod dugmeta mjesto za 2 reda.
+- Brojač na stazi: Twin `2 pairs in 25 seeds`; Loot ladica `This run: 12 coins, 4 seeds · with ×1.25: 15 and 5`, pilula `Loot Boost ×1.25`, ispod broja `from 12`.
+- Sheet se otvara s odabranim sljedećim nivoom (`Next`); na max nivou je odabran Lv 4. Tap na čip nivoa: `ui_tap`, pregled kreće ispočetka na tom nivou.
 
 ## 2b. Home › Boosts (krug 7)
 
@@ -173,7 +196,17 @@ Tapovi:
 | Cijena (fali) | `ui_denied` + tres, pa Camp (§ 2c) |
 | Close | `ui_tap` na pritisak (PopupButton), `ui_close` kad se zatvara |
 
-Otvoreno pitanje za vlasnika: cijena na Home kartici kupuje **jednim** tapom (igra danas), a dugme u preview sheetu i u Shopu **s dva** (potvrda). Mockup ostavlja oba kako jesu.
+**Odluka 15 (2026-12-29, po preporuci):** cijena na Home kartici kupuje **jednim** tapom (igra danas), a dugme u preview sheetu (iz Shopa i s Homea) **s dva** (potvrda, isto `ShopBuyButton` kao u Shopu). Razlozi su u `shop-boosters.md`, pitanje 15.
+
+| Kupovina nivoa | Tapova | Zvuk | „−N” ispod coin chipa | Poslije |
+|---|---|---|---|---|
+| Cijena na Home kartici | 1 | `upgrade` + haptika 25 | ne (igra danas) | kartica bljesne, „Done” 0.4 s |
+| Dugme u pregledu (iz Shopa ili s Homea) | 2 (traka 3 s) | `upgrade` + haptika 25 (P13) | da | „✓ Lv 2” 0.6 s, prsten, pregled prelazi na sljedeći nivo |
+| Dugme na Shop kartici | 2 | `upgrade` + haptika 25 | da | kao pregled |
+
+Sva tri mjesta zovu istu funkciju igre (`GameState.try_upgrade_magnet` / `try_upgrade_multiplier` / `try_upgrade_twin` / `try_upgrade_automerge`), pa je nivo isti svuda.
+
+Preview sheet otvoren s Homea potpuno pokriva Boosts sheet (vidi `png/home-preview.png`). Zato Boosts sheet ispod njega može biti `visible = false` (pravilo 5) bez promjene izgleda. Zatvaranje pregleda ga vraća.
 
 ## 2c. Fali cvijet ili coini → Camp (krug 7, FIX-TEL-9d)
 
@@ -270,6 +303,8 @@ Novi booster = jedan red u katalogu:
 
 ## 6. Plan za Godot (poslije odobrenja)
 
+Imena fajlova i vlasništvo po paketima daje `docs/04-experience/ui-redesign/plan-ugradnje.md` § 5 (grana `claude/redesign-port-plan-cdd1d0`). Kad se ime ovdje razlikuje, važi plan. Merge Hint, Loot Burst i Support su paket **U3a**, a 4 traka (Auto Merge, Magnet, Twin Seeds, Loot Boost) paket **U3b** (§ 6b niže).
+
 Novi fajlovi:
 
 | Fajl | Šta |
@@ -278,7 +313,7 @@ Novi fajlovi:
 | `game/scripts/ui/shop_booster_sheet.gd` | sheet: zaglavlje, pozornica, koraci/nivoi, `ShopBuyButton`; koristi `SheetSlide` |
 | `game/scripts/ui/booster_preview_stage.gd` | Control s pravim `ArenaSeedChip`, `MergeHintMark`, `MuncherRig`, `UiPip`, `ArenaAutoMergeBadge`; poza = funkcija od t; `_process` samo dok je sheet otvoren; bez zvuka (B1 A); šav petlje = usisavanje + usipanje (`mac:1938`, `chip:242`) |
 | `game/scripts/ui/shop_loot_card.gd` | Loot Burst kartica (portret iz `art/boosters/loot_burst/<season>/icon.svg`, traka, medaljon); bez leta, kao `ss:704` danas |
-| `game/scripts/ui/run_preview_stage.gd` (krug 7) | staza za Magnet / Twin Seeds / Loot Boost: statični dio `lane_background.gd` jednom u teksturu, skrol kao u trci, `UiPip` „top” rig (jedan animirani Pip), pickupi kao `coin_visual.gd` / `seed_visual.gd` bez fizike, kraj trke = `reward_tray.gd` s pilulom iz `loot_screen.gd`; poza = funkcija od t; bez zvuka; `_process` samo dok je sheet otvoren |
+| `game/scripts/ui/run_preview_stage.gd` (krug 7; u planu U3b: `ui/boosts/boost_stage_run.gd` + `boost_stage_magnet.gd` / `boost_stage_twin.gd` / `boost_stage_loot.gd`) | staza za Magnet / Twin Seeds / Loot Boost: statični dio `lane_background.gd` jednom u teksturu, skrol kao u trci, `UiPip` „top” rig (jedan animirani Pip), pickupi kao `coin_visual.gd` / `seed_visual.gd` bez fizike, kraj trke = `reward_tray.gd` s pilulom iz `loot_screen.gd`; poza = funkcija od t; bez zvuka; `_process` samo dok je sheet otvoren |
 
 Izmjene:
 
@@ -289,15 +324,40 @@ Izmjene:
 | `game/scripts/ui/shop_buy_button.gd` | cijena cvijeće + coini, „Not available”, tri tačke, oblačić s tačnim manjkom |
 | `game/scripts/ui/shop_support_card.gd` | „Not available”, napomena, Restore skriven kad IAP ne radi, bez odbrojavanja Starter Packa |
 | `game/scripts/visual/ui_shop_v2.gd` | tokeni `NA #EFE7DC`, `MONEY_SOFT #EAD2FF` |
-| `game/scripts/economy/boosters.gd` | kupovina nivoa (Auto Merge, Magnet, Loot Boost, Twin Seeds) iz Shopa = ista funkcija kao Boosts sheet |
-| `game/scripts/ui/main_menu.gd` (krug 7) | tap na `UpgradeCard` van dugmeta cijene otvara isti `shop_booster_sheet` (preko Boosts sheeta, `from = home`); dugme cijene ostaje jedan tap |
+| kupovina nivoa (U3b) | Shop kartica, pregled i Home kartica zovu iste funkcije: `GameState.try_upgrade_automerge` / `try_upgrade_magnet` / `try_upgrade_multiplier` (Loot Boost) / `try_upgrade_twin`. `game_state.gd` i `boosters.gd` se ne mijenjaju |
+| `game/scripts/ui/main_menu.gd` (krug 7) | tap na `UpgradeCard` van dugmeta cijene otvara isti sheet s pregledom (`boost_track_sheet.gd`, preko Boosts sheeta, `from = home`); dugme cijene ostaje jedan tap; Boosts sheet je ispod pregleda `visible = false` |
 | `game/scripts/ui/popup/upgrade_card.gd` (krug 7) | signal `preview_requested` na tap van dugmeta cijene; pritisak kartice ne smije uzeti tap dugmeta |
-| `game/scripts/ui/shop_screen.gd` (krug 7) | manjak na nivo-boostu → isti tok kao `main_menu.gd:_route_missing_to_camp` (tres, 0.46 s, `go_to_page(CAMP)`, isticanje), umjesto oblačića; zajednička funkcija u `meta_hub_controller.gd` |
+| `game/scripts/ui/shop_screen.gd` (krug 7) | manjak na nivo-boostu → isti tok kao `main_menu.gd:_route_missing_to_camp` (tres, 0.46 s, `go_to_page(CAMP)`, isticanje), umjesto oblačića; zajednička funkcija je `ui/boosts/boost_missing_route.gd` (plan § 6.6b), iz `main_menu._route_missing_to_camp` |
 | `field_upgrades_button.gd`, `upgrade_price_button.gd`, `camp_controller.gd`, `camp_ghost_chip.gd`, `camp_missing_fx.gd`, `coach_bubble.gd` | bez izmjena: pločica, cijena i isticanje u Campu (FIX-TEL-9d) već rade; mockup ih samo prikazuje |
 | `shop_free_coins_row.gd` (grana `claude/b24-rewarded`) | tačkice umjesto teksta, `done` bez odbrojavanja |
 | `game/scripts/camp/arena_seed_chip.gd`, `merge_hint_mark.gd`, `muncher_rig.gd` | bez izmjena; koriste se kao jesu |
 
 Testovi: `touch_scroll_smoke` za tap na karticu dok se lista skrola; novi smoke za sheet (otvori, kupi u dva tapa, zatvori); test „kupovina iz Shopa i iz Boosts sheeta daje isti nivo”. Krug 7: `boost_missing_to_camp_smoke.gd` dobija slučajeve iz Shopa (kartica i sheet) i iz preview sheeta na Home (cvijet postoji / nema ga / fale coini, dupli tap, otkazivanje, nikad Shop); novi smoke „preview staze je tih” (0 zvukova za cijelu petlju).
+
+### 6b. Paket U3b (krug 7, odobren 2026-12-29) — šta uzeti odavde
+
+| Dio | Fajl u U3b (plan § 5.2) | Ovdje |
+|---|---|---|
+| Sheet s pregledom za 4 traka: zaglavlje, pozornica 984 × 880, nivoi 1–4, red „Preview …”, dugme, red ispod dugmeta | `ui/boosts/boost_track_sheet.gd` na `ShopSheet` (U0a) | § 2 (tabela sheeta, Tekstovi) |
+| Mini Arena za Auto Merge | `boost_stage_automerge.gd` | § 2 Auto Merge |
+| Staza (zajednička) i scenariji Magnet / Twin / Loot | `boost_stage_run.gd`, `boost_stage_magnet.gd`, `boost_stage_twin.gd`, `boost_stage_loot.gd` | § 2 Staza (dijelovi, brojevi, scenariji, mirne slike) |
+| Kartice u Shopu | `boost_track_section.gd` | § 1 |
+| Home kartica: tap van cijene → pregled; cijena = 1 tap | `upgrade_card.gd`, `main_menu.gd` (samo Boosts sheet) | § 2b |
+| Fali cvijet ili coini → Camp | `boost_missing_route.gd` | § 2c |
+| Tokeni (boje, mjere) | `visual/ui_boosts.gd` | § 1, 2, 2b, 4 |
+
+- **Raspored u Shopu:** Auto Merge je u sekciji „Arena helpers”, uz Merge Hint (U3a). Magnet, Loot Boost i Twin Seeds su u sekciji „Run boosts”. Plan § 6.6b govori o jednoj sekciji „Boosts” s 4 kartice. Važi raspored iz mockupa: `boost_track_section.gd` daje karticu za svaki trak i sekciju „Run boosts”, a U3a stavi karticu Auto Mergea u „Arena helpers”. Na Homeu su sve 4 kartice u Boosts sheetu, redom Magnet, Loot Boost, Twin Seeds, Auto Merge (`UPGRADE_KINDS`).
+- **Brojevi i cijene** se čitaju iz funkcija igre (§ 1, § 2), ne prepisuju. Testovi neka porede pregled s tim funkcijama: Magnet Lv 1–4 = 5 / 6 / 7 / 14 coina, Twin = 2 / 4 / 6 / 8 parova od 25, Loot = 15 / 18 / 21 / 24 coina od 12.
+- **Tri slučaja Campa** (§ 2c): cvijet postoji / cvijeta nema (siva kartica, „Catch its seeds in runs” ili „Merge its seeds in the Arena”) / fale samo coini (Seeds, prsten oko coin chipa). Uvijek Camp, nikad Shop. Oblačić „Need N more coins” iz Shopa se za ova 4 traka ne koristi. Dva tapa = jedan prelaz; zatvoren sheet tokom tresa = nema prelaza. Traka „X needs N more of these” pripada izabranom chipu (`camp_trade_bar.gd:207-215`).
+- **Zvuk:** pregled je tih (B1 A). Kupljen nivo s bilo kojeg mjesta: `upgrade` + haptika 25 (P13). Manjak: `ui_denied` + tres, pa `ui_swipe` (prelaz stranice). Tap na karticu: `ui_tap` + `ui_open`. Tap na čip nivoa: `ui_tap`.
+- **Reduce motion** (§ 2 Staza, § 4): mirne slike svake 2.4 s, `Timer`, bez `_process`; Home: crvena tačka na pločici miruje; Camp: prsten stoji, bez tresa, čekanje 0.3 s umjesto 0.46 s; sheet i stranice po `UiMotion`.
+- **FPS** (`fps-budzet-godot.md` § 9 i § 7 niže):
+  - Pozornica i okvir sheeta se pripremaju unaprijed, u komadima ≤ 2,5 ms po frejmu (pravila 6, 12, 14), dok je otvoren Boosters tab ili Boosts sheet na Homeu. Tap samo pokaže pripremljeno.
+  - Statični dio staze je jedna pečena tekstura (pravilo 7). Skroluje se pomakom (shader ili `region`), ne pomjeranjem čvorova. Pickupi i komadi koji lete u HUD dolaze iz bazena (pravilo 9). Pip je jedan animirani rig.
+  - `_process` radi samo dok je sheet otvoren. Ekran ispod sheeta je sakriven (pravilo 5).
+  - Vinjete na karticama su jedan frejm scene (statična tekstura), bez petlje.
+  - Mockup: sheet sa stazom je 53–59 fps na laptopu (Auto Merge 60). Staza je ~25–40 % skuplja od mini Arene, jer se cijela površina skroluje. Cilj na telefonu je kao svugdje: GPU ≤ 5,5 ms, main + render ≤ 6 ms.
+- **Testovi koji odgovaraju živom testu mockupa** (`tools/live_test.py`, grupe `r7_*`, pravi dodir): tap na karticu otvara pregled (Shop i Home), tih pregled, nivoi, kupovina u dva tapa, isti nivo na oba mjesta, 3 slučaja Campa, dupli tap, otkazivanje, izlazak iz Campa gasi isticanje, red „Same price …” / „Uses flowers saved …”.
 
 ## 7. FPS (izmjereno, Faza 1, Faza 2 i krug 7)
 
@@ -355,4 +415,5 @@ prije/poslije u parovima. Tabele, metoda i rizici za Godot: `docs/04-experience/
 - `video/loot.mp4` (krug 7) — Loot Boost Lv 1 (×1.25): trka, kraj, ladica „15 from 12” → Lv 4 (×2.0: 24) → zatvaranje.
 - `video/missing-camp.mp4` (krug 7) — fali cvijet s Home (Twin Seeds, Barn Tulip 2 / 5) → tres → Camp s prstenom i oblačićem → isticanje nestane samo → Shop › Loot Boost Lv 3, fale coini → Camp · Seeds, prsten oko coin chipa.
 - `png/_kontakt-krug7.png` — sva stanja kruga 7 na jednoj slici.
+- `png/magnet-kept.png` (poslije odobrenja) — red „Uses flowers saved for Frost Orchard.” ispod dugmeta (odluka 17). `png/home-preview*.png` i `video/twin.mp4` pokazuju „Same price as in the Shop.” (pregled otvoren s Homea).
 - Svaki video ima i mali GIF i poster. MP4 ima zvuk: zvukovi igre iz `sounds.json` u tačnim trenucima (`Sfx.log`), limiter −1.5 dBFS. Spisak zvukova svakog videa: `video/<ime>_sfx.json`.

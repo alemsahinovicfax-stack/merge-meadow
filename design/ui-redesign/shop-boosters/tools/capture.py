@@ -71,6 +71,7 @@ SHOTS = [
     ("magnet-lv4", 0.5, "16"),
     ("magnet-confirm", 0.5, ""),
     ("magnet-max", 0.5, ""),
+    ("magnet-kept", 0.5, ""),
     ("magnet-rm", 0.5, "rm"),
     ("twin-pair", 0.5, ""),
     ("twin-lv4-end", 0.5, ""),
