@@ -835,7 +835,11 @@
     else if (!c) setBuy(s.btn, { state: "owned", label: "Max level" });
     else setBuy(s.btn, { state: S.confirm === id ? "coins.confirm" : isShort(c) ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
     const nm = TRACKS[tr].name;
-    s.fine.textContent = c ? `Upgrade to Lv ${c.level}: ${tr === "automerge" ? `a pair every ${AM_SEC[c.level]}s` : levelText(tr, c.level)}. Same price as in Boosts on Home.`
+    // Buying here skips the Home Boosts sheet, so its note comes along (decision 17, 2026-12-29): a buyable
+    // level paid with the ★3 flower that dips below what the next season keeps (game_state.gd:3156
+    // upgrade_uses_kept_flowers, for this one track; text ui_home_field.gd:120 S_UPGRADE_USES_KEPT)
+    const kept = c && !isShort(c) && UP_FLOWER_SLOT[c.level - 1] === 2 && (S.stash[c.flower] || 0) - c.n < S.loot.need;
+    s.fine.textContent = c ? `Upgrade to Lv ${c.level}: ${tr === "automerge" ? `a pair every ${AM_SEC[c.level]}s` : levelText(tr, c.level)}. ${kept ? `Uses flowers saved for ${S.loot.season}.` : s.from === "home" ? "Same price as in the Shop." : "Same price as in Boosts on Home."}`
       : `Top level. Each season has its own ${nm} level.`;
   }
 
@@ -1526,6 +1530,8 @@
   def("loot-lv4-tray", (s) => { s.sel.loot = 4; }, runAt("loot", 8.2));
   def("loot-rm", (s) => { s.reduce = true; s.sel.loot = 3; }, () => atT(0, () => { openSheet("loot", { instant: true }); }));
   def("magnet-max", (s) => { s.lv.magnet = 4; s.sel.magnet = 4; }, runAt("magnet", 6.5));
+  // decision 17: the next level is paid with Harvest Pumpkin (11 - 2 < 40 kept for Frost Orchard)
+  def("magnet-kept", (s) => { s.lv.magnet = 2; s.sel.magnet = 3; }, runAt("magnet", 6.0));
   // ---- missing flower / coins: the Shop button shakes, then the hub slides to Camp (FIX-TEL-9d)
   const SHORT_TWIN = (s) => { s.stash.tulip = 2; s.sel.twin = 1; };
   def("route-shake", SHORT_TWIN, () => { runAt("twin", 3.0)(); atT(0.05, q("#sheet-layer .buy")); });

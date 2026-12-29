@@ -117,6 +117,28 @@ class Page:
         a = self.press(sel, 0.08)
         return a + self.release(wait)
 
+    def wait_js(self, expr: str, timeout: float = 3.0, step: float = 0.1):
+        """Poll until expr is truthy (a busy laptop loads the page and runs its clock late)."""
+        end = time.time() + timeout
+        while True:
+            v = self.js(expr)
+            if v or time.time() > end:
+                return v
+            time.sleep(step)
+
+    def quick_taps(self, sels: list[str], gap: float = 0.05) -> float:
+        """Taps in a row with no JS round trip between them (points are measured first): the route to
+        Camp waits 0.46 s, and on a busy laptop press()/release() can take longer than that."""
+        pts = [self.center(s) for s in sels]
+        ends = []
+        for x, y in pts:
+            self.finger("touchStart", x, y)
+            time.sleep(gap)
+            self.finger("touchEnd")
+            ends.append(time.time())
+            time.sleep(gap)
+        return ends[-1] - ends[0]     # seconds between the first and the last release
+
     def all_new(self) -> list[str]:
         """Every sound since the last read, not only UI ones (the run preview must play none)."""
         c = self.js("window.__calls")
@@ -335,6 +357,8 @@ def g_r7_shop_run():
         check("Magnet preview 4.6 s: no sound at all, coins arrive in the run HUD", snd == [] and got > 0, f"{snd} coins {got}")
         check("level row: Lv 1 bought, Lv 2 Next + selected",
               p.js("[...document.querySelectorAll('#sheet-layer .lvl')].map(e => e.className)") == ["lvl own", "lvl next sel", "lvl", "lvl"], p.js("[...document.querySelectorAll('#sheet-layer .lvl')].map(e => e.className)"))
+        fine = p.js("(document.querySelector('#sheet-layer .fine')||{}).textContent") or ""
+        check("preview from the Shop: the price line points to Home", fine.endswith("Same price as in Boosts on Home."), fine)
         a = p.press("#sheet-layer .lvl:nth-child(4)"); b = p.release(0.3)
         say = p.js("document.querySelector('#sheet-layer .say').textContent")
         check("Lv 4 chip: ui_tap on press, preview Lv 4 (reach 260)", a == ["ui_tap"] and b == [] and p.js("SHOP.S.sel.magnet") == 4 and "Lv 4" in say and "260" in say, f"{a} {b} {say}")
@@ -404,6 +428,8 @@ def g_r7_home():
             p.tap("#sheet-layer .close", 0.6)
         a = p.press('.ucard[data-t="twin"] h4'); b = p.release(0.7)
         check("Home card Twin Seeds: preview sheet", p.js(SHEET_T) == "Twin Seeds", f"{a} {b}")
+        fine = p.js("(document.querySelector('#sheet-layer .fine')||{}).textContent") or ""
+        check("preview from Home: the price line points to the Shop", fine.endswith("Same price as in the Shop."), fine)
         p.tap("#sheet-layer .buy", 0.3); p.tap("#sheet-layer .buy", 0.5)
         check("buy in the preview from Home: Twin Lv 1", p.js("SHOP.S.lv.twin") == 1)
         p.tap("#sheet-layer .close", 0.6)
@@ -429,6 +455,9 @@ def g_r7_home():
         p.tap('[data-b="magnet"] .vig', 0.8)
         own = p.js("[...document.querySelectorAll('#sheet-layer .lvl.own')].length")
         check("Shop sheet: Lv 1-2 bought", own == 2, f"{own}")
+        fine = p.js("(document.querySelector('#sheet-layer .fine')||{}).textContent") or ""
+        check("next Lv 3 is paid with Harvest Pumpkin below Frost Orchard's 40: the preview says so (decision 17)",
+              fine.endswith("Uses flowers saved for Frost Orchard."), fine)
         p.tap("#sheet-layer .close", 0.6)
         # Loot Lv 1 needs 5 Barn Tulip (2 left): from the Home card → Camp, flower exists
         p.tap('.mm-tab[data-tab="home"]', 0.6)
@@ -464,7 +493,8 @@ def g_r7_camp_cases():
                                ("camp-need-coins", "Need 200 more coins", ".mring.coin")):
         p = Page(f"state={state}", touch=True)
         try:
-            time.sleep(1.3)
+            # the highlight comes ~0.8 s after load and stays 3.2 s; wait for it instead of a fixed sleep
+            p.wait_js("!!document.querySelector('.coach')", 3.0)
             check(f"{state}: Camp, '{want}', {extra}", p.js("SHOP.S.view") == "camp" and p.js(ACTIVE_TAB) == "camp" and want in p.js(COACH)
                   and p.js(f"!!document.querySelector('{extra}')"), p.js(COACH))
             if state == "camp-need-coins":
@@ -476,21 +506,29 @@ def g_r7_camp_cases():
             check("no page error", not p.js("window.__mmError || null"))
         finally:
             p.close()
-    # double tap = one move; closing the sheet during the shake cancels
-    p = Page("state=home-boosts-short", touch=True)
-    try:
-        p.all_new()
-        c = p.tap('.ucard[data-t="twin"] .uface', 0.08) + p.tap('.ucard[data-t="twin"] .uface', 1.3) + p.all_new()
-        check("double tap: two ui_denied, one move (one ui_swipe)", c.count("ui_denied") == 2 and c.count("ui_swipe") == 1 and p.js("SHOP.S.view") == "camp", f"{c}")
-    finally:
-        p.close()
-    p = Page("state=home-boosts-short", touch=True)
-    try:
-        p.all_new()
-        c = p.tap('.ucard[data-t="twin"] .uface', 0.05) + p.tap("#hsheet-layer .hclose", 1.0) + p.all_new()
-        check("closing Boosts during the shake cancels the move", p.js("SHOP.S.view") == "home" and c == ["ui_denied", "ui_tap", "ui_close"], f"{c} {p.js('SHOP.S.view')}")
-    finally:
-        p.close()
+    # double tap = one move; closing the sheet during the shake cancels. Both need the second release
+    # inside the 0.46 s wait; when the laptop delays it past 0.35 s the try does not count (up to 3 tries)
+    def timed(taps, wait, ok_fn, name):
+        last = ""
+        for _ in range(3):
+            p = Page("state=home-boosts-short", touch=True)
+            try:
+                p.all_new()
+                dt = p.quick_taps(taps)
+                time.sleep(wait)
+                c = [x for x in p.all_new() if x in UI]
+                view = p.js("SHOP.S.view")
+            finally:
+                p.close()
+            last = f"{c} {view} · releases {dt:.2f} s apart"
+            if dt <= 0.35:
+                check(name, ok_fn(c, view), last)
+                return
+        check(name + " (laptop too slow for the 0.46 s window, 3 tries)", False, last)
+    timed(['.ucard[data-t="twin"] .uface', '.ucard[data-t="twin"] .uface'], 1.3,
+          lambda c, v: c.count("ui_denied") == 2 and c.count("ui_swipe") == 1 and v == "camp", "double tap: two ui_denied, one move (one ui_swipe)")
+    timed(['.ucard[data-t="twin"] .uface', "#hsheet-layer .hclose"], 1.0,
+          lambda c, v: v == "home" and c == ["ui_denied", "ui_tap", "ui_close"], "closing Boosts during the shake cancels the move")
     # Reduce motion: no shake, 0.3 s wait, solid ring
     p = Page("state=home-boosts-short&rm=1", touch=True)
     try:

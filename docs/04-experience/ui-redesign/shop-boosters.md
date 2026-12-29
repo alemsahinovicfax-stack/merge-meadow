@@ -1,10 +1,10 @@
 ---
 type: iskustvo
-status: draft
+status: aktivan
 milestone: —
 tags: [ui-redesign, shop, boosteri, support, mockup]
 povezano: [_index, pristupacnost, design-pillars, boost-auto-merge]
-ai_sažetak: Mockup novih Shop tabova Boosters i Support (pop-up s Arenom za Merge Hint i Auto Merge, pop-up sa stazom za Magnet / Twin Seeds / Loot Boost, isti pop-up iz Home › Boosts, fali cvijet → Camp, Loot Burst kartica, Support kad kupovine ne rade) — čeka odobrenje vlasnika, kod se ne dira.
+ai_sažetak: Mockup novih Shop tabova Boosters i Support (pop-up s Arenom za Merge Hint i Auto Merge, pop-up sa stazom za Magnet / Twin Seeds / Loot Boost, isti pop-up iz Home › Boosts, fali cvijet → Camp, Loot Burst kartica, Support kad kupovine ne rade) — odobren za ugradnju (U3a; krug 7 = U3b, 2026-12-29), kod igre se ovdje ne dira.
 ---
 
 # Shop · Boosters i Support (mockup)
@@ -50,32 +50,38 @@ Odluke vlasnika (2026-12-28, prihvaćene preporuke iz `pitanja-zvuk-pokret-fps.m
 
 ## Pitanja za vlasnika
 
-1. Auto Merge u Shopu: može li se kupiti i ovdje, ili samo pregled s linkom na Boosts sheet? (Preporuka: kupovina i ovdje.)
-2. Starter Pack: brišemo prozor od 7 dana? (Preporuka: da.)
+1. Auto Merge u Shopu: može li se kupiti i ovdje, ili samo pregled s linkom na Boosts sheet? (Preporuka: kupovina i ovdje.) **Odlučeno: kupovina i ovdje** (`plan-ugradnje.md` § 3).
+2. Starter Pack: brišemo prozor od 7 dana? (Preporuka: da.) **Odlučeno: da** (`plan-ugradnje.md` § 3).
 3. Support kad kupovine ne rade: prikazati sa „Not available” ili sakriti cijeli tab? (Preporuka: prikazati.) **Odlučeno 2026-12-28: prikazati (O1).**
-4. „Example booster” sa zalihom (×3) je samo pokazni primjer skalabilnosti. Ostaje van igre?
-5. Loot Burst kad su sve besplatne sezone otvorene: kartica i sekcija nestanu (kao sada). U redu?
+4. „Example booster” sa zalihom (×3) je samo pokazni primjer skalabilnosti. Ostaje van igre? **Odlučeno: ostaje van igre** (`plan-ugradnje.md` § 3).
+5. Loot Burst kad su sve besplatne sezone otvorene: kartica i sekcija nestanu (kao sada). U redu? **Odlučeno: da** (`plan-ugradnje.md` § 3).
 
 Pitanja iz Faze 2 (pokret i zvuk, 2026-12-27):
 
 6. **Zvuk u pregledu.** Prototip pušta zvukove Arene samo u prva dva kruga petlje (odluka 2026-12-27). `novi-zvukovi.md` pravilo 4 kaže da su demo petlje tihe (B19, B22). Koje važi? Ako važi „prva dva kruga”, treba ažurirati `novi-zvukovi.md`. **Odlučeno 2026-12-28: tiho (B1 A).**
 7. **Muncher na šavu petlje** blijedi 0,3 s. Arena nema petlju, pa igra ovo ne pokazuje. U redu, ili da Muncher odšeta s polja? **Odlučeno 2026-12-28: izblijedi (B2 A).**
-8. **Loot Burst bez leta.** Igra danas nema let (`ss:704–715`): traka skoči, „−1,000”, toast „+5 Pumpkin”. Treba li ipak kratak let (npr. ScatterBurst cvijeća u traku) da se jasnije vidi šta je kupljeno?
+8. **Loot Burst bez leta.** Igra danas nema let (`ss:704–715`): traka skoči, „−1,000”, toast „+5 Pumpkin”. Treba li ipak kratak let (npr. ScatterBurst cvijeća u traku) da se jasnije vidi šta je kupljeno? **Odlučeno: bez leta (P10)** (`plan-ugradnje.md` § 3).
 9. **Loot Burst kad je cilj dostignut.** Shop ne otključava, sezonu otvara igrač na Home. Prijedlog teksta: „Open Frost Orchard on Home”. Treba li dugme ili link na Home? I `novi-zvukovi.md` B14 („Loot Burst otključa sezonu → `unlock`”) onda ne važi za Shop. **Odlučeno 2026-12-28: dugme „Open on Home” (B3 B).**
-10. **Merge Hint kupljen:** bez toasta, kao coin kupovina izgleda u igri (`ss:540`): „✓ Yours” + prsten, pa „Yours”. `novi-zvukovi.md` B9/B24 traži toast sa `ui_toast`, a toast u Shopu je u igri tih. U redu ovako?
-11. **Kriva sheeta.** U zadatku je pisalo QUINT EASE_OUT. Kod igre (`sheet_slide.gd:70`) računa `1 − (1 − u)³`, to je CUBIC OUT. Prototip prati kod igre.
-12. **Auto Merge nivo iz Shopa** svira `upgrade` kao Boosts sheet na Home (`mm:871`), ne `coins_spend`. U redu?
+10. **Merge Hint kupljen:** bez toasta, kao coin kupovina izgleda u igri (`ss:540`): „✓ Yours” + prsten, pa „Yours”. `novi-zvukovi.md` B9/B24 traži toast sa `ui_toast`, a toast u Shopu je u igri tih. U redu ovako? **Odlučeno: bez toasta (P11)** (`plan-ugradnje.md` § 3).
+11. **Kriva sheeta.** U zadatku je pisalo QUINT EASE_OUT. Kod igre (`sheet_slide.gd:70`) računa `1 − (1 − u)³`, to je CUBIC OUT. Prototip prati kod igre. **Odlučeno: CUBIC (P12)** (`plan-ugradnje.md` § 3).
+12. **Auto Merge nivo iz Shopa** svira `upgrade` kao Boosts sheet na Home (`mm:871`), ne `coins_spend`. U redu? **Odlučeno: `upgrade`, i za sva 4 traka (P13)** (`plan-ugradnje.md` § 3).
 
 Iz poređenja 4 mockupa (`design/ui-redesign/_konzistentnost.md`, krug 6, 2026-12-28):
 
-13. **Pritisak za čip nivoa i karticu s pregledom.** Igra te elemente nema. Danas se ne pomjeraju na pritisak. Prijedlog: lice 4 px kao HubPressable.
-14. **Esc / Android back za sheet.** Prototip ga nema. Prijedlog: samo zatvori sheet (`ui_close`, bez `ui_back`), kao Journal. Bolje da dođe iz kita (`ui.sheet`, stavka K3).
+13. **Pritisak za čip nivoa i karticu s pregledom.** Igra te elemente nema. Danas se ne pomjeraju na pritisak. Prijedlog: lice 4 px kao HubPressable. **Odlučeno: pritisak kartice 0,08 s kao u Ormaru (O7)** (`plan-ugradnje.md` § 3).
+14. **Esc / Android back za sheet.** Prototip ga nema. Prijedlog: samo zatvori sheet (`ui_close`, bez `ui_back`), kao Journal. Bolje da dođe iz kita (`ui.sheet`, stavka K3). **Odlučeno: K3 — povlačenje > 160 px i Esc zatvaraju sheet, iz kita** (`plan-ugradnje.md` § 3).
 
 Iz kruga 7 (2026-12-29):
 
-15. **Jedan ili dva tapa.** Cijena na Home kartici kupuje jednim tapom (igra danas, `upgrade` + „Done”). Dugme u pregledu (Shop i Home) traži potvrdu u dva tapa, kao Shop. Ostaviti tako, ili svuda isto? (Preporuka: ostaviti — Home je brza kupovina koju igrači već znaju, a pregled je mjesto gdje se gleda pa kupuje.)
-16. **Magnet i Loot u pregledu Twin Seeds / Loot Boosta** stoje na Lv 0, da se vidi samo taj boost. U igri igrač ima svoje nivoe. U redu?
-17. **„Uses flowers saved for Frost Orchard”** u Boosts sheetu: mockup ga pokaže kad kupovina troši Harvest Pumpkin ispod cilja sljedeće sezone. Tačno pravilo je u `game_state.gd:3123-3136`; u Godotu ostaje kako je.
+Odluke za 15–17 su donesene po preporuci (2026-12-29). Vlasnik je rekao da otvorena pitanja idu po preporuci; prenio koordinator.
+
+15. **Jedan ili dva tapa.** Cijena na Home kartici kupuje jednim tapom (igra danas, `upgrade` + „Done”). Dugme u pregledu (Shop i Home) traži potvrdu u dva tapa, kao Shop. **Odlučeno: ostaje ovako.** Zašto:
+    - Home kartica je kupovina koju igrači već znaju iz igre. Red na kartici već kaže šta se dobija („Reach 95 → 150”), pa je igrač odlučio kad tapne cijenu.
+    - Pregled je mjesto gdje se gleda pa kupuje. Igrač tapka nivoe 1–4 odmah iznad dugmeta, pa ga druga potvrda čuva od slučajne kupovine.
+    - Dugme u pregledu je isto Shop dugme (`ShopBuyButton`). Ponaša se isto bez obzira odakle je pregled otvoren. Sve kupovine u Shopu idu u dva tapa (Merge Hint, Loot Burst).
+    - Kupovina u pregledu pokaže „−N” ispod coin chipa (kao Shop), a Home kartica ne pokazuje (kao igra danas).
+16. **Magnet i Loot u pregledu Twin Seeds / Loot Boosta** stoje na Lv 0, da se vidi samo taj boost. **Odlučeno: da.** Pregled jednog boosta drži sve ostale boostove trke na Lv 0, bez obzira na nivoe igrača. Zašto: igrač poredi nivoe 1–4 jednog boosta. Sa uključenim Magnetom igrača Loot pregled ne bi krenuo od „from 12”, pa se množilac ne bi jasno vidio. Ovako svi igrači vide iste brojeve, a oni odgovaraju tabeli u `spec.md` § 2.
+17. **„Uses flowers saved for Frost Orchard”.** **Odlučeno: pravilo igre ostaje kakvo jeste.** Nadogradnja smije potrošiti sve ★3 cvijeće, a ekran javlja kad kupovina zadire u ono što čuva sljedeća sezona (`game_state.gd:3156` `upgrade_uses_kept_flowers`, tekst `ui_home_field.gd:120`). Mockup pravilo samo približno prikazuje i nije izvor. **Dopuna:** isti red se pokazuje i u pregledu, umjesto rečenice „Same price as …”. Kupovina iz pregleda zaobilazi Boosts sheet na Homeu, pa bi se upozorenje inače izgubilo (Pillar 2: igrač zna šta troši).
 
 ## Pokret, zvuk i FPS
 
@@ -350,11 +356,12 @@ Mjereno 2026-12-29 (`bench/k7.*`, `bench/k7-rm.*`), CPU 1× i 4×, 2 ponavljanja
 
 ## Status
 
-- Mockup gotov, čeka odobrenje. U `game/` ništa nije mijenjano.
+- Mockup gotov. U `game/` ništa nije mijenjano. Ugradnja ide po `plan-ugradnje.md`: Merge Hint, Loot Burst i Support u paketu U3a, 4 traka (Auto Merge, Magnet, Twin Seeds, Loot Boost) u paketu U3b.
 - Faza 1 (inventar, mapa zvukova, canvas za FPS) i Faza 2 (pokret i zvuk usklađeni s igrom, kit v1.1) su gotove 2026-12-27.
 - PNG-ovi i 3 videa (sa zvukom) su snimljeni poslije Faze 2.
 - Krug 6 (2026-12-28, usklađivanje s ostalim mockupima): kit `54677d6`. Van liste zvuk tapa ide na pritisak, a radnja na puštanje; × svira `ui_back`. U listi je prag tapa 12 px igre, a skrol ima prag 12 px i osu 1,2. Red Free coins ima pritisak. Živi test: `tools/live_test.py` (41 provjera). Stanja su piksel-ista. Merge Hint i Auto Merge videi su ponovo snimljeni zbog zvuka.
 - Odluke vlasnika (2026-12-28): O1 da, B1 A (pregled tih), B2 A, B3 B (dugme „Open on Home”). Novo stanje `boosters-loot-home`; od slika se mijenja samo `boosters-loot-goal` (prije/poslije: `png/_kontakt-odluke.png`). Sva 3 videa su ponovo snimljena: u pregledu sviraju samo tapovi. Živi test: 47 provjera.
-- Otvoreno: pitanja 1, 2, 4, 5, 8 i 10–14 iznad. Odgovori na 8 i 10–14 mogu promijeniti Loot Burst (let), Merge Hint toast i pritisak/Esc u sheetu.
+- Pitanja 1–17 su odlučena: 1–14 u `plan-ugradnje.md` § 3 (vlasnik i preporuke), 15–17 po preporuci 2026-12-29 (gore).
 - Krug 7 (2026-12-29, vlasnik): Magnet, Twin Seeds i Loot Boost po šablonu Auto Mergea (`js/run.js`, staza iz igre); Home sa pločicom Boosts i sheetom s 4 kartice; tap na karticu otvara isti pregled; fali cvijet ili coini → Camp iz Shopa i s Home (3 slučaja). Ekrani u mockupu: Shop, Home, Camp. Živi test pravim prstom (`Input.dispatchTouchEvent`): 102 provjere, sve prolaze. 83 slike (72 + 11 u `png/1920/`), kontakt-list `png/_kontakt-krug7.png`, 4 nova videa sa zvukom (`magnet`, `twin`, `loot`, `missing-camp`), stari videi ponovo snimljeni (novi brojevi u zaglavlju). FPS: sheetovi 53–60 fps na 1×, Reduce motion sad stvarno miruje. Detalji: `spec.md` § 2, 2b, 2c, 6, 7, 8.
-- Poslije odobrenja: plan po fajlovima je u `spec.md` § 6.
+- **Krug 7 je odobren za ugradnju (2026-12-29, paket U3b).** Vlasnik je izričito tražio ovaj šablon za sva 4 boosta, isti pregled s Homea i prelaz u Camp kad fali cvijet ili coini. Poslije odobrenja (isti dan): tekst ispod dugmeta u pregledu zavisi odakle je otvoren („Same price as in the Shop.” s Homea), a kad kupovina troši cvijeće koje čuva sljedeća sezona, tu piše „Uses flowers saved for Frost Orchard.” (odluka 17). Nova slika `png/magnet-kept.png`; Twin video i dvije Home slike ponovo snimljeni. Živi test: 105 provjera, sve prolaze (dupli tap i otkazivanje se ponove ako laptop zakasni s tapom).
+- Za ugradnju: `spec.md` § 6 (fajlovi po paketima U3a / U3b, funkcije igre, Reduce motion, FPS pravila).
