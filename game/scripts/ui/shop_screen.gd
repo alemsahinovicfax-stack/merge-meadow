@@ -14,6 +14,12 @@ extends Control
 ## ScrollContainer „TabPage_<Tab>"), kupovina je ShopPurchaseFlow („PurchaseFlow"), toast ShopToast,
 ## sheet ShopSheet (open_sheet). Ponašanje je isto kao prije podjele.
 
+## Prikaz stranice taba (poslije on_shown / on_hidden stranice). page_shown i kad se isti tab
+## pokaže ponovo (ulaz u Shop); page_hidden tačno jednom kad tab prestane biti vidljiv, i kad igrač
+## brzo tapne treći tab usred prelaza (N-38). Za testove i pakete.
+signal page_shown(tab_id: String)
+signal page_hidden(tab_id: String)
+
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
 const TOAST_RECT := Rect2(190, 1456, 700, 100)
@@ -24,6 +30,17 @@ const SHEET_Z := TAB_BAR_Z + 1
 const NEED_Z := TAB_BAR_Z + 3
 const TOAST_Z := TAB_BAR_Z + 4
 const ENTRY_OVERRIDE_MSEC := 2000
+## Skripte stranica su preload, ne load() po putanji: hub učitava Shop u pozadinskom threadu
+## (BackgroundLoad), pa se stranice i sve kartice koje one koriste prevedu tamo, s ostatkom scene.
+## load() u _ready ih je prevodio na main threadu kad hub napravi Shop dok je igrač na Homeu — 2–4 s
+## zastoja usred berbe polja (field_harvest_fast_tap, katalog #302). Mora se slagati s
+## UiShopV2.PAGE_SCRIPTS (putanje za statična pitanja; shop_shell_smoke provjerava).
+const PAGES := {
+	"seasons": preload("res://scripts/ui/shop/shop_page_seasons.gd"),
+	"looks": preload("res://scripts/ui/shop/shop_page_looks.gd"),
+	"boosters": preload("res://scripts/ui/shop/shop_page_boosters.gd"),
+	"support": preload("res://scripts/ui/shop/shop_page_support.gd"),
+}
 
 @onready var bg: ColorRect = $Bg
 
@@ -39,6 +56,8 @@ var _pages: Dictionary = {}
 var _contents: Dictionary = {}
 var _page_list: Array[ShopPage] = []
 var _page_tween: Tween
+## Stranica koja izlazi u prelazu koji još traje (njen on_hidden čeka kraj tweena).
+var _page_leaving: ShopPage
 var _flow: ShopPurchaseFlow
 var _toast: ShopToast
 var _need_bubble: NeedCoinsBubble
@@ -125,7 +144,7 @@ func _build() -> void:
 
 
 func _make_page(tab_id: String) -> void:
-	var script := load(str(UiShopV2.PAGE_SCRIPTS[tab_id])) as Script
+	var script := PAGES[tab_id] as Script
 	var page := script.new() as ShopPage
 	page.name = "TabPage_%s" % tab_id.capitalize()
 	add_child(page)
@@ -197,6 +216,9 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	_flow.cancel_confirm()
 	if _page_tween != null and _page_tween.is_valid():
 		_page_tween.kill()
+	# N-38: prekinut prelaz — stranica koja je izlazila dobije on_hidden sad (prije on_shown, i kad
+	# je baš ona novi tab), inače bi njen kraj otišao s ubijenim tweenom.
+	_finish_leaving()
 	var incoming := _page(tab_id)
 	for id in _pages:
 		var p := _pages[id] as Control
@@ -205,12 +227,14 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	incoming.visible = true
 	incoming.position.x = 0.0
 	incoming.modulate.a = 1.0
+	# on_shown i kad se isti tab pokaže ponovo (ulaz u Shop) — Looks tad bilježi ponudu Free coins.
 	incoming.on_shown()
+	page_shown.emit(tab_id)
 	var outgoing := _page(old)
 	if not animated or old == tab_id or not is_inside_tree():
 		outgoing.visible = old == tab_id
 		if old != tab_id:
-			outgoing.on_hidden()
+			_hide_page(outgoing)
 		return
 	var dir := 1.0 if UiShopV2.TABS.find(tab_id) > UiShopV2.TABS.find(old) else -1.0
 	incoming.modulate.a = 0.0
@@ -222,11 +246,24 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	_page_tween.tween_property(outgoing, "modulate:a", 0.0, sec)
 	_page_tween.tween_property(incoming, "modulate:a", 1.0, sec)
 	_page_tween.tween_property(incoming, "position:x", 0.0, sec)
-	_page_tween.chain().tween_callback(func() -> void:
-		outgoing.visible = false
-		outgoing.modulate.a = 1.0
-		outgoing.on_hidden()
-	)
+	_page_leaving = outgoing
+	_page_tween.chain().tween_callback(_finish_leaving)
+
+
+func _finish_leaving() -> void:
+	var leaving := _page_leaving
+	_page_leaving = null
+	if leaving == null or not is_instance_valid(leaving):
+		return
+	if leaving != _page(_tab):
+		leaving.visible = false
+	leaving.modulate.a = 1.0
+	_hide_page(leaving)
+
+
+func _hide_page(page: ShopPage) -> void:
+	page.on_hidden()
+	page_hidden.emit(page.tab_id())
 
 
 ## Ulaz u Shop (hub ga zove kad Shop postane aktivna stranica): Looks od vrha (build 22), osim

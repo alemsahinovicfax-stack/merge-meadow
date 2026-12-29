@@ -9,6 +9,10 @@ extends Control
 ##   · zatvaranje: tap na veo, povlačenje ručke / zaglavlja dolje > 160 px igre, Esc / ui_cancel /
 ##     Android Back — svi samo `ui_close`; X pušta `ui_back` na tap, pa `ui_close`.
 ##   · dok je otvoren: grupa `block_hub_swipe` (swipe huba ne krade gestu) i `shop_sheet_open`;
+##     liste ispod ne skrolaju (N-37): TouchScroller čita dodir u _input, prije veoa, pa sheet od
+##     open() do kraja zatvaranja ugasi _input svakom TouchScrolleru u `scroll_root` (podrazumijevano
+##     roditelj sheeta — školjka / ekran) osim onih u sebi; liste u `body` rade normalno;
+##   · open() usred zatvaranja okrene sheet nazad gore (iz trenutnog položaja), ne gubi se;
 ##     `under` (dio ekrana koji panel POTPUNO pokriva) je `visible = false` čim je sheet otvoren do
 ##     kraja (pravilo 5), vraća se čim krene povlačenje ili zatvaranje. Uz providan veo `under` je
 ##     samo ono što je ispod neprozirnog panela — inače ostavi null.
@@ -39,6 +43,8 @@ var veil_color: Color = UiShopV2.VEIL_SHEET
 var panel_fill: Color = UiShopV2.CREAM
 var with_close_button: bool = true
 var under: CanvasItem
+## Stablo čije liste (TouchScroller) stoje dok je sheet otvoren; null = roditelj sheeta.
+var scroll_root: Node
 
 var panel: Control
 ## Zona povlačenja (vrh panela).
@@ -56,6 +62,7 @@ var _drag_on: bool = false
 var _drag_start: float = 0.0
 var _drag_y: float = 0.0
 var _under_hidden: bool = false
+var _paused_scrollers: Array[Node] = []
 
 
 func _init() -> void:
@@ -110,7 +117,11 @@ func is_closing() -> bool:
 
 
 ## Pokaži (sadržaj je već izgrađen). `animated = false`: odmah na mjestu, bez zvuka.
+## Usred zatvaranja: nazad gore iz trenutnog položaja (tap na istu karticu odmah poslije zatvaranja).
 func open(animated: bool = true) -> void:
+	if _open and _closing:
+		_reopen(animated)
+		return
 	if _open:
 		return
 	_open = true
@@ -119,6 +130,7 @@ func open(animated: bool = true) -> void:
 	visible = true
 	add_to_group(OPEN_GROUP)
 	add_to_group(BLOCK_HUB_SWIPE_GROUP)
+	_pause_scrollers()
 	_layout()
 	_kill()
 	if animated:
@@ -135,8 +147,32 @@ func _on_open_done() -> void:
 	_slide = null
 	if not _open or _closing:
 		return
+	_tween = null
 	_hide_under()
 	opened.emit()
+
+
+## Zatvaranje u toku → nazad: trajanje × preostali put (kao close() usred ulaza), veo nazad na 1.
+## Grupe i ugašene liste ostaju (skidaju se tek u _finish_close).
+func _reopen(animated: bool) -> void:
+	_kill()
+	_closing = false
+	_drag_on = false
+	visible = true
+	# Tap na otvaranje uvijek čuje `ui_open`, i kad zatvaranje još nije ni krenulo.
+	if animated:
+		Sfx.play("ui_open")
+	var left := clampf((panel.position.y - open_y()) / maxf(1.0, sheet_h), 0.0, 1.0)
+	if not animated or left <= 0.001:
+		panel.position.y = open_y()
+		_veil.modulate.a = 1.0
+		_on_open_done()
+		return
+	_tween = create_tween().set_parallel()
+	_tween.tween_property(panel, "position:y", open_y(), UiMotion.dur(T_IN * left)) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_veil, "modulate:a", 1.0, UiMotion.dur(T_VEIL * left))
+	_tween.chain().tween_callback(_on_open_done)
 
 
 ## Zatvori (veo, povlačenje, Esc / Back, X). Prihvata zatvaranje usred ulaza: tween iz trenutnog
@@ -174,7 +210,41 @@ func _finish_close() -> void:
 		remove_from_group(OPEN_GROUP)
 	if is_in_group(BLOCK_HUB_SWIPE_GROUP):
 		remove_from_group(BLOCK_HUB_SWIPE_GROUP)
+	_resume_scrollers()
 	closed.emit()
+
+
+# --- liste ispod (N-37) ---
+
+
+## Ugasi _input TouchScrollerima ispod (i inerciju koja možda još klizi). Jednom po otvaranju.
+## Pretraga je Godotov find_children (C++; TouchScroller.attach ih zove „TouchScroller", interni su):
+## obilazak u GDScriptu kroz izgrađen Shop je trajao ~2,6–3,1 ms u frejmu tapa.
+func _pause_scrollers() -> void:
+	if not _paused_scrollers.is_empty():
+		return
+	var root := scroll_root if scroll_root != null else get_parent()
+	if root == null:
+		return
+	for found in root.find_children("TouchScroller", "", true, false):
+		var scroller := found as Node
+		if not scroller is TouchScroller or is_ancestor_of(scroller) or not scroller.is_processing_input():
+			continue
+		scroller.set_process_input(false)
+		scroller.set_process(false)
+		_paused_scrollers.append(scroller)
+
+
+func _resume_scrollers() -> void:
+	for scroller in _paused_scrollers:
+		if is_instance_valid(scroller):
+			scroller.set_process_input(true)
+	_paused_scrollers.clear()
+
+
+## Liste koje sheet trenutno drži (testovi).
+func paused_scroller_count() -> int:
+	return _paused_scrollers.size()
 
 
 func _kill() -> void:
@@ -280,6 +350,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if back:
 		get_viewport().set_input_as_handled()
 		close()
+
+
+func _exit_tree() -> void:
+	# Sheet obrisan / skinut dok je otvoren: liste ispod ne smiju ostati ugašene.
+	_resume_scrollers()
 
 
 func _notification(what: int) -> void:

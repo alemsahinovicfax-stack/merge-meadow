@@ -174,7 +174,9 @@ static func entry_tab() -> String:
 ## Tabovi koje igrač vidi, redom TABS — pita stranicu taba (`ShopPage.tab_visible()`, U0a).
 ## Danas: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1) Seasons, Looks i
 ## Boosters prodaju za coine; Support (Remove Ads, Starter Pack, Restore) je samo za pravi novac.
-## Školjka i tab traka drže svoju listu (ovo je za ostale; `load` je keširan).
+## Školjka i tab traka drže svoju listu (ovo je za testove i rezervu trake). `load` stranice je
+## jeftin tek kad je Shop učitan (školjka ih ima kao preload); prije toga ovo prevodi stranice na
+## main threadu — ne zovi s Homea / iz drugih stranica huba (katalog #302).
 static func visible_tabs() -> Array[String]:
 	var out: Array[String] = []
 	for tab_id in TABS:

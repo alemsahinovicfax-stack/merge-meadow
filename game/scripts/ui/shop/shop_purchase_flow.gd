@@ -177,13 +177,19 @@ func money_buy(sku: String) -> void:
 	if IAPManager.is_busy() or IAPManager.owns_product(sku):
 		return
 	var season_id := CONFIG.season_id_for_sku(sku)
-	if not season_id.is_empty() and GameState.is_test_locked_season(season_id):
+	if not season_id.is_empty() and season_locked(season_id):
 		return
 	cancel_confirm()
 	busy_sku = sku
 	_clear_status_for(sku)
 	IAPManager.purchase(sku)
 	changed.emit()
+
+
+## Sezona zaključana za test (Seasons.LOCK_UNRELEASED_SEASONS, danas false) — posebna funkcija da
+## GUT može isprobati čuvar u money_buy podklasom (N-39), bez mijenjanja konstante.
+func season_locked(season_id: String) -> bool:
+	return GameState.is_test_locked_season(season_id)
 
 
 func restore() -> void:

@@ -6,6 +6,8 @@ extends ShopPage
 ## Mjesto za sekciju Boosts (U3b, § 6.6a): ako postoji BOOSTS_SECTION, stranica je učita po putanji,
 ## pozove `setup("shop")` (prije add_child) i stavi je prije kraja liste („BoostsSection"); `refresh()`
 ## sekcije zove uz svoj. Bez U3b tab radi isto kao prije (sekcija se samo ne pojavi).
+## Skripta sekcije se traži u pozadinskom threadu čim se gradnja zakaže (BackgroundLoad), a uzme u
+## svom koraku gradnje — load() na main threadu dok je igrač na Homeu je zastoj (katalog #302).
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const BOOSTS_SECTION := "res://scripts/ui/boosts/boost_track_section.gd"
@@ -13,6 +15,7 @@ const BOOSTS_SECTION := "res://scripts/ui/boosts/boost_track_section.gd"
 var _booster_cards: Dictionary = {}
 var _boosters_end: Control
 var _boosts_section: Control
+var _section_threaded: bool = false
 
 
 func tab_id() -> String:
@@ -24,6 +27,7 @@ func queue_build(steps: Array[Callable]) -> void:
 		if offers(CONFIG.booster_sku(booster_id)):
 			steps.append(_add_booster_card.bind(booster_id))
 	if ResourceLoader.exists(BOOSTS_SECTION):
+		_section_threaded = BackgroundLoad.request(BOOSTS_SECTION)
 		steps.append(_add_boosts_section)
 	steps.append(_add_boosters_end)
 
@@ -40,7 +44,11 @@ func _add_booster_card(booster_id: String) -> void:
 
 ## U3b: sekcija Boosts (4 traka) — samo ako je skripta u buildu; ugovor `setup(where)` + `refresh()`.
 func _add_boosts_section() -> void:
-	var script := load(BOOSTS_SECTION) as Script
+	var script: Script = null
+	if _section_threaded:
+		script = ResourceLoader.load_threaded_get(BOOSTS_SECTION) as Script
+	if script == null:
+		script = load(BOOSTS_SECTION) as Script
 	if script == null or not script.can_instantiate():
 		return
 	var section := script.new() as Control
