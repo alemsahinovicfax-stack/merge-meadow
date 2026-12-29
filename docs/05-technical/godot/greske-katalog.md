@@ -2434,6 +2434,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `season_field_pip.play_apply` zapamti sjeme koje je Pip držao i vrati ga u šape kad apply klip završi (`_on_actor_done`). Ako se klip ne pusti, sjeme se vraća odmah. `drop_seed` briše zapamćeno, pa poslije tapa, kraja držanja ili zatvorenog polja ništa se ne vraća. Nalaz ostaje igraču. `field_pip_holds_loot_smoke` korak 3b provjerava da se stanje polja i šape slažu poslije apply klipa. Bez popravke smoke pada („field state 7 but paws hold ''"), s popravkom prolazi.
 **Pravilo:** kad zajednička funkcija klipa mijenja rekvizit (sjeme u šapama), svaki pozivalac koji čuva svoje stanje mora ga vratiti ili završiti. Provjeri invarijantu „stanje == ono što se vidi", ne samo kraj klipa.
 
+## #405 — pravilo „mali RAM" (D4) primijenjeno samo na atlas, ne i na drugu sliku iste kartice
+
+**Datum:** 2026-12-29 (sljedeći build · review N-19)
+**Simptom:** na telefonu s ≤ 3 GB RAM-a kartice ukrasa staze u Shop → Looks učitaju SVG teksture i dok je igrač na Homeu, dvije stranice od Shopa. Atlas skina na istim karticama čeka.
+**Uzrok:** spoj kozmetike 3 i D4 (`1b12e1d`) je provjeru `_may_request_atlas()` (LowRamMode + `near_hub_page`) zadržao samo za atlas. Ukras je čekao samo `_until_near_scroll_view()`.
+**Rješenje:** `ItemPreview._until_may_request()` čeka isto pravilo kao atlas, i ukras staze ga koristi. `low_ram_atlas_smoke` 1c: na Homeu, kad je kartica u vidljivom dijelu Looksa, ukras nije učitan. 3b: na Shopu jeste. Bez popravke 1c pada, s popravkom smoke prolazi.
+**Pravilo:** kad grana komponenti doda novu vrstu sporog učitavanja, a komponenta već ima pravilo „kad smije učitati", novo učitavanje ide kroz ISTU funkciju pravila, ne kroz vlastitu provjeru. Smoke koji skrola listu vraća skrol na mjesto koje očekuju sljedeći koraci.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

@@ -266,15 +266,16 @@ func _may_request_atlas() -> bool:
 	return not LowRamMode.on() or near_hub_page(get_global_rect(), get_viewport_rect())
 
 
-## Čeka dok kartica ne bude blizu vidljivog dijela skrola (ili izađe iz stabla).
+## Čeka dok kartica ne smije učitati slike (ili izađe iz stabla): blizu vidljivog dijela skrola, a uz
+## LowRamMode (D4) i na trenutnoj ili susjednoj stranici huba — isto pravilo kao atlas skina (N-19).
 ## Kartica se pravi na y = 0: raspored se slegne prije prve provjere, pa svakih par frejmova.
-func _until_near_scroll_view() -> void:
+func _until_may_request() -> void:
 	while is_inside_tree():
 		for _i in NEAR_CHECK_FRAMES:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
-		if not is_inside_tree() or _near_scroll_view():
+		if not is_inside_tree() or _may_request_atlas():
 			return
 
 
@@ -372,7 +373,7 @@ func _wait_for_decor() -> void:
 	if _decor_wait:
 		return
 	_decor_wait = true
-	await _until_near_scroll_view()
+	await _until_may_request()
 	_decor_wait = false
 	if is_inside_tree() and kind == "trail" and _decor_tex.is_empty():
 		_decor_tex = TrailDecorArt.load_textures(_decor_def)
