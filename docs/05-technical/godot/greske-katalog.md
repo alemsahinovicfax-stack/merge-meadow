@@ -2442,6 +2442,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `ItemPreview._until_may_request()` čeka isto pravilo kao atlas, i ukras staze ga koristi. `low_ram_atlas_smoke` 1c: na Homeu, kad je kartica u vidljivom dijelu Looksa, ukras nije učitan. 3b: na Shopu jeste. Bez popravke 1c pada, s popravkom smoke prolazi.
 **Pravilo:** kad grana komponenti doda novu vrstu sporog učitavanja, a komponenta već ima pravilo „kad smije učitati", novo učitavanje ide kroz ISTU funkciju pravila, ne kroz vlastitu provjeru. Smoke koji skrola listu vraća skrol na mjesto koje očekuju sljedeći koraci.
 
+## #406 — zakazivanje na gašenju: na Androidu je plugin već odjavljen kad autoload izađe iz stabla
+
+**Datum:** 2026-12-29 (sljedeći build · review N-20; na telefonu još nije provjereno)
+**Simptom (vjerovatno, iz izvornog koda Godota):** igrač uključi podsjetnike i izađe Back dugmetom s Homea, a podsjetnik se ne zakaže. `_exit_tree` autoloada dođe poslije odjave JNI singletona `MeadowNotify`, pa `leave()` tiho izađe (`is_instance_valid(_backend)`). GUT je prolazio jer lažni backend ostaje živ.
+**Uzrok:** popravka #10 (`597d7eb`) je zakazivala u `_exit_tree`, a pri gašenju na Androidu Godot (`_terminate`) prvo oslobodi singletone pluginova, pa tek onda završi `SceneTree`.
+**Rješenje:** `Reminders` zakazuje na `NOTIFICATION_WM_GO_BACK_REQUEST` kad je `get_tree().quit_on_go_back` uključen (Back koji gasi igru), dok je plugin još živ. `_exit_tree` ostaje rezerva. Zastavica `_left` sprečava dvostruko zakazivanje istog izlaza (Back → pauza → gašenje), a `back()` je briše. GUT `test_reminders` ima 3 nova testa: lažni plugin se oslobodi prije izlaska iz stabla (kao na Androidu), Back u igri bez quit ne zakazuje, a jedan izlaz zakazuje jednom. Bez popravke 2 testa padaju.
+**Pravilo:** posao koji traži plugin (JNI singleton) radi dok je igra još živa, na pauzi ili na zahtjevu za izlaz, a ne u `_exit_tree` ni u `NOTIFICATION_PREDELETE`. Lažni backend u testu mora moći „umrijeti" prije čvora koji ga koristi.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

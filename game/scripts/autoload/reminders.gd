@@ -39,6 +39,9 @@ var _await_settings: bool = false
 var _layer: CanvasLayer = null
 var _ask: PopupModal = null
 var _answered: bool = false
+## Review N-20: plan je već zakazan za ovaj izlaz (Back, pa pauza, pa gašenje zovu leave() redom) —
+## zakazuje se jednom; back() ga briše.
+var _left: bool = false
 
 
 func _ready() -> void:
@@ -86,31 +89,39 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			leave()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			# Review N-20: Back koji gasi igru (quit_on_go_back) — zakaži odmah, dok je plugin još živ.
+			# Na Androidu se singletoni pluginova odjave PRIJE nego autoload izađe iz stabla, pa bi
+			# _exit_tree tiho prošao bez plana.
+			if is_inside_tree() and get_tree().quit_on_go_back:
+				leave()
 		NOTIFICATION_APPLICATION_RESUMED:
 			back()
 
 
 ## Build 24 pregled #10: izlaz Back dugmetom s početnog ekrana (quit_on_go_back) ugasi petlju, a
-## APPLICATION_PAUSED možda ne stigne prije toga; WM_CLOSE_REQUEST se za Back ne šalje. Autoload
-## izlazi iz stabla tek kad se igra gasi, pa se i tada zakaže. Back u igri (zatvaranje prozora)
-## ne zakazuje ništa — WM_GO_BACK_REQUEST se namjerno ne sluša.
+## APPLICATION_PAUSED možda ne stigne prije toga; WM_CLOSE_REQUEST se za Back ne šalje. Glavni put je
+## WM_GO_BACK_REQUEST gore (N-20, dok je plugin živ); _exit_tree je rezerva za druga gašenja (desktop,
+## quit()). Back u igri kad quit_on_go_back nije uključen ne zakazuje ništa.
 func _exit_tree() -> void:
 	leave()
 
 
 ## Igrač izlazi: zakaži podsjetnike za dane poslije današnjeg (ništa kad nije pristao).
 func leave() -> void:
-	if _backend == null or not is_instance_valid(_backend):
+	if _left or _backend == null or not is_instance_valid(_backend):
 		return
 	_backend.call("cancel_all")
 	last_plan = ReminderPolicy.plan(_now(), pref(UiSettings.K_REMINDERS), _tutorial_done(),
 		bool(_backend.call("are_enabled")))
 	for e in last_plan:
 		_backend.call("schedule", int(e.id), int(e.delay_sec), str(e.title), str(e.body))
+	_left = not last_plan.is_empty()
 
 
 ## Igrač je u igri: obriši zakazano. Povratak iz Androidovih postavki: dozvolio je → uključeno.
 func back() -> void:
+	_left = false
 	if _backend == null:
 		return
 	_backend.call("cancel_all")
