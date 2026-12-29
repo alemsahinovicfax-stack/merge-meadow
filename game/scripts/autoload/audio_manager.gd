@@ -25,6 +25,11 @@ const MUSIC_CACHE := 4
 const SEASON_POLL := 0.25
 ## Fanfare i nagrade: pun bazen ih prekida tek kad sviraju svih 12 (Z3, zvuk-audit-b24 § 3).
 const KEEP_CATS := ["reward", "big"]
+## S2 B: kupljena sezona — `unlock` ovoliko poslije zvuka kupovine (`coins_spend` / `purchase_ok`).
+const SEASON_UNLOCK_DELAY := 0.3
+const SEASON_UNLOCK_SFX := "unlock"
+## Koji SKU je sezona (MonetizationConfig.season_id_for_sku) — statično, bez IAPManager autoloada.
+const MONETIZATION := preload("res://scripts/monetization/monetization_config.gd")
 
 signal played(sound_id: String)
 
@@ -60,6 +65,9 @@ var _duck_db: float = 0.0
 var _duck_tween: Tween
 var _ad_paused: bool = false
 var _app_paused: bool = false
+## S2 B: `unlock` kupljene sezone čeka SEASON_UNLOCK_DELAY (serial poništi stari tajmer).
+var _season_unlock_pending: bool = false
+var _season_unlock_serial: int = 0
 
 
 func _ready() -> void:
@@ -105,14 +113,49 @@ func _connect_services() -> void:
 		iap.purchase_failed.connect(_on_purchase_failed)
 
 
-func _on_purchase_completed(_sku: String) -> void:
+func _on_purchase_completed(sku: String) -> void:
 	var iap := get_node_or_null("/root/IAPManager")
 	if iap != null and bool(iap.call("is_coin_purchase")):
 		play("coins_spend")
 		haptic(25)
+	else:
+		play("purchase_ok")
+		haptic(35)
+	if not MONETIZATION.season_id_for_sku(sku).is_empty():
+		_schedule_season_unlock()
+
+
+## S2 B (pitanja-zvuk-pokret-fps, plan-ugradnje § 6.2): plaćena sezona ne zvuči skromnije od
+## besplatne. Poslije zvuka kupovine (coini ili Play) ide `unlock` SEASON_UNLOCK_DELAY kasnije — na
+## jednom mjestu za Shop, Home i Camp. Kartica koja uz kupovinu sama pusti `unlock` (Camp) ne dobija
+## drugi: dok je fanfara zakazana, play("unlock") se ne pušta (zakazana ga zamijeni). Ako ga kartica
+## pusti prije ove veze, zakazani udari u cooldown (600 ms) — opet tačno jedan.
+## Rok je po satu (Time), ne po zbiru delte: frejm kupovine je dug (save), a tajmer koji krene usred
+## njega dobije cijeli frejm u prvoj delti i okine ranije (GUT: 131–229 ms umjesto 300).
+func _schedule_season_unlock() -> void:
+	_season_unlock_serial += 1
+	_season_unlock_pending = true
+	if not is_inside_tree():
+		_season_unlock_pending = false
 		return
-	play("purchase_ok")
-	haptic(35)
+	_wait_season_unlock(_season_unlock_serial, Time.get_ticks_msec() + int(SEASON_UNLOCK_DELAY * 1000.0))
+
+
+func _wait_season_unlock(serial: int, due_ms: int) -> void:
+	if serial != _season_unlock_serial:
+		return
+	var left := due_ms - Time.get_ticks_msec()
+	if left > 0:
+		get_tree().create_timer(float(left) / 1000.0, true).timeout.connect(
+			_wait_season_unlock.bind(serial, due_ms), CONNECT_ONE_SHOT)
+		return
+	_season_unlock_pending = false
+	play(SEASON_UNLOCK_SFX)
+
+
+## Testovi: je li fanfara kupljene sezone još na čekanju.
+func is_season_unlock_pending() -> bool:
+	return _season_unlock_pending
 
 
 ## Odustao / nije prošlo = mekan pad; razlozi koje UI sam odbije (busy, već tvoje, fale coini —
@@ -223,6 +266,9 @@ func _music_path(track_id: String) -> String:
 func play(sound_id: String, step: int = -1, pitch: float = 1.0, volume_db: float = 0.0) -> bool:
 	if not enabled:
 		return false
+	# S2 B: fanfara kupljene sezone je već zakazana — isti trenutak, jedan `unlock`.
+	if _season_unlock_pending and sound_id == SEASON_UNLOCK_SFX:
+		return true
 	var d: Dictionary = _sfx.get(sound_id, {})
 	if d.is_empty():
 		return false

@@ -22,6 +22,25 @@ const JOURNAL_PREWARM_DELAY_SEC := 0.9
 const FIELD_PREWARM_DELAY_SEC := 1.5
 ## Koliko poslije odlaska s Homea stranica sigurno nije u vidu (SwipePager.SNAP_DURATION 0,28 s).
 const HOME_LEFT_DELAY_SEC := 0.35
+## Kuke huba za stranice redizajna (plan-ugradnje § 6.2; imena su fiksna, U0a i U4 ih implementiraju):
+##   page.hub_page_entered() / page.hub_page_left() — stranica postane / prestane biti trenutna;
+##   page.hub_prewarm_step() -> bool — jedan komad pripreme po frejmu dok je hub miran; true = gotovo.
+## Komad je najviše PREWARM_BUDGET_MS (pravila 12, 14, 15 u fps-budzet-godot.md § 9). Hub mjeri svaki
+## komad; skuplji komad plati pauzom (preskoči toliko frejmova), pa prosjek ostane u budžetu.
+## Stari Journal (prewarm()) ide kroz isti red, kao jedan komad.
+const PREWARM_BUDGET_MS := 2.5
+## Novoučitana stranica čeka ovoliko prije prvog komada (frejmovi gradnje stranice prođu).
+const PREWARM_LOAD_DELAY_SEC := 0.3
+## Poslije promjene stranice: dok snap (SwipePager.SNAP_DURATION 0,28 s) ne završi.
+const PREWARM_PAGE_DELAY_SEC := 0.35
+## Najviše frejmova pauze poslije jednog skupog komada.
+const PREWARM_MAX_SKIP := 30
+## Hub mora biti miran ovoliko prije komada: ne u frejmu u kojem snap stane / prst se digne (stranice
+## tada same rade). Prvi mirni frejm je u A/B-u dao +7 ms najgorem frejmu swipea (u0b-shared § FPS).
+const PREWARM_CALM_MS := 120
+## Pokrov (pravilo 14 + krug 5c, fps-budzet-godot § 14.2): prvo crtanje stranice Journala i bine
+## (180–363 ms na laptopu) plaća se iza pozadine huba. Čvor dobije apsolutni z ispod svega huba.
+const COVER_Z := -1024
 const COIN_POP_POS := Vector2(150, 132)  # design_handoff_shop · CoinSpendPop
 ## Berba na polju (FIX-TEL-8b): veličina komada rasipanja (px baze) i bazen.
 const HARVEST_COIN_PX := 64.0
@@ -80,6 +99,20 @@ var _coins_shown: int = -1
 var _coins_target: int = -1
 var _coin_tween: Tween = null
 var _coin_icon_tween: Tween = null
+## Kuke stranica (U0b): stranica koja je dobila hub_page_entered (-1 = nijedna) i da li je boot gotov.
+var _entered_page: int = -1
+var _booted: bool = false
+## Red pripreme: indeks stranice → msec od kad smije (hub_prewarm_step ili stari prewarm()).
+var _prewarm_due: Dictionary = {}
+var _prewarm_skip: int = 0
+## Od kad je hub miran (msec), -1 = nije / red je prazan.
+var _calm_since_ms: int = -1
+var _prewarm_stats: Dictionary = {"steps": 0, "max_ms": 0.0, "over": 0, "skipped": 0, "done": 0, "by_page": {}}
+## Pokrov: instance id → {item, z, rel, hide, page_id} (page_id 0 = čvor trenutne stranice / van huba).
+var _covered: Dictionary = {}
+## Stranice pomjerene pod pokrov: id → {page, pos, z, rel, n} (n = koliko čvorova te stranice je pod
+## pokrovom; stranica se vraća kad padne na 0 — i kad su pod pokrovom i stranica i njen dio).
+var _cover_pages: Dictionary = {}
 
 
 func _ready() -> void:
@@ -115,7 +148,9 @@ var _badge_acc: float = 0.0
 
 func _process(delta: float) -> void:
 	_sync_active_indicator()
-	_poll_background_pages()
+	# Jedan pozadinski posao po frejmu: nova stranica huba ILI komad pripreme stranice.
+	if not _poll_background_pages():
+		_poll_page_prewarm()
 	# FIX-TEL-6e: lekcije vodiča (četiri puta u sekundi dovoljno).
 	_guide_acc += delta
 	if _guide_acc >= 0.25:
@@ -130,6 +165,9 @@ func _process(delta: float) -> void:
 ## FIX-TEL-6c: svaki dodir javlja UiActivity (ne troši event) — pozadinska gradnja čeka mir.
 func _input(event: InputEvent) -> void:
 	UiActivity.note(event)
+	# Pokrov: dodir odmah vraća sve na mjesto — GUI (poslije _input) bira dugme na pravoj stranici.
+	if not _covered.is_empty() and _is_press(event):
+		end_cover_draws(true)
 	# FIX-TEL-9d: dodir bilo gdje gasi oznaku „fali za boost" (dodir i dalje radi svoje).
 	if _missing_active and _is_press(event):
 		clear_missing_highlight(true)
@@ -164,33 +202,36 @@ func _queue_background_pages() -> void:
 
 
 ## Jedna gotova stranica po frejmu, samo dok pager stoji (ne usred swipea) i dok prst miruje
-## (FIX-TEL-6c: UiActivity — ne usred skrola Campa).
-func _poll_background_pages() -> void:
+## (FIX-TEL-6c: UiActivity — ne usred skrola Campa). Vraća true kad je ovaj frejm već imao težak
+## posao (nova stranica, Settings) — tada komad pripreme stranice čeka sljedeći frejm.
+func _poll_background_pages() -> bool:
 	if swipe_pager == null or swipe_pager.is_moving() or UiActivity.busy():
-		return
+		return false
 	if _bg_pages.is_empty():
 		# Sve stranice su tu: Settings se gradi skriven, dio po frejm (prvo otvaranje bez ~65 ms).
 		if _settings == null and _pages_loaded.count(false) == 0:
 			_settings = SettingsScreen.prebuild_over(self, settings_button.get_global_rect())
 			_settings.closed.connect(_on_settings_closed)
+			return true
 		elif _settings != null and not _settings.is_building():
 			_poll_scene_prewarm()
-		return
+		return _settings != null and _settings.is_building()
 	for i in _bg_pages:
 		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
 		if SceneRouter.is_kept(path) and not _pages_loaded[i]:
 			_load_page(i)
 			_apply_page_activity(_current_page)
-			return
+			return true
 		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED and not _pages_loaded[i]:
 			_load_page(i)
 			_apply_page_activity(_current_page)
-		else:
-			_bg_pages.erase(i)
-		return
+			return true
+		_bg_pages.erase(i)
+		return false
+	return false
 
 
 func _setup_chrome() -> void:
@@ -287,6 +328,7 @@ func _finish_boot(start: int) -> void:
 	_prewarm_journal_soon()
 	_prewarm_field_soon()
 	swipe_pager.go_to_page(start, false)
+	_booted = true
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
 	_show_save_lost_notice()
@@ -366,7 +408,9 @@ func _on_page_changed(index: int) -> void:
 	# Journal briše "novo" tek u refresh_for_meta_hub, pa badge ide poslije.
 	_refresh_tab_badges()
 	_notify_arena_page_active(index == MetaHubPagesScript.ARENA)
+	_sync_page_hooks()
 	_prewarm_journal_soon()
+	_arm_hook_pages(PREWARM_PAGE_DELAY_SEC)
 
 
 ## Journal gradi listu dok igrač gleda drugu stranicu (FIX-TEL 2026-11): ulazak zatekne gotove
@@ -417,22 +461,236 @@ func _prewarm_field() -> void:
 	SeasonFieldFlower.prewarm_grey(self)
 
 
+## Journal kroz isti red kao kuke stranica (plan-ugradnje § 6.2): novi Journal (U4) ima
+## hub_prewarm_step i gradi se po komadima; stari prewarm() je jedan komad, kao do sada 0,9 s poslije
+## odlaska s Journala i samo dok Journal nije na ekranu.
 func _prewarm_journal_soon() -> void:
 	if not is_inside_tree() or _current_page == MetaHubPagesScript.COLLECTION:
 		return
-	get_tree().create_timer(JOURNAL_PREWARM_DELAY_SEC).timeout.connect(_prewarm_journal)
+	_arm_prewarm(MetaHubPagesScript.COLLECTION, JOURNAL_PREWARM_DELAY_SEC)
 
 
-func _prewarm_journal() -> void:
-	if _current_page == MetaHubPagesScript.COLLECTION or swipe_pager == null:
-		return
-	if (swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving"))) or UiActivity.busy():
-		_prewarm_journal_soon()
-		return
+# --- kuke stranica redizajna (U0b) ---------------------------------------------------------------
+
+func _page_node(index: int) -> Control:
+	if index < 0 or index >= MetaHubPagesScript.PAGE_COUNT or swipe_pager == null:
+		return null
 	var host: Control = swipe_pager.get_pages_host() as Control
-	var page := host.get_node_or_null("Page_%d" % MetaHubPagesScript.COLLECTION) if host else null
-	if page != null and page.has_method("prewarm"):
+	return host.get_node_or_null("Page_%d" % index) as Control if host else null
+
+
+## hub_page_left starom, hub_page_entered novom trenutnom (kad je učitana). Zove se na promjenu
+## stranice i kad se trenutna stranica tek učita.
+func _sync_page_hooks() -> void:
+	if not _booted or _entered_page == _current_page:
+		return
+	var old := _page_node(_entered_page)
+	_entered_page = -1
+	if old != null and old.has_method("hub_page_left"):
+		old.call("hub_page_left")
+	var cur := _page_node(_current_page)
+	if cur == null:
+		return
+	_entered_page = _current_page
+	if cur.has_method("hub_page_entered"):
+		cur.call("hub_page_entered")
+
+
+## Stranica traži pripremu (hub_prewarm_step / stari prewarm()) najranije za `delay_sec`.
+func _arm_prewarm(index: int, delay_sec: float) -> void:
+	if index < 0 or index >= MetaHubPagesScript.PAGE_COUNT:
+		return
+	_prewarm_due[index] = Time.get_ticks_msec() + int(delay_sec * 1000.0)
+
+
+## Svaka učitana stranica s hub_prewarm_step ponovo u red (stranica sama vrati true ako nema posla).
+func _arm_hook_pages(delay_sec: float) -> void:
+	for i in MetaHubPagesScript.PAGE_COUNT:
+		var page := _page_node(i)
+		if page != null and page.has_method("hub_prewarm_step"):
+			_arm_prewarm(i, delay_sec)
+
+
+## Hub je miran: pager stoji, prst miruje (UiActivity), nema obavještenja preko huba.
+func _hub_calm() -> bool:
+	if swipe_pager == null or swipe_pager.is_moving() or UiActivity.busy():
+		return false
+	return not is_notice_open()
+
+
+## Redom: trenutna stranica (npr. sheet Merge Hinta pri ulasku u Shop), pa susjedi, pa ostale.
+func _next_prewarm_page() -> int:
+	var now := Time.get_ticks_msec()
+	var best := -1
+	var best_d := 1 << 30
+	for key: int in _prewarm_due.keys():
+		if int(_prewarm_due[key]) > now:
+			continue
+		var page := _page_node(key)
+		if page == null:
+			continue
+		# Stari Journal se priprema samo dok nije na ekranu (prewarm() bez „viđeno").
+		if key == _current_page and not page.has_method("hub_prewarm_step"):
+			continue
+		var d := absi(key - _current_page)
+		if d < best_d:
+			best_d = d
+			best = key
+	return best
+
+
+## Jedan komad pripreme po frejmu, izmjeren. Skup komad (> budžeta) plati pauzom od toliko frejmova.
+func _poll_page_prewarm() -> void:
+	if _prewarm_due.is_empty():
+		_calm_since_ms = -1
+		return
+	if _prewarm_skip > 0:
+		_prewarm_skip -= 1
+		_prewarm_stats["skipped"] = int(_prewarm_stats["skipped"]) + 1
+		return
+	if not _hub_calm():
+		_calm_since_ms = -1
+		return
+	var now := Time.get_ticks_msec()
+	if _calm_since_ms < 0:
+		_calm_since_ms = now
+	if now - _calm_since_ms < PREWARM_CALM_MS:
+		return
+	var index := _next_prewarm_page()
+	if index < 0:
+		return
+	var page := _page_node(index)
+	var done := true
+	var t0 := Time.get_ticks_usec()
+	if page.has_method("hub_prewarm_step"):
+		done = bool(page.call("hub_prewarm_step"))
+	elif page.has_method("prewarm"):
 		page.call("prewarm")
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	_note_prewarm_step(index, ms)
+	if ms > PREWARM_BUDGET_MS:
+		_prewarm_skip = mini(PREWARM_MAX_SKIP, int(ceil(ms / PREWARM_BUDGET_MS)) - 1)
+	if done:
+		_prewarm_due.erase(index)
+		_prewarm_stats["done"] = int(_prewarm_stats["done"]) + 1
+
+
+func _note_prewarm_step(index: int, ms: float) -> void:
+	_prewarm_stats["steps"] = int(_prewarm_stats["steps"]) + 1
+	_prewarm_stats["max_ms"] = maxf(float(_prewarm_stats["max_ms"]), ms)
+	if ms > PREWARM_BUDGET_MS:
+		_prewarm_stats["over"] = int(_prewarm_stats["over"]) + 1
+	var by: Dictionary = _prewarm_stats["by_page"]
+	var rec: Dictionary = by.get(index, {"steps": 0, "max_ms": 0.0, "over": 0})
+	rec["steps"] = int(rec["steps"]) + 1
+	rec["max_ms"] = maxf(float(rec["max_ms"]), ms)
+	if ms > PREWARM_BUDGET_MS:
+		rec["over"] = int(rec["over"]) + 1
+	by[index] = rec
+
+
+## Testovi i bench: koraci, najskuplji komad (ms), komadi preko budžeta, pauze, gotove stranice.
+func prewarm_stats() -> Dictionary:
+	return _prewarm_stats.duplicate(true)
+
+
+func reset_prewarm_stats() -> void:
+	_prewarm_stats = {"steps": 0, "max_ms": 0.0, "over": 0, "skipped": 0, "done": 0, "by_page": {}}
+
+
+## Stranice koje još čekaju pripremu (indeksi).
+func prewarm_pending() -> Array:
+	return _prewarm_due.keys()
+
+
+## Pokrov za prvo crtanje (pravilo 14; krug 5c: stranica Journala 255–363 ms, bina 180–301 ms u
+## jednom frejmu). Stranica ga zove iz hub_prewarm_step za sebe ili za svoj dio, jedan dio po frejmu:
+## dok je `on`, čvor se crta IZA pozadine huba (apsolutni z COVER_Z) — GPU ga nacrta (shaderi, teksture,
+## glifovi se plate), igrač vidi samo pozadinu i trenutnu stranicu. Stranica huba koja nije na ekranu
+## pomjeri se na mjesto trenutne (crta se, ali iza pozadine; ugašena je, pa ne prima dodir).
+## Dodir bilo gdje odmah vrati sve (_input, prije GUI-ja); dio koji nije stranica tada dobije
+## visible = false ako je `hide_on_abort` (stranica ga u sljedećem koraku pokaže ponovo).
+func draw_under_cover(item: CanvasItem, on: bool, hide_on_abort: bool = true) -> void:
+	if item == null or not is_instance_valid(item):
+		return
+	var id := item.get_instance_id()
+	if not on:
+		_end_cover(id, false)
+		return
+	if _covered.has(id):
+		return
+	var page := _hub_page_of(item)
+	var pid := page.get_instance_id() if page != null else 0
+	var rec := {"item": item, "z": item.z_index, "rel": item.z_as_relative, "hide": hide_on_abort, "page_id": 0}
+	if page == item and _cover_pages.has(pid):
+		# Stranica je već pomjerena zbog svog dijela: njen z / pozicija su u _cover_pages.
+		var pr: Dictionary = _cover_pages[pid]
+		rec["z"] = int(pr["z"])
+		rec["rel"] = bool(pr["rel"])
+	if page != null and page != _page_node(_current_page):
+		if not _cover_pages.has(pid):
+			var cur := _page_node(_current_page)
+			_cover_pages[pid] = {"page": page, "pos": page.position, "z": page.z_index, "rel": page.z_as_relative, "n": 0}
+			page.position = cur.position if cur != null else Vector2(page.size.x * float(_current_page), 0.0)
+			page.z_as_relative = false
+			page.z_index = COVER_Z
+		_cover_pages[pid]["n"] = int(_cover_pages[pid]["n"]) + 1
+		rec["page_id"] = pid
+		if page == item:
+			rec["hide"] = false
+	item.z_as_relative = false
+	item.z_index = COVER_Z
+	_covered[id] = rec
+
+
+func is_drawing_under_cover(item: CanvasItem) -> bool:
+	return item != null and is_instance_valid(item) and _covered.has(item.get_instance_id())
+
+
+## Sve sa pokrova nazad (dodir, izlazak iz huba). `aborted` = prekid (dio dobije visible = false).
+func end_cover_draws(aborted: bool = false) -> void:
+	for id in _covered.keys():
+		_end_cover(id, aborted)
+
+
+func _end_cover(id: int, aborted: bool) -> void:
+	if not _covered.has(id):
+		return
+	var rec: Dictionary = _covered[id]
+	_covered.erase(id)
+	var item: Variant = rec["item"]
+	var alive := is_instance_valid(item)
+	if alive:
+		(item as CanvasItem).z_index = int(rec["z"])
+		(item as CanvasItem).z_as_relative = bool(rec["rel"])
+	var pid := int(rec["page_id"])
+	if pid != 0 and _cover_pages.has(pid):
+		var pr: Dictionary = _cover_pages[pid]
+		pr["n"] = int(pr["n"]) - 1
+		if int(pr["n"]) <= 0:
+			_cover_pages.erase(pid)
+			var page: Variant = pr["page"]
+			if is_instance_valid(page):
+				(page as Control).position = pr["pos"]
+				(page as Control).z_index = int(pr["z"])
+				(page as Control).z_as_relative = bool(pr["rel"])
+		elif alive and item == pr["page"]:
+			# Stranica izlazi, njen dio ostaje: stranica ostaje pomjerena, z drži pokrov.
+			(item as CanvasItem).z_index = COVER_Z
+			(item as CanvasItem).z_as_relative = false
+	if alive and aborted and bool(rec["hide"]):
+		(item as CanvasItem).visible = false
+
+
+## Stranica huba (Page_N u pages hostu) kojoj čvor pripada; null ako nije u hubu.
+func _hub_page_of(item: Node) -> Control:
+	var host: Control = swipe_pager.get_pages_host() as Control if swipe_pager else null
+	if host == null:
+		return null
+	var node := item
+	while node != null and node.get_parent() != host:
+		node = node.get_parent()
+	return node as Control
 
 
 ## Arena ima svoju temu; ostale stranice huba sviraju home temu aktivne sezone.
@@ -504,6 +762,11 @@ func _load_page(index: int) -> void:
 		if page.has_method("set_arena_page_active"):
 			page.call("set_arena_page_active", _current_page == MetaHubPagesScript.ARENA)
 	_configure_embedded_page(page, index)
+	# Kuke redizajna: priprema nove stranice kad hub smiri; trenutna dobije hub_page_entered.
+	if page.has_method("hub_prewarm_step"):
+		_arm_prewarm(index, PREWARM_LOAD_DELAY_SEC)
+	if index == _current_page:
+		_sync_page_hooks()
 
 
 func _configure_embedded_page(page: Control, index: int) -> void:
@@ -744,6 +1007,11 @@ func _notify_arena_page_active(active: bool) -> void:
 
 
 func _exit_tree() -> void:
+	end_cover_draws(true)
+	var entered := _page_node(_entered_page)
+	_entered_page = -1
+	if entered != null and entered.has_method("hub_page_left"):
+		entered.call("hub_page_left")
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
 	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).

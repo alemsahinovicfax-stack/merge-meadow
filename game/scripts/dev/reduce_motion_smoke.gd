@@ -146,6 +146,11 @@ func _run() -> void:
 			or UiMotion.shake(10.0) != 0.0 or UiMotion.fx() or UiMotion.idle_loops() or UiMotion.count(5) != 1 \
 			or UiMotion.dur(0.3) >= 0.3 or UiMotion.trans(Tween.TRANS_BACK) == Tween.TRANS_BACK:
 		_fail("UiMotion rules wrong with Reduce motion on")
+	# U0b (redizajn): tab bez pomaka od 48 px (K7), sheet se vraća odmah, shader petlje stoje;
+	# pritisak 0,08 s ostaje (igra ga ne skraćuje).
+	if UiMotion.tab_slide() != 0.0 or UiMotion.sheet_snap() != 0.0 or UiMotion.still() != 1.0 \
+			or not is_equal_approx(UiMotion.PRESS_SEC, 0.08):
+		_fail("UiMotion redesign tokens wrong with Reduce motion on")
 
 	# --- ekrani ---
 	_gs.set("skip_debug_season_unlock", true)
@@ -223,6 +228,10 @@ func _run() -> void:
 	if ap_actor != null and ap_actor.body.is_playing():
 		_fail("turning Reduce motion on should stop Pip's idle loop at once")
 
+	# --- U0b: PartMotion i SeasonAmbient (follow_reduce_motion) stoje; prekidač ih pokrene kroz
+	# grupu UiMotion.RM_GROUP (Settings je zove poslije UZ; ovdje isti poziv ručno) ---
+	await _redesign_loops(hub)
+
 	# --- popup bez skale ---
 	var modal: Control = (load("res://scripts/ui/popup/popup_modal.gd") as GDScript).new()
 	hub.add_child(modal)
@@ -259,6 +268,36 @@ func _run() -> void:
 
 
 ## load(): -s skripta ne smije vezati klase koje zavise od autoloada pri parsiranju.
+func _redesign_loops(hub: Node) -> void:
+	var pm := PartMotion.new()
+	hub.add_child(pm)
+	var amb := SeasonAmbient.new()
+	amb.size = Vector2(540, 960)
+	amb.follow_reduce_motion = true
+	hub.add_child(amb)
+	amb.set_season("country_bloom", 12)
+	await _frames(3)
+	var m := pm.get_shader_material()
+	if float(m.get_shader_parameter("still")) != 1.0 or amb.is_looping():
+		_fail("redesign loops should stand still with Reduce motion on (part still %.0f, ambient looping %s)" % [float(m.get_shader_parameter("still")), amb.is_looping()])
+	var off: Dictionary = _us().load_settings()
+	off["reduce_motion"] = false
+	_us().apply(off)
+	call_group(UiMotion.RM_GROUP, "on_reduce_motion_changed")
+	await _frames(2)
+	if float(m.get_shader_parameter("still")) != 0.0 or (amb.particle_count() > 0 and not amb.is_looping()):
+		_fail("control: redesign loops should run with Reduce motion off")
+	off["reduce_motion"] = true
+	_us().apply(off)
+	call_group(UiMotion.RM_GROUP, "on_reduce_motion_changed")
+	await _frames(2)
+	if float(m.get_shader_parameter("still")) != 1.0 or amb.is_looping():
+		_fail("turning Reduce motion on should stop the redesign loops at once")
+	pm.queue_free()
+	amb.queue_free()
+	print("  redesign loops (U0b): checked")
+
+
 func _new(path: String) -> Object:
 	return (load(path) as GDScript).new()
 

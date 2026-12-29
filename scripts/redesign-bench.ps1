@@ -5,6 +5,9 @@
 #   .\scripts\redesign-bench.ps1 -Check -Groups "journal"        # headless provjera (bez GPU-a)
 #   .\scripts\redesign-bench.ps1 -Scene -Groups "empty,base"      # isto kroz dev scenu za telefon (krug 5:
 #       redesign_phone_bench.tscn kao glavna scena, ista jezgra) - provjera da scena mjeri kao bench
+#   .\scripts\redesign-bench.ps1 -Script res://scripts/dev/<paket>_bench.gd -Groups "a,b"
+#       # bench paketa redizajna (plan-ugradnje § 6.2, U0b): ista okolina (APPDATA kopija, MM_ONLY, MM_OUT,
+#       # MM_REPS, MM_SECS, MM_SIZE …, typeperf, load.csv), druga dev skripta (.gd ili .tscn)
 #
 # - APPDATA = prazna kopija pod -Out (pravi save se ne dira; bench sam postavi stanje igre)
 # - --rendering-driver opengl3 --audio-driver Dummy, prozor van ekrana (-12000,-12000), bez zvuka
@@ -28,6 +31,7 @@ param(
     [switch]$Shots,
     [switch]$Check,
     [switch]$Scene,
+    [string]$Script = "",
     [int]$CheckFrames = 26,
     [int]$MinFreeMB = 1024,
     [int]$TimeoutSec = 3600
@@ -136,17 +140,19 @@ try {
         $name = "{0:D2}_{1}" -f $n, ($g -replace ",", "+")
         $log = Join-Path $Out "$name.log"
         $envs = @("MM_ONLY=$g", "MM_ART_DIR=$ArtDir")
+        # $runScript, ne $script: PowerShell ne razlikuje velika i mala slova, $script je parametar -Script.
         if ($Check) {
             $envs += "MM_CHECK_FRAMES=$CheckFrames"
-            $script = "res://scripts/dev/redesign_bench_check.gd"
+            $runScript = "res://scripts/dev/redesign_bench_check.gd"
         } else {
             $envs += @("MM_REPS=$Reps", "MM_SECS=$Secs", "MM_SIZE=$Size", "MM_OUT=$(Join-Path $Out "$name.csv")")
             if ($Shots) { $envs += "MM_SHOTS=$(Join-Path $Out "shots")" }
             if ($Variants -ne "") { $envs += "MM_VARIANTS=$Variants" }
-            $script = if ($Scene) { "res://scripts/dev/redesign_phone_bench.tscn" } else { "res://scripts/dev/redesign_bench.gd" }
+            $runScript = if ($Scene) { "res://scripts/dev/redesign_phone_bench.tscn" } else { "res://scripts/dev/redesign_bench.gd" }
         }
+        if ($Script -ne "") { $runScript = $Script }
         "$(Get-Date -Format o) START $name" | Out-File $progress -Append -Encoding utf8
-        $code = Invoke-BenchGodot $log $script ([bool]$Check) $envs
+        $code = Invoke-BenchGodot $log $runScript ([bool]$Check) $envs
         # Uz kapiju: proces koji je ugašen izvana (čuvar) nema završni red runnera - čekaj kapiju i ponovi.
         $tries = 1
         while ($code -ne 0 -and $gateFile -ne "" -and $tries -lt 3 -and
@@ -154,7 +160,7 @@ try {
             "$(Get-Date -Format o) RETRY $name (exit=$code bez završnog reda - proces prekinut izvana)" | Out-File $progress -Append -Encoding utf8
             Copy-Item $log "$log.try$tries" -Force
             $tries++
-            $code = Invoke-BenchGodot $log $script ([bool]$Check) $envs
+            $code = Invoke-BenchGodot $log $runScript ([bool]$Check) $envs
         }
         "$(Get-Date -Format o) END $name exit=$code" | Out-File $progress -Append -Encoding utf8
         if ($code -ne 0) { $failed++ }
