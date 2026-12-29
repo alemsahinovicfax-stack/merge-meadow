@@ -13,6 +13,8 @@ const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
 ## Build 23 (B15): Endless ciljevi — pilula ispod Pace / Best (docs/06-production/build-23/male-stavke.md).
 const EndlessGoalsScript := preload("res://scripts/economy/endless_goals.gd")
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MotifBadge := preload("res://scripts/ui/theme_motif_badge.gd")
 
 ## Stanje reklame na dugmetu: ready | loading | done | none
 var double_state: String = "ready"
@@ -142,6 +144,20 @@ func get_title() -> String:
 	return UiPopups.S_RUN_FAILED if is_failed() else UiPopups.S_RUN_COMPLETE
 
 
+## Build 24 · § 12.6 (I5): run u plaćenoj temi → njen motiv na kraju ploče naslova.
+func _sync_title_motif() -> void:
+	var sid := GameState.active_season_id
+	if not ThemeMotif.has_motif(sid):
+		modal.set_plate_tail(null)
+		return
+	var tail: Control = modal.plate_tail
+	if tail == null or not is_instance_valid(tail) or str(tail.get("season_id")) != sid:
+		tail = MotifBadge.new()
+		tail.name = "ThemeMotif"
+		tail.call("setup", sid, ThemeMotif.LOOT_D)
+	modal.set_plate_tail(tail)
+
+
 ## Endless: preživljeno vrijeme, stepenica i red rekorda (testovi i snimke).
 func get_endless_score() -> Dictionary:
 	if not is_endless():
@@ -224,6 +240,7 @@ func _build() -> void:
 	else:
 		modal.set_plate_icon(null, Vector2.ZERO)
 		modal.set_title(get_title(), "fail" if is_failed() else "success")
+	_sync_title_motif()
 	_detach([double_button, revive_button, retry_button, camp_button])
 	modal.clear_content()
 	if endless:

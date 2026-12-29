@@ -35,6 +35,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
     - 10 povezanih smokeova i `text_clip_audit` OK; mutacije padaju.
   - **FPS A/B:** korpa ≤ +0,6 ms (šum), let ±0,5 ms (poziv 0,7–3 ms jednom na dodiru), Brisk +0,4–0,6 ms (gušća staza na 2:00).
   - Katalog grešaka #250, #251. Odluke za vlasnika 9–14 su u [[06-production/build-24/run|run]].
+- **Build 24 · Motivi plaćenih tema (#16, [[06-production/build-24/pip-plijen-motivi|pip-plijen-motivi]] § 12.6):**
+  - Svaka plaćena tema nosi mali statičan medaljon (ink obrub, plava traka „Special“, tamna sredina) sa svojim crtežom: Moonlit Warren polumjesec (novi SVG), Coral Tide školjka, Starfall Glade zvijezda padalica, Ember Fen žar (tek kad izađe). Besplatne sezone bez motiva.
+  - Mjesta: Home kartica (gornji desni ugao), Camp kartica (iza imena — kartica reže sve van okvira, a ugao drži cijena), Journal zaglavlje (iza imena), naslov ekrana plijena poslije runa u toj temi.
+  - Testovi: GUT `test_theme_motif` (6), smoke `premium_motif_smoke` (3 teme × 4 mjesta, besplatne bez motiva), povezani smokeovi i `text_clip_audit_smoke`; FPS A/B u pod-planu.
+  - Probno spajanje s G4: kod bez konflikta, 3 docs konflikta „oba dodala na isto mjesto“.
 
 ## 2026-12-25
 

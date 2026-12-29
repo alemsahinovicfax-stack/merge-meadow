@@ -18,6 +18,11 @@ extends PanelContainer
 ## coine — 🪙 + cijena na dugmetu (blijedo kad fali), dva tapa (prvi „✓ N" 3 s), kupovina kroz
 ## IAPManager.buy_with_coins pa isti burst i Home; bez coina pilula „Need N more coins" (nikad
 ## „Purchase cancelled").
+## Build 24 (§ 12.6 · I5): plaćena tema nosi svoj motiv odmah iza imena (kao u Journalu). Gornji desni
+## ugao drži cijena, a kartica reže sve van okvira (clip_contents), pa medaljon ne može viriti preko ugla.
+
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MOTIF_GAP := 16.0
 
 @onready var title_label: Label = %SeasonLinkTitle
 @onready var coin_icon: TextureRect = %SeasonLinkCoinIcon
@@ -214,6 +219,7 @@ func _ready() -> void:
 	UiCamp.style_label(coins_label, UiCamp.FONT_SEASON_VALUE, UiCamp.DARK_INK)
 	UiCamp.style_label(t3_label, UiCamp.FONT_SEASON_VALUE, UiCamp.DARK_INK)
 	title_label.custom_minimum_size.x = 1.0
+	title_label.resized.connect(queue_redraw)
 	unlock_button.set_fonts(UiCamp.FONT_UNLOCK)
 	_build_paid_offer()
 	_ready_dot = NotifyDot.attach(unlock_button, 0.0, false)
@@ -824,12 +830,32 @@ func _go_home_paid(season_id: String) -> void:
 func _draw() -> void:
 	if has_kit():
 		_draw_kit()
+	var motif := motif_rect()
+	if motif.size.x > 0.0:
+		ThemeMotif.draw_badge(self, motif, _season_id)
 	if _burst < 0.0:
 		return
 	var radius := lerpf(0.2, 1.0, _burst) * UiCamp.BURST_SIZE * 0.5
 	var color := UiCamp.BURST
 	color.a *= 1.0 - _burst
 	draw_arc(size * 0.5, radius, 0.0, TAU, 64, color, UiCamp.BURST_BORDER, true)
+
+
+## Medaljon motiva (lokalno): odmah iza teksta imena, okomito na sredini imena; prazno za besplatnu
+## sezonu i kad iza (skraćenog) imena nema mjesta prije cijene.
+func motif_rect() -> Rect2:
+	if not _paid or not ThemeMotif.has_motif(_season_id) or title_label == null:
+		return Rect2()
+	var d := ThemeMotif.CAMP_D
+	var font := title_label.get_theme_font("font")
+	var fs := title_label.get_theme_font_size("font_size")
+	var tw := font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else 0.0
+	var to_card := get_global_transform().affine_inverse() * title_label.get_global_transform()
+	var tr := Rect2(to_card.origin, title_label.size)
+	var x := tr.position.x + minf(tw, tr.size.x) + MOTIF_GAP
+	if x + d > tr.end.x:
+		return Rect2()
+	return Rect2(Vector2(x, tr.get_center().y - d * 0.5), Vector2(d, d))
 
 
 ## Sjena (sjena minus tijelo, ne ide ispod providnog ruba) → recept unutar ruba →

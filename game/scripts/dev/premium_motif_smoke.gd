@@ -1,7 +1,8 @@
 extends SceneTree
 
-## Build 24 · § 12.6 (I5): motiv plaćene teme na 3 mjesta — gornji desni ugao kartice sezone
-## (Home i Camp), Journal zaglavlje sezone, naslov ekrana plijena poslije runa u toj temi.
+## Build 24 · § 12.6 (I5): motiv plaćene teme na 4 mjesta — gornji desni ugao Home kartice sezone,
+## iza imena na Camp kartici (ona reže sve van okvira, ugao drži cijena), Journal zaglavlje sezone i
+## naslov ekrana plijena poslije runa u toj temi.
 ## Svaka tema s motivom ga ima na svakom mjestu; besplatne sezone nigdje. Motiv ne pokriva ime
 ## sezone, cijenu ni tekst naslova i ostaje na ekranu.
 
@@ -192,10 +193,18 @@ func _check_camp(motif_ids: Array[String]) -> void:
 		if local.size.x <= 0.0:
 			_fail("camp: %s card should carry its motif" % target)
 			continue
-		var corner := Vector2(card.size.x, 0.0)
-		if local.get_center().distance_to(corner) > local.size.x:
-			_fail("camp: %s motif should sit on the top-right corner (%s, card %s)" % [target, local, card.size])
+		if not Rect2(Vector2.ZERO, card.size).encloses(local):
+			_fail("camp: %s motif leaves the card (the card clips it) — %s in %s" % [target, local, card.size])
+		# Odmah iza imena, na sredini njegove visine.
+		var title := card.get("title_label") as Label
+		var tg := title.get_global_rect()
 		var g := card.get_global_transform_with_canvas() * local
+		var font := title.get_theme_font("font")
+		var text_right := tg.position.x + font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+		if g.position.x < text_right + 4.0 or g.position.x > text_right + 40.0:
+			_fail("camp: %s motif should follow the name (text ends %.0f, motif at %.0f)" % [target, text_right, g.position.x])
+		if absf(g.get_center().y - tg.get_center().y) > 2.0:
+			_fail("camp: %s motif should sit on the name's middle" % target)
 		if not view.encloses(g):
 			_fail("camp: %s motif off screen (%s)" % [target, g])
 		# Cijena (pilula, poluprečnik = pola visine) ne smije dodirnuti krug motiva.
@@ -242,7 +251,7 @@ func _check_loot(motif_ids: Array[String]) -> void:
 		if str(_gs.get("active_season_id")) != sid:
 			_fail("loot: could not play %s" % sid)
 			continue
-		var seeds: Array = SeasonCatalog.types_for_season(sid)
+		var seeds: Array = SeedCatalog.types_for_season(sid)
 		_gs.call("finish_run", {str(seeds[0]): 2}, 2, true, 10.0)
 		if change_scene_to_file("res://scenes/ui/loot_screen.tscn") != OK:
 			_fail("loot screen load failed")
