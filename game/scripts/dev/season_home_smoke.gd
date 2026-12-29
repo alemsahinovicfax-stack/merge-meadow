@@ -575,6 +575,25 @@ func _run() -> void:
 		_fail("first session: StageHint rings the new Play"); return
 	gs.set("tutorial_complete", true)
 
+	# --- 14. FPS b24: livada kartice susjeda se gradi unaprijed (miran frejm, polje zatvoreno) ---
+	var ids: Array = stage.call("tab_ids", str(stage.call("current_tab")))
+	var at := ids.find(str(stage.call("viewed_id")))
+	var want: Array = []
+	for j in [at - 1, at + 1]:
+		if j >= 0 and j < ids.size():
+			want.append(ids[j])
+	if not (stage.get("_warmed") is Dictionary):
+		_fail("SeasonStage should build the neighbours' card meadow ahead (_warmed missing)"); return
+	var warmed: Dictionary = {}
+	for _w in 40:
+		await _wait(0.2)
+		warmed = stage.get("_warmed")
+		if want.all(func(id: Variant) -> bool: return warmed.has(id)):
+			break
+	for id: Variant in want:
+		if not warmed.has(id):
+			_fail("neighbour %s: card meadow should be built ahead (warmed %s)" % [id, warmed.keys()]); return
+
 	CampSmokeUtil.restore_save(self, _backup)
 	print("season_home_smoke OK")
 	quit(0)
