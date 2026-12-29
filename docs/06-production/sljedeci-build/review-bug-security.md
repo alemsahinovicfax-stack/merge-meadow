@@ -12,26 +12,32 @@ povezano:
   - optimizacija-memorija-start-paket
   - reduce-motion-audit-b24
   - zvuk-audit-b24
-ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28, tuđe grane nisu mijenjane): 3 važna nalaza (b23 popravke nisu ni u jednoj integraciji, release-check ne provjerava plugin podsjetnika, perf preset s version/code 22 blokira kapiju), 7 sitnih i 1 vjerovatan; tajni u repou nema, kapija AAB-a ostaje zaključana. Release skripte su popravljene prije faze 2: N-02 0f672e3, N-05 3c2a3a3, N-03 na perf grani 7decfed (§ 2a)."
+ai_sažetak: "Faza 1 i 1b bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen."
 ---
 
-# Sljedeći build — bug i security review, faza 1
+# Sljedeći build — bug i security review, faza 1 i 1b
 
 > **2026-12-28.** Samo čitanje i probe. Ni u jednoj tuđoj grani ništa nije mijenjano. Popravke dolaze u fazi 2, poslije spajanja na `claude/next-build-integration`.
 > **Baza:** `a483b75` (`claude/build24-integration`). Pregledani su vrhovi grana kakvi su bili 2026-12-28 popodne (tabela u § 1).
 > **Kako:** na FPS grani je pokrenut skill `code-review` (high), čitanjem kroz `git show <sha>:…`; na ostalim granama pregled je rađen ručno, po istim pitanjima (pozivi, stanje i save, tajming, null, testovi). Security je rađen ručno: tajne, export preseti, skripte, Android pluginovi i manifest, analitika, save, `FileAccess`.
 > **Nije ponavljano** ono što već piše u [[06-production/build-23/pregled-koda|pregledu builda 23]] (grana `claude/b23-review-fixes`) i u `build-24/pregled-koda-oblak.md` (grana `origin/cloud/b24-review`).
 > Godot u ovoj fazi nije pokretan, jer nijedan nalaz nije trebao igru da se dokaže. Dokazi su `git` i PowerShell probe; svaka je navedena uz nalaz.
+> **Faza 1b (2026-12-29):** pregledano ono što faza 1 nije: integracija `claude/next-build-integration-88396f` do `bdec5b9`. Nalazi N-12–N-22, § 2b i § 4b.
 
 ## 0. Ukratko
 
-- **Kritičnih nalaza nema.** Nijedna grana ne daje besplatne coine, ne kvari save i ne šalje lične podatke.
+- **Kritičnih nalaza nema** ni u fazi 1 ni u fazi 1b. Grane faze 1 ne daju besplatne coine, ne kvare save i ne šalju lične podatke.
 - **Važna su 3 nalaza, i sva su u procesu izdavanja, a ne u igri:**
   1. popravke builda 23 nisu ni u jednoj integraciji;
   2. kapija ne provjerava plugin podsjetnika;
   3. novi perf preset će blokirati kapiju čim se podigne version code.
 - **Tajni u repou nema.** Keystore, `.env` i `*.local.*` nisu ni u jednoj grani ni u stablu `a483b75`, a `.gitignore` ih pokriva.
 - **Kapija AAB-a i dalje je zaključana.** `android-export.ps1 -Preset Aab` bez `release-check.ps1` odbija posao. Novi `PhonePerf` je debug APK s drugim paketom (`com.mergemeadow.game.perf`), a skripta odbija AAB koji sadrži dev scenu. Postojeća rupa: ako se export prekine sa Ctrl+C, okolina terminala ostaje otključana (N-05, popravljeno u `3c2a3a3`).
+- **Faza 1b (integracija `bdec5b9`):**
+  - razrješenja konflikata u merge commitima su ispravna: nijedno ponašanje nije izgubljeno, nema duplih poziva ni pogrešno zadržane strane;
+  - **važan je 1 nalaz:** Brisk start (#18) odmah ispuni dnevni cilj „Endless 2 min” (N-12). Uzrok je spoj s dnevnim ciljevima builda 23;
+  - nova rewarded mjesta (J2) su stvarno isključena na tri mjesta, pa besplatnih coina nema. Prije uključivanja treba popraviti N-13 i N-16;
+  - ostalo je sitno: izgled u modu za ljevake, testovi, Journal, memorija.
 
 ## 1. Pregledane grane
 
@@ -62,6 +68,17 @@ ai_sažetak: "Faza 1 bug i security reviewa grana za sljedeći build (2026-12-28
 | N-09 | sitno | `game-fps-opt` `dc47aac` | `game/scripts/visual/lane_background.gd:64, 219, 287` | `finish_theme` može prepisati noviji `apply_theme` | potvrđeno (čitanje), danas uspavano |
 | N-10 | sitno | `game-fps-opt` `dc47aac` | `game/scripts/camp/arena_chip_bake.gd:94` | bake čipova se može pokrenuti dvaput poslije izlaska i povratka u stablo | potvrđeno (čitanje), danas uspavano |
 | N-11 | sitno | build 24 `a483b75` | `game/scripts/dev/field_pip_life_smoke.gd:199` | smoke pada i bez novih grana (prijave dvije sesije) | **vjerovatno** (nije pokretano ovdje) |
+| N-12 | **važno** · ekonomija | `b24-run` `55bade4` (#18) × build 23 G1 `5171ddd`, spojeno u `512f54d` | `game/scripts/autoload/game_state.gd:2236` | Brisk start odmah ispuni dnevni cilj „Endless 2 min" (+20 coina, i ide u bonus za sva tri) | potvrđeno (proba) |
+| N-13 | sitno (postojeće) · **važno prije uključivanja J2** | build 21 (Double/Revive); `b24-rewarded` `540eec1` | `ad_manager.gd:439-462`; `shop_screen.gd:255-259, 290`; `level_path_reward_popup.gd:237-254`; `loot_screen.gd:411` | reklama koja se učitava ne može se otkazati, a nagradu isplaćuje ekran; kad ekran ode, reklama iskoči kasnije i ne plati ništa | potvrđeno (čitanje) |
+| N-14 | sitno · izgled (plaćena stvar) | `b24-cosmetics-3` `d1ff52e` × `b24-arena` K11 `fb461f0` | `run/run_trail_decor.gd:14`, `visual/ui_run.gd:116-122` | mod za ljevake: traka napretka i mali Pip prekrivaju kupljeni ukras staze | potvrđeno (koordinate) |
+| N-15 | sitno · test | `b24-arena` C7 `b2445df` / `17e86c5` | `game/scripts/dev/arena_pour_light_smoke.gd:98-100` | smoke traži `Art`, a crtež je sada `Tilt/Art`; pada uvijek, pa popravka FIX-TEL-3 nema živ test | potvrđeno (čitanje) |
+| N-16 | sitno · uspavano (J2 isključen) | `b24-rewarded` `540eec1` | `game/scripts/monetization/rewarded_spots.gd:85-102` | vraćanje datuma na telefonu ponovo daje dnevni limit „Free coins" | potvrđeno (proba) |
+| N-17 | sitno · izgled | integracija `e3dd1d2` (oblak #6) | `game/scripts/ui/collection_journal_row.gd:183` | bedž „This week" se crta preko zalijepljenog zaglavlja sezone (z 3 > 2) | potvrđeno (čitanje) |
+| N-18 | sitno · izgled | `b24-journal-season` `3b0d348` (#15) | `game/scripts/ui/season_field.gd:780`, `season_field_pip.gd:245` | poslije Ormara Pip ostane u stanju „drži nalaz" praznih šapa do 20 s | potvrđeno (čitanje) |
+| N-19 | sitno · memorija | spoj `1b12e1d` (cosmetics-3 × opt-mem D4) | `game/scripts/ui/item_preview.gd:371` | slike ukrasa staze u pregledu ne poštuju `LowRamMode` / `near_hub_page` | potvrđeno (čitanje), mali uticaj |
+| N-20 | sitno · podsjetnici | integracija `597d7eb` (oblak #10) | `game/scripts/autoload/reminders.gd:97, 103` | popravka „Back s Homea zakaže podsjetnik" možda ne radi na Androidu: plugin je ugašen prije `_exit_tree` | **vjerovatno** (treba telefon) |
+| N-21 | sitno · izgled | `b24-arena` K11 `fb461f0` | `visual/ui_run.gd:108`, `run/run_controller.gd:2187` | mod za ljevake: poruka plijena („+N") prekriva cvijet cilja na traci | **vjerovatno** (geometrija) |
+| N-22 | sitno · test | integracija `de623f5` (#2), `73f2e2a` (#11b) | `journal_detail_smoke` korak 7b; provjera keša `FlowerAssets` | dvije nove provjere ne mogu pasti ni bez popravke | **vjerovatno** (nije provjereno ovdje) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -233,6 +250,140 @@ Provjereno: na pravom `export_presets.cfg` iz `6180ac9` tri release preseta su p
 - **Scenarij:** `smoke-all` / `release-check` za sljedeći build stane na smokeu koji nije vezan za izmjenu, ili ga neko preskoči i time sakrije pravu grešku.
 - **Popravka:** u fazi 2 pokrenuti ga 3× na `a483b75` i na integraciji (`-Workers 1`, scratch APPDATA). Ako pada i na bazi, naći uzrok (zavisnost od vremena ili opterećenja; `_wait_life` čeka 14 s × `TS`), pa dodati unos u katalog.
 
+## 2b. Faza 1b — ono što faza 1 nije pregledala (2026-12-29)
+
+> **Baza:** `claude/next-build-integration-88396f` na `bdec5b9` (vrh u 01:02, poslije toga nije mijenjan). Pregled od `a483b75` do vrha.
+> **Šta:**
+> 1. razrješenja konflikata u svim merge commitima (`git show --remerge-diff`);
+> 2. grane builda 24 koje oblak nije pregledao: `b24-run`, `b24-arena`, `b24-journal-season`, `b24-cosmetics-3`, `b24-rewarded`, `b23-test-hardening`;
+> 3. popravke same integracije (commiti „Integration: …" i popravke nalaza oblaka #1–#13).
+>
+> **Kako:** razrješenja konflikata i fajlove koje dira više grana pregledala je ova sesija. Grane su podijeljene na tri pregledača (subagente), koji su kod samo čitali kroz `git show`. Svaki njihov nalaz ova sesija je ponovo pročitala u kodu na `bdec5b9`. Pogrešni nalazi su izbačeni (§ 4b).
+> **Proba:** jedan headless Godot (`--headless --rendering-driver opengl3 --audio-driver Dummy`, scratch APPDATA, watchdog `ok_godot: true`) na mini projektu u scratchu. U njemu su kopije `daily_goals.gd` i `rewarded_spots.gd` sa `bdec5b9`, bez izmjena. Igra i save vlasnika nisu dirani.
+
+### Razrješenja konflikata — bez nalaza
+
+| Merge | Konflikt u kodu igre | Razrješenje |
+|---|---|---|
+| `512f54d` b24-run | `upgrade_price_button.gd` (K10 znak rijetkosti × let #17); `ui_pip.gd` `_build_view` (FPS čuvani pogledi × korpa #14) | oba zadržana. `_draw_price` ima jedan `var x`. Korpa se skida u `_take_view` (`remove_child` + `queue_free`) i kači iznova u `_put_view` / `_build_view` prije `_sync_hidden()`, pa ne ulazi u čuvan pogled. |
+| `8f7aa61` b24-rewarded | `game_state.gd` (weekly_seed / season_ready × rewarded_spots), `level_path_reward_popup.gd`, `shop_screen.gd`, analitika | unija: oba polja u deklaracijama, `_ready`, `_build_save_text` i `_apply_save_dict`; K1 `_note_review_moment` + J2 ×2; `_sync_new_looks` + Free coins |
+| `1b12e1d` cosmetics-3 | `item_preview.gd` (D4 `_may_request_atlas` × ukras staze) | oba zadržana. `_until_near_scroll_view` i dalje treba ukrasu (`:375`), ali ukras ne prolazi D4 provjeru (N-19). |
+| `91f702f` b23-review-fixes | samo brojevi u komentarima i testovima (#130–#134 → #230–#234) | u redu |
+| ostali (`bdec5b9`, `c7aeef9`, `571c0f8`, `4a2d87c`, `323639c`, `3a32c74`, `9896b0a`, `1c48c75`, `879e586`, mockupi) | samo `docs/` ili `design/` (i `sfx_gen.py`) | u redu |
+
+Fajlovi koje bez konflikta mijenja više grana: `run_controller.gd` (run, arena, cosmetics, integracija #4/#8/#12) i `game_state.gd` (run, arena, journal, rewarded). Pročitani su u cjelini na vrhu:
+- `_run_duration` se postavlja u `_apply_run_level_config`, koji `_reset_common` zove i za nov run i za Revive. Endless daje `INF`, pa i Brisk.
+- `_next_bush_at` i plan zlatnog grma kreću od sata na startu.
+- Korpa se namješta u svakom `_reset_common`.
+- Ključevi savea se ne sudaraju (`endless_brisk_seasons`, `free_coins`, `weekly_*`, `season_ready`).
+- `endless_start_sec`, `pip_best_find` i `left_handed` namjerno nisu u saveu: prva dva žive samo u memoriji, a `left_handed` je u `settings.cfg`.
+
+Grane redizajna (`ui-art`, `ui-capture`, `ui-kit`, četiri mockupa, `redesign-godot-perf`) u `game/` donose samo `scripts/dev/*`, koje AAB izbacuje (`exclude_filter`), plus izmjene analitike i preseta koje su pregledane kao N-03 / N-08.
+
+### N-12 · Brisk start odmah ispuni dnevni cilj Endlessa — važno (ekonomija)
+
+- **Gdje:** `game/scripts/autoload/game_state.gd:2236`. `finish_run` zove `_daily_goals_note_run(…, elapsed)` sa **satom** runa. `daily_goals.gd:185` broji cilj kad je `endless and elapsed >= ENDLESS_GOAL_SEC (120)`.
+- **Uzrok:** ni jedna grana sama nema grešku, nastala je spajanjem:
+  - Brisk (#18, `55bade4`) pokreće sat od 120 s;
+  - `b24-run` nije imao dnevne ciljeve (build 23 G1, `5171ddd`), pa je #18 ispravio samo provjeru polja, dva reda iznad (`elapsed - run_start_clock()`, `:2231`).
+- **Scenarij:** igrač ima rekord sezone ≥ 4:00, pa mu se nudi Brisk. Pokrene Brisk i udari u prvu prepreku (ili Pauza → Quit) poslije 1 s. `finish_run` dobije `elapsed` ≈ 121 i cilj „Last 2 min / In one Endless run" je gotov: +20 coina, a cilj ulazi i u bonus za sva tri (+40 coina, +3 sjemenke). Može se ponavljati svaki dan bez igranja.
+- **Dokaz (proba):** `note_run(true, 121.0, true, 0, 0)` na kopiji `daily_goals.gd` vraća mjesto 0 kao gotovo. Sa stvarno odigranim vremenom (1 s) cilj nije gotov.
+- **Popravka:** u `finish_run` jednom izračunati `var played := elapsed - run_start_clock()` i dati ga i `run_counts_for_field` i `_daily_goals_note_run`. Rekord i Endless ciljevi i dalje idu po satu, namjerno.
+- **Test:** GUT u `test_endless_brisk.gd`:
+  1. rekord 300 s, dnevni cilj vrste `endless`, `begin_endless_run(true)`;
+  2. `finish_run({}, 0, true, 125.0, 0, true)` ostavi napredak na 0;
+  3. `finish_run(…, 240.0, …)` u novom runu ga podigne na 1.
+- **Napomena za vlasnika (nije greška):** jednokratni cilj Endlessa 5:00 (400 coina) Brisk igrač dostigne poslije 3:00 stvarne igre. Težina je ista kao od 2:00, pa je pošteno, ali neka vlasnik potvrdi.
+
+### N-13 · Reklama koja se učitava ne može se otkazati; nagradu isplaćuje ekran — sitno danas, važno prije uključivanja J2
+
+- **Gdje:**
+  - `game/scripts/monetization/ad_manager.gd:439-462`: kad reklama nije unaprijed učitana, `_request_admob_rewarded` čeka do 8 s (`REWARDED_LOAD_TIMEOUT_SEC`), pa je prikaže. Ništa to ne može otkazati.
+  - nagradu isplaćuje ekran koji je tražio reklamu:
+    - Free coins: `shop_screen.gd:290`;
+    - ×2 na sanduku: `level_path_reward_popup.gd:237`;
+    - Double i Revive: `loot_screen.gd:348`.
+  - Svaki od tih ekrana se u `_exit_tree` odjavi sa signala AdManagera.
+- **Scenarij:**
+  - **Danas (build 21+):** reklama nije unaprijed učitana. Igrač tapne Double (stanje „loading"), pa u tih 8 s tapne Camp ili Retry. Ta dugmad tada rade (`loot_screen.gd:298-299`). Loot ekran nestane, a reklama se učita i iskoči preko Campa ili usred novog runa. Igrač je odgleda, `rewarded_completed` nema slušaoca i plijen se ne udvostruči. Reklama je došla u trenutku koji igrač nije izabrao (Pillar 2), a analitika je broji kao datu nagradu.
+  - **J2 (kad se uključi):** isto vrijedi za Free coins (prelazak na drugu stranicu pa Play) i za ×2. Kod ×2 scrim pokriva samo stranicu (`popup_modal.gd:25`), pa tabovi huba vjerovatno ostaju dostupni.
+  - **×2 i kasna isplata:** isplata ide 0,55 s poslije reklame kroz tween popupa (`:249-254`). Ako je stranica Level Patha tada van ekrana, tween stoji (`meta_hub_controller.gd:465`, `PROCESS_MODE_DISABLED`). Ako se aplikacija ubije u tom prozoru, odgledana reklama ne plati ništa (sanduk ostaje za ×1).
+- **Popravka:**
+  - `AdManager.cancel_rewarded(placement)` (povećati `_reward_serial`, očistiti `_busy`), pozvati iz `_exit_tree` ovih ekrana i iz `SceneRouter.change_to`. Druga mogućnost: zapamtiti scenu pri zahtjevu i ne prikazati reklamu ako se scena promijenila.
+  - Isplatu premjestiti u autoload: GameState sluša `rewarded_completed` i odmah upisuje i snima, a ekrani rade samo prikaz.
+- **Test:** GUT s lažnim AdMob backendom čiji `load_rewarded` callback kasni. Zatražiti `free_coins` iz ShopScreena, osloboditi Shop, pa javiti „ok". Očekuje se da `show_rewarded` nije pozvan i da je `busy_placement() == ""`. Isti test napraviti i za `double_loot`.
+
+### N-14 · Mod za ljevake: traka napretka prekriva kupljeni ukras staze — sitno (izgled, plaćena stvar)
+
+- **Gdje:**
+  - `game/scripts/run/run_trail_decor.gd:14`: ukras je uvijek uz desni rub (`CENTER_X := 995` u bazi 1080, otprilike od 920 do 1070), jer je traka napretka lijevo.
+  - K11 (`ui_run.gd:116-122`) u modu za ljevake ogleda traku na desnu stranu: `rail_position` x = 1080 − 24 = 1056, `scale.x < 0`. Kamenčići i mali Pip (`run_progress_rail.gd:32-37`) tada su otprilike na x 912–1030.
+- **Scenarij:** ljevak kupi Crystal Posts (4000 coina). U runu traka i mali Pip stoje preko većine ukrasa, a ukras puni traku.
+- **Popravka:** kad je `GameState.left_handed` uključen, `CENTER_X = 1080 − 995 = 85`, i isto ogledalo u pregledu u Shopu/Ormaru.
+- **Test:** varijanta `run_trail_decor_smoke` s `left_handed = true`: pravougaonik ukrasa ne siječe pravougaonik trake iz `UiRun.rail_position` / `rail_scale`.
+
+### N-15 · `arena_pour_light_smoke` pada poslije C7 — sitno (test)
+
+- **Gdje:** `game/scripts/dev/arena_pour_light_smoke.gd:98-100` traži `chip.get_node_or_null("Art")`. Od C7 (`arena_seed_chip.gd:130-140`) crtež je dijete novog čvora `Tilt`, a `_set_fly_offset` (`:437`) mu daje poziciju `−size/2` i kad sjemenka miruje.
+- **Scenarij:** smoke uvijek javi „a landed chip must show its art at rest". Popravka FIX-TEL-3 (lijeni crtež pri sipanju) time nema živ test. Nijedna kapija ga ne zove, pa pada tiho kad ga neko pusti ručno.
+- **Popravka:** tražiti `"Tilt/Art"` i provjeriti `art.position + chip.size * 0.5 ≈ 0` (ili `chip.get("_fly_offset") ≈ 0`).
+- **Test:** pustiti smoke headless prije i poslije popravke.
+
+### N-16 · Vraćanje datuma ponovo daje dnevni limit „Free coins" — sitno (uspavano, J2 isključen)
+
+- **Gdje:** `game/scripts/monetization/rewarded_spots.gd:85-102`. Brojač se veže za ključ dana (`free_day != today` → novi limit).
+- **Scenarij:** igrač 30.12. iskoristi 3 reklame, vrati datum na 29.12. i dobije još 3, pa vrati na 30.12. i dobije još 3. Svaka nagrada i dalje traži odgledanu reklamu, pa to nisu besplatni coini, nego farmanje. `daily_gift.gd:131-144` već ignoriše sat vraćen unazad, pa je ponašanje nedosljedno.
+- **Dokaz (proba):** na kopiji `rewarded_spots.gd`: 3 × 40 na 30.12., limit 0; na 29.12. opet +120; na 30.12. opet +120.
+- **Popravka:** kao `daily_gift`: kad je `ActivityLog.day_number(today) < day_number(free_day)`, računati kao `free_day` (ili ne dati ništa).
+- **Test:** GUT: 3 uzimanja na „2026-12-30", pa `free_coins_left("2026-12-29") == 0` i `take_free_coins("2026-12-29") == 0`.
+
+### N-17 · Bedž „This week" se crta preko zalijepljenog zaglavlja — sitno (izgled)
+
+- **Gdje:** `game/scripts/ui/collection_journal_row.gd:183` (`e3dd1d2`, oblak #6). Bedž je sada dijete reda sa `z_index = 2`. Redovi su u `ListScroll` (`z_index 1`, `collection_journal.tscn:105`), pa je apsolutni z bedža 3. Zalijepljeno zaglavlje sezone (`collection_journal.gd:692`) ima z 2.
+- **Scenarij:** red sjemena sedmice ode pod zalijepljeno zaglavlje, a žuta pilula se nacrta preko desnog dijela zaglavlja i prekrije „x / 6 kept". Prije `e3dd1d2` bedž je bio u liniji imena (apsolutni z 1). Bedž NEW (`:252`, z 2) to radi od ranije.
+- **Popravka:** `_sticky.z_index = 3` (isto kao poklopci; po redoslijedu u stablu poklopci ostaju gore) ili oba bedža na z 1.
+- **Test:** proširiti korak 7 u `journal_detail_smoke`: red sedmice pod zaglavljem, a apsolutni z bedža ≤ z zaglavlja.
+- **Napomena:** redizajn Journala (mockup) može ovo zamijeniti. Provjeriti u fazi 2.
+
+### N-18 · Poslije Ormara Pip „drži nalaz" praznih šapa — sitno (izgled)
+
+- **Gdje:**
+  - `game/scripts/ui/season_field.gd:780` (`play_apply_moment`, zove ga `main_menu.gd:1924` poslije Ormara) → `season_field_pip.play_apply` → `_begin_clip` (`season_field_pip.gd:245`) → `drop_seed(false)`;
+  - stanje polja ostaje `_PipState.HOLD`, a `_find` ostaje pun (`season_field.gd:1976-1990`).
+- **Scenarij:** poslije runa Pip drži najbolje sjeme. Igrač otvori Ormar, promijeni skin ili šešir i zatvori ga. Sjeme nestane, a Pip ostatak od 20 s stoji praznih šapa. Tap i dalje pokaže „Best find: …", a `pip_find()` i dalje javlja nalaz.
+- **Popravka:** u `play_apply_moment`, kad je `_pip_state == HOLD`, prvo `_end_find(false)`, ili poslije klipa ponovo `hold_seed`.
+- **Test:** korak u `field_pip_holds_loot_smoke`: dok drži, pozvati `play_apply_moment()`, pa provjeriti `(_state() == HOLD) == not _held().is_empty()`.
+
+### N-19 · Slike ukrasa staze u pregledu ne poštuju `LowRamMode` — sitno (memorija)
+
+- **Gdje:** `game/scripts/ui/item_preview.gd:371` (`_wait_for_decor`) čeka samo `_until_near_scroll_view()` (`:271`). Spoj `1b12e1d` je D4 provjeru `_may_request_atlas()` (`:263`, LowRamMode + `near_hub_page`) zadržao samo za atlas skina.
+- **Scenarij:** na telefonu s ≤ 3 GB RAM-a kartice ukrasa u Shopu učitaju do 11 SVG tekstura i kad Shop nije susjedna stranica. SVG-ovi su mali (oko 150×220), pa je uticaj mali.
+- **Popravka:** u `_wait_for_decor` čekati na `_may_request_atlas()`.
+- **Test:** LowRamMode uključen, hub na Homeu, napraviti Shop i provjeriti `decor_loaded() == false` na karticama ukrasa.
+
+### N-20 · Popravka #10 (podsjetnik na Back) možda ne radi na telefonu — vjerovatno
+
+- **Gdje:** `game/scripts/autoload/reminders.gd:97` (`_exit_tree` → `leave()`) i `:103` (`is_instance_valid(_backend)`), commit `597d7eb`. Sam commit kaže „Not yet checked on a phone".
+- **Zašto vjerovatno:** pri gašenju na Androidu Godot (`java_godot_lib_jni.cpp`, `_terminate`) prvo odjavi singletone pluginova (JNISingleton `MeadowNotify` se oslobodi), a tek onda zove `main_loop_end()` → `SceneTree.finalize()` → `_exit_tree` autoloada. Ovo je iz poznavanja izvornog koda Godota, nije provjereno na 4.7. Ako je redoslijed takav, `leave()` tiho izađe i podsjetnik se ne zakaže. To je baš slučaj koji je #10 trebao popraviti.
+- **Zašto test prolazi:** GUT `test_quit_by_back_schedules_on_exit_tree` drži lažni backend živ, pa ne modelira redoslijed gašenja.
+- **Popravka:** zakazati dok je plugin još živ. U Reminders hvatati `NOTIFICATION_WM_GO_BACK_REQUEST` i zvati `leave()` kad je `get_tree().quit_on_go_back` uključen. Usput: `quit_on_go_back` nije postavljen u `project.godot` (podrazumijevano je `true`); to je otvoreno od pregleda builda 23.
+- **Dokaz:** na telefonu ili emulatoru uključiti podsjetnike, Back na Homeu, pa `adb shell dumpsys jobscheduler | grep -i meadow` (ili logcat plana). U GUT-u osloboditi lažni backend prije `remove_child(rem)`; tada test treba pasti na sadašnjem kodu.
+
+### N-21 · Mod za ljevake: poruka plijena prekriva cvijet cilja — vjerovatno (izgled)
+
+- **Gdje:** `ui_run.gd:108` (`hud_rect`) u modu za ljevake pomjeri `FEED_RECT` na x 606–1046, y 214–364 (`run_controller.gd:2187`). Cvijet cilja ogledane trake (`run_progress_rail.gd:54-55`) je otprilike na x 964, y 312–472. Poruke se crtaju iznad trake.
+- **Scenarij:** u levelu s modom za ljevake svaka poruka „+N" prekrije cvijet cilja (pupoljak → cvijet, i meta vodiča „Reach the gate"). U običnom rasporedu se ne preklapaju.
+- **Popravka:** u modu za ljevake ograničiti desni rub poruke na `TRACK_RIGHT` (910) ili je staviti ispod Coin čipa.
+- **Dokaz:** snimak `left_handed_capture.gd` s porukom na ekranu (čeka dozvolu za prozor), ili headless provjera da se `pickup_feed.get_global_rect()` ne siječe s gornjih 300 px `Guide.rect_of(progress_rail)`.
+
+### N-22 · Dvije nove provjere ne mogu pasti — vjerovatno (test)
+
+- **`de623f5` (oblak #2):** u `journal_detail_smoke` 7b provjera „ne smije ništa preuzeti" ne može pasti. Red pod zalijepljenim zaglavljem (t2) se čuva tek na T2, pa nema zonu preuzimanja ★3. Pravi test je provjera otvaranja detalja, a ona bi pala bez popravke.
+  - **Popravka:** pod zaglavlje staviti red ★3 (t3), da se pokrije i `T3ClaimZone`.
+- **`73f2e2a` (oblak #11b):** provjera čita `FlowerAssets._cache` / `_pending`, koji su statični i zajednički cijelom procesu smokea. Ako je druga stranica huba već učitala `<other>_t2`, provjera prolazi i bez popravke.
+  - **Popravka:** očistiti keš na početku koraka ili tražiti teksturu koju niko drugi ne učitava.
+- Ovdje nije pokretano. Nalaz je pregledača, a ova sesija je provjerila samo da fajlovi i commiti postoje.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -274,12 +425,37 @@ Interakcije provjerene čitanjem, bez nalaza:
 | **Zvuk Z3 / Z4** | `KEEP_CATS` = `reward` (10), `big` (4) postoje u katalogu; `stack_db` broji samo druge glasove istog zvuka | u redu |
 | **WIP `a483b75`** | vijenac ispod taglinea: `-INF` kad sezona nema tagline → stara pozicija; smoke provjerava preklapanje | u redu |
 
+### 4b. Faza 1b — provjereno i u redu
+
+| Oblast | Šta | Rezultat |
+|---|---|---|
+| **J2 je stvarno isključen** | `data/ads/rewarded_spots.json`: oba `false`, čita se sa `== true`. `AdManager.placement_open` (`ad_manager.gd:398`) odbije isključeno mjesto. `grant_free_coins` i ×2 u `claim_level_reward` provjeravaju prekidač ponovo. `set_switches` zovu samo dev smokeovi (`scripts/dev/*` nije u AAB-u). GUT `test_switches_are_off_in_the_data` čuva data fajl. | u redu, besplatnih coina nema (Pillar 2) |
+| **AdManager** | dupli tap → `busy`; serijski broj blokira drugi `closed` / `earned`; rano zatvorena reklama → bez nagrade, Claim radi; kasno učitavanje poslije timeouta se ignoriše; signali se ne spajaju dvaput | u redu (osim N-13) |
+| **×2 na sanduku** | samo jednom: `level_path.claim` poslije prvog claima vraća `{}`, a `claim()` je blokiran dok reklama traje | u redu |
+| **Brojač Free coins** | preživi novi dan i restart, snima se odmah poslije nagrade; star save bez ključa = 0. **Proba:** pokvaren red (`count: {}`) baci `SCRIPT ERROR` samo u `apply_from_save`; pozivač nastavlja, a brojač ostaje 0, što je dokumentovano ponašanje („pokvaren red = kao da danas nije gledano") | u redu (odbačen nalaz pregledača da prekida učitavanje savea) |
+| **Kozmetika 3** | cijene 1500–4000 coina, `source: shop`; kupovina i oprema idu kroz postojeći `Cosmetics`; ukras je Node2D bez Area2D i sudara, ispod World, staze završavaju na x 910; `_process` samo dok je animiran ukras na ekranu; Reduce motion u runu; SVG kroz `load()`, `.import` commitani | u redu (N-14, N-19) |
+| **Brisk (#18)** | nudi se tek uz rekord ≥ 240 s, provjera ponovo u `begin_endless_run`; level i Calm vraćaju sat na 0, Retry ga zadržava; petlja plana zlatnog grma uvijek završi; modal izbora: drugi tap ništa ne radi, modal se oslobodi na oba puta | u redu (osim N-12) |
+| **Korpa (#14), let nadogradnje (#17)** | korpa preživi zamjenu pogleda i skina; tekstura se učita kroz `ResourceLoader.exists` + `load`; let se preskače uz Reduce motion, rezervni tajmer upali tačku | u redu |
+| **Nagib sjemena (C7), ljevak (K11)** | nagib se isključuje uz Reduce motion i rotira samo crtež (pogodak, magnet i zone ostaju); pauza i čipovi su pravi Controli (zona dodira ide s njima); `Guide.rect_of` popravljen za negativnu skalu; oba člana grupe imaju `on_left_handed_changed` | u redu (N-14, N-15, N-21) |
+| **Pip drži nalaz (#15), motivi (#16)** | `pip_best_find` se namjerno ne snima; bez uticaja na ekonomiju; Reduce motion obrađen; motivi nisu uključeni (`moon.svg` ima `.import` i `svgsrc`). Provjera poklona po frejmu dok nalaz čeka radi samo na Home stranici (stranice van ekrana su `PROCESS_MODE_DISABLED`, `meta_hub_controller.gd:465`), pa je zanemariva | u redu (N-18) |
+| **Popravke oblaka** | #3 `c93b5eb` (save sedmice), #4 `9c8c147`, #5 `325e969` (Quit više nije pad: niz, analitika; `_end_reason` se resetuje), #7 `d219cc8`, #8 `a068d9b` (`self_modulate`), #9 `9c00f07`, #11a `f16910a`, #12 `d50caea`, #13 `c8a8885` | u redu (#2, #6, #10, #11b: N-17, N-20, N-22) |
+| **„Integration: …" i b23-test-hardening** | `763eec9`: čekanja su ograničena, a provjere ostale; `10fb9bf`: isključen G4 poklon je izolacija testa (prioritet poklona i dalje testira korak 5); `1c97f9b`: sva čekanja ograničena i glasno padaju, `set_process(false)` zamijenjen determinističkim `tick(1/60)`, dodane nove provjere | u redu (testovi nisu oslabljeni) |
+
+**Napomene (nisu nalazi ovih grana):**
+- Pregled ukrasa u Shopu/Ormaru na tap pusti pokret i uz Reduce motion. Kod kaže da je namjerno, ali skinovi Pipa imaju svoje mirne verzije, pa je ponašanje nedosljedno. Odluka je vlasnikova.
+- `cosmetics.gd:61` `buy_with_coins` ne provjerava `source`: IAP stvar s cijenom 0 coina (`pip_knight`) bila bi besplatna kad bi je išta pozvalo. Danas je zovu samo kartice za kupovinu coinima. Postoji od ranije.
+
 ## 5. Za fazu 2
 
 1. Spojiti `claude/b23-review-fixes` (N-01) i renumerisati katalog (N-06). To radi integraciona sesija ili koordinator.
 2. Ponoviti review na `master...claude/next-build-integration` (redizajn Shopa i Journala uključen).
 3. N-02 i N-05 su gotovi ovdje, a N-03 na perf grani (§ 2a). U integraciji provjeriti da su sve tri grane spojene, pa pustiti `scripts\release\release-gate-test.ps1` i `scripts\release\android-presets-test.ps1`. Ostali nalazi su kod sesija iz § 2a; u fazi 2 provjeriti njihove popravke. Svaki nalaz dobija test i svoj commit.
 4. N-11: pokrenuti smoke na bazi i na integraciji, pa odlučiti.
+5. Faza 1b:
+   - **N-12** popraviti prije builda (ekonomija), s GUT testom iz § 2b;
+   - **N-13** i **N-16** prije nego što se J2 uključi. N-13 dira i Double/Revive koji su već na Playu;
+   - **N-20** provjeriti na telefonu ili emulatoru (`dumpsys jobscheduler`) prije nego što se #10 smatra zatvorenim;
+   - **N-14, N-15, N-17, N-18, N-19, N-21, N-22**: svaki svoj commit i test. N-17 ponovo pogledati kad redizajn Journala uđe.
 
 ## Povezano
 
