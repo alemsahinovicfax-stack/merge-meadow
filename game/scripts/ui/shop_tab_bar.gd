@@ -5,6 +5,8 @@ extends Control
 ## ink rub 4, tvrda sjena 6). Tabovi pune 1032 px tende (design_handoff_ads_only · shop_tabs.json):
 ## 3 taba 336 x 120 (v1 bez kupovina), 4 taba 249 x 120 (IAP). Neaktivni su bijeli s rubom 3; aktivan je
 ## peach klizač (rub 4, sjena 6) koji klizne 0,2 s cubic-out.
+## U0a: tabove daje školjka (`tabs` — stranice koje kažu da se vide) prije add_child; prazno =
+## UiShopV2.visible_tabs(). K6: pritisak skalira samo natpis (ShopTabButton), ne pozadinu.
 
 signal tab_selected(tab_id: String)
 
@@ -12,6 +14,8 @@ const STRIPES := 18
 const AWNING_SHADOW := Color(0.102, 0.102, 0.078, 0.16)
 
 var active: String = "seasons"
+## Tabovi koji se vide (redom TABS); postavi prije add_child.
+var tabs: Array[String] = []
 var _thumb_x: float = 0.0
 var _thumb_tween: Tween
 var _tabs: Array[ShopTabButton] = []
@@ -22,7 +26,9 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(1080, UiShopV2.TABBAR_H)
 	size = custom_minimum_size
 	# Bez kupovina pravim novcem (v1) nema Supporta — 3 taba pune tendu.
-	var shown := UiShopV2.visible_tabs()
+	if tabs.is_empty():
+		tabs = UiShopV2.visible_tabs()
+	var shown := tabs
 	if not shown.has(active):
 		active = shown[0]
 	for tab_id in shown:
@@ -80,7 +86,7 @@ func _on_tab(tab_id: String) -> void:
 
 
 func _x_for(tab_id: String) -> float:
-	var shown := UiShopV2.visible_tabs()
+	var shown := tabs
 	var n := shown.size()
 	return float(UiShopV2.tab_x0(n) + maxi(0, shown.find(tab_id)) * UiShopV2.tab_step(n))
 
@@ -106,8 +112,8 @@ func _draw() -> void:
 						UiShopV2.AWNING_B if i % 2 else UiShopV2.AWNING_A
 					)
 	# Pozadina samo za tabove koji se vide (v1 bez kupovina: 3).
-	var tab_size := Vector2(UiShopV2.tab_w(), UiShopV2.TAB_H)
-	for tab_id in UiShopV2.visible_tabs():
+	var tab_size := Vector2(UiShopV2.tab_w(tabs.size()), UiShopV2.TAB_H)
+	for tab_id in tabs:
 		draw_style_box(UiShopV2.tab_style(false), Rect2(Vector2(_x_for(tab_id), UiShopV2.TAB_Y), tab_size))
 	var thumb := Rect2(Vector2(_thumb_x, UiShopV2.TAB_Y), tab_size)
 	draw_style_box(UiShopV2.box(Color(UiShopV2.SHADOW_CARD, 0.24), UiShopV2.RADIUS_BUTTON), Rect2(thumb.position + Vector2(0, 6), thumb.size))

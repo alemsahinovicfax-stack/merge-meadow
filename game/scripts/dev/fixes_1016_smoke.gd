@@ -11,6 +11,9 @@ extends SceneTree
 ##  6. Shop: štand s tabovima je iznad svih slojeva kartica.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+## Shop samo kroz sonde (U0a, plan-ugradnje § 5.3): U3a mijenja svoju sondu, ne ovaj smoke.
+const ShopProbe := preload("res://scripts/dev/shop_probes/shop_probe.gd")
+const BoostersProbe := preload("res://scripts/dev/shop_probes/boosters_probe.gd")
 
 var _backup := ""
 
@@ -365,23 +368,23 @@ func _run() -> void:
 	for _s in 30:
 		await process_frame
 	var shop := _page(hub, MetaHubPages.SHOP)
-	var shop_root: Node = shop.get_node_or_null("ShopScreen") if shop.get_node_or_null("ShopScreen") else shop
-	var bar: Node = shop_root.find_child("ShopTabBar", true, false)
+	var shop_root: Node = ShopProbe.root(shop)
+	var bar: Node = ShopProbe.tab_bar(shop_root)
 	if bar == null:
 		_fail("ShopTabBar missing")
 		return
-	shop_root.call("_finish_build") if shop_root.has_method("_finish_build") else null
+	ShopProbe.finish_build(shop_root)
 	for _s2 in 6:
 		await process_frame
 	# Kraj Boosters taba („All set") crta Pipa u nošenom skinu (HOST_LIFT 4 + dijelovi) — upravo
 	# taj skin je izlazio preko štanda. Atlas skina se pravi u pozadini: sačekaj da Pip postoji.
-	shop_root.call("select_tab", "boosters", false)
+	ShopProbe.select_tab(shop_root, "boosters", false)
 	for _p in 60:
 		await create_timer(0.05).timeout
-		if (shop_root.call("page_node", "boosters") as Node).find_child("AllSetPip", true, false) != null:
+		if BoostersProbe.end_pip_ready(shop_root):
 			break
-	for tab in ["seasons", "looks", "boosters", "support"]:
-		var page: Node = shop_root.call("page_node", tab)
+	for tab in ShopProbe.TABS:
+		var page: Node = ShopProbe.page(shop_root, tab)
 		# I skriveni dijelovi (kraj „All set" s Pipom se vidi tek kad je sve kupljeno).
 		var content_z := _max_z(page, 0, true) if page else 0
 		print("fixes_1016_smoke: shop %s max z %d, tab bar z %d" % [tab, content_z, (bar as CanvasItem).z_index])

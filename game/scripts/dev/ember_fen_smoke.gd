@@ -20,6 +20,10 @@ extends SceneTree
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Shop i Journal samo kroz sonde (U0a, plan-ugradnje § 5.3): U1 / U4 mijenjaju svoju sondu.
+const ShopProbe := preload("res://scripts/dev/shop_probes/shop_probe.gd")
+const SeasonsProbe := preload("res://scripts/dev/shop_probes/seasons_probe.gd")
+const JournalProbe := preload("res://scripts/dev/shop_probes/journal_probe.gd")
 ## Hub osvježava tačke jednom u sekundi vremena procesa — rok u sekundama IGRE (#115, #145).
 const DOT_GAME_SEC := 3.0
 ## home_news.gd zove GameState → učitava se u _run (katalog #108).
@@ -289,45 +293,44 @@ func _check_shop_purchase() -> void:
 	if shop == null or not shop.has_method("get_season_card"):
 		_fail("Shop page missing")
 		return
-	shop.call("select_tab", "seasons", false)
-	shop.call("refresh_shop")
+	ShopProbe.select_tab(shop, "seasons", false)
+	ShopProbe.refresh(shop)
 	await _frames(6)
-	var card: Node = shop.call("get_season_card", SKU)
-	if card == null:
+	if SeasonsProbe.card(shop, SKU) == null:
 		_fail("Shop · Seasons should offer Ember Fen")
 		return
-	var btn := card.get("buy") as Control
-	var page: ScrollContainer = shop.call("page_node", "seasons")
+	var btn := SeasonsProbe.buy_control(shop, SKU)
+	var page := ShopProbe.page(shop, "seasons")
 	page.ensure_control_visible(btn)
 	await _frames(4)
 	if not page.get_global_rect().encloses(btn.get_global_rect()):
 		# Pod --frame-delay 80 / 250 ne pada (nije trajanje frejma); ispis za sljedeći put (#145).
 		_fail("Ember buy button should be on screen after scrolling to it (page %s, button %s, scroll %d / %d, tab %s)" % [
 				page.get_global_rect(), btn.get_global_rect(), page.scroll_vertical,
-				int(page.get_v_scroll_bar().max_value), str(shop.get("_tab"))])
+				int(page.get_v_scroll_bar().max_value), ShopProbe.active_tab(shop)])
 		return
 	# Premalo coina: dodir → pilula, ništa skinuto ni dato.
-	if str(card.call("get_state")) != "coins.short":
-		_fail("Ember with 10 coins should be coins.short, got %s" % card.call("get_state"))
+	if SeasonsProbe.state(shop, SKU) != "coins.short":
+		_fail("Ember with 10 coins should be coins.short, got %s" % SeasonsProbe.state(shop, SKU))
 		return
 	await _tap_control(btn)
 	var want := NEED % UiChrome.format_count(PRICE - 10)
-	if str(shop.call("get_need_text")) != want:
-		_fail("short touch should show '%s', got '%s'" % [want, shop.call("get_need_text")])
+	if ShopProbe.need_text(shop) != want:
+		_fail("short touch should show '%s', got '%s'" % [want, ShopProbe.need_text(shop)])
 	if int(_gs.get("wallet_coins")) != 10 or (_gs.get("owned_paid_seasons") as Array).has(SID):
 		_fail("short touch must not spend or grant")
 	# S cijenom: prvi dodir naoruža potvrdu, drugi kupi.
 	_gs.set("wallet_coins", PRICE + 7)
-	shop.call("refresh_shop")
+	ShopProbe.refresh(shop)
 	await _frames(4)
-	if str(card.call("get_state")) != "coins.buy":
-		_fail("Ember with enough coins should be coins.buy, got %s" % card.call("get_state"))
+	if SeasonsProbe.state(shop, SKU) != "coins.buy":
+		_fail("Ember with enough coins should be coins.buy, got %s" % SeasonsProbe.state(shop, SKU))
 		return
 	await _capture("ember_2_shop_cijena")
 	await _tap_control(btn)
 	await _capture("ember_3_shop_potvrda")
-	if str(card.call("get_state")) != "coins.confirm" or int(_gs.get("wallet_coins")) != PRICE + 7:
-		_fail("first touch should only arm the confirm (%s)" % card.call("get_state"))
+	if SeasonsProbe.state(shop, SKU) != "coins.confirm" or int(_gs.get("wallet_coins")) != PRICE + 7:
+		_fail("first touch should only arm the confirm (%s)" % SeasonsProbe.state(shop, SKU))
 		return
 	await _tap_control(btn)
 	await _frames(4)
@@ -338,11 +341,11 @@ func _check_shop_purchase() -> void:
 		_fail("wallet should be exactly %d lower (7 left), got %d" % [PRICE, int(_gs.get("wallet_coins"))])
 	if str(_gs.get("active_season_id")) != SID or not bool(_gs.call("is_season_playable", SID)):
 		_fail("bought Ember Fen should be playable and active (active %s)" % _gs.get("active_season_id"))
-	if str(card.call("get_state")) != "play":
-		_fail("bought card should show ▶ Play, got %s" % card.call("get_state"))
+	if SeasonsProbe.state(shop, SKU) != "play":
+		_fail("bought card should show ▶ Play, got %s" % SeasonsProbe.state(shop, SKU))
 		return
 	# ▶ Play dodirom → Home s poljem Embera.
-	btn = card.get("buy") as Control
+	btn = SeasonsProbe.buy_control(shop, SKU)
 	await _tap_control(btn)
 	await SmokeWait.until(func() -> bool:
 		return int(_hub.call("current_page_index")) == MetaHubPages.MAIN and bool(_gs.get("home_season_field_open")), 15.0)
@@ -454,20 +457,20 @@ func _check_boosts() -> void:
 
 
 func _check_journal() -> void:
-	var order: Array = UiJournal.order_seasons(_gs.call("get_collection_journal_entries"), SID)
-	if order.is_empty() or str(order[0]["sid"]) != SID:
+	var order: Array = JournalProbe.ordered_groups(_gs, SID)
+	if order.is_empty() or JournalProbe.group_sid(order[0]) != SID:
 		_fail("Journal should list the active Ember first")
-	elif (order[0]["entries"] as Array).size() != 6:
-		_fail("Journal Ember group should hold 6 flowers, has %d" % (order[0]["entries"] as Array).size())
+	elif JournalProbe.group_size(order[0]) != 6:
+		_fail("Journal Ember group should hold 6 flowers, has %d" % JournalProbe.group_size(order[0]))
 	await _go(MetaHubPages.COLLECTION)
 	var journal := _page(MetaHubPages.COLLECTION)
 	if journal == null:
 		_fail("Journal page missing")
 		return
-	journal.call("refresh_for_meta_hub")
+	JournalProbe.refresh(journal)
 	await _frames(10)
 	await _capture("ember_6_journal")
-	var shown: Array = journal.call("season_order")
+	var shown: Array = JournalProbe.season_order(journal)
 	if shown.size() != 8 or str(shown[0]) != SID:
 		_fail("Journal page should show 8 seasons with Ember first, got %s" % str(shown))
 

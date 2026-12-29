@@ -10,7 +10,10 @@ extends Control
 signal coin_buy_requested(sku: String)
 signal coin_buy_confirmed(sku: String)
 signal coin_short(sku: String)
+## Tap na karticu van dugmeta (samo uz `tappable`; npr. otvara sheet — U2, U3a).
+signal card_tapped
 
+const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
 const PAD := 20.0
 const NAME_PX := 52
 const SUB_PX := 36
@@ -21,10 +24,91 @@ var yours: bool = false
 var status_text: String = ""
 var status_bg: Color = UiShopV2.STATUS_FAIL_BG
 var buy: ShopBuyButton
+## Opt-in (U0a za U2 / U3a): kartica se tapka van dugmeta. Pritisak 0,08 s na skalu 0,97 oko
+## centra (O7, K5 — kao kartica Ormara), radnja na puštanje (O2); u listi pomak > TAP_SLOP ili
+## TouchScroller.cancel_press poništi tap. Dodir na dugme (`buy`) kartica ne vidi kao svoj.
+## Stare kartice ga ne uključuju (ponašanje kao prije: kartica ne hvata dodir).
+var tappable: bool = false:
+	set(v):
+		tappable = v
+		mouse_filter = Control.MOUSE_FILTER_PASS if v else Control.MOUSE_FILTER_IGNORE
+		if not v:
+			cancel_press()
+
+var _card_down: bool = false
+var _card_travel: float = 0.0
+var _press_tween: Tween
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not tappable:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		# Telefon: emulirani miš stiže uz touch — tap ide samo kroz touch (kao HubPressable).
+		if mb.device == InputEvent.DEVICE_ID_EMULATION or mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		_card_input(mb.pressed, mb.position)
+	elif event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		_card_input(t.pressed, t.position)
+	elif event is InputEventScreenDrag and _card_down:
+		_card_moved((event as InputEventScreenDrag).relative.length())
+	elif event is InputEventMouseMotion and _card_down and (event as InputEventMouseMotion).device != InputEvent.DEVICE_ID_EMULATION:
+		_card_moved((event as InputEventMouseMotion).relative.length())
+
+
+func _card_input(pressed: bool, at: Vector2) -> void:
+	if pressed:
+		if buy != null and buy.visible and buy.get_rect().has_point(at):
+			return
+		_card_down = true
+		_card_travel = 0.0
+		_set_card_press(true)
+	elif _card_down:
+		_card_down = false
+		_set_card_press(false)
+		card_tapped.emit()
+
+
+func _card_moved(d: float) -> void:
+	_card_travel += d
+	if _card_travel > DRAG_SCROLL.TAP_SLOP:
+		cancel_press()
+
+
+## TouchScroller (propagate_call): gesta je postala skrol — kartica ne okida.
+func cancel_press() -> void:
+	if not _card_down and is_equal_approx(scale.x, 1.0):
+		return
+	_card_down = false
+	_set_card_press(false)
+
+
+func is_card_pressed() -> bool:
+	return _card_down
+
+
+func _set_card_press(on: bool) -> void:
+	if _press_tween != null and _press_tween.is_valid():
+		_press_tween.kill()
+	pivot_offset = Vector2(UiShopV2.CARD_W, card_h) * 0.5
+	var goal := Vector2.ONE * (UiShopV2.PRESS_SCALE if on else 1.0)
+	if not is_inside_tree():
+		scale = goal
+		return
+	_press_tween = create_tween()
+	_press_tween.tween_property(self, "scale", goal, UiMotion.dur(UiShopV2.T_PRESS)) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Kupljeno (premium / kozmetika: izlog skoči); kartice koje nemaju taj trenutak ne rade ništa.
+func show_bought() -> void:
+	pass
 
 
 ## `size_key` = UiCoinPrice veličina (S sezona, M Looks / Boosters); prazno = širina po sadržaju.
