@@ -2465,6 +2465,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** save nosi `pending_loot` (sjeme koje još nije u korpi; ×2 ga snimi odmah) i `pending_revive_coins` (koliko je Revive skinuo, dok nastavljeni run ne plati). Na startu `recover_pending_loot()`: sjeme ide u korpu, povrat u novčanik, `pending_*` se isprazni i snimi, pa kasniji Camp / Retry nema šta platiti. GUT `test_run_loot_survives_kill` (5; „ponovo pokrenuta igra" je nova instanca `game_state.gd` koja čita save s diska) i `loot_kill_resume_smoke` (pravi ekran plijena; Double i Revive kroz dugmad, stub reklama). Bez popravke: GUT pada 4 od 5 (peti, Camp pa gašenje, čuva od dvostruke isplate i prolazi i prije), smoke pada na A, B i C. S popravkom sve prolazi.
 **Pravilo:** sve što je igrač zaradio (ili za šta je gledao reklamu) mora biti na disku u trenutku dodjele, ne tek na sljedećem tapu. Stanje „čeka tap" ide u save, a start ga dovrši tačno jednom.
 
+## #409 — svaki dnevni sistem sa svojim „danas": sedmica unazad ponovo daje bloom
+
+**Datum:** 2026-12-29 (sljedeći build · review N-23; nastavak #403)
+**Simptom:** sedmica vraćena unazad pa nazad: weekly bloom daje 150 C svaki put (4 promjene → +600 C). Let na zapad poslije sanduka davao je Pipov poklon za raniji dan, pa još jedan kad kalendar opet stigne do istog dana. Prije #403 je bilo gore: 10 promjena datuma = 10 sanduka i 10 Pipovih poklona.
+**Uzrok:** `WeeklySeedDomain.bloomed_this_week` je poredio samo „ista sedmica" (`week == current_week_key()`). #403 je pravilo „dan samo naprijed" dao svakom brojaču posebno, svakom prema njegovom zadnjem danu.
+**Rješenje:** jedan dan igre `GameState.game_day()` = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u saveu; stari save ga izvede iz najkasnijeg dana dnevnih nagrada). Kroz njega idu sanduk, Pipov poklon (i G3 `touch`), dnevni ciljevi, Arena (strop, zadatak, badge), Free coins, sjeme berbe i sedmica (`WeeklySeedDomain.today()`). Analitika i ActivityLog broje stvarni datum. Kad se sat vrati (ručno ili zbog zone), nagrada najvećeg dana koja još nije uzeta stoji, a ostale čekaju; ništa se ne gubi. GUT `test_game_day` (7, lažni sat `debug_today`). A/B: na kodu prije #403 pada svih 7 (10 dodatnih sanduka, 10 Pipovih poklona, novi ciljevi, strop Arene, +600 C bloom). Na kodu s #403 padaju 3 (bloom, let na zapad, restart i stari save); četiri dnevna slučaja je već zatvorio #403.
+**Pravilo:** dnevna i sedmična nagrada pita `game_day()` (ili sedmicu iz njega), nikad sat sistema direktno. Novi „jednom dnevno" sistem ne smije imati samo svoj zadnji dan kao zaštitu.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

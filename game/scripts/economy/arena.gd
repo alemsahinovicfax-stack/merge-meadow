@@ -65,7 +65,7 @@ func to_save_dict() -> Dictionary:
 
 
 func grant_combo_coins() -> int:
-	var today: String = _owner._today_key()
+	var today: String = _owner.game_day()
 	# Datum vraćen unazad nije novi dan (review N-16): dnevni strop vrijedi dalje.
 	if ActivityLog.is_new_day(combo_coin_day, today):
 		combo_coin_day = today
@@ -94,7 +94,7 @@ func _daily_goal_for_kind(kind: String) -> int:
 
 
 func ensure_daily_task() -> void:
-	var today: String = _owner._today_key()
+	var today: String = _owner.game_day()
 	if not daily_kind.is_empty() and not ActivityLog.is_new_day(daily_day, today):
 		daily_goal = _daily_goal_for_kind(daily_kind)
 		daily_progress = mini(daily_progress, daily_goal)
@@ -120,14 +120,14 @@ func can_claim_daily() -> bool:
 	ensure_daily_task()
 	return (
 		daily_progress >= daily_goal
-		and ActivityLog.is_new_day(daily_claimed_day, _owner._today_key())
+		and ActivityLog.is_new_day(daily_claimed_day, _owner.game_day())
 	)
 
 
 func claim_daily() -> String:
 	if not can_claim_daily():
 		return "Arena daily already claimed today."
-	daily_claimed_day = _owner._today_key()
+	daily_claimed_day = _owner.game_day()
 	daily_streak += 1
 	_owner.save_player_save()
 	return "Arena streak %d" % daily_streak
@@ -151,7 +151,7 @@ func get_daily_hud_text() -> String:
 
 func get_daily_home_line() -> String:
 	ensure_daily_task()
-	if not daily_claimed_day.is_empty() and not ActivityLog.is_new_day(daily_claimed_day, _owner._today_key()):
+	if not daily_claimed_day.is_empty() and not ActivityLog.is_new_day(daily_claimed_day, _owner.game_day()):
 		return "Arena streak %d" % daily_streak
 	if daily_progress >= daily_goal:
 		return "Arena daily — tap for badge"
