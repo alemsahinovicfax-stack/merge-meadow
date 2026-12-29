@@ -208,3 +208,25 @@ Sve grane su pushane na GitHub 28. 12. 2026.
 **Odluka koordinatora:** jednokratni cilj Endlessa 5:00 Brisk igrač dobija tek poslije 5:00 stvarne igre (dio popravke N-12).
 
 **Čuvar resursa:** `C:\Users\Alem\mm-watchdog\watchdog.ps1` radi 24 h od 28. 12. 23:28; sesije pale Godot samo uz `"ok_godot": true` (manje od 3 agent Godota, ≥ 1,5 GB RAM-a, bez prigušenja). Budilnik `mm-koordinator-budilnik` svaki sat.
+
+### Stanje 29. 12. 2026 (~06:20)
+
+**Talas 1 redizajna je gotov (sve pushano):** U0b `claude/redesign-u0b-b4b6cb` @ `9c24c11` (GUT 716/716, 176/176 smokeova), U5 `claude/redesign-u5-32e2d8` @ `db79c49` (art 13,7 MB AAB-a od dozvoljenih 25), U0a `claude/redesign-u0a-8a5e3f` @ `1192995` (Shop školjka; zastoj #302 nađen i popravljen). Integracija ih spaja redom U0b → U5 → U0a, pa pun `smoke-all` u tihom prozoru (`reserve.txt` u `C:\Users\Alem\mm-watchdog`, rezervaciju radi integracija sama; čuvar ignoriše rezervaciju stariju od 4 h).
+
+**Gotovo i spojeno u integraciju (`767a712`):** kapija izdanja (`claude/release-gate`: version code, granica AAB-a 103 MB, `pending` zvukovi, lista za telefon 48 stavki, probne instalacije bez analitike), FPS krugovi 6–7 (`home_open_close` p99 51,6 → 28,6 ms), review faze 1c–1e, QA kritičar (174/174 smokeova na čistom saveu; 15 nalaza), Boosters krug 7 odobren.
+
+**Talas 2 (počinje čim integracija spoji U0a), sesije mockupa ugrađuju svoj dizajn:**
+
+| Paket | Sesija |
+|---|---|
+| U4 Journal (čeka samo U0b) | mock-journal `local_98b52e53-1ca5-4e12-a1e7-af2d8bac3f7c` |
+| U1 Seasons | mock-seasons `local_9e05ca6c-4bd2-487d-92eb-4c9a54f24973` |
+| U2 Looks | mock-looks `local_b662590c-bfd1-4819-8e21-f5c627508b03` |
+| U3a Boosters + Support | U0a sesija `local_1a65977f-b7ba-4566-969a-67b976caaa38` |
+| U3b Boosts (4 traka, Shop + Home) | mock-boosters `local_60477599-475b-4f3c-b4a6-c6abbf71bb16` |
+
+Zajednička uputa: `side-session-notes/local_2860351a-…/talas2-zajednicko.md`.
+
+**Popravke u toku:** review N-12–N-28 + #304 (`local_355aa075-71e6-4ca0-bb8f-96ef771641fa`), QA Q-01/Q-02/Q-04/Q-05 (small-polish `local_040d7539-b5fa-41d8-947d-c4a74644bd7e`, grana `claude/qa-fixes`). FPS: trzaji i hladan start. Vodič za upload: `docs/06-production/sljedeci-build/upload-sljedeci-build.md` (na `claude/release-gate`).
+
+**Za vlasnika prije uploada:** objaviti dopunjenu politiku privatnosti (N-29; tačan tekst u vodiču za upload).
