@@ -6,6 +6,9 @@ extends SceneTree
 ## Zove privatne funkcije SeasonStage / WardrobeSheet — ako se preimenuju, popravi probu.
 ##   MM_PART=field,wardrobe,cards,pages  — samo ovi dijelovi (zadano svi)
 ##   MM_FULL_FIELD=1                     — sva mjesta polja aktivne sezone izrasla (u memoriji)
+##   MM_FIELD_REPS=N                     — otvaranja polja korak po korak (zadano 5; prvo gradi)
+## FIELD_OPEN_STEPS: frame1 = do frame_post_draw, f1_main = njegov dio do frame_pre_draw (glavni
+## thread: skripte, tweenovi, _draw); ostatak je crtanje (render, GPU).
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##     -s res://scripts/dev/fps_spike_probe.gd
@@ -38,6 +41,15 @@ func _next_frame_ms() -> float:
 	var t := Time.get_ticks_usec()
 	await RenderingServer.frame_post_draw
 	return _ms(t)
+
+
+## Isti frejm razložen: x = ms do frame_pre_draw (glavni thread), y = ms do frame_post_draw.
+func _next_frame_split() -> Vector2:
+	var t := Time.get_ticks_usec()
+	await RenderingServer.frame_pre_draw
+	var pre := _ms(t)
+	await RenderingServer.frame_post_draw
+	return Vector2(pre, _ms(t))
 
 
 func _run() -> void:
@@ -82,7 +94,10 @@ func _run() -> void:
 
 
 func _field(stage: Node) -> void:
-	for rep in 5:
+	var reps := 5
+	if OS.get_environment("MM_FIELD_REPS").is_valid_int():
+		reps = maxi(1, int(OS.get_environment("MM_FIELD_REPS")))
+	for rep in reps:
 		var id: String = stage.call("_home_focus_id")
 		var rows := PackedStringArray()
 		var t := Time.get_ticks_usec()
@@ -111,7 +126,9 @@ func _field(stage: Node) -> void:
 		t = Time.get_ticks_usec()
 		stage.call("_release_pip")
 		rows.append("release_pip %.2f" % _ms(t))
-		rows.append("frame1 %.2f" % await _next_frame_ms())
+		var f1 := await _next_frame_split()
+		rows.append("frame1 %.2f" % f1.y)
+		rows.append("f1_main %.2f" % f1.x)
 		rows.append("frame2 %.2f" % await _next_frame_ms())
 		print("FIELD_OPEN_STEPS %d: %s" % [rep, " · ".join(rows)])
 		await _frames(20)
