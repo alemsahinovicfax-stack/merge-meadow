@@ -9,18 +9,20 @@ povezano:
   - scope-i-granice
   - ekonomija-brojevi
   - design-pillars
-ai_sažetak: "Build 24 (BAL-01, Q14): blaža kriva za levele 15–25 i „Second wind“ (manje prepreka poslije 3 / 6 / 9 padova zaredom) — u kodu, oba prekidača u levels.json ISKLJUČENA dok analitika v2 ne pokaže zid. Kalibrisano modelom: prosječan igrač L20 5 % → 30 % po pokušaju, casual uz Second wind L20 za ~8 pokušaja umjesto ~330. Uputstvo za uključivanje po pragu „padova po prelazu“ iz `retention_forecast.py aptabase`."
+ai_sažetak: "Build 24 (BAL-01, Q14): blaža kriva za levele 15–25 i „Second wind“ (manje prepreka poslije 3 / 6 / 9 padova zaredom) — u kodu. Review N-28 (2026-12-29): Second wind UKLJUČEN prije javnog izdanja; blaža kriva ostaje ISKLJUČENA dok je analitika v2 ne zatraži. Kalibrisano modelom: prosječan igrač L20 5 % → 30 % po pokušaju, casual uz Second wind L20 za ~8 pokušaja umjesto ~330. Uputstvo za uključivanje po pragu „padova po prelazu“ iz `retention_forecast.py aptabase`."
 ---
 
 # Težina levela 15–25: blaža kriva i Second wind (build 24)
 
 > **Zahtjev (2026-12-25, glavna sesija, vlasnik traži neprekidan rad):** simulacija dizajna je našla zid na levelima 15–25 ([[../build-23/dizajn-sljedeci-talas|dizajn-sljedeci-talas]] § 11.2, § 12.1, stavka 11). Preporuka za **Q14**: pripremiti sada, uključiti kad stignu podaci. Mjerenje daje [[../build-23/analitika-v2|analitika-v2]] (`f<L>` / `p<L>` u `summary`).
 >
+> **Review N-28 (2026-12-29, odluka koordinatora po vlasnikovoj dozvoli):** `second_wind` je **uključen** u `levels.json`. Model faze 1c ([[../sljedeci-build/review-popravke|review-popravke]] § N-28) kaže da lagan igrač bez pomoći nikad ne pređe L20. Second wind dotiče samo igrača koji padne 3 puta zaredom, besplatan je i ne traži reklamu. Blaža kriva ostaje isključena (Q14, § 6).
+>
 > Roditelj: [[../_index|06-production]] · Povezano: [[../scope-i-granice|scope-i-granice]], [[../../01-vision/design-pillars|design-pillars]] (Pillar 2), [[../../02-design/ekonomija-brojevi|ekonomija-brojevi]].
 
 ## 0. Ukratko
 
-- **Blaža kriva** (`gentle_curve`) i **Second wind** (`second_wind`) su u kodu, a prekidači u `game/data/run_levels/levels.json` → `"assist"` su **isključeni**. Dok su isključeni, igra je ista kao prije; to provjeravaju GUT i smoke.
+- **Blaža kriva** (`gentle_curve`) i **Second wind** (`second_wind`) su u kodu, s prekidačima u `game/data/run_levels/levels.json` → `"assist"`. **Od review N-28 (2026-12-29) Second wind je uključen**, a blaža kriva isključena. Isključeno = igra ista kao prije; to provjeravaju GUT i smoke.
 - **Kalibracija (model):** prosječan igrač prelazi L15 u 37 % pokušaja (bilo 29 %), L20 u 30 % (bilo 5 %) i L25 u 16 % (bilo 0 %). Cilj iz zadatka je bio 25–35 % na L20. Casual igrač s krivom i Second windom pređe L20 u prosjeku za ~8 pokušaja (bez pomoći ~330).
 - **Second wind:** poslije 3 / 6 / 9 padova zaredom na kamenu na kojem Pip stoji, sljedeći pokušaj ima 10 / 20 / 30 % manje prepreka. Uvod levela tada piše `Second wind · fewer obstacles`. Prolaz briše niz.
 - **Uključuje se po podacima** (§ 6): `retention_forecast.py aptabase` sam ispiše presudu (`none`, `second_wind`, `both` ili `data`).
@@ -141,7 +143,7 @@ Pravi broj zavisi od toga ko igra i koliko brzo odustaje, pa se odlučuje po pod
 
 **Kako uključiti:**
 1. U `game/data/run_levels/levels.json` → `"assist"` staviti `true` na prekidač iz presude. Kod se ne dira.
-2. Testovi: GUT (cijela svita) i smokei `level_assist|run_smoke|level_path|levels25|levels_endless|economy_balance` (`-Workers 1`). Tri provjere tada **namjerno padnu**: GUT `test_switches_are_off_in_the_data`, `level_assist_smoke` (prva provjera) i `test_b24_level_calib.py` (`test_shipped_switches_are_off_and_curve_is_sane`). U istom commitu promijeniti njihovo očekivanje na uključen prekidač.
+2. Testovi: GUT (cijela svita) i smokei `level_assist|run_smoke|level_path|levels25|levels_endless|economy_balance` (`-Workers 1`). Tri provjere tada **namjerno padnu**: GUT `test_switches_in_the_data`, `level_assist_smoke` (prva provjera) i `test_b24_level_calib.py` (`test_shipped_switches_and_curve_are_sane`). U istom commitu promijeniti njihovo očekivanje na uključen prekidač (N-28 je tako uključio Second wind).
 3. Uobičajen release: verzija, `release-check.ps1`, upload. Red u `play-uploads.md`: „pomoć za levele uključena“.
 4. **Poslije 14 dana** ponovo pokrenuti čitač. Cilj s pomoći: L15 ≤ 3, L20 ≤ 5, L25 ≤ 7 padova po prelazu.
    - Ako je i dalje iznad cilja, spustiti `obstacle_scale` za 0,05 na levelima iznad cilja i provjeriti modelom (`python scripts/analytics/b24_level_calib.py --levels 15-25`).
@@ -174,7 +176,7 @@ Pravi broj zavisi od toga ko igra i koliko brzo odustaje, pa se odlučuje po pod
 2. **Uključiti tek po podacima (Q14), po pragovima iz § 6.** **Preporuka: da.** Model nema Revive ni stvarne igrače, a čitač sam ispiše presudu.
 3. **Tekst pilule** `Second wind · fewer obstacles`. **Preporuka: da**, kao u dizajnu § 12.1. Kraće bi bilo `Second wind`, ali onda igrač ne zna šta se promijenilo.
 4. **Second wind i na ponavljanju pređenog levela?** **Preporuka: ne.** Ponavljanje ne blokira napredak, a brojač bi zbunio analitiku.
-5. **Second wind odmah, i prije podataka?** Ovo je alternativa preporuci 2. Pomaže samo onome ko padne 3 puta zaredom, a ne mijenja igru ostalima. **Preporuka: ne**, ostati kod Q14. Analitika `sw` već sada broji koliko često bi pomogao.
+5. **Second wind odmah, i prije podataka?** Ovo je alternativa preporuci 2. Pomaže samo onome ko padne 3 puta zaredom, a ne mijenja igru ostalima. Preporuka je bila „ne“. **Odluka 2026-12-29 (review N-28): da** — uključen prije javnog izdanja, jer javni igrači su uglavnom lagani i srednji profil, a model kaže da lagan igrač bez pomoći ne pređe L20. Blaža kriva i dalje čeka podatke (§ 6). Analitika `sw` / `swr` / `swp` sada mjeri stvarno djelovanje.
 
 ## 9. Šta ostaje
 

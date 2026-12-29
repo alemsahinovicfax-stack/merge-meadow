@@ -28,8 +28,9 @@
   "obstacle_rate_mult": 3.0,
   "assist": {
     "_doc": [
-      "Build 24 (BAL-01, docs/06-production/build-24/tezina-levela.md): pomoc za zid levela 15-25. Oba prekidaca",
-      "  su po defaultu ISKLJUCENA (gentle_curve, second_wind); ukljucuju se tek po podacima analitike v2 (pod-plan, dio 6).",
+      "Build 24 (BAL-01, docs/06-production/build-24/tezina-levela.md): pomoc za zid levela 15-25.",
+      "  second_wind UKLJUCEN (review N-28, 2026-12-29: bez njega lagan igrac nikad ne predje L20); gentle_curve",
+      "  ostaje ISKLJUCEN dok ga podaci analitike v2 ne traze (pod-plan, dio 6).",
       "gentle: blaza kriva. obstacle_scale mnozi samo tok prepreka (redova u minuti); pickupi i plijen ostaju isti.",
       "  pair_chance zamijeni vrijednost iz levels (od 16 raste upola sporije). Brzina, rampa i trajanje isti.",
       "  Kalibrisano: scripts/analytics/b24_level_calib.py (model b24_economy_sim): prosjecan igrac L15 ~35 %,",
@@ -52,7 +53,7 @@
       "24": {"obstacle_scale": 0.42, "pair_chance": 0.39},
       "25": {"obstacle_scale": 0.4, "pair_chance": 0.4}
     },
-    "second_wind": false,
+    "second_wind": true,
     "second_wind_after_fails": 3,
     "second_wind_cut_per_step": 0.1,
     "second_wind_max_cut": 0.3
