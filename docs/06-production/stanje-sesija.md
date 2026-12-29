@@ -186,3 +186,25 @@ Sve grane su pushane na GitHub 28. 12. 2026.
 **Prozori:** zabranjeni od ~13:55, ponovo dozvoljeni od ~14:30 28. 12. (van ekrana, uvijek `--audio-driver Dummy`). Pravilo se mijenja s onim što vlasnik radi; ako nije jasno, radi headless.
 
 **Za vlasnika:** keystore prebaciti iz Grok chata na USB ili privatni Drive; W-8BEN u AdMobu; Featuring prijava do sredine januara; model telefona i USB debugging za mjerenje (F1).
+
+### Stanje 29. 12. 2026 (~02:00)
+
+**Gotovo i pushano od 28. 12. uveče:** #16 motivi plaćenih tema (`771434e`), #17 let cvijeta i #18 Endless Calm/Brisk (`claude/b24-run` @ `bbd5bc2`), #19 mod za ljevake i #20 nagib sjemenki (`claude/b24-arena-c9892b` @ `fb461f0`), perf APK bez analitike + prvo crtanje + VRAM (`claude/redesign-godot-perf-15636b` @ `054dad2`), plan ugradnje s podjelom U3a/U3b (`1631445`), Booster pop-upovi krug 7 (`claude/mock-shop-boosters-cf6204` @ `f8b9476`), review faza 1b (`f975b97`, nalazi N-12 do N-22), priprema Bloom festivala (`claude/funny-liskov-aae114` @ `46018c5`). Integracija `6b9a851`: sav talas 0 spojen; čeka GUT / `smoke-all` izvještaj.
+
+**Vlasnik (01:5x):** „uključi još … provjere, optimizacije, kritičare … samo neka se nešto radi”. Pokrenuto od vrha integracije `6b9a851`:
+
+| Sesija | Posao |
+|---|---|
+| U0b zajedničko (`local_55668af4-0de0-45a9-8989-c752d9ac4e67`) | talas 1: skrol, pritisak, pokret, zvuk, `touch_drive.gd` |
+| U5 art (`local_ff6fe364-1bf5-4091-8d39-d10a55aee93f`) | talas 1: pečenje SVG → PNG, uvoz, mjerenje veličine paketa (budžet +25 MB) |
+| U0a Shop školjka (`local_1a65977f-b7ba-4566-969a-67b976caaa38`) | talas 1: podjela `shop_screen.gd`, tok kupovine, sheet, tab traka |
+| Popravke reviewa (`local_355aa075-71e6-4ca0-bb8f-96ef771641fa`) | N-12 do N-22 (N-17 ide u U4); katalog od #400 |
+| QA kritičar (`local_c4af297d-4cfb-4d64-9c3d-32d33d1dfd12`) | `screen-matrix`, tokovi novih funkcija pravim dodirom, izvještaj `qa-kriticar.md` |
+| Review (`local_c00302f8-424a-4039-9cb4-65a293d58e6b`) | faza 1c: model prihoda za 3 profila, eksploati, Pillar 2 (N-23 naviše) |
+| FPS (`local_75a43913-bef1-4e0e-bb06-35590040be24`) | merge integracije, `perf_suite_bench` p99, Otvoreno 3, novi efekti builda 24 |
+| Boosters mockup (`local_60477599-475b-4f3c-b4a6-c6abbf71bb16`) | pitanja 15–17 po preporuci, krug 7 odobren za U3b |
+| Integracija | GUT + `smoke-all`; spaja perf / plan / review dokumente; poslije spaja talas 1 i popravke |
+
+**Odluka koordinatora:** jednokratni cilj Endlessa 5:00 Brisk igrač dobija tek poslije 5:00 stvarne igre (dio popravke N-12).
+
+**Čuvar resursa:** `C:\Users\Alem\mm-watchdog\watchdog.ps1` radi 24 h od 28. 12. 23:28; sesije pale Godot samo uz `"ok_godot": true` (manje od 3 agent Godota, ≥ 1,5 GB RAM-a, bez prigušenja). Budilnik `mm-koordinator-budilnik` svaki sat.
