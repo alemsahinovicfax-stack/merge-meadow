@@ -29,6 +29,9 @@ var _spawning: bool = false
 var _held: Node2D = null
 ## Sjeme koje Pip treba držati i kad se rig tek pravi (atlas još nije spreman).
 var _hold_want: String = ""
+## Review N-18: sjeme koje je Pip držao kad je krenuo apply klip (Ormar) — vrati se u šape kad
+## klip završi (polje i dalje broji „drži nalaz“). Prazno = ništa; drop_seed ga briše.
+var _hold_after_apply: String = ""
 var _arms_posed: bool = false
 
 
@@ -118,11 +121,16 @@ func play_apply() -> void:
 	_ensure_actor()
 	if actor == null:
 		return
+	var keep := _hold_want
 	_apply_playing = true
 	actor.set_view("front")
 	_begin_clip(0.0, -1)
+	_hold_after_apply = keep
 	actor.play("apply")
 	actor.loop_id = "idle"
+	# Klip se nije pustio (nema ga u biblioteci): kraja neće biti — sjeme odmah nazad u šape.
+	if not actor.is_playing("apply"):
+		_on_actor_done(&"apply")
 
 
 ## Build 21 · g2: reakcija na tap (tap_giggle / tap_hop / tap_huff / tap_flop / wake) —
@@ -200,6 +208,7 @@ func hold_seed(type_id: String) -> void:
 ## Pip spremi sjeme (animated: kratko smanjenje, bez Reduce motiona) i spusti šape.
 func drop_seed(animated: bool = true) -> void:
 	_hold_want = ""
+	_hold_after_apply = ""
 	if _held != null and is_instance_valid(_held) and bool(_held.get("held")):
 		_held.call("put_away", animated)
 	_pose_arms(false)
@@ -273,6 +282,10 @@ func is_apply_playing() -> bool:
 func _on_actor_done(id: StringName) -> void:
 	if str(id) == "apply":
 		_apply_playing = false
+		if not _hold_after_apply.is_empty():
+			var type_id := _hold_after_apply
+			_hold_after_apply = ""
+			hold_seed(type_id)
 
 
 func _process(_delta: float) -> void:

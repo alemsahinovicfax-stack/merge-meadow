@@ -6,6 +6,8 @@ extends SceneTree
 ##     Pip stoji, nema interakcija § 8.5), pa ga posle 20 s spremi;
 ##  2. polje van ekrana (stranica Camp) → vrijeme ne teče; nazad na Home → drži dalje;
 ##  3. berba usred držanja radi kao prije (Pip ode do cvijeta), pa nastavi držati;
+##  3b. Ormar usred držanja (apply klip, review N-18): poslije klipa Pip opet drži nalaz — stanje
+##     polja „drži" i šape se uvijek slažu (nikad praznih šapa);
 ##  4. tap na Pipa → oblačić „Best find: … ×N", sjeme spremljeno, uobičajena tap reakcija;
 ##  5. G4 poklon ima prednost: dok Pip drži poklon, nalaz čeka; poklon usred držanja ga prekine —
 ##     prvo zamjenom (pip_gift_check), pa pravim G4 iz GameState (daily_gift, claim_pip_gift);
@@ -269,6 +271,26 @@ func _run() -> void:
 			_fail("harvest: Pip should go to the picked flower (state %d)" % _state())
 		if not await _wait_until(_holding, 25.0 / TS + 4.0):
 			_fail("after the visit Pip should hold the find again (state %d)" % _state())
+
+	# 3b — N-18: Ormar (apply klip) usred držanja. Poslije klipa: stanje polja i šape se slažu, a
+	# ostatak nalaza Pip opet drži.
+	if not _holding():
+		_deposit({_common: 3})
+		await _wait_until(_holding, 3.0)
+	if not _holding():
+		_fail("apply: Pip should hold a find first (state %d)" % _state())
+	elif not bool(_field.call("play_apply_moment")):
+		_fail("apply: the field should play the Wardrobe clip")
+	else:
+		if not await _wait_until(func() -> bool: return not bool(_pip.call("is_apply_playing")), 5.0):
+			_fail("apply: the clip should end")
+		await _frames(3)
+		if (_state() == ST_HOLD) == _held().is_empty():
+			_fail("apply: field state %d but paws hold '%s'" % [_state(), _held()])
+		elif _state() != ST_HOLD and float(_field.call("pip_find_left")) > 0.0:
+			_fail("apply: Pip should hold the rest of the find (%.1f s left)" % float(_field.call("pip_find_left")))
+		elif _held() != _common and _state() == ST_HOLD:
+			_fail("apply: held %s, want %s" % [_held(), _common])
 
 	# 4 — tap: oblačić, sjeme spremljeno, tap reakcija
 	if not _holding():

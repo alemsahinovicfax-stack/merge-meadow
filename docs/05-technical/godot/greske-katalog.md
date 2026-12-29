@@ -2426,6 +2426,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `ActivityLog.is_new_day(last, today)`: novi dan je samo dan POSLIJE zadnjeg (`day_number`). Za neispravan ili prazan ključ vrijedi staro pravilo, da pokvaren save nikad ne zaključa poklon. Koriste ga `RewardedSpots`, `DailyGoals.needs_roll`, `DailyGiftDomain.pip_kind`, `GameState.can_claim_daily_chest` / `daily_gift_day`, `ArenaDomain` (combo strop, dnevni zadatak, badge, red na Homeu) i `FieldHarvestDomain` (`can_drop_seed`; `prune` čuva budući dan). GUT `test_clock_moved_back` ima 7 testova; bez popravke pada njih 6.
 **Pravilo:** dnevni limit poredi dane po redoslijedu (`day_number(today) > day_number(last)`), nikad samo po različitosti ključa. Novi dnevni brojač ide kroz `ActivityLog.is_new_day`.
 
+## #404 — klip preko „držanja": stanje polja kaže „drži", a šape su prazne
+
+**Datum:** 2026-12-29 (sljedeći build · review N-18)
+**Simptom:** Pip na Home polju drži najbolji nalaz runa (20 s). Igrač otvori Ormar, promijeni skin i zatvori ga. Pip odigra apply klip i sjeme nestane, ali polje ostane u stanju HOLD do kraja 20 s: Pip stoji praznih šapa, tap i dalje kaže „Best find: …", a `pip_find()` javlja nalaz.
+**Uzrok:** `_begin_clip` (svaki klip) zove `drop_seed(false)`. Polje kod apply klipa (`play_apply_moment`) nije znalo da je Pip pustio sjeme.
+**Rješenje:** `season_field_pip.play_apply` zapamti sjeme koje je Pip držao i vrati ga u šape kad apply klip završi (`_on_actor_done`). Ako se klip ne pusti, sjeme se vraća odmah. `drop_seed` briše zapamćeno, pa poslije tapa, kraja držanja ili zatvorenog polja ništa se ne vraća. Nalaz ostaje igraču. `field_pip_holds_loot_smoke` korak 3b provjerava da se stanje polja i šape slažu poslije apply klipa. Bez popravke smoke pada („field state 7 but paws hold ''"), s popravkom prolazi.
+**Pravilo:** kad zajednička funkcija klipa mijenja rekvizit (sjeme u šapama), svaki pozivalac koji čuva svoje stanje mora ga vratiti ili završiti. Provjeri invarijantu „stanje == ono što se vidi", ne samo kraj klipa.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
