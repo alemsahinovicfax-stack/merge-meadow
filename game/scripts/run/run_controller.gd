@@ -1072,10 +1072,17 @@ func _on_back_request() -> void:
 
 # --- pop-upovi ---
 
+## Q-06: pop-upovi (pauza, kraj, odbrojavanje) iznad svega u HUD-u. S popupima na 0 bili su iznad scrima Pip na
+## traci (dijelovi riga do z 11, UiPip._part_z), FailFlash (25), let plijena (FlyLayer 10 + 40) i naljepnica
+## bonusa koja je upravo na ekranu (FlyLayer 10 + BonusFx 45 + 1 = 56).
+const POPUP_Z := 64
+
+
 func _build_popups() -> void:
 	_popup_root = Control.new()
 	_popup_root.name = "PopupRoot"
 	_popup_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_popup_root.z_index = POPUP_Z
 	$HUD.add_child(_popup_root)
 	$HUD.move_child(_popup_root, fail_flash.get_index() + 1)
 	finish_banner = RunBanner.new()
@@ -1145,11 +1152,13 @@ func _fill_pause() -> void:
 		var head := RunEndlessChip.PauseHeader.new()
 		head.setup(elapsed, maxi(0, _endless_tier))
 		pause_overlay.content.add_child(PopupModal.centered(head))
-	var stamp := UiLevels.S_QUIT_ALL_YOURS if full else UiPopups.S_IF_YOU_QUIT
-	var tray := RewardTray.new().setup(880.0, chips, stamp)
-	tray.stamp_full = full
-	tray.name = "RewardTray"
-	pause_overlay.content.add_child(PopupModal.centered(tray))
+	# Q-07: ništa još skupljeno → bez kutije (prazna žuta ploča s „If you quit"); nema šta zadržati ni izgubiti.
+	if not chips.is_empty():
+		var stamp := UiLevels.S_QUIT_ALL_YOURS if full else UiPopups.S_IF_YOU_QUIT
+		var tray := RewardTray.new().setup(880.0, chips, stamp)
+		tray.stamp_full = full
+		tray.name = "RewardTray"
+		pause_overlay.content.add_child(PopupModal.centered(tray))
 	if full:
 		quit_button.configure("secondary", UiPopups.S_QUIT_TO_CAMP, false, UiPopups.icon("icon_basket"))
 		quit_button.icon_disc = UiLevels.MINT
