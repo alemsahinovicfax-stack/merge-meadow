@@ -2473,6 +2473,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** jedan dan igre `GameState.game_day()` = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u saveu; stari save ga izvede iz najkasnijeg dana dnevnih nagrada). Kroz njega idu sanduk, Pipov poklon (i G3 `touch`), dnevni ciljevi, Arena (strop, zadatak, badge), Free coins, sjeme berbe i sedmica (`WeeklySeedDomain.today()`). Analitika i ActivityLog broje stvarni datum. Kad se sat vrati (ručno ili zbog zone), nagrada najvećeg dana koja još nije uzeta stoji, a ostale čekaju; ništa se ne gubi. GUT `test_game_day` (7, lažni sat `debug_today`). A/B: na kodu prije #403 pada svih 7 (10 dodatnih sanduka, 10 Pipovih poklona, novi ciljevi, strop Arene, +600 C bloom). Na kodu s #403 padaju 3 (bloom, let na zapad, restart i stari save); četiri dnevna slučaja je već zatvorio #403.
 **Pravilo:** dnevna i sedmična nagrada pita `game_day()` (ili sedmicu iz njega), nikad sat sistema direktno. Novi „jednom dnevno" sistem ne smije imati samo svoj zadnji dan kao zaštitu.
 
+## #410 — cijena 0 u podacima = besplatno: Sir Pip kroz kupovinu Looksa
+
+**Datum:** 2026-12-29 (sljedeći build · review N-27; uspavano)
+**Simptom:** `Cosmetics.buy_with_coins("pip_knight")` daje i obuče Sir Pipa za 0 C („Purchased Sir Pip!"). Danas ga ništa ne zove (Looks pravi kartice samo za `source: shop`), ali bi ga svaki budući put kroz UI dao besplatno.
+**Uzrok:** Sir Pip ima `source: iap` i `coin_cost: 0` (za 3000 C ga prodaje IAPManager), a `_try_spend_coins(0)` vraća true.
+**Rješenje:** `buy_with_coins` odbije stvar koja nije iz Shopa ili nema cijenu („Not for sale here."). Već kupljenu stvar i dalje samo obuče. GUT `test_coin_offers` (+2): Sir Pip kroz Looks se odbija i novčanik ostaje isti; kupljen kroz IAPManager se samo obuče; stvar iz Shopa se i dalje kupuje. Bez popravke pada prvi test (A/B), s popravkom prolaze oba.
+**Pravilo:** kupovina za coine provjerava izvor i cijenu > 0 prije trošenja. „Besplatno" nikad ne dolazi iz cijene 0 u podacima.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

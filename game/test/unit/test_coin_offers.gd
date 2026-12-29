@@ -134,6 +134,38 @@ func test_buy_with_enough_coins_uses_iap_grant() -> void:
 	assert_eq(_gs.wallet_coins, 7)
 
 
+## Review N-27: Sir Pip je `source: iap` s `coin_cost: 0` — kupovina Looks za coine (Cosmetics) bi ga
+## dala besplatno. Prodaje se samo kroz IAPManager (gore: coin_price).
+func test_looks_coin_buy_refuses_sir_pip() -> void:
+	_fresh_owner(5000)
+	var result := str(_gs.cosmetics.buy_with_coins(KNIGHT))
+	assert_false(result.begins_with("Purchased"), result)
+	assert_false(_gs.owns_cosmetic(KNIGHT), "Sir Pip is not given for 0 coins")
+	assert_ne(_gs.get_equipped_cosmetic("pip_skin"), KNIGHT)
+	assert_eq(_gs.wallet_coins, 5000, "no coins taken")
+	assert_false(str(_gs.buy_cosmetic_with_coins(KNIGHT)).begins_with("Purchased"), "GameState facade too")
+	assert_false(_gs.owns_cosmetic(KNIGHT))
+	# Kupljen kroz IAPManager: Looks ga samo obuče (bez nove naplate).
+	assert_true(str(_iap.buy_with_coins(KNIGHT)).begins_with("Purchased"))
+	var left: int = _gs.wallet_coins
+	assert_eq(str(_gs.cosmetics.buy_with_coins(KNIGHT)), "%s equipped." % CosmeticCatalog.get_title(KNIGHT))
+	assert_eq(_gs.wallet_coins, left)
+
+
+## N-27: stvar iz Shopa s cijenom i dalje se kupuje kao prije.
+func test_looks_coin_buy_still_sells_shop_items() -> void:
+	var look := ""
+	for id in CosmeticCatalog.all_ids():
+		if CosmeticCatalog.is_shop_item(id) and CosmeticCatalog.get_coin_cost(id) > 0 and not _gs.owns_cosmetic(id):
+			look = id
+			break
+	assert_false(look.is_empty(), "setup: an unowned shop look")
+	_gs.wallet_coins = CosmeticCatalog.get_coin_cost(look) + 3
+	assert_true(str(_gs.cosmetics.buy_with_coins(look)).begins_with("Purchased"))
+	assert_true(_gs.owns_cosmetic(look))
+	assert_eq(_gs.wallet_coins, 3)
+
+
 func test_not_enough_coins_gives_nothing() -> void:
 	_fresh_owner(_price(MOONLIT) - 1)
 	var result := str(_iap.buy_with_coins(MOONLIT))
