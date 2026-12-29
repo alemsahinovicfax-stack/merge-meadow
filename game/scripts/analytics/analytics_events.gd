@@ -117,6 +117,14 @@ static func should_enable(key: String, on_android: bool, headless: bool, perf_bu
 	return on_android and not headless and not perf_build and not host_for_key(key).is_empty()
 
 
+## `isDebug` koji ide Aptabaseu: debug build, ili release APK za emulator i probu (preset „Android
+## Release APK", feature `test_apk`, review N-33). Aptabase debug sesije drži odvojeno, pa se proba
+## ne broji kao igrač, a događaji se i dalje vide. AAB za Play nema tag (kapija to provjerava), pa
+## pravi igrači šalju kao i do sada.
+static func debug_send(debug_build: bool, test_apk: bool) -> bool:
+	return debug_build or test_apk
+
+
 ## "ok" = server primio, "drop" = server odbio (4xx, ponavljanje ne pomaže), "retry" = mreža ili 5xx.
 static func classify(result: int, code: int) -> String:
 	if result != HTTPRequest.RESULT_SUCCESS:

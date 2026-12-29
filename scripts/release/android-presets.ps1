@@ -67,6 +67,42 @@ function Get-ProjectBinaryCustomFeatures([byte[]]$Bytes) {
     return ,@($value -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 
+# Feature tagovi koji mijenjaju analitiku (review N-08, N-33):
+#   phone_perf - mjerni APK, analitika ugašena;
+#   test_apk   - release APK za emulator i probu na telefonu: šalje, ali kao isDebug (Aptabase ga drži
+#                u Debug prikazu, ne broji ga kao igrača).
+# Paket za Play (AAB) ne smije imati nijedan: pravi igrači bi bili bez analitike ili u Debug prikazu.
+function Get-AnalyticsTestFeatures { return @("phone_perf", "test_apk") }
+
+# custom_features preseta po imenu (prazno kad ih nema). Baca grešku kad preseta nema.
+function Get-PresetCustomFeatures([string]$CfgText, [string]$PresetName) {
+    $kind = ""
+    $idx = ""
+    $names = @{}
+    $feats = @{}
+    foreach ($line in ($CfgText -split "`r?`n")) {
+        if ($line -match '^\[preset\.(\d+)\]\s*$') { $kind = "base"; $idx = $Matches[1]; continue }
+        if ($line -match '^\[') { $kind = ""; continue }
+        if ($kind -eq "base" -and $line -match '^name="(.*)"\s*$') { $names[$idx] = $Matches[1] }
+        elseif ($kind -eq "base" -and $line -match '^custom_features="(.*)"\s*$') { $feats[$idx] = $Matches[1] }
+    }
+    $found = @($names.Keys | Where-Object { $names[$_] -ceq $PresetName })
+    if ($found.Count -ne 1) { throw "export_presets.cfg: preset '$PresetName' nađen $($found.Count) puta." }
+    return ,@("$($feats[$found[0]])" -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+# Provjera preseta prije exporta (review N-33): AAB bez test tagova, release APK s test_apk.
+# Vraća listu problema (prazno = u redu).
+function Get-AnalyticsFeatureProblems([string]$CfgText) {
+    $out = @()
+    $aab = Get-PresetCustomFeatures $CfgText "Android Release AAB"
+    $bad = @($aab | Where-Object { (Get-AnalyticsTestFeatures) -contains $_ })
+    if ($bad.Count -gt 0) { $out += "preset 'Android Release AAB' ima custom_features $($bad -join ', ') - pravi igrači ne bi slali analitiku ili bi bili u Debug prikazu" }
+    $apk = Get-PresetCustomFeatures $CfgText "Android Release APK"
+    if ($apk -notcontains "test_apk") { $out += "preset 'Android Release APK' nema custom_features test_apk - release APK s emulatora / probe bi se brojao kao igrač (N-33)" }
+    return ,$out
+}
+
 # Isto iz otvorenog APK / AAB zipa (assets/project.binary ili base/assets/project.binary).
 function Get-PackageCustomFeatures([IO.Compression.ZipArchive]$Zip) {
     $entry = $Zip.Entries | Where-Object { $_.FullName -like "*assets/project.binary" } | Select-Object -First 1

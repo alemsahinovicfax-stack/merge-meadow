@@ -2,7 +2,7 @@
 # bez telefona, bez pravog keystorea. Lazni paketi idu u TEMP i brisu se na kraju.
 #
 #   .\scripts\release\release-gate-test.ps1                 # sve
-#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio
+#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio (plugins, env, rules)
 #   .\scripts\release\release-gate-test.ps1 -Only env -From <folder>   # testiraj druge kopije
 #       release-check.ps1 / android-export.ps1 (npr. staru verziju, da se vidi da test hvata bag)
 #
@@ -11,7 +11,7 @@
 # terminala) i gleda sta je ostalo u env. Pravi APPDATA i env ovog procesa se vrate na kraju.
 
 param(
-    [ValidateSet("all", "plugins", "env")]
+    [ValidateSet("all", "plugins", "env", "rules")]
     [string]$Only = "all",
     [string]$From = (Split-Path $PSScriptRoot -Parent)
 )
@@ -20,6 +20,9 @@ $scriptsDir = Split-Path $PSScriptRoot -Parent
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\android-plugins.ps1"
+. "$PSScriptRoot\android-presets.ps1"
+. "$PSScriptRoot\release-rules.ps1"
+. "$PSScriptRoot\phone-checklist.ps1"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
 
@@ -89,6 +92,40 @@ function Get-TestEnv([string]$k) { return [Environment]::GetEnvironmentVariable(
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("mm_release_gate_test_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory $tmp | Out-Null
 try {
+    # Zajedničko za "env" i "rules": marker lažnih skripti i preseti s tri Android preseta (23 / 1.0.4).
+    $marker = Join-Path $tmp "marker.txt"
+    $presetsCfg = @"
+[preset.0]
+
+name="Android Debug"
+platform="Android"
+
+[preset.0.options]
+
+version/code=23
+version/name="1.0.4"
+
+[preset.1]
+
+name="Android Release AAB"
+platform="Android"
+
+[preset.1.options]
+
+version/code=23
+version/name="1.0.4"
+
+[preset.2]
+
+name="Android Release APK"
+platform="Android"
+custom_features="test_apk"
+
+[preset.2.options]
+
+version/code=23
+version/name="1.0.4"
+"@
     if ($Only -in @("all", "plugins")) {
         Section "Android pluginovi u AAB-u (N-02)"
         $allDex = @($ReleaseAndroidPlugins | ForEach-Object { $_.Dex } | ForEach-Object { $_ })
@@ -131,38 +168,6 @@ try {
 
     if ($Only -in @("all", "env")) {
         Section "Env poslije pada i Ctrl+C: kapija, keystore, APPDATA (N-05)"
-        $marker = Join-Path $tmp "marker.txt"
-        $presetsCfg = @"
-[preset.0]
-
-name="Android Debug"
-platform="Android"
-
-[preset.0.options]
-
-version/code=23
-version/name="1.0.4"
-
-[preset.1]
-
-name="Android Release AAB"
-platform="Android"
-
-[preset.1.options]
-
-version/code=23
-version/name="1.0.4"
-
-[preset.2]
-
-name="Android Release APK"
-platform="Android"
-
-[preset.2.options]
-
-version/code=23
-version/name="1.0.4"
-"@
         $projectGodot = "config/version=`"1.0.4`"`nconfig/version_code=23`n"
 
         # Lazni repo za android-export.ps1: prava skripta, lazni Godot (.cmd) i lazni keystore cfg.
@@ -223,6 +228,7 @@ version/name="1.0.4"
         Write-File (Join-Path $rr "game\export_presets.cfg") $presetsCfg
         Write-File (Join-Path $rr "game\project.godot") $projectGodot
         Write-File (Join-Path $rr "game\scripts\autoload\analytics.gd") "const APP_KEY := `"A-EU-0000000000`"`n"
+        Write-File (Join-Path $rr "game\data\audio\sounds.json") '{"sfx": {"tap": {"file": "tap.wav"}}}'
         Write-File (Join-Path $rr "docs\06-production\play-uploads.md") "| Datum | Code |`n|---|---|`n| 2026-12-17 | 20 |`n"
         $gate = Join-Path $rr "scripts\release-check.ps1"
         $realAppData = $envSaved["APPDATA"]
@@ -258,6 +264,211 @@ version/name="1.0.4"
         $r = Invoke-Interrupted $gate @{ SkipSmokes = $true } ""
         $seen = if (Test-Path $marker) { (Get-Content $marker -Raw).Trim() } else { "" }
         Check ($seen -eq "gate= args=-Preset Aab -NoGate") "proba (-SkipSmokes) ne dobija MM_RELEASE_GATE, nego -NoGate"
+        Reset-TestEnv
+    }
+
+    if ($Only -in @("all", "rules")) {
+        # Svako pravilo: jedan slučaj koji pada i jedan koji prolazi - prvo na funkciji, pa kroz pravu
+        # kapiju u lažnom repou (zaseban proces, kao iz terminala; izlaz i exit kod se čitaju).
+        Section "N-07: zvukovi s `"pending`""
+        $pendJson = '{"sfx": {"tap": {"file": "a.wav"}, "journal_page": {"file": "b.wav", "pending": "ui-redesign"}}, "ambience": {"amb": {"pending": "ui-redesign"}}, "list": [{"pending": ""}]}'
+        $pend = Get-PendingSounds $pendJson
+        Check ($pend.Count -eq 2 -and ($pend -join ";") -match 'sfx/journal_page \(ui-redesign\)' -and ($pend -join ";") -match 'ambience/amb') "PADA: dva unosa s pending (sfx i ambience) nađena po imenu ($($pend -join '; '))"
+        $clean = Get-PendingSounds '{"sfx": {"tap": {"file": "a.wav"}}, "music": {"m": {"file": "m.ogg", "pending": ""}}}'
+        Check ($clean.Count -eq 0) "PROLAZI: bez pending (i prazno pending) - nema nalaza"
+
+        Section "N-31: version code i ime verzije"
+        $up = @([pscustomobject]@{ Date = "2026-12-22"; Code = 21; Version = "1.0.2" })
+        $hist = @([pscustomobject]@{ date = "2026-12-24"; code = 22; version = "1.0.3"; bytes = 72825337; commit = "985565b" })
+        $parsed = Get-PlayUploads "| Datum | Code | Verzija |`n|---|---|---|`n| 2026-12-11 | 20 | 1.0.1 |`n| 2026-11-17 (upisano kasnije) | 14 | 1.0.1 |`n| 2026-12-17 | 19 |`n"
+        Check ($parsed.Count -eq 3 -and ($parsed | Where-Object { $_.Code -eq 14 }) -and ($parsed | Where-Object { $_.Code -eq 19 -and $_.Version -eq "" })) "play-uploads.md: red s tekstom poslije datuma i red bez kolone verzije se čitaju"
+        Check ((Test-ReleaseVersion 21 "1.1" $up $hist "abc1234").Fail -match "nije veći od zadnjeg uploadanog \(21") "PADA: code = zadnji uploadan"
+        Check ((Test-ReleaseVersion 22 "1.0.3" $up $hist "abc1234").Fail -match "već dobio AAB.*985565b.*iznad 22") "PADA: code 22 već ima AAB iz drugog commita (build 22, review N-31)"
+        Check ((Test-ReleaseVersion 22 "1.0.3" $up $hist "").Fail -match "već dobio AAB") "PADA: isti code, commit nepoznat (van git repoa) - ne pušta"
+        Check ((Test-ReleaseVersion 22 "1.0.3" $up $hist "985565b").Fail -eq "") "PROLAZI: isti code i isti commit (kapija ponovljena za isti AAB)"
+        Check ((Test-ReleaseVersion 21 "1.1" @() @([pscustomobject]@{ code = 23; version = "1.1"; commit = "f00" }) "abc1234").Fail -match "već dobio AAB.*code 23") "PADA: niži code od AAB-a koji je već prošao (unazad)"
+        Check ((Test-ReleaseVersion 23 "1.0.3" $up $hist "abc1234").Fail -match "isto kao kod code 22") "PADA: novi code, a isto ime verzije kao prethodni build"
+        Check ((Test-ReleaseVersion 23 "1.0.2" $up $hist "abc1234").Fail -match "manje od '1.0.3'") "PADA: ime verzije manje od prethodnog"
+        $ok = Test-ReleaseVersion 23 "1.1" $up $hist "abc1234"
+        Check ($ok.Fail -eq "" -and $ok.Line -match "code 23" -and $ok.Line -match "code 22 / 1.0.3") "PROLAZI: 23 / 1.1 poslije 22 / 1.0.3 ($($ok.Line))"
+        Check ((Compare-VersionName "1.1" "1.1.0") -eq 0 -and (Compare-VersionName "1.10" "1.9") -eq 1 -and (Compare-VersionName "1.0.3" "1.1") -eq -1) "ime verzije se poredi po brojevima (1.1 = 1.1.0, 1.10 > 1.9)"
+
+        # Commit u istoriji: necommitane izmjene u game\ mijenjaju ID; docs i krajevi redova ne.
+        $gr = Join-Path $tmp "gitrepo"
+        Write-File (Join-Path $gr "game\a.gd") "extends Node`r`nvar x := 1`r`n"
+        Write-File (Join-Path $gr "docs\release-history.json") "{}"
+        $oldEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        try {
+            & git -C $gr init -q 2>$null; & git -C $gr -c core.autocrlf=false add -A 2>$null
+            & git -C $gr -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m init 2>$null
+            $head = (& git -C $gr rev-parse --short HEAD 2>$null)
+        } finally { $ErrorActionPreference = $oldEap }
+        Check ($head -and (Get-GateCommit $gr) -eq $head) "čist repo: commit = $head"
+        Write-File (Join-Path $gr "docs\release-history.json") '{"builds": []}'
+        Write-File (Join-Path $gr "game\a.gd") "extends Node`nvar x := 1`n"
+        Check ((Get-GateCommit $gr) -eq $head) "PROLAZI: izmjena u docs (kapija upisala istoriju) i samo krajevi redova u game\ - isti commit"
+        Write-File (Join-Path $gr "game\a.gd") "extends Node`nvar x := 2`n"
+        $d1 = Get-GateCommit $gr
+        Check ($d1 -match "^$head-dirty\.[0-9a-f]{8}$" -and (Get-GateCommit $gr) -eq $d1) "necommitana izmjena u game\: $d1, isti sadržaj daje isti ID"
+        Write-File (Join-Path $gr "game\a.gd") "extends Node`nvar x := 3`n"
+        $d2 = Get-GateCommit $gr
+        Check ($d2 -ne $d1 -and $d2 -match "-dirty\.") "PADA kao drugi AAB: drugačija necommitana izmjena daje drugi ID ($d2)"
+        Check ((Get-GateCommit (Join-Path $tmp "nije_repo")) -eq "") "van git repoa: prazno (kapija tad ne pušta isti code)"
+
+        Section "N-32: veličina AAB-a"
+        $lim = [pscustomobject]@{ aab_max_mb = 103; aab_max_mb_razlog = "proba"; aab_warn_growth_pct = 20 }
+        $s = Test-AabSize 104000000 $lim $hist 23
+        Check ($s.Fail -match "104.0 MB, a granica je 103 MB") "PADA: AAB 104 MB preko granice 103 MB"
+        $s = Test-AabSize 98000000 $lim $hist 23
+        Check ($s.Fail -eq "" -and $s.Warn -match "\+34.6 %") "PROLAZI uz upozorenje: rast +34,6 % od builda 22 ($($s.Warn))"
+        $s = Test-AabSize 75000000 $lim $hist 23
+        Check ($s.Fail -eq "" -and $s.Warn -eq "" -and $s.Line -match "prethodni build code 22: 72.8 MB \(\+3.0 %\)") "PROLAZI: 75 MB, rast 3 %, bez upozorenja ($($s.Line))"
+        $s = Test-AabSize 75000000 $lim $hist 22
+        Check ($s.Line -match "nema veličine") "prvi build u istoriji: nema s čim poređenja, bez upozorenja"
+        $realLimits = Get-ReleaseLimits (Join-Path $PSScriptRoot "release-limits.json")
+        Check ($realLimits.aab_max_mb -ge 100 -and $realLimits.aab_max_mb -le 110 -and $realLimits.aab_warn_growth_pct -gt 0) "release-limits.json se čita (granica $($realLimits.aab_max_mb) MB, upozorenje $($realLimits.aab_warn_growth_pct) %)"
+
+        Section "N-33: test tagovi analitike"
+        $cfgOk = "[preset.0]`nname=`"Android Release AAB`"`ncustom_features=`"`"`n[preset.0.options]`n[preset.1]`nname=`"Android Release APK`"`ncustom_features=`"test_apk`"`n[preset.1.options]`n"
+        Check ((Get-AnalyticsFeatureProblems $cfgOk).Count -eq 0) "PROLAZI: AAB bez tagova, release APK s test_apk"
+        $pr = Get-AnalyticsFeatureProblems ($cfgOk.Replace('custom_features="test_apk"', 'custom_features=""'))
+        Check ($pr.Count -eq 1 -and $pr[0] -match "Release APK.*test_apk") "PADA: release APK bez test_apk (proba bi se brojala kao igrač)"
+        $pr = Get-AnalyticsFeatureProblems ($cfgOk.Replace("Release AAB`"`ncustom_features=`"`"", "Release AAB`"`ncustom_features=`"test_apk`""))
+        Check ($pr.Count -eq 1 -and $pr[0] -match "Release AAB.*test_apk") "PADA: AAB s test_apk (pravi igrači bi otišli u Debug)"
+        $pr = Get-AnalyticsFeatureProblems ($cfgOk.Replace("Release AAB`"`ncustom_features=`"`"", "Release AAB`"`ncustom_features=`"phone_perf`""))
+        Check ($pr.Count -eq 1 -and $pr[0] -match "phone_perf") "PADA: AAB s phone_perf (pravi igrači bez analitike)"
+        $realCfg = Get-Content (Join-Path (Split-Path $scriptsDir -Parent) "game\export_presets.cfg") -Raw
+        Check ((Get-AnalyticsFeatureProblems $realCfg).Count -eq 0) "pravi export_presets.cfg: AAB bez tagova, release APK s test_apk"
+
+        Section "N-30: ručna lista za telefon"
+        $g0 = Join-Path $tmp "game_no_redesign"
+        New-Item -ItemType Directory -Force $g0 | Out-Null
+        $lst = Get-PhoneChecklist $g0
+        $redesignItems = @($lst | Where-Object { $_.Title -match "[Rr]edizajn" } | ForEach-Object { $_.Items } | ForEach-Object { $_ })
+        $allItems = @($lst | ForEach-Object { $_.Items } | ForEach-Object { $_ })
+        Check ($redesignItems.Count -eq 0 -and $allItems.Count -ge 30) "PROLAZI bez redizajna: $($allItems.Count) stavki, dio za redizajn prazan"
+        $newText = (@($lst | Select-Object -First 1 | ForEach-Object { $_.Items }) -join " ")
+        $g1 = Join-Path $tmp "game_shell_only"
+        Write-File (Join-Path $g1 "scripts\ui\shop\shop_page.gd") "extends Node"
+        $redesignItems = @(Get-PhoneChecklist $g1 | Where-Object { $_.Title -match "[Rr]edizajn" } | ForEach-Object { $_.Items } | ForEach-Object { $_ })
+        Check ($redesignItems.Count -eq 0) "samo školjka Shopa (U0a, shop_page.gd): redizajn se ne uključi (izgleda kao stari Shop)"
+        $g2 = Join-Path $tmp "game_u1"
+        Write-File (Join-Path $g2 "scripts\ui\shop\season_sheet.gd") "extends Node"
+        $on = @(Get-PhoneChecklist $g2 | Where-Object { $_.Title -match "[Rr]edizajn" -and @($_.Items).Count -gt 0 } | ForEach-Object { $_.Title })
+        Check ($on.Count -eq 2 -and ($on -join ";") -match "Seasons \(U1\)" -and ($on -join ";") -match "Redizajn svuda") "samo U1 spojen (season_sheet.gd): uključi se Seasons i „svuda“, ostali dijelovi ne ($($on -join '; '))"
+        $g3 = Join-Path $tmp "game_redesign"
+        foreach ($m in "scripts\ui\shop\season_sheet.gd", "scripts\ui\shop\look_sheet.gd", "scripts\ui\shop\shop_booster_sheet.gd", "scripts\ui\boosts\boost_track_sheet.gd", "scripts\ui\journal\journal_album.gd") {
+            Write-File (Join-Path $g3 $m) "extends Node"
+        }
+        $on = @(Get-PhoneChecklist $g3 | Where-Object { $_.Title -match "[Rr]edizajn" -and @($_.Items).Count -gt 0 })
+        Check ($on.Count -eq 6) "cijeli redizajn u kodu (U1, U2, U3a, U3b, U4): 5 dijelova + „svuda“ ($(@($on | ForEach-Object { $_.Items }).Count) stavki)"
+        Write-File (Join-Path $g3 "data\run_levels\levels.json") '{"second_wind": true}'
+        $sw = (@(Get-PhoneChecklist $g3)[0].Items -join " ") -match "Second wind"
+        Check ($sw -and -not ($newText -match "Second wind")) "Second wind u listi samo kad je uključen u levels.json"
+        Check ($newText -match "Yes, please" -and $newText -match "RAM" -and $newText -match "Back") "nova lista ima obavještenja, mali RAM i Back"
+
+        Section "Kapija u lažnom repou: novo pravilo pada / prolazi"
+        # Lažni repo: prava kapija i scripts\release, lažne pod-skripte. Export: "fail" = exit 1;
+        # "aab" = kopira $env:MM_SELFTEST_AAB na mjesto AAB-a (exit 0), pa kapija ide do manifesta.
+        function New-RuleRepo([string]$dir, [string]$cfg, [string]$sounds, [string]$history, [string]$limits) {
+            New-Item -ItemType Directory -Force (Join-Path $dir "scripts") | Out-Null
+            Copy-Item (Join-Path $From "release-check.ps1") (Join-Path $dir "scripts")
+            Copy-Item (Join-Path $scriptsDir "godot-lib.ps1") (Join-Path $dir "scripts")
+            Copy-Item (Join-Path $scriptsDir "release") (Join-Path $dir "scripts") -Recurse
+            if ($limits) { Write-File (Join-Path $dir "scripts\release\release-limits.json") $limits }
+            Write-File (Join-Path $dir "scripts\sync-svg-src.ps1") "exit 0"
+            Write-File (Join-Path $dir "scripts\smoke-all.ps1") "exit 0"
+            Write-File (Join-Path $dir "scripts\gut-run.ps1") "exit 0"
+            Write-File (Join-Path $dir "scripts\phone-like-run.ps1") "param([string]`$Smoke, [switch]`$NoExport)`n`"`$Smoke OK`""
+            Write-File (Join-Path $dir "scripts\android-export.ps1") ("`"export`" | Set-Content `$env:MM_SELFTEST_MARKER`n" +
+                "if (`$env:MM_SELFTEST_AAB) { `$o = Join-Path (Split-Path `$PSScriptRoot -Parent) 'game\export\android'; New-Item -ItemType Directory -Force `$o | Out-Null; Copy-Item `$env:MM_SELFTEST_AAB (Join-Path `$o 'merge_meadow.aab'); exit 0 }`nexit 1")
+            Write-File (Join-Path $dir "game\export_presets.cfg") $cfg
+            Write-File (Join-Path $dir "game\project.godot") "config/version=`"1.1`"`nconfig/version_code=23`n"
+            Write-File (Join-Path $dir "game\scripts\autoload\analytics.gd") "const APP_KEY := `"A-EU-0000000000`"`n"
+            Write-File (Join-Path $dir "game\data\audio\sounds.json") $sounds
+            Write-File (Join-Path $dir "docs\06-production\play-uploads.md") "| Datum | Code | Verzija |`n|---|---|---|`n| 2026-12-22 | 21 | 1.0.2 |`n"
+            if ($history) { Write-File (Join-Path $dir "docs\06-production\release-history.json") $history }
+            return (Join-Path $dir "scripts\release-check.ps1")
+        }
+        function Invoke-Gate([string]$gatePath, [string[]]$gateArgs = @(), [string]$aabPath = "") {
+            Reset-TestEnv
+            Remove-Item $marker -ErrorAction SilentlyContinue
+            $env:MM_SELFTEST_MARKER = $marker
+            $env:MM_SELFTEST_AAB = $aabPath
+            $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+            try { $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $gatePath @gateArgs 2>&1 | Out-String; $code = $LASTEXITCODE }
+            finally { $ErrorActionPreference = $old; Remove-Item Env:MM_SELFTEST_AAB -ErrorAction SilentlyContinue }
+            return [pscustomobject]@{ Code = $code; Out = $out; Exported = (Test-Path $marker) }
+        }
+        function New-ProjectBinaryBytes([string]$features) {
+            $ms = New-Object IO.MemoryStream
+            $w = New-Object IO.BinaryWriter($ms)
+            $w.Write([Text.Encoding]::ASCII.GetBytes("ECFG")); $w.Write([int]1)
+            $txt = [Text.Encoding]::UTF8.GetBytes($features)
+            $pad = (4 - ($txt.Length % 4)) % 4
+            $w.Write([int]16); $w.Write([Text.Encoding]::ASCII.GetBytes("_custom_features"))
+            $w.Write([int](8 + $txt.Length + $pad)); $w.Write([int]4); $w.Write([int]$txt.Length); $w.Write($txt); $w.Write((New-Object byte[] $pad))
+            $w.Flush()
+            return ,$ms.ToArray()
+        }
+        function New-FakeAab([string]$path, [string]$features) {
+            $fs = [IO.File]::Open($path, [IO.FileMode]::Create)
+            $zip = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                $b = New-ProjectBinaryBytes $features
+                $s = $zip.CreateEntry("base/assets/project.binary").Open(); $s.Write($b, 0, $b.Length); $s.Dispose()
+                $w = New-Object IO.StreamWriter($zip.CreateEntry("base/assets/data/audio/sounds.json").Open()); $w.Write("{}"); $w.Dispose()
+            } finally { $zip.Dispose(); $fs.Dispose() }
+        }
+        $cfgGate = $presetsCfg.Replace("1.0.4", "1.1")
+        $soundsClean = '{"sfx": {"tap": {"file": "tap.wav"}}}'
+        $soundsPending = '{"sfx": {"tap": {"file": "tap.wav"}, "journal_page": {"file": "p.wav", "pending": "ui-redesign"}}}'
+        $hist22 = '{"builds": [{"date": "2026-12-24", "code": 22, "version": "1.0.3", "bytes": 72825337, "commit": "985565b"}]}'
+        $hist23 = '{"builds": [{"date": "2026-12-28", "code": 23, "version": "1.1", "bytes": 72825337, "commit": "abc1234"}]}'
+        $histTiny = '{"builds": [{"date": "2026-12-24", "code": 22, "version": "1.0.3", "bytes": 100, "commit": "985565b"}]}'
+        $limBig = '{"aab_max_mb": 103, "aab_max_mb_razlog": "proba", "aab_warn_growth_pct": 20}'
+        $limTiny = '{"aab_max_mb": 0.0001, "aab_max_mb_razlog": "proba: 100 B", "aab_warn_growth_pct": 20}'
+        $aabClean = Join-Path $tmp "clean.aab"; New-FakeAab $aabClean ""
+        $aabTest = Join-Path $tmp "testapk.aab"; New-FakeAab $aabTest "test_apk"
+        $passedEarly = { param($r) $r.Exported -and $r.Out -match "Export AAB-a nije uspio" }
+
+        $g = New-RuleRepo (Join-Path $tmp "r_ok") $cfgGate $soundsClean $hist22 $limBig
+        $r = Invoke-Gate $g
+        Check ((& $passedEarly $r) -and $r.Code -eq 1) "PROLAZI: 23 / 1.1, bez pending, preseti u redu, istorija s buildom 22 - kapija stigne do exporta"
+
+        $g = New-RuleRepo (Join-Path $tmp "r_pending") $cfgGate $soundsPending $hist22 $limBig
+        $r = Invoke-Gate $g
+        Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "RELEASE BLOCKED: 1 zvukova s .pending.*sfx/journal_page.*N-07") "PADA (N-07): zvuk s pending obori kapiju prije testova"
+        $r = Invoke-Gate $g @("-AllowPendingSounds")
+        Check (& $passedEarly $r) "PROLAZI (N-07) uz -AllowPendingSounds (probni build): kapija stigne do exporta"
+
+        $g = New-RuleRepo (Join-Path $tmp "r_code") $cfgGate $soundsClean $hist23 $limBig
+        $r = Invoke-Gate $g
+        Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "version/code 23 je već dobio AAB.*abc1234") "PADA (N-31): code 23 već ima AAB iz drugog commita"
+        $g = New-RuleRepo (Join-Path $tmp "r_name") $presetsCfg $soundsClean $hist22 $limBig
+        Write-File (Join-Path $tmp "r_name\game\project.godot") "config/version=`"1.0.4`"`nconfig/version_code=23`n"
+        $r = Invoke-Gate $g
+        Check (& $passedEarly $r) "PROLAZI (N-31): 23 / 1.0.4 poslije 22 / 1.0.3"
+        Write-File (Join-Path $tmp "r_name\game\export_presets.cfg") $presetsCfg.Replace("1.0.4", "1.0.3")
+        Write-File (Join-Path $tmp "r_name\game\project.godot") "config/version=`"1.0.3`"`nconfig/version_code=23`n"
+        $r = Invoke-Gate $g
+        Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "ime verzije '1.0.3' je isto kao kod code 22") "PADA (N-31): code 23 s imenom 1.0.3 kao build 22"
+
+        $g = New-RuleRepo (Join-Path $tmp "r_preset") $cfgGate.Replace('custom_features="test_apk"', '') $soundsClean $hist22 $limBig
+        $r = Invoke-Gate $g
+        Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "Release APK.*test_apk") "PADA (N-33): preset release APK bez test_apk, prije testova"
+        $g = New-RuleRepo (Join-Path $tmp "r_pkg") $cfgGate $soundsClean $hist22 $limBig
+        $r = Invoke-Gate $g @() $aabTest
+        Check ($r.Code -eq 1 -and $r.Out -match "AAB ima feature test_apk") "PADA (N-33): AAB paket s test_apk u project.binary"
+        $r = Invoke-Gate $g @() $aabClean
+        Check ($r.Code -eq 1 -and $r.Out -notmatch "AAB ima feature" -and $r.Out -match "Android manifest") "PROLAZI (N-33, N-32): čist AAB prođe tagove i veličinu, stane tek na manifestu (lažni repo nema Gradle)"
+
+        $g = New-RuleRepo (Join-Path $tmp "r_size") $cfgGate $soundsClean $hist22 $limTiny
+        $r = Invoke-Gate $g @() $aabClean
+        Check ($r.Code -eq 1 -and $r.Out -match "a granica je 0.0001 MB") "PADA (N-32): AAB preko granice iz release-limits.json"
+        $g = New-RuleRepo (Join-Path $tmp "r_grow") $cfgGate $soundsClean $histTiny $limBig
+        $r = Invoke-Gate $g @() $aabClean
+        Check ($r.Code -eq 1 -and $r.Out -match "narastao" -and $r.Out -match "Android manifest") "PROLAZI uz upozorenje (N-32): rast naspram prethodnog builda se ispiše, kapija ide dalje"
         Reset-TestEnv
     }
 } finally {

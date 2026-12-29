@@ -137,7 +137,7 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 
 func _build_system_props() -> Dictionary:
 	return {
-		"isDebug": OS.is_debug_build(),
+		"isDebug": AnalyticsEvents.debug_send(OS.is_debug_build(), OS.has_feature("test_apk")),
 		"locale": OS.get_locale(),
 		"osName": OS.get_name(),
 		"osVersion": OS.get_version(),
