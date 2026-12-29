@@ -184,6 +184,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _gate_modal_open() and not SettingsScreen.is_open(get_tree()):
+		SceneRouter.note_back_handled()
 		_hide_need_more_overlay()
 
 

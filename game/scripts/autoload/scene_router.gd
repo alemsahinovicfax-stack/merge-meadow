@@ -12,15 +12,31 @@ extends Node
 const INPUT_BLOCK_MS := 400
 ## preload: nova klasa radi i prije nego je editor upiše u keš klasa.
 const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
+## Android Back / gest „nazad" (Q-02, katalog #421): ekrani prvo, pa Home, pa izlaz dvostrukim Backom.
+const BackNavScript := preload("res://scripts/autoload/back_nav.gd")
 
 var _input_block_until_msec: int = 0
 ## putanja → PackedScene (drži skripte i resurse scene živim).
 var _kept: Dictionary = {}
+var back_nav: Node
 
 
 func _ready() -> void:
 	# Keš glifova na oversamplingu 1,0 koji se na ekranu ≠ 1080 px ne crta (GlyphCacheTrim, katalog #142).
 	GlyphTrim.start(self)
+	back_nav = BackNavScript.new()
+	add_child(back_nav)
+
+
+## Q-02: ekran je iskoristio ovaj Back (zatvorio sheet, prozor, polje, pauzirao run) — BackNav ne radi ništa više.
+func note_back_handled() -> void:
+	if back_nav != null:
+		back_nav.call("note_handled")
+
+
+## Q-02: neki ekran iznad u stablu je već iskoristio ovaj Back (roditelj prima obavještenje prije djece).
+func is_back_handled() -> bool:
+	return back_nav != null and bool(back_nav.get("_handled"))
 
 
 func is_input_blocked() -> bool:

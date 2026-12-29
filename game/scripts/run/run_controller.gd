@@ -1042,12 +1042,24 @@ func _on_quit_to_camp() -> void:
 ## Build 21 (10k): aplikacija ode u pozadinu (poziv, zaključan ekran, reklama preko igre) usred
 ## runa ili odbrojavanja → pauza; povratak ide kroz meni i 3 → 2 → 1, ne pravo u stazu.
 func _notification(what: int) -> void:
-	# Build 22: Back dok je otvoren zvuk zatvara samo njega (SettingsScreen), run ostaje na pauzi.
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _state == _STATE_PAUSED \
-			and _sound_screen == null:
-		_on_keep_running()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_back_request()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and _world_ready \
 			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		_on_pause_pressed()
+
+
+## Q-02: Back (i gest „nazad" s ivice, lako se desi pri swipeu) usred runa ili odbrojavanja pauzira — igra se
+## više ne gasi (quit_on_go_back = false). Na pauzi = Keep running; dok je otvoren zvuk, Back zatvara samo njega
+## (SettingsScreen), run ostaje na pauzi (build 22). Kraj runa i loot: Back ne radi ništa.
+func _on_back_request() -> void:
+	if _sound_screen != null:
+		return
+	if _state == _STATE_PAUSED:
+		SceneRouter.note_back_handled()
+		_on_keep_running()
+	elif _world_ready and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		SceneRouter.note_back_handled()
 		_on_pause_pressed()
 
 

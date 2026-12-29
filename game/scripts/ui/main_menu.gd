@@ -981,6 +981,27 @@ func _flash_upgrade(kind: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_refresh_chest_card()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_close_sheet_on_back()
+
+
+## Q-02: Back na polju prvo zatvara otvoren sheet (korpa, Boosts) — polje ostaje. Ranije je Back zatvarao polje
+## ispod sheeta (SeasonStage prima Back poslije ovog čvora i vidi da je iskorišten).
+func _close_sheet_on_back() -> void:
+	if SceneRouter.is_back_handled() or SettingsScreen.is_open(get_tree()) or not is_visible_in_tree():
+		return
+	var hubs := get_tree().get_nodes_in_group("meta_hub")
+	if not hubs.is_empty() and (int(hubs[0].call("current_page_index")) != MetaHubPages.MAIN \
+			or bool(hubs[0].call("is_nav_locked"))):
+		return
+	if basket_picker_overlay != null and basket_picker_overlay.visible:
+		_close_basket_picker()
+	elif upgrades_overlay != null and upgrades_overlay.visible:
+		_close_upgrades_sheet()
+	else:
+		return
+	Sfx.play("ui_close")
+	SceneRouter.note_back_handled()
 
 
 func _refresh_chest_card() -> void:

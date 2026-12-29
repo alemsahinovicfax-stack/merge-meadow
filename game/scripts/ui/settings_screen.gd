@@ -1190,6 +1190,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not _closing:
+		SceneRouter.note_back_handled()
 		_on_close_pressed()
 	elif what == NOTIFICATION_EXIT_TREE:
 		_cover_below(false)

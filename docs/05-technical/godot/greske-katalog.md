@@ -2403,6 +2403,14 @@ Stara verzija pada na prva dva.
 **Cijena:** na 540 × 1200 ostaje 99 unosa na 1,0 sa 6 slika (1,9 MB). Static je Home 120,0 prema 117,3 MB, run 103,5 prema 101,7 i Arena 120,6 prema 119,2 MB (+1,4 do +2,7 MB, po jedan prolaz, `startup_memory_bench` MM_IDLE=11). Na 720 i 1440 px sudara skoro nema (`m` = 42/43 i 85), pa ušteda iz #142 ostaje. Na 1080 px brisanja nema, kao i prije.
 **Pravilo:** keš fonta na 1,0 smije se brisati samo kad se iz tog unosa ne crta, a to nije isto što i „oversampling ekrana ≠ 1". Provjera ide preko ključa (`k·64 = n·m`). Test koji provjerava brisanje keša slika ekran **bez** ponovnog crtanja (ono što igrač vidi), na širini koja daje sudar (540 px), i ne oslanja se na headless.
 
+## #421 — Android Back na Homeu (i gest „nazad" s ivice) gasi igru bez pitanja
+
+**Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-02, [[06-production/sljedeci-build/qa-popravke|qa-popravke]])
+**Simptom:** Back (dugme ili gest s ivice ekrana) na Homeu, na Shopu / Journalu / Campu / Areni, na polju sezone bez otvorenog sheeta, i usred runa — igra se odmah ugasi. Gest s ivice se lako desi pri swipeu po hubu ili u runu.
+**Uzrok:** `application/config/quit_on_go_back` nije postavljen, pa vrijedi zadani `true`: `SceneTree` na `Window.go_back_requested` zove `quit()`. Ekrani su `NOTIFICATION_WM_GO_BACK_REQUEST` obrađivali samo za svoje prozore (Settings, Ormar, cvijet, polje, pauza), a ostalo je padalo na izlaz. Run je Back primao samo na pauzi.
+**Rješenje:** `quit_on_go_back = false` u `project.godot`. `BackNav` (dijete `SceneRoutera`, `scripts/autoload/back_nav.gd`) prima Back prvi (roditelj prije djece), zapamti stanje i odluku donese na kraju frejma, kad su ekrani rekli svoje. Ekran koji iskoristi Back javi `SceneRouter.note_back_handled()` (polje, sheet korpe / Boosts, Ormar, cvijet, Settings, prozor Arene, run). Ostatak: najgornji otvoren `PopupModal` se zatvori ako se zatvara tapom van, inače ostaje (odluka); stranica huba ≠ Home → Home; Home bez ičega otvorenog → toast „Press back again to exit", drugi Back u 2 s izlazi. Run: Back usred trke ili odbrojavanja → pauza, na pauzi → Keep running. Smoke `back_button_smoke` šalje pravi `NOTIFICATION_WM_GO_BACK_REQUEST` i `go_back_requested` na 14 mjesta. A/B: sa starim `project.godot` proces izađe na prvom Backu, bez reda „OK".
+**Pravilo:** svaki ekran ili prozor koji sam obradi Back javi `SceneRouter.note_back_handled()`, i provjeri `SceneRouter.is_back_handled()` ako je ispod nečega što Back zatvara prvo (sheet na polju). Novi `PopupModal` ne treba ništa: BackNav zatvara najgornji. Smoke za Back šalje i notifikaciju (`root.propagate_notification`) i signal (`root.go_back_requested.emit()`), jer `quit_on_go_back` reaguje na signal.
+
 ## #422 — sheet koji pri otvaranju snimi stanje, pa ga primijeni na zatvaranje, pregazi promjenu napravljenu negdje drugo
 
 **Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-04 i Q-13)

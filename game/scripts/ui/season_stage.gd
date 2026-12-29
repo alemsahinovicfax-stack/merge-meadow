@@ -1318,9 +1318,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Back zatvara Settings koji je iznad, ne i polje ispod njega.
-		if not SettingsScreen.is_open(get_tree()):
-			_try_close_field_on_back()
+		# Back zatvara Settings koji je iznad, ne i polje ispod njega; sheet polja je već zatvorio Home (Q-02).
+		if not SettingsScreen.is_open(get_tree()) and not SceneRouter.is_back_handled() \
+				and _try_close_field_on_back():
+			SceneRouter.note_back_handled()
 	elif what == NOTIFICATION_RESIZED:
 		_apply()
 
