@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-29
+
+- **Scope (vlasnik):** u sljedeći build ulaze „Tap to move“ uključen po defaultu, šira prilagodljiva težina (Second wind od L15, ranije stepenice, garantovan prolaz) i novi izgled Home liste Boostsa (mockup krug 8 prije koda); formacije prepreka s lakšim varijantama idu u build 25 (spec). Detalji u [[06-production/scope-i-granice|scope-i-granice]].
+
 ## 2026-12-24
 
 - **Build 22 kapija poslije P15:** `release-check` → `RELEASE OK` iz `985565b` (30,9 min). GUT 278 / 278; 140 smoke testova (20 palo na kopiji vlasnikovog savea, svih 20 prošlo na čistom); 3 / 3 iz paketa; plugin PlayAppUpdate u AAB-u (dex + manifest). AAB 1.0.3 / code 22, 69,5 MB, SHA-256 `BF6078A1…`; AAB od 19:09 (`9FA4676A…`) zamijenjen. → [[06-production/build-22/upload-build-22|upload-build-22]] § 0
