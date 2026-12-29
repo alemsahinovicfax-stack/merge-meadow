@@ -1,0 +1,66 @@
+{
+	"schema": 1,
+	"status": "proposal for build 25 (E5). The game does not read this file. In step P2 these 3 items go into data/cosmetics/cosmetics.json (items[], catalog_version 3 -> 4); then this file is deleted. source 'festival' = given by the festival (grant_gift), sold for coin_cost only from festival.json shop.visible_from.",
+	"items": [
+		{
+			"id": "journal_festival",
+			"slot": "journal_frame",
+			"title": "Festival Album",
+			"description": "Bunting and petals around your album.",
+			"coin_cost": 1200,
+			"source": "festival",
+			"festival_at": 2,
+			"tag": "Festival",
+			"order": 40,
+			"new_since": 4,
+			"icon": "res://assets/festival/reward_album.svg",
+			"look": {
+				"frame": {
+					"color": "#F7A8BC",
+					"edge": "#B8607A",
+					"plaque": "#FFE1E8",
+					"width": 10,
+					"radius": 14
+				},
+				"paper": "#FFF8F2",
+				"ornament": "bunting"
+			}
+		},
+		{
+			"id": "meadow_petal",
+			"slot": "meadow_bg",
+			"title": "Petal Meadow",
+			"description": "A rosy festival tint for your runs.",
+			"coin_cost": 1500,
+			"source": "festival",
+			"festival_at": 4,
+			"tag": "Festival",
+			"order": 60,
+			"new_since": 4,
+			"icon": "res://assets/festival/reward_meadow.svg",
+			"look": {
+				"tint": [
+					1.06,
+					0.93,
+					1.02
+				]
+			}
+		},
+		{
+			"id": "pip_flower_crown",
+			"slot": "pip_skin",
+			"title": "Flower Crown",
+			"description": "A crown of festival blossoms for Pip.",
+			"coin_cost": 2500,
+			"source": "festival",
+			"festival_at": 6,
+			"tag": "Festival",
+			"order": 90,
+			"new_since": 4,
+			"icon": "res://assets/festival/reward_crown.svg",
+			"look": {
+				"skin": "flower_crown"
+			}
+		}
+	]
+}

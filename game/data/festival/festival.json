@@ -1,0 +1,87 @@
+{
+	"schema": 1,
+	"status": "proposal for build 25 (E5). The game does not read this file yet. Plan: docs/06-production/build-25/festival-plan.md",
+	"id": "bloom_festival",
+	"season_id": "bloom_festival",
+	"calendar": {
+		"clock": "local_date",
+		"every_year": true,
+		"first_year": 2027,
+		"start": "03-18",
+		"end": "04-07",
+		"end_inclusive": true,
+		"announce_days": 7,
+		"after_note_once": true,
+		"after_until": "next_announce",
+		"after_needs_festival_bloom": true,
+		"clock_rollback_guard": false
+	},
+	"phases": ["off", "before", "active", "after"],
+	"spawn": {
+		"first_sec": 40.0,
+		"gap_sec": [50.0, 70.0],
+		"extra_seed": true,
+		"rarity_weight": {"1": 1.0, "2": 0.8, "3": 0.6},
+		"luck_owned_mult": 0.25,
+		"owned_if_t3": true,
+		"owned_if_seeds_at_least": 4,
+		"skip_first_runs": 2,
+		"all_seasons": true,
+		"modes": ["level", "endless"],
+		"lane_rule": "same as the guaranteed first-run seed: free lane, no bush or obstacle near",
+		"fail_share": "existing rule: a failed level keeps half of the seeds",
+		"boosts_apply": ["magnet", "twin", "loot_boost"],
+		"stop_when_page_complete": true
+	},
+	"economy": {
+		"camp_sell": false,
+		"coins_per_seed": 0,
+		"journal_t3_coins": 0,
+		"weekly_seed_candidate": false,
+		"basket_candidate": false
+	},
+	"rewards": [
+		{"at": 2, "cosmetic_id": "journal_festival", "title": "Festival Album", "kind": "journal_frame", "icon": "res://assets/festival/reward_album.svg"},
+		{"at": 4, "cosmetic_id": "meadow_petal", "title": "Petal Meadow", "kind": "meadow_bg", "icon": "res://assets/festival/reward_meadow.svg"},
+		{"at": 6, "cosmetic_id": "pip_flower_crown", "title": "Flower Crown", "kind": "pip_skin", "icon": "res://assets/festival/reward_crown.svg"}
+	],
+	"shop": {
+		"visible_from": "2027-04-08",
+		"tag": "Festival",
+		"note": "After the first festival the looks a player did not earn are sold for coins (prices in cosmetics.json). Never labelled limited."
+	},
+	"assets": {
+		"seed_wreath": "res://assets/festival/seed_wreath.svg",
+		"journal_header": "res://assets/festival/journal_header.svg",
+		"journal_emblem": "res://assets/festival/journal_emblem.svg",
+		"journal_ornament": "res://assets/festival/journal_ornament.svg",
+		"tab_color": "#F2899F",
+		"meter_color": "#F2899F"
+	},
+	"texts": {
+		"announce_row": "Bloom Festival — from {start}",
+		"start_toast": "The Bloom Festival is here! Festival seeds bloom in every run.",
+		"page_tagline": "{start} – {end} · Comes back every year · Nothing is lost",
+		"contents_row": "{start} – {end} · Nothing is lost",
+		"contents_row_after": "Rests until next year",
+		"chapter_label": "Festival",
+		"rewards_title": "Festival rewards",
+		"rewards_note": "Looks only. A look you miss can be bought for coins after the festival.",
+		"reward_owned": "Yours",
+		"reward_need": "{n} grown",
+		"progress": "{n} / 6 grown",
+		"first_t3": "Festival bloom!",
+		"look_won": "New look: {name}!",
+		"page_complete": "Festival page complete! See you next year.",
+		"after_note": "The festival flowers rest until next year. Your collection stays.",
+		"found_in": "Found in festival runs, any season",
+		"detail_counts": "Counts toward festival looks · {n} / 6",
+		"shop_tag": "Festival",
+		"date_format": "MMM D"
+	},
+	"analytics": {
+		"day_summary_key": "fs",
+		"page_event": "fest_page",
+		"gift_event": "look_gift"
+	}
+}

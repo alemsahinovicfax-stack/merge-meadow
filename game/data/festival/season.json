@@ -1,0 +1,145 @@
+{
+	"schema": 1,
+	"status": "proposal for build 25 (E5). The game does not read this file. In step P2 'seasons_row' goes into data/seasons/seasons.json (seasons[]), 'kit' into data/seasons/seasons_kit.json (kits.bloom_festival) and 'notes' into data/journal/flower_notes.json; then this file is deleted. Plan: docs/06-production/build-25/festival-plan.md",
+	"seasons_row": {
+		"id": "bloom_festival",
+		"kind": "event",
+		"order": 0,
+		"display_name": "Bloom Festival",
+		"tagline": "Mar 18 – Apr 7 · Comes back every year · Nothing is lost",
+		"coins_cost": 0,
+		"t3_flowers_required": 0,
+		"iap_product_id": "",
+		"seed_type_ids": [
+			"fest_ribbon_bell",
+			"fest_confetti_daisy",
+			"fest_lantern_tuft",
+			"fest_garland_rose",
+			"fest_parade_tulip",
+			"fest_crown_bloom"
+		],
+		"roster": [
+			{
+				"id": "fest_ribbon_bell",
+				"display_name": "Ribbon Bell",
+				"rarity": 1
+			},
+			{
+				"id": "fest_confetti_daisy",
+				"display_name": "Confetti Daisy",
+				"rarity": 1
+			},
+			{
+				"id": "fest_lantern_tuft",
+				"display_name": "Lantern Tuft",
+				"rarity": 1
+			},
+			{
+				"id": "fest_garland_rose",
+				"display_name": "Garland Rose",
+				"rarity": 2
+			},
+			{
+				"id": "fest_parade_tulip",
+				"display_name": "Parade Tulip",
+				"rarity": 2
+			},
+			{
+				"id": "fest_crown_bloom",
+				"display_name": "Crown Bloom",
+				"rarity": 3
+			}
+		],
+		"thumbnail_path": "",
+		"run_bg_path": "",
+		"animal_skin_id": "",
+		"obstacle_theme_id": "",
+		"clear_rabbit_id": ""
+	},
+	"kit": {
+		"id": "bloom_festival",
+		"name": "Bloom Festival",
+		"kind": "event",
+		"palette": {
+			"tab": "#F2899F",
+			"tab_ink": "#3D2B3D",
+			"paper": "#FFF4F6",
+			"meter": "#F2899F"
+		},
+		"journal": {
+			"header": "res://assets/festival/journal_header.svg",
+			"emblem": "res://assets/festival/journal_emblem.svg",
+			"ornament": "res://assets/festival/journal_ornament.svg"
+		},
+		"roster": [
+			{
+				"id": "fest_ribbon_bell",
+				"display_name": "Ribbon Bell",
+				"rarity": 1,
+				"art": [
+					"res://assets/sprites/flowers/fest_ribbon_bell_t1.svg",
+					"res://assets/sprites/flowers/fest_ribbon_bell_t2.svg",
+					"res://assets/sprites/flowers/fest_ribbon_bell_t3.svg"
+				]
+			},
+			{
+				"id": "fest_confetti_daisy",
+				"display_name": "Confetti Daisy",
+				"rarity": 1,
+				"art": [
+					"res://assets/sprites/flowers/fest_confetti_daisy_t1.svg",
+					"res://assets/sprites/flowers/fest_confetti_daisy_t2.svg",
+					"res://assets/sprites/flowers/fest_confetti_daisy_t3.svg"
+				]
+			},
+			{
+				"id": "fest_lantern_tuft",
+				"display_name": "Lantern Tuft",
+				"rarity": 1,
+				"art": [
+					"res://assets/sprites/flowers/fest_lantern_tuft_t1.svg",
+					"res://assets/sprites/flowers/fest_lantern_tuft_t2.svg",
+					"res://assets/sprites/flowers/fest_lantern_tuft_t3.svg"
+				]
+			},
+			{
+				"id": "fest_garland_rose",
+				"display_name": "Garland Rose",
+				"rarity": 2,
+				"art": [
+					"res://assets/sprites/flowers/fest_garland_rose_t1.svg",
+					"res://assets/sprites/flowers/fest_garland_rose_t2.svg",
+					"res://assets/sprites/flowers/fest_garland_rose_t3.svg"
+				]
+			},
+			{
+				"id": "fest_parade_tulip",
+				"display_name": "Parade Tulip",
+				"rarity": 2,
+				"art": [
+					"res://assets/sprites/flowers/fest_parade_tulip_t1.svg",
+					"res://assets/sprites/flowers/fest_parade_tulip_t2.svg",
+					"res://assets/sprites/flowers/fest_parade_tulip_t3.svg"
+				]
+			},
+			{
+				"id": "fest_crown_bloom",
+				"display_name": "Crown Bloom",
+				"rarity": 3,
+				"art": [
+					"res://assets/sprites/flowers/fest_crown_bloom_t1.svg",
+					"res://assets/sprites/flowers/fest_crown_bloom_t2.svg",
+					"res://assets/sprites/flowers/fest_crown_bloom_t3.svg"
+				]
+			}
+		]
+	},
+	"notes": {
+		"fest_ribbon_bell": "Rings once for every friend who comes to the festival.",
+		"fest_confetti_daisy": "Sheds a little confetti whenever someone laughs.",
+		"fest_lantern_tuft": "Lights itself at dusk so the dancing can go on.",
+		"fest_garland_rose": "Grows in long loops, ready to hang between two posts.",
+		"fest_parade_tulip": "Always faces the music, wherever it is playing.",
+		"fest_crown_bloom": "Pip wears one for exactly one day every year."
+	}
+}
