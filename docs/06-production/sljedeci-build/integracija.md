@@ -11,7 +11,7 @@ povezano:
   - greske-katalog
   - fps-optimizacija-b24
   - optimizacija-memorija-start-paket
-ai_sažetak: "Integraciona grana sljedećeg builda (claude/next-build-integration-88396f, lokalna, nije pushana): talas 0 plana ugradnje redizajna (build 23 pregled, grane builda 24, memorija + D4, FPS + F3, Reduce motion, zvuk, kit, mockupi, art, perf, review) spojen osim redova 2 i 3 koji čekaju nove vrhove; 13 popravki iz pregleda builda 24, svaka sa testom; N-06 mapa kataloga, N-11; rezultati testova i šta ostaje za telefon."
+ai_sažetak: "Integraciona grana sljedećeg builda (claude/next-build-integration-88396f, lokalna, nije pushana): talas 0 plana ugradnje redizajna (build 23 pregled, grane builda 24, memorija + D4, FPS + F3, Reduce motion, zvuk, kit, mockupi, art, perf, review) spojen cijeli (red 1 do testiranog commita; redovi 2 i 3 kad su sesije završile); 13 popravki iz pregleda builda 24, svaka sa testom; N-06 mapa kataloga, N-11; rezultati testova i šta ostaje za telefon."
 ---
 
 # Sljedeći build — integraciona grana (bez redizajna)
@@ -23,7 +23,7 @@ ai_sažetak: "Integraciona grana sljedećeg builda (claude/next-build-integratio
 ## Ukratko
 
 - Prvi dio: **10 grana** (master, pregled builda 23, memorija + D4, FPS dva puta, F3 Ormar, Reduce motion, zvuk Z3/Z4, novi zvukovi). Sukobi samo u katalogu, `docs/05-technical/_index.md` i `sfx_gen.py`.
-- **Talas 0** (§ 1b): još 13 spajanja — hardening testova (do testiranog commita), Journal / Pip drži plijen, kozmetika paket 3, rewarded J2 (isključeno), kit, 4 mockupa, art, slike, perf, review. Sukobi u kodu: `item_preview.gd` (paket 3 ↔ D4) i šest fajlova rewardeda ↔ Second wind / sezona spremna. **Sve funkcije su zadržane.** Redovi **2 (`b24-run`) i 3 (`b24-arena`) čekaju nove vrhove** (nedovršen kod bez zastavice).
+- **Talas 0** (§ 1b): još 15 spajanja — hardening testova (do testiranog commita), run (#14 korpa, #17 let cvijeta, #18 Endless Calm / Brisk), Arena (C7 nagib sjemenki, K11 mod za ljevake), Journal / Pip drži plijen, kozmetika paket 3, rewarded J2 (isključeno), kit, 4 mockupa, art, slike, perf, review. Sukobi u kodu: `item_preview.gd` (paket 3 ↔ D4) i šest fajlova rewardeda ↔ Second wind / sezona spremna. **Sve funkcije su zadržane.** Redovi 2 i 3 su spojeni kad su sesije završile; sukobi `ui_pip.gd` (čuvani pogledi ↔ korpa na leđima) i `upgrade_price_button.gd` (K10 ↔ #17).
 - **N-06:** mapa kataloga u § 3a. **N-11:** `field_pip_life_smoke` je padao zbog Pipovog dnevnog poklona (isti uzrok kao #145), ispravljeno u FPS grani (`ae40b64`); ovdje prolazi.
 - Dva sudara koje git nije pokazao kao sukob: brojevi u katalogu (build 23 #130–#134 → **#230–#234**) i `daily_gift_smoke` (jedna grana je obrisala `_wait`, druga je dodala pozive) — katalog **#235**, **#236**.
 - **13 popravki iz pregleda builda 24** ([[06-production/build-24/pregled-koda-oblak|pregled]]): #2–#13. #1 je već bio popravljen (#127), samo provjeren. Svaka popravka ima test i svoj commit. Na starom kodu testovi padaju (A/B ispod).
@@ -57,8 +57,8 @@ Spisak je [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 4, redovi
 | Red | Grana | Spojeno | Merge | Sukobi i odluka |
 |---|---|---|---|---|
 | 1 | `claude/b23-test-hardening` | **do `1c97f9b`** (vrh `ba86eb2`) | `6d8adb7` | bez sukoba. `1c97f9b` (`journal_claim`, `muncher_rig` čekaju stanje) je testiran. WIP `ba86eb2` prepravlja još 43 smokea, od toga 32 nikad pokrenuta ni kompajlirana → čeka (Otvoreno) |
-| 2 | `claude/b24-run` | **ništa** (vrh `3b69cb5`) | — | WIP: #14 korpa na leđima gotova, ali #17 let cvijeta je živ kod bez zastavice, a `main_menu.gd` nije ni kompajliran; sesija ga upravo završava (lokalno već `e7bc40b`) → čeka novi vrh |
-| 3 | `claude/b24-arena-c9892b` | **ništa** (vrh `b2445df`) | — | WIP: C7 „sjemenke se gledaju" je živ kod, FPS uslov (+0,3 ms) nije potvrđen (izmjereno +0,59); K11 je samo patch → čeka novi vrh |
+| 2 | `claude/b24-run` | cijela `bbd5bc2` (pushana) | `512f54d` | #14, #17, #18 gotovi i testirani (`build-24/run.md` § 8–11). Sukobi, sve zadržano: `ui_pip.gd` — čuvani pogledi (FPS: novi rječnici, `_sync_hidden`, pauzirani dijelovi) + korpa na leđima; čuvan pogled u `_take_view` skida korpu, a `_put_view` je kači kao `_build_view`, pa vraćen pogled nikad nema dvije. `upgrade_price_button.gd` — K10 znak rijetkosti + `x` iz zajedničkog `_price_layout` (#17 iz njega uzima tačke leta; ista vrijednost kao stari `x += DISC + GAP`). `scope-i-granice` — red run iz grane (samo dodaje drugi talas). Katalog #250, #251 jedinstveni |
+| 3 | `claude/b24-arena-c9892b` | cijela `fb461f0` (lokalni vrh; sesija ih je zatvorila 2026-12-29) | `bdec5b9` | C7 prošao FPS uslov (+0,23 ms prema susjednim blokovima, prag +0,3), K11 primijenjen i testiran. Changelog: red integracije (#123, prenumerisan u build 24 integraciji) umjesto starog #119 iz grane, pa novi unosi C7 i K11. Katalog #170, #171 jedinstveni. `run_controller.gd` i `game_state.gd` spojeni bez sukoba s granom run; zrcaljena traka (K11) nosi Pipa s korpom (#14) samo kao sliku, bez teksta |
 | 4 | `claude/b24-journal-season-a60a0c` | cijela `f21b450` | `571c0f8` | #15 Pip drži najbolji plijen gotov i testiran; #16 motivi su samo patch i fajlovi u `docs/06-production/wip/b24-journal/` (nije primijenjeno, Godot ih ne vidi). Katalog #160, #161 jedinstveni; changelog oba |
 | 5 | `claude/b24-cosmetics-3` | cijela `d1ff52e` | `1b12e1d` | kod, testovi i docs gotovi; fale samo slike. `item_preview.gd`: memorija (D4) je u čekanje atlasa dodala provjeru malog RAM-a (`_may_request_atlas`), paket 3 je istu petlju izvukao u `_until_near_scroll_view()` za ukrase staze → atlas skina čeka i D4 provjeru, ukrasi staze čekaju samo vidljivi dio (kao u paketu 3) |
 | 6 | `claude/b24-rewarded` | cijela `5be36bb` | `8f7aa61` | oba mjesta isključena (`data/ads/rewarded_spots.json`); WIP je status + model ekonomije. Sukobi, sve zadržano: `game_state.gd` (`rewarded_spots` uz `weekly_seed` i `season_ready`: polje, init, save, load), `level_path_reward_popup.gd` (K1 trenutak za ocjenu + J2 „×2 coins"), `shop_screen.gd` (`_sync_new_looks` + reset ponude Free coins), komentari analitike, `test_retention_forecast.py` (red zbira ima i `sw`/`swr`/`swp` i `q_`/`x_`/`w_`/`o_`; 40 / 40), scope, changelog |
@@ -73,9 +73,9 @@ Spisak je [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 4, redovi
 | 14 | `claude/redesign-godot-perf-15636b` | `c57b1d2` | `c7aeef9` | katalog (#204–#206 jedinstveni). Uz bench i „Android Phone Perf" preset: N-03 i N-08 (mjerni APK ne šalje analitiku) |
 | — | `claude/review-bug-sec-e13111` | `160495a` | `ef6a92a` | bez sukoba. N-02 (kapija provjerava MeadowNotify), N-05 (env se vraća). `release-gate-test.ps1` 23 / 23, `android-presets-test.ps1` OK |
 
-Popravka testa na integraciji: `season_ready_smoke` `_all_off()` sada gasi i Pipov dnevni poklon i dnevne zadatke, kao `home_tab_news_smoke`. Na čistom saveu (`-CleanSave`) tačka Home je gorjela zbog `goals` i `pip_gift`, ne zbog sezone. Uzrok postoji i na bazi (smoke i `home_news.gd` nisu mijenjani), isti obrazac kao #145.
+Popravke testova na integraciji (`10fb9bf`): `season_ready_smoke` `_all_off()` sada gasi i Pipov dnevni poklon i dnevne zadatke, kao `home_tab_news_smoke`; `field_pip_holds_loot_smoke` (red 4) označi današnji poklon uzetim — dok Pip drži poklon, nalaz čeka (G4 ima prednost; korak 5 poklon i dalje forsira preko `pip_gift_check`). Poslije redova 2 i 3 (`27d202b`): `arena_pour_light_smoke` čita crtež sjemenke s `Tilt/Art` (C7: Node2D u centru sjemenke, crtež u mirovanju na `-size / 2`), `run_basket_back_smoke` ispisuje `ime OK`. Na čistom saveu (`-CleanSave`) tačka Home je gorjela zbog `goals` i `pip_gift`, ne zbog sezone. Uzrok postoji i na bazi (smoke i `home_news.gd` nisu mijenjani), isti obrazac kao #145.
 
-Katalog grešaka poslije svih spajanja: **182 unosa, nijedan broj dvaput** (`grep -o '^## #[0-9]*' … | sort | uniq -d` je prazno).
+Katalog grešaka poslije svih spajanja: **192 unosa, nijedan broj dvaput** (`grep -o '^## #[0-9]*' … | sort | uniq -d` je prazno).
 
 ## 2. Popravke iz pregleda builda 24
 
@@ -114,7 +114,7 @@ Pregled builda 23 je uzeo #130–#134, a iste brojeve su imale grane memorije (#
 | #133 | **#233** | „Welcome back!" prebriše otvoren prozor poklona |
 | #134 | **#234** | vijenac ostane nevidljiv kad se u toku ulaza otvori druga sezona |
 
-#130, #131, #133 su ostali memoriji, #132 FPS-u, #134 zvuku (`startup_memory_bench.gd` „katalog #133" pokazuje na memorijski unos — tačno). Ostale grane talasa 0 donijele su #160, #161, #201, #202, #204–#206 — jedinstveni. Poslije svih spajanja katalog ima **189 unosa, nijedan broj dvaput**. Rezervisani blokovi za redizajn: [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 2.1 (#300–#379); K11 (red 3) nosi svoj unos „#150" u patchu — dobiće broj kad se primijeni.
+#130, #131, #133 su ostali memoriji, #132 FPS-u, #134 zvuku (`startup_memory_bench.gd` „katalog #133" pokazuje na memorijski unos — tačno). Ostale grane talasa 0 donijele su #160, #161, #170, #171, #201, #202, #204–#206, #250, #251 — jedinstveni. Poslije svih spajanja katalog ima **192 unosa, nijedan broj dvaput**. Rezervisani blokovi za redizajn: [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 2.1 (#300–#379); K11 (red 3) je svoj „#150" iz patcha primio kao **#170** još na svojoj grani.
 
 ## 3b. Novi unosi u katalogu
 
@@ -133,6 +133,7 @@ Pregled builda 23 je uzeo #130–#134, a iste brojeve su imale grane memorije (#
 3. **#10 podsjetnici poslije Back.** Uključiti podsjetnike, izaći Back dugmetom s Homea, pa `adb shell dumpsys jobscheduler | grep mergemeadow` (ili sutra stigne poruka).
 4. **#2** tap i povlačenje po zalijepljenom zaglavlju Journala (prstom): ne otvara red ispod, skrol radi.
 5. **#5** Pauza → Quit nekoliko puta na istom levelu: Second wind se ne nudi zbog izlazaka.
+6. **Redovi 2 i 3:** provjere na telefonu su u [[06-production/build-24/run|run]] (§ 8–11; #18 modal: dodirnuti traku tabova dok je otvoren) i [[06-production/build-24/mod-za-ljevake|mod-za-ljevake]]. Na integraciji uz to: Left-handed uključen + run s izabranim sjemenom (Pip s korpom na zrcaljenoj traci desno).
 
 ## 5. Testovi
 
@@ -149,11 +150,12 @@ Svi smokeovi i GUT idu sa `APPDATA` na scratch kopiju (pravi save vlasnika nije 
 | popravke b24 | ciljani GUT 80 / 80 (`test_weekly_seed`, `test_level_difficulty`, `test_analytics_v2`, `test_pest_rescue`, `test_reminders`) | 15 / 15 ciljanih (Journal, run, Arena, Home, sezona) |
 | pun krug prije talasa 0 (`4a2d87c`) | 624 / 624 (65 skripti, 10514 provjera) | 160 / 166 OK; prekinut restartom aplikacije. Pali `season_ready` (tačka Home gori zbog `goals` i `pip_gift` na čistom saveu → `10fb9bf`) i `shop_looks_v2` („Frost preview has no Pip“; poslije spajanja paketa 3 prolazi); `upgrades_per_season` prekinut, `wardrobe` i `weekly_seed` nisu stigli (u ciljanom krugu talasa 0 sva tri OK) |
 | talas 0 (`ef6a92a` + import) | **662 / 662** (69 skripti, 10938 provjera) | ciljani 21 / 22 (pao novi `field_pip_holds_loot` — Pipov poklon, isti obrazac kao #145 → `10fb9bf`, poslije OK); `field_pip_life` 4 / 4 na integraciji (N-11) |
-| **talas 0: pun krug** (`10fb9bf`) | — | _upisuje se_ |
+| talas 0 bez redova 2 i 3: pun krug (`95330e1`) | — | **169 / 169** (`-CleanSave -Workers 1`, smoke po smoke kroz watchdog) |
+| **talas 0 cijeli** (`bdec5b9` + import) | **689 / 689** (73 skripte, 11138 provjera) | **171 / 173** (`-CleanSave -Workers 1`, smoke po smoke kroz watchdog). Pala 2, oba testovi → `27d202b`, ponovo 2 / 2 OK: `arena_pour_light` je tražio crtež sjemenke na staroj putanji (C7 ga stavlja pod `Tilt`), `run_basket_back` je prolazio ali ispisivao `ime: OK` (#237). **Talas 0 zelen.** |
 
 ## 6. Otvoreno
 
-- **Talas 0 — čeka:** red 2 `claude/b24-run` (#17 let cvijeta, #18 Endless Calm / Brisk) i red 3 `claude/b24-arena-c9892b` (C7, K11) — novi vrhovi od sesija #16–#20; `claude/b23-test-hardening` WIP `ba86eb2` (32 nepokrenuta smokea); krug 7 mockupa Boosters (Magnet, Twin, Loot).
+- **Van talasa 0 (nije spojeno):** `claude/b23-test-hardening` WIP `ba86eb2` (32 nepokrenuta smokea); krug 7 mockupa Boosters (Magnet, Twin, Loot) poslije `15e7cdb`. Vrh arene `fb461f0` je lokalan (nije pushan).
 - **Odluke vlasnika (2026-12-28) za redizajn:** budžet paketa za art do +25 MB AAB-a; bez događaja `look_view`; Boosters sheet dobija Magnet, Twin i Loot (U3).
 - **N1–N3 iz pregleda builda 24 nisu rađene** (napomene, ne greške): CSV zaglavlje telemetrije u starom fajlu (samo debug), komentar „nikad ID“ uz `look_buy`, `flower_notes.json` u testovima iz paketa; version code je još 22 (podiže se pri pravljenju builda, ne ovdje).
 - **N-11** (`field_pip_life_smoke` pada i na bazi): uzrok je Pipov dnevni poklon koji smoke nije gasio — padao je u dane kad u kopiranom saveu vlasnika poklon nije bio uzet (#145). Ispravljeno u FPS grani (`ae40b64`, spojeno); na integraciji 4 / 4. Na bazi `a483b75` nije ponovo pokretan — tamo je smoke stara verzija bez te ispravke.
