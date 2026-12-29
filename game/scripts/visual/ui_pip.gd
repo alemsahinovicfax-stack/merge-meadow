@@ -856,6 +856,26 @@ func set_view(v: String) -> void:
 		play(loop_id)
 
 
+## Sagradi pogled `v` unaprijed i čuva ga van stabla, kao da je rig već bio u njemu: prvi
+## set_view(v) ga onda vrati (~1,5 ms) umjesto da gradi (5–9 ms). Prikazani pogled ostaje, ali se
+## vrati na stanje gradnje i klip krene ispočetka (kao poslije set_view), pa zovi dok je rig skriven
+## ili miruje. false = ništa nije rađeno (rig nije sagrađen, `v` je prikazan ili već čuvan).
+func prebuild_view(v: String) -> bool:
+	if not _built or v == view or not (_rig.get("views", {}) as Dictionary).has(v):
+		return false
+	if _kept_fits(_kept_views.get(v, {})):
+		return false
+	var cur: String = str(body.current_animation) if body != null else ""
+	var shown := view
+	_swap_view(v)
+	_swap_view(shown)
+	if not cur.is_empty():
+		play(cur)
+	elif not loop_id.is_empty():
+		play(loop_id)
+	return true
+
+
 func set_skin(key: String) -> void:
 	if key.is_empty():
 		key = "classic"

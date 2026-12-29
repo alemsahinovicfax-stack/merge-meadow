@@ -71,6 +71,8 @@ var _upgrade_flash_kind: String = ""
 var _missing_route_pending: bool = false
 ## FIX-TEL-8e · kartice boostova (UpgradeCardScript) po vrsti; grade se iz koda u _build_upgrade_cards.
 var _upgrade_cards: Dictionary = {}
+## FPS b24: labela kojom je donji red polja zadnji put stilizovan ("" = još nije).
+var _bottom_row_label: String = ""
 var magnet_title: Label
 var magnet_button: UpgradePriceButtonScript
 var loot_boost_title: Label
@@ -500,8 +502,13 @@ func _apply_mode_layout(field_open: bool) -> void:
 ## FieldScreen.dc.html: crtani chevron / dva prstena + tekst 38/900.
 func _style_field_bottom_row() -> void:
 	var back_label := LevelPathKit.S_BACK if GameState.level_path_open else "Seasons"
-	_style_sticker_button(seasons_row_button, UiHomeField.SEASONS_BTN.size, UiHomeField.seasons_button(), back_label, "chevron", 14)
-	_style_sticker_button(endless_play_button, UiHomeField.ENDLESS_BTN.size, UiHomeField.endless_button(), "Endless", "rings", 12)
+	# FPS b24: stilovi i fontovi donjeg reda se ne mijenjaju — ponovo se postavljaju samo kad se
+	# promijeni labela (1–2 ms u frejmu otvaranja polja). Stanje Endlessa ide uvijek.
+	var label_now := seasons_row_button.label_text if seasons_row_button != null else back_label
+	if back_label != _bottom_row_label or label_now != back_label:
+		_style_sticker_button(seasons_row_button, UiHomeField.SEASONS_BTN.size, UiHomeField.seasons_button(), back_label, "chevron", 14)
+		_style_sticker_button(endless_play_button, UiHomeField.ENDLESS_BTN.size, UiHomeField.endless_button(), "Endless", "rings", 12)
+		_bottom_row_label = back_label
 	_refresh_endless_button()
 
 
@@ -634,13 +641,17 @@ func field_toast_text() -> String:
 	return _field_toast.text if _field_toast != null and _field_toast.visible else ""
 
 
-func _refresh_field_upgrades() -> void:
+## `even_hidden`: osvježi i skriven sheet (otvaranje sheeta). Inače se skriven sheet ne dira —
+## FPS b24: kartice su 2–3 ms u frejmu otvaranja polja, a niko ih ne vidi do otvaranja sheeta.
+func _refresh_field_upgrades(even_hidden: bool = false) -> void:
 	if upgrades_vbox == null:
 		return
 	_refresh_upgrades_button()
 	if not GameState.home_season_field_open:
 		return
 	_build_upgrade_cards()
+	if not even_hidden and upgrades_overlay != null and not upgrades_overlay.visible:
+		return
 	_style_upgrade_season_title()
 	var season_id := GameState.upgrade_sheet_season_id()
 	_refresh_upgrade_kept_note(season_id)
@@ -1652,7 +1663,7 @@ func _open_upgrades_sheet() -> void:
 	if not GameState.home_season_field_open or upgrades_overlay == null:
 		return
 	_fit_upgrades_panel()
-	_refresh_field_upgrades()
+	_refresh_field_upgrades(true)
 	_open_sheet(upgrades_overlay, upgrades_panel, UiHomeField.SHEET_UPGRADES_H)
 
 

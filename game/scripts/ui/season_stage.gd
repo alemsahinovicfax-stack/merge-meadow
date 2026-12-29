@@ -21,6 +21,8 @@ const TAB_FREE := "free"
 const TAB_PREMIUM := "premium"
 ## Build 23 · D3: traka stanja kartice kad je svih 13 mjesta livade izraslo.
 const S_MEADOW_COMPLETE := "Meadow complete"
+## FPS b24: livada kartice susjeda se gradi unaprijed (_warm_neighbours) — pauza između pokušaja.
+const WARM_NEIGHBOURS_SEC := 0.8
 
 @onready var page_bg: ColorRect = %PageBg
 @onready var season_tabs: HomeV3Tabs = %SeasonTabs
@@ -63,6 +65,9 @@ var _known_playable: Dictionary = {}
 var _known_ready: bool = false
 var _chrome: Dictionary = {}
 var _chrome_home: Dictionary = {}
+## Sezone čija je livada kartice sagrađena unaprijed (_warm_neighbours) i tajmer na čekanju.
+var _warmed: Dictionary = {}
+var _warm_pending: bool = false
 
 var _seen_focus: String = ""
 ## Level Path (design_handoff_level_path): put sezone iznad polja; Play u polju ga otvara.
@@ -567,6 +572,38 @@ func _refresh_view() -> void:
 	season_dots.dots = dots
 	season_dots.queue_redraw()
 	_apply()
+	_warm_neighbours_soon()
+
+
+## FPS b24: livada kartice (SeasonBackdrop.field_scene, statički keš) se gradila prvi put kad se
+## sezona prikaže — 5–10 ms u frejmu swipea. Sada se gradi za susjede prikazane kartice, jedna
+## sezona po mirnom frejmu (polje zatvoreno, kartica miruje, igrač ne dira ekran). Isti keš, ista slika.
+func _warm_neighbours_soon() -> void:
+	if _warm_pending or not is_inside_tree():
+		return
+	_warm_pending = true
+	get_tree().create_timer(WARM_NEIGHBOURS_SEC).timeout.connect(_warm_neighbours)
+
+
+func _warm_neighbours() -> void:
+	_warm_pending = false
+	if not is_inside_tree() or GameState.home_season_field_open:
+		return
+	var ids := tab_ids(_tab)
+	var todo := ""
+	for step in [1, -1]:
+		var j: int = _idx + step
+		if j >= 0 and j < ids.size() and not _warmed.has(ids[j]):
+			todo = ids[j]
+			break
+	if todo.is_empty():
+		return
+	if is_busy() or UiActivity.busy():
+		_warm_neighbours_soon()
+		return
+	_warmed[todo] = true
+	SeasonBackdrop.field_scene(todo)
+	_warm_neighbours_soon()
 
 
 # --- crtanje stanja (biranje + prelaz) ---

@@ -11,6 +11,7 @@ extends SceneTree
 ##   arena_*     — mirno polje, sipanje, spajanje (stvarni drag → merge → combo), muncher jede,
 ##                 usisavanje ostataka
 ##   run         — run s promjenom staze svakih 0,7 s (pickupi, grm, burst)
+##   run_early / run_mid / run_late — Endless od sata 0:00 / 2:00 (start Briska) / 5:00
 ##   loot        — loot ekran posle runa
 ##   journal_scroll_gold — Album sa zlatnim okvirom (prozor + poklopci)
 ##   settings_*  — Settings: ulaz / izlaz, vučenje slidera, skrol
@@ -619,6 +620,37 @@ func _merge_one(ctrl: Node) -> bool:
 	return false
 
 
+## Endless run Country Blooma od sata `start_sec` (Endless config i gustoća staze idu po satu).
+## Pip ne pada (prepreka odspojena), traka se mijenja svakih 0,7 s; na kraju je run opet level.
+func _endless_sample(label: String, start_sec: float) -> void:
+	_gs.set("active_season_id", "country_bloom")
+	_gs.set("run_is_endless", true)
+	_gs.set("endless_start_sec", start_sec)
+	_gs.call("begin_fresh_run")
+	var run := (load(RUN_SCENE) as PackedScene).instantiate()
+	_host.add_child(run)
+	await _frames(30)
+	var player: Node = run.get_node("Player")
+	var hit := Callable(run, "_on_player_hit_obstacle")
+	if player.is_connected("hit_obstacle", hit):
+		player.disconnect("hit_obstacle", hit)
+	var rs := {"next": 0.0, "dir": 1}
+	await _sample(label, 10.0, func(t: float) -> void:
+		if t >= rs["next"]:
+			rs["next"] = t + 0.7
+			var lane := int(player.get("lane_index")) + int(rs["dir"])
+			if lane < 0 or lane > 2:
+				rs["dir"] = -int(rs["dir"])
+				lane = int(player.get("lane_index")) + int(rs["dir"])
+			player.set("lane_index", lane)
+			player.call("_apply_lane", true))
+	print("PERF_RUN %s clock %.1f s (start %.0f s)" % [label, float(run.get("elapsed")), start_sec])
+	run.queue_free()
+	await _frames(3)
+	_gs.set("run_is_endless", false)
+	_gs.set("endless_start_sec", 0.0)
+
+
 ## Hub je već oslobođen na kraju _hub_suite; u root modu root nosi i autoloade — ne dirati.
 func _run_suite() -> void:
 	await _frames(3)
@@ -670,6 +702,11 @@ func _run_suite() -> void:
 		run2.queue_free()
 		await _frames(3)
 		_gs.set("active_season_id", "country_bloom")
+	# FPS b24 krug 6: Endless rano / srednje / kasno — sat 0:00, 2:00 (start Briska, gušća staza)
+	# i 5:00. Ista traka svakih 0,7 s kao run_play.
+	for spec in [["run_early", 0.0], ["run_mid", 120.0], ["run_late", 300.0]]:
+		if _wants(str(spec[0])):
+			await _endless_sample(str(spec[0]), float(spec[1]))
 	if _wants("loot"):
 		_gs.call("finish_run", {"clover": 6, "daisy": 3}, 24, false, 60.0)
 		var loot := (load(LOOT_SCENE) as PackedScene).instantiate()

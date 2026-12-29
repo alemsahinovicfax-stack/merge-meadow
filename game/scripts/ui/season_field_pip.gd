@@ -19,6 +19,9 @@ const HOLD_SEED_Z := 7
 ## Šape skupljene kao kad hvata laticu (sg_petal 1,4–2,4 s): pomak od mirovanja i ugao.
 const HOLD_ARM_SHIFT := Vector2(8.0, -6.0)
 const HOLD_ARM_DEG := 40.0
+## Gradnja pogleda za hod unaprijed (_prebuild_walk): toliko s poslije riga, pa opet dok igrač dira.
+const PREBUILD_WALK_SEC := 3.0
+const PREBUILD_WALK_TRIES := 10
 
 var actor: UiPip
 var _pose: String = "walk"
@@ -30,6 +33,7 @@ var _held: Node2D = null
 ## Sjeme koje Pip treba držati i kad se rig tek pravi (atlas još nije spreman).
 var _hold_want: String = ""
 var _arms_posed: bool = false
+var _prebuild_tries: int = 0
 
 
 func _ready() -> void:
@@ -69,6 +73,26 @@ func _ensure_actor() -> void:
 	set_pose(_pose, _walking)
 	if not want.is_empty():
 		hold_seed(want)
+	_prebuild_walk_soon()
+
+
+## FPS b24 (Otvoreno 3): pogled za hod (profil) se gradi unaprijed, dok je Pip polja skriven
+## (polje zatvoreno) i igrač ne dira ekran. Inače ga gradi prvi hod poslije prvog otvaranja
+## polja, u frejmu kraja otvaranja (5–9 ms). Vidljiv Pip ga gradi kao i prije, prvim hodom.
+func _prebuild_walk_soon() -> void:
+	if not is_inside_tree() or _prebuild_tries >= PREBUILD_WALK_TRIES:
+		return
+	_prebuild_tries += 1
+	get_tree().create_timer(PREBUILD_WALK_SEC).timeout.connect(_prebuild_walk)
+
+
+func _prebuild_walk() -> void:
+	if actor == null or not is_instance_valid(actor) or not is_inside_tree() or actor.is_visible_in_tree():
+		return
+	if UiActivity.busy():
+		_prebuild_walk_soon()
+		return
+	actor.prebuild_view("side")
 
 
 func _notification(what: int) -> void:
