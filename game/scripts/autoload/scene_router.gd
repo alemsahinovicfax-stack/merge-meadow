@@ -29,6 +29,11 @@ func is_input_blocked() -> bool:
 
 func change_to(path: String) -> void:
 	_input_block_until_msec = Time.get_ticks_msec() + INPUT_BLOCK_MS
+	# Review N-13: rewarded koji se još učitava pripada ekranu koji upravo odlazi — ne smije iskočiti
+	# na sljedećoj sceni (reklama na ekranu se ne prekida; AdManager to sam provjeri).
+	var ads := get_node_or_null("/root/AdManager")
+	if ads != null and ads.has_method("cancel_rewarded"):
+		ads.call("cancel_rewarded")
 	call_deferred("_change_to", path)
 
 

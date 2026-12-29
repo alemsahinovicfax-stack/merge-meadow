@@ -2402,6 +2402,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `finish_run` jednom računa `played = elapsed − run_start_clock()` i daje ga polju, dnevnim ciljevima i ciljevima Endlessa. Najduže odigrano po sezoni je novi ključ `season_endless_played` (sezona bez reda uzima rekord: prije Briska sat = odigrano). Poruka „Goal 5:00!" u runu takođe ide po odigranom. GUT `test_endless_brisk` (3 testa; bez popravke padaju).
 **Pravilo:** kad uvedeš pomak sata (start od 2:00, Revive, pauza), izračunaj „stvarno odigrano" na JEDNOM mjestu i proslijedi ga svim potrošačima; pri spajanju grana traži sve pozivaoce iste vrijednosti, ne samo one koje je grana znala.
 
+## #401 — rewarded koji se učitava nema vlasnika: kasna reklama iskoči na drugom ekranu, nagrada nestane
+
+**Datum:** 2026-12-29 (sljedeći build · review N-13; Double i Revive su na Playu od builda 21)
+**Simptom:** reklama nije unaprijed učitana, igrač tapne Double (učitavanje do 8 s), pa Camp ili Retry. Loot ekran nestane, reklama se učita i iskoči preko Campa ili usred novog runa. Igrač je odgleda, a `rewarded_completed` nema slušaoca (ekran se odjavio u `_exit_tree`) — plijen se ne udvostruči, analitika je broji kao datu nagradu. Isto za ×2 na sanduku kad igrač pređe na drugi tab huba (stranica ostaje u stablu, `PROCESS_MODE_DISABLED`). ×2 se upisivao tek poslije hold tweena od 0,55 s, a tween stoji na stranici van ekrana.
+**Uzrok:** `AdManager.request_rewarded` nije znao ko čeka ishod; callback učitavanja je provjeravao samo serijski broj. Isplatu radi ekran, pa ekran koji je otišao = izgubljena nagrada.
+**Rješenje:** `request_rewarded(placement, requester)` — AdManager drži WeakRef i sluša `tree_exiting` → `cancel_rewarded()` (`rewarded_failed(…, "cancelled")`, nije `ad_fail`). Kad reklama stigne, ne prikaže se ako je vlasnik otišao ili stao (`can_process()`). `SceneRouter.change_to` otkaže reklamu koja se učitava i kad pozivalac nije dao vlasnika. Reklama koja je već na ekranu se ne prekida. ×2 se upiše odmah poslije reklame (`_take`), hold je samo prikaz (`_present`). Izabrano „ne prikazuj" umjesto „prikaži pa plati iz autoloada": nagrade se vežu za stanje ekrana koji je otišao, a reklama u trenutku koji igrač nije izabrao krši Pillar 2 i AdMob pravilo za rewarded. GUT `test_ad_placements` (4) i `test_ad_manager` (2), lažni backend s odgođenim `load_rewarded`; bez popravke padaju.
+**Pravilo:** asinhroni zahtjev koji traje sekundama (reklama, kupovina, mreža) mora znati ko čeka odgovor i moći se otkazati kad taj ode; odgovor koji stigne bez slušaoca je greška, ne „no-op". Nagradu upiši čim je zarađena, animacija ide poslije.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
