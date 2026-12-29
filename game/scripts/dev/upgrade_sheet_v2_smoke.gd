@@ -231,6 +231,21 @@ func _run() -> void:
 	if (note_lab == null or not note_lab.is_visible_in_tree()):
 		_fail("KeptNote label should be visible in the sheet")
 	home.call("_close_upgrades_sheet")
+
+	# 5. FPS b24: skriven sheet se ne osvježava (sync_field_backdrop polja), otvaranje ga osvježi.
+	(_gs.get("season_upgrades") as Dictionary)["frost_orchard"] = {"magnet": 3, "loot": 2, "twin": 2}
+	_gs.call("apply_active_upgrade_levels")
+	home.call("sync_field_backdrop")
+	home.call("_open_upgrades_sheet")
+	await _frames(2)
+	var frost_magnet: Node = home.call("get_upgrade_card", "magnet")
+	if str(frost_magnet.call("level_text")) != "Lv 3 / 4":
+		_fail("opening the sheet should show the level set while it was hidden, got %s" % frost_magnet.call("level_text"))
+	var title := home.get("upgrades_title") as Label
+	var frost_def: SeasonDef = _gs.call("get_season_def", "frost_orchard")
+	if title == null or title.text != frost_def.display_name:
+		_fail("sheet title should name Frost Orchard, got '%s'" % (title.text if title else "<none>"))
+	home.call("_close_upgrades_sheet")
 	_done()
 
 
