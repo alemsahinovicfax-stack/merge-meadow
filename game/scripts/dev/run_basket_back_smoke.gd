@@ -75,7 +75,8 @@ func _run() -> void:
 	run.queue_free()
 	await _frames(3)
 	await _check_no_basket()
-	print("run_basket_back_smoke: %s" % ("FAIL" if _failed else "OK"))
+	# smoke-all traži „<ime> OK" (bez dvotačke, katalog #237).
+	print("run_basket_back_smoke %s" % ("FAIL" if _failed else "OK"))
 	_quit(1 if _failed else 0)
 
 
