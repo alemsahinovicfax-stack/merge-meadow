@@ -271,6 +271,9 @@ var reduce_motion: bool = false
 var vibration_enabled: bool = true
 ## Build 22 (izmjena 4), settings.cfg: tap u lijevu / desnu polovinu ekrana u runu = jedna staza.
 var tap_to_move: bool = false
+## Build 24 · K11, settings.cfg: mod za ljevake — u runu pauza lijevo i traka napretka desno, u Areni
+## Pip desno (UiRun.pause_rect / hud_rect / rail_*, UiArena.pip_position).
+var left_handed: bool = false
 var starter_pack_owned: bool = false
 ## Tokeni IAP kupovina koje su već dodijelile potrošni Loot Burst. Opcioni ključ
 ## u saveu — stari save bez njega ostaje prazan (ne diže SAVE_VERSION).

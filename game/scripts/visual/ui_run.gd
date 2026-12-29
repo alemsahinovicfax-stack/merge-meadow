@@ -90,6 +90,37 @@ const FONT_TOAST := 38
 const RAIL_RECT := Rect2(24, 200, 116, 1540)
 const RAIL_FILL := Color("#A8E6CF")
 
+# --- Build 24 · K11: mod za ljevake (GameState.left_handed) ---------------------------------------
+# Pauza ide na lijevi kraj gornjeg reda; Level · Coin · Seed (i toast ispod Seed) se pomjere desno za
+# širinu pauze + razmak, isti redoslijed: pauza 40–168, Level 184 (max 648), Coin 664–844, Seed 860–1040.
+# Traka napretka (s tamnim pojasom) je zrcalna slika u desnom pojasu: staze su 170–910, simetrične oko
+# 540, pa desni pojas 912–1080 ima isto mjesta kao lijevi. Swipe, tap i staze se ne mijenjaju.
+const BASE_W := 1080.0
+const PAUSE_RECT_LEFT_HANDED := Rect2(40, 60, 128, 128)
+const LEFT_HANDED_SHIFT := 144.0   # PAUSE_RECT.size.x + 16
+
+
+static func pause_rect(left_handed: bool) -> Rect2:
+	return PAUSE_RECT_LEFT_HANDED if left_handed else PAUSE_RECT
+
+
+## Čip gornjeg reda / toast (LEVEL_CHIP_RECT, COIN_CHIP_RECT, SEED_CHIP_RECT, FEED_RECT) u modu.
+static func hud_rect(rect: Rect2, left_handed: bool) -> Rect2:
+	if not left_handed:
+		return rect
+	return Rect2(rect.position + Vector2(LEFT_HANDED_SHIFT, 0.0), rect.size)
+
+
+## Traka napretka: položaj i skala čvora (px baze × s). Ljevak: zrcalno oko sredine ekrana
+## (scale.x < 0, lokalni x 0 → BASE_W − RAIL_RECT.position.x).
+static func rail_position(left_handed: bool, s: float) -> Vector2:
+	var x := (BASE_W - RAIL_RECT.position.x) if left_handed else RAIL_RECT.position.x
+	return Vector2(x, RAIL_RECT.position.y) * s
+
+
+static func rail_scale(left_handed: bool, s: float) -> Vector2:
+	return Vector2(-s if left_handed else s, s)
+
 # --- RewardBush (šav između staza; pravila: run_hud_export.json → bush) ----
 const BUSH_SIZE := Vector2(120, 140)
 const BUSH_PIVOT := Vector2(60, 124)

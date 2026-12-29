@@ -2378,6 +2378,22 @@ Stara verzija pada na prva dva.
 **Rješenje:** helper prima `Variant` (`func _choice_of(home: Variant)`) pa radi `is_instance_valid`. Poslije dodira koji može promijeniti scenu provjerava se `GameState` i `current_scene`, a ne stari node.
 **Pravilo:** u smokeu je svaka referenca na scenu sumnjiva poslije dodira koji vodi kroz `SceneRouter`. Helperi za takve reference nisu tipizirani. Script error u `await` lancu ne gasi smoke, nego ga ostavi da visi, pa smokeove uvijek puštaj s timeoutom.
 
+## #170 — reflektor vodiča promaši zrcaljen čvor (negativna širina)
+
+**Datum:** 2026-12-28 (build 24 · K11 mod za ljevake; #150–#157 su uzele druge grane)
+**Simptom:** traka napretka ljevaka je zrcaljena (`scale.x < 0`) i stoji desno (x 940–1056), ali `Guide.rect_of(traka)` vrati pravougaonik x 1056–1172 i y prema GORE od trake — reflektor vodiča „Reach the gate“, tap kroz rupu i `Guide.union` bi gađali prazno mjesto desno od ekrana.
+**Uzrok:** `rect_of` je pravio `Rect2(xf.origin, size * xf.get_scale())`. Godot `Transform2D.get_scale()` znak zrcaljenja stavlja na **Y**, ne na X (zrcaljenje po X čita kao okret 180° + scale `(1, −1)`), pa je i prvi pokušaj ispravke (`.abs()` na rezultat) bio pogrešan — GUT ga je uhvatio (lijeva ivica 1056 umjesto 940).
+**Rješenje:** `xf * Rect2(Vector2.ZERO, size)` — omeđujući pravougaonik transformisanog recta (isti rezultat kao prije za nezrcaljen čvor, i za skaliran). GUT `test_left_handed` (zrcaljen, nezrcaljen, skaliran čvor), `left_handed_smoke` provjerava rupu vodiča na traci desno.
+**Pravilo:** pravougaonik čvora iz transforma računaj kao `xf * Rect2(Vector2.ZERO, size)`, ne `size * xf.get_scale()` (ni `get_global_rect()`, isti problem) — čvor može biti zrcaljen ili zarotiran.
+
+## #171 — rotacija Controla svaki frejm ga ponovo iscrta (+0,75 ms za 8 sjemenki)
+
+**Datum:** 2026-12-29 (build 24 · C7 nagib istih sjemenki, `arena_seed_lean_bench.gd`)
+**Simptom:** nagib do 8 sjemenki prema podignutoj (samo promjena ugla crteža, ≤ 16 čvorova) je s 200 sjemenki u Areni dizao medijan frejma za +0,75 ms, a CPU samog `ArenaSeedLean.tick` je bio ~0,1 ms; draw calls isti. FPS uslov (≤ +0,3 ms) pada.
+**Uzrok:** ugao se mijenjao na Controlu crteža (`_art.rotation`). `Control.set_rotation` (kao i `scale`, `pivot_offset`) zove `queue_redraw()`, pa je svaka nagnuta sjemenka svaki frejm dok se ugao kreće iznova izvršavala svoj `_draw` (sjemenka, prsten rijetkosti, oznaka oblika).
+**Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
+**Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

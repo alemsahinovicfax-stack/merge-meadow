@@ -93,6 +93,17 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Kod: jedna funkcija `UiPalette.draw_rarity_mark` (jedan mesh s bojama vrhova po znaku, bez tekstura), prekidač `UiPalette.rarity_shapes`, čvor `RarityMark` (`attach` / `inline`), grupa `rarity_mark` za precrtavanje.
   - Testovi: GUT `test_rarity_mark` (6; GUT 302 / 302), smoke `rarity_marks_smoke` (sva mjesta, prekidač pravim dodirom); 45 povezanih smokeova zeleno. FPS A/B (2 + 2 prolaza): prosjek frejma +0,09 ms (šum), +1 draw poziv po znaku na ekranu (Home +6, Camp +7). Prva verzija (poligoni + AA linije) je dodavala do +84 draw poziva, pa je zamijenjena jednim meshom.
   - Katalog: #108 dopunjen (`class_name` koja koristi autoload), #123 (smoke u Areni: probna vreća i zaključani tabovi).
+- **Build 24 · Iste sjemenke se „pogledaju“ (§ 12.10 / C7, ista grana):** [[06-production/build-24/sjemenke-se-gledaju|sjemenke-se-gledaju]]
+  - Dok igrač drži sjemenku u Areni, do **8 najbližih iste vrste i tiera** nagne crtež do **±6°** prema njoj za 0,2 s; prate prst, na puštanje se vrate. Dodatak na puls istih (C1).
+  - Ne naginju se: par Auto Mergea (nišan i let), sjemenka koju Nibbs jede, sjemenka u letu iz vreće; Reduce motion isključuje. Rotira se samo crtež (dodir, magnet, Auto Merge isti).
+  - Kod: `ArenaSeedLean` (kandidati pri hvatanju, izbor 8 najbližih jednim prolazom najviše svakih 0,15 s i tek kad se prst pomjeri ≥ 12 px), `ArenaSeedChip.set_lean` okreće `Node2D` „Tilt“ (roditelj crteža), ne Control — rotacija Controla ga svaki frejm ponovo iscrta (katalog #171).
+  - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 314 / 314 (2026-12-29).
+  - FPS uslov (200 sjemenki ≤ +0,3 ms) **prošao** 2026-12-29, A/B naizmjenično u istom polju, 8 blokova po stanju: medijan Δ −0,02 ms, prema susjednim blokovima +0,23 ms; draw calls isti (849). Isti nagib kroz rotaciju Controla: +0,67 / +0,75 ms. Historija: prvi pokušaj +1,83 ms, pa +0,59 ms (pod opterećenjem).
+- **Build 24 · Mod za ljevake (§ 12.9 / K11, ista grana, 2026-12-28):** [[06-production/build-24/mod-za-ljevake|mod-za-ljevake]]
+  - Settings → Gameplay **Left-handed** (default off, djeluje odmah): u runu pauza lijevo, Level · Coin · Seed pomjereni desno istim redom, traka napretka zrcalno u desnom pojasu; pauza → Sound: X nad pauzom lijevo, naslov desno od X. U Areni Pip i značka Auto Mergea dolje desno (korpa ostaje u sredini). Swipe, tap i staze isti.
+  - Kod: `UiRun.pause_rect / hud_rect / rail_position / rail_scale`, `UiArena.pip_position`, grupa `UiSettings.LEFT_HANDED_GROUP` → `on_left_handed_changed` (Arena, run), `GameState.left_handed`.
+  - `Guide.rect_of` = omeđujući pravougaonik transformisanog recta (katalog #170: `get_scale()` zrcaljenje stavlja na Y).
+  - Testovi: GUT `test_left_handed` (6; GUT 314 / 314), smoke `left_handed_smoke` pravim dodirom (3 omjera × oba moda: run, Arena, Settings), `text_clip_audit_smoke` i srodni smokeovi OK; slike 16:9 / 18:9 / 20:9 pregledane.
 - **Build 24 · run (grana `claude/b24-run`, čeka spajanje; [[06-production/build-24/run|run]]):**
   - **B1 zlatni grm:** jedan zagarantovan po levelu, na 25–50 % levela (ne u tutorijalu); u Endlessu prvi na 45 s, pa svakih 60 s. Nagrada: sjeme najrjeđe otključane vrste sezone (nikad zaključan ★3) i 5 coina.
     - Najava: iskra pod headerom dok je grm iznad ekrana.
