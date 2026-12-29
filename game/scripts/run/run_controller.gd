@@ -174,6 +174,8 @@ var quit_button: PopupButton
 ## Build 22 (izmjena 2): pauza → zvuk.
 var sound_button: PopupButton
 var _sound_screen: SettingsScreen
+## Q-05: pauza na gubitak fokusa (zavjesa, poziv). Samo telefon — prozor van ekrana (smokeovi) nikad nema fokus.
+var pause_on_focus_out: bool = OS.has_feature("mobile")
 var finish_banner: RunBanner
 var resume_countdown: RunResumeCountdown
 var _banner_shown_at: float = -1.0
@@ -1046,6 +1048,11 @@ func _notification(what: int) -> void:
 		_on_back_request()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and _world_ready \
 			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		_on_pause_pressed()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_out and _world_ready \
+			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		# Q-05: zavjesa obavještenja, poziv preko igre, split screen — aplikacija nije u pozadini (nema
+		# PAUSED), a run bi išao dalje bez igrača. Kao Arena (arena_auto_merge): samo na telefonu.
 		_on_pause_pressed()
 
 
