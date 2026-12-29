@@ -10,6 +10,9 @@
 # - --rendering-driver opengl3 --audio-driver Dummy, prozor van ekrana (-12000,-12000), bez zvuka
 #   (bez -Check otvara prozor: od 2026-12-28 samo kad vlasnik dozvoli prozore; -Check je headless)
 # - čeka >= -MinFreeMB slobodnog RAM-a; ne gasi nijedan Godot (ni vlasnikovu igru)
+# - env MM_GODOT_GATE=<json s "ok_godot">: prije svakog Godota čeka ok_godot = true (čuvar laptopa);
+#   run koji je ugašen izvana (bez završnog reda) ponovi do 2 puta. Stanje pri startu ide u <log>.meta
+#   (red GATE). Vrijedi i za redesign-first-draw.ps1 i phone-perf-run.ps1 -RunLaptop (zovu ovu skriptu).
 # - typeperf svake sekunde (CPU ukupno, GPU 3D po procesu, slobodan RAM) -> <Out>\perf.csv
 #   + petlja: CPU bench procesa i broj drugih Godot procesa -> <Out>\NN_grupa.load.csv
 # Izvještaj: python scripts\perf\redesign_bench_report.py --runs <Out>\01_... --out report.md
@@ -43,7 +46,27 @@ $progress = Join-Path $Out "progress.txt"
 
 function Get-FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) }
 
+# Kapija (opciono, env MM_GODOT_GATE = putanja do JSON-a s "ok_godot"): prije svakog Godota čeka
+# ok_godot = true, npr. stanje čuvara laptopa koji gasi Godot agenata kad se laptop pregrije ili je
+# baterija pri kraju. Fajl se prepisuje svakih ~15 s, pa nečitljiv JSON znači „pokušaj ponovo".
+# Vraća stanje (JSON tekst) za .meta, da se vidi opterećenje pri startu mjerenja.
+$gateFile = "$env:MM_GODOT_GATE"
+function Wait-GodotGate {
+    if ($gateFile -eq "" -or -not (Test-Path $gateFile)) { return "" }
+    $waited = 0
+    while ($true) {
+        $raw = ""
+        try { $raw = (Get-Content $gateFile -Raw -ErrorAction Stop).Trim(); $st = $raw | ConvertFrom-Json } catch { $st = $null }
+        if ($st -and $st.ok_godot -eq $true) { return $raw }
+        if ($waited -ge 7200) { throw "Kapija $gateFile ne pušta Godot ni poslije 2 h: $raw" }
+        if ($waited % 300 -eq 0) { "$(Get-Date -Format o) čekam kapiju ($gateFile): $raw" | Out-File $progress -Append -Encoding utf8 }
+        Start-Sleep -Seconds 15
+        $waited += 15
+    }
+}
+
 function Invoke-BenchGodot([string]$Log, [string]$Script, [bool]$Headless, [string[]]$EnvPairs) {
+    $gateState = Wait-GodotGate
     $waited = 0
     while ((Get-FreeMB) -lt $MinFreeMB) {
         if ($waited -ge 900) { throw "Nema $MinFreeMB MB slobodnog RAM-a ni poslije 15 min." }
@@ -76,6 +99,7 @@ function Invoke-BenchGodot([string]$Log, [string]$Script, [bool]$Headless, [stri
         Start-Sleep -Milliseconds 100
     }
     "TARGET_PID $target" | Out-File "$Log.meta" -Encoding utf8
+    if ($gateState -ne "") { "GATE $gateState" | Out-File "$Log.meta" -Append -Encoding utf8 }
     $load = [System.IO.Path]::ChangeExtension($Log, ".load.csv")
     "unix,cpu_godot,other_godot" | Out-File $load -Encoding ascii
     $ncpu = [Environment]::ProcessorCount
@@ -135,6 +159,15 @@ try {
         }
         "$(Get-Date -Format o) START $name" | Out-File $progress -Append -Encoding utf8
         $code = Invoke-BenchGodot $log $script ([bool]$Check) $envs
+        # Uz kapiju: proces koji je ugašen izvana (čuvar) nema završni red runnera - čekaj kapiju i ponovi.
+        $tries = 1
+        while ($code -ne 0 -and $gateFile -ne "" -and $tries -lt 3 -and
+               -not (Select-String -Path $log -Pattern "greške skripti/motora tokom mjerenja|REDESIGN BENCH CHECK" -Quiet)) {
+            "$(Get-Date -Format o) RETRY $name (exit=$code bez završnog reda - proces prekinut izvana)" | Out-File $progress -Append -Encoding utf8
+            Copy-Item $log "$log.try$tries" -Force
+            $tries++
+            $code = Invoke-BenchGodot $log $script ([bool]$Check) $envs
+        }
         "$(Get-Date -Format o) END $name exit=$code" | Out-File $progress -Append -Encoding utf8
         if ($code -ne 0) { $failed++ }
         Get-Content $log | Select-String "^SUM |greške skripti|CHECK (FAIL|ERR)|REDESIGN BENCH CHECK" | ForEach-Object { $_.Line }
