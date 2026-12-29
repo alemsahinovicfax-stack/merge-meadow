@@ -365,14 +365,15 @@ func _set_icon(rect: TextureRect, tex: Texture2D) -> void:
 func start_run() -> void:
 	_pip_play("run_start")
 	Sfx.play("run_go")
-	elapsed = 0.0
+	# #18: Brisk Endless kreće od sata 2:00 (težina, Pace, ciljevi i rekord idu po satu).
+	elapsed = GameState.run_start_clock()
 	coin_count = 0
 	seeds_by_type = {}
 	twin_count = 0
 	_rows_spawned = 0
 	_guaranteed_seed_done = false
 	_next_obstacle_stump = false
-	_next_bush_at = UiRun.BUSH_FIRST_AFTER
+	_next_bush_at = elapsed + UiRun.BUSH_FIRST_AFTER
 	_start_run_bonus()
 	await _reset_common()
 	_play_level_intro()
@@ -563,6 +564,7 @@ func _reset_common() -> void:
 	_close_pending = false
 	_bush_judged = 0
 	_basket_type = GameState.loadout_boost_type()
+	_apply_back_basket()
 	if not _world_ready:
 		await _wait_for_viewport()
 		if not _world_ready:
@@ -1735,7 +1737,8 @@ func _update_bush_spawn() -> void:
 ## nizovi od nule.
 func _start_run_bonus() -> void:
 	if GameState.is_endless_mode():
-		golden_plan.start_endless()
+		# #18: raspored od sata na startu runa (Brisk 2:00 → prvi na 2:45), ne od trenutnog sata.
+		golden_plan.start_endless(GameState.run_start_clock())
 	else:
 		golden_plan.start_level(GameState.get_run_duration(), GameState.is_first_run(), randf())
 	bush_combo = RunBonusScript.BushCombo.new()
@@ -1785,6 +1788,17 @@ func _update_run_bonus() -> void:
 
 
 ## Donji rub headera (čipovi i traka napretka), HUD prostor.
+## Build 24 #14 (B8): Pip u runu i mali Pip na traci nose korpu sa sličicom izabranog sjemena
+## (isto što i `_basket_type` za „Basket ×3!“); bez korpe ništa.
+func _apply_back_basket() -> void:
+	var tex: Texture2D = RewardBush.flower_texture(_basket_type) if not _basket_type.is_empty() else null
+	var pv := player.get_node_or_null("PipVisual") if player != null else null
+	if pv != null and pv.has_method("set_basket"):
+		pv.call("set_basket", tex)
+	if progress_rail != null:
+		progress_rail.set_basket(tex)
+
+
 func _header_bottom() -> float:
 	var y := 0.0
 	for c: Control in [level_chip, coin_chip, seed_chip]:
@@ -2059,6 +2073,7 @@ func _telemetry_row(failed: bool) -> Dictionary:
 		"mode": "endless" if endless else "level",
 		"first_run": GameState.is_first_run(),
 		"elapsed": elapsed,
+		"start_sec": GameState.run_start_clock(),
 		"end": _end_reason if failed else "finish",
 		"magnet": GameState.magnet_level,
 		"loot": GameState.multiplier_level,

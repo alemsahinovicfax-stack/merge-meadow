@@ -2,13 +2,13 @@
 type: produkcija
 status: aktivan
 milestone: M8
-tags: [build-24, run, grm, juice, b1, b2, b10, b11, h6]
+tags: [build-24, run, grm, juice, b1, b2, b10, b11, h6, b8, d6, b14]
 povezano:
   - dizajn-sljedeci-talas
   - cd-brief-run-paket
   - plan-fix-tel-9a-grm
   - male-stavke
-ai_sažetak: "Build 24 run dio: zlatni grm (jedan po levelu na 25–50 %, Endless 45 s pa svakih 60 s, najrjeđe otključano sjeme + 5 coina), kombo grmova (×1,5 coina od drugog grma zaredom, naljepnice Bush ×2 / ×3), tijesno izbjegavanje „Close!“ sa zabrinutim malim Pipom na traci i „Basket ×3!“ — bez novih nagrada osim grma."
+ai_sažetak: "Build 24 run dio: zlatni grm (jedan po levelu na 25–50 %, Endless 45 s pa svakih 60 s, najrjeđe otključano sjeme + 5 coina), kombo grmova (×1,5 coina od drugog grma zaredom, naljepnice Bush ×2 / ×3), tijesno izbjegavanje „Close!“ sa zabrinutim malim Pipom na traci i „Basket ×3!“ — bez novih nagrada osim grma. Drugi talas: korpa na Pipovim leđima, let cvjetića pri nadogradnji boosta i Endless Calm / Brisk (start od 2:00 uz rekord ≥ 4:00)."
 ---
 
 # Build 24 · run — zlatni grm, kombo, tijesno izbjegavanje, niz korpe
@@ -83,6 +83,81 @@ Stil headera (`UiRun.sticker_style`: boja, debeo tamni rub, tvrda sjena, sjaj), 
 - FPS A/B: `run_bonus_bench` — A / B naizmjenično po 2,5 s u istom runu: obični grm vs zlatni, ništa vs najava, pop običnog vs pop zlatnog, ništa vs „Close!“, ništa vs „Basket ×3!“, plus isto s Reduce motion.
 - Slike: `run_bonus_capture` (prozor van ekrana, bez zvuka) → `build-24/run-slike/` (ne commita se).
 
+## 8. Korpa na Pipovim leđima (#14, B8 · § 12.4)
+
+Kad je za run izabrana korpa (boost sjemena u loadoutu), Pip je nosi na leđima, a u korpi je cvijet te vrste.
+- **Run (pogled odozgo):** korpa sjedi na tijelu, iznad repa i ispod glave. Sjeme je 24 px.
+- **Traka napretka (pogled sprijeda):** korpa viri iza Pipa desno. Sjeme je 30 px.
+- **Bez korpe u loadoutu:** nema ni korpe na leđima.
+- **Skinovi:** važi za sva 4 skina. Kod Sir Pipa korpa ide preko plašta.
+- **Kad se rig ponovo izgradi** (skin, Reduce motion): korpa ostaje.
+- **Art:** `scripts/art/pip_basket_gen.py` → `assets/run/basket/pip_basket_{top,front}.svg`, raster 2×. Pletivo i remenje su u boji korpe iz HUD-a.
+- **Kod:**
+  - `UiPip.set_basket()` / `_attach_basket()` (`BASKET_ATTACH` po pogledu);
+  - `PipVisual.set_basket()`, `RunProgressRail.set_basket()`;
+  - `run_controller._apply_back_basket()` u `_reset_common`.
+
+## 9. Let cvijeta pri nadogradnji (#17, D6 · § 12.7)
+
+Kupovina nivoa boosta u sheetu nadogradnji:
+- Od cijene poleti 3–5 cvjetića plaćene vrste (T3, isječena slika) i 1 coin, do tačke novog nivoa.
+- Tajming: prvi komad 0,45 s (rasip 0,12 + zastoj 0,03 + let 0,30), svaki sljedeći 0,05 s kasnije.
+- Tačka se upali tek kad komadi stignu i „popne" 1 → 1,2 → 1 (0,2 s).
+- „Done" na dugmetu, zvuk i haptika ostaju kao i prije.
+- **Reduce motion:** nema leta, tačka se upali odmah, kao prije.
+- **Rezerva:** ako se sheet zatvori usred leta, tačka se upali poslije `flight_time + 0,3 s`.
+- **Kod:**
+  - `UpgradeCard.play_buy_flight()` / `is_flying()` / `flight_time()`;
+  - `UpgradePriceButton.flower_point()` / `coin_point()`;
+  - `ScatterBurst` ima tajming po instanci (podrazumijevani se ne mijenja, pa run, grm i polje lete isto kao prije);
+  - `CampPlantDraw.cropped_texture()`;
+  - `main_menu._play_upgrade_flight()` iz `_flash_upgrade()`.
+
+## 10. Endless Calm / Brisk (#18, B14 · § 12.8)
+
+- **Kad se nudi:** uz rekord Endlessa sezone ≥ 4:00. Tada dodir na Endless otvara modal „Endless" (lavanda pločica s prstenovima) s dva dugmeta:
+  - `Start: Calm` · `Start: Brisk`, s podnaslovom `Skip the easy first 2 minutes.`;
+  - zapamćeni izbor sezone je istaknut (primary, breskva), a red dugmadi je uvijek isti;
+  - tap van modala zatvara, run ne kreće.
+
+  Bez tog rekorda Endless kreće odmah (Calm), kao i prije.
+- **Brisk:** sat i težina kreću od 2:00 (Pace 12).
+  - Plijen po pickupu je isti, a rekord je zajednički (sat je rezultat).
+  - Ciljevi do 2:00 su već pređeni rekordom, pa nema toasta na startu.
+  - Prvi zlatni grm dolazi 45 s od starta (2:45), dalje svakih 60 s, isti ritam kao Calm.
+  - Retry zadržava Brisk, a level uvijek kreće od 0:00.
+- **Polje broji stvarno odigrano vrijeme:** `elapsed − start` ≥ 2 min. Brisk 2:00 → 3:30 = 90 s se ne broji.
+- **Pamćenje:** izbor se pamti po sezoni u saveu (`endless_brisk_seasons`: sezona → true; Calm ne ostavlja ključ).
+- **Obrisano:** stari enum `EndlessDifficulty` (EASY / NORMAL / HARD) i ključ `endless_difficulty`. Stari saveovi ga imaju, ali se ignoriše.
+- **Kod:**
+  - `game_state.gd`: `ENDLESS_BRISK_*`, `is_endless_brisk_open()`, `endless_brisk_chosen()`, `set_endless_brisk_choice()`, `run_start_clock()`, `begin_endless_run(brisk)`, polje u `finish_run`;
+  - `run_controller.start_run()`: sat i prvi grm od starta;
+  - `RunBonus.GoldenPlan.start_endless(start_sec)`;
+  - telemetrija: `start_sec`;
+  - `main_menu.open_endless_start_choice()`;
+  - `UiLevels.S_START_*`.
+
+## 11. Testovi drugog talasa
+
+- **#14:**
+  - smoke `run_basket_back_smoke`: run i traka, 4 skina, z-red, pravi swipe (korpa prati Pipa), Reduce motion, run bez korpe;
+  - zeleni ostaju: `run_progress_stones`, `pip_rig`, `run_hud_v2`, `run_lane_swipe`.
+- **#17:**
+  - GUT `test_upgrade_flight` (7): tajming, 3–5 + coin, tačka čeka let pa popne, Reduce motion bez leta, start i cilj, ScatterBurst default nepromijenjen, isječak;
+  - smoke `upgrade_sheet_v2_smoke` § 3b: pravi dodir na Loot Lv2 → Lv3, let ★3 cvijeta, trajanje, pop, komadi vraćeni, Reduce motion bez leta.
+- **#18:**
+  - GUT `test_endless_brisk` (8): enum obrisan, otvara se uz 4:00, start 2:00 i config iz 2:00, Retry / level, polje po stvarnom vremenu, zajednički rekord, pamćenje i save, loš save, zlatni grm 2:45;
+  - smoke `endless_start_choice_smoke` (pravi dodir, opisano niže).
+- **Smoke `endless_start_choice_smoke` po koracima:**
+  1. 3:59 → bez izbora, Calm od 0:00;
+  2. 4:00 → modal (tekstovi, redoslijed, Calm primary, tekst stane);
+  3. tap van modala;
+  4. Brisk → sat 2:0x, Pace 12, zlatni grm 2:45, izbor u saveu;
+  5. Brisk sad primary → Calm od 0:00;
+  6. druga sezona bez rekorda; Reduce motion bez skale.
+- **FPS A/B** (`b24_items_bench`, `MM_BENCH` = `basket` / `upgrade` / `brisk`).
+- **Slike** (`b24_items_capture`, `MM_PART` = `basket` / `upgrade` / `brisk`) → `run-slike/`, ne commita se.
+
 ## Odluke za vlasnika
 
 Sve je urađeno po preporuci; vlasnik može promijeniti bilo koju stavku.
@@ -100,6 +175,15 @@ Sve je urađeno po preporuci; vlasnik može promijeniti bilo koju stavku.
 6. **Pečat na kraju runa: „1 golden bush“ ide zadnji.** Kad pečat ne stane (Loot Boost + twins + zlatni), zlatni dio otpadne prvi, jer Loot Boost objašnjava zašto su brojevi veći. *Preporuka: ostaviti.*
 7. **Telemetrija:** `golden_bush_seen`, `golden_bush_taken` i `bush_combo_max` su na kraju CSV-a, pa stari logovi i `economy_sim --calibrate` (čita po imenu) rade. Polje `gb` u dnevnoj analitici (§ 8.1) nije dodano, jer je analitika v2 na drugoj grani. Dodaje se poslije spajanja. *Preporuka: follow-up.*
 8. **Revive sa starog savea** (bez `carry_run_bonus`): u levelu nema novog zlatnog grma, a Endless nastavlja po rasporedu od tog trenutka. *Preporuka: ostaviti.*
+
+**Drugi talas (#14, #17, #18):**
+
+9. **#14 · art korpe je iz koda** (`pip_basket_gen.py`), u bojama HUD korpe, a ne iz CD paketa. Kad stigne CD art, zamjenjuju se samo dva SVG-a, pa `BASKET_ATTACH` (pozicija i veličina sjemena), a kod ostaje. *Preporuka: tako.*
+10. **#17 · let ide lukom iznad kartice.** Postojeći `ScatterBurst` rasipa komade naviše, pa kod gornje kartice (Magnet) preleti preko naslova sheeta. Tekst „Lv 3 / 4" se promijeni odmah, a samo tačka čeka let. *Preporuka: ostaviti* (0,65 s, isti stil kao run i polje).
+11. **#18 · izbor je modal, a ne prekidač na dugmetu.** Dugme Endless (236 × 124) nema mjesta za dvije opcije i podnaslov. Igrač s rekordom ≥ 4:00 ima jedan dodir više, a zapamćeni izbor je istaknut (primary) i na istom mjestu. *Preporuka: modal.*
+12. **#18 · „dnevni zadaci broje stvarno vrijeme":** jedini dnevni zadatak (Arena) ne mjeri vrijeme, a dnevni log runova broji runove, ne sekunde. Pravilo je zato primijenjeno samo na polje. Ako dođe dnevni zadatak po vremenu, neka koristi `elapsed − GameState.run_start_clock()`. *Preporuka: ostaviti.*
+13. **#18 · zajednički rekord:** Brisk run od 2:30 stvarnog igranja daje rekord 4:30, a Calm za isto treba 4:30. Prve dvije minute se računaju kao „besplatne". Ciljevi do 4:00 su već isplaćeni rekordom koji otvara Brisk, pa nema duple nagrade. *Preporuka: ostaviti* (spec: „rekord se vodi zajedno").
+14. **#18 · modal je dijete Home stranice**, kao i sheet nadogradnji: crta se iznad svega (z 60) i blokira swipe huba. U smokeu je Home testiran sam (`main_menu.tscn`), a ne u hubu sa tabovima. *Preporuka: pri testu na telefonu dodirnuti traku tabova dok je modal otvoren.*
 
 ## Rezultati
 
@@ -143,7 +227,43 @@ Sve je urađeno po preporuci; vlasnik može promijeniti bilo koju stavku.
 
 Na prvim slikama su coini letjeli **preko** natpisa „Golden bush!“ (sakrili su „G“). Ispravljeno z redoslijedom i provjereno smokeom; katalog #121.
 
+### Drugi talas (#14, #17, #18) — 2026-12-25 … 2026-12-28
+
+**Testovi**
+- **GUT:** novi testovi `test_upgrade_flight` (7) i `test_endless_brisk` (8). Cijeli GUT: **350 / 350** (42 skripte, 3070 asserta).
+- **Novi smokeovi:** `run_basket_back_smoke`, `endless_start_choice_smoke` i dopunjen `upgrade_sheet_v2_smoke` (§ 3b). Svi su OK, pravi dodir i swipe.
+- **Mutacije** (sve vraćene):
+  - let isključen → `upgrade_sheet_v2_smoke` pada (5 grešaka);
+  - Brisk kreće od 0:00 → `endless_start_choice_smoke` pada (5 grešaka: sat, čip, Pace, zlatni grm, prvi grm).
+- **Povezani smokeovi**, svi OK:
+  - #14: `run_progress_stones`, `pip_rig`, `run_hud_v2`, `run_lane_swipe`;
+  - #18: `levels_endless`, `endless_goals`, `field_run_gate`, `run_golden_bush`, `economy_balance`;
+  - `text_clip_audit`: OK.
+- **Šta je pronađeno:** `run_golden_bush_smoke` je uhvatio da je raspored zlatnog grma računat od trenutnog sata umjesto od sata na startu runa. Smoke ga zove usred runa i dobio je 105 s umjesto 45. Popravljeno na `GameState.run_start_clock()`.
+
+**FPS A/B** (laptop, opengl3, prozor van ekrana, A / B naizmjenično po 2,5 s, 2 kruga; ms po frejmu):
+
+| Stavka | A | B | Δ |
+|--------|---|---|---|
+| #14 korpa (run + traka) | 4,38 / 4,29 | 4,52 / 4,84 | +0,14 / +0,56 |
+| #14 korpa, Reduce motion | 3,74 / 4,87 | 3,89 / 3,58 | +0,15 / −1,28 (šum) |
+| #17 pop tačke vs let (svake 1 s) | 8,95 / 9,26 | 9,08 / 8,81 | +0,13 / −0,46 |
+| #18 prve sekunde Calm vs Brisk | 2,16 / 3,18 | 2,53 / 3,80 | +0,37 / +0,62 |
+
+- **#14:** korpa su 2 Sprite2D po Pipu, a trošak je na nivou šuma.
+- **#17:** prosjek je isti. Sam poziv leta košta 0,7–3 ms, jednom, na frejmu dodira. Sonda je pokazala da skokovi od 50–120 ms dolaze nasumično i uz pop i uz let, dakle od laptopa.
+- **#18:** Brisk na 2:00 ima bržu i gušću stazu, isto kao Calm run kad stigne do 2:00. Razlika je od igre, a ne od same funkcije.
+
+**Slike** (`run-slike/`, ne commita se):
+- **#14:** `b14_classic` / `blossom` / `sky` / `knight` (Pip u runu i mali Pip na traci s korpom tulipana), `b14_rm`, `b14_none`.
+  - Poslije prve slike korpa na traci je podignuta (`pos (58, -46)`), jer je bila prenisko, kod kamena.
+- **#17:** `b17_before` / `spread` / `fly` / `pop` / `after` / `rm`, plus `*_card` (kartica 2×).
+  - Tačka Lv3 je prazna dok cvjetići (★3 bundeva) i coin lete, a upali se kad stignu.
+- **#18:**
+  - `b18_choice_calm` / `brisk` / `rm`: modal na Home polju, rekord 4:12;
+  - `b18_run_calm` (0:03 · Pace 0) i `b18_run_brisk` (2:03 · Pace 12, crvena pilula, gušća staza).
+
 ## Povezano
 
-- [[dizajn-sljedeci-talas]] § 8.1, § 8.7, § 11 · [[cd-brief-run-paket]] · [[plan-fix-tel-9a-grm]] · [[male-stavke]]
+- [[dizajn-sljedeci-talas]] § 8.1, § 8.7, § 11, § 12.4, § 12.7, § 12.8 · [[cd-brief-run-paket]] · [[plan-fix-tel-9a-grm]] · [[male-stavke]]
 - [[_index|← Produkcija]]

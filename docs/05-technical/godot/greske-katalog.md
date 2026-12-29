@@ -2362,6 +2362,22 @@ Stara verzija pada na prva dva.
 - Mjerenje memorije kompresovanih tekstura ima smisla samo na GPU-u koji taj format čita.
 - Kompresija mijenja veličinu slike čija strana nije višekratnik bloka. S3TC, BPTC i ETC2 je dopune do višekratnika 4, ASTC je skalira (1411 → 1412). Pečene slike peci u višekratniku 4.
 
+## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
+
+**Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
+**Simptom:** smoke se ne pokrene. U logu je samo `Compile Error: Identifier not found: GameState` (ili `RunLevelLibrary`), a proces radi dok ga ne ugasi timeout (do 10 min), jer `quit()` niko ne pozove.
+**Uzrok:** skripta pokrenuta sa `-s` (`extends SceneTree`) kompajlira se prije nego što autoloadovi postoje kao globalna imena. Pada i indirektno: statička referenca na klasu čija skripta koristi autoload (npr. `RewardBush.flower_texture(...)`, `reward_bush.gd` zove `GameState`) povuče kompajliranje te skripte. Klase bez autoloada (`UiPip`, `CampSmokeUtil`, `LevelPathDomain`) rade.
+**Rješenje:** autoload preko stabla: `root.get_node("RunLevelLibrary").call("get_endless_config_at", 120.0)`. Klasa koja koristi autoload učitava se u runtimeu: `(load("res://scripts/run/reward_bush.gd") as GDScript).call("flower_texture", "tulip")`.
+**Pravilo:** u `scripts/dev/*_smoke.gd`, `*_bench.gd` i `*_capture.gd` nema statičkog imena autoloada (`GameState`, `RunLevelLibrary`, `Sfx` …) ni klase koja ga koristi. GUT testovi (`extends GutTest`) to smiju, jer se učitavaju kad autoloadovi već postoje.
+
+## #251 — smoke drži Home poslije dodira koji mijenja scenu: oslobođena instanca, smoke visi
+
+**Datum:** 2026-12-28 (build 24 #18 `endless_start_choice_smoke`)
+**Simptom:** `Cannot call method 'call' on a previously freed instance`, poslije popravke `Invalid type in function '_choice_of' … (previously freed)`. Smoke onda stoji do timeouta.
+**Uzrok:** dodir na Endless bez izbora (Calm) odmah zove `SceneRouter.change_to(run)`. Router mijenja scenu `call_deferred`, pa je Home oslobođen već u nekoliko frejmova koje `_tap` čeka. Smoke je nakon toga zvao metodu na staroj referenci. Ni provjera `is_instance_valid(home)` ne pomaže ako je parametar tipiziran (`home: Control`): oslobođen objekat pukne već pri pozivu funkcije.
+**Rješenje:** helper prima `Variant` (`func _choice_of(home: Variant)`) pa radi `is_instance_valid`. Poslije dodira koji može promijeniti scenu provjerava se `GameState` i `current_scene`, a ne stari node.
+**Pravilo:** u smokeu je svaka referenca na scenu sumnjiva poslije dodira koji vodi kroz `SceneRouter`. Helperi za takve reference nisu tipizirani. Script error u `await` lancu ne gasi smoke, nego ga ostavi da visi, pa smokeove uvijek puštaj s timeoutom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

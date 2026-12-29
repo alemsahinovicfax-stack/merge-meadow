@@ -19,6 +19,8 @@ var _pip_spawning: bool = false
 var _pickup_fx: Node = null
 var _ring_rot_deg_s: float = 18.0
 var _ring_pull: float = 1.04
+## B8: sličica sjemena u korpi na leđima (null = bez korpe); actor se pravi asinhrono.
+var _basket_seed: Texture2D = null
 
 
 ## Ispuna i prsten magneta u lokalnom prostoru Pipa; puls = skala čvora.
@@ -75,6 +77,7 @@ func _apply_companion_visual() -> void:
 			actor.skin = key
 			actor.box_px = 150.0
 			actor.follow_equipped = true
+			actor.set_basket(_basket_seed)
 			add_child(actor)
 			_pip_spawning = false
 		if actor == null:
@@ -86,6 +89,13 @@ func _apply_companion_visual() -> void:
 		if actor != null:
 			actor.visible = false
 		_use_draw_fallback = true
+
+
+## B8: korpa na leđima sa sličicom izabranog sjemena (null = bez korpe).
+func set_basket(seed_tex: Texture2D) -> void:
+	_basket_seed = seed_tex
+	if actor != null:
+		actor.set_basket(seed_tex)
 
 
 ## PickupFx daje trzaj kruga (prvih 0,1 s leta pickupa).
