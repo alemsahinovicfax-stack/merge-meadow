@@ -2329,6 +2329,25 @@ Stara verzija pada na prva dva.
 **Rješenje:** te skripte se učitavaju u `_run` (`load(...)`), konstante idu kroz `get_script_constant_map()`, a popup se pravi s `_popup_gd.new()`. Ime `UiPopups` je sigurno (koristi ga i `loot_ad_retry_smoke`).
 **Pravilo:** kad `smoke-all` javi `timeout` za novi smoke, prvo otvori njegov log u `%TEMP%\mm_smokes_*\<ime>.log` i traži `Compile Error`. U novom smokeu nijedno ime klase čija skripta (i preko zavisnosti) zove autoload — vidi #108.
 
+## #203 — osvježavanje skrivenog sheeta i isti stilovi iznova: 6–9 ms u frejmu otvaranja polja
+
+**Datum:** 2026-12-29 (FPS b24, krug 7, `fps-optimizacija-b24.md` izmjena 24)
+**Simptom:** otvaranje Home polja: `sync_content` ~16 ms, od toga `sync_field_backdrop` 6,7–9,1 ms. I frejm poslije je duži.
+**Uzrok:**
+- `sync_field_backdrop` je pri svakom otvaranju osvježavao Boosts sheet: kartice, pilulu naslova, napomenu. Sheet je tada skriven, a otvaranje sheeta ga ionako osvježi.
+- Donji red polja je svaki put iznova dobijao isti stylebox, font i labelu.
+- Svaki `add_theme_*_override` javi `NOTIFICATION_THEME_CHANGED` čvoru. Labela ponovo oblikuje tekst, a kontejneri se preračunavaju i u sljedećem frejmu.
+
+**Rješenje:**
+- `_refresh_field_upgrades(even_hidden := false)` ne dira skriven sheet, a `_open_upgrades_sheet` zove s `true`.
+- Donji red se stilizuje samo kad se promijeni labela.
+- Rezultat: `sync_content` 15,9 → 9,9 ms, `home_open_close` p99 frejma 51,6 → 28,6 ms.
+
+**Pravilo:**
+- Funkcija osvježavanja koja se zove na prelazu ne postavlja theme override koji se nije promijenio. Zapamti ključ (labela, sezona) i preskoči ako je isti.
+- Skriven panel osvježi kad se otvara, ne kad se otvara ekran ispod njega.
+- Smoke neka provjeri da otvoreni panel pokazuje stanje promijenjeno dok je bio skriven.
+
 ## #204 — lambda na signalu `RenderingServer` drži RefCounted objekat: pad pri izlazu (0xC0000005)
 
 > Brojeve #204–#206 je dodijelio koordinator sesija; #133–#203 su na drugim granama.
