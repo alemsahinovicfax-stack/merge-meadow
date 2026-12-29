@@ -2450,6 +2450,13 @@ Stara verzija pada na prva dva.
 **Rješenje:** `Reminders` zakazuje na `NOTIFICATION_WM_GO_BACK_REQUEST` kad je `get_tree().quit_on_go_back` uključen (Back koji gasi igru), dok je plugin još živ. `_exit_tree` ostaje rezerva. Zastavica `_left` sprečava dvostruko zakazivanje istog izlaza (Back → pauza → gašenje), a `back()` je briše. GUT `test_reminders` ima 3 nova testa: lažni plugin se oslobodi prije izlaska iz stabla (kao na Androidu), Back u igri bez quit ne zakazuje, a jedan izlaz zakazuje jednom. Bez popravke 2 testa padaju.
 **Pravilo:** posao koji traži plugin (JNI singleton) radi dok je igra još živa, na pauzi ili na zahtjevu za izlaz, a ne u `_exit_tree` ni u `NOTIFICATION_PREDELETE`. Lažni backend u testu mora moći „umrijeti" prije čvora koji ga koristi.
 
+## #407 — provjera koja ne može pasti: red bez kristala i statičan keš
+
+**Datum:** 2026-12-29 (sljedeći build · review N-22)
+**Simptom:** dvije provjere iz popravki oblaka bi prolazile i bez popravke. (1) `journal_detail_smoke` 7b, „tap na zalijepljeno zaglavlje ništa ne plati": ispod zaglavlja je bio red T2, a on nema zonu claima ★3. (2) #11b, „red T1 unaprijed traži T2": `FlowerAssets._cache` / `_pending` su statični za cijeli proces, pa bi provjeru zadovoljio i `<other>_t2` koji je učitao neko drugi.
+**Rješenje:** u koraku 7b-2 se ispod zaglavlja postavi kristal ★3 koji čeka claim (`T3ClaimZone`) i tapne se. Novčanik se ne smije promijeniti, a claim mora i dalje čekati. Za #11b se T2 tog cvijeta briše iz keša prije huba. A/B: bez popravki oblaka (`StickyBg` na `MOUSE_FILTER_IGNORE`, bez `FlowerAssets.prefetch`) obje provjere padaju („wallet 220 -> 340", „should prefetch its T2"). S popravkama smoke prolazi.
+**Pravilo:** svaku novu provjeru popravke treba probati A/B: vrati popravku i provjera mora pasti. Meta tapa mora imati baš reakciju koju provjera zabranjuje. Stanje iz statičnog keša očisti na početku koraka.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

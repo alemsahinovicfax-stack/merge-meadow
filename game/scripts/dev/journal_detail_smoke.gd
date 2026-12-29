@@ -14,8 +14,8 @@ extends SceneTree
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
 ##   6. zaključan red („???") nema detalj;
 ##   7. zaglavlje sezone ima tagline; skrol kroz sezonu drži zalijepljeno zaglavlje te sezone na vrhu;
-##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2); njegova pozadina prati
-##      papir albuma (b24 #7);
+##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2) ni ne uzme kristal ★3 koji
+##      čeka claim ispod njega (review N-22); njegova pozadina prati papir albuma (b24 #7);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
@@ -95,6 +95,14 @@ func _row(type_id: String) -> Control:
 	return _journal.call("row_for", type_id) as Control
 
 
+## Svjež unos Journala za cvijet (isti podaci kao lista, iz GameStatea).
+func _entry_of(type_id: String) -> Dictionary:
+	for e in _gs.call("get_collection_journal_entries"):
+		if str((e as Dictionary).get("type_id", "")) == type_id:
+			return e
+	return {}
+
+
 func _await_row(type_id: String) -> Control:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 8000:
@@ -162,6 +170,11 @@ func _run() -> void:
 	var locked := str(top[2]["type_id"])
 	# Viđen (T1) cvijet druge sezone: T2 njegovog detalja mora biti unaprijed u pozadini (#11b).
 	var other := str((order[1]["entries"] as Array)[0]["type_id"])
+	# Review N-22: keš FlowerAssets je statičan (cijeli proces) — T2 tog cvijeta se briše prije huba,
+	# pa provjera niže vidi samo ono što zatraži red Journala.
+	FlowerAssets._cache.erase("%s_t2" % other)
+	if FlowerAssets._pending.has("%s_t2" % other):
+		_fail("setup: %s_t2 is already loading before the hub" % other)
 	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true, other: true})
 	_gs.set("collection_kept_tiers", {t3: 3, t2: 2})
 	_gs.set("collection_journal_pending", {})
@@ -426,6 +439,39 @@ func _run() -> void:
 				_fail("a drag from the sticky header must not open a row")
 				_journal.call("close_flower_detail", false)
 				await _await_closed()
+	# 7b-2 · review N-22: ispod zaglavlja je kristal ★3 koji čeka claim (T3ClaimZone) — tap na zaglavlje
+	# ga ne smije uzeti. Bez ovoga provjera „ništa ne plati" nije mogla pasti (red T2 nema kristal).
+	if sticky != null:
+		var claimed_before: Dictionary = (_gs.get("journal_t3_claimed") as Dictionary).duplicate()
+		_gs.set("journal_t3_claimed", {})
+		row3.call("apply", _entry_of(t3))
+		await _frames(2)
+		var zone3: Control = row3.call("get_claim_zone")
+		if not bool(row3.call("is_t3_claim_waiting")) or zone3 == null or not zone3.is_visible_in_tree():
+			_fail("setup: the %s crystal should wait for a claim again" % t3)
+		else:
+			var sr3 := sticky.get_global_rect()
+			var zr := zone3.get_global_rect()
+			scroll.scroll_vertical += int(zr.get_center().y - sr3.get_center().y)
+			await _frames(3)
+			sr3 = sticky.get_global_rect()
+			zr = zone3.get_global_rect()
+			var pc := Vector2(zr.get_center().x, sr3.get_center().y)
+			if not sticky.visible or not zr.has_point(pc) or not sr3.has_point(pc):
+				_fail("setup: the %s crystal should lie under the sticky header (sticky %s, crystal %s)" % [t3, str(sr3), str(zr)])
+			else:
+				var coins3 := int(_gs.get("wallet_coins"))
+				await _tap(_screen(pc))
+				await _frames(4)
+				if int(_gs.get("wallet_coins")) != coins3 or not bool(row3.call("is_t3_claim_waiting")):
+					_fail("a tap on the sticky header must not claim the crystal under it (wallet %d -> %d)" % [coins3, int(_gs.get("wallet_coins"))])
+				if _is_open():
+					_fail("a tap on the sticky header must not open the crystal row under it")
+					_journal.call("close_flower_detail", false)
+					await _await_closed()
+		_gs.set("journal_t3_claimed", claimed_before)
+		row3.call("apply", _entry_of(t3))
+		await _frames(2)
 	# 7c · build 24 #7: pozadina zalijepljenog zaglavlja prati papir albuma (Night Sky = lavanda).
 	var sticky_bg: ColorRect = _journal.get("_sticky_bg")
 	var was_frame := str(_gs.call("get_equipped_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME))
