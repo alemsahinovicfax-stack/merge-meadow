@@ -132,6 +132,13 @@ func _ready() -> void:
 	if gift_chest:
 		gift_chest.gui_input.connect(_on_daily_chest_gui_input)
 		gift_chest.drop = true
+		# Q-12: Home otvoren preko ponoći — pločica se upali kao tačka na Home tabu (hub je provjerava svake 1 s).
+		var day_timer := Timer.new()
+		day_timer.name = "GiftDayTimer"
+		day_timer.wait_time = 1.0
+		day_timer.autostart = true
+		day_timer.timeout.connect(_check_gift_day)
+		add_child(day_timer)
 	if season_stage:
 		# Build 23 (G3): Pip predao poklon za povratak → prozor „Welcome back!".
 		var meadow := season_stage.get_node_or_null("%SeasonField")
@@ -1021,6 +1028,13 @@ func _refresh_chest_card() -> void:
 		_chest_ui_state = ChestUiState.CLAIMED
 	gift_chest.claimable = claimable
 	gift_chest.locked = not GameState.tutorial_complete
+
+
+## Q-12: novi dan dok je Home otvoren — samo prelaz „uzet danas → čeka"; ostalo radi _refresh_chest_card.
+func _check_gift_day() -> void:
+	if gift_chest != null and gift_chest.visible and _chest_ui_state == ChestUiState.CLAIMED \
+			and GameState.can_claim_daily_chest():
+		_refresh_chest_card()
 
 
 ## Roze tacka na Gift kartici = poklon ceka (DailyGiftCard u dizajnu).
