@@ -1,0 +1,102 @@
+{
+	"group": "common",
+	"about": "U5: zajednički UI art (trake, okviri, uglovi, bedževi, pozadine kartica, čestice) u veličini igre (viewBox = px igre) i scena sezone koju dijele Shop > Seasons (U1) i Journal (U4): 1016 x 680, sloj iza + sloj ispred + dijelovi koji se miču.",
+	"art": "design/ui-redesign/art",
+	"out": "game/assets/ui/redesign/common",
+	"align": 1,
+	"import": "lossless",
+	"vars": {
+		"season": [
+			"country_bloom",
+			"frost_orchard",
+			"lantern_meadow",
+			"amber_canopy",
+			"moonlit_warren",
+			"coral_tide",
+			"starfall_glade",
+			"ember_fen"
+		],
+		"layer": [
+			"sky",
+			"far",
+			"mid",
+			"near",
+			"rim"
+		]
+	},
+	"items": [
+		{
+			"tag": "ui",
+			"glob": "ui/*/*.svg",
+			"out": "{dir}/{name}.png"
+		},
+		{
+			"tag": "fx",
+			"glob": "fx/*/*.svg",
+			"out": "{dir}/{name}.png"
+		},
+		{
+			"tag": "season_scene.back",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				2,
+				0,
+				1076,
+				720
+			],
+			"height": 680,
+			"align": 4,
+			"import": "astc",
+			"out": "season_scene/{season}/back.png"
+		},
+		{
+			"tag": "season_scene.front",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				2,
+				0,
+				1076,
+				720
+			],
+			"height": 680,
+			"align": 4,
+			"trim": true,
+			"import": "astc",
+			"out": "season_scene/{season}/front.png"
+		},
+		{
+			"tag": "season_scene.parts",
+			"for": [
+				"season",
+				"layer"
+			],
+			"src": "season_cards/{season}/layers/{layer}.svg",
+			"extract": "cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon",
+			"crop": [
+				2,
+				0,
+				1076,
+				720
+			],
+			"height": 680,
+			"align": 4,
+			"import": "astc",
+			"out": "season_scene/{season}/parts/{id}.png"
+		}
+	]
+}

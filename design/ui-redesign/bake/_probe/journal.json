@@ -1,0 +1,169 @@
+{
+	"group": "p_journal",
+	"about": "PROBA (U5 mjerenje): Journal (U4), okviri base / pressed / night (Golden kasnije). Stranica A = cijela stranica u 1 sloju po okviru; B = pločica zrna 270 + vinjeta 1/4 + uglovi / pločica / traka isječeni, rub je StyleBox. Scena i hero = scena sezone iz common.json.",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 4,
+	"import": "lossless",
+	"vars": {
+		"frame": [
+			"base",
+			"pressed",
+			"night"
+		],
+		"season": [
+			"country_bloom",
+			"frost_orchard",
+			"lantern_meadow",
+			"amber_canopy",
+			"moonlit_warren",
+			"coral_tide",
+			"starfall_glade",
+			"ember_fen"
+		]
+	},
+	"items": [
+		{
+			"tag": "page_A.full",
+			"for": "frame",
+			"src": [
+				"journal/paper/page_{frame}.svg"
+			],
+			"import": "astc",
+			"out": "page_A/{frame}.png"
+		},
+		{
+			"tag": "page_B.grain_tile",
+			"for": "frame",
+			"src": [
+				"journal/paper/grain_{frame}_tile.svg"
+			],
+			"align": 1,
+			"out": "page_B/{frame}/grain_tile.png"
+		},
+		{
+			"tag": "page_B.vignette_q",
+			"for": "frame",
+			"src": [
+				"journal/paper/layers/page_{frame}_vignette.svg"
+			],
+			"scale": 0.25,
+			"out": "page_B/{frame}/vignette_q.png"
+		},
+		{
+			"tag": "page_B.pieces",
+			"for": "frame",
+			"src": [
+				"journal/paper/layers/page_{frame}_corners.svg"
+			],
+			"trim": true,
+			"out": "page_B/{frame}/corners.png"
+		},
+		{
+			"tag": "page_B.pieces",
+			"for": "frame",
+			"src": [
+				"journal/paper/layers/page_{frame}_plaque.svg"
+			],
+			"trim": true,
+			"out": "page_B/{frame}/plaque.png"
+		},
+		{
+			"tag": "page_B.pieces",
+			"for": "frame",
+			"src": [
+				"journal/paper/layers/page_{frame}_ribbon.svg"
+			],
+			"trim": true,
+			"out": "page_B/{frame}/ribbon.png"
+		},
+		{
+			"tag": "headers",
+			"glob": "journal/headers/*/ornament.svg",
+			"out": "headers/{dir}_ornament.png"
+		},
+		{
+			"tag": "headers",
+			"glob": "journal/headers/*/emblem.svg",
+			"out": "headers/{dir}_emblem.png"
+		},
+		{
+			"tag": "headers",
+			"for": "frame",
+			"src": [
+				"journal/headers/strip_{frame}.svg"
+			],
+			"out": "headers/strip_{frame}.png"
+		},
+		{
+			"tag": "tabs",
+			"glob": "journal/book/tabs/*_*.svg",
+			"out": "tabs/{name}.png"
+		},
+		{
+			"tag": "flower_cards",
+			"glob": "journal/flower/card_*.svg",
+			"out": "flower/{name}.png"
+		},
+		{
+			"tag": "flower_small",
+			"glob": "journal/flower/mark_*.svg",
+			"out": "flower/{name}.png"
+		},
+		{
+			"tag": "flower_small",
+			"glob": "journal/flower/tier_dots_*.svg",
+			"out": "flower/{name}.png"
+		},
+		{
+			"tag": "portraits",
+			"glob": "journal/flower/portrait_*.svg",
+			"out": "flower/{name}.png"
+		},
+		{
+			"tag": "book",
+			"for": "frame",
+			"src": [
+				"journal/book/spine_{frame}.svg"
+			],
+			"out": "book/spine_{frame}.png"
+		},
+		{
+			"tag": "book",
+			"for": "frame",
+			"src": [
+				"journal/book/plaque_{frame}.svg"
+			],
+			"out": "book/plaque_{frame}.png"
+		},
+		{
+			"tag": "book",
+			"for": "frame",
+			"src": [
+				"journal/book/ribbon_{frame}.svg"
+			],
+			"out": "book/ribbon_{frame}.png"
+		},
+		{
+			"tag": "book",
+			"for": "frame",
+			"src": [
+				"journal/book/corner_{frame}.svg"
+			],
+			"out": "book/corner_{frame}.png"
+		},
+		{
+			"tag": "book",
+			"for": "frame",
+			"src": [
+				"journal/flower/photo_corner_{frame}.svg"
+			],
+			"out": "book/photo_corner_{frame}.png"
+		},
+		{
+			"tag": "dividers",
+			"glob": "journal/dividers/*.svg",
+			"out": "dividers/{name}.png"
+		}
+	]
+}
