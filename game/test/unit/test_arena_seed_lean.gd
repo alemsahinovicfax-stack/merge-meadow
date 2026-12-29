@@ -159,3 +159,32 @@ func test_reduce_motion_and_moving_hand() -> void:
 	assert_gt(far_left.get_lean(), 0.0, "toward the hand on its right")
 	assert_lt((row[0] as ArenaSeedChip).get_lean(), 0.0, "the row now leans left, toward the hand")
 	assert_almost_eq((row[7] as ArenaSeedChip).get_lean(), 0.0, 0.0001, "the farthest of the row left the 8 and is upright again")
+
+
+## Q-14 (QA kritičar): dva prsta — nagib prati zadnju uhvaćenu sjemenku; arena gasi nagib samo kad se pusti baš ta.
+func test_release_of_another_seed_keeps_the_lean() -> void:
+	var a := _chip("clover", Vector2(100, 400))
+	var b := _chip("clover", Vector2(700, 400))
+	var near := _chip("clover", Vector2(300, 400))
+	_hold(a)
+	_hold(b)
+	var lean := ArenaSeedLean.new()
+	lean.begin(a, _chips)
+	lean.begin(b, _chips)
+	_run(lean, 0.25)
+	assert_true(lean.holds(b), "follows the seed grabbed last")
+	assert_false(lean.holds(a), "not the first one")
+	assert_false(lean.holds(null), "null is never held")
+	# Arena (_on_chip_released): A pušten (B još u prstu) → nagib ostaje.
+	a.set("_dragging", false)
+	if lean.holds(a):
+		lean.end()
+	_run(lean, 0.1)
+	assert_true(lean.leaners().has(near), "releasing the other seed keeps the lean")
+	assert_ne(near.get_lean(), 0.0, "still tilted toward B")
+	b.set("_dragging", false)
+	if lean.holds(b):
+		lean.end()
+	assert_false(lean.holds(b), "released → nothing held")
+	_run(lean, ArenaSeedLean.LEAN_SEC + 0.1)
+	assert_almost_eq(near.get_lean(), 0.0, 0.0001, "B released → upright again")

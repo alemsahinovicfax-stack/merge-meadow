@@ -1773,7 +1773,8 @@ func _on_chip_released(chip: ArenaSeedChip) -> void:
 	_last_out_by_pest = false
 	_clear_magnet_lock()
 	_clear_pair_pulses()
-	if _seed_lean != null:
+	# Q-14: nagib prati zadnju uhvaćenu sjemenku; puštanje druge (drugi prst) ga ne gasi.
+	if _seed_lean != null and _seed_lean.holds(chip):
 		_seed_lean.end()
 	_sync_chip_pos(chip)
 	var partner := _find_snap_partner(chip)
