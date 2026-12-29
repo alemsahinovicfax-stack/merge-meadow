@@ -7,6 +7,7 @@ Alat paketa **U5 · Art** (plan ugradnje § 6.3). Svaki paket peče svoju grupu 
 ```powershell
 .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/journal.json   # peče + uvoz + provjera
 .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/journal.json -List   # samo spisak slika
+.\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/journal.json -Prune  # i obriše slike izbačene iz manifesta
 # probno pečenje i mjerenje (ništa ne ide u igru):
 .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/_probe/looks.json -Out C:\tmp\probe -Measure -Report C:\tmp\probe\looks.json
 ```
@@ -18,6 +19,14 @@ Alat paketa **U5 · Art** (plan ugradnje § 6.3). Svaki paket peče svoju grupu 
   Poslije zadnjeg uvoza `-RevertEolNoise` vrati `.import` fajlove promijenjene samo u kraju reda.
 - `game/scripts/dev/redesign_bake.gd` (headless, `-s`): crtanje (ThorVG), slaganje slojeva, isjecanje, poravnanje,
   `_bake.json`, mjerenje (`--measure`).
+- Čuvar: Godot kreće samo uz izričito `"ok_godot": true`. Nečitljiv, prazan ili upravo zamijenjen `state.json` znači
+  „čekaj" (review N-36); dok traje rezervacija (`reserved_for`) ostali čekaju. Bez foldera čuvara (drugi računar)
+  skripta ispiše jedan red i ne čeka.
+- Nepoznat predložak `import` (npr. `"loseless"`) ili nepoznat parametar u rječniku obori pečenje (N-34).
+- **Puno pečenje** (bez `-Only`) napravi `_bake.json` iznova. PNG u `out` koji manifest više ne daje (preimenovan ili
+  izbačen art) obori pečenje s listom slika; `-Prune` ih obriše zajedno s `.import`, uvezenim fajlovima i praznim
+  folderima (N-35). Djelimično pečenje (`-Only`) dopuni stari `_bake.json` i zastarjele slike ne traži.
+  Ako je ijedna slika pala, `_bake.json` se ne piše i ništa se ne briše.
 
 ## Manifest
 

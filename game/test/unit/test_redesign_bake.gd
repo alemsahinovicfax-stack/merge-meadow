@@ -1,5 +1,6 @@
 ## U5 · Art: čiste funkcije alata za pečenje (scripts/dev/redesign_bake.gd) — poravnanje na blok,
-## rezanje / izvlačenje SVG elemenata po id-u, kadar u tačnoj veličini, parametri uvoza.
+## rezanje / izvlačenje SVG elemenata po id-u, kadar u tačnoj veličini, parametri uvoza (nepoznat predložak =
+## greška, N-34), zastarjele slike i --prune (N-35).
 extends GutTest
 
 const BAKE := preload("res://scripts/dev/redesign_bake.gd")
@@ -71,6 +72,81 @@ func test_import_params_presets() -> void:
 	var custom: Dictionary = BAKE.import_params({"base": "astc", "compress/high_quality": false})
 	assert_eq(int(custom["compress/mode"]), 2)
 	assert_false(bool(custom["compress/high_quality"]))
+
+
+## Review N-34: greška u kucanju u manifestu obori pečenje; nikad tihi ASTC.
+func test_import_unknown_preset_is_error_not_astc() -> void:
+	assert_eq(BAKE.import_error("lossless"), "")
+	assert_eq(BAKE.import_error("astc"), "")
+	assert_eq(BAKE.import_error({"base": "astc", "compress/high_quality": false}), "")
+	assert_eq(BAKE.import_error({"compress/mode": 0}), "", "rječnik bez base = astc + izmjene")
+	assert_string_contains(BAKE.import_error("loseless"), "'loseless'")
+	assert_string_contains(BAKE.import_error({"base": "lossles"}), "'lossles'")
+	assert_string_contains(BAKE.import_error({"base": "astc", "compress/high_qualty": false}), "high_qualty",
+		"nepoznat parametar Godot bi tiho ignorisao")
+	assert_ne(BAKE.import_error(3), "", "broj nije predložak")
+	assert_eq(BAKE.import_params("loseless"), {}, "nepoznato ime ne postaje ASTC")
+	assert_eq(BAKE.import_params({"base": "lossles"}), {})
+
+
+## Review N-35: preimenovan / izbačen art — PNG koji _bake.json više nema se nađe, a --prune ga obriše s
+## .import, uvezenim fajlovima (.godot/imported) i praznim folderima; ništa drugo se ne dira.
+func test_stale_pngs_found_and_pruned() -> void:
+	var root := OS.get_temp_dir().path_join("mm_u5_prune_%d" % Time.get_ticks_usec())
+	var cache := ProjectSettings.globalize_path("res://.godot/imported/u5_prune_test.png-0123456789abcdef0123456789abcdef")
+	var keep_file := root.path_join("not_import_cache.txt")
+	_touch(root.path_join("ui/ribbons/ribbon_amber.png"))
+	_touch(root.path_join("ui/ribbons/ribbon_amber.png.import"))
+	_touch(root.path_join("ui/ribbons/ribbon_gold.png"))  # preimenovan u ribbon_amber
+	_touch(root.path_join("ui/ribbons/ribbon_gold.png.import"), "[remap]\n\nimporter=\"texture\"\n\n[deps]\n\ndest_files=[\"res://.godot/imported/u5_prune_test.png-0123456789abcdef0123456789abcdef.astc.ctex\", \"%s\"]\n" % keep_file.replace("\\", "/"))
+	_touch(cache + ".astc.ctex")
+	_touch(cache + ".md5")
+	_touch(keep_file)
+	_touch(root.path_join("season_scene/old_season/parts/cloud-1.png"))  # izbačena sezona
+	_touch(root.path_join("ui/badges/orphan.png.import"))  # .import bez PNG-a
+	_touch(root.path_join("_bake.json"), "{}")
+	_touch(root.path_join(".hidden/skip.png"))
+	var keep := {"ui/ribbons/ribbon_amber.png": {}}
+	var stale: Array[String] = BAKE.stale_pngs(root, keep)
+	assert_eq(stale, ["season_scene/old_season/parts/cloud-1.png", "ui/badges/orphan.png", "ui/ribbons/ribbon_gold.png"] as Array[String])
+	var errs: Array[String] = BAKE.prune_pngs(root, stale)
+	assert_eq(errs, [] as Array[String])
+	assert_eq(BAKE.stale_pngs(root, keep), [] as Array[String], "poslije --prune nema zastarjelih")
+	assert_false(FileAccess.file_exists(root.path_join("ui/ribbons/ribbon_gold.png")))
+	assert_false(FileAccess.file_exists(root.path_join("ui/ribbons/ribbon_gold.png.import")))
+	assert_false(FileAccess.file_exists(cache + ".astc.ctex"), "uvezen fajl obrisan")
+	assert_false(FileAccess.file_exists(cache + ".md5"), ".md5 obrisan")
+	assert_false(FileAccess.file_exists(root.path_join("ui/badges/orphan.png.import")))
+	assert_false(DirAccess.dir_exists_absolute(root.path_join("season_scene")), "prazni folderi obrisani")
+	assert_true(FileAccess.file_exists(root.path_join("ui/ribbons/ribbon_amber.png")), "slika iz _bake.json ostaje")
+	assert_true(FileAccess.file_exists(root.path_join("ui/ribbons/ribbon_amber.png.import")))
+	assert_true(FileAccess.file_exists(keep_file), "dest van .godot/imported se ne briše")
+	assert_true(FileAccess.file_exists(root.path_join("_bake.json")))
+	assert_true(FileAccess.file_exists(root.path_join(".hidden/skip.png")), "skriveni folder se ne dira")
+	assert_false(DirAccess.dir_exists_absolute(root.path_join("ui/badges")), "prazan ui/badges obrisan")
+	_rm_tree(root)
+	for p in [cache + ".astc.ctex", cache + ".md5"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+
+
+func _touch(path: String, text: String = "x") -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _rm_tree(dir: String) -> void:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return
+	d.include_hidden = true
+	for f in d.get_files():
+		DirAccess.remove_absolute(dir.path_join(f))
+	for sub in d.get_directories():
+		_rm_tree(dir.path_join(sub))
+	DirAccess.remove_absolute(dir)
 
 
 func test_re_escape() -> void:

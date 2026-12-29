@@ -5,9 +5,11 @@
 #   .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/_probe/seasons.json -Out C:\tmp\probe `
 #       -Measure -Report C:\tmp\probe\seasons.json -NoImport  # probno pečenje + mjerenje, ništa u igru
 #   .\scripts\redesign-bake.ps1 -List                             # samo spisak slika iz manifesta
+#   .\scripts\redesign-bake.ps1 -Prune                            # i obriši slike koje manifest više ne daje
 # Koraci:
 #  1. čeka čuvara laptopa (state.json: "ok_godot": true), pa Godot --headless --audio-driver Dummy peče
-#     (APPDATA = prazan privremeni folder: pravi save se ne dira);
+#     (APPDATA = prazan privremeni folder: pravi save se ne dira). Nečitljiv state.json = čekaj (N-36);
+#     puno pečenje (bez -Only) pada na PNG koji manifest više ne daje, a uz -Prune ga obriše s .import (N-35);
 #  2. za svaku sliku iz <out>/_bake.json upiše parametre uvoza u .import (novi fajl: kratak .import s
 #     parametrima; postojeći: izmijeni [params] i obriše .md5 iz .godot/imported da se ponovo uveze);
 #  3. Godot --import (headless) i provjera: svaki .import ima tražene parametre i uvezen fajl;
@@ -24,6 +26,7 @@ param(
     [string]$Report = "",
     [switch]$NoImport,
     [switch]$List,
+    [switch]$Prune,
     [switch]$RevertEolNoise,
     [int]$TimeoutSec = 3600,
     [string]$Gate = "C:\Users\Alem\mm-watchdog\state.json",
@@ -44,15 +47,35 @@ if ($Manifest.Count -eq 0) {
 }
 if ($Manifest.Count -eq 0) { throw "Nema manifesta u design/ui-redesign/bake." }
 
+# Godot samo uz izričito "ok_godot": true. Sve što nije jasno (fajl se upravo piše / mijenja, pola JSON-a,
+# nema polja) znači „čekaj i probaj opet" (review N-36). Dok traje rezervacija (reserved_for, npr. puni
+# testovi integracije) čuvar svima ostalima daje ok_godot=false: to je ispravno, samo se čeka.
+# Folder čuvara ne postoji (drugi računar): jedan red u ispisu, pa bez čekanja. -Gate "" isključi čekanje.
+function Test-GateOnce {
+    if (-not (Test-Path $Gate)) { return @{ Ok = $false; Why = "state.json trenutno ne postoji" } }
+    try {
+        $st = Get-Content $Gate -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        return @{ Ok = $false; Why = "state.json nečitljiv" }
+    }
+    if ($null -eq $st) { return @{ Ok = $false; Why = "state.json prazan" } }
+    $why = "ok_godot=$($st.ok_godot)"
+    if ($st.reserved_for) { $why += ", rezervisano za $($st.reserved_for)" }
+    return @{ Ok = ($st.ok_godot -eq $true); Why = $why }
+}
+
 function Wait-Gate {
-    if (-not $Gate -or -not (Test-Path $Gate)) { return }
+    if (-not $Gate) { return }
+    if (-not (Test-Path (Split-Path -Parent $Gate))) {
+        Write-Host "[bake] čuvar nije nađen ($Gate), Godot bez čekanja"
+        return
+    }
     $waited = 0
     while ($true) {
-        $ok = $false
-        try { $ok = [bool]((Get-Content $Gate -Raw | ConvertFrom-Json).ok_godot) } catch { $ok = $true }
-        if ($ok) { return }
-        if ($waited -ge $GateWaitSec) { throw "Čuvar laptopa ne daje Godot ($Gate) ni poslije $GateWaitSec s." }
-        if ($waited % 60 -eq 0) { Write-Host "[bake] čekam čuvara (ok_godot=false)..." }
+        $g = Test-GateOnce
+        if ($g.Ok) { return }
+        if ($waited -ge $GateWaitSec) { throw "Čuvar laptopa ne daje Godot (${Gate}: $($g.Why)) ni poslije $GateWaitSec s." }
+        if ($waited % 60 -eq 0) { Write-Host "[bake] čekam čuvara ($($g.Why))..." }
         Start-Sleep -Seconds 15
         $waited += 15
     }
@@ -62,22 +85,27 @@ function Invoke-Godot([string[]]$GodotArgs, [string]$Log) {
     Wait-Gate
     $appdata = Join-Path ([IO.Path]::GetTempPath()) ("mm_bake_appdata_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
     New-Item -ItemType Directory -Force $appdata | Out-Null
-    $saved = $env:APPDATA
     try {
-        $env:APPDATA = $appdata
-        $p = Start-Process -FilePath $godot -PassThru -WindowStyle Hidden -WorkingDirectory $repo `
-            -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" `
-            -ArgumentList ($GodotArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+        $saved = $env:APPDATA
+        try {
+            $env:APPDATA = $appdata
+            $p = Start-Process -FilePath $godot -PassThru -WindowStyle Hidden -WorkingDirectory $repo `
+                -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" `
+                -ArgumentList ($GodotArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+        } finally {
+            $env:APPDATA = $saved
+        }
+        $null = $p.Handle
+        if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+            Stop-Process -Id $p.Id -Force   # samo proces koji je ova skripta pokrenula
+            $null = $p.WaitForExit(15000)
+            throw "Godot nije završio za $TimeoutSec s (log: $Log)."
+        }
+        return $p.ExitCode
     } finally {
-        $env:APPDATA = $saved
+        # i kad Godot ne završi na vrijeme (throw): privremeni APPDATA ne ostaje u %TEMP%
+        Remove-Item -Recurse -Force $appdata -ErrorAction SilentlyContinue
     }
-    $null = $p.Handle
-    if (-not $p.WaitForExit($TimeoutSec * 1000)) {
-        Stop-Process -Id $p.Id -Force   # samo proces koji je ova skripta pokrenula
-        throw "Godot nije završio za $TimeoutSec s (log: $Log)."
-    }
-    Remove-Item -Recurse -Force $appdata -ErrorAction SilentlyContinue
-    return $p.ExitCode
 }
 
 function Format-Param($v) {
@@ -148,6 +176,10 @@ if ($Only) { $bakeArgs += @("--only", $Only) }
 if ($Measure) { $bakeArgs += "--measure" }
 if ($Report) { $bakeArgs += @("--report", $Report) }
 if ($List) { $bakeArgs += "--list" }
+if ($Prune) {
+    if ($Only) { Write-Host "[bake] -Prune radi samo na punom pečenju (bez -Only): ovaj put ništa ne briše" }
+    $bakeArgs += "--prune"
+}
 $bakeLog = Join-Path $logDir "bake.log"
 Write-Host "[bake] Godot peče: $($Manifest -join ', ')"
 $code = Invoke-Godot $bakeArgs $bakeLog

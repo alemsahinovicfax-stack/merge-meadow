@@ -13,7 +13,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "U5 · Art: alat redesign_bake.gd + redesign-bake.ps1 peče SVG art redizajna (ThorVG) u PNG po manifestu i upiše parametre uvoza; zajednički art (UI, fx, scena sezone za Shop i Journal, 157 slika) uvezen; ThorVG = pretraživač za svih 8 grupa; mjerenje svih grupa (662 slike, 161 Mpx, potvrđeno pravim uvozom ±4 %) pokazuje da AAB .ctex čuva deflate-om pa je i najgori slučaj 20,6 MB, a preporuka po grupi (ASTC 4×4 za velike scene, Lossless za UI i flower_bg jer Lossy briše zrake) je 13,7 MB od budžeta +25 MB — sve grupe mogu u talas 2; VRAM ekrana 1,9–8,8 MB, mali RAM pola."
+ai_sažetak: "U5 · Art: alat redesign_bake.gd + redesign-bake.ps1 peče SVG art redizajna (ThorVG) u PNG po manifestu i upiše parametre uvoza; zajednički art (UI, fx, scena sezone za Shop i Journal, 157 slika) uvezen; ThorVG = pretraživač za svih 8 grupa; mjerenje svih grupa (662 slike, 161 Mpx, potvrđeno pravim uvozom ±4 %) pokazuje da AAB .ctex čuva deflate-om pa je i najgori slučaj 20,6 MB, a preporuka po grupi (ASTC 4×4 za velike scene, Lossless za UI i flower_bg jer Lossy briše zrake) je 13,7 MB od budžeta +25 MB — sve grupe mogu u talas 2; VRAM ekrana 1,9–8,8 MB, mali RAM pola. Review N-34–N-36 popravljen: nepoznat format obori pečenje, smoke poredi .import s manifestom i tabelom po grupi, zastarjele slike obore pečenje ili ih --prune briše, nečitljiv state.json čuvara = čekaj."
 ---
 
 # U5 · Art: pečenje i uvoz (izvještaj)
@@ -50,6 +50,20 @@ Upotreba (paket peče svoju grupu svojim manifestom):
 ```powershell
 .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/_probe/looks.json -Out $env:TEMP\probe -Measure -Report $env:TEMP\probe\m.json
 ```
+
+### Popravke reviewa (N-34–N-36, 2026-12-29)
+
+Review faze 1e (`review-bug-security.md` § 2e, `claude/review-bug-sec-e13111` @ `4078e2a`) je našao tri sitne
+stvari u alatu. Popravljene su prije nego što paketi talasa 2 peku svoje manifeste:
+
+| Nalaz | Šta je bilo | Sad |
+|---|---|---|
+| N-34 | nepoznat predložak (`"loseless"`) tiho je postajao ASTC; smoke je `.import` poredio samo sa `_bake.json`, koji piše isti alat | `import_error()`: nepoznato ime, `base` ili parametar (lista `KNOWN_PARAMS` uvoznika Godota 4.7) obori pečenje prije crtanja, jedna poruka po stavci. `import_params()` za nepoznato daje prazno, nikad ASTC. Smoke `.import` poredi i s vlastitom tabelom `POLICY` po tagu (§ Preporuka po grupi) i s predloškom koji manifest daje tagu (`PRESET_MEANS`, napisano u smokeu, ne uzeto iz alata). Nepoznat predložak u manifestu je pad |
+| N-35 | puno pečenje dopunjavalo je stari `_bake.json`; PNG preimenovanog ili izbačenog arta ostajao je u AAB-u | puno pečenje (bez `--only`) pravi `_bake.json` iznova. PNG (ili `.png.import`) u `out` bez reda obori pečenje s listom slika; `--prune` (ps1 `-Prune`) ga obriše s `.import`, uvezenim fajlovima iz `.godot/imported` i praznim folderima. Ako je ijedna slika pala, `_bake.json` se ne piše i ništa se ne briše. Djelimično pečenje (`--only`) dopuni stari `_bake.json`. Smoke pada na svaki PNG u folderu koji nije u `_bake.json` |
+| N-36 | greška pri čitanju `state.json` računala se kao dozvola | Godot samo uz izričito `ok_godot: true`. Nečitljiv, prazan ili upravo zamijenjen fajl znači „čekaj 15 s pa opet"; ispis kaže zašto se čeka (i `reserved_for`). Bez foldera čuvara (drugi računar): jedan red i bez čekanja. Privremeni APPDATA se briše u `finally`, i kad istekne `TimeoutSec` |
+
+Paket talasa 2 koji pravi svoj smoke po uzoru na `redesign_common_art_smoke` pravi i svoju tabelu `POLICY` (tag →
+očekivani `compress/mode` / `high_quality`).
 
 ### Zajednički art (`game/assets/ui/redesign/common/`)
 
@@ -226,10 +240,13 @@ Godot u isto vrijeme.
 
 | Test | Rezultat |
 |---|---|
-| GUT cijeli (`res://test/unit`, 75 skripti) uz novi `test_redesign_bake.gd` (8 testova: poravnanje na blok, `viewBox`, rezanje / izvlačenje po id-u s precima i `<defs>`, kadar u tačnoj veličini, `sub_image`, preseti uvoza, `re_escape`) | **703 / 703**, 11 246 asserta |
-| `redesign_common_art_smoke` (novi: svaka slika iz `_bake.json` postoji za `ResourceLoader`, `load()` daje teksturu tačne veličine, `.import` ima parametre iz manifesta, VRAM slike su višekratnik 4 i bez mipmapa) | OK, 157 slika (57 VRAM) |
+| GUT cijeli (`res://test/unit`, 75 skripti) uz novi `test_redesign_bake.gd` (10 testova: poravnanje na blok, `viewBox`, rezanje / izvlačenje po id-u s precima i `<defs>`, kadar u tačnoj veličini, `sub_image`, preseti uvoza, nepoznat predložak / parametar = greška (N-34), zastarjele slike i `--prune` na pravim fajlovima: `.import`, `.godot/imported`, prazni folderi, ništa van toga (N-35), `re_escape`) | **705 / 705**, 11 271 assert (poslije reviewa; prije 703 / 703) |
+| `redesign_common_art_smoke` (novi: svaka slika iz `_bake.json` postoji za `ResourceLoader`, `load()` daje teksturu tačne veličine, `.import` = `_bake.json` = `POLICY` po tagu = predložak iz manifesta, VRAM slike su višekratnik 4, nijedna slika nema mipmape, nijedan PNG u folderu bez reda u `_bake.json`) | OK, 157 slika (57 VRAM) |
+| Smoke mora pasti (review N-34 / N-35): u `common` privremeno zastarjeli PNG, `"loseless"` za `fx` u manifestu i `.import` scene s `high_quality=false`, pa vraćeno | pada sa sve tri poruke (zastarjela slika, nepoznat import u manifestu, `.import` mimo `POLICY[season_scene.back]`) |
+| Alat od početka do kraja u privremeni folder (7 koraka, 23 provjere): greška u kucanju u predlošku i nepoznat parametar; zastarjele slike (preimenovan i izbačen art); `--only`; pad jedne slike uz `--prune`; `--prune` | **23 / 23**: kucanje i parametar padaju prije ijednog upisa; zastarjele slike obore pečenje, a bez `--prune` se ništa ne briše; `--only` ih ne traži i čuva ostale redove; uz pad jedne slike `--prune` ne briše ništa i `_bake.json` ostaje isti; `--prune` briše PNG, `.import` i prazne foldere |
+| Čuvar (N-36): `Test-GateOnce` / `Wait-Gate` iz same skripte (AST) na lažnim `state.json` | 9 / 9: samo `ok_godot: true` (i s BOM-om) pušta; `false`, rezervacija za drugog, prazan fajl, pola JSON-a, nema polja, `"false"` kao tekst, fajl trenutno ne postoji = čekaj; `Wait-Gate` na nečitljivom fajlu čeka do isteka; bez foldera čuvara jedan red i bez čekanja |
 | `svg_source_smoke`, `low_ram_atlas_smoke`, `hub_chrome_icons_smoke` (povezani: SVG izvor, mali RAM, ikone iz `assets/ui`) | OK (poruke „resources still in use at exit" su od ranije, nisu greška testa) |
-| Alat od početka do kraja: `redesign-bake.ps1 -Manifest common.json` (peče, upiše `.import`, uveze, provjeri `.ctex`) | `REDESIGN BAKE OK 157 slika uvezeno`; drugi put ništa ne mijenja (PNG isti bajt po bajt, 0 `.import` izmjena) |
+| Alat od početka do kraja: `redesign-bake.ps1 -Manifest common.json` (peče, upiše `.import`, uveze, provjeri `.ctex`) | `REDESIGN BAKE OK 157 slika uvezeno`; drugi put ništa ne mijenja (PNG isti bajt po bajt, 0 `.import` izmjena). Poslije reviewa isto: puno pečenje pravi `_bake.json` iznova, a on je isti bajt po bajt; nema zastarjelih slika; skripta je pred `--import` sama sačekala čuvara (`ok_godot=False`) |
 | Mjerenje svih grupa (`-Measure -Report`) | 662 slike, 161 Mpx, 400 s |
 | Procjena ↔ pravi uvoz (8 uzoraka × 4 formata, deflate `.ctex` iz `.godot/imported`) | odnos 0,96–1,01 |
 | ThorVG ↔ pretraživač (8 grupa) | 32,7–46,1 dB, razlika samo na ivicama (§ ThorVG) |
@@ -295,6 +312,27 @@ Brojevi rezervisani za U5: #320–329. Predlog unosa za `docs/05-technical/godot
 - **Rješenje:** ne treba — ASTC 4×4 u veličini prikaza staje u budžet (§ Veličina). Ako ikad zatreba manje
   VRAM-a: manja veličina pečenja ili Basis Universal (isti VRAM kao ASTC 4×4, ~10–25 % manji AAB).
 
+**#325 — Alat s tihom rezervom i test koji poredi s izlazom istog alata** (review N-34)
+- **Simptom:** greška u kucanju u manifestu (`"import": "loseless"`) daje ASTC umjesto Lossless; pečenje, uvoz i
+  smoke prolaze.
+- **Uzrok:** `PRESETS.get(ime, PRESETS["astc"])` je rezerva umjesto greške. Smoke je `.import` poredio sa
+  `_bake.json`, a oba je napisao isti alat iz iste pogrešne vrijednosti.
+- **Rješenje:** nepoznato ime ili parametar = pad. Test ima nezavisan izvor istine: tabelu očekivanja po grupi i
+  značenje predložaka napisano u testu.
+
+**#326 — Generator koji dopunjava stari izlaz ne briše izbačene stavke** (review N-35)
+- **Simptom:** preimenovan SVG dobije novi PNG, a stari PNG, `.import` i red u `_bake.json` ostanu (i u AAB-u);
+  testovi prolaze.
+- **Uzrok:** puno pečenje je kretalo od starog `_bake.json`, a to treba samo djelimičnom (`--only`).
+- **Rješenje:** puno pečenje iznova; PNG u folderu bez reda = pad ili `--prune`; smoke traži PNG-ove bez reda. Uz
+  grešku bilo koje slike `--prune` ne briše ništa (inače bi obrisao dobar PNG stavke koja je pala).
+
+**#327 — Provjera čuvara „otvorena na grešku"** (review N-36)
+- **Simptom:** Godot krene iako čuvar kaže `ok_godot: false`, kad se `state.json` čita baš dok se piše.
+- **Uzrok:** `catch { $ok = $true }`, a `Out-File` prvo isprazni fajl.
+- **Rješenje:** sve što nije izričito `ok_godot: true` znači „čekaj": greška parsiranja, prazan fajl, nema polja,
+  fajl trenutno ne postoji. Čuvar piše atomski (privremeni fajl, pa preimenovanje).
+
 ## Za UZ
 
 Za integraciju (UZ) i pakete talasa 2:
@@ -302,7 +340,7 @@ Za integraciju (UZ) i pakete talasa 2:
 1. **Dijeljeni docovi** (U5 ih ne dira): `changelog.md` (red „U5 · Art: alat za pečenje SVG → PNG po manifestu,
    zajednički art Shopa / Journala, mjerenje veličine: preporuka 13,7 MB AAB-a od budžeta 25"), `CHECKPOINT.md`
    (U5 gotov; odluka o budžetu, § Veličina), `docs/04-experience/ui-redesign/_index.md` (link na ovaj izvještaj),
-   `greske-katalog.md` (#320–324 iz § Za katalog), plan § 6.3 / § 8.6 (budžet: mjerenje pokazuje da je
+   `greske-katalog.md` (#320–327 iz § Za katalog), plan § 6.3 / § 8.6 (budžet: mjerenje pokazuje da je
    procjena od ~77 MB bila 5–10× previsoka).
 2. **Commit nosi** samo U5 fajlove (§ Urađeno, plus `game/assets/ui/redesign/common/**` s `.import` i `_bake.json`).
    `project.godot`, `export_presets.cfg` i `redesign_bench_*.gd` nisu dirani. `.import` fajlovi kojima je uvoz u
@@ -322,3 +360,6 @@ Za integraciju (UZ) i pakete talasa 2:
    (`scripts/dev/audio_burst_bench.gd`, `build24_home_capture.gd`, `build24_pip_gift_capture.gd`,
    `cosmetics_3_capture.gd`, `ui_redesign_capture.gd`, `test/unit/test_audio_voices.gd`). Nisu u U5 commitu; UZ
    može ih commitati uz vlasnika tih skripti, inače ih svaki uvoz pravi ponovo.
+7. **Review N-34–N-36** (§ Popravke reviewa) je jedan commit na ovoj grani poslije `a0d551e`: samo alat, ps1,
+   README, smoke i GUT; art, `.import` i `_bake.json` se nisu promijenili. U `review-bug-security.md` N-34–N-36
+   mogu dobiti status „riješeno" s hash-om tog commita.
