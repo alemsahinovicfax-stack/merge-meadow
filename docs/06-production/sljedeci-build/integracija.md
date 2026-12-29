@@ -66,7 +66,7 @@ Spisak je [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 4, redovi
 | 11 | `claude/ui-kit-f5144a` | `258369c` | `a47fc0a` | bez sukoba (samo `design/`, docs) |
 | 12 | `claude/mock-shop-seasons-d6f2bf` | `c42613d` | `8fdafba` | bez sukoba |
 | 12 | `claude/mock-shop-looks-5266e5` | `89b5f49` | `aa4e2f1` | bez sukoba |
-| 12 | `claude/mock-shop-boosters-cf6204` | `15e7cdb` | `cd5c0c3` | bez sukoba; krug 7 (Magnet, Twin, Loot u sheetu, U3) još traje |
+| 12 | `claude/mock-shop-boosters-cf6204` | `15e7cdb`, pa krug 7 `f8b9476` (lokalni vrh) | `cd5c0c3`, `3ff9ccd` | bez sukoba; krug 7 = Magnet, Twin, Loot u sheetu (odluka U3), Home Boosts, cvijet koji fali → Camp. Samo `design/` i docs, kod igre nije diran |
 | 12 | `claude/mock-journal-b1da3d` | `9aff0d4` | `9f2f69a` | bez sukoba |
 | 13 | `claude/ui-art-0421fe` | `8d7027e` | `173faa4` | bez sukoba (art u `design/ui-redesign/`) |
 | 13 | `claude/ui-capture-b98683` | `49bb679` | `51b4e2e` | bez sukoba (slike stila, dev `ui_redesign_capture.gd`) |
@@ -155,7 +155,7 @@ Svi smokeovi i GUT idu sa `APPDATA` na scratch kopiju (pravi save vlasnika nije 
 
 ## 6. Otvoreno
 
-- **Van talasa 0 (nije spojeno):** `claude/b23-test-hardening` WIP `ba86eb2` (32 nepokrenuta smokea); krug 7 mockupa Boosters (Magnet, Twin, Loot) poslije `15e7cdb`. Vrh arene `fb461f0` je lokalan (nije pushan).
+- **Van talasa 0 (nije spojeno):** `claude/b23-test-hardening` WIP `ba86eb2` (32 nepokrenuta smokea); vrh Boostersa `f8b9476` (krug 7) je lokalan, nije pushan.
 - **Odluke vlasnika (2026-12-28) za redizajn:** budžet paketa za art do +25 MB AAB-a; bez događaja `look_view`; Boosters sheet dobija Magnet, Twin i Loot (U3).
 - **N1–N3 iz pregleda builda 24 nisu rađene** (napomene, ne greške): CSV zaglavlje telemetrije u starom fajlu (samo debug), komentar „nikad ID“ uz `look_buy`, `flower_notes.json` u testovima iz paketa; version code je još 22 (podiže se pri pravljenju builda, ne ovdje).
 - **N-11** (`field_pip_life_smoke` pada i na bazi): uzrok je Pipov dnevni poklon koji smoke nije gasio — padao je u dane kad u kopiranom saveu vlasnika poklon nije bio uzet (#145). Ispravljeno u FPS grani (`ae40b64`, spojeno); na integraciji 4 / 4. Na bazi `a483b75` nije ponovo pokretan — tamo je smoke stara verzija bez te ispravke.
