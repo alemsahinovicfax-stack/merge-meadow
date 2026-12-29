@@ -186,6 +186,15 @@ if ($Preset -eq "PhonePerf") {
 if ($Preset -ne "PhonePerf" -and $features -contains "phone_perf") {
     throw "Preset $($p.Name) ima feature phone_perf - igra iz tog paketa ne bi slala analitiku (custom_features u export_presets.cfg)."
 }
+# Review N-33: release APK (emulator, proba) šalje analitiku kao isDebug, da se ne broji kao igrač;
+# AAB za Play ne smije imati tag, inače bi pravi igrači otišli u Debug prikaz.
+if ($Preset -eq "Apk" -and $features -notcontains "test_apk") {
+    throw "Release APK nema feature test_apk (custom_features preseta 'Android Release APK') - instalacija s emulatora / probe bi se u analitici brojala kao igrač (review N-33)."
+}
+if ($Preset -ne "Apk" -and $features -contains "test_apk") {
+    throw "Preset $($p.Name) ima feature test_apk - igra iz tog paketa bi slala analitiku kao Debug (custom_features u export_presets.cfg)."
+}
+if ($Preset -eq "Apk") { Write-Host "[android] Release APK: feature test_apk (analitika kao isDebug, ne broji se kao igrač)" }
 $svgWant = @(Get-ChildItem (Join-Path $gameDir "data\svg_src") -Filter "*.svgsrc" -File -Recurse).Count
 if ($svgSrc -lt $svgWant -or $svgWant -eq 0) {
     throw "Export nema SVG tekst: $svgSrc od $svgWant .svgsrc fajlova u paketu (include_filter *.svgsrc u export_presets.cfg)."

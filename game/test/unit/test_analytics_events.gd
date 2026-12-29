@@ -34,6 +34,15 @@ func test_key_decides_region_and_enable() -> void:
 			"phone perf APK (feature phone_perf) never sends — review N-08")
 
 
+func test_test_apk_sends_as_debug_play_build_as_release() -> void:
+	assert_false(AnalyticsEvents.debug_send(false, false),
+			"Play AAB (release, no test_apk): real player, isDebug false — no event moves to Debug")
+	assert_true(AnalyticsEvents.debug_send(false, true),
+			"release APK (feature test_apk) on emulator / probe: isDebug true — review N-33")
+	assert_true(AnalyticsEvents.debug_send(true, false), "debug build stays debug")
+	assert_true(AnalyticsEvents.debug_send(true, true))
+
+
 func test_first_day_sends_day_zero_once() -> void:
 	assert_true(_ev.check_day(0, COHORT, 0, "", {}, _stamp()))
 	assert_false(_ev.check_day(0, COHORT, 0, "", {}, _stamp()), "same day twice = nothing")
