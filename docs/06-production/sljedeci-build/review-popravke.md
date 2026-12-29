@@ -8,12 +8,14 @@ povezano:
   - integracija
   - greske-katalog
   - CHECKPOINT
-ai_sažetak: "Faza 2 bug i security reviewa (2026-12-29): popravljeni nalazi N-12 do N-22 (osim N-17, koji ide paketu U4), svaki sa testom koji bez popravke pada; grana claude/review-fixes-c6927f od integracije 6b9a851, lokalna, nije pushana."
+ai_sažetak: "Faza 2 bug i security reviewa (2026-12-29): popravljeni nalazi N-12 do N-22 (osim N-17, koji ide paketu U4) i iz faze 1c N-23, N-24, N-27 i N-28 (N-25 i N-26 zapisani za druge), svaki sa testom koji bez popravke pada; grana claude/review-fixes-c6927f od integracije 6b9a851, lokalna, nije pushana."
 ---
 
 # Sljedeći build — popravke nalaza iz reviewa (faza 2)
 
 > **2026-12-29.** Grana `claude/review-fixes-c6927f` (worktree `.claude/worktrees/review-fixes-c6927f`), napravljena od vrha integracije `6b9a851`. **Lokalna, nije pushana, master nije diran.** Nalazi su u [[06-production/sljedeci-build/review-bug-security|review-bug-security]] § 2b. Ono što je tamo u § 4b („u redu") nije dirano.
+>
+> **Dopuna istog dana (faza 1c, § 2c, commit reviewa `1691364`):** N-23, N-24, N-27 i N-28 su popravljeni na istoj grani; N-25 i N-26 su samo zapisani za druge (§ 3).
 >
 > Za svaki nalaz: prvo test koji pada bez popravke, pa popravka, pa test prolazi. A/B znači: stara verzija koda (ili provjere) → test pada; popravka nazad → test prolazi. Godot je uvijek pokretan headless (`--audio-driver Dummy`), sa scratch APPDATA i čistim saveom, jedan proces i samo kad je watchdog dao `ok_godot: true`. Pravi save vlasnika nije diran.
 
@@ -22,8 +24,9 @@ ai_sažetak: "Faza 2 bug i security reviewa (2026-12-29): popravljeni nalazi N-1
 - **Popravljeno:** N-12, N-13, N-14 i N-21 (zajedno), N-16, N-18, N-19, N-20, N-22. **N-15** je već bio popravljen u integraciji (`27d202b`), ovdje je samo provjeren A/B probom.
 - **N-17** nije diran (`collection_journal_row.gd` mijenja paket U4); napomena za U4 je u § 3.
 - Fajlovi paketa U0a, U0b i U5 nisu dirani. Jedan zadatak ide paketu U0a (§ 3).
-- Katalog grešaka: **#400–#407**.
-- **GUT:** 716/716 na `d2aa691` (prije ove grane 695 testova; dodano 21).
+- **Dopuna (faza 1c):** popravljeni **N-24** (sjeme runa preživi gašenje igre na ekranu plijena), **N-23** (jedan dan igre za sve dnevne nagrade), **N-27** (kupovina Looksa za coine odbija Sir Pipa za 0 C) i **N-28** (Second wind uključen). **N-25** i **N-26** su zapisani za druge (§ 3).
+- Katalog grešaka: **#400–#410**.
+- **GUT:** 716/716 na `d2aa691` (prije ove grane 695 testova; dodano 21). Poslije dopune **731/731** na `7be7e33` (dodano još 15).
 - **smoke-all -CleanSave -Workers 1:** 174/174 OK (56,6 min, `d2aa691`).
 
 ## 1. Tabela: nalaz → commit → test → A/B
@@ -42,6 +45,19 @@ ai_sažetak: "Faza 2 bug i security reviewa (2026-12-29): popravljeni nalazi N-1
 | **N-22** dvije provjere ne mogu pasti | `d2aa691` | `journal_detail_smoke` 7b-2 (kristal ★3 koji čeka claim pod zalijepljenim zaglavljem) i #11b (keš T2 obrisan prije huba) | sa skinutim popravkama oblaka (`StickyBg` na `MOUSE_FILTER_IGNORE`, bez `FlowerAssets.prefetch`): obje provjere padaju („wallet 220 -> 340", „should prefetch its T2 art"); s popravkama OK |
 
 GUT A/B za N-16 i N-20 je pušten zajedno: bez obje popravke 708/716, padaju tačno 8 novih testova (6 + 2).
+
+### Dopuna: faza 1c (N-23 do N-28)
+
+| N-ID | Commit | Test | A/B dokaz |
+|---|---|---|---|
+| **N-24** sjeme runa nestane kad se igra ugasi na ekranu plijena (važno, od F3) | `479ac74` | GUT `test_run_loot_survives_kill` (5): sjeme s ekrana plijena, ×2 poslije reklame, gašenje usred nastavka poslije Revivea (coini i sjeme s pada se vrate), Camp pa gašenje ne plati dvaput, kraj nastavljenog runa poravna povrat. „Ponovo pokrenuta igra" je nova instanca `game_state.gd` koja čita save s diska. Smoke `loot_kill_resume_smoke`: pravi ekran plijena, Double i Revive kroz dugmad (stub reklama) | bez popravke (`ecd2350`): GUT pada 4 od 5 (peti, Camp pa gašenje, čuva od dvostruke isplate i prolazi i prije); smoke FAIL na A („bag 0, want 4"), B („bag 4, want 10") i C („wallet 528, want 538", „bag 10, want 12"). S popravkom 5/5 i smoke OK (A +4, B +3 ×2, C +10 C nazad i +2 sjemena) |
+| **N-23** dnevne nagrade bez zaštite od pomjeranja sata | `55c5657` | GUT `test_game_day` (7, lažni sat `debug_today`): 10 promjena datuma = 1 sanduk, 1 Pipov poklon, isti ciljevi, strop Arene; sedmica unazad i nazad = 1 bloom; let na zapad (poklon nije izgubljen, ali je poklon najvećeg dana); najveći dan preživi restart i stari save | kod prije N-16 (`155c43b`) + lažni sat: pada **svih 7** (10 dodatnih sanduka i 10 Pipovih poklona na 10 promjena datuma, novi ciljevi, strop Arene +5 po promjeni, bloom +600 C). Kod s N-16 (`ecd2350`) + lažni sat: padaju **3** (bloom +600 C, let na zapad, restart i stari save). S popravkom 7/7 |
+| **N-25** „Cosmetic only — no extra loot" na temama | — | — | samo zapisano: tekst prepravlja paket U1 (§ 3) |
+| **N-26** Starter Pack s odbrojavanjem 7 dana | — | — | samo zapisano: uspavano dok su kupovine isključene (§ 3) |
+| **N-27** `buy_with_coins` daje Sir Pipa za 0 C (uspavano) | `5009a2e` | GUT `test_coin_offers` (+2): Sir Pip kroz Looks se odbija i novčanik ostaje isti (i kroz `GameState.buy_cosmetic_with_coins`); kupljen kroz IAPManager se samo obuče; stvar iz Shopa se i dalje kupuje | bez popravke: „Purchased Sir Pip!" za 0 C, test pada; s popravkom 2/2 |
+| **N-28** zid na L20 / L25 (pomoći isključene) | `7be7e33` | GUT `test_level_difficulty`: `test_switches_in_the_data` (kriva isključena, Second wind uključen) i `test_shipped_second_wind_is_free_and_needs_no_ad`. Smoke `level_assist_smoke` (prava run scena: kako ide u igru ×0,9 i pilula Second wind, pa isključeno, pa oboje). Python `test_b24_level_calib.py` | bez prekidača (`ecd2350`): padaju oba GUT testa (cut 0,0 umjesto 0,1), smoke FAIL („shipped: obstacle scale 1.0000, want 0.9000"), Python test pada. S prekidačem sve OK (Python 6/6) |
+
+Cijeli GUT na kodu `ecd2350` (+ lažni sat, bez popravki dopune): **721/731**, padaju tačno 10 novih testova (N-24: 4, N-23: 3, N-27: 1, N-28: 2). Na kodu prije N-16: 714/731 (6 testova N-16, 7 N-23, 4 N-24).
 
 ## 2. Šta je urađeno, po nalazu
 
@@ -126,6 +142,51 @@ GUT A/B za N-16 i N-20 je pušten zajedno: bez obje popravke 708/716, padaju ta�
 - #11b: T2 provjeravanog cvijeta se briše iz statičnog keša `FlowerAssets` prije huba.
 - Katalog #407.
 
+### N-24 · Sjeme runa i gašenje igre
+
+- **Prije:** `finish_run` je coine runa upisao u novčanik i snimio, a sjeme je čekalo u memoriji (`last_seed_bag`) dok igrač ne tapne Camp ili Retry. Isto su čekali i udvostručeno sjeme i coini koje Revive skine.
+- **Sad:** save nosi dva nova ključa:
+  - `pending_loot`: sjeme runa koje još nije u korpi. Snima ga `finish_run`, a ×2 ga snimi odmah poslije reklame;
+  - `pending_revive_coins`: koliko je Revive skinuo, dok nastavljeni run ne plati.
+- **Na startu** `recover_pending_loot()` stavi sjeme u korpu, vrati coine Revivea i snimi prazno stanje. Igrač ima isto što bi imao da je tapnuo Camp.
+- **Dvostruka isplata:** polaganje u korpu (Camp, Retry, start) briše `pending_loot`, pa sljedeći Camp ili restart nema šta platiti. Kraj nastavljenog runa briše povrat Revivea, jer taj run plati sve.
+- Pip na Home polju poslije takvog starta drži najbolji nalaz (kao poslije Campa).
+- Izabrana je varijanta „snimi plijen koji čeka” umjesto „odmah u korpu”. Ekran plijena, ×2 i Revive ostaju isti; ne mijenja se ni redoslijed polaganja ni Pipov nalaz.
+- Katalog #408.
+
+### N-23 · Jedan dan igre
+
+- **Šta je N-16 već zatvorio:** sanduk, Pipov poklon, ciljeve, Free coins, strop Arene i sjeme berbe. Svaki od njih poredi „samo naprijed” sa svojim zadnjim danom. A/B to potvrđuje: na kodu s N-16 ta četiri testa prolaze i bez N-23.
+- **Šta je ostalo otvoreno:**
+  - weekly bloom je poredio samo „ista sedmica”, pa je sedmica unazad i nazad davala 150 C svaki put;
+  - svaki sistem je imao svoj „danas”.
+- **Sad:** jedno pravilo `GameState.game_day()` = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u saveu). Stari save ga izvede iz najkasnijeg dana dnevnih nagrada.
+  - Kroz njega idu sanduk, Pipov poklon i G3, dnevni ciljevi, Arena (strop, zadatak, badge), Free coins, sjeme berbe i sedmica sjemenke.
+  - Analitika i ActivityLog i dalje broje stvarni datum.
+- **Vremenske zone:** kad se dan vrati, nagrada najvećeg dana koja još nije uzeta i dalje stoji, a ostale čekaju da kalendar pređe taj dan. Ništa se ne gubi.
+  - Primjer: let na zapad poslije sanduka. Pipov poklon se može uzeti odmah. Kad kalendar opet stigne do istog dana, drugog nema.
+- **Skok unaprijed** radi kao i prije, jer se bez servera ne razlikuje od pravog vremena. Poslije njega dnevne nagrade čekaju pravi datum.
+- Test sat: `GameState.debug_today` (samo testovi, kao `WeeklySeedDomain.debug_date`).
+- Katalog #409.
+
+### N-27 · Sir Pip i kupovina za coine
+
+- `Cosmetics.buy_with_coins` odbije stvar koja nije iz Shopa (`source != shop`) ili nema cijenu (`coin_cost <= 0`): „Not for sale here.” Već kupljena stvar se i dalje samo obuče.
+- Sir Pip se i dalje kupuje kroz IAPManager (3000 C), kao do sada. Taj put nije mijenjan.
+- Katalog #410.
+
+### N-28 · Second wind uključen
+
+- `levels.json` → `"assist"`: `second_wind: true`. `gentle_curve` ostaje `false`, a ostale pomoći za levele isključene.
+- Odluka je koordinatorova, po vlasnikovoj dozvoli, i upisana je u `tezina-levela.md` (odluka 5) i `scope-i-granice.md`. Kako memorija projekta traži za direktan zahtjev, scope je samo ažuriran, bez ⚠️ SCOPE bloka.
+- **Provjereno da nije plaćen i da ne traži reklamu:**
+  - cut zavisi samo od broja padova zaredom (`second_wind_cut_for_next_run` → `fail_streak_of`);
+  - test: tri obična pada (bez Revivea, bez reklame), pa sljedeći pokušaj ima 0,9 prepreka, isto i kad su reklame uklonjene, a novčanik se ne mijenja;
+  - nijedno mjesto rewarded reklame ni ponuda u Shopu ga ne prodaje.
+- Endless i ponavljanje pređenog levela i dalje nemaju pomoć. Prolaz briše niz.
+- Analitika (`sw` / `swr` / `swp`, događaj `second_wind` s `on: true`) sad mjeri stvarno djelovanje. Po § 6 u `tezina-levela.md` gleda se poslije 14 dana.
+- Kataloga nema: ovo je odluka o balansu, ne greška.
+
 ## 3. Zadaci za druge pakete i napomene
 
 - **U0a (`shop_screen.gd`), iz N-13:**
@@ -142,6 +203,17 @@ GUT A/B za N-16 i N-20 je pušten zajedno: bez obje popravke 708/716, padaju ta�
   3. Ponovo otvoriti igru → poslovi nestaju (`cancel_all`).
   4. Ako poslova nema poslije Backa: Back na tom uređaju ne šalje `WM_GO_BACK_REQUEST` prije gašenja. Javiti, pa zakazivati ranije (npr. pri svakom ulasku na Home).
 - **`quit_on_go_back`** i dalje nije postavljen u `project.godot` (podrazumijevano `true`). To je otvoreno od pregleda builda 23 i ovdje nije mijenjano. Ako se ikad isključi i igra se gasi ručno (`get_tree().quit()`), prije `quit()` treba pozvati `Reminders.leave()`.
+- **U1 (novi Shop), iz N-25:**
+  - Opis sve četiri teme (Moonlit Warren, Coral Tide, Starfall Glade, Ember Fen; `monetization_config.gd:166-196`) kaže „Cosmetic only — no extra loot or magnet power.” To nije tačno: tema je cijela sezona (svoje sjeme, 25 levela, red nadogradnji) i vraća oko 5 780 C nagrada.
+  - Prijedlog teksta: „New season: own seeds, path and rewards. No extra power in runs.”
+  - Ako vlasnik želi da tema zaista bude samo izgled, onda treba ukloniti nagrade puta u temama. To je odluka vlasnika.
+  - Ovdje nije dirano.
+- **Prije uključivanja kupovina (IAP), iz N-26:**
+  - Starter Pack ima rok od 7 dana od prve instalacije: `STARTER_PACK_DAYS` i „7 days only.” (`monetization_config.gd:139`), `starter_pack_seconds_left` (`game_state.gd`), „%dd left” (`visual/ui_shop_v2.gd`, paket U0b/U1) i veo „Expired” (`shop_support_card.gd`).
+  - To je odbrojavanje koje Pillar 2 ne dozvoljava. Ukloniti rok, ili ga svjesno upisati u `design-pillars.md` kao izuzetak.
+  - Danas je uspavano: bez IAP-a se kartica ne gradi.
+- **N-24, provjera na telefonu (emulator):** završiti run, na ekranu plijena prevući igru iz liste aplikacija, pa je ponovo otvoriti. Sjeme mora biti u korpi, a Pip na Home polju drži nalaz. Isto poslije Double (samo test reklama AdMoba).
+- **N-23, svjesno ostavljeno:** skok sata unaprijed (3+ dana) i dalje daje poklon za povratak (G3), a svaki skok mora ići dalje u budućnost. Bez serverskog vremena se to ne može zatvoriti. Review to prihvata („skok unaprijed i dalje radi”).
 - **N-13 na telefonu:**
   - Tapnuti Double dok reklama nije spremna, pa odmah Camp → nikakva reklama ne smije iskočiti.
   - Samo s test ID-jevima AdMoba, nikad ne klikati prave reklame.
@@ -153,9 +225,18 @@ GUT A/B za N-16 i N-20 je pušten zajedno: bez obje popravke 708/716, padaju ta�
 - Pojedinačni smokeovi s popravkama: `left_handed_smoke`, `run_trail_decor_smoke`, `field_pip_holds_loot_smoke`, `low_ram_atlas_smoke`, `journal_detail_smoke`, `arena_pour_light_smoke` — svi OK.
 - `.import` fajlovi koje je import u ovom worktreeju promijenio samo u kraju reda su vraćeni. U commitima ih nema.
 
+**Dopuna (faza 1c), na `7be7e33`:**
+
+- GUT, cijeli suite: **731/731** (čist scratch save).
+- `scripts/smoke-all.ps1 -CleanSave -Workers 1`: **175/175 OK** za 55,3 min (novi `loot_kill_resume_smoke` je u broju; watchdog OK na startu).
+- Pojedinačno s popravkama: `loot_kill_resume_smoke`, `level_assist_smoke`, `loot_logic_smoke`, `loot_camp_nav_smoke`, `run_revive_resume_smoke` — svi OK. Python `test_b24_level_calib.py` 6/6.
+- A/B je pušten s kopijama fajlova (bez git stasha), a fajlovi s popravkama su poslije vraćeni i provjereni (`cmp`).
+- `smoke-all` nije promijenio nijedan `.import` fajl.
+
 ## Povezano
 
 - [[06-production/sljedeci-build/review-bug-security|review-bug-security]] — nalazi (faza 1)
 - [[06-production/sljedeci-build/integracija|integracija]] — integraciona grana
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #400–#407
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #400–#410
+- [[06-production/build-24/tezina-levela|tezina-levela]] — Second wind (N-28)
 - [[06-production/CHECKPOINT|CHECKPOINT]]
