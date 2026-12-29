@@ -469,7 +469,7 @@ func _rebuild_tabs() -> void:
 		widths.append(UiWardrobe.tab_width(UiHomeV3.text_w(900, UiWardrobe.TAB_FONT, str(sd.get("title", "")))))
 	var fill := UiWardrobe.tabs_fill(widths)
 	var n := slots.size()
-	var fill_w := (float(UiWardrobe.STAGE.x) - float(UiWardrobe.TAB_GAP * maxi(0, n - 1))) / float(maxi(1, n))
+	var fill_ws := UiWardrobe.tab_fill_widths(widths)
 	for i in n:
 		var sd: Dictionary = slots[i]
 		var sid := str(sd.get("id", ""))
@@ -480,7 +480,7 @@ func _rebuild_tabs() -> void:
 		tab.icon = UiWardrobe.icon(str(sd.get("icon", "")))
 		tab.active = sid == _slot
 		tab.dot = _slot_has_new(sid)
-		var w := fill_w if fill else float(widths[i])
+		var w := fill_ws[i] if fill else float(widths[i])
 		tab.custom_minimum_size = Vector2(floorf(w), UiWardrobe.TAB_H)
 		tab.tapped.connect(select_slot.bind(sid))
 		_tabs_box.add_child(tab)
