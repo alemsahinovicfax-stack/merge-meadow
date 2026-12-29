@@ -2394,6 +2394,24 @@ Stara verzija pada na prva dva.
 **Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
 **Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
 
+## #304 — GUT IAP testovi ostave tokene u saveu; drugi krug na istom APPDATA pada
+
+**Datum:** 2026-12-29 (sljedeći build · prijavio U0a, popravka na grani review-fixes)
+**Simptom:** `test_iap_billing_flow.test_consumable_consumes_and_grants_once_per_token` i `test_iap_grant.test_loot_burst_token_grants_once` padaju kad GUT ide drugi put na istom APPDATA (`[] != ["tok-lb"]`, `first` false). Izmjereno: svjež APPDATA 731/731, isti folder drugi put 729/731, a save poslije prvog kruga nosi `tok-lb` i `tok-burst`. Bez scratch APPDATA bi tokeni išli u pravi save.
+**Uzrok:** IAP testovi su skripte 46–47 od 77, a na svježem APPDATA tada još nema savea. `game_state_test_base.gd` bez savea samo obriše fajlove, a `load_player_save()` u `after_each` bez fajla ne vrati memoriju. Tokeni ostanu u `GameState.granted_purchase_tokens`, i kasniji save (najkasnije odloženi save na izlasku) ih upiše. Test sam ne curi: pušten pojedinačno, sa saveom i bez njega, ostavi čist fajl.
+**Rješenje:**
+- oba testa u `before_each` sačuvaju i isprazne `granted_purchase_tokens`, a u `after_each` ga vrate. Ne zavise ni od savea s kojim krug počne: na saveu koji već nosi oba tokena IAP testovi prolaze 21/21;
+- `test/save_guard.gd`: GUT ne piše u pravi folder (sve ispod `%USERPROFILE%\AppData\Roaming`). Pre-run hook iz `.gutconfig.json` prekine CLI krug prije prvog testa. `game_state_test_base.gd` → `should_skip_script()` preskoči GameState testove i u GUT panelu editora, koji `.gutconfig.json` ne čita;
+- `scripts/gut-run.ps1`: kad je APPDATA pravi, napravi svjež privremeni folder i poslije ga obriše. Prekinut krug (GUT tada izlazi sa 0) javi kao pad, exit 3, a krug bez ijednog testa exit 4. Uvijek `--audio-driver Dummy`;
+- `release-check.ps1` obriše svoj GUT folder prije kruga.
+
+GUT `test_save_guard` (5). Dokaz:
+- dva kruga zaredom kroz `gut-run.ps1` na istom APPDATA: 736/736 i 736/736, bez tokena u saveu (prije: 731/731, pa 729/731);
+- lažni profil, folder izgleda kao pravi: hook prekine krug, `gut-run` exit 3, a save se ne promijeni. Bez hooka baza preskoči 3 IAP skripte. Stari kod u istom folderu pusti svih 21 test i piše u folder (nastaje `.bak`);
+- APPDATA = (lažni) Roaming: `gut-run` ode u svoj privremeni folder, 736/736, i obriše ga.
+
+**Pravilo:** test koji mijenja GameState vraća i memoriju, ne samo fajl, jer `load_player_save()` bez savea na disku ne vraća ništa. GUT ide samo sa scratch APPDATA: `gut-run.ps1`, kapija ili smoke s kopijom.
+
 ## #400 — sat koji ne kreće od nule: jedan pozivalac ispravljen, drugi (iz druge grane) ne
 
 **Datum:** 2026-12-29 (sljedeći build · review N-12; #400+ su popravke reviewa)

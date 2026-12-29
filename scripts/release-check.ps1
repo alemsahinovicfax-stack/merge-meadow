@@ -76,6 +76,8 @@ if ($SkipSmokes) {
     # finally: i poslije Ctrl+C terminal opet vidi pravi APPDATA (inace igra iz njega cita kopiju).
     $realAppData = $env:APPDATA
     $gutAppData = Join-Path ([IO.Path]::GetTempPath()) "mm_release_gut_appdata"
+    # #304: folder ostaje izmedju krugova - bez brisanja drugi GUT krece sa saveom prvog.
+    if (Test-Path $gutAppData) { Remove-Item -Recurse -Force $gutAppData }
     New-Item -ItemType Directory -Force (Join-Path $gutAppData "Godot\app_userdata\Merge Meadow") | Out-Null
     try {
         $env:APPDATA = $gutAppData
