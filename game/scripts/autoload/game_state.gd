@@ -2227,13 +2227,16 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	_add_coins(last_run_coins, "run")
 	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
 	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
-	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s).
-	if not field_counted_this_run and run_counts_for_field(failed, elapsed - run_start_clock(), run_is_endless):
+	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s). Review N-12: isto i
+	# dnevni zadaci i jednokratni Endless ciljevi — Brisk Quit poslije 1 s nije „2 min Endlessa".
+	# Rekord, Pace i težina idu po satu (`elapsed`).
+	var played := maxf(0.0, elapsed - run_start_clock())
+	if not field_counted_this_run and run_counts_for_field(failed, played, run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
 	# Build 23 · G1: dnevni zadaci (prije tutorijala ih nema — prvi run se ne broji).
 	if daily_goals_active():
-		_daily_goals_note_run(seeds_by_type, raw_coins, failed, elapsed)
+		_daily_goals_note_run(seeds_by_type, raw_coins, failed, played)
 	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
 	var played_level := run_level
 	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
@@ -2245,8 +2248,9 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
 		if not already_counted:
 			endless_runs_completed += 1
-		# B15: ciljevi do max(ovaj run, stari rekord) — rekord iz vremena prije ciljeva se nagradi ovdje.
-		last_endless_goals = level_path_domain.reach_endless_goals(active_season_id, maxf(elapsed, endless_best_sec(active_season_id)))
+		# B15: ciljevi do max(ovaj run, staro najduže) — rekord iz vremena prije ciljeva se nagradi ovdje.
+		# N-12: po odigranom vremenu (Goal 5:00 u Brisku tek poslije 5:00 igre); prije record_endless.
+		last_endless_goals = level_path_domain.reach_endless_goals_played(active_season_id, played)
 		last_endless_goal_coins = LevelPathDomain.EndlessGoalsScript.coins_for(last_endless_goals)
 		_add_coins(last_endless_goal_coins, "path")
 		level_path_domain.record_endless(active_season_id, elapsed)

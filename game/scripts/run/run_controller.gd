@@ -1415,14 +1415,20 @@ func is_new_best_live() -> bool:
 
 
 ## B15: ciljevi pređeni prije runa (i prije pada kod Revivea — finish_run ih je već upisao) se ne
-## javljaju ponovo; ni cilj koji je sat već prešao (Revive nastavlja isti sat).
+## javljaju ponovo; ni cilj koji je run već prešao (Revive nastavlja isti sat).
+## Review N-12: ciljevi idu po stvarno odigranom vremenu (Brisk: sat − 2:00), kao finish_run.
 func _reset_endless_goals() -> void:
 	_goals_done = []
 	if GameState.is_endless_mode() and GameState.level_path_domain != null:
 		_goals_done = GameState.level_path_domain.endless_goals_of(GameState.active_season_id)
-		for s in EndlessGoalsScript.reached(elapsed, _goals_done):
+		for s in EndlessGoalsScript.reached(_played_sec(), _goals_done):
 			_goals_done.append(s)
 	_next_goal_sec = _goal_after()
+
+
+## N-12: stvarno odigrano vrijeme runa (Brisk kreće od sata 2:00).
+func _played_sec() -> float:
+	return maxf(0.0, elapsed - GameState.run_start_clock())
 
 
 func _goal_after() -> float:
@@ -1430,11 +1436,13 @@ func _goal_after() -> float:
 	return INF if g.is_empty() else float(g["sec"])
 
 
-## B15: poruka „Goal 2:00!" kad sat pređe sljedeći cilj (jednom po cilju; po frejmu samo poređenje).
+## B15: poruka „Goal 2:00!" kad odigrano vrijeme pređe sljedeći cilj (jednom po cilju; po frejmu
+## samo poređenje).
 func _check_endless_goals() -> void:
-	if elapsed < _next_goal_sec:
+	var played := _played_sec()
+	if played < _next_goal_sec:
 		return
-	for s in EndlessGoalsScript.reached(elapsed, _goals_done):
+	for s in EndlessGoalsScript.reached(played, _goals_done):
 		_goals_done.append(s)
 		if pickup_feed and pickup_feed.has_method("push_goal_toast"):
 			pickup_feed.push_goal_toast(s, EndlessGoalsScript.coins_of(s))

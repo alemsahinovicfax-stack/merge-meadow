@@ -2394,6 +2394,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
 **Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
 
+## #400 — sat koji ne kreće od nule: jedan pozivalac ispravljen, drugi (iz druge grane) ne
+
+**Datum:** 2026-12-29 (sljedeći build · review N-12; #400+ su popravke reviewa)
+**Simptom:** Brisk Endless kreće od sata 2:00. Pokretanje Briska pa Quit poslije 1 s ispuni dnevni cilj „Last 2 min in one Endless run" (+20 coina, i dio bonusa +40). Jednokratni cilj 5:00 (400 coina) Brisk igrač dobije poslije 3:00 igre, a rekord Brisk runa ga kasnije plati i kroz „rekord iz vremena prije ciljeva" (`maxf(elapsed, endless_best)`).
+**Uzrok:** #18 (grana `b24-run`) je ispravio samo provjeru polja (`elapsed - run_start_clock()`). Dnevni ciljevi (build 23 G1) na toj grani još nisu postojali, pa je spoj ostavio `_daily_goals_note_run(…, elapsed)` sa satom. Jednokratni ciljevi su uzimali max sa rekordom, a rekord je po satu.
+**Rješenje:** `finish_run` jednom računa `played = elapsed − run_start_clock()` i daje ga polju, dnevnim ciljevima i ciljevima Endlessa. Najduže odigrano po sezoni je novi ključ `season_endless_played` (sezona bez reda uzima rekord: prije Briska sat = odigrano). Poruka „Goal 5:00!" u runu takođe ide po odigranom. GUT `test_endless_brisk` (3 testa; bez popravke padaju).
+**Pravilo:** kad uvedeš pomak sata (start od 2:00, Revive, pauza), izračunaj „stvarno odigrano" na JEDNOM mjestu i proslijedi ga svim potrošačima; pri spajanju grana traži sve pozivaoce iste vrijednosti, ne samo one koje je grana znala.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
