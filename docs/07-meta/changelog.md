@@ -40,6 +40,14 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Mjesta: Home kartica (gornji desni ugao), Camp kartica (iza imena — kartica reže sve van okvira, a ugao drži cijena), Journal zaglavlje (iza imena), naslov ekrana plijena poslije runa u toj temi.
   - Testovi: GUT `test_theme_motif` (6), smoke `premium_motif_smoke` (3 teme × 4 mjesta, besplatne bez motiva), povezani smokeovi i `text_clip_audit_smoke`; FPS A/B u pod-planu.
   - Probno spajanje s G4: kod bez konflikta, 3 docs konflikta „oba dodala na isto mjesto“.
+- **Plan ugradnje redizajna Shopa i Journala** (grana `claude/redesign-port-plan-cdd1d0`; [[04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]]):
+  - Vlasnik je odobrio mockupe Shop › Seasons, Looks, Boosters i Journal; idu u sljedeći build. Plan ih dijeli na 8 paketa: U0a Shop školjka, U0b zajedničko (skrol, pritisak, pokret, kuke huba, S2 B), U5 art (pečenje i uvoz), pa U1 Seasons, U2 Looks, U3 Boosters + Support, U4 Journal, i UZ završni korak.
+  - Svaki fajl ima tačno jednog vlasnika (mapa vlasništva, sonde za mješovite smokeove), pa sesije rade paralelno bez sukoba; rezervisani brojevi u katalogu grešaka #300–379.
+  - Preduslovi na `claude/next-build-integration-88396f` (build 23/24 grane, `game-fps-opt`, `reduce-motion-gaps`, `audio-z3-z4`, dizajn grane) s rezultatom probnog spajanja na suho.
+  - Rizici: veličina AAB-a (~77 Mpx pečenih slika; U5 mjeri prije talasa 2; budžet najviše +25 MB AAB-a, ponovo poslije mjerenja), FPS na telefonu (F1; vlasnik proba build na svom telefonu), ThorVG crtanje arta, analitika i save idu postojećim putevima, Pillar 2 OK.
+- **Plan ugradnje, dopuna (vlasnik, 28. 12. popodne):** Magnet, Twin seeds i Loot Boost dobijaju sheet s pregledom po šablonu Auto Mergea, u Shop › Boosters i u Boosts sheetu na Homeu (isti pop-up); kad fali cvijet ili coini, oba mjesta vode u Camp (FIX-TEL-9d), nikad u Shop. U3 podijeljen na **U3a** (Shop Boosters + Support, L) i **U3b** (Boosts, 4 traka, XL; vlasnik `main_menu.gd` samo za Boosts sheet, `upgrade_card.gd`, `upgrade_price_button.gd`, `field_upgrades_button.gd`, `boost_missing_to_camp_smoke`), zadnji u talasu 2 jer čeka krug 7 Boosters mockupa. Prozori su opet dozvoljeni (van ekrana) od ~14:30.
+- **Scope:** Boosts, 4 traka u Shopu i na Homeu, dodani u sljedeći build ([[06-production/scope-i-granice|scope-i-granice]]).
+- **Scope:** redizajn Shopa i Journala ušao u sljedeći build ([[06-production/scope-i-granice|scope-i-granice]] § UX / flow); Golden Album je OUT do kraja (radi se posljednji).
 
 ## 2026-12-25
 

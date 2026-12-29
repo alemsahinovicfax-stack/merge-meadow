@@ -73,6 +73,8 @@ v1 **launch** scope za Merge Meadow — dovoljno za monetizaciju, realan za solo
 - Muncher u Areni: novi lik (Nibbs, krtica — u igri 2026-10-14; cutout rig + animacije svih stanja, krtičnjak); pravila ponašanja ostaju — dodano 2026-10-12 na zahtjev, [[../04-experience/design-drafts/muncher-premium-pip-cd-brief|muncher-premium-pip-cd-brief]]
 - Premium Pip skin (1 komad): Sir Pip · Meadow Knight (u igri 2026-10-14, SKU `pip_knight`; v1 za coine, s IAP-om prijedlog €3.99) — potpuno drugačiji dizajn i tema, vlastiti dijelovi i animacije, Shop Looks + Ormar; samo kozmetika (Pillar 2) — 2026-10-12, isti brief
 - Shop: boosteri (Merge Hint jednokratan, Loot Burst više puta) i teme — Shop v2, 2026-10-02. **v1 (2026-10-26):** tabovi Seasons · Looks · Boosters, sve za coine (dva tapa, „Need N more coins"); tab Support (Remove Ads, Starter Pack 7 dana, Restore) samo s IAP-om
+- **Redizajn Shopa i Journala** (vlasnik odobrio mockupe 2026-12-28, ide u **sljedeći build** zajedno s buildom 23, buildom 24 i optimizacijama): Shop › Seasons (3 kartice pune tab, pop-up sezone s poljem, Pipom i binom cvijeta), Looks (traka, Spotlight, filter, mreža, pop-up s Pip binom i snimkom runa, Wear / Take off iz Shopa, nijanse livade ×2), Boosters (sheet sa živim pregledom, Auto Merge za coine) + **Support tab i bez IAP-a** („Not available“, O1), Journal (knjiga s tri taba, Collect N, detalj preko stranice). Pokret i zvuk kao u igri (Z1–Z4, S2 B, L1 A, J3 A, B1 A, P1–P16), FPS pravila iz `fps-budzet-godot.md` § 9. **Nije u ovom buildu:** Golden Album (radi se posljednji), stranice festivala i 9. sezone u Journalu dok nema podataka, ambijent Shopa, paralaksa u Looksu, novi analitički događaji (`look_view`: ne). Plan ugradnje u paketima: [[../04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]]
+- **Boosts: 4 traka u Shopu i na Homeu** (vlasnik 2026-12-28, isti build): sheet s pregledom po šablonu Auto Mergea (pozornica u petlji, nivoi 1–4, cijena) dobijaju i Magnet, Twin seeds i Loot Boost, u Shop › Boosters i u Boosts sheetu na Homeu (dugme u ćošku polja); tap na karticu otvara **isti** pop-up na oba mjesta. Kupovina na oba mjesta ide istom funkcijom (isti nivo). Kad fali cvijet ili coini, oba mjesta vode u **Camp** (FIX-TEL-9d), nikad u Shop (Pillar 2). Paket U3b u [[../04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 6.6b; mockup je krug 7 Boosters sesije
 
 ### Monetizacija
 - AdMob rewarded video (×2 loot, revive)
@@ -116,6 +118,7 @@ v1 **launch** scope za Merge Meadow — dovoljno za monetizaciju, realan za solo
 | Dijamanti (valuta, rijetki pickup u runu, „+1” pop, ikona) | Izbačeno 2026-10-09 na zahtjev — valuta se nigdje nije trošila. Premium sezone ostaju IAP (zlatni tab / zlatna cijena bez ikone); u v1 se kupuju coinima (2026-10-26) |
 | Kupovine pravim novcem u v1 (Remove Ads, Starter Pack, teme, Sir Pip, boosteri) | BiH nije Google Play merchant zemlja (2026-10-26) — vraća se kad se riješi merchant; do tada sve osim Remove Ads / Starter Packa za coine |
 | Paketi coina, popusti, tajmeri, „limited" ponude | Krši Pillar 2 — coini se samo zarađuju igranjem |
+| Golden Album u redizajnu Shopa / Journala (2026-12-28) | Vlasnik: radi se posljednji, poslije builda s redizajnom; Looks sekcija Album je do tada sakrivena — [[../04-experience/ui-redesign/plan-ugradnje|plan-ugradnje]] § 9 |
 
 ## v1.1+ — IN scope ✅ (SEZ-P0, 2026-08-19)
 
