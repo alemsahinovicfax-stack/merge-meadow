@@ -28,10 +28,13 @@ var _input_block_until_msec: int = 0
 var _kept: Dictionary = {}
 ## Putanje iz boot_scenes() koje se još učitavaju u threadu (packed() ih preuzme).
 var _boot_pending: Dictionary = {}
+## Hladan start igre (isti uslov kao boot prefetch): prvi frejm huba zagrije i sivi shader polja.
+var _boot_warm := false
 
 
 func _init() -> void:
 	if boot_prefetch_wanted(OS.get_environment(BOOT_PREFETCH_ENV), OS.get_cmdline_args()):
+		_boot_warm = true
 		for path in boot_scenes():
 			if ResourceLoader.exists(path) and BackgroundLoad.request(path):
 				_boot_pending[path] = true
@@ -40,6 +43,18 @@ func _init() -> void:
 func _ready() -> void:
 	# Keš glifova na oversamplingu 1,0 koji se na ekranu ≠ 1080 px ne crta (GlyphCacheTrim, katalog #142).
 	GlyphTrim.start(self)
+	if _boot_warm:
+		_warm_first_frame.call_deferred()
+
+
+## FPS krug 8 (izmjena 27; pravila 14 i 17, fps-budzet-godot.md § 9): sivi shader polja
+## (SeasonFieldFlower) košta 40–90 ms crtanja u frejmu u kojem se prvi put nacrta — u svakom
+## pokretanju, i s kešom shadera. Hub ga je grijao 1,5 s poslije Homea, kad igrač već tapka; sada se
+## crta u prvom frejmu huba, dok je splash još na ekranu (isti sićušni, skoro providni ColorRect,
+## 0,2 s). Hubov kasniji poziv prewarm_grey tada ne radi ništa (jednom po procesu).
+func _warm_first_frame() -> void:
+	if is_inside_tree():
+		SeasonFieldFlower.prewarm_grey(get_tree().root)
 
 
 ## Stranice huba koje se na hladnom startu traže u threadu (Home prva).

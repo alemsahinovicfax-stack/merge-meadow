@@ -30,6 +30,8 @@ func test_tests_do_not_prefetch() -> void:
 	var live := get_tree().root.get_node("SceneRouter")
 	for path in ROUTER.boot_scenes():
 		assert_false(bool(live.call("is_boot_pending", path)), "GUT runs with -s: %s" % path)
+	assert_false(bool(live.get("_boot_warm")), "no first-frame shader warm under -s")
+
 
 func test_packed_takes_the_thread_load() -> void:
 	var r: Node = ROUTER.new()
