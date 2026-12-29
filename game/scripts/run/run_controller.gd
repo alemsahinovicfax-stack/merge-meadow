@@ -2192,7 +2192,7 @@ func _layout_hud() -> void:
 	_place_rect(coin_chip, UiRun.hud_rect(UiRun.COIN_CHIP_RECT, lh), s)
 	_place_rect(seed_chip, UiRun.hud_rect(UiRun.SEED_CHIP_RECT, lh), s)
 	_place_rect(pause_button, UiRun.pause_rect(lh), s)
-	_place_rect(pickup_feed, UiRun.hud_rect(UiRun.FEED_RECT, lh), s)
+	_place_rect(pickup_feed, UiRun.feed_rect(lh), s)
 	if progress_rail:
 		progress_rail.scale = UiRun.rail_scale(lh, s)
 		progress_rail.position = UiRun.rail_position(lh, s)

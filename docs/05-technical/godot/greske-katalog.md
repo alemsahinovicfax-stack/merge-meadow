@@ -2410,6 +2410,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `request_rewarded(placement, requester)` — AdManager drži WeakRef i sluša `tree_exiting` → `cancel_rewarded()` (`rewarded_failed(…, "cancelled")`, nije `ad_fail`). Kad reklama stigne, ne prikaže se ako je vlasnik otišao ili stao (`can_process()`). `SceneRouter.change_to` otkaže reklamu koja se učitava i kad pozivalac nije dao vlasnika. Reklama koja je već na ekranu se ne prekida. ×2 se upiše odmah poslije reklame (`_take`), hold je samo prikaz (`_present`). Izabrano „ne prikazuj" umjesto „prikaži pa plati iz autoloada": nagrade se vežu za stanje ekrana koji je otišao, a reklama u trenutku koji igrač nije izabrao krši Pillar 2 i AdMob pravilo za rewarded. GUT `test_ad_placements` (4) i `test_ad_manager` (2), lažni backend s odgođenim `load_rewarded`; bez popravke padaju.
 **Pravilo:** asinhroni zahtjev koji traje sekundama (reklama, kupovina, mreža) mora znati ko čeka odgovor i moći se otkazati kad taj ode; odgovor koji stigne bez slušaoca je greška, ne „no-op". Nagradu upiši čim je zarađena, animacija ide poslije.
 
+## #402 — zrcaljen raspored (ljevak) pomjeri traku, ali ne i ono što je stajalo „na drugoj strani" od nje
+
+**Datum:** 2026-12-29 (sljedeći build · review N-14, N-21)
+**Simptom:** u modu za ljevake traka napretka je u desnom pojasu (x 912–1056). Kupljeni ukras staze (npr. Crystal Posts, 4000 coina) je i dalje stajao uz desni rub (x 920–1070) — traka i mali Pip su ga prekrivali. Poruka plijena ispod Seed čipa (x 606–1046) je prekrivala cvijet cilja na vrhu trake (i metu vodiča „Reach the gate").
+**Uzrok:** K11 je zrcalio samo čvorove gornjeg reda i traku. Ukras (kozmetika 3, druga grana) i poruka su svoje mjesto birali po pravilu „desno je slobodno, jer je traka lijevo" — pravilo koje mod za ljevake obrće.
+**Rješenje:** `RunTrailDecor.center_x(left_handed)` (995 → 85 px baze, uz lijevi rub; pregled u Shopu / Ormaru isto, `ItemPreview._trail_x(…, left_handed)`), `UiRun.feed_rect(left_handed)` — desni rub poruke = desni rub staza (910). `left_handed_smoke` (3 omjera) provjerava da se poruka i ukras ne sijeku s trakom (bez popravke 6 padova); GUT `test_trail_decor_spawn`, `test_left_handed`. Slike prije / poslije: `docs/06-production/sljedeci-build/review-popravke-slike/`.
+**Pravilo:** kad uvodiš zrcaljen raspored, potraži sve što je mjesto biralo RELATIVNO prema onome što se zrcali (komentari tipa „desno, jer je lijevo X") i dodaj provjeru preklapanja za oba moda u smoke koji vidi pravu scenu.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

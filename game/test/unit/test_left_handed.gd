@@ -49,11 +49,19 @@ func test_top_row_has_no_overlaps_in_both_modes() -> void:
 			for j in range(i + 1, keys.size()):
 				var b: Rect2 = row[keys[j]]
 				assert_false(a.grow(6.0).intersects(b), "%s and %s keep a gap (lh %s): %s / %s" % [keys[i], keys[j], lh, a, b])
-		var feed := UiRun.hud_rect(UiRun.FEED_RECT, lh)
+		var feed := UiRun.feed_rect(lh)
 		assert_true(feed.position.x >= 0.0 and feed.end.x <= UiRun.BASE_W, "pickup toast inside the screen (lh %s): %s" % [lh, feed])
-		# Pilula toasta je centrirana na CENTER_X (lokalno) u svom rectu — ispod centra Seed čipa.
+		# Review N-21: toast (do 2 reda) ne prekriva traku — ljevak: cvijet cilja na vrhu zrcaljene trake.
+		assert_false(feed.intersects(_rail_rect(lh)), "pickup toast clears the rail (lh %s): %s / %s" % [lh, feed, _rail_rect(lh)])
+		# Pilula toasta je centrirana na CENTER_X (lokalno) u svom rectu — ispod centra Seed čipa; ljevak:
+		# Seed čip je iznad trake, pa toast staje na desni rub staza (pod Coin čipom).
 		var center_x := float(load("res://scripts/ui/run_pickup_feed.gd").get_script_constant_map()["CENTER_X"])
-		assert_almost_eq(feed.position.x + center_x, (row["seed"] as Rect2).get_center().x, 1.0, "toast stays under the Seed chip (lh %s)" % lh)
+		if lh:
+			assert_eq(feed.end.x, float(UiRun.TRACK_RIGHT), "left-handed toast ends at the lanes' right edge")
+			assert_true((row["coin"] as Rect2).grow(80.0).has_point(Vector2(feed.position.x + center_x, (row["coin"] as Rect2).get_center().y)),
+				"left-handed toast sits under the Coin chip")
+		else:
+			assert_almost_eq(feed.position.x + center_x, (row["seed"] as Rect2).get_center().x, 1.0, "toast stays under the Seed chip")
 	var lh_row := _row(true)
 	assert_lt((lh_row["pause"] as Rect2).end.x, (lh_row["level_max"] as Rect2).position.x, "left-handed: pause is the first item on the left")
 	assert_eq((lh_row["pause"] as Rect2).position.x, UiRun.LEVEL_CHIP_RECT.position.x, "same 40 px margin as the level chip had")
