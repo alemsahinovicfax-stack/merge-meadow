@@ -1,0 +1,52 @@
+[
+ {
+  "t_ms": 1020,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0211,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1020,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 12000,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0129,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 22400,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 1.0104,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 22520,
+  "id": "ui_close",
+  "played": "ui_close",
+  "file": "res://assets/audio/sfx/ui_close.wav",
+  "gain": -10.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ }
+]

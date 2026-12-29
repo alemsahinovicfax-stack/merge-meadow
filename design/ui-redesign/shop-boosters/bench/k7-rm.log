@@ -1,0 +1,21 @@
+  rep0              blank        1x  avg  16.7  p95  16.8  p99  16.8  >16.7  89 >20   0/301  js 0.00 cpu    26 (main    19 raster     0)  others 0
+  rep0              blank        4x  avg  16.7  p95  16.7  p99  16.8  >16.7  95 >20   0/301  js 0.00 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              rm-run       1x  avg  16.9  p95  16.8  p99  16.8  >16.7  73 >20   2/355  js 0.21 cpu   202 (main   148 raster    14)  others 0
+  rep0              rm-run       4x  avg  17.9  p95  16.8  p99  50.0  >16.7  66 >20   5/336  js 0.79 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              rm-hint      1x  avg  16.9  p95  16.7  p99  16.8  >16.7 101 >20   4/446  js 0.11 cpu   184 (main   141 raster     7)  others 0
+  rep0              rm-hint      4x  avg  18.0  p95  16.8  p99  50.0  >16.7 109 >20   8/416  js 0.49 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              blank        1x  avg  16.7  p95  16.7  p99  16.8  >16.7  95 >20   0/301  js 0.00 cpu    25 (main    19 raster     0)  others 0
+  rep1              blank        4x  avg  16.7  p95  16.7  p99  16.8  >16.7  92 >20   0/301  js 0.00 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              rm-run       1x  avg  16.9  p95  16.7  p99  16.8  >16.7  77 >20   3/356  js 0.18 cpu   199 (main   146 raster    14)  others 0
+  rep1              rm-run       4x  avg  17.4  p95  16.8  p99  50.0  >16.7  79 >20   7/344  js 0.40 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              rm-hint      1x  avg  16.8  p95  16.7  p99  16.8  >16.7 116 >20   3/446  js 0.11 cpu   181 (main   134 raster     9)  others 0
+  rep1              rm-hint      4x  avg  17.7  p95  16.8  p99  50.0  >16.7 118 >20   7/424  js 0.33 cpu   n/a (main   n/a raster   n/a)  others 0
+
+k7-rm: median of 2 reps
+scene        rate   avg   p95   p99  >16.7   >20  js_avg js_p95  | ms/s: cpu  main raster  comp
+blank          1x  16.7  16.8  16.8    92     0   0.00   0.00  |     25    19     0     6
+blank          4x  16.7  16.7  16.8    94     0   0.00   0.00  |    nan   nan   nan   nan
+rm-run         1x  16.9  16.8  16.8    75     2   0.19   0.10  |    201   147    14    40
+rm-run         4x  17.7  16.8  50.0    72     6   0.59   0.20  |    nan   nan   nan   nan
+rm-hint        1x  16.8  16.7  16.8   108     4   0.11   0.10  |    183   138     8    37
+rm-hint        4x  17.9  16.8  50.0   114     8   0.41   0.30  |    nan   nan   nan   nan

@@ -64,8 +64,41 @@ SHOTS = [
     ("support-iap-busy", 0.8, ""),
     ("support-iap-owned", 0.5, ""),
     ("support-restoring", 0.6, ""),
+    # round 7: Magnet / Twin Seeds / Loot Boost previews, Home Boosts, missing flower or coins -> Camp
+    ("boosters-run", 0.5, "16"),
+    ("magnet-pull", 0.5, ""),
+    ("magnet-lv1", 0.5, ""),
+    ("magnet-lv4", 0.5, "16"),
+    ("magnet-confirm", 0.5, ""),
+    ("magnet-max", 0.5, ""),
+    ("magnet-rm", 0.5, "rm"),
+    ("twin-pair", 0.5, ""),
+    ("twin-lv4-end", 0.5, ""),
+    ("twin-rm", 0.5, "rm"),
+    ("loot-run", 0.5, ""),
+    ("loot-tray", 0.5, "16"),
+    ("loot-lv4-tray", 0.5, ""),
+    ("loot-rm", 0.5, "rm"),
+    ("route-shake", 0.3, ""),
+    ("route-slide", 0.77, ""),
+    ("home", 0.5, "16"),
+    ("home-boosts", 0.5, "16"),
+    ("home-boosts-done", 0.35, ""),
+    ("home-boosts-short", 0.5, ""),
+    ("home-boosts-max", 0.5, ""),
+    ("home-preview", 0.5, ""),
+    ("home-preview-loot", 0.5, ""),
+    ("home-rm", 0.5, "rm"),
+    ("camp", 0.5, ""),
+    ("camp-need-flower", 1.9, "16"),
+    ("camp-ghost-catch", 1.9, ""),
+    ("camp-ghost-merge", 1.9, ""),
+    ("camp-need-coins", 1.9, ""),
+    ("camp-from-shop", 2.0, ""),
+    ("camp-rm", 1.2, "rm"),
 ]
-VIDEOS = [("video-merge-hint", 18.0), ("video-auto-merge", 17.5), ("video-loot-support", 15.0)]
+VIDEOS = [("video-merge-hint", 18.0), ("video-auto-merge", 17.5), ("video-loot-support", 15.0),
+          ("video-magnet", 24.0), ("video-twin", 19.0), ("video-loot", 23.5), ("video-missing-camp", 16.5)]
 
 
 def jobs_for(out: Path, only: str | None) -> list[dict]:

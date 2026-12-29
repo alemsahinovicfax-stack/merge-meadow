@@ -175,7 +175,11 @@
           vis: n.visible !== false && !n.hidden, a: 1, frame: n.default_frame || null,
         };
       }
-      if (a) {
+      // base layer + overlays (UiPip layers: lane_left / pickup_* play over run_gallop; keys are
+      // deltas from rest, so layers add: position / rotation add, scale multiplies)
+      const layers = a ? [[a, lt]] : [];
+      if (extra && extra.over) for (const o of extra.over) { const oa = this.anims[o.id]; if (oa) layers.push([oa, o.t]); }
+      for (const [a, lt] of layers) {
         let t = lt;
         if (a.loop) t = ((lt % a.length) + a.length) % a.length;
         else t = Math.min(Math.max(lt, 0), a.length);
