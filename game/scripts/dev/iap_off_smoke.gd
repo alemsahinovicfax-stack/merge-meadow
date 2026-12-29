@@ -20,6 +20,13 @@ const UI_SHOP := "res://scripts/visual/ui_shop_v2.gd"
 const WARDROBE := "res://scripts/ui/wardrobe_sheet.gd"
 const CATALOG := "res://scripts/seasons/season_catalog.gd"
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+## Shop kartice i tabovi samo kroz sonde (U0a, plan-ugradnje § 5.3): kad paket namjerno promijeni
+## ponašanje (U3a: Support i bez IAP-a), mijenja svoju sondu, ne ovaj smoke.
+const ShopProbe := preload("res://scripts/dev/shop_probes/shop_probe.gd")
+const SeasonsProbe := preload("res://scripts/dev/shop_probes/seasons_probe.gd")
+const LooksProbe := preload("res://scripts/dev/shop_probes/looks_probe.gd")
+const BoostersProbe := preload("res://scripts/dev/shop_probes/boosters_probe.gd")
+const SupportProbe := preload("res://scripts/dev/shop_probes/support_probe.gd")
 ## Tekst koji u v1 ne smije postojati (mala slova).
 const BANNED: Array[String] = ["€", "$", "restore purchases", "purchases restored", "purchase cancelled", "billing"]
 var _backup := ""
@@ -50,7 +57,7 @@ func _run() -> void:
 	gs.call("reset_seasons_to_s1")
 	MonetizationConfig.iap_override = 0
 	var tabs: Array = (load(UI_SHOP) as Script).call("visible_tabs")
-	if MonetizationConfig.iap_enabled() or tabs != ["seasons", "looks", "boosters"]:
+	if MonetizationConfig.iap_enabled() or tabs != SupportProbe.expected_tabs(false):
 		_fail("override 0 must turn IAP off (tabs %s)" % str(tabs))
 
 	await _check_shop()
@@ -94,58 +101,53 @@ func _check_shop() -> void:
 		return
 	await _frames(20)
 	var shop := current_scene as Control
-	var tabs: Array = (shop.call("get_tab_bar") as Node).call("get_tabs")
-	var labels: Array[String] = []
-	for t in tabs:
-		labels.append(str(t.get("label")))
-	if labels != ["Seasons", "Looks", "Boosters"]:
-		_fail("shop tabs should be Seasons · Looks · Boosters, got %s" % str(labels))
-	if str(shop.call("active_tab")) != "looks":
-		_fail("shop should open on Looks, got %s" % str(shop.call("active_tab")))
-	shop.call("select_tab", "support", false)
-	if str(shop.call("active_tab")) != "looks":
-		_fail("hidden Support tab must not open")
-	if not shop.find_children("SupportCard_*", "", true, false).is_empty() or shop.find_child("RestoreLink", true, false) != null:
+	var labels := ShopProbe.tab_labels(shop)
+	if labels != SupportProbe.expected_labels(false):
+		_fail("shop tabs should be %s, got %s" % [" · ".join(SupportProbe.expected_labels(false)), str(labels)])
+	if ShopProbe.active_tab(shop) != "looks":
+		_fail("shop should open on Looks, got %s" % ShopProbe.active_tab(shop))
+	if not SupportProbe.tab_shown_without_iap():
+		ShopProbe.select_tab(shop, "support", false)
+		if ShopProbe.active_tab(shop) != "looks":
+			_fail("hidden Support tab must not open")
+	if SupportProbe.sells_for_money(shop):
 		_fail("shop still builds Support (Remove Ads / Starter Pack / Restore)")
 	var iap := get_root().get_node("IAPManager")
-	var seasons := shop.find_children("SeasonCard_*", "", true, false)
+	var seasons := SeasonsProbe.offered_skus(shop)
 	var want_seasons := 0
 	for def in (load(CATALOG) as Script).call("paid_defs"):
 		if bool(iap.call("is_coin_offer", def.iap_product_id)):
 			want_seasons += 1
 	if seasons.size() != want_seasons or want_seasons < 3:
 		_fail("expected %d season cards for coins, got %d" % [want_seasons, seasons.size()])
-	if shop.find_child("SeasonCard_ember_fen", true, false) != null \
+	if SeasonsProbe.has_season(shop, "ember_fen") \
 			and bool(get_root().get_node("GameState").call("is_test_locked_season", "ember_fen")):
 		_fail("Ember Fen must stay hidden while it is not in the game")
-	for card in seasons:
-		_check_coin_card(card, str(card.get("sku")), iap)
+	for sku in seasons:
+		_check_coin_offer(SeasonsProbe.state(shop, sku), SeasonsProbe.price_text(shop, sku), sku, iap)
 	for booster_id in ["merge_hint", "loot_burst"]:
-		var card: Node = shop.call("get_booster_card", booster_id)
-		if card == null:
+		if BoostersProbe.card(shop, booster_id) == null:
 			_fail("Boosters should offer %s for coins" % booster_id)
 			continue
-		_check_coin_card(card, str(card.get("sku")), iap)
-	var knight: Node = shop.call("get_premium_card", SIR_PIP)
-	if knight == null:
+		var sku := BoostersProbe.sku(shop, booster_id)
+		_check_coin_offer(BoostersProbe.state(shop, booster_id), BoostersProbe.price_text(shop, booster_id), sku, iap)
+	if LooksProbe.premium_card(shop, SIR_PIP) == null:
 		_fail("Looks should offer Sir Pip for coins")
 	else:
-		_check_coin_card(knight, SIR_PIP, iap)
-	if shop.find_children("CosmeticCard_*", "", true, false).is_empty():
+		_check_coin_offer(LooksProbe.state(shop, SIR_PIP), LooksProbe.price_text(shop, SIR_PIP), SIR_PIP, iap)
+	if not LooksProbe.has_coin_cosmetics(shop):
 		_fail("coin cosmetics should stay in Looks")
 	_scan(shop, "Shop")
 
 
 ## Kartica u coin stanju: dugme nosi coin cijenu (broj), ne € iz Playa.
-func _check_coin_card(card: Node, sku: String, iap: Node) -> void:
-	var state := str(card.call("get_state"))
+func _check_coin_offer(state: String, price_text: String, sku: String, iap: Node) -> void:
 	if not state.begins_with("coins."):
 		_fail("%s should be a coin offer, got %s" % [sku, state])
 		return
-	var btn: Node = card.get("buy")
 	var price := int(iap.call("get_coin_price", sku))
-	if price <= 0 or str(btn.get("price")) != UiChrome.format_count(price):
-		_fail("%s button should show %d coins, got '%s'" % [sku, price, btn.get("price")])
+	if price <= 0 or price_text != UiChrome.format_count(price):
+		_fail("%s button should show %d coins, got '%s'" % [sku, price, price_text])
 
 
 func _check_purchase() -> void:

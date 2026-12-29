@@ -32,6 +32,25 @@ const DISC := Color("#FFF8F0")
 const SHADOW_CARD := Color(0.102, 0.102, 0.078, 0.22)
 const SHADOW_BUTTON := Color(0.102, 0.102, 0.078, 0.28)
 
+# --- Zajednički tokeni redizajna (U0a, kit v1 · design/ui-redesign/kit/tokens.css) ---
+# Tokeni jednog ekrana idu u fajl tog paketa (ui_season_shop / ui_shop_looks / ui_shop_boosters).
+## „Not available" (Support bez kupovina, O1).
+const NA := Color("#EFE7DC")
+const CREAM := Color("#FFF8F0")
+const MINT := Color("#A8E6CF")
+const MINT_SOFT := Color("#DCF5EC")
+const OK_INK := Color("#2E7A5E")
+const PEACH := Color("#FFB88C")
+const PEACH_SOFT := Color("#FFE3CF")
+const WEAR_INK := Color("#7A3E1C")
+const GOLD_SOFT := Color("#FFE8B8")
+## Zastor ispod sheeta (kit `--veil`, plum).
+const VEIL_SHEET := Color(0.165, 0.133, 0.2, 0.48)
+const RADIUS_SHEET := 64
+const SHEET_EDGE := 6
+## Pritisak kartice / dugmeta (K5, O7): 0,08 s, skala 0,97 kao kartica Ormara.
+const PRESS_SCALE := 0.97
+
 # --- Mjere ---
 const PAGE_H := 1633
 const PAGE_PAD_X := 24
@@ -133,6 +152,14 @@ const S_TOAST_WEARS := "Pip wears %s"
 const PREMIUM_TAG_POS := Vector2(20, 20)
 
 const TABS: Array[String] = ["seasons", "looks", "boosters", "support"]
+## Stranica svakog taba (U0a): školjka ih pravi redom TABS; tab se vidi kad `tab_visible()`
+## stranice kaže da (O1 — Support i bez IAP-a — mijenja samo shop_page_support.gd).
+const PAGE_SCRIPTS: Dictionary = {
+	"seasons": "res://scripts/ui/shop/shop_page_seasons.gd",
+	"looks": "res://scripts/ui/shop/shop_page_looks.gd",
+	"boosters": "res://scripts/ui/shop/shop_page_boosters.gd",
+	"support": "res://scripts/ui/shop/shop_page_support.gd",
+}
 ## Build 22 (izmjena 1): Shop iz menija (donji meni / swipe) otvara Looks. Ulaz iz Ormara i dalje
 ## ide na Looks sa slotom (show_cosmetic_slot); drugih ulaza nema (boost bez resursa vodi u Camp).
 const ENTRY_TAB := "looks"
@@ -144,13 +171,16 @@ static func entry_tab() -> String:
 	return ENTRY_TAB if tabs.has(ENTRY_TAB) else tabs[0]
 
 
-## Tabovi koje igrač vidi: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1)
-## Seasons, Looks i Boosters prodaju za coine; Support (Remove Ads, Starter Pack, Restore) je samo
-## za pravi novac i ne vidi se.
+## Tabovi koje igrač vidi, redom TABS — pita stranicu taba (`ShopPage.tab_visible()`, U0a).
+## Danas: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1) Seasons, Looks i
+## Boosters prodaju za coine; Support (Remove Ads, Starter Pack, Restore) je samo za pravi novac.
+## Školjka i tab traka drže svoju listu (ovo je za ostale; `load` je keširan).
 static func visible_tabs() -> Array[String]:
-	if MonetizationConfig.iap_enabled():
-		return TABS
-	var out: Array[String] = ["seasons", "looks", "boosters"]
+	var out: Array[String] = []
+	for tab_id in TABS:
+		var page := load(str(PAGE_SCRIPTS[tab_id])) as Script
+		if page == null or bool(page.call("tab_visible")):
+			out.append(tab_id)
 	return out
 const TAB_LABELS: Array[String] = ["Seasons", "Looks", "Boosters", "Support"]
 
@@ -176,6 +206,20 @@ const MONEY_BUSY := "money.busy"
 const MONEY_DIM := "money.dim"
 const PLAY_STATE := "play"
 const OWNED_STATE := "owned"
+## Stanja redizajna (U0a, 4 speca) — samo uz `size_key` (UiCoinPrice crta lice). Stare kartice
+## ih ne koriste; nove (U1, U2, U3a) biraju iz ove liste.
+const COINS_BUY_FLOWERS := "coins.buy_flowers"   # `🌻 10 │ 🪙 250` (Boosters, nivo-boost)
+const HOME_STATE := "home"                       # breskva, kućica + „Open on Home" (Seasons, Loot Burst)
+const WEAR_STATE := "wear"                       # breskva „Wear" (Looks: kupljeno, nije na Pipu)
+const WEARING_STATE := "wearing"                 # breskva blijeda „✓ Wearing", bez sjene
+const TAKE_OFF_STATE := "take_off"               # krem „Take off" (pop-up Looksa)
+const YOURS_STATE := "yours"                     # svijetla mint, tekst OK_INK, bez sjene (Boosters)
+const MAX_STATE := "max"                         # kao YOURS, „✓ Max"
+const NA_STATE := "na"                           # „Not available" (Support bez kupovina)
+const UNLOCK_STATE := "unlock"                   # mint „Unlock" (besplatna sezona spremna)
+const LOCKED_STATE := "locked"                   # ravno „🔒 Unlock" (napredak nije gotov)
+const PROGRESS_STATE := "progress"               # tačke napretka (Free coins: preostalo danas)
+const DONE_STATE := "done"                       # ravno sivo (Free coins: „Back tomorrow")
 
 const STARTER_AVAILABLE := "available"
 const STARTER_BUSY := "busy"
