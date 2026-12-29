@@ -41,9 +41,10 @@ var _claim_fx: Control
 ## Tip je Control, a skripta se učitava u runtimeu: HubPressable zavisi od SceneRouter (autoload),
 ## a red kompajliraju i testovi bez autoloada (plant_frame_fit_smoke).
 var _claim_zone: Control
-## Build 24 · E3: bedž „This week“ (sjemenka sedmice) u liniji imena.
+## Build 24 · E3: bedž „This week“ (sjemenka sedmice) — naljepnica u gornjem desnom uglu reda, kao
+## NEW u lijevom (pregled #6: u liniji imena je uzimao ~168 px, pa je skoro svako ime ★2 / ★3 bilo
+## skraćeno, npr. „Harvest Pu…“).
 const WEEK_GAP := 12.0
-var _week_gap: Control
 var _week_badge: WeekBadge
 ## Build 24 · K10: znak rijetkosti u gornjem lijevom uglu reda (zaključan red ga nema — siv je).
 var _rarity_mark: RarityMark
@@ -174,17 +175,15 @@ func _ensure_built() -> void:
 	UiTextLayout.ellipsize(_name)
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_line.add_child(_name)
-	# Build 24 · E3: bedž „This week“ uz ime sjemenke sedmice.
-	_week_gap = Control.new()
-	_week_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_week_gap.custom_minimum_size = Vector2(WEEK_GAP, 0.0)
-	_week_gap.visible = false
-	name_line.add_child(_week_gap)
+	# Build 24 · E3: bedž „This week“ — u gornjem desnom uglu reda (iste visine kao NEW), ne u liniji
+	# imena (#6).
 	_week_badge = WeekBadge.new()
 	_week_badge.name = "WeekBadge"
-	_week_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_week_badge.font_px = UiJournal.NEW_BADGE_FONT
+	_week_badge.z_index = 2
 	_week_badge.visible = false
-	name_line.add_child(_week_badge)
+	add_child(_week_badge)
+	resized.connect(_place_week_badge)
 	var name_rest := Control.new()
 	name_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -307,7 +306,7 @@ func _refresh() -> void:
 
 	var week := bool(_entry.get("week_seed", false)) and not locked
 	_week_badge.visible = week
-	_week_gap.visible = week
+	_place_week_badge()
 
 	_badge.visible = show_new
 	if show_new:
@@ -401,6 +400,15 @@ func _on_detail_tapped() -> void:
 	details_requested.emit(get_type_id())
 
 
+## „This week“ u gornjem desnom uglu reda, izvan panela kao NEW (UiJournal.NEW_BADGE_OFFSET).
+func _place_week_badge() -> void:
+	if _week_badge == null:
+		return
+	_week_badge.position = Vector2(
+		size.x - _week_badge.size.x - UiJournal.NEW_BADGE_OFFSET.x, UiJournal.NEW_BADGE_OFFSET.y
+	)
+
+
 ## Ime zauzima cijelu liniju (zvjezdice rariteta izbačene, FIX-TEL-8d); ako ne stane, reže se.
 func _fit_name() -> void:
 	if _name == null:
@@ -415,8 +423,6 @@ func _fit_name() -> void:
 	var max_w := line_w
 	if _rarity_mark != null and _rarity_mark.visible:
 		max_w -= _rarity_mark.get_combined_minimum_size().x
-	if _week_badge != null and _week_badge.visible:
-		max_w -= _week_badge.custom_minimum_size.x + WEEK_GAP
 	if max_w < 80.0:
 		return
 	_name.custom_minimum_size.x = minf(natural, max_w)

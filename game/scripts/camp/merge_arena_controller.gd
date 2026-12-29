@@ -145,6 +145,8 @@ var _auto_badge: ArenaAutoMergeBadge = null
 var _auto_fx: ArenaAutoMergeFx = null
 ## Build 24 · C4: vibracija kad vučena sjemenka uđe u magnetni krug para; sat = zbir `delta`.
 var _pair_buzz: ArenaPairBuzz = null
+## Build 24 · C7: iste sjemenke se nagnu prema sjemenci u ruci.
+var _seed_lean: ArenaSeedLean = null
 var _buzz_clock: float = 0.0
 
 
@@ -152,7 +154,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
 	_pair_buzz = ArenaPairBuzz.new(func(ms: int) -> void: Sfx.haptic(ms))
+	_seed_lean = ArenaSeedLean.new()
 	_cue = ArenaCue.new(self)
+	add_to_group(UiSettings.LEFT_HANDED_GROUP)
 	_build_need_more_overlay()
 	playfield.resized.connect(_layout_playfield_chrome)
 	call_deferred("_deferred_boot")
@@ -260,12 +264,20 @@ func _layout_arena_pip() -> void:
 	var pip_size := Vector2(UiArena.PIP_SIZE, UiArena.PIP_SIZE)
 	arena_pip.custom_minimum_size = pip_size
 	arena_pip.size = pip_size
-	arena_pip.position = Vector2(UiArena.PIP_INSET.x, playfield.size.y - UiArena.PIP_INSET.y - pip_size.y)
+	arena_pip.position = UiArena.pip_position(playfield.size, GameState.left_handed)
 	arena_pip.pivot_offset = pip_size * 0.5
 	arena_pip.z_index = 4
 	arena_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _auto_badge != null:
-		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size))
+		_auto_badge.place_by_pip(Rect2(arena_pip.position, pip_size), GameState.left_handed)
+
+
+## Build 24 · K11: Settings → Left-handed dok je Arena otvorena (hub stranica): Pip i značka pređu na
+## drugu stranu odmah, a sjemenka koja bi ostala ispod Pipa se izgura (kao iz zone korpe).
+func on_left_handed_changed() -> void:
+	_geo_frame = -1
+	_layout_arena_pip()
+	_repel_chips_from_bag()
 
 
 func _add_session_t3() -> void:
@@ -769,6 +781,9 @@ func _on_chip_drag_started(chip: ArenaSeedChip) -> void:
 	_update_merge_hint()
 	if _pair_buzz != null:
 		_pair_buzz.begin_drag()
+	if _seed_lean != null:
+		_seed_lean.enabled = UiMotion.fx()
+		_seed_lean.begin(chip, _chips)
 
 
 ## Merge Hint (kupljen jednom, Shop v2): dok igrač drži sjemenku, najbliža ista sjemenka
@@ -823,6 +838,8 @@ func _clear_pair_pulses() -> void:
 func _process(delta: float) -> void:
 	_buzz_clock += delta
 	_apply_magnet_pull()
+	if _seed_lean != null and _seed_lean.is_active():
+		_seed_lean.tick(delta, _chips)
 	_sync_pip_look(delta)
 	if _hint_mark != null or GameState.merge_hint_owned:
 		_update_merge_hint()
@@ -1755,6 +1772,8 @@ func _on_chip_released(chip: ArenaSeedChip) -> void:
 	_last_out_by_pest = false
 	_clear_magnet_lock()
 	_clear_pair_pulses()
+	if _seed_lean != null:
+		_seed_lean.end()
 	_sync_chip_pos(chip)
 	var partner := _find_snap_partner(chip)
 	if partner != null:
@@ -2169,6 +2188,8 @@ func _end_session_to_camp() -> void:
 func _clear_field_chips() -> void:
 	if _auto != null:
 		_auto.cancel("round")
+	if _seed_lean != null:
+		_seed_lean.reset()
 	_kill_vacuum_flies()
 	for chip in _chips:
 		if is_instance_valid(chip):
@@ -2215,6 +2236,11 @@ func _tick_auto_merge(delta: float) -> void:
 ## Build 24 · C4 (testovi): pravilo i brojač vibracija para.
 func get_pair_buzz() -> ArenaPairBuzz:
 	return _pair_buzz
+
+
+## Build 24 · C7 (smoke, bench): nagib istih sjemenki prema sjemenci u ruci.
+func get_seed_lean() -> ArenaSeedLean:
+	return _seed_lean
 
 
 func get_auto_merge() -> ArenaAutoMerge:

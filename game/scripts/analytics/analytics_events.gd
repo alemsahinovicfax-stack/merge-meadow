@@ -16,6 +16,9 @@
 ## Build 24 (docs/06-production/build-24/tezina-levela.md): Second wind — u zbiru `sw` (niz padova
 ## stigao do nove stepenice, broji se i kad je pomoć isključena), `swr` / `swp` (pokušaji / prolazi
 ## s manje prepreka) i događaj `second_wind` kad se pomoć stvarno uključi igraču.
+## Build 24 (J2, docs/06-production/build-24/rewarded-mjesta.md): u `summary` i rewarded po mjestu —
+## `q_` zahtjevi igrača, `x_` reklama nije stigla, `w_` nagrada data, `o_` ponuda na ekranu; iz `q` i
+## `x` se računa koliko reklama stiže (prag za uključivanje novih mjesta).
 class_name AnalyticsEvents
 extends RefCounted
 
@@ -52,7 +55,11 @@ const COIN_SOURCES: Array[String] = [
 	"run", "ad", "field", "chest", "path", "camp", "arena", "journal", "goals", "streak", "week", "other",
 ]
 const COIN_SINKS: Array[String] = ["season", "upgrade", "look", "shop", "seed", "other"]
-const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry"]
+const AD_PLACEMENTS: Array[String] = ["double_loot", "revive", "loot_retry", "free_coins", "chest_double"]
+## Build 24 (J2): rewarded po mjestu (`<vrsta>_<mjesto>` u zbiru): q = igrač je tražio reklamu,
+## x = reklama nije stigla / nije prikazana (razlog iz ad_fail, ne „zatvorio prije kraja"),
+## w = nagrada data, o = ponuda na ekranu (Free coins red spreman, ×2 na sanduku).
+const AD_TALLY_KINDS: Array[String] = ["q", "x", "w", "o"]
 const BOOST_TRACKS: Array[String] = ["magnet", "loot", "twin", "automerge"]
 const CONSENT_OUTCOMES: Array[String] = ["not_required", "obtained", "required", "unknown"]
 ## Aptabase odbacuje događaj stariji od 24 h (i sesiju stariju od 7 dana) — a vrati 200. Stariji od
@@ -104,9 +111,10 @@ static func host_for_key(key: String) -> String:
 
 
 ## Šalje samo prava igra na Androidu: PC build iz kapije (testovi iz paketa), editor i headless
-## testovi nikad ne zovu server.
-static func should_enable(key: String, on_android: bool, headless: bool) -> bool:
-	return on_android and not headless and not host_for_key(key).is_empty()
+## testovi nikad ne zovu server. Ni mjerni APK (preset „Android Phone Perf", feature `phone_perf`,
+## review N-08): to je cijela igra s dev scenom kao glavnom, a ne smije slati na ključ igre.
+static func should_enable(key: String, on_android: bool, headless: bool, perf_build: bool = false) -> bool:
+	return on_android and not headless and not perf_build and not host_for_key(key).is_empty()
 
 
 ## "ok" = server primio, "drop" = server odbio (4xx, ponavljanje ne pomaže), "retry" = mreža ili 5xx.
@@ -304,8 +312,10 @@ func note_camp_sale(flowers: int, seeds: int, day: int) -> void:
 ## Kraj runa. `frontier` = level je bio onaj na kojem Pip stoji (ne ponavljanje pređenog); `counted` =
 ## prvi kraj ovog runa (false = kraj poslije Revivea, pad je već brojan). Levele 10–25 broji u zbir
 ## (`f<L>` / `p<L>`); prvi pad u levelu (T16) jednom po instalaciji. true = `first_fail` u redu.
+## `quit` = izlaz iz runa (Pauza → Quit): nije pad ni pokušaj (bez `f<L>`, `swr`, `first_fail`; #5).
 func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: bool,
-		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false, golden: int = 0) -> bool:
+		day: int, minutes: int, runs: int, stamp: Dictionary, second_wind: bool = false, golden: int = 0,
+		quit: bool = false) -> bool:
 	# Build 24 (§ 8.1): zlatni grmovi uzeti u runu (i u Endlessu) — zbir `gb`, bez novog događaja.
 	if golden > 0 and day >= 0:
 		_tally_add("gb", golden, day)
@@ -314,15 +324,15 @@ func note_run(level: int, failed: bool, endless: bool, counted: bool, frontier: 
 	if frontier and level >= LEVEL_TALLY_FROM and level <= LEVEL_TALLY_TO:
 		if not failed:
 			_tally_add("p%d" % level, 1, day)
-		elif counted:
+		elif counted and not quit:
 			_tally_add("f%d" % level, 1, day)
 	# Build 24: pokušaj s manje prepreka (prvi kraj) i prolaz s njim.
-	if frontier and second_wind:
+	if frontier and second_wind and not quit:
 		if counted:
 			_tally_add("swr", 1, day)
 		if not failed:
 			_tally_add("swp", 1, day)
-	if not failed or not counted or marks.has("first_fail"):
+	if not failed or not counted or quit or marks.has("first_fail"):
 		return false
 	marks["first_fail"] = true
 	_enqueue("first_fail", {"l": level, "r": maxi(0, runs), "d": day, "m": maxi(0, minutes)}, stamp)
@@ -343,6 +353,18 @@ func note_ad_paid(placement: String, value_micros: int, currency: String, precis
 	var had: String = str(tally.get("rc", ""))
 	tally["rc"] = cur if had.is_empty() or had == cur else "MIX"
 	tally["rp"] = clampi(precision, 0, 3) if not tally.has("rp") else mini(int(tally["rp"]), clampi(precision, 0, 3))
+
+
+## Build 24 (J2): jedan rewarded korak na mjestu (vidi AD_TALLY_KINDS). Interstitial (loot_retry) i
+## nepoznato mjesto se ne broje. true = upisano.
+func note_rewarded(kind: String, placement: String, day: int) -> bool:
+	if day < 0 or not AD_TALLY_KINDS.has(kind):
+		return false
+	var p := _pick(placement, AD_PLACEMENTS)
+	if p == "other" or p == "loot_retry":
+		return false
+	_tally_add("%s_%s" % [kind, p], 1, day)
+	return true
 
 
 func has_tally() -> bool:
@@ -496,6 +518,8 @@ static func summary_key_ok(key: String) -> bool:
 		return COIN_SINKS.has(key.substr(2))
 	if key.begins_with("r_") or key.begins_with("n_"):
 		return AD_PLACEMENTS.has(key.substr(2))
+	if key.length() > 2 and key[1] == "_" and AD_TALLY_KINDS.has(key[0]):
+		return AD_PLACEMENTS.has(key.substr(2)) and key.substr(2) != "loot_retry"
 	if (key.begins_with("f") or key.begins_with("p")) and key.substr(1).is_valid_int():
 		var lv := int(key.substr(1))
 		return lv >= LEVEL_TALLY_FROM and lv <= LEVEL_TALLY_TO

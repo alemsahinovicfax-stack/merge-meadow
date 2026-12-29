@@ -82,8 +82,10 @@ func _run() -> void:
 	_check_miss(run, player)
 	_check_revive(run)
 	await _check_reduce_motion(run, player, fx)
-	_check_loot(run)
-	print("run_golden_bush_smoke: %s" % ("FAIL" if _failed else "OK"))
+	_check_pause_hides_fx(run, player, fx)
+	_check_sticker_see_through(run, player, fx)
+	_check_loot(run, player, fx)
+	print("run_golden_bush_smoke FAILED" if _failed else "run_golden_bush_smoke OK")
 	_quit(1 if _failed else 0)
 
 
@@ -298,10 +300,76 @@ func _check_reduce_motion(run: Node, player: Node2D, fx: Node2D) -> void:
 	_gs.set("reduce_motion", false)
 
 
-# 7 · kraj runa
-func _check_loot(run: Node) -> void:
+# 6b · build 24 pregled #4: pauza skloni najavu i naljepnice (ne pulsiraju preko menija pauze);
+# poslije pauze najava se vrati dok je zlatni grm još iznad ekrana.
+func _check_pause_hides_fx(run: Node, player: Node2D, fx: Node2D) -> void:
+	_clear_world(run)
+	run.set("_bush", null)
+	run.call("_spawn_bush", _seam_near(player), -500.0, run.call("golden_reward"))
 	run.set("_state", 0)
+	run.call("_update_run_bonus")
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
+	var herald: Sprite2D = fx.get("herald")
+	if not herald.visible or (fx.call("live_stickers") as Array).is_empty():
+		_fail("setup: herald and a sticker should show before the pause (live %s)" % str(fx.call("live_stickers")))
+		return
+	run.call("_on_pause_pressed")
+	if int(run.get("_state")) != 2:
+		_fail("setup: pause did not open")
+		return
+	if herald.visible or int(fx.call("live_parts")) != 0:
+		_fail("pause should hide the herald and stickers (herald %s, %d parts)" % [str(herald.visible), int(fx.call("live_parts"))])
+	run.call("_on_keep_running")
+	run.call("skip_resume_countdown")
+	run.call("_update_run_bonus")
+	if not herald.visible:
+		_fail("after the pause the herald should show again while the golden bush is above the screen")
+
+
+# 6c · build 24 pregled #8: naljepnica preko prepreke u Pipovoj stazi postane providna (prepreka se
+# vidi kroz nju); kad prepreka prođe, naljepnica je opet puna.
+func _check_sticker_see_through(run: Node, player: Node2D, fx: Node2D) -> void:
+	_clear_world(run)
+	run.set("_bush", null)
+	run.set("_state", 0)
+	fx.call("clear")
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
+	var rects: Array = fx.call("sticker_rects")
+	if rects.is_empty():
+		_fail("setup: the Close! sticker should show")
+		return
+	var sr: Rect2 = rects[0]
+	var lane := int(player.get("lane_index"))
+	var ob := run.call("_spawn_obstacle_at_lane", lane) as Node2D
+	ob.global_position = Vector2(ob.global_position.x, sr.get_center().y)
+	run.call("_update_run_bonus")
+	var a := _live_sticker_alpha(fx)
+	if a > float(fx.get_script().get_script_constant_map()["STICKER_SEE_THROUGH"]) + 0.01:
+		_fail("a sticker over an obstacle in Pip's lane should turn see-through (alpha %.2f)" % a)
+	ob.global_position = Vector2(ob.global_position.x, player.global_position.y + 400.0)
+	run.call("_update_run_bonus")
+	if _live_sticker_alpha(fx) < 0.99:
+		_fail("once the obstacle has passed, the sticker should be solid again (alpha %.2f)" % _live_sticker_alpha(fx))
+	_clear_world(run)
+	fx.call("clear")
+
+
+## Najmanja providnost vidljivih naljepnica (self_modulate; modulate:a vodi tween nestajanja).
+func _live_sticker_alpha(fx: Node2D) -> float:
+	var a := 1.0
+	for s in fx.get_children():
+		if s is PanelContainer and (s as Control).visible:
+			a = minf(a, (s as Control).self_modulate.a)
+	return a
+
+
+# 7 · kraj runa (i #4: kraj runa skloni najavu i naljepnice — ne idu preko banera ni u snimak plijena)
+func _check_loot(run: Node, player: Node2D, fx: Node2D) -> void:
+	run.set("_state", 0)
+	fx.call("play_close", run.call("pip_hud_position"), str(_bonus["S_CLOSE"]))
 	run.call("_end_run", false)
+	if (fx.get("herald") as Sprite2D).visible or int(fx.call("live_parts")) != 0:
+		_fail("the end of the run should hide the herald and stickers (%d parts)" % int(fx.call("live_parts")))
 	var golden := int(_gs.get("last_run_golden"))
 	if golden != 2:
 		_fail("loot should know 2 golden bushes, got %d" % golden)

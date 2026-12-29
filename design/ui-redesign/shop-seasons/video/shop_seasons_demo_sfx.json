@@ -1,0 +1,178 @@
+[
+ {
+  "t_ms": 3100,
+  "id": "field_open",
+  "played": "field_open",
+  "file": "res://assets/audio/sfx/field_open.wav",
+  "gain": -9.2,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 4110,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.1279,
+  "semis": 2,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 4560,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.2625,
+  "semis": 4,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 5500,
+  "id": "pip_pop",
+  "played": "pip_pop",
+  "file": "res://assets/audio/sfx/pip_pop.wav",
+  "gain": -9.3,
+  "rate": 1.0175,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 6700,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0088,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 7150,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.1288,
+  "semis": 2,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 7600,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.2626,
+  "semis": 4,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 8200,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 1.0199,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9000,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0447,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9450,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.1214,
+  "semis": 2,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 9900,
+  "id": "bloom_step",
+  "played": "bloom_step",
+  "file": "res://assets/audio/sfx/bloom_step.wav",
+  "gain": -10.8,
+  "rate": 1.2714,
+  "semis": 4,
+  "voice": 0,
+  "pending": "ui-redesign"
+ },
+ {
+  "t_ms": 10900,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 1.0153,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 11800,
+  "id": "coins_spend",
+  "played": "coins_spend",
+  "file": "res://assets/audio/sfx/coins_spend.wav",
+  "gain": -9.3,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 12480,
+  "id": "pip_land",
+  "played": "pip_land",
+  "file": "res://assets/audio/sfx/pip_land.wav",
+  "gain": -8.4,
+  "rate": 0.9706,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 14200,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 0.9809,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 14200,
+  "id": "field_close",
+  "played": "field_close",
+  "file": "res://assets/audio/sfx/field_close.wav",
+  "gain": -9.9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 16100,
+  "id": "ui_denied",
+  "played": "ui_denied",
+  "file": "res://assets/audio/sfx/ui_denied.wav",
+  "gain": -9.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ }
+]

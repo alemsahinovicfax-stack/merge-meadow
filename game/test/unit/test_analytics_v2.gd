@@ -102,6 +102,18 @@ func test_levels_10_to_25_only_at_the_frontier() -> void:
 		"L9 / L26 / replays / Endless are not counted; revive = one fail, then the pass")
 
 
+## Build 24 pregled #5: izlaz iz runa (Pauza → Quit) nije pad ni pokušaj — bez `f<L>`, `swr` i
+## `first_fail`; zlatni grm iz tog runa (`gb`) se broji.
+func test_quit_is_not_a_fail() -> void:
+	assert_false(_ev.note_run(12, true, false, true, true, 1, 30, 20, _stamp(), true, 1, true), "a quit is not the first fail")
+	assert_true(_ev.queue.is_empty())
+	assert_false(_ev.marks.has("first_fail"))
+	_ev.marks["first_fail"] = true
+	_ev.note_run(12, true, false, true, true, 1, 31, 21, _stamp(), true)
+	_ev.flush_summary(1, 0, _stamp())
+	assert_eq(_last_props(), {"d": 1, "bal": 0, "gb": 1, "f12": 1, "swr": 1}, "only the real fail counts")
+
+
 func test_first_fail_once_per_install() -> void:
 	assert_false(_ev.note_run(1, false, false, true, true, 0, 2, 1, _stamp()), "a pass is not a fail")
 	assert_false(_ev.note_run(2, true, false, false, true, 0, 3, 1, _stamp()), "end after revive is not first")

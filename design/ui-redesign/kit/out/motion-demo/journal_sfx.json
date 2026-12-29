@@ -1,0 +1,130 @@
+[
+ {
+  "t_ms": 400,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 0.9409,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 1300,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 0.987,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 2200,
+  "id": "journal_season",
+  "played": "journal_season",
+  "file": "res://assets/audio/sfx/journal_season.wav",
+  "gain": -9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "field_open",
+   "file": "res://assets/audio/sfx/field_open.wav",
+   "gain": -9.2
+  }
+ },
+ {
+  "t_ms": 3200,
+  "id": "collect_all",
+  "played": "collect_all",
+  "file": "res://assets/audio/sfx/collect_all.wav",
+  "gain": -7.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "gift",
+   "file": "res://assets/audio/sfx/gift.wav",
+   "gain": -9
+  },
+  "duck": [
+   -6,
+   1
+  ]
+ },
+ {
+  "t_ms": 4080,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 4125,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 2
+ },
+ {
+  "t_ms": 4170,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 3
+ },
+ {
+  "t_ms": 4215,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 1
+ },
+ {
+  "t_ms": 4260,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 0
+ },
+ {
+  "t_ms": 4305,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 2
+ }
+]

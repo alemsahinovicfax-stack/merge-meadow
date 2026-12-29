@@ -12,6 +12,7 @@ tags: [hub, iskustvo]
 - [[ui-i-art-alati|ui-i-art-alati]] — **operativno:** alati, Cursor modeli, 1× Pip (ti) + 1× UI pack (Kenney)
 - [[../02-design/spec-vertical-slice|spec-vertical-slice]] — ekrani, flow, mobile UX (trenutno; stari [[_archive/ui-ux|ui-ux]] arhiviran)
 - [[art-direction|art-direction]] — stil, paleta, mood
+- [[ui-redesign/journal|ui-redesign/journal]] — mockup novog Journala (knjiga po sezonama, detalj cvijeta, nagrade; čeka odobrenje)
 - [[audio-direction|audio-direction]] — **zvuk u igri:** AudioManager, katalog, mapa događaja, miks, zamjena pravim zvukom
 - [[zvuk-izvjestaj|zvuk-izvjestaj]] — zvuk cijele igre: 59 efekata + 3 teme (privremena sinteza), mjerenja, FPS (2026-10-14)
 - [[muzika-sezone|muzika-sezone]] — muzika po sezoni: 8 sezona × home / arena / run (tonalitet, mjera, instrumenti, ambijent)

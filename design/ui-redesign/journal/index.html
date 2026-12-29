@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · Journal mockup</title>
+<link rel="stylesheet" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="../kit/components.css">
+<link rel="stylesheet" href="journal.css">
+</head>
+<body>
+<script src="../kit/gen/pip_data.js"></script>
+<script src="../kit/gen/ui_data.js"></script>
+<script src="../kit/gen/flower_data.js"></script>
+<script src="../kit/gen/audio_data.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="../kit/motion.js"></script>
+<script src="../kit/audio.js"></script>
+<script src="../kit/phone.js"></script>
+<script src="../kit/pip.js"></script>
+<script src="../kit/flowers.js"></script>
+<script src="data.js"></script>
+<script src="journal.js"></script>
+<script src="shots.js"></script>
+<script>
+/* Stanja stranice. Parametri: preset (new | mid | full), page (sezona), scroll, filter, fid, tier,
+ * frame (petals | night | gold), fest (before | active | after | off), rm=1, ratio=16x9, t=…, mute=1.
+ * Zvuk: kit audio.js (pravi WAV-ovi igre); uživo svira tek poslije prvog dodira, u renderu nikad. */
+(function () {
+  "use strict";
+  const P = (k, d) => MM.param(k, d);
+
+  function sheetScroll(v) {
+    if (!v) return;
+    const sh = JR.sheet;
+    if (v === "meadow") {
+      const cards = sh.querySelectorAll(".jr-card");
+      const m = cards[cards.length - 1];
+      const bar = sh.querySelector(".jr-bar");
+      sh.scrollTop = m.offsetTop - bar.offsetHeight - 14 - 190;
+    } else if (v === "bottom") sh.scrollTop = sh.scrollHeight;
+    else sh.scrollTop = parseFloat(v);
+    sh.dispatchEvent(new Event("scroll"));
+  }
+  function listScroll(sc, v) {
+    if (!v || !sc) return;
+    sc.scrollTop = v === "bottom" ? sc.scrollHeight : parseFloat(v);
+  }
+
+  MM.state("album", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("album", { page: P("page", null) });
+    sheetScroll(P("scroll"));
+    JR.ready = true;
+  });
+  MM.state("seasons", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("seasons");
+    listScroll(JR.seasonsScroll, P("scroll"));
+    JR.ready = true;
+  });
+  MM.state("blooms", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("blooms", { filter: P("filter", "all") });
+    listScroll(JR.bloomsScroll, P("scroll"));
+    JR.ready = true;
+  });
+  MM.state("detail", () => {
+    JR.mount({ preset: "mid" });
+    const fid = P("fid", "daisy");
+    JR.setTab("album", { page: JR.flower(fid).season });
+    const D = JR.openDetail(fid, null, { instant: true, tier: MM.num("tier", 0) });
+    const s = P("scroll");
+    if (s) D.scroll.scrollTop = s === "bottom" ? D.scroll.scrollHeight : parseFloat(s);
+    JR.ready = true;
+  });
+  MM.state("mystery", () => {
+    JR.mount({ preset: "mid" });
+    const fid = P("fid", "crystal_peony");
+    JR.setTab("album", { page: JR.flower(fid).season });
+    JR.openMystery(fid);
+    JR.ready = true;
+  });
+
+  /* ---------------- scenariji za video (svaki korak u tačnoj sekundi; prst pokazuje tap) ---------------- */
+  const card = (fid) => () => JR.cardEl(fid);
+  const pill = (fid) => () => JR.cardEl(fid) && JR.cardEl(fid).querySelector(".fc-claim");
+  const railTab = (sid) => () => JR.rail.querySelector(`.jr-dt[data-sid="${sid}"]`);
+  const tabBtn = (id) => () => JR.tabsEl.querySelector(`[data-tab="${id}"]`);
+
+  /** 1 · Detalj cvijeta (≈ 14,5 s): otvori Buttercup, tierovi, skrol, 3× sljedeći, Pumpkin T3 „Not yet", zatvori. */
+  MM.state("v-detail", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("album", { page: "country_bloom" });
+    JR.ready = true;
+    const D = () => JR.detail;
+    const scrollTo = (y, dur) => () => { const d = D(); const from = d.scroll.scrollTop; const to = y === "bottom" ? d.scroll.scrollHeight - d.scroll.clientHeight : y;
+      JR.tween({ dur, ease: JR.E.inOut, update: (e) => (d.scroll.scrollTop = from + (to - from) * e) }); };
+    JR.runScenario([
+      ...JR.tapStep(1.0, card("buttercup")),
+      ...JR.tapStep(2.6, () => D().tierEls[0]),
+      ...JR.tapStep(3.5, () => D().tierEls[1]),
+      ...JR.tapStep(4.4, () => D().tierEls[2]),
+      JR.fingerHide(5.0),
+      { t: 5.6, do: scrollTo("bottom", 1.1) },
+      { t: 7.6, do: scrollTo(0, 0.8) },
+      ...JR.tapStep(9.0, () => D().root.querySelector(".jd-nav.next")),
+      ...JR.tapStep(10.0, () => D().root.querySelector(".jd-nav.next")),
+      ...JR.tapStep(11.0, () => D().root.querySelector(".jd-nav.next")),
+      ...JR.tapStep(12.0, () => D().tierEls[2]),
+      ...JR.tapStep(13.3, () => D().root.querySelector(".jd-x")),
+      JR.fingerHide(13.8),
+    ]);
+  });
+
+  /** 2 · Uzimanje nagrade (≈ 12 s): +30 na kartici, Collect cijele sezone, nagrada iz detalja na drugoj stranici. */
+  MM.state("v-claim", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("album", { page: "country_bloom" });
+    JR.ready = true;
+    JR.runScenario([
+      ...JR.tapStep(1.0, pill("daisy")),
+      ...JR.tapStep(3.2, () => JR.sheet.querySelector(".jr-bar .jr-btn")),
+      ...JR.tapStep(5.6, railTab("frost_orchard")),
+      ...JR.tapStep(7.0, card("frost_snowdrop")),
+      ...JR.tapStep(8.6, () => JR.detail.cta.querySelector(".jr-btn")),
+      ...JR.tapStep(10.4, () => JR.detail.root.querySelector(".jd-x")),
+      JR.fingerHide(11.0),
+    ]);
+  });
+
+  /** 3 · Prijelaz sezona (≈ 12 s): listanje prstom naprijed i nazad, skok preko jezička, sadržaj → stranica. */
+  MM.state("v-turn", () => {
+    JR.mount({ preset: "mid" });
+    JR.setTab("album", { page: "country_bloom" });
+    JR.ready = true;
+    JR.runScenario([
+      ...JR.swipeStep(1.0, 1),
+      ...JR.swipeStep(2.4, 1),
+      ...JR.tapStep(3.9, railTab("amber_canopy")),
+      ...JR.swipeStep(5.4, -1),
+      ...JR.tapStep(6.9, tabBtn("seasons")),
+      { t: 7.3, do: () => { const sc = JR.seasonsScroll; const to = Math.min(sc.scrollHeight - sc.clientHeight, sc.querySelectorAll(".jr-ch")[6].offsetTop - 260);
+        JR.tween({ dur: 0.6, ease: JR.E.inOut, update: (e) => (sc.scrollTop = to * e) }); } },
+      ...JR.tapStep(8.3, () => JR.seasonsScroll.querySelectorAll(".jr-ch")[6]),
+      ...JR.tapStep(9.9, railTab("rainpetal_hollow")),
+      JR.fingerHide(10.6),
+    ]);
+  });
+
+  /* ---------------- kontrolni panel (samo u pregledniku, ne u renderu) ---------------- */
+  function panel() {
+    if (MM.rendering || MM.param("bare") === "1") return;
+    const box = MM.el("div", "jr-panel-ctl", document.body);
+    const cur = location.search;
+    const q = new URLSearchParams(location.search);
+    MM.el("h1", "", box, "Journal mockup");
+    MM.el("p", "", box, "Klikaj po telefonu: jezičci, kartice, „+60“, Collect, prevlačenje lijevo/desno lista stranice. Zvuk igre svira poslije prvog dodira (?mute=1 bez zvuka).");
+    const toggles = MM.el("div", "", box);
+    const set = (k, v) => { const n = new URLSearchParams(location.search); if (v == null) n.delete(k); else n.set(k, v); location.search = n.toString(); };
+    const row = (title, key, opts) => {
+      MM.el("h2", "", toggles, title);
+      const r = MM.el("div", "row", toggles);
+      opts.forEach(([v, label]) => {
+        const b = MM.el("button", (q.get(key) || "") === (v || "") ? "on" : "", r, label);
+        b.addEventListener("click", () => set(key, v));
+      });
+    };
+    row("Igrač", "preset", [["new", "New"], ["", "Mid"], ["full", "Full"]]);
+    row("Okvir (journal_frame)", "frame", [["", "Bez"], ["petals", "Pressed Petals"], ["night", "Night Sky"], ["gold", "Golden*"]]);
+    row("Festival", "fest", [["before", "Za 7 dana"], ["", "Traje"], ["after", "Poslije"], ["off", "Nema"]]);
+    row("Ekran", "ratio", [["", "20:9"], ["16x9", "16:9"]]);
+    row("Pokret", "rm", [["", "Pun"], ["1", "Reduce motion"]]);
+    MM.el("h2", "", box, "Video scenariji");
+    const vr = MM.el("div", "row", box);
+    [["v-detail", "Detalj"], ["v-claim", "Nagrada"], ["v-turn", "Listanje"]].forEach(([s, l]) => {
+      const a = MM.el("a", q.get("state") === s ? "on" : "", vr, l);
+      a.href = "?state=" + s + (q.get("ratio") ? "&ratio=" + q.get("ratio") : "") + (q.get("rm") ? "&rm=1" : "");
+    });
+    let group = "";
+    let ul = null;
+    (window.JR_SHOTS || []).forEach((s) => {
+      if (s.group !== group) { group = s.group; MM.el("h2", "", box, group); ul = MM.el("ul", "", box); }
+      const li = MM.el("li", "", ul);
+      const a = MM.el("a", "", li, s.id.slice(0, 2) + " · " + s.label);
+      a.href = "?state=" + s.state + (s.q ? "&" + s.q : "") + (s.rm ? "&rm=1" : "") + (q.get("ratio") ? "&ratio=" + q.get("ratio") : "");
+    });
+  }
+  panel();
+  MM.boot("album");
+})();
+</script>
+</body>
+</html>

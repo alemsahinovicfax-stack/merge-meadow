@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · UI kit demo</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="components.css">
+<script src="gen/pip_data.js"></script>
+<script src="gen/ui_data.js"></script>
+<script src="gen/flower_data.js"></script>
+<script src="kit.js"></script>
+<script src="gen/audio_data.js"></script>
+<script src="motion.js"></script>
+<script src="audio.js"></script>
+<script src="phone.js"></script>
+<script src="pip.js"></script>
+<script src="flowers.js"></script>
+<script src="particles.js"></script>
+<script src="components.js"></script>
+<style>
+  /* samo za ovu demo stranicu */
+  .d-pad { padding: 14px var(--page-x); display: flex; flex-direction: column; gap: 12px; }
+  .d-h { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 -2px; }
+  .d-h b { font-size: 13px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-sub); }
+  .d-wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .d-col { display: flex; flex-direction: column; gap: 10px; }
+  .d-have { display: inline-flex; align-items: center; gap: 6px; }
+  .d-have img { width: 20px; height: 20px; }
+  .d-sw { width: 50px; align-self: flex-start; }
+  .d-sw i { display: block; height: 30px; border-radius: 9px; border: 2px solid var(--ink); }
+  .d-sw span { display: block; font-size: 11px; font-weight: 800; line-height: 1.2; margin-top: 3px; color: var(--ink-sub); }
+  .d-stage { position: relative; height: 150px; }
+  .d-pip-box { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; }
+  .d-mini { position: relative; height: 118px; border-radius: var(--r-lg); border: var(--bw) solid var(--ink); overflow: hidden; box-shadow: var(--sh-card); }
+  .d-mini label { position: absolute; left: 8px; top: 6px; z-index: 6; font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 99px; background: rgba(255,248,240,0.9); border: 2px solid var(--ink); }
+  .d-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .d-title { padding: 14px var(--page-x) 2px; }
+  .d-season-name { position: absolute; left: 14px; top: 12px; z-index: 6; color: var(--s-ink); }
+  .d-season-name .t-sub { color: var(--s-ink); opacity: 0.82; }
+  .d-page { display: flex; flex-direction: column; height: 100%; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  const S = MM.state, ui = MM.ui;
+  const page = (ph) => MM.el("div", "d-page", ph.page);
+
+  /* ---------- pomoćnici za tipične kartice Shopa ---------- */
+  function seasonCard(id, o = {}) {
+    const s = MM.Flower.season(id);
+    const c = ui.card({
+      title: s.name, sub: o.sub || s.tagline, mediaH: o.h || 150, yours: o.yours,
+      media: (m) => {
+        const sc = ui.scene(m, id, { particles: o.particles !== false });
+        sc.classList.add("mm-scene");
+        sc.style.position = "absolute"; sc.style.inset = "0";
+        const nm = MM.el("div", "d-season-name", m);
+        nm.dataset.season = id;
+      },
+      corners: o.corners,
+      action: o.action,
+    });
+    c.dataset.season = id;
+    return c;
+  }
+  function lookCard(skin, o = {}) {
+    const def = MM.Pip.skins().find((k) => k.key === skin);
+    let pip = null;
+    const c = ui.card({
+      title: def.title, sub: o.sub, mediaH: o.h || 168, yours: o.yours,
+      media: (m) => {
+        const sc = ui.scene(m, o.season || "country_bloom", { art: false, particles: false });
+        sc.style.position = "absolute"; sc.style.inset = "0";
+        const box = MM.el("div", "d-pip-box", m);
+        pip = new MM.Pip({ parent: box, size: 132, skin, view: "three_q", loop: o.pose ? def.showcase_anim : "stage_idle", interactive: true });
+      },
+      corners: o.corners, action: o.action,
+    });
+    c.pip = pip;
+    return c;
+  }
+
+  /* 1 — pregled svih komponenti */
+  S("overview", () => {
+    const ph = MM.phone.mount({ tab: "shop" });
+    const p = MM.el("div", "d-pad", ph.page);
+    const t = MM.el("div", "", p); MM.el("div", "t-h1", t, "UI kit · komponente");
+    MM.el("div", "t-sub", t, "jedna visina dugmeta (52), jedan pritisak, jedna „New\"");
+
+    MM.el("div", "d-h", p, "<b>Dugme · kupovina</b>");
+    let w = MM.el("div", "d-wrap", p);
+    w.append(ui.buy({ price: 2500, state: "idle" }), ui.buy({ price: 2500, state: "confirm" }), ui.buy({ price: 2500, state: "busy" }));
+    w = MM.el("div", "d-wrap", p);
+    w.append(ui.buy({ state: "owned" }), ui.buy({ state: "wearing", skin: "blossom" }), ui.buy({ price: 9500, coins: 8641, state: "short" }));
+    MM.el("div", "d-h", p, "<b>Dugme · ostalo</b>");
+    w = MM.el("div", "d-wrap", p);
+    w.append(ui.button({ label: "Play", variant: "primary" }), ui.button({ label: "Wear", variant: "confirm", size: "sm" }), ui.button({ label: "Later", variant: "subtle", size: "sm" }));
+
+    MM.el("div", "d-h", p, "<b>Cijena · oznake · rijetkost</b>");
+    w = MM.el("div", "d-wrap", p);
+    w.append(ui.price(2500), ui.price(450, { sm: true }), ui.price(9500, { short: true }));
+    w = MM.el("div", "d-wrap", p);
+    w.append(ui.tag("new"), ui.tag("special"), ui.tag("owned"), ui.tag("wearing", null, { skin: "classic" }), ui.tag("free"), ui.tag("locked"));
+    w = MM.el("div", "d-wrap", p);
+    [1, 2, 3].forEach((r) => w.appendChild(ui.disc({ flower: ["daisy", "tulip", "pumpkin"][r - 1], tier: 3, rarity: r, d: 60, mark: true })));
+    w.appendChild(ui.disc({ empty: true, d: 60 }));
+    [1, 2, 3].forEach((r) => w.appendChild(ui.rarityMark(r, 26)));
+
+    MM.el("div", "d-h", p, "<b>Red (booster / Journal)</b>");
+    p.appendChild(ui.row({ icon: "ui/camp/icon_merge_arrow", title: "Merge Hint", sub: "Marks the closest match", action: ui.buy({ price: 450, state: "idle" }) }));
+    const jr = ui.row({ rarity: 2, title: "Barn Tulip", sub: "Merge to T3 for crystal.", iconEl: (() => { const tw = MM.el("div", "mm-tiers"); [1, 2].forEach((tr) => tw.appendChild(ui.disc({ flower: "tulip", tier: tr, d: 46 }))); tw.appendChild(ui.disc({ empty: true, d: 46 })); return tw; })() });
+    jr.querySelector(".mm-card-text").before(jr.querySelector(".mm-tiers"));
+    p.appendChild(jr);
+  });
+
+  /* 2 — Shop s tendom, sezona + izgledi + boosteri (kartice) */
+  function shopList(ph, scroll) {
+    const pg = page(ph);
+    pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks", badge: 1 }, { id: "boosters", label: "Boosters" }], active: "looks" }));
+    const sec = [
+      { title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), count: "3 of 9", items: [
+        lookCard("blossom", { pose: true, action: ui.buy({ price: 2500, phone: ph, mode: "confirm" }), corners: { tl: ui.tag("new") } }),
+        lookCard("sky", { pose: true, yours: true, action: ui.buy({ state: "wearing", skin: "sky" }), corners: { tl: ui.tag("wearing", null, { skin: "sky" }) } }),
+        lookCard("frost", { season: "frost_orchard", action: ui.buy({ price: 9500, coins: 8641 }) }),
+      ] },
+      { title: "Seasons", icon: "ui/chrome/icon_flower", count: "4 open", items: [
+        seasonCard("lantern_meadow", { action: ui.buy({ price: 4500, phone: ph }), corners: { tr: ui.tag("new") } }),
+        seasonCard("frost_orchard", { yours: true, action: ui.buy({ state: "owned", ownedLabel: "Play" }) }),
+      ] },
+      { title: "Boosters", icon: "ui/camp/icon_mergeable", items: [
+        ui.row({ icon: "ui/camp/icon_merge_arrow", title: "Merge Hint", sub: "Marks the closest match", action: ui.buy({ price: 450, phone: ph }) }),
+        ui.row({ icon: "ui/chrome/icon_seed", title: "Loot Burst", sub: "+5 seeds after a run", action: ui.buy({ price: 300, phone: ph }) }),
+      ] },
+    ];
+    const list = ui.list({ sections: sec, scroll });
+    pg.appendChild(list);
+    return list;
+  }
+  S("cards", () => { const ph = MM.phone.mount({ tab: "shop", badges: { journal: 2 } }); shopList(ph); });
+  S("list-scroll", () => { const ph = MM.phone.mount({ tab: "shop", badges: { journal: 2 } }); shopList(ph, MM.num("scroll", 640)); });
+
+  /* 3 — tok kupovine (render: --seq 2.6) */
+  function buyFlow(mode) {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 });
+    const pg = page(ph);
+    pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: "looks" }));
+    const list = ui.list({ sections: [{ title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), count: "2 of 9", items: [] }] });
+    pg.appendChild(list);
+    // tok i zvuk kao igra (shop_buy_button.gd + shop_screen.gd): wrap.tap(t) = dodir u trenutku t
+    let card = null;
+    const buy = ui.buy({ price: 2500, coins: 8641, mode, phone: ph, wearable: true,
+      onBought: (cfg, t) => card && card.pip && card.pip.play("stage_hop", { at: t }),            // card.show_bought()
+      onWear: (cfg, t) => ui.toast(ph, "Pip wears Blossom", { shop: true, at: t }) });           // _on_premium_wear
+    card = lookCard("blossom", { pose: true, action: buy, corners: { tl: ui.tag("new") } });
+    list.inner.querySelector(".mm-sec").appendChild(card);
+    list.inner.querySelector(".mm-sec").appendChild(lookCard("acorn", { season: "amber_canopy", action: ui.buy({ price: 4000 }) }));
+    if (mode === "confirm") MM.timeline([[0.35, (t) => buy.tap(t)], [1.35, (t) => buy.tap(t)], [2.4, (t) => buy.tap(t)]]);
+    else MM.timeline([[0.35, (t) => buy.tap(t)], [1.5, (t) => buy.tap(t)]]);
+  }
+  S("buy-direct", () => buyFlow("direct"));
+  S("buy-confirm", () => buyFlow("confirm"));
+  S("buy-short", () => {
+    const ph = MM.phone.mount({ tab: "shop", coins: 8641 });
+    const pg = page(ph);
+    pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: "looks" }));
+    const list = ui.list({ sections: [{ title: "Pip", icon: MM.Pip.headIcon("classic", "mm-sec-icon"), items: [] }] });
+    pg.appendChild(list);
+    const buy = ui.buy({ price: 9500, coins: 8641, phone: ph });
+    list.inner.querySelector(".mm-sec").appendChild(lookCard("frost", { season: "frost_orchard", action: buy }));
+    MM.timeline([[0.3, (t) => buy.tap(t)]]);
+  });
+
+  /* 4 — sheet i pop-up (render: --seq 1.4 za ulaz; PNG na t=1) */
+  S("sheet", () => {
+    const ph = MM.phone.mount({ tab: "shop" });
+    shopList(ph);
+    const close = MM.num("close", null);
+    ui.sheet(ph, { title: "Pip Blossom", at: 0.2, closeAt: close, body: (b) => {
+      const st = MM.el("div", "d-mini", b); st.style.height = "190px";
+      const sc = ui.scene(st, "country_bloom", { art: false }); sc.style.position = "absolute"; sc.style.inset = "0";
+      const box = MM.el("div", "d-pip-box", st);
+      new MM.Pip({ parent: box, size: 150, skin: "blossom", view: "three_q", loop: "sig_blossom", interactive: true });
+      MM.el("div", "t-body", b, "Cherry-blossom sprig at the left ear and a five-petal blossom tail. Looks only — no stat changes.");
+      const w = MM.el("div", "d-wrap", b); w.append(ui.tag("new"), ui.tag("special", "Signature twirl"));
+      const row = MM.el("div", "d-wrap", b); row.style.justifyContent = "space-between";
+      const have = MM.el("div", "d-have", row); have.append(MM.icon("ui/chrome/icon_coin"), MM.el("span", "t-sub", null, `You have ${MM.fmt(8641)}`));
+      row.append(ui.buy({ price: 2500, mode: "confirm", phone: ph }));
+    } });
+  });
+  S("pop", () => {
+    const ph = MM.phone.mount({ tab: "shop" });
+    shopList(ph);
+    ui.pop(ph, { title: "Unlock Lantern Meadow?", at: 0.2, body: (b) => {
+      const st = MM.el("div", "d-mini", b); st.style.height = "150px";
+      const sc = ui.scene(st, "lantern_meadow"); sc.style.position = "absolute"; sc.style.inset = "0";
+      MM.el("div", "t-body", b, "Six new flowers and dusk lights among tall grass. It stays yours.");
+      const w = MM.el("div", "d-grid2", b);
+      w.append(ui.button({ label: "Not now", variant: "subtle", wide: true }), (() => { const x = ui.button({ variant: "coin", wide: true }); x.appendChild(ui.price(4500)); x.querySelector(".mm-price").style.fontSize = "inherit"; return x; })());
+    } });
+  });
+
+  /* 5 — čestice: svih 10 preseta (render: --seq 3) */
+  S("particles", () => {
+    const ph = MM.phone.mount({ tab: "home" });
+    const p = MM.el("div", "d-pad", ph.page);
+    MM.el("div", "t-h1", p, "Čestice · preseti");
+    const g = MM.el("div", "d-grid2", p);
+    const bySeason = { petals: "country_bloom", leaves: "amber_canopy", snow: "frost_orchard", sparkle: "moonlit_warren", fireflies: "lantern_meadow",
+      waves: "coral_tide", meteors: "starfall_glade", moon: "moonlit_warren", embers: "ember_fen", lanterns: "lantern_meadow" };
+    MM.Particles.presets.forEach((name, i) => {
+      const box = MM.el("div", "d-mini", g);
+      const sc = ui.scene(box, bySeason[name], { art: false, particles: false, flowers: false });
+      sc.style.position = "absolute"; sc.style.inset = "0";
+      new MM.Particles({ parent: sc, preset: name, seed: i + 2 });
+      MM.el("label", "", box, name);
+    });
+  });
+
+  /* 6 — svih 8 sezona kao kartice (scena + čestice) */
+  S("seasons", () => {
+    const ph = MM.phone.mount({ tab: "shop" });
+    const pg = page(ph);
+    pg.appendChild(ui.tabs({ items: [{ id: "seasons", label: "Seasons" }, { id: "looks", label: "Looks" }, { id: "boosters", label: "Boosters" }], active: "seasons" }));
+    const ids = MM_DATA_UI.seasons.map((s) => s.id);
+    const items = ids.map((id, i) => seasonCard(id, { h: 120, action: i < 2 ? ui.buy({ state: "owned", ownedLabel: "Play" }) : ui.buy({ price: [0, 2500, 4500, 6500, 5000, 5000, 5000, 5000][i] }) }));
+    pg.appendChild(ui.list({ sections: [{ title: "Seasons", icon: "ui/chrome/icon_flower", count: "8", items }], scroll: MM.num("scroll", 0) }));
+  });
+
+  /* 7 — tokeni: paleta, sezone, rijetkost, tipografija */
+  S("tokens", () => {
+    const ph = MM.phone.mount({ tab: "journal", chrome: false });
+    const p = MM.el("div", "d-pad", ph.page); p.style.gap = "9px";
+    MM.el("div", "t-h1", p, "Tokeni");
+    const sw = (wrap, v, name) => { const d = MM.el("div", "d-sw", wrap); const i = MM.el("i", "", d); i.style.background = `var(${v})`; MM.el("span", "", d, name); };
+    MM.el("div", "d-h", p, "<b>Osnova</b>");
+    let w = MM.el("div", "d-wrap", p);
+    [["--ink", "ink"], ["--cream", "cream"], ["--paper", "paper"], ["--mint", "mint"], ["--peach", "peach"], ["--gold", "gold · coin"], ["--lavender", "lavender · $"], ["--pink", "pink · new"], ["--sky", "sky · ad"], ["--chrome", "chrome"], ["--yours", "yours"], ["--mint-soft", "owned"]].forEach(([v, n]) => sw(w, v, n));
+    MM.el("div", "d-h", p, "<b>Rijetkost (boja + oblik)</b>");
+    w = MM.el("div", "d-wrap", p);
+    [["--r1-bg", "r1 bg"], ["--r1-deep", "r1 deep"], ["--r2-bg", "r2 bg"], ["--r2-deep", "r2 deep"], ["--r3-bg", "r3 bg"], ["--r3-deep", "r3 deep"]].forEach(([v, n]) => sw(w, v, n));
+    MM.el("div", "d-h", p, "<b>Sezone (nebo · tlo · potpis)</b>");
+    const g = MM.el("div", "d-col", p); g.style.gap = "6px";
+    MM_DATA_UI.seasons.forEach((s) => {
+      const r = MM.el("div", "d-wrap", g); r.dataset.season = s.id; r.style.gap = "6px";
+      ["--s-sky-1", "--s-sky-4", "--s-ground", "--s-ground-2", "--s-accent", "--s-petal", "--s-petal-2"].forEach((v) => { const i = MM.el("i", "", r); i.style.cssText = `width:30px;height:18px;border-radius:6px;border:2px solid var(--ink);background:var(${v})`; });
+      MM.el("span", "t-sub", r, s.name);
+    });
+    MM.el("div", "d-h", p, "<b>Tipografija (Nunito)</b>");
+    [["t-hero", "Hero 34 · 900"], ["t-h1", "H1 26 · 900"], ["t-h2", "H2 20 · 900"], ["t-body", "Body 15 · 650 — tekst opisa"], ["t-sub", "Sub 13 · 700 — minimum"], ["t-num", "8,641 · 2,500"]].forEach(([c, txt]) => MM.el("div", c, p, txt));
+  });
+
+  /* 8 — Pip na pozornici: hoda lijevo-desno, Muncher, tap reakcija (render: --seq 4) */
+  S("stage", () => {
+    const ph = MM.phone.mount({ tab: "home" });
+    const pg = page(ph);
+    const st = MM.el("div", "", pg); st.style.cssText = "position:relative;flex:1;overflow:hidden";
+    const sc = ui.scene(st, MM.param("season", ph.season), {});
+    sc.style.position = "absolute"; sc.style.inset = "0";
+    const W = 405;
+    const pip = new MM.Pip({ parent: st, size: 150, skin: MM.param("skin", "classic") });
+    pip.el.style.zIndex = "4"; pip.el.style.bottom = "16%";
+    pip.walk({ x0: 170, x1: W - 80 });
+    pip.el.style.top = ""; pip.el.style.bottom = "14%";
+    const m = new MM.Muncher({ parent: st, size: 120, loop: "m_sleep_spot" });
+    m.el.style.cssText += ";position:absolute;left:6px;bottom:9%;z-index:3";
+    const card = ui.card({ title: "Tap Pip", sub: "giggle · hop · huff · flop", media: false });
+    card.style.cssText = "position:absolute;left:12px;right:12px;top:12px;z-index:6";
+    st.appendChild(card);
+  });
+
+  MM.boot("overview");
+})();
+</script>
+</body>
+</html>

@@ -16,6 +16,9 @@ var second_wind: bool = false
 var _sub: _Sub
 var _chip: Control
 var _t: float = -1.0
+## Reduce motion (audit b24): ploča bez popa (out_back), pilula bez klizanja, čip bez trzaja;
+## let u LevelChip ostaje (jedan komad, nosi informaciju gdje je level). Uzima se pri play().
+var _calm: bool = false
 
 
 func _init() -> void:
@@ -37,6 +40,7 @@ func play(p_level: int, p_replay: bool, p_duration: float, chip: Control, p_seco
 	duration_sec = p_duration
 	second_wind = p_second_wind and not p_replay
 	_chip = chip
+	_calm = UiMotion.on()
 	_sub.position = Vector2(0.0, UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP)
 	_sub.size = Vector2(size.x, UiLevels.INTRO_SUB_H)
 	_sub.pivot_offset = _sub.size * 0.5
@@ -83,7 +87,7 @@ func _process(delta: float) -> void:
 
 
 func _apply(u: float) -> void:
-	var pop := UiLevels.out_back(UiLevels.clamp01(u / UiLevels.INTRO_POP))
+	var pop := 1.0 if _calm else UiLevels.out_back(UiLevels.clamp01(u / UiLevels.INTRO_POP))
 	var sub := UiLevels.out3(UiLevels.clamp01((u - UiLevels.INTRO_SUB.x) / (UiLevels.INTRO_SUB.y - UiLevels.INTRO_SUB.x)))
 	var fly := UiLevels.io2(UiLevels.clamp01((u - UiLevels.INTRO_FLY.x) / (UiLevels.INTRO_FLY.y - UiLevels.INTRO_FLY.x)))
 	var y := UiLevels.INTRO_Y + (UiLevels.INTRO_FLY_TO.y - UiLevels.INTRO_Y) * fly
@@ -92,8 +96,8 @@ func _apply(u: float) -> void:
 	modulate.a = UiLevels.clamp01(u / 0.08) * (1.0 - UiLevels.clamp01((fly - 0.7) / 0.3))
 	visible = u < UiLevels.INTRO_TOTAL
 	_sub.modulate.a = sub * (1.0 - fly)
-	_sub.position.y = UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP - 24.0 * (1.0 - sub)
-	if is_instance_valid(_chip):
+	_sub.position.y = UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP - (0.0 if _calm else 24.0 * (1.0 - sub))
+	if is_instance_valid(_chip) and not _calm:
 		_chip.pivot_offset = _chip.size * 0.5
 		_chip.scale = Vector2.ONE * (1.0 + 0.08 * UiLevels.bell(u, UiLevels.INTRO_CHIP_BUMP.x, UiLevels.INTRO_CHIP_BUMP.y))
 

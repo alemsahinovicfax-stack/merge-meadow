@@ -25,6 +25,8 @@ func before_each() -> void:
 	_ws.debug_date = DAY
 	_ws.week = ""
 	_ws.bloomed = false
+	_ws.picks_week = ""
+	_ws.picks = {}
 
 
 func after_each() -> void:
@@ -148,15 +150,52 @@ func test_bloom_reports_source_and_event() -> void:
 func test_save_round_trip_and_old_save() -> void:
 	_gs.try_weekly_bloom(_ws.seed_for_season(SID))
 	var data: Dictionary = JSON.parse_string(_gs._build_save_text())
-	assert_eq(data.get("weekly_seed", {}), {"week": "2027-W06", "bloomed": true})
+	var picked: String = _ws.seed_for_season(SID)
+	assert_eq(data.get("weekly_seed", {}), {"week": "2027-W06", "bloomed": true, "picks_week": "2027-W06", "picks": {SID: picked}})
 	_ws.bloomed = false
 	_ws.week = ""
+	_ws.picks = {}
 	_gs._apply_save_dict(data)
 	assert_true(_gs.weekly_bloom_done(), "bloom survives a save")
+	assert_eq(_ws.picks, {SID: picked}, "the pick of the week survives a save")
 	data.erase("weekly_seed")
 	_gs._apply_save_dict(data)
 	assert_false(_gs.weekly_bloom_done(), "old save without the key: nothing collected yet")
 	assert_eq(_ws.week, "")
+	assert_eq(_ws.picks, {}, "old save: nothing picked yet")
+
+
+## Build 24 pregled #3: nov igrač otključa novu ★2 / ★3 usred sedmice → sjemenka sedmice ostaje ista
+## (i poslije restarta), a sljedeća sedmica bira iz pune liste.
+func test_unlock_mid_week_keeps_the_seed() -> void:
+	var tulip_at := SeedUnlockConfig.get_index("tulip")
+	assert_gt(tulip_at, 0, "setup: Barn Tulip is in the unlock chain")
+	_gs.seed_unlock_index = tulip_at
+	assert_eq(_ws.candidates(SID), ["tulip"] as Array[String], "setup: a new player has only Tulip among ★2 / ★3")
+	assert_eq(_ws.seed_for_season(SID), "tulip")
+	var def: SeasonDef = _gs.get_season_def(SID)
+	var w := WeeklySeedDomain.iso_week(DAY)
+	var full: Array[String] = ["tulip", "sunflower", "pumpkin"]
+	var formula := full[WeeklySeedDomain.pick_index(w.x, w.y, def.order, full.size())]
+	assert_ne(formula, "tulip", "setup: with all three the formula picks another seed this week")
+	# Wednesday: Sunfence and Harvest Pumpkin unlock (lifetime chain).
+	_ws.debug_date = "2027-02-10"
+	_gs.seed_unlock_index = SeedUnlockConfig.chain_size() - 1
+	assert_eq(_ws.candidates(SID), full)
+	assert_eq(_ws.seed_for_season(SID), "tulip", "an unlock mid-week keeps the seed of the week")
+	assert_true(_gs.is_weekly_seed("tulip"))
+	assert_false(_gs.is_weekly_seed(formula), "the new type is not the seed of the week yet")
+	assert_almost_eq(float(_gs.weekly_run_mults().get("tulip", 0.0)), 1.5, 0.0001, "the run weight stays on Tulip")
+	# Restart usred sedmice: izbor je u saveu.
+	var data: Dictionary = JSON.parse_string(_gs._build_save_text())
+	_ws.picks_week = ""
+	_ws.picks = {}
+	_gs._apply_save_dict(data)
+	assert_eq(_ws.seed_for_season(SID), "tulip", "after a restart the week keeps Tulip")
+	# Sljedeća sedmica: formula na punoj listi.
+	_ws.debug_date = "2027-02-15"
+	var w2 := WeeklySeedDomain.iso_week("2027-02-15")
+	assert_eq(_ws.seed_for_season(SID), full[WeeklySeedDomain.pick_index(w2.x, w2.y, def.order, full.size())], "a new week picks from the full list")
 
 
 func test_journal_entry_flag_and_off_switch() -> void:

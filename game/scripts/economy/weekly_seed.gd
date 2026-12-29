@@ -8,7 +8,9 @@
 ## sjeme se ne mijenja — mijenja se samo KOJA vrsta padne.
 ## „Weekly bloom“: prvi T3 sjemenke sedmice u Areni, u bilo kojoj sezoni → +150 C, JEDNOM sedmično
 ## ukupno. Bez odbrojavanja; propuštena sedmica ništa ne oduzima. Save: `weekly_seed`
-## {week, bloomed} — stari save bez ključa = ništa pokupljeno.
+## {week, bloomed, picks_week, picks} — stari save bez ključa = ništa pokupljeno, ništa izabrano.
+## Izbor vrste se pamti za sedmicu (build 24 pregled #3): otključavanje nove ★2 / ★3 usred sedmice
+## produži listu kandidata, pa bi formula dala drugu vrstu — zato vrijedi prvi izbor do kraja sedmice.
 class_name WeeklySeedDomain
 extends RefCounted
 
@@ -21,6 +23,9 @@ const YEAR_STRIDE := 53
 ## Sedmica u kojoj je zadnji put pokupljen bloom (ključ ISO sedmice) i da li je pokupljen.
 var week: String = ""
 var bloomed: bool = false
+## Izbor ove sedmice po sezoni ({sezona: vrsta}) i ISO sedmica kojoj pripada. Nova sedmica ga briše.
+var picks_week: String = ""
+var picks: Dictionary = {}
 ## Testovi / smoke: false = sjemenka sedmice ne djeluje (provjere tačnih formula korpe).
 var active: bool = true
 ## Dev sat (testovi, smoke): „YYYY-MM-DD“ umjesto današnjeg datuma; prazno = sistemski datum.
@@ -39,10 +44,16 @@ func apply_from_save(data: Dictionary) -> void:
 	var d: Dictionary = raw if raw is Dictionary else {}
 	week = str(d.get("week", ""))
 	bloomed = bool(d.get("bloomed", false))
+	picks_week = str(d.get("picks_week", ""))
+	picks = {}
+	var raw_picks: Variant = d.get("picks", {})
+	if raw_picks is Dictionary:
+		for sid: Variant in raw_picks:
+			picks[str(sid)] = str(raw_picks[sid])
 
 
 func to_save_dict() -> Dictionary:
-	return {SAVE_KEY: {"week": week, "bloomed": bloomed}}
+	return {SAVE_KEY: {"week": week, "bloomed": bloomed, "picks_week": picks_week, "picks": picks.duplicate()}}
 
 
 # ── Sedmica ──────────────────────────────────────────────────────────────────
@@ -100,17 +111,27 @@ func candidates(season_id: String) -> Array[String]:
 	return out
 
 
-## Sjemenka sedmice za sezonu ("" kad je nema ili je sistem isključen).
+## Sjemenka sedmice za sezonu ("" kad je nema ili je sistem isključen). Prvi izbor u sedmici se
+## pamti i vrijedi dok je vrsta kandidat, i kad lista kandidata naraste (#3).
 func seed_for_season(season_id: String) -> String:
 	if not active or season_id.is_empty():
 		return ""
 	var list := candidates(season_id)
 	if list.is_empty():
 		return ""
+	var wk := current_week_key()
+	if picks_week != wk:
+		picks_week = wk
+		picks = {}
+	var kept := str(picks.get(season_id, ""))
+	if not kept.is_empty() and list.has(kept):
+		return kept
 	var def: SeasonDef = _owner.get_season_def(season_id)
 	var order := def.order if def != null else 0
 	var w := iso_week(today())
-	return list[pick_index(w.x, w.y, order, list.size())]
+	var picked: String = list[pick_index(w.x, w.y, order, list.size())]
+	picks[season_id] = picked
+	return picked
 
 
 ## Sve sjemenke sedmice (po jedna po sezoni koja je ima) → {vrsta: true}; Journal i korpa.

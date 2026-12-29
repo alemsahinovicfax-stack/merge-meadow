@@ -86,6 +86,10 @@ const TAGLINE_W := 600.0
 const TAGLINE_PX := 32
 const TAGLINE_GAP := 12.0
 var _tagline: Label
+## Build 24 pregled #11a: sezona za koju su tekst / veličina / mjesto (i boja) taglinea već
+## postavljeni — prelaz polja zove _apply_tagline svaki frejm, a tema se mijenja samo uz sezonu.
+var _tagline_sid: String = ""
+var _tagline_ink_sid: String = ""
 ## Build 24 (§ 8.8 · D9): spremna sezona (GameState.season_ready) — tačka u gornjem desnom uglu njene
 ## kartice i jednom poruka „{Season} is ready to unlock!". Kartica pred igračem (Home, mirna) je
 ## „otvorena": tačka na tabu Home se gasi, a na kartici ostaje dok igrač ne ode s nje.
@@ -731,7 +735,9 @@ func _apply_tagline(season_id: String, e: float) -> void:
 	_tagline.visible = a > 0.001 and not text.is_empty()
 	if not _tagline.visible:
 		return
-	_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
+	if _tagline_ink_sid != season_id:
+		_tagline_ink_sid = season_id
+		_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
 	_tagline.modulate.a = a
 
 
@@ -751,6 +757,9 @@ func _layout_tagline(season_id: String) -> String:
 		_tagline.visible = false
 		travel_layer.add_child(_tagline)
 		travel_layer.move_child(_tagline, season_name.get_index() + 1)
+	elif season_id == _tagline_sid:
+		return _tagline.text
+	_tagline_sid = season_id
 	var def: SeasonDef = GameState.get_season_def(season_id)
 	var text := def.tagline if def != null else ""
 	if _tagline.text != text:
@@ -1270,8 +1279,28 @@ func _try_close_field_on_back() -> bool:
 		return false
 	if not is_visible_in_tree() or not _is_hub_on_home():
 		return false
+	# Otvoren prozor na polju (Daily goals, poklon): back ga zatvara kao tap van, a polje ostaje.
+	# Ranije se zatvaralo polje, a prozor je ostajao preko kartica sezona (greske-katalog #232).
+	if _close_modal_on_back():
+		return true
 	close_season_field()
 	return true
+
+
+## Back dok je prozor otvoren: zatvori ga ako se zatvara tapom van; prozor koji traži odluku
+## (samo dugmetom) ostaje. true = back je potrošen na prozor, polje se ne dira.
+func _close_modal_on_back() -> bool:
+	if not is_inside_tree():
+		return false
+	var any := false
+	for node in get_tree().get_nodes_in_group(PopupModal.GROUP):
+		var modal := node as PopupModal
+		if modal == null or not modal.is_open() or not modal.is_visible_in_tree():
+			continue
+		any = true
+		if modal.dismiss_on_scrim:
+			modal.close()
+	return any
 
 
 func _unhandled_input(event: InputEvent) -> void:

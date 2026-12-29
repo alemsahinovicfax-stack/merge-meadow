@@ -36,6 +36,13 @@ const TILT_DEG := 16.0
 const BUMP := 1.08
 const BUMP_TIME := 0.18
 
+## Tajming po instanci (build 24 #17: let nadogradnje 0,45 s, razmak 0,05 s). Podrazumijevano
+## = konstante iznad, pa run, grm i Home polje lete kao i prije.
+var spread_time: float = SPREAD_TIME
+var hold_time: float = HOLD
+var stagger: float = STAGGER
+var fly_time: float = FLY_TIME
+
 var _free: Array[Sprite2D] = []
 var _live: int = 0
 var _tweens: Array[Tween] = []
@@ -102,13 +109,13 @@ func play(at_screen: Vector2, tex: Texture2D, count: int, target: Control, size_
 		var tw := create_tween()
 		if fx:
 			tw.set_parallel(true)
-			tw.tween_property(s, "position", spot, SPREAD_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.tween_property(s, "scale", Vector2.ONE * base, SPREAD_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(s, "rotation", tilt, SPREAD_TIME)
+			tw.tween_property(s, "position", spot, spread_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(s, "scale", Vector2.ONE * base, spread_time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(s, "rotation", tilt, spread_time)
 			tw.set_parallel(false)
-			tw.tween_interval(HOLD + STAGGER * float(i))
+			tw.tween_interval(hold_time + stagger * float(i))
 		var last := i == n - 1
-		tw.tween_method(_arc.bind(s, spot, dst, base, tilt), 0.0, 1.0, FLY_TIME) \
+		tw.tween_method(_arc.bind(s, spot, dst, base, tilt), 0.0, 1.0, fly_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		tw.tween_callback(_arrive.bind(s, tag, i, last, target, tick))
 		_tweens.append(tw)
@@ -121,6 +128,13 @@ static func duration(n: int) -> float:
 	if not UiMotion.fx():
 		return FLY_TIME
 	return SPREAD_TIME + HOLD + STAGGER * float(maxi(0, n - 1)) + FLY_TIME
+
+
+## Isto kao duration(), ali s tajmingom ove instance.
+func total_time(n: int) -> float:
+	if not UiMotion.fx():
+		return fly_time
+	return spread_time + hold_time + stagger * float(maxi(0, n - 1)) + fly_time
 
 
 func _fan_spot(at: Vector2, i: int, n: int) -> Vector2:

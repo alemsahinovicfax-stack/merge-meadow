@@ -6,7 +6,11 @@ extends SceneTree
 ##  2. stanja dugmeta: can (Magnet), fali coin (Loot), fali cvijet (Twin), max (sve 4 tačke);
 ##     „Need …" red samo kad fali; disk cijene = boja rariteta cvijeta, dugme NIJE po tieru;
 ##  3. pravi dodir (InputEventScreenTouch kroz viewport) na dugme koje može → kupuje (level +1,
-##     troši cvijeće i coine, kratko „Done"); dodir na sivo dugme ne kupuje.
+##     troši cvijeće i coine, kratko „Done"); dodir na sivo dugme ne kupuje;
+##  3b. build 24 #17: Reduce motion → kupovina bez leta (tačka se odmah upali); bez Reduce motion
+##     pravi dodir na Loot → 3 cvjetića plaćene vrste + 1 coin polete od cijene do tačke Lv3
+##     (0,45 s + razmak 0,05 s), tačka se upali tek kad stignu i „popne" 1 → 1,2 → 1; dugme i
+##     nivo rade kao i prije (Done, +1, troši cijenu).
 ## Headless: godot --headless --path game -s res://scripts/dev/upgrade_sheet_v2_smoke.gd
 
 const SID := "country_bloom"
@@ -175,9 +179,12 @@ func _run() -> void:
 		_fail("Magnet buy should spend 10 of %s" % f1)
 	if str(magnet_btn.get("state")) != "done":
 		_fail("just bought: Magnet button should flash Done, got %s" % magnet_btn.get("state"))
+	if int(magnet_card.get("flights_played")) != 0 or bool(magnet_card.call("is_flying")):
+		_fail("Reduce motion: buying must not fly flowers (flights %d)" % int(magnet_card.get("flights_played")))
 	await create_timer(0.6).timeout
 	if str(magnet_btn.get("state")) == "done":
 		_fail("Done flash should end")
+	await _check_buy_flight(home, loot_btn, f3)
 
 	# Max: sve 4 tačke, dugme Max (ne može se tapnuti), efekat bez „poslije".
 	_set_levels(4, 4, 4, 4)
@@ -225,6 +232,67 @@ func _run() -> void:
 		_fail("KeptNote label should be visible in the sheet")
 	home.call("_close_upgrades_sheet")
 	_done()
+
+
+## 3b · let cvjetića pri kupovini (Loot Lv2 → Lv3: ★3 ×2 → 3 cvjetića + 1 coin).
+func _check_buy_flight(home: Node, loot_btn: Control, f3: String) -> void:
+	_gs.set("reduce_motion", false)
+	_gs.set("wallet_coins", 600)
+	home.call("_refresh_field_upgrades")
+	await _frames(2)
+	var card: Node = home.call("get_upgrade_card", "loot")
+	if str(loot_btn.get("state")) != "can":
+		_fail("setup: Loot Lv2 should be buyable, got %s" % loot_btn.get("state"))
+	var stash0 := int((_gs.get("garden_crystal_stash") as Dictionary).get(f3, 0))
+	await _tap(loot_btn)
+	if int(_gs.call("get_upgrade_level", "loot", SID)) != 3:
+		_fail("finger tap on Loot should buy Lv3, level %d" % int(_gs.call("get_upgrade_level", "loot", SID)))
+	if int((_gs.get("garden_crystal_stash") as Dictionary).get(f3, 0)) != stash0 - 2 or int(_gs.get("wallet_coins")) != 100:
+		_fail("Loot Lv3 should cost ★3 ×2 + 500 coins")
+	if int(card.get("flights_played")) != 1:
+		_fail("buying should fly flowers once, flights %d" % int(card.get("flights_played")))
+	if int(card.get("last_flight_pieces")) != 4:
+		_fail("Loot ×2 should fly 3 flowers + 1 coin, sent %d" % int(card.get("last_flight_pieces")))
+	if str(loot_btn.get("state")) != "done":
+		_fail("button should still flash Done during the flight, got %s" % loot_btn.get("state"))
+	var scatter: Node2D = card.get("_scatter")
+	var want_tex: Texture2D = CampPlantDraw.cropped_texture(f3, 3)
+	var saw_flower := false
+	var lit_early := false
+	var min_pop := 1.0
+	var t0 := Time.get_ticks_msec()
+	var arrived_ms := -1
+	while Time.get_ticks_msec() - t0 < 1500:
+		if scatter != null:
+			for c in scatter.get_children():
+				var spr := c as Sprite2D
+				if spr != null and spr.visible and spr.texture == want_tex:
+					saw_flower = true
+		if bool(card.call("is_flying")):
+			# Tačka Lv3 (indeks 2) se ne pali dok let ne stigne.
+			if int(card.get("_fly_index")) != 2:
+				lit_early = true
+		elif arrived_ms < 0:
+			arrived_ms = Time.get_ticks_msec() - t0
+		if arrived_ms >= 0:
+			min_pop = minf(min_pop, float(card.get("_pop")))
+		await process_frame
+	if not saw_flower:
+		_fail("the paid ★3 flower (%s) should fly from the price" % f3)
+	if lit_early:
+		_fail("flight should target the Lv3 dot")
+	var want_ms := int(float(card.get_script().call("flight_time", 2)) * 1000.0)
+	if arrived_ms < 0:
+		_fail("flight never arrived")
+	elif arrived_ms < want_ms - 120 or arrived_ms > want_ms + 400:
+		_fail("flight took %d ms, want about %d (0.45 s + 0.05 s stagger)" % [arrived_ms, want_ms])
+	if min_pop > 0.6 or int(card.get("_pop_index")) != 2 or absf(float(card.get("_pop_amp")) - 0.2) > 1e-3:
+		_fail("Lv3 dot should pop 1 → 1.2 → 1 when the flight lands (pop %.2f, index %d)" % [min_pop, int(card.get("_pop_index"))])
+	if scatter != null and int(scatter.call("active_pieces")) != 0:
+		_fail("flight pieces should be released, %d live" % int(scatter.call("active_pieces")))
+	if str(card.call("level_text")) != "Lv 3 / 4":
+		_fail("Loot card should read Lv 3 / 4 after the flight, got %s" % card.call("level_text"))
+	_gs.set("reduce_motion", true)
 
 
 func _done() -> void:

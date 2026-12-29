@@ -40,6 +40,20 @@ const MAGNET_TIP := Color("#DCE3E8")
 const SACK := Color("#D9A066")
 const SACK_TIE := Color("#9B6A3C")
 const NEXT_PILL := Color("#A8E6CF")
+## Build 24 #17 (D6): pri kupovini 3–5 cvjetića iz cijene i jedan coin odlete od dugmeta do
+## tačke novog nivoa (0,45 s, razmak 0,05 s); tačka se upali kad stignu i „popne" 1 → 1,2 → 1
+## (0,2 s). Reduce motion: bez leta, tačka se samo upali.
+const FLY_FLOWERS_MIN := 3
+const FLY_FLOWERS_MAX := 5
+const FLY_SPREAD := 0.12
+const FLY_HOLD := 0.03
+const FLY_TIME := 0.30
+const FLY_STAGGER := 0.05
+const FLY_FLOWER_PX := 58.0
+const FLY_COIN_PX := 44.0
+const FLY_POP := 0.2
+const FLY_POP_SEC := 0.2
+const PLANT_DRAW := preload("res://scripts/visual/camp_plant_draw.gd")
 
 var kind: String = ""
 var level: int = 0
@@ -57,6 +71,17 @@ var _pips: Control
 var _effect: Control
 var _pop: float = 1.0
 var _pop_tween: Tween = null
+## Tačka koja „pop"-uje i koliko (0,35 bez leta, kao prije; 0,2 kad stigne let).
+var _pop_index: int = -1
+var _pop_amp: float = 0.35
+## Let nadogradnje: koliko leta (cvjetići, coin) još nije stiglo i koja tačka ih čeka.
+var _fly_pending: int = 0
+var _fly_index: int = -1
+var _scatter: ScatterBurst = null
+var _pip_target: Control = null
+## Testovi: koliko je letova pušteno / komada poslano (cvjetići + coin).
+var flights_played: int = 0
+var last_flight_pieces: int = 0
 
 
 func setup(p_kind: String) -> UpgradeCard:
@@ -105,6 +130,12 @@ func setup(p_kind: String) -> UpgradeCard:
 	_pips.custom_minimum_size = Vector2(0, PIPS_H)
 	_pips.draw.connect(_draw_pips)
 	copy.add_child(_pips)
+	# Nevidljiva meta leta = tačka novog nivoa (ScatterBurst leti do centra Controla).
+	_pip_target = Control.new()
+	_pip_target.name = "FlyTarget"
+	_pip_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pip_target.size = Vector2(PIP, PIP)
+	_pips.add_child(_pip_target)
 
 	_effect = Control.new()
 	_effect.name = "Effect"
@@ -141,8 +172,8 @@ func apply(p_level: int, p_max: int, p_flash: bool, prefix: String, now: String,
 	effect_now = now
 	effect_next = next
 	add_theme_stylebox_override("panel", UiPopups.upgrade_card(flash))
-	if popped:
-		_play_pop()
+	if popped and _fly_pending <= 0:
+		_play_pop(level - 1, 0.35, UiPopups.ANIM.upgrade_flash)
 	_pips.queue_redraw()
 	_effect.queue_redraw()
 	_glyph.queue_redraw()
@@ -159,18 +190,84 @@ func level_text() -> String:
 	return "Lv %d / %d" % [level, max_level]
 
 
-func _play_pop() -> void:
+func _play_pop(index: int, amp: float, sec: float) -> void:
 	if _pop_tween:
 		_pop_tween.kill()
+	_pop_index = index
+	_pop_amp = amp
 	if not UiMotion.fx() or not is_inside_tree():
 		_pop = 1.0
+		_pips.queue_redraw()
 		return
 	_pop = 0.0
 	_pop_tween = create_tween()
 	_pop_tween.tween_method(func(v: float) -> void:
 		_pop = v
 		_pips.queue_redraw()
-	, 0.0, 1.0, UiPopups.ANIM.upgrade_flash)
+	, 0.0, 1.0, sec)
+
+
+## Build 24 #17: kupljen nivo `new_level` (1..max) platila je `flower_count` cvjetova vrste
+## `flower_type`. Pusti let od dugmeta cijene do tačke nivoa; false = bez leta (Reduce motion,
+## nema teksture) — tada apply() pop-uje tačku kao i prije. Pozovi PRIJE apply(…, flash).
+func play_buy_flight(new_level: int, flower_type: String, flower_count: int) -> bool:
+	if not UiMotion.fx() or not is_inside_tree() or new_level < 1:
+		return false
+	var flower := PLANT_DRAW.cropped_texture(flower_type, 3)
+	var coin := UiAssets.get_chrome_icon("icon_coin")
+	if flower == null or coin == null:
+		return false
+	if _scatter == null:
+		_scatter = ScatterBurst.new()
+		_scatter.name = "BuyFlight"
+		_scatter.spread_time = FLY_SPREAD
+		_scatter.hold_time = FLY_HOLD
+		_scatter.fly_time = FLY_TIME
+		_scatter.stagger = FLY_STAGGER
+		add_child(_scatter)
+		_scatter.prewarm(FLY_FLOWERS_MAX + 1)
+		_scatter.piece_arrived.connect(_on_fly_arrived)
+	_scatter.clear()
+	_fly_index = new_level - 1
+	_pip_target.position = _pip_center(_fly_index) - _pip_target.size * 0.5
+	var xf := button.get_global_transform_with_canvas()
+	var n := clampi(flower_count, FLY_FLOWERS_MIN, FLY_FLOWERS_MAX)
+	_fly_pending = 2
+	var sent := _scatter.play(xf * button.flower_point(), flower, n, _pip_target, FLY_FLOWER_PX, "flower", false)
+	sent += _scatter.play(xf * button.coin_point(), coin, 1, _pip_target, FLY_COIN_PX, "coin", false)
+	flights_played += 1
+	last_flight_pieces = sent
+	_pips.queue_redraw()
+	# Rezerva: ako komadi ne stignu (sheet zatvoren usred leta, bazen prazan), tačka se ipak upali.
+	get_tree().create_timer(flight_time(n) + 0.3).timeout.connect(_fly_fallback.bind(flights_played))
+	return true
+
+
+func _fly_fallback(flight: int) -> void:
+	if flight == flights_played and _fly_pending > 0:
+		_fly_pending = 0
+		_play_pop(_fly_index, FLY_POP, FLY_POP_SEC)
+
+
+func is_flying() -> bool:
+	return _fly_pending > 0
+
+
+## Ukupno trajanje leta od n cvjetića (zadnji stigne) — testovi.
+static func flight_time(n: int) -> float:
+	return FLY_SPREAD + FLY_HOLD + FLY_STAGGER * float(clampi(n, FLY_FLOWERS_MIN, FLY_FLOWERS_MAX) - 1) + FLY_TIME
+
+
+func _on_fly_arrived(_tag: Variant, _index: int, last: bool) -> void:
+	if not last or _fly_pending <= 0:
+		return
+	_fly_pending -= 1
+	if _fly_pending == 0:
+		_play_pop(_fly_index, FLY_POP, FLY_POP_SEC)
+
+
+func _pip_center(i: int) -> Vector2:
+	return Vector2(PIP * 0.5 + 2.0 + i * (PIP + PIP_GAP), PIPS_H * 0.5)
 
 
 func _ring(canvas: CanvasItem, c: Vector2, r: float, fill: Color, edge: Color, w: float) -> void:
@@ -182,11 +279,13 @@ func _draw_pips() -> void:
 	var cy := PIPS_H * 0.5
 	var ink := UiPopups.OUTLINE
 	for i in max_level:
-		var c := Vector2(PIP * 0.5 + 2.0 + i * (PIP + PIP_GAP), cy)
+		var c := _pip_center(i)
 		var r := PIP * 0.5
-		if i < level:
-			if flash and i == level - 1:
-				r *= 1.0 + 0.35 * sin(PI * _pop)
+		# Tačka novog nivoa se upali tek kad let stigne (#17).
+		var lit := i < level and not (_fly_pending > 0 and i == _fly_index)
+		if lit:
+			if i == _pop_index:
+				r *= 1.0 + _pop_amp * sin(PI * _pop)
 			_ring(_pips, c, r, UiPopups.MINT, ink, 3.0)
 			# Mali odsjaj — puna tačka izgleda „upaljeno", ne kao prazno polje.
 			_pips.draw_circle(c + Vector2(-r * 0.32, -r * 0.32), r * 0.2, Color(1, 1, 1, 0.75), true, -1.0, true)

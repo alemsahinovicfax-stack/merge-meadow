@@ -83,6 +83,14 @@ static func interstitial_unit_id() -> String:
 const PLACEMENT_DOUBLE_LOOT := "double_loot"
 const PLACEMENT_REVIVE := "revive"
 const PLACEMENT_LOOT_RETRY := "loot_retry"
+## Build 24 (J2): Shop · „Free coins" i Level Path · „×2 coins" na sanduku — iza prekidača u
+## data/ads/rewarded_spots.json (RewardedSpots), isključeni dok analitika ne pokaže da reklame stižu.
+const PLACEMENT_FREE_COINS := "free_coins"
+const PLACEMENT_CHEST_DOUBLE := "chest_double"
+## Mjesta na kojima igrač sam traži rewarded reklamu (loot_retry je interstitial).
+const REWARDED_PLACEMENTS: Array[String] = [
+	PLACEMENT_DOUBLE_LOOT, PLACEMENT_REVIVE, PLACEMENT_FREE_COINS, PLACEMENT_CHEST_DOUBLE,
+]
 
 const SKU_REMOVE_ADS := "remove_ads"
 const SKU_STARTER_PACK := "starter_pack"

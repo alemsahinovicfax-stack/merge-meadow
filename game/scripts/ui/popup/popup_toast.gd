@@ -92,7 +92,8 @@ func _relayout(fresh: Control) -> void:
 		if p == fresh or not p.is_inside_tree():
 			p.position = target
 		else:
-			p.create_tween().tween_property(p, "position", target, UiPopups.ANIM.toast_in)
+			# Reduce motion (audit b24): pomak ~55 % vremena, kao ulaz toasta (UiPopups.tween_toast_in).
+			p.create_tween().tween_property(p, "position", target, UiMotion.dur(UiPopups.ANIM.toast_in))
 		y += UiPopups.TOAST_STEP
 
 

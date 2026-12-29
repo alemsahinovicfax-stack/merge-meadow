@@ -94,9 +94,10 @@ func _run() -> void:
 	await create_timer(1.6).timeout
 	if _with_art(arena) != 30:
 		_fail("every chip should have its Art after the flight, %d of 30" % _with_art(arena))
+	# C7 (build 24): crtež je dijete Node2D „Tilt" u centru sjemenke, pa je u mirovanju na -size / 2.
 	for c in _chips(arena):
-		var art := (c as Node).get_node_or_null("Art") as Control
-		if art == null or not art.visible or art.position.length() > 0.5:
+		var art := (c as Node).get_node_or_null("Tilt/Art") as Control
+		if art == null or not art.visible or (art.position + (c as Control).size * 0.5).length() > 0.5:
 			_fail("a landed chip must show its art at rest")
 			break
 	# 3 · korpa: sipanje je promijenilo samo broj (220 → 190, gomila ostaje 12) — tijelo se ne crta.

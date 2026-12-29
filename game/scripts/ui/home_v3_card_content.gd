@@ -14,6 +14,10 @@ extends Control
 ## dugme cijene = UiCoinPrice L (buy / short / confirm + traka 3 s / buying + prsten / „✓ Yours",
 ## € u IAP režimu) i iznad njega mirna pilula štednje „4,200 / 10,000" (B3; ne u IAP režimu).
 
+## Build 24 (§ 12.6 · I5): motiv plaćene teme u gornjem desnom uglu, unutar plavog ruba.
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MOTIF_INSET := 16.0
+
 const ST_ACTIVE := "active"
 const ST_OPEN := "open"
 const ST_LOCKED := "locked"
@@ -391,10 +395,15 @@ func _play_buying() -> void:
 	if not is_inside_tree():
 		return
 	_buying_anim = true
-	_ring_k = 0.0
 	_buy_tween = create_tween()
-	_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	# Reduce motion (audit b24): bez prstena koji se širi; „✓ Yours" ostaje isto vrijeme.
+	if UiMotion.fx():
+		_ring_k = 0.0
+		_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	else:
+		_ring_k = -1.0
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING)
 	_buy_tween.tween_callback(_stop_buying)
 
 
@@ -595,6 +604,18 @@ func _draw() -> void:
 			_draw_owned()
 		ST_SOON:
 			_draw_soon()
+	var motif := motif_rect()
+	if motif.size.x > 0.0:
+		ThemeMotif.draw_badge(self, motif, str(data.get("season_id", "")))
+
+
+## Medaljon motiva plaćene teme (lokalno); prazno kad sezona nema motiv.
+func motif_rect() -> Rect2:
+	if data.is_empty() or not ThemeMotif.has_motif(str(data.get("season_id", ""))):
+		return Rect2()
+	var d := ThemeMotif.HOME_D
+	var edge := UiHomeV3.PREMIUM_RIM_INSET + float(UiHomeV3.PREMIUM_RIM_WIDTH) + MOTIF_INSET
+	return Rect2(Vector2(size.x - edge - d, edge), Vector2(d, d))
 
 
 ## Ime nosi SVAKI cvijet koji se vidi, i nadjen i onaj koji fali — igrac zna

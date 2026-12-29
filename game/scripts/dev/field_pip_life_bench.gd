@@ -7,6 +7,7 @@ extends SceneTree
 ##            otvoreno" — prva sezonska stiže 5 s od početka mjerenja, ne tek poslije 14–28 s
 ##   stress   sezonska za sezonskom (cooldown i razmak se brišu na svakoj tački odluke)
 ## Svako stanje 3 × MM_SEC (default 20 s → 60 s ukupno), naizmjenično, jer laptop nije miran.
+## MM_MODE=find (build 24 · § 12.5): Pip stoji licem prema igraču bez sjemena / sa sjemenom u šapama.
 ## Pokretanje BEZ --headless (treba renderer), prozor van ekrana, bez zvuka:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
 ##         --resolution 540x960 -s res://scripts/dev/field_pip_life_bench.gd
@@ -15,6 +16,7 @@ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const PipFieldLife := preload("res://scripts/ui/pip_field_life.gd")
 
 var SEC := float(OS.get_environment("MM_SEC")) if OS.get_environment("MM_SEC") != "" else 20.0
+var MODE := OS.get_environment("MM_MODE")
 var _backup := ""
 var _gs: Node
 var _field: Control
@@ -67,6 +69,10 @@ func _run() -> void:
 	print("BENCH renderer %s  GPU %s  window %s" % [RenderingServer.get_current_rendering_driver_name(),
 		RenderingServer.get_video_adapter_name(), str(DisplayServer.window_get_size())])
 	for round in 3:
+		if MODE == "find":
+			await _measure_find("stand (no seed)", false)
+			await _measure_find("hold (seed in paws)", true)
+			continue
 		await _measure("off", false, false, round)
 		await _measure("on", true, false, round)
 		await _measure("stress (seasonal back-to-back)", true, true, round)
@@ -84,12 +90,54 @@ func _run() -> void:
 			p95 += float(e[2])
 			clips += int(e[3])
 		avg /= r.size()
-		if label == "off":
+		if label == "off" or label.begins_with("stand"):
 			base = avg
 		print("BENCH %-32s avg %6.3f ms (%+.3f)  p95 %6.2f ms  worst %6.2f ms  life clips %d" % [
 			label, avg, avg - base, p95 / r.size(), worst, clips])
 	CampSmokeUtil.restore_save(self, _backup)
 	quit(0)
+
+
+## § 12.5: Pip stoji (FSM bez tajmera) bez / sa sjemenom; isti kadar, razlika je samo sjeme i šape.
+func _measure_find(label: String, hold: bool) -> void:
+	_field.set("pip_life_enabled", false)
+	_field.call("_stop_wander")
+	_field.set("_pip_state", 0)
+	_field.call("_set_pip_pose", "idle")
+	if hold:
+		var types: Array = SeedCatalog.types_for_season("country_bloom")
+		_field.set("_find", {"type_id": str(types[types.size() - 1]), "count": 3, "rarity": 3})
+		_field.set("_find_left", 9999.0)
+		if not bool(_field.call("_find_try")):
+			push_error("bench: hold did not start")
+	await _frames(10)
+	await _sample(label)
+	if hold:
+		_field.call("_end_find", false)
+	_field.set("pip_life_enabled", true)
+
+
+func _sample(label: String) -> void:
+	var times: Array[int] = []
+	var last := Time.get_ticks_usec()
+	var start := last
+	while Time.get_ticks_usec() - start < int(SEC * 1000000.0):
+		await process_frame
+		var now := Time.get_ticks_usec()
+		times.append(now - last)
+		last = now
+	var total := 0
+	for t in times:
+		total += t
+	var sorted := times.duplicate()
+	sorted.sort()
+	var avg := total / 1000.0 / times.size()
+	var p95: float = float(sorted[int(sorted.size() * 0.95)]) / 1000.0
+	var worst: float = float(sorted[sorted.size() - 1]) / 1000.0
+	print("BENCH %-32s avg %6.3f ms  p95 %6.2f ms  worst %6.2f ms  frames %d" % [label, avg, p95, worst, times.size()])
+	if not _results.has(label):
+		_results[label] = []
+	(_results[label] as Array).append([avg, worst, p95, 0])
 
 
 func _measure(label: String, life_on: bool, stress: bool, round: int) -> void:

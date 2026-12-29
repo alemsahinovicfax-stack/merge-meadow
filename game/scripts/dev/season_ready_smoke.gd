@@ -107,14 +107,30 @@ func _expect_tab_dot(want: bool, label: String) -> void:
 	_fail("%s: Home tab dot should be %s (reasons %s)" % [label, "on" if want else "off", _reasons()])
 
 
+## Sve druge tačke na tabu Home ugašene, da tačku pali samo sezona. Isti spisak kao u
+## home_tab_news_smoke: i Pipov poklon (G4) i dnevni zadaci (G1) — na čistom saveu bi inače gorjeli.
 func _all_off() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("pip_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("last_seen_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("comeback_days", 0)
 	_gs.set("wallet_coins", 0)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("loadout_type_id", "")
 	(_gs.get("crystal_stash_domain").grown as Dictionary).clear()
 	(_gs.get("field_harvest") as Object).call("reset")
 	(_gs.get("cosmetics") as Object).call("mark_wardrobe_seen")
+	_goals_all_claimed()
+
+
+## Dnevni zadaci pokupljeni (kao u home_tab_news_smoke), da run ili berba u testu ne upale „goals".
+func _goals_all_claimed() -> void:
+	_gs.call("ensure_daily_goals")
+	var dg: Object = _gs.get("daily_goals")
+	for g in (dg.get("goals") as Array):
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
 
 
 ## Coini i ★3 Country Blooma (uslov Frost Orcharda se broji u njegovom ★3 cvijetu).

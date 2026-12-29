@@ -3,8 +3,9 @@ extends Node
 ## AnalyticsEvents (scripts/analytics/analytics_events.gd); plan: docs/06-production/procjena-igraca.md § 8.
 ##
 ## Radi samo na Androidu s pravim ključem (AnalyticsEvents.should_enable) — editor, PC build iz
-## release kapije i headless testovi ne šalju ništa. Red čekanja je na disku (user://analytics.json):
-## Android smije ubiti igru u pozadini, a `day` mora stići i kad je mreža bila ugašena.
+## release kapije, headless testovi i mjerni APK (feature `phone_perf`) ne šalju ništa. Red
+## čekanja je na disku (user://analytics.json): Android smije ubiti igru u pozadini, a `day` mora
+## stići i kad je mreža bila ugašena.
 ## Vlastiti klijent umjesto aptabase-godot addona: addon drži red samo u memoriji i ne šalje na pauzi.
 ##
 ## Build 23 (analitika v2, docs/06-production/build-23/analitika-v2.md): zbir `summary` (coini po izvoru
@@ -48,7 +49,7 @@ var marker_path: String = SessionMarker.PATH
 
 func _ready() -> void:
 	if not AnalyticsEvents.should_enable(APP_KEY, OS.has_feature("android"),
-			DisplayServer.get_name() == "headless"):
+			DisplayServer.get_name() == "headless", OS.has_feature("phone_perf")):
 		return
 	_start(APP_KEY, AnalyticsEvents.host_for_key(APP_KEY), STATE_PATH)
 
@@ -111,7 +112,11 @@ func _start(key: String, base_url: String, state_path: String) -> void:
 	add_child(_poll_timer)
 	_poll_timer.timeout.connect(_check)
 	_poll_timer.start()
-	AdManager.rewarded_completed.connect(func(_p: String) -> void: _note_ad("a"))
+	AdManager.rewarded_completed.connect(func(p: String) -> void:
+		_note_ad("a")
+		_note_rewarded("w", p)
+	)
+	AdManager.rewarded_requested.connect(func(p: String) -> void: _note_rewarded("q", p))
 	AdManager.interstitial_shown.connect(func(_p: String) -> void: _note_ad("i"))
 	AdManager.ad_failed.connect(_note_ad_fail)
 	AdManager.ad_paid.connect(_on_ad_paid)
@@ -220,6 +225,9 @@ func _note_ad_fail(placement: String, reason: String) -> void:
 	var act: ActivityLog = GameState.activity
 	if act == null or act.first_day.is_empty():
 		return
+	# Build 24 (J2): svaki neuspjeh zahtjeva igrača ide u zbir (`x_<mjesto>`); učitavanje unaprijed
+	# ("rewarded" / "interstitial") nije zahtjev igrača i ne broji se.
+	_note_rewarded("x", placement)
 	if events.note_ad_fail(reason, placement, act.day_index(GameState.today_key()), _stamp()):
 		_save_state()
 		_schedule_flush(FLUSH_DELAY_SEC)
@@ -274,7 +282,7 @@ func _queued() -> void:
 	_schedule_flush(FLUSH_DELAY_SEC)
 
 
-## GameState.analytics_note: coini, kraj runa, upgrade, prodaja u Campu, Second wind (build 24).
+## GameState.analytics_note: coini, kraj runa, upgrade, prodaja u Campu, Second wind (build 24), ponuda reklame (J2).
 func _on_game_note(kind: String, data: Dictionary) -> void:
 	var day := _day()
 	match kind:
@@ -289,7 +297,7 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 			if events.note_run(int(data.get("level", 0)), bool(data.get("failed", false)),
 					bool(data.get("endless", false)), bool(data.get("counted", true)),
 					bool(data.get("frontier", false)), day, minutes, runs, _stamp(),
-					bool(data.get("second_wind", false)), int(data.get("golden", 0))):
+					bool(data.get("second_wind", false)), int(data.get("golden", 0)), bool(data.get("quit", false))):
 				_queued()
 		"second_wind":
 			if events.note_second_wind(int(data.get("level", 0)), int(data.get("fails", 0)),
@@ -303,7 +311,15 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 			if events.note_boost_up(str(data.get("track", "")), int(data.get("level", 0)),
 					str(data.get("season", "")), day, _stamp()):
 				_queued()
+		"ad_offer":
+			events.note_rewarded("o", str(data.get("p", "")), day)
 	_dirty = true
+
+
+## Build 24 (J2): zahtjev / neuspjeh / nagrada / ponuda po rewarded mjestu (`q_` `x_` `w_` `o_` u zbiru).
+func _note_rewarded(kind: String, placement: String) -> void:
+	if events.note_rewarded(kind, placement, _day()):
+		_dirty = true
 
 
 func _on_ad_paid(placement: String, value_micros: int, currency: String, precision: int) -> void:

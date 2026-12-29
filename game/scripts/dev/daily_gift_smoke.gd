@@ -148,8 +148,10 @@ func _run() -> void:
 		_done()
 		return
 	await _part_chest(gift_domain)
+	await _part_new_day(gift_domain)
 	await _part_pip(gift_domain)
 	await _part_comeback(gift_domain)
+	await _part_comeback_waits()
 	_done()
 
 
@@ -225,6 +227,46 @@ func _part_chest(gift_domain: Variant) -> void:
 		_fail("G2: after day 7 the next gift is day 1 (step %d)" % int(gift_domain.get("step")))
 	await _close_gift()
 	print("daily_gift_smoke: G2 chest day 3 → day 4 tomorrow, day 7 rare → day 1")
+
+
+# --- G2 · novi dan dok je igra otvorena ili u pozadini (greske-katalog #231) ---
+
+## Sanduk je danas uzet, pa dođe novi dan (ponoć uz otvorenu igru ili jutro poslije noći u
+## pozadini) — bez promjene stranice. Povratak u igru upali tačku na pločici, a tap otvori poklon
+## (ranije: „Tomorrow: Day N+1" i traka s današnjim danom kao uzetim, poklon tek poslije promjene stranice).
+func _part_new_day(gift_domain: Variant) -> void:
+	var gift: Control = _menu.get("gift_chest")
+	var yesterday := DailyGiftDomain.days_ago(str(_gs.call("today_key")), 1)
+	# a) povratak u igru: tačka na pločici se upali bez promjene stranice.
+	_gs.set("last_daily_chest_day", yesterday)
+	_menu.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _frames(3)
+	if not bool(_menu.call("is_gift_claimable")):
+		_fail("new day: after resume the Gift tile should show its dot (chest ready)")
+	# b) tap na „staru" pločicu (stanje još uzeto) poslije ponoći: poklon se otvori.
+	await _touch(gift.get_global_rect().get_center())
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
+	await _close_gift()
+	if str(_gs.get("last_daily_chest_day")) != str(_gs.call("today_key")):
+		_fail("new day: after resume a tap should open today's gift (got '%s')" % _menu.call("get_gift_text"))
+		return
+	_gs.set("last_daily_chest_day", yesterday)
+	var day := int(gift_domain.call("step_for", str(_gs.call("today_key"))))
+	var coins0 := _wallet()
+	var want: Dictionary = DailyGiftDomain.ladder_reward(day)
+	await _touch(gift.get_global_rect().get_center())
+	await SmokeWait.until(func() -> bool:
+		return str(_gs.get("last_daily_chest_day")) == str(_gs.call("today_key")) and bool(_menu.call("is_gift_open")), UI_SEC)
+	var text := str(_menu.call("get_gift_text"))
+	if text.contains("Tomorrow"):
+		_fail("new day: a tap on the Gift tile after midnight should open the gift, not '%s'" % text)
+	if str(_gs.call("today_key")) != str(_gs.get("last_daily_chest_day")):
+		_fail("new day: the tap should claim today's chest")
+	elif _wallet() - coins0 != int(want.coins):
+		_fail("new day: day %d should pay %d coins (got %d)" % [day + 1, int(want.coins), _wallet() - coins0])
+	await _close_gift()
+	print("daily_gift_smoke: G2 new day without a page change — dot on resume, tap opens the gift")
 
 
 # --- G4 · Pipov mali poklon na polju ---
@@ -428,6 +470,29 @@ func _part_comeback(gift_domain: Variant) -> void:
 		_fail("G3: Pip's head belongs only to the 'Welcome back!' window")
 	await _close_gift()
 	print("daily_gift_smoke: G3 comeback after 5 days → greet, Welcome back! +%d C, Collect" % DailyGiftDomain.COMEBACK_COINS)
+
+
+## greske-katalog #233: Pip preda poklon za povratak, a igrač u tih 0,6 s otvori prozor poklona
+## (tap na Gift). „Welcome back!" ranije je prebrisao taj prozor (isti PopupModal, novi sadržaj);
+## sada čeka da se prozor zatvori, pa se pokaže.
+func _part_comeback_waits() -> void:
+	var got := {"kind": DailyGiftDomain.KIND_COMEBACK, "coins": DailyGiftDomain.COMEBACK_COINS,
+		"seed_type": "", "added": 0, "seeds": 0, "rare": true, "days": 4}
+	_menu.call("_on_pip_gift_given", got)
+	_menu.call("show_gift_tomorrow")
+	# Negativna provjera: „Welcome back!" kreće tajmerom od 0,6 s u vremenu igre, pa se i ovdje čeka
+	# vrijeme igre (pod opterećenjem pravo vrijeme ne prati tajmer, #145).
+	await SmokeWait.until_game(func() -> bool: return false, UiMotion.dur(0.6) + 0.8)
+	var text := str(_menu.call("get_gift_text"))
+	if not text.contains("Tomorrow"):
+		_fail("G3 race: the open gift window must not be replaced by 'Welcome back!' (got '%s')" % text)
+	await _close_gift()
+	await SmokeWait.until(func() -> bool:
+		return bool(_menu.call("is_gift_open")) and str(_menu.call("get_gift_text")).contains(UiPopups.S_PIP_WELCOME_TITLE), UI_SEC)
+	if not bool(_menu.call("is_gift_open")) or not str(_menu.call("get_gift_text")).contains(UiPopups.S_PIP_WELCOME_TITLE):
+		_fail("G3 race: 'Welcome back!' should open once the gift window is closed (got '%s')" % _menu.call("get_gift_text"))
+	await _close_gift()
+	print("daily_gift_smoke: G3 comeback waits for the open gift window")
 
 
 func _done() -> void:

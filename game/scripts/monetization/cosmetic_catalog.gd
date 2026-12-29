@@ -10,11 +10,17 @@ const PATH := "res://data/cosmetics/cosmetics.json"
 const SLOT_PIP_SKIN := "pip_skin"
 const SLOT_MEADOW_BG := "meadow_bg"
 const SLOT_JOURNAL_FRAME := "journal_frame"
+## Build 24 (kozmetika 3): ukras pored staze u runu (desni rub, najviše jedan na ekranu).
+const SLOT_TRAIL := "trail"
+## Crtež i pokret po ukrasu (look.decor → zapis); piše ga scripts/art/trail_decor_gen.py.
+const TRAIL_DECOR_PATH := "res://data/cosmetics/trail_decor.json"
 
 const SOURCE_SHOP := "shop"
 const SOURCE_IAP := "iap"
 
 static var _loaded: bool = false
+static var _decor: Dictionary = {}
+static var _decor_loaded: bool = false
 static var _data: Dictionary = {}
 static var _items: Dictionary = {}       # id -> item dict
 static var _item_order: Array[String] = []
@@ -245,3 +251,36 @@ static func get_album_ornament(item_id: String) -> String:
 	if item_id.is_empty():
 		return ""
 	return str(get_look(item_id).get("ornament", ""))
+
+
+## Build 24 (kozmetika 3): ključ ukrasa (look.decor, npr. "windmill"); "" = bez ukrasa.
+static func get_trail_decor_key(item_id: String) -> String:
+	if item_id.is_empty():
+		return ""
+	return str(get_look(item_id).get("decor", ""))
+
+
+## Zapis ukrasa iz trail_decor.json (base, part, part_pivot, anim, amp, period, size, foot);
+## {} = bez ukrasa ili nepoznat ključ. Čita se jednom (JSON nema .import, FileAccess je OK).
+static func get_trail_decor(item_id: String) -> Dictionary:
+	return get_trail_decor_def(get_trail_decor_key(item_id))
+
+
+static func get_trail_decor_def(decor_key: String) -> Dictionary:
+	if decor_key.is_empty():
+		return {}
+	return trail_decor_defs().get(decor_key, {})
+
+
+static func trail_decor_defs() -> Dictionary:
+	if not _decor_loaded:
+		_decor_loaded = true
+		var parsed: Variant = null
+		var file := FileAccess.open(TRAIL_DECOR_PATH, FileAccess.READ)
+		if file != null:
+			parsed = JSON.parse_string(file.get_as_text())
+		if parsed is Dictionary and (parsed as Dictionary).get("decor", null) is Dictionary:
+			_decor = (parsed as Dictionary)["decor"]
+		else:
+			push_error("CosmeticCatalog: could not read %s" % TRAIL_DECOR_PATH)
+	return _decor

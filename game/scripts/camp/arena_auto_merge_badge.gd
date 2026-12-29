@@ -45,8 +45,12 @@ func _ready() -> void:
 
 
 ## Položaj uz Pipa (koordinate polja) — zove kontroler iz _layout_arena_pip.
-func place_by_pip(pip_rect: Rect2) -> void:
-	position = pip_rect.end + PIP_OFFSET - Vector2(SIDE * 0.5, SIDE * 0.5)
+## Build 24 · K11: ljevak — Pip je dolje desno, značka na njegovom donjem LIJEVOM uglu (zrcalno).
+func place_by_pip(pip_rect: Rect2, left_handed: bool = false) -> void:
+	var corner := pip_rect.end + PIP_OFFSET
+	if left_handed:
+		corner.x = pip_rect.position.x - PIP_OFFSET.x
+	position = corner - Vector2(SIDE * 0.5, SIDE * 0.5)
 
 
 func set_state(show: bool, progress: float, paused: bool) -> void:

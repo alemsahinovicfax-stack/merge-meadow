@@ -23,6 +23,8 @@ const DEFAULT_SEASON := "country_bloom"
 const MUSIC_CACHE := 4
 ## Koliko često se provjerava aktivna sezona (s) — mijenja je više mjesta, signala nema.
 const SEASON_POLL := 0.25
+## Fanfare i nagrade: pun bazen ih prekida tek kad sviraju svih 12 (Z3, zvuk-audit-b24 § 3).
+const KEEP_CATS := ["reward", "big"]
 
 signal played(sound_id: String)
 
@@ -240,14 +242,29 @@ func play(sound_id: String, step: int = -1, pitch: float = 1.0, volume_db: float
 	var semis := _chain_semis(sound_id, d, now, step)
 	p.stream = stream
 	p.pitch_scale = pitch * randf_range(float(pr[0]), float(pr[1])) * pow(2.0, semis / 12.0)
-	p.volume_db = float(d.get("db", 0.0)) + volume_db
+	p.volume_db = float(d.get("db", 0.0)) + volume_db + _stack_db(sound_id, d, p)
 	p.set_meta("sfx", sound_id)
+	p.set_meta("keep", str(d.get("cat", "")) in KEEP_CATS)
 	p.play()
 	if d.has("duck"):
 		var duck_def: Array = d["duck"]
 		duck(float(duck_def[0]), float(duck_def[1]))
 	_note(sound_id)
 	return true
+
+
+## Rafal istog zvuka (Z4): svaki glas koji već svira utiša novi za `stack_db` iz kataloga.
+## coin: −2 dB → prva 4 coina zajedno su +3,6 dB iznad jednog (ranije +6); u dužem rafalu novi
+## coin dođe uz 3 koja sviraju, pa ide s −6 dB i zbir je ≈ jedan coin. Rafal ≈ glasan kao fanfara.
+func _stack_db(sound_id: String, d: Dictionary, p: AudioStreamPlayer) -> float:
+	var step_db := float(d.get("stack_db", 0.0))
+	if step_db == 0.0:
+		return 0.0
+	var n := 0
+	for q in _pool:
+		if q != p and q.playing and str(q.get_meta("sfx", "")) == sound_id:
+			n += 1
+	return step_db * n
 
 
 func _chain_semis(sound_id: String, d: Dictionary, now: int, step: int) -> float:
@@ -267,11 +284,16 @@ func _chain_semis(sound_id: String, d: Dictionary, now: int, step: int) -> float
 
 
 ## Slobodan player; ako isti zvuk već svira `max` puta, uzme se najstariji od njih.
+## Pun bazen (rafal od 12 kratkih zvukova): prekine se najstariji kratki zvuk, a fanfara ili
+## nagrada (KEEP_CATS) samo kad sviraju svih 12. Ranije je išao „najstariji" glas, a to je baš
+## fanfara kupovine / otključavanja (Z3; greske-katalog #157).
 func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 	var same: Array[AudioStreamPlayer] = []
 	var free: AudioStreamPlayer = null
 	var oldest: AudioStreamPlayer = null
 	var oldest_pos := -1.0
+	var short: AudioStreamPlayer = null
+	var short_pos := -1.0
 	for p in _pool:
 		if p.playing:
 			if str(p.get_meta("sfx", "")) == sound_id:
@@ -280,6 +302,9 @@ func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 			if pos > oldest_pos:
 				oldest_pos = pos
 				oldest = p
+			if pos > short_pos and not bool(p.get_meta("keep", false)):
+				short_pos = pos
+				short = p
 		elif free == null:
 			free = p
 	if same.size() >= maxi(1, max_voices):
@@ -290,6 +315,8 @@ func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 		return steal
 	if free != null:
 		return free
+	if short != null:
+		return short
 	return oldest if oldest != null else _pool[0]
 
 

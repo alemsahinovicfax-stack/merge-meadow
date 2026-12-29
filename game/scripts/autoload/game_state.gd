@@ -104,9 +104,11 @@ const MOCHI_UNLOCK_CAMP_LEVEL := 2
 
 enum TutorialStep { RUN1, CAMP1, RUN2, CAMP_MERGE, FREE }
 
-## Legacy: Endless je od balansa ciklus 1 jedna rampa (RunLevelLibrary.get_endless_config_at);
-## enum i "endless_difficulty" ostaju samo zbog starih saveova.
-enum EndlessDifficulty { EASY, NORMAL, HARD }
+## Build 24 #18 (B14): Endless „Brisk" kreće od sata i težine 2:00 (preskače laganu rampu);
+## nudi se kad je rekord Endlessa te sezone ≥ 4:00. Calm (od 0:00) je uvijek default.
+## Stari enum EASY / NORMAL / HARD je obrisan — ključ "endless_difficulty" iz starih saveova se ignoriše.
+const ENDLESS_BRISK_START_SEC := 120.0
+const ENDLESS_BRISK_UNLOCK_SEC := 240.0
 
 ## Endless se završava samo padom ili izlaskom — plijen ostaje cijeli (ne pola kao u levelu).
 const ENDLESS_KEEPS_FULL_LOOT := true
@@ -130,6 +132,9 @@ var save_reset_enabled: bool = OS.get_name() == "Android"
 const RETIRED_SEED_TYPE_IDS: Array[String] = ["watermelon"]
 
 var last_seed_bag: Dictionary = {}
+## Build 24 · § 12.5 (D7): najbolje sjeme zadnjeg plijena ({type_id, count, rarity}) — Pip ga drži
+## na Home polju 20 s. Postavi se kad plijen uđe u vreću; polje ga uzme (isprazni). Ne snima se.
+var pip_best_find: Dictionary = {}
 var last_run_coins: int = 0
 var last_raw_coins: int = 0
 var last_loot: int = 0
@@ -225,6 +230,8 @@ var weekly_seed: WeeklySeedDomain
 ## Build 24 (§ 8.8 · D9 + F2): sljedeća besplatna sezona „spremna" — tačka i poruka jednom.
 const SeasonReadyScript := preload("res://scripts/economy/season_ready.gd")
 var season_ready: SeasonReadyScript
+## Build 24 (J2): Free coins u Shopu i ×2 coini sanduka — prekidači i dnevni brojač.
+var rewarded_spots: RewardedSpots
 var save_migrations: SaveMigrations
 var debug: GameStateDebug
 ## RET-01: lokalni brojač aktivnosti (dani, sesije, vrijeme igre) — opcioni ključ "activity".
@@ -264,6 +271,9 @@ var reduce_motion: bool = false
 var vibration_enabled: bool = true
 ## Build 22 (izmjena 4), settings.cfg: tap u lijevu / desnu polovinu ekrana u runu = jedna staza.
 var tap_to_move: bool = false
+## Build 24 · K11, settings.cfg: mod za ljevake — u runu pauza lijevo i traka napretka desno, u Areni
+## Pip desno (UiRun.pause_rect / hud_rect / rail_*, UiArena.pip_position).
+var left_handed: bool = false
 var starter_pack_owned: bool = false
 ## Tokeni IAP kupovina koje su već dodijelile potrošni Loot Burst. Opcioni ključ
 ## u saveu — stari save bez njega ostaje prazan (ne diže SAVE_VERSION).
@@ -283,7 +293,10 @@ var level_path_open: bool = false
 ## Pređen level čeka skok Pipa na putu: {season, from, to}; prazno = nema skoka.
 var level_path_hop: Dictionary = {}
 var endless_runs_completed: int = 0
-var endless_difficulty: int = EndlessDifficulty.NORMAL
+## #18: sezone u kojima je zadnji izbor bio Brisk (season_id → true); nema ključa = Calm.
+var endless_brisk_seasons: Dictionary = {}
+## #18: sat na startu ovog Endless runa (0 Calm, 120 Brisk). Retry ga zadržava, level ga vraća na 0.
+var endless_start_sec: float = 0.0
 var run_is_endless: bool = false
 ## Zadnji run je bio Endless: preživljeno (s) i da li je to novi rekord sezone (Loot ekran).
 var last_run_endless: bool = false
@@ -408,6 +421,7 @@ func _ready() -> void:
 	flower_extra_domain = FlowerExtraDomain.new(self)
 	weekly_seed = WeeklySeedDomain.new(self)
 	season_ready = SeasonReadyScript.new(self)
+	rewarded_spots = RewardedSpots.new()
 	save_migrations = SaveMigrations.new(self)
 	debug = GameStateDebug.new(self)
 	activity = ActivityLog.new()
@@ -754,7 +768,7 @@ func _build_save_text() -> String:
 		"granted_purchase_tokens": granted_purchase_tokens.duplicate(),
 		"first_launch_unix": first_launch_unix,
 		"endless_runs_completed": endless_runs_completed,
-		"endless_difficulty": endless_difficulty,
+		"endless_brisk_seasons": endless_brisk_seasons.duplicate(),
 		"seed_unlock_index": seed_unlock_index,
 		"lifetime_seeds_collected": lifetime_seeds_collected.duplicate(),
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
@@ -781,6 +795,7 @@ func _build_save_text() -> String:
 	data.merge(flower_extra_domain.to_save_dict())
 	data.merge(weekly_seed.to_save_dict())
 	data.merge(season_ready.to_save_dict())
+	data.merge(rewarded_spots.to_save_dict())
 	data.merge(activity.to_save_dict())
 	return JSON.stringify(data)
 
@@ -959,11 +974,63 @@ func has_level_reward_ready(season_id: String) -> bool:
 
 
 ## Claim nagrade N: ★3 sezone u stash (+ Album) i coini. Vraća {flower, flowers, coins} ili {}.
-func claim_level_reward(season_id: String, n: int) -> Dictionary:
+## `doubled` = igrač je odgledao reklamu „×2 coins" (build 24, J2): coini sanduka još jednom (izvor
+## "ad"), cvijeće isto. Samo kad je prekidač uključen; claim je jednom, pa i ×2 jednom po sanduku.
+func claim_level_reward(season_id: String, n: int, doubled: bool = false) -> Dictionary:
 	var got := level_path_domain.claim(season_id, n)
-	if not got.is_empty():
-		save_player_save()
+	if got.is_empty():
+		return got
+	if doubled and rewarded_spots.chest_double_for(n):
+		var extra := int(got.get("coins", 0))
+		_add_coins(extra, "ad")
+		got["coins"] = extra * 2
+		got["doubled"] = true
+	save_player_save()
 	return got
+
+
+# --- Build 24 (J2): nova rewarded mjesta --------------------------------------------
+
+## Red „Free coins" u Shopu: prekidač uključen i vodič završen (reklama nikad prije kraja vodiča).
+func free_coins_shown() -> bool:
+	return rewarded_spots.free_coins_on and tutorial_complete
+
+
+func free_coins_left() -> int:
+	return rewarded_spots.free_coins_left(_today_key())
+
+
+func free_coins_amount() -> int:
+	return rewarded_spots.free_coins_amount
+
+
+func free_coins_daily() -> int:
+	return rewarded_spots.free_coins_daily
+
+
+## Poziva se samo na AdManager.rewarded_completed("free_coins"): coini u novčanik (izvor "ad"),
+## dnevni brojač, save. 0 = isključeno ili danas iskorišteno — ništa se ne daje.
+func grant_free_coins() -> int:
+	if not free_coins_shown():
+		return 0
+	var amount := rewarded_spots.take_free_coins(_today_key())
+	if amount <= 0:
+		return 0
+	_add_coins(amount, "ad")
+	save_player_save()
+	return amount
+
+
+## „×2 coins" na popupu sanduka Level Patha (n = level sanduka; -1 = bilo koji sanduk).
+func chest_double_shown(n: int = -1) -> bool:
+	if not rewarded_spots.chest_double_on or not tutorial_complete:
+		return false
+	return n < 0 or rewarded_spots.chest_double_for(n)
+
+
+## Ponuda reklame je na ekranu (red spreman u Shopu, ×2 na sanduku) — Analytics broji `o_<mjesto>`.
+func note_ad_offer(placement: String) -> void:
+	analytics_note.emit("ad_offer", {"p": placement})
 
 
 func take_level_path_hop(season_id: String) -> Dictionary:
@@ -1070,11 +1137,12 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	granted_purchase_tokens = _parse_string_array(data.get("granted_purchase_tokens", []))
 	first_launch_unix = maxi(0, int(data.get("first_launch_unix", 0)))
 	endless_runs_completed = maxi(0, int(data.get("endless_runs_completed", 0)))
-	endless_difficulty = clampi(
-		int(data.get("endless_difficulty", EndlessDifficulty.NORMAL)),
-		EndlessDifficulty.EASY,
-		EndlessDifficulty.HARD,
-	)
+	endless_brisk_seasons = {}
+	var brisk_raw: Variant = data.get("endless_brisk_seasons", {})
+	if brisk_raw is Dictionary:
+		for k in brisk_raw:
+			if k is String and brisk_raw[k] is bool and brisk_raw[k]:
+				endless_brisk_seasons[k] = true
 	seed_unlock_index = clampi(int(data.get("seed_unlock_index", 0)), 0, SeedUnlockConfig.chain_size() - 1)
 	lifetime_seeds_collected = _parse_string_int_dict(data.get("lifetime_seeds_collected", {}))
 	save_migrations.drop_retired_seed_keys()
@@ -1098,6 +1166,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	flower_extra_domain.apply_from_save(data)
 	weekly_seed.apply_from_save(data)
 	season_ready.apply_from_save(data)
+	rewarded_spots.apply_from_save(data)
 	activity.apply_from_save(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):
@@ -2112,7 +2181,9 @@ func scale_loot_coins(raw_coins: int, mult: float) -> int:
 	return maxi(raw_coins, int(round(float(raw_coins) * mult)))
 
 
-func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float, twins: int = 0) -> void:
+## `quit` = igrač je izašao iz runa (Pauza → Quit): plijen kao pad, ali nije pad za niz padova
+## (Second wind) ni za analitiku pada (build 24 pregled #5 — BAL-01 se odlučuje iz tih podataka).
+func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed: float, twins: int = 0, quit: bool = false) -> void:
 	# FIX-TEL-9h: kraj poslije Revivea je kraj ISTOG runa — prvi pad ga je već prebrojao (polje,
 	# statistika, Endless runovi). Bez ovoga je jedan revive pomjerao polje kao 2 runa.
 	var already_counted := revive_used_this_run
@@ -2156,7 +2227,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	_add_coins(last_run_coins, "run")
 	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
 	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
-	if not field_counted_this_run and run_counts_for_field(failed, elapsed, run_is_endless):
+	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s).
+	if not field_counted_this_run and run_counts_for_field(failed, elapsed - run_start_clock(), run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
 	# Build 23 · G1: dnevni zadaci (prije tutorijala ih nema — prvi run se ne broji).
@@ -2166,7 +2238,7 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	var played_level := run_level
 	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
 	var frontier := not run_is_endless and level_path_domain.level_of(active_season_id) == played_level
-	if frontier:
+	if frontier and not quit:
 		_note_fail_streak(played_level, last_failed, already_counted)
 	tutorial.advance_after_run()
 	if run_is_endless:
@@ -2188,7 +2260,7 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		"level": played_level, "season": active_season_id, "failed": last_failed,
 		"endless": run_is_endless, "counted": not already_counted, "frontier": frontier,
 		"second_wind": frontier and run_second_wind_cut > 0.0,
-		"golden": _golden_to_note(),
+		"golden": _golden_to_note(), "quit": quit,
 	})
 	save_player_save()
 
@@ -2243,6 +2315,28 @@ func is_endless_unlocked(season_id: String) -> bool:
 
 func endless_best_sec(season_id: String) -> float:
 	return level_path_domain.endless_best_of(season_id)
+
+
+## #18: izbor Calm / Brisk se nudi tek uz rekord sezone ≥ 4:00.
+func is_endless_brisk_open(season_id: String) -> bool:
+	return endless_best_sec(season_id) >= ENDLESS_BRISK_UNLOCK_SEC
+
+
+## #18: zapamćeni izbor sezone — true samo ako je Brisk otvoren i zadnji put izabran.
+func endless_brisk_chosen(season_id: String) -> bool:
+	return is_endless_brisk_open(season_id) and bool(endless_brisk_seasons.get(season_id, false))
+
+
+func set_endless_brisk_choice(season_id: String, brisk: bool) -> void:
+	if brisk:
+		endless_brisk_seasons[season_id] = true
+	else:
+		endless_brisk_seasons.erase(season_id)
+
+
+## #18: sat na startu runa — 0 za level i Calm, 120 za Brisk.
+func run_start_clock() -> float:
+	return endless_start_sec if run_is_endless else 0.0
 
 
 ## Pređeno levela prema Endlessu (0…15) — prsten na zaključanom dugmetu.
@@ -2345,12 +2439,13 @@ func has_pending_loot() -> bool:
 
 func begin_campaign_run() -> void:
 	run_is_endless = false
+	endless_start_sec = 0.0
 	begin_fresh_run()
 
 
-## `difficulty` je legacy (jedna rampa za sve) — čuva se samo u saveu.
-func begin_endless_run(difficulty: int = EndlessDifficulty.NORMAL) -> void:
-	endless_difficulty = clampi(difficulty, EndlessDifficulty.EASY, EndlessDifficulty.HARD)
+## #18: `brisk` = start od 2:00 (samo ako je Brisk otvoren u aktivnoj sezoni; inače Calm).
+func begin_endless_run(brisk: bool = false) -> void:
+	endless_start_sec = ENDLESS_BRISK_START_SEC if brisk and is_endless_brisk_open(active_season_id) else 0.0
 	run_is_endless = true
 	begin_fresh_run()
 	save_player_save()
@@ -2437,6 +2532,7 @@ func take_seed_from_bag(type_id: String) -> bool:
 
 func deposit_loot_to_camp() -> int:
 	var deposited := 0
+	pip_best_find = preload("res://scripts/ui/pip_best_find.gd").pick(last_seed_bag, get_seed_display_name)
 	for type_id in last_seed_bag.keys():
 		var count := int(last_seed_bag.get(type_id, 0))
 		if count > 0:

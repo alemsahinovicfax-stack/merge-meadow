@@ -113,6 +113,10 @@ const S_NEW_BEST := "New best!"
 const S_ENDLESS := "Endless"
 const S_ALL_YOURS := "All yours"
 const S_QUIT_ALL_YOURS := "If you quit · all yours"
+## Build 24 #18 (B14): izbor početka Endlessa uz rekord sezone ≥ 4:00.
+const S_START_CALM := "Start: Calm"
+const S_START_BRISK := "Start: Brisk"
+const S_BRISK_SUB := "Skip the easy first 2 minutes."
 ## Dugme 236 × 124: zaključano krem + prsten napretka (pređeno / 15) + katanac; otvoreno lavanda.
 const BTN_RING := Rect2(12, 16, 92, 92)
 const BTN_RING_R := 39.0

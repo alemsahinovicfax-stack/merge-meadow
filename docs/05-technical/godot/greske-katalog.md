@@ -1612,6 +1612,213 @@ Integracija build 23 (2026-12-25): unos K1 sesije „svjež worktree: `--import`
 - Element ispod drugog elementa se postavlja **od njegove donje ivice**, ne fiksnom konstantom — posebno kad su u različitim slojevima.
 - Pri integraciji u provjeru preklapanja uvrsti i tekst (naslovi, tagline, oznake), ne samo dugmad; kontrola koja crta preko cijele stranice (npr. `HomeV3Marks`) nije za to — uzmi stvarni čvor teksta.
 
+## #230 — stari save: sanduk otvoren prije ažuriranja pokaže „svih 7 dana uzeto“
+
+**Datum:** 2026-12-25 (pregled koda build 23, [[06-production/build-23/pregled-koda|pregled-koda]]; integracija sljedećeg builda: bivši #130)
+**Simptom:** igrač otvori dnevni sanduk u buildu 22, isti dan ažurira na build 23 i tapne pločicu Gift. Prozor kaže „Tomorrow: Day 1“, a traka niza pokazuje svih 7 dana uzetih, iako je uzeo samo jedan poklon.
+**Uzrok:** stari save nema ključ `daily_gift`, pa `DailyGiftDomain.apply_from_save` ostavi `step = 0` i `last_claim_day` = dan starog sanduka. `GameState.daily_gift_day()` za „danas uzeto“ vraća `posmod(step − 1, 7) + 1` = 7. Korak 0 s današnjim claimom izgleda isto kao „upravo uzet 7. dan“.
+**Rješenje:** stari sanduk (75 C + 5, isto kao dan 1) se računa kao dan 1 niza. Kad ključa nema, a postoji dan starog sanduka, `step = 1`, pa je sljedeći poklon dan 2. Bez ijednog otvorenog sanduka niz i dalje kreće od dana 1. Testovi su `test_old_save_chest_counts_as_day_one` i `test_old_save_opened_today_shows_day_one_taken` (`test_daily_gift.gd`).
+**Pravilo:** kad novi brojač (niz, korak) nastaje iz starog polja savea, provjeri prikaz za stari save na dan ažuriranja. Stanje „0 + datum danas“ mora značiti isto što bi značilo u novoj verziji.
+
+## #231 — poslije ponoći (ili noći u pozadini) tap na Gift kaže „Tomorrow“ umjesto da da poklon
+
+**Datum:** 2026-12-26 (pregled koda build 23, [[06-production/build-23/pregled-koda|pregled-koda]]; integracija sljedećeg builda: bivši #131)
+**Simptom:** igrač uzme dnevni sanduk, ostavi igru u pozadini preko noći i ujutro se vrati na isto polje. Home tab ima tačku, a pločica Gift nema. Tap na Gift pokaže „Tomorrow: Day N+1“, a traka označi današnji dan kao uzet. Poklon se može uzeti tek poslije promjene stranice.
+**Uzrok:** `main_menu._chest_ui_state` se računa samo kod promjene stranice, polja ili claima (`_refresh_chest_card`). Ništa ga ne osvježi u ponoć ni kad se aplikacija vrati iz pozadine, a tap je vjerovao starom stanju `CLAIMED`. Staro stanje postoji od ranije, ali build 23 je tom stanju dodao pogrešan dan niza i traku.
+**Rješenje:** `_on_daily_chest_pressed` prvo pozove `_refresh_chest_card()`, a `main_menu._notification(NOTIFICATION_APPLICATION_RESUMED)` osvježi pločicu (tačka). Test je dio „new day“ u `daily_gift_smoke`.
+**Pravilo:** stanje dugmeta koje zavisi od dana provjeri u trenutku tapa i pri povratku iz pozadine (`NOTIFICATION_APPLICATION_RESUMED`), ne samo pri crtanju ekrana.
+
+## #232 — Android Back dok je otvoren prozor na polju zatvori polje, a prozor ostane
+
+**Datum:** 2026-12-26 (pregled koda build 23; integracija sljedećeg builda: bivši #132)
+**Simptom:** na polju sezone otvoren je prozor „Daily goals“ (ili prozor poklona). Back zatvori polje ispod njega, a prozor ostane preko kartica sezona.
+**Uzrok:** `season_stage._try_close_field_on_back` ima izuzetke za Ormar i popup Level Patha, ali ne i za `PopupModal`. `_apply_mode_layout(false)` sakrije pločicu Goals, ali ne zatvori modal.
+**Rješenje:** `_close_modal_on_back()`: ako je otvoren `PopupModal`, Back zatvori onaj koji se zatvara tapom van (`dismiss_on_scrim`), a prozor koji traži odluku ostaje. Polje se tada ne dira. Test je Back u koraku zatvaranja `daily_goals_smoke`.
+**Pravilo:** novi prozor ili sheet na ekranu koji sluša Back → provjeri šta Back radi dok je on otvoren.
+
+## #233 — „Welcome back!“ prebriše otvoren prozor poklona
+
+**Datum:** 2026-12-26 (pregled koda build 23; integracija sljedećeg builda: bivši #133)
+**Simptom:** Pip preda poklon za povratak, a igrač u narednih 0,6 s tapne Gift. Prozor dnevnog poklona se otvori, pa ga „Welcome back!“ odmah prebriše (isti prozor dobije novi sadržaj). Ako u tih 0,6 s igrač tapne Play, u logu se javi greška da je `await` nastavljen na oslobođenom meniju.
+**Uzrok:** `_on_pip_gift_given` je čekao `await create_timer(0.6)` pa pozvao `show_pip_welcome`, a ta funkcija koristi isti `reward_overlay` i briše mu sadržaj. Nije gledao da li je prozor već otvoren.
+**Rješenje:** tajmer je spojen na `_show_pip_welcome_when_free` (`CONNECT_ONE_SHOT`, bez `await`, pa veza nestane s menijem). Ako je otvoren prozor poklona ili Daily goals, čeka njegov `closed`. Ako se sanduk upravo otvara, pokuša ponovo za 0,3 s. Test je `_part_comeback_waits` u `daily_gift_smoke`.
+**Pravilo:** odgođen prozor ne smije dijeliti `PopupModal` s prozorom koji igrač može otvoriti u međuvremenu, ili mora čekati da se taj prozor zatvori. Za odgođen poziv na `Control` koristi tajmer s `connect`, a ne `await` (čvor može biti oslobođen).
+
+## #234 — vijenac ostane nevidljiv kad se u toku njegovog ulaza otvori druga sezona
+
+**Datum:** 2026-12-26 (pregled koda build 23; integracija sljedećeg builda: bivši #134)
+**Simptom:** vijenac pune livade čeka ulaz (prvo izraste cvijeće, do ~2,6 s), a igrač u tom roku otvori polje druge sezone s punom livadom. Vijenac te sezone je nevidljiv do kraja sesije, ali tačke na Homeu i kartici gore.
+**Uzrok:** `prepare_pop()` postavi alpha 0. Stari ulaz odustane jer je sezona druga, a `MeadowTrophyBadge.setup()` za novu sezonu ne vrati alpha. Novi ulaz se ne pokrene ako je sezona već bila „predstavljena“ ili je nagrada uzeta.
+**Rješenje:** `setup()` s drugom sezonom pozove `_kill_fx()` (alpha 1, skala 1). Test je `test_badge_shows_again_when_the_season_changes_during_its_pop` (`test_meadow_trophy.gd`).
+**Pravilo:** čvor koji se dijeli između više sadržaja (sezona) mora vratiti stanje animacije kad mu se sadržaj promijeni.
+
+## #128 — popis glyph keša sabira svaku varijaciju fonta: 203 MB umjesto 17 MB
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]])
+**Simptom:** bench javlja glyph keš Nunita od 203–257 MB i 321 teksturu, više od cijele memorije tekstura koju javlja renderer (93–117 MB). Na tome je zasnovana hipoteza „font je glavni trošak memorije".
+**Uzrok:** `UiStage.font()` pravi `FontVariation` za svaku kombinaciju težine i razmaka. Varijacije iste težine su „povezane" (`FontFile.find_variation`) i **dijele iste slike glifova**; bench je za svaki od 28 keševa sabirao `Image.get_data_size()` svih tekstura, pa je istu sliku brojao do 7 puta.
+**Rješenje:** popis broji svaku sliku jednom (`img.get_instance_id()`), grupiše keševe po (koordinate, embolden, transform, face) i ispisuje i broj bez dedupa radi poređenja. Stvarno: 31–32 teksture, 16,6–18,6 MB sirovo (~22–25 MB u brojaču renderera).
+**Pravilo:** zbir iz popisa resursa uvijek uporedi s brojem koji javlja renderer (`Performance.RENDER_TEXTURE_MEM_USED`); ako je popis veći od cjeline, broji se nešto dvaput — dedup po `get_instance_id()` / RID prije zaključka.
+
+## #129 — vremena mjerena na opterećenom laptopu ne govore ništa sama za sebe
+
+**Datum:** 2026-12-27 (build 24, start igre, `run_bench.ps1 -Game`)
+**Simptom:** „engine + autoloadi" traju 44–130 s, a cold start cilj je < 3 s; isti start dva puta zaredom daje 11,3 i 14,3 s do prvog frejma huba. CPU vrijeme procesa u `run_bench.ps1` je bilo 0.
+**Uzrok:** 9–14 drugih Godot procesa + Gradle drže CPU na 100 %. Prazan Godot projekat u istom satu treba 109–176 s do prvog frejma — razlika je okruženje, ne igra. `Get-Process` je čitao `_console.exe` omotač, ne pravi Godot proces (dijete omotača).
+**Rješenje:** vremena se porede samo **A/B naizmjenično** (A1 B1 A2 B2 A3 B3) u istom satu, uz prosječno opterećenje laptopa i CPU vrijeme pravog procesa (`Win32_Process` → `ParentProcessId` omotača). Izmjena se prihvata kad je svaki B bolji od svakog A i ukupni CPU nije veći.
+**Pravilo:** uz svako vrijeme zapiši CPU laptopa i CPU vrijeme procesa; apsolutno vrijeme s opterećenog laptopa ne upoređuj s ciljem ni s ranijim mjerenjem. Zaustavljanje bencha s `MM_STOP=init` uz `--benchmark` je visilo (451 s CPU) — ne koristi tu kombinaciju. Skripta koja čeka Godot s rokom mora ga **ugasiti** kad rok istekne (`run_bench.ps1` je samo prestajao čekati, pa je zaglavljeni bench vrtio CPU 2,5 h i sam pravio dio opterećenja); poslije mjerenja provjeri da nijedan tvoj Godot proces nije ostao (`Win32_Process`, putanja worktreea u komandnoj liniji).
+
+## #130 — PowerShell: `$shots` pregazi parametar `[switch]$Shots`
+
+**Datum:** 2026-12-27 (`scripts/package-analysis/run_bench.ps1`, prenesen s `claude/package-perf`)
+**Simptom:** `run_bench.ps1 -Shots` pada odmah: `Cannot convert value "System.String" to type "System.Management.Automation.SwitchParameter"`.
+**Uzrok:** imena varijabli u PowerShellu ne razlikuju velika i mala slova; `$shots = Join-Path …` je dodjela istom `$Shots` parametru tipa switch.
+**Rješenje:** folder slika je `$shotDir`.
+**Pravilo:** u PowerShell skripti nijedna lokalna varijabla ne smije imati ime parametra (ni s drugim velikim / malim slovima).
+
+## #131 — `RenderingServer.texture_debug_usage()` ne postoji u GDScriptu (4.7)
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd`, pokušaj tačnog popisa GPU tekstura)
+**Simptom:** skripta se ne parsira: „Static function "texture_debug_usage()" not found in base RenderingServer", pa se bench uopšte ne pokrene.
+**Uzrok:** metoda postoji u C++ (`RenderingServer::texture_debug_usage`), ali u Godotu 4.7 nije izložena skriptama.
+**Rješenje:** poziv je iza `ClassDB.class_has_method("RenderingServer", "texture_debug_usage")` i ide preko `RenderingServer.call(...)`; na 4.7 se preskoči, popis tekstura ostaje „stablo + statički kešovi".
+**Pravilo:** API koji nije u dokumentaciji klase za verziju projekta zovi samo preko `ClassDB` provjere i `call()` — direktan poziv obori parsiranje cijele skripte.
+
+## #133 — bench popis tekstura sam diže vrh static memorije; „vrh pri ulasku u run" nije postojao
+
+**Datum:** 2026-12-27 (build 24, `startup_memory_bench.gd` `MM_TEX=1`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 8 U1)
+**Simptom:** bench javlja vrh static memorije 204,6 MB (1080 × 1920) / 209,7 MB (1080 × 2400) „u fazi runa", a na Homeu 181–184. Zaključak je bio: vrh je trenutak kad su hub i run oba živi, pa je predložena odluka U1 (osloboditi hub prije runa, procjena −45 do −55 MB vrha).
+**Uzrok:** vrh je napravio **sam popis** (`_tex_census` poslije reda „MEM home"): prolaz kroz ~3 000 čvorova, njihova svojstva i resurse privremeno zauzme ~26 MB (koji dio popisa tačno, nije izdvajano). Tačke `TRANS` pokazuju da je vrh već 209,7 kod `hub_freed`, prije runa. Bez `MM_TEX` vrh ostaje vrh iz boota (183,6 MB), a run ga ne pređe. Pravom putanjom igre (`hub_run_transition_bench.gd`, `SceneRouter`): run se instancira dok je hub živ (+0,3 MB), Godot obriše hub **prije** `_ready` runa, a run sam dodaje +3–6 MB tek poslije toga. Static u prelazu ostaje na nivou Homea.
+**Rješenje:** U1 nije napravljen (ne štedi ništa, a snimak ekrana za prelaz bi dodao ~10 MB). Vrh se čita samo iz mjerenja bez `MM_TEX`; `TRANS` tačke oko prelaza ostaju u benchu.
+**Pravilo:** alat za popis memorije mijenja memoriju koju mjeri. Vrh (`get_static_memory_peak_usage`) uzimaj iz prolaza **bez** popisa, a popis koristi samo za raspodjelu. Prije prijedloga koji se oslanja na „vrh u trenutku X" izmjeri baš taj trenutak (tačke prije / poslije), ne fazu oko njega.
+
+## #140 — glyph keš postoji dvaput na telefonu koji nije širok 1080 px, a popis vidi samo jedan
+
+**Datum:** 2026-12-27 (build 24, bench `MM_PHONE=1440x3200` / `720x1600`)
+**Simptom:** na 1440 × 3200 static je +29 do +41 MB veći nego na 1080 × 2400 (Home 186–190 MB umjesto 157), a popis fonta (`get_size_cache_list` + `get_texture_image`) javlja isti keš (31–32 teksture, 16,6–18,6 MB) na sve tri veličine ekrana. Na 720 × 1600 teksture su manje (−17 MB), a static je opet +5 do +9 MB veći.
+**Uzrok:** od Godota 4.5 keš fonta ima unose po oversamplingu viewporta. Na ekranu širine W (logička širina 1080) tekst se crta u veličini × W/1080, u posebnom kešu: proba je pokazala da veličina 32 na 1440 px dobije i unos 42 px s `viewport_oversampling` 1,328 i teksturu 1 MB umjesto 256 KB. Keš na 1,0 ostaje, jer ga koristi raspored teksta (minimalna veličina, oblikovanje). CPU kopija oba keša je u static memoriji, na GPU ide samo onaj koji se crta. `get_size_cache_list` vraća samo unose na 1,0; `TextServer.font_get_size_cache_info(rid)` vidi oba, ali `FontFile.get_rids()` daje RID samo osnovnog keša, ne svake varijacije.
+**Rješenje:** ništa nije mijenjano u igri. Uzrok je zapisan, a brojevi po veličini ekrana su u izvještaju § 3.6. Popis po oversamplingu je izbačen iz bencha, jer je pokazivao 0 MB. **Riješeno 2026-12-28 u #142** (keš na 1,0 nije potreban za raspored — raspored ga puni slikama, a briše se svakih 10 s).
+**Pravilo:** memoriju fonta mjeri na pravoj širini ekrana (bench `MM_PHONE`), ne samo na 1080. Na Godotu 4.5+ jedan font na telefonu od 1440 px košta otprilike 1 + 1,78 puta keš na 1080 px u RAM-u.
+
+## #141 — napušten posao atlasa na niti drži svoju sliku do izlaska iz igre (~16 MB static)
+
+**Datum:** 2026-12-27 (build 24, `UiPip._raster_on_main`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.3)
+**Simptom:** static memorija na Homeu je ~16 MB veća nego što atlasi i čvorovi objašnjavaju i ne pada do kraja igre; u D4 A/B se činilo da „mali RAM" štedi −20 MB static, a teksture i čvorovi na Journalu su bili isti u oba načina. Bench red `ATLAS home`: 4 od 7 atlasa crtana na glavnom threadu, „napušteno 4 (završeno 4)".
+**Uzrok:** kad posao na niti traje duže od `ATLAS_WAIT_MSEC` (1,2 s — na opterećenom laptopu skoro uvijek u bootu huba, na Androidu kad ThorVG stoji), `_raster_on_main` nacrta atlas na glavnom threadu i doda posao u `_abandoned_tasks`. Posao završi kasnije i upiše sliku (1024² RGBA, ~4 MB) u svoj `job` rječnik, a `WorkerThreadPool` drži callable posla (i preko njega `job` i sliku) **dok ga neko ne sačeka** — a čekao ga je samo `_drain_jobs` pri izlasku.
+**Rješenje:** `UiPip._reap_abandoned()`: dok ima napuštenih poslova, svaki frejm (`process_frame`) sačeka svaki koji je završio (završen posao se sačeka odmah, bez blokiranja) i izbaci ga iz liste; posao koji još radi ostaje za `_drain_jobs`. A/B 3 + 3 (720 × 1600): Home static 162,0 → 146,0 MB, run 146,5 → 130,4, Arena 166,4 → 149,6; teksture, čvorovi i izgled isti. Test `test_ui_pip_abandoned_jobs.gd`, commit `49cbc5a`.
+**Pravilo:** posao u `WorkerThreadPool` koji „pustiš" i dalje drži sve što njegov callable hvata dok ga ne sačekaš (`wait_for_task_completion`). Napušten posao čisti čim završi, ne tek pri izlasku. Kad static ne objašnjavaju teksture i čvorovi, prebroj napuštene poslove.
+
+## #142 — raspored teksta puni keš fonta na 1,0 slikama glifova koje se na ekranu ≠ 1080 px nikad ne crtaju (−29 do −32 MB static)
+
+**Datum:** 2026-12-28 (build 24, `GlyphCacheTrim`, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.6; nastavak #140)
+**Simptom:** na 1440 × 3200 i 720 × 1600 static je veći nego na 1080 × 2400 iako se crta isti tekst (Home 174 / 147 prema 141 MB). Na 720 px je to suprotno očekivanju, jer se tamo crta manji keš.
+**Uzrok:** raspored teksta (oblikovanje u `Label` / `TextLine` / `TextParagraph`, minimalna veličina) traži svaki glif u kešu fonta na veličini fonta i oversamplingu **1,0** — i pri tome ga rasterizuje (slika u kešu, CPU kopija u static memoriji). Crtanje traži glif u drugom unosu, u oversamplingu viewporta (širina / 1080). Proba (`font_size 32`, 1440 px): samo raspored (`TextLine`, `get_minimum_size`, bez crtanja) napravi unos 32 px sa slikom od 256 KB; crtanje doda unos 42 px (`viewport_oversampling` 1,328). Na 1080 px su to isti unos. `FontFile.oversampling = 1,333` ne pomaže (oba unosa ostaju). `get_size_cache_list` vraća baš unose na 1,0 (bez oversamplinga viewporta).
+**Rješenje:** `GlyphCacheTrim` (`scripts/visual/glyph_cache_trim.gd`; tajmer pod `SceneRouter`-om, svakih 10 s): kad je |oversampling − 1| > 0,01, `remove_size_cache` za svaki unos iz `get_size_cache_list` (Nunito + zadani font teme). Na 1080 px ne radi ništa. Crtanje ostaje isto, jer ide iz svog keša: `glyph_trim_pixel_check.gd` na 3 veličine × 6 ekrana pokazuje 0 različitih piksela. Raspored ponovo napravi samo glifove teksta koji se ponovo rasporedi, s istim mjerama (GUT `test_glyph_cache_trim.gd`). A/B 3 + 3 u ustaljenom stanju: 1440 px Home 174,1 → 145,0, run 165–168 → 133–137, Arena 182–187 → 150–154 MB; 720 px Home 146,7 → 117,6, run 134–135 → 103, Arena 151–153 → 119–120 MB; 1080 px isto. Cijena: povratak na hub poslije runa ponovo rasterizuje glifove huba na 1,0. Gradnja huba traje +70–110 ms CPU (+5–8 %), u benchu `arena_in` najgori frejm je +10–40 ms (laptop 100 % CPU). U mirovanju trzaja nema.
+**Pravilo:** memorija fonta na telefonu = keš za raspored (uvijek 1,0) + keš za crtanje (oversampling ekrana); na 1080 px je to jedan keš. Keš na 1,0 se smije brisati cijelim unosima kad se iz njega ne crta. Ne briši samo slike (#144). U headless testovima je oversampling korijena 0,033 (prozor 64 px), pa brisanje radi i u svim headless smokeovima i GUT-u. `Timer.autostart` se vrati na `false` kad tajmer krene — u testu provjeri `is_stopped()`.
+
+## #143 — A/B periodičnog posla: dug prvi frejm huba poravna tajmer, pa bench uvijek mjeri prije brisanja
+
+**Datum:** 2026-12-28 (build 24, `startup_memory_bench.gd`, A/B za #142)
+**Simptom:** prvi A/B brisanja keša (#142) je pokazao Home static isti s brisanjem i bez njega (1440 px: 173,9 / 173,9 MB; 720 px: 146,2 / 146,2), s istim kešom na 1,0 (16,6 MB), a run −31 MB. Izgledalo je kao „brisanje na Homeu ne radi" ili „Home ga odmah ponovo napuni".
+**Uzrok:** tajmer od 10 s počinje u `_ready` autoloada. Prvi frejm huba traje ~10 s (instanciranje, pod opterećenjem), pa tajmer okine na kraju tog frejma i sljedeći put ~10 s kasnije. To je svaki put malo poslije reda „MEM home" (hub smiren za ~14 s, pa 6 s mjerenja). Dug frejm poravna fazu tajmera, pa je ishod u svim prolazima isti. Proba bez tajmera (ručno brisanje na smirenom hubu): Home 173,1 → 156,4 MB i ostaje tako 12 s; Shop, Camp i Arena isto, ništa se ne vrati.
+**Rješenje:** bench `MM_IDLE=11`: Home i Arena još 11 s mirno prije mjerenja, u obje varijante (ustaljeno stanje). Red `GLYPH` u benchu pokazuje koliko je unosa na 1,0 ostalo u trenutku mjerenja.
+**Pravilo:** kad A/B mjeri posao koji ide periodično, uz broj zapiši stanje tog posla u trenutku mjerenja (ovdje red `GLYPH`), ili prije mjerenja čekaj barem jedan period u obje varijante. Isti broj u A i B ne znači „nema efekta" dok nije provjereno da se posao uopšte desio.
+
+## #144 — `clear_textures` na kešu fonta: raspored ponovo pravi slike, a crtanje iz takvog keša daje pokvaren tekst
+
+**Datum:** 2026-12-28 (build 24, proba za #142)
+**Simptom:** ideja za jeftinije brisanje: zadržati mjere glifova (da raspored ništa ne rasterizuje ponovo), a obrisati samo slike (`FontFile.clear_textures(cache, size)`). Proba na 1440 px: poslije `clear_textures` novi raspored traje 11,3 ms (toplo 2,6, poslije `remove_size_cache` 21,4), a slike se vrate (8 tekstura). Kad se oversampling vrati na 1,0 (sklopivi telefon, promjena širine prozora), tekst se crta iz unosa bez slika: **203 987 pogrešnih piksela**, bez greške u logu. Poslije `remove_size_cache` je slika ista kao referenca (0).
+**Uzrok:** glif ostaje u mapi unosa s indeksom teksture koja više ne postoji, ili je ponovo zauzeta novim glifom. Crtanje to ne provjerava i ne crta ga ponovo; raspored dio glifova ipak rasterizuje ponovo.
+**Rješenje:** `GlyphCacheTrim` briše samo cijele unose (`remove_size_cache`); `clear_textures` se ne koristi.
+**Pravilo:** keš fonta briši cijelim unosima (`remove_size_cache` / `clear_size_cache`), nikad samo slike (`clear_textures` / `remove_texture`). Ako se oversampling promijeni, unos na 1,0 postaje keš za crtanje.
+
+## #195 — brisanje keša na 1,0 vraća trošak u gradnju huba poslije runa; loot ekran ga može platiti unaprijed
+
+**Datum:** 2026-12-28 (build 24, `GlyphCacheTrim` predgrijavanje, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.6.2; nastavak #142)
+**Simptom:** s brisanjem keša na 1,0 (#142) povratak u hub poslije runa je sporiji: `add_child` + prvih 11 frejmova +82 do +98 ms (720 px) i +50 do +53 ms (1440 px), najgori od tih frejmova +17 do +41 ms (A/B u istom procesu, `hub_loot_prewarm_bench.gd`).
+**Uzrok:** brisanje tokom runa (svakih 10 s) ukloni i glifove huba na 1,0. Hub se poslije runa gradi iznova, a raspored ih rasterizuje ponovo, u najtežim frejmovima gradnje.
+**Rješenje:** `GlyphCacheTrim` pamti glifove keša na 1,0 dok je hub na ekranu (pri brisanju) i kad hub izlazi (`MetaHub._exit_tree`). Loot ekran (`_ready` → `prewarm_for(self)`) ih poslije 0,5 s rasterizuje ponovo (`FontFile.render_glyph`), 1,5 ms po frejmu; prvi radni frejm prvo obriše ostatke runa i loota. Brisanje čeka dok je loot otvoren (najviše 60 s) i 4 s poslije. Gradnja huba je tada kao bez brisanja (B ≈ W). Loot nije sporiji: nijedan loot frejm > 33 ms nije imao predgrijavanje u sebi, a najduži frejm predgrijavanja je 2,1–5,8 ms. Cijena: dok je loot otvoren, static drži keš huba na 1,0 (+26 do +30 MB, kao bez brisanja). `render_glyph` daje iste mjere i piksele kao raspored (GUT) i ne pravi GPU teksture (proba).
+**Pravilo:** posao koji gradnja ekrana mora uraditi, a ne zavisi od tog ekrana, uradi unaprijed na mirnom ekranu prije njega: s odgodom poslije ulazne animacije, s budžetom po frejmu i redom „najvažnije prvo". Zaustavi periodično čišćenje dok čeka, da ne obriše urađeno. Za dokaz da prethodni ekran nije sporiji mjeri i koliko je posao trajao u svakom frejmu (#197). Prazan unos keša (veličina 16, bez glifova) pravi sama `FontVariation`: test koji poredi sadržaj keša preskače prazne unose.
+
+## #196 — novi `class_name` nije u kešu globalnih klasa worktreea: ime klase u skripti ruši i autoloade koji je preloadaju
+
+**Datum:** 2026-12-28 (build 24, `glyph_cache_trim.gd`, predgrijavanje #195)
+**Simptom:** probni bench je pokazao Home 173,9 MB static (kao bez brisanja #142), bez redova `GLYPH` i `PREWARM`. U `.err` logu: `Compile Error: Identifier not found: GlyphCacheTrim` (red u unutrašnjoj klasi `Prewarmer`), pa `Failed to compile depended scripts` za `scene_router.gd` i `game_state.gd` i `Nonexistent function 'start' in base 'GDScript'`. Igra je radila dalje, bez brisanja i s polomljenim autoloadima. `.log` (stdout) je izgledao normalno.
+**Uzrok:** `GlyphCacheTrim` je dodan u ovom worktreeu poslije zadnjeg importa. `.godot/global_script_class_cache.cfg` (27. 12. 14:34) ga nema, pa ime klase ne postoji ni unutar njenog fajla. `SceneRouter` je preloada (`const GlyphTrim := preload(...)`), pa pad prevođenja pređe na `SceneRouter`, a preko njega na `GameState`. U editoru i exportu bi se keš osvježio i greške ne bi bilo — zato se ne vidi svugdje.
+**Rješenje:** unutrašnja klasa ne koristi ime vanjske. Stanje (zadrška, brojači) dobija kao zajednički `Dictionary` i vrijednosti kroz konstruktor. Ostali fajlovi i dalje koriste `preload`, ne ime klase.
+**Pravilo:** u skripti s novim `class_name` (i u njenim unutrašnjim klasama) ne koristi to ime dok editor / `--import` ne osvježi keš globalnih klasa. Koristi `preload` ili prosljeđuj vrijednosti. Poslije izmjene skripte koju autoload preloada prvo pogledaj `.err` prvog pokretanja (`Compile Error`, `Failed to compile depended scripts`) prije čitanja brojeva.
+
+## #197 — najgori frejm ekrana pod opterećenjem skače nasumično: prije zaključka „posao X usporava" izmjeri koliko je X radio u tom frejmu
+
+**Datum:** 2026-12-28 (build 24, A/B predgrijavanja #195)
+**Simptom:** A/B između procesa (`startup_memory_bench.gd`, `MM_LOOT=4`, 1440 px) je pokazao loot s predgrijavanjem kao sporiji: najgori frejm 49–211 ms prema 28–53, frejmova > 33 ms 2–3 prema 0–1. To je ličilo na kršenje granice „loot ne smije biti sporiji".
+**Uzrok:** na laptopu sa 100 % CPU (druge sesije) frejmovi od 35–145 ms dolaze nasumično u svim varijantama: bez brisanja 82,7 ms (skripte 81,8 ms), bez predgrijavanja 51,9 ms. Tri prolaza po varijanti ne razdvajaju to od efekta. Skok od 211 ms je bio u 1,16 s, a predgrijavanje je tada već bilo gotovo; skok od 122 ms je bio u 0,12 s, prije njegovog početka.
+**Rješenje:** A/B u istom procesu, naizmjenično (`hub_loot_prewarm_bench.gd`). Uz svaki frejm se bilježi koliko je predgrijavanje radilo u njemu (razlika brojača `ms` u `prewarm_stats()`). Mjeri se i prozor u kom posao radi (0,5–1,5 s: prosjek i p95) i najduži frejm samog posla. Rezultat: svih 10 frejmova > 33 ms u 72 koraka imalo je 0,0 ms predgrijavanja; prosjek i p95 prozora isti su ±0,6 ms.
+**Pravilo:** granicu „ekran ne smije biti sporiji" dokazuj (1) CPU vremenom samog posla po frejmu (najduži frejm posla), (2) prosjekom i p95 u prozoru u kom posao radi, u istom procesu i naizmjenično, i (3) atribucijom svakog sporog frejma. Najgori frejm iz nekoliko prolaza između procesa na opterećenom laptopu nije dokaz ni za ni protiv.
+
+## #207 — keš fonta iz kog se crta: popis je na TextServeru i na RID-ovima varijacija, a unos na oversamplingu se ne briše pojedinačno
+
+**Datum:** 2026-12-28 (build 24, Arena na 1440 px, [[05-technical/optimizacija-memorija-start-paket|optimizacija-memorija-start-paket]] § 3.7; nastavak #140, #142)
+**Simptom:** Arena na 1440 × 3200 drži 150–154 MB static. Pokušaj da se nađe šta tačno u kešu fonta drži memoriju:
+- `FontFile.get_size_cache_info()` → `Nonexistent function`;
+- popis s RID-ova osnovnog Nunita (`get_rids()`) pokazuje samo prazan unos (16, 0);
+- `FontFile.remove_size_cache(ci, Vector2i(74, 0))` i `TextServer.font_remove_size_cache(rid, Vector2i(74, 0))` obrišu samo unos na 1,0 (−2 MB). Unos iz kog se crta (98 px na 1,328) ostaje.
+**Uzrok:**
+- Popis svih unosa, i onih na oversamplingu ekrana, daje `TextServerManager.get_primary_interface().font_get_size_cache_info(rid)`. Unos ekrana ima ključ `viewport_oversampling`, a `size_px` je već pomnožen. `textures_size` broji 4 B/px; LA8 slika je pola toga.
+- Keš se pravi na RID-u `FontVariation` (`fv.get_rids()`), ne na osnovnom fontu. Varijacije s istom težinom i emboldenom dijele keš.
+- API za brisanje pojedinačnog unosa ne prima oversampling. Unos ekrana briše samo `clear_size_cache` / `font_clear_size_cache` cijelog keša, sa svim tekstom te težine.
+- Stranica keša je `max(size × 8, 256)` zaokruženo na stepen dvojke, najviše 1024. Od 64 px na ekranu svaka veličina zato dobija 1024² (2 MB static + 2 MB GPU), i za 2–11 glifova.
+**Rezultat:** od 41,6–46,1 MB keša u Areni hub za svoj tekst treba 18–20 MB. Ostatak čine:
+- `ArenaComboMark.prewarm()`: 8 unosa, ~16 MB, namjerno — prvi combo ne smije zastati;
+- veliki tekstovi runa (Nunito 900, 56–96 px na ekranu): 5–7 MB. Oni su i razlika 150 / 154 MB.
+Izgled se ne može zadržati, a memorija osloboditi, bez posebnog primjerka fonta za run. Ništa nije mijenjano.
+**Pravilo:**
+- Keš fonta popisuj preko TextServera, na RID-ovima varijacija, i grupiši po parametrima keša.
+- Prije plana „obriši samo veličinu X" provjeri da li API briše unos na oversamplingu. Ne briše ga.
+- Tekst koji je kratko na ekranu u velikoj veličini (≥ 64 px na ekranu) košta ~4 MB po veličini dok god font živi.
+
+## #208 — sporiji telefon na laptopu: affinity na jednu jezgru ne usporava glavnu nit; skrati budžet po frejmu i mjeri posao, ne samo ms
+
+**Datum:** 2026-12-28 (build 24, predgrijavanje na lootu #195, § 3.6.3)
+**Simptom:**
+- Godot na jednoj logičkoj jezgri (`run_bench.ps1 -Affinity 1`) je predgrijavanje završio za 1,1–1,2 s od otvaranja loota, brže nego na cijelom laptopu (1,3–1,5 s). Simulacija sporijeg telefona nije uspjela.
+- A/B gradnje huba na tapu od 0,6 s je u četiri skupa dao B +5 do +16 ms. Rasponi su se preklapali, pa ms nisu mogli reći „gore" ili „isto".
+- Prvi brojač glifova koje gradnja rasterizuje dao je 4 930 umjesto 663.
+**Uzrok:**
+- Posao je na glavnoj niti. Jedna jezgra joj ne smanjuje takt, samo oduzme jezgre ostalim nitima, a druge sesije ionako opterećuju sve jezgre. Budžet predgrijavanja je vrijeme zida.
+- Pod 100 % CPU šum gradnje je ±30–60 ms (#197).
+- Povezane varijacije dijele keš. Brojač po cache indexu je isti glif brojao u svakoj varijaciji.
+**Rješenje:**
+- `GlyphCacheTrim.prewarm_budget_ms` (static var) i `MM_SLOW=k` u `hub_loot_prewarm_bench.gd`: budžet / k = isti posao po glifu, k× manje glifova po frejmu, kao k× sporiji CPU. Uz to loot na 60 fps (`MM_FPS`), tap u `MM_LOOT_S`.
+- Red `HUB` broji glifove koje gradnja (prvih 11 frejmova) mora rasterizovati, jednom po parametrima keša. A je stabilan: 661–666 u svakom krugu.
+- Rezultat: na tapu od 0,6 s B rasterizuje 633 glifa prema 663, na 1,0 s 553, a kad predgrijavanje završi 3.
+**Pravilo:**
+- Sporiji CPU simuliraj skraćivanjem budžeta ili produženjem posla po frejmu, ne affinityjem.
+- Za dokaz „nije gore" uz ms mjeri i posao koji se ne mijenja s opterećenjem (broj glifova, čvorova, bajtova).
+- Glif broji jednom po parametrima keša (težina, embolden, transform, veličina), ne po cache indexu.
+
+## #209 — MSDF font: manji keš na velikom ekranu, ali glif se pravi ~200× duže, a raspon mora pokriti obrub
+
+**Datum:** 2026-12-28 (build 24, ideja „MSDF za Nunito", § 3.8 — odbačeno, nije commitano)
+**Simptom:** MSDF Nunita (`multichannel_signed_distance_field`, `msdf_size` 48) smanji keš fonta u Areni na 1440 px s 87 na 59 MB (static + GPU, headless), a sa zadanim fontom na 17 MB. CPU Godota za isti bench ipak naraste 14–47 %. Na 720 px MSDF samo Nunita dodaje memoriju (+0,4 MB procjena s prozorom).
+**Uzrok:**
+- MSDF glif se računa iz konture, na glavnoj niti, kad se tekst prvi put pojavi: 5,2 ms po glifu s rasponom 8 i 11,6 ms s rasponom 20. Bitmap glif jedne veličine traje 0,03–0,1 ms.
+- MSDF keš je isti na svakom ekranu, pa štedi samo tamo gdje su bitmap glifovi veliki (1440 px, oversampling 1,33).
+- Shader obrub ograniči na `msdf_pixel_range / 2` piksela MSDF-a, a to je 48 px. Obrub 8 na fontu 40 px traži raspon ≥ 2 × 8 × 48 / 40 = 18,1; zadani 16 ga stanji.
+**Rješenje:** nije uvedeno. Ušteda (−15 MB static na 1440 px za Nunito) ne opravdava trzaj od ~230 ms za 20 novih znakova. Opcija koja nije mjerena: MSDF glifovi napravljeni pri importu („Pre-render configurations"). Izgled nije provjeren, jer slike čekaju dozvolu za prozor.
+**Pravilo:**
+- Prije prelaska na MSDF izmjeri cijenu jednog glifa (proba sa svježim fontom, `CACHE_MODE_IGNORE`) i uštedu na sve tri širine ekrana.
+- Raspon izračunaj iz najvećeg odnosa obrub / veličina u igri; popis daju unosi keša sa `size_px.y > 0`.
+- Bez glifova napravljenih unaprijed MSDF nije za tekst koji se mijenja tokom igre.
+
+## #210 — headless bench: static je ~80–90 MB veći nego s prozorom (dummy renderer drži kopiju svake teksture)
+
+**Datum:** 2026-12-28 (build 24, mjerenja bez prozora po pravilu vlasnika, § 2)
+**Simptom:** isti bench i isti kod na 1440 px headless pokaže Home 223 MB i Arenu 240–248 MB static. S prozorom je Home 145 MB, a Arena 150–154 MB. Izgleda kao da je memorija eksplodirala.
+**Uzrok:** headless koristi dummy renderer, koji uz svaku teksturu drži i njenu sliku u RAM-u (`DummyTexture`; na izlazu `RID allocations of type ... DummyTexture were leaked`). Ono što s prozorom ide u memoriju tekstura (GPU), headless je u static. Brisanje cijelog keša fonta u Areni headless oslobodi 83,1 MB static, a s prozorom 41,6 MB static i 41,5 MB tekstura. Memorija tekstura headless je 0.
+**Rješenje:** headless se poredi samo s headless (A/B u istim uslovima). Razlika u kešu fonta ili teksturama je zbir static i GPU memorije; s prozorom je pola u static, pola u teksturama. Apsolutni brojevi za cilj „static < 150 MB" i memorija tekstura traže prozor („čeka dozvolu za prozor").
+**Pravilo:** uz svaki headless broj memorije napiši da je headless. Ne poredi ga s ciljem ni s brojevima mjerenim s prozorom.
+
 ## #132 — njihanje koje crta iznova: Control s `rotation` / `scale` / `queue_redraw()` svaki frejm
 
 > Broj #132, ne #128: grana „Optimizacija memorije, starta i paketa" (isti dan, ista baza `a483b75`) koristi #128–#131. Commit `b4e7ebf` u poruci još kaže „#128".
@@ -1841,6 +2048,162 @@ Bench je to emulirao privatnim API-jem u ~100 komada.
 - Svako svojstvo koje animacije ili kod mijenjaju vrati na vrijednost iz gradnje, ne na pročitanu i ponovo upisanu (`rotation_degrees` nije bit-ista).
 - Ne `clear()`-aj rječnik koji je neko drugi sačuvao.
 
+## #150 — nova jednokratna animacija zaobiđe `UiMotion`, a Reduce motion smoke gleda samo mirovanje
+
+**Datum:** 2026-12-27 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]])
+**Simptom:** vlasnik igra s uključenim Reduce motion. Ipak vidi prsten koji se širi kod „✓ Yours” (Shop i Home kartica), „−500” koji pada ispod coin čipa, prsten pri otključavanju sezone u Campu, 5 novčića pri Sell all, najavu levela s „popom” i klizanjem i Pipa koji na Level Pathu skače lukom. Uz to prelazi Camp i Shop taba, zatvaranje Ormara, modal, baner u runu i pomak toasta traju punim trajanjem. `reduce_motion_smoke` je prolazio.
+**Uzrok:** ove animacije su dodane poslije FIX-TEL-6b (build 22–24) i ne pitaju `UiMotion`. Smoke je gledao samo **mirovanje** (90 frejmova bez dodira), a jednokratna animacija (na kupovinu, prelaz, skok) se u mirovanju ne vidi. Usput je nađena i zamka u smokeu: poslije Arene `go_to_page` ne radi ništa, jer runda drži navigaciju zaključanom (`set_nav_locked`), a stranica van ekrana ima `PROCESS_MODE_DISABLED`. Njeni tweenovi zato stoje, pa provjera „ništa se ne pomjera” prolazi naprazno.
+**Rješenje:** 15 mjesta je prepravljeno kroz postojeće funkcije (`fx()`, `count()`, `dur()`, `on()`, `from_scale()`); tabela je u [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]]. Bez Reduce motiona frame dump (`reduce_motion_frames.gd`, `--fixed-fps 60`) daje identičan ispis prije i poslije izmjene. `reduce_motion_smoke._one_shots` s RM okida 13 jednokratnih animacija. `_goto` otključa navigaciju i provjeri da je stranica zaista otvorena, a trajanje se mjeri u vremenu igre do stanja (`_expect_short`, bez „sačekaj N s”). A/B: na starom kodu pada svih 12 koje su bile pokvarene (puls coin čipa je već bio u redu); novi prolazi i sa `-FrameDelayMs 80`.
+**Pravilo:**
+- Svaki novi tween, `_process` efekat ili čestica ide kroz `UiMotion` već kad se piše: prsten, iskre i prasak kroz `fx()`; odskok kroz `peak()`, `from_scale()` i `trans()`; prelaz kroz `dur()`; let kroz `count()`; tresenje kroz `shake()`; pomak koji je samo ukras kroz `on()`.
+- Nova jednokratna animacija dobije i slučaj u `reduce_motion_smoke._one_shots`; test mirovanja je ne vidi.
+- Smoke koji provjerava nešto na stranici huba prvo provjeri da je ta stranica aktivna (`current_page_index()`). Na neaktivnoj stranici tween stoji, pa test „ne miče se” prolazi i kad je kod pogrešan.
+
+## #151 — GUT test puni vreću sjemenkama jedne sezone, a vrata Arene broje samo aktivnu sezonu iz savea
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/reduce-motion-audit-b24|reduce-motion-audit-b24]] § Rezultati)
+**Simptom:** `test_game_state_tutorial.gd` `test_merge_prompt_only_when_arena_gate_open` pada kad GUT radi s kopijom vlasnikovog savea (asserti na linijama 87–89 i 95: vrata zatvorena i s 8 sjemenki). Na čistom saveu prolazi, i na baznom kodu isto pada.
+**Uzrok:** od P11-C vrata Arene broje samo sjeme **aktivne** sezone (`active_season_bag()`). Test stavi `clover` i `daisy` (Country Bloom) u vreću, ali ne postavi sezonu. Na čistom saveu aktivna je `country_bloom` (default), pa test prolazi slučajno. Vlasnikov save ima `amber_canopy`, pa se broji 0. To je isti uzorak koji je `audio_smoke` imao s točenjem u Areni (844e917).
+**Rješenje:** test sam postavi `active_season_id = "country_bloom"`; `before_each`/`after_each` je sačuvaju i vrate. Uz to provjerava da su njegove sjemenke iz aktivne sezone, i da iste sjemenke dok je aktivna druga sezona **ne** otvaraju vrata. Test je tako strožiji. A/B: kad se `mergeable_seed_count` ručno pokvari da broji sve sezone, novi assert padne. Cijeli GUT: 555/555 i na kopiji vlasnikovog savea i na čistom saveu.
+**Pravilo:**
+- Test koji puni vreću, stash ili polje sjemenkama određene sezone **sam postavi aktivnu sezonu** (i vrati je). Sve što ide kroz `active_season_bag()`, `active_season_stash()`, `in_active_season()` ili `arena_gate_*()` zavisi od nje.
+- GUT i smoke pusti i na kopiji odigranog savea, ne samo na čistom: čist save ima default sezonu i prazan napredak, pa zavisnost od savea tu prolazi slučajno.
+
+## #152 — čvor skriven iz scene vrti `_process` cijelu igru: Godot ga sam uključi na `_ready`, a `VISIBILITY_CHANGED` ne stigne
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** `HomeStageHint` (prsten oko Play u prvoj sesiji) je u `main_menu.tscn` `visible = false`, a vrtio je `_process` (+ `queue_redraw`) svaki frejm cijelu igru, na svakoj stranici huba. Isto radi oblačić s poklonom (`pip_gift_bubble.gd`) dok je polje zatvoreno.
+**Uzrok:** skripta gasi `_process` u `_init` (ili na `NOTIFICATION_ENTER_TREE`) i pali ga samo na `NOTIFICATION_VISIBILITY_CHANGED`. Godot 4 **prije `_ready`** sam pozove `set_process(true)` za svaku skriptu koja ima `_process`, a `ENTER_TREE` stiže prije `READY`. Ako se vidljivost poslije nikad ne promijeni (hint je skriven od starta, oblačić je dodan pod skrivenog Pipa), notifikacija ne stigne i `_process` ostaje uključen.
+**Rješenje:** ista provjera i u `_ready` (`_sync_process()`: vidljiv u stablu i bez Reduce motiona). Oblačić je u FPS fajlu: zapisano (dodati `NOTIFICATION_READY` u uslov `_notification`).
+**Pravilo:** kad se `_process` pali i gasi po vidljivosti, sinhronizuj ga u `_ready` (ili na `NOTIFICATION_READY`), ne samo u `_init` / `ENTER_TREE` / `VISIBILITY_CHANGED`. Druga mogućnost je da `_process` sam provjeri uslov i ugasi se prvog frejma, kao `run_*` efekti i `home_gift_card`. Brza provjera: `hidden_work_probe.gd` nabroji čvorove koji rade a ne vide se.
+
+## #153 — neprozirni ekran preko cijelog huba, a ispod sve radi i crta se
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]])
+**Simptom:** dok je Settings otvoren preko polja, glavni thread je trošio ~1,7 ms i GPU ~9 ms po frejmu, a vidi se samo Settings.
+**Uzrok:** Settings je dijete huba s neprozirnom pozadinom preko cijelog ekrana. Hub nije znao da je pokriven: polje se njihalo, ambijent i Pip su se vrtjeli i sve se crtalo ispod. Godot ne preskače crtanje onoga što je potpuno prekriveno.
+**Rješenje:** kad je Settings potpuno gore (kraj ulaznog tweena), braća ispod njega (CanvasItem, niži z, prije njega u stablu) dobiju `process_mode = DISABLED` i `RenderingServer.canvas_item_set_visible(…, false)`. `visible` se ne dira, pa se `VISIBILITY_CHANGED` hookovi ne okidaju. `close()` sve vrati prije izlaznog slidea, pa se nastavi s iste faze. A/B: main 1,7 → 0,3 ms, GPU 9,0 → 2,3 ms. Slika dok je Settings gore je ista piksel po piksel. Test: `settings_cover_smoke`.
+**Pravilo:**
+- Ekran ili sheet koji je **potpuno** neproziran preko drugog sadržaja mora pauzirati ono ispod sebe dok je gore: process DISABLED zadržava fazu, a skrivanje u RenderingServeru štedi GPU bez okidanja logike vidljivosti.
+- Ne pauziraj dok ekran ulazi ili izlazi, jer se tada ispod vidi.
+- Ne diraj CanvasLayer i ono što je iznad prekrivača.
+- Zvuk mora biti u autoloadu, inače bi ga pauza utišala.
+
+## #211 — prekrivač u CanvasLayeru: „braća ispod" nisu sve što je ispod (Sound preko pauze u runu)
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** dok je Sound (Settings samo sa zvukom) otvoren preko pauze u runu, glavni thread je trošio ~1,2 ms i GPU ~5,0 ms po frejmu, a vidi se samo Settings. Popravka #153 tu nije radila ništa.
+**Uzrok:**
+- #153 je pauzirala samo braću ekrana u istom roditelju. U runu je ekran u `HUD/PopupRoot` (CanvasLayer 1), a run je ispod, u osnovnom canvasu. Tu je pozadina staze (`lane_background`), koja i na pauzi crta ambijent svaki frejm. To nisu braća ekrana, a crtaju se ispod jer je njihov sloj niži.
+- Uz to je `sound_only` bio izričito isključen.
+
+**Rješenje:** `_cover_below` se penje uz stablo do viewporta:
+- na svakom nivou pauzira braću **prije** pretka u istom canvasu (z ne veći);
+- preko granice CanvasLayera pauzira **sva** CanvasItem braća u nižem sloju;
+- tu preskače podstablo s fizikom (`Player`, `World`), jer `PROCESS_MODE_DISABLED` vadi `CollisionObject2D` iz fizike (`disable_mode` REMOVE), a vraćanje bi ponovo okinulo `area_entered` za sve što se preklapa.
+
+A/B: main 1,2 → 0,4 ms, GPU 5,0 → 1,6 ms. Slika je ista (0 piksela razlike), a run ostaje na pauzi s otvorenim menijem. Test: `settings_cover_smoke` (dio za run).
+**Pravilo:**
+- Ono što je ispod prekrivača su: braća prije njega, braća prije svakog njegovog pretka, i sve u nižim CanvasLayerima.
+- Čvor s fizikom (ili njegovog pretka) ne pauziraj preko `process_mode` da bi uštedio crtanje. Preskoči ga, ili ga sakrij samo u RenderingServeru.
+
+## #212 — `-s` skripta s klasom koja zavisi od autoloada: proba pokvari hub i daje lažne nalaze
+
+**Datum:** 2026-12-28 (build 24, [[05-technical/skriveni-posao-b24|skriveni-posao-b24]] § Krug 5)
+**Simptom:** prvi prolaz `hidden_work_probe` je javio 18–21 dugme `shop_buy_button.gd` u skrivenim tabovima Shopa koja vrte `_process`. U stderr je bilo `Compile Error: Identifier not found: SceneRouter (hub_pressable.gd)`, pa `Nonexistent function '_ready'` za `HubIconButton` / `HubTab`. U ispravnom prolazu tih „nalaza" nema.
+**Uzrok:** proba je statički koristila `Guide.force_enabled`. `-s` skripta se kompajlira **prije** registracije autoloada, a `Guide` → `GuideOverlay` → `PopupButton` → `HubPressable` koristi autoload `SceneRouter`. `HubPressable` tada ostane nekompajliran do kraja procesa, pa sva dugmad huba (i Shopa) rade s pokvarenom skriptom.
+**Rješenje:** klasa se u probi uzima u toku rada, `load("res://scripts/ui/guide/guide.gd")`, a static var preko `script.set("force_enabled", 1)`.
+**Pravilo:**
+- U `-s` dev skriptama (smoke, probe, bench) ne koristi klasu čiji lanac dolazi do autoloada: ni preko `class_name`, ni `preload` (i on se kompajlira odmah), ni kao statički tip. Uzmi je sa `load()` u toku rada (isto vrijedi za tipove, vidi napomenu u `settings_cover_smoke`).
+- Ako stderr ima ijedan `Compile Error`, rezultate tog prolaza ne uzimaj.
+
+## #155 — bench s razmakom `OS.delay_usec`: pola poziva odbije cooldown
+
+**Datum:** 2026-12-28 (audit zvuka, `audio_burst_bench.gd`, [[zvuk-audit-b24]])
+**Simptom:** `reward_tick` 30 puta svakih 45 ms (cooldown 30 ms) prođe samo 11–17 od 30 puta, a razmak u
+zbiru izgleda tačno (30 × 45 ms ≈ 1,3 s). Prva verzija je čekala frejmove i bila još gora, jer headless frejm
+na opterećenom laptopu traje 30–80 ms.
+**Uzrok:** `OS.delay_usec` na Windowsu spava u koracima od ~15 ms, pa 45 ms ispadne kao 31 ili 62 ms.
+Raspored je bio apsolutan (`start + i × razmak`), pa poslije kasnog poziva slijedi prekratak razmak
+(< 30 ms) i cooldown ga odbije. Usput: `print()` u petlji košta 40–130 ms kad je izlaz preusmjeren, pa je i
+debug ispis kvario razmak.
+**Rješenje:** zadnjih 20 ms se čeka u petlji (`while Time.get_ticks_usec() < cilj`), a razmak se računa od
+stvarnog prethodnog poziva (kao događaji u igri). Poslije toga prolazi 30/30.
+**Pravilo:** u benchu koji mjeri vrijeme između poziva ne oslanjaj se na `OS.delay_usec` ni na frejmove;
+koristi relativni raspored i čekanje u petlji, i ništa ne ispisuj unutar mjerene petlje.
+
+## #156 — ffmpeg `ebur128`: momentary LUFS prazan bez `-v verbose`
+
+**Datum:** 2026-12-28 (audit zvuka, mjerenje 63 efekta)
+**Simptom:** `ffmpeg -hide_banner -nostats -i x.wav -af ebur128=framelog=verbose -f null -` daje samo sažetak
+(I, LRA, vrh); redova `M: …` nema, pa je „najglasniji momentary” prazan za sve efekte. Mjerenje je trebalo
+ponoviti (~5 min na opterećenom laptopu).
+**Uzrok:** u ffmpeg 9 `framelog=verbose` piše redove na nivou loga `verbose`, a default nivo je `info`.
+**Rješenje:** dodati `-v verbose`, i `apad=pad_dur=0.5` ispred `ebur128`, da i zvuk kraći od 400 ms dobije
+bar jedan momentary prozor.
+**Pravilo:** za LUFS kratkih zvukova uz momentary uvijek gledaj i mjeru generatora (150 ms, `sfx_gen.short_term_db`).
+Momentary (400 ms) zvuk od 30–60 ms mjeri 4–7 LU niže nego što zvuči.
+
+## #157 — pun bazen AudioManagera prekine fanfaru
+
+**Datum:** 2026-12-28 (audit zvuka, `audio_burst_bench.gd` + simulacija, [[zvuk-audit-b24]] § 3)
+**Simptom:** u rafalu (coini + tick + merge, svakih 6–8 ms) dok svira `purchase_ok`, `field_clear` ili
+`unlock`, fanfara se prekine usred zvuka. Isto u 4 od 5 pokretanja i u simulaciji.
+**Uzrok:** `AudioManager._voice_for`: kad je svih 12 playera zauzeto, uzme se onaj s najvećom pozicijom
+reprodukcije, a to je najduži zvuk. Kategorija (`cat`) se ne gleda.
+**Rješenje:** spremno na grani `claude/audio-z3-z4` (`cf6f5b7`), čeka odluku vlasnika (pitanje Z3 u
+[[pitanja-zvuk-pokret-fps]], slušanje [[slusanje-z3-z4]]). Kad je bazen pun, prekida se najstariji `ui` /
+`soft` / `game` glas, a `reward` / `big` (`KEEP_CATS`) samo kad sviraju svih 12. Bench: prije 3/3 pokretanja
+s prekinutom fanfarom, poslije 0/4. GUT `test_audio_voices.gd` pada na starom kodu.
+**Pravilo:** kad bazen glasova krade „najstariji”, najstariji je obično i najvažniji (fanfara traje 1–1,7 s,
+a tick 0,1 s). Krađa mora gledati prioritet. Bench: `audio_burst_bench.gd`, red „storm + long sounds”.
+
+## #214 — simulacija rafala s istim tonom svakog glasa precijeni glasnoću za ~3 dB
+
+**Datum:** 2026-12-28 (slušanje Z3/Z4, `scripts/audio/listen_z3_z4.py`)
+**Simptom:** audit ([[zvuk-audit-b24]] § 3) je izmjerio rafal coina na −8,5 dB (najglasnijih 150 ms), tj.
+~6,5 dB iznad fanfare. Fajl za slušanje, koji svakom coinu daje nasumičan pitch kao igra, dao je −11,5.
+**Uzrok:** `audit_burst_sim.py` je svakom pozivu davao sredinu raspona pitcha (`(min + max) / 2`). Kad lanac
+dođe do vrha (7 polutonova), svi coini imaju potpuno isti ton i isti talas, pa se sabiraju koherentno.
+U igri `randf_range(0.99, 1.01)` daje svakom glasu malo drugi ton i zbir je manji.
+**Rješenje:** u `listen_z3_z4.py` je pitch nasumičan (isti niz za sve varijante). Za 24 pokretanja s
+nasumičnim pitchem: danas −12,0 dB (raspon −12,2 do −10,8), +3,0 dB iznad fanfare. Brojevi u auditu su
+ispravljeni (§ 3, ispravka); −8,5 ostaje kao najgori slučaj.
+**Pravilo:** simulacija miksa mora imati istu slučajnost kao igra (pitch, varijante fajla). Sredina raspona
+daje najgori slučaj, a ne tipičan zvuk. Izmjeri raspon preko više nasumičnih pokretanja.
+
+## #215 — GUT: redoslijed glasova se ne može testirati po poziciji reprodukcije
+
+**Datum:** 2026-12-28 (GUT za Z3/Z4, `test_audio_voices.gd`)
+**Simptom:** test „u dugom rafalu je svaki coin na −6 dB” je pao: zbir je ostao +1,85 dB umjesto 0,0.
+Bench je u isto vrijeme pokazao 0,0.
+**Uzrok:** u testu se svi pozivi dese u istom frejmu, a Dummy driver miksa u velikim komadima.
+`get_playback_position()` je zato isti (0) za sve glasove. `_voice_for` kod izjednačenja uzme prvi u bazenu,
+pa se uvijek krade isti glas, a ne najstariji. Bench ide u stvarnom vremenu, pa tamo radi.
+**Rješenje:** GUT provjerava samo ono što ne zavisi od pozicije (fanfara ostaje, koliko glasova svira,
+jačina novog glasa, zbir ≤ +3,6 dB). Ponašanje kroz vrijeme mjeri `audio_burst_bench.gd`.
+**Pravilo:** u GUT-u sa zvukom ne testiraj „najstariji glas” ni ništa što traži da pozicija napreduje.
+Bez čekanja svi glasovi imaju istu poziciju, a i s čekanjem je pozicija gruba.
+
+## #216 — GUT: `-gtest=<putanja>` pokrene svih ~560 testova
+
+**Datum:** 2026-12-28 (GUT za Z3/Z4)
+**Simptom:** `gut_cmdln.gd -gexit -gtest=res://test/unit/test_audio_voices.gd` je pokrenuo cijeli paket
+(560 testova, ~4 min) umjesto jedne skripte.
+**Uzrok:** `.gutconfig.json` zadaje `dirs: ["res://test/unit"]`, a `-gtest` skriptu doda na taj spisak,
+umjesto da ga zamijeni.
+**Rješenje:** za jednu skriptu koristi `-gselect=test_audio_voices` (ime bez putanje). Tada ide samo ta
+skripta (10 testova, ~30 s).
+**Pravilo:** za brzu provjeru jedne GUT skripte koristi `-gselect`, a cijeli paket pokreni jednom na kraju.
+
+## #134 — smoke puni vreću sjemenom jedne sezone, a aktivna je druga: tap na korpu otvori vrata
+
+**Datum:** 2026-12-27 (`audio_smoke`, grana `claude/redesign-sfx-dc426e` na osnovi builda 24)
+**Simptom:** „pour should play pour + seed_land (["ui_open"])" — tap na korpu u Areni otvori modal vrata umjesto sipanja. Pada na kopiji odigranog savea; na čistom saveu (`release-check`) prolazi, pa je izgledalo kao kvar builda 24.
+**Uzrok:** smoke stavi `seed_bag` s Country Bloom sjemenom, ali vrata Arene od P11-C broje samo sjeme **aktivne** sezone (`mergeable_seed_count()` → `active_season_bag()`). Na saveu s aktivnom `amber_canopy` to je 0, pa `_on_bag_clicked` pozove `_show_arena_gate()` (`ui_open`). Igra radi kako treba.
+**Rješenje:** smoke prije Arene postavi `active_season_id = "country_bloom"`, uz sjeme te sezone (kao što je već radio prije runa). A/B: stari smoke na istom saveu pada, novi prolazi i na odigranom i na čistom saveu. Ista grana: provjera pozadinskog učitavanja čeka uslov (red prazan; pada tek ako 15 s nijedan fajl nije gotov ili ukupno > 120 s) umjesto fiksnih 8 s, koje su padale na opterećenom laptopu.
+**Pravilo:** smoke koji puni vreću, stash ili polje sjemenom određene sezone postavlja i `active_season_id` na tu sezonu. Smoke ne smije zavisiti od toga koja je sezona aktivna u saveu na kojem se vrti.
+
 ## #201 — postepena priprema (`begin_theme` … `finish_theme`) nije znala za noviji `apply_theme`: stara sezona može prepisati noviju (`LaneBackground`)
 
 **Datum:** 2026-12-28 (FPS b24, krug 5; review `sljedeci-build/review-bug-security.md` N-09)
@@ -1891,6 +2254,145 @@ Stara verzija pada na prva dva.
 - Korutina koja preživi `await` provjeri da je i dalje važeća (broj generacije), ne samo `is_inside_tree()`: čvor se može vratiti u stablo.
 - Statičnu zastavicu „posao u toku" mijenja samo zadnji pokrenuti posao.
 - U GUT-u za kod koji čeka `process_frame` čekaj `get_tree().process_frame`, ne `wait_frames()`.
+
+## #235 — paralelne grane uzmu iste brojeve u katalogu: build 23 #130–#134 se sudario s memorijom, FPS-om i zvukom
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda, [[06-production/sljedeci-build/integracija|integracija]])
+**Simptom:** poslije spajanja grane `claude/b23-review-fixes` katalog je imao po dva unosa #130, #131, #132, #133 i #134. Git je pokazao samo sukob teksta u katalogu; reference u kodu (`# katalog #131`) i testovima su pokazivale na pogrešan unos.
+**Uzrok:** brojevi su bili podijeljeni po granama (memorija #128–#131 i #133, FPS #132, zvuk #134), ali je pregled builda 23 uzeo sljedeće slobodne brojeve na svojoj osnovi (#130–#134), ne iz podjele.
+**Rješenje:** unosi pregleda builda 23 su prenumerisani na **#230–#234**. Promijenjene su i sve reference: `pregled-koda.md`, `wip/b23-review-fixes.md`, komentari u `daily_gift.gd`, `main_menu.gd`, `meadow_trophy_badge.gd`, `season_stage.gd`, testovi i smokeovi. Red **Datum** svakog unosa kaže i bivši broj.
+**Pravilo:**
+- Poslije svakog spajanja provjeri duple brojeve: `grep -o '^## #[0-9]*' greske-katalog.md | sort | uniq -d` (mora biti prazno).
+- Prenumeriši granu koja nije uzela svoj dio podjele, i to u cijelom stablu (`git grep -n '#13[0-4]'`), ne samo u katalogu.
+
+## #236 — spajanje bez sukoba, a smoke se ne parsira: jedna grana obriše pomoćnu funkciju koju druga tek počne zvati
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda)
+**Simptom:** poslije spajanja FPS grane `daily_gift_smoke` je pao s `Parse Error: Function "_wait()" not found`. Git nije javio nijedan sukob u tom fajlu.
+**Uzrok:** FPS grana je zamijenila fiksna čekanja (`_wait(sec)`) čekanjem stanja (`SmokeWait`, #145) i obrisala `_wait`. Pregled builda 23 je u isti smoke dodao četiri nova `_wait(...)`, u drugim redovima. Tekstualno se spaja čisto, a skripta je pokvarena.
+**Rješenje:** četiri poziva idu kroz `SmokeWait.until(...)` sa stanjem koje se čeka (poklon uzet i prozor otvoren, naslov „Welcome back!“). Jedno namjerno čekanje vremena (0,6 s ulaza) je `SmokeWait.until_game(func() -> bool: return false, …)` s komentarom (commit `763eec9`).
+**Pravilo:** poslije spajanja pokreni smokeove fajlova koje su mijenjale **obje** grane, ne samo one iz sukoba. Za svaku funkciju koju grana briše uradi `git grep` po spojenom stablu.
+
+## #237 — smoke ispiše „ime: OK“, a smoke-all traži „ime OK“: test koji prolazi se vodi kao pao
+
+**Datum:** 2026-12-28 (integracija sljedećeg builda)
+**Simptom:** `smoke-all` je za `run_golden_bush_smoke` i `run_near_miss_smoke` javljao `no OK line`, a u logu je stajalo `run_golden_bush_smoke: OK` i exit 0.
+**Uzrok:** `smoke-all.ps1` traži red `<ime> OK` (ili `<ime s razmacima> OK`). Dvotačka između imena i OK ne odgovara uzorku. Oba smokea iz builda 24 su tako ispisivala od početka.
+**Rješenje:** oba ispisuju `<ime> OK` ili `<ime> FAILED`.
+**Pravilo:** zadnji red smokea je tačno `<ime_smokea> OK` (ili `FAILED`). Novi smoke prvi put pokreni kroz `smoke-all -Filter`, ne samo direktno.
+
+## #238 — „sjemenka sedmice“ se računa iz liste koja raste usred sedmice: izbor skoči na drugu vrstu
+
+**Datum:** 2026-12-28 (pregled koda build 24 #3, [[06-production/build-24/sjemenka-sedmice|sjemenka-sedmice]])
+**Simptom:** nov igrač u ponedjeljak ima Barn Tulip kao sjemenku sedmice. U srijedu otključa Sunfence, a naljepnica na Homeu, oznaka u Journalu i bonus ×1,5 pređu na drugu vrstu.
+**Uzrok:** `seed_for_season` je svaki put računao `posmod(formula sedmice, broj kandidata)`. Kandidati su samo otključane ★2 / ★3 vrste, pa se broj kandidata mijenja kad se vrsta otključa.
+**Rješenje:** prvi izbor u sedmici se pamti po sezoni (`weekly_seed.picks_week` / `picks`, u saveu; stari save učita prazno). Važi dok je vrsta kandidat. Nova sedmica bira iz pune liste. Test je `test_unlock_mid_week_keeps_the_seed`.
+**Pravilo:** dnevni ili sedmični izbor iz liste koja se u tom periodu može promijeniti (otključavanje, kupovina, novi sadržaj) se zapamti i spremi pri prvom prikazu, ne računa se ponovo.
+
+## #239 — dva tweena na istom svojstvu: pobijedi onaj koji završi zadnji, ne onaj koji je zadnji pokrenut
+
+**Datum:** 2026-12-28 (pregled koda build 24 #9)
+**Simptom:** sjemenka koju igrač spasi od Nibbsa vrlo brzim tapom ostane podignuta i nagnuta na polju (skala 1,12, −3°), kao da je još u prstu.
+**Uzrok:** spašavanje je vodilo skalu i nagib u `_fx_tween` (0,15 s). Puštanje (`_end_drag`) ubije samo `_pose_tween` i pokrene novi (0,12 s do 1,0 / 0°). Oba rade, a `_fx_tween` završi kasnije i zadnji upiše pozu u prstu.
+**Rješenje:** skala i nagib idu samo kroz `_pose_tween` (koji `_end_drag` zamijeni). `_fx_tween` vodi samo providnost. Test je `test_quick_tap_rescue_lands_flat`.
+**Pravilo:** jedno svojstvo čvora (scale, rotation, position) ima jednog vlasnika tweena. Ako ga dva efekta mijenjaju, idu kroz istu funkciju koja ubije prethodni tween tog svojstva.
+
+## #160 — smoke ne prevodi: `class_name` iz igre vuče autoload kroz zavisnosti
+
+**Datum:** 2026-12-25 (build 24 § 12.5, `field_pip_holds_loot_smoke`)
+**Simptom:** `Compile Error: Identifier not found: IAPManager` u `ui_shop_v2.gd`, pa `Failed to compile depended scripts` za `ui_coin_price.gd`, `need_coins_bubble.gd` i sam smoke; smoke se ne pokrene („script error“, 0 provjera).
+**Uzrok:** isto kao #108, ali bez `preload`: smoke je direktno pisao `NeedCoinsBubble.MARGIN`. Ime klase (`class_name`) u `-s` skripti se prevodi prije autoloada, a `NeedCoinsBubble` → `UiCoinPrice` → `UiShopV2` zove `IAPManager` po imenu.
+**Rješenje:** konstante oblačića smoke čita u `_run` iz `load("res://scripts/ui/need_coins_bubble.gd").get_script_constant_map()`.
+**Pravilo:** u SceneTree smokeu se ni `class_name` iz igre ne koristi direktno ako ta klasa (i preko zavisnosti) zove autoload — učitaj skriptu u `_run` (`load`) ili čitaj s čvora u stablu. Klase bez autoloada (`UiHomeV3`, `SeasonCatalog`) su OK.
+
+## #161 — smoke mjeri trajanje igre zidnim satom × time_scale
+
+**Datum:** 2026-12-25 (build 24 § 12.5, `field_pip_holds_loot_smoke`, „hold should end after 20 s“)
+**Simptom:** pod opterećenjem (11 smokeova zaredom, 3 druge sesije s Godotom) držanje je izmjereno kao 32,6 s umjesto 20 s, a tap usred držanja nije pokrenuo reakciju.
+**Uzrok:** smoke je trajanje računao kao stvarno vrijeme × `Engine.time_scale`, a polje broji fizičke frejmove (`_physics_process`, najviše 8 po frejmu) — kad frejm traje 100+ ms, sat polja zaostaje za zidnim satom. Tap je trajao duže od `TAP_MS` (650 ms), pa je bio „dugi pritisak“.
+**Rješenje:** smoke čita sat polja (`pip_life().clock`) prije i poslije i traži 19–21,5 s; tap se ponovi jednom ako je trajao > 600 ms i ništa se nije desilo (kao u `field_harvest_smoke`).
+**Pravilo:** trajanje u igri mjeri satom koji igra stvarno broji, ne zidnim satom; pravi tap u smokeu pod opterećenjem može postati dugi pritisak — provjeri posljedicu i ponovi jednom.
+
+## #180 — test očekuje „No ad · Retry" poslije reklame koju je igrač sam zatvorio
+
+**Datum:** 2026-12-25 (build 24, J2 rewarded mjesta, `test_ad_placements.gd`)
+**Simptom:** GUT `test_chest_ad_closed_early_keeps_claim` pada: poslije `on_closed` bez `on_earned` dugme je `ready` („×2 coins"), a test očekuje `none` („No ad · Retry").
+**Uzrok:** igra radi ispravno, test je pogrešno pretpostavio tok. Igrač zatvori reklamu prije kraja → `rewarded_failed(p, "not_earned")` postavi `none`, ali `AdManager` odmah učitava sljedeću reklamu (`_preload_rewarded`). Lažni backend je učita uspješno → `rewarded_ready` → ekran vrati ponudu (isto kao plijen od builda 21).
+**Rješenje:** test provjerava `ready`, nedupliran čip i Claim. Poseban test pokriva `none`: lažni backend tada ne učita sljedeću reklamu (`rewarded_load_ok = false`).
+**Pravilo:** u testu rewarded toka svaki neuspjeh prati preload sljedeće reklame. Stanje „No ad" se vidi samo ako i preload padne. Lažni backend podesi za oba koraka.
+
+## #181 — novi smoke ne prevodi, a `smoke-all` javi samo „timeout" poslije 7 min
+
+**Datum:** 2026-12-25 (build 24, J2, `rewarded_spots_smoke`)
+**Simptom:** `smoke-all.ps1 -Filter rewarded_spots` → `FAIL rewarded_spots_smoke (421s) timeout`. Nema poruke o grešci, a smoke je trebao trajati oko minute.
+**Uzrok:** ponovo #108. Smoke je po imenu koristio `UiShopV2` (koji zove `IAPManager`) i `LevelPathRewardPopup` (koji zove `GameState`). SceneTree skripta se prevodi prije autoloadova → `Compile Error` → `_initialize` se nikad ne pozove, nema `quit()`, i proces čeka do timeouta runnera.
+**Rješenje:** te skripte se učitavaju u `_run` (`load(...)`), konstante idu kroz `get_script_constant_map()`, a popup se pravi s `_popup_gd.new()`. Ime `UiPopups` je sigurno (koristi ga i `loot_ad_retry_smoke`).
+**Pravilo:** kad `smoke-all` javi `timeout` za novi smoke, prvo otvori njegov log u `%TEMP%\mm_smokes_*\<ime>.log` i traži `Compile Error`. U novom smokeu nijedno ime klase čija skripta (i preko zavisnosti) zove autoload — vidi #108.
+
+## #204 — lambda na signalu `RenderingServer` drži RefCounted objekat: pad pri izlazu (0xC0000005)
+
+> Brojeve #204–#206 je dodijelio koordinator sesija; #133–#203 su na drugim granama.
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14)
+**Simptom:** bench napiše sve rezultate (CSV, JSON), pa proces padne pri izlazu s 0xC0000005. Pada i laptop skripta (`-s`) i dev scena za telefon. Prije izdvajanja jezgra bencha u `RefCounted` (`redesign_bench_runner.gd`) nije padao.
+**Uzrok:** jezgro spoji lambdu na `RenderingServer.frame_pre_draw` (u jednom načinu i na `frame_post_draw`). Lambda drži `self`, a signal servera drži lambdu, pa objekat ne umre ni kad posao završi (krug signal → lambda → objekat). Server pri gašenju procesa još drži Callable objekta koji se gasi.
+**Rješenje:** Callable lambde se čuva u varijabli, a na kraju posla se odspoji (`disconnect`) i obriše (`_cb = Callable()`). Poslije toga oba puta izlaze s 0, a poruke o curenju su iste kao prije.
+**Pravilo:** lambda koju `RefCounted` objekat spoji na signal singletona (`RenderingServer`, `Engine`, autoload) se uvijek odspoji kad posao završi. Signal singletona živi do kraja procesa i drži sve što lambda drži.
+
+## #205 — dev scena i `-s` skripta ne vide istu igru: vodič (Guide), i ime klase u preloadu ruši hub
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14.1)
+**Simptom:** isto mjerenje osnovice (pravi hub) u dev sceni za telefon ima +4–10 draw callova i +0,5–1,1 ms GPU-a u odnosu na laptop skriptu (`-s`), u sva 3 kruga A/B. Prvi pokušaj ispravke (`Guide.force_enabled = 0` u jezgru bencha) je pod `-s` srušio hub: 266 grešaka `_super_implicit_constructor: Parameter "p_script->implicit_initializer" is null` i `HubTab._ready: Nonexistent function '_ready'`. U dev sceni je isti kod radio.
+**Uzrok:**
+1. `Guide.enabled()` vraća `false` kad je u argumentima `-s` / `--script`, da overlay ne smeta smoke testovima. U sceni je vodič uključen, pa je hub nacrtao lekciju „home_*" (`GuideLayer`, CanvasLayer, 7 čvorova). Nađeno poređenjem stabla huba (`MM_DUMP_TREE`): razlika je bila samo `GuideLayer` i lijeno građeni pregledi na skrivenom Looks tabu.
+2. Ime klase `Guide` u skripti koju `-s` skripta preloada (`const RUNNER := preload(...)`) se rješava dok se glavna skripta kompajlira, prije nego što su globalne klase spremne. `guide.gd` povuče `GuideOverlay` i skripte huba, i one ostanu poluučitane.
+**Rješenje:** jezgro na početku mjerenja postavi env `MM_GUIDE=0` (`Guide.enabled` ga čita), a na kraju vrati staru vrijednost. Bez imena klase. Poslije toga je draw isti u svih 11 grupa, a GPU ×1,00–1,05 (A/B 3 kruga).
+**Pravilo:**
+- Dev scena i `-s` alat se razlikuju u svemu što čita `OS.get_cmdline_args()`. Prije poređenja uporedi bar draw callove, a bolje stablo čvorova.
+- U skripti koju `-s` skripta preloada ne koristi imena klasa igre koja vuku UI (Guide i sl.). Koristi env prekidač ili `load()` u toku rada.
+
+## #206 — ETC2 / ASTC tekstura na laptopu: Godot je raspakuje uz grešku po teksturi
+
+**Datum:** 2026-12-28 (FPS redizajna, krug 5, [[../../04-experience/ui-redesign/fps-budzet-godot|fps-budzet-godot]] § 14.3)
+**Simptom:** bench s `MM_VRAM=etc2` (pečene teksture kompresovane prije prikaza) na laptopu završi s exit 2. Log ima 61× `Image format ETC2_RGB8 / ETC2_RGBA8 not supported by hardware, converting to RGBA8` (`texture_storage.cpp:987`), jednom po teksturi.
+**Uzrok:** AMD iGPU (OpenGL 3.3) nema ETC2 ni ASTC. Godot takvu teksturu pri uploadu raspakuje u RGBA8, tako da memorija ne padne, a svaka tekstura ispiše grešku. Na telefonu je obrnuto: S3TC i BPTC nisu podržani.
+**Rješenje:** bench pita `RenderingServer.has_os_feature("etc2" | "astc" | "s3tc" | "bptc")`. Format koji GPU ne podržava ostavi kao RGBA8 i kaže to u infou („GPU podržava etc2: ne (ostalo RGBA8, nije mjereno)"). Ne mjeri se, i nema greške.
+**Pravilo:**
+- VRAM-kompresovane teksture igre se uvoze za oba skupa formata. U projektu je `import_etc2_astc=true` za telefon, a S3TC / BPTC za desktop su podrazumijevani. Ne ručno samo jedan.
+- Mjerenje memorije kompresovanih tekstura ima smisla samo na GPU-u koji taj format čita.
+- Kompresija mijenja veličinu slike čija strana nije višekratnik bloka. S3TC, BPTC i ETC2 je dopune do višekratnika 4, ASTC je skalira (1411 → 1412). Pečene slike peci u višekratniku 4.
+
+## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
+
+**Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
+**Simptom:** smoke se ne pokrene. U logu je samo `Compile Error: Identifier not found: GameState` (ili `RunLevelLibrary`), a proces radi dok ga ne ugasi timeout (do 10 min), jer `quit()` niko ne pozove.
+**Uzrok:** skripta pokrenuta sa `-s` (`extends SceneTree`) kompajlira se prije nego što autoloadovi postoje kao globalna imena. Pada i indirektno: statička referenca na klasu čija skripta koristi autoload (npr. `RewardBush.flower_texture(...)`, `reward_bush.gd` zove `GameState`) povuče kompajliranje te skripte. Klase bez autoloada (`UiPip`, `CampSmokeUtil`, `LevelPathDomain`) rade.
+**Rješenje:** autoload preko stabla: `root.get_node("RunLevelLibrary").call("get_endless_config_at", 120.0)`. Klasa koja koristi autoload učitava se u runtimeu: `(load("res://scripts/run/reward_bush.gd") as GDScript).call("flower_texture", "tulip")`.
+**Pravilo:** u `scripts/dev/*_smoke.gd`, `*_bench.gd` i `*_capture.gd` nema statičkog imena autoloada (`GameState`, `RunLevelLibrary`, `Sfx` …) ni klase koja ga koristi. GUT testovi (`extends GutTest`) to smiju, jer se učitavaju kad autoloadovi već postoje.
+
+## #251 — smoke drži Home poslije dodira koji mijenja scenu: oslobođena instanca, smoke visi
+
+**Datum:** 2026-12-28 (build 24 #18 `endless_start_choice_smoke`)
+**Simptom:** `Cannot call method 'call' on a previously freed instance`, poslije popravke `Invalid type in function '_choice_of' … (previously freed)`. Smoke onda stoji do timeouta.
+**Uzrok:** dodir na Endless bez izbora (Calm) odmah zove `SceneRouter.change_to(run)`. Router mijenja scenu `call_deferred`, pa je Home oslobođen već u nekoliko frejmova koje `_tap` čeka. Smoke je nakon toga zvao metodu na staroj referenci. Ni provjera `is_instance_valid(home)` ne pomaže ako je parametar tipiziran (`home: Control`): oslobođen objekat pukne već pri pozivu funkcije.
+**Rješenje:** helper prima `Variant` (`func _choice_of(home: Variant)`) pa radi `is_instance_valid`. Poslije dodira koji može promijeniti scenu provjerava se `GameState` i `current_scene`, a ne stari node.
+**Pravilo:** u smokeu je svaka referenca na scenu sumnjiva poslije dodira koji vodi kroz `SceneRouter`. Helperi za takve reference nisu tipizirani. Script error u `await` lancu ne gasi smoke, nego ga ostavi da visi, pa smokeove uvijek puštaj s timeoutom.
+
+## #170 — reflektor vodiča promaši zrcaljen čvor (negativna širina)
+
+**Datum:** 2026-12-28 (build 24 · K11 mod za ljevake; #150–#157 su uzele druge grane)
+**Simptom:** traka napretka ljevaka je zrcaljena (`scale.x < 0`) i stoji desno (x 940–1056), ali `Guide.rect_of(traka)` vrati pravougaonik x 1056–1172 i y prema GORE od trake — reflektor vodiča „Reach the gate“, tap kroz rupu i `Guide.union` bi gađali prazno mjesto desno od ekrana.
+**Uzrok:** `rect_of` je pravio `Rect2(xf.origin, size * xf.get_scale())`. Godot `Transform2D.get_scale()` znak zrcaljenja stavlja na **Y**, ne na X (zrcaljenje po X čita kao okret 180° + scale `(1, −1)`), pa je i prvi pokušaj ispravke (`.abs()` na rezultat) bio pogrešan — GUT ga je uhvatio (lijeva ivica 1056 umjesto 940).
+**Rješenje:** `xf * Rect2(Vector2.ZERO, size)` — omeđujući pravougaonik transformisanog recta (isti rezultat kao prije za nezrcaljen čvor, i za skaliran). GUT `test_left_handed` (zrcaljen, nezrcaljen, skaliran čvor), `left_handed_smoke` provjerava rupu vodiča na traci desno.
+**Pravilo:** pravougaonik čvora iz transforma računaj kao `xf * Rect2(Vector2.ZERO, size)`, ne `size * xf.get_scale()` (ni `get_global_rect()`, isti problem) — čvor može biti zrcaljen ili zarotiran.
+
+## #171 — rotacija Controla svaki frejm ga ponovo iscrta (+0,75 ms za 8 sjemenki)
+
+**Datum:** 2026-12-29 (build 24 · C7 nagib istih sjemenki, `arena_seed_lean_bench.gd`)
+**Simptom:** nagib do 8 sjemenki prema podignutoj (samo promjena ugla crteža, ≤ 16 čvorova) je s 200 sjemenki u Areni dizao medijan frejma za +0,75 ms, a CPU samog `ArenaSeedLean.tick` je bio ~0,1 ms; draw calls isti. FPS uslov (≤ +0,3 ms) pada.
+**Uzrok:** ugao se mijenjao na Controlu crteža (`_art.rotation`). `Control.set_rotation` (kao i `scale`, `pivot_offset`) zove `queue_redraw()`, pa je svaka nagnuta sjemenka svaki frejm dok se ugao kreće iznova izvršavala svoj `_draw` (sjemenka, prsten rijetkosti, oznaka oblika).
+**Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
+**Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

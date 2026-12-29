@@ -88,6 +88,8 @@ var _apply_toast: ApplyToast
 var _field_toast: ApplyToast
 ## Lice Endless dugmeta (zaključano / otključano / rekord) i oblačić „Endless unlocked!".
 var endless_face: EndlessButtonFace
+## #18: otvoren izbor Calm / Brisk (null = zatvoren).
+var _endless_choice: PopupModal = null
 var _unlock_bubble: CoachBubble
 ## Build 23 · G1 Daily Goals: pločica u TopChrome (ispod Gifta) i modal „Daily goals".
 var goals_button: Control
@@ -534,11 +536,85 @@ func _on_endless_play_pressed() -> void:
 		_show_field_toast(UiLevels.S_LOCKED_TOAST, UiAssets.get_chrome_icon("icon_lock"), "lock",
 			ENDLESS_TOAST_Y, ENDLESS_TOAST_HOLD)
 		return
+	# #18: uz rekord sezone ≥ 4:00 pita Calm / Brisk; inače kreće odmah (Calm), kao i prije.
+	if GameState.is_endless_brisk_open(_endless_season_id()):
+		open_endless_start_choice()
+		return
+	_begin_endless(false)
+
+
+func _begin_endless(brisk: bool) -> void:
 	var field_id := GameState.home_season_field_id
 	if not field_id.is_empty():
 		GameState.set_active_season(field_id)
-	GameState.begin_endless_run()
+	GameState.begin_endless_run(brisk)
 	SceneRouter.change_to(GameState.SCENE_RUN)
+
+
+## #18 (B14): modal „Endless" s dva dugmeta — zapamćeni izbor sezone je primary (istaknut), red je
+## uvijek Calm pa Brisk; ispod Brisk podnaslov. Tap van modala zatvara (ništa ne kreće).
+func open_endless_start_choice() -> void:
+	if _endless_choice != null:
+		return
+	var brisk_first := GameState.endless_brisk_chosen(_endless_season_id())
+	var modal := PopupModal.new()
+	modal.name = "EndlessStartChoice"
+	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal.z_index = 60
+	modal.dismiss_on_scrim = true
+	add_child(modal)
+	modal.setup(UiLevels.S_ENDLESS, "endless")
+	modal.set_plate_icon(UiLevels.tex("endless/rings.svg"), Vector2(64, 36))
+	_set_block_hub_swipe(modal, true)
+	var col := VBoxContainer.new()
+	col.name = "ModalButtons"
+	col.add_theme_constant_override("separation", 24)
+	var calm := PopupButton.new()
+	calm.name = "StartCalm"
+	calm.configure("secondary" if brisk_first else "primary", UiLevels.S_START_CALM)
+	calm.glyph = "play"
+	calm.clicked.connect(_choose_endless_start.bind(false))
+	col.add_child(calm)
+	var brisk := PopupButton.new()
+	brisk.name = "StartBrisk"
+	brisk.configure("primary" if brisk_first else "secondary", UiLevels.S_START_BRISK)
+	brisk.glyph = "play"
+	brisk.clicked.connect(_choose_endless_start.bind(true))
+	col.add_child(brisk)
+	var sub := Label.new()
+	sub.name = "BriskSub"
+	sub.text = UiLevels.S_BRISK_SUB
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_override("font", UiPopups.font(800, 36))
+	sub.add_theme_font_size_override("font_size", 36)
+	sub.add_theme_color_override("font_color", UiPopups.INK_SOFT)
+	col.add_child(sub)
+	modal.content.add_child(col)
+	modal.closed.connect(_on_endless_choice_closed.bind(modal), CONNECT_ONE_SHOT)
+	_endless_choice = modal
+	modal.open(true)
+
+
+func get_endless_start_choice() -> PopupModal:
+	return _endless_choice
+
+
+func _choose_endless_start(brisk: bool) -> void:
+	if _endless_choice == null:
+		return
+	GameState.set_endless_brisk_choice(_endless_season_id(), brisk)
+	var modal := _endless_choice
+	_endless_choice = null
+	modal.queue_free()
+	_begin_endless(brisk)
+
+
+func _on_endless_choice_closed(modal: PopupModal) -> void:
+	if _endless_choice == modal:
+		_endless_choice = null
+	modal.queue_free()
 
 
 
@@ -738,6 +814,20 @@ func _effect_parts(kind: String, level: int, max_level: int) -> Array[String]:
 		"×%s" % str(UiHomeField.loot_multiplier(level + 1)) if nxt else ""]
 
 
+## Build 24 #17 (D6): cvjetići plaćene vrste i coin odlete od cijene do tačke novog nivoa.
+## Nivo je već kupljen; vrsta i broj cvjetova su cijena prethodnog nivoa (UP_FLOWER_SLOT).
+func _play_upgrade_flight(kind: String) -> void:
+	var card := get_upgrade_card(kind)
+	if card == null:
+		return
+	var season_id := GameState.upgrade_sheet_season_id()
+	var new_level := GameState.get_upgrade_level(kind, season_id)
+	if new_level < 1:
+		return
+	card.play_buy_flight(new_level, GameState.upgrade_flower_type(season_id, new_level - 1),
+		UiCamp.upgrade_flower_cost(new_level - 1))
+
+
 ## Kartica boosta: nivo, efekat, dugme cijene. Cvijet cijene prati level (★2 prvi, drugi, pa ★3);
 ## disk iza njega je boje rariteta tog cvijeta, a dugme je samo peach (može) ili sivo (ne može).
 func _apply_upgrade_card(kind: String, level: int, season_id: String) -> void:
@@ -870,6 +960,7 @@ func _route_missing_to_camp(kind: String, shake_sec: float) -> void:
 func _flash_upgrade(kind: String) -> void:
 	Sfx.play("upgrade")
 	Sfx.haptic(25)
+	_play_upgrade_flight(kind)
 	_upgrade_flash_kind = kind
 	var tw := create_tween()
 	tw.tween_interval(0.4)
@@ -877,6 +968,12 @@ func _flash_upgrade(kind: String) -> void:
 		_upgrade_flash_kind = ""
 		_refresh_field_upgrades()
 	)
+
+
+## #231: povratak u igru (npr. ujutro poslije noći u pozadini) — novi dan upali tačku na Giftu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_refresh_chest_card()
 
 
 func _refresh_chest_card() -> void:
@@ -927,6 +1024,9 @@ func _on_daily_chest_gui_input(event: InputEvent) -> void:
 func _on_daily_chest_pressed() -> void:
 	if _chest_ui_state == ChestUiState.OPENING:
 		return
+	# Stanje pločice se ne osvježava samo od sebe: poslije ponoći (ili noći u pozadini) je i dalje
+	# „uzet", pa je tap pokazivao „Tomorrow: Day N+1" umjesto poklona (greske-katalog #231).
+	_refresh_chest_card()
 	if _chest_ui_state == ChestUiState.LOCKED:
 		Sfx.play("ui_denied")
 		show_gift_locked()
@@ -975,9 +1075,24 @@ func _on_pip_gift_given(got: Dictionary) -> void:
 	if str(got.get("kind", "")) != DailyGiftDomain.KIND_COMEBACK:
 		return
 	_notify_hub_chrome()
-	await get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout
+	# Bez `await` na meniju: Play u tih 0,6 s oslobodi meni (veza tajmera tada nestane s njim).
+	get_tree().create_timer(UiMotion.dur(PIP_WELCOME_DELAY)).timeout.connect(
+		_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT)
+
+
+## „Welcome back!" kad je ekran slobodan. Prozor poklona ili Daily goals je otvoren (ili se sanduk
+## upravo otvara) → čeka da se zatvori. Ranije je prebrisao otvoren prozor poklona: isti PopupModal
+## je dobio novi sadržaj (greske-katalog #233). Nagrada je već u novčaniku — ovo je samo prozor.
+func _show_pip_welcome_when_free(got: Dictionary) -> void:
 	if not is_inside_tree():
 		return
+	if _chest_ui_state == ChestUiState.OPENING:
+		get_tree().create_timer(0.3).timeout.connect(_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT)
+		return
+	for modal: PopupModal in [reward_overlay, goals_overlay]:
+		if modal != null and modal.visible:
+			modal.closed.connect(_show_pip_welcome_when_free.bind(got), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return
 	show_pip_welcome(int(got.get("coins", 0)), str(got.get("seed_type", "")), int(got.get("added", 0)),
 		int(got.get("seeds", 0)))
 

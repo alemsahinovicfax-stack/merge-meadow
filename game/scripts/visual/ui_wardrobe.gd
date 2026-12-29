@@ -92,13 +92,6 @@ const DRAG_CLOSE_PX  := 160
 const T_SNAP         := 0.18
 const T_STAGE_HOP    := 0.28          # stage Pip 1 → 1.12 → 1, y −11 % visine
 const STAGE_HOP_SCALE := 1.12
-const T_APPLY_DELAY  := 0.04
-const T_FIELD_HOP    := 0.28          # = Arena COMBO.pip.hop
-const FIELD_HOP_SCALE := 1.18
-const FIELD_HOP_Y    := 28
-const T_RING         := 0.50
-const RING_R         := Vector2(90, 220)
-const RING_W         := 10
 const T_TOAST_IN     := 0.18
 const T_TOAST_HOLD   := 2.6
 const TOAST_Y        := 1110
@@ -108,7 +101,7 @@ const TOAST_H        := 100
 const CARD_WORN  := "worn"
 const CARD_OWNED := "owned"
 const CARD_NONE  := "none"     # samo source != "shop"
-const PREVIEW_KINDS: Array[String] = ["companion", "meadow", "album", "swatch"]
+const PREVIEW_KINDS: Array[String] = ["companion", "meadow", "album", "trail", "swatch"]
 
 # ── Tekst (strings_en) ────────────────────────────────────────────────────────
 const BUTTON_LABEL := "Looks"
@@ -356,44 +349,3 @@ static func close_button(pressed: bool = false) -> StyleBoxFlat:
 
 static func toast() -> StyleBoxFlat:
 	return _box(TOAST_BG, 28)
-
-
-# ── Tweenovi ──────────────────────────────────────────────────────────────────
-static func tween_open(sheet_node: Control, scrim: Control) -> Tween:
-	sheet_node.position.y = UiHomeField.PAGE.y
-	scrim.modulate.a = 0.0
-	var t := sheet_node.create_tween().set_parallel()
-	t.tween_property(sheet_node, "position:y", float(UiHomeField.PAGE.y - SHEET_H), T_OPEN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(scrim, "modulate:a", 1.0, T_OPEN * 0.62)
-	return t
-
-
-static func tween_close(sheet_node: Control, scrim: Control) -> Tween:
-	var t := sheet_node.create_tween().set_parallel()
-	t.tween_property(sheet_node, "position:y", float(UiHomeField.PAGE.y), T_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	t.tween_property(scrim, "modulate:a", 0.0, T_CLOSE)
-	return t
-
-
-## ApplyMoment na polju: Pip skok u novom skinu (pivot = stopala).
-static func tween_field_hop(pip: Control) -> Tween:
-	pip.pivot_offset = Vector2(pip.size.x * 0.5, pip.size.y)
-	var t := pip.create_tween()
-	t.tween_interval(T_APPLY_DELAY)
-	t.tween_property(pip, "scale", Vector2.ONE * UiMotion.peak(FIELD_HOP_SCALE), T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(pip, "position:y", pip.position.y - FIELD_HOP_Y, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t.tween_property(pip, "scale", Vector2.ONE, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(pip, "position:y", pip.position.y, T_FIELD_HOP * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	return t
-
-
-## ApplyRing: Control koji crta elipsu (r, 0.42 r) rubom RING_W; tween r i alpha. Nije loop.
-static func tween_ring(ring: Control) -> Tween:
-	ring.set_meta("r", RING_R.x)
-	ring.modulate.a = 1.0
-	var t := ring.create_tween().set_parallel()
-	t.tween_method(func(r: float) -> void:
-		ring.set_meta("r", r)
-		ring.queue_redraw(), RING_R.x, RING_R.y, T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(ring, "modulate:a", 0.0, T_RING)
-	return t

@@ -20,6 +20,27 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-28
+
+- **Build 24 · run, drugi talas (grana `claude/b24-run`, ide u sljedeći build; [[06-production/build-24/run|run]] § 8–11):**
+  - **#14 korpa na Pipovim leđima (B8):** kad je korpa u loadoutu, Pip je nosi na leđima, s cvijetom te vrste. Važi u runu (odozgo) i na traci napretka (sprijeda), za sva 4 skina. Art je iz koda (`pip_basket_gen.py`).
+  - **#17 let cvijeta pri nadogradnji (D6):** pri kupovini nivoa boosta 3–5 cvjetića plaćene vrste i coin polete od cijene do tačke novog nivoa (0,45 s + 0,05 s razmak). Tačka se upali kad stignu i „popne". Reduce motion: bez leta.
+  - **#18 Endless Calm / Brisk (B14):**
+    - uz rekord sezone ≥ 4:00 dodir na Endless nudi `Start: Calm` · `Start: Brisk` („Skip the easy first 2 minutes."), uz zapamćen izbor po sezoni; Calm je default;
+    - Brisk kreće od sata i težine 2:00, uz isti plijen i zajednički rekord; polje broji stvarno odigrano vrijeme;
+    - obrisan je stari enum `EndlessDifficulty` (EASY / NORMAL / HARD) i ključ `endless_difficulty` u saveu.
+  - **Testovi:**
+    - GUT 350 / 350 (novih 15: `test_upgrade_flight` 7, `test_endless_brisk` 8);
+    - novi smokeovi `run_basket_back`, `endless_start_choice` i `upgrade_sheet_v2` § 3b (pravi dodir);
+    - 10 povezanih smokeova i `text_clip_audit` OK; mutacije padaju.
+  - **FPS A/B:** korpa ≤ +0,6 ms (šum), let ±0,5 ms (poziv 0,7–3 ms jednom na dodiru), Brisk +0,4–0,6 ms (gušća staza na 2:00).
+  - Katalog grešaka #250, #251. Odluke za vlasnika 9–14 su u [[06-production/build-24/run|run]].
+- **Build 24 · Motivi plaćenih tema (#16, [[06-production/build-24/pip-plijen-motivi|pip-plijen-motivi]] § 12.6):**
+  - Svaka plaćena tema nosi mali statičan medaljon (ink obrub, plava traka „Special“, tamna sredina) sa svojim crtežom: Moonlit Warren polumjesec (novi SVG), Coral Tide školjka, Starfall Glade zvijezda padalica, Ember Fen žar (tek kad izađe). Besplatne sezone bez motiva.
+  - Mjesta: Home kartica (gornji desni ugao), Camp kartica (iza imena — kartica reže sve van okvira, a ugao drži cijena), Journal zaglavlje (iza imena), naslov ekrana plijena poslije runa u toj temi.
+  - Testovi: GUT `test_theme_motif` (6), smoke `premium_motif_smoke` (3 teme × 4 mjesta, besplatne bez motiva), povezani smokeovi i `text_clip_audit_smoke`; FPS A/B u pod-planu.
+  - Probno spajanje s G4: kod bez konflikta, 3 docs konflikta „oba dodala na isto mjesto“.
+
 ## 2026-12-25
 
 - **Build 24 · integraciona grana (`claude/build24-integration`, od `build23-integration`, lokalno, nije pushana; [[06-production/build-24/integracija|integracija]]):**
@@ -28,6 +49,12 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Analitika povezana poslije spajanja: `gb` u dnevnom zbiru (i Endless; poslije Revivea samo novi), `weekly_bloom` {s, d} iz `GameState.try_weekly_bloom`, `look_buy` {it, c, d}; Weekly bloom coini dobili izvor `e_week`.
   - Ekonomija build 23 + 24 na spojenim podacima = dizajn § 11.9 (Amber casual −26 %, average −23 %); nove skripte slika `build24_pip_gift_capture.gd` i `build24_home_capture.gd`.
   - **Sudar grana popravljen:** tagline sezone (§ 8.6) je prelazio preko vijenca pune livade (D3); vijenac sada ide ispod taglinea (`SeasonStage.tagline_bottom_in`), `meadow_trophy_smoke` to provjerava; katalog #127. GUT 555 / 555; pun smoke-all još nije pušten (WIP, [[06-production/wip/build24-integration|wip status]]).
+- **Build 24 · kozmetika paket 3 — slot Trail (vlasnik, grana `claude/b24-cosmetics-3`; [[06-production/build-24/kozmetika-3|kozmetika-3]]):**
+  - **6 ukrasa pored staze za coine** (zbir 14 500 C): Flower Arches, Paper Lanterns, Little Windmills, Mushroom Rings, Bunting Flags, Crystal Posts. `catalog_version` 3, `new_since: 3`; novi slot `trail` (Ormar 4. tab, Shop · Looks sekcija Trail) i vrsta pregleda `trail`.
+  - **Run:** novi čvor `TrailDecor` (`run_trail_decor.gd`) između `Background` i `World`: desni rub (x 995 baze), najviše jedan na ekranu, prvi poslije 1600–2400 px skrola pa svakih 2800–4400 px, ide s tlom, bez kolizije i nagrade; pokretni dio (sway / spin / flutter / glint) samo dok staza teče i bez Reduce motion.
+  - **Art (prva verzija, SVG):** generator `scripts/art/trail_decor_gen.py` piše `assets/run/trail/*.svg` (import `svg/scale=1.25`), ikonu `slot_trail.svg` i `data/cosmetics/trail_decor.json`; tabela zamjene za Claude Design u podplanu § 4.
+  - **Shop:** pregled u Shopu učitava ukras tek kad je kartica blizu vidljivog dijela skrola (pravilo iz #120); save i analitika bez novog ključa.
+  - Testovi: GUT `test_trail_decor_catalog` (6) i `test_trail_decor_spawn` (8), cijeli GUT 309 / 309; novi `run_trail_decor_smoke` (pravi run, level i Endless); `shop_looks_v2_smoke` (pravi dodir) i `wardrobe_smoke` dobili korak Trail; FPS A/B i memorija u podplanu § 6.1.
 - **Build 24 · H3 kozmetika paket 2 (vlasnik, grana `claude/b24-cosmetics`; [[06-production/build-24/kozmetika-2|kozmetika-2]]):**
   - **10 izgleda za coine** (zbir 23 100 C; spec je pogrešno sabrao 22 300): Frost, Lantern, Acorn, Honey i Gardener Pip; livade Moonbeam, Peach Haze, Mint Morning; okviri Albuma Pressed Petals i Night Sky. `catalog_version` 2, `new_since: 2`.
   - **Art (prva verzija, SVG u stilu igre):** generator `scripts/art/pip_cosmetics_2_gen.py` piše dodatke skinova (`assets/pip/overlays/`), dijelove Gardenera (`assets/pip/parts_gardener/`), fx `drop` / `sprout`, HUD portrete i ukrase Albuma (`assets/ui/album/orn_*.svg`) te upisuje čvorove u `rig.json`, skinove u `skins.json` i pozu + potpis (1,5 s) po skinu u `animations.json`. Tabela za zamjenu Claude Design artom: `kozmetika-2.md` § 4.
@@ -35,6 +62,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - **Analitika:** kupovina zove `note_analytics("look_buy", …)` samo ako GameState to ima (analitika v2, nije spojena); zbir `s_look` dolazi iz v2 bez novog koda.
   - **Memorija:** Shop u hubu se gradi dok je igrač na Homeu, pa bi svih 9 Pip atlasa (48 MB) nastalo odmah. Pregled u Shopu sada traži atlas tek kad je kartica blizu vidljivog dijela skrola, a atlas se pakuje „prvi red u koji stane" (Frost i Gardener 1024 × 1024). Na Homeu 28 MB atlasa (baza 20), poslije skrola kroz Looks 40 MB. Katalog #126.
   - Testovi: GUT `test_cosmetics_catalog` (12) i 5 novih u `test_game_state_cosmetics`, cijeli GUT 295 / 295; novi `shop_looks_v2_smoke` (pravi dodir); 20 povezanih smokeova (uključujući `text_clip_audit`) prolazi, 6 postojećih prilagođeno novom katalogu. FPS A/B: run, nijanse i Album u šumu; potpis u pregledu Shopa +0,2 … +1,0 ms (`kozmetika-2.md` § 6.1). Pillar 2 OK.
+- **Build 24 · Pip drži najbolji plijen (#15, [[06-production/build-24/pip-plijen-motivi|pip-plijen-motivi]]):**
+  - Poslije runa (prošao ili pao) Pip na Home polju drži sjeme najrjeđe vrste iz plijena (rijetkost → broj → ime) u skupljenim šapama, 20 s ili do tapa. Tap: oblačić „Best find: Barn Tulip ×3“, sjeme nestane, pa uobičajena tap reakcija. Plijen bez sjemena → ništa.
+  - Sat teče samo dok je polje na ekranu; berba usred držanja ga prekine pa se držanje nastavi; dok G4 poklon čeka, nalaz čeka. Mochi i vodič: nema držanja. Reduce motion: drži mirno, tap skloni odmah. Ne snima se.
+  - Testovi: GUT `test_pip_best_find` (8, uz § 8.5 ukupno 20 / 20), smoke `field_pip_holds_loot_smoke`, 10 povezanih smokeova i `text_clip_audit_smoke` zeleni. FPS A/B: p95 isti (14,48 ms), prosjek u šumu. Katalog #160–#161.
+
 - **Build 24 · Pip živi na polju (top 10 #5, [[06-production/build-24/pip-polje|pip-polje]]):**
   - Iz `data/pip/behaviors.json` → `field` uvezano na Home polje: idle varijante (Pip stoji 3–7 s pa odigra jednu: periskop, zijevanje, binky…; težine i cooldown), kihanje poslije njuškanja (30 %), divljenje cvijetu koji izraste dok je polje otvoreno (Pip ode do njega) i 2 sezonske interakcije po sezoni s rekvizitom (leptir, pahulja, svitac, list, iskrice, školjka, latica; razmak 14–28 s, cooldown 35–50 s, nikad ista zaredom). Ember Fen čeka E1.
   - Nikad usred hoda, tap reakcije, sna, berbe ni vodiča; tap na Pipa prekida odmah i skloni rekvizit. Zvuk −6 dB, najviše jedan po interakciji. Samo kad je Pip aktivni ljubimac.
@@ -66,6 +98,17 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - Kod: jedna funkcija `UiPalette.draw_rarity_mark` (jedan mesh s bojama vrhova po znaku, bez tekstura), prekidač `UiPalette.rarity_shapes`, čvor `RarityMark` (`attach` / `inline`), grupa `rarity_mark` za precrtavanje.
   - Testovi: GUT `test_rarity_mark` (6; GUT 302 / 302), smoke `rarity_marks_smoke` (sva mjesta, prekidač pravim dodirom); 45 povezanih smokeova zeleno. FPS A/B (2 + 2 prolaza): prosjek frejma +0,09 ms (šum), +1 draw poziv po znaku na ekranu (Home +6, Camp +7). Prva verzija (poligoni + AA linije) je dodavala do +84 draw poziva, pa je zamijenjena jednim meshom.
   - Katalog: #108 dopunjen (`class_name` koja koristi autoload), #123 (smoke u Areni: probna vreća i zaključani tabovi).
+- **Build 24 · Iste sjemenke se „pogledaju“ (§ 12.10 / C7, ista grana):** [[06-production/build-24/sjemenke-se-gledaju|sjemenke-se-gledaju]]
+  - Dok igrač drži sjemenku u Areni, do **8 najbližih iste vrste i tiera** nagne crtež do **±6°** prema njoj za 0,2 s; prate prst, na puštanje se vrate. Dodatak na puls istih (C1).
+  - Ne naginju se: par Auto Mergea (nišan i let), sjemenka koju Nibbs jede, sjemenka u letu iz vreće; Reduce motion isključuje. Rotira se samo crtež (dodir, magnet, Auto Merge isti).
+  - Kod: `ArenaSeedLean` (kandidati pri hvatanju, izbor 8 najbližih jednim prolazom najviše svakih 0,15 s i tek kad se prst pomjeri ≥ 12 px), `ArenaSeedChip.set_lean` okreće `Node2D` „Tilt“ (roditelj crteža), ne Control — rotacija Controla ga svaki frejm ponovo iscrta (katalog #171).
+  - Testovi: GUT `test_arena_seed_lean` (6), smoke `arena_seed_lean_smoke` pravim dodirom (uklj. Auto Merge let dok se drži treća sjemenka). GUT 314 / 314 (2026-12-29).
+  - FPS uslov (200 sjemenki ≤ +0,3 ms) **prošao** 2026-12-29, A/B naizmjenično u istom polju, 8 blokova po stanju: medijan Δ −0,02 ms, prema susjednim blokovima +0,23 ms; draw calls isti (849). Isti nagib kroz rotaciju Controla: +0,67 / +0,75 ms. Historija: prvi pokušaj +1,83 ms, pa +0,59 ms (pod opterećenjem).
+- **Build 24 · Mod za ljevake (§ 12.9 / K11, ista grana, 2026-12-28):** [[06-production/build-24/mod-za-ljevake|mod-za-ljevake]]
+  - Settings → Gameplay **Left-handed** (default off, djeluje odmah): u runu pauza lijevo, Level · Coin · Seed pomjereni desno istim redom, traka napretka zrcalno u desnom pojasu; pauza → Sound: X nad pauzom lijevo, naslov desno od X. U Areni Pip i značka Auto Mergea dolje desno (korpa ostaje u sredini). Swipe, tap i staze isti.
+  - Kod: `UiRun.pause_rect / hud_rect / rail_position / rail_scale`, `UiArena.pip_position`, grupa `UiSettings.LEFT_HANDED_GROUP` → `on_left_handed_changed` (Arena, run), `GameState.left_handed`.
+  - `Guide.rect_of` = omeđujući pravougaonik transformisanog recta (katalog #170: `get_scale()` zrcaljenje stavlja na Y).
+  - Testovi: GUT `test_left_handed` (6; GUT 314 / 314), smoke `left_handed_smoke` pravim dodirom (3 omjera × oba moda: run, Arena, Settings), `text_clip_audit_smoke` i srodni smokeovi OK; slike 16:9 / 18:9 / 20:9 pregledane.
 - **Build 24 · run (grana `claude/b24-run`, čeka spajanje; [[06-production/build-24/run|run]]):**
   - **B1 zlatni grm:** jedan zagarantovan po levelu, na 25–50 % levela (ne u tutorijalu); u Endlessu prvi na 45 s, pa svakih 60 s. Nagrada: sjeme najrjeđe otključane vrste sezone (nikad zaključan ★3) i 5 coina.
     - Najava: iskra pod headerom dok je grm iznad ekrana.
@@ -109,6 +152,7 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
   - **C3:** crvena tačka na tabu Arena kad aktivna sezona ima ≥ 50 sjemenki za spajanje (P12 sistem tačaka).
   - **B15:** Endless ciljevi po sezoni 1:00 / 2:00 / 3:00 / 4:00 / 5:00 → 50 / 100 / 150 / 250 / 400 coina, jednom (ukupno 950, [[ekonomija-brojevi]]). Poruka „Goal 1:00!" u runu, pilula na lootu, lavanda pilula sljedećeg cilja na završenom Level Pathu; stari rekord se nagradi na sljedećem runu. Save ključ `season_endless_goals`.
   - GUT 301 / 301; novi smokeovi `new_seed_toast`, `hub_coin_count` (+ bench), `arena_tab_news`, `endless_goals`; `text_clip_audit` OK; cijeli smoke-all 139 / 144 (pali ponovljeni OK, osim `field_ready_cue` koji pada i prije grane na opterećenom laptopu). `greske-katalog` #114 + dopuna #108. Odluke za vlasnika u [[male-stavke]] (7, sve s preporukom „ostaviti").
+- **Build 24 · Dva nova rewarded mjesta J2 (grana `claude/b24-rewarded`):** „Free coins" u Shopu · Looks (40 C po reklami, 3 dnevno, „N / 3 today" = ostalo, „Come back tomorrow") i „×2 coins" ispod Claim na sanduku Level Patha (coini ×2, cvijeće ×1, Claim čeka reklamu). U kodu, oba prekidača u `game/data/ads/rewarded_spots.json` **isključena**. Nagrada samo na odgledanu reklamu; reklama nije stigla → „No ad · Retry", bez nagrade, Claim radi. AdManager odbija isključeno mjesto (`placement_open`), dupli tap = jedna reklama. Analitika: `q_` zahtjev, `x_` nije stigla, `w_` nagrada, `o_` ponuda po mjestu u `summary` (i za Revive / dupli plijen, pa se dolazak mjeri prije uključivanja); čitač dobio sekciju „Rewarded po mjestu" s presudom (data · fix · off · chest · on, prag 70 % / 50 %, ≥ 300 zahtjeva u ≥ 7 dana). Model ekonomije: spec ubrzava besplatne sezone 24–28 % za igrača koji gleda sve → preporuka 2 × 40 i ×2 na sanducima 5–15 (lista u data fajlu). [[06-production/build-24/rewarded-mjesta|rewarded-mjesta]]
 
 ## 2026-12-24
 

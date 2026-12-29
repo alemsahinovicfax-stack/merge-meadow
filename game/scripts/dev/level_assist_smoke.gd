@@ -104,6 +104,10 @@ func _check_run(run: Node, tag: String, want_scale: float, base_rows: float, sec
 		_fail("%s: obstacle rows %.4f / s, want %.4f" % [tag, rows, base_rows * want_scale])
 	if absf(float(_gs.call("get_run_duration")) - 120.0) > 0.01:
 		_fail("%s: level %d should still last 2:00" % [tag, LEVEL])
+	# Build 24 pregled #12: trajanje se računa jednom na startu runa, ne svaki frejm.
+	var cached: Variant = run.get("_run_duration")
+	if cached == null or absf(float(cached) - float(_gs.call("get_run_duration"))) > 0.001:
+		_fail("%s: the run should keep its duration from the start (%s, want %.2f)" % [tag, str(cached), float(_gs.call("get_run_duration"))])
 	var cut := float(_gs.get("run_second_wind_cut"))
 	if second_wind != (cut > 0.0):
 		_fail("%s: Second wind cut %.2f" % [tag, cut])

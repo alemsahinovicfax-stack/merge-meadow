@@ -24,6 +24,9 @@ const STICKER_POP := 0.6
 const STICKER_IN := 0.14
 const STICKER_OUT := 0.22
 const STICKER_RISE := 24.0
+## Build 24 pregled #8: naljepnica preko prepreke (koja ide prema Pipu) postane providna do ove
+## vrijednosti, pa igrač vidi prepreku kroz nju (run § 5: „ne preko prepreke ispred“).
+const STICKER_SEE_THROUGH := 0.3
 ## Trajanje naljepnica (s), boje.
 const LIFE_GOLDEN := 0.9
 const LIFE_COMBO := 0.8
@@ -200,6 +203,7 @@ func show_sticker(text: String, fill: Color, life: float, pip: Vector2) -> void:
 	var cy := pip.y - STICKER_ABOVE - STICKER_STACK * float(s.slot)
 	s.position = Vector2(cx, cy) - sz * 0.5
 	s.modulate.a = 1.0
+	_set_see_through(s, false)
 	s.scale = Vector2.ONE * UiMotion.from_scale(STICKER_POP)
 	s.visible = true
 	s.queue_redraw()
@@ -235,6 +239,41 @@ func _free_slot(me: _Sticker) -> int:
 	while used.has(k):
 		k += 1
 	return k
+
+
+## #8: naljepnice koje se sijeku s nekom preprekom (HUD prostor) postanu providne, ostale pune.
+## Zove se svaki frejm runa dok ima vidljivih naljepnica (has_live_sticker).
+func see_through(obstacle_rects: Array[Rect2]) -> void:
+	for s in _stickers:
+		if not s.visible:
+			continue
+		var r := Rect2(s.position, s.size)
+		var hit := false
+		for o in obstacle_rects:
+			if r.intersects(o):
+				hit = true
+				break
+		_set_see_through(s, hit)
+
+
+func has_live_sticker() -> bool:
+	for s in _stickers:
+		if s.visible:
+			return true
+	return false
+
+
+## Providnost naljepnice (self_modulate panela i teksta — modulate:a vodi tween nestajanja).
+func sticker_alpha(index: int) -> float:
+	return _stickers[index].self_modulate.a if index >= 0 and index < _stickers.size() else 1.0
+
+
+func _set_see_through(s: _Sticker, on: bool) -> void:
+	var a := STICKER_SEE_THROUGH if on else 1.0
+	if is_equal_approx(s.self_modulate.a, a):
+		return
+	s.self_modulate.a = a
+	s.label.self_modulate.a = a
 
 
 ## Žive naljepnice (testovi): tekstovi vidljivih.
@@ -390,6 +429,7 @@ func clear() -> void:
 		if s.tween != null and s.tween.is_valid():
 			s.tween.kill()
 		s.visible = false
+		_set_see_through(s, false)
 	for sp in _close_sparks + _gold_sparks:
 		sp.visible = false
 	herald.visible = false

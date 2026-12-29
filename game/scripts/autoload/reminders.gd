@@ -90,9 +90,17 @@ func _notification(what: int) -> void:
 			back()
 
 
+## Build 24 pregled #10: izlaz Back dugmetom s početnog ekrana (quit_on_go_back) ugasi petlju, a
+## APPLICATION_PAUSED možda ne stigne prije toga; WM_CLOSE_REQUEST se za Back ne šalje. Autoload
+## izlazi iz stabla tek kad se igra gasi, pa se i tada zakaže. Back u igri (zatvaranje prozora)
+## ne zakazuje ništa — WM_GO_BACK_REQUEST se namjerno ne sluša.
+func _exit_tree() -> void:
+	leave()
+
+
 ## Igrač izlazi: zakaži podsjetnike za dane poslije današnjeg (ništa kad nije pristao).
 func leave() -> void:
-	if _backend == null:
+	if _backend == null or not is_instance_valid(_backend):
 		return
 	_backend.call("cancel_all")
 	last_plan = ReminderPolicy.plan(_now(), pref(UiSettings.K_REMINDERS), _tutorial_done(),

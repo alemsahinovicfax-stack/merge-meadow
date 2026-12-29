@@ -14,6 +14,8 @@ extends SceneTree
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
 ##   6. zaključan red („???") nema detalj;
 ##   7. zaglavlje sezone ima tagline; skrol kroz sezonu drži zalijepljeno zaglavlje te sezone na vrhu;
+##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2); njegova pozadina prati
+##      papir albuma (b24 #7);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
@@ -158,7 +160,9 @@ func _run() -> void:
 	var t2 := str(top[1]["type_id"])
 	var t1 := str(top[0]["type_id"])
 	var locked := str(top[2]["type_id"])
-	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true})
+	# Viđen (T1) cvijet druge sezone: T2 njegovog detalja mora biti unaprijed u pozadini (#11b).
+	var other := str((order[1]["entries"] as Array)[0]["type_id"])
+	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true, other: true})
 	_gs.set("collection_kept_tiers", {t3: 3, t2: 2})
 	_gs.set("collection_journal_pending", {})
 	_gs.set("journal_t3_claimed", {})
@@ -186,6 +190,14 @@ func _run() -> void:
 	while bool(_journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _frames(4)
+	# Build 24 pregled #11b: red viđenog cvijeta (samo T1) zatraži T2 u pozadini — detalj crta i
+	# siluetu T2, i bez ovoga bi je prvo otvaranje učitalo sinhrono.
+	if _row(other) == null:
+		_fail("setup: the %s row (second season) was not built" % other)
+	else:
+		var k2 := "%s_t2" % other
+		if not (FlowerAssets._cache.has(k2) or FlowerAssets._pending.has(k2)):
+			_fail("the T1-only %s row should prefetch its T2 art for the detail" % other)
 	var scroll: ScrollContainer = _journal.get("list_scroll")
 	scroll.scroll_vertical = 0
 	await _frames(3)
@@ -221,6 +233,10 @@ func _run() -> void:
 	var close_btn: Control = d.call("close_button")
 	if close_btn.get_global_rect().end.y > vis.size.y + 1.0:
 		_fail("Close button below the screen: %s" % str(close_btn.get_global_rect()))
+	# Build 24 pregled #13: sheet ne klizi preko trake tabova — overlay reže crtanje na stranicu.
+	var page_rect := (_journal as Control).get_global_rect()
+	if not d.clip_contents or d.get_global_rect().end.y > page_rect.end.y + 0.5:
+		_fail("the detail overlay should clip the sheet to the Journal page (clip %s, overlay %s, page %s)" % [str(d.clip_contents), str(d.get_global_rect()), str(page_rect)])
 	print("journal_detail_smoke: detail %s — '%s' · %s · %s · %s" % [t2, str(tx["note"]), str(tx["rarity"]), str(tx["grown"]), str(tx["found"])])
 
 	# 4b · dok je sheet otvoren, potez preko njega ne skrola listu
@@ -374,6 +390,59 @@ func _run() -> void:
 	var st_tag := sticky.find_child("SeasonTagline", true, false) as Label if sticky != null else null
 	if st_tag == null or st_tag.text != tagline:
 		_fail("sticky header should carry the tagline too")
+	# 7b · build 24 #2: tap na zalijepljeno zaglavlje ne ide redu koji je skrolovan ispod njega.
+	# Pravi dodir: Godot bira metu po stablu i filteru, ne po onome što se vidi (katalog #97).
+	if sticky != null and sticky.visible:
+		var sr2 := sticky.get_global_rect()
+		var under := row2.get_global_rect()
+		scroll.scroll_vertical += int(under.get_center().y - sr2.get_center().y)
+		await _frames(3)
+		sr2 = sticky.get_global_rect()
+		under = row2.get_global_rect()
+		var p := Vector2(under.position.x + 220.0, sr2.get_center().y)
+		if not sticky.visible or not under.has_point(p) or not sr2.has_point(p):
+			_fail("setup: the %s row should lie under the sticky header (sticky %s, row %s)" % [t2, str(sr2), str(under)])
+		else:
+			var coins := int(_gs.get("wallet_coins"))
+			await _tap(_screen(p))
+			await _frames(4)
+			if _is_open():
+				_fail("a tap on the sticky header must not open the row hidden under it")
+				_journal.call("close_flower_detail", false)
+				await _await_closed()
+			if int(_gs.get("wallet_coins")) != coins:
+				_fail("a tap on the sticky header must not claim anything (wallet %d -> %d)" % [coins, int(_gs.get("wallet_coins"))])
+			# Potez prstom koji počne na zaglavlju i dalje skrola listu (TouchScroller čita _input).
+			var sv := scroll.scroll_vertical
+			var p_end := p + Vector2(0.0, 240.0)
+			_touch(_screen(p), true)
+			await process_frame
+			await _drag(_screen(p), _screen(p_end))
+			_touch(_screen(p_end), false)
+			await _wait(1.5)
+			if scroll.scroll_vertical > sv - 100:
+				_fail("a drag that starts on the sticky header should still scroll the list (%d -> %d)" % [sv, scroll.scroll_vertical])
+			if _is_open():
+				_fail("a drag from the sticky header must not open a row")
+				_journal.call("close_flower_detail", false)
+				await _await_closed()
+	# 7c · build 24 #7: pozadina zalijepljenog zaglavlja prati papir albuma (Night Sky = lavanda).
+	var sticky_bg: ColorRect = _journal.get("_sticky_bg")
+	var was_frame := str(_gs.call("get_equipped_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME))
+	(_gs.get("cosmetics").get("owned") as Dictionary)["journal_night"] = true
+	_gs.call("equip_cosmetic", "journal_night")
+	await _frames(2)
+	var night := CosmeticCatalog.get_album_paper("journal_night", Color.BLACK)
+	if sticky_bg == null or not sticky_bg.color.is_equal_approx(night):
+		_fail("sticky header background should follow the album paper %s (got %s)" % [str(night), "null" if sticky_bg == null else str(sticky_bg.color)])
+	if was_frame.is_empty():
+		_gs.call("unequip_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME)
+	else:
+		_gs.call("equip_cosmetic", was_frame)
+	await _frames(2)
+	var page_bg: Color = (_journal.get_node("Bg") as ColorRect).color
+	if sticky_bg != null and not sticky_bg.color.is_equal_approx(page_bg):
+		_fail("after the frame change the sticky header should match the page again (%s vs %s)" % [str(sticky_bg.color), str(page_bg)])
 	if groups.size() > 1:
 		var g1: Control = groups[1]["group"]
 		var list: Control = _journal.get("list")
@@ -404,6 +473,16 @@ func _run() -> void:
 			_fail("field tagline overlaps the corner tiles: %s" % str(r))
 		if tl.get_line_count() > 2:
 			_fail("field tagline should fit in two lines (got %d)" % tl.get_line_count())
+		# Build 24 pregled #11a: prelaz polja (svaki frejm) ne mijenja temu taglinea — Label bi
+		# svaki put ponovo oblikovao tekst; boja se postavi samo kad se promijeni sezona.
+		var themes := [0]
+		var count_theme := func() -> void: themes[0] += 1
+		tl.theme_changed.connect(count_theme)
+		for i in 10:
+			stage.call("_apply_tagline", str(_gs.get("active_season_id")), 0.7 + 0.03 * float(i))
+		tl.theme_changed.disconnect(count_theme)
+		if int(themes[0]) > 0:
+			_fail("field transition frames should not touch the tagline theme (%d changes in 10 frames)" % int(themes[0]))
 	stage.call("close_season_field", false)
 	await _frames(3)
 	if str(stage.call("tagline_text")) != "":

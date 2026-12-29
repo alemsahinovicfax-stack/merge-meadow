@@ -142,7 +142,9 @@ func apply_wardrobe(pending: Dictionary) -> Array:
 			equipped[slot] = want
 		changed.append(slot)
 	if not changed.is_empty():
-		_owner.save_player_save()
+		# F3 (FPS b24): zatvaranje Ormara ne piše save u svom frejmu (12–16 ms) — odgođeno 0,5 s
+		# kao otvaranje polja (F2); pauza, izlaz i promjena ekrana (go_to_scene) ga snime odmah.
+		_owner.save_player_save_soon()
 		_emit_changed(changed)
 	return changed
 
@@ -191,7 +193,7 @@ func mark_wardrobe_seen() -> void:
 	if v <= wardrobe_seen:
 		return
 	wardrobe_seen = v
-	_owner.save_player_save()
+	_owner.save_player_save_soon()
 
 
 ## Analitika kupovine (analitika v2): coini već idu u zbir `s_look` kroz _try_spend_coins; ovo je

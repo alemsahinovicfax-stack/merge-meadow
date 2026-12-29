@@ -15,6 +15,9 @@ extends Control
 const JournalRow := preload("res://scripts/ui/collection_journal_row.gd")
 ## Build 24 (§ 8.6 · H5): detalj cvijeta (sheet odozdo) na tap reda otkrivenog cvijeta.
 const FlowerDetailSheet := preload("res://scripts/ui/flower_detail_sheet.gd")
+## Build 24 (§ 12.6 · I5): motiv plaćene teme u zaglavlju sezone, odmah iza imena.
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MotifBadge := preload("res://scripts/ui/theme_motif_badge.gd")
 
 const SEASONS_PER_CHUNK := 3
 ## Rad po frejmu (µs): učitavanje tekstura + gradnja redova; uvijek bar jedan red.
@@ -194,8 +197,14 @@ func _build_tick() -> void:
 		var entry: Dictionary = entries[ri]
 		# Tekstura prije reda: crtež cvijeta se učita ovdje, u budžetu, a ne u _draw.
 		var filled := UiJournal.filled_tiers(str(entry.get("state", "locked")))
+		var row_type := str(entry.get("type_id", ""))
 		for tier in range(1, filled + 1):
-			FlowerAssets.get_texture(str(entry.get("type_id", "")), tier)
+			FlowerAssets.get_texture(row_type, tier)
+		# Build 24 pregled #11b: detalj cvijeta crta i siluete viših tierova. T3 hub učita unaprijed
+		# (prefetch_rosters); T2 cvijeta koji je samo viđen ide ovdje, u pozadinskom threadu, pa ga
+		# prvo otvaranje detalja ne učita sinhrono u _draw (~6 ms na telefonu).
+		if filled == 1:
+			FlowerAssets.prefetch([row_type], 2)
 		var row := JournalRow.new()
 		row.details_requested.connect(open_flower_detail)
 		_size_row(row)
@@ -481,6 +490,12 @@ func _season_header(season_id: String, count: Dictionary) -> HBoxContainer:
 	name.text = def.display_name if def else season_id
 	UiStage.style(name, 900, UiJournal.SEASON_NAME_FONT, UiJournal.INK)
 	header.add_child(name)
+	if ThemeMotif.has_motif(season_id):
+		var motif: Control = MotifBadge.new()
+		motif.name = "ThemeMotif"
+		motif.call("setup", season_id, ThemeMotif.JOURNAL_D)
+		motif.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(motif)
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(0, 3)
 	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -551,6 +566,9 @@ func _apply_frame() -> void:
 	$Bg.color = paper
 	for cap: ColorRect in [cap_top, cap_bottom, cap_left, cap_right]:
 		cap.color = paper
+	# #7: zalijepljeno zaglavlje je „na pozadini stranice" (journal-sezona § 8.8) — isti papir.
+	if _sticky_bg != null:
+		_sticky_bg.color = paper
 	if _ornaments != null:
 		_ornaments.kind = CosmeticCatalog.get_album_ornament(frame_id) if golden else ""
 	title_accent.visible = not golden
@@ -688,7 +706,10 @@ func _build_sticky() -> void:
 	_sticky_bg = ColorRect.new()
 	_sticky_bg.name = "StickyBg"
 	_sticky_bg.color = UiJournal.PAGE_BG
-	_sticky_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Build 24 pregled #2: traka zaglavlja guta dodir — inače ide redu skrolovanom ispod nje (meta
+	# se bira po stablu, katalog #97) i otvori detalj ili uzme kristal koji se ne vidi. Skrol radi
+	# i dalje: TouchScroller i swipe huba čitaju dodir u _input, prije GUI-ja.
+	_sticky_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sticky.add_child(_sticky_bg)
 
 

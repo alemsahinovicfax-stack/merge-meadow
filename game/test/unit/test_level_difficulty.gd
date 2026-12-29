@@ -152,6 +152,30 @@ func test_second_wind_steps_with_fails_in_a_row() -> void:
 	assert_eq(_gs.run_second_wind_cut, 0.0, "a new level starts without help")
 
 
+## Build 24 pregled #5: izlaz iz runa (Pauza → Quit) nije pad — niz padova ostaje isti (ni ne
+## raste ni ne briše se), nema stepenice `second_wind`, Pip ostaje na kamenu.
+func test_quit_does_not_count_as_a_fail() -> void:
+	RunLevelLibrary.set_assist(false, true)
+	_gs.level_path_domain.set_level(SID, 18)
+	_fail_frontier()
+	_fail_frontier()
+	for _i in 3:
+		_gs.begin_fresh_run()
+		_gs.finish_run({}, 0, true, 12.0, 0, true)
+	assert_eq(_gs.level_path_domain.fail_streak_of(SID, 18), 2, "three quits leave the streak at two fails")
+	assert_true(_of("second_wind").is_empty(), "quits never reach a Second wind step")
+	var runs := _of("run")
+	assert_eq(runs.size(), 5)
+	assert_true(bool(runs[4].get("quit", false)), "the run note says it was a quit")
+	assert_false(bool(runs[1].get("quit", true)), "a real fail is not a quit")
+	assert_eq(_gs.level_path_domain.level_of(SID), 18, "a quit does not move Pip")
+	_gs.begin_fresh_run()
+	assert_eq(_gs.run_second_wind_cut, 0.0, "two real fails: no help yet")
+	_fail_frontier()
+	assert_eq(_gs.level_path_domain.fail_streak_of(SID, 18), 3, "the next real fail continues the streak")
+	assert_eq(_of("second_wind").size(), 1)
+
+
 func test_second_wind_stacks_on_the_gentle_curve() -> void:
 	RunLevelLibrary.set_assist(true, true)
 	_gs.level_path_domain.set_level(SID, 20)
