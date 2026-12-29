@@ -10,7 +10,8 @@
 # - --rendering-driver opengl3 --audio-driver Dummy, prozor van ekrana (-12000,-12000), bez zvuka
 #   (bez -Check otvara prozor: od 2026-12-28 samo kad vlasnik dozvoli prozore; -Check je headless)
 # - čeka >= -MinFreeMB slobodnog RAM-a; ne gasi nijedan Godot (ni vlasnikovu igru)
-# - env MM_GODOT_GATE=<json s "ok_godot">: prije svakog Godota čeka ok_godot = true (čuvar laptopa);
+# - env MM_GODOT_GATE=<state.json čuvara>: prije svakog Godota čeka ok_godot = true i praznu rezervaciju
+#   (scripts\godot-gate.ps1; nečitljivo stanje ili fajl koji fali = čekaj, review N-36);
 #   run koji je ugašen izvana (bez završnog reda) ponovi do 2 puta. Stanje pri startu ide u <log>.meta
 #   (red GATE). Vrijedi i za redesign-first-draw.ps1 i phone-perf-run.ps1 -RunLaptop (zovu ovu skriptu).
 # - typeperf svake sekunde (CPU ukupno, GPU 3D po procesu, slobodan RAM) -> <Out>\perf.csv
@@ -46,27 +47,14 @@ $progress = Join-Path $Out "progress.txt"
 
 function Get-FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) }
 
-# Kapija (opciono, env MM_GODOT_GATE = putanja do JSON-a s "ok_godot"): prije svakog Godota čeka
-# ok_godot = true, npr. stanje čuvara laptopa koji gasi Godot agenata kad se laptop pregrije ili je
-# baterija pri kraju. Fajl se prepisuje svakih ~15 s, pa nečitljiv JSON znači „pokušaj ponovo".
-# Vraća stanje (JSON tekst) za .meta, da se vidi opterećenje pri startu mjerenja.
+# Kapija (opciono, env MM_GODOT_GATE = state.json čuvara laptopa, koji gasi Godot agenata kad se laptop
+# pregrije ili je baterija pri kraju): scripts\godot-gate.ps1. Vraća stanje (JSON tekst) za .meta, da se
+# vidi opterećenje pri startu mjerenja.
+. "$PSScriptRoot\godot-gate.ps1"
 $gateFile = "$env:MM_GODOT_GATE"
-function Wait-GodotGate {
-    if ($gateFile -eq "" -or -not (Test-Path $gateFile)) { return "" }
-    $waited = 0
-    while ($true) {
-        $raw = ""
-        try { $raw = (Get-Content $gateFile -Raw -ErrorAction Stop).Trim(); $st = $raw | ConvertFrom-Json } catch { $st = $null }
-        if ($st -and $st.ok_godot -eq $true) { return $raw }
-        if ($waited -ge 7200) { throw "Kapija $gateFile ne pušta Godot ni poslije 2 h: $raw" }
-        if ($waited % 300 -eq 0) { "$(Get-Date -Format o) čekam kapiju ($gateFile): $raw" | Out-File $progress -Append -Encoding utf8 }
-        Start-Sleep -Seconds 15
-        $waited += 15
-    }
-}
 
 function Invoke-BenchGodot([string]$Log, [string]$Script, [bool]$Headless, [string[]]$EnvPairs) {
-    $gateState = Wait-GodotGate
+    $gateState = Wait-GodotGate $gateFile $progress
     $waited = 0
     while ((Get-FreeMB) -lt $MinFreeMB) {
         if ($waited -ge 900) { throw "Nema $MinFreeMB MB slobodnog RAM-a ni poslije 15 min." }
