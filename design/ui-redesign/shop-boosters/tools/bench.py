@@ -42,6 +42,14 @@ SCENES = {
     "loot":        ("boosters", "", "loot", 2.6),
     "support":     ("boosters", "", "reward", 5.2),
     "rm-hint":     ("boosters", "rm=1", "hint", 7.5),
+    # round 7: run previews (one animated Pip, track scroll, pickups), Home Boosts, the route to Camp
+    "list-run":    ("boosters-run", "", None, 4.0),
+    "sheet-magnet": ("boosters", "", "magnet4", 9.0),
+    "sheet-twin":  ("boosters", "", "twin4", 10.0),
+    "sheet-loot":  ("boosters", "", "loot4", 10.0),
+    "rm-run":      ("boosters", "rm=1", "magnet4", 6.0),
+    "home-boosts": ("home", "", "homeBoosts", 3.0),
+    "route-camp":  ("home-boosts-short", "", "route", 4.5),
 }
 METRICS = ("ScriptDuration", "LayoutDuration", "RecalcStyleDuration", "TaskDuration")
 # trace: busy time of OUR renderer process only (the shared Edge also runs other sessions' tabs)

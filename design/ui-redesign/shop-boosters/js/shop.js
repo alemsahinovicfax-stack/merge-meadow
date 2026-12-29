@@ -71,9 +71,15 @@
 
   // =========================================================== state
   const S = {
-    coins: 2420, hintOwned: false, amLevel: 1, amSel: 2,
-    stash: { tulip: 7, sunflower: 12, pumpkin: 3 },
-    loot: { have: 11, need: 40, flower: "pumpkin", season: "Frost Orchard", seasonFlower: "crystal_peony", step: 0, allOpen: false },
+    coins: 2420, hintOwned: false,
+    // field boosts (game_state.gd season_upgrades[season] = {magnet, loot, twin, automerge}); the Shop
+    // sheet and the Home Boosts sheet read and write the same levels
+    lv: { magnet: 1, loot: 0, twin: 0, automerge: 1 },
+    sel: { magnet: 2, loot: 1, twin: 1, automerge: 2 },
+    stash: { tulip: 7, sunflower: 12, pumpkin: 11, clover: 9, daisy: 6, buttercup: 4 },
+    seeds: { clover: 14, daisy: 9, buttercup: 6, tulip: 3, sunflower: 2 },
+    view: "shop", route: null, miss: null,
+    loot: { need: 40, flower: "pumpkin", season: "Frost Orchard", seasonFlower: "crystal_peony", step: 0, allOpen: false },
     iap: false, freeCoins: true, fc: { state: "ready", left: 3, daily: 3, amount: 40 },
     removeAds: false, starter: false, example: false,
     tab: "boosters", confirm: null, bought: null, busy: null, restoring: false,
@@ -81,29 +87,99 @@
   };
   // Loot Burst art (ui-capture branch): the season whose ★3 flower the burst gives
   const LOOT_ART = { pumpkin: "art/loot_burst_country_bloom.svg", crystal_peony: "art/loot_burst_frost_orchard.svg" };
+  // the Loot Burst goal counts the same ★3 flowers the Camp shows (Harvest Pumpkin for Frost Orchard)
+  Object.defineProperty(S.loot, "have", { get: () => S.stash.pumpkin, set: (v) => { S.stash.pumpkin = v; }, enumerable: true });
+  // Auto Merge level is S.lv.automerge (older states set amLevel / amSel)
+  Object.defineProperty(S, "amLevel", { get: () => S.lv.automerge, set: (v) => { S.lv.automerge = v; }, enumerable: true });
+  Object.defineProperty(S, "amSel", { get: () => S.sel.automerge, set: (v) => { S.sel.automerge = v; }, enumerable: true });
   const AM_SEC = [0, 8, 6, 4, 2];
-  const AM_COST = [null, { f: "tulip", n: 5, c: 100 }, { f: "sunflower", n: 10, c: 250 }, { f: "pumpkin", n: 2, c: 500 }, { f: "pumpkin", n: 5, c: 800 }];
-  const FLOWER_NAME = { tulip: "Tulip", sunflower: "Sunflower", pumpkin: "Pumpkin", crystal_peony: "Crystal Peony" };
+  // display names from seasons.json (Country Bloom roster)
+  const FLOWER_NAME = { tulip: "Barn Tulip", sunflower: "Sunfence", pumpkin: "Harvest Pumpkin", crystal_peony: "Crystal Peony",
+    clover: "Meadow Clover", daisy: "Field Daisy", buttercup: "Buttercup Lane" };
+
+  // ---- field boosts (round 7): one table, same for Shop and Home
+  // names ui_camp.gd:748 BOOST_NAMES; text upgrade_card.gd:23-28; effect main_menu.gd:721-739 _effect_parts
+  const TRACKS = {
+    magnet: { name: "Magnet", sub: "Pulls nearby pickups to Pip", label: "Reach", vals: [40, 95, 150, 205, 260], fmt: (v) => String(v), iconBg: "#FDE3DE", where: "Run" },
+    loot: { name: "Loot Boost", sub: "More coins & seeds every run", label: "Loot", vals: [1, 1.25, 1.5, 1.75, 2], fmt: (v) => "×" + (Number.isInteger(v) ? v.toFixed(1) : String(v)), iconBg: "#F1E6DA", where: "Run" },
+    twin: { name: "Twin Seeds", sub: "A seed can drop as a pair", label: "Pairs", vals: [0, 8, 16, 24, 32], fmt: (v) => v + "%", iconBg: "#E2F3E8", where: "Run" },
+    automerge: { name: "Auto Merge", sub: "Merges a matching pair for you", label: "Timer", vals: [0, 8, 6, 4, 2], fmt: (v) => (v ? v + "s" : "Off"), iconBg: "#DCF0F0", where: "Arena" },
+  };
+  const TRACK_ORDER = ["magnet", "loot", "twin", "automerge"];            // game_state.gd:3146 UPGRADE_TRACKS
+  // ui_camp.gd:101-120: the index is the CURRENT level (0-3); slot 0/1 = the season's ★2 flowers, 2 = its ★3
+  const UP_FLOWER_COSTS = [5, 10, 2, 5], UP_FLOWER_SLOT = [0, 1, 2, 2], UP_COIN_COST = [100, 250, 500, 800];
+  const SEASON_SLOTS = { country_bloom: ["tulip", "sunflower", "pumpkin"] };  // boost_price_smoke.gd:10-23
+  const SEED_COIN = { 1: 1, 2: 2, 3: 4 }, FLOWER_COIN = { 1: 5, 2: 10, 3: 20 };   // game_state.gd:62-64 exchange
+  /** Next level's price and what is missing (game_state.gd:3180-3199 upgrade_shortfall). */
+  function trackCost(track) {
+    const l = S.lv[track];
+    if (l >= 4) return null;
+    const f = SEASON_SLOTS.country_bloom[UP_FLOWER_SLOT[l]], n = UP_FLOWER_COSTS[l], c = UP_COIN_COST[l];
+    const have = S.stash[f] || 0;
+    return { track, level: l + 1, coins: c, flower: f, n, have, needF: Math.max(0, n - have), needC: Math.max(0, c - S.coins),
+      flowers: [{ type: f, n, miss: have < n, need: n - have }] };
+  }
+  const isShort = (c) => !!c && (c.needF > 0 || c.needC > 0);
 
   // Booster catalog — a new booster is one row here (+ a preview scenario if it has a sheet).
   const SECTIONS = [
     { id: "arena", title: "Arena helpers", icon: "ui/arena/icon_target.svg" },
+    { id: "run", title: "Run boosts", icon: "ui/chrome/icon_seed.svg" },
     { id: "season", title: "Season boosts", icon: "ui/chrome/icon_flower.svg" },
   ];
   const BOOSTERS = [
     { id: "merge_hint", section: "arena", kind: "once", name: "Merge Hint", sub: "Marks the closest match", price: 1500, preview: "hint", icon: "ui/arena/icon_target.svg", iconBg: "#DCF5EC" },
-    { id: "auto_merge", section: "arena", kind: "levels", name: "Auto Merge", sub: "Merges a matching pair for you", preview: "auto", icon: "ui/arena/icon_auto_merge.svg", iconBg: "#DCF0F0" },
+    { id: "auto_merge", section: "arena", kind: "levels", track: "automerge", name: "Auto Merge", sub: "Merges a matching pair for you", preview: "auto", icon: "ui/arena/icon_auto_merge.svg", iconBg: "#DCF0F0" },
     { id: "example", section: "arena", kind: "stock", name: "Example booster", sub: "How a booster with stock looks", price: 500, preview: null, icon: "ui/chrome/icon_special.svg", demo: true },
+    { id: "magnet", section: "run", kind: "levels", track: "magnet", name: "Magnet", sub: "Pulls nearby pickups to Pip", preview: "run" },
+    { id: "loot_boost", section: "run", kind: "levels", track: "loot", name: "Loot Boost", sub: "More coins & seeds every run", preview: "run" },
+    { id: "twin_seeds", section: "run", kind: "levels", track: "twin", name: "Twin Seeds", sub: "A seed can drop as a pair", preview: "run" },
     { id: "loot_burst", section: "season", kind: "repeat", name: "Loot Burst", sub: "", price: 1000, preview: null },
   ];
+  const boosterOf = (track) => BOOSTERS.find((b) => b.track === track);
+  /** What a level does, in the words of the preview (numbers = the game's, main_menu.gd:721-739). */
+  function levelText(tr, l) {
+    const v = TRACKS[tr].vals[l];
+    return tr === "automerge" ? `every ${v}s` : tr === "magnet" ? `reach ${v}` : tr === "twin" ? `${v}% pairs` : `loot ${TRACKS.loot.fmt(v)}`;
+  }
+  /** Level button small line: "every 8s" / "reach 95" / "8%" / "×1.25" */
+  const lvlSmall = (tr, l) => (tr === "automerge" ? `every ${AM_SEC[l]}s` : tr === "magnet" ? `reach ${TRACKS.magnet.vals[l]}` : tr === "twin" ? `${TRACKS.twin.vals[l]}%` : TRACKS.loot.fmt(TRACKS.loot.vals[l]));
+  function previewSay(tr, sel, lv) {
+    const now = lv ? (tr === "automerge" ? `every ${AM_SEC[lv]}s` : tr === "magnet" ? `reach ${TRACKS.magnet.vals[lv]}` : tr === "twin" ? `${TRACKS.twin.vals[lv]}%` : TRACKS.loot.fmt(TRACKS.loot.vals[lv]))
+      : tr === "magnet" ? `reach ${TRACKS.magnet.vals[0]}` : "off";
+    const what = tr === "automerge" ? `a pair every ${AM_SEC[sel]}s` : tr === "magnet" ? `reach ${TRACKS.magnet.vals[sel]}` :
+      tr === "twin" ? `${TRACKS.twin.vals[sel]}% of seeds drop as a pair` : `loot ${TRACKS.loot.fmt(TRACKS.loot.vals[sel])} at run end`;
+    return `Preview: Lv ${sel}, ${what} · Now <b>${now}</b>`;
+  }
+  const SHEET_SUB = { automerge: "Merges a matching pair for you, in the Arena", magnet: "Pulls nearby pickups to Pip, in runs",
+    twin: "A seed can drop as a pair, in runs", loot: "More coins & seeds at the end of every run" };
+  /** Boost icon like UpgradeCard._draw_glyph (upgrade_card.gd:223-304), as HTML in a 120 px box. */
+  function glyph(track) {
+    if (track === "automerge") return `<img class="g-am" src="${ic("ui/arena/icon_auto_merge.svg")}" alt="">`;
+    if (track === "magnet") {
+      // horseshoe opening up: ink 26 under red #E8665A 18, r 22, legs 20, tips #DCE3E8, three pull dashes
+      const cx = 60, cy = 70, r = 22, leg = 20;
+      const d = `M ${cx - r} ${cy - leg} L ${cx - r} ${cy} A ${r} ${r} 0 0 0 ${cx + r} ${cy} L ${cx + r} ${cy - leg}`;
+      return `<svg viewBox="0 0 120 120"><path d="${d}" fill="none" stroke="#2D3436" stroke-width="26"/><path d="${d}" fill="none" stroke="#E8665A" stroke-width="18"/>` +
+        [cx - r, cx + r].map((x) => `<rect x="${x - 13}" y="${cy - leg - 16}" width="26" height="16" fill="#DCE3E8" stroke="#2D3436" stroke-width="3"/>`).join("") +
+        [[44, 18, 40, 8], [60, 14, 60, 4], [76, 18, 80, 8]].map(([a, b, c, e]) => `<path d="M ${a} ${b} L ${c} ${e}" stroke="#2D3436" stroke-width="5" stroke-linecap="round"/>`).join("") + `</svg>`;
+    }
+    if (track === "loot") {
+      return `<svg viewBox="0 0 120 120"><path d="M 30 98 Q 24 62 46 52 L 74 52 Q 96 62 90 98 Q 60 106 30 98 Z" fill="#D9A066" stroke="#2D3436" stroke-width="4"/>` +
+        `<path d="M 44 52 L 40 34 Q 60 26 80 34 L 76 52 Z" fill="#D9A066" stroke="#2D3436" stroke-width="4"/><rect x="40" y="46" width="40" height="10" rx="4" fill="#9B6A3C" stroke="#2D3436" stroke-width="3"/></svg>` +
+        `<img class="g-coin" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`;
+    }
+    return `<img class="g-sa" src="${ic("ui/chrome/icon_seed.svg")}" alt=""><img class="g-sb" src="${ic("ui/chrome/icon_seed.svg")}" alt="">`;
+  }
   const visibleBooster = (b) => (b.id === "example" ? S.example : b.id === "loot_burst" ? !S.loot.allOpen : true);
 
   // =========================================================== mount
   let ph, gp, ov, pages = {}, tabsRow, sheet = null, needEl = null, toastEl = null;
   let OVH = 2400;
   function mount() {
-    ph = MM.phone.mount({ tab: "shop", coins: S.coins, seeds: 100, flowers: 38 });
-    const pageH = ph.page.clientHeight / SCALE;
+    ph = MM.phone.mount({ tab: S.view, coins: S.coins, onTab: (id) => { live(); goView(id, { navSet: false }); },
+      seeds: Object.values(S.seeds).reduce((a, b) => a + b, 0), flowers: Object.values(S.stash).reduce((a, b) => a + b, 0) });
+    pageH = ph.page.clientHeight / SCALE;
     gp = h("div", "gp", ph.page);
     gp.style.height = pageH + "px";
     gp.style.transform = `scale(${SCALE})`;
@@ -123,6 +199,7 @@
     for (const k in pages) enableDragScroll(pages[k]);
     buildBoosters();
     buildSupport();
+    buildViews();
     // confirm bar: 1 -> 0 linear over T_CONFIRM_TIMEOUT (shop_buy_button.gd:77); also in Reduce motion
     renderers.add((n) => {
       if (!S.confirm) return;
@@ -145,6 +222,11 @@
       auto4: () => { S.amSel = 4; demoTap('[data-b="auto_merge"] .vig'); },
       loot: () => { demoTap('[data-b="loot_burst"] .buy'); after(0.4, () => demoTap('[data-b="loot_burst"] .buy')); },
       reward: () => { selectTab("support"); after(0.4, () => demoTap(".fc")); },
+      magnet4: () => { S.sel.magnet = 4; demoTap('[data-b="magnet"] .vig'); },
+      twin4: () => { S.sel.twin = 4; demoTap('[data-b="twin_seeds"] .vig'); },
+      loot4: () => { S.sel.loot = 4; demoTap('[data-b="loot_boost"] .vig'); },
+      homeBoosts: () => { goView("home"); after(0.5, () => demoTap(".bt-tile")); },
+      route: () => demoTap('.ucard[data-t="twin"] .uface'),
       scroll: () => {            // drag-scroll the list down and back, 4 s (4 cards so it scrolls on 20:9 too)
         if (!S.example) { S.example = true; buildBoosters(); }
         const pg = page(), max = pg.scrollHeight - pg.clientHeight, t0 = CUR;
@@ -421,29 +503,29 @@
     after(TT.buying.sec, () => { if (S.bought === bt) { S.bought = null; refresh(); } });
   }
   const boughtCfg = (id) => (S.bought && S.bought.id === id ? { state: "bought", label: S.bought.label } : null);
-  function amCost() {
-    const nx = S.amLevel + 1;
-    if (nx > 4) return null;
-    const c = AM_COST[nx];
-    const have = S.stash[c.f] || 0;
-    return { level: nx, coins: c.c, flowers: [{ type: c.f, n: c.n, miss: have < c.n, need: c.n - have }] };
-  }
+  const amCost = () => trackCost("automerge");
   function buyHint(btn) {
     // like a coin look (shop_screen.gd:540): coins_spend, "✓ Yours" + ring, no toast
     coinFlow("merge_hint", 1500, btn, () => { S.hintOwned = true; markBought("merge_hint", "Yours"); });
   }
-  function buyAuto(btn) {
-    const c = amCost();
+  /** Next level of a field boost from the Shop (card or preview sheet). Short of flowers or coins:
+   *  ui_denied + shake, then to Camp (FIX-TEL-9d, never the Shop). Enough: the Shop's two taps, then
+   *  the same act as the Boosts sheet on Home (main_menu.gd:871): upgrade (+ haptic 25), no toast. */
+  function buyTrack(track, btn) {
+    const c = trackCost(track);
     if (!c) return;
-    // the same act as the Boosts sheet on Home (main_menu.gd:871): upgrade (+ haptic 25), no toast
-    coinFlow("auto_merge", c.coins, btn, () => {
-      for (const f of c.flowers) S.stash[f.type] -= f.n;
-      S.amLevel = c.level;
-      S.amSel = Math.min(4, S.amLevel + 1);
-      markBought("auto_merge", `Lv ${c.level}`);
-      if (sheet && sheet.id === "auto_merge") restartPreview(sheet, S.amSel);
-    }, c.flowers, { sound: "upgrade" });
+    const id = boosterOf(track).id;
+    if (isShort(c)) { S.confirm = null; refresh(); missingToCamp(track, btn); return; }
+    coinFlow(id, c.coins, btn, () => grantTrack(track, c), c.flowers, { sound: "upgrade" });
   }
+  function grantTrack(track, c) {
+    for (const f of c.flowers) S.stash[f.type] -= f.n;
+    S.lv[track] = c.level;
+    S.sel[track] = Math.min(4, c.level + 1);
+    markBought(boosterOf(track).id, `Lv ${c.level}`);
+    if (sheet && sheet.track === track) restartPreview(sheet, S.sel[track]);
+  }
+  const buyAuto = (btn) => buyTrack("automerge", btn);
   function buyLoot(btn) {
     if (btn._state === "play") return openOnHome();
     coinFlow("loot_burst", 1000, btn, () => lootGrant());
@@ -475,6 +557,7 @@
       const list = BOOSTERS.filter((b) => b.section === sec.id && visibleBooster(b));
       if (!list.length) continue;
       const head = h("div", "sec" + (sec.id !== SECTIONS[0].id ? " later" : ""), page);
+      head.dataset.sec = sec.id;
       const i = h("div", "ic", head); img(ic(sec.icon), "", i);
       h("h3", "", head, sec.title);
       for (const b of list) page.appendChild(buildCard(b));
@@ -490,7 +573,13 @@
     cards[b.id] = card;
     if (b.id === "loot_burst") return buildLootCard(card);
     const vig = h("div", "vig", card);
-    if (b.preview) {
+    if (b.preview === "run") {
+      // still of the mini run (js/run.js) at Lv 2, a moment that shows the boost; no loop on the list (FPS § 9)
+      vig.classList.add("run");
+      const stage = new window.RunStage(vig, { kind: b.track, card: true, W: 1080, H: 330, pipY: 236, level: 2, align: "xMidYMid slice" });
+      stage.render(0);
+      h("div", "pv", vig, "<i></i>Preview");
+    } else if (b.preview) {
       const stage = new window.ArenaStage(vig, { kind: b.preview === "hint" ? "card-hint" : "card-auto", W: 980, H: 300, meadowY: 230, align: "xMidYMid slice" });
       stage.render(0);
       h("div", "pv", vig, "<i></i>Preview");
@@ -512,7 +601,7 @@
     if (b.kind === "levels") card._lv = h("div", "lv", nm);
     const btn = h("button", "buy", row);
     card._btn = btn;
-    const buyFn = b.id === "merge_hint" ? buyHint : b.id === "auto_merge" ? buyAuto : buyExample;
+    const buyFn = b.id === "merge_hint" ? buyHint : b.track ? (bt) => buyTrack(b.track, bt) : buyExample;
     onTap(btn, () => buyFn(btn), btn, buySnd(btn));
     if (b.preview) onTap(card, () => openSheet(b.id), card, "ui_tap");   // HubPressable tap_sfx
     else card.classList.add("flat");
@@ -561,20 +650,17 @@
         card._tag.innerHTML = `<img src="${ic("ui/chrome/check_ink.svg")}" alt="">Yours`;
         card._sub.textContent = S.hintOwned ? "On in every Arena" : b.sub;
         setBuy(card._btn, boughtCfg(b.id) || (S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === b.id ? "coins.confirm" : S.coins < b.price ? "coins.short" : "coins.buy", coins: b.price }));
-      } else if (b.id === "auto_merge") {
-        const max = S.amLevel >= 4;
+      } else if (b.track) {
+        const tr = b.track, lv = S.lv[tr], max = lv >= 4;
         card.classList.toggle("yours", max);
-        card._tag.className = "tag" + (S.amLevel > 0 ? " mint" : "");
-        card._tag.innerHTML = S.amLevel > 0 ? `Lv ${S.amLevel} · every ${AM_SEC[S.amLevel]}s` : "Off";
-        card._lv.innerHTML = [1, 2, 3, 4].map((l) => `<span class="${l <= S.amLevel ? "on" : ""}"></span>`).join("") + `<b>${max ? "Max" : "Country Bloom"}</b>`;
+        card._tag.className = "tag" + (lv > 0 ? " mint" : "");
+        card._tag.innerHTML = lv > 0 ? `Lv ${lv} · ${levelText(tr, lv)}` : "Off";
+        card._lv.innerHTML = [1, 2, 3, 4].map((l) => `<span class="${l <= lv ? "on" : ""}"></span>`).join("") + `<b>${max ? "Max" : "Country Bloom"}</b>`;
         card._sub.textContent = b.sub;
-        const c = amCost();
+        const c = trackCost(tr);
         if (boughtCfg(b.id)) setBuy(card._btn, boughtCfg(b.id));
         else if (max) setBuy(card._btn, { state: "owned", label: "Max" });
-        else {
-          const short = S.coins < c.coins || c.flowers.some((f) => f.miss);
-          setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : short ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
-        }
+        else setBuy(card._btn, { state: S.confirm === b.id ? "coins.confirm" : isShort(c) ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
       } else if (b.id === "example") {
         card._tag.style.display = "none";
         card._count.textContent = "×" + (S.exampleCount || 3);
@@ -602,9 +688,14 @@
   }
 
   // =========================================================== sheet (Merge Hint / Auto Merge)
+  /** Preview sheet — ONE component for the Shop and the Home Boosts sheet (owner, round 7).
+   *  id: a booster id (merge_hint, auto_merge, magnet, loot_boost, twin_seeds) or a track id;
+   *  opt.from = "home" when it opens over the Home Boosts sheet. */
   function openSheet(id, opt = {}) {
     if (sheet) return;
+    if (TRACKS[id]) id = boosterOf(id).id;
     const b = BOOSTERS.find((x) => x.id === id);
+    const track = b.track || null;
     clearNeed(); S.confirm = null;
     const layer = h("div", "", ov); layer.id = "sheet-layer"; layer.className = "open";
     const back = h("div", "backdrop", layer);
@@ -612,16 +703,21 @@
     h("div", "grab", sh);
     const close = h("button", "close", sh, "<span>×</span>");
     const hd = h("div", "hd", sh);
-    const icd = h("div", "ic", hd); icd.style.background = b.iconBg; img(ic(b.icon), "", icd);
+    const icd = h("div", "ic", hd);
+    icd.style.background = track ? TRACKS[track].iconBg : b.iconBg;
+    if (track) { icd.classList.add("glyph"); icd.innerHTML = glyph(track); } else img(ic(b.icon), "", icd);
     const tx = h("div", "", hd);
     h("h2", "", tx, b.name);
-    const sub = h("p", "", tx, id === "merge_hint" ? "Hold a seed: its closest match gets marked" : "Merges a matching pair for you, in the Arena");
-    const sw = h("div", "stagew", sh);
-    const stage = new window.ArenaStage(sw, { kind: id === "merge_hint" ? "hint" : "auto", W: 1093, H: 978, level: S.amSel, reduce: S.reduce });
-    h("div", "chipl", sw, "Country Bloom · Arena");
+    const sub = h("p", "", tx, id === "merge_hint" ? "Hold a seed: its closest match gets marked" : SHEET_SUB[track]);
+    const sw = h("div", "stagew" + (b.preview === "run" ? " run" : ""), sh);
+    const lvSel = track ? S.sel[track] : 2;
+    const stage = b.preview === "run"
+      ? new window.RunStage(sw, { kind: track, level: lvSel, reduce: S.reduce })
+      : new window.ArenaStage(sw, { kind: id === "merge_hint" ? "hint" : "auto", W: 1093, H: 978, level: lvSel, reduce: S.reduce });
+    h("div", "chipl", sw, b.preview === "run" ? "Country Bloom · Run" : "Country Bloom · Arena");
     if (S.reduce) h("div", "chipl rm", sw, "Reduce motion");
-    const ticker = h("div", "ticker", sw); const tick = h("i", "", ticker);
-    const s = { id, layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false, dragY: 0 };
+    const ticker = h("div", "ticker", sw); h("i", "", ticker);
+    const s = { id, track, from: opt.from || "shop", layer, back, sh, stage, sub, t0: CUR, stageT0: CUR - (opt.stageT || 0), closing: false, dragY: 0 };
     if (id === "merge_hint") {
       const steps = h("div", "steps", sh);
       s.steps = ["Hold a seed", "Closest match is marked", "Drop to merge"].map((t, i) => h("div", "step", steps, `<span class="n">${i + 1}</span><span>${t}</span>`));
@@ -629,16 +725,16 @@
     } else {
       const lv = h("div", "levels", sh);
       s.lvls = [1, 2, 3, 4].map((l) => {
-        const e = h("button", "lvl", lv, `<b>Lv ${l}</b><small>every ${AM_SEC[l]}s</small>`);
-        onTap(e, () => { S.amSel = l; restartPreview(s, l); refreshSheet(); }, null, "ui_tap");
+        const e = h("button", "lvl", lv, `<b>Lv ${l}</b><small>${lvlSmall(track, l)}</small>`);
+        onTap(e, () => { S.sel[track] = l; restartPreview(s, l); refreshSheet(); }, null, "ui_tap");
         return e;
       });
       s.say = h("p", "say", sh, "");
     }
     const row = h("div", "buyrow", sh);
     s.btn = h("button", "buy big", row);
-    onTap(s.btn, () => (id === "merge_hint" ? buyHint(s.btn) : buyAuto(s.btn)), s.btn, buySnd(s.btn));
-    s.fine = h("p", "fine", sh, id === "merge_hint" ? "Yours for good, in every season." : "Each season has its own Auto Merge level.");
+    onTap(s.btn, () => (id === "merge_hint" ? buyHint(s.btn) : buyTrack(track, s.btn)), s.btn, buySnd(s.btn));
+    s.fine = h("p", "fine", sh, "");
     onTap(close, () => closeSheet(), null, "ui_back");       // X: ui_back on press (wardrobe_sheet.gd:932, kit ui.sheet); closeSheet plays ui_close on release
     onTap(back, () => closeSheet());
     sheetDrag(s, sh);
@@ -658,10 +754,11 @@
     }
     renderers.add(sheetFrame);
   }
-  /** New preview level (or a bought level): the loop starts again, and so do its two sound loops. */
+  /** New preview level (or a bought level): the loop starts again. */
   function restartPreview(s, level) {
     s.stage.setLevel(level);
     s.stageT0 = CUR;
+    s.stillI = -1;
   }
   function sheetDrag(s, sh) {
     let y0 = 0, dy = 0, drag = false;
@@ -681,12 +778,14 @@
     });
   }
   /** Close (main_menu.gd:1583): ui_close; from where the panel is, down CUBIC IN 0.28 s through
-   *  UiMotion.dur; the dim fades 0.28 s linear (not through UiMotion). */
-  function closeSheet() {
+   *  UiMotion.dur; the dim fades 0.28 s linear (not through UiMotion). opt.instant: gone at once, no
+   *  sound (the route to Camp: the page slides away with it, main_menu.gd MISSING_SHEET_CLOSE_AFTER). */
+  function closeSheet(opt = {}) {
     if (!sheet || sheet.closing) return;
     const s = sheet; s.closing = true; S.confirm = null; clearNeed();
-    sfx("ui_close");
     const done = () => { s.layer.remove(); renderers.delete(sheetFrame); if (sheet === s) sheet = null; refresh(); };
+    if (opt.instant) { done(); return; }
+    sfx("ui_close");
     const hh = s.sh.offsetHeight, y0 = s.dragY || 0;
     tween(M.dur(TT.sheet.out), (f) => { s.sh.style.translate = `0 ${lerp(y0, hh, f).toFixed(1)}px`; }, cubicIn);
     tween(TT.sheet.out, (f) => { s.back.style.opacity = (1 - f).toFixed(3); }, lin, done);
@@ -699,12 +798,17 @@
     const st = s.stage;
     st.setReduce(S.reduce);
     if (S.reduce) {
+      // Reduce motion really stops the loop (fps-budzet-godot.md § 9 rule 10): a still is drawn
+      // once when it changes (every 2.4 s), not every frame
       const i = Math.floor(Math.max(0, n - s.stageT0) / 2.4) % st.sc.stills.length;
+      if (s.stillI === i) return;
+      s.stillI = i;
       st.renderStill(i);
       if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === i));
       s.sh.querySelector(".ticker i").style.transform = "scaleX(0)";
       return;
     }
+    s.stillI = -1;
     const res = st.render(n - s.stageT0);
     if (s.steps) s.steps.forEach((e, k) => e.classList.toggle("on", k === res.step));
     s.sh.querySelector(".ticker i").style.transform = `scaleX(${(st.t / st.sc.L).toFixed(4)})`;
@@ -715,25 +819,24 @@
     if (s.id === "merge_hint") {
       setBuy(s.btn, boughtCfg("merge_hint") || (S.hintOwned ? { state: "owned", label: "Yours" } : { state: S.confirm === "merge_hint" ? "coins.confirm" : S.coins < 1500 ? "coins.short" : "coins.buy", coins: 1500 }));
       s.fine.textContent = S.hintOwned ? "On automatically whenever you hold a seed." : "Yours for good, in every season.";
-    } else {
-      s.lvls.forEach((e, k) => {
-        const l = k + 1;
-        e.className = "lvl" + (l <= S.amLevel ? " own" : "") + (l === S.amLevel + 1 ? " next" : "") + (l === S.amSel ? " sel" : "");
-        e.querySelectorAll(".ck,.nx").forEach((x) => x.remove());
-        if (l <= S.amLevel) h("span", "ck", e, `<img src="${ic("ui/chrome/check_confirm.svg")}" alt="">`);
-        if (l === S.amLevel + 1) h("span", "nx", e, "Next");
-      });
-      const now = S.amLevel ? `Now <b>every ${AM_SEC[S.amLevel]}s</b>` : "Now <b>off</b>";
-      s.say.innerHTML = `Preview: Lv ${S.amSel}, a pair every ${AM_SEC[S.amSel]}s · ${now}`;
-      const c = amCost();
-      if (boughtCfg("auto_merge")) setBuy(s.btn, boughtCfg("auto_merge"));
-      else if (!c) setBuy(s.btn, { state: "owned", label: "Max level" });
-      else {
-        const short = S.coins < c.coins || c.flowers.some((f) => f.miss);
-        setBuy(s.btn, { state: S.confirm === "auto_merge" ? "coins.confirm" : short ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
-      }
-      s.fine.textContent = c ? `Upgrade to Lv ${c.level}: a pair every ${AM_SEC[c.level]}s. Same price as in Boosts on Home.` : "Fastest level. Each season has its own.";
+      return;
     }
+    const tr = s.track, lv = S.lv[tr], sel = S.sel[tr];
+    s.lvls.forEach((e, k) => {
+      const l = k + 1;
+      e.className = "lvl" + (l <= lv ? " own" : "") + (l === lv + 1 ? " next" : "") + (l === sel ? " sel" : "");
+      e.querySelectorAll(".ck,.nx").forEach((x) => x.remove());
+      if (l <= lv) h("span", "ck", e, `<img src="${ic("ui/chrome/check_confirm.svg")}" alt="">`);
+      if (l === lv + 1) h("span", "nx", e, "Next");
+    });
+    s.say.innerHTML = previewSay(tr, sel, lv);
+    const c = trackCost(tr), id = s.id;
+    if (boughtCfg(id)) setBuy(s.btn, boughtCfg(id));
+    else if (!c) setBuy(s.btn, { state: "owned", label: "Max level" });
+    else setBuy(s.btn, { state: S.confirm === id ? "coins.confirm" : isShort(c) ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
+    const nm = TRACKS[tr].name;
+    s.fine.textContent = c ? `Upgrade to Lv ${c.level}: ${tr === "automerge" ? `a pair every ${AM_SEC[c.level]}s` : levelText(tr, c.level)}. Same price as in Boosts on Home.`
+      : `Top level. Each season has its own ${nm} level.`;
   }
 
   // =========================================================== Support tab
@@ -876,7 +979,422 @@
     after(1.4, () => { S.restoring = false; refresh(); toast("Purchases restored"); });
   }
 
-  function refresh() { refreshBoosters(); refreshSupport(); refreshSheet(); }
+  // =========================================================== hub pages (round 7): Home, Camp
+  // Hub pages in the game (meta_hub_pages.gd:6-10): SHOP 0, COLLECTION 1, MAIN 2, CAMP 3, ARENA 4.
+  const VIEW_ORDER = ["shop", "journal", "home", "camp", "arena"];
+  const views = {};
+  let pageH = 2113;
+  function buildViews() {
+    views.shop = gp;
+    for (const id of ["journal", "home", "camp", "arena"]) {
+      const v = h("div", "gp hub " + id, ph.page);
+      v.style.height = pageH + "px";
+      v.style.transform = `scale(${SCALE})`;
+      views[id] = v;
+    }
+    for (const id of ["journal", "arena"]) h("div", "note hubnote", views[id], `<span class="i">i</span><span>The ${id === "journal" ? "Journal" : "Arena"} page is not part of this mockup.</span>`);
+    buildHome();
+    for (const id in views) views[id].style.display = id === S.view ? "" : "none";
+    if (S.view === "camp") buildCamp();
+    // scripted taps (videos) reach the kit's nav buttons the same way as a finger: ui_tab on press
+    ph.nav.querySelectorAll(".mm-tab").forEach((b) => {
+      b._tap = () => { if (ph.setTab(b.dataset.tab)) goView(b.dataset.tab, { navSet: false }); };
+      b._press = b; b._snd = () => "ui_tab";
+    });
+  }
+  /** Page change like SwipePager.go_to_page (swipe_pager.gd:155-163): pages host x, CUBIC OUT,
+   *  UiMotion.dur(0.28). The mockup slides straight from the old page to the new one. */
+  function goView(id, opt = {}) {
+    if (id === S.view || !views[id]) return;
+    const old = S.view; S.view = id;
+    if (opt.navSet !== false) ph.setTab(id, { sfx: opt.sfx });
+    if (old === "camp") clearMissing(true);                  // leaving Camp clears the highlight at once
+    clearNeed(); S.confirm = null;
+    if (id === "camp" && !opt.keepCamp) buildCamp();
+    if (id === "home") refreshHome();
+    const vOld = views[old], vNew = views[id];
+    vNew.style.display = "";
+    const dir = VIEW_ORDER.indexOf(id) > VIEW_ORDER.indexOf(old) ? 1 : -1, W = 1080 * SCALE;
+    kill(S.pagerTw);
+    S.pagerTw = tween(M.dur(0.28), (f) => {
+      vOld.style.translate = `${(-dir * W * f).toFixed(2)}px 0`;
+      vNew.style.translate = `${(dir * W * (1 - f)).toFixed(2)}px 0`;
+    }, cubicOut, () => { vOld.style.display = "none"; vOld.style.translate = ""; vNew.style.translate = ""; S.pagerTw = null; });
+    refresh();
+  }
+
+  // ----------------------------------------------------------- Home: field + Boosts tile
+  const home = {};
+  function buildHome() {
+    const v = views.home;
+    v.innerHTML = "";
+    const svg = MM.svgEl("svg", { class: "field", viewBox: `0 0 1080 ${pageH}`, preserveAspectRatio: "xMidYMid slice" }, v);
+    window.buildMeadow(svg, 1080, pageH, { yOffset: 120, seed: 5 });
+    const fl = MM.svgEl("g", {}, svg);
+    const spots = [["tulip", 230, 0.52], ["clover", 400, 0.6], ["sunflower", 700, 0.55], ["daisy", 860, 0.64], ["buttercup", 180, 0.72], ["pumpkin", 820, 0.8], ["clover", 560, 0.78], ["daisy", 330, 0.86]];
+    for (const [t, x, yk] of spots) { const g = MM.svgEl("g", { transform: `translate(${x} ${Math.round(pageH * yk)})` }, fl); window.flowerImage(g, t, 3, 130); }
+    const pg = MM.svgEl("g", { transform: `translate(540 ${Math.round(pageH * 0.7)}) scale(1.25)` }, svg);
+    new window.Rig(pg, "pip", { views: ["front"], skin: "classic" }).pose("idle", 0);
+    h("div", "hseason-name", v, "Country Bloom");
+    // field_upgrades_button.gd: 180 × 180 sticker at (876, 24), glyph 74 + 4 rows of 4 level dots, no text
+    const tile = home.tile = h("button", "bt-tile", v);
+    tile.setAttribute("aria-label", "Boosts");
+    h("span", "gl", tile, `<svg viewBox="0 0 74 74"><path d="M 18 34 L 37 20 L 56 34 M 18 50 L 37 36 L 56 50" fill="none" stroke="#2D3436" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+    home.rows = TRACK_ORDER.map(() => { const r = h("span", "row", tile); return [0, 1, 2, 3].map(() => h("i", "", r)); });
+    home.dot = h("span", "ndot", tile);
+    onTap(tile, () => openHomeSheet(), tile, "ui_tap");          // field_upgrades_button.gd:131-146
+    // notify dot breath 1 -> 1.12, 1.6 s (notify_dot.gd:17-32); only while Home is on screen, none in Reduce motion
+    renderers.add((n) => {
+      if (S.view !== "home" || !home.dot.isConnected) return;
+      const k = S.reduce || hsheet ? 1 : 1 + 0.06 * (1 - Math.cos((2 * Math.PI * n) / 1.6));
+      home.dot.style.scale = k === 1 ? "" : k.toFixed(4);
+    });
+    refreshHome();
+  }
+  const anyCan = () => TRACK_ORDER.some((tr) => { const c = trackCost(tr); return c && !isShort(c); });
+  function refreshHome() {
+    if (!home.tile) return;
+    TRACK_ORDER.forEach((tr, i) => home.rows[i].forEach((d, k) => d.classList.toggle("on", k < S.lv[tr])));
+    home.dot.style.display = anyCan() ? "" : "none";
+    refreshHomeSheet();
+  }
+
+  // ----------------------------------------------------------- Home Boosts sheet (main_menu.gd:1560-1648)
+  let hsheet = null;
+  function openHomeSheet(opt = {}) {
+    if (hsheet) return;
+    clearNeed();
+    const layer = h("div", "", ov); layer.id = "hsheet-layer";
+    const dim = h("div", "hdim", layer);
+    const panel = h("div", "hpanel", layer);
+    panel.style.height = Math.min(1486, OVH - 110) + "px";             // SHEET_UPGRADES_H 1486
+    h("div", "hhandle", panel);
+    h("div", "hseason", panel, "<span>Country Bloom</span>");
+    const note = h("div", "hnote", panel, "");
+    const list = h("div", "hcards", panel);
+    const hs = { layer, dim, panel, note, cards: {}, closing: false, dragY: 0, flash: null };
+    for (const tr of TRACK_ORDER) hs.cards[tr] = buildUpCard(tr, list);
+    h("div", "hspacer", panel);
+    const close = h("button", "hclose", panel, "Close");
+    onTap(close, () => closeHomeSheet(), close, "ui_tap");              // PopupButton tap_sfx ui_tap; dismiss = ui_close
+    onTap(dim, () => closeHomeSheet());
+    hsheet = hs;
+    homeSheetDrag(hs);
+    refreshHomeSheet();
+    if (!opt.instant) sfx("ui_open");
+    if (opt.instant) { dim.style.opacity = "1"; return; }
+    const hh = panel.offsetHeight;
+    panel.style.translate = `0 ${hh}px`;
+    // SheetSlide starts 2 frames late; panel 0.32 s CUBIC OUT, dim 0.22 s (main_menu.gd:1595-1604)
+    after(2 / 60, () => tween(M.dur(TT.sheet.in), (f) => { panel.style.translate = `0 ${(hh * (1 - f)).toFixed(1)}px`; }, cubicOut, () => { panel.style.translate = ""; }));
+    tween(M.dur(TT.sheet.dim), (f) => { dim.style.opacity = f.toFixed(3); }, lin);
+  }
+  function closeHomeSheet(opt = {}) {
+    const hs = hsheet;
+    if (!hs || hs.closing) return;
+    hs.closing = true;
+    const done = () => { hs.layer.remove(); if (hsheet === hs) hsheet = null; refreshHome(); };
+    if (opt.instant) { done(); return; }
+    sfx("ui_close");
+    const hh = hs.panel.offsetHeight, y0 = hs.dragY || 0;
+    tween(M.dur(TT.sheet.out), (f) => { hs.panel.style.translate = `0 ${lerp(y0, hh, f).toFixed(1)}px`; }, cubicIn);
+    tween(TT.sheet.out, (f) => { hs.dim.style.opacity = (1 - f).toFixed(3); }, lin, done);
+  }
+  function homeSheetDrag(hs) {
+    let y0 = 0, dy = 0, drag = false;
+    [hs.panel.querySelector(".hhandle"), hs.panel.querySelector(".hseason")].forEach((e) => e.addEventListener("pointerdown", (ev) => { drag = true; y0 = ev.clientY; dy = 0; ev.stopPropagation(); }));
+    addEventListener("pointermove", (ev) => { if (!drag || hsheet !== hs) return; dy = Math.max(0, (ev.clientY - y0) / (ov.getBoundingClientRect().width / 1080)); hs.dragY = dy; hs.panel.style.translate = `0 ${dy}px`; });
+    addEventListener("pointerup", () => {
+      if (!drag || hsheet !== hs) return; drag = false; live();
+      if (dy > TT.sheet.closePx) closeHomeSheet();
+      else { const from = dy; tween(TT.sheet.snap, (f) => { hs.dragY = from * (1 - f); hs.panel.style.translate = `0 ${hs.dragY.toFixed(1)}px`; }, cubicOut); }
+    });
+  }
+  /** UpgradeCard (upgrade_card.gd) + UpgradePriceButton (upgrade_price_button.gd). New in round 7:
+   *  a tap on the card (not on the price) opens the same preview sheet as the Shop. */
+  function buildUpCard(tr, list) {
+    const T = TRACKS[tr];
+    const card = h("div", "ucard", list);
+    card.dataset.t = tr;
+    const icd = h("div", "uic glyph", card, glyph(tr)); icd.style.background = T.iconBg;
+    const cp = h("div", "ucopy", card);
+    h("h4", "", cp, T.name);
+    h("p", "", cp, T.sub);
+    card._dots = h("div", "udots", cp);
+    card._eff = h("div", "ueff", cp);
+    const pb = h("div", "upb", card);
+    card._face = h("button", "uface", pb);
+    card._hint = h("div", "uhint", pb);
+    onTap(card._face, () => homeBuy(tr, card._face), card._face, "");   // tap_sfx "" (upgrade_price_button.gd:43): the act plays its sound
+    onTap(card, () => openSheet(tr, { from: "home" }), card, "ui_tap");
+    return card;
+  }
+  function refreshHomeSheet() {
+    const hs = hsheet;
+    if (!hs) return;
+    let kept = false;
+    for (const tr of TRACK_ORDER) {
+      const card = hs.cards[tr], T = TRACKS[tr], lv = S.lv[tr], c = trackCost(tr);
+      const flash = hs.flash && hs.flash.tr === tr;
+      card.classList.toggle("flash", flash);
+      card._dots.innerHTML = [1, 2, 3, 4].map((l) => `<i class="${l <= lv ? "on" : ""}${flash && l === lv ? " pop" : ""}"></i>`).join("") + `<span>Lv ${lv} / 4</span>`;
+      const now = T.fmt(T.vals[lv]);
+      card._eff.innerHTML = c ? `<span class="l">${T.label}</span><span class="v">${now}</span><i class="arr"></i><span class="nx">${T.fmt(T.vals[lv + 1])}</span>`
+        : `<span class="l">${T.label}</span><span class="v max">${now}</span>`;
+      const f = card._face;
+      if (flash) { f.className = "uface done"; f.innerHTML = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>Done</span>`; card._hint.innerHTML = ""; card._hint.style.display = "none"; continue; }
+      if (!c) { f.className = "uface done"; f.innerHTML = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>Max</span>`; card._hint.style.display = "none"; continue; }
+      const short = isShort(c), r3 = G.rarity[c.flower] === 3;
+      f.className = "uface" + (short ? " short" : "");
+      f.innerHTML = `<span class="disc ${r3 ? "r3" : "r2"}"><img src="${window.flowerUrl(c.flower, 3)}" alt=""></span>` +
+        `<span class="col"><b class="${c.needF ? "miss" : ""}">×${c.n}</b><span class="cl ${c.needC ? "miss" : ""}"><img src="${ic("ui/chrome/icon_coin.svg")}" alt="">${fmt(c.coins)}</span></span>`;
+      card._hint.style.display = short ? "" : "none";
+      const parts = [];
+      if (c.needF) parts.push(`${c.needF} <span class="disc ${r3 ? "r3" : "r2"}"><img src="${window.flowerUrl(c.flower, 3)}" alt=""></span>`);
+      if (c.needC) parts.push(`${fmt(c.needC)} <img class="coin" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`);
+      card._hint.innerHTML = short ? `Need ${parts.join(" · ")}` : "";
+      // "Uses flowers saved for <next season>" (game_state.gd:3123-3136): a buyable level paid with the ★3
+      // flower that would drop below what Frost Orchard needs (40 ★3)
+      if (!short && r3 && S.stash.pumpkin - c.n < S.loot.need) kept = true;
+    }
+    hs.note.textContent = kept ? "Uses flowers saved for Frost Orchard" : "";
+  }
+  /** Tap on the price (main_menu.gd:767-879): enough = upgrade + haptic, card flash and "Done" 0.4 s;
+   *  short = ui_denied + nudge, then to Camp. One tap, like the game's Boosts sheet today. */
+  function homeBuy(tr, face) {
+    const c = trackCost(tr);
+    if (!c || (hsheet && hsheet.flash)) return;
+    if (isShort(c)) { missingToCamp(tr, face); return; }
+    sfx("upgrade");
+    setCoins(S.coins - c.coins, { instant: true });   // no "−N": only the Shop calls show_coin_spend_pop (shop_screen.gd:770)
+    grantTrack(tr, c);
+    const fl = hsheet.flash = { tr, at: CUR };
+    after(0.4, () => { if (hsheet && hsheet.flash === fl) { hsheet.flash = null; refresh(); } });
+    refresh();
+  }
+
+  // ----------------------------------------------------------- missing flower / coins -> Camp (FIX-TEL-9d)
+  // main_menu.gd:816-867 (_deny_upgrade, _route_missing_to_camp), meta_hub_controller.gd:1072-1201,
+  // camp_controller.gd:1098-1290, ui_camp.gd:986-1033. Never the Shop (Pillar 2).
+  const MISS = { ring: "#EF5D7A", blinks: 3, blink: 0.16, low: 0.15, hold: 3.2, out: 0.2, tapOut: 0.12, beat: 0.14, rmWait: 0.3, sheetCloseAfter: 0.35 };
+  function nudge(el) { shake(el); return M.fx() ? TT.shake.step * TT.shake.xs.length : 0; }   // UpgradePriceButton.nudge(): 0.32 s, RM 0
+  function missingToCamp(tr, btn) {
+    sfx("ui_denied");
+    const sh = nudge(btn);
+    if (S.route) return;                                            // two taps = one move (smoke 8a)
+    const c = trackCost(tr);
+    if (!isShort(c)) return;
+    const src = { sheet, hsheet };
+    const route = S.route = { tr };
+    const wait = S.reduce ? MISS.rmWait : sh + MISS.beat;          // 0.46 s; Reduce motion 0.3 s
+    after(wait, () => {
+      if (S.route !== route) return;
+      S.route = null;
+      // cancelled when the sheet it came from was closed meanwhile (smoke 8b)
+      if ((src.sheet && (sheet !== src.sheet || src.sheet.closing)) || (src.hsheet && !src.sheet && (hsheet !== src.hsheet || src.hsheet.closing))) return;
+      const req = trackCost(tr);
+      if (!isShort(req)) return;
+      prepareMissingFocus(req);
+      goView("camp", { sfx: "ui_swipe", keepCamp: true });
+      after(MISS.sheetCloseAfter, () => { if (S.view !== "home") { closeSheet({ instant: true }); closeHomeSheet({ instant: true }); } });
+      after(M.dur(0.28) + 1 / 60, () => { if (S.view === "camp" && S.miss && S.miss.req === req) playMissing(); });
+    });
+  }
+
+  // ----------------------------------------------------------- Camp page
+  const camp = {};
+  S.campTab = "seeds";
+  function prepareMissingFocus(req) {
+    clearMissing(true);
+    S.miss = { req, at: CUR, started: false };
+    S.campTab = req.needF ? "flowers" : "seeds";
+    S.campSel = req.needF && req.have > 0 ? req.flower : null;
+    // trade bar warning "Twin Seeds needs 3 more of these" (camp_trade_bar.gd:207-215): it belongs to the
+    // selected flower kept for a boost, so it stays after the highlight is gone (until enough or deselected)
+    if (req.needF) S.warnFor = { flower: req.flower, track: req.track };
+    buildCamp();
+  }
+  const KEPT_FOR = { tulip: "Boosts", sunflower: "Boosts", pumpkin: "Frost Orchard" };
+  function buildCamp() {
+    const v = views.camp;
+    v.innerHTML = "";
+    const wrap = h("div", "camp", v);
+    // SeasonLinkCard for the next season (simplified)
+    const sc = h("div", "cseason", wrap);
+    const hd = h("div", "shd", sc);
+    h("div", "st", hd, `<b>Frost Orchard</b><small>Next season</small>`);
+    h("div", "sbtn", hd, `<img src="${ic("ui/chrome/icon_lock_ink.svg")}" alt="">Unlock`);
+    const pr = h("div", "spr", sc);
+    h("div", "sc", pr, `<img src="${ic("ui/chrome/icon_coin.svg")}" alt=""><b>2,500</b>`);
+    h("i", "split", pr);
+    const have = Math.min(S.stash.pumpkin || 0, S.loot.need);
+    h("div", "sf", pr, `<span class="art"><img src="${window.flowerUrl("pumpkin", 3)}" alt=""></span><span class="tx"><b>Harvest Pumpkin</b><span class="bar"><i style="width:${(100 * have / S.loot.need).toFixed(1)}%"></i></span><small>${S.stash.pumpkin || 0} / ${S.loot.need}</small></span>`);
+    // stash section
+    const st = h("div", "cstash", wrap);
+    const tabs = h("div", "ctabs", st);
+    const fCount = Object.keys(S.stash).filter((k) => S.stash[k] > 0).length, sCount = Object.keys(S.seeds).filter((k) => S.seeds[k] > 0).length;
+    const tab = (id, label, icon, n) => {
+      const b = h("button", "ctab" + (S.campTab === id ? " on" : ""), tabs, `<span class="tf"><img src="${ic(icon)}" alt=""></span><span class="tl">${label}</span><span class="tc">${n}</span>`);
+      onTap(b, () => { if (S.campTab !== id) { S.campTab = id; S.campSel = null; buildCamp(); } }, b, "ui_tab");
+      return b;
+    };
+    tab("seeds", "Seeds", "ui/chrome/icon_seed.svg", sCount);
+    tab("flowers", "Flowers", "ui/chrome/icon_flower.svg", fCount);
+    const list = camp.list = h("div", "clist page", st);
+    camp.chips = {};
+    const chip = (kind, id, n, parent) => {
+      const r = G.rarity[id] || 1, kept = kind === "flower" && KEPT_FOR[id];
+      const c = h("div", `cchip r${r}` + (S.campSel === id ? " sel" : ""), parent);
+      c.dataset.id = id;
+      h("div", "cart" + (kind === "seed" ? " round" : ""), c, `<img src="${window.flowerUrl(id, kind === "seed" ? 1 : 3)}" alt="">`);
+      const body = h("div", "cbody", c);
+      h("b", "cn", body, FLOWER_NAME[id]);
+      const price = (kind === "seed" ? SEED_COIN : FLOWER_COIN)[r];
+      h("div", "cp", body, (kept ? `<span class="cfor">for ${kept}</span>` : "") + `<span class="cnt"><img src="${ic(kind === "seed" ? "ui/chrome/icon_seed.svg" : "ui/chrome/icon_flower.svg")}" alt="">${n}</span>` + (kept ? "" : `<span class="cpr"><img src="${ic("ui/chrome/icon_coin.svg")}" alt="">${price}</span>`));
+      onTap(c, () => { S.campSel = id; buildCamp(); }, null, "ui_tap");
+      camp.chips[id] = c;
+      return c;
+    };
+    const head = (cls, title, sub, icon, extra) => h("div", "csec " + cls, list, `<span class="d"><img src="${ic(icon)}" alt=""></span><span class="tx"><b>${title}</b><small>${sub}</small></span>${extra || ""}`);
+    const miss = S.miss && S.miss.req;
+    if (S.campTab === "flowers") {
+      const keptIds = ["tulip", "sunflower", "pumpkin"].filter((k) => S.stash[k] > 0);
+      const sellIds = ["clover", "daisy", "buttercup"].filter((k) => S.stash[k] > 0);
+      const ghost = miss && miss.needF && miss.have === 0 ? miss.flower : null;
+      if (keptIds.length || ghost) head("kept", "Not recommended to sell", "Kept for boosts and the next season.", "ui/camp/icon_reserved.svg");
+      const keptGrid = keptIds.length || ghost ? h("div", "cgrid", list) : null;
+      if (ghost) {
+        const g = camp.ghost = h("div", "cghost", keptGrid);
+        h("div", "gart", g, `<img src="${window.flowerUrl(ghost, 3)}" alt="">`);
+        h("div", "gb", g, `<b>${FLOWER_NAME[ghost]}</b><small>Not in your Camp</small><span class="cnt"><img src="${ic("ui/chrome/icon_flower.svg")}" alt="">0 / ${miss.n}</span>`);
+      } else camp.ghost = null;
+      keptIds.forEach((k) => chip("flower", k, S.stash[k], keptGrid));
+      if (sellIds.length) {
+        if (keptIds.length || ghost) h("div", "csplit", list);
+        const total = sellIds.reduce((a, k) => a + S.stash[k] * FLOWER_COIN[G.rarity[k] || 1], 0);
+        head("sell", "Recommended to sell", "Extra flowers — sell for coins.", "ui/chrome/icon_coin.svg", `<span class="sellall"><b>Sell all</b><small><img src="${ic("ui/chrome/icon_coin.svg")}" alt="">+${fmt(total)}</small></span>`);
+        const gr = h("div", "cgrid", list); sellIds.forEach((k) => chip("flower", k, S.stash[k], gr));
+      }
+      if (!keptIds.length && !sellIds.length && !ghost) h("div", "cempty", list, "No flowers yet. Merge seeds in the Arena.");
+    } else {
+      head("seeds", "Seeds", "Seeds merge into flowers in the Arena.", "ui/chrome/icon_seed.svg");
+      const ids = ["clover", "daisy", "buttercup", "tulip", "sunflower", "pumpkin"].filter((k) => (S.seeds[k] || 0) > 0);
+      const gr = h("div", "cgrid", list); ids.forEach((k) => chip("seed", k, S.seeds[k], gr));
+      if (!ids.length) h("div", "cempty", list, "No seeds yet. Catch them in runs.");
+    }
+    h("div", "", list).style.height = "24px";
+    enableDragScroll(list);
+    // Trade bar (hidden when there is nothing to sell)
+    const sel = S.campSel && (S.campTab === "flowers" ? S.stash[S.campSel] : S.seeds[S.campSel]) ? S.campSel : null;
+    const anyItem = S.campTab === "flowers" ? Object.values(S.stash).some((n) => n > 0) : Object.values(S.seeds).some((n) => n > 0);
+    if (anyItem) {
+      const tb = h("div", "ctrade", st);
+      const wf = S.warnFor, wc = wf && trackCost(wf.track);
+      if (S.campTab === "flowers" && wf && sel === wf.flower && wc && wc.flower === wf.flower && wc.needF)
+        h("div", "cwarn", tb, `${TRACKS[wf.track].name} needs ${wc.needF} more of these`);
+      const row = h("div", "trow", tb);
+      const kind = S.campTab === "flowers" ? "flower" : "seed";
+      const tid = sel || (kind === "flower" ? ["clover", "daisy", "buttercup", "tulip", "sunflower", "pumpkin"].find((k) => S.stash[k] > 0) : Object.keys(S.seeds).find((k) => S.seeds[k] > 0));
+      const r = G.rarity[tid] || 1, price = (kind === "seed" ? SEED_COIN : FLOWER_COIN)[r];
+      h("div", "tinfo", row, `<span class="cart${kind === "seed" ? " round" : ""} r${r}"><img src="${window.flowerUrl(tid, kind === "seed" ? 1 : 3)}" alt=""></span><span class="tx"><b>${FLOWER_NAME[tid]}</b><small>1 → <img src="${ic("ui/chrome/icon_coin.svg")}" alt="">${price}</small></span>`);
+      h("div", "tbtn", row, "Trade");
+    }
+  }
+  /** Ring + shake + bubble (camp_controller.gd:1129-1147, camp_missing_fx.gd); coins: ring around the
+   *  header coin chip + bubble (meta_hub_controller.gd:1164-1201). No sound. Clears after 3.2 s, on any
+   *  tap, or at once when leaving Camp. */
+  function playMissing() {
+    const m = S.miss;
+    if (!m || m.started) return;
+    m.started = true; m.startAt = CUR;
+    const req = m.req;
+    m.els = missEls = [];
+    if (req.needF) {
+      const target = req.have > 0 ? camp.chips[req.flower] : camp.ghost;
+      if (target) {
+        // chip near the top of the list (_scroll_missing_into_view)
+        const lr = camp.list.getBoundingClientRect(), tr0 = target.getBoundingClientRect(), k = lr.height / camp.list.clientHeight;
+        camp.list.scrollTop += (tr0.top - lr.top) / k - 120;
+        const ring = h("i", "mring", target);
+        m.els.push(ring); blinkRing(ring);
+        shake(target);
+        const rows = [`<span class="bd r${G.rarity[req.flower] || 2}"><img class="fl" src="${window.flowerUrl(req.flower, 3)}" alt=""></span><span>${req.have > 0 ? `Need ${req.needF} more ${FLOWER_NAME[req.flower]}` : `Need ${req.n} ${FLOWER_NAME[req.flower]}`}</span>`];
+        if (req.have === 0) rows.push((S.seeds[req.flower] || 0) > 0
+          ? `<span class="bd"><img src="${ic("ui/chrome/tab_arena.svg")}" alt=""></span><span>Merge its seeds in the Arena</span>`
+          : `<span class="bd"><img src="${ic("ui/chrome/icon_seed.svg")}" alt=""></span><span>Catch its seeds in runs</span>`);
+        m.els.push(coachBubble(target, rows, "flower"));
+      }
+    }
+    if (req.needC) {
+      const chipEl = ph.coinChip, p = ovPos(chipEl);
+      const ring = h("i", "mring coin", ov);
+      Object.assign(ring.style, { left: (p.x - p.w / 2 - 6) + "px", top: (p.y - p.h / 2 - 6) + "px", width: (p.w + 12) + "px", height: (p.h + 12) + "px" });
+      m.els.push(ring); blinkRing(ring);
+      // the coin chip shakes, the ring follows it (CSS px in the kit header)
+      if (M.fx()) {
+        const xs = [0].concat(TT.shake.xs), st = TT.shake.step;
+        tween(st * TT.shake.xs.length, (_, pp) => {
+          const u = pp * TT.shake.xs.length, i = Math.min(xs.length - 2, Math.floor(u)), x = lerp(xs[i], xs[i + 1], u - i);
+          chipEl.style.translate = `${(x * SCALE).toFixed(2)}px 0`; ring.style.translate = `${x.toFixed(1)}px 0`;
+        }, lin, () => { chipEl.style.translate = ""; ring.style.translate = ""; });
+      }
+      const rows = [`<span class="bd coin"><img src="${ic("ui/chrome/icon_coin.svg")}" alt=""></span><span>Need ${fmt(req.needC)} more coins</span>`];
+      if (!req.needF) rows.push(`<span class="bd"><img src="${ic("ui/chrome/icon_seed.svg")}" alt=""></span><span>Trade spare seeds for coins</span>`);
+      m.els.push(coachBubble(chipEl, rows, "coin"));
+    }
+    const mm = m;
+    after(MISS.hold, () => { if (S.miss === mm) clearMissing(false); });
+  }
+  /** Ring blink: alpha 1 -> 0.15 -> 1 three times (0.16 s each way), then solid; Reduce motion: solid. */
+  function blinkRing(ring) {
+    if (!M.fx()) return;
+    const per = 2 * MISS.blink, all = per * MISS.blinks;
+    tween(all, (_, p) => {
+      const t = (p * all) % per, a = t < MISS.blink ? lerp(1, MISS.low, t / MISS.blink) : lerp(MISS.low, 1, (t - MISS.blink) / MISS.blink);
+      ring.style.opacity = p >= 1 ? "" : a.toFixed(3);
+    }, lin);
+  }
+  /** CoachBubble (coach_bubble.gd): cream box, ink 4, radius 32, hard shadow 8, tail 52 × 32; under the
+   *  target pointing up, or above it when there is no room; pop 0.85 -> 1 BACK OUT + fade 0.18 s. */
+  function coachBubble(target, rows, kind) {
+    const b = h("div", "coach " + kind, ov, rows.map((r) => `<div class="cr">${r}</div>`).join(""));
+    const p = ovPos(target, 0.5, 1), w = b.offsetWidth, hh = b.offsetHeight;
+    const left = clamp(p.x - w / 2, 24, 1056 - w);
+    let top = p.y + 8 + 32, up = true;
+    const navTop = ph.nav ? ovPos(ph.nav, 0.5, 0).y : OVH;
+    if (top + hh > navTop - 20) { top = ovPos(target, 0.5, 0).y - 8 - 32 - hh; up = false; }
+    b.classList.add(up ? "up" : "down");
+    b.style.left = left + "px"; b.style.top = top + "px";
+    b.style.setProperty("--tail", clamp(p.x - left, 56, w - 56).toFixed(1) + "px");
+    b.style.transformOrigin = `${clamp(p.x - left, 56, w - 56).toFixed(1)}px ${up ? "0" : "100%"}`;
+    const fs = M.from_scale(0.85);
+    tween(0.18, (f, raw) => { b.style.scale = lerp(fs, 1, f).toFixed(4); b.style.opacity = raw.toFixed(3); }, backOutRM(), () => { b.style.scale = ""; b.style.opacity = ""; });
+    return b;
+  }
+  let missEls = [];          // ring + bubbles, also while they fade out (leaving Camp removes them at once)
+  function clearMissing(instant) {
+    const m = S.miss;
+    if (instant) { missEls.forEach((e) => e.remove()); missEls = []; }
+    if (!m) return;
+    S.miss = null;
+    const els = m.els || [];
+    if (instant || !m.started) { els.forEach((e) => e.remove()); if (camp.ghost && S.view === "camp") buildCamp(); return; }
+    els.forEach((e) => {
+      const d = e.classList.contains("coin") ? MISS.tapOut : MISS.out;
+      tween(d, (f) => { e.style.opacity = (1 - f).toFixed(3); }, lin, () => e.remove());
+    });
+    if (camp.ghost) { const g = camp.ghost; tween(MISS.out, (f) => { g.style.opacity = (1 - f).toFixed(3); }, lin, () => { if (!S.miss && S.view === "camp") buildCamp(); }); }
+  }
+  // any tap anywhere clears the highlight (meta_hub_controller.gd:131-135); the tap still does its job
+  addEventListener("pointerdown", () => { live(); if (S.miss && S.miss.started && CUR > S.miss.startAt + 0.05) clearMissing(false); }, true);
+
+  function refresh() { refreshBoosters(); refreshSupport(); refreshSheet(); refreshHome(); refreshHeader(); }
+  function refreshHeader() {
+    if (!ph || !ph.flowerChip) return;
+    const fl = Object.values(S.stash).reduce((a, b) => a + Math.max(0, b), 0), sd = Object.values(S.seeds).reduce((a, b) => a + b, 0);
+    if (ph.flowerChip.value() !== fl) ph.flowerChip.setValue(fl);
+    if (ph.seedChip.value() !== sd) ph.seedChip.setValue(sd);
+  }
 
   // =========================================================== controls panel (browser only)
   function buildControls() {
@@ -991,6 +1509,48 @@
   def("auto-confirm", (s) => { s.amLevel = 1; s.amSel = 2; s.stash.sunflower = 12; }, () => { autoAt(4.5)(); atT(0.05, q("#sheet-layer .buy")); });
   def("auto-max", (s) => { s.amLevel = 4; s.amSel = 4; }, autoAt(2.7));
   def("auto-reduce-motion", (s) => { s.reduce = true; s.amSel = 2; }, autoAt(0));
+  // ---- Run boosts (round 7): Magnet, Twin Seeds, Loot Boost — the same sheet as Auto Merge
+  const runAt = (track, t, setLv) => () => atT(0, () => { if (setLv) S.sel[track] = setLv; openSheet(track, { instant: true, stageT: t - 0.5 }); });
+  const toRun = () => { const e = document.querySelector('[data-sec="run"]'); pages.boosters.scrollTop = e.offsetTop - 24; };
+  def("boosters-run", null, () => atT(0, toRun));
+  def("magnet-pull", (s) => { s.sel.magnet = 2; }, runAt("magnet", 2.3));
+  def("magnet-lv1", (s) => { s.sel.magnet = 1; }, runAt("magnet", 6.0));
+  def("magnet-lv4", (s) => { s.sel.magnet = 4; }, runAt("magnet", 6.0));
+  def("magnet-confirm", (s) => { s.coins = 2420; }, () => { runAt("magnet", 4.47)(); atT(0.05, q("#sheet-layer .buy")); });
+  def("magnet-rm", (s) => { s.reduce = true; }, runAt("magnet", 0.5));
+  def("twin-pair", (s) => { s.sel.twin = 2; }, () => atT(0, () => { openSheet("twin", { instant: true, stageT: 0 }); sheet.stageT0 = CUR - (sheet.stage.sc.cardAt(sheet.stage.sc) - 0.05) + 0.5; }));
+  def("twin-lv4-end", (s) => { s.sel.twin = 4; }, () => atT(0, () => { openSheet("twin", { instant: true, stageT: 0 }); sheet.stageT0 = CUR - (sheet.stage.sc.L - 0.6) + 0.5; }));
+  def("twin-rm", (s) => { s.reduce = true; s.sel.twin = 1; }, runAt("twin", 0.5));
+  def("loot-run", (s) => { s.sel.loot = 2; }, runAt("loot", 4.6));
+  def("loot-tray", (s) => { s.sel.loot = 2; }, runAt("loot", 8.2));
+  def("loot-lv4-tray", (s) => { s.sel.loot = 4; }, runAt("loot", 8.2));
+  def("loot-rm", (s) => { s.reduce = true; s.sel.loot = 3; }, () => atT(0, () => { openSheet("loot", { instant: true }); }));
+  def("magnet-max", (s) => { s.lv.magnet = 4; s.sel.magnet = 4; }, runAt("magnet", 6.5));
+  // ---- missing flower / coins: the Shop button shakes, then the hub slides to Camp (FIX-TEL-9d)
+  const SHORT_TWIN = (s) => { s.stash.tulip = 2; s.sel.twin = 1; };
+  def("route-shake", SHORT_TWIN, () => { runAt("twin", 3.0)(); atT(0.05, q("#sheet-layer .buy")); });
+  def("route-slide", SHORT_TWIN, () => { runAt("twin", 3.0)(); atT(0.05, q("#sheet-layer .buy")); });
+  // ---- Home: Boosts tile + sheet (main_menu.gd), the same preview sheet from a card
+  const HOME = (extra) => (s) => { s.view = "home"; if (extra) extra(s); };
+  def("home", HOME());
+  def("home-boosts", HOME(), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("home-boosts-tap", HOME(), () => atT(0, q(".bt-tile")));
+  def("home-boosts-done", HOME((s) => { s.coins = 2420; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="loot"] .uface')); });
+  def("home-boosts-short", HOME((s) => { s.stash.tulip = 2; s.stash.sunflower = 4; s.coins = 300; s.lv.loot = 2; }), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("home-boosts-max", HOME((s) => { s.lv = { magnet: 4, loot: 4, twin: 4, automerge: 4 }; }), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("home-preview", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, () => { openSheet("magnet", { instant: true, from: "home", stageT: 2.27 }); }); });
+  def("home-preview-loot", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, () => { openSheet("loot", { instant: true, from: "home", stageT: 8.2 }); }); });
+  def("home-preview-open", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="twin"] h4')); });
+  def("home-rm", HOME((s) => { s.reduce = true; }), () => atT(0, () => openHomeSheet({ instant: true })));
+  // ---- Camp: the three cases of the missing highlight (taps at 0 -> Camp settles at ~0.75 s)
+  const CAMP_T = 1.2;    // PNG time: ring blink done (0.46 + 0.28 + 1 frame + 0.96)
+  def("camp-need-flower", HOME((s) => { s.stash.tulip = 2; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, q('.ucard[data-t="twin"] .uface')); });
+  def("camp-ghost-catch", HOME((s) => { s.stash.tulip = 0; s.seeds.tulip = 0; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, q('.ucard[data-t="twin"] .uface')); });
+  def("camp-ghost-merge", HOME((s) => { s.stash.tulip = 0; s.seeds.tulip = 3; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, q('.ucard[data-t="twin"] .uface')); });
+  def("camp-need-coins", HOME((s) => { s.coins = 300; s.lv.loot = 2; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, q('.ucard[data-t="loot"] .uface')); });
+  def("camp-from-shop", (s) => { s.coins = 300; s.lv.loot = 2; s.sel.loot = 3; }, () => { runAt("loot", 3.0)(); atT(0.05, q("#sheet-layer .buy")); });
+  def("camp-rm", HOME((s) => { s.reduce = true; s.stash.tulip = 2; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, q('.ucard[data-t="twin"] .uface')); });
+  def("camp", (s) => { s.view = "camp"; s.campTab = "flowers"; });
   // ---- Support
   def("support-unavailable", (s) => { s.tab = "support"; s.freeCoins = false; });
   def("support-free-ready", (s) => { s.tab = "support"; });
@@ -1024,6 +1584,39 @@
     atT(5.2, q('.tab[data-tab="support"]'));
     atT(6.4, q(".fc"));
     atT(12.4, q(".sup .buy"));
+  });
+
+  // Round 7 videos: each preview from the Shop, then the same sheet from Home, then the missing route
+  def("video-magnet", (s) => { s.coins = 2420; }, () => {
+    atT(0.3, toRun);
+    atT(0.9, q('[data-b="magnet"] .vig'));             // Lv 2 preview (reach 150)
+    atT(10.2, q("#sheet-layer .lvl:nth-child(4)"));   // Lv 4: reach 260, the next lane too
+    atT(19.4, q("#sheet-layer .buy"));
+    atT(20.2, q("#sheet-layer .buy"));                // two taps: Lv 2 bought (10 Sunfence + 250 coins)
+    atT(22.4, q("#sheet-layer .close"));
+  });
+  def("video-twin", (s) => { s.coins = 2420; s.view = "home"; }, () => {
+    atT(0.8, q(".bt-tile"));                          // Home: Boosts tile -> the four cards
+    atT(2.2, q('.ucard[data-t="twin"] h4'));          // a card opens the same preview as the Shop (Lv 1: 2 pairs in 25)
+    atT(8.4, q("#sheet-layer .lvl:nth-child(4)"));   // Lv 4: 8 pairs in 25
+    atT(15.0, q("#sheet-layer .buy"));
+    atT(15.8, q("#sheet-layer .buy"));
+    atT(17.6, q("#sheet-layer .close"));
+  });
+  def("video-loot", (s) => { s.coins = 2420; }, () => {
+    atT(0.3, toRun);
+    atT(0.9, q('[data-b="loot_boost"] .vig'));
+    atT(12.0, q("#sheet-layer .lvl:nth-child(4)"));
+    atT(22.4, q("#sheet-layer .close"));
+  });
+  def("video-missing-camp", (s) => { s.view = "home"; s.stash.tulip = 2; s.stash.pumpkin = 4; s.coins = 300; s.lv.twin = 0; s.lv.loot = 2; s.sel.loot = 3; }, () => {
+    atT(0.8, q(".bt-tile"));
+    atT(2.2, q('.ucard[data-t="twin"] .uface'));     // short of Barn Tulip: shake, then Camp
+    atT(6.6, () => {});                               // the highlight clears itself at ~6.4 s
+    atT(7.2, q('.mm-tab[data-tab="shop"]'));
+    atT(8.4, toRun);
+    atT(8.9, q('[data-b="loot_boost"] .vig'));
+    atT(11.6, q("#sheet-layer .buy"));                // short of coins: Camp · Seeds + coin ring
   });
 
   window.addEventListener("DOMContentLoaded", () => MM.boot("boosters"));

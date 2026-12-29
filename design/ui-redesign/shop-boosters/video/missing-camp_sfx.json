@@ -1,0 +1,92 @@
+[
+ {
+  "t_ms": 800,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9693,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 920,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 2320,
+  "id": "ui_denied",
+  "played": "ui_denied",
+  "file": "res://assets/audio/sfx/ui_denied.wav",
+  "gain": -9.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 2780,
+  "id": "ui_swipe",
+  "played": "ui_swipe",
+  "file": "res://assets/audio/sfx/ui_swipe.wav",
+  "gain": -11,
+  "rate": 1.0471,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 7200,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 0.9892,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9020,
+  "id": "ui_tap",
+  "played": "ui_tap",
+  "file": "res://assets/audio/sfx/ui_tap.wav",
+  "gain": -10.6,
+  "rate": 0.9905,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9020,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 11720,
+  "id": "ui_denied",
+  "played": "ui_denied",
+  "file": "res://assets/audio/sfx/ui_denied.wav",
+  "gain": -9.1,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 12180,
+  "id": "ui_swipe",
+  "played": "ui_swipe",
+  "file": "res://assets/audio/sfx/ui_swipe.wav",
+  "gain": -11,
+  "rate": 0.9658,
+  "semis": 0,
+  "voice": 0
+ }
+]

@@ -33,7 +33,15 @@ ICONS = [
     "ui/chrome/tab_camp_light.svg", "ui/chrome/tab_arena_light.svg",
     "ui/arena/icon_auto_merge.svg", "ui/arena/icon_target.svg", "ui/arena/icon_crystal.svg",
     "ui/arena/icon_check.svg",
+    # round 7: Home Boosts, Camp, run preview
+    "ui/chrome/tab_camp.svg", "ui/chrome/tab_arena.svg", "ui/chrome/tab_journal.svg",
+    "ui/camp/icon_reserved.svg", "ui/camp/icon_mergeable.svg",
 ]
+# Run pickup art (design_handoff_run_pickups = the sources of game/assets/run/pickup_fx_atlas.png)
+HANDOFF = REPO / "design_handoff_run_pickups" / "assets"
+HANDOFF_SVG = ["fx/fx_x2.svg", "fx/fx_ring_gold.svg", "fx/fx_ring_lav.svg", "fx/fx_ring_peach.svg",
+               "pickups/coin.svg", "pickups/coin_edge.svg", "pickups/seed_soil.svg", "pickups/pickup_shadow.svg",
+               "pickups/seed_halo_r2.svg", "pickups/seed_halo_r3.svg"]
 
 META_RE = re.compile(r"<metadata>.*?</metadata>", re.S)
 C2PA_NS_RE = re.compile(r'\s+xmlns:c2pa="[^"]*"')
@@ -43,8 +51,8 @@ def res_to_rel(res: str) -> str:
     return res.replace("res://assets/", "")
 
 
-def svg_text(rel: str) -> str:
-    raw = (ASSETS / rel).read_text(encoding="utf-8")
+def svg_text(rel: str, root: Path = ASSETS) -> str:
+    raw = (root / rel).read_text(encoding="utf-8")
     raw = META_RE.sub("", raw)
     raw = C2PA_NS_RE.sub("", raw)
     raw = re.sub(r"<\?xml[^>]*\?>", "", raw)
@@ -99,8 +107,8 @@ def main() -> None:
 
     files: set[str] = set()
     collect_sprite_files(m_rig, files)
-    # Pip: only the views we draw (front, three_q) + fx frames + the blossom overlays.
-    keep_views = {k: v for k, v in p_rig["views"].items() if k in ("front", "three_q")}
+    # Pip: only the views we draw (front, three_q, top = run) + fx frames + the blossom overlays.
+    keep_views = {k: v for k, v in p_rig["views"].items() if k in ("front", "three_q", "top")}
     for view in keep_views.values():
         for n in view["nodes"]:
             if n.get("skin"):
@@ -121,6 +129,8 @@ def main() -> None:
             svg[rel] = svg_text(rel)
         else:
             missing.append(rel)
+    for rel in HANDOFF_SVG:
+        svg["run/" + rel.split("/")[-1]] = svg_text(rel, HANDOFF)
 
     crops = crop_table()
     flowers = {}
@@ -133,7 +143,8 @@ def main() -> None:
     p_rig_small = dict(p_rig)
     p_rig_small["views"] = keep_views
     # Pip animations we use in the Arena preview.
-    want = {"arena_idle", "merge_t2", "merge_t3", "muncher_eat", "card_idle", "idle", "greet", "apply"}
+    want = {"arena_idle", "merge_t2", "merge_t3", "muncher_eat", "card_idle", "idle", "greet", "apply",
+            "run_gallop", "lane_left", "lane_right", "pickup_coin", "pickup_seed", "pickup_seed_rare", "pickup_twin"}
     p_anim_small = dict(p_anim)
     p_anim_small["list"] = [a for a in p_anim["list"] if a["id"] in want]
 

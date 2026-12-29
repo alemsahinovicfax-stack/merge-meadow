@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE.parent.parent / "kit"))
 import cdp  # noqa: E402
 
 PAGE = HERE.parent / "index.html"
-UI = {"ui_tap", "ui_tab", "ui_back", "ui_close", "ui_open", "ui_denied", "coins_spend", "purchase_ok", "coin",
+UI = {"ui_tap", "ui_tab", "ui_swipe", "ui_back", "ui_close", "ui_open", "ui_denied", "coins_spend", "purchase_ok", "coin",
       "upgrade", "reward_tick", "ui_play", "ui_toast"}
 ARENA = {"pour", "seed_land", "seed_pick", "seed_drop", "seed_wobble", "merge", "merge_t3", "crystal_fly",
          "auto_merge", "vacuum", "muncher_chomp", "muncher_freeze", "muncher_thaw", "muncher_yawn",
@@ -42,10 +42,13 @@ def check(name: str, ok: bool, info: str = "") -> None:
 
 
 class Page:
-    def __init__(self, query: str):
+    def __init__(self, query: str, touch: bool = False):
         self.tab = cdp.Tab(cdp.browser_port())
         self.tab.viewport(405, 900, 2.6667)
         self.tab.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        self.touch = touch          # round 7: a real finger (Input.dispatchTouchEvent), not a mouse
+        if touch:
+            self.tab.call("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
         self.tab.open(f"{PAGE.as_uri()}?{query}&mute=1&bare=1")
         time.sleep(0.4)
         assert self.ev(WRAP), "Sfx wrapper"
@@ -55,7 +58,8 @@ class Page:
         return self.tab.eval(expr, await_promise=False)
 
     def js(self, expr: str):
-        return json.loads(self.ev(f"JSON.stringify({expr})"))
+        r = self.ev(f"JSON.stringify({expr})")
+        return None if r is None else json.loads(r)        # undefined -> None
 
     def k(self) -> float:   # CSS px per game px
         return self.js("document.querySelector('.gp').getBoundingClientRect().width / 1080")
@@ -75,6 +79,10 @@ class Page:
             raise RuntimeError("no element " + sel)
         return r[0], r[1]
 
+    def finger(self, kind: str, x: float = 0, y: float = 0) -> None:
+        pts = [] if kind == "touchEnd" else [{"x": x, "y": y, "radiusX": 8, "radiusY": 8, "force": 1, "id": 1}]
+        self.tab.call("Input.dispatchTouchEvent", {"type": kind, "touchPoints": pts})
+
     def mouse(self, kind: str, x: float, y: float) -> None:
         p = {"type": kind, "x": x, "y": y, "button": "left", "buttons": 0 if kind == "mouseReleased" else 1, "clickCount": 1}
         if kind == "mouseMoved":
@@ -90,18 +98,30 @@ class Page:
         self.new_calls()
         x, y = self.center(sel)
         self._xy = (x, y)
-        self.mouse("mousePressed", x, y)
+        if self.touch:
+            self.finger("touchStart", x, y)
+        else:
+            self.mouse("mousePressed", x, y)
         time.sleep(wait)
         return self.new_calls()
 
     def release(self, wait: float = 0.25) -> list[str]:
-        self.mouse("mouseReleased", *self._xy)
+        if self.touch:
+            self.finger("touchEnd")
+        else:
+            self.mouse("mouseReleased", *self._xy)
         time.sleep(wait)
         return self.new_calls()
 
     def tap(self, sel: str, wait: float = 0.4) -> list[str]:
         a = self.press(sel, 0.08)
         return a + self.release(wait)
+
+    def all_new(self) -> list[str]:
+        """Every sound since the last read, not only UI ones (the run preview must play none)."""
+        c = self.js("window.__calls")
+        out, self.n = c[self.n:], len(c)
+        return out
 
     def arena_calls(self) -> list[str]:
         return [x for x in self.js("window.__calls") if x in ARENA]
@@ -296,10 +316,205 @@ def g_support():
         p.close()
 
 
+# ------------------------------------------------------------------ round 7: run boosts, Home Boosts, Camp
+SHEET_T = "(document.querySelector('#sheet-layer h2')||{}).textContent"
+ACTIVE_TAB = "(document.querySelector('.mm-tab.is-active')||{}).dataset.tab"
+COACH = "[...document.querySelectorAll('.coach')].map(e => e.textContent.trim()).join(' | ')"
+
+
+def g_r7_shop_run():
+    p = Page("state=boosters", touch=True)
+    try:
+        check("touch emulation on (finger, not mouse)", p.js("navigator.maxTouchPoints") >= 1, f"{p.js('navigator.maxTouchPoints')}")
+        a = p.press('[data-b="magnet"] .vig'); b = p.release(0.8)
+        check("Magnet card: silent press, ui_tap + ui_open on release", a == [] and b == ["ui_tap", "ui_open"] and p.js(SHEET_T) == "Magnet", f"{a} {b} {p.js(SHEET_T)}")
+        p.all_new()
+        time.sleep(4.6)
+        snd = p.all_new()
+        got = p.js("+document.querySelector('#sheet-layer .rchip.coin b').textContent")
+        check("Magnet preview 4.6 s: no sound at all, coins arrive in the run HUD", snd == [] and got > 0, f"{snd} coins {got}")
+        check("level row: Lv 1 bought, Lv 2 Next + selected",
+              p.js("[...document.querySelectorAll('#sheet-layer .lvl')].map(e => e.className)") == ["lvl own", "lvl next sel", "lvl", "lvl"], p.js("[...document.querySelectorAll('#sheet-layer .lvl')].map(e => e.className)"))
+        a = p.press("#sheet-layer .lvl:nth-child(4)"); b = p.release(0.3)
+        say = p.js("document.querySelector('#sheet-layer .say').textContent")
+        check("Lv 4 chip: ui_tap on press, preview Lv 4 (reach 260)", a == ["ui_tap"] and b == [] and p.js("SHOP.S.sel.magnet") == 4 and "Lv 4" in say and "260" in say, f"{a} {b} {say}")
+        a = p.press("#sheet-layer .buy"); b = p.release(0.3)
+        check("buy (Lv 2 = 10 Sunfence + 250): ui_tap on press, confirm", a == ["ui_tap"] and b == [] and p.js("SHOP.S.confirm") == "magnet", f"{a} {b}")
+        a = p.press("#sheet-layer .buy"); b = p.release(0.5)
+        S = p.js("[SHOP.S.lv.magnet, SHOP.S.stash.sunflower, SHOP.S.coins, SHOP.S.sel.magnet]")
+        check("confirm: upgrade on release, Lv 2, −10 Sunfence, −250", a == [] and b == ["upgrade"] and S == [2, 2, 2170, 3], f"{a} {b} {S}")
+        a = p.press("#sheet-layer .close"); b = p.release(0.6)
+        check("X: ui_back / ui_close", a == ["ui_back"] and b == ["ui_close"] and p.js(SHEET_T) is None, f"{a} {b}")
+        tag = p.js("document.querySelector('[data-b=\"magnet\"] .tag').textContent")
+        check("card tag follows the level", "Lv 2" in tag and "150" in tag, tag)
+
+        p.tap('[data-b="loot_boost"] .vig', 0.8)
+        p.all_new()
+        time.sleep(7.6)
+        snd = p.all_new()
+        pill = p.js("document.querySelector('#sheet-layer .rtray .pill').textContent")
+        first = p.js("[...document.querySelectorAll('#sheet-layer .rtray .rc')].map(e => e.textContent.trim())")
+        vis = p.js("+getComputedStyle(document.querySelector('#sheet-layer .rtray')).opacity")
+        check("Loot preview: silent, end-of-run tray with the gold pill (Lv 1 ×1.25)", snd == [] and pill == "Loot Boost ×1.25" and vis > 0.9, f"{snd} {pill} {vis}")
+        check("tray numbers: 12 coins ×1.25 = 15 (round), seeds by largest remainder", first[0].startswith("15") and "from 12" in first[0], f"{first}")
+        a = p.press("#sheet-layer .backdrop", 0.1); b = p.release(0.6)
+        check("veil closes: only ui_close", a == [] and b == ["ui_close"], f"{a} {b}")
+
+        p.tap('[data-b="twin_seeds"] .vig', 0.8)
+        p.all_new()
+        time.sleep(5.0)
+        check("Twin preview 5 s: no sound", p.all_new() == [])
+        p.tap("#sheet-layer .buy", 0.3); p.tap("#sheet-layer .buy", 0.5)
+        S = p.js("[SHOP.S.lv.twin, SHOP.S.stash.tulip, SHOP.S.coins]")
+        check("Twin Lv 1 bought: −5 Barn Tulip, −100", S == [1, 2, 2070], f"{S}")
+        # Lv 2 needs 10 Sunfence (2 left): short → shake, then Camp (never the Shop)
+        p.all_new()
+        a = p.press("#sheet-layer .buy"); b = p.release(0.15)
+        check("short: silent press, only ui_denied on release", a == [] and b == ["ui_denied"], f"{a} {b}")
+        shake = p.js("getComputedStyle(document.querySelector('#sheet-layer .buy')).translate")
+        check("short: the button shakes", shake not in ("none", "0px", "0px 0px"), shake)
+        time.sleep(1.2)
+        c = p.all_new()
+        check("→ Camp: ui_swipe, Camp tab active, sheet gone, never Shop",
+              c == ["ui_swipe"] and p.js("SHOP.S.view") == "camp" and p.js(ACTIVE_TAB) == "camp" and p.js(SHEET_T) is None, f"{c} {p.js('SHOP.S.view')} {p.js(ACTIVE_TAB)}")
+        check("Camp: Flowers tab, Sunfence chip selected + ring, bubble 'Need 8 more Sunfence'",
+              p.js("SHOP.S.campTab") == "flowers" and p.js("!!document.querySelector('.cchip.sel[data-id=sunflower] .mring')") and "Need 8 more Sunfence" in p.js(COACH), p.js(COACH))
+        warn = p.js("(document.querySelector('.cwarn')||{}).textContent")
+        check("trade bar warning names the boost", warn == "Twin Seeds needs 8 more of these", f"{warn}")
+        p.tap('.cchip[data-id="clover"]', 0.35)
+        check("any tap clears the highlight (and still selects)", p.js("document.querySelectorAll('.mring, .coach').length") == 0 and p.js("SHOP.S.campSel") == "clover", f"{p.js('SHOP.S.campSel')}")
+        check("no page error", not p.js("window.__mmError || null"), str(p.js("window.__mmError || null")))
+    finally:
+        p.close()
+
+
+def g_r7_home():
+    p = Page("state=home", touch=True)
+    try:
+        a = p.press(".bt-tile"); b = p.release(0.7)
+        n = p.js("document.querySelectorAll('#hsheet-layer .ucard').length")
+        check("Home Boosts tile: ui_tap on press, ui_open on release, 4 cards", a == ["ui_tap"] and b == ["ui_open"] and n == 4, f"{a} {b} {n}")
+        names = p.js("[...document.querySelectorAll('#hsheet-layer .ucard h4')].map(e => e.textContent)")
+        check("cards: Magnet, Loot Boost, Twin Seeds, Auto Merge", names == ["Magnet", "Loot Boost", "Twin Seeds", "Auto Merge"], f"{names}")
+        for t, name in (("magnet", "Magnet"), ("loot", "Loot Boost"), ("automerge", "Auto Merge")):
+            a = p.press(f'.ucard[data-t="{t}"] h4'); b = p.release(0.7)
+            ok = a == ["ui_tap"] and b == ["ui_open"] and p.js(SHEET_T) == name and p.js("!!document.querySelector('#hsheet-layer')")
+            p.all_new(); time.sleep(2.0); quiet = p.all_new() == []
+            check(f"Home card {name}: the same preview sheet opens over Boosts, silent preview", ok and quiet, f"{a} {b} {p.js(SHEET_T)}")
+            p.tap("#sheet-layer .close", 0.6)
+        a = p.press('.ucard[data-t="twin"] h4'); b = p.release(0.7)
+        check("Home card Twin Seeds: preview sheet", p.js(SHEET_T) == "Twin Seeds", f"{a} {b}")
+        p.tap("#sheet-layer .buy", 0.3); p.tap("#sheet-layer .buy", 0.5)
+        check("buy in the preview from Home: Twin Lv 1", p.js("SHOP.S.lv.twin") == 1)
+        p.tap("#sheet-layer .close", 0.6)
+        dots = p.js("document.querySelector('.ucard[data-t=\"twin\"] .udots span').textContent")
+        check("Home card shows the same level after closing (Lv 1 / 4)", dots == "Lv 1 / 4", dots)
+        # the price button on the card: one tap, upgrade + flash + Done (main_menu.gd:871)
+        p.all_new()
+        a = p.press('.ucard[data-t="magnet"] .uface'); b = p.release(0.15)
+        face = p.js("document.querySelector('.ucard[data-t=\"magnet\"] .uface').textContent.trim()")
+        flash = p.js("document.querySelector('.ucard[data-t=\"magnet\"]').classList.contains('flash')")
+        S = p.js("[SHOP.S.lv.magnet, SHOP.S.stash.sunflower, SHOP.S.coins]")
+        check("card price: silent press, upgrade on release, flash + Done, Lv 2 (−10 Sunfence, −250)",
+              a == [] and b == ["upgrade"] and face == "Done" and flash and S == [2, 2, 2070], f"{a} {b} {face} {flash} {S}")
+        time.sleep(0.6)
+        face = p.js("document.querySelector('.ucard[data-t=\"magnet\"] .uface').textContent.trim()")
+        check("after 0.4 s: next price (Lv 3 = 2 Harvest Pumpkin + 500)", "×2" in face and "500" in face, face)
+        a = p.press("#hsheet-layer .hclose"); b = p.release(0.6)
+        check("Close: ui_tap on press, ui_close on release", a == ["ui_tap"] and b == ["ui_close"] and p.js("!document.querySelector('#hsheet-layer')"), f"{a} {b}")
+        a = p.press('.mm-tab[data-tab="shop"]'); b = p.release(0.6)
+        check("nav Shop: ui_tab on press, Shop page", a == ["ui_tab"] and p.js("SHOP.S.view") == "shop", f"{a} {b}")
+        tag = p.js("document.querySelector('[data-b=\"magnet\"] .tag').textContent")
+        check("Shop card has the level bought on Home (Lv 2)", "Lv 2" in tag, tag)
+        p.tap('[data-b="magnet"] .vig', 0.8)
+        own = p.js("[...document.querySelectorAll('#sheet-layer .lvl.own')].length")
+        check("Shop sheet: Lv 1-2 bought", own == 2, f"{own}")
+        p.tap("#sheet-layer .close", 0.6)
+        # Loot Lv 1 needs 5 Barn Tulip (2 left): from the Home card → Camp, flower exists
+        p.tap('.mm-tab[data-tab="home"]', 0.6)
+        p.tap(".bt-tile", 0.7)
+        p.all_new()
+        a = p.press('.ucard[data-t="loot"] .uface'); b = p.release(0.1)
+        check("Home card short: only ui_denied", a == [] and b == ["ui_denied"], f"{a} {b}")
+        time.sleep(1.3)
+        c = p.all_new()
+        check("→ Camp: ui_swipe, Home sheet closed, Barn Tulip ring + 'Need 3 more Barn Tulip'",
+              c == ["ui_swipe"] and p.js("SHOP.S.view") == "camp" and p.js("!document.querySelector('#hsheet-layer')")
+              and p.js("!!document.querySelector('.cchip.sel[data-id=tulip] .mring')") and "Need 3 more Barn Tulip" in p.js(COACH), f"{c} {p.js(COACH)}")
+        time.sleep(3.2)
+        check("highlight clears by itself (3.2 s)", p.js("document.querySelectorAll('.mring, .coach').length") == 0)
+        warn = p.js("(document.querySelector('.cwarn')||{}).textContent")
+        check("trade bar warning stays with the selected kept flower (camp_trade_bar.gd)", warn == "Loot Boost needs 3 more of these", f"{warn}")
+        # leaving Camp clears at once
+        p.tap('.mm-tab[data-tab="home"]', 0.6); p.tap(".bt-tile", 0.7)
+        p.tap('.ucard[data-t="loot"] .uface', 1.4)
+        had = p.js("document.querySelectorAll('.mring').length")
+        p.press('.mm-tab[data-tab="arena"]', 0.02); p.release(0.04)   # the fade is 0.2 s: still there without the instant clear
+        gone = p.js("document.querySelectorAll('.mring, .coach').length")
+        time.sleep(0.4)
+        check("leaving Camp clears the highlight at once", had == 1 and gone == 0, f"{had} → {gone}")
+        check("no page error", not p.js("window.__mmError || null"), str(p.js("window.__mmError || null")))
+    finally:
+        p.close()
+
+
+def g_r7_camp_cases():
+    for state, want, extra in (("camp-ghost-catch", "Catch its seeds in runs", ".cghost"),
+                               ("camp-ghost-merge", "Merge its seeds in the Arena", ".cghost"),
+                               ("camp-need-coins", "Need 200 more coins", ".mring.coin")):
+        p = Page(f"state={state}", touch=True)
+        try:
+            time.sleep(1.3)
+            check(f"{state}: Camp, '{want}', {extra}", p.js("SHOP.S.view") == "camp" and p.js(ACTIVE_TAB) == "camp" and want in p.js(COACH)
+                  and p.js(f"!!document.querySelector('{extra}')"), p.js(COACH))
+            if state == "camp-need-coins":
+                check("coins only: Camp · Seeds tab, nothing selected, no warning", p.js("SHOP.S.campTab") == "seeds" and p.js("SHOP.S.campSel") is None
+                      and p.js("!document.querySelector('.cwarn')"))
+            else:
+                ghost = p.js("document.querySelector('.cghost').textContent")
+                check("ghost chip 'Not in your Camp' + '0 / 5'", "Not in your Camp" in ghost and "0 / 5" in ghost, ghost)
+            check("no page error", not p.js("window.__mmError || null"))
+        finally:
+            p.close()
+    # double tap = one move; closing the sheet during the shake cancels
+    p = Page("state=home-boosts-short", touch=True)
+    try:
+        p.all_new()
+        c = p.tap('.ucard[data-t="twin"] .uface', 0.08) + p.tap('.ucard[data-t="twin"] .uface', 1.3) + p.all_new()
+        check("double tap: two ui_denied, one move (one ui_swipe)", c.count("ui_denied") == 2 and c.count("ui_swipe") == 1 and p.js("SHOP.S.view") == "camp", f"{c}")
+    finally:
+        p.close()
+    p = Page("state=home-boosts-short", touch=True)
+    try:
+        p.all_new()
+        c = p.tap('.ucard[data-t="twin"] .uface', 0.05) + p.tap("#hsheet-layer .hclose", 1.0) + p.all_new()
+        check("closing Boosts during the shake cancels the move", p.js("SHOP.S.view") == "home" and c == ["ui_denied", "ui_tap", "ui_close"], f"{c} {p.js('SHOP.S.view')}")
+    finally:
+        p.close()
+    # Reduce motion: no shake, 0.3 s wait, solid ring
+    p = Page("state=home-boosts-short&rm=1", touch=True)
+    try:
+        check("Reduce motion on", p.js("SHOP.S.reduce") is True)
+        p.all_new()
+        p.press('.ucard[data-t="twin"] .uface', 0.02); p.release(0.06)
+        sh = p.js("getComputedStyle(document.querySelector('.ucard[data-t=\"twin\"] .uface')).translate")
+        time.sleep(0.75)
+        ops = []
+        for _ in range(5):
+            ops.append(p.js("(document.querySelector('.mring')||{style:{}}).style.opacity || '1'")); time.sleep(0.12)
+        check("RM: no shake, Camp after 0.3 s + 0.15 s slide, ring solid (no blink)", sh in ("none", "0px", "0px 0px") and p.js("SHOP.S.view") == "camp"
+              and p.js("!!document.querySelector('.mring')") and set(ops) == {"1"}, f"shake {sh} ops {ops}")
+        check("no page error", not p.js("window.__mmError || null"))
+    finally:
+        p.close()
+
+
 def main() -> int:
     cdp.acquire()
     try:
-        for g in (g_sheet_and_tabs, g_list_buy_and_scroll, g_loot_home, g_support):
+        only = sys.argv[1] if len(sys.argv) > 1 else ""
+        groups = (g_sheet_and_tabs, g_list_buy_and_scroll, g_loot_home, g_support, g_r7_shop_run, g_r7_home, g_r7_camp_cases)
+        for g in (x for x in groups if only in x.__name__):
             print(g.__name__, flush=True)
             for attempt in range(2):            # shared Edge: one retry of the whole group
                 mark = len(results)

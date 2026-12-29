@@ -4,7 +4,7 @@ status: draft
 milestone: —
 tags: [ui-redesign, shop, boosteri, support, mockup]
 povezano: [_index, pristupacnost, design-pillars, boost-auto-merge]
-ai_sažetak: Mockup novih Shop tabova Boosters i Support (pop-up s Arenom za Merge Hint i Auto Merge, nova Loot Burst kartica, Support kad kupovine ne rade) — čeka odobrenje vlasnika, kod se ne dira.
+ai_sažetak: Mockup novih Shop tabova Boosters i Support (pop-up s Arenom za Merge Hint i Auto Merge, pop-up sa stazom za Magnet / Twin Seeds / Loot Boost, isti pop-up iz Home › Boosts, fali cvijet → Camp, Loot Burst kartica, Support kad kupovine ne rade) — čeka odobrenje vlasnika, kod se ne dira.
 ---
 
 # Shop · Boosters i Support (mockup)
@@ -15,7 +15,7 @@ Mockup je u `design/ui-redesign/shop-boosters/`:
 
 - `index.html` — klikabilni prototip (otvori u Edgeu). Desno panel sa stanjima.
 - `png/` — svako stanje 1080×2400; `png/1920/` — isto na 1080×1920.
-- `video/` — `merge-hint`, `auto-merge`, `loot-support` (MP4 sa zvukom + GIF + spisak zvukova `*_sfx.json`).
+- `video/` — `merge-hint`, `auto-merge`, `loot-support`, a od kruga 7 i `magnet`, `twin`, `loot`, `missing-camp` (MP4 sa zvukom + GIF + spisak zvukova `*_sfx.json`).
 - `spec.md` — svaki element, stanje, tap, animacija, Reduce motion, plan za Godot, FPS.
 
 ## Šta je novo
@@ -23,7 +23,10 @@ Mockup je u `design/ui-redesign/shop-boosters/`:
 - **Tap na karticu = pregled.** Merge Hint i Auto Merge otvaraju sheet s pravom Arenom: livada, sjemenke, Pip i Muncher iz igre.
 - **Merge Hint pregled:** prst drži sjemenku, najbliža dobije oznaku, prevuče, spoji u T2, pa u T3. Muncher za to vrijeme jede druge sjemenke i zaledi se na T3 (kao u igri). Ispod tri koraka.
 - **Auto Merge pregled:** par leti jedan prema drugom i spoji se, a Muncher jede na drugoj strani polja. Tap na nivo pokaže pravu brzinu tog nivoa.
-- **Dugme kupuje direktno** sa kartice i iz sheeta. Ista potvrda u dva tapa kao u igri (zlatna traka od 3 s). Kad nema dovoljno: oblačić s tačnim manjkom („Need 6 more Sunflower”).
+- **Dugme kupuje direktno** sa kartice i iz sheeta. Ista potvrda u dva tapa kao u igri (zlatna traka od 3 s). Kad nema dovoljno coina za Merge Hint ili Loot Burst: oblačić s tačnim manjkom. Kad nivo-boostu fali cvijeća ili coina: tres, pa Camp (krug 7, niže).
+- **Krug 7 — Magnet, Twin Seeds, Loot Boost** (vlasnik, 2026-12-28): isti šablon kao Auto Merge. Kartica u novoj sekciji „Run boosts” s vinjetom staze; sheet s pravom stazom iz igre (Pip u trku, pickupi, HUD trke), 4 nivoa, red „Preview: Lv N … · Now …” i dugme koje kupuje samo sljedeći nivo. Brojevi su iz koda: domet 95 / 150 / 205 / 260, parovi 8 / 16 / 24 / 32 %, loot ×1.25 / ×1.5 / ×1.75 / ×2.0. Pregled je tih (B1 A).
+- **Krug 7 — Home › Boosts:** pločica gore desno (4 reda tačaka = nivoi) otvara sheet s 4 kartice kao u igri. Tap na karticu otvara **isti** pregled kao u Shopu; tap na cijenu kupuje kao danas. Kupljen nivo je isti na oba mjesta.
+- **Krug 7 — fali cvijet → Camp** (FIX-TEL-9d, iz Shopa i s Home): dugme se trese, stranice kliznu u Camp. Cvijet postoji: izabran chip, crveni prsten, „Need 3 more Barn Tulip”. Cvijeta nema: siva kartica „0 / 5” i „Catch its seeds in runs” (ili „Merge its seeds in the Arena”). Fale samo coini: Camp · Seeds i prsten oko coin chipa. Nikad u Shop (Pillar 2).
 - **Loot Burst bez pop-upa.** Kartica pokazuje šta dobiješ (+5 ★3, medaljon iz novog arta) i koliko te dijeli od sljedeće sezone. Kupovina radi kao danas u igri: traka skoči, „−1,000”, toast „+5 Pumpkin”. Shop ne otvara sezonu; kad je cilj dostignut, dugme postaje „Open on Home” i vodi na Home (odluka B3 B).
 - **Pokret i zvuk kao u igri** (Faza 2): pritisak 4 px, sheet klizi 0,32 s bez opruge, iskre izbačene, zvukovi iz `sounds.json` u istim trenucima kao u igri.
 - **Support kad kupovine ne rade:** mirna napomena i „Not available”. Restore se ne prikazuje.
@@ -67,6 +70,12 @@ Iz poređenja 4 mockupa (`design/ui-redesign/_konzistentnost.md`, krug 6, 2026-1
 
 13. **Pritisak za čip nivoa i karticu s pregledom.** Igra te elemente nema. Danas se ne pomjeraju na pritisak. Prijedlog: lice 4 px kao HubPressable.
 14. **Esc / Android back za sheet.** Prototip ga nema. Prijedlog: samo zatvori sheet (`ui_close`, bez `ui_back`), kao Journal. Bolje da dođe iz kita (`ui.sheet`, stavka K3).
+
+Iz kruga 7 (2026-12-29):
+
+15. **Jedan ili dva tapa.** Cijena na Home kartici kupuje jednim tapom (igra danas, `upgrade` + „Done”). Dugme u pregledu (Shop i Home) traži potvrdu u dva tapa, kao Shop. Ostaviti tako, ili svuda isto? (Preporuka: ostaviti — Home je brza kupovina koju igrači već znaju, a pregled je mjesto gdje se gleda pa kupuje.)
+16. **Magnet i Loot u pregledu Twin Seeds / Loot Boosta** stoje na Lv 0, da se vidi samo taj boost. U igri igrač ima svoje nivoe. U redu?
+17. **„Uses flowers saved for Frost Orchard”** u Boosts sheetu: mockup ga pokaže kad kupovina troši Harvest Pumpkin ispod cilja sljedeće sezone. Tačno pravilo je u `game_state.gd:3123-3136`; u Godotu ostaje kako je.
 
 ## Pokret, zvuk i FPS
 
@@ -303,6 +312,26 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 - Budžet iz `vizuelni-jezik.md` § 9: 0 iskri (bilo do 12), najviše 2 petlje po ekranu, bez blura.
 - Zvuk se ovdje ne mjeri: bench radi sa `render=1`, pa je `Sfx` nijem (samo log).
 
+### FPS, krug 7: staza, Home i Camp
+
+Mjereno 2026-12-29 (`bench/k7.*`, `bench/k7-rm.*`), CPU 1× i 4×, 2 ponavljanja. Brojke su ms/s našeg procesa (main · raster).
+
+| Scena | 1×: fps (avg) | JS po frejmu | ms/s |
+|---|---|---|---|
+| lista s „Run boosts” (3 mirne vinjete) | 60 | 0,01 ms | 122 (88 · 0) |
+| sheet Auto Merge (poređenje) | 60 | 2,5 ms | 733 (654 · 20) |
+| sheet Magnet Lv 4 | 53 | 4,4 ms | 1031 (924 · 44) |
+| sheet Twin Seeds Lv 4 | 59 | 3,9 ms | 908 (777 · 64) |
+| sheet Loot Boost Lv 4 | 57 | 3,7 ms | 812 (702 · 49) |
+| Reduce motion, staza | 59 | 0,19 ms | 201 (147 · 14) |
+| Home › Boosts, otvaranje | 46 | 0,2 ms | 516 (39 · 460) |
+| fali cvijet → Camp | 59 | 0,1 ms | 265 (55 · 185) |
+
+- Staza je ~25–40 % skuplja od pozornice Auto Mergea, jer se cijela površina skroluje svaki frejm. U Godotu je to isti `LaneBackground` kao u trci, samo manji, pa nova vrsta troška ne nastaje (rizik 10).
+- **Ispravka u ovom krugu:** Reduce motion je u sheetu crtao mirnu sliku svaki frejm (staza 948 ms/s, JS 5,1 ms). Sad se slika crta samo kad se promijeni, svake 2,4 s: 201 ms/s, JS 0,19 ms. Ovo traži pravilo 10 iz `fps-budzet-godot.md` § 9. Ispravka važi i za Merge Hint i Auto Merge.
+- Home › Boosts i Camp troše raster samo dok sheet ili stranica klizi (0,28–0,32 s). Prosjek 46 fps na Homeu je od prvog ponavljanja: Edge je tada prvi put rasterizovao livadu Homea (nekoliko frejmova do 117 ms). U drugom ponavljanju je 60 fps i 215 ms/s. U Godotu je livada već pečena (`fps-budzet-godot.md` § 9 pravilo 6).
+- § 9 budžeta: 1 animiran Pip, 0 čestica, jedna petlja po ekranu, vinjete mirne, ekran ispod sheeta miruje (crvena tačka na pločici ne diše dok je sheet otvoren).
+
 ### Rizici za Godot
 
 Šta prototip ne može riješiti, a Godot mora paziti:
@@ -316,6 +345,8 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 7. **Pregled je tih** (B1 A). `BoosterPreviewStage` ne pušta zvukove Arene, pa ne treba ni brojač krugova ni cooldown.
 8. **Brojke nisu telefon.** Edge je ovdje rasterizovao softverski, na laptopu, dok su druge sesije radile. Tabela pokazuje odnos prije/poslije, ne fps na telefonu. Pravo mjerenje dolazi poslije implementacije: Godot headless bench sheeta (`--audio-driver Dummy`, 60 s).
 9. **Traka Loot Bursta** skoči na novu vrijednost, kao u igri (refresh kartice). U Godotu je to `ProgressBar`/NinePatch, jeftino.
+10. **Staza u pregledu (krug 7).** Statični dio staze (zemlja, trake, ograde) jednom u teksturu; skroluje se samo pokretni dio (mahovina, pruge, stubovi), kao `lane_background.gd`. Jedan animirani Pip. Pickupi iz malog bazena, bez fizike (poza = funkcija od t). Ladica nagrada je obični `reward_tray.gd`.
+11. **Dva sheeta jedan preko drugog** (pregled preko Boosts sheeta na Home). Ekran ispod se ne crta dok je sheet otvoren (§ 9), a Boosts sheet je miran (nema petlji), pa je to jedan prolaz više, ne animacija više.
 
 ## Status
 
@@ -325,4 +356,5 @@ Mjereno 2026-12-27 uveče, isti način kao Faza 1. „Prije” = Faza 1 (`3f4343
 - Krug 6 (2026-12-28, usklađivanje s ostalim mockupima): kit `54677d6`. Van liste zvuk tapa ide na pritisak, a radnja na puštanje; × svira `ui_back`. U listi je prag tapa 12 px igre, a skrol ima prag 12 px i osu 1,2. Red Free coins ima pritisak. Živi test: `tools/live_test.py` (41 provjera). Stanja su piksel-ista. Merge Hint i Auto Merge videi su ponovo snimljeni zbog zvuka.
 - Odluke vlasnika (2026-12-28): O1 da, B1 A (pregled tih), B2 A, B3 B (dugme „Open on Home”). Novo stanje `boosters-loot-home`; od slika se mijenja samo `boosters-loot-goal` (prije/poslije: `png/_kontakt-odluke.png`). Sva 3 videa su ponovo snimljena: u pregledu sviraju samo tapovi. Živi test: 47 provjera.
 - Otvoreno: pitanja 1, 2, 4, 5, 8 i 10–14 iznad. Odgovori na 8 i 10–14 mogu promijeniti Loot Burst (let), Merge Hint toast i pritisak/Esc u sheetu.
+- Krug 7 (2026-12-29, vlasnik): Magnet, Twin Seeds i Loot Boost po šablonu Auto Mergea (`js/run.js`, staza iz igre); Home sa pločicom Boosts i sheetom s 4 kartice; tap na karticu otvara isti pregled; fali cvijet ili coini → Camp iz Shopa i s Home (3 slučaja). Ekrani u mockupu: Shop, Home, Camp. Živi test pravim prstom (`Input.dispatchTouchEvent`): 102 provjere, sve prolaze. 83 slike (72 + 11 u `png/1920/`), kontakt-list `png/_kontakt-krug7.png`, 4 nova videa sa zvukom (`magnet`, `twin`, `loot`, `missing-camp`), stari videi ponovo snimljeni (novi brojevi u zaglavlju). FPS: sheetovi 53–60 fps na 1×, Reduce motion sad stvarno miruje. Detalji: `spec.md` § 2, 2b, 2c, 6, 7, 8.
 - Poslije odobrenja: plan po fajlovima je u `spec.md` § 6.

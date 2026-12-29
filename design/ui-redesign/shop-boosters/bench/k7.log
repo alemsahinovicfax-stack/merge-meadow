@@ -1,0 +1,63 @@
+  rep0              blank        1x  avg  16.7  p95  16.7  p99  16.8  >16.7  86 >20   0/301  js 0.00 cpu    27 (main    19 raster     0)  others 0
+  rep0              blank        4x  avg  16.7  p95  16.8  p99  16.8  >16.7  80 >20   0/301  js 0.00 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              list         1x  avg  16.7  p95  16.8  p99  16.8  >16.7  62 >20   0/300  js 0.02 cpu   148 (main   107 raster     0)  others 0
+  rep0              list         4x  avg  16.8  p95  16.8  p99  16.8  >16.7  60 >20   3/297  js 0.03 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              list-run     1x  avg  16.7  p95  16.7  p99  16.8  >16.7  48 >20   0/240  js 0.01 cpu   130 (main    94 raster     0)  others 0
+  rep0              list-run     4x  avg  16.7  p95  16.7  p99  16.8  >16.7  56 >20   0/240  js 0.02 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              sheet-auto   1x  avg  16.9  p95  16.8  p99  16.8  >16.7 123 >20   5/473  js 2.45 cpu   777 (main   696 raster    21)  others 0
+  rep0              sheet-auto   4x  avg  25.1  p95  50.0  p99  83.3  >16.7 153 >20 105/319  js 4.19 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              sheet-magnet 1x  avg  20.5  p95  33.4  p99  33.4  >16.7 204 >20 100/439  js 5.12 cpu  1092 (main   981 raster    46)  others 0
+  rep0              sheet-magnet 4x  avg  35.4  p95  50.0  p99 133.4  >16.7 149 >20 106/255  js 6.15 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              sheet-twin   1x  avg  17.2  p95  16.8  p99  33.3  >16.7 202 >20  17/581  js 4.45 cpu  1049 (main   900 raster    77)  others 0
+  rep0              sheet-twin   4x  avg  23.0  p95  50.0  p99  66.6  >16.7 188 >20 115/436  js 5.24 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              sheet-loot   1x  avg  18.6  p95  16.8  p99  33.3  >16.7 164 >20   8/558  js 3.93 cpu   866 (main   753 raster    53)  others 0
+  rep0              sheet-loot   4x  avg  27.8  p95  50.0  p99  66.7  >16.7 241 >20 181/360  js 7.47 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              rm-run       1x  avg  22.3  p95  33.4  p99  33.4  >16.7 120 >20  86/269  js 6.15 cpu  1038 (main   973 raster    10)  others 0
+  rep0              rm-run       4x  avg  69.0  p95 100.0  p99 216.7  >16.7  77 >20  74/87   js 17.92 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              home-boosts  1x  avg  26.5  p95  16.8  p99 116.6  >16.7  27 >20   4/113  js 0.25 cpu   816 (main    34 raster   767)  others 0
+  rep0              home-boosts  4x  avg  17.5  p95  16.8  p99  16.8  >16.7  46 >20   2/171  js 0.99 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep0              route-camp   1x  avg  17.1  p95  16.7  p99  33.3  >16.7  56 >20   6/263  js 0.11 cpu   274 (main    59 raster   190)  others 0
+  rep0              route-camp   4x  avg  17.8  p95  16.8  p99  16.8  >16.7  65 >20   3/254  js 0.45 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              blank        1x  avg  16.7  p95  16.7  p99  16.8  >16.7  88 >20   0/301  js 0.00 cpu    32 (main    25 raster     0)  others 0
+  rep1              blank        4x  avg  16.7  p95  16.8  p99  16.8  >16.7  94 >20   0/301  js 0.00 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              list         1x  avg  16.7  p95  16.8  p99  16.8  >16.7  68 >20   0/301  js 0.01 cpu   146 (main   104 raster     0)  others 0
+  rep1              list         4x  avg  16.7  p95  16.7  p99  16.8  >16.7  65 >20   0/300  js 0.07 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              list-run     1x  avg  16.7  p95  16.8  p99  16.8  >16.7  58 >20   0/240  js 0.01 cpu   114 (main    82 raster     0)  others 0
+  rep1              list-run     4x  avg  16.7  p95  16.7  p99  16.8  >16.7  48 >20   0/240  js 0.02 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              sheet-auto   1x  avg  16.8  p95  16.7  p99  16.8  >16.7 118 >20   3/477  js 2.50 cpu   689 (main   612 raster    19)  others 0
+  rep1              sheet-auto   4x  avg  41.0  p95  83.3  p99 133.4  >16.7 178 >20 172/196  js 8.17 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              sheet-magnet 1x  avg  17.5  p95  16.8  p99  33.4  >16.7 145 >20  25/513  js 3.76 cpu   969 (main   867 raster    43)  others 0
+  rep1              sheet-magnet 4x  avg  36.4  p95  66.7  p99  83.4  >16.7 195 >20 174/248  js 8.45 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              sheet-twin   1x  avg  16.8  p95  16.8  p99  16.8  >16.7 165 >20   5/594  js 3.31 cpu   767 (main   655 raster    52)  others 0
+  rep1              sheet-twin   4x  avg  44.4  p95  66.7  p99  83.3  >16.7 205 >20 198/226  js 11.16 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              sheet-loot   1x  avg  16.7  p95  16.8  p99  16.8  >16.7 162 >20   1/598  js 3.48 cpu   758 (main   651 raster    45)  others 0
+  rep1              sheet-loot   4x  avg  25.3  p95  50.0  p99  66.6  >16.7 236 >20 147/395  js 7.20 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              rm-run       1x  avg  17.8  p95  33.2  p99  33.4  >16.7  86 >20  19/338  js 4.12 cpu   859 (main   802 raster    10)  others 0
+  rep1              rm-run       4x  avg  45.6  p95  83.4  p99 166.7  >16.7 104 >20  99/132  js 12.35 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              home-boosts  1x  avg  16.7  p95  16.8  p99  16.8  >16.7  63 >20   0/180  js 0.16 cpu   215 (main    45 raster   153)  others 0
+  rep1              home-boosts  4x  avg  17.2  p95  16.8  p99  33.3  >16.7  56 >20   6/175  js 0.30 cpu   n/a (main   n/a raster   n/a)  others 0
+  rep1              route-camp   1x  avg  16.7  p95  16.7  p99  16.8  >16.7  61 >20   1/269  js 0.08 cpu   256 (main    51 raster   180)  others 0
+  rep1              route-camp   4x  avg  17.3  p95  16.8  p99  33.3  >16.7  55 >20   6/260  js 0.23 cpu   n/a (main   n/a raster   n/a)  others 0
+
+k7: median of 2 reps
+scene        rate   avg   p95   p99  >16.7   >20  js_avg js_p95  | ms/s: cpu  main raster  comp
+blank          1x  16.7  16.7  16.8    87     0   0.00   0.00  |     29    22     0     7
+blank          4x  16.7  16.8  16.8    87     0   0.00   0.00  |    nan   nan   nan   nan
+list           1x  16.7  16.8  16.8    65     0   0.02   0.10  |    147   106     0    41
+list           4x  16.8  16.8  16.8    62     2   0.05   0.20  |    nan   nan   nan   nan
+list-run       1x  16.7  16.8  16.8    53     0   0.01   0.10  |    122    88     0    34
+list-run       4x  16.7  16.7  16.8    52     0   0.02   0.20  |    nan   nan   nan   nan
+sheet-auto     1x  16.8  16.8  16.8   120     4   2.48   3.60  |    733   654    20    60
+sheet-auto     4x  33.1  66.7 108.4   166   138   6.18  12.90  |    nan   nan   nan   nan
+sheet-magnet   1x  19.0  25.1  33.4   174    62   4.44   9.00  |   1031   924    44    62
+sheet-magnet   4x  35.9  58.4 108.4   172   140   7.30  18.40  |    nan   nan   nan   nan
+sheet-twin     1x  17.0  16.8  25.1   184    11   3.88   5.50  |    908   777    64    66
+sheet-twin     4x  33.7  58.4  75.0   196   156   8.20  17.50  |    nan   nan   nan   nan
+sheet-loot     1x  17.6  16.8  25.0   163     4   3.70   7.95  |    812   702    49    61
+sheet-loot     4x  26.6  50.0  66.7   238   164   7.33  21.95  |    nan   nan   nan   nan
+rm-run         1x  20.0  33.3  33.4   103    52   5.14   8.75  |    948   887    10    51
+rm-run         4x  57.3  91.7 191.7    90    86  15.13  28.10  |    nan   nan   nan   nan
+home-boosts    1x  21.6  16.8  66.7    45     2   0.20   0.15  |    516    39   460    16
+home-boosts    4x  17.4  16.8  25.1    51     4   0.64   0.35  |    nan   nan   nan   nan
+route-camp     1x  16.9  16.7  25.1    58     4   0.10   0.15  |    265    55   185    25
+route-camp     4x  17.5  16.8  25.1    60     4   0.34   0.50  |    nan   nan   nan   nan
