@@ -25,7 +25,8 @@ ai_sažetak: "Faza 2 bug i security reviewa (2026-12-29): popravljeni nalazi N-1
 - **N-17** nije diran (`collection_journal_row.gd` mijenja paket U4); napomena za U4 je u § 3.
 - Fajlovi paketa U0a, U0b i U5 nisu dirani. Jedan zadatak ide paketu U0a (§ 3).
 - **Dopuna (faza 1c):** popravljeni **N-24** (sjeme runa preživi gašenje igre na ekranu plijena), **N-23** (jedan dan igre za sve dnevne nagrade), **N-27** (kupovina Looksa za coine odbija Sir Pipa za 0 C) i **N-28** (Second wind uključen). **N-25** i **N-26** su zapisani za druge (§ 3).
-- Katalog grešaka: **#400–#410**.
+- **Dopuna (#304, test i sigurnost savea):** IAP testovi više ne ostavljaju tokene u saveu, a GUT ne može pisati pravi save (hook, baza testova, `gut-run.ps1` sa svojim scratch APPDATA). Dva kruga zaredom na istom APPDATA: 736/736 i 736/736.
+- Katalog grešaka: **#304** i **#400–#410**.
 - **GUT:** 716/716 na `d2aa691` (prije ove grane 695 testova; dodano 21). Poslije dopune **731/731** na `7be7e33` (dodano još 15).
 - **smoke-all -CleanSave -Workers 1:** 174/174 OK (56,6 min, `d2aa691`).
 
@@ -58,6 +59,12 @@ GUT A/B za N-16 i N-20 je pušten zajedno: bez obje popravke 708/716, padaju ta�
 | **N-28** zid na L20 / L25 (pomoći isključene) | `7be7e33` | GUT `test_level_difficulty`: `test_switches_in_the_data` (kriva isključena, Second wind uključen) i `test_shipped_second_wind_is_free_and_needs_no_ad`. Smoke `level_assist_smoke` (prava run scena: kako ide u igru ×0,9 i pilula Second wind, pa isključeno, pa oboje). Python `test_b24_level_calib.py` | bez prekidača (`ecd2350`): padaju oba GUT testa (cut 0,0 umjesto 0,1), smoke FAIL („shipped: obstacle scale 1.0000, want 0.9000"), Python test pada. S prekidačem sve OK (Python 6/6) |
 
 Cijeli GUT na kodu `ecd2350` (+ lažni sat, bez popravki dopune): **721/731**, padaju tačno 10 novih testova (N-24: 4, N-23: 3, N-27: 1, N-28: 2). Na kodu prije N-16: 714/731 (6 testova N-16, 7 N-23, 4 N-24).
+
+### Dopuna: #304 (test, sigurnost savea; prijavio U0a)
+
+| Nalaz | Commit | Test | A/B dokaz |
+|---|---|---|---|
+| **#304** GUT IAP testovi ostave `tok-lb` / `tok-burst` u saveu; drugi krug na istom APPDATA pada | `b2ce143` | Dva puna kruga zaredom kroz `gut-run.ps1` na istom scratch APPDATA. GUT `test_save_guard` (5): pravi folder / scratch / sličan naziv / Linux / nepoznato; ovaj krug je na scratchu; baza ne preskače bez razloga. Uživo: lažni `USERPROFILE` čini da scratch folder izgleda kao pravi | stari kod: 731/731, pa **729/731** (padaju tačno ta dva testa), u saveu ostaju oba tokena; u folderu koji izgleda kao pravi pusti svih 21 IAP test i piše u njega (nastaje `.bak`). S popravkom: **736/736 i 736/736**, tokena nema; na saveu koji već nosi oba tokena IAP 21/21; u „pravom” folderu hook prekine krug (`gut-run` exit 3), bez hooka baza preskoči 3 skripte, save ostaje bajt za bajt isti |
 
 ## 2. Šta je urađeno, po nalazu
 
@@ -187,6 +194,22 @@ Cijeli GUT na kodu `ecd2350` (+ lažni sat, bez popravki dopune): **721/731**, p
 - Analitika (`sw` / `swr` / `swp`, događaj `second_wind` s `on: true`) sad mjeri stvarno djelovanje. Po § 6 u `tezina-levela.md` gleda se poslije 14 dana.
 - Kataloga nema: ovo je odluka o balansu, ne greška.
 
+### #304 · GUT i pravi save
+
+- **Uzrok (izmjeren):** IAP testovi su skripte 46–47 od 77, a na svježem APPDATA tada još nema savea. Baza testova bez savea samo obriše fajlove, a `load_player_save()` bez fajla ne vrati memoriju. Tokeni ostanu u `GameState.granted_purchase_tokens` i upiše ih kasniji save (najkasnije odloženi save na izlasku). Test pušten sam ne curi, ni sa saveom ni bez njega.
+- **Testovi:** `test_iap_billing_flow` i `test_iap_grant` u `before_each` sačuvaju i isprazne listu tokena, a u `after_each` je vrate. Zato ne zavise ni od savea s kojim krug počne.
+- **Zaštita** (`game/test/save_guard.gd`): pravi folder je sve ispod `%USERPROFILE%\AppData\Roaming`; bez `USERPROFILE` sve ispod `HOME`, a kad se ne zna ništa, folder se tretira kao pravi.
+  - pre-run hook iz `.gutconfig.json` prekine CLI krug prije prvog testa;
+  - `game_state_test_base.gd` → `should_skip_script()` preskoči GameState testove i u GUT panelu editora, koji `.gutconfig.json` ne čita;
+  - `GameState._ready` je save već pročitao prije huka, isto kao pri pokretanju igre.
+- **`scripts/gut-run.ps1`:**
+  - kad je APPDATA pravi, sam napravi svjež privremeni folder i poslije ga obriše;
+  - kad pozivalac da svoj folder (kapija, smoke), koristi se taj;
+  - GUT poslije prekida izlazi sa 0, pa skripta prekinut krug javi sama (exit 3), a krug bez ijednog testa exit 4;
+  - uvijek `--audio-driver Dummy`.
+- **`release-check.ps1`:** obriše svoj GUT folder (`%TEMP%\mm_release_gut_appdata`) prije kruga. Folder je ostajao između krugova; danas u njemu nema savea, ali drugi krug je mogao krenuti od savea prvog.
+- Katalog #304 (broj iz U0a rezerve #300–309; UZ ga pri prepisivanju U0a nacrta preskače).
+
 ## 3. Zadaci za druge pakete i napomene
 
 - **U0a (`shop_screen.gd`), iz N-13:**
@@ -214,6 +237,7 @@ Cijeli GUT na kodu `ecd2350` (+ lažni sat, bez popravki dopune): **721/731**, p
   - Danas je uspavano: bez IAP-a se kartica ne gradi.
 - **N-24, provjera na telefonu (emulator):** završiti run, na ekranu plijena prevući igru iz liste aplikacija, pa je ponovo otvoriti. Sjeme mora biti u korpi, a Pip na Home polju drži nalaz. Isto poslije Double (samo test reklama AdMoba).
 - **N-23, svjesno ostavljeno:** skok sata unaprijed (3+ dana) i dalje daje poklon za povratak (G3), a svaki skok mora ići dalje u budućnost. Bez serverskog vremena se to ne može zatvoriti. Review to prihvata („skok unaprijed i dalje radi”).
+- **Nalaz usput, nije diran (`scripts/godot-lib.ps1`, `Get-GodotExecutable`):** kad od kandidata za exe postoji samo jedan, `$candidates` je string i `$candidates[0]` vrati prvo slovo („C”). Na ovom laptopu postoje dva kandidata (Desktop exe i folder u Downloads), pa se ne vidi. Viđeno samo u testu s lažnim profilom. Popravka: `$candidates = @(... | Where-Object ...)`.
 - **N-13 na telefonu:**
   - Tapnuti Double dok reklama nije spremna, pa odmah Camp → nikakva reklama ne smije iskočiti.
   - Samo s test ID-jevima AdMoba, nikad ne klikati prave reklame.
@@ -233,10 +257,18 @@ Cijeli GUT na kodu `ecd2350` (+ lažni sat, bez popravki dopune): **721/731**, p
 - A/B je pušten s kopijama fajlova (bez git stasha), a fajlovi s popravkama su poslije vraćeni i provjereni (`cmp`).
 - `smoke-all` nije promijenio nijedan `.import` fajl.
 
+**Dopuna (#304), na `b2ce143`:**
+
+- Dva puna GUT kruga zaredom kroz `scripts/gut-run.ps1` na istom scratch APPDATA: **736/736** i **736/736**, exit 0, u saveu nema tokena.
+- `gut-run.ps1` sa APPDATA = (lažni) Roaming: svoj privremeni folder, 736/736, folder obrisan, a „pravi” folder netaknut.
+- `gut-run.ps1` u folderu ispod (lažnog) Roaminga: hook prekine krug, exit 3, save nepromijenjen.
+- `gut-run.ps1` i `release-check.ps1` se parsiraju bez greške. `release-check` nije pušten (pravi AAB).
+- Smokeovi ne koriste GUT, pa `smoke-all` nije ponovo pušten.
+
 ## Povezano
 
 - [[06-production/sljedeci-build/review-bug-security|review-bug-security]] — nalazi (faza 1)
 - [[06-production/sljedeci-build/integracija|integracija]] — integraciona grana
-- [[05-technical/godot/greske-katalog|greske-katalog]] — #400–#410
+- [[05-technical/godot/greske-katalog|greske-katalog]] — #304, #400–#410
 - [[06-production/build-24/tezina-levela|tezina-levela]] — Second wind (N-28)
 - [[06-production/CHECKPOINT|CHECKPOINT]]
