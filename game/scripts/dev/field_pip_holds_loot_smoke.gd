@@ -7,7 +7,8 @@ extends SceneTree
 ##  2. polje van ekrana (stranica Camp) → vrijeme ne teče; nazad na Home → drži dalje;
 ##  3. berba usred držanja radi kao prije (Pip ode do cvijeta), pa nastavi držati;
 ##  4. tap na Pipa → oblačić „Best find: … ×N", sjeme spremljeno, uobičajena tap reakcija;
-##  5. G4 poklon ima prednost: dok Pip drži poklon, nalaz čeka; poklon usred držanja ga prekine;
+##  5. G4 poklon ima prednost: dok Pip drži poklon, nalaz čeka; poklon usred držanja ga prekine —
+##     prvo zamjenom (pip_gift_check), pa pravim G4 iz GameState (daily_gift, claim_pip_gift);
 ##  6. Reduce motion: drži isto (statično), spremi bez animacije; plijen bez sjemena → ništa;
 ##  7. tekst oblačića staje na ekran za svaku vrstu sjemena (×99).
 
@@ -69,6 +70,33 @@ func _tap(pos: Vector2) -> void:
 		ev.global_position = pos
 		root.push_input(ev, true)
 		await _frames(2)
+
+
+## 5b — isto s pravim G4 (integracija ima daily-streak): poklon nije uzet danas → Pip ga drži,
+## nalaz čeka; GameState.claim_pip_gift() → Pip drži nalaz; nov poklon usred držanja ga prekine.
+func _real_gift_first() -> void:
+	var dg: Object = _gs.get("daily_gift")
+	var today := str(_gs.call("today_key"))
+	dg.set("pip_day", "")
+	if str(_gs.call("pip_gift_kind")).is_empty():
+		_fail("real G4: gift should be pending once pip_day is not today")
+		return
+	_deposit({_rare: 1})
+	await _wait(1.5)
+	if _state() == ST_HOLD:
+		_fail("real G4: Pip holds the gift → no find")
+	if (_gs.get("pip_best_find") as Dictionary).is_empty():
+		_fail("real G4: find should wait while the gift is held")
+	if (_gs.call("claim_pip_gift") as Dictionary).is_empty():
+		_fail("real G4: claim_pip_gift should hand over the gift")
+	if not await _wait_until(_holding, 3.0):
+		_fail("real G4: gift taken → Pip should hold the find (state %d)" % _state())
+	dg.set("pip_day", "")
+	if not await _wait_until(func() -> bool: return _state() != ST_HOLD, 2.0):
+		_fail("real G4: a gift mid-hold should end the hold")
+	dg.set("pip_day", today)
+	_gs.set("pip_best_find", {})
+	await _wait(0.5)
 
 
 func _state() -> int:
@@ -280,6 +308,7 @@ func _run() -> void:
 		_fail("a gift mid-hold should end the hold")
 	gift[0] = false
 	_field.set("pip_gift_check", Callable())
+	await _real_gift_first()
 
 	# 6 — Reduce motion: drži statično, spremi bez animacije; plijen bez sjemena → ništa
 	_gs.set("reduce_motion", true)
