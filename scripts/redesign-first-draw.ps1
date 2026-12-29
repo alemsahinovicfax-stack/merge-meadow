@@ -1,6 +1,9 @@
 ﻿# Prvo crtanje ekrana redizajna u svježem procesu (fps-budzet-godot.md § 10.6 / § 14.2), na laptopu.
 #   .\scripts\redesign-first-draw.ps1 -ArtDir <ui-art>\design\ui-redesign\art
 #   .\scripts\redesign-first-draw.ps1 -ArtDir <...> -Only "popup,hint" -Reps 5
+#   .\scripts\redesign-first-draw.ps1 -ArtDir <...> -Only "popup,detail,stage" -Pre 0.6 -FirstSecs 2.0
+#       (efekat se prvi put otvara na ekranu koji je već nacrtan; u 2,0 s uđe i drugo otvaranje)
+# Uz env MM_GODOT_GATE (redesign-bench.ps1) svaki Godot čeka kapiju čuvara.
 #
 # OTVARA PROZOR (van ekrana, kroz redesign-bench.ps1): pokretati samo kad vlasnik dozvoli prozore.
 #
@@ -16,7 +19,11 @@ param(
     [int]$Reps = 3,
     [string]$Only = "",
     [string]$Secs = "0.5",
-    [string]$RbCache = ""
+    [string]$RbCache = "",
+    # -Pre <s>: MM_FIRST_PRE — ekran se toliko crta prije prvog otvaranja efekta (kao tap na stranici
+    # koja je već na ekranu). -FirstSecs <s>: MM_FIRST_S (zadano 1,0), npr. 2,0 da uđe i drugo otvaranje.
+    [string]$Pre = "",
+    [string]$FirstSecs = ""
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -33,6 +40,10 @@ $jobs = @(
     @{ n = "hint";   only = "hint_open";      v = "prebuilt_drawn_lift"; env = @{ MM_HINT_COLD = "1"; MM_HINT_LINE_BOOT = "1" } }
 )
 if ($Only -ne "") { $jobs = @($jobs | Where-Object { ($Only -split ",") -contains $_.n }) }
+foreach ($j in $jobs) {
+    if ($Pre -ne "") { $j.env["MM_FIRST_PRE"] = $Pre }
+    if ($FirstSecs -ne "") { $j.env["MM_FIRST_S"] = $FirstSecs }
+}
 
 function Initialize-AppData([string]$dst, [string]$shaderFrom) {
     $u = Join-Path $dst "appdata\Godot\app_userdata\Merge Meadow"

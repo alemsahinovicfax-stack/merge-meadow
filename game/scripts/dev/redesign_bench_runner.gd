@@ -10,6 +10,8 @@ extends RefCounted
 ## MM_FIRST=1 (krug 5, § 10.6): prvi case u procesu dobije i PRVE frejmove poslije builda (MM_FIRST_S,
 ## zadano 1,0 s, prije zagrijavanja): frejm po frejm — trajanje, glavna petlja, crtanje + swap, GPU.
 ## Za „prvo crtanje" pokreni jedan case × varijanta po procesu (MM_ONLY=case, MM_VARIANTS=v, MM_REPS=1).
+## MM_FIRST_PRE=<s> (krug 5c): prije prozora prvih frejmova ekran se toliko crta bez stepa, pa se
+## efekat prvi put otvara na već nacrtanom ekranu (kao tap u igri); bez nje frejm 1 = ekran + efekat.
 ## MM_VRAM=s3tc|bptc|etc2|astc|astc8 (krug 5, § 10.10): pečene teksture VRAM-kompresovane (kit.baked_tex);
 ## varijanta u CSV-u dobije „@<format>" (svoja grupa u izvještaju), info dobije MB prije / poslije.
 
@@ -355,6 +357,14 @@ func _run_one(effect: RefCounted, case_id: String, variant: String, rm: bool, re
 ## frame_post_draw), GPU viewporta. U info: prvi frejm, najgori (kad i od čega), > 33 / > 16,7 ms i
 ## svi frejmovi ≥ 12 ms.
 func _first_frames(step: Callable, seconds: float) -> String:
+	# Pred-rola (MM_FIRST_PRE s, krug 5c): ekran je izgrađen i crta se, a step (otvaranje efekta) još ne
+	# ide — kao u igri, gdje je stranica već na ekranu kad igrač tapne. Bez nje frejm 1 = prvo crtanje
+	# ekrana I efekta zajedno.
+	var pre := _env_f("MM_FIRST_PRE", 0.0)
+	if pre > 0.0:
+		var p0 := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - p0 < int(pre * 1000000.0):
+			await _tree.process_frame
 	var start := Time.get_ticks_usec()
 	var last := start
 	var p_us := start
@@ -387,8 +397,9 @@ func _first_frames(step: Callable, seconds: float) -> String:
 		if float(f[1]) >= 12.0:
 			slow.append("#%d %.3f %.1f (%.1f / %.1f; %.1f)" % [i + 1, f[0], f[1], f[2], f[3], f[4]])
 	var w: Array = frames[worst]
-	return "prvi frejmovi (%.1f s poslije builda, bez zagrijavanja, %d frejmova): frejm 1 %.1f ms, najgori %.1f ms (#%d u %.3f s; proces %.1f / crtanje + swap %.1f; GPU %.1f), > 33 ms: %d, > 16,7 ms: %d [frejmovi ≥ 12 ms: #n s ms (proces / crtanje + swap; GPU): %s]" % [
-		seconds, frames.size(), frames[0][1], w[1], worst + 1, w[0], w[2], w[3], w[4], o33, o16,
+	return "prvi frejmovi (%s%.1f s poslije builda, bez zagrijavanja, %d frejmova): frejm 1 %.1f ms, najgori %.1f ms (#%d u %.3f s; proces %.1f / crtanje + swap %.1f; GPU %.1f), > 33 ms: %d, > 16,7 ms: %d [frejmovi ≥ 12 ms: #n s ms (proces / crtanje + swap; GPU): %s]" % [
+		("pred-rola %.1f s bez stepa, pa " % pre) if pre > 0.0 else "", seconds, frames.size(), frames[0][1], w[1],
+		worst + 1, w[0], w[2], w[3], w[4], o33, o16,
 		" | ".join(slow) if not slow.is_empty() else "nema"]
 
 
