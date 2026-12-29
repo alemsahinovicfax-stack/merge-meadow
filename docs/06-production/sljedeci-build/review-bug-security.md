@@ -18,10 +18,10 @@ povezano:
   - analitika-v2
   - play-console-sutra
   - privacy-policy-draft
-ai_sažetak: "Faza 1, 1b, 1c i 1d bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6."
+ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi); U0b još nije commitao."
 ---
 
-# Sljedeći build — bug i security review, faza 1, 1b, 1c i 1d
+# Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d i 1e
 
 > **2026-12-28.** Samo čitanje i probe. Ni u jednoj tuđoj grani ništa nije mijenjano. Popravke dolaze u fazi 2, poslije spajanja na `claude/next-build-integration`.
 > **Baza:** `a483b75` (`claude/build24-integration`). Pregledani su vrhovi grana kakvi su bili 2026-12-28 popodne (tabela u § 1).
@@ -31,6 +31,7 @@ ai_sažetak: "Faza 1, 1b, 1c i 1d bug i security reviewa grana za sljedeći buil
 > **Faza 1b (2026-12-29):** pregledano ono što faza 1 nije: integracija `claude/next-build-integration-88396f` do `bdec5b9`. Nalazi N-12–N-22, § 2b i § 4b.
 > **Faza 1c (2026-12-29):** ekonomija i Pillar 2 cijelog builda na `6b9a851` (integracija poslije popravki faze 1b). Nalazi N-23–N-28 su u § 2c, provjereno u § 4c, model prihoda u § 5a.
 > **Faza 1d (2026-12-29):** privatnost, Play pravila i spremnost za izdanje na `6b9a851`. Nalazi N-29–N-33 su u § 2d, tabela spremnosti u § 6.
+> **Faza 1e (2026-12-29):** rani review talasa 1 redizajna: U5 Art `a0d551e` i U0a Shop školjka `e545cea`. Nalazi N-34–N-39 su u § 2e. U0b još nije commitao.
 
 ## 0. Ukratko
 
@@ -61,6 +62,17 @@ ai_sažetak: "Faza 1, 1b, 1c i 1d bug i security reviewa grana za sljedeći buil
   - **2 važna nalaza:** objavljena politika privatnosti ne opisuje analitiku v2 i build 24, pa je vlasnik mora objaviti prije uploada (N-29). Ručna lista kapije ne zna za build 23 i 24, ni za D4 (N-30);
   - sitno: verzija je još 22 / 1.0.3 (N-31), veličina AAB-a nema prag (N-32), a release APK šalje analitiku (N-33). N-07 (zvukovi `pending`) je i dalje otvoren;
   - tabela spremnosti je u § 6.
+- **Faza 1e (rani review talasa 1 redizajna):**
+  - **U5 Art (`a0d551e`):**
+    - `.import` svih 157 slika je po preporuci: UI i fx Lossless, scena sezone ASTC 4×4 HQ, sve bez mipmapa;
+    - skripta čeka čuvara, koristi privremeni APPDATA i gasi samo svoj Godot;
+    - nema `FileAccess` na `res://` asset, a u igri U5 ne dodaje kod;
+    - 3 sitna nalaza u alatu: nepoznat format tiho postane ASTC (N-34), zastarjele slike ostaju u AAB-u (N-35), a greška pri čitanju čuvara znači „može" (N-36);
+  - **U0a Shop školjka (`e545cea`):**
+    - premješteni kod kupovina radi kao prije: zaštite, save, analitika, IAP isključen, dodir;
+    - novi zajednički dijelovi imaju 2 uspavane greške. Najvažnija: otvoren sheet ne zaustavlja skrol stranice ispod (N-37), a mora se popraviti prije nego što ga U2, U3a ili U3b koriste. Druga: brz treći tab preskoči `on_hidden()` (N-38);
+    - novi testovi ne pokrivaju uspjeh kupovine ukrasa ni pravi dodir preko sheeta (N-39);
+  - U0b još nije commitao. Šta treba provjeriti kad stigne piše u § 2e.
 
 ## 1. Pregledane grane
 
@@ -113,6 +125,12 @@ ai_sažetak: "Faza 1, 1b, 1c i 1d bug i security reviewa grana za sljedeći buil
 | N-31 | sitno · izdanje | integracija `6b9a851` | `export_presets.cfg:47-48, 548-549, 782-783`; `release-check.ps1:137-146` | verzija je 22 / „1.0.3" i kapija bi je pustila (plan: 23 / 1.1) | potvrđeno (čitanje) |
 | N-32 | sitno · izdanje | integracija `6b9a851` | `release-check.ps1:201-202` | nema praga ni poređenja za veličinu AAB-a | potvrđeno (čitanje) |
 | N-33 | sitno · podaci | integracija `6b9a851` | `analytics_events.gd:116-117` | release APK (emulator, proba) šalje analitiku kao prava igra | potvrđeno (čitanje) |
+| N-34 | sitno · alat, test | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:396, 399`; `redesign_common_art_smoke.gd:45-49` | nepoznat format uvoza (greška u kucanju) tiho postane ASTC; smoke poredi `.import` samo sa `_bake.json` istog alata | potvrđeno (čitanje) |
+| N-35 | sitno · alat, veličina | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:149-153` | puno pečenje zadrži stavke i PNG-ove za izbačen ili preimenovan art; idu u AAB, a test ne pada | potvrđeno (čitanje) |
+| N-36 | sitno · proces | U5 `a0d551e` | `scripts/redesign-bake.ps1:48, 52, 75-79` | greška pri čitanju `state.json` računa se kao `ok_godot: true` | potvrđeno (čitanje); utrka **vjerovatno** rijetka |
+| N-37 | sitno danas · **važno prije U2 / U3a / U3b** | U0a `e545cea` | `ui/shop/shop_sheet.gd:69, 113-114, 192-196`; `ui/touch_scroller.gd:52-58, 88-91` | otvoren sheet ne zaustavlja skrol stranice ispod (`TouchScroller` čita dodir u `_input`); `open()` usred zatvaranja se gubi | potvrđeno (čitanje); uspavano |
+| N-38 | sitno · uspavano | U0a `e545cea` | `ui/shop_screen.gd:199, 204, 225-229` | brz treći tab ubije prelaz, pa stranica koja izlazi ne dobije `on_hidden()` | potvrđeno (čitanje) |
+| N-39 | sitno · test | U0a `e545cea` | `test/unit/test_shop_purchase_flow.gd:19-36, 98-101, 164-166`; `scripts/dev/shop_shell_smoke.gd:70-71, 219, 416-432` | grana uspjeha kupovine ukrasa, IAP povratni pozivi i pravi dodir preko sheeta / na dugme nisu testirani | potvrđeno (čitanje) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -619,6 +637,238 @@ Pitanje: ima li FOMO-a, odbrojavanja ili kazne za propušten dan, i je li ijedna
   Retencija i ekonomija u `retention_forecast.py` tako broje test instalacije kao igrače.
 - **Popravka:** release APK preset označiti feature tagom (npr. `sideload`, kao `phone_perf`) koji isključuje slanje, i dodati tu provjeru u `android-export.ps1`. AAB za Play ostaje kakav jeste.
 
+## 2e. Faza 1e — rani review talasa 1 redizajna (2026-12-29)
+
+> **Šta:**
+> - U5 Art: `claude/redesign-u5-32e2d8` @ `a0d551e`;
+> - U0a Shop školjka: `claude/redesign-u0a-8a5e3f` @ `e545cea`.
+>
+> Oba su jedan commit na `6b9a851`, pa je diff rađen prema `6b9a851`. `498a5d5` nije predak `a0d551e`.
+>
+> **U0b** (`claude/redesign-u0b-b4b6cb`) do ~04:40 nije commitao, jer je grana i dalje na `6b9a851`. Pregled U0b slijedi kad stigne, a stvari koje U0b mora spojiti su na kraju dijela o U0a.
+> **Kako:** samo čitanje (`git show` / `git grep` / `git diff`). Uz to je pročitan čuvar laptopa `C:\Users\Alem\mm-watchdog\watchdog.ps1`, ali nije mijenjan.
+>
+> Godot nije pokretan: čuvar je pri provjeri davao `ok_godot: false`, a nijedan nalaz ne treba igru da se dokaže.
+
+### U5 Art — `claude/redesign-u5-32e2d8` @ `a0d551e`
+
+Jedan commit na `6b9a851`: 334 fajla, od toga 157 PNG-ova s `.import` i `_bake.json` u `game/assets/ui/redesign/common/`. Ostalo su alat `game/scripts/dev/redesign_bake.gd`, `scripts/redesign-bake.ps1`, manifest `design/ui-redesign/bake/common.json` (plus `_probe/`), smoke `redesign_common_art_smoke.gd`, GUT `test_redesign_bake.gd` i izvještaj `ugradnja/u5-art.md`. Kod koji igra izvršava U5 ne dodaje.
+
+**Provjereno i u redu:**
+
+- **Čuvar laptopa:** prije svakog Godota skripta čeka da `state.json` kaže `ok_godot: true` (`redesign-bake.ps1:47-59`, poziv u `:62`). Rupa za grešku pri čitanju je opisana u N-36.
+- **Privremeni APPDATA:**
+  - svaki Godot dobija svoj prazan folder `%TEMP%\mm_bake_appdata_<guid>`;
+  - stari APPDATA se vraća u `finally` (`:63-73`), pa pravi save ostaje netaknut.
+- **Gasi samo svoje procese:** `Stop-Process -Id $p.Id` gađa samo proces koji je skripta pokrenula, i to tek kad istekne `TimeoutSec` (`:75-78`). Skripta ne zove `godot-run`, `godot-watch` ni `godot-open`.
+- **Zastavice:** `--headless --audio-driver Dummy --rendering-driver opengl3` su i na pečenju (`:143`) i na uvozu (`:194`).
+- **Putanje:**
+  - sve ide od korijena repoa (`godot-lib.ps1`, a u alatu `_abs()`);
+  - u repo se piše samo u `out` iz manifesta i u `.md5` fajlove u `game/.godot/imported`;
+  - logovi idu u `%TEMP%`;
+  - `-Out` i `-Report` pišu gdje im se kaže, a uvoz tada preskaču (`:162`);
+  - uvoz radi samo za izlaz unutar `game/` (`:174`);
+  - probni manifesti imaju `out: "-"`, pa bez `-Out` padaju i ne mogu ništa upisati u igru (`redesign_bake.gd:136-139`);
+  - `-RevertEolNoise` vraća samo praćene fajlove kojima se promijenio jedino kraj reda (`--ignore-cr-at-eol`, `:215-223`).
+- **`.import` za svih 157 slika odgovara preporuci iz `u5-art.md` § Preporuka po grupi:**
+
+  | Grupa | Slika | `compress/mode` | `high_quality` | `mipmaps/generate` | `fix_alpha_border` | `size_limit` |
+  |---|---|---|---|---|---|---|
+  | `ui/*` | 46 | 0 (Lossless) | false | false | true | 0 |
+  | `fx/*` | 54 | 0 (Lossless) | false | false | true | 0 |
+  | `season_scene/*` (back, front, parts) | 57 | 2 (VRAM) | **true** (ASTC 4×4 na telefonu, BPTC na desktopu) | false | true | 0 |
+
+  - VRAM slike imaju oba uvezena fajla (`path.astc`, `path.bptc`), a `project.godot` ima `import_etc2_astc=true`;
+  - filter teksture u Godotu 4 nije parametar uvoza, a projekt ga ne mijenja (podrazumijevano linearno);
+  - Journal crta scenu sezone u traci visokoj 104 dp, ali preko širine, kao i kartica (`journal/spec.md:93`, bench k = 0,941), pa mipmape ne trebaju.
+- **`FileAccess` na `res://` asset s `.import`:** nema ga.
+  - Alat čita SVG izvore iz `design/ui-redesign/art`, a to je van `game/` i nema `.import`;
+  - `_bake.json` se čita kroz `FileAccess` i ide u paket kao `.json` resurs (`export_filter="all_resources"`). U4 i U1 će ga tako čitati za pomake dijelova, i to je ispravno;
+  - smoke `.import` čita kroz `ConfigFile`, a slike kroz `load()`.
+- **Van AAB-a:** alat i smoke su u `scripts/dev/*`, koje AAB preset isključuje (`export_presets.cfg:515`), a `design/` je van `game/`. Debug, release APK i perf preseti `scripts/dev/*` ne isključuju, ali to je postojeće stanje, nije od U5.
+- **LowRamMode:** U5 ne učitava ništa u igri, pa nema ni šta prekršiti.
+  - Pravila za učitavanje (vidljive kartice, sheet sakrije ono ispod, Looks i Journal samo trenutni) su plan za U1, U4 i U2 (`u5-art.md` § LowRam). Provjeravaju se kad ti paketi stignu.
+  - Napomena za U1 i U4 (vjerovatno): na GPU-u bez ASTC-a (npr. Adreno 3xx) Godot ASTC sliku pri učitavanju raspakuje u RGBA8. Scena tada u VRAM-u zauzima ~4× više (back 1016 × 680: ~0,7 → ~2,8 MB). Ti telefoni su obično baš oni sa ≤ 3 GB RAM-a. Budžet VRAM-a po ekranu (1,9–8,8 MB) zato treba provjeriti i za taj slučaj.
+- **Mogu li testovi pasti:**
+  - GUT `test_redesign_bake.gd` ima 8 testova s tačnim očekivanim vrijednostima (pravougaonici, pikseli, parametri) i pada čim se funkcija pokvari;
+  - smoke pada:
+    - kad nema `_bake.json`;
+    - kad je lista slika prazna (`n > 0`);
+    - kad fali slika ili `.import`;
+    - kad se razlikuje veličina ili parametar;
+    - kad VRAM slika nije višekratnik 4 ili ima mipmape;
+  - smoke je u kapiji: `smoke-all.ps1:28` uzima svaki `scripts/dev/*_smoke.gd`;
+  - šta ne može uhvatiti piše u N-34 i N-35.
+
+### N-34 · Alat tiho pretvara nepoznat format uvoza u ASTC, a smoke to ne vidi — sitno (alat, test)
+
+- **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
+- **Gdje:** `game/scripts/dev/redesign_bake.gd:396, 399` (`PRESETS.get(preset, PRESETS["astc"])`), `:375`; `game/scripts/dev/redesign_common_art_smoke.gd:45-49`.
+- **Šta:**
+  - ime predloška koje ne postoji (greška u kucanju) ne obori pečenje, nego dobije parametre ASTC-a;
+  - u `_bake.json` ostane upisano pogrešno ime (`"import": "loseless"`), a `params` su ASTC;
+  - `redesign-bake.ps1` te parametre upiše u `.import`;
+  - smoke poredi `.import` sa `_bake.json`, a oba je napisao isti alat, pa prolazi.
+
+  Preporuka po grupi iz `u5-art.md` (UI i fx Lossless, scena VRAM + HQ) nigdje se ne provjerava.
+- **Scenarij:**
+  1. Paket talasa 2 (npr. U2 Looks) u svom manifestu napiše `"import": "loseless"` za okvire kartica.
+  2. Ako su stranice slika višekratnik 4 (npr. 368 × 460), ne padne ni provjera višekratnika.
+  3. Okviri za 9-slice idu kao ASTC 4×4: zamućeni rubovi, a uglovi 9-slicea nisu tačni na pikselu.
+  4. Kapija prolazi.
+- **Dokaz:** čitanje (`import_params` na `:393-404`; smoke na `:45-55` poredi samo s `params` iz `_bake.json`).
+- **Prijedlog:**
+  - nepoznato ime predloška (string, ili `base` u rječniku) treba da bude `_fails.append("…: nepoznat import '…'")`;
+  - smoke treba da dobije malu tabelu `tag` → očekivani `compress/mode` i `high_quality` (`ui`, `fx` → 0; `season_scene.*` → 2 + true);
+  - kad paketi talasa 2 dodaju svoje grupe, svaki dodaje svoj red u tu tabelu.
+
+### N-35 · `_bake.json` zadržava stavke za izbačen art; stari PNG ostaje u AAB-u — sitno (alat, veličina)
+
+- **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
+- **Gdje:** `game/scripts/dev/redesign_bake.gd:149-153` (počinje od starog `_bake.json`), `:160-167`. Nigdje se ne briše PNG koji više nije u manifestu.
+- **Šta:**
+  - pečenje dopunjava stari `_bake.json` umjesto da ga napravi iznova. To treba za `--only` (djelimično pečenje ne smije izgubiti druge stavke), ali važi i za puno pečenje;
+  - kad se SVG preimenuje ili izbaci, njegov PNG, `.import` i red u `_bake.json` ostaju;
+  - smoke prolazi, jer stari fajl i dalje postoji;
+  - `redesign-bake.ps1` mu svaki put krpi `.import`.
+- **Scenarij:**
+  1. U1 preimenuje `ui/ribbons/ribbon_gold.svg` u `ribbon_amber.svg` i ponovo peče.
+  2. Dobije novu sliku, ali `ribbon_gold.png` ostaje praćen u gitu, uvezen i u AAB-u.
+  3. Kod sezona je to skuplje: dio scene je do 848 × 680 ASTC.
+  4. `git status` ništa ne pokazuje, a nijedan test ne pada.
+- **Dokaz:** čitanje.
+- **Prijedlog:**
+  - na punom pečenju (bez `--only` i `--list`) `meta_items` početi prazan;
+  - za svaki PNG u `out` koji nije u novom `_bake.json` ispisati `BAKE FAIL zastarjele slike: …`, ili ih uz zastavicu `--prune` obrisati zajedno s `.import`;
+  - smoke: rekurzivno izlistati `*.png` u `ROOT` i pasti na svaki koji nije u `_bake.json`.
+
+### N-36 · `redesign-bake.ps1` pusti Godot kad ne može pročitati stanje čuvara — sitno (proces)
+
+- **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
+- **Gdje:** `scripts/redesign-bake.ps1:48, 52`; `:75-79`.
+- **Šta:**
+  - kod je `catch { $ok = $true }`: greška pri čitanju ili parsiranju `state.json` računa se kao dozvola;
+  - čuvar piše stanje sa `Out-File` (`C:\Users\Alem\mm-watchdog\watchdog.ps1:94`), koji prvo isprazni fajl pa ga piše. Ako skripta čita baš u tom trenutku, dobije prazan ili pola JSON-a, `ConvertFrom-Json` baci grešku, i Godot krene i kad je `ok_godot: false`;
+  - ako fajla nema, skripta ne čeka uopšte. To je u redu na drugom računaru, ali to nigdje ne ispiše;
+  - kad istekne `TimeoutSec`, `throw` dođe prije brisanja privremenog APPDATA, pa folder ostaje u `%TEMP%` (sitnica).
+- **Scenarij:** laptop je vruć i čuvar upravo piše `ok_godot: false`. Pečenje u istom trenutku pročita prazan fajl i pokrene Godot (pečenje 157 slika traje minutama).
+
+  Prozor je kratak, par milisekundi u svakom krugu čuvara, pa je to rijetko (**vjerovatno**). Ali pravilo „Godot samo uz `ok_godot: true`" je namjerno zatvoreno kad nešto nije jasno, a ovdje je otvoreno.
+- **Dokaz:** čitanje skripte i čuvara.
+- **Prijedlog:**
+  - `catch { $ok = $false }`, jer petlja već čeka 15 s i pokuša opet;
+  - kad fajla nema, ispisati jedan red „[bake] čuvar nije nađen";
+  - APPDATA brisati u `finally`;
+  - van repoa (vlasnikov alat): čuvar neka piše u `state.json.tmp`, pa `Move-Item -Force`.
+
+### U0a Shop školjka — `claude/redesign-u0a-8a5e3f` @ `e545cea`
+
+Jedan commit na `6b9a851`, 44 fajla (+3 516 / −987):
+
+- `shop_screen.gd` je razbijen na školjku i dijelove u `game/scripts/ui/shop/`:
+  - stranice `shop_page_{seasons,looks,boosters,support}.gd`;
+  - zajednički tok kupovine `shop_purchase_flow.gd`;
+  - `shop_sheet.gd` i `shop_toast.gd`;
+- novi testovi: `shop_shell_smoke.gd`, GUT `test_shop_purchase_flow.gd`, sonde `scripts/dev/shop_probes/*` i bench `shop_shell_bench.gd`;
+- četiri postojeća smokea (`coin_offers`, `iap_off`, `ember_fen`, `fixes_1016`) sada Shop pitaju kroz sonde.
+
+Pregled je rađen čitanjem, uz jednog pomoćnog agenta koji je uporedio staro i novo ponašanje. Svaku tvrdnju iz nalaza sam ponovo provjerio u kodu.
+
+**Provjereno i u redu (premješteni kod se ponaša kao prije):**
+
+- **Kupovine za coine:**
+  - `buy_cosmetic` = stari `_on_cosmetic_buy_confirmed` (`shop_screen.gd:665-683` na `6b9a851`);
+  - `coin_buy_confirmed` = stari `_on_coin_buy_confirmed`.
+  - Isti je redoslijed: kraj potvrde → kupovina → osvježavanje → kartica. Isti su i `spend_pop`, mjehurić „treba još", bilješka `look_buy` i ponori `look`, `season` i `shop`.
+  - Prave zaštite su i dalje u `IAPManager.buy_with_coins` i `GameState.buy_cosmetic_with_coins`, a U0a ih ne dira.
+- **Pojedine ponude:**
+  - Sir Pip za coine, Merge Hint i plaćene teme su nepromijenjeni;
+  - Loot Burst se nudi samo dok važi `can_buy_loot_burst()`;
+  - „Free coins": AdManager se spaja u `_enter_tree` i odspaja u `_exit_tree`.
+- **IAP isključen:**
+  - stranica Support ne gradi kartice ni Restore link;
+  - tab je skriven, a `select_tab("support")` se odbija;
+  - ulaz otvara Looks.
+- **Dodir:** dugmad kupovine su i dalje u `ScrollContainer` stranice, pa okidaju na puštanje. `TouchScroller` i dalje zove `cancel_press`.
+- **Pravila projekta:**
+  - nema `FileAccess` na `res://` asset;
+  - `@onready` tipovi nisu mijenjani;
+  - nema novih učitavanja tekstura van novih lica dugmeta.
+- **Stari API:** svi getteri i delegati koje zovu smokeovi i igra i dalje postoje.
+- **Prepravljeni smokeovi:** sonde rade isto što i stari kod. Tap je i dalje `emit_signal("clicked")`, a provjera „Support ne prodaje" je isti izraz (`support_probe.gd`).
+
+  Napomena za review U3a: `support_probe.gd` kaže da U3a mijenja `sells_for_money` „po novim karticama". Zaštita „IAP isključen ne prodaje ništa za novac" tako prelazi u fajl koji mijenja paket koji pravi Support, pa tu izmjenu treba posebno pogledati.
+
+**Za U0b, kad commita:**
+
+- kuke huba `hub_page_entered`, `hub_page_left` i `hub_prewarm_step` (`shop_screen.gd:354-386`) danas niko ne zove, osim smokea (`meta_hub_controller.gd` zove samo `refresh_for_meta_hub`). To je po planu za U0b. Kad ih U0b spoji, provjeriti tri stvari:
+  - da footer tab zove `hub_page_left`, jer inače otvoren sheet ostaje ispod sljedeće stranice i prvi Back ga zatvori nevidljivo;
+  - da kartice ne ostanu neosvježene kad gradnju završi `_finish_build()` poslije `hub_prewarm_step`. `_finish_build()` osvježava samo dok je spojen vlastiti korak (`:159-164`), a danas pokrivene putanje pozovu `refresh_shop()` odmah poslije, pa je ovo **vjerovatno** bez posljedica;
+  - koliko košta učitavanje četiri skripte stranica na glavnoj niti (`shop_screen.gd:128`, `load(...)`). One više nisu zavisnosti `shop_screen.tscn`, pa ih učitavanje u pozadinskoj niti ne pokupi. To treba izmjeriti sa `shop_shell_bench.gd`.
+
+### N-37 · Otvoren `ShopSheet` ne zaustavlja skrol stranice ispod — sitno danas, važno prije U2 / U3a / U3b (uspavano)
+
+- **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
+- **Gdje:**
+  - `game/scripts/ui/shop/shop_sheet.gd:69` (veo `MOUSE_FILTER_STOP`), `:192-196` (`under`), `:219` (zaglavlje);
+  - `game/scripts/ui/touch_scroller.gd:52-55` (`_usable`), `:58` (`_input`), `:88-91` (`_begin`).
+- **Šta:**
+  - veo sheeta zaustavlja samo GUI događaje;
+  - `TouchScroller` stranice sluša u `_input()`, prije GUI-ja, i provjerava samo da je lista vidljiva i da je prst u njenom pravougaoniku. Grupu `shop_sheet_open` ne gleda niko; `block_hub_swipe` poštuje samo `SwipePager`;
+  - `under` se sakrije tek kad je sheet otvoren do kraja, a uz providan veo (podrazumijevani, alfa 0,48) dokumentacija kaže da `under` ostane null.
+- **Scenarij:**
+  1. U2 otvori sheet stavke Looksa preko liste.
+  2. Igrač povuče prstom gore ili dolje po sheetu ili velu.
+  3. Lista Looksa ispod se skrola. Ako sheet ima svoju listu, skrolaju obje.
+  4. Kad igrač povuče ručku sheeta, sheet ide dolje, a `_show_under()` odmah vrati stranicu. Stranica se skrola zajedno sa sheetom, i pomak ostaje i kad se sheet vrati na mjesto.
+- **Usput (isti fajl):** `open()` se ignoriše dok se sheet zatvara (`:113-114`; `_open` postane false tek u `_finish_close`). Tap na istu karticu u ≤ 0,28 s poslije zatvaranja se izgubi.
+- **Zašto testovi ne vide:** `shop_shell_smoke` povlači sa `simulate_drag` (`:175, 185`), a veo zove direktno preko `_on_veil_input` (`:219`). Pravi dodir preko sheeta nijednom ne prođe kroz `TouchScroller`.
+- **Dokaz:** čitanje. Nijedna stranica još ne otvara sheet, pa na telefonu nije viđeno.
+- **Prijedlog:**
+  - `TouchScroller._usable()` treba da vrati false dok postoji čvor u grupi `shop_sheet_open`, a lista nije unutar tog sheeta. Alternativa: sheet dok je otvoren drži `SceneRouter` blok za sve osim sebe;
+  - `open()` usred zatvaranja: obrnuti tween (kao `close()` usred ulaza);
+  - u `shop_shell_smoke` dodati pravi `InputEventScreenTouch` / `ScreenDrag` (`Input.parse_input_event`) preko otvorenog sheeta i provjeriti da `scroll_vertical` stranice ostane isti.
+
+### N-38 · Prekinut prelaz taba preskoči `on_hidden()` stranice koja je izlazila — sitno, uspavano
+
+- **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
+- **Gdje:** `game/scripts/ui/shop_screen.gd:199` (`_page_tween.kill()`), `:204` (`p.visible = false`), `:225-229` (`tween_callback` sa `outgoing.on_hidden()`).
+- **Šta:**
+  - novi ugovor stranice (`shop_page.gd`) obećava par `on_shown()` / `on_hidden()`;
+  - kad igrač tapne treći tab dok prelaz traje (~0,2 s, Reduce motion ~0,11 s), tween se ubije prije povratnog poziva;
+  - stranica koja je izlazila se sakrije u petlji na `:204`, ali `on_hidden()` ne dobije.
+- **Scenarij:**
+  1. Paket talasa 2 (U1 `PartMotion`, U2 animacija stavke) pokrene petlju u `on_shown()` i gasi je u `on_hidden()`.
+  2. Igrač brzo tapne Seasons → Looks → Boosters.
+  3. Petlja Seasonsa radi i dok je stranica skrivena, i troši frejmove.
+
+  Danas nijedna stranica nema `on_hidden()` (u `shop_page.gd:109` je prazan), pa je ovo uspavano.
+- **Dokaz:** čitanje.
+- **Prijedlog:** prije `kill()` zapamtiti stranicu koja je izlazila. Ako tween nije završio, za nju pozvati `on_hidden()` i vratiti `modulate.a = 1`. GUT ili smoke: dva brza `select_tab` zaredom, pa brojač `on_hidden` na probnoj stranici.
+
+### N-39 · Novi testovi U0a ne mogu pasti na dijelu onoga što tvrde — sitno (test)
+
+- **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
+- **Gdje:** `game/test/unit/test_shop_purchase_flow.gd:19-36, 98-101, 116, 164-166`; `game/scripts/dev/shop_shell_smoke.gd:70-71, 175, 185, 208, 219, 416-432`.
+- **Šta (`test_shop_purchase_flow.gd`):**
+  - `buy_cosmetic` uvijek dobije karticu `null`, pa grana uspjeha (`shop_purchase_flow.gd:100-105`) nikad ne radi. Brisanje `GameState.cosmetics_changed.emit(...)`, `show_bought()` ili `spend_pop()` ne obori nijedan test u fajlu;
+  - `connect_iap()` se ne zove, pa `_on_purchase_completed` i `_on_purchase_failed` ovdje nisu testirani. Pokrivaju ih samo `coin_offers_smoke` (toast Loot Bursta, Sir Pip obučen);
+  - zaštita za sezonu zaključanu za test (`:164-166`) se tiho preskoči, jer je `LOCK_UNRELEASED_SEASONS := false` (`economy/seasons.gd:32`).
+- **Šta (`shop_shell_smoke.gd`):**
+  - `_played()` vrati true kad nema `AudioManager`-a (`:70-71`), pa provjere zvuka tada prolaze same od sebe. AudioManager je autoload, pa je ovo slabo mjesto, ne greška;
+  - sheet se testira samo preko `simulate_drag`, `_on_veil_input` i `_emit_clicked`, pa propušta N-37;
+  - pravi dodir (`:416-432`) koristi golu `ShopCard` bez dugmeta kupovine. Pravilo „dodir na dugme kupovine nije tap kartice" se nikad ne isproba pravim dodirom.
+- **Šta ima zube:**
+  - potvrda i istek, i to i sa zastarjelim tajmerom;
+  - bilješka `look_buy`, ponori coina i tačan iznos u novčaniku;
+  - zaštita „već kupljeno" u `money_buy`.
+- **Dokaz:** čitanje.
+- **Prijedlog:**
+  - u GUT-u dati `buy_cosmetic` probnu `ShopCard` i provjeriti `cosmetics_changed` (signal), `show_bought` i `spend_pop`;
+  - jedan test sa `connect_iap()` i lažnim `purchase_completed` / `purchase_failed`;
+  - zaključan test sezone isprobati preko `override` umjesto konstante;
+  - u smokeu pravi dodir na dugme kupovine u kartici, plus dodir iz N-37.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -723,6 +973,11 @@ Interakcije provjerene čitanjem, bez nalaza:
    - **N-23** riješiti jednim „danom igre" koji ne ide unazad. To je obavezno prije povratka IAP-a, zajedno s **N-25, N-26 i N-27** (lista u § 2c, Pillar 2);
    - model iz § 5a ponoviti kad se N-28 odluči. `b24_economy_sim.py` ne čita `assist` iz `levels.json`, pa pomoći prvo treba dodati u model.
 7. Faza 1d: redoslijed je u § 6 („Šta mora prije uploada”). N-29 radi vlasnik, a ostalo sesija za popravke.
+8. Faza 1e:
+   - **N-37** popraviti u U0a ili kao prvi korak U2, prije nego što ijedan paket otvori `ShopSheet`. Uz to ide test pravim dodirom;
+   - **N-34, N-35 i N-36** riješiti prije nego što paketi talasa 2 peku svoje manifeste;
+   - **N-38 i N-39** popraviti uz U0a;
+   - pregledati U0b kad commita (§ 2e: kuke huba, `_finish_build`, učitavanje skripti stranica) i izmjenu `support_probe.gd` u U3a.
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 
