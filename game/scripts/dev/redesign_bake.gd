@@ -5,7 +5,10 @@ extends SceneTree
 ## (scripts/dev/* je van AAB-a). Uvoz i parametre uvoza po grupi radi scripts/redesign-bake.ps1.
 ##   godot --headless --audio-driver Dummy --path game -s res://scripts/dev/redesign_bake.gd -- \
 ##       --manifest design/ui-redesign/bake/common.json [--manifest ...] [--out <folder>] [--only <tekst>]
-##       [--measure] [--report <json>] [--list]
+##       [--measure] [--report <json>] [--list] [--prune]
+## - Nepoznat predložak uvoza ili nepoznat parametar (greška u kucanju) obori pečenje (review N-34).
+## - Puno pečenje (bez --only) pravi _bake.json iznova; PNG u `out` koji manifest više ne daje
+##   (preimenovan / izbačen art) obori pečenje, a uz --prune se obriše s .import i uvezenim fajlovima (N-35).
 ## - Crta ThorVG (Image.load_svg_from_string), isto kao bench i telefon; skala = px po jedinici viewBoxa.
 ## - Više izvora (slojeva) se crta u istom kadru i slaže redom (blend) u jednu sliku.
 ## - Stranice svake slike su višekratnik `align` (4): ASTC sliku koja to nije skalira i zamuti
@@ -27,6 +30,16 @@ const PRESETS := {
 	"basis": {"compress/mode": 4, "compress/uastc_level": 0, "compress/rdo_quality_loss": 0.0},
 }
 const COMMON_PARAMS := {"mipmaps/generate": false, "process/fix_alpha_border": true, "process/size_limit": 0}
+## Parametri [params] uvoznika teksture u Godotu 4.7: ključ van liste (greška u kucanju) Godot bi tiho ignorisao.
+const KNOWN_PARAMS := [
+	"compress/mode", "compress/high_quality", "compress/lossy_quality", "compress/uastc_level",
+	"compress/rdo_quality_loss", "compress/hdr_compression", "compress/normal_map", "compress/channel_pack",
+	"mipmaps/generate", "mipmaps/limit", "roughness/mode", "roughness/src_normal",
+	"process/channel_remap/red", "process/channel_remap/green", "process/channel_remap/blue",
+	"process/channel_remap/alpha", "process/fix_alpha_border", "process/premult_alpha",
+	"process/normal_map_invert_y", "process/hdr_as_srgb", "process/hdr_clamp_exposure", "process/size_limit",
+	"detect_3d/compress_to",
+]
 ## [ime, način, ASTC blok] za --measure (isti kompresori kao uvoz).
 const VRAM_FORMATS := [
 	["astc", Image.COMPRESS_ASTC, Image.ASTC_FORMAT_4x4],
@@ -41,6 +54,7 @@ var _out_override := ""
 var _only := ""
 var _measure := false
 var _list := false
+var _prune := false
 var _report_path := ""
 var _fails: Array[String] = []
 var _report_items: Array = []
@@ -95,6 +109,8 @@ func _parse_args() -> void:
 				_measure = true
 			"--list":
 				_list = true
+			"--prune":
+				_prune = true
 			"--manifest":
 				_manifests.append(v)
 				i += 1
@@ -141,22 +157,37 @@ func _bake_manifest(rel: String) -> Dictionary:
 		"import": man.get("import", "astc"),
 		"anchor": str(man.get("anchor", "top-left")),
 	}
+	var derr := import_error(defaults["import"])
+	if not derr.is_empty():
+		_fails.append("%s: manifest \"import\": %s" % [group, derr])
+		return {}
+	var fails_before := _fails.size()
 	var vars: Dictionary = man.get("vars", {})
 	var jobs: Array = []
 	for item: Dictionary in man.get("items", []):
 		jobs.append_array(_expand_item(item, vars, art, group))
+	# Puno pečenje: _bake.json iznova (red za izbačen art nestane). Djelimično (--only): dopuni stari.
+	var full := _only.is_empty()
 	var meta_items := {}
 	var meta_path := out_root.path_join("_bake.json")
-	if FileAccess.file_exists(meta_path):
+	if not full and FileAccess.file_exists(meta_path):
 		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
 		if old is Dictionary:
 			meta_items = (old as Dictionary).get("items", {})
 	var n := 0
 	var px := 0
 	var t0 := Time.get_ticks_msec()
+	var import_errs := {}
 	print("[bake] %s: %d slika -> %s" % [group, jobs.size(), out_root])
 	for job: Dictionary in jobs:
 		if not _only.is_empty() and str(job["out"]).find(_only) < 0:
+			continue
+		var ierr := import_error(job.get("import", defaults["import"]))
+		if not ierr.is_empty():
+			var key := "%s|%s" % [job.get("tag", ""), ierr]
+			if not import_errs.has(key):
+				import_errs[key] = true
+				_fails.append("%s: %s (stavka tag \"%s\")" % [job["out"], ierr, job.get("tag", "")])
 			continue
 		if _list:
 			var names := PackedStringArray()
@@ -177,22 +208,101 @@ func _bake_manifest(rel: String) -> Dictionary:
 			row["out"] = str(job["out"])
 			row["size"] = res["meta"]["size"]
 			_report_items.append(row)
-	if not _list:
-		var keys := meta_items.keys()
-		keys.sort()
-		# Jedan red po slici (čitljiv diff); JSON je ispravan i za JSON.parse_string.
-		var lines := PackedStringArray()
-		for k in keys:
-			lines.append("\t\t%s: %s" % [JSON.stringify(str(k)), JSON.stringify(meta_items[k], "", true)])
-		var text := "{\n\t\"group\": %s,\n\t\"manifest\": %s,\n\t\"items\": {\n%s\n\t}\n}\n" % [
-			JSON.stringify(group), JSON.stringify(rel.replace("\\", "/")), ",\n".join(lines)]
-		DirAccess.make_dir_recursive_absolute(out_root)
-		var f := FileAccess.open(meta_path, FileAccess.WRITE)
-		if f != null:
-			f.store_string(text)
-			f.close()
-		print("[bake] %s: %d slika, %.2f Mpx, %.1f s" % [group, n, px / 1e6, (Time.get_ticks_msec() - t0) / 1000.0])
+	if _list:
+		return {"n": n, "px": px}
+	if _fails.size() > fails_before:
+		# Stavka koja je pala nema red: _bake.json bi je izgubio, a --prune obrisao njen dobar PNG.
+		print("[bake] %s: greške, _bake.json i zastarjele slike nisu dirani" % group)
+		return {"n": n, "px": px}
+	if full:
+		var stale := stale_pngs(out_root, meta_items)
+		if not stale.is_empty() and _prune:
+			var errs := prune_pngs(out_root, stale)
+			_fails.append_array(errs)
+			print("[bake] %s: obrisano %d zastarjelih slika (s .import): %s" % [group, stale.size(), ", ".join(stale)])
+		elif not stale.is_empty():
+			_fails.append("%s: %d zastarjelih slika (manifest ih više ne daje: preimenovan ili izbačen art): %s. Obriši ih ili peci s --prune (redesign-bake.ps1 -Prune)." % [
+				group, stale.size(), ", ".join(stale)])
+	var keys := meta_items.keys()
+	keys.sort()
+	# Jedan red po slici (čitljiv diff); JSON je ispravan i za JSON.parse_string.
+	var lines := PackedStringArray()
+	for k in keys:
+		lines.append("\t\t%s: %s" % [JSON.stringify(str(k)), JSON.stringify(meta_items[k], "", true)])
+	var text := "{\n\t\"group\": %s,\n\t\"manifest\": %s,\n\t\"items\": {\n%s\n\t}\n}\n" % [
+		JSON.stringify(group), JSON.stringify(rel.replace("\\", "/")), ",\n".join(lines)]
+	DirAccess.make_dir_recursive_absolute(out_root)
+	var f := FileAccess.open(meta_path, FileAccess.WRITE)
+	if f == null:
+		_fails.append("%s: ne mogu pisati %s" % [group, meta_path])
+	else:
+		f.store_string(text)
+		f.close()
+	print("[bake] %s: %d slika, %.2f Mpx, %.1f s" % [group, n, px / 1e6, (Time.get_ticks_msec() - t0) / 1000.0])
 	return {"n": n, "px": px}
+
+
+## PNG-ovi u `root` (rekurzivno, putanje od `root` sa "/") koji nisu ključ u `keep`, sortirano. Broji i
+## .png.import bez PNG-a. Skriveni folderi (".") se preskaču.
+static func stale_pngs(root: String, keep: Dictionary) -> Array[String]:
+	var found := {}
+	_find_pngs(root, "", found)
+	var out: Array[String] = []
+	for rel: String in found:
+		if not keep.has(rel):
+			out.append(rel)
+	out.sort()
+	return out
+
+
+static func _find_pngs(base: String, rel: String, found: Dictionary) -> void:
+	var d := DirAccess.open(base.path_join(rel) if not rel.is_empty() else base)
+	if d == null:
+		return
+	for f in d.get_files():
+		var name := f.trim_suffix(".import")
+		if name.get_extension().to_lower() != "png":
+			continue
+		found[name if rel.is_empty() else rel.path_join(name)] = true
+	for sub in d.get_directories():
+		if sub.begins_with("."):
+			continue
+		_find_pngs(base, sub if rel.is_empty() else rel.path_join(sub), found)
+
+
+## Briše zastarjele slike iz `root`: PNG, njegov .import i ono što je uvoz napravio u res://.godot/imported
+## (dest_files i .md5); zatim prazne foldere do `root`. Vraća greške (prazno = sve obrisano).
+static func prune_pngs(root: String, rels: Array[String]) -> Array[String]:
+	var errs: Array[String] = []
+	var md5_re := RegEx.create_from_string("^(res://\\.godot/imported/[^/]+?-[0-9a-f]{32})\\.")
+	var base := root.trim_suffix("/")
+	for rel in rels:
+		var png := base.path_join(rel)
+		var imp := png + ".import"
+		var victims: Array[String] = []
+		if FileAccess.file_exists(imp):
+			var cfg := ConfigFile.new()
+			if cfg.load(imp) == OK:
+				for dest: Variant in cfg.get_value("deps", "dest_files", []):
+					var m := md5_re.search(str(dest))
+					if m == null:
+						continue  # samo fajlovi uvoza (.godot/imported), ništa drugo
+					victims.append(ProjectSettings.globalize_path(str(dest)))
+					victims.append(ProjectSettings.globalize_path(m.get_string(1) + ".md5"))
+			victims.append(imp)
+		if FileAccess.file_exists(png):
+			victims.append(png)
+		for v in victims:
+			if FileAccess.file_exists(v) and DirAccess.remove_absolute(v) != OK:
+				errs.append("%s: ne mogu obrisati %s" % [rel, v])
+		var dir := png.get_base_dir()
+		while dir.length() > base.length() and dir.begins_with(base + "/"):
+			var d := DirAccess.open(dir)
+			if d == null or not d.get_files().is_empty() or not d.get_directories().is_empty():
+				break
+			DirAccess.remove_absolute(dir)
+			dir = dir.get_base_dir()
+	return errs
 
 
 ## Jedna stavka manifesta → poslovi (for × glob × extract).
@@ -390,17 +500,39 @@ func _read(abs_path: String) -> String:
 
 
 ## Parametri uvoza: ime predloška ili rječnik (nadjača predložak "base").
+## Nepoznat predložak ili parametar daje prazan rječnik (nikad tihi ASTC): prvo provjeri import_error().
 static func import_params(preset: Variant) -> Dictionary:
+	if not import_error(preset).is_empty():
+		return {}
 	var out := COMMON_PARAMS.duplicate()
 	if preset is String:
-		out.merge(PRESETS.get(preset, PRESETS["astc"]), true)
+		out.merge(PRESETS[preset], true)
 	elif preset is Dictionary:
 		var d: Dictionary = preset
-		out.merge(PRESETS.get(str(d.get("base", "astc")), PRESETS["astc"]), true)
+		out.merge(PRESETS[str(d.get("base", "astc"))], true)
 		for key in d:
 			if key != "base":
 				out[key] = d[key]
 	return out
+
+
+## "" kad je predložak uvoza ispravan; inače opis greške (nepoznato ime, nepoznat parametar, pogrešan tip).
+static func import_error(preset: Variant) -> String:
+	var names := ", ".join(PackedStringArray(PRESETS.keys()))
+	if preset is String:
+		if not PRESETS.has(preset):
+			return "nepoznat import '%s' (postoje: %s)" % [preset, names]
+		return ""
+	if preset is Dictionary:
+		var d: Dictionary = preset
+		var base := str(d.get("base", "astc"))
+		if not PRESETS.has(base):
+			return "nepoznat import base '%s' (postoje: %s)" % [base, names]
+		for key: Variant in d:
+			if str(key) != "base" and not KNOWN_PARAMS.has(str(key)):
+				return "nepoznat parametar uvoza '%s'" % key
+		return ""
+	return "import mora biti ime predloška ili rječnik, a ne %s" % type_string(typeof(preset))
 
 
 # ── Crtanje ──────────────────────────────────────────────────────────────────
