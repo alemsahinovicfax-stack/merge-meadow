@@ -142,6 +142,9 @@ var wallet_coins: int = 0
 var last_failed: bool = false
 var last_raw_seed_total: int = 0
 var loot_doubled: bool = false
+## Review N-24: coini koje je Revive skinuo (pola plijena s pada) dok nastavljeni run ne završi.
+## U saveu: kad se igra ugasi usred nastavka, sljedeće pokretanje ih vrati (recover_pending_loot).
+var revive_refund_coins: int = 0
 var revive_used_this_run: bool = false
 ## Build 21 (10a): ovaj run je već pomjerio Home polje (najviše jednom po runu, i kroz Revive).
 ## Samo u memoriji — Revive je u istoj sesiji.
@@ -437,6 +440,7 @@ func _ready() -> void:
 			_ensure_first_launch()
 	else:
 		apply_debug_leftover_test_bag()
+		recover_pending_loot()
 	_start_activity()
 
 
@@ -774,6 +778,9 @@ func _build_save_text() -> String:
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
 		DailyGiftDomain.SAVE_KEY: daily_gift.save_value(),
+		# Review N-24: plijen runa koji još nije u korpi (ekran plijena, ×2, Revive) — preživi gašenje.
+		"pending_loot": _parse_string_int_dict(last_seed_bag),
+		"pending_revive_coins": revive_refund_coins,
 		"collection_journal_pending": collection_journal_pending.duplicate(),
 		"journal_t3_claimed": journal_t3_claimed.duplicate(),
 		"basket_seen": basket_seen.duplicate(),
@@ -1151,6 +1158,11 @@ func _apply_save_dict(data: Dictionary) -> bool:
 		crystal_stash_domain.seed_grown_from_history(collection_kept_tiers, MAX_MERGE_TIER)
 	last_daily_chest_day = str(data.get("last_daily_chest_day", ""))
 	daily_gift.apply_from_save(data, last_daily_chest_day)
+	last_seed_bag = _parse_string_int_dict(data.get("pending_loot", {}))
+	for retired in RETIRED_SEED_TYPE_IDS:
+		last_seed_bag.erase(retired)
+	last_loot = sum_seed_bag(last_seed_bag)
+	revive_refund_coins = maxi(0, int(data.get("pending_revive_coins", 0)))
 	arena_domain.apply_from_save(data)
 	daily_goals.apply_from_save(data)
 	companions.apply_from_save(data)
@@ -2187,6 +2199,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	# FIX-TEL-9h: kraj poslije Revivea je kraj ISTOG runa — prvi pad ga je već prebrojao (polje,
 	# statistika, Endless runovi). Bez ovoga je jedan revive pomjerao polje kao 2 runa.
 	var already_counted := revive_used_this_run
+	# N-24: nastavljeni run sad plaća sve (carry), pa coini skinuti za Revive više ne čekaju povrat.
+	revive_refund_coins = 0
 	var mult := get_loot_multiplier()
 	var scaled_coins := scale_loot_coins(raw_coins, mult)
 	var scaled_seeds := scale_loot_seeds(seeds_by_type, mult)
@@ -2512,6 +2526,7 @@ func _apply_revive_clawback() -> bool:
 	var clawed := mini(wallet_coins, last_run_coins)
 	wallet_coins = maxi(0, wallet_coins - last_run_coins)
 	_note_coins(-clawed, "run")
+	revive_refund_coins = clawed
 	revive_used_this_run = true
 	resume_pending = true
 	return true
@@ -2545,6 +2560,24 @@ func deposit_loot_to_camp() -> int:
 	last_loot = sum_seed_bag(last_seed_bag)
 	save_player_save()
 	return deposited
+
+
+## Review N-24: igra je ugašena prije nego što je plijen runa stigao u korpu (ekran plijena, reklama
+## ×2, nastavak poslije Revivea). Pri pokretanju: sjeme iz savea ide u korpu, a coini koje je Revive
+## skinuo se vrate — igrač ima isto što bi imao da je tapnuo Camp. Polaganje briše `pending_loot`,
+## pa kasniji Camp / Retry ne plaća ništa ponovo. Vraća {seeds, coins}.
+func recover_pending_loot() -> Dictionary:
+	var out := {"seeds": 0, "coins": 0}
+	if revive_refund_coins > 0:
+		out["coins"] = revive_refund_coins
+		_add_coins(revive_refund_coins, "run")
+		revive_refund_coins = 0
+		resume_pending = false
+	if sum_seed_bag(last_seed_bag) > 0:
+		out["seeds"] = deposit_loot_to_camp()
+	elif int(out["coins"]) > 0:
+		save_player_save()
+	return out
 
 
 ## Lokalni datum „YYYY-MM-DD" (ključ dana za ActivityLog, dnevni sanduk, analitiku).

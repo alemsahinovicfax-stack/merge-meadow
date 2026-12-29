@@ -2457,6 +2457,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** u koraku 7b-2 se ispod zaglavlja postavi kristal ★3 koji čeka claim (`T3ClaimZone`) i tapne se. Novčanik se ne smije promijeniti, a claim mora i dalje čekati. Za #11b se T2 tog cvijeta briše iz keša prije huba. A/B: bez popravki oblaka (`StickyBg` na `MOUSE_FILTER_IGNORE`, bez `FlowerAssets.prefetch`) obje provjere padaju („wallet 220 -> 340", „should prefetch its T2"). S popravkama smoke prolazi.
 **Pravilo:** svaku novu provjeru popravke treba probati A/B: vrati popravku i provjera mora pasti. Meta tapa mora imati baš reakciju koju provjera zabranjuje. Stanje iz statičnog keša očisti na početku koraka.
 
+## #408 — zarađeno, a nije na disku: sjeme runa čeka tap na Camp
+
+**Datum:** 2026-12-29 (sljedeći build · review N-24; postoji od F3)
+**Simptom:** igrač završi run i na ekranu plijena zatvori igru (prevlačenje iz liste aplikacija), ili Android ugasi igru dok traje reklama ×2 ili usred nastavka poslije Revivea. Coini runa ostanu, a sjeme runa nestane; udvostručeno sjeme isto. Poslije Revivea nestanu i coini koje je Revive skinuo.
+**Uzrok:** `finish_run` je coine upisao u novčanik i snimio, ali sjeme je držao samo u memoriji (`last_seed_bag`). U korpu je išlo tek na Camp / Retry (`deposit_loot_to_camp`). Ni ×2 sjemena ni povrat Revivea nisu bili u saveu.
+**Rješenje:** save nosi `pending_loot` (sjeme koje još nije u korpi; ×2 ga snimi odmah) i `pending_revive_coins` (koliko je Revive skinuo, dok nastavljeni run ne plati). Na startu `recover_pending_loot()`: sjeme ide u korpu, povrat u novčanik, `pending_*` se isprazni i snimi, pa kasniji Camp / Retry nema šta platiti. GUT `test_run_loot_survives_kill` (5; „ponovo pokrenuta igra" je nova instanca `game_state.gd` koja čita save s diska) i `loot_kill_resume_smoke` (pravi ekran plijena; Double i Revive kroz dugmad, stub reklama). Bez popravke: GUT pada 4 od 5 (peti, Camp pa gašenje, čuva od dvostruke isplate i prolazi i prije), smoke pada na A, B i C. S popravkom sve prolazi.
+**Pravilo:** sve što je igrač zaradio (ili za šta je gledao reklamu) mora biti na disku u trenutku dodjele, ne tek na sljedećem tapu. Stanje „čeka tap" ide u save, a start ga dovrši tačno jednom.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
