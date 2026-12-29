@@ -2403,6 +2403,14 @@ Stara verzija pada na prva dva.
 **Cijena:** na 540 × 1200 ostaje 99 unosa na 1,0 sa 6 slika (1,9 MB). Static je Home 120,0 prema 117,3 MB, run 103,5 prema 101,7 i Arena 120,6 prema 119,2 MB (+1,4 do +2,7 MB, po jedan prolaz, `startup_memory_bench` MM_IDLE=11). Na 720 i 1440 px sudara skoro nema (`m` = 42/43 i 85), pa ušteda iz #142 ostaje. Na 1080 px brisanja nema, kao i prije.
 **Pravilo:** keš fonta na 1,0 smije se brisati samo kad se iz tog unosa ne crta, a to nije isto što i „oversampling ekrana ≠ 1". Provjera ide preko ključa (`k·64 = n·m`). Test koji provjerava brisanje keša slika ekran **bez** ponovnog crtanja (ono što igrač vidi), na širini koja daje sudar (540 px), i ne oslanja se na headless.
 
+## #422 — sheet koji pri otvaranju snimi stanje, pa ga primijeni na zatvaranje, pregazi promjenu napravljenu negdje drugo
+
+**Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-04 i Q-13)
+**Simptom:** Ormar otvoren → tab bar → Shop → kupi ili obuci Frost → Home: Ormar je i dalje otvoren, pokazuje stari izgled i Frost kao nekupljen; zatvaranje skine Frost (coini ostaju potrošeni). Ormar otvoren → aplikacija u pozadinu → ubijena: izbor iz Ormara izgubljen.
+**Uzrok:** `WardrobeSheet.open` snimi obučeno (`_saved`, `pending`), a `close` primijeni cijeli `pending`. Ništa između ne javlja sheetu da se `GameState` promijenio. Home pri odlasku na drugu stranicu (`on_meta_page_left`) zatvara samo Daily goals i Level Path, pa Ormar ostaje otvoren iza Shopa. Snimanje je bilo samo na zatvaranje.
+**Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 7 provjera.
+**Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

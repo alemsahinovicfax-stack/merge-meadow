@@ -74,6 +74,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build()
+	GameState.cosmetics_changed.connect(_on_cosmetics_changed)
 
 
 func is_open() -> bool:
@@ -139,7 +140,7 @@ func close(animated: bool = true) -> void:
 	if animated:
 		Sfx.play("ui_close")
 	_closing = true
-	_changed = GameState.apply_wardrobe(pending)
+	_changed = GameState.apply_wardrobe(_to_apply())
 	GameState.cosmetics.mark_wardrobe_seen()
 	applied.emit(pending.duplicate(), _changed.duplicate())
 	_kill_tween()
@@ -155,6 +156,60 @@ func close(animated: bool = true) -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_scrim, "modulate:a", 0.0, sec)
 	_tween.chain().tween_callback(_finish_close)
+
+
+## Q-04: primjenjuju se samo slotovi koje je igrač mijenjao u Ormaru (pending ≠ stanje pri otvaranju); ostali
+## ostaju kako su u GameStateu — izgled kupljen ili obučen negdje drugo dok je Ormar bio otvoren se ne skida.
+func _to_apply() -> Dictionary:
+	var out := {}
+	for sid in CosmeticCatalog.slot_ids():
+		var picked := str(pending.get(sid, ""))
+		var want := picked if picked != str(_saved.get(sid, "")) else GameState.get_equipped_cosmetic(sid)
+		if not want.is_empty():
+			out[sid] = want
+	return out
+
+
+## Q-04: dok je Ormar otvoren, izgled obučen ili kupljen negdje drugo (Shop, poklon) postaje novo polazno stanje
+## tog slota, a pregled pokazuje ono što Pip stvarno nosi. Vlastito snimanje (zatvaranje, pauza) se preskače.
+func _on_cosmetics_changed(slots: Array) -> void:
+	if not _is_open or _closing:
+		return
+	var touched := false
+	for s in slots:
+		var slot := str(s)
+		var eq := GameState.get_equipped_cosmetic(slot)
+		if eq == str(_saved.get(slot, "")):
+			continue
+		touched = true
+		if eq.is_empty():
+			_saved.erase(slot)
+			pending.erase(slot)
+		else:
+			_saved[slot] = eq
+			pending[slot] = eq
+	if not touched:
+		return
+	if _grid_signature() != _grid_sig or _grid.get_child_count() == 0:
+		_rebuild_grid()
+	else:
+		_sync_cards()
+	_refresh_stage()
+
+
+## Q-13: aplikacija ide u pozadinu (ili se gasi) s otvorenim Ormarom — ono što Pip nosi u pregledu se snimi
+## odmah (Android je smije ubiti u pozadini). Sheet ostaje otvoren; kasnije zatvaranje primijeni isto stanje.
+func _save_now() -> void:
+	_closing = true
+	GameState.apply_wardrobe(_to_apply())
+	_closing = false
+	# Snimljeno je novo polazno stanje: izbor poslije povratka u igru se poredi s njim, ne sa stanjem pri otvaranju.
+	_saved = {}
+	for sid in CosmeticCatalog.slot_ids():
+		var eq := GameState.get_equipped_cosmetic(sid)
+		if not eq.is_empty():
+			_saved[sid] = eq
+	GameState.save_player_save()
 
 
 func _finish_close() -> void:
@@ -237,6 +292,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _is_open and not SettingsScreen.is_open(get_tree()):
 		close()
+	elif (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST) \
+			and _is_open and not _closing:
+		_save_now()
 	elif what == NOTIFICATION_RESIZED and _sheet != null and _is_open and not _closing and _tween == null and _slide == null:
 		_sheet.position.y = open_y()
 

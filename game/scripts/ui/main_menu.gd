@@ -83,6 +83,8 @@ var _sheet_drag: Dictionary = {}
 ## Ormar (design_handoff_wardrobe)
 var wardrobe_button: FieldWardrobeButton
 var wardrobe_sheet: WardrobeSheet
+## Q-04: Ormar se zatvara jer je igrač otišao s Homea (bez zvuka i toasta).
+var _wardrobe_quiet: bool = false
 var _apply_toast: ApplyToast
 ## Toast polja / puta (zaključan Endless).
 var _field_toast: ApplyToast
@@ -333,6 +335,11 @@ func apply_level_path_chrome(v: Vector2) -> void:
 ## povratak na Home pokazuje polje, ne put. Modal Daily goals se zatvori (ne prelazi na drugu stranicu).
 func on_meta_page_left() -> void:
 	close_daily_goals(false)
+	# Q-04: Ormar i sheetovi polja se ne ostavljaju otvoreni iza druge stranice — Shop može obući ili kupiti
+	# izgled, a kasnije zatvaranje starog Ormara bi ga skinulo. Zatvaranje Ormara snima izbor (kao Close).
+	_close_wardrobe_quietly()
+	_close_basket_picker()
+	_close_upgrades_sheet()
 	if season_stage != null and season_stage.has_method("reset_level_path_for_page_leave"):
 		season_stage.call("reset_level_path_for_page_leave")
 
@@ -1907,13 +1914,20 @@ func _close_wardrobe(animated: bool = true) -> void:
 		wardrobe_sheet.close(animated)
 
 
+## Zatvaranje van ekrana (igrač je na drugoj stranici): bez zvuka, toasta i animacije na polju.
+func _close_wardrobe_quietly() -> void:
+	_wardrobe_quiet = true
+	_close_wardrobe(false)
+	_wardrobe_quiet = false
+
+
 func is_wardrobe_open() -> bool:
 	return wardrobe_sheet != null and wardrobe_sheet.is_open()
 
 
 func _on_wardrobe_closed(changed: Array) -> void:
 	_refresh_wardrobe_button()
-	if changed.is_empty() or not GameState.home_season_field_open:
+	if changed.is_empty() or not GameState.home_season_field_open or _wardrobe_quiet:
 		return
 	var slots := {}
 	for sd in CosmeticCatalog.slots():
