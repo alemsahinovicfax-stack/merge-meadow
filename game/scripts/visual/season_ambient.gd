@@ -8,7 +8,37 @@ extends Control
 ## (pomak, rotacija, skala, alpha). Deterministički R2 niz (bez RNG-a), ≤ 24 čestice,
 ## JEDNA petlja i jedan draw poziv. Crta se u rectu ovog čvora (polje = stranica).
 ## Ne radi dok je skriven.
+##
+## Redizajn (plan-ugradnje § 6.2, U0b):
+##   · `max_particles` — kapa po mjestu: ≤ 24 na kartici sezone u fokusu (U1), 12 na stranici i
+##     16 u slici detalja Journala (U4). Biraju se ravnomjerno kroz sve slojeve (ne prvih N — tada bi
+##     zadnji sloj, npr. svici, nestao), isti izbor pri svakom pokretanju.
+##   · `move_to(parent)` — jedan ambijent se premješta na karticu u fokusu, vrijeme teče dalje.
+##   · `follow_reduce_motion` — Reduce motion stvarno zaustavi čestice (pravilo 10): bez petlje,
+##     mirna slika. Home polje ga i dalje postavlja ručno (set_still), pa je podrazumijevano isključeno.
 
+## Kapa iz vizuelnog jezika § 9 (≤ 24 ambijentalne čestice po ekranu).
+const MAX_PARTICLES_BUDGET := 24
+
+## 0 = bez kape (Home polje, run — kao do sada).
+var max_particles: int = 0:
+	set(value):
+		max_particles = maxi(0, value)
+		_apply_cap()
+## true = Reduce motion (UiMotion) sam ugasi petlju i nacrta mirnu sliku.
+## Član grupe UiMotion.RM_GROUP: Settings preko nje javi promjenu prekidača (on_reduce_motion_changed).
+var follow_reduce_motion: bool = false:
+	set(value):
+		follow_reduce_motion = value
+		if value:
+			add_to_group(UiMotion.RM_GROUP)
+		elif is_in_group(UiMotion.RM_GROUP):
+			remove_from_group(UiMotion.RM_GROUP)
+		_sync_process()
+		queue_redraw()
+
+## Sve čestice sezone; _parts je izbor po kapi (ili isti niz bez kape).
+var _all_parts: Array = []
 var _parts: Array = []
 var _time: float = 0.0
 var _fade: float = 1.0
@@ -24,15 +54,22 @@ func _ready() -> void:
 	_sync_process()
 
 
-## Sezona bez kita → prazno (ništa se ne crta ni ne vrti).
-func set_season(season_id: String) -> void:
-	_parts = build_parts(UiSeasons.ambient(season_id))
-	_sync_process()
-	queue_redraw()
+## Sezona bez kita → prazno (ništa se ne crta ni ne vrti). `cap` ≥ 0 postavi max_particles.
+func set_season(season_id: String, cap: int = -1) -> void:
+	_all_parts = build_parts(UiSeasons.ambient(season_id))
+	if cap >= 0:
+		max_particles = cap
+	else:
+		_apply_cap()
 
 
 func particle_count() -> int:
 	return _parts.size()
+
+
+## Broj čestica sezone prije kape.
+func total_particle_count() -> int:
+	return _all_parts.size()
 
 
 func is_looping() -> bool:
@@ -48,8 +85,52 @@ func set_still(still: bool) -> void:
 	queue_redraw()
 
 
+## Mirno zbog set_still ili zbog Reduce motiona (follow_reduce_motion).
 func is_still() -> bool:
-	return _still
+	return _still or (follow_reduce_motion and UiMotion.on())
+
+
+## Prekidač Reduce motion promijenjen (UiMotion.RM_GROUP): petlja stane ili krene odmah.
+func on_reduce_motion_changed() -> void:
+	_sync_process()
+	queue_redraw()
+
+
+## Ambijent prelazi na drugog roditelja (npr. karticu sezone u fokusu, U1). Rect je u prostoru
+## novog roditelja; prazan rect = cijeli roditelj. Vrijeme petlje teče dalje (bez skoka čestica).
+func move_to(new_parent: Node, rect: Rect2 = Rect2()) -> void:
+	if new_parent == null:
+		return
+	if get_parent() != new_parent:
+		if get_parent() == null:
+			new_parent.add_child(self)
+		else:
+			reparent(new_parent, false)
+	if rect.has_area():
+		set_anchors_preset(Control.PRESET_TOP_LEFT)
+		position = rect.position
+		size = rect.size
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sync_process()
+	queue_redraw()
+
+
+## Ravnomjeran izbor `cap` čestica iz `parts` (redom, kroz sve slojeve). cap ≤ 0 ili ≥ broja = sve.
+static func cap_parts(parts: Array, cap: int) -> Array:
+	if cap <= 0 or parts.size() <= cap:
+		return parts
+	var out: Array = []
+	var n := parts.size()
+	for i in cap:
+		out.append(parts[int(floor(float(i) * float(n) / float(cap)))])
+	return out
+
+
+func _apply_cap() -> void:
+	_parts = cap_parts(_all_parts, max_particles)
+	_sync_process()
+	queue_redraw()
 
 
 ## Ulaz poslije prelaza: alpha 0 → 1 za 0,3 s (Home v3 · ambijent tek na u = 1).
@@ -210,12 +291,23 @@ static func _idx_from(p: Dictionary, base: int) -> PackedInt32Array:
 
 
 func _sync_process() -> void:
-	set_process(is_visible_in_tree() and not _parts.is_empty() and not _still)
+	set_process(is_inside_tree() and is_visible_in_tree() and not _parts.is_empty() and not is_still())
 
 
 func _process(delta: float) -> void:
+	# Reduce motion uključen dok ambijent radi: petlja staje odmah (mirna slika ostaje).
+	if follow_reduce_motion and UiMotion.on():
+		_sync_process()
+		queue_redraw()
+		return
 	_time += delta
 	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	# Ambijent koji stoji zbog Reduce motiona krene kad se prekidač ugasi i ekran opet pokaže.
+	if what == NOTIFICATION_ENTER_TREE and follow_reduce_motion:
+		_sync_process.call_deferred()
 
 
 func _draw() -> void:
@@ -224,6 +316,6 @@ func _draw() -> void:
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
-	append_frame(_parts, _time, Rect2(Vector2.ZERO, size), size.x / UiSeasons.PAGE.x, _fade * _calm, _still, pts, cols, idx)
+	append_frame(_parts, _time, Rect2(Vector2.ZERO, size), size.x / UiSeasons.PAGE.x, _fade * _calm, is_still(), pts, cols, idx)
 	if not idx.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols)
