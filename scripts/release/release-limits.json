@@ -1,0 +1,6 @@
+{
+  "_napomena": "Granice kapije (scripts\\release-check.ps1, review N-32). MB su decimalni (1 MB = 1 000 000 B, kao Play Console). Mijenjaj ovdje, kapija ih čita pri svakom prolazu.",
+  "aab_max_mb": 103,
+  "aab_max_mb_razlog": "build 22: 72,8 MB + art redizajna ~25 MB + ~5 MB rezerve (2026-12-29); Play odbija tek iznad 200 MB osnovne instalacije",
+  "aab_warn_growth_pct": 20
+}

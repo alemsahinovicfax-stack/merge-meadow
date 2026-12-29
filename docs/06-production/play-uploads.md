@@ -16,6 +16,13 @@ ai_sažetak: "Dnevnik uploada na Google Play: jedan red po AAB-u (datum, version
 
 **Kako se koristi:** poslije svakog uploada dodaj red na dno tablice. Kapija čita najveći `Code` iz tablice i odbija build čiji `version/code` nije veći — zato red upiši **tek kad je AAB stvarno uploadan**.
 
+*Od 2026-12-29 (review N-31, N-32):*
+
+- Kapija na `RELEASE OK` sama upiše AAB u `release-history.json` (code, verzija, veličina, SHA-256, commit). Commitaj ga uz red ovdje.
+- Code koji je već dobio AAB iz drugog commita kapija ne pušta, jer je taj AAB možda na Playu. Ime verzije mora biti veće od prethodnog builda.
+- Veličina AAB-a se poredi s prethodnim buildom: upozorenje kod rasta, pad iznad granice. Granice su u `scripts/release/release-limits.json`.
+- Build 21 i 22 su u istoriju upisani naknadno, iz uputa za upload.
+
 | Datum | Code | Verzija | Traka | Šta je u buildu | Kapija |
 |-------|------|---------|-------|------------------|--------|
 | 2026-11-10 | 10 | 1.0.1 | internal | Prvi build na telefonu: visok ekran bez crnih traka, zeko u runu. **Bez skinova i Nibbsa** (greske-katalog #63), raspored i dodir #64, #65 | nije postojala |
