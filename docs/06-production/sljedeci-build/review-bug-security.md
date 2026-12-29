@@ -15,10 +15,13 @@ povezano:
   - ekonomija-brojevi
   - design-pillars
   - tezina-levela
-ai_sažetak: "Faza 1, 1b i 1c bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a)."
+  - analitika-v2
+  - play-console-sutra
+  - privacy-policy-draft
+ai_sažetak: "Faza 1, 1b, 1c i 1d bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6."
 ---
 
-# Sljedeći build — bug i security review, faza 1, 1b i 1c
+# Sljedeći build — bug i security review, faza 1, 1b, 1c i 1d
 
 > **2026-12-28.** Samo čitanje i probe. Ni u jednoj tuđoj grani ništa nije mijenjano. Popravke dolaze u fazi 2, poslije spajanja na `claude/next-build-integration`.
 > **Baza:** `a483b75` (`claude/build24-integration`). Pregledani su vrhovi grana kakvi su bili 2026-12-28 popodne (tabela u § 1).
@@ -27,6 +30,7 @@ ai_sažetak: "Faza 1, 1b i 1c bug i security reviewa grana za sljedeći build. F
 > Godot u ovoj fazi nije pokretan, jer nijedan nalaz nije trebao igru da se dokaže. Dokazi su `git` i PowerShell probe; svaka je navedena uz nalaz.
 > **Faza 1b (2026-12-29):** pregledano ono što faza 1 nije: integracija `claude/next-build-integration-88396f` do `bdec5b9`. Nalazi N-12–N-22, § 2b i § 4b.
 > **Faza 1c (2026-12-29):** ekonomija i Pillar 2 cijelog builda na `6b9a851` (integracija poslije popravki faze 1b). Nalazi N-23–N-28 su u § 2c, provjereno u § 4c, model prihoda u § 5a.
+> **Faza 1d (2026-12-29):** privatnost, Play pravila i spremnost za izdanje na `6b9a851`. Nalazi N-29–N-33 su u § 2d, tabela spremnosti u § 6.
 
 ## 0. Ukratko
 
@@ -47,6 +51,16 @@ ai_sažetak: "Faza 1, 1b i 1c bug i security reviewa grana za sljedeći build. F
   - **2 važna nalaza:** sjeme iz runa se gubi ako se igra ugasi na ekranu plijena (N-24, postojeće), a lagani i srednji igrač udaraju u zid L20 / L25 dok su pomoći isključene (N-28, model);
   - vraćanje datuma ponovo daje dnevne nagrade (N-23, proba). Sitno je dok nema IAP-a;
   - model prihoda: lagani ~310 C dnevno (63 % iz dnevnih nagrada), srednji ~640, jaki ~2 900. Jaki igrač završi sav besplatni sadržaj za ~3 sedmice, a kupi sve za ~8 (§ 5a).
+- **Faza 1d (privatnost, Play, spremnost za izdanje, `6b9a851`):**
+  - AdMob, Android i tajne su u redu:
+    - prave reklamne jedinice samo u release buildu;
+    - pristanak (UMP) prije prve reklame, PG i 13+;
+    - target SDK 36 ispunjava Play zahtjev;
+    - dozvola za obavještenja tek na „Yes, please";
+    - nijedna tajna u 304 commita ni u logovima exporta;
+  - **2 važna nalaza:** objavljena politika privatnosti ne opisuje analitiku v2 i build 24, pa je vlasnik mora objaviti prije uploada (N-29). Ručna lista kapije ne zna za build 23 i 24, ni za D4 (N-30);
+  - sitno: verzija je još 22 / 1.0.3 (N-31), veličina AAB-a nema prag (N-32), a release APK šalje analitiku (N-33). N-07 (zvukovi `pending`) je i dalje otvoren;
+  - tabela spremnosti je u § 6.
 
 ## 1. Pregledane grane
 
@@ -94,6 +108,11 @@ ai_sažetak: "Faza 1, 1b i 1c bug i security reviewa grana za sljedeći build. F
 | N-26 | sitno · Pillar 2, uspavano | integracija `6b9a851` | `monetization_config.gd:116, 139`; `visual/ui_shop_v2.gd:250` | Starter Pack: odbrojavanje 7 dana i „Expired" (FOMO) kad se IAP vrati | potvrđeno (čitanje) |
 | N-27 | sitno · uspavano | integracija `6b9a851` (postojeće) | `economy/cosmetics.gd:61` | `buy_with_coins` daje IAP stvar s cijenom 0 besplatno | potvrđeno (čitanje) |
 | N-28 | **važno** · balans | integracija `6b9a851` (prekidači BAL-01) | `data/run_levels/levels.json` → `assist` | lagani igrač nikad ne pređe L20, srednji nikad L25 (pomoći isključene) | **vjerovatno** (model) |
+| N-29 | **važno** · privatnost, Play | `master` `cc6643d` × integracija `6b9a851` | `privacy/index.html`; `analytics_events.gd:221-469, 690` | objavljena politika privatnosti ne opisuje analitiku v2 i build 24 (ekonomija, zarada reklama, ishod pristanka …) | potvrđeno (poređenje) |
+| N-30 | **važno** · kapija | integracija `6b9a851` | `scripts/release-check.ps1:42, 204-232` | ručna lista za telefon nema nijednu stavku buildova 23 i 24; D4 se ne provjerava na uređaju | potvrđeno (čitanje) |
+| N-31 | sitno · izdanje | integracija `6b9a851` | `export_presets.cfg:47-48, 548-549, 782-783`; `release-check.ps1:137-146` | verzija je 22 / „1.0.3" i kapija bi je pustila (plan: 23 / 1.1) | potvrđeno (čitanje) |
+| N-32 | sitno · izdanje | integracija `6b9a851` | `release-check.ps1:201-202` | nema praga ni poređenja za veličinu AAB-a | potvrđeno (čitanje) |
+| N-33 | sitno · podaci | integracija `6b9a851` | `analytics_events.gd:116-117` | release APK (emulator, proba) šalje analitiku kao prava igra | potvrđeno (čitanje) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -510,6 +529,96 @@ Pitanje: ima li FOMO-a, odbrojavanja ili kazne za propušten dan, i je li ijedna
   - **N-27:** zaključati `buy_with_coins`;
   - **N-23:** zaštita od pomjeranja sata postaje važna čim coini vrijede novca.
 
+## 2d. Faza 1d — privatnost, Play pravila i spremnost za izdanje (2026-12-29)
+
+> **Baza:** `claude/next-build-integration-88396f` @ `6b9a851`. Vrh grane je u međuvremenu `15f2def`: 3 commita perf mjerenja redizajna, koji ne diraju ništa od ovoga.
+> **Kako:**
+> - pregled je rađen samo čitanjem, kroz `git show` / `git grep`;
+> - politika privatnosti je upoređena sa `privacy/index.html` na `master` (objavljena verzija, „Last updated: December 21, 2026");
+> - tajne su tražene u istoriji svih 304 commita `master..15f2def`, u logovima exporta u glavnom checkoutu (samo brojanje, vrijednosti nisu čitane ni ispisane) i u ispisu kapije;
+> - Play zahtjev za target SDK je provjeren na [developer.android.com](https://developer.android.com/google/play/requirements/target-sdk) i u [Play Console pomoći](https://support.google.com/googleplay/android-developer/answer/11926878).
+>
+> Godot nije pokretan.
+
+### N-29 · Objavljena politika privatnosti ne opisuje analitiku v2 koju sljedeći build šalje — važno (Play, privatnost)
+
+- **Gdje:** `privacy/index.html` na `master` (zadnja izmjena `cc6643d`, 2026-12-21) naspram `game/scripts/analytics/analytics_events.gd` na `6b9a851`.
+- **Šta politika danas kaže:**
+  - install date i dan igre poslije instalacije;
+  - pređeni leveli, runovi, minute i odgledane reklame po danu;
+  - razlog kad reklama ne stigne;
+  - prekretnice;
+  - verzija, OS, model telefona, jezik, slučajni broj sesije.
+- **Šta build šalje, a politika ne spominje:**
+  - zbir `summary` (`:690`): coini zarađeni i potrošeni po izvoru, prodaja u Campu, prelaz i pad levela 10–25, Second wind, **procijenjena zarada reklama po mjestu i valuta**, zahtjevi i neuspjesi rewarded reklama po mjestu;
+  - `boost_up` (`:421`), `season_unlock` (`:439`), `first_fail` (`:338`), `guide_skip` (`:456`);
+  - `consent` (`:469`): je li Googleov prozor za pristanak bio na ekranu i šta je ishod;
+  - `second_wind` (`:409`), dnevni ciljevi `goals_open` / `goal_done` / `goals_bonus` (`:248`), `weekly_bloom` i `look_buy` (`:270`);
+  - `review_prompt_shown` (`:233`) i `update_*` (`:221`).
+
+  Tekst za sve ovo osim builda 24 već postoji u `build-23/analitika-v2.md` § 5. Tamo piše i da se objavi **prije uploada builda 23**. Build 23 nije uploadan, pa tekst nije objavljen, a nijedna grana ne mijenja `privacy/index.html` (provjereno kroz `git log --all -- privacy/index.html`).
+- **Zašto važno:** Play pravila o korisničkim podacima traže da politika potpuno opiše šta aplikacija skuplja. Build bi išao javno s politikom koja prešućuje ekonomiju, zaradu reklama i ishod pristanka.
+- **Data safety formular se ne mijenja:** svi novi podaci spadaju u već prijavljene *App interactions* i *Diagnostics* (`play-console-sutra.md` § 4), dok je `ERROR_EVENTS_ENABLED := false` (`analytics_events.gd:44`, provjereno).
+- **Popravka** (vlasnik, jer push u `master` odmah objavljuje stranicu):
+  1. odobriti tekst iz `analitika-v2.md` § 5 i dopuniti ga podacima builda 24, npr. „daily goals completed, looks bought with coins, whether the rating and update prompts were shown, and whether the game eased a level after repeated fails";
+  2. objaviti stranicu prije uploada.
+- **Prijedlog za kapiju:** jedna lista „događaji koje politika pokriva" (datum politike + imena). Kapija pada ako `AnalyticsEvents` šalje ime kojeg na listi nema.
+
+### N-30 · Ručna lista kapije za telefon ne zna za build 23 i 24; D4 se nigdje ne provjerava na uređaju — važno (kapija)
+
+- **Gdje:**
+  - `scripts/release-check.ps1:204-232`: korak 6/6 „Provjeri rukom na telefonu";
+  - `:42`: testovi iz paketa su samo `svg_source_smoke`, `touch_scroll_smoke` i `shop_open_smoke`.
+- **Problem:** lista ima 27 stavki iz buildova 14–22. Nema nijedne za ono što je novo u sljedećem buildu i što se vidi tek na telefonu:
+  - dozvola za obavještenja na Androidu 13+ i da podsjetnik stvarno stigne sutradan (G5; N-20 je baš to pitanje);
+  - prozor za ocjenu (K1);
+  - Googleov prozor za pristanak u EU i Settings → Privacy choices;
+  - dnevni ciljevi, Pipov poklon i niz dana (G1, G2, G4);
+  - Second wind (N-28, ako se uključi);
+  - redizajn Shopa i Journala;
+  - **D4 mali RAM:** faza 1b (§ 2b) je tražila da se na telefonu vidi da `OS.get_memory_info().physical` stvarno stiže, jer inače `LowRamMode` nikad ne radi. U kapiji to ne piše nigdje. `low_ram_atlas_smoke` radi samo na PC-u (korak 2), ne iz paketa i ne na Androidu.
+- **Scenarij:** kapija kaže `RELEASE OK`, vlasnik prođe staru listu, a build ode bez ijednog pogleda na nova Android ponašanja. Isto se desilo s buildom 1.0.1 (code 10): skinovi i Nibbs nisu provjereni, a kapija je nastala baš zbog toga (`greske-katalog` #63).
+- **Popravka:**
+  - dopuniti listu stavkama iznad;
+  - stavke za stare buildove skratiti na one koje još mogu puknuti;
+  - za D4 dodati u Settings → Your stats (ili dijagnostiku) red „RAM: N MB · low-RAM mode on/off" i stavku „pogledaj red na telefonu".
+
+### N-31 · Verzija u integraciji je i dalje 22 / „1.0.3" i kapija bi je pustila — sitno (izdanje)
+
+- **Gdje:** `game/export_presets.cfg:47-48, 548-549, 782-783` (`version/code=22`, `version/name="1.0.3"`); `game/project.godot:18, 25`; `scripts/release-check.ps1:137-146`.
+- **Scenarij:**
+  - kapija traži samo da je code veći od zadnjeg u `play-uploads.md`. Tamo je zadnji 21, jer build 22 nije uploadan, pa 22 prolazi;
+  - plan je 23 / 1.1, ali ništa to ne traži, a ime verzije kapija ne gleda;
+  - ako je AAB 22 ikad poslan na interni test a nije upisan, Play odbije tek pri uploadu.
+- **Popravka:**
+  - u integraciji podići code i ime na sva tri Android preseta i u `project.godot` (23 / „1.1.0" ili kako vlasnik odluči);
+  - kapija neka pada i kad je ime verzije isto kao u zadnjem redu `play-uploads.md`.
+
+### N-32 · Kapija ne ograničava veličinu AAB-a — sitno (izdanje)
+
+- **Gdje:** `scripts/release-check.ps1:201-202` samo ispiše `AAB N MB`.
+- **Kontekst:**
+  - build 20 je na Playu 46,4 MB za novu instalaciju, a AAB builda 21 je imao 69,4 MB;
+  - art redizajna još nije u integraciji: `game/assets` ima 12,7 MB i na `master` i na `15f2def`;
+  - Play odbija AAB čija je osnovna instalacija veća od 200 MB. Mnogo prije toga veći paket znači sporiju instalaciju i manje instalacija na slabim telefonima (D4 profil).
+- **Popravka:**
+  - pad iznad praga (npr. 150 MB);
+  - upozorenje kad AAB naraste preko 20 % u odnosu na zadnji upload;
+  - veličinu AAB-a upisivati u `play-uploads.md` (kolona) da kapija ima s čim da poredi.
+
+### N-33 · Release APK šalje analitiku kao prava igra — sitno (kvalitet podataka)
+
+- **Gdje:** `analytics_events.gd:116-117` (`should_enable`); `analytics.gd:50-54`.
+- **Problem:** analitika je ugašena samo u editoru, headlessu i perf APK-u (N-08 je popravljen: feature `phone_perf`, a `android-export.ps1:181` to provjerava).
+  - **Debug APK** (preset „Android Debug") šalje;
+  - **release APK** (preset „Android Release APK", za emulator i probu na telefonu) šalje kao prava igra.
+- **Scenarij:** svaka instalacija APK-a na emulatoru (agenti, `emulator-low-ram-testing`) ili na telefonu vlasnika upiše novu kohortu (`day` d=0) u Aptabase:
+  - debug Aptabase vodi odvojeno (`isDebug` → prikaz *Debug*), pa on ne smeta;
+  - release APK ide u prave podatke i može se izdvojiti samo po modelu (`sdk_gphone…`), a telefon vlasnika nikako.
+
+  Retencija i ekonomija u `retention_forecast.py` tako broje test instalacije kao igrače.
+- **Popravka:** release APK preset označiti feature tagom (npr. `sideload`, kao `phone_perf`) koji isključuje slanje, i dodati tu provjeru u `android-export.ps1`. AAB za Play ostaje kakav jeste.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -613,6 +722,7 @@ Interakcije provjerene čitanjem, bez nalaza:
    - **N-28** je odluka vlasnika prije javnog izdanja (prijedlog: barem `second_wind`);
    - **N-23** riješiti jednim „danom igre" koji ne ide unazad. To je obavezno prije povratka IAP-a, zajedno s **N-25, N-26 i N-27** (lista u § 2c, Pillar 2);
    - model iz § 5a ponoviti kad se N-28 odluči. `b24_economy_sim.py` ne čita `assist` iz `levels.json`, pa pomoći prvo treba dodati u model.
+7. Faza 1d: redoslijed je u § 6 („Šta mora prije uploada”). N-29 radi vlasnik, a ostalo sesija za popravke.
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 
@@ -691,6 +801,75 @@ Jednokratno po sezoni: staza levela 4 200 C, Endless ciljevi 950, Journal ★3 3
 - **Lagani igrač** živi od dnevnih nagrada (63 %). Zato je N-23 (pomjeranje sata) za njega najjeftinije varanje: jedna promjena datuma (sanduk, Pip, novi ciljevi, strop Arene) vrijedi skoro cijeli njegov dan.
 - **Kazne za propušten dan nema**, pa dnevne nagrade ostaju poziv, ne obaveza (Pillar 2 ✅).
 - **Najveća poluga** za lagani i srednji profil nije u coinima, nego u stazi: N-28.
+
+## 6. Spremnost za izdanje (faza 1d, `6b9a851`)
+
+Oznake: ✅ = u redu, ⚠️ = radi, ali nešto treba uraditi ili provjeriti, ❌ = blokira javno izdanje dok se ne uradi.
+
+### Privatnost i analitika
+
+| Stavka | Stanje | Šta fali |
+|---|---|---|
+| Politika privatnosti naspram analitike | ❌ objavljena je 2026-12-21, bez analitike v2 | objaviti tekst iz `analitika-v2.md` § 5 + podatke builda 24 prije uploada (N-29) |
+| Data safety formular | ✅ novi podaci su *App interactions* / *Diagnostics*, već prijavljeno | ništa dok je `ERROR_EVENTS_ENABLED := false`. Ako se uključi, dodati *Crash logs* (`analitika-v2.md` § 6) |
+| Parametri analitike | ✅ samo brojevi i kategorije iz fiksnih lista: izvori coina, mjesta reklama, razlozi grešaka (`http_N`, `no_fill`, `code_N`, bez teksta SDK-a), `category()` za sezone i lekcije | sitnica: `goal_done.k` ide bez `category()`, ali dolazi iz koda, ne od igrača |
+| ID-jevi u analitici | ✅ nema advertising ID-a ni ID-a uređaja; sesija je slučajan broj (vrijeme + `randi`), nova poslije 5 min pauze; model, OS, jezik i verzija su u politici | — |
+| Perf APK (N-08) | ✅ `should_enable` gasi analitiku za `phone_perf`, a `android-export.ps1:181` odbija perf APK bez tog featurea. Perf je debug export, pa ima testne AdMob jedinice | — |
+| Release APK na emulatoru | ⚠️ šalje kao prava igra | N-33 |
+
+### AdMob
+
+| Stavka | Stanje | Šta fali |
+|---|---|---|
+| ID-jevi | ✅ `pick_ad_unit` daje testne jedinice u debug buildu i prave samo u release (`monetization_config.gd:70-81`); App ID u `project.godot` je pravi | — |
+| Uzrast i sadržaj reklama | ✅ `MAX_AD_CONTENT_RATING_PG`, `tag_for_under_age_of_consent = FALSE` (`admob_backend.gd:130-131`); ciljna publika 13+ (odluka vlasnika 2026-12-18, politika § 3) | ako se ciljna publika ikad spusti ispod 13, vratiti G i Families pravila |
+| Pristanak (UMP / GDPR) | ✅ `MobileAds.initialize` i sve reklame tek kad `can_request_ads()` vrati `NOT_REQUIRED` ili `OBTAINED` (`admob_backend.gd:33-72, 119-137`); forma se pokaže prije prve reklame; bez mreže važi ranije dat pristanak; Settings → Privacy choices otvara formu (`ad_manager.gd:573`); „UMP as EEA" radi samo u debug buildu (`:601`) | na telefonu u EU vidjeti formu (N-30) |
+| Free coins i ×2 sanduka (J2) | ✅ `rewarded_spots.json`: `free_coins: false`, `chest_double: false`; `placement_open` odbija isključeno mjesto (`ad_manager.gd:398-404`) | prije uključivanja N-13 i N-16 |
+| Interstitial | ✅ samo poslije Retryja, ne prije tutorijala ni u prvoj sesiji, 1 na 3 Retryja, 3 min razmaka | — |
+
+### Android
+
+| Stavka | Stanje | Šta fali |
+|---|---|---|
+| Target / min SDK | ✅ 36 / 24 na sva četiri Android preseta. Play od 31. 8. 2026. traži API 36 za nove aplikacije i ažuriranja | sljedeći prag je vjerovatno API 37 do kraja avgusta 2027. Tada treba Godot koji ga podržava |
+| Dozvole | ✅ preseti: `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`; `POST_NOTIFICATIONS` iz MeadowNotify manifesta; AD_ID i WorkManager stižu sa SDK-ovima | — |
+| Kad se traži `POST_NOTIFICATIONS` | ✅ nikad na startu:<br>• pitanje „Little reminders?" jednom, poslije dnevnog poklona, ne prvog dana;<br>• dozvola tek na „Yes, please";<br>• odbijanje se pamti i igra više sama ne pita;<br>• prekidač u Settingsu poslije odbijanja otvara Androidove postavke (`reminders.gd:128-192`) | provjera na telefonu (N-20, N-30) |
+| Podsjetnici | ✅ najviše 1 dnevno, ne na dan igranja, bez FOMO teksta (`build-24/notifikacije.md`) | N-20 (telefon) |
+| In-App Review | ✅ samo poslije Claima na stazi, ne prvi dan ni poslije poraza, 60 dana razmaka, bez pitanja prije Googleovog prozora i bez nagrade; dugme „Rate" je link na Play | — |
+| Ažuriranje (P15) | ✅ immediate flow samo na hubu. Igrač koji odbije igra normalno prva 3 dana, a onda dobije ekran „Update needed". Bez interneta i Playa igra ne zaključava | napomena: loš build u produkciji za 3 dana zaključa sve koji ga odbijaju. Kod hitne greške pauzirati izdanje u Playu |
+| Debug stvari u release presetu | ✅ AAB preset isključuje `test/*`, `addons/gut/*`, `scripts/dev/*`, `tools/*`; kapija to provjerava (`release-check.ps1:176-179`); Developer sekcija Settingsa postoji samo u debug buildu (`settings_screen.gd:195`); AAB je `--export-release` | — |
+| Pluginovi u AAB-u | ✅ kapija traži PlayAppUpdate, PlayInAppReview i MeadowNotify u manifestu i dexu (N-02) | — |
+| 16 KB stranice | ✅ vjerovatno: Play je primio build 21 s istim Godotom 4.7 i AdMob 5.1.0; novi pluginovi su Java AAR-ovi bez nativnog koda | Play bi upozorio pri uploadu |
+
+### Tajne
+
+| Stavka | Stanje | Šta fali |
+|---|---|---|
+| Istorija `master..15f2def` (304 commita) | ✅ nema privatnih ključeva, Google / GitHub / AWS ključeva, tokena ni lozinki. Jedine „lozinke" su lažne vrijednosti iz selftesta kapije (`3c2a3a3`); nijedan `.jks`, `.keystore`, `*.local.*` ni `export_credentials` fajl | — |
+| `.gitignore` | ✅ `game/export_credentials/`, `game/.godot/` (export_credentials.cfg), `**/credentials.local.md`, `docs/00-personal/*.local.md`, `*.jks`, `*.keystore` (provjereno sa `git check-ignore`) | — |
+| Logovi exporta | ✅ `game/export/android/export_aab.log`, `export_apk.log`, `export_debug.log` u glavnom checkoutu: 0 redova s lozinkom ili keystoreom (samo brojano) | — |
+| Ispis kapije | ✅ `release-check.ps1` ne ispisuje env ni keystore; `android-export.ps1` drži keystore u env samo dok traje export (N-05) | — |
+| Javni ključevi u kodu | ✅ Aptabase `A-EU-…` i AdMob ID-jevi su javni po prirodi (idu u svaki build) | — |
+
+### Kapija (`release-check.ps1`)
+
+| Stavka | Stanje | Šta fali |
+|---|---|---|
+| Zvukovi s `"pending"` | ❌ N-07 (faza 1) je i dalje otvoren:<br>• 4 efekta (`journal_page`, `journal_season`, `collect_all`, `bloom_step`) i ambijent `amb_shop_seasons` imaju `"pending": "ui-redesign"` (`sounds.json:782-829, 1131`);<br>• nijedan se ne pušta iz koda, a `audio_smoke` ih preskače (`audio_smoke.gd:142-151`);<br>• ~365 KB ide u AAB nekorišteno | kapija neka pada ako u izdanju ostane `pending`, ili te fajlove isključiti iz AAB-a dok redizajn ne uđe. Kad redizajn uđe, obrisati `pending` da smoke traži pozive |
+| Veličina AAB-a | ⚠️ samo ispis | N-32 |
+| Version code / ime | ⚠️ 22 / „1.0.3", a kapija bi pustila | podići na 23 / 1.1 (N-31) |
+| D4 mali RAM | ⚠️ GUT (`test_low_ram_mode.gd`) i `low_ram_atlas_smoke` prolaze samo na PC-u. Na telefonu niko nije vidio da `OS.get_memory_info().physical` stiže | red u Your stats + stavka u ručnoj listi (N-30) |
+| Ručna lista za telefon | ❌ nema ništa iz buildova 23 i 24 | N-30 |
+| Politika naspram događaja analitike | ❌ ne provjerava se | N-29 (prijedlog provjere u kapiji) |
+
+### Šta mora prije uploada
+
+1. **N-29:** vlasnik objavi politiku. To je jedini blokator koji ne rješava kod.
+2. **N-31:** verzija 23 / 1.1 u integraciji.
+3. **N-30:** dopunjena ručna lista, pa proba na telefonu s njom.
+4. **N-07:** odluka o zvukovima s `pending`.
+5. Popravke iz faza 1b i 1c koje su kod sesije za popravke (N-12, N-23, N-24, N-27) i `second_wind` (N-28), provjera u fazi 2.
+6. Poslije uploada, kao i do sada: simboli za nativni kod i red u `play-uploads.md` (sa veličinom AAB-a, N-32).
 
 ## Povezano
 
