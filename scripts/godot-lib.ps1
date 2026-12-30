@@ -5,12 +5,13 @@ function Get-RepoRoot {
 }
 
 function Get-GodotExecutable {
-    $candidates = @(
+    # @(...) oko cijelog pipelinea: s jednim kandidatom Where-Object vraća string, pa bi [0] dao „C".
+    $candidates = @(@(
         $env:GODOT_PATH,
         "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe",
         "$env:USERPROFILE\Downloads\Godot_v4.7-stable_win64.exe",
         "C:\Godot\Godot_v4.7-stable_win64.exe"
-    ) | Where-Object { $_ -and (Test-Path $_) }
+    ) | Where-Object { $_ -and (Test-Path $_) })
 
     if (-not $candidates) {
         throw @"
