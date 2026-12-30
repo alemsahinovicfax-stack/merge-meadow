@@ -209,6 +209,54 @@ func test_quit_by_back_schedules_on_exit_tree() -> void:
 	assert_eq(fake.scheduled.size(), 2, "entering the tree again schedules nothing new")
 
 
+## Review N-20: na Androidu se plugin odjavi PRIJE nego autoload izađe iz stabla. Back koji gasi igru
+## (quit_on_go_back) mora zakazati odmah, dok je plugin živ — _exit_tree tada više nema s čim.
+func test_quit_by_back_schedules_before_the_plugin_is_gone() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	var was := get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = true
+	rem.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	get_tree().quit_on_go_back = was
+	assert_eq(fake.scheduled.size(), 2, "Back on Home quits: tomorrow + day 3, scheduled at once")
+	# Android gasi plugin, pa tek onda autoload izlazi iz stabla.
+	fake.free()
+	remove_child(rem)
+	add_child(rem)
+	assert_eq(rem.last_plan.size(), 2, "the plan from Back stays")
+
+
+func test_back_inside_the_game_schedules_nothing() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	var was := get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = false
+	rem.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	get_tree().quit_on_go_back = was
+	assert_eq(fake.scheduled.size(), 0, "Back that only closes a window: nothing scheduled")
+
+
+## Back, pa pauza, pa gašenje: plan se zakaže jednom; povratak u igru ga briše i sljedeći izlaz zakaže.
+func test_one_exit_schedules_once() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	var was := get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = true
+	rem.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	get_tree().quit_on_go_back = was
+	var c := fake.cancels
+	rem.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	rem.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	remove_child(rem)
+	add_child(rem)
+	assert_eq(fake.cancels, c, "pause and shutdown after Back do not schedule again")
+	assert_eq(fake.scheduled.size(), 2)
+	rem.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	assert_eq(fake.scheduled.size(), 0, "back in the game: dropped")
+	rem.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_eq(fake.scheduled.size(), 2, "the next exit schedules again")
+
+
 func test_leaving_schedules_nothing_without_consent_tutorial_or_android() -> void:
 	fake.enabled = true
 	rem.leave()

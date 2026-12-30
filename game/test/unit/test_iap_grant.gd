@@ -8,6 +8,8 @@ var _iap: Variant
 var _ads_before: bool
 var _starter_before: bool
 var _coins_before: int
+## #304: tok-burst ne smije ostati u GameStateu (vidi test_iap_billing_flow.gd).
+var _tokens_before: Array[String] = []
 
 
 func before_each() -> void:
@@ -16,12 +18,15 @@ func before_each() -> void:
 	_ads_before = _gs.ads_removed
 	_starter_before = _gs.starter_pack_owned
 	_coins_before = _gs.wallet_coins
+	_tokens_before = _gs.granted_purchase_tokens.duplicate()
+	_gs.granted_purchase_tokens.clear()
 
 
 func after_each() -> void:
 	_gs.ads_removed = _ads_before
 	_gs.starter_pack_owned = _starter_before
 	_gs.wallet_coins = _coins_before
+	_gs.granted_purchase_tokens = _tokens_before
 	_iap._pending_ack_tokens.clear()
 	super.after_each()
 	_gs.load_player_save()

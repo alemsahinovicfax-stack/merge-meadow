@@ -396,3 +396,33 @@ func test_ad_ids_live_in_one_place() -> void:
 	var expected: String = CONFIG.ADMOB_APP_ID_ANDROID_PROD if not CONFIG.ADMOB_APP_ID_ANDROID_PROD.is_empty() \
 		else CONFIG.ADMOB_TEST_APP_ID_ANDROID
 	assert_eq(manifest_id, expected, "project.godot app_id must match MonetizationConfig")
+
+
+## Review N-13: cancel_rewarded (SceneRouter.change_to, izlazak ekrana) otkazuje samo reklamu koja se
+## UČITAVA — reklamu na ekranu igrač gleda (igra je pauzirana), ona ide do kraja i plati.
+func test_cancel_never_stops_an_ad_on_screen() -> void:
+	var screen := Node.new()
+	add_child(screen)
+	_ads.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT, screen)
+	assert_true(_fake.on_closed.is_valid(), "preloaded ad is on screen")
+	assert_false(_ads.cancel_rewarded(), "an ad on screen is not cancelled")
+	screen.free()
+	assert_eq(_ads.busy_placement(), CONFIG.PLACEMENT_DOUBLE_LOOT, "still playing")
+	_fake.on_earned.call()
+	_fake.on_closed.call()
+	assert_eq(_events, ["done:double_loot"])
+
+
+## Stub (desktop / debug bez plugina): ista pravila — ekran ode za 1,2 s „reklame" → nema nagrade.
+func test_stub_ad_is_cancelled_when_the_screen_leaves() -> void:
+	_ads._ads = null
+	_ads.backend = AD_SCRIPT.Backend.STUB
+	_ads._force_android = false
+	var screen := Node.new()
+	add_child(screen)
+	_ads.request_rewarded(CONFIG.PLACEMENT_REVIVE, screen)
+	assert_eq(_ads.busy_placement(), CONFIG.PLACEMENT_REVIVE)
+	screen.free()
+	assert_eq(_ads.busy_placement(), "")
+	await wait_seconds(1.5)
+	assert_eq(_events, ["fail:revive:cancelled"], "no late reward")

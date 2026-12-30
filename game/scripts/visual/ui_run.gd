@@ -104,6 +104,15 @@ static func pause_rect(left_handed: bool) -> Rect2:
 	return PAUSE_RECT_LEFT_HANDED if left_handed else PAUSE_RECT
 
 
+## Review N-21: poruka plijena. Ljevak: Seed čip je iznad zrcaljene trake (x 860–1040), pa poruka ispod
+## njega prekriva cvijet cilja (x ~964, y 312–472). Desni rub poruke = desni rub staza (TRACK_RIGHT),
+## centar toasta pada pod Coin čip.
+static func feed_rect(left_handed: bool) -> Rect2:
+	if not left_handed:
+		return FEED_RECT
+	return Rect2(Vector2(TRACK_RIGHT - FEED_RECT.size.x, FEED_RECT.position.y), FEED_RECT.size)
+
+
 ## Čip gornjeg reda / toast (LEVEL_CHIP_RECT, COIN_CHIP_RECT, SEED_CHIP_RECT, FEED_RECT) u modu.
 static func hud_rect(rect: Rect2, left_handed: bool) -> Rect2:
 	if not left_handed:

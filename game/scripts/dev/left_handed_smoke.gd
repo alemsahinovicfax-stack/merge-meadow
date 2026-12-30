@@ -17,6 +17,8 @@ const HUB := "res://scenes/meta/meta_hub.tscn"
 const SIZES: Array[Vector2i] = [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1440, 1920)]
 const STATE_PAUSED := 2
 const LONG_LEVEL := "Level 188 · Bramble Run"
+## Review N-14: najširi ukras staze (svi su ≤ 150 px baze).
+const DECOR := "trail_crystal_post"
 
 var _backup := ""
 var _failed := false
@@ -86,6 +88,9 @@ func _run() -> void:
 	_gs.set("_debug_leftover_bag_applied", true)
 	(_gs.get("tutorial") as Object).set("merged", true)
 	_gs.call("mark_arena_pest_tutorial_shown")
+	var cos: Object = _gs.get("cosmetics")
+	(cos.get("owned") as Dictionary)[DECOR] = true
+	(cos.get("equipped") as Dictionary)["trail"] = DECOR
 	var defaults: Dictionary = (load("res://scripts/visual/ui_settings.gd") as GDScript).get_script_constant_map().get("DEFAULTS", {})
 	_tag = "defaults"
 	_check(defaults.has("left_handed") and not bool(defaults["left_handed"]), "Left-handed exists and is off by default")
@@ -157,6 +162,23 @@ func _case_run(lh: bool) -> void:
 	var lanes_r := float(lanes[2]) + lane_half
 	var r_rail: Rect2 = rects["rail"]
 	var r_pause: Rect2 = rects["pause"]
+	# Review N-21: poruka plijena (do 2 toasta) ne smije prekriti traku — u modu za ljevake je to cvijet
+	# cilja na vrhu zrcaljene trake (meta vodiča „Reach the gate“).
+	_check(not _vis(feed).intersects(r_rail), "pickup toast area clears the rail (toast %s, rail %s)" % [_vis(feed), r_rail])
+	# Review N-14: kupljeni ukras staze ne smije stajati pod trakom (ljevak: traka je u desnom pojasu).
+	var decor: Node2D = run.get("trail_decor")
+	if _check(decor != null and bool(decor.call("has_decor")), "a trail decor is equipped (%s)" % DECOR):
+		var guard := 0
+		while guard < 400 and not (bool(decor.call("is_active")) and (decor.call("decor_rect_base") as Rect2).get_center().y > 700.0):
+			decor.call("add_scroll", 40.0)
+			guard += 1
+		var db: Rect2 = decor.call("decor_rect_base")
+		var dr := Rect2(db.position * s, db.size * s)
+		_check(bool(decor.call("is_on_screen")) and absf(decor.global_position.x - db.get_center().x * s) < 1.0,
+			"decor is drawn where its frame says (x %.1f, frame %s)" % [decor.global_position.x, dr])
+		_check(not dr.intersects(r_rail), "the trail decor clears the rail (decor %s, rail %s)" % [dr, r_rail])
+		_check(dr.position.x >= lanes_r - 0.5 or dr.end.x <= lanes_l + 0.5, "the trail decor clears the lanes (decor %s)" % dr)
+		_check(dr.position.x >= -0.5 and dr.end.x <= view.size.x + 0.5, "the trail decor is on the screen (%s)" % dr)
 	if lh:
 		_check(r_rail.position.x >= lanes_r - 0.5, "left-handed: rail right of the lanes (rail %s, lanes end %.0f)" % [r_rail, lanes_r])
 		_check(r_pause.end.x < (rects["level"] as Rect2).position.x, "left-handed: pause is left of the level chip")

@@ -81,9 +81,10 @@ func chest_double_for(n: int) -> bool:
 	return chest_double_on and chest_double_levels.has(n)
 
 
-## Koliko je „Free coins" ostalo danas (novi dan = puni limit).
+## Koliko je „Free coins" ostalo danas (novi dan = puni limit). Datum vraćen unazad nije novi dan
+## (review N-16): vrijedi brojač zadnjeg dana gledanja.
 func free_coins_left(today: String) -> int:
-	var used := free_count if free_day == today else 0
+	var used := 0 if ActivityLog.is_new_day(free_day, today) else free_count
 	return clampi(free_coins_daily - used, 0, free_coins_daily)
 
 
@@ -95,7 +96,7 @@ func can_take_free_coins(today: String) -> bool:
 func take_free_coins(today: String) -> int:
 	if not can_take_free_coins(today):
 		return 0
-	if free_day != today:
+	if ActivityLog.is_new_day(free_day, today):
 		free_day = today
 		free_count = 0
 	free_count += 1

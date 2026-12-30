@@ -62,6 +62,9 @@ func to_save_dict() -> Dictionary:
 func today() -> String:
 	if not debug_date.is_empty():
 		return debug_date
+	# Review N-23: dan igre (najveći viđeni) — sedmica se ne vraća kad se sat vrati unazad.
+	if _owner != null and _owner.has_method("game_day"):
+		return str(_owner.game_day())
 	var d := Time.get_date_dict_from_system()
 	return "%04d-%02d-%02d" % [int(d.year), int(d.month), int(d.day)]
 

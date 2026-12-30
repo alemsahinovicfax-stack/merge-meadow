@@ -24,6 +24,9 @@ class FakeAds:
 	var form_open: bool = false
 	var starting: bool = false
 	var last_error: Dictionary = {}
+	## N-13: učitavanje traje (do 8 s na telefonu) — test sam javi ishod preko `finish_load`.
+	var defer_load: bool = false
+	var pending_load: Callable
 
 	func start(_debug_eea: bool, _on_done: Callable) -> void:
 		pass
@@ -39,8 +42,17 @@ class FakeAds:
 
 	func load_rewarded(_unit_id: String, on_done: Callable) -> void:
 		loads += 1
+		if defer_load:
+			pending_load = on_done
+			return
 		rewarded_ready = rewarded_load_ok
 		on_done.call(rewarded_load_ok)
+
+	func finish_load(ok: bool) -> void:
+		rewarded_ready = ok
+		var cb := pending_load
+		pending_load = Callable()
+		cb.call(ok)
 
 	func show_rewarded(earned: Callable, closed: Callable, failed: Callable) -> void:
 		shows += 1
@@ -65,6 +77,9 @@ var _events: Array[String] = []
 var _ad_fails: Array[String] = []
 var _tutorial_before: bool
 var _popup: LevelPathRewardPopup
+## N-13: stranica huba ispod popupa i loot ekran (oslobađa after_each).
+var _page: Control
+var _loot: Node
 
 
 func before_each() -> void:
@@ -90,6 +105,11 @@ func after_each() -> void:
 	if _popup != null and is_instance_valid(_popup):
 		_popup.free()
 	_popup = null
+	for n in [_page, _loot]:
+		if n != null and is_instance_valid(n):
+			(n as Node).free()
+	_page = null
+	_loot = null
 	_ads.rewarded_completed.disconnect(_on_done)
 	_ads.rewarded_failed.disconnect(_on_fail)
 	_ads.ad_failed.disconnect(_on_ad_failed)
@@ -411,3 +431,100 @@ func test_ad_manager_reports_requests() -> void:
 	_ads.request_rewarded(CONFIG.PLACEMENT_FREE_COINS)
 	_ads.rewarded_requested.disconnect(cb)
 	assert_eq(asked, ["free_coins"], "busy and closed spots are not requests")
+
+
+# --- Review N-13: reklama koja se učitava ---------------------------------------------
+
+## Loot ekran: tap Double, reklama se učitava (do 8 s), igrač tapne Camp / Retry → ekran izlazi iz
+## stabla. Kasna reklama ne smije iskočiti preko Campa ili novog runa (bez slušaoca nagrada bi
+## nestala), a AdManager ne smije ostati „busy".
+func test_loot_double_loading_is_cancelled_when_the_screen_leaves() -> void:
+	_fake.rewarded_ready = false
+	_fake.defer_load = true
+	_gs.last_run_coins = 12
+	_gs.loot_doubled = false
+	_loot = load(_gs.SCENE_LOOT).instantiate()
+	add_child(_loot)
+	_loot.call("_on_double_pressed")
+	assert_eq(_fake.loads, 1, "the ad is loading")
+	assert_eq(str(_loot.get("double_state")), "loading")
+	remove_child(_loot)
+	_loot.free()
+	_loot = null
+	assert_eq(_ads.busy_placement(), "", "leaving the screen cancels the loading ad")
+	_fake.finish_load(true)
+	assert_eq(_fake.shows, 0, "the late ad does not pop up on the next screen")
+	assert_eq(_events, ["fail:double_loot:cancelled"])
+	assert_eq(_ad_fails, [], "a cancel is not an ad failure")
+	assert_true(_ads.can_request_rewarded(), "the loaded ad waits for the next tap")
+
+
+## ×2 na sanduku: igrač pređe na drugi tab huba dok se reklama učitava (stranica stane,
+## PROCESS_MODE_DISABLED). Reklama se ne prikaže na drugoj stranici; ponuda ostaje za povratak.
+func test_chest_double_loading_is_cancelled_when_the_page_leaves() -> void:
+	_fake.rewarded_ready = false
+	_fake.defer_load = true
+	_page = Control.new()
+	add_child(_page)
+	_chest_ready()
+	_popup = LevelPathRewardPopup.new()
+	_popup.size = Vector2(1080, 1920)
+	_page.add_child(_popup)
+	_popup.open_for(SID, CHEST)
+	_popup.double_button().emit_signal("clicked")
+	assert_eq(_popup.double_state, "loading")
+	_page.process_mode = Node.PROCESS_MODE_DISABLED
+	_fake.finish_load(true)
+	assert_eq(_fake.shows, 0, "the ad does not pop over another hub page")
+	assert_eq(_ads.busy_placement(), "")
+	assert_eq(_events, ["fail:chest_double:cancelled"])
+	assert_eq(_popup.double_state, "ready", "back on the page the offer is still there")
+	assert_eq(_gs.level_path_domain.reward_state(SID, CHEST), LevelPathDomain.REWARD_READY, "nothing claimed")
+	_page.process_mode = Node.PROCESS_MODE_INHERIT
+	_popup.double_button().emit_signal("clicked")
+	assert_eq(_fake.shows, 1, "the loaded ad shows at once on the next tap")
+
+
+## ×2 se upiše čim se odgledana reklama zatvori, ne tek poslije hold tweena: stranica van ekrana
+## zaustavi tween, a ubijena aplikacija tada ne smije progutati nagradu.
+func test_chest_double_is_paid_when_the_ad_closes() -> void:
+	var p := _open_popup()
+	var coins := int(_gs.wallet_coins)
+	p.double_button().emit_signal("clicked")
+	_fake.on_earned.call()
+	_fake.on_closed.call()
+	assert_eq(_gs.level_path_domain.reward_state(SID, CHEST), LevelPathDomain.REWARD_CLAIMED, "paid before the hold")
+	assert_eq(int(_gs.wallet_coins), coins + _chest_coins() * 2)
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait_seconds(LevelPathRewardPopup.DOUBLE_HOLD_SEC + 0.3)
+	assert_true(p.modal.visible, "the hold waits while the page is away")
+	p.process_mode = Node.PROCESS_MODE_INHERIT
+	await wait_seconds(LevelPathRewardPopup.DOUBLE_HOLD_SEC + 0.3)
+	assert_eq(int(_gs.wallet_coins), coins + _chest_coins() * 2, "paid once")
+	assert_eq(_events.count("done:chest_double"), 1)
+
+
+## Free coins (Shop): isti ugovor — ekran koji traži daje sebe. shop_screen.gd mijenja paket U0a,
+## pa ga on prebacuje na `request_rewarded(PLACEMENT_FREE_COINS, self)`; do tada promjena scene
+## (SceneRouter.change_to → cancel_rewarded) otkaže reklamu koja se učitava.
+func test_free_coins_loading_is_cancelled_when_the_requester_leaves() -> void:
+	_fake.rewarded_ready = false
+	_fake.defer_load = true
+	var shop := Control.new()
+	add_child(shop)
+	_ads.request_rewarded(CONFIG.PLACEMENT_FREE_COINS, shop)
+	shop.free()
+	assert_eq(_ads.busy_placement(), "")
+	_fake.finish_load(true)
+	assert_eq(_fake.shows, 0)
+	assert_eq(_events, ["fail:free_coins:cancelled"])
+	_ads.request_rewarded(CONFIG.PLACEMENT_FREE_COINS)
+	assert_eq(_fake.shows, 1, "no requester: shows as before")
+	_ads._busy = false
+	_ads._pending_placement = ""
+	_ads._ad_on_screen = false
+	_fake.rewarded_ready = false
+	_ads.request_rewarded(CONFIG.PLACEMENT_FREE_COINS)
+	assert_true(_ads.cancel_rewarded(), "scene change cancels a loading ad without a requester")
+	_fake.finish_load(true)
+	assert_eq(_fake.shows, 1, "still one ad")

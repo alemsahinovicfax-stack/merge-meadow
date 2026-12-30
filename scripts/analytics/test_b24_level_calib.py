@@ -11,10 +11,11 @@ import b24_level_calib as lc  # noqa: E402
 
 
 class AssistDataTest(unittest.TestCase):
-    def test_shipped_switches_are_off_and_curve_is_sane(self):
+    def test_shipped_switches_and_curve_are_sane(self):
+        # Review N-28 (2026-12-29): Second wind ON, gentle curve OFF.
         a = lc.read_assist()
         self.assertFalse(a["gentle_on"])
-        self.assertFalse(a["second_wind_on"])
+        self.assertTrue(a["second_wind_on"])
         self.assertEqual(sorted(a["gentle"]), list(range(15, 26)))
         prev = 1.0
         for lv in range(15, 26):

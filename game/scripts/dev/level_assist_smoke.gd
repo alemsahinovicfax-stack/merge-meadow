@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Build 24 · težina levela (BAL-01, docs/06-production/build-24/tezina-levela.md): prava run scena na
 ## levelu 20 poslije 4 pada zaredom.
-##   · prekidači isključeni (kao u levels.json): tok prepreka = tabela, uvod kaže „<pojas> · 2:00"
+##   · levels.json (review N-28): Second wind uključen, blaža kriva isključena → ×0,9 i pilula Second wind
+##   · prekidači isključeni: tok prepreka = tabela, uvod kaže „<pojas> · 2:00"
 ##   · blaža kriva + Second wind uključeni: tok prepreka ×0,53 (kriva) ×0,9 (Second wind), uvod kaže
 ##     „Second wind · fewer obstacles" i pilula stane u ekran; trajanje i brzina isti
 ## Autoloadi preko get_node / call (katalog #108). Save: CampSmokeUtil backup / restore.
@@ -48,8 +49,8 @@ func _run() -> void:
 	_gs = root.get_node("GameState")
 	_lib = root.get_node("RunLevelLibrary")
 	_lib.call("reload_assist")
-	if bool(_lib.get("gentle_curve_enabled")) or bool(_lib.get("second_wind_enabled")):
-		_fail("levels.json should ship with both switches OFF")
+	if bool(_lib.get("gentle_curve_enabled")) or not bool(_lib.get("second_wind_enabled")):
+		_fail("levels.json should ship with Second wind ON and the gentle curve OFF (review N-28)")
 	_gs.set("tutorial_complete", true)
 	_gs.call("set_active_season", SID)
 	_gs.set("run_is_endless", false)
@@ -62,8 +63,16 @@ func _run() -> void:
 	var base_rows := float(base.get("spawn_chance")) * float(base.get("obstacle_chance")) \
 		/ float(base.get("spawn_interval")) * float(base.get("obstacle_rate_mult"))
 
-	# --- isključeno: isto kao prije ---
+	# --- kako ide u igru (levels.json): samo Second wind ---
 	var run: Node = await _open_run()
+	if run == null:
+		_quit()
+		return
+	_check_run(run, "shipped", 0.9, base_rows, true)
+
+	# --- isključeno: isto kao prije ---
+	_lib.call("set_assist", false, false)
+	run = await _open_run()
 	if run == null:
 		_quit()
 		return

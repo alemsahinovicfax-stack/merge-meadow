@@ -266,15 +266,16 @@ func _may_request_atlas() -> bool:
 	return not LowRamMode.on() or near_hub_page(get_global_rect(), get_viewport_rect())
 
 
-## Čeka dok kartica ne bude blizu vidljivog dijela skrola (ili izađe iz stabla).
+## Čeka dok kartica ne smije učitati slike (ili izađe iz stabla): blizu vidljivog dijela skrola, a uz
+## LowRamMode (D4) i na trenutnoj ili susjednoj stranici huba — isto pravilo kao atlas skina (N-19).
 ## Kartica se pravi na y = 0: raspored se slegne prije prve provjere, pa svakih par frejmova.
-func _until_near_scroll_view() -> void:
+func _until_may_request() -> void:
 	while is_inside_tree():
 		for _i in NEAR_CHECK_FRAMES:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
-		if not is_inside_tree() or _near_scroll_view():
+		if not is_inside_tree() or _may_request_atlas():
 			return
 
 
@@ -372,7 +373,7 @@ func _wait_for_decor() -> void:
 	if _decor_wait:
 		return
 	_decor_wait = true
-	await _until_near_scroll_view()
+	await _until_may_request()
 	_decor_wait = false
 	if is_inside_tree() and kind == "trail" and _decor_tex.is_empty():
 		_decor_tex = TrailDecorArt.load_textures(_decor_def)
@@ -409,6 +410,8 @@ func _process(delta: float) -> void:
 
 ## Desni dio staze runa u stvarnom rasporedu (baza 1080), uvećan da ukras (do 220 px) zauzme
 ## ~86 % visine; ukras stoji na x 995 kao u runu. Bez Pipa i bez dekora sezone.
+## Review N-14: u modu za ljevake ukras je u runu uz LIJEVI rub (RunTrailDecor.center_x), pa pregled
+## pokazuje lijevi dio staze (zrcalno; staze su simetrične oko 540).
 func _draw_trail(r: Rect2) -> void:
 	var w := r.size.x
 	var h := r.size.y
@@ -416,15 +419,15 @@ func _draw_trail(r: Rect2) -> void:
 	var c := run_colors([], _season())
 	draw_rect(r, c["ground"])
 	var k := h * 0.86 / TrailDecorArt.MAX_SIZE.y
-	var right := r.end.x
-	draw_circle(Vector2(_trail_x(right, k, 560.0), r.position.y + h * 0.30), h * 0.34, c["blob"])
+	var lh := bool(GameState.left_handed)
+	draw_circle(Vector2(_trail_x(r, k, _mirror_x(560.0, lh), lh), r.position.y + h * 0.30), h * 0.34, c["blob"])
 	var ew := maxf(2.0, roundf(4.0 * k))
 	var per := 124.0 * k
 	for i in 3:
 		var lr := UiRun.lane_rect(i)
-		var x0: float = _trail_x(right, k, lr.position.x)
+		var x0: float = _trail_x(r, k, lr.position.x, lh)
 		var lw := lr.size.x * k
-		if x0 + lw < r.position.x:
+		if x0 + lw < r.position.x or x0 > r.end.x:
 			continue
 		draw_rect(Rect2(Vector2(x0, r.position.y), Vector2(lw, h)), c["lane"])
 		draw_rect(Rect2(Vector2(x0, r.position.y), Vector2(ew, h)), c["edge"])
@@ -435,11 +438,11 @@ func _draw_trail(r: Rect2) -> void:
 			y += per
 	if stage:
 		for sx in [405.0, 675.0]:
-			var x: float = _trail_x(right, k, sx)
-			if x > r.position.x:
+			var x: float = _trail_x(r, k, sx, lh)
+			if x > r.position.x and x < r.end.x:
 				_dashed_v(Vector2(x, r.position.y), h, c["seam"])
-	_tuft(Vector2(_trail_x(right, k, 940.0), r.position.y + h * 0.18), 1.0 * k, c["tuft"])
-	_petal(Vector2(_trail_x(right, k, 1050.0), r.position.y + h * 0.40), 1.0 * k, c["petal"])
+	_tuft(Vector2(_trail_x(r, k, _mirror_x(940.0, lh), lh), r.position.y + h * 0.18), 1.0 * k, c["tuft"])
+	_petal(Vector2(_trail_x(r, k, _mirror_x(1050.0, lh), lh), r.position.y + h * 0.40), 1.0 * k, c["petal"])
 	if _decor_tex.is_empty():
 		return
 	var sz := TrailDecorArt.size_of(_decor_def)
@@ -449,7 +452,7 @@ func _draw_trail(r: Rect2) -> void:
 	var arc := sin(PI * _hop_k)
 	var sc := k * (1.0 + (UiWardrobe.STAGE_HOP_SCALE - 1.0) * arc)
 	var lift := -arc * h * 0.08
-	var box := Rect2(Vector2(_trail_x(right, k, 995.0) - sz.x * 0.5 * sc, foot_y + lift - foot.y * sc), sz * sc)
+	var box := Rect2(Vector2(_trail_x(r, k, RunTrailDecor.center_x(lh), lh) - sz.x * 0.5 * sc, foot_y + lift - foot.y * sc), sz * sc)
 	var tap := _decor_t >= 0.0
 	var t := _decor_t if tap else 0.0
 	TrailDecorArt.draw(
@@ -458,9 +461,17 @@ func _draw_trail(r: Rect2) -> void:
 	)
 
 
-## x u bazi runa (1080) → x pregleda: desni rub pregleda = desni rub ekrana runa.
-static func _trail_x(right: float, k: float, x: float) -> float:
-	return right - (1080.0 - x) * k
+## x u bazi runa (1080) → x pregleda: desni rub pregleda = desni rub ekrana runa; ljevak (N-14):
+## lijevi rub pregleda = lijevi rub ekrana runa.
+static func _trail_x(r: Rect2, k: float, x: float, left_handed: bool = false) -> float:
+	if left_handed:
+		return r.position.x + x * k
+	return r.end.x - (1080.0 - x) * k
+
+
+## Ukrasni detalji pregleda (mrlja, busen, latica) zrcalno oko sredine runa za ljevaka.
+static func _mirror_x(x: float, left_handed: bool) -> float:
+	return UiRun.BASE_W - x if left_handed else x
 
 
 # ── companion ─────────────────────────────────────────────────────────────────

@@ -93,6 +93,44 @@ func test_frame_stays_right_of_lanes_and_off_the_rail() -> void:
 		assert_true(r.position.x >= UiRun.RAIL_RECT.end.x, "%s clear of the progress rail" % it["id"])
 
 
+## Review N-14: mod za ljevake — traka napretka je zrcaljena u desni pojas (x 912–1056), pa ukras ide
+## uz lijevi rub. Kupljeni ukras ne smije stajati pod trakom ni na stazama.
+func test_left_handed_frame_moves_left_of_lanes_and_off_the_rail() -> void:
+	var gs := get_tree().root.get_node("GameState")
+	var lh_before := bool(gs.get("left_handed"))
+	gs.set("left_handed", true)
+	var rail := Rect2(UiRun.rail_position(true, 1.0), UiRun.RAIL_RECT.size * UiRun.rail_scale(true, 1.0)).abs()
+	var band := Rect2(UiRun.TRACK_RIGHT, 0.0, UiRun.BASE_W - UiRun.TRACK_RIGHT, 1920.0)
+	for it in CosmeticCatalog.items_in_slot(CosmeticCatalog.SLOT_TRAIL):
+		var d := _decor(str(it["id"]), 11)
+		while d.spawn_count == 0:
+			d.add_scroll(STEP)
+		while d.decor_rect_base().position.y < 400.0:
+			d.add_scroll(STEP)
+		var r := d.decor_rect_base()
+		assert_gte(r.position.x, 8.0, "%s inside the screen" % it["id"])
+		for lane in 3:
+			assert_lte(r.end.x, UiRun.lane_rect(lane).position.x, "%s left of lane %d" % [it["id"], lane])
+		assert_false(r.intersects(rail), "%s clear of the mirrored rail %s" % [it["id"], rail])
+		assert_false(r.intersects(band), "%s clear of the rail band" % it["id"])
+		var sx := d.get_viewport_rect().size.x / 1080.0
+		assert_almost_eq(d.position.x / sx, r.get_center().x, 0.01, "%s drawn where the frame is" % it["id"])
+	gs.set("left_handed", lh_before)
+
+
+## N-14: pregled u Shopu / Ormaru pokazuje ukras na istoj strani kao run.
+func test_preview_shows_the_decor_on_the_run_side() -> void:
+	var r := Rect2(10, 10, 300, 150)
+	var k := r.size.y * 0.86 / TrailDecorArt.MAX_SIZE.y
+	var right := ItemPreview._trail_x(r, k, RunTrailDecor.center_x(false), false)
+	var left := ItemPreview._trail_x(r, k, RunTrailDecor.center_x(true), true)
+	assert_gt(right, r.get_center().x, "right-handed: decor in the right part of the preview")
+	assert_lt(left, r.get_center().x, "left-handed: decor in the left part of the preview")
+	assert_almost_eq(left - r.position.x, r.end.x - right, 0.01, "exact mirror")
+	assert_almost_eq(ItemPreview._trail_x(r, k, UiRun.lane_rect(0).position.x, true) - r.position.x,
+		UiRun.lane_rect(0).position.x * k, 0.01, "left-handed: lanes at their run x from the left edge")
+
+
 func test_no_decor_equipped_draws_nothing() -> void:
 	var d := _decor("", 9)
 	assert_false(d.has_decor())
