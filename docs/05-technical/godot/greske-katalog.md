@@ -2422,6 +2422,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `get_card(id)` prima i ime traka (`BoosterCatalog.row_for_track`). Novi `shop_boost_tracks_smoke` (pravi hub, bez rezerve): svaki red s trakom je `BoostTrackCard` tog traka, vidljiv, u redu kataloga; `get_card(id reda)` i `get_card(trak)` daju isti čvor; tap prstom (TouchDrive) na Magnet otvori pregled u Shop školjci; Back zatvori samo pregled (#242). A/B: bez popravke pada tačno na 3 traka (`automerge`, `loot`, `twin`), s popravkom OK.
 **Pravilo:** rezerva u testu („nema prave stvari → napravi svoju") je u redu dok drugi paket ne postoji, ali kad se paketi sretnu, test ugovora mora ići bez rezerve — inače prolazi bez onoga što provjerava.
 
+## #245 — odobrena izmjena jednog paketa (O1) probudi stari kod koji ne zna za pravilo memorije (D4)
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, krug poslije U4-b)
+**Simptom:** `low_ram_atlas_smoke` pada: u „malom RAM" načinu (`LowRamMode`) na Homeu je u kešu UiPipa i atlas skina Blossom, ne samo nošenog („Home: only the equipped skin classic should have an atlas, also: blossom"), i opet poslije runa. Poslije U4-a je prolazio; U3a ga u svom krugu nije pokretao.
+**Uzrok:** do U3a Support bez kupovina pravim novcem nije gradio ništa. U3a (O1, odobreno) Support gradi uvijek, dok je igrač na Homeu (Shop se gradi u pozadini), pa kartica Starter Packa (`shop_support_card.gd`, `_Tiles._add_pip`) odmah traži atlas skina Blossom — direktno kroz `UiPip.request_atlas`, bez pravila blizine koje ima `ItemPreview` (D4 / N-19: uz LowRamMode atlas tek kad je Shop trenutna ili susjedna stranica). Kod kartice nije nov; nov je samo put koji ga pokreće.
+**Rješenje:** `_add_pip` uz `LowRamMode.on()` čeka (`ItemPreview.NEAR_CHECK_FRAMES`, pa `ItemPreview.near_hub_page`) da Shop bude trenutna ili susjedna stranica, pa tek onda traži atlas. Na običnom telefonu ništa se ne mijenja. A/B: bez popravke `low_ram_atlas_smoke` pada na Homeu i na Homeu poslije runa, s popravkom prolazi; Support smokeovi (`shop_support`, `shop_support_free_coins`, `shop_shell`, `iap_off`) ostaju zeleni.
+**Pravilo:** kad odobrena izmjena gradi nešto što ranije nije bilo izgrađeno (tab koji se nije vidio, red koji se preskakao), pusti i smokeove memorije i FPS-a za taj ekran (`low_ram_atlas`, bench) — ne samo smokeove paketa. Svako učitavanje atlasa skina u Shopu ide kroz isto pravilo blizine kao `ItemPreview`.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)

@@ -151,6 +151,16 @@ class _Tiles:
 	## imena. Atlas skina se pravi u threadu (Shop se u hubu gradi u pozadini).
 	func _add_pip() -> void:
 		var key := UiPip.skin_key_from_cosmetic(MonetizationConfig.STARTER_PACK_COSMETIC)
+		# D4 / N-19 (katalog #245): od U3a (O1) se Support gradi i bez kupovina, dok je igrač na Homeu —
+		# uz LowRamMode atlas tuđeg skina tek kad je Shop trenutna ili susjedna stranica (kao ItemPreview).
+		# Kartica se pravi prije rasporeda stranice: prva provjera tek kad se raspored slegne.
+		while LowRamMode.on():
+			for _i in ItemPreview.NEAR_CHECK_FRAMES:
+				await get_tree().process_frame
+				if not is_inside_tree():
+					return
+			if ItemPreview.near_hub_page(get_global_rect(), get_viewport_rect()):
+				break
 		while not UiPip.atlas_ready(key):
 			UiPip.request_atlas(key)
 			await get_tree().process_frame
