@@ -60,6 +60,10 @@ func _frames(n: int) -> void:
 
 func _setup_state() -> void:
 	_gs = root.get_node("GameState")
+	if OS.get_environment("MM_GLYPH_TRIM") == "0":
+		# A/B: bez brisanja glyph keša huba (katalog #142) — da li detalj plaća glifove na svakom otvaranju.
+		var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+		trim.enabled = false
 	_gs.set("skip_debug_season_unlock", true)
 	_gs.set("tutorial_complete", true)
 	_gs.set("wallet_coins", 12500)
@@ -302,6 +306,9 @@ func _run_variant(variant: String, path: String, rep: int, rm: bool) -> void:
 ## detalj otvoren 3 s, petlja otvori / zatvori svakih 0,8 s.
 func _detail_cases(journal: Node, variant: String, rm: bool, rep: int) -> void:
 	await process_frame
+	if OS.get_environment("MM_DETAIL_TRACE") == "1":
+		await _detail_trace(journal, variant, rm)
+		return
 	var p_us := Time.get_ticks_usec()
 	var c0 := Time.get_ticks_usec()
 	journal.call("open_flower_detail", _detail_id, true)
@@ -334,6 +341,30 @@ func _detail_cases(journal: Node, variant: String, rm: bool, rep: int) -> void:
 			journal.call("close_flower_detail", true)
 		else:
 			journal.call("open_flower_detail", _detail_id, true)))
+	journal.call("close_flower_detail", false)
+	await _frames(4)
+
+
+## MM_DETAIL_TRACE=1: otvori / zatvori 5 puta i ispiši svaki frejm > 6 ms (main do pre_draw) iza radnje.
+func _detail_trace(journal: Node, variant: String, rm: bool) -> void:
+	for k in 5:
+		for act in ["open", "close"]:
+			var c0 := Time.get_ticks_usec()
+			if act == "open":
+				journal.call("open_flower_detail", _detail_id, true)
+			else:
+				journal.call("close_flower_detail", true)
+			var call_ms := float(Time.get_ticks_usec() - c0) / 1000.0
+			var p_us := Time.get_ticks_usec()
+			var line := "JB trace %s rm%d k%d %s call %.2f |" % [variant, int(rm), k, act, call_ms]
+			for f in 40:
+				await process_frame
+				var now := Time.get_ticks_usec()
+				var mm := _main_of_last_frame(p_us, now)
+				p_us = now
+				if mm > 6.0 or (f == 0 and mm >= 0.0):
+					line += " f%d=%.1f" % [f, mm]
+			print(line)
 	journal.call("close_flower_detail", false)
 	await _frames(4)
 
@@ -497,6 +528,39 @@ func _hub_mode() -> void:
 			label, rep, prep_ms, float(st.get("max_ms", 0.0)), first, worst, over33, n])
 		hub.call("reset_prewarm_stats")
 		await _sample_quiet(0.5)
+		if OS.get_environment("MM_DETAIL") == "1":
+			await _hub_detail(journal, label, rep)
+
+
+## MM_DETAIL=1 u hubu (U4-b): prvi tap na detalj poslije pripreme huba (novi: detalj je nacrtan ispod
+## pokrova), poziv + main frejmova 0–2, pa zatvaranje.
+func _hub_detail(journal: Node, label: String, rep: int) -> void:
+	if _detail_id.is_empty():
+		return
+	await process_frame
+	var c0 := Time.get_ticks_usec()
+	journal.call("open_flower_detail", _detail_id, true)
+	var call_ms := float(Time.get_ticks_usec() - c0) / 1000.0
+	var p_us := Time.get_ticks_usec()
+	var fr: Array[float] = []
+	var worst := 0.0
+	var t_end := Time.get_ticks_usec() + 600000
+	while Time.get_ticks_usec() < t_end:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var mm := _main_of_last_frame(p_us, now)
+		p_us = now
+		if mm < 0.0:
+			continue
+		if fr.size() < 3:
+			fr.append(mm)
+		worst = maxf(worst, mm)
+	_rows.append({"case": "hub_detail", "variant": label, "rm": false, "rep": rep, "call_ms": call_ms,
+		"main_first": fr[0] if not fr.is_empty() else -1.0, "main_max": worst})
+	print("JB hub_detail %-4s r%d tap %6.2f ms, main frejmova 0–2 %s, najgori 0,6 s %6.2f, tap + f0 %6.2f" % [
+		label, rep, call_ms, str(fr), worst, call_ms + (fr[0] if not fr.is_empty() else 0.0)])
+	journal.call("close_flower_detail", false)
+	await _frames(4)
 
 
 # --- mjerenje ---

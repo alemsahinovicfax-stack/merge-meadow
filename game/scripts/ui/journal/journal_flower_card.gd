@@ -2,7 +2,7 @@ class_name JournalFlowerCard
 extends Control
 
 ## Kartica cvijeta u Albumu (spec Journala § 3.4): 3 u redu, ≈ 120 × 178 CSS px (× 2,667).
-## Zamjenjuje red starog Journala (`collection_journal_row.gd`, 1032 × 200).
+## Zamijenila je red starog Journala (1032 × 200, obrisan u U4-b).
 ##   · ploča u boji rijetkosti, zemlja, cvijet najvišeg tiera (stoji — budžet ≤ 2 petlje po ekranu);
 ##   · znak rijetkosti gore lijevo (RarityMark, K10), „NEW" gore desno, „Week" dolje lijevo na ploči —
 ##     nikad u liniji imena, pa ime nikad nije skraćeno zbog bedža (b24 pregled #6);

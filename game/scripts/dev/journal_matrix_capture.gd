@@ -9,7 +9,9 @@ extends SceneTree
 ##   blooms       tab Blooms (filteri, zalijepljeno zaglavlje sezone)
 ##   night        okvir Night Sky iz Ormara (papir, traka, uglovi; Golden Album nije u ovom buildu)
 ##   pressed      okvir Pressed Petals
-##   detail       detalj cvijeta preko stranice
+##   detail       detalj cvijeta preko stranice (U4-b: heroj, portret, ‹ ›, T1–T3)
+##   detail_t3    isti detalj skrolovan do dna (nagrada ★3, „Collect N coins")
+##   mystery      „Not found yet" za neotkriven cvijet (U4-b)
 ##   rm_album     Reduce motion (mirna nagrada)
 ## PNG ide u $MM_OUT/<MM_TAG>_journal_<slika>.png. MM_ONLY=album,blooms bira slike.
 
@@ -139,7 +141,25 @@ func _run() -> void:
 		_journal.call("open_flower_detail", str(p0[0]["type_id"]), false)
 		await create_timer(0.8).timeout
 		await _shot("detail")
+		if _wants("detail_t3"):
+			var dscroll: ScrollContainer = (_journal.get("_detail") as Node).call("scroll_node")
+			dscroll.scroll_vertical = 100000
+			await create_timer(0.6).timeout
+			await _shot("detail_t3")
 		_journal.call("close_flower_detail", false)
+		await create_timer(0.3).timeout
+	if _wants("mystery"):
+		await _open(sid0)
+		# Prvi neotkriven cvijet (stranica 2 ima viđena samo prva 4).
+		var unseen := ""
+		for pg in pages:
+			for e in (pg as Dictionary)["entries"]:
+				if unseen.is_empty() and not seen.has(str(e["type_id"])):
+					unseen = str(e["type_id"])
+		_journal.call("_show_mystery", unseen)
+		await create_timer(0.8).timeout
+		await _shot("mystery")
+		(_journal.get("_detail") as Node).call("close_mystery", false)
 		await create_timer(0.3).timeout
 	if _wants("rm_album"):
 		_gs.set("reduce_motion", true)

@@ -12,12 +12,18 @@ extends SceneTree
 ##   4. povlačenje prstom preko kartice skrola stranicu i NE otvara detalj; dok je sheet otvoren, potez
 ##      preko njega ne skrola stranicu ispod;
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
-##   6. zaključana kartica („???") nema detalj;
+##   6. zaključana kartica („???") nema detalj — otvori mali sheet „Not found yet" (spec § 6.6), „Got it"
+##      ga zatvori (pravi dodir);
 ##   7. N-17: traka sezone je iznad bedževa „This week" / NEW (apsolutni z svakog dijela kartice s
 ##      bedžom ≤ z trake, traka se crta poslije skrola); scena nosi tagline; skrol zalijepi traku;
 ##      tap na zalijepljenu traku ne otvori karticu ispod nje (b24 #2) i vrati stranicu na vrh;
 ##      potez s trake skrola; traka prati papir albuma (b24 #7);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
+##   9. U4-b: ‹ › u heroju vode na susjedni otkriven cvijet sezone (neotkriven: toast „Not found yet", cvijet
+##      ostaje), tier T1 / T2 / T3 mijenja veliki cvijet, „Collect N coins" u detalju plaća jednom
+##      (seed_pick + gift), dno postane „Crystal reward collected"; dok sheet pokriva stranicu, Journal
+##      ispod je skriven (pravilo 5) i vrati se pri zatvaranju;
+##  10. U4-b Reduce motion: detalj i „Not found yet" se pojave i zatvore na mjestu, čestice heroja stoje.
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -175,6 +181,113 @@ func _book_page(uj: GDScript, sid: String) -> Dictionary:
 		if str((p as Dictionary)["sid"]) == sid:
 			return p
 	return {}
+
+
+## U4-b (spec § 6): strelice heroja, tier, „Collect N coins" u detalju, stranica skrivena dok sheet pokriva.
+func _u4b_detail(t1: String, t2: String, t3: String, locked: String) -> void:
+	_journal.call("open_flower_detail", t2, false)
+	await _await_settled()
+	var d := _detail()
+	if not _is_open() or str(d.call("type_id")) != t2:
+		_fail("9: the %s detail should open from the shell" % t2)
+		return
+	await _frames(4)
+	if not bool(_journal.call("is_page_covered")) or not bool(d.call("is_covering")):
+		_fail("9: while the sheet covers the page, the Journal under it should be hidden (rule 5)")
+	# ‹ na t1 (otkriven): pravi dodir na strelicu heroja
+	var hero: Node = d.call("hero")
+	var prev: Control = hero.get("_prev")
+	await _tap(_screen(prev.get_global_rect().get_center()))
+	var ts := Time.get_ticks_msec()
+	while (bool(d.call("is_stepping")) or str(d.call("type_id")) == t2) and Time.get_ticks_msec() - ts < 2000:
+		await process_frame
+	if str(d.call("type_id")) != t1:
+		_fail("9: ‹ should step to the previous found flower %s (got %s)" % [t1, str(d.call("type_id"))])
+	# › s t2 na zaključan: toast, cvijet ostaje
+	d.call("step", 1)
+	await _frames(2)
+	ts = Time.get_ticks_msec()
+	while bool(d.call("is_stepping")) and Time.get_ticks_msec() - ts < 2000:
+		await process_frame
+	var toasts: Array = []
+	d.connect("toast_requested", func(text: String) -> void: toasts.append(text))
+	d.call("step", 1)
+	await _frames(2)
+	if str(d.call("type_id")) != t2 or toasts != ["Not found yet"]:
+		_fail("9: › onto the locked %s should toast 'Not found yet' and stay on %s (got %s, %s)" % [locked, t2, str(d.call("type_id")), str(toasts)])
+	# Tier: T1 pa T3 (silueta) — veliki cvijet prati izbor
+	var tiers: Array = (d.call("body") as Node).get("_tiers")
+	await _tap(_screen((tiers[0] as Control).get_global_rect().get_center()))
+	if int(d.call("shown_tier")) != 1:
+		_fail("9: a tap on T1 should show the T1 flower (got %d)" % int(d.call("shown_tier")))
+	d.call("pick_tier", 2)
+	_journal.call("close_flower_detail", false)
+	await _frames(4)
+	if bool(_journal.call("is_page_covered")):
+		_fail("9: closing the detail should show the Journal again")
+	# Claim iz detalja: t3 ponovo čeka nagradu
+	var claimed: Dictionary = _gs.get("journal_t3_claimed")
+	claimed.erase(t3)
+	_journal.call("refresh_for_meta_hub")
+	await _frames(4)
+	var wallet := int(_gs.get("wallet_coins"))
+	var reward := int(_gs.call("journal_t3_reward", t3))
+	_journal.call("open_flower_detail", t3, false)
+	await _await_settled()
+	d = _detail()
+	if str((d.call("texts") as Dictionary)["cta"]) != "Collect %d coins" % reward:
+		_fail("9: the ★3 detail should offer 'Collect %d coins' (got '%s')" % [reward, str((d.call("texts") as Dictionary)["cta"])])
+	var heard: Array[String] = []
+	root.get_node("AudioManager").connect("played", func(id: String) -> void: heard.append(id))
+	var cta: Control = (d.call("cta_node") as Node).call("button")
+	await _tap(_screen(cta.get_global_rect().get_center()))
+	if int(_gs.get("wallet_coins")) != wallet + reward:
+		_fail("9: 'Collect' in the detail should pay %d once (wallet %d -> %d)" % [reward, wallet, int(_gs.get("wallet_coins"))])
+	if not heard.has("gift") or not heard.has("seed_pick"):
+		_fail("9: the detail claim is heard like the card claim (heard %s)" % str(heard))
+	await _frames(2)
+	if cta.is_visible_in_tree() or str((d.call("texts") as Dictionary)["cta"]) != "✓ Crystal reward collected":
+		_fail("9: after the claim the button should give way to '✓ Crystal reward collected' (got '%s')" % str((d.call("texts") as Dictionary)["cta"]))
+	await _tap(_screen(cta.get_global_rect().get_center()))
+	if int(_gs.get("wallet_coins")) != wallet + reward:
+		_fail("9: a second tap must not pay again")
+	_journal.call("close_flower_detail", false)
+	await _frames(4)
+	if bool(_journal.call("is_page_covered")):
+		_fail("9: after the detail closes, the Journal page should be drawn again (rule 5)")
+
+
+## 10 · U4-b Reduce motion: detalj i „Not found yet" se pojave na mjestu (bez klizanja), čestice heroja
+## stoje, zatvaranje je odmah.
+func _rm_detail(t2: String, locked: String) -> void:
+	_gs.set("reduce_motion", true)
+	_journal.call("open_flower_detail", t2, true)
+	await _frames(1)
+	var d := _detail()
+	var sh: Control = d.call("sheet_node")
+	if not _is_open() or absf(sh.position.y - float(d.call("open_y"))) > 0.5:
+		_fail("10: with Reduce motion the detail should open in place (sheet y %.0f, open y %.0f)" % [sh.position.y, float(d.call("open_y"))])
+	var amb: Node = (d.call("hero") as Node).get("_ambient")
+	if amb != null and not bool(amb.call("is_still")):
+		_fail("10: with Reduce motion the hero particles should stand still")
+	_journal.call("close_flower_detail", true)
+	await _frames(1)
+	if _is_open() or d.visible:
+		_fail("10: with Reduce motion the detail should close at once")
+	_journal.call("_show_mystery", locked)
+	await _frames(1)
+	if bool(d.call("is_mystery_open")):
+		var card: Control = (d.call("mystery") as Node).call("card")
+		var want := (d.call("mystery") as Control).size.y - card.size.y
+		if absf(card.position.y - want) > 0.5:
+			_fail("10: with Reduce motion 'Not found yet' should appear in place (y %.0f, want %.0f)" % [card.position.y, want])
+		d.call("close_mystery", true)
+		await _frames(1)
+		if bool(d.call("is_mystery_open")) or d.visible:
+			_fail("10: with Reduce motion 'Not found yet' should close at once")
+	else:
+		_fail("10: the locked card should open 'Not found yet' (Reduce motion)")
+	_gs.set("reduce_motion", false)
 
 
 func _detail() -> Control:
@@ -341,9 +454,9 @@ func _run() -> void:
 		_fail("detail name '%s'" % str(tx["name"]))
 	if str(tx["note"]).is_empty() or str(tx["note"]) != FlowerNotes.note(t2):
 		_fail("detail should show the flower note, got '%s'" % str(tx["note"]))
-	if str(tx["season"]) != season_name or str(tx["found"]) != "Found in %s runs" % season_name:
+	if str(tx["season"]) != season_name or str(tx["found"]) != "Found in %s runs and levels" % season_name:
 		_fail("season / found lines: '%s' / '%s'" % [str(tx["season"]), str(tx["found"])])
-	if str(tx["grown"]) != "Grown: %d" % int(_gs.call("star3_grown_count", t2)):
+	if str(tx["grown"]) != str(int(_gs.call("star3_grown_count", t2))):
 		_fail("grown line '%s'" % str(tx["grown"]))
 	var rar: String = ["Common", "Rare", "Epic"][clampi(int(_gs.call("get_seed_rarity", t2)), 1, 3) - 1]
 	if str(tx["rarity"]) != rar:
@@ -436,7 +549,7 @@ func _run() -> void:
 	else:
 		if int(d.call("shown_tier")) != 3 or int(d.call("silhouette_count")) != 0:
 			_fail("T3 flower: big art T3, no silhouettes (got %d, %d)" % [int(d.call("shown_tier")), int(d.call("silhouette_count"))])
-		if str((d.call("texts") as Dictionary)["grown"]) != "Grown: 7":
+		if str((d.call("texts") as Dictionary)["grown"]) != "7":
 			_fail("grown should count ★3 ever grown (7), got '%s'" % str((d.call("texts") as Dictionary)["grown"]))
 		if int(_gs.get("wallet_coins")) != want:
 			_fail("opening the detail must not pay again")
@@ -446,14 +559,32 @@ func _run() -> void:
 		if not await _await_closed():
 			_fail("Close (real touch) should close the detail")
 
-	# 6 · zaključana kartica nema detalj
+	# 6 · zaključana kartica nema detalj: mali sheet „Not found yet", „Got it" ga zatvori
 	cardl = _card(locked)
 	await _tap(_card_point(cardl))
 	await _frames(4)
+	d = _detail()
 	if _is_open():
 		_fail("a locked card (???) must not open a detail")
 		_journal.call("close_flower_detail", false)
 		await _frames(2)
+	elif d == null or not bool(d.call("is_mystery_open")):
+		_fail("a locked card (???) should open the 'Not found yet' sheet")
+	else:
+		await _wait(0.5)
+		var ok: Control = (d.call("mystery") as Node).call("got_it")
+		await _tap(_screen(ok.get_global_rect().get_center()))
+		var tm := Time.get_ticks_msec()
+		while bool(d.call("is_mystery_open")) and Time.get_ticks_msec() - tm < 2000:
+			await process_frame
+		if bool(d.call("is_mystery_open")):
+			_fail("'Got it' (real touch) should close the 'Not found yet' sheet")
+		# Overlay se skloni kad sheet „Not found yet" izađe (SHEET_OUT_SEC), ne u frejmu tapa.
+		tm = Time.get_ticks_msec()
+		while d.visible and Time.get_ticks_msec() - tm < 1500:
+			await process_frame
+		if d.visible:
+			_fail("after 'Got it' the detail overlay should hide again")
 
 	# 5 · scrim i povlačenje dolje
 	card1 = _card(t1)
@@ -593,6 +724,10 @@ func _run() -> void:
 		_fail("after the frame change the season bar should match the page again (%s vs %s)" % [str(bar_paper), str(page_bg)])
 	scroll.scroll_vertical = 0
 	await _frames(2)
+
+	# 9 · U4-b: ‹ ›, tier, claim iz detalja, pokrivanje (pravilo 5)
+	await _u4b_detail(t1, t2, t3, locked)
+	await _rm_detail(t2, locked)
 
 	# 8 · Home polje: tagline; vodič: uvod
 	_hub.call("go_to_page", MetaHubPages.MAIN, false)

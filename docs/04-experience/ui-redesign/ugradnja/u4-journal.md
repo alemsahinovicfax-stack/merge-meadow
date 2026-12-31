@@ -10,10 +10,10 @@ povezano:
   - pokret-i-zvuk
   - u0b-shared
   - greske-katalog
-ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-b (detalj, claim fx, Collect N jednim saveom, brisanje collection_journal_row.gd) slijedi."
+ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-b: novi detalj cvijeta (heroj, portret, ‹ ›, „Not found yet", Android Back), Collect N jednim saveom (claim_journal_t3_batch), detalj nacrtan ispod pokrova, stranica ispod detalja skrivena u RenderingServeru (#369), obrisan stari red i stari dio ui_journal.gd."
 ---
 
-# U4 · Journal — izvještaj ugradnje (dio U4-a)
+# U4 · Journal — izvještaj ugradnje (U4-a i U4-b)
 
 Paket **U4** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 6.7), talas 2. Grana
 `claude/redesign-u4-journal`, baza integracija `2bd8bff` (U0b `9b86f71`, U5 `a0e5531`, U0a `2bd8bff`).
@@ -21,12 +21,12 @@ Izvor dizajna: `design/ui-redesign/journal/spec.md` (9aff0d4) i [[04-experience/
 
 Paket je XL, pa je podijeljen kako § 6.7 predlaže:
 
-- **U4-a (ovaj izvještaj):** školjka, Album (knjiga, stranica, kartica, jahači sezona, okret), Seasons,
+- **U4-a (`9e20c3c`):** školjka, Album (knjiga, stranica, kartica, jahači sezona, okret), Seasons,
   Blooms, okviri, kuke huba i pokrov, N-17, b24 popravke #2, #6, #7, #11b, ulazna stranica.
-- **U4-b (sljedeći krug):** detalj cvijeta (`flower_detail_sheet.gd`, #13, 16 čestica J1 A), claim fx
+- **U4-b (sekcija *U4-b* niže):** detalj cvijeta (`flower_detail_sheet.gd`, #13, 16 čestica J1 A), claim fx
   (pilula, P15), Collect N s jednim saveom (`game_state.gd`), `journal_collect_smoke`, brisanje
   `collection_journal_row.gd` (+ `.uid`) i prelazak `plant_frame_fit_smoke` na `JournalFlowerCard`.
-  U4-a već ima Collect N kroz pojedinačne `claim_journal_t3` (N saveova) i stari detalj preko stranice.
+  U4-a je imao Collect N kroz pojedinačne `claim_journal_t3` (N saveova) i stari detalj preko stranice.
 
 ## Urađeno
 
@@ -226,6 +226,105 @@ Sve kroz tokene `UiMotion` (spec § 10):
 
 Cijena s Reduce motion (panel, isti krug): mirna stranica main 0,11 ms, skrol main 0,28 ms, okret GPU 3,95 ms.
 
+## U4-b — detalj cvijeta, Collect N, čišćenje
+
+Ista grana, poslije U4-a `9e20c3c` i spajanja integracije `b06ba0f` (`claude/next-build-integration-88396f`
+na `32884c0`: review popravke N-12–N-28 i #304, QA Q-01–Q-14 s Android Back Q-02, FPS krug 8). Pravilo
+koordinatora za `game_state.gd`: review-fixes je bio spojen u integraciju, pa je integracija spojena prije
+izmjene, a Collect N je obična funkcija iza `claim_journal_t3`. Konflikt samo u
+`journal_detail_smoke.gd`: zadržana U4 verzija (već ima N-22 na novom Journalu).
+
+| Fajl | Šta |
+|---|---|
+| `game/scripts/ui/flower_detail_sheet.gd` | novi detalj (spec § 6): dijete školjke Journala, hub zaglavlje i donji meni ostaju i rade (b24 #13); vrh „⌄", „Country Bloom · 3 of 6", ručka; heroj sa scenom sezone, sjajem i česticama (16, J1 A), portret u ploči rijetkosti, foto-uglovi okvira, ‹ › kroz otkriveno cvijeće sezone; ime, pilule (rijetkost, sezona, Week), Pipova bilješka, brojke, „gdje se nalazi", T1 / T2 / T3, „Collect N coins"; mali sheet „Not found yet" za „???" (Got it); Android Back zatvara gornji sheet i javi `SceneRouter.note_back_handled()` (Q-02); slike kroz `UiJournal.tex`; priprema ispod pokrova (`prewarm_begin` / `prewarm_end`) |
+| `game/scripts/ui/collection_journal.gd` | Collect N jednim saveom (`claim_journal_t3_batch`), let novčića kao berba (hubov ScatterBurst, ≤ 24 u zraku, 90 ms po cvijetu, brojač odbroji kad slete), claim i Collect iz detalja, „Not found yet" i toast; detalj pokriva stranicu kroz RenderingServer (#369); detalj je peti dio pripreme ispod pokrova (`COVER_PARTS`) |
+| `game/scripts/autoload/game_state.gd` | `claim_journal_t3_batch(type_ids)`: isto pravilo i iznos kao `claim_journal_t3`, novčići kroz `_add_coins` po cvijetu, **jedan** `save_player_save` (prazno = bez savea) |
+| `game/scripts/visual/ui_journal.gd` | obrisan stari dio (lista, prozor, red: 73 simbola, 1022 → 747 redova); ostaje što koriste nova knjiga, detalj, claim fx i bench |
+| `game/scripts/ui/collection_journal_row.gd` (+ `.uid`) | obrisan |
+| `game/scripts/ui/journal_claim_fx.gd`, `journal/journal_flower_card.gd` | komentari bez starog reda |
+| `game/assets/ui/redesign/journal/hero/`, `flower/` (+ `.import`) | pečeno iz istog manifesta (`design/ui-redesign/bake/journal.json`, U4-a): heroj po sezoni (8, 1,4 MB), portret po rijetkosti (3), foto-ugao po okviru (3, 244 KB); `_bake.json` +14 stavki |
+| `game/scripts/dev/journal_matrix_capture.gd` | nove slike `detail_t3` i `mystery` |
+| `game/scripts/dev/journal_collect_smoke.gd` (novo) | Collect N pravim dodirom: jedan save (`.bak`), `collect_all` jednom, ≤ 24 novčića, brojač bez skoka, drugi tap ne plaća, Reduce motion |
+| `game/test/unit/test_journal_t3_batch.gd` (novo) | GUT: svaka nagrada jednom, ponovljen id i cvijet ispod ★3 se ne plate, jedan save (`.bak`), bez nagrade bez pisanja, isto kao pojedinačni claim |
+| `game/scripts/dev/journal_detail_smoke.gd` | novi detalj: tekstovi, „Not found yet" (Got it pravim dodirom), ‹ ›, tier, claim iz detalja, pravilo 5 (`is_page_covered`), Android Back |
+| `game/scripts/dev/plant_frame_fit_smoke.gd` | prava `JournalFlowerCard` umjesto reda; karta se učita u `_run` (kompajlira HubPressable → SceneRouter autoload, koji -s skripta pri parsiranju ne zna) |
+| `game/scripts/dev/redesign_real_journal_bench.gd` | detalj u hubu (`MM_MODE=hub MM_DETAIL=1`), trag otvori / zatvori po frejmu (`MM_DETAIL_TRACE=1`), `MM_GLYPH_TRIM=0` |
+
+### Testovi (U4-b)
+
+Sve na konačnom U4-b kodu (stari red i stari dio `ui_journal.gd` već obrisani), kroz kapiju čuvara, jedan
+headless Godot, `--audio-driver Dummy`:
+
+- **GUT:** **802 / 802** (izolovan APPDATA), s novim `test_journal_t3_batch` (3 testa).
+- **Smokeovi (`smoke-all.ps1 -CleanSave -Workers 1`):** **41 / 41 OK** u jednom krugu (17,7 min): svih 16
+  Journal smokeova iz U4-a, novi `journal_collect`, `back_button` (Q-02) i mješoviti iz § 5.3.
+- **#241 (sudar krugova):** U4-a krug iz 02:20 je krenuo u istoj sekundi kad i krug integracije, a stari
+  `smoke-all.ps1` je folder zvao samo po sekundi, pa su oba Godota dijelila `appdata_0`. Rezultati iz
+  02:20–02:24 zato nisu dokaz. Ovaj krug ih sve ponavlja na skripti s popravkom (`c22bd40`, u grani od
+  spajanja `b06ba0f`; `godot-lib.ps1`, `smoke-all.ps1`, `godot-lib-test.ps1` isti kao na `ba65ddf`): OK.
+- **Pravi dodir (TouchDrive):** Collect N na traci (`journal_collect`), kartica → detalj, „Got it", T1 i
+  ‹ › (`journal_detail`), Android Back (`journal_detail` 2, `back_button`).
+- **Reduce motion:** `journal_detail` 10 (sheet i „Not found yet" na mjestu, čestice heroja stoje,
+  zatvaranje odmah), `journal_collect` 5, `reduce_motion_smoke`.
+- **Usput u testovima:** `journal_collect` čeka da priprema Journala napravi hubov burst (do 15 s);
+  `journal_detail` čeka kraj izlaznog tweena (0,2 s) poslije „Got it".
+
+Slike detalja (scratchpad sesije, ne idu u repo):
+
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix_u4b\19.5x9_journal_detail.png` — novi detalj (heroj, pilule, T1–T3, bilješka, brojke, „Collect 30 coins")
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix_u4b\19.5x9_journal_detail_t3.png` — isti detalj skrolovan do dna
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix_u4b\19.5x9_journal_mystery.png` — „Not found yet" za neotkriven cvijet (Got it)
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix_u4b\16x9_journal_detail.png` — detalj na 16:9 (dugme nagrade prikovano za dno)
+
+### FPS detalja (stari b24 sheet ↔ novi, isti krug)
+
+**Panel** (`fps_ab.ps1 -Step detail`, stari i novi naizmjenično, 3 ponavljanja, bez / s Reduce motion,
+drugi Godoti 2,5):
+
+| Slučaj | Stari | Novi |
+|---|---|---|
+| poziv `open_flower_detail` | 6,0–16,6 ms | **3,7–9,3 ms** |
+| otvoren, miran: GPU | 4,0–6,6 ms | **3,5–4,8 ms** |
+| otvoren: draw pozivi / čvorovi | 137 / 821 | **94–96 / 460** |
+| otvoren, miran: main (bez RM / s RM) | 0,19–0,24 / 0,08–0,11 ms | 0,54–0,82 / 0,11–0,12 ms (čestice heroja, RM ih zaustavi) |
+
+**Frejm po frejm** (`MM_DETAIL_TRACE=1`, 5 × otvori / zatvori). Prvo mjerenje je pokazalo dvije cijene koje
+stari sheet nije imao: **zatvaranje 10–14 ms (prvi put 27–36 ms)** u frejmu poslije, jer je školjka
+skrivala stranicu ispod kroz `visible`, a ponovo vidljiv CanvasItem pozove `queue_redraw` cijelom
+podstablu; i **prvo otvaranje 30–41 ms**, gdje je `_Body._draw` 15–18 ms (glifovi novih veličina fonta).
+Poslije popravki (#369; detalj nacrtan ispod pokrova u pripremi):
+
+| Main ms (panel, bez i s RM) | Stari | Novi |
+|---|---|---|
+| toplo otvaranje: poziv + prvi frejm | 2,7–3,2 + 1,6–4,1 | **1,7–2,5** + 3,5–4,9 |
+| zatvaranje: prvi frejm | 0,1–0,3 | 0,1–0,7 (prije popravke 10–14, prvi put 27–36) |
+| prvo otvaranje u procesu, bez huba (nema pokrova) | 13,4–14,6 + 6,7–6,9 | 5,6–6,3 + 19,7–30,5 |
+
+U pravom hubu prvo otvaranje plati priprema ispod pokrova (tabela niže); u panel modu nema huba ni pokrova,
+pa tu ostaje cijena prvih glifova.
+
+**Pravi hub: prvi tap na detalj poslije ulaska u Journal** (`fps_ab.ps1 -Step hubdetail`, poziv + main
+prvog frejma; drugi Godoti 3,1 / 3,6):
+
+| | Stari | Novi | Novi, bez brisanja glyph keša |
+|---|---|---|---|
+| r0 (prvi u procesu) | 13,0 ms | **12,5 ms** | 7,1 ms |
+| r1 / r2 (hub ponovo učitan) | 3,9 / 3,0 ms | 11,1 / 10,8 ms | 7,1 / 9,6 ms |
+
+Hladni prvi tap je sada kao stari (priprema crta detalj ispod pokrova). Topli tap je i dalje skuplji od
+starog (bogatiji sheet: heroj, portret, pilule, bilješka, brojke; poziv 2–3 ms + prvi frejm 4–8 ms), a dio
+razlike je brisanje glyph keša huba (`GlyphCacheTrim`, katalog #142), koje izbaci glifove detalja pa se
+rasterizuju ponovo — vidi *Za UZ*. Jedan frejm na početku klizanja sheeta (0,3 s).
+
+### Reduce motion (U4-b)
+
+| Šta | Reduce motion | Provjera |
+|---|---|---|
+| sheet detalja, „Not found yet" | bez klizanja i pretapanja, odmah na mjestu | `journal_detail_smoke` |
+| čestice heroja | stoje (`follow_reduce_motion`) | bench (main 0,11 ms) |
+| ‹ › u heroju | korak × 0,55 | — |
+| Collect N | jedan novčić po cvijetu, isti novčanik, jedan save | `journal_collect_smoke` 5 |
+
 ## Za katalog (rezervisano #360–369)
 
 - **#360 · Nebo kita je niz, ne boja.** `palette.sky` u kitu sezone je 4 tačke gradijenta (vrh → horizont).
@@ -263,8 +362,23 @@ Cijena s Reduce motion (panel, isti krug): mirna stranica main 0,11 ms, skrol ma
 - **#368 · Ulazni frejm ne ponavlja pripremu.** `_begin_visit` je uvijek zvao `_refresh_data()` (4–9 ms u
   frejmu swipea) iako je priprema upravo uzela istu sliku knjige. Ulaz sada poredi novu sliku sa zadnjom
   (`Array ==` poredi sadržaj) i ulaznu stranicu; gradi samo kad se razlikuju.
+- **#369 · Pokrivenu stranicu sakrij u RenderingServeru, ne kroz `visible`.** Detalj (U4-b) pokriva cijelu
+  stranicu; školjka ju je skrivala kroz `visible = false`, a CanvasItem koji ponovo postane vidljiv pozove
+  `queue_redraw` cijelom podstablu. Zatvaranje detalja je zato koštalo 10–14 ms main u frejmu poslije
+  (prvi put 27–36 ms: sve kartice, trake, tekst). `RenderingServer.canvas_item_set_visible(get_canvas_item(),
+  false)` ne javlja Controlu promjenu, pa nema ponovnog crtanja: zatvaranje 0,1–0,7 ms. Pravilo: kad nešto
+  privremeno pokriva veliko podstablo koje se ne mijenja, sakrij ga u RS-u; `visible` samo kad se stablo
+  stvarno mijenja dok je skriveno. Pazi da RS i `visible` ostanu usklađeni (vrati RS vidljivost na
+  `n.visible and not covered`).
 
 ## Za UZ
+
+- **U4-b:** `GlyphCacheTrim` (#142) izbaci glifove detalja Journala (veličine koje hub ne koristi) iz keša,
+  pa svako prvo otvaranje detalja poslije brisanja plati rasterizaciju (topli tap 11 ms naspram 7 ms bez
+  brisanja, laptop). Prijedlog za vlasnika: detalj (ili `UiJournal`) javi svoje veličine kroz
+  `GlyphCacheTrim.remember_font`, ili se priprema detalja ponovi poslije brisanja. Journal fajl to ne dira.
+- **U4-b, telefon:** prvi frejm otvaranja detalja (~4–8 ms laptop) i čestice heroja dok je detalj otvoren
+  (main 0,5–0,8 ms, Reduce motion ih gasi) — vrijedi pogledati na telefonu.
 
 - **`ui_settings.gd`:** poslije promjene prekidača `get_tree().call_group(UiMotion.RM_GROUP,
   "on_reduce_motion_changed")` (isti red kao za U0b / U1). Školjka Journala je član grupe: pilule nagrada na

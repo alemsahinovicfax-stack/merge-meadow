@@ -2104,6 +2104,24 @@ func claim_journal_t3(type_id: String) -> int:
 	return coins
 
 
+## Collect N (spec Journala § 7, U4): ★3 nagrade više vrsta odjednom, jednim saveom. Isto pravilo kao
+## claim_journal_t3 (vrsta jednom, iznos po rijetkosti, novčići kroz _add_coins po cvijetu, kao N tapova).
+## Vraća {type_id: coins} plaćenih vrsta (prazno = ništa, bez savea).
+func claim_journal_t3_batch(type_ids: Array) -> Dictionary:
+	var paid := {}
+	for id in type_ids:
+		var type_id := str(id)
+		if paid.has(type_id) or not is_journal_t3_claimable(type_id):
+			continue
+		var coins := journal_t3_reward(type_id)
+		journal_t3_claimed[type_id] = true
+		_add_coins(coins, "journal")
+		paid[type_id] = coins
+	if not paid.is_empty():
+		save_player_save()
+	return paid
+
+
 func mark_collection_journal_viewed() -> void:
 	if collection_journal_pending.is_empty():
 		return

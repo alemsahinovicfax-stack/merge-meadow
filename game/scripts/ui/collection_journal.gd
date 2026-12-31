@@ -22,9 +22,12 @@ const SEG_PAD := 8.0               # 3 CSS
 const CORNER := 144.0              # 54 CSS
 const TOTAL_ICON := 69.0           # 26 CSS
 ## Koraci pokrivača (pravilo 14): dio koji se crta iza pozadine huba u svom frejmu.
-const COVER_PARTS := ["album", "spare", "contents", "index"]
-const S_NOT_FOUND := "Not found yet — keep running!"
+const COVER_PARTS := ["album", "spare", "contents", "index", "detail"]
 const TOAST_Y := 300.0
+## Collect N (spec § 7): razmak između cvjetova i najviše novčića u zraku za cijelu sezonu.
+const COLLECT_STAGGER_SEC := 0.09
+const COLLECT_MAX_AIR := 24
+
 
 ## Stranica Albuma na kojoj je igrač bio u ovoj sesiji (spec § 3.2: povratak u Journal je vraća).
 ## Statična: hub se poslije runa učita ponovo, sesija ne.
@@ -57,6 +60,7 @@ const PREP_DATA: Array[String] = ["data", "pages", "lists", "lists_index", "head
 var _cover_i: int = 0
 var _cover_item: CanvasItem = null
 var _claim_lock: bool = false
+var _page_covered: bool = false
 
 
 func _ready() -> void:
@@ -221,10 +225,35 @@ func _cover_part(part: String) -> CanvasItem:
 			return _contents
 		"index":
 			return _index
+		"detail":
+			# Detalj cvijeta (U4-b): prvo crtanje ispod pokrova, ne u frejmu prvog tapa.
+			var id := _detail_prewarm_id()
+			if id.is_empty():
+				return null
+			var d := _ensure_detail()
+			return d if bool(d.call("prewarm_begin", id)) else null
 	return null
 
 
+## Prvi otkriveni cvijet ulazne sezone (inače bilo koje), za pripremu detalja; "" = nema nijednog.
+func _detail_prewarm_id() -> String:
+	var sid := _album.current_season_id()
+	var any := ""
+	for p in _pages:
+		for e in (p as Dictionary).get("entries", []):
+			var d := e as Dictionary
+			if str(d.get("state", "locked")) == "locked":
+				continue
+			if str((p as Dictionary).get("sid", "")) == sid:
+				return str(d.get("type_id", ""))
+			if any.is_empty():
+				any = str(d.get("type_id", ""))
+	return any
+
+
 func _restore_cover_visibility(item: CanvasItem) -> void:
+	if item == _detail and _detail != null:
+		_detail.call("prewarm_end")
 	if item.has_meta("cover_hidden"):
 		item.remove_meta("cover_hidden")
 		item.visible = false
@@ -416,38 +445,89 @@ func _on_claim(type_id: String, card: JournalFlowerCard) -> void:
 	_after_claim()
 
 
-## Collect N (odluka vlasnika 1): sve nagrade stranice. U4-a: claim po cvijetu (isti tok kao tap
-## na pilulu); U4-b doda funkciju GameStatea s jednim saveom.
+## Collect N (odluka vlasnika 1, spec § 7): sve nagrade stranice jednim saveom
+## (`GameState.claim_journal_t3_batch`). `collect_all` jednom; svaki cvijet kao tap na pilulu (prsten,
+## novčići iz kartice), ali bez `seed_pick` / `gift`, s razmakom 90 ms; najviše 24 novčića u zraku
+## (`min(6, 24 / broj)` po cvijetu, Reduce motion: jedan).
 func _on_collect_all(sid: String) -> void:
 	if _claim_lock:
 		return
 	var page := _album.current_page()
 	if page == null or page.season_id() != sid:
 		return
-	_claim_lock = true
-	var total := 0
-	var first: JournalFlowerCard = null
+	var cards: Array[JournalFlowerCard] = []
+	var ids: Array = []
 	for c in page.cards():
-		if not c.visible or not c.is_t3_claim_waiting():
-			continue
-		var coins := GameState.claim_journal_t3(c.get_type_id())
-		if coins <= 0:
-			continue
-		total += coins
-		c.show_claimed()
-		if first == null:
-			first = c
+		if c.visible and c.is_t3_claim_waiting():
+			cards.append(c)
+			ids.append(c.get_type_id())
+	if ids.is_empty():
+		return
+	_claim_lock = true
+	var paid: Dictionary = GameState.claim_journal_t3_batch(ids)
 	_claim_lock = false
-	if total <= 0:
+	if paid.is_empty():
 		return
 	Sfx.play("collect_all")
 	var audio := get_node_or_null("/root/AudioManager")
 	if audio != null:
 		audio.call("haptic", 18)
-	var bar := page.bar()
-	var at := bar.get_global_transform_with_canvas() * (bar.size * Vector2(0.8, 0.4)) if bar != null else first.burst_origin()
-	_fly_coins(at, total)
+	var shots: Array = []
+	var total := 0
+	for c in cards:
+		var id := c.get_type_id()
+		if not paid.has(id):
+			continue
+		c.show_claimed()
+		shots.append(_visible_origin(page, c))
+		total += int(paid[id])
+	_fly_collect(shots, total)
 	_after_claim()
+
+
+## Izvor novčića kartice koja je van vidljivog dijela stranice: najbliža tačka ispod trake sezone.
+func _visible_origin(page: JournalPage, card: JournalFlowerCard) -> Vector2:
+	var at := card.burst_origin()
+	var sc := page.scroll()
+	if sc == null:
+		return at
+	var r := sc.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, sc.size)
+	var top := r.position.y + (UiJournal.BAR_H if page.is_bar_stuck() else 0.0) + 40.0
+	at.y = clampf(at.y, top, maxf(top, r.end.y - 40.0))
+	return at
+
+
+## Let Collect N kroz hubov ScatterBurst (kao berba). Prvi cvjetovi lete bez knjigovodstva huba, zadnji
+## nosi cijeli iznos (`show_harvest_from`): brojač u zaglavlju stoji dok ne krene zadnji cvijet i odbroji
+## kad njegovi novčići slete — bez skoka unaprijed. Novčanik je već upisan (save), let je samo prikaz.
+func _fly_collect(shots: Array, total: int) -> void:
+	var hub := _hub()
+	if hub == null or not hub.has_method("show_harvest_from") or not hub.has_method("get_harvest_burst"):
+		JournalClaimFx.fly_coins(self, shots[shots.size() - 1] if not shots.is_empty() else size * 0.5, total)
+		return
+	var per := clampi(COLLECT_MAX_AIR / maxi(1, shots.size()), 1, ScatterBurst.MAX_PER_BURST)
+	for i in shots.size():
+		var last := i == shots.size() - 1
+		var at: Vector2 = shots[i]
+		if i == 0 and last:
+			hub.call("show_harvest_from", at, total)
+		elif i == 0:
+			_collect_piece(hub, at, per)
+		else:
+			get_tree().create_timer(COLLECT_STAGGER_SEC * i).timeout.connect(func() -> void:
+				if not is_instance_valid(hub):
+					return
+				if last:
+					hub.call("show_harvest_from", at, total)
+				else:
+					_collect_piece(hub, at, per))
+
+
+func _collect_piece(hub: Node, at: Vector2, count: int) -> void:
+	var burst: ScatterBurst = hub.call("get_harvest_burst")
+	if burst == null:
+		return
+	burst.play(at, UiAssets.get_chrome_icon("icon_coin"), count, hub.get("coin_chip") as Control, 64.0)
 
 
 func _fly_coins(at: Vector2, coins: int) -> void:
@@ -465,6 +545,8 @@ func _after_claim() -> void:
 	_contents.set_pages(_pages)
 	_index.set_pages(_pages)
 	_apply_head()
+	if _detail != null and is_instance_valid(_detail):
+		_detail.set("pages", _pages)
 	# Bez refresh_top_bar: brojač novčića huba raste tek kad novčići slete (berba, P11-A); refresh bi ga
 	# odmah gurnuo na novčanik. Badge taba hub osvježi sam (svake sekunde).
 
@@ -505,13 +587,20 @@ func _open_shop_seasons() -> void:
 			return
 
 
-## „???" → „Not found yet" (spec § 6.6). U4-a: toast (PopupToast, najviše 2 — O5); U4-b: mali sheet.
-func _show_mystery(_type_id: String) -> void:
+## Tap na neotkrivenu karticu: mali sheet „Not found yet" (spec § 6.6) preko stranice.
+func _show_mystery(type_id: String) -> void:
 	Sfx.play("ui_tap")
+	var d := _ensure_detail()
+	d.call("open_mystery", type_id)
+
+
+## Toast školjke (strelica detalja na neotkriven cvijet, O5): iznad detalja.
+func _show_toast(text: String) -> void:
 	if _toast == null:
 		_toast = PopupToast.new().setup(TOAST_Y, UiMotion.TOAST_HOLD_SEC, size.x * 0.5)
+		_toast.z_index = 30
 		add_child(_toast)
-	_toast.show_text(S_NOT_FOUND, null, "lock")
+	_toast.show_text(text, null, "lock")
 
 
 # --- okvir ---
@@ -558,16 +647,62 @@ func _layout() -> void:
 	_frame.size = size
 
 
-# --- detalj cvijeta (stari sheet do U4-b) ---
+# --- detalj cvijeta (U4-b: flower_detail_sheet.gd, spec § 6) ---
 
 func open_flower_detail(type_id: String, animated: bool = true) -> void:
+	_ensure_detail().call("open", type_id, animated)
+
+
+## Detalj (U4-b): dijete školjke, reže crtanje na nju — hub zaglavlje i donji meni ostaju i rade (#13).
+func _ensure_detail() -> Control:
 	if _detail == null or not is_instance_valid(_detail):
 		_detail = FlowerDetailSheet.new()
 		add_child(_detail)
-	# Dok je detalj otvoren, panel ispod ne prima dodir ni ne radi (sheet ga pauzira i vrati):
-	# knjiga ne lista ispod sheeta, liste ne skrolaju.
+		_detail.connect("claim_requested", _on_detail_claim)
+		_detail.connect("toast_requested", _show_toast)
+		_detail.connect("cover_changed", _on_detail_cover)
+	if _toast != null:
+		move_child(_toast, -1)
+	# Dok je detalj otvoren, panel ispod ne prima dodir ni ne radi (sheet ga pauzira i vrati).
 	_detail.set("paused_scroller", _panel(_tab))
-	_detail.call("open", type_id, animated)
+	_detail.set("pages", _pages)
+	_detail.set("frame_style", frame_style)
+	return _detail
+
+
+## „Collect N coins" u detalju: ista nagrada kao pilula (zvuk, novčići iz portreta u heroju).
+func _on_detail_claim(type_id: String) -> void:
+	if _claim_lock:
+		return
+	var coins := GameState.claim_journal_t3(type_id)
+	if coins <= 0:
+		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("play", "seed_pick")
+		audio.call("play", "gift")
+		audio.call("haptic", 18)
+	_detail.call("show_claimed")
+	_fly_coins(_detail.call("burst_origin"), coins)
+	_after_claim()
+
+
+## Pravilo 5: sheet preko cijele stranice → sve ispod je skriveno (ne crta se); stranica se vrati čim
+## sheet krene dolje.
+## Detalj pokriva Journal (pravilo 5): zaglavlje, segment, paneli i okvir se ne crtaju dok je sheet gore.
+## Skrivaju se u RenderingServeru, ne kroz `visible`: CanvasItem koji ponovo postane vidljiv pozove
+## queue_redraw cijelom podstablu (stranica, kartice, traka), pa je zatvaranje detalja plaćalo 10–14 ms
+## (prvi put 27–36 ms) u jednom frejmu (U4-b A/B, katalog #369). Dodir ionako hvata sheet.
+func _on_detail_cover(covered: bool) -> void:
+	_page_covered = covered
+	for n: CanvasItem in [_head, _seg, _panels, _frame]:
+		if n != null:
+			RenderingServer.canvas_item_set_visible(n.get_canvas_item(), n.visible and not covered)
+
+
+## true dok detalj pokriva stranicu (dijelovi ispod se ne crtaju; test pravila 5).
+func is_page_covered() -> bool:
+	return _page_covered
 
 
 func close_flower_detail(animated: bool = true) -> void:
