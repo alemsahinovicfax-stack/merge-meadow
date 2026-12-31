@@ -3,14 +3,15 @@ extends SceneTree
 ## Build 24 · H3 (kozmetika paket 2), Shop · Looks — PRAVI InputEventScreenTouch kroz viewport:
 ##  1. prvi ulazak: kartice paketa 2 imaju NEW, stare nemaju; tačka na tabu Looks gori; „viđeno"
 ##     je upisano (looks_seen = verzija kataloga), a NEW i tačka ostaju do kraja posjete;
-##  2. tap na pregled skina odigra njegov potpis (sig_frost) i ništa ne kupuje;
-##  3. kupovina u dva tapa na istom dugmetu: coini −2500, skin kupljen i nošen, NEW na toj
-##     kartici nestane, tačka ostaje dok ima drugih novih;
+##  2. (v3, U2-a) tap na izlog skina otvori pop-up; tap na Pipa na bini odigra potpis (sig_frost) i
+##     ništa ne kupuje;
+##  3. kupovina u dva tapa na istom dugmetu kartice: coini −2500, skin kupljen, dugme „Wear" (Pip nosi
+##     ono što je nosio), Wear → nošen; NEW na toj kartici nestane, tačka ostaje dok ima drugih novih;
 ##  4. premalo coina (Gardener 6000): tap ne troši, oblačić „Need N more coins";
 ##  5. svaki novi skin se rasterizuje (atlas ima sve dijelove) i potpis mu postoji;
 ##  5b. paket 3 (slot Trail, build 24 · kozmetika 3): sekcija Trail, NEW na 6 ukrasa, tap na
-##     pregled pusti pokret ukrasa (ne kupuje), kupovina u dva tapa oprema ukras, Crystal Posts
-##     (4000) bez dovoljno coina = „Need N more coins";
+##     pregled u pop-upu pusti pokret ukrasa + `ui_tap` (ne kupuje), kupovina u dva tapa pa Wear oprema
+##     ukras, Crystal Posts (4000) bez dovoljno coina = „Need N more coins";
 ##  6. sljedeći ulazak u Shop: nema NEW ni tačke;
 ##  7. hub: tačka na Shop tabu donjeg menija dok Looks nije viđen; ulazak u Shop je ugasi.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/shop_looks_v2_smoke.gd
@@ -83,6 +84,17 @@ func _phone_tap(pos: Vector2) -> void:
 	await _frames(3)
 
 
+func _heard(sound_id: String) -> bool:
+	var am := root.get_node_or_null("AudioManager")
+	return am != null and (am.get("recent") as Array).has(sound_id)
+
+
+func _clear_heard() -> void:
+	var am := root.get_node_or_null("AudioManager")
+	if am != null:
+		(am.get("recent") as Array).clear()
+
+
 func _reset_looks(seen: int) -> void:
 	var cos: Object = _gs.get("cosmetics")
 	cos.set("owned", {})
@@ -119,21 +131,33 @@ func _check_trail(shop: Node) -> void:
 	await _frames(3)
 	var mill := shop.call("get_cosmetic_card", "trail_windmill") as Control
 	await _scroll_to(shop, mill)
-	var preview := mill.get("preview") as Control
+	var looks: Node = shop.call("_page", "looks")
+	await _tap((mill.get("window") as Control).get_global_rect().get_center())
+	var sheet: Node = looks.call("get_sheet")
+	if not bool(sheet.call("is_open")) or str(sheet.get("item_id")) != "trail_windmill":
+		_fail("tap on the windmill card should open its pop-up")
+		return
+	await _wait(0.5)
+	var preview := sheet.get("preview") as Control
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 3000 and not bool(preview.call("decor_loaded")):
 		await process_frame
 	if not bool(preview.call("decor_loaded")):
-		_fail("windmill preview should load its art near the screen")
+		_fail("windmill pop-up preview should load its art")
 	else:
+		_clear_heard()
 		await _phone_tap(preview.get_global_rect().get_center() + Vector2(0.0, 40.0))
 		if not bool(preview.call("is_playing_decor")):
 			_fail("tap on the windmill preview should spin the blades once")
+		if not _heard("ui_tap"):
+			_fail("tap on a Trail decor should play ui_tap")
 		if int(_gs.get("wallet_coins")) != START_COINS or bool(_gs.call("owns_cosmetic", "trail_windmill")):
 			_fail("tap on a Trail preview must not buy")
 		await _wait(TrailDecorArt.TAP_SEC + 0.2)
 		if bool(preview.call("is_playing_decor")):
 			_fail("decor animation should stop after %.1f s" % TrailDecorArt.TAP_SEC)
+	sheet.call("close", false)
+	await _frames(3)
 	var lanterns := shop.call("get_cosmetic_card", "trail_paper_lanterns") as Control
 	await _scroll_to(shop, lanterns)
 	var buy := lanterns.call("get_buy_button") as Control
@@ -145,8 +169,12 @@ func _check_trail(shop: Node) -> void:
 	var price := CosmeticCatalog.get_coin_cost("trail_paper_lanterns")
 	if int(_gs.get("wallet_coins")) != START_COINS - price:
 		_fail("Trail: wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
+	if not bool(_gs.call("owns_cosmetic", "trail_paper_lanterns")) or not str(_gs.call("get_equipped_cosmetic", "trail")).is_empty():
+		_fail("Paper Lanterns should be bought, not yet shown in runs (Wear after purchase)")
+	await _wait(UiCoinPrice.T_BUYING + 0.2)
+	await _tap(buy.get_global_rect().get_center())
 	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
-		_fail("Paper Lanterns should be bought and shown in runs")
+		_fail("Wear should show Paper Lanterns in runs")
 	if bool(lanterns.call("is_new_shown")):
 		_fail("NEW should go away on the bought Trail card")
 	var crystal := shop.call("get_cosmetic_card", "trail_crystal_post") as Control
@@ -191,22 +219,31 @@ func _run() -> void:
 	if bool(cos.call("has_new_in_shop")):
 		_fail("nothing should be new in the save after Looks was opened")
 
-	# 2. Tap na pregled = potpis, bez kupovine.
+	# 2. Tap na izlog = pop-up; tap na Pipa na bini = potpis, bez kupovine.
 	var frost := shop.call("get_cosmetic_card", "pip_frost") as Control
 	await _scroll_to(shop, frost)
-	var preview := frost.get("preview") as Control
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 4000 and preview.get("actor") == null:
-		await process_frame
-	var actor: Variant = preview.get("actor")
-	if actor == null:
-		_fail("Frost preview has no Pip")
+	var looks: Node = shop.call("_page", "looks")
+	await _phone_tap((frost.get("window") as Control).get_global_rect().get_center())
+	var sheet: Node = looks.call("get_sheet")
+	if not bool(sheet.call("is_open")) or str(sheet.get("item_id")) != "pip_frost":
+		_fail("tap on the Frost card should open its pop-up")
 	else:
-		await _phone_tap(preview.get_global_rect().get_center() + Vector2(0.0, 40.0))
-		if not bool((actor as Object).call("is_playing", "sig_frost")):
-			_fail("tap on the Frost preview should play sig_frost (skin %s)" % str((actor as Object).get("skin")))
+		var stage := sheet.get("stage") as Control
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 6000 and not bool(stage.call("is_prepared", "frost")):
+			await process_frame
+		await _wait(0.8)
+		var actor: Variant = stage.get("actor")
+		if actor == null:
+			_fail("Frost stage has no Pip")
+		else:
+			await _phone_tap(stage.get_global_transform_with_canvas() * (stage.call("pip_point") as Vector2))
+			if not bool((actor as Object).call("is_playing", "sig_frost")):
+				_fail("tap on the stage Pip should play sig_frost (skin %s)" % str((actor as Object).get("skin")))
 		if int(_gs.get("wallet_coins")) != START_COINS or bool(_gs.call("owns_cosmetic", "pip_frost")):
-			_fail("tap on the preview must not buy")
+			_fail("tap on the stage must not buy")
+		sheet.call("close", false)
+		await _frames(3)
 
 	# 3. Kupovina dva tapa pravim dodirom.
 	var buy := frost.call("get_buy_button") as Control
@@ -218,8 +255,12 @@ func _run() -> void:
 	var price := CosmeticCatalog.get_coin_cost("pip_frost")
 	if int(_gs.get("wallet_coins")) != START_COINS - price:
 		_fail("wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
-	if not bool(_gs.call("owns_cosmetic", "pip_frost")) or str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "pip_frost":
-		_fail("Frost should be bought and worn")
+	if not bool(_gs.call("owns_cosmetic", "pip_frost")) or not str(_gs.call("get_equipped_cosmetic", "pip_skin")).is_empty():
+		_fail("Frost should be bought and Pip still Classic (Wear after purchase)")
+	await _wait(UiCoinPrice.T_BUYING + 0.2)
+	await _tap(buy.get_global_rect().get_center())
+	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "pip_frost":
+		_fail("Wear should put Frost on")
 	if bool(frost.call("is_new_shown")):
 		_fail("NEW should go away on a bought card")
 	if not bool(shop.call("is_looks_dot_on")):

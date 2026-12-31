@@ -1,0 +1,42 @@
+{
+	"schema": 1,
+	"about": "Shop › Looks (U2-a): bine Pip skinova. Umjetnost: design/ui-redesign/art/skin_stages (jedinice viewBoxa, -60…1020 × 0…1080), pečeno po design/ui-redesign/bake/looks.json u assets/ui/redesign/looks (pomaci u _bake.json). Novi skin = bina u ui-art + red ovdje + pečenje. Spec: design/ui-redesign/shop-looks/spec.md § 4, § 5.3.",
+	"dir": "res://assets/ui/redesign/looks",
+	"art_w": 1060.0,
+	"art_h": 1080.0,
+	"art_cx": 480.0,
+	"feet": [480.0, 880.0],
+	"pip_units": 410.0,
+	"ground_y": 700.0,
+	"walk_x": [220.0, 740.0],
+	"walk_speed": 280.0,
+	"walk_sec": [0.35, 2.8],
+	"greet_near": 72.0,
+	"card": { "crop": [-9.0, 242.0], "size": [978.0, 838.0] },
+	"stage": { "crop": [-50.0, 0.0] },
+	"fall_field": 1.35,
+	"motion": [
+		{ "match": "^fx-petal-", "kind": "fall", "sec": [9.0, 12.0], "a": 30.0, "sway": 22.0, "rot": 1.2 },
+		{ "match": "^fx-leaf-", "kind": "fall", "sec": [8.0, 11.0], "a": 40.0, "sway": 28.0, "rot": 2.0 },
+		{ "match": "^fx-flake-", "kind": "fall", "sec": [12.0, 16.0], "a": 16.0, "sway": 16.0, "rot": 0.8 },
+		{ "match": "^fx-(star|twinkle|sparkle)-", "kind": "twinkle", "sec": [1.6, 2.6] },
+		{ "match": "^fx-drop-", "kind": "drift", "sec": [1.6, 2.2], "a": 0.0, "b": 60.0, "sway": 0.0 },
+		{ "match": "^fx-firefly-", "kind": "float", "sec": [4.0, 6.5], "a": 25.0, "b": 19.0, "sway": 2.4 },
+		{ "match": "^fx-bee-", "kind": "float", "sec": [1.8, 2.6], "a": 38.0, "b": 22.0, "sway": 0.9 },
+		{ "match": "^fx-butterfly-", "kind": "flutter", "sec": [9.0, 9.0] },
+		{ "match": "^fx-birds$", "kind": "drift", "sec": [14.0, 14.0], "a": 60.0, "b": -10.0, "sway": 4.0 },
+		{ "match": "^cloud-", "kind": "cloud", "sec": [40.0, 40.0] },
+		{ "match": "^tower-flag-", "kind": "lantern", "sec": [3.4, 3.4], "pair": true }
+	],
+	"stages": {
+		"classic": { "about": "livada, jazbina s mint vratima, poštansko sanduče, zrake" },
+		"blossom": { "about": "bijeli luk pun cvijeta, grane trešnje, roza drveće" },
+		"sky": { "about": "na oblaku, duga, baloni, zmaj" },
+		"knight": { "about": "dvorac s dvije kule, zastavice, barjaci, kameni put" },
+		"frost": { "about": "snježne jele, snjegović, sanke, ledenice" },
+		"lantern": { "about": "sumrak, dva niza lampiona, stubovi, visoka trava" },
+		"acorn": { "about": "veliki hrast s vratima, krošnja, gljive, žirevi" },
+		"honey": { "about": "zid saća, med kaplje, košnica, suncokreti" },
+		"gardener": { "about": "ograda sa zastavicama, alat, šupa, gredice" }
+	}
+}

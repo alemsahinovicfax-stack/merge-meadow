@@ -1,8 +1,9 @@
 extends SceneTree
 
-## Shop v2 · Looks: coin kupovina u dva tapa na ISTOM dugmetu (coins.buy → coins.confirm →
-## kupljeno i nošeno), 3 s bez tapa vraća nazad, nema dovoljno coina → coins.short (tap ne
-## troši ništa), kupljeno = „Wearing" i kartica `#FFF6D6`; stanje isto kao u Ormaru.
+## Shop › Looks v3 (U2-a): coin kupovina u dva tapa na ISTOM dugmetu (coins.buy → coins.confirm →
+## kupljeno), 3 s bez tapa vraća nazad, nema dovoljno coina → coins.short (tap ne troši ništa).
+## Poslije kupovine „Wear" (spec § 3: igrač bira kad obući; Pip nosi ono što je nosio), kartica
+## `#FFF6D6`; Wear → „✓ Wearing"; stanje isto kao u Ormaru.
 
 var _backup := ""
 
@@ -72,7 +73,7 @@ func _run() -> void:
 		_fail("confirm should time out back to coins.buy")
 		return
 
-	# Dva tapa: kupi i obuci.
+	# Dva tapa: kupi (ne obuče — dugme kaže Wear).
 	btn.emit_signal("clicked")
 	await _frames(2)
 	btn.emit_signal("clicked")
@@ -83,11 +84,11 @@ func _run() -> void:
 	if not bool(gs.call("owns_cosmetic", "meadow_sunset")):
 		_fail("meadow_sunset should be owned")
 		return
-	if str(gs.call("get_equipped_cosmetic", "meadow_bg")) != "meadow_sunset":
-		_fail("bought item should be worn")
+	if not str(gs.call("get_equipped_cosmetic", "meadow_bg")).is_empty():
+		_fail("buying should not change what the meadow wears (spec: Wear after purchase)")
 		return
-	if str(card.call("get_state")) != "owned" or not bool(card.call("is_worn")) or str(btn.get("owned_label")) != "Wearing":
-		_fail("card should show Wearing")
+	if str(card.call("get_state")) != UiShopV2.WEAR_STATE or bool(card.call("is_worn")):
+		_fail("card should offer Wear after purchase, got %s" % str(card.call("get_state")))
 		return
 	if not bool(card.get("yours")):
 		_fail("bought card should use the yours fill")
@@ -105,12 +106,23 @@ func _run() -> void:
 		_fail("short tap must not spend or arm confirm")
 		return
 
-	# Ormar skine (Default) → Shop kaže Yours, ne Wearing.
+	# Wear na kartici → nošeno, „✓ Wearing".
+	await create_timer(UiCoinPrice.T_BUYING + 0.1).timeout
+	btn.emit_signal("clicked")
+	await _frames(3)
+	if str(gs.call("get_equipped_cosmetic", "meadow_bg")) != "meadow_sunset":
+		_fail("Wear should put Sunset on the meadow")
+		return
+	if str(card.call("get_state")) != UiShopV2.WEARING_STATE or not bool(card.call("is_worn")) or str(btn.get("owned_label")) != UiShopV2.S_WEARING:
+		_fail("card should show Wearing after Wear, got %s" % str(card.call("get_state")))
+		return
+
+	# Ormar skine (Default) → Shop opet nudi Wear.
 	gs.call("apply_wardrobe", {"meadow_bg": ""})
 	shop.call("refresh_shop")
 	await _frames(3)
-	if bool(card.call("is_worn")) or str(btn.get("owned_label")) != "Yours":
-		_fail("after Default in the Wardrobe the Shop should show Yours")
+	if bool(card.call("is_worn")) or str(card.call("get_state")) != UiShopV2.WEAR_STATE:
+		_fail("after Default in the Wardrobe the Shop should offer Wear")
 		return
 	CampSmokeUtil.restore_save(self, _backup)
 	print("shop_cosmetic_buy_smoke OK")

@@ -4,7 +4,8 @@ extends SceneTree
 ## Šalje PRAVE InputEventScreenTouch / ScreenDrag kroz viewport (ne zove signale):
 ##  1. Shop · Looks: tap na dugme (pritisak + puštanje bez pomaka) stiže do dugmeta;
 ##  2. povlačenje koje POČNE na dugmetu za kupovinu skrola listu i ne kupuje;
-##  3. isto s prozora skina (kartica);
+##  3. isto s prozora skina (kartica u mreži 2 kolone, U2-a): skrola i NE otvori pop-up; tap na izlog
+##     ga otvori;
 ##  4. tap poslije skrolanja i dalje radi;
 ##  5. Arena: sjeme (chip) prati prst pri ScreenDrag — ne skače u gornji lijevi ugao.
 ##   godot --headless --path game -s res://scripts/dev/touch_scroll_smoke.gd
@@ -123,6 +124,25 @@ func _run() -> void:
 	await _swipe(card_point, -400.0)
 	if page.scroll_vertical < 200:
 		return _fail("drag that starts on a skin card did not scroll (scroll %d)" % page.scroll_vertical)
+	var looks: Node = shop.call("_page", "looks")
+	var sheet: Node = looks.call("get_sheet") if looks != null and looks.has_method("get_sheet") else null
+	if sheet != null and bool(sheet.call("is_open")):
+		return _fail("drag that starts on a card opened its pop-up")
+	if sheet != null:
+		page.scroll_vertical = 0
+		await _frames(2)
+		var card := _card_of(btn)
+		var win := card.get("window") as Control if card != null else null
+		if win == null:
+			return _fail("buy button is not on a Looks card with a window")
+		_touch(win.get_global_rect().get_center(), true)
+		await _frames(2)
+		_touch(win.get_global_rect().get_center(), false)
+		await _frames(4)
+		if not bool(sheet.call("is_open")):
+			return _fail("tap on a card window should open its pop-up")
+		sheet.call("close", false)
+		await _frames(3)
 
 	# 5. tap poslije skrol gesti mora raditi
 	page.scroll_vertical = 0
@@ -160,6 +180,13 @@ func _run() -> void:
 	print("touch_scroll_smoke OK")
 	CampSmokeUtil.restore_save(self, _backup)
 	quit(0)
+
+
+func _card_of(n: Node) -> Node:
+	var p := n.get_parent()
+	while p != null and not (p.get_script() != null and (p.get_script() as Script).get_global_name() == "ShopLookCard"):
+		p = p.get_parent()
+	return p
 
 
 func _find(node: Node, cls: String, out: Array) -> void:

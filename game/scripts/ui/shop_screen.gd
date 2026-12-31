@@ -72,7 +72,7 @@ var _entered_frame: int = -1
 ## Hub (U0b) vodi gradnju kroz hub_prewarm_step — vlastiti process_frame korak se gasi.
 var _hub_drives_build: bool = false
 
-## Stari ključ (companion_picker_smoke i sl.): item id → ShopCosmeticCard iz Looksa.
+## Stari ključ (companion_picker_smoke i sl.): item id → ShopLookCard iz Looksa.
 var _cosmetic_cards: Dictionary:
 	get:
 		var looks := _page("looks")
@@ -473,16 +473,16 @@ func _card_for(sku: String) -> ShopCard:
 # --- za smoke testove ---
 
 
-func get_cosmetic_card(item_id: String) -> ShopCosmeticCard:
+func get_cosmetic_card(item_id: String) -> ShopLookCard:
 	_finish_build()
 	var looks := _page("looks")
-	return looks.call("cosmetic_card", item_id) as ShopCosmeticCard if looks != null else null
+	return looks.call("cosmetic_card", item_id) as ShopLookCard if looks != null else null
 
 
-func get_premium_card(sku: String) -> ShopPremiumLookCard:
+func get_premium_card(sku: String) -> ShopLookCard:
 	_finish_build()
 	var looks := _page("looks")
-	return looks.call("premium_card", sku) as ShopPremiumLookCard if looks != null else null
+	return looks.call("premium_card", sku) as ShopLookCard if looks != null else null
 
 
 func get_booster_card(booster_id: String) -> ShopBoosterCard:

@@ -2,9 +2,10 @@ extends SceneTree
 
 ## Sir Pip (design_handoff_muncher_premium_pip · B) — premium Pip skin za pravi novac:
 ##   1. katalog: pip_knight je IAP kozmetika (SKU pip_knight, €3.99), nije u coin listi;
-##   2. Shop · Looks: premium kartica money.buy → money.busy → kupljen i nošen („Wearing");
+##   2. Shop · Looks: premium kartica money.buy → money.busy → kupljen i nošen („✓ Wearing"; Play kupovina
+##      obuče odmah, kao do sada — „Wear poslije kupovine" je samo za coine, U2-a);
 ##   3. kupovina obuče skin (Pip svuda = knight), coini / sjemenke netaknuti (Pillar 2);
-##   4. drugi skin → „✓ Owned" se može tapnuti i vraća Sir Pipa;
+##   4. drugi skin → „Wear" se može tapnuti i vraća Sir Pipa;
 ##   5. restore (bez user flowa) vraća vlasništvo, ne mijenja nošeni skin;
 ##   6. Ormar: „Premium" oznaka; nekupljen je pod velom, a tap vodi u Shop na njegovu karticu;
 ##   7. dev reset (stub) ga vraća u prodavnicu i slot na Classic.
@@ -108,20 +109,21 @@ func _run() -> void:
 		_fail("purchase should own and wear Sir Pip")
 	if UiPip.equipped_skin_key() != "knight":
 		_fail("equipped Pip skin should be knight, got %s" % UiPip.equipped_skin_key())
-	if str(card.call("get_state")) != "owned" or not bool(card.call("is_worn")):
-		_fail("card should say Wearing after purchase")
+	if str(card.call("get_state")) != UiShopV2.WEARING_STATE or not bool(card.call("is_worn")):
+		_fail("card should say Wearing after purchase, got %s" % str(card.call("get_state")))
 	if int(gs.get("wallet_coins")) != coins_before or str(gs.get("seed_bag")) != seeds_before:
 		_fail("Sir Pip must not touch coins or seeds (Pillar 2)")
 	if not str(shop.call("get_toast_text")).contains("Sir Pip"):
 		_fail("purchase toast missing (%s)" % shop.call("get_toast_text"))
 
-	# 4 — drugi skin, pa „✓ Owned" vraća Sir Pipa
+	# 4 — drugi skin, pa „Wear" vraća Sir Pipa
 	gs.call("equip_cosmetic", "pip_blossom")
+	shop.call("refresh_shop")
 	await _frames(3)
-	if bool(card.call("is_worn")) or str(card.call("get_state")) != "owned":
-		_fail("card should be Owned (not worn) after wearing Blossom")
+	if bool(card.call("is_worn")) or str(card.call("get_state")) != UiShopV2.WEAR_STATE:
+		_fail("card should offer Wear after wearing Blossom, got %s" % str(card.call("get_state")))
 	if not bool(btn.call("is_tappable")):
-		_fail("Owned premium button should be tappable to wear")
+		_fail("Wear premium button should be tappable")
 	btn.emit_signal("clicked")
 	await _frames(3)
 	if str(gs.call("get_equipped_cosmetic", "pip_skin")) != ITEM or not bool(card.call("is_worn")):

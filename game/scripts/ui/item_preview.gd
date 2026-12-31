@@ -192,7 +192,8 @@ func _sync_actor() -> void:
 	if live_pose:
 		actor.still = false
 		actor.set_loop("stage_idle")
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Bina Ormara: tap na Pipa pusti potpis + `pip_pop` (U2, plan § 6.5).
+		mouse_filter = Control.MOUSE_FILTER_PASS if stage else Control.MOUSE_FILTER_IGNORE
 	else:
 		actor.pose(UiPip.pose_for_skin(_skin_key))
 		mouse_filter = Control.MOUSE_FILTER_PASS if stage else Control.MOUSE_FILTER_IGNORE
@@ -266,15 +267,16 @@ func _may_request_atlas() -> bool:
 	return not LowRamMode.on() or near_hub_page(get_global_rect(), get_viewport_rect())
 
 
-## Čeka dok kartica ne bude blizu vidljivog dijela skrola (ili izađe iz stabla).
+## Čeka isto pravilo kao atlas skina (_may_request_atlas: blizu vidljivog dijela skrola, a uz LowRamMode
+## i na trenutnoj / susjednoj stranici huba — N-19), ili da kartica izađe iz stabla.
 ## Kartica se pravi na y = 0: raspored se slegne prije prve provjere, pa svakih par frejmova.
-func _until_near_scroll_view() -> void:
+func _until_may_request() -> void:
 	while is_inside_tree():
 		for _i in NEAR_CHECK_FRAMES:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
-		if not is_inside_tree() or _near_scroll_view():
+		if not is_inside_tree() or _may_request_atlas():
 			return
 
 
@@ -305,12 +307,22 @@ func _gui_input(event: InputEvent) -> void:
 	if kind == "trail":
 		# Tap pusti pokret ukrasa jednom (ili skok ukrasa bez pokreta); ne kupuje i ne oprema.
 		if not _decor_tex.is_empty():
+			# Spec Looks P8: tap na ukras = `ui_tap` (pop-up Shopa i bina Ormara).
+			Sfx.play("ui_tap")
 			hop()
 			accept_event()
 		return
-	if live_pose or actor == null or not actor.visible:
+	if actor == null or not actor.visible:
 		return
-	actor.play_then_pose(UiPip.signature_for_skin(_skin_key), UiPip.pose_for_skin(_skin_key))
+	# Tap na Pipa: potpis skina + `pip_pop` (L1 A, kao bina u Shopu); u Ormaru (live_pose) potpis pa
+	# nazad u `stage_idle`, na kartici potpis pa poza skina.
+	Sfx.play("pip_pop")
+	if live_pose:
+		actor.still = false
+		actor.loop_id = "stage_idle"
+		actor.play(UiPip.signature_for_skin(_skin_key))
+	else:
+		actor.play_then_pose(UiPip.signature_for_skin(_skin_key), UiPip.pose_for_skin(_skin_key))
 	accept_event()
 
 
@@ -372,7 +384,7 @@ func _wait_for_decor() -> void:
 	if _decor_wait:
 		return
 	_decor_wait = true
-	await _until_near_scroll_view()
+	await _until_may_request()
 	_decor_wait = false
 	if is_inside_tree() and kind == "trail" and _decor_tex.is_empty():
 		_decor_tex = TrailDecorArt.load_textures(_decor_def)
