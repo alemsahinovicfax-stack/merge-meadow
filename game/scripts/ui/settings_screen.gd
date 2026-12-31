@@ -575,6 +575,9 @@ func _on_toggle(key: String) -> void:
 		_on_reminders_toggle()
 		return
 	values[key] = not bool(values[key])
+	# Run tap: od sada vrijedi igračev izbor (i isključeno ostaje isključeno, UiSettings.tap_to_move_of).
+	if key == UiSettings.K_TAP:
+		values[UiSettings.K_TAP_CHOSEN] = true
 	UiSettings.apply(values)
 	_sync_toggle(key, true)
 	Sfx.play("ui_toggle_on" if bool(values[key]) else "ui_toggle_off")
@@ -590,7 +593,7 @@ func _build_gameplay() -> void:
 	var rows := _section(UiSettings.S.gameplay)
 	list.add_child(rows.get_parent().get_parent().get_parent())
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
-	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
+	# Build 22 (izmjena 4): tap kontrola; od 2026-12-29 po defaultu uključena (swipe radi i uz nju).
 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
 	# Build 24 · K11: mod za ljevake (pauza / traka napretka / Pip na drugoj strani), po defaultu isključen.
 	rows.add_child(_toggle_row("left_handed", UiSettings.S.left_handed, UiSettings.S.left_handed_sub))

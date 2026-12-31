@@ -10,8 +10,9 @@ extends Area2D
 ##    Build 22 (izmjena 3): CHAIN_PX 70 → 120, i druga staza traži da se prst POSLIJE slijetanja
 ##    još pomakne u istu stranu (LAND_MOVE_PX) — prst koji samo stoji ne daje drugu stazu (ranije
 ##    je korak na čekanju okidao sam pri slijetanju: „kad drži prst, swipe je prejak“);
-##  · Build 22 (izmjena 4): Settings „Tap to move“ (default isključeno) — kratak tap u lijevu ili
-##    desnu polovinu = jedna staza (TAP_MAX_PX, TAP_MAX_MS; tap_gate odbija HUD / vodič);
+##  · Build 22 (izmjena 4): Settings „Tap to move“ (od 2026-12-29 default uključeno) — kratak tap u
+##    lijevu ili desnu polovinu = jedna staza (TAP_MAX_PX, TAP_MAX_MS; tap_gate odbija HUD, pauzu i
+##    karticu vodiča); svaki prst ima svoj tap, pa dva palca naizmjenično = korak po tapu;
 ##  · povratak SWIPE_THRESHOLD od najdalje tačke = potez nazad (cik-cak), odmah;
 ##  · puštanje je samo zadnji uzorak istog poteza (ne okida drugi put); emulirani miš se ignoriše.
 ## Plan i mjerenje: docs/06-production/plan-fix-tel-9b-staze.md (bench run_lane_swipe_bench).
