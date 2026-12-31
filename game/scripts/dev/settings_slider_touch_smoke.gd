@@ -8,6 +8,7 @@ extends SceneTree
 ##  5. vertikalno povlačenje koje počne na slideru skrola stranicu, ne mijenja zvuk previše.
 ##   godot --headless --path game -s res://scripts/dev/settings_slider_touch_smoke.gd
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const UI_SETTINGS := "res://scripts/visual/ui_settings.gd"
 const HEADER_GEAR := "RootVBox/TopBar/Panel/HBox/SettingsButton"
 
@@ -78,7 +79,7 @@ func _run() -> void:
 	get_root().add_child(hub)
 	await _frames(30)
 	(hub.get_node(HEADER_GEAR) as Control).emit_signal("clicked")
-	await create_timer(0.8).timeout
+	await _settings_still(hub)
 	var screen := hub.get_node_or_null("SettingsScreen")
 	if screen == null:
 		_fail("gear did not open SettingsScreen")
@@ -194,3 +195,23 @@ func _finish() -> void:
 		return
 	print("settings_slider_touch_smoke OK")
 	quit(0)
+
+## Stanje, ne vrijeme (#115): Settings je stao — ulazni tween (0,24 s) je gotov. „0,6 s pa
+## provjeri" je pucalo kad jedan spor frejm pređe i kraj tweena i tajmer.
+func _settings_still(hub: Node) -> Node:
+	var found: Array = [null]
+	await SmokeWait.until(func() -> bool:
+		var s := hub.get_node_or_null("SettingsScreen") as Control
+		found[0] = s
+		if s == null or not s.visible:
+			return false
+		var tw: Variant = s.get("_tween")
+		var moving := tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()
+		return not moving and is_equal_approx(s.position.y, 0.0) and s.modulate.a >= 0.999, 10.0)
+	return found[0]
+
+
+## Settings je zatvoren (izlazni tween 0,2 s pa callback).
+func _settings_gone(screen: Node) -> void:
+	await SmokeWait.until(func() -> bool:
+		return not is_instance_valid(screen) or not (screen as Control).visible, 5.0)
