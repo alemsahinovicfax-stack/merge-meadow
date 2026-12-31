@@ -29,9 +29,9 @@ $smokes = @(Get-ChildItem (Join-Path $gameDir "scripts\dev") -Filter "*_smoke.gd
     Where-Object { -not $Filter -or $_.BaseName -match $Filter } | Sort-Object Name)
 if ($smokes.Count -eq 0) { throw "Nema smoke testova za filter '$Filter'." }
 
-$runRoot = Join-Path ([IO.Path]::GetTempPath()) ("mm_smokes_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+# Svoj folder po krugu (ime s PID-om): dva kruga u istoj sekundi su dijelila APPDATA (katalog #241).
+$runRoot = New-SmokeRunRoot
 $userSrc = Join-Path $env:APPDATA "Godot\app_userdata\Merge Meadow"
-New-Item -ItemType Directory -Force $runRoot | Out-Null
 
 function New-WorkerAppData([int]$i) {
     $appdata = Join-Path $runRoot "appdata_$i"
