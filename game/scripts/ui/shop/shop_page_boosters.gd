@@ -205,8 +205,13 @@ func refresh() -> void:
 		_boosters_end.visible = GameState.merge_hint_owned and not loot_on
 
 
+## Kartica po id-u reda kataloga; kartica traka (U3b) i po imenu traka (`magnet`, `twin` …) — U3b
+## smokeovi je traže po traku (katalog #244).
 func get_card(id: String) -> Control:
-	return _cards.get(id) as Control
+	if _cards.has(id):
+		return _cards[id] as Control
+	var row_id := BoosterCatalog.row_for_track(id)
+	return _cards.get(row_id) as Control if not row_id.is_empty() else null
 
 
 ## Kartica po SKU-u za tok kupovine (oblačić, potvrda). Dok je Merge Hint sheet otvoren, oblačić

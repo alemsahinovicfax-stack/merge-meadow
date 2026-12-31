@@ -1180,6 +1180,13 @@ func _close_sheet_on_back() -> void:
 	if not hubs.is_empty() and (int(hubs[0].call("current_page_index")) != MetaHubPages.MAIN \
 			or bool(hubs[0].call("is_nav_locked"))):
 		return
+	if _boost_preview != null and is_instance_valid(_boost_preview) and _boost_preview.is_open() \
+			and not _boost_preview.is_closing():
+		# Katalog #243: U3b pregled traka je dijete Boosts sheeta, pa Back stiže prvo ovdje — zatvara se samo
+		# pregled (ShopSheet sam svira ui_close), Boosts sheet ostaje otvoren.
+		_boost_preview.close()
+		SceneRouter.note_back_handled()
+		return
 	if basket_picker_overlay != null and basket_picker_overlay.visible:
 		_close_basket_picker()
 	elif upgrades_overlay != null and upgrades_overlay.visible:

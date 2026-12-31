@@ -7,7 +7,8 @@ extends SceneTree
 ##  2. Home bez ičega otvorenog: toast „Press back again to exit"; drugi Back u 2 s = izlaz (quit_override); poslije
 ##     2 s opet samo toast;
 ##  3. Shop, Journal, Camp, Arena → Home; 3b. otvoren ShopSheet na Shopu: Back zatvori samo njega (katalog #242);
-##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, Boosts
+##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, pregled traka
+##     iznad Boosts sheeta (samo pregled, katalog #243), Boosts
 ##     sheet i Ormar se zatvaraju, a polje ostaje;
 ##  5. Settings se zatvara, stranica ostaje;
 ##  6. run: usred trke → pauza; na pauzi → Keep running (odbrojavanje); u odbrojavanju → pauza; proces živ.
@@ -215,6 +216,21 @@ func _run() -> void:
 	var ups := home.get("upgrades_overlay") as Control
 	if ups == null or not ups.visible:
 		_fail("Boosts sheet did not open")
+	# Katalog #243 (U3b uz Q-02): pregled traka (BoostTrackSheet) je iznad Boosts sheeta — Back zatvara samo
+	# njega. Boosts sheet je roditelj pregleda, pa Back stiže prvo njemu.
+	home.call("_on_upgrade_preview", "magnet")
+	await create_timer(1.0).timeout
+	var preview := home.call("get_boost_preview") as Control
+	if preview == null or not bool(preview.call("is_open")):
+		_fail("the track preview did not open over the Boosts sheet")
+	else:
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("track preview over the Boosts sheet", "screen")
+		if bool(preview.call("is_open")):
+			_fail("Back should close the track preview")
+		if ups == null or not ups.visible:
+			_fail("Back on the track preview must keep the Boosts sheet open")
 	await _back()
 	await create_timer(0.3).timeout
 	_expect("Boosts sheet", "screen")
