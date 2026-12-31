@@ -33,6 +33,7 @@ func before_each() -> void:
 	ws.debug_date = ""
 	ws.week = ""
 	ws.bloomed = false
+	ws.set("bloomed_weeks", [] as Array[String])
 	ws.picks_week = ""
 	ws.picks = {}
 

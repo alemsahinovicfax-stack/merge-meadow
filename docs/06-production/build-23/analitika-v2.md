@@ -101,6 +101,7 @@ Rade tek kad vlasnik objavi novu politiku i promijeni Data safety (§ 5–6), pa
 | `err_unclean` | prošla sesija je završila dok je igra bila **na ekranu** (pad, ANR, ubijena u prvom planu). Izlazak u pozadinu, gašenje iz recents i Android koji ubije igru u pozadini se **ne** broje | `d`, `n` koliko puta od zadnjeg slanja, `sb` 1 = isti build kao sada |
 | `err_save_restored` | save učitan iz `.tmp` ili `.bak` (živi fajl nedostaje ili je nečitljiv) | `d`, `n`, `src` `tmp` / `bak` |
 | `err_save_unreadable` | nijedan fajl savea nije čitljiv: sklonjen u `corrupt-*` (nova igra) ili blokiran | `d`, `n`, `q` 1 sklonjen / 0 blokiran |
+| `err_clock` | sat uređaja je bio više od 2 dana ispred i vraćen je; dan igre se vratio na današnji (review N-46, katalog #414). Šalje se kad hub prvi put pita dan igre, ne pri startu | `d`, `n`, `a` koliko je sat bio ispred: 3 (3–6 dana) / 7 (7–29) / 30 (30+), `f` 1 = današnji dan je svjež (nagrade odmah) |
 
 **Jednom dnevno po vrsti:** prvi slučaj u danu se šalje odmah; sljedeći istog dana se samo broje i idu u `n` sljedećeg slanja. Marker sesije: `user://session_state.cfg` (`fg` na startu i povratku, `bg` na pauzi i zatvaranju).
 

@@ -10,6 +10,7 @@ extends RefCounted
 ## skupljenih pickupa i rizik po prepreci umjesto pretpostavki.
 
 const PATH := "user://balance_log.csv"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const FIELDS: Array[String] = [
 	"unix", "season", "mode", "level", "tier_max", "target_sec", "elapsed", "end",
 	"magnet", "loot", "twin",
@@ -74,6 +75,8 @@ static func log_run(c: Dictionary, row: Dictionary) -> void:
 	full["pickups_collected"] = int(c.get("coins_collected", 0)) + int(c.get("seeds_collected", 0))
 	full["avg_speed"] = roundi(float(c.get("dist", 0.0)) / t) if t > 0.0 else 0
 	full["max_speed"] = roundi(float(c.get("max_speed", 0.0)))
+	if RealSaveGuard.writes_blocked():
+		return
 	var f := FileAccess.open(PATH, FileAccess.READ_WRITE)
 	if f == null:
 		f = FileAccess.open(PATH, FileAccess.WRITE)

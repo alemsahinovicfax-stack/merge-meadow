@@ -2607,6 +2607,39 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `gut-run.ps1` skuplja skripte iz tog upozorenja i tada izlazi sa **5** („Test scripts did not load and were skipped“). Zeleni krug (800 / 800 poslije `--import`) nema nijedno takvo upozorenje. Smoke koji zove metodu novog API-ja prvo provjeri `has_method` (inače poziv prekine funkciju prije ijedne provjere i smoke kaže OK).
 **Pravilo:** broj pokrenutih testova i preskočene skripte su dio ishoda, ne samo pali testovi. Poslije prelaska grane prvo `--import` (keš klasa). A/B koji „prolazi“ na starom kodu prvo provjeri da li je test uopšte pokrenut.
 
+## #414 — skok sata unaprijed zamrzne dnevne nagrade dok kalendar ne stigne
+
+**Datum:** 2026-12-31 (sljedeći build · review N-46; nastavak #403 i #409)
+**Simptom:** sat telefona ode 10 dana naprijed (ručno ili pogrešan datum mreže), igrač uzme sanduk, pa se sat vrati: sanduk, Pipov poklon, dnevni ciljevi, Free coins, strop Arene i sjeme berbe stoje do dana na koji je sat bio otišao (ovdje 9 dana bez dnevnih nagrada).
+**Uzrok:** #409 je dan igre napravio „samo naprijed" (`max_seen_day`), da sat unazad ne daje ništa. Za sat koji se vrati s pogrešne budućnosti nije bilo izlaza.
+**Rješenje:** `GameState.game_day()`: kad je zapamćeni dan više od `CLOCK_FIX_DAYS` (2) ispred sata uređaja, dan igre postaje današnji (`_unfreeze_game_day`). Varanje sa satom ne daje ništa više nego danas:
+- dan čije su nagrade uzete dok je sat bio naprijed ostaje uzet (`day_reused`: dnevni limiti iskorišteni, sjeme berbe zatvoreno);
+- svjež je samo dan koji je skok unaprijed preskočio (`day_gap_from` / `day_gap_to`), i samo jednom;
+- weekly bloom pamti sedmice koje su cvjetale (`WeeklySeedDomain.bloomed_weeks`, najviše 12);
+- pošten igrač gubi najviše jedan dan.
+Bilješka `clock_fix` → `err_clock` bez datuma (`a` 3 / 7 / 30, `f`; iza `ERROR_EVENTS_ENABLED`). GUT `test_clock_fix` (12): +10 dana pa nazad pa normalan dan; 2 dana nazad čeka, 3 popravi; varanje naprijed-nazad nikad ne da isti dan dvaput (put od 25 dana: bez duplikata); sat koji stalno skače na isti pogrešan dan dobije sanduk svaki pravi dan; bloom, polje, stari save, restart, analitika. A/B na kodu prije popravke (`11f2f39`): pada 9 od 12. Prolaze samo tri testa protiv varanja (isti dan dvaput, naprijed-nazad, bloom jednom sedmično) — zamrzavanje ni prije nije davalo ništa više, popravka to drži.
+**Pravilo:** zaštita od sata unazad mora imati izlaz za sat koji je bio pogrešno naprijed. Dan igre se smije vratiti samo tako da nijedan dan ne da nagrade drugi put: uzet dan ostaje uzet, svjež je samo dan koji igra nikad nije vidjela.
+
+## #415 — zaštita pravog savea samo u GUT-u: smoke pokrenut ručno piše vlasnikov save
+
+**Datum:** 2026-12-31 (sljedeći build · review N-47; nastavak #304)
+**Simptom:** agent ili vlasnik pokrene jedan smoke direktno (`godot --path game -s res://scripts/dev/x_smoke.gd`, bez scratch APPDATA). Smoke snimi coine, sezonu, `reduce_motion`, tokene analitike i marker sesije u pravi folder (`%APPDATA%\Godot\app_userdata\Merge Meadow`).
+**Uzrok:** #304 je zaštitio samo GUT (pre-run hook `test/save_guard.gd`). Dev skripte (316 sa `_initialize` u `scripts/dev/`) nemaju zajedničku bazu, a pisači u `user://` su u igri.
+**Rješenje:** `scripts/autoload/real_save_guard.gd` (preload, bez class_name): skripta glavne petlje iz `res://scripts/dev/` + `user://` pod `%USERPROFILE%\AppData\Roaming` (isto pravilo kao #304, jedno mjesto) = `writes_blocked()`. Tada:
+- nijedan pisač ne piše: save (`_write_save_atomic`, karantin, reset), `settings.cfg`, `analytics.json`, `session_state.cfg`, `in_app_review.cfg`, `dev_flags.cfg`, `ads_debug.cfg`, `balance_log.csv`, `CampSmokeUtil.restore_save`;
+- `GameState._ready` ispiše `MM SMOKE REFUSED: …` (kako pokrenuti) i ugasi proces poslije prvog frejma sa izlazom **3** (ponovi ga i pri gašenju, da smoke koji sam zove `quit(0)` ne izgleda kao prošao).
+Igra, GUT (svoja zaštita) i sve `.ps1` skripte (smoke-all, phone-like-run, screen-matrix, redesign-bench / -bake, ui-redesign-capture, release-check: sve već daju scratch APPDATA) rade kao prije. `MM_ALLOW_REAL_SAVE=1` namjerno pusti alat na pravi save (`grant_test_seeds_and_flowers.gd`). GUT `test_real_save_guard` (6): odluka u oba smjera, komandna linija, isto pravilo kao GUT; save i settings stoje kad je blokirano, a pišu kad nije. Pravi krug na lažnom „pravom" profilu (`USERPROFILE` i `APPDATA` u scratchu, `save_persistence_smoke`): izlaz 3, `player_save.json` i `settings.cfg` bajt po bajt isti (piše samo engine u `logs/`, kao i igra); isti krug sa `MM_ALLOW_REAL_SAVE=1`: `save_persistence_smoke OK`.
+**Zamka (mjereno, prva verzija):** samo ugašeni pisači + izlaz poslije prvog frejma su bili GORI od ništa. `quit()` gasi proces tek na kraju frejma, a `save_persistence_smoke` u tom frejmu (poslije `await process_frame`) sam briše `player_save.json` (`DirAccess.remove_absolute`). Snimanje i vraćanje backupa su tada blokirani, pa je save na lažnom „pravom" profilu nestao. Zato `GameState._ready` skine skriptu s glavne petlje (`set_script(null)`): od nje prođe samo `_initialize`, a nijedna od 316 dev skripti tu ne piše u `user://` (provjereno skriptom).
+**Pravilo:** novi pisač u `user://` (u igri ili u pomoćniku smokeova) prvo pita `RealSaveGuard.writes_blocked()`. Dev skripta se ručno pokreće sa scratch APPDATA (dev-workflow.md § 2).
+
+## #416 — tap na splashu okine dugme Homea: dodir iz prvog frejma stigne poslije njega
+
+**Datum:** 2026-12-31 (sljedeći build · review N-48; krug 8 skraćuje prozor, postojalo i prije)
+**Simptom:** igrač tapne splash dok se igra pali; kad se Home pojavi, Play je već pritisnut (otvori se polje ili krene run), a Home nije ni vidio. Potvrđeno smokeom (2026-12-31): pravi `InputEventScreenTouch` (pritisak + puštanje) poslan usred prvog frejma huba, na mjestu gdje će biti Play, stigne na početku sljedećeg frejma i okine Play (`splash_tap_fired=1`), i kao `-s` skripta i na pravom hladnom startu (`MM_BOOT_PREFETCH=1`).
+**Uzrok:** hub gradi Home u svom prvom frejmu (`_finish_boot`), a splash ostaje dok se taj frejm ne nacrta. Dodir iz tog vremena ulaz preda na početku sljedećeg frejma, kad je Home već tu, a ulaz nije blokiran. Blokada `SceneRouter.is_input_blocked()` (400 ms) postoji samo poslije `change_to`. Prijedlog iz reviewa („sva dugmad već poštuju blokadu") ne bi pomogao: Play (`HomeV3PlayButton._gui_input`) je ne pita.
+**Rješenje:** `SceneRouter.guard_boot_touches()`: na hladnom startu (isti uslov kao boot prefetch) root ne prima ulaz (`gui_disable_input`) do procesnog frejma POSLIJE prvog frejma, tačno ono što je stiglo dok je splash bio vidljiv. Pritisak progutan → ni puštanje ne okida. Root koji je isključio neko drugi ne dira; router koji nestane vrati ulaz. Smoke `splash_tap_smoke`: prije popravke `splash_tap_fired=1`, poslije 0, a tap kad je Home na ekranu okine Play tačno jednom (oba načina pokretanja). GUT `test_scene_router_boot` +3 (dva frejma, tuđi isključen root, obrisan router). Na telefonu nije provjereno; smoke koristi isti red ulaza (`Input` drži dodir do sljedećeg flush-a).
+**Pravilo:** ulaz koji stigne u frejmu poslije dugog frejma je napravljen DOK je taj frejm trajao (igrač nije vidio novi ekran). Ekran koji se pojavi poslije dugog frejma (start, prelaz) ne smije primiti dodir iz tog vremena, a „sva dugmad pitaju blokadu" se provjeri, ne pretpostavi.
+
 ## #420 — `GlyphCacheTrim` obriše unos keša fonta iz kog se upravo crta: tekst postane pun crni pravougaonik
 
 **Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-01 i Q-15, [[06-production/sljedeci-build/qa-popravke|qa-popravke]]; nastavak #142)

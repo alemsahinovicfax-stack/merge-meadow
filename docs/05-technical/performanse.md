@@ -29,7 +29,7 @@ Ciljevi za mid-range Android i iPhone — Godot 2D na slabijem laptopu za dev.
 
 ## Mjerenje animacija (benchmarkovi)
 
-Pokretanje BEZ `--headless` (treba renderer), na laptopu s OpenGL-om:
+Pokretanje BEZ `--headless` (treba renderer), na laptopu s OpenGL-om. Od review N-47 (katalog #415) dev skripta s pravim APPDATA ne radi (izlaz 3, `MM SMOKE REFUSED`): ispred komande postavi `$env:APPDATA = "$env:TEMP\mm_bench"` i poslije vrati pravi (inače `godot-run.ps1` u istom terminalu igra kopiju), ili koristi `redesign-bench.ps1`.
 
 | Šta | Komanda | Mjeri |
 |-----|---------|-------|

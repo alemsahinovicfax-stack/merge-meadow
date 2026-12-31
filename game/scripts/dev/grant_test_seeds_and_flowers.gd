@@ -5,6 +5,8 @@ extends SceneTree
 ## Sets seed_bag/tutorial fields directly rather than via
 ## apply_debug_leftover_test_bag(), which is gated by the (currently false)
 ## DEBUG_DEV_RESOURCES const and would be a permanent no-op otherwise.
+## Piše PRAVI save namjerno: od review N-47 dev skripta na pravom APPDATA se ugasi bez pisanja, osim sa
+## MM_ALLOW_REAL_SAVE=1 (PowerShell: $env:MM_ALLOW_REAL_SAVE = "1"; poslije Remove-Item Env:MM_ALLOW_REAL_SAVE).
 ## godot --headless --path game --script res://scripts/dev/grant_test_seeds_and_flowers.gd
 
 const SEED_BAG := {

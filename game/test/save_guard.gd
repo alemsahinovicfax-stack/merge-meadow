@@ -11,6 +11,8 @@
 ## GameState._ready je već pročitao save prije huka — to je isto kao pokretanje igre.
 extends GutHookScript
 
+## Ista odluka „pravi folder ili scratch" važi i za dev skripte (N-47) — jedno mjesto u igri.
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const REFUSED := "MM GUT REFUSED"
 
 
@@ -31,21 +33,6 @@ static func refusal() -> String:
 	return "user:// is the real save folder (%s). Run GUT with a scratch APPDATA: scripts/gut-run.ps1 does it." % user_dir
 
 
-## Windows: pravi folder je sve ispod %USERPROFILE%\AppData\Roaming (Godot ga uzima iz APPDATA, pa
-## scratch APPDATA vodi negdje drugdje). Bez USERPROFILE (Linux / mac): sve ispod HOME.
-## Ne zna se ni jedno ni drugo → pravi (radije odbij nego piši).
+## Pravilo je u RealSaveGuard (igra ga koristi i za dev skripte, N-47).
 static func is_real_user_dir(user_dir: String, userprofile: String, home: String) -> bool:
-	var dir := _norm(user_dir)
-	if not userprofile.strip_edges().is_empty():
-		var roaming := _norm(userprofile) + "/appdata/roaming"
-		return dir == roaming or dir.begins_with(roaming + "/")
-	if not home.strip_edges().is_empty():
-		return dir.begins_with(_norm(home) + "/")
-	return true
-
-
-static func _norm(path: String) -> String:
-	var p := path.strip_edges().replace("\\", "/").to_lower()
-	while p.length() > 1 and p.ends_with("/"):
-		p = p.left(p.length() - 1)
-	return p
+	return RealSaveGuard.is_real_user_dir(user_dir, userprofile, home)

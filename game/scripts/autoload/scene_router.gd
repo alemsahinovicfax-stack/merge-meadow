@@ -10,6 +10,14 @@ extends Node
 ## keša se instancira svaki put iznova — stanje se ne prenosi, samo se ne prevodi ponovo.
 
 const INPUT_BLOCK_MS := 400
+## Review N-48 (2026-12-31): dodir napravljen dok je splash na ekranu ne stiže do Homea. Hub gradi Home u
+## svom prvom frejmu (_finish_boot, 1–2 s na laptopu) i splash ostaje dok se taj frejm ne nacrta; dodir
+## iz tog vremena Android preda tek na početku sljedećeg frejma, kad je Home već tu — pa je tap na
+## splash pokretao Play ili otvarao polje (smoke splash_tap_smoke, katalog #416). Root zato ne prima
+## ulaz od starta do procesnog frejma POSLIJE prvog frejma: tačno ono što je stiglo dok je splash bio
+## vidljiv. Pritisak progutan → ni puštanje ne okida (nijedno dugme nije primilo pritisak). Ne 400 ms
+## blokade kao change_to: Play i karte Homea ne pitaju is_input_blocked().
+const BOOT_TOUCH_FRAMES := 2
 ## FPS krug 8 (hladan start, fps-optimizacija-b24.md izmjena 26): Home, početna stranica huba, ranije
 ## se učitavala sinhrono tek u prvom frejmu huba (MetaHub._finish_boot → packed): skripte i resursi
 ## cijele stranice, 8,3 s na glavnom threadu laptopa pod opterećenjem. Sada se Home i njeni susjedi
@@ -33,6 +41,8 @@ var back_nav: Node
 var _boot_pending: Dictionary = {}
 ## Hladan start igre (isti uslov kao boot prefetch): prvi frejm huba zagrije i sivi shader polja.
 var _boot_warm := false
+## N-48: procesnih frejmova do kraja zaštite (0 = ulaz slobodan).
+var _boot_touch_frames := 0
 
 
 func _init() -> void:
@@ -49,6 +59,7 @@ func _ready() -> void:
 	back_nav = BackNavScript.new()
 	add_child(back_nav)
 	if _boot_warm:
+		guard_boot_touches()
 		_warm_first_frame.call_deferred()
 
 
@@ -93,6 +104,43 @@ static func boot_prefetch_wanted(env: String, args: PackedStringArray) -> bool:
 ## Učitava li se scena još iz boot_scenes() (za testove).
 func is_boot_pending(path: String) -> bool:
 	return _boot_pending.has(path)
+
+
+## N-48: root ne prima ulaz do procesnog frejma poslije prvog frejma (hladan start; smoke je zove sam).
+## Zove se prije prvog frejma; drugi poziv ne radi ništa. Root koji je već isključen neko drugi ne dira.
+func guard_boot_touches() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or _boot_touch_frames > 0 or tree.root.gui_disable_input:
+		return
+	_boot_touch_frames = BOOT_TOUCH_FRAMES
+	tree.root.gui_disable_input = true
+	tree.process_frame.connect(_on_boot_touch_frame)
+
+
+func is_boot_touch_guarded() -> bool:
+	return _boot_touch_frames > 0
+
+
+func _on_boot_touch_frame() -> void:
+	_boot_touch_frames -= 1
+	if _boot_touch_frames <= 0:
+		_end_boot_touch_guard()
+
+
+func _end_boot_touch_guard() -> void:
+	_boot_touch_frames = 0
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if tree.process_frame.is_connected(_on_boot_touch_frame):
+		tree.process_frame.disconnect(_on_boot_touch_frame)
+	tree.root.gui_disable_input = false
+
+
+## Router koji nestane usred zaštite (testovi) ne ostavi root bez ulaza.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _boot_touch_frames > 0:
+		_end_boot_touch_guard()
 
 
 func is_input_blocked() -> bool:

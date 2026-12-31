@@ -146,6 +146,7 @@ const CREDITS: Array = [
 ]
 
 const SETTINGS_PATH := "user://settings.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 ## Build 24 (G5): Pipovi podsjetnici (autoload Reminders). Isključeni dok igrač ne pristane;
 ## `asked` = igra je jednom pitala (više ne pita); `denied` = Android dozvola odbijena.
 const K_REMINDERS := "reminders"
@@ -249,6 +250,8 @@ static func load_settings() -> Dictionary:
 
 
 static func save_settings(values: Dictionary) -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var cfg := ConfigFile.new()
 	for k in values:
 		cfg.set_value("settings", k, values[k])
