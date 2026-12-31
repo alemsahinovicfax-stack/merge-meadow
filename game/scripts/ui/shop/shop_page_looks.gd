@@ -38,6 +38,10 @@ var _rail_slot: Control
 var _rail_host: Control
 var _filter_menu: LooksFilterMenu
 var _filter: int = 0
+## N-63: kartice koje su se vidjele kad su filter / kategorija izabrani ostaju vidljive dok se izbor ne
+## promijeni. Inače „Not yours yet" sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst i
+## brzi tapovi kupe stvar koju igrač nije birao.
+var _filter_view: Dictionary = {}
 var _spot: _Spotlight
 var _sheet: LookSheet
 ## Kategorija koja se vidi (slot id).
@@ -466,6 +470,7 @@ func _set_category(slot: String, animated: bool) -> void:
 	_session_category = slot
 	_close_filter()
 	_apply_category()
+	_reset_filter_view()
 	if _rail != null:
 		_rail.set_active(slot)
 	if changed and _rail_slot != null:
@@ -529,7 +534,7 @@ func set_filter(f: int) -> void:
 	_filter = clampi(f, 0, 2)
 	if _filter_menu != null:
 		_filter_menu.current = _filter
-	_apply_filter()
+	_reset_filter_view()
 	_sync_rail()
 
 
@@ -548,7 +553,7 @@ func _apply_filter() -> void:
 			var card := get_card(iid)
 			if card == null:
 				continue
-			card.visible = UiShopLooks.passes_filter(iid, _filter)
+			card.visible = UiShopLooks.passes_filter(iid, _filter) or _filter_view.has(iid)
 			any = any or card.visible
 		var empty := _empty_rows.get(slot) as Control
 		if empty != null:
@@ -558,6 +563,17 @@ func _apply_filter() -> void:
 			grid.visible = any
 	if _rail != null:
 		_rail.set_filter_on(_filter != 0)
+
+
+## Novi izbor (filter, kategorija, posjeta, tab): vidi se tačno ono što filter pušta, i to se pamti.
+func _reset_filter_view() -> void:
+	_filter_view.clear()
+	_apply_filter()
+	for slot in _slot_items:
+		for iid: String in _slot_items[slot]:
+			var card := get_card(iid)
+			if card != null and card.visible:
+				_filter_view[iid] = true
 
 
 # --- Spotlight ---
@@ -649,6 +665,7 @@ func on_shown() -> void:
 
 func on_hidden() -> void:
 	_close_filter()
+	_reset_filter_view()
 
 
 ## Shop više nije stranica huba: pop-up i meni se zatvore bez animacije.
