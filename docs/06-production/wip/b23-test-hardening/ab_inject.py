@@ -21,6 +21,26 @@ INJ = {
     "no_awake": ("camp/arena_pest.gd",
                  "_rig.play(\"m_awake\")",
                  "pass"),
+    # upgrade_sheet_v2: let cvjetica traje 0,6 s duze nego sto kartica javlja (flight_time)
+    "flight_slow": ("ui/popup/upgrade_card.gd",
+                    "_scatter.fly_time = FLY_TIME",
+                    "_scatter.fly_time = FLY_TIME + 0.6"),
+    # audio: duck ne stisa muziku
+    "duck_flat": ("autoload/audio_manager.gd",
+                  "_duck_tween.tween_method(_set_duck, _duck_db, amount_db, 0.06)",
+                  "_duck_tween.tween_method(_set_duck, _duck_db, 0.0, 0.06)"),
+    # arena_session_end: Pip mijenja tacku pogleda svaki frejm (ne najvise 10x u s)
+    "look_every_zero": ("camp/merge_arena_controller.gd",
+                        "const PIP_LOOK_EVERY := 0.1",
+                        "const PIP_LOOK_EVERY := 0.0"),
+    # run_revive_resume: poslije Revive nema ubrzanja (odmah puna brzina)
+    "ramp_none": ("run/run_controller.gd",
+                  "const REVIVE_K0 := 0.4",
+                  "const REVIVE_K0 := 1.0"),
+    # settings_screen / hub_chrome: X ne zatvara Settings
+    "settings_no_close": ("ui/settings_screen.gd",
+                          "func close() -> void:\n\tif _closing:",
+                          "func close() -> void:\n\tif true:"),
 }
 
 

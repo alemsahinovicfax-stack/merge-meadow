@@ -50,7 +50,56 @@ Uz to raste i sve što se učitava u pozadini (stranice huba, run scena, Muncher
 
 Rezultat: oko 60 visokih mjesta u 37 fajlova, ~40 srednjih, ostalo (~600 čekanja) nisko. Visoki su svi prepravljeni; srednji gdje je bilo jeftino i u istom fajlu.
 
-<!-- TABELA-REZULTATA -->
+### Tabela rizika i šta je urađeno
+
+Grana `claude/b23-test-hardening-v3` (od integracije `11f2f39`, poslije talasa 2). „Integracija" = smoke je u međuvremenu ojačala druga grana (#128, #145), pa je ostavljen kako jeste.
+
+| Smoke | Rizik | Šta je pucalo pod teretom | Sad čeka |
+|---|---|---|---|
+| `journal_claim` | visok | ljuljanje kristala gledano 2,7 s pravog vremena | tween ljuljanja koraka test (`custom_step`) — u integraciji od `1c97f9b` |
+| `muncher_rig` | visok | prozor odmrzavanja 0,25 s | test vozi Nibbsov sat (`tick(1/60)`) — u integraciji od `1c97f9b` |
+| `run_lane_swipe` | visok | tap držan 2+ frejma postane držanje | tap u istom frejmu |
+| `run_pickups` | visok | prozori leta i rasipanja 0,08–0,4 s | sat PickupFx-a vozi test; komadi se broje u frejmu puštanja |
+| `run_revive_resume` | visok | scena 8 s; odbrojavanje (korak 0,1 s) 4 s; razmak na cilju 60 px | stanje; ubrzanje od početka rampe; granica razmaka raste s izmjerenim frejmom (najmanje 60 px) |
+| `run_progress_stones` | visok | pop / finale / fade šine gledani poslije čekanja | tweenovi šine se koračaju ručno |
+| `run_bush_v2` | srednji | „pending" poslije fiksnog čekanja | `pending == 0` |
+| `levels_endless` | visok | najava 1,18 s poslije 12 frejmova; pilula 1,1 s; tres 0,45 s; skok 1,6 s | najava, pilula, tres po stanju; skok po `hop_finished` |
+| `tutorial_flow` | visok | najava poslije 12 frejmova | najava traje |
+| `level_path_swipe` | srednji | Camp → Home kroz 2 frejma | isti frejm |
+| `audio` | visok | duck 0,08 / 0,48 s (tajmer prije tweena) | duck tween koraka test; učitavanje po napretku (integracija #128) |
+| `home_layout` | visok | 400 frejmova; „skok > 600 px" na sporom frejmu | rok 15 s; odstupanje od putanje prelaza (`card_rect_at`) |
+| `hub_coin_count` | visok | vrh popa i brojač poslije 0,1 s | `custom_step` popa i brojača |
+| `scatter_burst` | visok | 0,12 s i trajanja leta | `custom_step`; svi komadi stigli |
+| `meadow_trophy` | visok | pop koji počne i završi između frejmova | stanje se bilježi svaki frejm (`_fx_tween`) |
+| `field_grey` | visok | tap 2 frejma; 0,4 s | tap u istom frejmu; cvijet postoji / efekat stao |
+| `field_pip_walk` | srednji | ulaz u hub; Pip aktor | `hub_page`, Pip postoji |
+| `daily_chest_look` | srednji | 1,0 s poslije tapa | kovčeg otvoren danas |
+| `season_inventory` | srednji | ulaz u hub | `hub_page` (i čišćenje dev prekidača na ranom izlazu) |
+| `daily_goals` | srednji | rokovi 3–4 s; header 1,3 s | rokovi 8 s; header po broju; stari hub izašao |
+| `reduce_motion` | srednji | hub 3,0 s | `hub_page` (audit jednokratnih animacija iz integracije ostaje) |
+| `field_pip_tap`, `daily_gift`, `ember_fen` | visok | tap 2 frejma, rokovi u pravom vremenu | integracija (`ae40b64`, `763eec9`) |
+| `arena_session_end` | visok | pogled Pipa „najviše 10× u s" na frejmu ≥ 0,1 s | Arenin sat vozi test (`_process(dt)`) |
+| `arena_redesign` | srednji | let ostatka 1 s | nema `VacuumFly` |
+| `arena_v2_fields` | srednji | svjetlo 0,3 s; combo; Nibbsov rig | stanje; rig do 60 s |
+| `arena_pour_light` | visok | jedan snimak na 0,5 s usred leta | uzorak svaki frejm od sipanja |
+| `arena_auto_merge_hub` | visok | 4,5 s pravog vremena (Auto Merge korak 0,25 s) | let počeo (rok 20 s) |
+| `basket_picker_v2` | srednji | sheet 0,5 s | `SheetSlide` stao |
+| `camp_sell_sections` | srednji | zatvaranje Sell all | `is_sell_all_open` |
+| `arena_first_merge` | srednji | Muncher atlas; klip lova | rig do 60 s; klip `m_hunt_` / `m_eat_` |
+| `arena_tab_news` | visok | tačka taba 3 s pravog vremena | integracija (#145, `until_game`) |
+| `upgrade_sheet_v2` | visok | sheet 0,5 s; „Done" 0,4 s; let cvjetića u pravim ms (+400) | `SheetSlide` stao; tap u istom frejmu; let u vremenu igre; pop tačke u trenutku slijetanja (signal) |
+| `home_basket_picker` | visok | 0,45 s vs tween 0,28 s | korpa skrivena |
+| `settings_screen`, `hub_chrome`, `activity_stats`, `settings_slider_touch` | srednji | Settings 0,6–0,8 s | Settings stao / zatvoren |
+| `coin_offers` | visok | toast, pilula „Need…", „burst" poslije 3–4 frejma | stanje (kupljeno, tekst postavljen); Shop probe iz talasa 2 ostaju |
+| `premium_pip` | visok | „busy" 2 frejma vs stub 0,9 s; toast | „busy" viđen bilo kad do kupovine; toast po stanju |
+| `companion_picker` | visok | Shop skrol 1,2 s; lekcija 4 s | skrol do kartice (rok 30 s); prelaz polja; lekcija 15 s |
+| `wardrobe` | visok | 1,2 / 0,45 / 1,0 s | `is_open` / `is_closing`, stranica Shopa |
+| `text_clip_audit` | srednji | audit sheeta poslije 0,6 s (`SheetSlide` još putuje) | audit kad sheet stane |
+| `rarity_colors_home` | visok | 1,5 s + 8 s; `open_page` prije sadržaja albuma ne radi ništa | stranica Journala, sadržaj albuma, izgrađena stranica sezone |
+
+Nisko (bez izmjene): negativne provjere („ništa se ne desi za 1 s"), čekanje bez provjere poslije, stanje koje je sinhrono, i ~600 drugih čekanja s velikom rezervom.
+
+<!-- REZULTATI -->
 
 ## Povezano
 
