@@ -27,8 +27,6 @@ const LOCK_ICON := 38.0
 const PIP_TOP_RATIO := 1.09
 const PIP_TOP_MARGIN := 6.0
 const ALBUM_ROWS: Array[Color] = [Color("b8d4f0"), Color("e0c4ff"), Color("ffe8b8"), Color("e4e4e0")]
-const CREATURE_SHADOW := Color(0.102, 0.102, 0.078, 0.16)
-const RUN_SHADOW := Color(0.071, 0.110, 0.086, 0.28)
 const CREAM := Color("fff8f0")
 const VEIL_PIP_ALPHA := 0.45
 
@@ -492,8 +490,6 @@ func _draw_companion(r: Rect2) -> void:
 		if roster.size() > 4:
 			var f2 := fs * 0.9
 			UiHomeV3.draw_flower(self, r.position + Vector2(w * 0.87 - fs * 0.45 + f2 * 0.5, h * 0.70 - fs * 0.9 + f2 * 0.5), roster[4], f2)
-	var side := roundf(h * (0.80 if stage else 0.84))
-	_draw_creature(r, subject, side, h - roundf(h * 0.05), CREATURE_SHADOW)
 
 
 func _roster() -> Array[String]:
@@ -502,27 +498,6 @@ func _roster() -> Array[String]:
 	if def != null:
 		out = def.seed_type_ids
 	return out
-
-
-## Mochi (crtež) sa stopalima na `feet` i sjenkom. Pip je uvijek rig (UiPip, sam crta sjenu):
-## dok se atlas skina pravi ne crta se ništa (build 22 P13: stari pip_idle.svg je obrisan).
-func _draw_creature(r: Rect2, who: String, side: float, feet: float, shadow: Color) -> void:
-	if who == "pip":
-		return
-	var ratio := 0.95
-	var cx := r.position.x + r.size.x * 0.5
-	var fy := r.position.y + feet
-	var sh := Rect2(cx - side * 0.315, fy - side * 0.075, side * 0.63, side * 0.137)
-	draw_style_box(UiStage.box(shadow, roundi(sh.size.y * 0.5)), sh)
-	var arc := sin(PI * _hop_k)
-	var sc := 1.0 + (UiWardrobe.STAGE_HOP_SCALE - 1.0) * arc
-	var lift := -arc * side * 0.11
-	var pivot := Vector2(cx, fy - side * ratio + side * ratio)
-	var top_left := Vector2(cx - side * 0.5, fy - side * ratio)
-	draw_set_transform(pivot + Vector2(0.0, lift), 0.0, Vector2(sc, sc))
-	var local := Rect2(top_left - pivot, Vector2(side, side))
-	MochiDraw.draw_mochi(self, local.get_center(), side / 56.0)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # ── meadow ────────────────────────────────────────────────────────────────────
@@ -564,8 +539,6 @@ func _draw_meadow(r: Rect2) -> void:
 		_petal(o + Vector2(w * 0.12, h * 0.8), z, c["petal"])
 		_tuft(o + Vector2(w * 0.9, h * 0.72), z, c["tuft"])
 		_petal(o + Vector2(w * 0.88, h * 0.22), z, c["petal"])
-	var side := roundf(h * (0.56 if stage else 0.62))
-	_draw_creature(r, "pip", side, h - roundf(h * 0.06), RUN_SHADOW)
 
 
 ## Boje pregleda staze = run sezone (kit: ground / lane) × tint kozmetike — isto što

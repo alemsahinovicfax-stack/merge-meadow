@@ -938,7 +938,7 @@ func _find_closest_magnet_partner(active: ArenaSeedChip) -> ArenaSeedChip:
 
 
 ## Build 21 · g5: dok držiš sjemenku Pip je gleda (glava ±7°, oči — arena.look_at u
-## behaviors.json); pusti → pogled nazad. Ne za Mochija (crtež) ni s Reduce motion (ukras).
+## behaviors.json); pusti → pogled nazad. Ne s Reduce motion (ukras).
 func _sync_pip_look(delta: float) -> void:
 	var actor := _arena_pip_actor()
 	var held := _get_dragging_chip()
