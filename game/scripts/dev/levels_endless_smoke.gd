@@ -22,6 +22,7 @@ const SEASONS: Array[String] = [
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen",
 ]
 const DT := 1.0 / 60.0
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -162,7 +163,15 @@ func _check_level_run() -> void:
 	if change_scene_to_file("res://scenes/run/run_scene.tscn") != OK:
 		_fail("run scene failed to load")
 		return
-	await _frames(12)
+	# Stanje, ne vrijeme (#115): najava traje 1,18 s pravog vremena (delta) — 12 frejmova pod
+	# opterećenjem (60–300 ms) je preleti. Najava krene u _ready runa; uzorak na početku svakog frejma
+	# je vidi prije njenog prvog _process-a, a provjere ispod idu odmah, u tom istom trenutku.
+	await SmokeWait.until(func() -> bool:
+		var cs := current_scene
+		if cs == null or not cs.has_method("remaining_distance"):
+			return false
+		var it = cs.get("level_intro")
+		return it != null and bool(it.is_playing()), 30.0)
 	var run := current_scene
 	if run == null or not run.has_method("remaining_distance"):
 		_fail("run scene missing remaining_distance")
@@ -174,7 +183,8 @@ func _check_level_run() -> void:
 			intro.plate_text() if intro != null else "-", intro.sub_text() if intro != null else "-"])
 	if intro != null and intro.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		_fail("intro must not block swipes")
-	await _wait(1.35)
+	# Stanje, ne vrijeme (#115): najava završila (1,18 s) — rok je gornja granica, ne trajanje.
+	await SmokeWait.until(func() -> bool: return intro == null or not (intro.visible or intro.is_playing()), 10.0)
 	if intro != null and (intro.visible or intro.is_playing()):
 		_fail("intro should be gone after 1.2 s")
 	var chip := run.get_node("HUD/TopHud/LevelChip") as Control
@@ -369,7 +379,8 @@ func _check_endless_run() -> void:
 		_fail("new tier should show 'Pace 1' and a gust (pace %d, gust %d)" % [fx.pace_played, gust.played - g0])
 	if ec.pace_text() != "Pace 1" or ec.best_text() != "Best 0:30":
 		_fail("chip should read Pace 1 / Best 0:30, got %s / %s" % [ec.pace_text(), ec.best_text()])
-	await _wait(1.1)
+	# Stanje, ne vrijeme (#115): pilula traje 0,92 s; čekamo da nestane (rok je gornja granica).
+	await SmokeWait.until(func() -> bool: return not fx.is_pace_visible(), 10.0)
 	if fx.is_pace_visible():
 		_fail("Pace pill should be gone after 0.92 s")
 	# Stepenica je već 3 (Pace svakih 10 s) — ovdje se mjeri samo efekat rekorda.
@@ -405,7 +416,8 @@ func _check_endless_run() -> void:
 		_fail("Endless pause header should show the clock")
 	if quit_btn.icon_disc != UiLevels.MINT or str(quit_btn.icon_tex.resource_path).find("icon_basket") < 0:
 		_fail("Quit to camp should carry the basket in a mint disc in Endless")
-	await _wait(1.0)
+	# Stanje, ne vrijeme (#115): efekat rekorda (~0,9 s) se ugasio — čekamo stanje, ne 1,0 s.
+	await SmokeWait.until(func() -> bool: return fx.live_sprites() == 0, 10.0)
 	if fx.live_sprites() != 0:
 		_fail("Endless fx should be idle after the moments, %d live" % fx.live_sprites())
 
@@ -543,7 +555,8 @@ func _check_endless_button() -> void:
 	if face.unlocked or early[0] != 0 or face.is_animating():
 		_fail("locked face must stay locked after loading (unlocked %s, bubbles %d)" % [str(face.unlocked), early[0]])
 	face.play_locked_tap(host)
-	await _wait(0.45)
+	# Stanje, ne vrijeme (#115): tres (0,3 s) završio — _anim prazan; rok je gornja granica.
+	await SmokeWait.until(func() -> bool: return not face.is_animating(), 10.0)
 	if face.is_animating() or absf(host.position.x) > 0.01:
 		_fail("locked tap shake should settle in 0.3 s")
 	face.apply(true, 15, 192.0)
@@ -557,18 +570,23 @@ func _check_endless_button() -> void:
 	view.show_season("lantern_meadow", 15)
 	var got: Array = []
 	view.endless_unlocked.connect(func(id: String) -> void: got.append(id))
+	# Stanje, ne vrijeme (#115): skok (≤ 1,2 s) gotov = hop_finished (emituje se u _hop_done, odmah
+	# prije najave otključavanja) — poslije njega je lista najava konačna za taj skok.
+	var hops := [0]
+	view.hop_finished.connect(func() -> void: hops[0] += 1)
 	view.play_hop(15, 16)
-	await _wait(1.6)
+	await SmokeWait.until(func() -> bool: return hops[0] >= 1, 10.0)
 	if got != ["lantern_meadow"]:
 		_fail("hop 15 → 16 should announce the Endless unlock once, got %s" % str(got))
 	view.show_season("lantern_meadow", 15)
 	view.play_hop(15, 16)
-	await _wait(1.6)
+	await SmokeWait.until(func() -> bool: return hops[0] >= 2, 10.0)
 	if got.size() != 1:
 		_fail("the unlock moment must play only once per season")
 	var bubbles := early
 	face.play_unlock(host)
-	await _wait(1.6)
+	# Stanje, ne vrijeme (#115): otključavanje (0,4 + 1,1 s) završeno — _anim prazan.
+	await SmokeWait.until(func() -> bool: return not face.is_animating(), 10.0)
 	if not face.unlocked or face.is_animating() or bubbles[0] != 1 or absf(host.position.x) > 0.01:
 		_fail("unlock animation should end open with one bubble (unlocked %s, bubbles %d)" % [str(face.unlocked), bubbles[0]])
 	view.queue_free()
