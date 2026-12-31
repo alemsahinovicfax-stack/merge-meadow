@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "catalog_version": 3,
+  "catalog_version": 4,
   "surfaces": {
     "field": "Home",
     "season_card": "Home",
@@ -67,10 +67,16 @@
       "preview_args": { "scene": "run" },
       "applies_to": ["run", "shop"],
       "allow_default": true,
+      "multi": true,
       "default_title": "No decor",
       "toast": "Runs show {title}",
+      "toast_off": "{title} left your runs",
       "empty_text": "Trail decor comes from the Shop."
     }
+  ],
+  "retired": [
+    { "id": "trail_mushroom_ring", "slot": "trail", "title": "Mushroom Rings", "refund": 2500, "since": 4 },
+    { "id": "trail_bunting", "slot": "trail", "title": "Bunting Flags", "refund": 2500, "since": 4 }
   ],
   "items": [
     {
@@ -293,28 +299,6 @@
       "look": { "decor": "windmill" }
     },
     {
-      "id": "trail_mushroom_ring",
-      "slot": "trail",
-      "title": "Mushroom Rings",
-      "description": "Fairy rings of spotted mushrooms.",
-      "coin_cost": 2500,
-      "source": "shop",
-      "order": 40,
-      "new_since": 3,
-      "look": { "decor": "mushroom_ring" }
-    },
-    {
-      "id": "trail_bunting",
-      "slot": "trail",
-      "title": "Bunting Flags",
-      "description": "Festive flags cheer you along.",
-      "coin_cost": 2500,
-      "source": "shop",
-      "order": 50,
-      "new_since": 3,
-      "look": { "decor": "bunting" }
-    },
-    {
       "id": "trail_crystal_post",
       "slot": "trail",
       "title": "Crystal Posts",
@@ -324,6 +308,102 @@
       "order": 60,
       "new_since": 3,
       "look": { "decor": "crystal_post" }
+    },
+    {
+      "id": "trail_scarecrow",
+      "slot": "trail",
+      "title": "Meadow Scarecrows",
+      "description": "A friendly scarecrow sways hello.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "country_bloom",
+      "order": 110,
+      "new_since": 4,
+      "look": { "decor": "scarecrow" }
+    },
+    {
+      "id": "trail_iceberg",
+      "slot": "trail",
+      "title": "Little Icebergs",
+      "description": "Icebergs glint by the frozen lane.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "frost_orchard",
+      "order": 120,
+      "new_since": 4,
+      "look": { "decor": "iceberg" }
+    },
+    {
+      "id": "trail_firefly_jar",
+      "slot": "trail",
+      "title": "Firefly Jars",
+      "description": "Jars of fireflies glow at dusk.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "lantern_meadow",
+      "order": 130,
+      "new_since": 4,
+      "look": { "decor": "firefly_jar" }
+    },
+    {
+      "id": "trail_acorn_house",
+      "slot": "trail",
+      "title": "Acorn Birdhouses",
+      "description": "Cozy acorn homes for forest birds.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "amber_canopy",
+      "order": 140,
+      "new_since": 4,
+      "look": { "decor": "acorn_house" }
+    },
+    {
+      "id": "trail_moon_chimes",
+      "slot": "trail",
+      "title": "Moon Chimes",
+      "description": "Crescent chimes sway in the night.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "moonlit_warren",
+      "order": 150,
+      "new_since": 4,
+      "look": { "decor": "moon_chimes" }
+    },
+    {
+      "id": "trail_lighthouse",
+      "slot": "trail",
+      "title": "Tiny Lighthouses",
+      "description": "A little light by the tide.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "coral_tide",
+      "order": 160,
+      "new_since": 4,
+      "look": { "decor": "lighthouse" }
+    },
+    {
+      "id": "trail_star_pinwheel",
+      "slot": "trail",
+      "title": "Star Pinwheels",
+      "description": "Starry pinwheels spin as you pass.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "starfall_glade",
+      "order": 170,
+      "new_since": 4,
+      "look": { "decor": "star_pinwheel" }
+    },
+    {
+      "id": "trail_ember_brazier",
+      "slot": "trail",
+      "title": "Ember Braziers",
+      "description": "Warm braziers flicker by the fen.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "ember_fen",
+      "order": 180,
+      "new_since": 4,
+      "look": { "decor": "ember_brazier" }
     }
   ]
 }

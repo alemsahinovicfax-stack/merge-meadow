@@ -12,6 +12,9 @@ const SCENE_COLLECTION := "res://scenes/ui/collection_journal.tscn"
 ## Ormar (design_handoff_wardrobe): slotovi čiji se izgled promijenio — svaka
 ## površina iz slot.applies_to se osvježi bez restarta.
 signal cosmetics_changed(slots: Array)
+## Trail v2 (sljedeci-build/trail-ukrasi-v2.md § 4): uključeni ukrasi uz stazu poslije svake promjene
+## (prekidač, kupovina, Ormar, izbacivanje). Uz njega ide i cosmetics_changed(["trail"]).
+signal trail_enabled_changed(ids: Array)
 ## Build 23 (analitika v2): bilješke za Analytics — samo brojevi i kategorije iz koda.
 ## "coins" {n: ±coina, src: izvor / namjena} · "run" {level, season, failed, endless, counted, frontier}
 ## · "upgrade" {track, level, season} · "camp_sale" {flowers, seeds}. Vidi AnalyticsEvents.
@@ -1210,6 +1213,9 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	_repair_album_from_stash()
 	_repair_album_from_lifetime()
 	if boosters.migrate_legacy_inventory():
+		save_player_save()
+	# Trail v2: izbačeni ukrasi → povrat coina jednom; coini i brisanje stvari u istom snimanju (T6).
+	if cosmetics.retire_removed():
 		save_player_save()
 	return true
 
@@ -3779,6 +3785,41 @@ func revoke_iap_cosmetics() -> void:
 ## Ormar: primijeni sve izbore odjednom (jedan save) — vraća promijenjene slotove.
 func apply_wardrobe(pending: Dictionary) -> Array:
 	return cosmetics.apply_wardrobe(pending)
+
+
+## Trail v2 — API za Looks i Garderobu (prekidač On / Off po ukrasu; trail-ukrasi-v2.md § 4).
+## false = ništa se nije promijenilo (nije tvoj, nije Trail ili je već tako).
+func set_trail_enabled(item_id: String, on: bool) -> bool:
+	return cosmetics.set_trail_enabled(item_id, on)
+
+
+## Uključeni ukrasi uz stazu (svi sezona), redom uključivanja.
+func get_enabled_trail_ids() -> Array[String]:
+	return cosmetics.enabled_trail_ids()
+
+
+func is_trail_enabled(item_id: String) -> bool:
+	return cosmetics.is_trail_enabled(item_id)
+
+
+## Sezona ukrasa ("" = opšti, vidi se u svakoj sezoni).
+func trail_season_of(item_id: String) -> String:
+	return CosmeticCatalog.get_item_season(item_id)
+
+
+## Uključeni ukrasi koji se vide u runu sezone `season_id` (opšti + ukrasi te sezone).
+func trail_ids_for_run(season_id: String) -> Array[String]:
+	return RunTrailDecor.eligible_ids(cosmetics.enabled_trail_ids(), season_id)
+
+
+## "" = stvar se smije kupiti; inače razlog za igrača („Unlock Frost Orchard first.“).
+func trail_locked_reason(item_id: String) -> String:
+	return cosmetics.locked_reason(item_id)
+
+
+## Poruka o izbačenim ukrasima i povratu coina — jednom (Home je pokaže), pa "".
+func poll_trail_refund_notice() -> String:
+	return cosmetics.poll_refund_notice()
 
 
 func get_booster_count(booster_id: String) -> int:
