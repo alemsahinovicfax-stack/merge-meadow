@@ -83,42 +83,35 @@ func _check_album(hub: Node, host: Node) -> void:
 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	await create_timer(1.5).timeout
 	var journal := host.get_node("Page_%d" % MetaHubPages.COLLECTION) as Control
+	# U4: kartica cvijeta crta ploču u boji rijetkosti (posvijetljenu) i ivicu rijetkosti; nema zvjezdica ni „T3“.
+	var album: Node = journal.call("album")
+	album.call("open_page", SID, "", false)
+	var t0 := Time.get_ticks_msec()
+	while bool(journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
+		await process_frame
 	var seen := {}
 	var crystals := 0
-	for row in journal.find_children("*", "CollectionJournalRow", true, false):
-		var type_id := str(row.call("get_type_id"))
+	for card in (album.call("current_page") as Node).call("cards"):
+		var type_id := str(card.call("get_type_id"))
 		if not found_in_cb(type_id):
 			continue
 		var r := SeedCatalog.rarity(type_id)
 		seen[r] = true
-		var panel := row.get_node("Panel") as PanelContainer
-		var sb := panel.get_theme_stylebox("panel") as StyleBoxFlat
-		if sb == null or not _same(sb.bg_color, UiPalette.rarity_bg_color(r)):
-			_fail("album %s (r%d): row bg %s, want %s" % [type_id, r, sb.bg_color if sb else "none", UiPalette.rarity_bg_color(r)])
-		elif not _same(sb.border_color, UiPalette.rarity_edge_color(r)):
-			_fail("album %s: row edge %s, want %s" % [type_id, sb.border_color, UiPalette.rarity_edge_color(r)])
-		if row.find_child("RarityStars", true, false) != null:
-			_fail("album %s: RarityStars label still exists" % type_id)
-		for lab in row.find_children("*", "Label", true, false):
-			if (lab as Label).visible and _has_star((lab as Label).text):
-				_fail("album %s: label '%s' shows a star" % [type_id, (lab as Label).text])
-		var frames := row.find_children("Frame", "Panel", true, false)
-		var kept := int((_gs.get("collection_kept_tiers") as Dictionary).get(type_id, 0))
-		# FIX-TEL-9f: natpis „T3“ na trećem slotu izbačen — ne smije postojati nijedan.
-		if row.find_child("TierTag", true, false) != null:
-			_fail("album %s: the 'T3' tag must be gone (FIX-TEL-9f)" % type_id)
-		for lab in row.find_children("*", "Label", true, false):
-			if (lab as Label).visible and (lab as Label).text.strip_edges() == "T3":
-				_fail("album %s: a label still reads 'T3'" % type_id)
-		if kept >= 3:
+		var want_bg := UiPalette.rarity_bg_color(r).lerp(Color.WHITE, 0.28)
+		var bg: Color = card.call("plate_color")
+		if not _same(bg, want_bg):
+			_fail("album %s (r%d): plate %s, want %s" % [type_id, r, bg, want_bg])
+		elif not _same(card.call("edge_color"), UiPalette.rarity_edge_color(r)):
+			_fail("album %s: edge %s, want %s" % [type_id, card.call("edge_color"), UiPalette.rarity_edge_color(r)])
+		for lab in (card as Node).find_children("*", "Label", true, false):
+			if (lab as Label).visible and (_has_star((lab as Label).text) or (lab as Label).text.strip_edges() == "T3"):
+				_fail("album %s: label '%s' shows a star or T3" % [type_id, (lab as Label).text])
+		if int(card.call("shown_tier")) >= 3:
 			crystals += 1
-			var fsb := (frames[2] as Panel).get_theme_stylebox("panel") as StyleBoxFlat
-			if fsb == null or not _same(fsb.bg_color, UiPalette.TIER_FRAME_BG) or not _same(fsb.border_color, UiPalette.TIER_FRAME_EDGE):
-				_fail("album %s: T3 crystal frame must be neutral (TIER_FRAME_*), got %s" % [type_id, fsb.bg_color if fsb else "none"])
 	if seen.size() < 3:
-		_fail("album: expected r1, r2 and r3 rows, saw %s" % str(seen.keys()))
+		_fail("album: expected r1, r2 and r3 cards, saw %s" % str(seen.keys()))
 	if crystals < 3:
-		_fail("album: expected 3 kept T3 rows, got %d" % crystals)
+		_fail("album: expected 3 kept T3 cards, got %d" % crystals)
 
 
 func found_in_cb(type_id: String) -> bool:

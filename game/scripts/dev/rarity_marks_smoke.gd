@@ -197,38 +197,52 @@ func _case_journal() -> void:
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	await create_timer(1.5).timeout
 	var journal := _page(MetaHubPages.COLLECTION)
+	# U4: kartice sezone SID su na njenoj stranici Albuma; znak je gore lijevo na ploči (K10).
+	var album: Node = journal.call("album")
+	album.call("open_page", SID, "", false)
 	var t0 := Time.get_ticks_msec()
-	while bool(journal.get("_building")) and Time.get_ticks_msec() - t0 < 8000:
+	while bool(journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _redraw_all()
 	var on := 0
 	var locked_seen := 0
-	for row in journal.find_children("*", "CollectionJournalRow", true, false):
-		var t := str(row.call("get_type_id"))
-		var mark := row.find_child("RarityMark", true, false) as Control
-		if not _check(mark != null, "2: Journal row %s has no RarityMark" % t):
+	for card in (album.call("current_page") as Node).call("cards"):
+		var t := str(card.call("get_type_id"))
+		var mark := card.call("rarity_mark") as Control
+		if not _check(mark != null, "2: Journal card %s has no RarityMark" % t):
 			continue
 		if found.has(t):
-			_check(mark.is_visible_in_tree(), "2: discovered row %s shows its mark" % t)
+			_check(mark.is_visible_in_tree(), "2: discovered card %s shows its mark" % t)
 			_expect("2 Journal", mark, SeedCatalog.rarity(t))
-			# Znak ispred imena, na visini imena, ne preko slova; ostaje u redu.
+			var plate: Rect2 = card.call("plate_rect")
+			var pr := Rect2((card as Control).get_global_transform() * plate.position, plate.size)
 			var mr := _mark_rect(mark)
-			var name_lab := row.get("_name") as Control
-			var tr := _text_rect(name_lab)
-			_check(not mr.intersects(tr), "2: %s mark overlaps the name %s / %s" % [t, mr, tr])
-			_check(mr.end.x <= tr.position.x and tr.position.x - mr.end.x <= 16.0, "2: %s mark sits right before the name (%s / %s)" % [t, mr, tr])
-			_check(absf(mr.get_center().y - tr.get_center().y) <= 4.0, "2: %s mark is level with the name (%s / %s)" % [t, mr, tr])
-			_check((row.get_node("Panel") as Control).get_global_rect().encloses(mr), "2: %s mark stays inside the row" % t)
+			_check(pr.grow(0.5).encloses(mr), "2: %s mark stays on the card plate (%s / %s)" % [t, mr, pr])
 			if _journal_row == null:
-				_journal_row = row
+				_journal_row = card
 			on += 1
-		elif mark.visible == false:
+		elif not mark.is_visible_in_tree():
 			locked_seen += 1
-	_check(on >= 6, "2: all 6 Country Bloom rows carry a mark (got %d)" % on)
-	_check(locked_seen >= 1, "2: locked rows have no mark (none seen)")
+	_check(on >= 6, "2: all 6 Country Bloom cards carry a mark (got %d)" % on)
+	# Sve kartice Country Bloom su otkrivene: zaključane („???") su na stranici zaključane sezone.
+	for p in album.call("pages"):
+		var sid := str((p as Dictionary).get("sid", ""))
+		if sid == SID or bool((p as Dictionary).get("playable", true)):
+			continue
+		album.call("open_page", sid, "", false)
+		t0 = Time.get_ticks_msec()
+		while bool(journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
+			await process_frame
+		await _redraw_all()
+		for card in (album.call("current_page") as Node).call("cards"):
+			var mark := card.call("rarity_mark") as Control
+			if (card as Control).visible and bool(card.call("is_locked")) and mark != null and not mark.is_visible_in_tree():
+				locked_seen += 1
+		break
+	album.call("open_page", SID, "", false)
+	_check(locked_seen >= 1, "2: locked cards have no mark (none seen)")
 
 
-## Pravougaonik nacrtanog znaka (inline: lijevi dio čvora, visina = centar čvora).
 func _mark_rect(mark: Control) -> Rect2:
 	var side := float(mark.get("mark_size"))
 	var r := mark.get_global_rect()
@@ -433,8 +447,9 @@ func _case_settings_toggle() -> void:
 		# Igrač ugasi prekidač pa otvori Journal: znak više ne gura ime udesno.
 		_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 		await _frames(8)
-		var jm := _journal_row.find_child("RarityMark", true, false) as Control
-		_check(jm.get_combined_minimum_size() == Vector2.ZERO, "9: Journal mark gives its place back to the name when off (%s)" % jm.get_combined_minimum_size())
+		# U4: znak je na ploči kartice (ne u liniji imena), pa isključen samo ne crta ništa.
+		var jm := _journal_row.call("rarity_mark") as Control
+		_check(jm != null and UiPalette.rarity_marks_drawn.is_empty(), "9: Journal card mark draws nothing when off")
 	screen.call("_on_toggle", "rarity_shapes")
 	await _frames(3)
 	_check(UiPalette.rarity_shapes, "9: toggle on again")

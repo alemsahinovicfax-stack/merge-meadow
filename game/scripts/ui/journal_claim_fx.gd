@@ -122,6 +122,8 @@ var slot: Control
 var radius: float = 36.0
 ## Pomak faze (s) — redovi ne trepću u istom taktu.
 var phase: float = 0.0
+## Oznaka „Tap!" ispod kruga. Kartica Albuma (U4) ima svoju pilulu „+N", pa je gasi.
+var show_label: bool = true
 
 var _waiting: bool = false
 var _calm: bool = false
@@ -186,7 +188,7 @@ func set_waiting(on: bool) -> void:
 	elif _burst_t < 0.0:
 		visible = false
 	_glow.visible = on
-	_pill.visible = on
+	_pill.visible = on and show_label
 	_mat.set_shader_parameter("motion", 0.0 if _calm else 1.0)
 	_mat.set_shader_parameter("radius", radius)
 	_mat.set_shader_parameter("phase", phase)

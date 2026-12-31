@@ -1,14 +1,16 @@
 extends SceneTree
 
-## Build 22 (izmjene 8 i 16): Journal u hubu, PRAVI InputEventScreenTouch / ScreenDrag kroz viewport.
+## Build 22 (izmjene 8 i 16) + U4 (redizajn): Journal u hubu, PRAVI InputEventScreenTouch / ScreenDrag
+## kroz viewport.
 ##   1. brojač Journala = NEW + ★3 nagrade spremne za tap (vrsta se broji jednom);
-##   2. ulazak s novim cvijetom u daljoj sezoni NE skrola: lista je na vrhu, a sezona na vrhu je
-##      cijela na ekranu (i kad se gradnja redova završi);
-##   3. ★3 red čeka tap: oznaka, tekst s iznosom, efekat radi, krug zatitra;
-##   4. povlačenje koje POČNE na kristalu skrola listu i NE daje nagradu;
-##   5. tap na kristal: +30 / 60 / 120 coina po rijetkosti, jednom; P11-A: zvuk (seed_pick + gift,
+##   2. ulazak s novim cvijetom u daljoj sezoni otvori NJENU stranicu (spec § 3.2: prva s NEW ispred
+##      prve s nagradom), stranica je na vrhu, scena i traka sezone na ekranu, kartica nosi NEW;
+##   3. ★3 kartica čeka tap: pilula s iznosom, efekat radi, cvijet zatitra;
+##   4. povlačenje koje POČNE na piluli skrola stranicu i NE daje nagradu;
+##   5. tap na pilulu: +30 / 60 / 120 coina po rijetkosti, jednom; P11-A: zvuk (seed_pick + gift,
 ##      „tik" po komadu) i novčići se raspu kao berba (hubov ScatterBurst, 6 komada), brojač u
-##      headeru raste dok slijeću; drugi tap ništa; izlazak / povratak ne vraća „Tap!";
+##      headeru raste dok slijeću; drugi tap ne plaća (otvori detalj); izlazak / povratak ne vraća
+##      pilulu;
 ##   6. save: ključ `journal_t3_claimed`; stari save bez ključa → ★3 odmah spreman;
 ##   7. Reduce motion: mirna verzija (bez petlje i titranja), tap → jedan coin ravno (kao berba),
 ##      bez prstena, zvuk ostaje.
@@ -26,6 +28,7 @@ var _hub: Node
 var _journal: Node
 var _claims := 0
 var _heard: Array[String] = []
+var _album: Node
 
 
 func _initialize() -> void:
@@ -85,21 +88,21 @@ func _tap_now(pos: Vector2) -> void:
 	_touch(pos, false)
 
 
-func _rows(n: Node, out: Array) -> void:
-	for child in n.get_children():
-		if child.has_method("is_t3_claim_waiting"):
-			out.append(child)
-		else:
-			_rows(child, out)
-
-
+## Kartica na trenutnoj stranici Albuma (stari testovi: „red").
 func _row(type_id: String) -> Node:
-	var all: Array = []
-	_rows(_journal.get_node("%List"), all)
-	for r in all:
-		if str(r.call("get_type_id")) == type_id:
-			return r
-	return null
+	return _journal.call("row_for", type_id)
+
+
+func _page() -> Node:
+	return _album.call("current_page")
+
+
+func _scroll() -> ScrollContainer:
+	return _page().call("scroll") as ScrollContainer
+
+
+func _await_built() -> bool:
+	return await SmokeWait.until(func() -> bool: return not bool(_journal.call("is_building")), 30.0)
 
 
 func _zone_center(row: Node) -> Vector2:
@@ -125,7 +128,7 @@ func _leave_journal() -> void:
 	await _frames(6)
 
 
-## Čekaj da se izgradi prva sezona (redovi se grade po jedan u budžetu frejma).
+## Čekaj da se izgradi stranica (gradi se u komadima u budžetu frejma).
 func _await_row(type_id: String) -> Node:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 30000:
@@ -142,7 +145,15 @@ func _run() -> void:
 	_gs.set("tutorial_complete", true)
 	_gs.set("reduce_motion", false)
 	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
-	var order: Array = uj.call("order_seasons", _gs.call("get_collection_journal_entries"), str(_gs.get("active_season_id")))
+	# Stranice knjige, aktivna sezona prva (kao stari order_seasons, koji U4-b briše).
+	var order: Array = []
+	var book: Array = uj.call("book_pages", _gs.call("get_collection_journal_entries"))
+	for p in book:
+		if str(p["sid"]) == str(_gs.get("active_season_id")):
+			order.append(p)
+	for p in book:
+		if str(p["sid"]) != str(_gs.get("active_season_id")):
+			order.append(p)
 	if order.size() < 4:
 		return _fail("need at least 4 seasons in the Journal (got %d)" % order.size())
 	# Tri vrste iz sezone na vrhu (po rijetkosti, ako postoje) i jedna NEW u četvrtoj sezoni.
@@ -158,9 +169,33 @@ func _run() -> void:
 	if t_c == t_a or t_c == t_b:
 		t_c = str(top[2]["type_id"])
 	var far := str((order[3]["entries"] as Array)[0]["type_id"])
-	_gs.set("discovered_blooms", {t_a: true, t_b: true, t_c: true, far: true})
-	_gs.set("collection_kept_tiers", {t_a: 3, t_b: 3, t_c: 2})
-	_gs.set("journal_t3_claimed", {})
+	# Novi Journal (kao mockup): cvijeće zaključane sezone je „???" i nema NEW, pa ulazak ne vodi tamo.
+	# Sezona NEW cvijeta mora biti otključana (besplatna → unlocked, tema → owned_paid).
+	var far_def: Object = load("res://scripts/seasons/season_catalog.gd").call("get_def", str(order[3]["sid"]))
+	var sd: Object = _gs.get("seasons_domain")
+	var owned: Array = sd.get("unlocked" if bool(far_def.call("is_free")) else "owned_paid")
+	if not owned.has(str(order[3]["sid"])):
+		owned.append(str(order[3]["sid"]))
+	var set_found := {t_a: true, t_b: true, t_c: true, far: true}
+	var set_kept := {t_a: 3, t_b: 3, t_c: 2}
+	var set_claimed := {}
+	# Korak 6 učitava save (_apply_save_dict → _repair_album_from_stash): ★3 prethodne besplatne sezone
+	# svake otključane sezone dobija T3 + NEW (igrač ga je potrošio na otključavanje). Igrač koji je
+	# otključao sezonu NEW cvijeta ga već ima, pa je ovdje upisan i pokupljen — badge broji samo
+	# cvijeće testa. Stash prazan iz istog razloga.
+	for sid in (_gs.get("unlocked_seasons") as Array):
+		var prev := str(_gs.call("previous_free_id_for", str(sid)))
+		if prev.is_empty():
+			continue
+		var star3 := str(_gs.call("star3_type_id_for_season", prev))
+		if not star3.is_empty() and not set_kept.has(star3):
+			set_found[star3] = true
+			set_kept[star3] = 3
+			set_claimed[star3] = true
+	_gs.set("discovered_blooms", set_found)
+	_gs.set("collection_kept_tiers", set_kept)
+	_gs.set("journal_t3_claimed", set_claimed)
+	_gs.set("garden_crystal_stash", {})
 	_gs.set("wallet_coins", 100)
 
 	# 1 · brojač
@@ -187,29 +222,34 @@ func _run() -> void:
 	_journal = await SmokeWait.hub_page(MetaHubPages.COLLECTION, 60.0)
 	if _journal == null:
 		return _fail("Journal page never loaded")
-	var row_a := await _await_row(t_a)
-	if row_a == null:
-		return _fail("row for %s not built" % t_a)
+	_album = _journal.call("album")
+	if not await _await_built():
+		return _fail("the Journal page is still building after 30 s")
 	if int(_gs.call("count_collection_journal_news")) != 2:
 		return _fail("after opening, the badge should count the 2 waiting claims, got %d" % int(_gs.call("count_collection_journal_news")))
 
-	# 2 · bez skrola do novog cvijeta; sezona na vrhu cijela na ekranu
-	var scroll: ScrollContainer = _journal.get("list_scroll")
-	var t0 := Time.get_ticks_msec()
-	while bool(_journal.get("_building")) and Time.get_ticks_msec() - t0 < 30000:
-		await process_frame
-	if bool(_journal.get("_building")):
-		return _fail("Journal rows still building after 30 s")
+	# 2 · ulazak: stranica novog cvijeta (spec § 3.2), na vrhu, scena i traka na ekranu
+	var far_sid := SeedCatalog.season_id_for(far)
+	if str(_album.call("current_season_id")) != far_sid:
+		return _fail("entry should open the page of the NEW bloom (%s), got %s" % [far_sid, str(_album.call("current_season_id"))])
 	await _frames(6)
-	if scroll.scroll_vertical != 0:
-		return _fail("Journal must not scroll to the new bloom (scroll %d)" % scroll.scroll_vertical)
-	var groups: Array = _journal.get("_groups")
-	var top_group: Control = groups[0]["group"]
-	var view := scroll.get_global_rect()
-	var gr := top_group.get_global_rect()
-	if gr.position.y < view.position.y - 0.5 or gr.end.y > view.end.y + 0.5:
-		return _fail("top season should be fully on screen: group %s, list %s" % [str(gr), str(view)])
-	print("journal_claim_smoke: top season %.0f..%.0f in list %.0f..%.0f (scroll 0)" % [gr.position.y, gr.end.y, view.position.y, view.end.y])
+	if _scroll().scroll_vertical != 0:
+		return _fail("the entry page must start at the top (scroll %d)" % _scroll().scroll_vertical)
+	var view := (_page() as Control).get_global_rect()
+	var bar_r := (_page().call("bar") as Control).get_global_rect()
+	if bar_r.position.y < view.position.y - 0.5 or bar_r.position.y + 100.0 > view.end.y:
+		return _fail("scene and season bar should be on screen: bar %s, page %s" % [str(bar_r), str(view)])
+	var far_card := _row(far)
+	if far_card == null or not bool(far_card.call("is_new_visible")):
+		return _fail("the %s card should carry NEW on its page" % far)
+	print("journal_claim_smoke: entry page %s, bar %.0f in page %.0f..%.0f (scroll 0)" % [far_sid, bar_r.position.y, view.position.y, view.end.y])
+	# Nagrade su u prvoj sezoni: njena stranica (bez animacije).
+	_album.call("open_page", str(order[0]["sid"]), "", false)
+	var row_a := await _await_row(t_a)
+	if row_a == null:
+		return _fail("card for %s not built" % t_a)
+	await _await_built()
+	var scroll := _scroll()
 
 	# 3 · red čeka tap
 	if not bool(row_a.call("is_t3_claim_waiting")):
@@ -217,9 +257,9 @@ func _run() -> void:
 	var fx: Control = row_a.call("get_claim_fx")
 	if not bool(fx.call("is_animating")) or not bool(fx.call("is_wobbling")) or not fx.visible or fx.is_processing():
 		return _fail("claim effect should animate in the shader + wobble tween, no _process while waiting")
-	var cap := str(row_a.call("get_caption_text"))
-	if cap.find(str(want_a)) < 0:
-		return _fail("caption should name the reward %d, got '%s'" % [want_a, cap])
+	var pill: Control = row_a.call("get_claim_zone")
+	if not pill.visible or int(pill.get("coins")) != want_a:
+		return _fail("the reward pill should show +%d (visible %s, coins %d)" % [want_a, str(pill.visible), int(pill.get("coins"))])
 	# Stanje, ne vrijeme (#115): titranje je tween u petlji (WOBBLE_EVERY 2,4 s, od toga 0,5 s
 	# trzaj). Uzorak jednom po frejmu kroz 2,7 s je na zagušenom laptopu (frejm 200+ ms)
 	# promašio cijeli trzaj (integracija build 23). Zato: tween mora sam ići (vrijeme mu raste),
@@ -245,10 +285,11 @@ func _run() -> void:
 	if float(still) < float(steps) * 0.5:
 		return _fail("the crystal should rest between wobbles (still in %d of %d steps)" % [still, steps])
 	if not bool(_row(t_b).call("is_t3_claim_waiting")) or bool(_row(t_c).call("is_t3_claim_waiting")):
-		return _fail("only ★3 rows wait (t_b yes, t_c T2 no)")
-	row_a.connect("t3_claimed", func(_id: String, _c: int) -> void: _claims += 1)
+		return _fail("only ★3 cards wait (t_b yes, t_c T2 no)")
+	# Claim = zahtjev kartice koji je platio (novčanik se provjerava uz svaki).
+	row_a.connect("claim_requested", func(_id: String, _c: Node) -> void: _claims += 1)
 
-	# 4 · povlačenje s kristala skrola i ne daje nagradu
+	# 4 · povlačenje s pilule skrola i ne daje nagradu
 	var start := _zone_center(row_a)
 	_touch(start, true)
 	await process_frame
@@ -262,9 +303,9 @@ func _run() -> void:
 		last_scroll[0] = scroll.scroll_vertical
 		return same, 5.0)
 	if scroll.scroll_vertical < 120:
-		return _fail("a drag that starts on the crystal should scroll the list (scroll %d)" % scroll.scroll_vertical)
+		return _fail("a drag that starts on the pill should scroll the page (scroll %d)" % scroll.scroll_vertical)
 	if int(_gs.get("wallet_coins")) != 100 or _claims != 0 or not bool(row_a.call("is_t3_claim_waiting")):
-		return _fail("a drag on the crystal must not claim (wallet %d, claims %d)" % [int(_gs.get("wallet_coins")), _claims])
+		return _fail("a drag on the pill must not claim (wallet %d, claims %d)" % [int(_gs.get("wallet_coins")), _claims])
 	scroll.scroll_vertical = 0
 	await _frames(4)
 
@@ -278,7 +319,7 @@ func _run() -> void:
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a:
 		return _fail("tap should claim once: wallet %d, want %d, claims %d" % [int(_gs.get("wallet_coins")), 100 + want_a, _claims])
 	if bool(row_a.call("is_t3_claim_waiting")) or (row_a.call("get_claim_zone") as Control).visible:
-		return _fail("after the claim the row must stop waiting")
+		return _fail("after the claim the card must stop waiting")
 	if not fx.visible or not fx.is_processing() or bool(fx.call("is_wobbling")):
 		return _fail("the burst should play after the tap (and the wobble stop)")
 	if not _heard.has("gift") or not _heard.has("seed_pick"):
@@ -312,14 +353,19 @@ func _run() -> void:
 	await _tap(_zone_center(row_a))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a:
 		return _fail("a second tap must not pay again")
+	# Na kartici drugi tap na isto mjesto otvori detalj cvijeta (pilule više nema).
+	if bool(_journal.call("is_flower_detail_open")):
+		_journal.call("close_flower_detail", false)
+		await _frames(4)
 	if int(_gs.call("count_collection_journal_news")) != 1:
 		return _fail("badge should drop to 1 (t_b), got %d" % int(_gs.call("count_collection_journal_news")))
 	await _leave_journal()
 	await _open_journal()
 	await _frames(8)
+	# Povratak: NEW je viđen, pa prva stranica s nagradom (t_b) = ista stranica.
 	var back := await _await_row(t_a)
 	if back == null:
-		return _fail("row for %s missing after coming back" % t_a)
+		return _fail("card for %s missing after coming back (page %s)" % [t_a, str(_album.call("current_season_id"))])
 	if bool(back.call("is_t3_claim_waiting")):
 		return _fail("leaving and coming back must not bring the claim back")
 
@@ -345,8 +391,9 @@ func _run() -> void:
 	if not bool(fx_b.call("is_animating")):
 		return _fail("t_b effect should animate before Reduce motion")
 	_gs.set("reduce_motion", true)
-	# Settings preko huba: Journal se ne napušta, redovi se usklade pri sljedećoj primjeni.
-	_journal.call("refresh_for_meta_hub")
+	# Settings preko huba: Journal se ne napušta; prekidač javi grupi UiMotion.RM_GROUP (poslije UZ
+	# to radi ui_settings.gd), pa pilula odmah stane bez ponovnog ulaska.
+	call_group("reduce_motion_listeners", "on_reduce_motion_changed")
 	await _frames(4)
 	await SmokeWait.until(func() -> bool:
 		return not bool(fx_b.call("is_animating")) and not bool(fx_b.call("is_wobbling")) and not fx_b.is_processing(), 5.0)
@@ -355,11 +402,17 @@ func _run() -> void:
 	if absf((fx_b.get("slot") as Control).rotation) > 0.0001:
 		return _fail("Reduce motion: the crystal must not wobble")
 	_claims = 0
-	row_b.connect("t3_claimed", func(_id: String, _c: int) -> void: _claims += 1)
+	row_b.connect("claim_requested", func(_id: String, _c: Node) -> void: _claims += 1)
+	# Kartice su 3 u redu: t_b može biti u drugom redu, ispod vidljivog dijela stranice (#363).
+	_page().call("scroll_to_card", t_b, false)
+	await _frames(3)
 	# Odmah poslije puštanja (#115): jedan novčić ravno leti samo 0,35 s.
 	_tap_now(_zone_center(row_b))
 	if _claims != 1 or int(_gs.get("wallet_coins")) != 100 + want_a + want_b:
-		return _fail("Reduce motion: tap should still claim (wallet %d)" % int(_gs.get("wallet_coins")))
+		var sc: ScrollContainer = _page().call("scroll")
+		return _fail("Reduce motion: tap should still claim (wallet %d, claims %d, pill %s, scroll %s at %d, bar %s)" % [
+			int(_gs.get("wallet_coins")), _claims, str((row_b.call("get_claim_zone") as Control).get_global_rect()),
+			str(sc.get_global_rect()), sc.scroll_vertical, str((_page().call("bar") as Control).get_global_rect())])
 	if int(burst.call("active_pieces")) != 1 or _flyers(row_b) != 0:
 		return _fail("Reduce motion: one coin flies straight (like the harvest), got %d pieces, %d own" % [int(burst.call("active_pieces")), _flyers(row_b)])
 	if fx_b.visible or fx_b.is_processing():
@@ -368,7 +421,12 @@ func _run() -> void:
 		return _fail("Reduce motion: the claim is still heard (heard %s)" % str(_heard))
 	await SmokeWait.until(func() -> bool: return int(_gs.call("count_collection_journal_news")) == 0, 5.0)
 	if int(_gs.call("count_collection_journal_news")) != 0:
-		return _fail("badge should be 0 after both claims")
+		var waiting: Array = []
+		for id in (_gs.get("collection_kept_tiers") as Dictionary):
+			if bool(_gs.call("is_journal_t3_claimable", str(id))):
+				waiting.append(id)
+		return _fail("badge should be 0 after both claims (got %d: pending %s, claimable %s)" % [
+			int(_gs.call("count_collection_journal_news")), str(_gs.get("collection_journal_pending")), str(waiting)])
 	_gs.set("reduce_motion", false)
 	CampSmokeUtil.restore_save(self, _backup)
 	print("journal_claim_smoke OK")
