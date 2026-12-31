@@ -13,6 +13,7 @@ extends SceneTree
 ## Headless: godot --headless --path game -s res://scripts/dev/rarity_colors_home_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SID := "country_bloom"
 const CHIP := "res://scripts/ui/popup/reward_chip.gd"
 const POPUPS := "res://scripts/visual/ui_popups.gd"
@@ -81,14 +82,20 @@ func _run() -> void:
 
 func _check_album(hub: Node, host: Node) -> void:
 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
-	await create_timer(1.5).timeout
-	var journal := host.get_node("Page_%d" % MetaHubPages.COLLECTION) as Control
+	# Stanje, ne vrijeme (#115): stranica Journala i sadržaj albuma se učitavaju u pozadini (pod
+	# opterećenjem i 20+ s), a open_page prije sadržaja ne radi ništa. Čeka se stranica, sadržaj, pa
+	# izgrađena stranica sezone — umjesto 1,5 s i ručne petlje od 8 s.
+	var jp: Node = await SmokeWait.hub_page(MetaHubPages.COLLECTION, 60.0)
+	var journal := jp as Control
+	if journal == null:
+		_fail("album: Journal page never loaded")
+		return
 	# U4: kartica cvijeta crta ploču u boji rijetkosti (posvijetljenu) i ivicu rijetkosti; nema zvjezdica ni „T3“.
 	var album: Node = journal.call("album")
+	await SmokeWait.until(func() -> bool: return int(journal.call("loaded_season_count")) > 0, 30.0)
 	album.call("open_page", SID, "", false)
-	var t0 := Time.get_ticks_msec()
-	while bool(journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
-		await process_frame
+	await SmokeWait.until(func() -> bool:
+		return str(album.call("current_season_id")) == SID and not bool(journal.call("is_building")), 30.0)
 	var seen := {}
 	var crystals := 0
 	for card in (album.call("current_page") as Node).call("cards"):
