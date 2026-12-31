@@ -20,6 +20,8 @@ extends SceneTree
 ## (go_to_page animirano, kao tap na tab): main prvog frejma i najgori frejm u 1,2 s = trzaj ulaska.
 ## Prvo crtanje novog Journala ide ispod pokrova huba (pravilo 14), pa ulazak ne smije platiti
 ## 255–363 ms (krug 5c). Varijanta je ono što je na putanji stranice; MM_LABEL je imenuje u CSV-u.
+##   MM_DETAIL=1 prvi tap na detalj poslije ulaska; MM_WARM_TAP=1 topli tapovi na nov cvijet, naizmjenično
+##   poslije brisanja keša na 1,0 (#142) i bez (U4-c; MM_WARM_N, MM_WARM_PARTS, MM_WARM_DUMP).
 ##
 ## Pokretanje BEZ --headless (GPU vrijeme), prozor van ekrana, bez zvuka, APPDATA na kopiji:
 ##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
@@ -42,6 +44,8 @@ var _pre_cb := Callable()
 var _errors := 0
 ## Cvijet za detalj (MM_DETAIL): prvi ★3 iz _setup_state.
 var _detail_id := ""
+## MM_WARM_TAP: otkriveni cvjetovi redom (svaki tap drugi).
+var _warm_ids: PackedStringArray = []
 
 
 func _initialize() -> void:
@@ -74,11 +78,14 @@ func _setup_state() -> void:
 	var seen := {}
 	var kept := {}
 	var pending := {}
-	for pi in mini(2, pages.size()):
+	# MM_WARM_TAP: sve sezone otkrivene — svaki topli tap otvara drugi cvijet (novi tekst za raspored).
+	var n_pages := pages.size() if OS.get_environment("MM_WARM_TAP") == "1" else mini(2, pages.size())
+	for pi in n_pages:
 		var entries: Array = pages[pi]["entries"]
 		for i in entries.size():
 			var t := str(entries[i]["type_id"])
 			seen[t] = true
+			_warm_ids.append(t)
 			if i < 2:
 				kept[t] = 3
 				if _detail_id.is_empty():
@@ -530,6 +537,8 @@ func _hub_mode() -> void:
 		await _sample_quiet(0.5)
 		if OS.get_environment("MM_DETAIL") == "1":
 			await _hub_detail(journal, label, rep)
+		if OS.get_environment("MM_WARM_TAP") == "1":
+			await _hub_warm_tap(journal, label, rep)
 
 
 ## MM_DETAIL=1 u hubu (U4-b): prvi tap na detalj poslije pripreme huba (novi: detalj je nacrtan ispod
@@ -561,6 +570,172 @@ func _hub_detail(journal: Node, label: String, rep: int) -> void:
 		label, rep, call_ms, str(fr), worst, call_ms + (fr[0] if not fr.is_empty() else 0.0)])
 	journal.call("close_flower_detail", false)
 	await _frames(4)
+
+
+## MM_WARM_TAP=1 u hubu (topli tap, GlyphCacheTrim #142): svaki tap drugi cvijet (svi otkriveni, nijedan dvaput
+## u procesu — isti cvijet ima već oblikovan tekst u kešu fonta i ne treba keš na 1,0), MM_WARM_N taps (zadano 10), naizmjenično
+## „trim" (brisanje keša na 1,0 0,4 s prije tapa — kao tajmer od 10 s dok igrač gleda stranicu) i „keep" (bez
+## brisanja). Periodično brisanje je za to vrijeme zaustavljeno, pa je razlika samo brisanje. Po tapu: poziv,
+## main frejmova 0–2, koliko glifova na 1,0 je raspored napravio ponovo i u kojim unosima.
+func _hub_warm_tap(journal: Node, label: String, rep: int) -> void:
+	if _detail_id.is_empty():
+		return
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	var timer := root.get_node_or_null("SceneRouter/GlyphCacheTrim") as Timer
+	if timer != null:
+		timer.stop()
+	var n := int(OS.get_environment("MM_WARM_N")) if not OS.get_environment("MM_WARM_N").is_empty() else 10
+	# zagrijavanje: prvo otvaranje u ovom ulasku se ne broji
+	journal.call("open_flower_detail", _detail_id, true)
+	await _frames(30)
+	journal.call("close_flower_detail", false)
+	await _frames(10)
+	var sums := {"trim": [], "keep": []}
+	for i in n:
+		var kind := "trim" if i % 2 == 0 else "keep"
+		if kind == "trim":
+			var removed: int = trim.call("trim_if_needed")
+			if removed <= 0:
+				print("JB warm_tap: trim removed nothing (oversampling %.3f, active %s)" % [float(trim.call("current_oversampling")), str(trim.call("active"))])
+		await _sample_quiet(0.4)
+		await process_frame
+		var before := _glyph_entries()
+		var dump_before := _glyph_dump() if OS.get_environment("MM_WARM_DUMP") == "1" and i < 2 else {}
+		var fid := _warm_ids[(rep * n + i + 1) % _warm_ids.size()]
+		var c0 := Time.get_ticks_usec()
+		journal.call("open_flower_detail", fid, true)
+		var call_ms := float(Time.get_ticks_usec() - c0) / 1000.0
+		var p_us := Time.get_ticks_usec()
+		var fr: Array[float] = []
+		while fr.size() < 3:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			var mm := _main_of_last_frame(p_us, now)
+			p_us = now
+			if mm >= 0.0:
+				fr.append(mm)
+		var after := _glyph_entries()
+		if not dump_before.is_empty():
+			_print_glyph_dump(dump_before, _glyph_dump(), "%s %s %s" % [kind, fid, str(journal.get("_detail").call("texts"))])
+		var added := 0
+		var grown := PackedStringArray()
+		for key: String in after:
+			var d := int(after[key]) - int(before.get(key, 0))
+			if d > 0:
+				added += d
+				grown.append("%s+%d" % [key, d])
+		(sums[kind] as Array).append(call_ms + fr[0])
+		_rows.append({"case": "warm_tap_" + kind, "variant": label, "rm": false, "rep": rep * 100 + i,
+			"call_ms": call_ms, "main_first": fr[0], "main_max": fr.max()})
+		print("JB warm_tap %-4s r%d %s tap %5.2f + f0 %5.2f = %5.2f ms, f1–2 %s, glifova na 1,0 +%d %s" % [
+			label, rep, kind, call_ms, fr[0], call_ms + fr[0], str(fr.slice(1)), added,
+			("[" + ", ".join(grown.slice(0, 14)) + "]") if kind == "trim" and i < 2 else ""])
+		journal.call("close_flower_detail", false)
+		await _frames(6)
+	if OS.get_environment("MM_WARM_PARTS") == "1":
+		await _warm_parts(trim, n * (_reps + 1))
+	for kind: String in sums:
+		var a: Array = sums[kind]
+		a.sort()
+		print("JB warm_tap %-4s r%d %s: median %.2f ms, min %.2f, max %.2f (n %d)" % [label, rep, kind,
+			float(a[a.size() >> 1]), float(a[0]), float(a[-1]), a.size()])
+	if timer != null:
+		timer.start()
+
+
+## MM_WARM_PARTS=1: dijelovi _Body.apply detalja za cvjetove koje tapovi nisu otvorili (svaki dio sam, ms):
+## prefetch T1–T3 (ResourceLoader.exists + BackgroundLoad.request), tekstura tiera odmah poslije (kao
+## _Hero.apply_art: load_threaded_get čeka učitavanje), bilješka, brojka uzgoja, raspored imena
+## (900 / 72) i bilješke (750 / 40) — naizmjenično poslije brisanja keša na 1,0 i bez.
+func _warm_parts(trim: Variant, start: int) -> void:
+	var fa: GDScript = load("res://scripts/visual/flower_assets.gd")
+	var fnotes: GDScript = load("res://scripts/seasons/flower_notes.gd") if ResourceLoader.exists("res://scripts/seasons/flower_notes.gd") else null
+	var stage: GDScript = load("res://scripts/visual/ui_stage.gd")
+	var name_f: Font = stage.call("font", 900, 72, 1.08, -0.01)
+	var note_f: Font = stage.call("font", 750, 40)
+	var entries := {}
+	for e: Dictionary in _gs.call("get_collection_journal_entries"):
+		entries[str(e.get("type_id", ""))] = e
+	for i in 8:
+		var idx := start + i
+		if idx >= _warm_ids.size():
+			break
+		var id := _warm_ids[idx]
+		var kind := "trim" if i % 2 == 0 else "keep"
+		if kind == "trim":
+			trim.call("trim_if_needed")
+		await _frames(3)
+		var t0 := Time.get_ticks_usec()
+		for tier in [1, 2, 3]:
+			fa.call("prefetch", [id], tier)
+		var t1 := Time.get_ticks_usec()
+		# kao _Hero.apply_art u istom pozivu: tekstura tiera odmah poslije zahtjeva (load_threaded_get čeka)
+		var kept_tier := clampi(int((_gs.get("collection_kept_tiers") as Dictionary).get(id, 1)), 1, 3)
+		var tg0 := Time.get_ticks_usec()
+		fa.call("get_texture", id, kept_tier)
+		var tex_ms := (Time.get_ticks_usec() - tg0) / 1000.0
+		var note := str(fnotes.call("note", id)) if fnotes != null else ""
+		var t2 := Time.get_ticks_usec()
+		var grown := int(_gs.call("star3_grown_count", id))
+		var t3 := Time.get_ticks_usec()
+		var nm := str((entries.get(id, {}) as Dictionary).get("display_name", id))
+		var w_name := 0.0
+		for word in nm.split(" ", false):
+			w_name += name_f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
+		name_f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 72)
+		var t4 := Time.get_ticks_usec()
+		var line := ""
+		for word in ("“%s”" % note).split(" ", false):
+			line = word if line.is_empty() else line + " " + word
+			note_f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+		var t5 := Time.get_ticks_usec()
+		print("JB parts %s %-16s prefetch %5.2f, tekstura T%d %5.2f, note %5.2f, grown %5.2f (%d), name %5.2f, note_wrap %5.2f ms" % [
+			kind, id, (t1 - t0) / 1000.0, kept_tier, tex_ms, (t2 - tg0) / 1000.0 - tex_ms, (t3 - t2) / 1000.0, grown, (t4 - t3) / 1000.0, (t5 - t4) / 1000.0])
+	await _frames(30)
+
+
+## MM_WARM_DUMP: glifovi po (ci, veličina) — koje nove glifove je raspored napravio na 1,0.
+func _glyph_dump() -> Dictionary:
+	var out := {}
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	for f: FontFile in trim.call("fonts"):
+		for ci in f.get_cache_count():
+			for sz: Vector2i in f.get_size_cache_list(ci):
+				out["%d|%d|%s|%s|%s" % [f.get_instance_id(), ci, str(f.get_variation_coordinates(ci)), str(f.get_embolden(ci)), str(sz)]] = f.get_glyph_list(ci, sz)
+	return out
+
+
+func _print_glyph_dump(a: Dictionary, b: Dictionary, what: String) -> void:
+	print("JB dump %s" % what)
+	for key: String in b:
+		var old: PackedInt32Array = a.get(key, PackedInt32Array())
+		var have := {}
+		for g in old:
+			have[g] = true
+		var fresh: Array = []
+		for g in (b[key] as PackedInt32Array):
+			if not have.has(g):
+				fresh.append(g)
+		if fresh.is_empty():
+			continue
+		var sample := PackedStringArray()
+		for g: int in fresh.slice(0, 24):
+			sample.append("%d/%d" % [g & 0xffffff, g >> 24])
+		print("JB dump   %s: %d → %d (+%d) %s" % [key, old.size(), (b[key] as PackedInt32Array).size(), fresh.size(), ", ".join(sample)])
+
+
+## Glifovi u kešu na 1,0 po unosu (težina|veličina) — Nunito i zadani font teme.
+func _glyph_entries() -> Dictionary:
+	var out := {}
+	var trim: Variant = load("res://scripts/visual/glyph_cache_trim.gd")
+	for f: FontFile in trim.call("fonts"):
+		for ci in f.get_cache_count():
+			var wght: Variant = f.get_variation_coordinates(ci).get("weight", f.get_variation_coordinates(ci).get(2003265652, "?"))
+			for sz: Vector2i in f.get_size_cache_list(ci):
+				# Varijacije iste težine dijele keš (#207; ~20 indeksa za 900 zbog razmaka UiStage.font): max, ne zbir.
+				var key := "w%s/%d" % [str(wght), sz.x]
+				out[key] = maxi(int(out.get(key, 0)), f.get_glyph_list(ci, sz).size())
+	return out
 
 
 # --- mjerenje ---
