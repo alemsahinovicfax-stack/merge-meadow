@@ -163,7 +163,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_MOONLIT: {
 		"title": "Moonlit Warren",
-		"description": "Unlock the Moonlit Warren theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Moonlit Warren: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€2.99",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_moonlit_warren",
@@ -172,7 +172,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_CORAL: {
 		"title": "Coral Tide Garden",
-		"description": "Unlock the Coral Tide Garden theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Coral Tide Garden: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€3.49",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_coral_tide",
@@ -181,7 +181,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_STARFALL: {
 		"title": "Starfall Glade",
-		"description": "Unlock the Starfall Glade theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Starfall Glade: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€2.99",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_starfall_glade",
@@ -190,7 +190,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_EMBER: {
 		"title": "Ember Fen",
-		"description": "Unlock the Ember Fen theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Ember Fen: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€3.49",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_ember_fen",
