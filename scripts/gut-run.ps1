@@ -6,6 +6,8 @@
 # (%APPDATA% = Roaming), krug ide na svjež privremeni folder koji se poslije briše. Kad je pozivalac
 # dao svoj (release-check.ps1, smoke), koristi se taj. game/test/save_guard.gd prekine krug koji bi
 # ipak išao na pravi folder; GUT tada izlazi sa 0, pa se i to čita iz ispisa.
+# #413: test skripta koja se ne parsira (npr. zastario keš klasa ili poziv funkcije koje nema) GUT
+# preskoči uz upozorenje „Ignoring script … does not extend GutTest" i krug ostane zelen — sada exit 5.
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
@@ -33,12 +35,14 @@ Write-Host "[gut] Running GUT suite (headless)..."
 $failed = $false
 $refused = $false
 $ran = 0
+$skipped = @()
 try {
     if ($ownAppData) { $env:APPDATA = $ownAppData }
     & $godot --headless --rendering-driver opengl3 --audio-driver Dummy --path $gameDir -s res://addons/gut/gut_cmdln.gd -gexit | ForEach-Object {
         $line = "$_"
         if ($line -match '----\s*\d+\s+failing tests\s*----' -or $line -match 'Failing Tests\s+[1-9]') { $failed = $true }
         if ($line -match 'MM GUT REFUSED' -or $line -match 'pre-run abort') { $refused = $true }
+        if ($line -match 'Ignoring script (\S+) because it does not extend GutTest') { $skipped += $Matches[1] }
         if ($line -match '^\s*(\x1b\[[0-9;]*m)*Tests\s+(\d+)') { $ran = [int]$Matches[2] }
         Write-Output $line
     }
@@ -54,6 +58,10 @@ if ($refused) {
 if ($ran -le 0) {
     Write-Host "[gut] No test ran - the run is not green."
     exit 4
+}
+if ($skipped.Count -gt 0) {
+    Write-Host ("[gut] Test scripts did not load and were skipped (parse error): " + (($skipped | Sort-Object -Unique) -join ", "))
+    exit 5
 }
 if ($failed -and $code -eq 0) { $code = 1 }
 exit $code

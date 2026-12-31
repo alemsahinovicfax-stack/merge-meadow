@@ -2567,6 +2567,30 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `buy_with_coins` odbije stvar koja nije iz Shopa ili nema cijenu („Not for sale here."). Već kupljenu stvar i dalje samo obuče. GUT `test_coin_offers` (+2): Sir Pip kroz Looks se odbija i novčanik ostaje isti; kupljen kroz IAPManager se samo obuče; stvar iz Shopa se i dalje kupuje. Bez popravke pada prvi test (A/B), s popravkom prolaze oba.
 **Pravilo:** kupovina za coine provjerava izvor i cijenu > 0 prije trošenja. „Besplatno" nikad ne dolazi iz cijene 0 u podacima.
 
+## #411 — pomoć sa stropom: Second wind olakša malo, a slab igrač i dalje ne pređe
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina; vlasnik 2026-12-29: „ne želimo nikoga zarobiti“)
+**Simptom:** u modelu (`b24_level_calib.py`, n = 1000) casual igrač i sa Second windom pređe L20 u 10 pokušaja samo 6 % puta, a L22–25 1 % ili manje; stres profil `weak` (1,5 × casual hazard) od L19 praktično nikad. Pomoć je uključena, a igrač je i dalje zarobljen.
+**Uzrok:** stepenice su bile formula (`second_wind_after_fails` 3 × `cut_per_step` 0,1 do `max_cut` 0,3). Kalibracija je gledala prolaz **po pokušaju** prosječnog igrača, a nije provjerila da li najslabiji igrač na najtežem levelu ikad pređe. Strop od 30 % na L25 daje casual igraču 0 % po pokušaju.
+**Rješenje:** stepenice su lista u podacima (`second_wind_steps` [{fails, cut, pairs}]): 2 / 3 / 5 / 7 padova → 25 / 45 / 70 / 95 % manje redova prepreka, od 5 padova bez parova. Zadnja stepenica je mreža. Model: `weak` L15–25 za 5,6–8,1 pokušaja (≥ 98 % u 10), casual 4,3–7,7 (100 % u 10); na mreži `weak` prelazi L25 u 72 % pokušaja. Prva dva pokušaja su tabela (dobar igrač ne osjeti razliku). Pokvaren JSON vraća istu tabelu iz koda, ne stari strop. GUT `test_level_difficulty` (14) i `level_assist_smoke` (tri prava pada u run sceni → ×0,55; 7 padova → ×0,05 bez parova). A/B na starom kodu: `gut-run.ps1` exit 5 (skripta testova se ne učita, #413), smoke pada (poslije 2 prava pada ×1,0 umjesto ×0,75). GUT 800 / 800.
+**Pravilo:** pomoć protiv zaglavljivanja se mjeri na najslabijem realnom profilu i najtežem levelu, metrikom „prolaz u N pokušaja“, ne samo „prolaz po pokušaju“. Zadnja stepenica mora garantovati prolaz; stepenice drži u podacima, ne u formuli.
+
+## #412 — izvještaj koji računa 10 minuta pa padne na prvom ispisu: stdout u fajl je cp1252
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411)
+**Simptom:** `python scripts/analytics/b24_level_calib.py --n 1000 --levels 10-25 > report.md` radi ~10 minuta (model, 1000 runova po ćeliji), pa padne s `UnicodeEncodeError: 'charmap' codec can't encode character '\u0107'`. Fajl ostane prazan, a računanje je izgubljeno. U konzoli isti poziv radi.
+**Uzrok:** Python na Windowsu piše u preusmjeren stdout kodnom stranicom sistema (cp1252), a ona nema „ć“ / „č“. Izvještaj se ispisuje tek na kraju, pa greška dođe poslije cijelog računanja.
+**Rješenje:** `main()` prebaci stdout na UTF-8 (`sys.stdout.reconfigure(encoding="utf-8")`), kao što već rade `retention_forecast.py` i `aab_diff.py`. Isti poziv s preusmjerenjem poslije toga prođe i napiše izvještaj.
+**Pravilo:** skripta koja ispisuje naša slova postavi UTF-8 na stdout (ili piše kroz `--out` s `encoding="utf-8"`). Dug proračun ne čuva rezultat samo za zadnji `print`: ili ga upiši usput, ili prvo provjeri ispis kratkim pokretanjem (`--n 10`).
+
+## #413 — test skripta koja se ne parsira tiho nestane iz GUT-a, a kapija ostane zelena
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411, nađeno A/B provjerom)
+**Simptom:** (1) GUT na starom kodu s novim testovima: „786 / 786 passing“ — `test_level_difficulty.gd` (14 testova) nije ni pokrenut. (2) Svjež prelazak grane bez `--import`: 773 / 775 sa 2 pala, a 25 testova iz `test_shop_purchase_flow.gd` i `test_ui_motion_tokens.gd` nije ni pokrenuto. `gut-run.ps1` (i zato `release-check.ps1`) bi oba kruga pustio, odnosno prijavio samo 2 pala.
+**Uzrok:** kad se test skripta ne parsira (zastario keš klasa — `ShopPage`, `PartMotion` iz integracije; ili poziv funkcije koje u starom kodu nema), GUT je preskoči uz upozorenje `Ignoring script … because it does not extend GutTest` i broji samo ostale. Ishod gleda samo „failing tests“ i „Tests 0“.
+**Rješenje:** `gut-run.ps1` skuplja skripte iz tog upozorenja i tada izlazi sa **5** („Test scripts did not load and were skipped“). Zeleni krug (800 / 800 poslije `--import`) nema nijedno takvo upozorenje. Smoke koji zove metodu novog API-ja prvo provjeri `has_method` (inače poziv prekine funkciju prije ijedne provjere i smoke kaže OK).
+**Pravilo:** broj pokrenutih testova i preskočene skripte su dio ishoda, ne samo pali testovi. Poslije prelaska grane prvo `--import` (keš klasa). A/B koji „prolazi“ na starom kodu prvo provjeri da li je test uopšte pokrenut.
+
 ## #420 — `GlyphCacheTrim` obriše unos keša fonta iz kog se upravo crta: tekst postane pun crni pravougaonik
 
 **Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-01 i Q-15, [[06-production/sljedeci-build/qa-popravke|qa-popravke]]; nastavak #142)

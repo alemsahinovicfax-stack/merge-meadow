@@ -57,6 +57,8 @@ SCENARIO_HORIZON = 90
 # KPI prvog iskustva (docs/03-content/ideje-prvo-iskustvo.md).
 MERGE_GOAL_SEC = 240
 DEFAULT_DECAY = 0.9
+# Stepenica Second winda u igri (levels.json "second_wind_steps", #411); build 24 je imao 3.
+SECOND_WIND_STEPS = 4
 DEFAULT_FLOOR = 5.0
 
 NOTE_D30 = ("Napomena: kriva iz samo D1 i D7 obično precijeni D30 i dalje (stvarne kohorte poslije "
@@ -817,15 +819,16 @@ def _apta_levels(summaries: list, events: list = ()) -> list:
     steps = Counter((e.inum("l"), e.inum("st")) for e in events if e.name == "second_wind")
     out += ["### Second wind i prag za uključivanje (build 24, tezina-levela § 6)", ""]
     fails = sum(f.values())
-    out.append(f"- Niz od 3 / 6 / 9 padova zaredom (`sw`): {sw}"
-               + (f" — {num(100 * sw / fails, 1)} na 100 padova." if fails else "."))
+    out.append(f"- Niz padova stigao do nove stepenice (`sw`; build 24: 3 / 6 / 9, od #411: 2 / 3 / 5 / 7 "
+               f"padova zaredom): {sw}" + (f" — {num(100 * sw / fails, 1)} na 100 padova." if fails else "."))
     if swr:
         out.append(f"- Pokušaja s manje prepreka (`swr`): {swr}, prelaza (`swp`): {swp} "
                    f"({pct(swp / swr)} po pokušaju).")
     if steps:
         out.append("")
-        out += table(["Level", "stepenica 1", "stepenica 2", "stepenica 3"],
-                     [[lv] + [steps[(lv, st)] for st in (1, 2, 3)] for lv in sorted({k[0] for k in steps})])
+        cols = range(1, max([SECOND_WIND_STEPS] + [k[1] for k in steps]) + 1)
+        out += table(["Level"] + [f"stepenica {st}" for st in cols],
+                     [[lv] + [steps[(lv, st)] for st in cols] for lv in sorted({k[0] for k in steps})])
     code, text = level_wall_verdict(f, p)
     out += ["", f"**Presuda ({code}):** {text}", ""]
     return out
