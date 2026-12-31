@@ -18,7 +18,7 @@ povezano:
   - analitika-v2
   - play-console-sutra
   - privacy-policy-draft
-ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62)."
+ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62). Nastavak (§ 2h, vrh 8037bd2 sa U1): U4-c dd85bf6 bez novih nalaza (has_file, peek_texture i red prefetcha u redu, ali N-55 ostaje i u U4-c); Collect N je sve-ili-ništa i kad se igra ugasi; prilagodljiva težina i U4-c se spajaju bez konflikta; završni status: otvorena 3 važna (N-49, N-55, N-56) i 14 sitnih, N-44 i N-45 riješeni na integraciji."
 ---
 
 # Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d, 1e, 1f i talas 2
@@ -34,6 +34,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 > **Faza 1e (2026-12-29):** rani review talasa 1 redizajna: U5 Art `a0d551e` i U0a Shop školjka `e545cea`. Nalazi N-34–N-39 su u § 2e. Nastavak istog dana: U0b `9c24c11` i provjera popravki (U5 `db79c49`, U0a `979efa9`, kapija `b3d45d8`); nalazi N-40–N-43.
 > **Faza 1f (2026-12-31):** QA popravke `4021af9`, popravke reviewa `7a66a10`, FPS krug 8 `d61da47` i popravke integracije `461e9bf`, `cb5dda9`, `c22bd40`, sve na integraciji `ba65ddf`. Nalazi N-44–N-48 su u § 2f; N-44 i N-45 su na integraciji već riješeni (`b9cfbbc`, `2b95383`).
 > **Talas 2 (2026-12-31):** U3a `7b440d1`, U3b `5617fb0`, U4 `9e20c3c` / `7431850`, U1 `6c88a93` i prilagodljiva težina `5140ffd`. Spoj je gledan na vrhu integracije `226b602`. Nalazi N-49–N-62 su u § 2g.
+> **Talas 2, nastavak (2026-12-31):** U4-c `dd85bf6`, dublje prilagodljiva težina, Collect N kad se igra ugasi i spoj na `8037bd2` (sa U1 i #245). Bez novih ID-a; završna tabela statusa je na kraju § 2h.
 
 ## 0. Ukratko
 
@@ -116,6 +117,11 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
     - pop-up sezone: dugme kupovine na dodir (N-58), poruke kupovine se ne crtaju (N-60), Pipov nalaz (N-61);
   - **ranije stavke:** N-17 je riješen uklanjanjem starog reda Journala, a N-25 novim opisima tema u U1;
   - **#413:** test koji se ne učita sada obara GUT kapiju (exit 5), bez lažnih uzbuna.
+  - **nastavak (§ 2h):**
+    - U4-c (`dd85bf6`): topli tap više ne čeka sliku tiera, a keš `has_file` i red prefetcha su u redu. N-55 ostaje i u U4-c, pa ga popraviti na toj verziji;
+    - Collect N je sve-ili-ništa i kad se igra ugasi;
+    - prilagodljiva težina i U4-c se na `8037bd2` spajaju bez konflikta;
+    - završni status: otvorena su **3 važna (N-49, N-55, N-56)** i 14 sitnih, a N-44 i N-45 su riješeni na integraciji.
 
 ## 1. Pregledane grane
 
@@ -159,7 +165,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | N-22 | sitno · test | integracija `de623f5` (#2), `73f2e2a` (#11b) | `journal_detail_smoke` korak 7b; provjera keša `FlowerAssets` | dvije nove provjere ne mogu pasti ni bez popravke | **riješeno** · `d2aa691` (A/B) |
 | N-23 | sitno · ekonomija | integracija `6b9a851` (build 23 G1–G4, Arena, weekly) | `game_state.gd:2551, 2560`; `daily_gift.gd:207`; `daily_goals.gd:63, 84`; `arena.gd:69` | vraćanje datuma ponovo daje dnevni sanduk, Pipov poklon, nove ciljeve i strop Arene | **riješeno** · `55c5657` (vidi N-46) |
 | N-24 | **važno** · gubitak plijena (postojeće) | integracija `6b9a851` (od F3) | `game_state.gd:2186, 742, 2477` | sjeme runa i udvostručeno sjeme nisu u saveu dok igrač ne tapne Camp ili Retry; gašenje igre na ekranu plijena ih briše | **riješeno** · `479ac74` |
-| N-25 | sitno · tekst | integracija `6b9a851` | `monetization_config.gd:166-196` | „Cosmetic only — no extra loot" na temama koje donose punu sezonu i ~5 780 C | **riješeno** · U1 `1a3a7f3` (čeka spajanje) |
+| N-25 | sitno · tekst | integracija `6b9a851` | `monetization_config.gd:166-196` | „Cosmetic only — no extra loot" na temama koje donose punu sezonu i ~5 780 C | **riješeno** · U1 `1a3a7f3`, na integraciji `8037bd2` |
 | N-26 | sitno · Pillar 2, uspavano | integracija `6b9a851` | `monetization_config.gd:116, 139`; `visual/ui_shop_v2.gd:250` | Starter Pack: odbrojavanje 7 dana i „Expired" (FOMO) kad se IAP vrati | otvoreno (uspavano) |
 | N-27 | sitno · uspavano | integracija `6b9a851` (postojeće) | `economy/cosmetics.gd:61` | `buy_with_coins` daje IAP stvar s cijenom 0 besplatno | **riješeno** · `5009a2e` |
 | N-28 | **važno** · balans | integracija `6b9a851` (prekidači BAL-01) | `data/run_levels/levels.json` → `assist` | lagani igrač nikad ne pređe L20, srednji nikad L25 (pomoći isključene) | **riješeno** · `7be7e33` (+ #411 `5140ffd`) |
@@ -1232,7 +1238,7 @@ Odgovori na tri pitanja koordinatora:
 | N-22 | `d2aa691` | A/B: obje provjere padaju bez popravki oblaka | **riješeno** · `d2aa691` (A/B) |
 | N-23 | `55c5657` | Jedan `game_day()` = najveći lokalni dan koji je igra vidjela, u saveu. Stari save ga izvede iz najkasnijeg dana dnevnih nagrada. Analitika i ActivityLog i dalje broje pravi datum. Posljedica je N-46 | **riješeno** · `55c5657` (vidi N-46) |
 | N-24 | `479ac74` | `pending_loot` i `pending_revive_coins` su u saveu, a `recover_pending_loot()` se zove pri učitavanju. `deposit_loot_to_camp()` briše vreću prije snimanja, pa Camp pa gašenje ne plati dvaput. Kraj nastavljenog runa poravna povrat | **riješeno** · `479ac74` |
-| N-25 | — | U1 mijenja opise 4 teme u „a full season … No extra power in runs" (§ 2g) | **riješeno** · `1a3a7f3` (čeka spajanje) |
+| N-25 | — | U1 mijenja opise 4 teme u „a full season … No extra power in runs" (§ 2g) | **riješeno** · `1a3a7f3` (na integraciji `8037bd2`) |
 | N-26 | — | uspavano dok su kupovine isključene | otvoreno (uspavano) |
 | N-27 | `5009a2e` | `buy_with_coins` odbije stvar koja nije iz Shopa ili ima cijenu ≤ 0 | **riješeno** · `5009a2e` |
 | N-28 | `7be7e33`, pa `5140ffd` | Second wind uključen, besplatan i bez reklame. #411 ga proširuje stepenicama (§ 2g) | **riješeno** · `7be7e33` |
@@ -1743,6 +1749,125 @@ Nijedno nije bug. Treba samo uskladiti tekst.
   Prijedlog je da sve ide kroz `flow.request_confirm(id)`, sa zajedničkom zaštitom od tapa tokom „✓" lica (N-49).
 - **Pozadinsko učitavanje:** U3b, U4 i U1 imaju isti obrazac nepreuzetih zahtjeva (N-53). Jedno pravilo (`BackgroundLoad`) ga zatvara za sve.
 
+## 2h. Talas 2, nastavak: U4-c, Collect N, spoj na `8037bd2` i završni status (2026-12-31)
+
+> **Šta:**
+>
+> - U4-c `claude/hub-warm-tap` @ `dd85bf6` (`4a5a244` samo bench, `dd85bf6` kod; od `7431850`);
+> - dublja provjera prilagodljive težine `5140ffd`;
+> - Collect N kad se igra ugasi;
+> - tihi konflikti na novom vrhu integracije `8037bd2`: U3a + U3b + U4-b + U1 + #242–#245.
+>
+> **Kako:** samo čitanje, bez Godota. Spajanja su probana sa `git merge-tree` (bez radnog stabla i bez commita).
+>
+> Novih ID-a nema.
+
+### U4-c — topli tap na detalj cvijeta (`dd85bf6`)
+
+**Provjereno i u redu:**
+
+- **`FlowerAssets.has_file`:**
+  - `ResourceLoader.exists` se pamti jednom po putanji, što je ispravno jer se `res://` dok igra radi ne mijenja;
+  - mutex štiti samo `_exists`. `exists()` se zove van zaključavanja, pa dva threada mogu izračunati istu vrijednost, ali je rezultat isti;
+  - danas sve poziva glavni thread. `_cache` i `_pending` i dalje nisu za druge threadove, kao i prije.
+- **`peek_texture` / `is_loading`:**
+  - nikad ne čekaju: rezultat iz keša, gotov iz threada (tada ga `get_texture` preuzme tačno jednom kroz `_pending.erase`), ili null uz zahtjev;
+  - učitavanje koje ne uspije padne na `load_threaded_get` → null → T3 rezerva. Ponašanje kao prije: null ostaje u kešu.
+- **Zamjena T3 → tier:**
+  - `_Hero.apply_art` traži tier, a dok on stiže crta T3 (hub ga ima za svaki roster);
+  - `_process` prati masku `art_loading` i na promjenu ponovo pozove `apply_art` i `queue_redraw` sva tri bunara. Prazan frejm ne postoji, a nema ni tweena (i pod Reduce motion).
+- **Red prefetcha Albuma:**
+  - jednom po stranici (`_art_sid`), najviše 2 zahtjeva po frejmu, samo kad je `UiActivity.busy()` false;
+  - zaključani cvjetovi, neigrive sezone i telefoni s malo RAM-a (`LowRamMode.on()`) se preskaču;
+  - gradnja sljedeće stranice ide po starom pravilu (`IDLE_BUILD_MS`).
+- **`wait_for_art`:** postavlja ga samo `scripts/dev/redesign_real_journal_bench.gd`, a u igri je uvijek false.
+- **Memorija:**
+  - neuzeti zahtjevi Albuma ostaju u ResourceLoaderu dok se cvijet ne otvori ili dok igra ne izađe. Za razliku od N-53, ovdje su vođeni u `_pending` i `BackgroundLoad` ih zna;
+  - commit to mjeri: +4,0 MB kad se pregledaju sve stranice bez tapa, a na telefonu s malo RAM-a se ne traže.
+
+**Važno za N-55:**
+
+- U4-c prepisuje isti `_Hero._process`, ali grešku ne popravlja. Uslov je i dalje `_scene_wait and not tex_pending(...)`, a `tex_pending` ostaje true dok niko ne pozove `tex()`;
+- scena heroja i dalje ne stiže pri prvom otvaranju, a `_process` sad radi do zatvaranja sheeta;
+- popravku N-55 treba raditi **na U4-c verziji** `_process`. Inače se U4-c i popravka sudaraju u istoj funkciji.
+
+### Prilagodljiva težina — dublje (`5140ffd`)
+
+- **Revive:**
+  - `_apply_revive_clawback` postavi `resume_pending`, pa `run_controller` ide u `_resume_run()` bez `begin_fresh_run()`. Stepenica i rez ostaju isti za cijeli run;
+  - pad poslije Revivea se ne broji drugi put (`after_revive`);
+  - `test_revive_keeps_the_run_and_counts_one_fail`.
+- **Save:**
+  - čuva se samo `season_fail_streak` (provjera tipa, `level` 1…`LEVELS`, `fails` 0…999);
+  - `run_second_wind_step` je stanje runa i ne snima se. Run prekinut gašenjem ionako ne nastavlja;
+  - `test_streak_is_per_season_level_and_saved`.
+- **`second_wind_step_of_run()`** je 0 u Endlessu. Danas ga ništa van testova ne čita (komentar: build 25).
+- **JSON:**
+  - `test_steps_parse_skips_bad_rows` pokriva null, string, praznu listu, nulu i red koji nije rječnik;
+  - jedini nepokriven slučaj je vrijednost koja je niz ili rječnik (npr. `"fails": [2]`). `int()` tada daje grešku skripte;
+  - to su podaci iz paketa (`levels.json`), ne save, pa je sitnica bez ID-a.
+- **Ekonomija:**
+  - nijedna nagrada se ne mijenja: rez dira samo `obstacle_scale` i `pair_chance`, a coini, plijen, put i dnevni ciljevi idu istim putem;
+  - `test_shipped_second_wind_is_free_and_needs_no_ad`.
+- **Analitika:**
+  - događaj `second_wind` ide samo na novu stepenicu (`level`, `fails`, `step`, `on`, `gentle`), i broji i kad je prekidač isključen;
+  - `run.second_wind` je tačno kad run na kamenu na kojem Pip stoji ima rez;
+  - `test_game_notes_a_new_step_only`, `test_events_tally_and_send_second_wind`.
+
+### Collect N kad se igra ugasi (`7431850`, na `8037bd2`)
+
+- **Jedan poziv, jedan save:**
+  - `collection_journal.gd:467` zove `claim_journal_t3_batch(ids)` jednom, pri tapu;
+  - funkcija u jednom sinhronom pozivu postavi zastavice, doda coine i na kraju jednom pozove `save_player_save()`.
+- **Gašenje:**
+  - igra ugašena prije kraja tog poziva ne snimi ništa. Tada nije upisana ni zastavica ni coini, pa se nagrada uzme ponovo;
+  - ugašena poslije, sve je u saveu;
+  - pola stanja ne postoji.
+- **Let coina** (`_fly_collect`, tajmeri od 0,09 s) je samo prikaz. Tajmeri ne pozivaju GameState, a gašenje usred leta ne mijenja ništa.
+- Dvostruke nagrade nema: ponovljen id se preskače, a zastavica se postavi prije `_add_coins` (§ 2g).
+
+### Tihi konflikti na `8037bd2`
+
+- **Probna spajanja** (`git merge-tree --write-tree`): `8037bd2` + prilagodljiva težina `5140ffd` i `8037bd2` + U4-c `dd85bf6` prolaze bez konflikta.
+- **`shop_screen.gd`:** na `8037bd2` su obje izmjene. `get_booster_card` vraća `Control` (U3a), a `get_season_card` kroz `season_card_for_sku` (U1).
+- **`season_stage.gd`:** U1 priprema (`WARM_PREP_SEC`) i Back iz Q-02 (`is_back_handled`, `_is_hub_on_home`) stoje zajedno.
+- **`game_state.gd`:** U4-b (`claim_journal_t3_batch`) je na `8037bd2`. Second wind prilagodljive težine je u drugom dijelu fajla.
+- **Bez izmjena od `ba65ddf`:** `FlowerAssets`, prefetch huba i `GlyphCacheTrim` nijedan spojeni paket ne mijenja. Isto vrijedi za `meta_hub_controller.gd`, `scene_router.gd`, `background_load.gd`, `glyph_cache_trim.gd` i `flower_assets.gd`;
+  - `flower_assets.gd` mijenja samo U4-c, koji nije spojen.
+- **Semantika:**
+  - **FPS krug 8 × U4:** pri startu se u threadu učitava i Journal, koji je sa U4 teži (knjiga, shader okreta stranice). Zato mjerenje kruga 8 na telefonu (hladni start i D4) raditi na vrhu sa spojenim U4, a ne na `ba65ddf`;
+  - **`GlyphCacheTrim` × U4-c:** mjereno je (`4a5a244`): na novom cvijetu trim dodaje ~1,8–3 ms rasporedu imena i bilješke. To je ispod pravila od 2 ms za cijeli tap, pa je samo zapisano. Prihvatljivo;
+  - **#245** (`104b580`): atlas Starter Pack skina ostaje van Homea na telefonu s malo RAM-a. Mijenja samo `shop_support_card.gd`, bez sudara.
+- Nalazi N-49–N-62 su na `8037bd2` i dalje otvoreni, provjereno po kodu.
+
+### Završni status faze 1f i talasa 2 (vrh integracije `8037bd2`)
+
+| ID | Ozbiljnost | Paket | Ukratko | Status |
+|---|---|---|---|---|
+| N-17 | sitno · izgled | integracija | bedž „This week" preko zalijepljenog zaglavlja | **riješeno** · U4-b `7431850` (red uklonjen), na integraciji |
+| N-25 | sitno · tekst | U1 | „Cosmetic only" na plaćenim temama | **riješeno** · U1 `1a3a7f3`, na integraciji `8037bd2` |
+| N-44 | **važno** · Back | Q-02 × U0a | Back na Shop sheetu ode i na Home | **riješeno na integraciji** · `b9cfbbc` (#242) |
+| N-45 | sitno · Back | U3b × Q-02 | Back na pregledu trake zatvori i Boosts sheet | **riješeno na integraciji** · `2b95383` (#243) |
+| N-46 | sitno · dnevne nagrade | review-fixes | skok sata unaprijed zamrzne dnevne nagrade | otvoreno · odluka vlasnika |
+| N-47 | sitno · proces | testovi | ručni smoke piše pravi save | otvoreno |
+| N-48 | sitno · dodir | hub (krug 8) | tap na splashu pogodi dugme Homea | otvoreno · **vjerovatno** |
+| N-49 | **važno** · ekonomija u igri | U3b | brzi tapovi kupe sljedeći nivo traka bez viđene potvrde | otvoreno |
+| N-50 | sitno · UX | U3b | potvrda traka mimo zajedničke potvrde Shopa | otvoreno |
+| N-51 | sitno · tekst | U3a | „not available in your country yet" | otvoreno |
+| N-52 | sitno · uspavano | U3a | Free coins red po imenu funkcije (U2) | otvoreno · uspavano |
+| N-53 | sitno · thread/memorija | U3b, U4, U1 | nepreuzeti `load_threaded_request` | otvoreno · **vjerovatno** |
+| N-54 | sitno · performanse | U3b | pregled traka van budžeta huba, 2 kopije | otvoreno · **vjerovatno**, mjeriti |
+| N-55 | **važno** · izgled | U4-b (i U4-c) | hero i portret detalja cvijeta ne stignu pri prvom otvaranju | otvoreno · popraviti na U4-c verziji |
+| N-56 | **važno** · UX | U4-a | knjiga Journala skoči na ulaznu stranicu | otvoreno |
+| N-57 | sitno · Back | U4-b | „Not found yet" ostaje otvoren, Back se izgubi | otvoreno |
+| N-58 | sitno · dodir | U1 | dugme kupovine u pop-upu sezone na dodir | otvoreno |
+| N-59 | sitno · UX | U1 | zatvaranje pop-upa ne otkaže potvrdu | otvoreno |
+| N-60 | sitno · **važno uz IAP** | U1 | poruke kupovine se u pop-upu ne crtaju | otvoreno |
+| N-61 | sitno · izgled | U1 | pregled u pop-upu uzme Pipov nalaz | otvoreno |
+| N-62 | sitno · performanse | U1 | priprema pop-upa zaglavi između dvije sezone | otvoreno · **vjerovatno** |
+
+Ukupno: od faze 1f i talasa 2 otvorena su **3 važna (N-49, N-55, N-56)** i 14 sitnih. Ova 3 važna su prije builda. N-60 postaje važan čim se IAP uključi.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -1867,7 +1992,9 @@ Interakcije provjerene čitanjem, bez nalaza:
    - **N-54 i N-62** izmjeriti (`hub_switch_bench`, prvi ulaz u Shop i Seasons) prije odluke;
    - **N-60** je obavezan prije uključivanja IAP-a, a **N-52** prije U2 ili J2;
    - **N-51** je jedan red teksta;
-   - poslije spajanja U1 pustiti `back_button_smoke` s otvorenim `SeasonSheet`-om (N-44 u baznoj klasi).
+   - poslije spajanja U1 pustiti `back_button_smoke` s otvorenim `SeasonSheet`-om (N-44 u baznoj klasi). U1 je spojen u `8037bd2`;
+   - **N-55** popraviti na U4-c verziji `_Hero._process` (`dd85bf6`), da se popravka i U4-c ne sudare;
+   - mjerenje FPS kruga 8 na telefonu (hladni start, D4) raditi na vrhu sa spojenim U4. Journal koji se učitava pri startu je sad teži.
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 
