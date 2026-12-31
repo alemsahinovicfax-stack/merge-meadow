@@ -60,6 +60,17 @@ func _init() -> void:
 	stage.step_changed.connect(_on_step)
 
 
+## Dugme i pozornica nastaju u _init, a u sheet ulaze tek u gradnji (build_steps). Sheet obrisan prije
+## gradnje (Shop ugašen prije pripreme huba) bi ih ostavio kao orphane. ShopSheet ima svoj
+## _notification (Back, resize) — GDScript zove oba.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for n: Node in [buy_card, stage]:
+		if is_instance_valid(n) and n.get_parent() == null:
+			n.free()
+
+
 func is_built() -> bool:
 	return _built
 

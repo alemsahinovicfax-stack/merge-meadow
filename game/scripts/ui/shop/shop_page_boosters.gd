@@ -280,6 +280,15 @@ func on_left() -> void:
 	_end_predraw(true)
 
 
+## Sheet se pravi pri gradnji stranice, a u stablo ide tek u pripremi huba / pri otvaranju
+## (_host_sheet). Shop koji se ugasi prije toga (samostalna scena, izlaz iz igre prije posjete) bi
+## ga ostavio kao orphan sa cijelom pozornicom (GUT test_free_coins_owner: 8 orphana po Shopu).
+## Hostovan sheet pripada domaćinu i ide s njim.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_sheet) and _sheet.get_parent() == null:
+		_sheet.free()
+
+
 # --- Merge Hint sheet ---
 
 

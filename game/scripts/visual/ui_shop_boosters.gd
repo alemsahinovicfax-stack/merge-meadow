@@ -104,9 +104,11 @@ const S_LOOT_CAP := "★3 %s needed to open %s"
 const S_LOOT_ADD := "+%d"
 const S_STORE := "Store"
 const S_FREE := "Free"
-const S_STORE_NOTE := "Store purchases aren’t available in your country yet. Everything in the game can still be earned by playing."
+## Review N-51: kupovine pravim novcem su u v1 isključene SVUGDJE (ne „u tvojoj zemlji"); napomena ne
+## obećava rok, a „Everything else" ne tvrdi da se Remove Ads / Starter Pack mogu zaslužiti igrom.
+const S_STORE_NOTE := "Store purchases aren’t available yet. Everything else in the game can be earned by playing."
 const S_NA := "Not available"
-const S_NA_BUBBLE := "Not available in your country yet"
+const S_NA_BUBBLE := "Not available yet"
 const S_STARTER_SUB := "Coins, a look for Pip and seeds"
 
 # --- Pečena umjetnost (redesign-bake: design/ui-redesign/bake/boosters.json) ---

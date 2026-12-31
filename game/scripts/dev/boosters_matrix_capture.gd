@@ -10,7 +10,7 @@ extends SceneTree
 ##   b5_sheet_owned kupljen (sitni tekst „On automatically …", „✓ Yours")
 ##   b6_sheet_rm    Reduce motion, slika 2 (pill „Reduce motion")
 ##   s1_support     Support bez IAP (napomena, „Not available")
-##   s2_support_na  oblačić „Not available in your country yet" iznad dugmeta
+##   s2_support_na  oblačić „Not available yet" iznad dugmeta (N-51)
 ##   s3_support_iap Support s IAP (cijene, Restore) — samo za poređenje
 ## Pokretanje BEZ --headless (pravo crtanje), APPDATA na kopiji (screen-matrix.ps1 to radi).
 

@@ -6,37 +6,40 @@ extends ShopPage
 ## Free coins (J2, prekidač u data/ads/rewarded_spots.json, u v1 isključen): red i njegova logika su
 ## ovdje (premješteno iz Looksa, odluka koordinatora 31. 12.). Dok je prekidač isključen, nema ni reda
 ## ni naslova „Free" (bez praznog mjesta). Ponuda se bilježi (`o_free_coins`) kad se Support prikaže.
-## Prelaz: Support gradi red tek kad Looks više nema svoj (`_add_free_coins_row`; U2 ga izbacuje) —
-## u Shopu nikad nisu dva reda ni dvije nagrade za jednu reklamu.
+## Vlasnik reda je jedan (UiShopV2.FREE_COINS_PAGE, review N-52): Support gradi red samo kad je on
+## vlasnik — ne gleda imena funkcija Looksa. Do U2 vlasnik je stari Looks; U2 prebaci vlasnika na
+## "support" u istom commitu u kojem red izbaci iz Looksa. U Shopu nikad nisu dva reda ni dvije
+## nagrade za jednu reklamu (GUT test_free_coins_owner broji redove u pravom Shopu).
 ## ČUVAR (Pillar 2, review § 2c): dok kupovine pravim novcem ne rade (MonetizationConfig.iap_enabled()
 ## == false) ova stranica NE prodaje ništa za novac: dugmad su „Not available" (bez cijene u €), tap
-## daje drhtaj + `ui_denied` + oblačić „Not available in your country yet" 1,6 s, Restore se ne gradi.
+## daje drhtaj + `ui_denied` + oblačić „Not available yet" 1,6 s, Restore se ne gradi. Tekst ne kaže
+## „u tvojoj zemlji": kupovine su isključene svugdje (review N-51).
 ## Provjera: support_probe.gd `sells_for_money(shop)` (iap_off_smoke, shop_shell_smoke, GUT
 ## test_support_guard) — u oba smjera.
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const STORE_ICON := "res://assets/ui/chrome/icon_special.svg"
 const SKUS: Array[String] = ["remove_ads", "starter_pack"]
-## Builder reda u starom Looksu: dok postoji, red ostaje tamo (prelaz do U2).
-const LOOKS_ROW_BUILDER := "_add_free_coins_row"
+const TAB_ID := "support"
 
 var _support_cards: Dictionary = {}
 var _restore: _RestoreLink
 var _store_head: UiShopBoosters.SectionHead
 var _note: _Note
-## Free coins (null = prekidač isključen pri gradnji ili red još u Looksu).
+## Free coins (null = prekidač isključen pri gradnji ili vlasnik reda nije Support).
 var _free_head: UiShopBoosters.SectionHead
 var _free_coins_row: ShopFreeCoinsRow
 ## ready · loading · none (reklama nije stigla); „done" (danas iskorišteno) se računa iz GameState.
 var _free_state: String = "ready"
 ## Ponuda je u ovom ulasku u Shop već upisana u analitiku (`o_free_coins`).
 var _free_offer_noted: bool = false
-## Samo smoke (shop_support_free_coins_smoke, prije U2): 1 = gradi red ovdje i kad ga Looks ima.
+## Samo testovi (shop_support_free_coins_smoke prije U2; GUT test_free_coins_owner, drugi smjer):
+## gradi red ovdje i kad Support nije vlasnik.
 static var _free_row_force: bool = false
 
 
 func tab_id() -> String:
-	return "support"
+	return TAB_ID
 
 
 ## O1 (2026-12-2x, spec § 3): Support se vidi uvijek; bez kupovina pokazuje „Not available".
@@ -57,22 +60,14 @@ func queue_build(steps: Array[Callable]) -> void:
 # --- Free coins (Build 24 J2; iz Looksa) ---
 
 
-## Red se gradi kad je prekidač uključen i Looks ga više ne gradi (prelaz do U2).
+## Red se gradi kad je prekidač uključen i Support je vlasnik reda (ugovor UiShopV2, N-52).
 static func builds_free_coins_row() -> bool:
 	if GameState.rewarded_spots == null or not GameState.rewarded_spots.free_coins_on:
 		return false
-	if _free_row_force:
-		return true
-	var looks := load(str(UiShopV2.PAGE_SCRIPTS.get("looks", ""))) as Script
-	if looks == null:
-		return true
-	for m in looks.get_script_method_list():
-		if str(m.get("name", "")) == LOOKS_ROW_BUILDER:
-			return false
-	return true
+	return _free_row_force or UiShopV2.builds_free_coins_row(TAB_ID)
 
 
-## Smoke: red u Supportu i dok ga stari Looks još gradi (test ga iz Looksa ukloni sam).
+## Testovi: red u Supportu i kad vlasnik nije Support (smoke prije U2 ukloni red iz Looksa sam).
 static func force_free_row_for_test(on: bool) -> void:
 	_free_row_force = on
 
