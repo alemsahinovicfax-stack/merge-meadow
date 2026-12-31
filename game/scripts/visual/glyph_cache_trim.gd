@@ -13,6 +13,13 @@ extends RefCounted
 ## clear_textures (mjere ostaju, slike ne) NE pomaže: raspored ponovo napravi slike, a crtanje iz takvog keša na
 ## 1080 px (sklopivi telefon) daje pokvaren tekst (katalog #144).
 ##
+## Zajednički unos (Q-01, katalog #420): ključ unosa je veličina × 64 za raspored (1,0) i veličina × m za crtanje
+## (m = oversampling × 64, npr. 30 na ekranu od 506 px). Kad je k × 64 = n × m, tekst od n px se crta iz unosa
+## rasporeda od k px (Godot ne pravi poseban unos) — npr. „Play" od 64 px na m = 30 iz unosa teksta od 30 px.
+## Brisanje tog unosa obriše teksture iz kojih je tekst već nacrtan: slova postanu puni pravougaonici boje teksta
+## dok se čvor ne precrta. Takvi unosi se ne brišu (shared_with_draw); veličine n koje su bile na rasporedu se
+## pamte (i kad je njihov unos obrisan, tekst je i dalje nacrtan).
+##
 ## Predgrijavanje (katalog #195, § 3.6.2): glifovi koje je hub imao na 1,0 se pamte (pri brisanju dok je hub na
 ## ekranu i kad hub izlazi). Loot ekran ih ponovo rasterizuje malo po malo (PREWARM_BUDGET_MS po frejmu, poslije
 ## PREWARM_DELAY_S), a brisanje čeka dok je loot u stablu i HOLD_AFTER_S poslije — povratak na hub tada ne
@@ -23,8 +30,8 @@ const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
 const PERIOD_S := 10.0
 ## Razlika od 1,0 ispod ove = isti keš (oversampling se zaokružuje na 1/64).
 const SAME_EPS := 0.01
-## Stres-test (MM_GLYPH_TRIM=force u smokeovima): briše svakih FORCE_PERIOD_S i kad nije potrebno (i keš iz
-## kog se crta, na 1080 px) — raspored i crtanje teksta moraju ostati ispravni.
+## Stres-test (MM_GLYPH_TRIM=force u smokeovima): briše svakih FORCE_PERIOD_S i kad nije potrebno — raspored
+## teksta mora ostati ispravan. Unos iz kog se crta ne briše ni force (Q-01, katalog #420; na 1,0 je to svaki unos).
 const FORCE_PERIOD_S := 0.5
 ## Loot ekran: početak predgrijavanja poslije ulaza (modal i nagrade se animiraju), CPU po frejmu.
 const PREWARM_DELAY_S := 0.5
@@ -53,7 +60,8 @@ static var _prewarmer: Prewarmer = null
 ## kao Dictionary, ne preko imena GlyphCacheTrim: novo ime klase nije u kešu globalnih klasa dok ga editor /
 ## --import ne osvježi, a pad prevođenja ove skripte ruši SceneRouter i GameState (katalog #196).
 static var _state: Dictionary = {"holding": false, "hold_started_ms": 0, "hold_until_ms": 0,
-	"done": 0, "frames": 0, "ms": 0.0, "clear_ms": 0.0, "max_ms": 0.0, "total": 0, "finished_ms": 0}
+	"done": 0, "frames": 0, "ms": 0.0, "clear_ms": 0.0, "max_ms": 0.0, "total": 0, "finished_ms": 0,
+	"seen": {}, "levels": {}, "kept": 0}
 
 
 static func needed(oversampling: float) -> bool:
@@ -68,14 +76,43 @@ static func current_oversampling() -> float:
 	return vp.get_oversampling() if vp != null else 1.0
 
 
-## Briše unose keša na oversamplingu 1,0 (`get_size_cache_list` vraća samo njih; keš za crtanje ostaje).
+## Briše unose keša na oversamplingu 1,0 (`get_size_cache_list` vraća samo njih; keš za crtanje ostaje) — osim
+## onih iz kojih se crta tekst druge veličine (Q-01, zaglavlje).
 static func trim_font(font: FontFile) -> int:
+	note_level(current_oversampling())
 	var removed := 0
 	for ci in font.get_cache_count():
+		var key := Prewarmer.cache_key(font, ci)
+		Prewarmer.note_sizes(_state, key, font.get_size_cache_list(ci))
 		for sz in font.get_size_cache_list(ci):
+			if Prewarmer.shared(_state, key, sz):
+				_state["kept"] = int(_state["kept"]) + 1
+				continue
 			font.remove_size_cache(ci, sz)
 			removed += 1
 	return removed
+
+
+## Nivo crtanja m = oversampling × 64 (Godot ga zaokružuje; pamte se oba susjedna cijela broja, i stari nivoi
+## poslije promjene širine prozora — tekst nacrtan na starom nivou još može biti na ekranu).
+static func note_level(oversampling: float) -> void:
+	if oversampling <= 0.0:
+		return
+	var levels: Dictionary = _state["levels"]
+	var x := oversampling * 64.0
+	for m in [floori(x), ceili(x)]:
+		if m > 0:
+			levels[m] = true
+
+
+## Q-01: unos rasporeda od `size_px` dijeli ključ s crtanjem teksta koji je bio na rasporedu (alati, testovi).
+static func shared_with_draw(font: FontFile, cache_index: int, size_px: Vector2i) -> bool:
+	return Prewarmer.shared(_state, Prewarmer.cache_key(font, cache_index), size_px)
+
+
+## Koliko unosa brisanje nije diralo jer se iz njih crta (od starta procesa; bench, testovi).
+static func kept_count() -> int:
+	return int(_state["kept"])
 
 
 ## Svi fontovi igre: Nunito (sve težine su keševi istog FontFile-a) i zadani font teme, ako je FontFile.
@@ -264,6 +301,31 @@ class Prewarmer extends Node:
 	func watch(node: Node) -> void:
 		node.tree_exiting.connect(_on_watched_exiting, CONNECT_ONE_SHOT)
 
+	## Ključ keša za pamćenje veličina: font i parametri keša (povezane varijacije dijele unose).
+	static func cache_key(font: FontFile, ci: int) -> String:
+		return "%d|%s|%s|%s|%d" % [font.get_instance_id(), font.get_variation_coordinates(ci),
+			font.get_embolden(ci), font.get_transform(ci), font.get_face_index(ci)]
+
+	## Veličine na rasporedu (px) po ključu keša — ostaju zapamćene i kad je njihov unos obrisan.
+	static func note_sizes(state: Dictionary, key: String, sizes: Array) -> void:
+		var seen: Dictionary = state["seen"]
+		var s: Dictionary = seen.get(key, {})
+		if s.is_empty():
+			seen[key] = s
+		for sz: Vector2i in sizes:
+			s[sz.x] = true
+
+	## Q-01: unos rasporeda k (ključ k × 64) je isti kao unos crtanja teksta od n px na nivou m kad je
+	## k × 64 = n × m, a n je bio na rasporedu u istom kešu.
+	static func shared(state: Dictionary, key: String, size_px: Vector2i) -> bool:
+		var s: Dictionary = (state["seen"] as Dictionary).get(key, {})
+		var k64 := size_px.x * 64
+		for m: int in state["levels"]:
+			@warning_ignore("integer_division")
+			if k64 % m == 0 and s.has(k64 / m):
+				return true
+		return false
+
 	func _on_watched_exiting() -> void:
 		_state["holding"] = false
 		_state["hold_until_ms"] = Time.get_ticks_msec() + _tail_ms
@@ -279,8 +341,11 @@ class Prewarmer extends Node:
 			_cleared = true
 			for f in _fonts:
 				for ci in f.get_cache_count():
+					var key := cache_key(f, ci)
+					note_sizes(_state, key, f.get_size_cache_list(ci))
 					for sz in f.get_size_cache_list(ci):
-						f.remove_size_cache(ci, sz)
+						if not shared(_state, key, sz):
+							f.remove_size_cache(ci, sz)
 			_state["clear_ms"] = float(Time.get_ticks_usec() - t0) / 1000.0
 		while _job < jobs.size():
 			var j: Array = jobs[_job]

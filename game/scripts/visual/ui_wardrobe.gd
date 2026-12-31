@@ -214,6 +214,20 @@ static func tabs_fill(widths: Array) -> bool:
 	return total <= STAGE.x
 
 
+## Q-09: red koji stane se raširi do STAGE.x, a svaki tab zadrži prirodnu širinu (tekst + razmak); višak se
+## dijeli jednako. Ranije su svi bili iste širine, pa je najširi („Meadow") dodirivao desnu ivicu.
+static func tab_fill_widths(widths: Array) -> Array[float]:
+	var n := widths.size()
+	var total := 0.0
+	for w in widths:
+		total += float(w)
+	var extra := maxf(0.0, (float(STAGE.x) - float(TAB_GAP * maxi(0, n - 1)) - total) / float(maxi(1, n)))
+	var out: Array[float] = []
+	for w in widths:
+		out.append(floorf(float(w) + extra))
+	return out
+
+
 ## Tekst "gdje se vidi" iz slot.applies_to (bez "shop", bez duplikata).
 static func where_text(applies_to: Array, surfaces: Dictionary) -> String:
 	var seen: Array[String] = []

@@ -85,6 +85,8 @@ var _sheet_drag: Dictionary = {}
 ## Ormar (design_handoff_wardrobe)
 var wardrobe_button: FieldWardrobeButton
 var wardrobe_sheet: WardrobeSheet
+## Q-04: Ormar se zatvara jer je igrač otišao s Homea (bez zvuka i toasta).
+var _wardrobe_quiet: bool = false
 var _apply_toast: ApplyToast
 ## Toast polja / puta (zaključan Endless).
 var _field_toast: ApplyToast
@@ -132,6 +134,13 @@ func _ready() -> void:
 	if gift_chest:
 		gift_chest.gui_input.connect(_on_daily_chest_gui_input)
 		gift_chest.drop = true
+		# Q-12: Home otvoren preko ponoći — pločica se upali kao tačka na Home tabu (hub je provjerava svake 1 s).
+		var day_timer := Timer.new()
+		day_timer.name = "GiftDayTimer"
+		day_timer.wait_time = 1.0
+		day_timer.autostart = true
+		day_timer.timeout.connect(_check_gift_day)
+		add_child(day_timer)
 	if season_stage:
 		# Build 23 (G3): Pip predao poklon za povratak → prozor „Welcome back!".
 		var meadow := season_stage.get_node_or_null("%SeasonField")
@@ -335,6 +344,11 @@ func apply_level_path_chrome(v: Vector2) -> void:
 ## povratak na Home pokazuje polje, ne put. Modal Daily goals se zatvori (ne prelazi na drugu stranicu).
 func on_meta_page_left() -> void:
 	close_daily_goals(false)
+	# Q-04: Ormar i sheetovi polja se ne ostavljaju otvoreni iza druge stranice — Shop može obući ili kupiti
+	# izgled, a kasnije zatvaranje starog Ormara bi ga skinulo. Zatvaranje Ormara snima izbor (kao Close).
+	_close_wardrobe_quietly()
+	_close_basket_picker()
+	_close_upgrades_sheet()
 	if season_stage != null and season_stage.has_method("reset_level_path_for_page_leave"):
 		season_stage.call("reset_level_path_for_page_leave")
 
@@ -985,6 +999,27 @@ func _flash_upgrade(kind: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_refresh_chest_card()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_close_sheet_on_back()
+
+
+## Q-02: Back na polju prvo zatvara otvoren sheet (korpa, Boosts) — polje ostaje. Ranije je Back zatvarao polje
+## ispod sheeta (SeasonStage prima Back poslije ovog čvora i vidi da je iskorišten).
+func _close_sheet_on_back() -> void:
+	if SceneRouter.is_back_handled() or SettingsScreen.is_open(get_tree()) or not is_visible_in_tree():
+		return
+	var hubs := get_tree().get_nodes_in_group("meta_hub")
+	if not hubs.is_empty() and (int(hubs[0].call("current_page_index")) != MetaHubPages.MAIN \
+			or bool(hubs[0].call("is_nav_locked"))):
+		return
+	if basket_picker_overlay != null and basket_picker_overlay.visible:
+		_close_basket_picker()
+	elif upgrades_overlay != null and upgrades_overlay.visible:
+		_close_upgrades_sheet()
+	else:
+		return
+	Sfx.play("ui_close")
+	SceneRouter.note_back_handled()
 
 
 func _refresh_chest_card() -> void:
@@ -1004,6 +1039,13 @@ func _refresh_chest_card() -> void:
 		_chest_ui_state = ChestUiState.CLAIMED
 	gift_chest.claimable = claimable
 	gift_chest.locked = not GameState.tutorial_complete
+
+
+## Q-12: novi dan dok je Home otvoren — samo prelaz „uzet danas → čeka"; ostalo radi _refresh_chest_card.
+func _check_gift_day() -> void:
+	if gift_chest != null and gift_chest.visible and _chest_ui_state == ChestUiState.CLAIMED \
+			and GameState.can_claim_daily_chest():
+		_refresh_chest_card()
 
 
 ## Roze tacka na Gift kartici = poklon ceka (DailyGiftCard u dizajnu).
@@ -1918,13 +1960,20 @@ func _close_wardrobe(animated: bool = true) -> void:
 		wardrobe_sheet.close(animated)
 
 
+## Zatvaranje van ekrana (igrač je na drugoj stranici): bez zvuka, toasta i animacije na polju.
+func _close_wardrobe_quietly() -> void:
+	_wardrobe_quiet = true
+	_close_wardrobe(false)
+	_wardrobe_quiet = false
+
+
 func is_wardrobe_open() -> bool:
 	return wardrobe_sheet != null and wardrobe_sheet.is_open()
 
 
 func _on_wardrobe_closed(changed: Array) -> void:
 	_refresh_wardrobe_button()
-	if changed.is_empty() or not GameState.home_season_field_open:
+	if changed.is_empty() or not GameState.home_season_field_open or _wardrobe_quiet:
 		return
 	var slots := {}
 	for sd in CosmeticCatalog.slots():

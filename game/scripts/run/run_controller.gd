@@ -174,6 +174,8 @@ var quit_button: PopupButton
 ## Build 22 (izmjena 2): pauza → zvuk.
 var sound_button: PopupButton
 var _sound_screen: SettingsScreen
+## Q-05: pauza na gubitak fokusa (zavjesa, poziv). Samo telefon — prozor van ekrana (smokeovi) nikad nema fokus.
+var pause_on_focus_out: bool = OS.has_feature("mobile")
 var finish_banner: RunBanner
 var resume_countdown: RunResumeCountdown
 var _banner_shown_at: float = -1.0
@@ -1042,21 +1044,45 @@ func _on_quit_to_camp() -> void:
 ## Build 21 (10k): aplikacija ode u pozadinu (poziv, zaključan ekran, reklama preko igre) usred
 ## runa ili odbrojavanja → pauza; povratak ide kroz meni i 3 → 2 → 1, ne pravo u stazu.
 func _notification(what: int) -> void:
-	# Build 22: Back dok je otvoren zvuk zatvara samo njega (SettingsScreen), run ostaje na pauzi.
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _state == _STATE_PAUSED \
-			and _sound_screen == null:
-		_on_keep_running()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_back_request()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and _world_ready \
 			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		_on_pause_pressed()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_out and _world_ready \
+			and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		# Q-05: zavjesa obavještenja, poziv preko igre, split screen — aplikacija nije u pozadini (nema
+		# PAUSED), a run bi išao dalje bez igrača. Kao Arena (arena_auto_merge): samo na telefonu.
+		_on_pause_pressed()
+
+
+## Q-02: Back (i gest „nazad" s ivice, lako se desi pri swipeu) usred runa ili odbrojavanja pauzira — igra se
+## više ne gasi (quit_on_go_back = false). Na pauzi = Keep running; dok je otvoren zvuk, Back zatvara samo njega
+## (SettingsScreen), run ostaje na pauzi (build 22). Kraj runa i loot: Back ne radi ništa.
+func _on_back_request() -> void:
+	if _sound_screen != null:
+		return
+	if _state == _STATE_PAUSED:
+		SceneRouter.note_back_handled()
+		_on_keep_running()
+	elif _world_ready and (_state == _STATE_RUNNING or _state == _STATE_COUNTDOWN):
+		SceneRouter.note_back_handled()
 		_on_pause_pressed()
 
 
 # --- pop-upovi ---
 
+## Q-06: pop-upovi (pauza, kraj, odbrojavanje) iznad svega u HUD-u. S popupima na 0 bili su iznad scrima Pip na
+## traci (dijelovi riga do z 11, UiPip._part_z), FailFlash (25), let plijena (FlyLayer 10 + 40) i naljepnica
+## bonusa koja je upravo na ekranu (FlyLayer 10 + BonusFx 45 + 1 = 56).
+const POPUP_Z := 64
+
+
 func _build_popups() -> void:
 	_popup_root = Control.new()
 	_popup_root.name = "PopupRoot"
 	_popup_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_popup_root.z_index = POPUP_Z
 	$HUD.add_child(_popup_root)
 	$HUD.move_child(_popup_root, fail_flash.get_index() + 1)
 	finish_banner = RunBanner.new()
@@ -1126,11 +1152,13 @@ func _fill_pause() -> void:
 		var head := RunEndlessChip.PauseHeader.new()
 		head.setup(elapsed, maxi(0, _endless_tier))
 		pause_overlay.content.add_child(PopupModal.centered(head))
-	var stamp := UiLevels.S_QUIT_ALL_YOURS if full else UiPopups.S_IF_YOU_QUIT
-	var tray := RewardTray.new().setup(880.0, chips, stamp)
-	tray.stamp_full = full
-	tray.name = "RewardTray"
-	pause_overlay.content.add_child(PopupModal.centered(tray))
+	# Q-07: ništa još skupljeno → bez kutije (prazna žuta ploča s „If you quit"); nema šta zadržati ni izgubiti.
+	if not chips.is_empty():
+		var stamp := UiLevels.S_QUIT_ALL_YOURS if full else UiPopups.S_IF_YOU_QUIT
+		var tray := RewardTray.new().setup(880.0, chips, stamp)
+		tray.stamp_full = full
+		tray.name = "RewardTray"
+		pause_overlay.content.add_child(PopupModal.centered(tray))
 	if full:
 		quit_button.configure("secondary", UiPopups.S_QUIT_TO_CAMP, false, UiPopups.icon("icon_basket"))
 		quit_button.icon_disc = UiLevels.MINT
