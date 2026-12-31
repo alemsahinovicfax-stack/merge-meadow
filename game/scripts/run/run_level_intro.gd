@@ -5,8 +5,8 @@ extends Control
 ## Krem ploča „Level 14 + pločica pojasa" (h 180) i pilula „Dash · 1:42" (h 88); za 1,12 s uleti u
 ## LevelChip (x −300, y 24, scale 0,36) i chip se trzne 1,08. Ne blokira swipe. Crta se jednom,
 ## animira se samo transform / alpha (6 čvorova u budžetu: ploča, tekst, pločica, pilula, disk, tekst).
-## Build 24 · Second wind: kad pokušaj ima manje prepreka, pilula kaže „Second wind · fewer obstacles"
-## (disk s tri crte vjetra umjesto sata) — diskretno, bez novog čvora.
+## Build 24 · Second wind: kad pokušaj ima manje prepreka, pilula kaže „A gentle breeze helps you"
+## (#411; disk s tri crte vjetra umjesto sata) — diskretno, bez novog čvora.
 
 var level: int = 1
 var replay: bool = false

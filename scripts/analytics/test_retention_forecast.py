@@ -358,9 +358,11 @@ class AptabaseReportTest(unittest.TestCase):
         self.assertIn("| winter | 1 | 1 | 4 | 120 |", self.out)
 
     def test_second_wind_and_wall_verdict(self):
-        self.assertIn("Niz od 3 / 6 / 9 padova zaredom (`sw`): 2 — 40,0 na 100 padova.", self.out)
+        self.assertIn("Niz padova stigao do nove stepenice (`sw`; build 24: 3 / 6 / 9, od #411: 2 / 3 / 5 / 7 "
+                      "padova zaredom): 2 — 40,0 na 100 padova.", self.out)
         self.assertIn("Pokušaja s manje prepreka (`swr`): 3, prelaza (`swp`): 1 (33,3 % po pokušaju).", self.out)
-        self.assertIn("| 15 | 1 | 0 | 0 |", self.out)
+        self.assertIn("| Level | stepenica 1 | stepenica 2 | stepenica 3 | stepenica 4 |", self.out)
+        self.assertIn("| 15 | 1 | 0 | 0 | 0 |", self.out)
         self.assertIn("**Presuda (data):** Premalo podataka: level 15 ima 2 pokušaja, treba 200.", self.out)
 
     def test_tutorial_errors_and_other(self):

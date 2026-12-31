@@ -19344,7 +19344,7 @@
   "SeasonBackdrop (novo, Control)": "crta recept (band/ridge/mow/fence/row/poly/ellipse/line/shape/scatter) — zamjenjuje ArenaMeadowBg za Home/Shop/Camp",
   "SeasonAmbient (novo, Node2D)": "čestice iz kits[id].ambient / run.ambient — zamjenjuje season_ambient.gd specijalne slučajeve",
   "home_v3_card.gd / season_field.gd": "SeasonBackdrop(recipe \"field\") u rectu kartice/polja",
-  "season_pack_card.gd (UiShopV2)": "SeasonBackdrop(recipe \"shop\")",
+  "season_shop_card.gd + season_card_art.gd (U1)": "pečene ui-art teksture kartice (recept \"shop\" Shop više ne crta)",
   "season_link_card.gd (UiCamp)": "SeasonBackdrop(recipe \"camp\")",
   "ui_arena_v2.gd": "FIELDS[id] spojen s kits[id].arena",
   "lane_background.gd": "run.ground/lane/material_tile/far/near",

@@ -1,0 +1,17 @@
+{
+	"group": "seasons_card_src",
+	"about": "Shop > Seasons (U1): izvor za atlas dijelova kartice (ne ide u igru direktno). 8 faza mjeseca Moonlit Warrena (motiv 120 → 170 px = disk mjeseca 156 jedinica ui-arta × 0,94444), centrirano na 172. Peče se uz -Out, pa: python design/ui-redesign/bake/pack_season_parts.py --moon <Out>/seasons_card_src/moon",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 4,
+	"anchor": "center",
+	"import": "astc",
+	"items": [
+		{
+			"tag": "moon",
+			"glob": "season_cards/moonlit_warren/motifs/moon_phase_*.svg",
+			"width": 170,
+			"out": "moon/{name}.png"
+		}
+	]
+}

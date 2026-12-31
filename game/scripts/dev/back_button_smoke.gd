@@ -6,8 +6,9 @@ extends SceneTree
 ##  1. quit_on_go_back = false (projekat i SceneTree);
 ##  2. Home bez ičega otvorenog: toast „Press back again to exit"; drugi Back u 2 s = izlaz (quit_override); poslije
 ##     2 s opet samo toast;
-##  3. Shop, Journal, Camp, Arena → Home;
-##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, Boosts
+##  3. Shop, Journal, Camp, Arena → Home; 3b. otvoren ShopSheet na Shopu: Back zatvori samo njega (katalog #242);
+##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, pregled traka
+##     iznad Boosts sheeta (samo pregled, katalog #243), Boosts
 ##     sheet i Ormar se zatvaraju, a polje ostaje;
 ##  5. Settings se zatvara, stranica ostaje;
 ##  6. run: usred trke → pauza; na pauzi → Keep running (odbrojavanje); u odbrojavanju → pauza; proces živ.
@@ -15,6 +16,7 @@ extends SceneTree
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const HUB := "res://scenes/meta/meta_hub.tscn"
+const SHOP_SHEET := "res://scripts/ui/shop/shop_sheet.gd"
 const RUN := "res://scenes/run/run_scene.tscn"
 const SID := "country_bloom"
 const S_RUNNING := 0
@@ -148,6 +150,31 @@ func _run() -> void:
 	if _quits != 1 or bool(_nav.call("is_exit_armed")):
 		_fail("page → Home must not arm the exit")
 
+	# 3b. Katalog #242 (U0a uz Q-02): otvoren ShopSheet na Shopu — Back zatvara samo sheet, Shop ostaje.
+	await _go_page(MetaHubPages.SHOP)
+	var shop := _hub().find_child("Page_%d" % MetaHubPages.SHOP, true, false)
+	if shop == null or not shop.has_method("open_sheet"):
+		_fail("Shop page has no open_sheet")
+	else:
+		# Katalog #250: klasa koja koristi autoload (ShopSheet → SceneRouter) samo kroz load() u runtimeu.
+		var sheet: Control = (load(SHOP_SHEET) as GDScript).new()
+		sheet.set("sheet_h", 600.0)
+		shop.call("open_sheet", sheet, false)
+		await create_timer(0.2).timeout
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("Shop sheet", "screen")
+		if bool(sheet.call("is_open")):
+			_fail("Back should close the Shop sheet")
+		if _page() != MetaHubPages.SHOP:
+			_fail("Back on a Shop sheet should stay on Shop, page %d" % _page())
+		sheet.queue_free()
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("Shop after the sheet", "home_page")
+	if _page() != MetaHubPages.MAIN:
+		await _go_page(MetaHubPages.MAIN)
+
 	# 4. Polje sezone i ono preko njega.
 	await _open_field()
 	await _back()
@@ -189,6 +216,21 @@ func _run() -> void:
 	var ups := home.get("upgrades_overlay") as Control
 	if ups == null or not ups.visible:
 		_fail("Boosts sheet did not open")
+	# Katalog #243 (U3b uz Q-02): pregled traka (BoostTrackSheet) je iznad Boosts sheeta — Back zatvara samo
+	# njega. Boosts sheet je roditelj pregleda, pa Back stiže prvo njemu.
+	home.call("_on_upgrade_preview", "magnet")
+	await create_timer(1.0).timeout
+	var preview := home.call("get_boost_preview") as Control
+	if preview == null or not bool(preview.call("is_open")):
+		_fail("the track preview did not open over the Boosts sheet")
+	else:
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("track preview over the Boosts sheet", "screen")
+		if bool(preview.call("is_open")):
+			_fail("Back should close the track preview")
+		if ups == null or not ups.visible:
+			_fail("Back on the track preview must keep the Boosts sheet open")
 	await _back()
 	await create_timer(0.3).timeout
 	_expect("Boosts sheet", "screen")

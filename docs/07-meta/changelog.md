@@ -20,6 +20,11 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-31
+
+- **Sljedeći build · adaptivna težina (#411, grana `claude/adaptive-difficulty`; [[06-production/build-24/tezina-levela|tezina-levela]] § 10):** vlasnik 2026-12-29: „ne želimo nikoga zarobiti … da svi pređu svih 25 levela“. Second wind ima stepenice u podacima (`levels.json` → `second_wind_steps`): 2 / 3 / 5 / 7 padova zaredom na kamenu na kojem Pip stoji → 25 / 45 / 70 / 95 % manje redova prepreka, od 5 padova bez parova. Zadnja stepenica je mreža za slabog igrača. Do sada 3 / 6 / 9 → 10 / 20 / 30 %. Prva dva pokušaja na svakom levelu su tabela. Pilula je tiha: `A gentle breeze helps you`. Besplatno, bez reklame (Pillar 2). Stepenica runa se čita izvana (`GameState.second_wind_step_of_run()`) za lakše formacije u buildu 25. `gentle_curve` ostaje isključen. Katalog #411, #412.
+- **GUT kapija (#413):** `gut-run.ps1` (i `release-check.ps1`) izlazi sa 5 kad GUT preskoči test skriptu koja se ne parsira („Ignoring script … does not extend GutTest“). Do sada je krug ostao zelen: A/B na starom kodu je prijavio 786 / 786 bez 14 novih testova, a zastario keš klasa 775 umjesto 800.
+
 ## 2026-12-29
 
 - **Sljedeći build · popravke QA nalaza (grana `claude/qa-fixes`; [[06-production/sljedeci-build/qa-popravke|qa-popravke]]):**

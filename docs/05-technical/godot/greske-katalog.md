@@ -2397,6 +2397,39 @@ Stara verzija pada na prva dva.
 **Rješenje:** `New-SmokeRunRoot` u `scripts/godot-lib.ps1`: ime ima i PID (`mm_smokes_<vrijeme>_<pid>`), a isti proces dva puta u sekundi dobije `_2`, `_3`. `smoke-all.ps1` ga koristi. `scripts/godot-lib-test.ps1` (bez Godota): dva poziva odmah jedan za drugim daju dva nova foldera, ime ima PID. A/B: staro ime pada na 2 provjere (isti folder).
 **Pravilo:** privremeni folder koji alat dijeli s drugim pokretanjima (APPDATA, logovi, export) dobija ime koje je jedinstveno po procesu (PID ili GUID), ne samo po vremenu — paralelne sesije kreću u istoj sekundi kad im kapija javi „slobodno".
 
+## #242 — Back na novom sheetu, a BackNav ga ne vidi: Q-02 je pisan prije U0a, sheet zatvori sebe, BackNav ode dalje
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, statički pregled QA / review / FPS 8 poslije spajanja)
+**Simptom:** nijedan test ne pada. Na telefonu: na Shopu s otvorenim sheetom (U2 Looks, U3a Merge Hint, U3b Boosts) jedan Back zatvori sheet i prebaci na Home; na Homeu s Boosts sheetom (U3b) Back zatvori sheet i pokaže „Press back again to exit", pa drugi Back ugasi igru umjesto da ostane na Homeu.
+**Uzrok:** QA Q-02 (`BackNav`) i redizajn U0a (`ShopSheet`) su pisani odvojeno. Back stiže prvo autoloadu (BackNav zapamti stanje, odluka na kraju frejma), pa ekranima. Svaki stari sheet (Ormar, detalj cvijeta, Settings) javlja `SceneRouter.note_back_handled()` i ima svoju grupu u `BackNav.page_idle()`; `ShopSheet` (U0a) se zatvara na `WM_GO_BACK_REQUEST`, ali ne javlja ništa, a `shop_sheet_open` BackNav ne gleda. Git nije javio sukob (različiti fajlovi), a testovi obje grane su prolazili.
+**Rješenje:** `ShopSheet._notification` zove `SceneRouter.note_back_handled()` prije `close()`; `BackNav.page_idle()` vraća false dok postoji čvor u grupi `shop_sheet_open` (`G_SHOP_SHEET`). GUT `test_back_nav_shop_sheet` (3 testa: otvoren sheet nije „mirna" stranica; Back na Shopu zatvori samo sheet; Back na Homeu zatvori sheet bez toasta za izlaz) i korak 3b u `back_button_smoke` (pravi hub, Back kroz cijelo stablo). A/B: sa starim `shop_sheet.gd` i `back_nav.gd` GUT 799 / 802 (padaju tačno 3 nova testa), s popravkom 802 / 802; `back_button_smoke` sa starim kodom pada tačno na koraku 3b (4 provjere), s popravkom OK. Smoke ide kroz `load()` (#250): `ShopSheet` koristi autoload, pa ga SceneTree skripta ne smije imenovati.
+**Pregledano i bez sukoba (isti pregled):** Q-12 (Gift pločica preko ponoći) i N-23 koriste isti `game_day()`; Q-04 kuka `on_meta_page_left` se i dalje zove iz huba poslije U0a / U0b; FPS 8 `BOOT_PAGES` ide preko `MetaHubPages` konstanti, pa prati U0a raspored; Q-05 (pauza na gubitak fokusa) ne sreće rewarded oglase — Revive i dupli plijen su na ekranu plijena, run je tada završen; dvostruko zakazivanje podsjetnika na izlazu Backom — vidi #240.
+**Pravilo:** svaki novi sheet / prozor koji zatvara sebe na Back mora (1) javiti `SceneRouter.note_back_handled()` i (2) biti u grupi koju `BackNav.page_idle()` gleda. Za talas 2: U3b pregled traka je `ShopSheet` (pokriven); na Homeu je dijete Boosts sheeta, koji se zatvara u `main_menu.on_meta_page_left()` (Q-04) i pri tome zatvori i pregled — provjereno poslije spajanja U3b. Back na pregledu iznad Boosts sheeta: #243.
+
+## #243 — Back na sheetu koji je dijete drugog sheeta: roditelj dobije Back prvi i zatvori oba (Q-02 uz U3b)
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, spajanje U3b)
+**Simptom:** na Homeu: Boosts sheet → tap na karticu (U3b pregled traka) → Android Back zatvori i pregled i Boosts sheet; sljedeći Back zatvori polje sezone. Testovi obje grane su prolazili (U3b je od `2bd8bff`, prije QA Q-02).
+**Uzrok:** Back (`NOTIFICATION_WM_GO_BACK_REQUEST`) ide kroz stablo od korijena, roditelj PRIJE djece (`propagate_notification`). Q-02 `main_menu._close_sheet_on_back` zatvara Boosts sheet (`_close_upgrades_sheet`, koji zatvori i pregled) i javi `note_back_handled`; U3b pregled (`BoostTrackSheet`, ShopSheet) je dijete `UpgradesOverlay`a, pa je zatvoren prije nego Back stigne do njega.
+**Rješenje:** `_close_sheet_on_back` prvo pita za otvoren pregled (`_boost_preview`): zatvori samo njega i javi `note_back_handled`. `back_button_smoke` korak 4: pregled iznad Boosts sheeta — Back zatvori samo pregled, Boosts sheet i polje ostaju. A/B: bez popravke smoke pada („Back on the track preview must keep the Boosts sheet open", pa lanac: sljedeći Back zatvori polje), s popravkom OK.
+**Pravilo:** kad je sheet dijete drugog sheeta ili ekrana koji obrađuje Back, roditelj prvi dobije Back: on mora pitati ima li otvoreno dijete iznad sebe i zatvoriti samo njega. Ne računati da dijete „prvo" vidi Back — vidi ga zadnje.
+
+## #244 — dva paketa, dva ključa: jedan traži karticu po traku, drugi je pamti po id-u reda; smoke tiho pravi svoju
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, U3a + U3b se prvi put sreću)
+**Simptom:** nijedan test ne pada. U3b smokeovi (`touch_scroll_boosts`, `boost_same_level`, `boost_missing_to_camp`) za Shop kartice `automerge`, `loot` i `twin` nisu našli pravu karticu na stranici Boosters, pa su napravili svoju (`make_shop_card`) — testirali su karticu koje na tom mjestu u igri nema. Samo `magnet` je bio pravi.
+**Uzrok:** U3a (`shop_page_boosters.gd`) pamti kartice po id-u reda kataloga (`auto_merge`, `loot_boost`, `twin_seeds`), a U3b smokeovi pitaju `get_card(<trak>)`; isti su samo za `magnet`. Paketi su testirani odvojeno (U3b bez U3a, rezerva je tada bila namjerna), pa razlika nije mogla pasti.
+**Rješenje:** `get_card(id)` prima i ime traka (`BoosterCatalog.row_for_track`). Novi `shop_boost_tracks_smoke` (pravi hub, bez rezerve): svaki red s trakom je `BoostTrackCard` tog traka, vidljiv, u redu kataloga; `get_card(id reda)` i `get_card(trak)` daju isti čvor; tap prstom (TouchDrive) na Magnet otvori pregled u Shop školjci; Back zatvori samo pregled (#242). A/B: bez popravke pada tačno na 3 traka (`automerge`, `loot`, `twin`), s popravkom OK.
+**Pravilo:** rezerva u testu („nema prave stvari → napravi svoju") je u redu dok drugi paket ne postoji, ali kad se paketi sretnu, test ugovora mora ići bez rezerve — inače prolazi bez onoga što provjerava.
+
+## #245 — odobrena izmjena jednog paketa (O1) probudi stari kod koji ne zna za pravilo memorije (D4)
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, krug poslije U4-b)
+**Simptom:** `low_ram_atlas_smoke` pada: u „malom RAM" načinu (`LowRamMode`) na Homeu je u kešu UiPipa i atlas skina Blossom, ne samo nošenog („Home: only the equipped skin classic should have an atlas, also: blossom"), i opet poslije runa. Poslije U4-a je prolazio; U3a ga u svom krugu nije pokretao.
+**Uzrok:** do U3a Support bez kupovina pravim novcem nije gradio ništa. U3a (O1, odobreno) Support gradi uvijek, dok je igrač na Homeu (Shop se gradi u pozadini), pa kartica Starter Packa (`shop_support_card.gd`, `_Tiles._add_pip`) odmah traži atlas skina Blossom — direktno kroz `UiPip.request_atlas`, bez pravila blizine koje ima `ItemPreview` (D4 / N-19: uz LowRamMode atlas tek kad je Shop trenutna ili susjedna stranica). Kod kartice nije nov; nov je samo put koji ga pokreće.
+**Rješenje:** `_add_pip` uz `LowRamMode.on()` čeka (`ItemPreview.NEAR_CHECK_FRAMES`, pa `ItemPreview.near_hub_page`) da Shop bude trenutna ili susjedna stranica, pa tek onda traži atlas. Na običnom telefonu ništa se ne mijenja. A/B: bez popravke `low_ram_atlas_smoke` pada na Homeu i na Homeu poslije runa, s popravkom prolazi; Support smokeovi (`shop_support`, `shop_support_free_coins`, `shop_shell`, `iap_off`) ostaju zeleni.
+**Pravilo:** kad odobrena izmjena gradi nešto što ranije nije bilo izgrađeno (tab koji se nije vidio, red koji se preskakao), pusti i smokeove memorije i FPS-a za taj ekran (`low_ram_atlas`, bench) — ne samo smokeove paketa. Svako učitavanje atlasa skina u Shopu ide kroz isto pravilo blizine kao `ItemPreview`.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
@@ -2533,6 +2566,30 @@ GUT `test_save_guard` (5). Dokaz:
 **Uzrok:** Sir Pip ima `source: iap` i `coin_cost: 0` (za 3000 C ga prodaje IAPManager), a `_try_spend_coins(0)` vraća true.
 **Rješenje:** `buy_with_coins` odbije stvar koja nije iz Shopa ili nema cijenu („Not for sale here."). Već kupljenu stvar i dalje samo obuče. GUT `test_coin_offers` (+2): Sir Pip kroz Looks se odbija i novčanik ostaje isti; kupljen kroz IAPManager se samo obuče; stvar iz Shopa se i dalje kupuje. Bez popravke pada prvi test (A/B), s popravkom prolaze oba.
 **Pravilo:** kupovina za coine provjerava izvor i cijenu > 0 prije trošenja. „Besplatno" nikad ne dolazi iz cijene 0 u podacima.
+
+## #411 — pomoć sa stropom: Second wind olakša malo, a slab igrač i dalje ne pređe
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina; vlasnik 2026-12-29: „ne želimo nikoga zarobiti“)
+**Simptom:** u modelu (`b24_level_calib.py`, n = 1000) casual igrač i sa Second windom pređe L20 u 10 pokušaja samo 6 % puta, a L22–25 1 % ili manje; stres profil `weak` (1,5 × casual hazard) od L19 praktično nikad. Pomoć je uključena, a igrač je i dalje zarobljen.
+**Uzrok:** stepenice su bile formula (`second_wind_after_fails` 3 × `cut_per_step` 0,1 do `max_cut` 0,3). Kalibracija je gledala prolaz **po pokušaju** prosječnog igrača, a nije provjerila da li najslabiji igrač na najtežem levelu ikad pređe. Strop od 30 % na L25 daje casual igraču 0 % po pokušaju.
+**Rješenje:** stepenice su lista u podacima (`second_wind_steps` [{fails, cut, pairs}]): 2 / 3 / 5 / 7 padova → 25 / 45 / 70 / 95 % manje redova prepreka, od 5 padova bez parova. Zadnja stepenica je mreža. Model: `weak` L15–25 za 5,6–8,1 pokušaja (≥ 98 % u 10), casual 4,3–7,7 (100 % u 10); na mreži `weak` prelazi L25 u 72 % pokušaja. Prva dva pokušaja su tabela (dobar igrač ne osjeti razliku). Pokvaren JSON vraća istu tabelu iz koda, ne stari strop. GUT `test_level_difficulty` (14) i `level_assist_smoke` (tri prava pada u run sceni → ×0,55; 7 padova → ×0,05 bez parova). A/B na starom kodu: `gut-run.ps1` exit 5 (skripta testova se ne učita, #413), smoke pada (poslije 2 prava pada ×1,0 umjesto ×0,75). GUT 800 / 800.
+**Pravilo:** pomoć protiv zaglavljivanja se mjeri na najslabijem realnom profilu i najtežem levelu, metrikom „prolaz u N pokušaja“, ne samo „prolaz po pokušaju“. Zadnja stepenica mora garantovati prolaz; stepenice drži u podacima, ne u formuli.
+
+## #412 — izvještaj koji računa 10 minuta pa padne na prvom ispisu: stdout u fajl je cp1252
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411)
+**Simptom:** `python scripts/analytics/b24_level_calib.py --n 1000 --levels 10-25 > report.md` radi ~10 minuta (model, 1000 runova po ćeliji), pa padne s `UnicodeEncodeError: 'charmap' codec can't encode character '\u0107'`. Fajl ostane prazan, a računanje je izgubljeno. U konzoli isti poziv radi.
+**Uzrok:** Python na Windowsu piše u preusmjeren stdout kodnom stranicom sistema (cp1252), a ona nema „ć“ / „č“. Izvještaj se ispisuje tek na kraju, pa greška dođe poslije cijelog računanja.
+**Rješenje:** `main()` prebaci stdout na UTF-8 (`sys.stdout.reconfigure(encoding="utf-8")`), kao što već rade `retention_forecast.py` i `aab_diff.py`. Isti poziv s preusmjerenjem poslije toga prođe i napiše izvještaj.
+**Pravilo:** skripta koja ispisuje naša slova postavi UTF-8 na stdout (ili piše kroz `--out` s `encoding="utf-8"`). Dug proračun ne čuva rezultat samo za zadnji `print`: ili ga upiši usput, ili prvo provjeri ispis kratkim pokretanjem (`--n 10`).
+
+## #413 — test skripta koja se ne parsira tiho nestane iz GUT-a, a kapija ostane zelena
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411, nađeno A/B provjerom)
+**Simptom:** (1) GUT na starom kodu s novim testovima: „786 / 786 passing“ — `test_level_difficulty.gd` (14 testova) nije ni pokrenut. (2) Svjež prelazak grane bez `--import`: 773 / 775 sa 2 pala, a 25 testova iz `test_shop_purchase_flow.gd` i `test_ui_motion_tokens.gd` nije ni pokrenuto. `gut-run.ps1` (i zato `release-check.ps1`) bi oba kruga pustio, odnosno prijavio samo 2 pala.
+**Uzrok:** kad se test skripta ne parsira (zastario keš klasa — `ShopPage`, `PartMotion` iz integracije; ili poziv funkcije koje u starom kodu nema), GUT je preskoči uz upozorenje `Ignoring script … because it does not extend GutTest` i broji samo ostale. Ishod gleda samo „failing tests“ i „Tests 0“.
+**Rješenje:** `gut-run.ps1` skuplja skripte iz tog upozorenja i tada izlazi sa **5** („Test scripts did not load and were skipped“). Zeleni krug (800 / 800 poslije `--import`) nema nijedno takvo upozorenje. Smoke koji zove metodu novog API-ja prvo provjeri `has_method` (inače poziv prekine funkciju prije ijedne provjere i smoke kaže OK).
+**Pravilo:** broj pokrenutih testova i preskočene skripte su dio ishoda, ne samo pali testovi. Poslije prelaska grane prvo `--import` (keš klasa). A/B koji „prolazi“ na starom kodu prvo provjeri da li je test uopšte pokrenut.
 
 ## #420 — `GlyphCacheTrim` obriše unos keša fonta iz kog se upravo crta: tekst postane pun crni pravougaonik
 
