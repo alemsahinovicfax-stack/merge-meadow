@@ -246,7 +246,7 @@ $pluginNames = ($ReleaseAndroidPlugins | ForEach-Object { $_.Name }) -join " + "
 $mb = Format-Mb $aabBytes
 Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup; pluginovi $pluginNames (dex + manifest)"
 
-Step "6/6 Provjeri rukom na telefonu (internal test, ~45 min)"
+Step "6/6 Provjeri rukom na telefonu (internal test, ~90 min)"
 # Lista je u scripts\release\phone-checklist.ps1 (N-30): prvo novo u ovom buildu, pa stare stavke.
 # Dio za redizajn Shopa / Journala se pokaže tek kad je redizajn u kodu.
 foreach ($sec in (Get-PhoneChecklist $gameDir)) {
