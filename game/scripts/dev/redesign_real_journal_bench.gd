@@ -1,0 +1,599 @@
+extends SceneTree
+
+## Dev (U4 · Journal redizajn, 2026-12-29): A/B starog i novog Journala. Ne ulazi u igru. Mjeri isto
+## kao shop_shell_bench.gd (U0a): SubViewport, vsync off, GPU i CPU rendera viewporta, main = od
+## nastavka u process_frame do frame_pre_draw.
+##
+## MM_MODE=panel (zadano) — Journal u SubViewportu (meta_hub_embedded), varijante se smjenjuju u
+## svakom ponavljanju (A B, B A, …):
+##   build    gradnja kao u hubu: novi hub_prewarm_step po frejmu; stari prewarm() pa njegov tik
+##   enter    refresh_for_meta_hub (+ hub_page_entered): poziv, main prvog frejma, najgori u 0,5 s
+##   journal_page  stranica Albuma miruje 3 s (budžet plana § 6.7: 4,50 ms GPU / 0,16 ms main)
+##   scroll   skrol prvog vidljivog ScrollContainera kao perf_suite_bench journal_scroll (5 s)
+##   samo novi: page_turn (okret svakih 0,9 s; budžet 5,06–5,20 ms GPU), blooms (skrol indeksa 48
+##   pločica, 5 s),
+##   tabs (Album → Seasons → Blooms svakih 0,3 s)
+## Env: MM_JOURNAL_VARIANTS=old=res://_ab_tmp/old_journal.tscn,new=res://scenes/ui/collection_journal.tscn
+##      MM_REPS=3 · MM_SIZE=1080x2400 · MM_OUT=putanja.csv · MM_RM=1 (i Reduce motion)
+##
+## MM_MODE=hub — pravi hub (glavna scena): Home, čekaj da priprema Journala završi, pa tab Journal
+## (go_to_page animirano, kao tap na tab): main prvog frejma i najgori frejm u 1,2 s = trzaj ulaska.
+## Prvo crtanje novog Journala ide ispod pokrova huba (pravilo 14), pa ulazak ne smije platiti
+## 255–363 ms (krug 5c). Varijanta je ono što je na putanji stranice; MM_LABEL je imenuje u CSV-u.
+##
+## Pokretanje BEZ --headless (GPU vrijeme), prozor van ekrana, bez zvuka, APPDATA na kopiji:
+##   godot --path game --rendering-driver opengl3 --audio-driver Dummy --position -12000,-12000 \
+##     -s res://scripts/dev/redesign_real_journal_bench.gd
+
+const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const DEFAULT_SCENE := "res://scenes/ui/collection_journal.tscn"
+const FIELDS := ["gpu", "cpu", "main", "main_p99", "main_max", "draw", "nodes", "frames", "ready_ms", "main_avg", "step_max",
+	"wall_ms", "call_ms", "main_first", "over33", "prep_ms"]
+
+var _svp: SubViewport
+var _host: Control
+var _vp_rid: RID
+var _gs: Node
+var _size := Vector2i(1080, 2400)
+var _reps := 3
+var _rows: Array[Dictionary] = []
+var _pre_draw_us := 0
+var _pre_cb := Callable()
+var _errors := 0
+## Cvijet za detalj (MM_DETAIL): prvi ★3 iz _setup_state.
+var _detail_id := ""
+
+
+func _initialize() -> void:
+	call_deferred("_go")
+
+
+func _env_f(name: String, def: float) -> float:
+	var v := OS.get_environment(name)
+	return float(v) if v.is_valid_float() else def
+
+
+func _frames(n: int) -> void:
+	for _i in n:
+		await process_frame
+
+
+func _setup_state() -> void:
+	_gs = root.get_node("GameState")
+	_gs.set("skip_debug_season_unlock", true)
+	_gs.set("tutorial_complete", true)
+	_gs.set("wallet_coins", 12500)
+	_gs.set("reduce_motion", false)
+	# Stanje igrača koji je igrao: dvije sezone s cvijećem, dvije nagrade, NEW u drugoj sezoni.
+	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
+	var pages: Array = uj.call("book_pages", _gs.call("get_collection_journal_entries"))
+	var seen := {}
+	var kept := {}
+	var pending := {}
+	for pi in mini(2, pages.size()):
+		var entries: Array = pages[pi]["entries"]
+		for i in entries.size():
+			var t := str(entries[i]["type_id"])
+			seen[t] = true
+			if i < 2:
+				kept[t] = 3
+				if _detail_id.is_empty():
+					_detail_id = t
+			elif i < 4:
+				kept[t] = 2
+			if pi == 1 and i == 0:
+				pending[t] = 1
+	_gs.set("discovered_blooms", seen)
+	_gs.set("collection_kept_tiers", kept)
+	_gs.set("collection_journal_pending", pending)
+	_gs.set("journal_t3_claimed", {})
+
+
+func _go() -> void:
+	var backup := CampSmokeUtil.backup_save()
+	Engine.max_fps = 0
+	OS.low_processor_usage_mode = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_reps = maxi(1, int(_env_f("MM_REPS", 3.0)))
+	var sz := OS.get_environment("MM_SIZE")
+	if sz.contains("x"):
+		_size = Vector2i(int(sz.get_slice("x", 0)), int(sz.get_slice("x", 1)))
+	_setup_state()
+	_pre_cb = func() -> void: _pre_draw_us = Time.get_ticks_usec()
+	RenderingServer.frame_pre_draw.connect(_pre_cb)
+	if OS.get_environment("MM_MODE") == "hub":
+		await _hub_mode()
+	else:
+		await _panel_mode()
+	_summary()
+	_write_csv()
+	RenderingServer.frame_pre_draw.disconnect(_pre_cb)
+	_pre_cb = Callable()
+	_gs.set("reduce_motion", false)
+	CampSmokeUtil.restore_save(self, backup)
+	await _frames(2)
+	print("redesign_real_journal_bench: done, %d errors" % _errors)
+	quit(0 if _errors == 0 else 1)
+
+
+# --- panel ---
+
+func _panel_mode() -> void:
+	var variants: Array = []
+	var vs := OS.get_environment("MM_JOURNAL_VARIANTS")
+	if vs.is_empty():
+		variants.append(["cur", DEFAULT_SCENE])
+	else:
+		for part in vs.split(","):
+			variants.append([part.get_slice("=", 0), part.get_slice("=", 1)])
+	_svp = SubViewport.new()
+	_svp.size = _size
+	_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(_svp)
+	_vp_rid = _svp.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	_host = Control.new()
+	_host.size = Vector2(_size)
+	_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_svp.add_child(_host)
+	print("redesign_real_journal_bench: panel %dx%d, reps %d, GPU %s, variants %s" % [_size.x, _size.y, _reps, RenderingServer.get_video_adapter_name(), str(variants)])
+	await _frames(10)
+	var rm := OS.get_environment("MM_RM") == "1"
+	for rep in _reps:
+		var order := variants.duplicate()
+		if rep % 2 == 1:
+			order.reverse()
+		for v in order:
+			await _run_variant(str(v[0]), str(v[1]), rep, false)
+			if rm:
+				await _run_variant(str(v[0]), str(v[1]), rep, true)
+	_svp.queue_free()
+
+
+func _main_of_last_frame(p_us: int, now: int) -> float:
+	if _pre_draw_us > p_us and _pre_draw_us < now:
+		return float(_pre_draw_us - p_us) / 1000.0
+	return -1.0
+
+
+func _first_scroll(page: Node) -> ScrollContainer:
+	for n in page.find_children("*", "ScrollContainer", true, false):
+		if (n as ScrollContainer).is_visible_in_tree():
+			return n
+	return null
+
+
+func _run_variant(variant: String, path: String, rep: int, rm: bool) -> void:
+	_gs.set("reduce_motion", rm)
+	_setup_state()
+	_gs.set("reduce_motion", rm)
+	var packed := load(path) as PackedScene
+	if packed == null:
+		push_error("redesign_real_journal_bench: no scene %s" % path)
+		_errors += 1
+		return
+	var journal := packed.instantiate() as Control
+	journal.set_meta("meta_hub_embedded", true)
+	journal.size = Vector2(_size)
+	var hooked := journal.has_method("hub_prewarm_step")
+	var t0 := Time.get_ticks_usec()
+	var p_us := Time.get_ticks_usec()
+	_host.add_child(journal)
+	journal.size = Vector2(_size)
+	if journal.has_method("set_meta_hub_mode"):
+		journal.call("set_meta_hub_mode", true)
+	var ready_main := float(Time.get_ticks_usec() - p_us) / 1000.0
+	if OS.get_environment("MM_PREP") == "1" and journal.has_method("hub_prewarm_step"):
+		await _prep_profile(journal, variant, rm, rep)
+		journal.queue_free()
+		await _frames(6)
+		return
+	if not hooked and journal.has_method("prewarm"):
+		journal.call("prewarm")
+	var build_frames := 0
+	var build_max := 0.0
+	var build_sum := 0.0
+	var step_max := 0.0
+	var stage_max: Dictionary = {}
+	while build_frames < 900:
+		if hooked:
+			var stage := _stage_of(journal)
+			var s0 := Time.get_ticks_usec()
+			var done := bool(journal.call("hub_prewarm_step"))
+			var st_ms := float(Time.get_ticks_usec() - s0) / 1000.0
+			step_max = maxf(step_max, st_ms)
+			stage_max[stage] = maxf(float(stage_max.get(stage, 0.0)), st_ms)
+			if done:
+				break
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var mm := _main_of_last_frame(p_us, now)
+		p_us = now
+		if mm >= 0.0 and build_frames > 0:
+			build_max = maxf(build_max, mm)
+			build_sum += mm
+		build_frames += 1
+		if not hooked and not bool(journal.call("is_building")):
+			break
+	var build_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	_rows.append({"case": "build", "variant": variant, "rm": rm, "rep": rep, "frames": build_frames,
+		"ready_ms": ready_main, "main_max": build_max, "main_avg": build_sum / maxf(1.0, float(build_frames - 1)),
+		"step_max": step_max, "wall_ms": build_ms})
+	print("JB build  %-4s rm%d r%d ready %6.2f ms, %3d frejmova, main max %6.2f avg %5.2f, korak max %5.2f, ukupno %7.1f ms" % [
+		variant, int(rm), rep, ready_main, build_frames, build_max, build_sum / maxf(1.0, float(build_frames - 1)), step_max, build_ms])
+	# Najduži korak pripreme po dijelu (gdje je trzaj dok je igrač na Home).
+	for stage in stage_max:
+		_rows.append({"case": "st_" + str(stage), "variant": variant, "rm": rm, "rep": rep, "main_max": stage_max[stage]})
+	if not stage_max.is_empty():
+		print("JB steps  %-4s rm%d r%d %s" % [variant, int(rm), rep, str(stage_max)])
+	if OS.get_environment("MM_BUILD_ONLY") == "1":
+		journal.queue_free()
+		await _frames(6)
+		return
+	await _sample_quiet(0.8)
+	# Ulaz: main tog frejma + najgori u 0,5 s.
+	await process_frame
+	p_us = Time.get_ticks_usec()
+	var e0 := Time.get_ticks_usec()
+	journal.call("refresh_for_meta_hub")
+	if journal.has_method("hub_page_entered"):
+		journal.call("hub_page_entered")
+	var enter_call := float(Time.get_ticks_usec() - e0) / 1000.0
+	var worst := 0.0
+	var first := -1.0
+	var t_end := Time.get_ticks_usec() + 500000
+	while Time.get_ticks_usec() < t_end:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var mm := _main_of_last_frame(p_us, now)
+		p_us = now
+		if first < 0.0:
+			first = mm
+		worst = maxf(worst, mm)
+	_rows.append({"case": "enter", "variant": variant, "rm": rm, "rep": rep, "call_ms": enter_call, "main_first": first, "main_max": worst})
+	print("JB enter  %-4s rm%d r%d poziv %6.2f ms, main 1. frejma %6.2f, najgori 0,5 s %6.2f" % [variant, int(rm), rep, enter_call, first, worst])
+	await _frames(20)
+	_record("journal_page", variant, rm, rep, await _sample(3.0, Callable()))
+	if OS.get_environment("MM_DETAIL") == "1":
+		await _detail_cases(journal, variant, rm, rep)
+		if journal.has_method("on_meta_page_left"):
+			journal.call("on_meta_page_left")
+		journal.queue_free()
+		await _frames(6)
+		return
+	if OS.get_environment("MM_LAYERS") == "1" and journal.has_method("hub_prewarm_step"):
+		await _layers(journal, variant, rm, rep)
+		journal.call("on_meta_page_left")
+		journal.queue_free()
+		await _frames(6)
+		return
+	var scroll := _first_scroll(journal)
+	if scroll != null:
+		_record("scroll", variant, rm, rep, await _sample(5.0, func(t: float) -> void:
+			var span := maxf(1.0, scroll.get_v_scroll_bar().max_value - scroll.size.y)
+			scroll.scroll_vertical = int((0.5 - 0.5 * cos(t * 1.6)) * span)))
+		scroll.scroll_vertical = 0
+	if hooked:
+		var album: Node = journal.call("album")
+		var order: PackedStringArray = (album.call("rail") as Node).call("season_order")
+		var turn := func(t: float) -> void:
+			var want := order[int(t / 0.9) % mini(4, order.size())]
+			if str(album.call("current_season_id")) != want and not bool(album.call("is_turning")):
+				album.call("open_page", want, "journal_page", true)
+		_record("page_turn", variant, rm, rep, await _sample(4.5, turn))
+		journal.call("select_tab", "blooms", false)
+		await _frames(4)
+		var iscroll: ScrollContainer = (journal.call("index") as Node).call("scroll")
+		_record("blooms", variant, rm, rep, await _sample(5.0, func(t: float) -> void:
+			var span := maxf(1.0, iscroll.get_v_scroll_bar().max_value - iscroll.size.y)
+			iscroll.scroll_vertical = int((0.5 - 0.5 * cos(t * 1.6)) * span)))
+		var tabs := ["album", "seasons", "blooms"]
+		_record("tabs", variant, rm, rep, await _sample(3.6, func(t: float) -> void:
+			var want: String = tabs[int(t / 0.3) % tabs.size()]
+			if str(journal.call("current_tab")) != want:
+				journal.call("select_tab", want, true)))
+	if journal.has_method("on_meta_page_left"):
+		journal.call("on_meta_page_left")
+	journal.queue_free()
+	await _frames(6)
+
+
+## MM_DETAIL=1 (U4-b A/B detalja, stari i novi): prvi tap (main frejma tapa + najgori u 0,6 s),
+## detalj otvoren 3 s, petlja otvori / zatvori svakih 0,8 s.
+func _detail_cases(journal: Node, variant: String, rm: bool, rep: int) -> void:
+	await process_frame
+	var p_us := Time.get_ticks_usec()
+	var c0 := Time.get_ticks_usec()
+	journal.call("open_flower_detail", _detail_id, true)
+	var call_ms := float(Time.get_ticks_usec() - c0) / 1000.0
+	var worst := 0.0
+	var first := -1.0
+	var t_end := Time.get_ticks_usec() + 600000
+	while Time.get_ticks_usec() < t_end:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var mm := _main_of_last_frame(p_us, now)
+		p_us = now
+		if first < 0.0:
+			first = mm
+		worst = maxf(worst, mm)
+	_rows.append({"case": "detail_tap", "variant": variant, "rm": rm, "rep": rep, "call_ms": call_ms, "main_first": first, "main_max": worst})
+	print("JB detail %-4s rm%d r%d tap %6.2f ms, main 1. frejma %6.2f, najgori 0,6 s %6.2f" % [variant, int(rm), rep, call_ms, first, worst])
+	if not bool(journal.call("is_flower_detail_open")):
+		push_error("redesign_real_journal_bench: detail %s did not open (%s)" % [_detail_id, variant])
+		_errors += 1
+		return
+	await _wait_s(0.5)
+	_record("detail_open", variant, rm, rep, await _sample(3.0, Callable()))
+	var last := [0.0]
+	_record("detail_loop", variant, rm, rep, await _sample(4.0, func(t: float) -> void:
+		if t - last[0] < 0.8:
+			return
+		last[0] = t
+		if bool(journal.call("is_flower_detail_open")):
+			journal.call("close_flower_detail", true)
+		else:
+			journal.call("open_flower_detail", _detail_id, true)))
+	journal.call("close_flower_detail", false)
+	await _frames(4)
+
+
+func _wait_s(sec: float) -> void:
+	var t_end := Time.get_ticks_usec() + int(sec * 1000000.0)
+	while Time.get_ticks_usec() < t_end:
+		await process_frame
+
+
+## MM_PREP=1 (novi Journal): korak „data" pripreme (`_refresh_data`) rastavljen na dijelove, 4 puta
+## (prvi je hladan: nova instanca), plus koraci gradnje stranice / sadržaja / indeksa poslije.
+func _prep_profile(journal: Node, variant: String, rm: bool, rep: int) -> void:
+	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
+	var album: Node = journal.get("_album")
+	var contents: Node = journal.get("_contents")
+	var index: Node = journal.get("_index")
+	for k in 4:
+		var parts: Dictionary = {}
+		var t0 := Time.get_ticks_usec()
+		var entries: Array = _gs.call("get_collection_journal_entries")
+		parts["entries"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		var pages: Array = uj.call("book_pages", entries)
+		parts["book_pages"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		var esid: String = uj.call("entry_page", pages, str(_gs.get("active_season_id")), "")
+		parts["entry_page"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		(album.get("_rail") as Node).call("set_pages", pages, esid)
+		parts["rail"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		album.call("set_pages", pages, esid)
+		parts["album"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		contents.call("set_pages", pages)
+		parts["contents"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		index.call("set_pages", pages)
+		parts["index"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		t0 = Time.get_ticks_usec()
+		var tot: Dictionary = uj.call("book_totals", pages)
+		(journal.get("_head") as Node).call("apply", tot)
+		(journal.get("_seg") as Node).call("set_badges", tot)
+		parts["head"] = float(Time.get_ticks_usec() - t0) / 1000.0
+		print("JB prep   %-4s rm%d r%d k%d %s" % [variant, int(rm), rep, k, str(parts)])
+		for key in parts:
+			_rows.append({"case": "prep_%s_k%d" % [key, mini(k, 1)], "variant": variant, "rm": rm, "rep": rep, "main_max": parts[key]})
+		await _frames(3)
+
+
+## Dio pripreme koji sljedeći hub_prewarm_step radi: „album/cur3" = korak 3 trenutne stranice itd.
+func _stage_of(journal: Node) -> String:
+	var prep := str(journal.get("_prep"))
+	if prep == "contents":
+		var q: Array = (journal.get("_contents") as Node).get("_queue")
+		return "contents/" + (str((q[0] as Array)[0]) if not q.is_empty() else "-")
+	if prep == "index":
+		var pq: Array = (journal.get("_index") as Node).get("_prefetch_q")
+		return "index/prefetch" if not pq.is_empty() else "index/sec"
+	if prep != "album":
+		return prep
+	var album: Node = journal.call("album")
+	var cur: Node = album.get("_cur")
+	if cur != null and not bool(cur.call("is_built")):
+		return "album/cur%d" % int(cur.get("_step"))
+	var spare: Node = album.get("_spare")
+	if spare != null and not bool(spare.call("is_built")):
+		return "album/spare%d" % int(spare.get("_step"))
+	return "album/next"
+
+
+## MM_LAYERS=1 (samo novi Journal): GPU po sloju stranice Albuma u mirovanju — jedan dio skriven, 2 s
+## uzorak, pa vraćen. Razlika prema `full` je cijena tog dijela (overdraw na iGPU-u).
+func _layers(journal: Node, variant: String, rm: bool, rep: int) -> void:
+	var album: Node = journal.call("album")
+	var page: Node = album.call("current_page")
+	var parts := {
+		"bg": [journal.get_node_or_null("Bg")],
+		"back": [album.get("_back")],
+		"scene": [page.get("_scene")],
+		"ambient": [page.call("ambient")],
+		"cards": page.call("cards"),
+		"bar": [page.call("bar")],
+		"head": [journal.get("_head"), journal.get("_seg")],
+		"frame": [journal.get("_frame")],
+		"rail": [album.call("rail")],
+	}
+	_record("layer_full", variant, rm, rep, await _sample(2.0, Callable()))
+	for key: String in parts:
+		var hidden: Array[CanvasItem] = []
+		for n in parts[key]:
+			var ci := n as CanvasItem
+			if ci != null and ci.visible:
+				ci.visible = false
+				hidden.append(ci)
+		await _frames(4)
+		_record("layer_no_" + key, variant, rm, rep, await _sample(2.0, Callable()))
+		for ci in hidden:
+			ci.visible = true
+		await _frames(4)
+
+
+# --- hub ---
+
+func _hub_mode() -> void:
+	var label := OS.get_environment("MM_LABEL")
+	if label.is_empty():
+		label = "cur"
+	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
+		push_error("redesign_real_journal_bench: hub load failed")
+		_errors += 1
+		return
+	await _frames(16)
+	var hub: Node = get_nodes_in_group("meta_hub")[0]
+	_vp_rid = root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
+	print("redesign_real_journal_bench: hub, label %s, reps %d, GPU %s" % [label, _reps, RenderingServer.get_video_adapter_name()])
+	for rep in _reps:
+		hub.call("go_to_page", MetaHubPages.MAIN, false)
+		# Priprema Journala dok je van ekrana (novi: kuka + pokrov; stari: prewarm()).
+		var t0 := Time.get_ticks_msec()
+		var journal: Node = null
+		while Time.get_ticks_msec() - t0 < 30000:
+			await process_frame
+			journal = host.get_node_or_null("Page_%d" % MetaHubPages.COLLECTION)
+			if journal == null:
+				continue
+			var pending: Array = hub.call("prewarm_pending")
+			var done := bool(journal.call("prewarm_done")) if journal.has_method("prewarm_done") else not bool(journal.call("is_building"))
+			if done and not pending.has(MetaHubPages.COLLECTION):
+				break
+		var prep_ms := Time.get_ticks_msec() - t0
+		await _sample_quiet(1.0)
+		await process_frame
+		var p_us := Time.get_ticks_usec()
+		hub.call("go_to_page", MetaHubPages.COLLECTION, true)
+		var first := -1.0
+		var worst := 0.0
+		var over33 := 0
+		var n := 0
+		var t_end := Time.get_ticks_usec() + 1200000
+		while Time.get_ticks_usec() < t_end:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			var mm := _main_of_last_frame(p_us, now)
+			p_us = now
+			if mm < 0.0:
+				continue
+			n += 1
+			if first < 0.0:
+				first = mm
+			worst = maxf(worst, mm)
+			if mm > 33.3:
+				over33 += 1
+		var st: Dictionary = hub.call("prewarm_stats")
+		_rows.append({"case": "hub_enter", "variant": label, "rm": false, "rep": rep, "main_first": first,
+			"main_max": worst, "over33": over33, "n": n, "prep_ms": prep_ms, "step_max": float(st.get("max_ms", 0.0))})
+		print("JB hub_enter %-4s r%d priprema %5d ms (korak max %.2f ms), main 1. frejma %6.2f, najgori 1,2 s %6.2f, > 33 ms: %d od %d" % [
+			label, rep, prep_ms, float(st.get("max_ms", 0.0)), first, worst, over33, n])
+		hub.call("reset_prewarm_stats")
+		await _sample_quiet(0.5)
+
+
+# --- mjerenje ---
+
+func _sample_quiet(seconds: float) -> void:
+	var end := Time.get_ticks_usec() + int(seconds * 1000000.0)
+	while Time.get_ticks_usec() < end:
+		await process_frame
+
+
+func _sample(seconds: float, step: Callable) -> Dictionary:
+	var start := Time.get_ticks_usec()
+	var cpu := 0.0
+	var gpu := 0.0
+	var gpu_n := 0
+	var mains: Array[float] = []
+	var draw := 0.0
+	var n := 0
+	var p_us := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < int(seconds * 1000000.0):
+		if step.is_valid():
+			step.call(float(Time.get_ticks_usec() - start) / 1000000.0)
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var mm := _main_of_last_frame(p_us, now)
+		if mm >= 0.0:
+			mains.append(mm)
+		p_us = now
+		n += 1
+		draw += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid)
+		var g := RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+		if g >= 0.0 and g < 1000.0:
+			gpu += g
+			gpu_n += 1
+	var main_sum := 0.0
+	for m in mains:
+		main_sum += m
+	mains.sort()
+	var p99 := mains[mini(mains.size() - 1, int(floor(mains.size() * 0.99)))] if not mains.is_empty() else 0.0
+	return {"gpu": gpu / maxi(1, gpu_n), "cpu": cpu / maxi(1, n), "main": main_sum / maxi(1, mains.size()),
+		"main_max": mains[mains.size() - 1] if not mains.is_empty() else 0.0, "main_p99": p99,
+		"draw": draw / maxi(1, n), "n": n, "nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)}
+
+
+func _record(case_id: String, variant: String, rm: bool, rep: int, m: Dictionary) -> void:
+	m["case"] = case_id
+	m["variant"] = variant
+	m["rm"] = rm
+	m["rep"] = rep
+	_rows.append(m)
+	print("JB %-6s %-4s rm%d r%d gpu %5.2f cpu %5.2f main %5.2f (p99 %6.2f, max %6.2f) draw %5.1f n %4d nodes %5d" % [
+		case_id, variant, int(rm), rep, m["gpu"], m["cpu"], m["main"], m["main_p99"], m["main_max"], m["draw"], m["n"], int(m["nodes"])])
+
+
+func _median(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var s := a.duplicate()
+	s.sort()
+	return float(s[s.size() / 2])
+
+
+func _summary() -> void:
+	var groups := {}
+	for r in _rows:
+		var key := "%s|%s|%d" % [r["case"], r["variant"], int(r["rm"])]
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(r)
+	print("JB ── medijani (%d ponavljanja) ──" % _reps)
+	var keys := groups.keys()
+	keys.sort()
+	for key in keys:
+		var rows: Array = groups[key]
+		var fields: Array = []
+		for f in FIELDS:
+			if (rows[0] as Dictionary).has(f):
+				var vals: Array = []
+				for r in rows:
+					vals.append(float(r[f]))
+				fields.append("%s %.2f" % [f, _median(vals)])
+		print("JB MED %-24s %s" % [key, "  ".join(fields)])
+
+
+func _write_csv() -> void:
+	var out := OS.get_environment("MM_OUT")
+	if out.is_empty():
+		return
+	var fd := FileAccess.open(out, FileAccess.WRITE)
+	if fd == null:
+		return
+	var cols: Array = ["case", "variant", "rm", "rep", "n"] + FIELDS
+	fd.store_line(",".join(cols))
+	for r in _rows:
+		var vals: Array[String] = []
+		for c in cols:
+			vals.append(str(r.get(c, "")))
+		fd.store_line(",".join(vals))
+	fd.close()

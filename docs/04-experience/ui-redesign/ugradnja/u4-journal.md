@@ -1,0 +1,292 @@
+---
+type: produkcija
+status: aktivan
+milestone: M8
+tags: [ui-redesign, ugradnja, u4, journal, album, fps, reduce-motion, n-17]
+povezano:
+  - plan-ugradnje
+  - journal
+  - fps-budzet-godot
+  - pokret-i-zvuk
+  - u0b-shared
+  - greske-katalog
+ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-b (detalj, claim fx, Collect N jednim saveom, brisanje collection_journal_row.gd) slijedi."
+---
+
+# U4 · Journal — izvještaj ugradnje (dio U4-a)
+
+Paket **U4** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 6.7), talas 2. Grana
+`claude/redesign-u4-journal`, baza integracija `2bd8bff` (U0b `9b86f71`, U5 `a0e5531`, U0a `2bd8bff`).
+Izvor dizajna: `design/ui-redesign/journal/spec.md` (9aff0d4) i [[04-experience/ui-redesign/journal|journal]].
+
+Paket je XL, pa je podijeljen kako § 6.7 predlaže:
+
+- **U4-a (ovaj izvještaj):** školjka, Album (knjiga, stranica, kartica, jahači sezona, okret), Seasons,
+  Blooms, okviri, kuke huba i pokrov, N-17, b24 popravke #2, #6, #7, #11b, ulazna stranica.
+- **U4-b (sljedeći krug):** detalj cvijeta (`flower_detail_sheet.gd`, #13, 16 čestica J1 A), claim fx
+  (pilula, P15), Collect N s jednim saveom (`game_state.gd`), `journal_collect_smoke`, brisanje
+  `collection_journal_row.gd` (+ `.uid`) i prelazak `plant_frame_fit_smoke` na `JournalFlowerCard`.
+  U4-a već ima Collect N kroz pojedinačne `claim_journal_t3` (N saveova) i stari detalj preko stranice.
+
+## Urađeno
+
+| Fajl | Šta |
+|---|---|
+| `game/scripts/ui/collection_journal.gd` + `scenes/ui/collection_journal.tscn` | školjka: zaglavlje (traka-oznaka „Bloom Album", „N / M blooms kept"), segment Album · Seasons · Blooms (`tab_slide`), paneli, okvir iz Ormara, kuke huba, pokrov, detalj, toast „Not found yet" (PopupToast), „See in the Shop" → Shop tab Seasons; član `UiMotion.RM_GROUP` |
+| `game/scripts/ui/journal/journal_album.gd` (novo) | knjiga s dvije stranice (trenutna + sljedeća, pravilo 7), swipe u knjizi lista stranice (prag kao `swipe_pager`, O4), okret, skok preko jahača, `prewarm_step` (trenutna, pa sljedeća) |
+| `game/scripts/ui/journal/journal_page.gd` (novo) | stranica sezone: pečena scena (U5) + ambijent 12, **traka sezone kao pravi čvor iznad ScrollContainera** (b24 #2, #7), kartica uslova / teme / festivala, mreža 3 × 2, livada, pečat „Complete"; gradnja u komadima |
+| `game/scripts/ui/journal/journal_flower_card.gd` (novo) | kartica cvijeta (ploča rijetkosti, cvijet najvišeg tiera, znak rijetkosti, NEW, Week na ploči — ime se nikad ne skraćuje, b24 #6), pilula nagrade, siluete |
+| `game/scripts/ui/journal/journal_season_rail.gd` (novo) | jahači sezona kroz `TouchScroller.attach_rail` (U0b), tačke nagrada / NEW, lokot |
+| `game/scripts/ui/journal/journal_contents.gd` (novo) | tab Seasons: zbir, „N rewards waiting · Show", najava festivala, grupe Events · Seasons · Theme packs; sličica poglavlja je pečena (176 px po sezoni) |
+| `game/scripts/ui/journal/journal_index.gd` (novo) | tab Blooms: filteri All · Rewards · New · Missing, blok po sezoni, **zalijepljeno zaglavlje kao pravi čvor** (tap otvara stranicu, nikad pločicu ispod) |
+| `game/scripts/ui/journal/journal_button.gd` (novo) | dugme Journala (gold, peach, mint, ghost), radnja na puštanje (O2) |
+| `game/scripts/visual/journal_frame_style.gd` (novo) | okviri: osnovni, Pressed Petals, Night Sky (Golden nije u buildu); okvir bez svog reda (npr. Festival Album, b25) gradi se iz `look.frame` |
+| `game/shaders/redesign/journal_page_turn.gdshader` (novo) | sjene okreta (traka ivice, meka sjena, sjena stranice ispod) — list se okreće kao pravi čvor (`scale.x`), **bez SubViewporta** (pravilo 8) |
+| `game/scripts/visual/ui_journal.gd` | `book_pages`, `entry_page`, `book_totals`, `chapter_text`, `tagline_text`, konstante `J_*`; zajednički keš slika sesije `tex` / `tex_for_draw` (u pozadini, nikad ne blokira), `res_exists` (keš za `ResourceLoader.exists`, #367), `prefetch_flowers` (cvijeće stranice unaprijed) — katalog #365; `fit_line` (jedan red s „…"); stari dio ostaje do U4-b |
+| `game/scripts/dev/redesign_real_journal_bench.gd` (novo) | A/B bench Journala (stranica, slojevi, hub, koraci pripreme, detalj), vidi *FPS* |
+| `game/scripts/ui/journal_claim_fx.gd` | `show_label` (pilula na kartici crta svoj tekst) |
+| `design/ui-redesign/bake/journal.json` (novo) | manifest pečenja Journala (U5 alat), plus `contents.thumb` (sličica sezone 176 px, pravilo 7) |
+| `game/assets/ui/redesign/journal/**` | pečene slike (vidi *FPS* za veličinu) |
+
+### Odluke u ugradnji
+
+- **Ulazna stranica (spec § 3.2).** Redom: aktivna sezona ako ima NEW; prva stranica s NEW; stranica na
+  kojoj je igrač bio u ovoj sesiji; prva stranica s nagradom; aktivna sezona. Spec kaže da se u istoj
+  sesiji vraća na istu stranicu; ovdje **NEW ima prednost** nad tim, jer je NEW razlog da se Journal
+  uopšte otvori (bedž na tabu huba). Bez NEW-a zadnja stranica pobjeđuje pravila 3–4.
+- **Seasons se osvježava na mjestu.** Poslije claima se ne gradi 8 redova u frejmu tapa na tab (pravilo 6):
+  ako je raspored isti (faza festivala + sid:vrsta svih stranica), redovi samo dobiju nove brojeve.
+- **Sličice poglavlja su pečene.** Učitavanje 8 velikih scena sezona za tab Seasons bi prekršilo pravilo 7;
+  `contents.thumb` peče 5 slojeva scene u 176 px po sezoni.
+- **Priprema:** `data` (slika knjige) → `pages` (knjiga + jahači) → `lists` (Seasons) → `lists_index`
+  (Blooms) → `head` → `album` (trenutna, pa sljedeća stranica, po 9 komada) → `contents` (red po komad) →
+  `index` (sezona po komad) → `cover` (jedan dio po frejmu ispod pokrova huba: stranica, sljedeća stranica,
+  sadržaj, indeks). Dio koji dodir prekine ponovi se u sljedećem koraku. Odlazak s Journala samo vrati
+  pripremu na `data` (ništa se ne gradi u frejmu swipea); hub je ponovo naoruža. Ulazak ne gradi knjigu
+  ponovo ako je slika ista kao u pripremi (#368).
+- **Tekst u jednom redu** (tagline i ime u Seasons) dobije „…" kad ne stane (`UiJournal.fit_line`; 16:9 je
+  rezao usred riječi). Ime cvijeta na kartici se nikad ne skraćuje (b24 #6).
+- **Festival i 9. sezona** se pojave samo ako postoje podaci (`book_pages` gradi stranicu iz zapisa
+  kataloga; stranica `event` koristi `event_asset("journal_header")`, a okvir festivala `from_look`). Build
+  25 dodaje podatke, ne kod.
+
+## API za U4-b
+
+- `collection_journal.gd`: `album()`, `contents()`, `index()`, `segment()`, `header()`, `select_tab(id,
+  animated, filter)`, `open_season_page(sid)`, `open_flower_detail(id, animated)`, `close_flower_detail()`,
+  `card_for(type_id)` (= `row_for`), `on_reduce_motion_changed()`.
+- `JournalAlbum`: `open_page(sid, sfx, animated)`, `current_page()`, `spare_page()`, `page_for(sid)`,
+  `rail()`, `book()`, `is_turning()`, signali `claim_requested(type_id, card)`, `collect_all_requested(sid)`,
+  `details_requested`, `mystery_requested`, `navigate_requested(kind, sid)`, `page_changed(sid)`.
+- `JournalPage`: `scroll()`, `bar()`, `cards()`, `card_for(id)`, `block(kind)`, `scene_height()`,
+  `is_bar_stuck()`, `scroll_to_card(id)`, `refresh(page)`.
+- `JournalFlowerCard`: `get_claim_zone()`, `get_claim_fx()`, `show_claimed()`, `burst_origin()`,
+  `badge_rects()`, `plate_rect()`, `plate_color()`, `edge_color()`, `rarity_mark()`, `shown_tier()`.
+- U4-b mijenja `_on_claim` / `_on_collect_all` u školjci (jedan save) i `open_flower_detail` (novi detalj).
+
+## Testovi
+
+Svi Godot pozivi kroz kapiju čuvara, jedan proces, headless, `--audio-driver Dummy`; smokeovi kroz
+`scripts/smoke-all.ps1 -Workers 1 -CleanSave` (pravi save se ne dira).
+
+- **GUT:** 744 / 744 na konačnom kodu (izolovan APPDATA).
+- **Smokeovi U4 i mješoviti § 5.3 (`-CleanSave -Workers 1`):** 39 smokeova u jednom krugu, 38 OK. Jedini
+  pad je bio `journal_detail` (novi korak 7b-2: ★3 kartica iz drugog reda se na kratkoj stranici ne može
+  skrolati ispod zalijepljene trake). Test sada uzima karticu iz prvog reda i vraća stanje; ponovljen: OK.
+  Poslije zadnjih rezova pripreme (stranica u 9 komada, Blooms svoj komad, `res_exists`, „…") ponovo 15
+  Journal smokeova na konačnom kodu: **15 / 15 OK**.
+  - Journal: `collection_journal`, `journal_book` (novo: tabovi, knjiga, swipe, gumica, skok preko jahača,
+    zalijepljena traka, N-17, Collect N, Seasons / Blooms → stranica, priprema, Reduce motion),
+    `journal_claim`, `journal_detail`, `journal_new_snapshot`, `journal_run_seed`, `touch_scroll_journal`
+    (novo, pravi dodir kroz TouchDrive), `hub_prewarm`, `reduce_motion`, `text_clip_audit`,
+    `premium_motif`, `rarity_colors_home`, `rarity_marks`, `weekly_seed`, `plant_frame_fit`;
+  - mješoviti: `arena_auto_merge_bughunt`, `arena_auto_merge`, `camp_sell_sections`, `ember_fen`,
+    `fix_tel5`, `guide`, `guide_touch`, `home_tab_news`, `hub_chrome_icons`, `hub_chrome`,
+    `level_path_swipe`, `low_ram_atlas`, `meta_hub_flow`, `meta_hub`, `new_seed_toast`, `notify_dots`,
+    `shop_looks_v2`, `shop_open`, `touch_rail`, `wardrobe`, `coin_offers`, `iap_off`, `fixes_1016`, `audio`.
+- **Pravi dodir:** `journal_book_smoke`, `touch_scroll_journal_smoke`, `journal_claim_smoke` i
+  `journal_detail_smoke` idu kroz `InputEventScreenTouch` / `ScreenDrag` (TouchDrive), kao na telefonu.
+- **Slike (6 omjera, `journal_matrix_capture` kroz `scripts/screen-matrix.ps1 -Offscreen`):** 48 slika,
+  6 / 6 OK (16:9, 19,5:9, 20:9, 21:9, tablet 16:10 i 4:3; Album, zalijepljena traka, Seasons, Blooms,
+  detalj, okviri Pressed Petals i Night Sky, Reduce motion). Na 16:9 je tagline u Seasons bio rezan usred
+  riječi; sada dobije „…" (`UiJournal.fit_line`), slika ponovljena.
+- **`redesign-bench.ps1 -Check -Groups journal`** (tuđi `redesign_bench_journal.gd`, radi bez izmjene):
+  `REDESIGN BENCH OK`.
+
+Slike (scratchpad sesije, ne idu u repo):
+
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix\19.5x9_journal_album.png` — Album, ulazna stranica
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix\19.5x9_journal_album_stuck.png` — zalijepljena traka sezone (N-17)
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix2\16x9_journal_seasons.png` — Seasons na 16:9 („…")
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix\20x9_journal_blooms.png` — Blooms
+- `C:\Users\Alem\AppData\Local\Temp\claude\s\550932387315\scratchpad\u4\matrix\tab4x3_journal_night.png` — okvir Night Sky na tabletu
+
+## FPS
+
+Mjereno na HP laptopu (AMD iGPU, `--rendering-driver opengl3`, headless prozor van ekrana, `--audio-driver
+Dummy`, izolovan APPDATA) kroz kapiju čuvara. Bench: `game/scripts/dev/redesign_real_journal_bench.gd`
+preko `scripts/redesign-bench.ps1 -Script`; stari Journal = `2bd8bff` (kopija u `game/_ab_tmp/`, ne ide u
+commit). GPU brojke laptopa jako zavise od opterećenja (drugi Godoti na laptopu, kolona *drugi*), pa se A/B
+uvijek mjeri u istom krugu.
+
+**Stranica Albuma (`panel`, stari i novi naizmjenično u istom procesu, medijan 3 ponavljanja, bez Reduce
+motion, drugi Godoti 2,3).** Budžet plana § 6.7 za mirnu stranicu: 4,50 ms GPU / 0,16 ms main.
+
+| Slučaj | Stari | Novi |
+|---|---|---|
+| mirna stranica: GPU / draw / čvorova | 3,47 ms / 118 / 796 | **4,45 ms** / 197 / 415 |
+| mirna stranica: main | 0,17 ms | 0,73 ms (bez ambijenta 0,15 ms, vidi *Za UZ*) |
+| skrol stranice: GPU | 3,58 ms | 4,33 ms |
+| skrol stranice: main prosjek / p99 / max | 3,08 / 8,18 / 24,2 ms | **0,93 / 3,04 / 5,22 ms** |
+| okret stranice (svakih 0,9 s): GPU, main p99 / max | — | 4,99 ms, 11,2 / 29 ms |
+| skrol Blooms: GPU / main | — | 2,04 / 0,46 ms |
+
+Overdraw (`layers`, GPU mirne stranice kad se jedan sloj sakrije, prije rezova): listovi knjige iza
+stranice 2,9 ms, kartice 2,6 ms, pozadina 1,1 ms, scena 0,5 ms. Rezovi: listovi iza stranice samo ivica
+(`draw_center = false`) i traka papira, sjena kartice samo donja traka, nebo scene se ne crta ispod pečene
+pozadine koja ga pokriva. Pod istim opterećenjem mirna stranica 13,3 → 9,7 ms GPU (krug v2, drugi Godoti
+~6), pa 4,45 ms u krugu v3.
+
+**Pravi hub i `perf_suite_bench` (`MM_ONLY=journal`, isti scenarij kao baza koordinatora: stari main 4,7 ms,
+p99 19–20 ms).** Novi i stari jedan za drugim, drugi Godoti 5,7 / 7,5:
+
+| Slučaj (main prosjek / p99 / max, frejm p99) | Stari | Novi |
+|---|---|---|
+| `journal_scroll` | 5,01 / 23,95 / 61,8 ms, frejm p99 34,1 | **1,85 / 4,96** / 66,3 ms, frejm p99 **11,2** |
+| `journal_scroll_gold` | 5,18 / 9,88 / 11,05 ms | **1,40 / 3,55 / 4,45 ms** |
+| `hub_boot_5s` | 2,57 / 37,67 / 65,8 ms, frejm p99 51,8 | 3,95 / **20,59** / 61,4 ms, frejm p99 43,4 |
+
+Max u `journal_scroll` (66 / 62 ms) je prvi frejm slučaja u oba, ne skrol.
+
+**Ulazak u Journal iz huba (`hub`, priprema ispod pokrova huba, pa swipe na Journal).** r0 = prvi ulazak
+poslije pokretanja; r1, r2 = hub ponovo učitan (kao poslije runa):
+
+| Ulazak (main ms) | Stari (drugi Godoti 1,8) | Novi (drugi Godoti 2,0) |
+|---|---|---|
+| r0 hladno: priprema (u pozadini, ispod pokrova) | 963 ms | 6 670 ms |
+| r0: najveći komad pripreme | 23,2 | **14,6** |
+| r0: prvi frejm Journala | **1 006** | **60,0** |
+| r0: frejmova > 33 ms u 1,2 s | 3 | 1 |
+| r1 / r2: priprema | 905 / 909 ms | 473 / 455 ms |
+| r1 / r2: najveći komad pripreme | 2,44 / 4,76 | 2,92 / 3,09 |
+| r1 / r2: prvi frejm Journala | 6,63 / 11,69 | 6,26 / 13,85 |
+| r1 / r2: frejmova > 33 ms | 0 / 0 | 0 / 0 |
+
+Hladni prvi frejm novog Journala u svih 5 krugova s konačnim kodom i ranije (drugi Godoti 1,8–7,0):
+24–60 ms; starog 1 006–1 260 ms (3 kruga). Topli ulaz: novi 6,3–13,9 ms, stari 6,6–12,8 ms. Prvo crtanje
+svih dijelova ide ispod pokrova huba (`_cover_step`, pravilo 14); ostatak hladnog frejma je vozač
+(fps.md pravilo 18), vidi *Za UZ*.
+
+**Komadi pripreme (`build`, svaki `hub_prewarm_step` posebno, toplo = hub učitan drugi put).** Pravilo
+plana (12): komad ≤ ~2,5 ms, najviše 4,5 ms; hub skuplji komad plati pauzom.
+
+| Komad | Prije rezova, toplo | Sada, toplo (r1 / r2) | Sada, hladno (r0) |
+|---|---|---|---|
+| `data` (prije: i knjiga, jahači, Seasons, Blooms) | 7,6–11,3 ms | 2,94 / 2,25 | 5,1 (prije 26) |
+| `pages` (knjiga + jahači) | u `data` | 1,41 / 1,18 | 9,1 |
+| `lists` + `lists_index` (Seasons, Blooms) | u `data` | 0,18 + 4,25 / 0,15 + 1,70 | 0,17 + 4,3 |
+| `head` | — | 0,22 / 0,20 | 25,9 (prije 30) |
+| početak stranice (`album/next`, `begin()`) | 8,0–9,7 | 0,32 / 0,29 | 0,28 (prije 20) |
+| zahtjevi za slike scene (`album/cur0`) | u `begin()` | 2,65 / 0,37 (prije `res_exists` 4,4–6,5) | 16,2 |
+| najveći ostali komad stranice | 5,0–9,8 (livada + raspored) | 4,44 / 1,71 (scena) | 12,1 (scena) |
+| zbir Seasons (`contents/summary`) | 5,5 (hladno 61–77) | 0,31 / 0,25 | 43,9 |
+| red Seasons (`contents/rows`) | 2,5 | 0,41 / 0,35 | 8,2 |
+| sezona Blooms (`index/sec`) | 3,2 | 4,20 / 1,57 | 3,9 |
+| **najveći komad** | **9,8–11,3** | **4,44 / 2,25** | **43,9** |
+| zbir svih komada | — | 32 / 18 | 161 |
+
+Drugi Godoti 2,0. Date su sve tri vrijednosti, jer je r0 hladan i medijan ga sakrije.
+Toplo r2 su svi komadi ≤ 2,3 ms; u r1 tri komada oko 4,3 ms (isti frejmovi, šum laptopa), i dalje ispod
+4,5. Hladni komadi (prvo pokretanje) hub plati pauzom (`ceil(ms / 2,5) − 1` frejmova, najviše 30), ispod
+pokrova; u pravom hubu je hladni najveći komad 14,6 ms (stari 23,2).
+
+Šta je skinuto iz koraka pripreme (katalog #365, #367): grbovi jahača, sličice Seasons, vijenac i Pip
+zbira, ornament livade i ikone festivala sada idu kroz `UiJournal.tex` (u pozadini, keš sesije) umjesto
+sinhronog `load()` po instanci (hub se poslije runa učita ponovo, pa se sve to dekodiralo opet: 23–27 ms
+samo grbovi, 77 ms hladno / 5,5 ms toplo zbir); cvijeće Blooms i stranice se traži unaprijed
+(`UiJournal.prefetch_flowers`, jedna sezona po koraku); podaci su u četiri komada (slika knjige · knjiga i
+jahači · Seasons · Blooms); zaglavlje je svoj komad; Seasons gradi jedan red po koraku, Blooms jednu
+sezonu; stranica ima 9 komada (zahtjevi za slike scene i za cvijeće su svoji komadi, ne `begin()`; livada i
+raspored odvojeno). Ulazni frejm više ne gradi knjigu ponovo kad se
+od pripreme ništa nije promijenilo (`_begin_visit`: ista slika knjige i ista ulazna stranica).
+
+## Reduce motion
+
+Sve kroz tokene `UiMotion` (spec § 10):
+
+| Šta | Reduce motion | Provjera |
+|---|---|---|
+| prelaz taba | samo pretapanje, panel se ne pomjera (`tab_slide` = 0) | `journal_book_smoke` 10 |
+| okret stranice | i dalje okret, × 0,55 (286 ms) | `journal_book_smoke` 10 (< 450 ms) |
+| centriranje jahača, gumica na kraju knjige | × 0,55 | — |
+| pilula nagrade | mirna zlatna ivica + „Tap!", bez petlje i titranja; prekidač djeluje odmah (`RM_GROUP`) | `journal_claim_smoke` 7 |
+| claim | jedan novčić ravno, bez prstena; zvuk ostaje | `journal_claim_smoke` 7 |
+| čestice scene | stoje (`follow_reduce_motion`) | `reduce_motion_smoke` (Journal, 90 frejmova mirovanja) |
+| pop cvijeta, pritisak | bez popa; pritisak isti | — |
+
+Cijena s Reduce motion (panel, isti krug): mirna stranica main 0,11 ms, skrol main 0,28 ms, okret GPU 3,95 ms.
+
+## Za katalog (rezervisano #360–369)
+
+- **#360 · Nebo kita je niz, ne boja.** `palette.sky` u kitu sezone je 4 tačke gradijenta (vrh → horizont).
+  `UiSeasons.col()` na nizu javi „Invalid color name: [array]" i vrati bijelu. Pravilo: ravna podloga
+  stranice uzme srednju tačku (`UiJournal.scene_sky`); boja iz kita se uvijek čita s provjerom tipa.
+- **#361 · NEW i nagrade zaključane sezone se ne broje.** Kartica zaključane sezone je „???" (kao mockup),
+  pa NEW i pilula nisu vidljivi. Ako ih `book_pages` broji, ulazna stranica (spec § 3.2) vodi na stranicu
+  bez vidljivog NEW, a traka nudi Collect koji se ne vidi. `_page()` broji `fresh` / `rewards` samo za
+  stranicu koja se igra (ili festival). Uhvatio `journal_claim_smoke` (NEW cvijet u četvrtoj sezoni).
+- **#362 · Poslije claima Journal ne zove `refresh_top_bar`.** `refresh_top_bar` postavi brojač novčića na
+  novčanik i ne gleda `_harvest_air` (novčići u letu), pa brojač skoči prije nego novčići slete (P11-A:
+  broji kako slijeću, svaki komad „otkuca"). Badge taba hub osvježi sam svake sekunde.
+- **#363 · Testovi s karticama 3 u redu skrolaju do kartice prije tapa.** Zadnja kartica sezone je ispod
+  vidljivog dijela stranice; tap van skrola ne pogodi ništa, a traka sezone (zalijepljena) hvata dodir
+  iznad liste. `journal_detail_smoke` skrola karticu ispod trake prije tapa na pilulu.
+- **#364 · Pečenje velikog paketa: EOL šum vrati odjednom.** `bake` s `-RevertEolNoise` zove git 2 puta po
+  fajlu (867 `.import` fajlova poslije importa u worktreeju) i traje predugo; prekinut ostavi `index.lock`.
+  Brže: `git diff --ignore-cr-at-eol --numstat` (fajlovi sa stvarnom izmjenom), pa ostatak
+  `git checkout --pathspec-from-file` jednim pozivom.
+- **#365 · Hub se poslije runa učita ponovo: sinhroni `load()` u pripremi se plati svaki put.** Grbovi
+  jahača (9 slika bez kompresije), sličice Seasons, vijenac i Pip zbira, ornament livade: ResourceCache ih
+  drži samo dok ih neko referencira, pa ih svaka nova instanca Journala dekodira ponovo u koraku pripreme
+  (grbovi 23–27 ms, zbir 77 ms hladno / 5,5 ms toplo). Pravilo: slika koju panel Journala crta ide kroz
+  `UiJournal.tex` / `tex_for_draw` (u pozadini, statički keš sesije); `load()` nikad u `_draw`.
+- **#366 · Overdraw na iGPU-u: ono što je pokriveno se ne crta.** Puni listovi papira iza stranice su
+  koštali 2,9 ms GPU, sjena kartice kao puni zaobljeni pravougaonik 2,6 ms (6 kartica), nebo ispod pečene
+  scene 0,5 ms. Pravilo: list iza stranice je samo ivica + traka koja viri, sjena samo donja traka, nebo samo
+  kad pečena pozadina ne pokriva cijelu scenu. Mjeri `MM_LAYERS=1` (GPU po sloju).
+- **#367 · Komad pripreme se mjeri pojedinačno, ne po fazi.** Faza `data` je bila jedan komad od 8–11 ms
+  toplo (26 ms hladno): unosi GameStatea, knjiga, jahači, Seasons i Blooms u istom frejmu. Bench
+  (`MM_BUILD_ONLY=1`) daje max po komadu (`JB steps`, red `st_<faza>`); dijeli se dok komad nije ≤ 2,5 ms.
+  Skrivena cijena koju je tek mjerenje unutar komada pokazalo: `ResourceLoader.exists` na uvezenoj slici čita
+  `.import` fajl svaki put (~0,4 ms na laptopu), pa je 12 dijelova scene bilo 5 ms. Journal ga pita kroz
+  `UiJournal.res_exists` (keš sesije).
+- **#368 · Ulazni frejm ne ponavlja pripremu.** `_begin_visit` je uvijek zvao `_refresh_data()` (4–9 ms u
+  frejmu swipea) iako je priprema upravo uzela istu sliku knjige. Ulaz sada poredi novu sliku sa zadnjom
+  (`Array ==` poredi sadržaj) i ulaznu stranicu; gradi samo kad se razlikuju.
+
+## Za UZ
+
+- **`ui_settings.gd`:** poslije promjene prekidača `get_tree().call_group(UiMotion.RM_GROUP,
+  "on_reduce_motion_changed")` (isti red kao za U0b / U1). Školjka Journala je član grupe: pilule nagrada na
+  obje stranice knjige odmah pređu u mirno stanje (`journal_claim_smoke` korak 7 zove grupu ručno).
+- **Zvuk:** `journal_page` (okret, grupa `nav`), `journal_season` (skok na poglavlje, J3 A) i `collect_all`
+  (Collect N, utiša ostalo −6 dB na 1 s) su u `sounds.json` s `"pending": "ui-redesign"` — UZ skida
+  oznaku. Claim i dalje svira `gift` (zvuk `journal_claim` ne postoji u `sounds.json`; ako ga UZ želi,
+  ide s U4-b).
+- **Katalog:** unosi #360–369 iz sekcije iznad u `greske-katalog.md`; red u `changelog.md`.
+- **Tuđe dev skripte koje U4 nije dirao (dogovor s koordinatorom) i šta im se desi s novim Journalom:**
+  - `premium_motif_capture.gd` — **pukne**: čita `_groups`, zove `_add_season`, `list_scroll` (stari kostur liste).
+  - `ui_redesign_capture.gd` (dio Journal) — **pukne**: `list_scroll` je null; `order_seasons` nestaje s U4-b.
+  - `fix_tel2_capture.gd` — ne pukne: `ListScroll` ne postoji, pa slike „loading" preskoči (knjiga nema
+    kostura „Loading…").
+  - `weekly_seed_capture.gd` — radi samo ako je kartica sjemenke sedmice na ulaznoj stranici; `_building` je
+    null, pa ne čeka gradnju (treba `is_building()` i `album().open_page(sid)`).
+- **Ambijent stranice (U0b, `season_ambient.gd`):** 12 čestica su ~0,8 ms main na mirnoj stranici (`layers`:
+  bez ambijenta main 0,15 ms, budžet § 6.7 je 0,16 ms). Prijedlog za vlasnika U0b: čestice bez
+  `queue_redraw` svaki frejm (MultiMesh ili shader), ili niža kap na Journalu. Journal fajl ne dira.
+- **Provjera na telefonu (prvi ulazak poslije pokretanja):** na laptopu je hladni prvi frejm Journala
+  24–60 ms (stari 1–1,26 s), topli 6–14 ms. Po fps.md pravilu 18 radi se nešto samo ako je na telefonu
+  > 33 ms. Hladna priprema traje ~6,7 s u pozadini (slike se učitavaju u pozadini, skupi komadi se plate
+  pauzom). Ulazak prije njenog kraja nastavi pripremu na ekranu: stranica se dograđuje u istim komadima
+  (spec § 3.4). Taj slučaj nije posebno mjeren: vrijedi ga probati na telefonu (swipe na Journal odmah
+  poslije pokretanja).

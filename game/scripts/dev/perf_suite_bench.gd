@@ -498,8 +498,11 @@ func _hub_suite() -> void:
 		_gs.call("equip_cosmetic", "journal_gold")
 		hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 		await _frames(30)
-		var gscroll := _page(hub, MetaHubPages.COLLECTION).get_node("%ListScroll") as ScrollContainer
+		# U4: Journal nema %ListScroll — skrol stranice Albuma (prvi vidljivi ScrollContainer).
+		var gscroll := _first_scroll(_page(hub, MetaHubPages.COLLECTION))
 		await _sample("journal_scroll_gold", 5.0, func(t: float) -> void:
+			if gscroll == null:
+				return
 			var span := maxf(1.0, gscroll.get_v_scroll_bar().max_value - gscroll.size.y)
 			gscroll.scroll_vertical = int((0.5 - 0.5 * cos(t * 1.6)) * span))
 		_gs.call("unequip_cosmetic", "journal_frame")

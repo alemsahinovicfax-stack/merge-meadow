@@ -135,37 +135,32 @@ func _check_journal(motif_ids: Array[String]) -> void:
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	await _frames(8)
 	var journal: Node = _page(MetaHubPages.COLLECTION)
-	var total := int(journal.call("total_season_count"))
-	var guard := 0
-	while (journal.get("_groups") as Array).size() < total and guard < 10:
-		journal.call("_add_season", (journal.get("_groups") as Array).size())
-		guard += 1
-		await _frames(2)
-	await _frames(4)
+	# U4: Journal je knjiga. Sezona s motivom je stranica teme: poglavlje „Theme · Chapter N“ u tabu
+	# Seasons (grupa Theme packs) i kartica teme na stranici Albuma.
+	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
+	var contents: Node = journal.call("contents")
+	var t0 := Time.get_ticks_msec()
+	while not bool(contents.call("is_built")) and Time.get_ticks_msec() - t0 < 10000:
+		await process_frame
+	var album: Node = journal.call("album")
 	var seen := {}
-	for g in journal.get("_groups"):
-		var sid := str(g["sid"])
-		var group: Control = g["group"]
-		var header := group.find_child("SeasonHeader", true, false) as Control
-		var badge := header.find_child("ThemeMotif", false, false) as Control if header != null else null
+	for p in album.call("pages"):
+		var sid := str(p["sid"])
 		var want := motif_ids.has(sid)
-		var has := badge != null and badge.visible
-		if has != want:
-			_fail("journal: %s header motif %s, want %s" % [sid, has, want])
+		var paid := str(p["kind"]) == "paid"
+		if paid != want:
+			_fail("journal: %s is a %s page, motif season %s" % [sid, str(p["kind"]), want])
 			continue
-		if not has:
+		if not want:
 			continue
 		seen[sid] = true
-		if str(badge.get("season_id")) != sid:
-			_fail("journal: %s header shows the motif of %s" % [sid, badge.get("season_id")])
-		var name := header.get_child(0) as Label
-		if name == null or badge.get_index() != 1:
-			_fail("journal: %s motif should follow the season name" % sid)
-		if badge.size.y > header.size.y + 0.5:
-			_fail("journal: %s motif taller than the header" % sid)
+		if not str(uj.call("chapter_text", p)).begins_with("Theme"):
+			_fail("journal: %s chapter should read Theme · Chapter N, got %s" % [sid, str(uj.call("chapter_text", p))])
+		if contents.call("row_for", sid) == null:
+			_fail("journal: %s has no row in Seasons" % sid)
 	for sid in motif_ids:
 		if not seen.has(sid):
-			_fail("journal: %s season header missing" % sid)
+			_fail("journal: %s season page missing" % sid)
 
 
 # --- Camp kartica (nudi prvu plaćenu temu koju igrač nema) ---

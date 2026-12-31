@@ -336,39 +336,36 @@ func _case_journal_badge() -> void:
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	await _frames(4)
 	var journal := _page(MetaHubPages.COLLECTION)
+	# U4: Journal je knjiga — kartice sezone SID su na njenoj stranici Albuma.
+	var album: Node = journal.call("album")
+	album.call("open_page", SID, "", false)
 	var t0 := Time.get_ticks_msec()
-	while bool(journal.get("_building")) and Time.get_ticks_msec() - t0 < 8000:
+	while bool(journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _frames(4)
-	var rows: Array = []
-	_collect_rows(journal.get_node("%List"), rows)
+	var page: Node = album.call("current_page")
 	var seen := 0
-	for r in rows:
-		var t := str(r.call("get_type_id"))
+	for c in page.call("cards"):
+		var t := str(c.call("get_type_id"))
 		if SeedCatalog.season_id_for(t) != SID:
 			continue
 		seen += 1
-		var badge := r.get("_week_badge") as Control
-		var on := badge != null and badge.visible
+		var on := bool(c.call("is_week_visible"))
 		if t == _week_type:
-			_check(on, "5: Journal row of %s shows This week" % t)
+			_check(on, "5: Journal card of %s shows Week" % t)
 			if on:
-				var name_lab := r.get("_name") as Control
-				_check(name_lab.get_global_rect().end.x <= badge.get_global_rect().position.x + 0.5,
-					"5: name and badge do not overlap")
-				# Build 24 pregled #6: bedž je naljepnica u gornjem desnom uglu reda (kao NEW), pa ime
+				# Build 24 pregled #6 (U4): bedž je na ploči kartice, nikad u liniji imena, pa ime
 				# sjemenke sedmice nije skraćeno („Harvest Pu…“).
-				var lab := name_lab as Label
-				var natural := UiStage.text_w(UiStage.font(900, UiJournal.NAME_FONT), UiJournal.NAME_FONT, lab.text)
-				_check(lab.custom_minimum_size.x >= natural - 0.5,
-					"5: the name of the seed of the week is not shortened (%.0f of %.0f px)" % [lab.custom_minimum_size.x, natural])
-				var rr := (r as Control).get_global_rect()
-				var br := badge.get_global_rect()
-				_check(br.end.x <= rr.end.x + 0.5 and br.position.y < rr.position.y and br.end.y > rr.position.y,
-					"5: This week sits on the top-right corner of the row (badge %s, row %s)" % [str(br), str(rr)])
+				var plate: Rect2 = c.call("plate_rect")
+				for br in c.call("badge_rects"):
+					_check(plate.encloses(br), "5: Week badge sits on the card plate (badge %s, plate %s)" % [str(br), str(plate)])
+				var lines: PackedStringArray = c.call("name_lines")
+				var full := str(c.call("get_name_text"))
+				_check("".join(lines).replace(" ", "") == full.replace(" ", "") and not "".join(lines).contains("…"),
+					"5: the name of the seed of the week is not shortened (%s / %s)" % [" | ".join(lines), full])
 		else:
-			_check(not on, "5: Journal row of %s has no This week badge" % t)
-	_check(seen >= 6, "5: all Country Bloom rows were built (%d)" % seen)
+			_check(not on, "5: Journal card of %s has no Week badge" % t)
+	_check(seen >= 6, "5: all Country Bloom cards were built (%d)" % seen)
 
 
 func _collect_rows(n: Node, out: Array) -> void:

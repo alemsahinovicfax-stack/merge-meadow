@@ -1,21 +1,22 @@
 extends SceneTree
 
-## Build 24 (§ 8.6 · H5 + H7 + A2): detalj cvijeta u Journalu, tagline sezone, uvod vodiča.
-## Pravi dodir kao na telefonu: Input.parse_input_event (InputEventScreenTouch / ScreenDrag +
-## emulirani miš), kroz pravi hub.
-##   1. tap na red otkrivenog cvijeta → detalj: ime, rijetkost, sezona, rečenica iz flower_notes,
+## Build 24 (§ 8.6 · H5 + H7 + A2) + U4 (redizajn Journala): detalj cvijeta na stranici Albuma, traka
+## sezone, uvod vodiča. Pravi dodir kao na telefonu: Input.parse_input_event (InputEventScreenTouch /
+## ScreenDrag + emulirani miš), kroz pravi hub.
+##   1. tap na karticu otkrivenog cvijeta → detalj: ime, rijetkost, sezona, rečenica iz flower_notes,
 ##      „Grown: N" (★3 ikad uzgojeno), „Found in <sezona> runs"; velika slika = najviši tier, ostali
 ##      tierovi silueta;
 ##   2. Back (ui_cancel) i Android back (NOTIFICATION_WM_GO_BACK_REQUEST) zatvaraju sheet, ne Journal;
-##   3. tap na ★3 kristal koji čeka claim → claim (coini), NE detalj; drugi tap na isti (više ne čeka)
+##   3. tap na pilulu ★3 nagrade → claim (coini), NE detalj; drugi tap na isto mjesto (više ne čeka)
 ##      → detalj tog cvijeta (T3, bez silueta); Close (pravi dodir) zatvara;
-##   4. povlačenje prstom preko reda skrola listu i NE otvara detalj; dok je sheet otvoren, potez
-##      preko njega ne skrola listu ispod;
+##   4. povlačenje prstom preko kartice skrola stranicu i NE otvara detalj; dok je sheet otvoren, potez
+##      preko njega ne skrola stranicu ispod;
 ##   5. tap na scrim zatvara; povlačenje sheeta dolje > 160 px zatvara, kraće ga vrati;
-##   6. zaključan red („???") nema detalj;
-##   7. zaglavlje sezone ima tagline; skrol kroz sezonu drži zalijepljeno zaglavlje te sezone na vrhu;
-##      tap na zalijepljeno zaglavlje ne otvori red ispod njega (b24 #2) ni ne uzme kristal ★3 koji
-##      čeka claim ispod njega (review N-22); njegova pozadina prati papir albuma (b24 #7);
+##   6. zaključana kartica („???") nema detalj;
+##   7. N-17: traka sezone je iznad bedževa „This week" / NEW (apsolutni z svakog dijela kartice s
+##      bedžom ≤ z trake, traka se crta poslije skrola); scena nosi tagline; skrol zalijepi traku;
+##      tap na zalijepljenu traku ne otvori karticu ispod nje (b24 #2) i vrati stranicu na vrh;
+##      potez s trake skrola; traka prati papir albuma (b24 #7);
 ##   8. Home polje: tagline aktivne sezone ispod imena; vodič: uvod „Help Pip bring color back…".
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
@@ -26,6 +27,8 @@ var _backup := ""
 var _gs: Node
 var _hub: Node
 var _journal: Node
+var _page: Control
+var _bar_h := 0.0
 var _failed := false
 
 
@@ -83,39 +86,95 @@ func _screen(p: Vector2) -> Vector2:
 	return root.get_final_transform() * p
 
 
-func _rows(n: Node, out: Array) -> void:
-	for child in n.get_children():
-		if child.has_method("is_t3_claim_waiting"):
-			out.append(child)
-		else:
-			_rows(child, out)
-
-
-func _row(type_id: String) -> Control:
+func _card(type_id: String) -> Control:
 	return _journal.call("row_for", type_id) as Control
 
 
-## Svjež unos Journala za cvijet (isti podaci kao lista, iz GameStatea).
-func _entry_of(type_id: String) -> Dictionary:
-	for e in _gs.call("get_collection_journal_entries"):
-		if str((e as Dictionary).get("type_id", "")) == type_id:
-			return e
-	return {}
-
-
-func _await_row(type_id: String) -> Control:
+func _await_card(type_id: String) -> Control:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 8000:
-		var r := _row(type_id)
+		var r := _card(type_id)
 		if r != null:
 			return r
 		await process_frame
 	return null
 
 
-func _name_point(row: Control) -> Vector2:
-	var r := row.get_global_rect()
-	return _screen(Vector2(r.position.x + 220.0, r.get_center().y))
+## Tačka za tap na karticu: sredina ploče s cvijetom (pilula nagrade je pri dnu).
+func _card_point(card: Control) -> Vector2:
+	var r := card.get_global_rect()
+	return _screen(Vector2(r.get_center().x, r.position.y + r.size.y * 0.35))
+
+
+func _scroll() -> ScrollContainer:
+	return _page.call("scroll") as ScrollContainer
+
+
+func _bar() -> Control:
+	return _page.call("bar") as Control
+
+
+## Review N-22 na novom Journalu: pilula ★3 (t3 ponovo čeka nagradu) ispod zalijepljene trake, pravi tap
+## na traku — novčanik isti, pilula i dalje čeka, detalj zatvoren. Stanje se vrati na kraju.
+## Pod zalijepljenu traku prolazi prvi red kartica (drugi red na kratkoj stranici nikad ne dođe do vrha):
+## kartica prvog reda privremeno ima ★3 s nagradom; stanje se vrati na kraju.
+func _bar_over_pill(uj: GDScript, sid: String, bar: Control, scroll: ScrollContainer) -> void:
+	var before: Dictionary = (_gs.get("journal_t3_claimed") as Dictionary).duplicate()
+	var kept_before: Dictionary = (_gs.get("collection_kept_tiers") as Dictionary).duplicate()
+	var found_before: Dictionary = (_gs.get("discovered_blooms") as Dictionary).duplicate()
+	var t3 := ""
+	for c in _page.call("cards"):
+		if (c as Control).visible:
+			t3 = str(c.call("get_type_id"))
+			break
+	var kept := kept_before.duplicate()
+	kept[t3] = 3
+	var found := found_before.duplicate()
+	found[t3] = true
+	_gs.set("collection_kept_tiers", kept)
+	_gs.set("discovered_blooms", found)
+	_gs.set("journal_t3_claimed", {})
+	_page.call("refresh", _book_page(uj, sid))
+	await _frames(2)
+	var card3 := _card(t3)
+	var zone: Control = card3.call("get_claim_zone") if card3 != null else null
+	if card3 == null or not bool(card3.call("is_t3_claim_waiting")) or zone == null or not zone.is_visible_in_tree():
+		_fail("setup: the first-row card %s should wait for a claim" % t3)
+	else:
+		scroll.scroll_vertical = int(float(_page.call("scene_height")) + 40.0)
+		await _frames(3)
+		var br := bar.get_global_rect()
+		var zr := zone.get_global_rect()
+		scroll.scroll_vertical += int(zr.get_center().y - br.get_center().y)
+		await _frames(3)
+		br = bar.get_global_rect()
+		zr = zone.get_global_rect()
+		var pc := Vector2(zr.get_center().x, br.get_center().y)
+		if not bool(_page.call("is_bar_stuck")) or not zr.has_point(pc) or not br.has_point(pc):
+			_fail("setup: the %s pill should lie under the stuck bar (bar %s, pill %s)" % [t3, str(br), str(zr)])
+		else:
+			var coins := int(_gs.get("wallet_coins"))
+			await _tap(_screen(pc))
+			await _frames(4)
+			if int(_gs.get("wallet_coins")) != coins or not bool(card3.call("is_t3_claim_waiting")):
+				_fail("a tap on the stuck bar must not claim the ★3 under it (wallet %d -> %d)" % [coins, int(_gs.get("wallet_coins"))])
+			if _is_open():
+				_fail("a tap on the stuck bar must not open the ★3 card under it")
+				_journal.call("close_flower_detail", false)
+				await _await_closed()
+	_gs.set("journal_t3_claimed", before)
+	_gs.set("collection_kept_tiers", kept_before)
+	_gs.set("discovered_blooms", found_before)
+	_page.call("refresh", _book_page(uj, sid))
+	scroll.scroll_vertical = 0
+	await _frames(3)
+
+
+func _book_page(uj: GDScript, sid: String) -> Dictionary:
+	for p in uj.call("book_pages", _gs.call("get_collection_journal_entries")):
+		if str((p as Dictionary)["sid"]) == sid:
+			return p
+	return {}
 
 
 func _detail() -> Control:
@@ -152,37 +211,65 @@ func _page_index() -> int:
 	return int(_hub.get_node("RootVBox/SwipePager").get("current_page"))
 
 
+## Apsolutni z (kao što ga crta Godot): zbir z_index uz roditelje dok je z relativan.
+func _abs_z(ci: CanvasItem) -> int:
+	var z := 0
+	var n: Node = ci
+	while n is CanvasItem:
+		z += (n as CanvasItem).z_index
+		if not (n as CanvasItem).z_as_relative:
+			break
+		n = n.get_parent()
+	return z
+
+
+func _canvas_items(n: Node, out: Array) -> void:
+	if n is CanvasItem:
+		out.append(n)
+	for c in n.get_children():
+		_canvas_items(c, out)
+
+
 func _run() -> void:
 	_gs = root.get_node("GameState")
 	_gs.set("skip_debug_season_unlock", true)
 	_gs.set("tutorial_complete", true)
 	_gs.set("reduce_motion", false)
 	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
-	var order: Array = uj.call("order_seasons", _gs.call("get_collection_journal_entries"), str(_gs.get("active_season_id")))
+	_bar_h = float(uj.get_script_constant_map()["BAR_H"])
+	# Stranice knjige, aktivna sezona prva (kao stari order_seasons, koji U4-b briše).
+	var order: Array = []
+	var book: Array = uj.call("book_pages", _gs.call("get_collection_journal_entries"))
+	for p in book:
+		if str(p["sid"]) == str(_gs.get("active_season_id")):
+			order.append(p)
+	for p in book:
+		if str(p["sid"]) != str(_gs.get("active_season_id")):
+			order.append(p)
 	if order.size() < 3:
 		_fail("need at least 3 seasons in the Journal (got %d)" % order.size())
 		return _finish()
+	var sid := str(order[0]["sid"])
 	var top: Array = order[0]["entries"]
-	# t3: ★3 čeka claim · t2: T2 · t1: samo viđen (T1) · locked: zaključan red.
+	# t3: ★3 čeka claim · t2: T2 · t1: samo viđen (T1), NEW · locked: zaključana kartica.
 	var t3 := str(top[top.size() - 1]["type_id"])
 	var t2 := str(top[1]["type_id"])
 	var t1 := str(top[0]["type_id"])
 	var locked := str(top[2]["type_id"])
-	# Viđen (T1) cvijet druge sezone: T2 njegovog detalja mora biti unaprijed u pozadini (#11b).
-	var other := str((order[1]["entries"] as Array)[0]["type_id"])
-	# Review N-22: keš FlowerAssets je statičan (cijeli proces) — T2 tog cvijeta se briše prije huba,
-	# pa provjera niže vidi samo ono što zatraži red Journala.
-	FlowerAssets._cache.erase("%s_t2" % other)
-	if FlowerAssets._pending.has("%s_t2" % other):
-		_fail("setup: %s_t2 is already loading before the hub" % other)
-	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true, other: true})
+	_gs.set("discovered_blooms", {t1: true, t2: true, t3: true})
 	_gs.set("collection_kept_tiers", {t3: 3, t2: 2})
-	_gs.set("collection_journal_pending", {})
+	# NEW na t1 (bedž za N-17); ulazak ga upiše kao viđen, ali stranica ga drži do odlaska (spec § 3.4).
+	_gs.set("collection_journal_pending", {t1: 1})
 	_gs.set("journal_t3_claimed", {})
 	_gs.set("wallet_coins", 100)
 	var grown: Dictionary = _gs.get("crystal_stash_domain").get("grown")
 	grown[t3] = 7
 
+	# Review N-22: keš FlowerAssets je statičan (cijeli proces) — T2 cvijeta t1 se briše prije huba, pa
+	# provjera #11b niže vidi samo ono što zatraži kartica Journala.
+	FlowerAssets._cache.erase("%s_t2" % t1)
+	if FlowerAssets._pending.has("%s_t2" % t1):
+		_fail("setup: %s_t2 is already loading before the hub" % t1)
 	if change_scene_to_file("res://scenes/meta/meta_hub.tscn") != OK:
 		_fail("hub load failed")
 		return _finish()
@@ -192,38 +279,63 @@ func _run() -> void:
 	await _frames(6)
 	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	_journal = host.get_node("Page_%d" % MetaHubPages.COLLECTION)
-	var row2 := await _await_row(t2)
-	var row3 := await _await_row(t3)
-	var row1 := await _await_row(t1)
-	var rowl := await _await_row(locked)
-	if row2 == null or row3 == null or row1 == null or rowl == null:
-		_fail("rows of the top season were not built")
+	var album: Node = _journal.call("album")
+	album.call("open_page", sid, "", false)
+	await _frames(2)
+	_page = album.call("current_page") as Control
+	if _page == null or str(_page.call("season_id")) != sid:
+		_fail("setup: the Album should show the %s page" % sid)
+		return _finish()
+	var card2 := await _await_card(t2)
+	var card3 := await _await_card(t3)
+	var card1 := await _await_card(t1)
+	var cardl := await _await_card(locked)
+	if card2 == null or card3 == null or card1 == null or cardl == null:
+		_fail("cards of the %s page were not built" % sid)
 		return _finish()
 	var t0 := Time.get_ticks_msec()
 	while bool(_journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _frames(4)
-	# Build 24 pregled #11b: red viđenog cvijeta (samo T1) zatraži T2 u pozadini — detalj crta i
+	# Build 24 pregled #11b: kartica viđenog cvijeta (samo T1) zatraži T2 u pozadini — detalj crta i
 	# siluetu T2, i bez ovoga bi je prvo otvaranje učitalo sinhrono.
-	if _row(other) == null:
-		_fail("setup: the %s row (second season) was not built" % other)
-	else:
-		var k2 := "%s_t2" % other
-		if not (FlowerAssets._cache.has(k2) or FlowerAssets._pending.has(k2)):
-			_fail("the T1-only %s row should prefetch its T2 art for the detail" % other)
-	var scroll: ScrollContainer = _journal.get("list_scroll")
+	var k2 := "%s_t2" % t1
+	if not (FlowerAssets._cache.has(k2) or FlowerAssets._pending.has(k2)):
+		_fail("the T1-only %s card should prefetch its T2 art for the detail" % t1)
+	var scroll := _scroll()
 	scroll.scroll_vertical = 0
 	await _frames(3)
 
-	# 1 · tap na red T2 → detalj
-	await _tap(_name_point(row2))
+	# 7a · N-17 (prije claima: nagrada i NEW su još na stranici)
+	var bar := _bar()
+	var with_badge := 0
+	for c in _page.call("cards"):
+		var card := c as Control
+		if not card.visible or (card.call("badge_rects") as Array).is_empty():
+			continue
+		with_badge += 1
+		var parts: Array = []
+		_canvas_items(card, parts)
+		for ci in parts:
+			if _abs_z(ci as CanvasItem) > _abs_z(bar):
+				_fail("N-17: %s on the %s card draws at z %d, above the season bar (z %d)" % [(ci as Node).name, str(card.call("get_type_id")), _abs_z(ci as CanvasItem), _abs_z(bar)])
+	if with_badge == 0:
+		_fail("setup: no card with a NEW / This week badge on the %s page" % sid)
+	if bar.get_parent() != _page or bar.get_index() <= scroll.get_index():
+		_fail("N-17: the season bar must be drawn after the page scroll (bar %d, scroll %d)" % [bar.get_index(), scroll.get_index()])
+	var fx: CanvasItem = card3.call("get_claim_fx")
+	if fx != null and _abs_z(fx) > _abs_z(bar):
+		_fail("N-17: the reward glow of %s draws above the season bar (z %d)" % [t3, _abs_z(fx)])
+
+	# 1 · tap na karticu T2 → detalj
+	await _tap(_card_point(card2))
 	await _await_settled()
 	var d := _detail()
 	if not _is_open() or d == null or str(d.call("type_id")) != t2:
-		_fail("a tap on the %s row should open its detail" % t2)
+		_fail("a tap on the %s card should open its detail" % t2)
 		return _finish()
 	var tx: Dictionary = d.call("texts")
-	var def_season: Object = load("res://scripts/seasons/season_catalog.gd").call("get_def", str(order[0]["sid"]))
+	var def_season: Object = load("res://scripts/seasons/season_catalog.gd").call("get_def", sid)
 	var season_name := str(def_season.get("display_name"))
 	if str(tx["name"]) != str(_gs.call("get_seed_display_name", t2)):
 		_fail("detail name '%s'" % str(tx["name"]))
@@ -252,7 +364,7 @@ func _run() -> void:
 		_fail("the detail overlay should clip the sheet to the Journal page (clip %s, overlay %s, page %s)" % [str(d.clip_contents), str(d.get_global_rect()), str(page_rect)])
 	print("journal_detail_smoke: detail %s — '%s' · %s · %s · %s" % [t2, str(tx["note"]), str(tx["rarity"]), str(tx["grown"]), str(tx["found"])])
 
-	# 4b · dok je sheet otvoren, potez preko njega ne skrola listu
+	# 4b · dok je sheet otvoren, potez preko njega ne skrola stranicu (ni ne lista knjigu)
 	var mid := _screen(sr.get_center() + Vector2(0.0, -140.0))
 	_touch(mid, true)
 	await process_frame
@@ -260,9 +372,17 @@ func _run() -> void:
 	_touch(mid + Vector2(0.0, -260.0), false)
 	await _frames(6)
 	if scroll.scroll_vertical != 0:
-		_fail("a drag on the open sheet must not scroll the list under it (scroll %d)" % scroll.scroll_vertical)
+		_fail("a drag on the open sheet must not scroll the page under it (scroll %d)" % scroll.scroll_vertical)
 	if not _is_open():
 		_fail("an upward drag must not close the sheet")
+	var side := _screen(sr.get_center())
+	_touch(side, true)
+	await process_frame
+	await _drag(side, side + Vector2(-420.0, 0.0))
+	_touch(side + Vector2(-420.0, 0.0), false)
+	await _frames(8)
+	if str(album.call("current_season_id")) != sid or bool(album.call("is_turning")):
+		_fail("a sideways drag on the open sheet must not turn the book page")
 	await _await_settled()
 
 	# 2 · Back (ui_cancel) zatvara sheet, ne Journal
@@ -285,25 +405,34 @@ func _run() -> void:
 	if _page_index() != MetaHubPages.COLLECTION:
 		_fail("Android back must keep the Journal open (page %d)" % _page_index())
 
-	# 3 · kristal koji čeka claim → claim, ne detalj
-	if not bool(row3.call("is_t3_claim_waiting")):
-		_fail("★3 row should wait for a claim")
-	var zone: Control = row3.call("get_claim_zone")
+	# 3 · pilula nagrade → claim, ne detalj
+	if not bool(card3.call("is_t3_claim_waiting")):
+		_fail("★3 card should wait for a claim")
+	var zone: Control = card3.call("get_claim_zone")
 	var want := 100 + int(_gs.call("journal_t3_reward", t3))
-	await _tap(_screen(zone.get_global_rect().get_center()))
+	# Kartice su 3 u redu: zadnja kartica sezone je ispod vidljivog dijela stranice na vrhu — skrol je
+	# dovede na ekran (ispod trake sezone, koja hvata dodir).
+	var view := scroll.get_global_rect()
+	var cr := card3.get_global_rect()
+	if cr.end.y > view.end.y or cr.position.y < view.position.y + _bar_h:
+		scroll.scroll_vertical += int(cr.end.y - view.end.y + 40.0)
+		await _frames(3)
+	var zone_at := _screen(zone.get_global_rect().get_center())
+	await _tap(zone_at)
 	await _frames(4)
 	if int(_gs.get("wallet_coins")) != want:
-		_fail("tap on the waiting crystal should claim (wallet %d, want %d)" % [int(_gs.get("wallet_coins")), want])
+		_fail("tap on the reward pill should claim (wallet %d, want %d)" % [int(_gs.get("wallet_coins")), want])
 	if _is_open():
 		_fail("a claim tap must not open the detail")
 		_journal.call("close_flower_detail", false)
 	await _wait(1.2)
-	# Drugi tap na isti kristal (više ne čeka) → detalj ★3 cvijeta.
-	await _tap(_screen(zone.get_global_rect().get_center()))
+	# Drugi tap na isto mjesto (pilule više nema) → detalj ★3 cvijeta.
+	card3 = _card(t3)
+	await _tap(zone_at)
 	await _await_settled()
 	d = _detail()
 	if not _is_open() or str(d.call("type_id")) != t3:
-		_fail("after the claim, a tap on the crystal should open the %s detail" % t3)
+		_fail("after the claim, a tap on the card should open the %s detail" % t3)
 	else:
 		if int(d.call("shown_tier")) != 3 or int(d.call("silhouette_count")) != 0:
 			_fail("T3 flower: big art T3, no silhouettes (got %d, %d)" % [int(d.call("shown_tier")), int(d.call("silhouette_count"))])
@@ -317,20 +446,22 @@ func _run() -> void:
 		if not await _await_closed():
 			_fail("Close (real touch) should close the detail")
 
-	# 6 · zaključan red nema detalj
-	await _tap(_name_point(rowl))
+	# 6 · zaključana kartica nema detalj
+	cardl = _card(locked)
+	await _tap(_card_point(cardl))
 	await _frames(4)
 	if _is_open():
-		_fail("a locked row (???) must not open a detail")
+		_fail("a locked card (???) must not open a detail")
 		_journal.call("close_flower_detail", false)
 		await _frames(2)
 
 	# 5 · scrim i povlačenje dolje
-	await _tap(_name_point(row1))
+	card1 = _card(t1)
+	await _tap(_card_point(card1))
 	await _await_settled()
 	d = _detail()
 	if not _is_open() or str(d.call("type_id")) != t1:
-		_fail("a tap on the T1 row should open its detail")
+		_fail("a tap on the T1 card should open its detail")
 	else:
 		if int(d.call("shown_tier")) != 1 or int(d.call("silhouette_count")) != 2:
 			_fail("T1 flower: big art T1, two silhouettes (got %d, %d)" % [int(d.call("shown_tier")), int(d.call("silhouette_count"))])
@@ -340,7 +471,7 @@ func _run() -> void:
 		await _tap(_screen(Vector2(page_r.get_center().x, (page_r.position.y + sheet_top) * 0.5)))
 		if not await _await_closed():
 			_fail("a tap on the scrim should close the detail")
-	await _tap(_name_point(row1))
+	await _tap(_card_point(card1))
 	await _await_settled()
 	d = _detail()
 	if _is_open():
@@ -366,136 +497,100 @@ func _run() -> void:
 	else:
 		_fail("detail did not open for the drag test")
 
-	# 4 · povlačenje preko reda skrola i ne otvara detalj
+	# 4 · povlačenje preko kartice skrola stranicu i ne otvara detalj
 	scroll.scroll_vertical = 0
 	await _frames(3)
-	var start := _name_point(row2)
+	var start := _card_point(_card(t2))
 	_touch(start, true)
 	await process_frame
 	await _drag(start, start + Vector2(0.0, -300.0))
 	_touch(start + Vector2(0.0, -300.0), false)
 	await _wait(0.8)
 	if scroll.scroll_vertical < 100:
-		_fail("a drag over a row should scroll the list (scroll %d)" % scroll.scroll_vertical)
+		_fail("a drag over a card should scroll the page (scroll %d)" % scroll.scroll_vertical)
 	if _is_open():
-		_fail("a drag over a row must not open the detail")
+		_fail("a drag over a card must not open the detail")
 		_journal.call("close_flower_detail", false)
 
-	# 7 · tagline u zaglavlju + zalijepljeno zaglavlje
-	var groups: Array = _journal.get("_groups")
-	var g0: Control = groups[0]["group"]
-	var tag := g0.find_child("SeasonTagline", true, false) as Label
+	# 7b · tagline na sceni; zalijepljena traka
 	var tagline := str(def_season.get("tagline"))
-	if tag == null or tag.text != tagline:
-		_fail("season header should carry the tagline '%s' (got %s)" % [tagline, "null" if tag == null else "'%s'" % tag.text])
+	if str(uj.call("tagline_text", _page.get("page"))) != tagline:
+		_fail("the season scene should carry the tagline '%s'" % tagline)
 	scroll.scroll_vertical = 0
 	await _frames(3)
-	if not str(_journal.call("sticky_season_id")).is_empty():
-		_fail("at the top of the list no sticky header should show")
-	scroll.scroll_vertical = int(g0.size.y * 0.5)
+	if bool(_page.call("is_bar_stuck")):
+		_fail("at the top of the page the season bar should not be stuck")
+	var sh := float(_page.call("scene_height"))
+	scroll.scroll_vertical = int(sh + 40.0)
 	await _frames(3)
-	if str(_journal.call("sticky_season_id")) != str(order[0]["sid"]):
-		_fail("scrolled into the first season: sticky header should be %s (got '%s')" % [str(order[0]["sid"]), str(_journal.call("sticky_season_id"))])
-	var sticky: Control = _journal.call("sticky_node")
-	var hole: Rect2 = Rect2(scroll.position, scroll.size)
-	if sticky != null and absf(sticky.position.y - hole.position.y) > 0.5:
-		_fail("sticky header should sit at the window top (%.1f vs %.1f)" % [sticky.position.y, hole.position.y])
-	var st_tag := sticky.find_child("SeasonTagline", true, false) as Label if sticky != null else null
-	if st_tag == null or st_tag.text != tagline:
-		_fail("sticky header should carry the tagline too")
-	# 7b · build 24 #2: tap na zalijepljeno zaglavlje ne ide redu koji je skrolovan ispod njega.
-	# Pravi dodir: Godot bira metu po stablu i filteru, ne po onome što se vidi (katalog #97).
-	if sticky != null and sticky.visible:
-		var sr2 := sticky.get_global_rect()
-		var under := row2.get_global_rect()
-		scroll.scroll_vertical += int(under.get_center().y - sr2.get_center().y)
+	if not bool(_page.call("is_bar_stuck")) or absf(bar.position.y) > 0.5:
+		_fail("scrolled past the scene: the season bar should stick at the page top (y %.1f)" % bar.position.y)
+	if str(_journal.call("sticky_season_id")) != sid:
+		_fail("sticky season should be %s (got '%s')" % [sid, str(_journal.call("sticky_season_id"))])
+	# Build 24 #2: tap na zalijepljenu traku ne ide kartici skrolovanoj ispod nje (pravi dodir:
+	# Godot bira metu po stablu i filteru, ne po onome što se vidi — katalog #97).
+	card2 = _card(t2)
+	var br := bar.get_global_rect()
+	var under := card2.get_global_rect()
+	scroll.scroll_vertical += int(under.position.y + under.size.y * 0.35 - (br.position.y + _bar_h * 0.5))
+	await _frames(3)
+	br = bar.get_global_rect()
+	under = card2.get_global_rect()
+	var p := Vector2(under.get_center().x, br.position.y + _bar_h * 0.5)
+	if not bool(_page.call("is_bar_stuck")) or not under.has_point(p):
+		_fail("setup: the %s card should lie under the stuck bar (bar %s, card %s)" % [t2, str(br), str(under)])
+	else:
+		var coins := int(_gs.get("wallet_coins"))
+		await _tap(_screen(p))
+		await _frames(4)
+		if _is_open():
+			_fail("a tap on the stuck bar must not open the card hidden under it")
+			_journal.call("close_flower_detail", false)
+			await _await_closed()
+		if int(_gs.get("wallet_coins")) != coins:
+			_fail("a tap on the stuck bar must not claim anything (wallet %d -> %d)" % [coins, int(_gs.get("wallet_coins"))])
+		await _wait(0.5)
+		if scroll.scroll_vertical != 0:
+			_fail("a tap on the stuck bar should scroll the page back to the top (scroll %d)" % scroll.scroll_vertical)
+		# Potez prstom koji počne na traci i dalje skrola stranicu (TouchScroller čita _input).
+		scroll.scroll_vertical = int(sh + 400.0)
 		await _frames(3)
-		sr2 = sticky.get_global_rect()
-		under = row2.get_global_rect()
-		var p := Vector2(under.position.x + 220.0, sr2.get_center().y)
-		if not sticky.visible or not under.has_point(p) or not sr2.has_point(p):
-			_fail("setup: the %s row should lie under the sticky header (sticky %s, row %s)" % [t2, str(sr2), str(under)])
-		else:
-			var coins := int(_gs.get("wallet_coins"))
-			await _tap(_screen(p))
-			await _frames(4)
-			if _is_open():
-				_fail("a tap on the sticky header must not open the row hidden under it")
-				_journal.call("close_flower_detail", false)
-				await _await_closed()
-			if int(_gs.get("wallet_coins")) != coins:
-				_fail("a tap on the sticky header must not claim anything (wallet %d -> %d)" % [coins, int(_gs.get("wallet_coins"))])
-			# Potez prstom koji počne na zaglavlju i dalje skrola listu (TouchScroller čita _input).
-			var sv := scroll.scroll_vertical
-			var p_end := p + Vector2(0.0, 240.0)
-			_touch(_screen(p), true)
-			await process_frame
-			await _drag(_screen(p), _screen(p_end))
-			_touch(_screen(p_end), false)
-			await _wait(1.5)
-			if scroll.scroll_vertical > sv - 100:
-				_fail("a drag that starts on the sticky header should still scroll the list (%d -> %d)" % [sv, scroll.scroll_vertical])
-			if _is_open():
-				_fail("a drag from the sticky header must not open a row")
-				_journal.call("close_flower_detail", false)
-				await _await_closed()
-	# 7b-2 · review N-22: ispod zaglavlja je kristal ★3 koji čeka claim (T3ClaimZone) — tap na zaglavlje
-	# ga ne smije uzeti. Bez ovoga provjera „ništa ne plati" nije mogla pasti (red T2 nema kristal).
-	if sticky != null:
-		var claimed_before: Dictionary = (_gs.get("journal_t3_claimed") as Dictionary).duplicate()
-		_gs.set("journal_t3_claimed", {})
-		row3.call("apply", _entry_of(t3))
-		await _frames(2)
-		var zone3: Control = row3.call("get_claim_zone")
-		if not bool(row3.call("is_t3_claim_waiting")) or zone3 == null or not zone3.is_visible_in_tree():
-			_fail("setup: the %s crystal should wait for a claim again" % t3)
-		else:
-			var sr3 := sticky.get_global_rect()
-			var zr := zone3.get_global_rect()
-			scroll.scroll_vertical += int(zr.get_center().y - sr3.get_center().y)
-			await _frames(3)
-			sr3 = sticky.get_global_rect()
-			zr = zone3.get_global_rect()
-			var pc := Vector2(zr.get_center().x, sr3.get_center().y)
-			if not sticky.visible or not zr.has_point(pc) or not sr3.has_point(pc):
-				_fail("setup: the %s crystal should lie under the sticky header (sticky %s, crystal %s)" % [t3, str(sr3), str(zr)])
-			else:
-				var coins3 := int(_gs.get("wallet_coins"))
-				await _tap(_screen(pc))
-				await _frames(4)
-				if int(_gs.get("wallet_coins")) != coins3 or not bool(row3.call("is_t3_claim_waiting")):
-					_fail("a tap on the sticky header must not claim the crystal under it (wallet %d -> %d)" % [coins3, int(_gs.get("wallet_coins"))])
-				if _is_open():
-					_fail("a tap on the sticky header must not open the crystal row under it")
-					_journal.call("close_flower_detail", false)
-					await _await_closed()
-		_gs.set("journal_t3_claimed", claimed_before)
-		row3.call("apply", _entry_of(t3))
-		await _frames(2)
-	# 7c · build 24 #7: pozadina zalijepljenog zaglavlja prati papir albuma (Night Sky = lavanda).
-	var sticky_bg: ColorRect = _journal.get("_sticky_bg")
+		var sv := scroll.scroll_vertical
+		var bp := Vector2(br.position.x + 200.0, bar.get_global_rect().position.y + _bar_h * 0.5)
+		var p_end := bp + Vector2(0.0, 240.0)
+		_touch(_screen(bp), true)
+		await process_frame
+		await _drag(_screen(bp), _screen(p_end))
+		_touch(_screen(p_end), false)
+		await _wait(1.5)
+		if scroll.scroll_vertical > sv - 100:
+			_fail("a drag that starts on the stuck bar should still scroll the page (%d -> %d)" % [sv, scroll.scroll_vertical])
+		if _is_open():
+			_fail("a drag from the stuck bar must not open a card")
+			_journal.call("close_flower_detail", false)
+			await _await_closed()
+	# 7b-2 · review N-22 (na kartici): ispod zalijepljene trake je pilula ★3 koja čeka claim — tap na traku je
+	# ne smije uzeti. Kartica t2 nema pilulu, pa provjera „ništa ne plati" iznad nije mogla pasti.
+	await _bar_over_pill(uj, sid, bar, scroll)
+	# 7c · build 24 #7: traka prati papir albuma (Night Sky = lavanda).
 	var was_frame := str(_gs.call("get_equipped_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME))
+	var base_paper: Color = (_journal.get_node("Bg") as ColorRect).color
 	(_gs.get("cosmetics").get("owned") as Dictionary)["journal_night"] = true
 	_gs.call("equip_cosmetic", "journal_night")
 	await _frames(2)
-	var night := CosmeticCatalog.get_album_paper("journal_night", Color.BLACK)
-	if sticky_bg == null or not sticky_bg.color.is_equal_approx(night):
-		_fail("sticky header background should follow the album paper %s (got %s)" % [str(night), "null" if sticky_bg == null else str(sticky_bg.color)])
+	var page_bg: Color = (_journal.get_node("Bg") as ColorRect).color
+	var bar_paper: Color = (_page.get("frame_style") as Object).get("paper")
+	if page_bg.is_equal_approx(base_paper) or not bar_paper.is_equal_approx(page_bg):
+		_fail("the season bar should follow the album paper (bar %s, page %s, before %s)" % [str(bar_paper), str(page_bg), str(base_paper)])
 	if was_frame.is_empty():
 		_gs.call("unequip_cosmetic", CosmeticCatalog.SLOT_JOURNAL_FRAME)
 	else:
 		_gs.call("equip_cosmetic", was_frame)
 	await _frames(2)
-	var page_bg: Color = (_journal.get_node("Bg") as ColorRect).color
-	if sticky_bg != null and not sticky_bg.color.is_equal_approx(page_bg):
-		_fail("after the frame change the sticky header should match the page again (%s vs %s)" % [str(sticky_bg.color), str(page_bg)])
-	if groups.size() > 1:
-		var g1: Control = groups[1]["group"]
-		var list: Control = _journal.get("list")
-		scroll.scroll_vertical = int(list.position.y + g1.position.y + 4.0)
-		await _frames(3)
-		if str(_journal.call("sticky_season_id")) != str(groups[1]["sid"]):
-			_fail("scrolled into the second season: sticky should switch to %s (got '%s')" % [str(groups[1]["sid"]), str(_journal.call("sticky_season_id"))])
+	page_bg = (_journal.get_node("Bg") as ColorRect).color
+	bar_paper = (_page.get("frame_style") as Object).get("paper")
+	if not bar_paper.is_equal_approx(page_bg):
+		_fail("after the frame change the season bar should match the page again (%s vs %s)" % [str(bar_paper), str(page_bg)])
 	scroll.scroll_vertical = 0
 	await _frames(2)
 
