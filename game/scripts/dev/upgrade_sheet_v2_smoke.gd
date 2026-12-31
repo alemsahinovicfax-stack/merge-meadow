@@ -11,6 +11,10 @@ extends SceneTree
 ##     pravi dodir na Loot → 3 cvjetića plaćene vrste + 1 coin polete od cijene do tačke Lv3
 ##     (0,45 s + razmak 0,05 s), tačka se upali tek kad stignu i „popne" 1 → 1,2 → 1; dugme i
 ##     nivo rade kao i prije (Done, +1, troši cijenu).
+##  6. U3b: tap na karticu VAN cijene otvara pregled traka (BoostTrackSheet, sezona polja), ništa ne
+##     kupuje; cijena i dalje kupuje JEDNIM tapom (imena čvorova ostaju).
+##  7. U3b krug 8: „x" u zaglavlju (%UpgradesCloseButton) je iznad kartica i pravi dodir zatvara sheet;
+##     kupljeno lice cijene je „✓ Lv N" kao u Shopu.
 ## Headless: godot --headless --path game -s res://scripts/dev/upgrade_sheet_v2_smoke.gd
 
 const SID := "country_bloom"
@@ -153,10 +157,18 @@ func _run() -> void:
 	var auto_card: Node = home.call("get_upgrade_card", "automerge")
 	if str(auto_card.call("effect_text")).find("Off") < 0 or str(auto_card.call("effect_text")).find("8s") < 0:
 		_fail("Auto Merge Lv0 effect should read Off → 8s, got '%s'" % auto_card.call("effect_text"))
-	# Close ispod zadnje kartice, ne preko nje (sheet je viši za 4. karticu).
+	# Krug 8: zatvaranje je krug u zaglavlju (kao Shop) — iznad prve kartice, ne preko nijedne.
 	var close_btn := home.get_node("%UpgradesCloseButton") as Control
-	if close_btn.get_global_rect().position.y < auto_btn.get_global_rect().end.y:
-		_fail("Close button overlaps the Auto Merge card")
+	var close_r := close_btn.get_global_rect()
+	if not close_btn.is_visible_in_tree() or close_r.size.x < 96.0 or close_r.size.y < 96.0:
+		_fail("Close X should be a visible 96+ px target, got %s" % close_r)
+	for k in ["magnet", "loot", "twin", "automerge"]:
+		var c := home.call("get_upgrade_card", k) as Control
+		if c != null and close_r.intersects(c.get_global_rect()):
+			_fail("Close X overlaps the %s card" % k)
+	var first := home.call("get_upgrade_card", "magnet") as Control
+	if first != null and close_r.end.y > first.get_global_rect().position.y:
+		_fail("Close X should sit in the header above the cards")
 	# Boja dugmeta ne prati tier: PriceButton nema „tone"; disk Loot (★3) i Twin (★2) po raritetu.
 	if loot_btn.get("tone") != null:
 		_fail("price button must not carry a tier tone")
@@ -246,6 +258,52 @@ func _run() -> void:
 	if title == null or title.text != frost_def.display_name:
 		_fail("sheet title should name Frost Orchard, got '%s'" % (title.text if title else "<none>"))
 	home.call("_close_upgrades_sheet")
+
+	# 6. U3b: tap van cijene = pregled; cijena = jedan tap.
+	var rich := {}
+	for lv in UiCamp.UP_LEVELS:
+		rich[str(_gs.call("upgrade_flower_type", "frost_orchard", lv))] = 99
+	_gs.set("garden_crystal_stash", rich)
+	_gs.set("wallet_coins", 100000)
+	home.call("_open_upgrades_sheet")
+	await create_timer(0.5).timeout
+	var mcard := home.call("get_upgrade_card", "magnet") as Control
+	var lv_before := int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))
+	await _tap(mcard.get("title") as Control)
+	var preview := home.call("get_boost_preview") as Control
+	if preview == null:
+		_fail("a tap on the card (not the price) should open the track preview")
+	else:
+		for _p in 120:
+			if preview.is_open():
+				break
+			await create_timer(0.02).timeout
+		if not preview.is_open() or preview.track != "magnet" or preview.season_id() != "frost_orchard":
+			_fail("preview: open %s, track %s, season %s" % [preview.is_open(), preview.track, preview.season_id()])
+		if int(_gs.call("get_upgrade_level", "magnet", "frost_orchard")) != lv_before:
+			_fail("opening the preview must not buy")
+		preview.close(false)
+		await _frames(3)
+	await _tap(home.get_node("%MagnetButton") as Control)
+	if int(_gs.call("get_upgrade_level", "magnet", "frost_orchard")) != lv_before + 1:
+		_fail("the Home price still buys with one tap (Lv %d → %d)" % [lv_before, int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))])
+	if preview != null and preview.is_open():
+		_fail("a price tap must not open the preview")
+	var mbtn := home.get_node("%MagnetButton") as Control
+	if not str(mbtn.get("label")).begins_with("Lv "):
+		_fail("krug 8: the bought face should read Lv N like the Shop, got '%s'" % mbtn.get("label"))
+
+	# 7. Krug 8: pravi dodir na „x" u zaglavlju zatvara sheet (isto kao Close prije).
+	await create_timer(0.6).timeout
+	var overlay := home.get_node("%UpgradesOverlay") as Control
+	await _tap(home.get_node("%UpgradesCloseButton") as Control)
+	for _w in 60:
+		if not overlay.visible:
+			break
+		await create_timer(0.02).timeout
+	if overlay.visible:
+		_fail("a finger tap on the header X should close the Boosts sheet")
+	home.call("_close_upgrades_sheet")
 	_done()
 
 
@@ -275,7 +333,9 @@ func _check_buy_flight(home: Node, loot_btn: Control, f3: String) -> void:
 	var saw_flower := false
 	var lit_early := false
 	var min_pop := 1.0
-	var t0 := Time.get_ticks_msec()
+	# Trajanje od starta leta (ne od kraja dodira: zagušen laptop zna pojesti 100–200 ms frejmova).
+	var started := int(card.get("flight_started_ms"))
+	var t0 := started if started >= 0 else Time.get_ticks_msec()
 	var arrived_ms := -1
 	while Time.get_ticks_msec() - t0 < 1500:
 		if scatter != null:

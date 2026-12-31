@@ -346,7 +346,7 @@
     if (btn._key === key) return;
     const prevState = btn._state;
     btn._key = key; btn._state = cfg.state;
-    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", bought: "owned bought", na: "na", play: "play" }[cfg.state] || "");
+    btn.className = "buy " + (btn.classList.contains("big") ? "big " : "") + (btn.classList.contains("uface") ? "uface " : "") + ({ "coins.buy": "", "coins.confirm": "confirm", "coins.short": "short", "money.buy": "money", "money.busy": "busy", "money.dim": "dim", owned: "owned", bought: "owned bought", na: "na", play: "play" }[cfg.state] || "");
     let html = "";
     const coin = (cls = "coin") => `<img class="${cls}" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`;
     const fl = (f) => `<img class="fl${f.miss ? " miss" : ""}" style="background:${G.rarity[f.type] === 3 ? "#FFDB80" : "#DCC2FB"}" src="${window.flowerUrl(f.type, 3)}" alt="">`;
@@ -1070,18 +1070,26 @@
     clearNeed();
     const layer = h("div", "", ov); layer.id = "hsheet-layer";
     const dim = h("div", "hdim", layer);
-    const panel = h("div", "hpanel", layer);
-    panel.style.height = Math.min(1486, OVH - 110) + "px";             // SHEET_UPGRADES_H 1486
+    // round 8 (owner, 2026-12-29): the list speaks the Shop / preview language — page paper, ink 6,
+    // radius 64 top, grab + X like the preview sheet, one compact track card per boost (same card as
+    // the Shop, mode "home": the Shop's vignette still cropped beside the name, one-tap price)
+    const panel = h("div", "hpanel k8", layer);
     h("div", "hhandle", panel);
-    h("div", "hseason", panel, "<span>Country Bloom</span>");
+    const close = h("button", "close", panel, "<span>×</span>");
+    const head = h("div", "hhead", panel);
+    h("div", "hic", head, `<svg viewBox="0 0 74 74"><path d="M 18 34 L 37 20 L 56 34 M 18 50 L 37 36 L 56 50" fill="none" stroke="#2D3436" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+    const ht = h("div", "", head);
+    h("h2", "", ht, "Boosts");
+    h("p", "", ht, "Levels for <b>Country Bloom</b>");
     const note = h("div", "hnote", panel, "");
     const list = h("div", "hcards", panel);
-    const hs = { layer, dim, panel, note, cards: {}, closing: false, dragY: 0, flash: null };
+    const hs = { layer, dim, panel, note, list, cards: {}, closing: false, dragY: 0, flash: null };
     for (const tr of TRACK_ORDER) hs.cards[tr] = buildUpCard(tr, list);
-    h("div", "hspacer", panel);
-    const close = h("button", "hclose", panel, "Close");
-    onTap(close, () => closeHomeSheet(), close, "ui_tap");              // PopupButton tap_sfx ui_tap; dismiss = ui_close
+    onTap(close, () => closeHomeSheet(), null, "ui_back");             // X: ui_back on press, like the preview sheet
     onTap(dim, () => closeHomeSheet());
+    // content height; on a short phone the list scrolls inside the sheet (never a fixed 1486 / 1920)
+    const room = OVH - 110;
+    if (panel.offsetHeight > room) { panel.style.height = room + "px"; panel.classList.add("scroll"); }
     hsheet = hs;
     homeSheetDrag(hs);
     refreshHomeSheet();
@@ -1106,7 +1114,7 @@
   }
   function homeSheetDrag(hs) {
     let y0 = 0, dy = 0, drag = false;
-    [hs.panel.querySelector(".hhandle"), hs.panel.querySelector(".hseason")].forEach((e) => e.addEventListener("pointerdown", (ev) => { drag = true; y0 = ev.clientY; dy = 0; ev.stopPropagation(); }));
+    [hs.panel.querySelector(".hhandle"), hs.panel.querySelector(".hhead")].forEach((e) => e.addEventListener("pointerdown", (ev) => { drag = true; y0 = ev.clientY; dy = 0; ev.stopPropagation(); }));
     addEventListener("pointermove", (ev) => { if (!drag || hsheet !== hs) return; dy = Math.max(0, (ev.clientY - y0) / (ov.getBoundingClientRect().width / 1080)); hs.dragY = dy; hs.panel.style.translate = `0 ${dy}px`; });
     addEventListener("pointerup", () => {
       if (!drag || hsheet !== hs) return; drag = false; live();
@@ -1114,25 +1122,39 @@
       else { const from = dy; tween(TT.sheet.snap, (f) => { hs.dragY = from * (1 - f); hs.panel.style.translate = `0 ${hs.dragY.toFixed(1)}px`; }, cubicOut); }
     });
   }
-  /** UpgradeCard (upgrade_card.gd) + UpgradePriceButton (upgrade_price_button.gd). New in round 7:
-   *  a tap on the card (not on the price) opens the same preview sheet as the Shop. */
+  /** Round 8: the Home track card = the Shop track card in mode "home" (one card, two places).
+   *  Left: the Shop vignette still (same stage, same moment), cropped to 340 × 248 around the action.
+   *  Right: name + level dashes, "Reach 95 → 150", and the Shop's price button (one tap here, odluka 15).
+   *  Tap on the card (not the price) opens the same preview sheet as the Shop. Class names .ucard /
+   *  .uface stay, so the round 7 states and tests still find them. */
+  // crop of the Shop still (980 × 300 px) shown in the 328 × 236 window: x, width; the whole width scales to 328
+  const HOME_CROP = { automerge: [326, 417], magnet: [432, 417], loot: [262, 444], twin: [276, 417] };
   function buildUpCard(tr, list) {
     const T = TRACKS[tr];
-    const card = h("div", "ucard", list);
+    const card = h("div", "ucard k8", list);
     card.dataset.t = tr;
-    const icd = h("div", "uic glyph", card, glyph(tr)); icd.style.background = T.iconBg;
+    const vig = h("div", "uvig" + (tr === "automerge" ? "" : " run"), card);
+    const inn = h("div", "in vig" + (tr === "automerge" ? "" : " run"), vig);
+    const [cx, cw] = HOME_CROP[tr], k = 328 / cw;
+    Object.assign(inn.style, { left: (-cx * k).toFixed(1) + "px", top: ((236 - 300 * k) / 2).toFixed(1) + "px", transform: `scale(${k.toFixed(5)})` });
+    const stage = tr === "automerge"
+      ? new window.ArenaStage(inn, { kind: "card-auto", W: 980, H: 300, meadowY: 230, align: "xMidYMid slice" })
+      : new window.RunStage(inn, { kind: tr, card: true, W: 1080, H: 330, pipY: 236, level: 2, align: "xMidYMid slice" });
+    stage.render(0);                                                     // a still: no loop on the list (FPS § 9)
+    card._tag = h("div", "utag", vig);
+    h("div", "upv", vig, "<i></i>");
     const cp = h("div", "ucopy", card);
-    h("h4", "", cp, T.name);
-    h("p", "", cp, T.sub);
-    card._dots = h("div", "udots", cp);
+    const top = h("div", "utop", cp);
+    h("h4", "", top, T.name);
+    card._dash = h("div", "udash", top);
     card._eff = h("div", "ueff", cp);
-    const pb = h("div", "upb", card);
-    card._face = h("button", "uface", pb);
-    card._hint = h("div", "uhint", pb);
+    card._face = h("button", "buy uface", cp);
     onTap(card._face, () => homeBuy(tr, card._face), card._face, "");   // tap_sfx "" (upgrade_price_button.gd:43): the act plays its sound
     onTap(card, () => openSheet(tr, { from: "home" }), card, "ui_tap");
     return card;
   }
+  const flowerChip = (f, have, n) => `<span class="uneed"><span class="gd" style="background:${G.rarity[f] === 3 ? "#FFDB80" : "#DCC2FB"}"><img src="${window.flowerUrl(f, 3)}" alt=""></span><b>${have}</b>&nbsp;/ ${n}</span>`;
+  const coinChip = (have, n) => `<span class="uneed"><img class="coin" src="${ic("ui/chrome/icon_coin.svg")}" alt=""><b>${fmt(have)}</b>&nbsp;/ ${fmt(n)}</span>`;
   function refreshHomeSheet() {
     const hs = hsheet;
     if (!hs) return;
@@ -1140,31 +1162,30 @@
     for (const tr of TRACK_ORDER) {
       const card = hs.cards[tr], T = TRACKS[tr], lv = S.lv[tr], c = trackCost(tr);
       const flash = hs.flash && hs.flash.tr === tr;
-      card.classList.toggle("flash", flash);
-      card._dots.innerHTML = [1, 2, 3, 4].map((l) => `<i class="${l <= lv ? "on" : ""}${flash && l === lv ? " pop" : ""}"></i>`).join("") + `<span>Lv ${lv} / 4</span>`;
+      card.classList.toggle("yours", !c);
+      card._tag.className = "utag" + (lv > 0 ? " mint" : "");
+      card._tag.textContent = lv > 0 ? `Lv ${lv}` : "Off";
+      card._dash.innerHTML = [1, 2, 3, 4].map((l) => `<span class="${l <= lv ? "on" : ""}${flash && l === lv ? " pop" : ""}"></span>`).join("");
       const now = T.fmt(T.vals[lv]);
-      card._eff.innerHTML = c ? `<span class="l">${T.label}</span><span class="v">${now}</span><i class="arr"></i><span class="nx">${T.fmt(T.vals[lv + 1])}</span>`
-        : `<span class="l">${T.label}</span><span class="v max">${now}</span>`;
-      const f = card._face;
-      if (flash) { f.className = "uface done"; f.innerHTML = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>Done</span>`; card._hint.innerHTML = ""; card._hint.style.display = "none"; continue; }
-      if (!c) { f.className = "uface done"; f.innerHTML = `<img class="ck" src="${ic("ui/chrome/check_ink.svg")}" alt=""><span>Max</span>`; card._hint.style.display = "none"; continue; }
-      const short = isShort(c), r3 = G.rarity[c.flower] === 3;
-      f.className = "uface" + (short ? " short" : "");
-      f.innerHTML = `<span class="disc ${r3 ? "r3" : "r2"}"><img src="${window.flowerUrl(c.flower, 3)}" alt=""></span>` +
-        `<span class="col"><b class="${c.needF ? "miss" : ""}">×${c.n}</b><span class="cl ${c.needC ? "miss" : ""}"><img src="${ic("ui/chrome/icon_coin.svg")}" alt="">${fmt(c.coins)}</span></span>`;
-      card._hint.style.display = short ? "" : "none";
-      const parts = [];
-      if (c.needF) parts.push(`${c.needF} <span class="disc ${r3 ? "r3" : "r2"}"><img src="${window.flowerUrl(c.flower, 3)}" alt=""></span>`);
-      if (c.needC) parts.push(`${fmt(c.needC)} <img class="coin" src="${ic("ui/chrome/icon_coin.svg")}" alt="">`);
-      card._hint.innerHTML = short ? `Need ${parts.join(" · ")}` : "";
+      const short = isShort(c);
+      // missing flower or coins: ghost chip "have / need" like the Camp ghost card (0 / 5) -> the tap goes to Camp
+      const chips = short ? (c.needF ? flowerChip(c.flower, c.have, c.n) : "") + (c.needC ? coinChip(S.coins, c.coins) : "") : "";
+      const eff = c ? `<span class="l">${T.label}</span><span class="v">${now}</span><i class="arr"></i><span class="nx">${T.fmt(T.vals[lv + 1])}</span>`
+        : `<span class="l">${T.label}</span><span class="v max">${now}</span><span class="top">Top level</span>`;
+      card._eff.innerHTML = short && c.needF && c.needC ? chips : eff + chips;
+      card._eff.classList.toggle("is-short", short);
+      if (flash) setBuy(card._face, { state: "bought", label: `Lv ${lv}` });
+      else if (!c) setBuy(card._face, { state: "owned", label: "Max" });
+      else setBuy(card._face, { state: short ? "coins.short" : "coins.buy", coins: c.coins, flowers: c.flowers.map((f) => ({ type: f.type, n: f.n, miss: f.miss })) });
       // "Uses flowers saved for <next season>" (game_state.gd:3123-3136): a buyable level paid with the ★3
       // flower that would drop below what Frost Orchard needs (40 ★3)
-      if (!short && r3 && S.stash.pumpkin - c.n < S.loot.need) kept = true;
+      if (c && !short && G.rarity[c.flower] === 3 && S.stash.pumpkin - c.n < S.loot.need) kept = true;
     }
-    hs.note.textContent = kept ? "Uses flowers saved for Frost Orchard" : "";
+    hs.note.innerHTML = kept ? `<img src="${ic("ui/chrome/icon_lock_ink.svg")}" alt="">Uses flowers saved for Frost Orchard` : "";
+    hs.note.classList.toggle("on", kept);
   }
-  /** Tap on the price (main_menu.gd:767-879): enough = upgrade + haptic, card flash and "Done" 0.4 s;
-   *  short = ui_denied + nudge, then to Camp. One tap, like the game's Boosts sheet today. */
+  /** Tap on the price (main_menu.gd:767-879): enough = upgrade + haptic, then the Shop's "✓ Lv N" + ring
+   *  on the button (TT.buying); short = ui_denied + nudge, then to Camp. One tap (odluka 15). */
   function homeBuy(tr, face) {
     const c = trackCost(tr);
     if (!c || (hsheet && hsheet.flash)) return;
@@ -1173,7 +1194,7 @@
     setCoins(S.coins - c.coins, { instant: true });   // no "−N": only the Shop calls show_coin_spend_pop (shop_screen.gd:770)
     grantTrack(tr, c);
     const fl = hsheet.flash = { tr, at: CUR };
-    after(0.4, () => { if (hsheet && hsheet.flash === fl) { hsheet.flash = null; refresh(); } });
+    after(TT.buying.sec, () => { if (hsheet && hsheet.flash === fl) { hsheet.flash = null; refresh(); } });
     refresh();
   }
 
@@ -1546,6 +1567,15 @@
   def("home-boosts-max", HOME((s) => { s.lv = { magnet: 4, loot: 4, twin: 4, automerge: 4 }; }), () => atT(0, () => openHomeSheet({ instant: true })));
   def("home-preview", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, () => { openSheet("magnet", { instant: true, from: "home", stageT: 2.27 }); }); });
   def("home-preview-loot", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, () => { openSheet("loot", { instant: true, from: "home", stageT: 8.2 }); }); });
+  // round 8: the new Home list (owner 2026-12-29: "make it look like the Shop and the Journal")
+  const K8 = (extra) => HOME((s) => { s.lv = { magnet: 2, loot: 1, twin: 0, automerge: 3 }; s.sel = { magnet: 3, loot: 2, twin: 1, automerge: 4 }; if (extra) extra(s); });
+  def("k8-home", K8(), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("k8-home-max", K8((s) => { s.lv.magnet = 4; }), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("k8-home-short", K8((s) => { s.stash.tulip = 2; s.stash.sunflower = 4; s.coins = 300; }), () => atT(0, () => openHomeSheet({ instant: true })));
+  def("k8-home-bought", K8(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="twin"] .uface')); });
+  def("k8-home-preview", K8(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0, () => { openSheet("twin", { instant: true, from: "home", stageT: 4.4 }); }); });
+  def("k8-home-opening", K8(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="twin"] h4')); });
+  def("k8-home-route", K8((s) => { s.stash.tulip = 2; }), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="twin"] .uface')); });
   def("home-preview-open", HOME(), () => { atT(0, () => openHomeSheet({ instant: true })); atT(0.05, q('.ucard[data-t="twin"] h4')); });
   def("home-rm", HOME((s) => { s.reduce = true; }), () => atT(0, () => openHomeSheet({ instant: true })));
   // ---- Camp: the three cases of the missing highlight (taps at 0 -> Camp settles at ~0.75 s)

@@ -86,7 +86,9 @@ func test_flight_starts_at_the_price_and_ends_at_the_dot() -> void:
 	card.call("play_buy_flight", 1, "tulip", 5)
 	var target: Control = card.get("_pip_target")
 	var pips: Control = card.get("_pips")
-	var want: Vector2 = pips.get_global_transform_with_canvas() * Vector2(CARD.PIP * 0.5 + 2.0, CARD.PIPS_H * 0.5)
+	# Krug 8: nivo je crtica (kao Shop kartica), poravnata desno u redu imena.
+	var x0: float = pips.size.x - (4.0 * CARD.DASH.x + 3.0 * CARD.DASH_GAP)
+	var want: Vector2 = pips.get_global_transform_with_canvas() * Vector2(x0 + CARD.DASH.x * 0.5, CARD.TOP_H * 0.5)
 	var got: Vector2 = target.get_global_transform_with_canvas() * (target.size * 0.5)
 	assert_almost_eq(got.x, want.x, 0.5, "target is the Lv1 dot")
 	assert_almost_eq(got.y, want.y, 0.5)
