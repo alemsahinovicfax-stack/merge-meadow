@@ -31,6 +31,13 @@ var owned_label: String = "Yours"
 var owned_tappable: bool = false
 ## Potvrda u mint boji (kit v1) umjesto ink sa zlatnom kvačicom.
 var confirm_mint: bool = false
+## Dugme na kartici koja se tapka (ShopCard.tappable, Looks): dok dugme ništa ne radi („✓ Wearing"),
+## dodir prolazi do kartice ispod (otvori pop-up) — tap na karticu nikad nije mrtav (vlasnik 31. 12.:
+## „kad kliknem … ništa se ne dešava"). Podrazumijevano false: ostale kartice kao prije.
+var pass_when_idle: bool = false:
+	set(v):
+		pass_when_idle = v
+		_sync_pass()
 ## Dodatno za lica redizajna: `flower_tex` + `flowers` (coins.buy_flowers), `done` + `total` (progress).
 var extra: Dictionary = {}
 ## UiCoinPrice veličina (S / M / L); prazno = stara širina po sadržaju (Support, samo IAP).
@@ -55,6 +62,7 @@ var _buy_tween: Tween
 
 func _ready() -> void:
 	super()
+	_sync_pass()
 	_coin_tex = UiAssets.get_chrome_icon("icon_coin")
 	custom_minimum_size = Vector2(UiShopV2.BUTTON_MIN_W, UiShopV2.BUTTON_H + UiShopV2.SHADOW_BUTTON_Y)
 	_fit()
@@ -71,6 +79,7 @@ func configure(p_state: String, p_price: String, p_owned_label: String = "Yours"
 	price = p_price
 	owned_label = p_owned_label
 	disabled = not is_tappable()
+	_sync_pass()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_tappable() else Control.CURSOR_ARROW
 	_fit()
 	set_process(state == UiShopV2.MONEY_BUSY)
@@ -81,6 +90,16 @@ func configure(p_state: String, p_price: String, p_owned_label: String = "Yours"
 	if changed and pop and is_inside_tree():
 		_pop()
 	queue_redraw()
+
+
+## pass_when_idle: ugašeno dugme ne hvata miš ni prst (kartica ispod ih dobije); inače kao HubPressable._ready.
+func _sync_pass() -> void:
+	if not is_inside_tree():
+		return
+	if pass_when_idle and disabled:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		mouse_filter = Control.MOUSE_FILTER_PASS if _in_scroll else Control.MOUSE_FILTER_STOP
 
 
 ## Stanja redizajna koja su tap (ostala: wearing, yours, max, progress, done — ništa).

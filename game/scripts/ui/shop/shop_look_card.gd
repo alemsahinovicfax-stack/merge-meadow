@@ -69,6 +69,8 @@ func _ensure() -> void:
 	add_child(_tags)
 	_make_buy(UiShopLooks.BUTTON_KEY)
 	buy.confirm_mint = true
+	# „✓ Wearing" (i drugo stanje bez radnje) ne guta tap: kartica otvori pop-up (Take off je tamo).
+	buy.pass_when_idle = true
 	buy.tap_sfx = "ui_tap"
 	buy.clicked.connect(_on_buy)
 	buy.short_tapped.connect(_on_short)

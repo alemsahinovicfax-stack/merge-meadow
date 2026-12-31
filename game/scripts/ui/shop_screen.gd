@@ -503,10 +503,13 @@ func get_support_card(sku: String) -> ShopSupportCard:
 	return support.call("support_card", sku) as ShopSupportCard if support != null else null
 
 
+## Red „Free coins" (J2): pita stranicu vlasnika reda (UiShopV2.FREE_COINS_PAGE, review N-52), ne Looks.
 func get_free_coins_row() -> ShopFreeCoinsRow:
 	_finish_build()
-	var looks := _page("looks")
-	return looks.call("get_free_coins_row") as ShopFreeCoinsRow if looks != null else null
+	var owner := _page(UiShopV2.FREE_COINS_PAGE)
+	if owner == null or not owner.has_method("get_free_coins_row"):
+		return null
+	return owner.call("get_free_coins_row") as ShopFreeCoinsRow
 
 
 func get_tab_bar() -> ShopTabBar:
