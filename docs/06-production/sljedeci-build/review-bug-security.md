@@ -18,10 +18,10 @@ povezano:
   - analitika-v2
   - play-console-sutra
   - privacy-policy-draft
-ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62). Nastavak (§ 2h, vrh 8037bd2 sa U1): U4-c dd85bf6 bez novih nalaza (has_file, peek_texture i red prefetcha u redu, ali N-55 ostaje i u U4-c); Collect N je sve-ili-ništa i kad se igra ugasi; prilagodljiva težina i U4-c se spajaju bez konflikta; završni status: otvorena 3 važna (N-49, N-55, N-56) i 14 sitnih, N-44 i N-45 riješeni na integraciji."
+ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62). Nastavak (§ 2h, vrh 8037bd2 sa U1): U4-c dd85bf6 bez novih nalaza (has_file, peek_texture i red prefetcha u redu, ali N-55 ostaje i u U4-c); Collect N je sve-ili-ništa i kad se igra ugasi; prilagodljiva težina i U4-c se spajaju bez konflikta; završni status: otvorena 3 važna (N-49, N-55, N-56) i 14 sitnih, N-44 i N-45 riješeni na integraciji. Krug četiri grane (2027-01-01, statički, vrh 66f77d8): Mochi izbačen bez gubitka u saveu i bez ostataka u kodu; tap po defaultu ispravan, ali spoj sa zaštitom N-47 u ui_settings.gd ima konflikt; N-46, N-47 i N-48 riješeni na claude/fix-review-small; U2 Looks bez duple naplate i bez FileAccess na .import, 1 važan nalaz (N-63: s filterom Not yours yet četiri brza tapa kupe i drugu stvar) i 5 sitnih (N-64–N-68)."
 ---
 
-# Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d, 1e, 1f i talas 2
+# Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d, 1e, 1f, talas 2 i krug četiri grane
 
 > **2026-12-28.** Samo čitanje i probe. Ni u jednoj tuđoj grani ništa nije mijenjano. Popravke dolaze u fazi 2, poslije spajanja na `claude/next-build-integration`.
 > **Baza:** `a483b75` (`claude/build24-integration`). Pregledani su vrhovi grana kakvi su bili 2026-12-28 popodne (tabela u § 1).
@@ -35,6 +35,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 > **Faza 1f (2026-12-31):** QA popravke `4021af9`, popravke reviewa `7a66a10`, FPS krug 8 `d61da47` i popravke integracije `461e9bf`, `cb5dda9`, `c22bd40`, sve na integraciji `ba65ddf`. Nalazi N-44–N-48 su u § 2f; N-44 i N-45 su na integraciji već riješeni (`b9cfbbc`, `2b95383`).
 > **Talas 2 (2026-12-31):** U3a `7b440d1`, U3b `5617fb0`, U4 `9e20c3c` / `7431850`, U1 `6c88a93` i prilagodljiva težina `5140ffd`. Spoj je gledan na vrhu integracije `226b602`. Nalazi N-49–N-62 su u § 2g.
 > **Talas 2, nastavak (2026-12-31):** U4-c `dd85bf6`, dublje prilagodljiva težina, Collect N kad se igra ugasi i spoj na `8037bd2` (sa U1 i #245). Bez novih ID-a; završna tabela statusa je na kraju § 2h.
+> **Krug četiri grane (2027-01-01):** statički, bez Godota: `remove-mochi` `0e9cecc`, `u2-looks-finish` `78a7434`, `run-tap-default` `7706e19` i `fix-review-small` `b51ee21`. Spoj je gledan na vrhu integracije `66f77d8`. Nalazi N-63–N-68 (svi u U2) su u § 2i; N-46, N-47 i N-48 su riješeni.
 
 ## 0. Ukratko
 
@@ -136,6 +137,17 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | `claude/redesign-sfx-dc426e` | `0a903cf` | 4 nova efekta + ambijent u `sounds.json` (još nisu u kodu igre) | ručno |
 | `claude/redesign-godot-perf-15636b` | `6180ac9` (novi vrh poslije `16b7fc7`) | samo dev alati; preset „Android Phone Perf", `android-export.ps1`, `phone-perf-run.ps1` | ručno, security |
 | build 23 + 24 (`master...a483b75`) | `a483b75` | samo ono što prethodni pregledi nisu pokrili: WIP commit `a483b75` (vijenac ispod taglinea), Android pluginovi i manifest, `release-check.ps1`, analitika | ručno, security |
+- **Krug četiri grane (2027-01-01, § 2i):**
+  - **Mochi izbačen** (`0e9cecc`): save se migrira bez gubitka (mochi postaje Pip), ništa plaćeno ne nestaje i nigdje ne ostaje poziv uklonjenog koda. Spoj je bez konflikta;
+  - **tap po defaultu** (`7706e19`): migracija settings.cfg i tap u lekcijama su ispravni. Pri spajanju je pravi konflikt u `ui_settings.gd` sa zaštitom N-47, pa treba zadržati oba (§ 3);
+  - **N-46, N-47 i N-48 su riješeni** (`b51ee21`):
+    - dan igre se odmrzne bez dodatne nagrade (svaki dan najviše jednom);
+    - dev skripte ne pišu pravi save;
+    - tap na splashu ne stigne do Homea;
+  - **U2 Looks** (`78a7434`): nema duple naplate, coini ne idu ispod nule, nema `FileAccess` na `.import`, Pillar 2 drži, a `453ff2d` je ispravan. Nalazi:
+    - **1 važan:** N-63, s filterom „Not yours yet" četiri brza tapa kupe i drugu stvar;
+    - 5 sitnih: N-64–N-68;
+  - popravke talasa 2 koje su na integraciji (`882209e`, `0b18571`, `8e05b99`, `e3a55ae`) ovaj krug nije provjeravao.
 
 ## 2. Nalazi
 
@@ -186,9 +198,9 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | N-43 | sitno · alat | U5 `db79c49` | `scripts/dev/redesign_bake.gd` (`stale_pngs`, `_find_pngs`) | `-Prune` briše tuđe slike kad je `out` jednog manifesta iznad foldera drugog | potvrđeno (čitanje) |
 | N-44 | **važno** · UX (spoj) | integracija `ba65ddf` (Q-02 `a0ffd14` × U0a `979efa9`) | `ui/shop/shop_sheet.gd:361`; `autoload/back_nav.gd:80-99, 155` | Back na otvorenom Shop sheetu zatvori sheet i odmah prebaci hub na Home (sheet ne zove `note_back_handled`); pogađa i sheetove U3a, U1 i U3b | **riješeno** · `b9cfbbc` (#242, na integraciji) |
 | N-45 | sitno · UX (spoj) | U3b `5617fb0` × integracija `ba65ddf` | `ui/main_menu.gd:1008` (`ba65ddf`), `:1839-1844` (`5617fb0`) | na Homeu jedan Back zatvori i pregled trake i Boosts sheet ispod njega | **riješeno** · `2b95383` (#243, na integraciji) |
-| N-46 | sitno · dnevne nagrade (rijetko, duga posljedica) | popravke reviewa `55c5657` | `autoload/game_state.gd:146, 1189, 2617` | poslije skoka sata unaprijed dnevne nagrade stoje dok pravi datum ne stigne | potvrđeno (čitanje); odluka vlasnika |
-| N-47 | sitno · proces (postojeće) | integracija `ba65ddf` | `test/save_guard.gd`; 14 skripti u `scripts/dev/` | zaštita pravog savea važi samo za GUT; smoke pokrenut ručno piše pravi save | potvrđeno (čitanje) |
-| N-48 | sitno · dodir (postojeće) | integracija `ba65ddf` (krug 8 skraćuje prozor) | `meta/meta_hub_controller.gd:314`; `autoload/scene_router.gd:98-103` | tap na splashu može pogoditi dugme Homea poslije prvog frejma | **vjerovatno** (telefon) |
+| N-46 | sitno · dnevne nagrade (rijetko, duga posljedica) | popravke reviewa `55c5657` | `autoload/game_state.gd:146, 1189, 2617` | poslije skoka sata unaprijed dnevne nagrade stoje dok pravi datum ne stigne | **riješeno** · `cbb8f6c` (`claude/fix-review-small`, na integraciji `66f77d8`; § 2i) |
+| N-47 | sitno · proces (postojeće) | integracija `ba65ddf` | `test/save_guard.gd`; 14 skripti u `scripts/dev/` | zaštita pravog savea važi samo za GUT; smoke pokrenut ručno piše pravi save | **riješeno** · `68822de` (`claude/fix-review-small`, na integraciji `66f77d8`; § 2i) |
+| N-48 | sitno · dodir (postojeće) | integracija `ba65ddf` (krug 8 skraćuje prozor) | `meta/meta_hub_controller.gd:314`; `autoload/scene_router.gd:98-103` | tap na splashu može pogoditi dugme Homea poslije prvog frejma | **riješeno** · `2e76e41` (`claude/fix-review-small`, na integraciji `66f77d8`; § 2i) |
 | N-49 | **važno** · ekonomija u igri, UX | U3b `c342a00` (`226b602`) | `ui/boosts/boost_track_card.gd:226-255`; `ui/boosts/boost_track_sheet.gd:448-483`; `ui/shop_buy_button.gd:65-73, 113-131` | za 0,6 s „✓ Lv N" dugme se može tapnuti: treći tap naoruža nevidljivu potvrdu, četvrti kupi sljedeći nivo | potvrđeno (čitanje) |
 | N-50 | sitno · UX | U3b `c342a00` | `boost_track_card.gd:29, 226-236`; `boost_track_sheet.gd:58, 448-459` | potvrda traka mimo `ShopPurchaseFlow`: preživi promjenu taba, više potvrda istovremeno | potvrđeno (čitanje) |
 | N-51 | sitno · tekst (Pillar 2 iskrenost) | U3a `5df5f69` | `visual/ui_shop_boosters.gd:107, 109` | bez IAP-a: „not available in your country yet", a IAP je isključen svugdje | potvrđeno (čitanje) |
@@ -203,6 +215,12 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | N-60 | sitno · **važno kad se IAP uključi** | U1 `1a3a7f3` | `season_sheet_buy.gd:154-187`; `shop_page_seasons.gd:494-498` | poruke kupovine se u pop-upu ne crtaju (`status_text`) | potvrđeno (čitanje) |
 | N-61 | sitno · izgled | U1 `1a3a7f3` | `ui/season_field.gd:2035-2063`; `shop/season_sheet.gd:764-775` | pregled polja u pop-upu uzme Pipov nalaz poslije runa; Home ga ne pokaže | potvrđeno (čitanje) |
 | N-62 | sitno · performanse | U1 `1a3a7f3` | `shop/shop_page_seasons.gd:218-220, 261-268, 427-430`; `season_sheet.gd:418-420` | priprema pop-upa se zaglavi između dvije sezone; `_process` stranice ne stane | **vjerovatno** (tajming) |
+| N-63 | **važno** · ekonomija u igri | U2 `78a7434` | `ui/shop/shop_page_looks.gd:251-257, 544-551`; `visual/ui_shop_looks.gd:274-279`; `ui/shop_screen.gd:136`; `ui/shop/shop_look_card.gd:149-163` | s filterom „Not yours yet" kupljena kartica odmah nestane, a sljedeća upadne pod prst: četiri brza tapa kupe i drugu stvar | potvrđeno (čitanje) |
+| N-64 | sitno · UX | U2 `78a7434` | `ui/shop/look_sheet.gd:103, 221-223`; `shop_page_looks.gd:206-220` | zatvaranje pop-upa Looksa ne otkaže naoružanu potvrdu; kartica u listi kupi jednim tapom (kao N-59) | potvrđeno (čitanje) |
+| N-65 | sitno · UX | U2 `78a7434` | `look_sheet.gd:169-176`; `look_sheet_buttons.gd:46-60`; `ui/shop_buy_button.gd:73-95, 132-150, 161-163` | poslije kupovine › na sljedeću stvar: dugme još 0,6 s crta „✓ Yours", a potvrda ispod se ne vidi | potvrđeno (čitanje) |
+| N-66 | sitno · Back | U2 `78a7434` | `ui/shop/looks_filter_menu.gd`; `autoload/back_nav.gd:158` | Back s otvorenim menijem filtera vrati hub na Home | potvrđeno (čitanje) |
+| N-67 | sitno · izgled | U2 `78a7434` | `shop_page_looks.gd:184-199`; `shop_look_window.gd:14-15, 40, 46, 213`; `shop_look_card.gd:24, 65, 142` | zalijepljeni meni kategorija (z 0) i meni filtera (z 2) crtaju se ispod slika kartica (z 4–18) | potvrđeno (čitanje), nije gledano na ekranu |
+| N-68 | sitno · izgled | U2 `78a7434` | `shop_page_looks.gd:487-502, 608-615, 663-669` | brz prelaz kategorija ostavi grupu poluprozirnu, a prikaz bez animacije je ne vrati | potvrđeno (čitanje) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -1868,6 +1886,202 @@ Nijedno nije bug. Treba samo uskladiti tekst.
 
 Ukupno: od faze 1f i talasa 2 otvorena su **3 važna (N-49, N-55, N-56)** i 14 sitnih. Ova 3 važna su prije builda. N-60 postaje važan čim se IAP uključi.
 
+## 2i. Krug četiri grane: Mochi, U2 Looks, tap po defaultu i popravke N-46–N-48 (2027-01-01)
+
+> **Šta:** statički review, bez Godota i smokeova (RAM je tijesan, Godot ide jedan po jedan). Pregledane su četiri pushane grane:
+>
+> - `claude/remove-mochi` @ `0e9cecc` (od `bd2049a`);
+> - `claude/u2-looks-finish` @ `78a7434` (od `bd2049a`, sa spojenim `e3a55ae`);
+> - `claude/run-tap-default` @ `7706e19` (stvarna baza `2bd8bff` + `10364b2`; zato je diff rađen po commitu `0b716ae`, a ne prema `11f2f39`);
+> - `claude/fix-review-small` @ `b51ee21` (od `11f2f39`; na integraciji je kao `66f77d8`).
+>
+> **Kako:** `git show`, `git grep` i probni spoj `git merge-tree` na vrh integracije `66f77d8`. U2 (~5 400 novih redova) je prvo pročitao pomoćni agent. Svaki njegov nalaz je ovdje ponovo potvrđen čitanjem koda, a ozbiljnost je usklađena s ranijim nalazima (N-49, N-59).
+>
+> **Ishod:** 1 važan nalaz (N-63) i 5 sitnih (N-64–N-68), svi u U2. Mochi i tap su čisti. N-46, N-47 i N-48 su riješeni na `claude/fix-review-small`.
+
+### N-63 — U2: s filterom „Not yours yet" brzi tapovi kupe i drugu stvar (**važno** · ekonomija u igri)
+
+- **Gdje (`78a7434`):**
+  - `ui/shop/shop_page_looks.gd:251-257` (`buy_confirmed`), `:544-551` (`_apply_filter`);
+  - `visual/ui_shop_looks.gd:274-279` (`passes_filter`);
+  - `ui/shop_screen.gd:136` (`_flow.changed` → `refresh_shop`);
+  - `ui/shop/shop_look_card.gd:149-163` (`_on_buy`).
+- **Kvar:** `flow.buy_cosmetic` emituje `changed` u istom frejmu. `refresh_shop` → `refresh()` → `_apply_filter()` sakrije upravo kupljenu karticu, jer filter 1 pušta samo nekupljeno. `GridContainer` preskače skrivenu djecu, pa sljedeća kartica (B) upadne na njeno mjesto, pod prst. B je u stanju `COINS_BUY`.
+- **Scenarij:** filter je „Not yours yet", a coina ima za dvije stvari.
+  1. Tap 1 naoruža A, tap 2 kupi A.
+  2. A nestane i B je pod prstom.
+  3. Tap 3 naoruža B, tap 4 kupi B.
+  - „✓ Yours" za A se ne vidi, jer je kartica skrivena. Potvrda za B je na ekranu samo između tapova 3 i 4.
+  - Coini odu na stvar koju igrač nije birao, a povrata nema.
+- **Isto kao N-49, u drugom obliku.** Popravka N-49 (`882209e`, `BoostBuyButton.is_tap_blocked`) je samo u dugmetu traka. Looks koristi `ShopCard` / `ShopBuyButton` bez nje.
+- **Prijedlog (jedno od dva):**
+  - kupljenu karticu ostaviti vidljivu (s „✓ Yours", pa „Wear") do sljedeće promjene filtera ili kategorije, ili do `on_hidden`;
+  - ili na stranici Looks 0,6 s poslije kupovine (`UiCoinPrice.T_BUYING`) ignorisati `request_confirm` i `buy_confirmed`.
+  - Uz popravku smoke: kupovina s filterom 1 i četiri brza tapa na isto mjesto → kupljena je samo A.
+- **Potvrđeno** čitanjem. Smoke koji kupuje s uključenim filterom ne postoji.
+
+### N-64 — U2: zatvaranje pop-upa Looksa ne otkaže naoružanu potvrdu (sitno · UX)
+
+- **Gdje:**
+  - `ui/shop/look_sheet.gd:103, 221-223`: `_on_closing` samo zove `stage.park()`;
+  - `shop_page_looks.gd:206-220`: `_add_sheet` nema vezu na `closing`;
+  - uzor popravke je `shop_page_seasons.gd:442-452` (N-59 na Seasons).
+- **Scenarij:**
+  1. U pop-upu tap na cijenu → `flow.request_confirm(id)`; `refresh()` naoruža i karticu u listi ispod.
+  2. Igrač zatvori pop-up (X, veo, Back ili swipe dolje).
+  3. `confirm_id` ostaje do 3 s, pa jedan tap na dugme kartice kupi (`shop_look_card.gd:159-163`).
+  - Isto vrijedi za Sir Pipa preko SKU-a (`flow.connect_coin_card(_sheet.holder)`).
+- Kartica pokazuje lice potvrde, pa je ovo sitno, kao N-59.
+- **Prijedlog:** u `_add_sheet` spojiti `_sheet.closing` na handler kao kod Seasons. Ako je `confirm_id` stavka ili SKU pop-upa, obrisati ga i osvježiti tu karticu i red pop-upa; inače zvati `flow.cancel_confirm()`.
+
+### N-65 — U2: pop-up prenese „✓ Yours" na sljedeću stvar (sitno · UX)
+
+- **Gdje:**
+  - `look_sheet.gd:169-176` (`step` → `show_item`);
+  - `look_sheet_buttons.gd:46-60`: `configure` ponovo koristi isto dugme;
+  - `ui/shop_buy_button.gd:73-95, 132-150, 161-163`: `_buying` se ne resetuje kad se promijeni stavka, a `coin_face()` dok traje `_buying` crta „✓ Yours" bez obzira na stanje.
+- **Scenarij:** igrač kupi A u pop-upu i u roku od 0,6 s tapne › na B. B tada crta „✓ Yours", a stanje je `COINS_BUY`, pa je dugme dodirljivo. Ako u istih 0,6 s padnu i tap na cijenu i još jedan tap, B se kupi, a potvrda se nije vidjela (iza „✓"). To su tri tapa za 0,6 s, pa je malo vjerovatno.
+- Na kartici u listi tap tokom „✓ Yours" (stanje `WEAR`) samo obuče stvar. To ne košta ništa i može se vratiti, pa nije nalaz.
+- **Prijedlog:**
+  - u `LookSheetButtons.configure`, kad se `item_id` promijeni, ugasiti `_buy_tween` i postaviti `_buying = false` (npr. nova metoda `ShopBuyButton.reset_buying()`);
+  - bolje: blokadu tapa iz popravke N-49 (`is_tap_blocked`) premjestiti iz `BoostBuyButton` u `ShopBuyButton`, pa vrijedi za sva dugmad Shopa.
+
+### N-66 — U2: Back s otvorenim menijem filtera izađe iz Shopa (sitno · Back)
+
+- **Gdje:** `ui/shop/looks_filter_menu.gd` (117 redova) nema ni `NOTIFICATION_WM_GO_BACK_REQUEST` ni `note_back_handled()`. `autoload/back_nav.gd:158` (`page_idle`) ne zna za ovaj meni.
+- **Scenarij:** dok je otvoren meni „All / Not yours yet / Yours", Back vrati hub na Home. Meni se zatvori kroz `on_left` / `on_hidden`, pa ništa ne ostaje zaglavljeno; igrač samo izađe korak dalje nego što očekuje.
+- **Prijedlog:** u meniju, na Back dok je vidljiv, pozvati `SceneRouter.note_back_handled()`, pa `close()`.
+
+### N-67 — U2: zalijepljeni meni kategorija i meni filtera crtaju se ispod slika kartica (sitno · izgled)
+
+- **Gdje:**
+  - `shop_page_looks.gd:184-199`: `_rail_host` ima z 0, a `_filter_menu.z_index = 2`;
+  - `shop_look_window.gd:14-15, 40, 46, 213` i `shop_look_card.gd:24, 65, 142`: z od `UiPip.HOST_LIFT` (4) do `TAG_Z` (18).
+- **Scenarij:**
+  - kad je meni zalijepljen iznad skrolanih kartica, Pip, okvir luka i bedževi NEW / nošeno crtaju se preko menija;
+  - otvoren meni filtera je ispod prozora prvog reda i ispod Spotlighta;
+  - tap i dalje stiže meniju (redoslijed u stablu), pa je ovo samo izgled. `shop_screen.gd:120-123` je baš zbog toga podigao traku tabova na z 20.
+- **Prijedlog:** `_rail_host.z_index = ShopLookCard.TAG_Z + 1` (19), ispod `TAB_BAR_Z` (20) i `SHEET_Z` (21). Na ekranu nije gledano, pa provjeriti snimkom (`ui-redesign-capture`).
+
+### N-68 — U2: kategorija ostane poluprozirna (sitno · izgled)
+
+- **Gdje:**
+  - `shop_page_looks.gd:487-502`: `_fade_in_category` ugasi `_cat_tween`, a alfa prethodne grupe ostane gdje je stala;
+  - `:608-615` (`on_visit_begin`) i `:663-669` (`scroll_to_slot`) biraju kategoriju bez animacije.
+- **Scenarij:**
+  1. Tap na pilulu X, pa za manje od 0,2 s na Y: grupa X ostane npr. na alfi 0,4 i sakrije se.
+  2. Kasnije Ormar „More in Shop" otvori X (`scroll_to_slot` → `_set_category(X, false)`): kartice X su blijede.
+  3. Tap na već aktivnu pilulu X ne pomaže (`changed` je false). Pomaže tek prelazak na drugu kategoriju i nazad.
+- **Prijedlog:** u `_apply_category` vratiti `modulate.a = 1` svim grupama i Spotlightu, ili prije `kill()` vratiti alfu dijelovima starog tweena.
+
+### Provjereno i u redu
+
+**`claude/remove-mochi` (`0e9cecc`):**
+
+- **Save:**
+  - stari save s `"active_companion_id": "mochi"` učita se kao Pip (`economy/companions.gd:23-27`: nepoznat id postaje Pip);
+  - `mochi_unlock_seen` se više ne čita i nestaje sa sljedećim saveom (`:29-32` snima `get_active_id()`);
+  - ostali ključevi savea nisu dirani. GUT `test_game_state_save_migration.gd` (+16) to pokriva.
+- **Pillar 2:** Mochi se otključavao besplatno, nivoom kampa (`get_camp_progress_level() >= 2`), nikad za coine ni novac. Ništa plaćeno ne nestaje; kozmetika i coini nisu dirani.
+- **Ostaci koji bi pukli na null:**
+  - u `game/` van komentara i testa migracije nema više `mochi`, `COMPANION_MOCHI`, `ID_MOCHI`, `MochiDraw`, `try_set_active_companion`, `poll_mochi_unlock_toast`, `format_mochi_unlock_hint`, `get_camp_progress_level`, `runner_pill`, `draw_portrait` ni `wardrobe_mochi`;
+  - `merge_arena.tscn` više ne postavlja uklonjena svojstva `companion_id` i `follow_active_companion`, a nijedna druga scena ni `.tres` ih ne koristi;
+  - `CompanionAssets.draw_run` ima jednog pozivaoca (`pip_visual.gd:140`), s novim potpisom;
+  - `pip_visual.gd` ima istu logiku stvaranja Pipa, samo bez grane za mačku; `_pip_spawning` se vraća na false na sva tri izlaza.
+- **Spoj:** na `66f77d8` bez konflikta. S U2 isto bez konflikta: `item_preview.gd` diraju obje, ali na različitim mjestima. Ni U2 ni integracija od `bd2049a` ne dodaju nove pozive uklonjenih funkcija.
+
+**`claude/run-tap-default` (`7706e19`):**
+
+- **settings.cfg:**
+  - `tap_to_move_of` (`visual/ui_settings.gd:259-262`): bez zastavice `tap_to_move_chosen` tap je uključen. Zastavicu postavlja samo prekidač u Settingsu (`settings_screen.gd:578-580`);
+  - oba pisača settings.cfg (`settings_screen._save`, `reminders._save`) idu kroz `load_settings`, pa se zastavica ne gubi;
+  - igrač koji je u b22 tap uključio pa isključio jednom dobije uključeno. To je svjesna odluka (2026-12-29), nije nalaz.
+- **Lekcije u runu:** `_tap_allowed` (`run/run_controller.gd`) u `_STATE_GUIDE` pušta tap samo kad lekcija čeka potez (`wait: action`) i tap nije na njenoj kartici (Skip, +16 px). Pojas HUD-a i dalje odbija tap. Lekcije s dugmetom pauziraju stablo ili ne čekaju potez. U runu nema drugih dugmadi osim pauze, a ona je u listi HUD-a.
+- **Spoj na `66f77d8`:** konflikt u `game/scripts/visual/ui_settings.gd` (`save_settings`) i u dva doc fajla (§ 3). `run_controller.gd`, `settings_screen.gd` i `game_state.gd` se spajaju sami i rezultat je ispravan (provjereno na probnom stablu).
+
+**`claude/fix-review-small` (`b51ee21`, na integraciji `66f77d8`):**
+
+- **N-46 riješen** (`cbb8f6c`):
+  - kod: `game_state.gd:2701` `game_day()`, `:2765` `_unfreeze_game_day`, `:2786` `_reuse_day`, `:2805` `_set_day_marks`, `:2819` `_load_day_clock`. Sat koji je više od 2 dana iza dana igre znači da dan igre postane današnji;
+  - pravilo „svaki dan igre daje nagrade najviše jednom" drži u svim scenarijima koje sam prošao ručno: skok naprijed pa nazad; nazad, pa korak po korak naprijed; više puta isti krivi dan; sat vraćen prije prvog igranog dana (svi dani su „uzeti"); stari save;
+  - `_set_day_marks` pokriva sve korisnike `game_day()`: sanduk, Pipov poklon, viđen dan, dnevne ciljeve i njihovo otvaranje, Arena combo / daily / claimed, Free coins i poruku vreće. Sjeme polja ide kroz `clamp_seed_days_after` i `is_game_day_reused`, a weekly bloom kroz listu sedmica;
+  - pošten igrač gubi najviše jedan dan (svjesno, odluka 2026-12-31);
+  - analitika `err_clock` šalje samo grubi raspon, bez datuma, i samo iza `ERROR_EVENTS_ENABLED`;
+  - 12 GUT testova;
+  - **napomena (nije nalaz):** svjež dan iz razmaka ne dira `last_seen_day`. Zato poklon povratka (150 C + 6 rijetkog sjemena, `daily_gift.gd:133`) dođe na svaki svjež dan udaljen 3+ dana od dana na koji je sat vraćen. To nije više nego što već daje skok unaprijed za 3+ dana, koji se bez servera ne može zaustaviti. Pošten igrač ga ne dobije lažno: poslije popravke sata `_reuse_day` vrati `last_seen_day` na danas.
+- **N-47 riješen** (`68822de`):
+  - `autoload/real_save_guard.gd`: dev skripta (`res://scripts/dev/…`) na pravom folderu ne piše ništa: save, karantin, reset, settings.cfg, analitiku, marker sesije, review, telemetriju, dev prekidače, AdMob debug ni `CampSmokeUtil.restore_save`;
+  - `game_state.gd:850` skida skriptu s glavne petlje i gasi proces s izlazom 3 („MM SMOKE REFUSED"). Prije toga se izvrši samo `_initialize` dev skripte. Pregledao sam `_initialize` svih dev skripti: nijedna ne piše u `user://` (tu su samo `call_deferred`, kopija savea u memoriju, a `make_app_icons.gd` piše u projekat);
+  - GUT (`test/save_guard.gd`) sad koristi isto pravilo;
+  - svi alati koji pokreću dev skripte postavljaju scratch APPDATA: `smoke-all`, `phone-like-run`, `screen-matrix`, `redesign-bench`, `redesign-bake`, `ui-redesign-capture`, `package-analysis/run_bench`;
+  - igra (`godot-run.ps1`, telefon) nije dev skripta, pa piše kao i prije. Mjerna scena na telefonu (`redesign_phone_bench.tscn`) nije `--script`, pa se ne blokira;
+  - **napomena:** `make_app_icons.gd` ručno pokrenut s pravim APPDATA i dalje napravi ikone (to radi u `_initialize`), ali završi s izlazom 3 i porukom „would write the real save folder". Bezopasno; pokretati ga sa `MM_ALLOW_REAL_SAVE=1` ili scratch APPDATA.
+- **N-48 riješen** (`2e76e41`):
+  - `autoload/scene_router.gd:111-139` `guard_boot_touches()`: na hladnom startu (`boot_prefetch_wanted`, dakle bez `-s`, pa i na telefonu) root ne prima GUI ulaz do procesnog frejma poslije prvog frejma;
+  - dodir sa splasha stigne na početku drugog frejma, dok je ulaz još isključen, a puštanje bez pritiska ne okine dugme;
+  - dugmad Homea su GUI. Play ne pita `is_input_blocked()`, pa blok od 400 ms ne bi pomogao;
+  - `_input` / `_unhandled_input` handleri huba ne okidaju akciju na pritisak: `hub_pressable` prati samo GUI pritisak, a `season_stage` samo Back;
+  - root koji je isključio neko drugi se ne dira, a oslobođen router vrati ulaz;
+  - 3 GUT testa i `splash_tap_smoke` (pravi `InputEventScreenTouch`).
+
+**`claude/u2-looks-finish` (`78a7434`):**
+
+- **Dupla kupovina ili naplata:** nema.
+  - `Cosmetics.buy_with_coins` provjeri vlasništvo prije naplate (kupljeno se samo obuče);
+  - `IAPManager.buy_with_coins` odbije SKU koji je već tvoj;
+  - pop-up i kartica nikad nisu naoružani zajedno (`open_sheet` otkaže potvrdu, `shop_screen.gd:374`), a promjena taba je isto otkaže (`:216`).
+- **Coini ispod nule:** `_try_spend_coins` provjeri novčanik prije oduzimanja. Cijena se čita iz kataloga u trenutku kupovine, ne s dugmeta.
+- **Prvi tap nikad ne kupuje** (coini i Sir Pip idu kroz `request_confirm`). Izuzeci su N-63–N-65.
+- **Stanje poslije kupovine, oblačenja i skidanja:**
+  - stranica vrati Pipu ono što je nosio (`_apply` → `apply_wardrobe`);
+  - čipovi, tačke menija, Spotlight i NEW se osvježe;
+  - skroleri se nastave pri zatvaranju i u `_exit_tree`, a `hub_page_left` zatvori sve sheetove.
+- **`FileAccess`:** samo na `data/cosmetics/look_stages.json` i `assets/ui/redesign/looks/_bake.json`, koji nemaju `.import` (isti obrazac kao Journal i karte sezona). Sve slike idu kroz `ResourceLoader.exists` / `load()` s provjerom null.
+- **Back:** `LookSheet` nasljeđuje `ShopSheet` i ne prepisuje `_notification`, pa `note_back_handled()` radi (obrazac N-44). Izuzetak je meni filtera (N-66).
+- **`453ff2d` (širina stranice):**
+  - `_set_page_x` pomjera oba offseta, pa širina uvijek prati roditelja;
+  - svaki prikaz vrati offset na 0;
+  - stranica prekinuta usred klizanja se sakrije na djelimičnom offsetu i resetuje pri sljedećem prikazu;
+  - niko drugi ne piše poziciju ni veličinu stranice.
+- **Save i JSON:** U2 ne dodaje polja savea; `_read_json` provjeri da je vrh rječnik; `new_since: null` je obrađen.
+- **Pillar 2:**
+  - bez IAP-a Sir Pip se prikazuje samo kad se prodaje za coine ili je već tvoj, a `MONEY_BUY` postoji samo s IAP-om;
+  - kupljene plaćene stvari ostaju vidljive, a Take off ih samo skida;
+  - Spotlight nema odbrojavanje;
+  - Free coins red ima jednog vlasnika (Support, `e3a55ae`).
+- **Spoj na `66f77d8`:** jedan konflikt, u dev smokeu (§ 3).
+
+### Popravke talasa 2 na integraciji, van ovog kruga
+
+Od § 2h su na `66f77d8` stigle ove popravke:
+
+- U3b `882209e`: N-49, N-50, N-53, N-54;
+- U1 `0b18571`: N-53, N-58–N-62;
+- U4 `8e05b99`: N-55, N-56, N-57;
+- U3a `e3a55ae`: N-51, N-52.
+
+Ovaj krug ih nije provjeravao, jer su zadatak bile četiri grane iznad. U tabeli ispod imaju status „popravka na integraciji, čeka provjeru". Jedno se ipak vidi usput: blokada tapa iz popravke N-49 je u `BoostBuyButton`, a ne u zajedničkom `ShopBuyButton`. Zato N-63 i N-65 postoje u Looksu.
+
+### Status poslije kruga četiri grane (vrh integracije `66f77d8`)
+
+| ID | Ozbiljnost | Paket | Ukratko | Status |
+|---|---|---|---|---|
+| N-46 | sitno · dnevne nagrade | review-fixes | skok sata unaprijed zamrzne dnevne nagrade | **riješeno** · `cbb8f6c` (`claude/fix-review-small`), na integraciji `66f77d8` |
+| N-47 | sitno · proces | testovi | ručni smoke piše pravi save | **riješeno** · `68822de`, na integraciji `66f77d8` |
+| N-48 | sitno · dodir | hub | tap na splashu pogodi dugme Homea | **riješeno** · `2e76e41`, na integraciji `66f77d8` |
+| N-49, N-50, N-53, N-54 | — | U3b | vidi § 2g | popravka `882209e` na integraciji · čeka provjeru |
+| N-53, N-58–N-62 | — | U1 | vidi § 2g | popravka `0b18571` na integraciji · čeka provjeru |
+| N-55, N-56, N-57 | — | U4 | vidi § 2g | popravka `8e05b99` na integraciji · čeka provjeru |
+| N-51, N-52 | — | U3a | vidi § 2g | popravka `e3a55ae` na integraciji · čeka provjeru |
+| N-63 | **važno** · ekonomija u igri | U2 | s filterom brzi tapovi kupe drugu stvar | otvoreno |
+| N-64 | sitno · UX | U2 | zatvaranje pop-upa ne otkaže potvrdu | otvoreno |
+| N-65 | sitno · UX | U2 | „✓ Yours" pređe na sljedeću stvar u pop-upu | otvoreno |
+| N-66 | sitno · Back | U2 | Back s menijem filtera izađe iz Shopa | otvoreno |
+| N-67 | sitno · izgled | U2 | meniji ispod slika kartica | otvoreno · nije gledano na ekranu |
+| N-68 | sitno · izgled | U2 | kategorija ostane poluprozirna | otvoreno |
+
+Ukupno iz ovog kruga: otvoren je **1 važan (N-63)** i 5 sitnih, svi u U2. N-63 je prije builda, jer je Looks na običnom putu kupovine.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -1881,6 +2095,10 @@ Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
 | `game/export_presets.cfg` | opt-mem (`exclude_filter` AAB-a), godot-perf (preset 4) |
 | `docs/05-technical/godot/greske-katalog.md` | sve (N-06) |
 | `redesign-godot-perf` | sadrži merge FPS grane (`f4a6a90`); spajanjem ulazi i FPS kod do `6af541f` |
+| `game/scripts/visual/ui_settings.gd` (`save_settings`) | **pravi konflikt:** `run-tap-default` (parametar `path`, `tap_to_move_of`) × integracija N-47 (`RealSaveGuard.writes_blocked()` na vrhu funkcije). Zadržati oba. Ako se uzme strana tap grane, dev smokeovi opet pišu pravi settings.cfg (N-47 djelimično nazad) |
+| `game/scripts/dev/ads_only_design_smoke.gd` | U2 `0f3fe5b` × integracija `11e9730` (#247): obje popravljaju provjeru 4 taba. Uzeti jednu verziju, ne obje |
+| `docs/05-technical/godot/greske-katalog.md`, `docs/07-meta/changelog.md` | `run-tap-default` × integracija: konflikti u tekstu |
+| `game/scripts/ui/item_preview.gd` | `remove-mochi` × U2: spajaju se sami (različita mjesta) |
 
 Interakcije provjerene čitanjem, bez nalaza:
 - D4 `release_unused_atlases` i FPS `_kept_views`: čuvan pogled je uvijek istog skina kao rig, a `_kept_fits` poredi identitet atlasa.
@@ -1995,6 +2213,13 @@ Interakcije provjerene čitanjem, bez nalaza:
    - poslije spajanja U1 pustiti `back_button_smoke` s otvorenim `SeasonSheet`-om (N-44 u baznoj klasi). U1 je spojen u `8037bd2`;
    - **N-55** popraviti na U4-c verziji `_Hero._process` (`dd85bf6`), da se popravka i U4-c ne sudare;
    - mjerenje FPS kruga 8 na telefonu (hladni start, D4) raditi na vrhu sa spojenim U4. Journal koji se učitava pri startu je sad teži.
+11. Krug četiri grane (§ 2i):
+   - **N-63** popraviti prije builda (Looks je na običnom putu kupovine), uz smoke s uključenim filterom. Najjednostavnije: kupljena kartica ostaje vidljiva do promjene filtera ili kategorije;
+   - **N-64 i N-65** u istom krugu s N-63. Za N-65 blokadu tapa iz N-49 premjestiti u `ShopBuyButton`, pa vrijedi za cijeli Shop;
+   - **N-66, N-67 i N-68** su mali (Back, z, alfa). N-67 prvo pogledati snimkom;
+   - pri spajanju `run-tap-default` u `ui_settings.gd` zadržati i `path` i `RealSaveGuard.writes_blocked()` (§ 3), pa iz `smoke-all` pustiti `settings_screen_smoke` i `run_lane_swipe_smoke`;
+   - `remove-mochi` se spaja bez konflikta; poslije spajanja pustiti GUT `test_game_state_save_migration` i `test_game_state_companions`;
+   - u sljedećem krugu reviewa provjeriti popravke talasa 2 na integraciji (`882209e`, `0b18571`, `8e05b99`, `e3a55ae`).
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 
