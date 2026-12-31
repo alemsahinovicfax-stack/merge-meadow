@@ -162,12 +162,18 @@ func test_signatures_and_poses() -> void:
 		assert_eq(UiPip.pose_for_skin(key), "pose_" + key)
 
 
-func test_meadow_tints_stay_gentle() -> void:
-	for iid in ["meadow_moon", "meadow_peach", "meadow_mint"]:
+## U2 (shop-looks odluka: nijanse × 2): staza se jasno vidi u boji, a i dalje se čita (kanal 0,7–1,2,
+## najmanje jedan kanal makar 0,1 od bijele).
+func test_meadow_tints_read_but_stay_soft() -> void:
+	for iid in ["meadow_sunset", "meadow_lavender", "meadow_moon", "meadow_peach", "meadow_mint"]:
 		var c := CosmeticCatalog.get_meadow_modulate(iid)
 		assert_ne(c, Color.WHITE, "%s tints" % iid)
+		var far := 0.0
 		for ch in [c.r, c.g, c.b]:
-			assert_between(float(ch), 0.8, 1.2, "%s channel" % iid)
+			assert_between(float(ch), 0.7, 1.2, "%s channel" % iid)
+			far = maxf(far, absf(float(ch) - 1.0))
+		assert_gte(far, 0.1, "%s tint is visible (× 2)" % iid)
+	assert_eq(CosmeticCatalog.get_meadow_modulate("meadow_sunset"), Color(1.16, 0.88, 0.72, 1.0))
 
 
 func test_album_frames_keep_golden_and_add_new_colors() -> void:

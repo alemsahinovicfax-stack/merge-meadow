@@ -163,11 +163,10 @@ const PAGE_SCRIPTS: Dictionary = {
 ## UGOVOR reda „Free coins" (J2, placement free_coins; review N-52): red ima tačno JEDNOG vlasnika,
 ## stranicu ovog taba. Stranica gradi red samo kad builds_free_coins_row(svoj tab_id()) kaže da —
 ## nikad po imenu funkcije neke druge stranice (preimenovanje = dva reda, jedna reklama plati dvaput).
-## Prelaz do U2: stari Looks gradi red bez pitanja, pa je vlasnik "looks". U2 u ISTOM commitu: Looks
-## gradi red samo kroz builds_free_coins_row("looks") (ili ga izbaci) i ovdje stavi "support".
+## Od U2-a Looks red više ne gradi (izbačen), pa je vlasnik "support" (do U2 je bio "looks").
 ## GUT test_free_coins_owner broji redove u pravom Shopu (ne gleda imena): uvijek tačno jedan, na
 ## stranici vlasnika.
-const FREE_COINS_PAGE := "looks"
+const FREE_COINS_PAGE := "support"
 ## Build 22 (izmjena 1): Shop iz menija (donji meni / swipe) otvara Looks. Ulaz iz Ormara i dalje
 ## ide na Looks sa slotom (show_cosmetic_slot); drugih ulaza nema (boost bez resursa vodi u Camp).
 const ENTRY_TAB := "looks"

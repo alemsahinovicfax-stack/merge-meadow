@@ -72,7 +72,7 @@ var _entered_frame: int = -1
 ## Hub (U0b) vodi gradnju kroz hub_prewarm_step — vlastiti process_frame korak se gasi.
 var _hub_drives_build: bool = false
 
-## Stari ključ (companion_picker_smoke i sl.): item id → ShopCosmeticCard iz Looksa.
+## Stari ključ (companion_picker_smoke i sl.): item id → ShopLookCard iz Looksa.
 var _cosmetic_cards: Dictionary:
 	get:
 		var looks := _page("looks")
@@ -225,7 +225,7 @@ func _show_page(tab_id: String, animated: bool) -> void:
 		if id != tab_id and id != old:
 			p.visible = false
 	incoming.visible = true
-	incoming.position.x = 0.0
+	_set_page_x(0.0, incoming)
 	incoming.modulate.a = 1.0
 	# on_shown i kad se isti tab pokaže ponovo (ulaz u Shop) — Looks tad bilježi ponudu Free coins.
 	incoming.on_shown()
@@ -239,15 +239,27 @@ func _show_page(tab_id: String, animated: bool) -> void:
 	var dir := 1.0 if UiShopV2.TABS.find(tab_id) > UiShopV2.TABS.find(old) else -1.0
 	incoming.modulate.a = 0.0
 	# K7: uz Reduce motion prelaz taba bez pomaka 48 px — samo pretapanje.
-	incoming.position.x = 0.0 if UiMotion.on() else dir * UiShopV2.TAB_SLIDE_PX
+	var from_x := 0.0 if UiMotion.on() else dir * UiShopV2.TAB_SLIDE_PX
+	_set_page_x(from_x, incoming)
 	# Reduce motion (audit b24): prelaz taba ~55 % vremena (UiMotion.dur), kao stranice huba.
 	var sec := UiMotion.dur(UiShopV2.T_TAB)
 	_page_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_page_tween.tween_property(outgoing, "modulate:a", 0.0, sec)
 	_page_tween.tween_property(incoming, "modulate:a", 1.0, sec)
-	_page_tween.tween_property(incoming, "position:x", 0.0, sec)
+	_page_tween.tween_method(_set_page_x.bind(incoming), from_x, 0.0, sec)
 	_page_leaving = outgoing
 	_page_tween.chain().tween_callback(_finish_leaving)
+
+
+## Pomak stranice taba (klizanje 48 px). Stranica je full-rect na anchorima: `position.x = …` bi
+## „ispekao" trenutnu širinu u offsete — u hubu je Shop pri gradnji još uži od ekrana, pa je prikazana
+## stranica ostala 1 128 px (1 080 + 48) i Looks je zaglavlje („0 / 8", „All yours") crtao van ekrana.
+## Pomjeraju se oba offseta jednako, pa širina uvijek prati roditelja.
+func _set_page_x(x: float, page: Control) -> void:
+	if page == null or not is_instance_valid(page):
+		return
+	page.offset_left = x
+	page.offset_right = x
 
 
 func _finish_leaving() -> void:
@@ -476,16 +488,16 @@ func _card_for(sku: String) -> ShopCard:
 # --- za smoke testove ---
 
 
-func get_cosmetic_card(item_id: String) -> ShopCosmeticCard:
+func get_cosmetic_card(item_id: String) -> ShopLookCard:
 	_finish_build()
 	var looks := _page("looks")
-	return looks.call("cosmetic_card", item_id) as ShopCosmeticCard if looks != null else null
+	return looks.call("cosmetic_card", item_id) as ShopLookCard if looks != null else null
 
 
-func get_premium_card(sku: String) -> ShopPremiumLookCard:
+func get_premium_card(sku: String) -> ShopLookCard:
 	_finish_build()
 	var looks := _page("looks")
-	return looks.call("premium_card", sku) as ShopPremiumLookCard if looks != null else null
+	return looks.call("premium_card", sku) as ShopLookCard if looks != null else null
 
 
 func get_booster_card(booster_id: String) -> Control:
@@ -506,10 +518,13 @@ func get_support_card(sku: String) -> ShopSupportCard:
 	return support.call("support_card", sku) as ShopSupportCard if support != null else null
 
 
+## Red „Free coins" (J2): pita stranicu vlasnika reda (UiShopV2.FREE_COINS_PAGE, review N-52), ne Looks.
 func get_free_coins_row() -> ShopFreeCoinsRow:
 	_finish_build()
-	var looks := _page("looks")
-	return looks.call("get_free_coins_row") as ShopFreeCoinsRow if looks != null else null
+	var owner := _page(UiShopV2.FREE_COINS_PAGE)
+	if owner == null or not owner.has_method("get_free_coins_row"):
+		return null
+	return owner.call("get_free_coins_row") as ShopFreeCoinsRow
 
 
 func get_tab_bar() -> ShopTabBar:

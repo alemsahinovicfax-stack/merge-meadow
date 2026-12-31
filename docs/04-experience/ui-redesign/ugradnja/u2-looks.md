@@ -1,0 +1,353 @@
+---
+type: tehnicko
+status: aktivan
+milestone: M8
+tags: [ui-redesign, ugradnja, shop, looks, u2, wardrobe, fps]
+povezano:
+  - _index
+  - u0a-shop-shell
+  - u5-art
+  - shop-looks
+  - fps-budzet-godot
+  - greske-katalog
+ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, šav za Trail On/Off, pečenje 163 slike, testovi i FPS.
+---
+
+# U2 · Shop › Looks v3 — izvještaj
+
+Roditelj: [[04-experience/ui-redesign/_index|UI redizajn]] · plan: `plan-ugradnje.md` § 6.5 · spec:
+`design/ui-redesign/shop-looks/spec.md` · školjka: [[u0a-shop-shell]] · umjetnost: [[u5-art]] · FPS
+pravila: [[fps-budzet-godot]] § 9.
+
+> **Stanje 2026-12-31 (veče):** U2-a kod (sesija mock-shop-looks) završila je sesija U0a na grani
+> `claude/u2-looks-finish`: vlasnikov bag, meni kategorija, pečenje, širina stranice u hubu, testovi i
+> FPS. Commitovi u § Commitovi. Nije pushano.
+
+Grana `claude/redesign-u2-looks` (od integracije `2bd8bff`): `8a0a38d` (#241, smoke-all folder po
+PID-u, iz `ba65ddf`), `8e1e2b7` (U2-a kod), `2ed172b` (spojen `e3a55ae`, U3a review N-51 / N-52:
+vlasnik reda Free coins `UiShopV2.FREE_COINS_PAGE` prebačen na `"support"`). Završetak: grana
+`claude/u2-looks-finish` od `2ed172b`, spojen lokalni vrh integracije `bd2049a` (`f1e3917`, bez konflikta).
+
+## Vlasnikov bag (31. 12. ~09:30): „kad kliknem da kupim ili na prozor skina, ništa se ne dešava"
+
+Vlasnik je igrao kopiju integracije `bd2049a` na laptopu (`C:\Users\Alem\mm-play`, prozor 414 × 900,
+mišem, kopija njegovog savea).
+
+**Reprodukcija** (sonda `looks_click_probe.gd`, nije u repou: prava igra iz glavne scene, prozor
+414 × 900 van ekrana, kopija vlasnikovog savea iz `mm-play`; pravi klik mišem kroz
+`Input.parse_input_event` — kretanje, pritisak, 90 ms, puštanje, device 0 — i pravi
+`InputEventScreenTouch` kroz `TouchDrive.phone`; uz svaki klik spisak kontrola ispod tačke i slika ekrana):
+
+| Šta | Miš | Prst |
+|---|---|---|
+| Tab Shop, tab Looks | radi | radi |
+| Pip Blossom (nije kupljen) — dugme 2 500 | 1. klik: tamna potvrda „✓ 2,500" + traka 3 s; 2. klik: kupljeno, Pip ga nosi | isto |
+| Prozor kartice Pipa | samo potpis Pipa (mala animacija), ništa se ne otvara | isto |
+| Trail ukras (vlasnik ima svih 6) — dugme „✓ Yours" | **ništa** (dugme ugašeno: `owned` nije tap) | **ništa** |
+| Prozor Trail kartice | ukras kratko skoči (jedva se vidi) | isto |
+| Okvir Albuma (vlasnik ima sva 3) — dugme i prozor | **ništa** | **ništa** |
+
+Klik je stigao do dugmeta u svakom slučaju (ništa ga ne prekriva, `SceneRouter` nije blokiran, pokrov
+pripreme huba se gasi na pritisak). **Uzrok nije unos nego stari Looks (v2):** kupljena stvar ima
+ugašeno „✓ Yours" (u Shopu se ne može obući — samo u Ormaru), a tap na prozor nema radnju (nema
+pop-upa; Pip odigra potpis, okvir Albuma ni to). Vlasnikov save ima svih 6 Trail ukrasa i sva 3 okvira
+Albuma, a nijedan Pip skin — zato je skoro svaki njegov klik bio mrtav. **Nije regresija** U0a / U3a /
+U0b: isto ponašanje ima i master (`ShopBuyButton.is_tappable`: `owned` samo uz `owned_tappable`;
+`ItemPreview._gui_input`: samo potpis Pipa). U2 (v3) to rješava: tap na karticu otvara pop-up, kupljeno
+dugme je „Wear", a ovaj završetak dodaje da ni „✓ Wearing" nije mrtav (§ Nijedan mrtav tap).
+
+**Test koji ga hvata:** `scripts/dev/looks_no_dead_tap_smoke.gd` — pravi hub (glavna scena), save kao
+vlasnikov (9 759 coina, 6 Trail ukrasa i 3 okvira, nosi Windmill i Gold, bez Pip skinova). Za svaku
+kategoriju menija (pilula = pravi tap) i SVAKU karticu, mišem pa prstom: tap na prozor mora otvoriti
+pop-up te stvari (X ga zatvori), tap na dugme mora dati vidljivu reakciju (potvrda kupovine · Wear →
+nošeno · „✓ Wearing" → pop-up · premalo coina → oblačić). Kupovina se ne dovršava (coini ostaju).
+Na `bd2049a` pada već na prvom prozoru (nema pop-upa) i na „✓ Yours". Rezultat u § Testovi.
+
+## Meni kategorija (vlasnik 31. 12.: „meni unutar taba Looks … a ne da se skrola 4 km")
+
+- Traka sekcija iz mockupa (`LooksRail`, pilula po slotu + Filter) je sada **meni**: pilula bira
+  kategoriju i vidi se **samo ta sekcija** (ostale su sagrađene, ali skrivene). Nema više scroll-spyja ni
+  skoka; lista jedne kategorije je kratka (Pip 9 kartica, Meadow 5, Album 3, Trail 6).
+- Kategorije su slotovi iz `cosmetics.json` (redom): **Pip · Meadow · Album · Trail**. Album (okviri
+  Journala) više nije skriven: Journal (U4) crta nošeni okvir (`JournalFrameStyle`), a vlasnik ih ima
+  kupljene — u v2 su se vidjeli, pa bi skrivanje izgledalo kao gubitak. Album kartice i pop-up koriste
+  `ItemPreview` (vrsta `album`), kao Meadow / Trail u U2-a.
+- **Prva kategorija u sesiji igre:** ona s NEW stvarima (prva po redu menija), inače Pip. Poslije se
+  **pamti zadnja** dok igra radi (`static var` stranice — preživi novu gradnju Shopa, npr. poslije runa);
+  automatski izbor pri prvoj posjeti se isto pamti. Tačka NEW na pilulici i dalje kaže gdje ima novog.
+- Spotlight („NEW IN THE MEADOW") stoji samo u kategoriji svojih stvari.
+- Promjena kategorije: zvuk `ui_tap` (pilula, kao do sada), novi sadržaj se **pretopi** 0,2 s
+  (`UiMotion.TAB_SEC`, K7 kao sadržaj taba Shopa; uz Reduce motion kraće i bez pomaka). Ako je meni bio
+  zalijepljen (lista skrolana), nova kategorija počinje odmah ispod njega; inače se lista ne pomjera.
+- Filter (All / Not yours yet / Yours) radi unutar kategorije; „Nothing here yet" kao do sada.
+- Ormar · „More in Shop" (`scroll_to_slot`) prvo izabere kategoriju slota, pa skrola na stvar.
+- **Back i promjena taba** rade kao drugdje: kategorija nije nivo navigacije (Back zatvori pop-up /
+  meni filtera, pa ide na Home kao sa svake stranice huba); povratak na tab Looks zatekne istu kategoriju.
+
+## Nijedan mrtav tap
+
+- Kartica u stanju „✓ Wearing" (i svako drugo stanje dugmeta bez radnje): dugme pušta dodir kartici
+  ispod, pa tap otvori pop-up (tamo je Take off). `ShopBuyButton.pass_when_idle` (Looks ga uključi):
+  ugašeno dugme ima `MOUSE_FILTER_IGNORE`; `ShopCard._card_input` preskače dodir na dugmetu samo kad
+  dugme samo prima dodir. Ostale kartice (Boosters, Seasons, Support) ne mijenjaju ništa.
+
+## Trail: „više uključeno odjednom" (pripremljeno, ne uključeno)
+
+Posebna sesija (design-b25) radi više Trail ukrasa odjednom (`GameState.set_trail_enabled(id, on)` /
+`get_enabled_trail_ids()`). Za sada Trail kartice rade kao ostale (Wear / ✓ Wearing / Take off). Šav:
+- `UiShopLooks.MULTI_WEAR_SLOTS` (prazno) + `is_multi_wear(slot)`;
+- `UiShopLooks.is_worn()` za takav slot pita `get_enabled_trail_ids()`; `item_state()` zato daje
+  WEAR = isključeno, WEARING = uključeno;
+- jedino mjesto koje oblači / skida iz Looksa je `ShopPageLooks.set_worn(item_id, on)` — za takav slot
+  zove `set_trail_enabled`, inače `apply_wardrobe` kao do sada.
+Kad API postoji: `MULTI_WEAR_SLOTS = ["trail"]`, a dugme kartice / pop-upa za taj slot zamijeni se
+prekidačem On/Off koji zove `set_worn(id, !on)`; stanje mu daje `is_worn()`.
+
+## Red Free coins: getter školjke
+
+`shop_screen.get_free_coins_row()` pita stranicu vlasnika (`_page(UiShopV2.FREE_COINS_PAGE)`), ne Looks.
+Looks više nema `get_free_coins_row()`.
+
+## Stranica Shopa u hubu bila je šira od ekrana (nađeno na slikama menija)
+
+Slike menija s vlasnikovim saveom (prozor 414 × 900, pravi hub): čip „0 / 8" / „All yours" desno u
+zaglavlju sekcije izlazio je iz ekrana. Mjerenje u hubu: `TabPage_Looks` 1 128 px, ostale stranice i
+Shop 1 080. Uzrok u školjci (`shop_screen.gd`): prelaz taba je pomicao stranicu preko `position.x`
+(klizanje 48 px). Stranica je full-rect na anchorima, a `position` na takvom Controlu preračuna
+offsete iz trenutne širine — hub gradi Shop dok je on još uži od ekrana, pa je prikazana stranica
+zauvijek ostala 1 080 + 48. Kartice se nisu raširile (mreža fiksne širine), zaglavlje i jest (puni red).
+
+Popravka: `ShopScreen._set_page_x()` pomjera oba offseta jednako (i za klizanje, kroz `tween_method`),
+širina uvijek prati Shop. Provjera u `looks_no_dead_tap_smoke` (`_check_widths`): sve 4 stranice široke
+kao Shop, nijedna vidljiva sekcija Looksa ne izlazi iz ekrana. Bez popravke pada (rezultat u § Testovi).
+
+## Urađeno
+
+### Nova stranica Looks (`scripts/ui/shop/shop_page_looks.gd`, 420 → 829 linija)
+
+Redom odozgo: **meni kategorija** (`LooksRail`: pilula po slotu + Filter, zalijepi se ispod tende;
+od završetka 31. 12. bira kategoriju, vidi § Meni kategorija) · **Spotlight** (najnovije nekupljene
+stvari, bez odbrojavanja i bez „limited time" — Pillar 2; samo u svojoj kategoriji) · sekcije
+`LooksSlot_<slot>` (zaglavlje s medaljonom i „2 / 8", mreža 2 kolone `ShopLookCard`; vidi se samo
+izabrana) · kraj (Ormar + „New looks arrive with updates."). U2-a je Album gradio skriven; završetak ga
+pokazuje kao kategoriju.
+
+| Fajl | Šta je |
+|---|---|
+| `scripts/ui/shop/shop_page_looks.gd` | Stranica: gradnja po koracima, traka/Spotlight/sekcije, filter, NEW i tačke, kupovina i nošenje kroz `ShopPurchaseFlow`, skok na slot (Ormar · „More in Shop") |
+| `scripts/ui/shop/shop_look_card.gd` | `ShopLookCard` — kartica mreže (prozor s bakeanom pozadinom, ime, cijena `UiCoinPrice` „LC", NEW, stanje Wear/Wearing); zamjenjuje obje stare kartice |
+| `scripts/ui/shop/shop_look_window.gd` | Prozor kartice: pozadina + prednji plan iz pečenja, Pip u prozoru, `hop()` = `stage_hop` |
+| `scripts/ui/shop/look_sheet.gd` | `LookSheet` (ShopSheet) — pop-up stavke: bina, ‹ › kroz slot, Wear / ✓ Wearing / Take off, oblačić „Tap Pip!", isprobavanje tek kad se sheet smiri |
+| `scripts/ui/shop/look_sheet_buttons.gd` | Dugmad pop-upa (Wear / Wearing / Take off, cijena „LW/LH/LT") |
+| `scripts/ui/shop/look_stage_pip.gd` | Bina: nebo/pozadina/prednji plan, dijelovi (`PartMotion`, ≤ 24), Pip šeta na mjesto, potpis skina, `pip_pop` na tap |
+| `scripts/ui/shop/looks_rail.gd` | `LooksRail` — meni kategorija (pilule + Filter), tačke NEW; pilule se stisnu da sve stanu (`fit_level`: puna → zbijena → bez ikone) |
+| `scripts/ui/shop/looks_filter_menu.gd` | `LooksFilterMenu` — All / Not owned / Owned |
+| `scripts/visual/ui_shop_looks.gd` | `UiShopLooks` — tokeni, tekstovi, statički pomoćnici (stavke slota, redoslijed dijelova) |
+| `data/cosmetics/look_stages.json` | Okvir, šetnja, crop kartice/bine, tabela pokreta, 9 redova bine (po skinu) s „about" |
+| `design/ui-redesign/bake/looks.json` | Manifest pečenja (grupa „looks", 9 skinova: kartica back/front, bina sky/back/front, dijelovi sky/back/fx) |
+
+Obrisano (`git rm`): `scripts/ui/shop_cosmetic_card.gd`, `scripts/ui/shop_premium_look_card.gd` (+ `.uid`).
+
+### Wear / Wearing / Take off i Q-04
+
+- Wear i Take off idu kroz `GameState.apply_wardrobe` s cijelim stanjem slotova (F3: save odgođen 0,5 s,
+  kao zatvaranje Ormara), pa ih Ormar pri zatvaranju **ne vraća** (Q-04).
+- **Wear poslije kupovine** (spec: „namjerno jedan tap više"): ekonomija (`buy_with_coins`) i dalje
+  oblači pri kupovini, pa stranica poslije uspješne kupovine coinima vrati prethodno nošenu stvar
+  (`apply_wardrobe`); dugme pokaže „Wear". Sir Pip (IAP) i dalje oblači odmah.
+- Isprobavanje na bini (apply + zvuk `wear`) tek kad se pop-up smiri (`opened`), ne usred animacije.
+
+### `item_preview.gd` (Meadow pregled)
+
+- LowRamMode od početka (N-19, `_until_may_request`).
+- `pip_pop` na tap Pipa; tap na ukras staze pušta `ui_tap` prije `hop()`.
+
+### Red „Free coins" izbačen iz Looksa
+
+Po odluci koordinatora (U3a ga seli u Support, J2 je isključen): izbačeni korak `_add_free_coins_row`,
+stanje, signali AdManagera, `on_enter` i bilježenje ponude u `on_shown`. Ostao je samo
+`get_free_coins_row() -> null`, jer školjka (`shop_screen.gd`) do spajanja s U3a pita Looks. U3a
+(`7b440d1`) gradi red u Supportu kad Looks više nema `_add_free_coins_row`.
+
+### Podaci
+
+- `cosmetics.json`: dvije Meadow nijanse (tint) ublažene (`wardrobe_smoke`,
+  `test_meadow_tints_read_but_stay_soft`).
+- Dijelovi `s-sun` / `g-sun` izbačeni iz manifesta i tabele pokreta: to su id-jevi radialGradienta, ne
+  crteži (pečenje 1 dalo prazne PNG-ove).
+
+### Smokeovi i testovi
+
+| Fajl | Šta provjerava |
+|---|---|
+| `scripts/dev/shop_looks_v3_smoke.gd` | Pravi ScreenTouch: raspored (4 pilule stanu pored Filtera), meni (tap = samo ta kategorija, `ui_tap`, pretapanje, kraća lista, zalijepljen meni → kategorija odmah ispod njega), kategorija u sesiji i prva s NEW, filter u kategoriji, pop-up (otvaranje, bina, potpis + `pip_pop`, šetnja, ‹ › samo Wear), kupi → ostaje staro → Wear → Wearing (F3 + toast) → Take off, kratki oblačić, Meadow pregled, RM |
+| `scripts/dev/looks_no_dead_tap_smoke.gd` | Vlasnikov bag: pravi hub, save kao vlasnikov, svaka kategorija i svaka kartica, mišem pa prstom — prozor otvara pop-up, dugme reaguje (§ Vlasnikov bag); stranice Shopa široke kao Shop, Looks ne izlazi iz ekrana |
+| `scripts/dev/look_sheet_smoke.gd` | Pop-up na 6 visina stranice, ‹ › petlja i brzo ‹›‹, tapovi bine (nebo = potpis, sredina = `ui_tap`), ≤ 24 dijela u pokretu, zatvaranje parkira, RM |
+| `scripts/dev/looks_wardrobe_q04_smoke.gd` | Hub + Ormar: nošenje/skidanje u Shopu, kupi pa obuci, izlaz i povratak — Pip zadrži izbor iz Shopa (**treba QA fix `67733a6`**) |
+| `scripts/dev/shop_looks_bench.gd` | FPS A/B: build, enter, idle, scroll, sheet_open, sheet_idle, sheet_step + VRAM |
+| `test/unit/test_look_stages.gd` | GUT: okvir JSON-a, bina za svaki skin, pečene slike u `_bake.json` i ResourceLoaderu, visina kartice, poznate vrste pokreta, regexi, svaki slot je kategorija (i Album), Trail još nije „više odjednom", Pillar 2 tekstovi |
+
+Prilagođeni postojeći: `shop_looks_v2_smoke`, `shop_cosmetic_buy_smoke`, `premium_pip_smoke`,
+`touch_scroll_smoke`, `wardrobe_smoke`, `rewarded_spots_smoke` (red Free coins traži na stranici
+koja ga gradi), `test_cosmetics_catalog`; u završetku još `low_ram_atlas_smoke` i `shop_open_smoke`
+(izaberu kategoriju koju gledaju).
+
+**Ispravka u završetku:** U2-a smokeovi `shop_looks_v3`, `look_sheet`, `premium_pip`,
+`shop_cosmetic_buy` i `shop_looks_v2` se nisu mogli ni kompajlirati kao `-s` skripte: statički su
+koristili `UiShopLooks` / `UiShopV2` / `LookStagePip` / `UiCoinPrice` / `ShopSheet`, a te klase (i preko
+ovisnosti) zovu `GameState` / `IAPManager`, kojih u `-s` kompajliranju još nema (katalog, `-s` i
+autoload). Sad ih učitavaju u `_run()` (`var _V2: GDScript = load(…)`), kao ostali Shop smokeovi.
+
+## Testovi
+
+Sve kroz kapiju čuvara (jedan Godot, `--audio-driver Dummy`, svjež APPDATA), 31. 12. uveče.
+
+- **Pečenje:** `redesign-bake.ps1 -Manifest design/ui-redesign/bake/looks.json` — 163 slike, svaki
+  `.import` pokazuje na uvezenu teksturu (provjera skriptom poslije uvoza); commit `bc5d6bd`.
+- **GUT (svi):** 865 / 865, 13 148 asserta (uklj. `test_look_stages`, `test_free_coins_owner`,
+  `test_cosmetics_catalog`). 3 orphana su iz `test_ad_placements` (dugmad popupa, nije Looks).
+- **Shop smokeovi** (`smoke-all -CleanSave -Workers 1`, filter shop / looks / look_sheet / wardrobe /
+  premium_pip / touch_scroll / rewarded_spots / low_ram_atlas / iap_off / text_clip / hub_prewarm /
+  companion_picker / ads_only / coin_offers / audio / boost / meta_hub — 43 testa): 41 / 43 u prvom
+  krugu. Pala su dva stara testa, oba popravljena (rezultat ponovljenog kruga ispod):
+  - `ads_only_design_smoke` očekivao 3 taba u v1 (prvi handoff), a od U3a je Support uvijek vidljiv
+    (pošten tekst bez kupovina, N-51) → 4 taba. Pada i na `bd2049a` (provjera ispod), nije od Looksa.
+    Test sad traži onoliko tabova koliko ih `visible_tabs()` daje, s geometrijom `tab_w / tab_step`.
+  - `looks_wardrobe_q04_smoke` (U2-a, nikad pokrenut) tražio je stranicu Shopa u hubu poslije 3,7 s;
+    hub je učitava u pozadini, na opterećenom laptopu kasnije → `null` → timeout. Test sad čeka stranicu
+    (do 20 s, pa je učita).
+- **Looks smokeovi pojedinačno:** `shop_looks_v3`, `look_sheet`, `looks_no_dead_tap`, `shop_looks_v2`,
+  `premium_pip`, `shop_cosmetic_buy` — OK (headless). `looks_no_dead_tap` i u pravom prozoru
+  (414 × 900, van ekrana, `Input.parse_input_event`): 72 klika mišem + 70 dodira, OK.
+- **Dokaz baga na starom Looksu:** isti `looks_no_dead_tap_smoke` na kopiji `bd2049a` (vlasnikova
+  igra) u prozoru: pada na 21 prozoru („did nothing") i na svih 9 kupljenih „✓ Yours" dugmadi, mišem i
+  prstom — tačno vlasnikov opis.
+- **Pravi dodir:** `shop_looks_v3` (meni, pop-up, bina — ScreenTouch), `looks_no_dead_tap` (TouchDrive
+  s emuliranim mišem kao na telefonu), `touch_scroll_smoke` (dugme u skrol listi okida na puštanje,
+  povlačenje s kartice ne otvara pop-up).
+- **Reduce motion:** `shop_looks_v3` § 9 (kategorija bez pomaka, bina bez klizanja, hod bez odskoka),
+  `look_sheet` § 6.
+- **Ponovljeni krug za `ads_only_design` i `looks_wardrobe_q04`** (poslije `0f3fe5b`): 2 / 2 OK.
+  `ads_only_design` na `bd2049a`: pada isto („v1 tab should be 336 wide, got 249") — stari kvar od U3a.
+- **Širina stranice u hubu (`453ff2d`):** mjereno u hubu prije popravke — `TabPage_Looks` 1 128 px,
+  ostale 1 080. Provjera `_check_widths` i ponovljeni smokeovi koji diraju prelaz taba
+  (`looks_no_dead_tap`, `shop_shell`, `reduce_motion`, `shop_looks_v3`, `shop_open`, `touch_scroll`,
+  `hub_chrome`, `look_sheet`) + nove slike menija: **na čekanju** — kapija je 31. 12. od 23:22
+  rezervisana za `next-build-int`. Rezultat javljam koordinatoru čim prođe.
+
+## FPS
+
+`shop_looks_bench.gd`, prozor 414 × 900 van ekrana (opengl3, AMD integrisana), Shop `1080 × 2400`.
+A = stari Looks (`bd2049a`, vlasnikova igra), B = ovaj završetak (Looks v3 + meni, otvara Pip).
+Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Reduce motion.
+
+| Mjera (ms, medijan) | A RM off | B RM off | A RM on | B RM on |
+|---|---|---|---|---|
+| Gradnja: najgori frejm | 21,2 | **8,5** | 6,6 | **4,1** |
+| Gradnja: prosjek frejma | 5,2 | **2,1** | 2,2 | **0,9** |
+| Ulaz u Looks: 1. frejm | 79,3 | **63,6** | 79,2 | **68,7** |
+| Mirno: GPU / CPU | 5,0 / 5,6 | **3,9 / 5,0** | 5,1 / 5,5 | **4,1 / 5,3** |
+| Mirno: najgori frejm (main) | 2,9 | 2,4 | 6,5 | **2,3** |
+| Skrol: GPU / CPU | 5,1 / 5,4 | **4,6 / 5,3** | 5,2 / 5,1 | 4,9 / 5,5 |
+| Skrol: najgori frejm (main) | 7,9 | **3,1** | 3,5 | **2,8** |
+| Draw calls mirno / skrol | 212 / 235 | 328 / 352 | 211 / 233 | 328 / 353 |
+| VRAM (MB) mirno | 89,8 | 85,0 | 91,0 | 85,5 |
+| Pop-up: otvaranje 1. frejm | — | 20,6 | — | 21,5 |
+| Pop-up ‹ ›: najgori frejm | — | 29,3 | — | 24,6 |
+
+- Sve je ispod 16,7 ms osim ulaza (prvi frejm nove stranice, isti red veličine kao stari, manje) i
+  koraka ‹ › u pop-upu (jedan frejm ~25–29 ms kad se bina mijenja; mirni pop-up 2,5 ms). Nema stalnog
+  troška: mirno i skrol B ≤ A.
+- Draw calls B > A (328 vs 212) jer kartice v3 crtaju pečene slike (izlog, bina) u više slojeva; GPU je
+  ipak niži (3,9 vs 5,0 ms), pa to nije problem.
+- Skrol B mjeri samo kategoriju Pip (meni pokazuje jednu sekciju); A skrola cijelu dugu listu. Pip je
+  najduža kategorija (9 kartica), pa je to najgori slučaj za B.
+- Sirovi CSV: scratchpad sesije (`bench_old_1/2.csv`, `bench_new_1/2.csv`), skripta `ab_summary.py`.
+
+## Commitovi (završetak, grana `claude/u2-looks-finish`)
+
+| Commit | Šta |
+|---|---|
+| `f1e3917` | Spojen `bd2049a` (lokalni vrh integracije) u U2 |
+| `bc5d6bd` | Pečene slike Looksa: 163 PNG + `.import` + `_bake.json` |
+| `9b007b4` | U2-a smokeovi se kompajliraju kao `-s` (klase s autoloadom učitane u `_run()`) |
+| `09f1322` | Nema mrtvog tapa na kupljenoj / nošenoj kartici; getter Free coins pita stranicu vlasnika |
+| `6091236` | Meni kategorija, Album vidljiv, pilule stanu, `sheet.under`, šav za Trail; smokeovi i GUT prilagođeni |
+| `27e99eb` | `looks_no_dead_tap_smoke` |
+| `0f3fe5b` | Stari smokeovi: `ads_only_design` (4 taba od U3a), `looks_wardrobe_q04` (čeka Shop u hubu) |
+| `453ff2d` | Širina stranice Shopa u hubu (`_set_page_x`) + provjera u smokeu |
+| _(zadnji)_ | Ovaj izvještaj |
+
+## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–469, #470–479)
+
+`greske-katalog.md` je zajednički fajl: unose upisuje UZ / koordinator.
+
+- **#467 — „Klik ne radi" u Shopu nije bio bag unosa nego ugašeno dugme.** Simptom: vlasnik (miš,
+  laptop) klikne kupljenu stvar ili prozor kartice — ništa. Uzrok: stari Looks za `owned` crta ugašeno
+  „✓ Yours" (`is_tappable` false), prozor nema radnju. Klik stiže do dugmeta, samo ga dugme ignoriše.
+  Dijagnostika: sonda s pravim klikom (`Input.parse_input_event`, prozor van ekrana) + spisak kontrola
+  ispod tačke + stanje dugmeta. Rješenje: svaka kartica ima radnju (pop-up), ugašeno dugme pušta dodir
+  kartici (`ShopBuyButton.pass_when_idle`). Prevencija: `looks_no_dead_tap_smoke` (svaki tap mora dati
+  reakciju), save kao igračev (kupljene stvari!), ne prazan save.
+- **#468 — `-s` smokeovi napisani bez pokretanja nisu se ni kompajlirali** (dopuna postojećem unosu o
+  `-s` i autoloadu): U2-a je statički koristio `UiShopLooks` / `UiShopV2` / `LookStagePip` /
+  `UiCoinPrice` / `ShopSheet`. Prevencija: klase koje (i preko ovisnosti) diraju autoload učitati u
+  `_run()`; brza provjera bez Godota: skripta koja za svaki `class_name` prati ovisnosti do autoloada i
+  javi koje „otrovne" klase smoke koristi statički.
+- **#469 — pop-up bez `under` ne sakriva listu ispod (pravilo 5) i niko to ne vidi.** `LookSheet` nije
+  postavio `under`, pa se lista Looksa crtala ispod neprozirnog pop-upa. Uhvatio ga je samo
+  `look_sheet_smoke` (`is_under_hidden`). Rješenje: `_sheet.under = self` kao Seasons. Prevencija: svaka
+  nova `ShopSheet` podklasa postavlja `under` ili izričito kaže zašto ne.
+- **#470 — meni s više pilula nego što stane: zadnja pilula ispod Filtera, tap ide u prazno.** Kad je
+  Album postao kategorija (4 pilule), red je bio ~1 100 px u 888 px; Trail je bio pola sakriven i
+  tap na njega nije mijenjao kategoriju. Rješenje: pilule se stisnu (`LooksRail.fit_level`), smoke
+  provjerava da sve stoje lijevo od Filtera (`pills_fit`). Prevencija: kad se doda kategorija, test
+  mjeri širinu, ne samo da pilula postoji.
+- **#471 — zvuk s cooldownom „nestane" u testu koji tapka brže od igrača.** `wear` ima 250 ms
+  (`sounds.json`); Take off odmah poslije Wear nije pustio zvuk u smokeu. Nije bag igre; test čeka
+  0,3 s. Prevencija: prije provjere `_heard(x)` pogledaj `cooldown_ms` zvuka.
+- **#472 — `redesign-bake.ps1 -RevertEolNoise` u svježem worktreeju vraća fajl po fajl** (972 fajla ≈
+  40 min) i sudara se s drugim `git checkout` na `index.lock`. Brže: jedan `git diff
+  --ignore-cr-at-eol --name-only`, pa `git checkout` u paketima (`xargs -0 -n 100`, #465).
+- **#473 — `Start-Process -PassThru` bez `$p.Handle` vrati prazan `ExitCode`.** U PowerShell 5.1 treba
+  `$null = $p.Handle` odmah poslije pokretanja, inače `ExitCode` poslije `WaitForExit` bude prazan.
+- **#475 — `position.x = …` na Controlu s anchorima „ispeče" širinu u offsete.** Simptom: u hubu je
+  Shop › Looks bio 1 128 px (ekran 1 080), desni čip zaglavlja van ekrana; u samostalnom Shopu sve
+  uredu. Uzrok: prelaz taba je klizao stranicu preko `position.x`; Godot tada računa offsete iz
+  trenutne širine, a hub gradi stranicu dok je roditelj uži — razlika ostane zauvijek. Dijagnostika:
+  izmjeriti `size` svih stranica u pravom hubu (ne samo u samostalnoj sceni). Rješenje: pomak preko
+  `offset_left` i `offset_right` zajedno. Prevencija: full-rect stranice ne pomjerati kroz `position`;
+  smoke mjeri širine u hubu.
+- **#474 — Gradient id u regexu pečenja** (bilo #340 u nacrtu U2-a): `s-sun` / `g-sun` su
+  `radialGradient` id-jevi, pa ih `extract` „nađe", a PNG ispadne prazan. Regex dijelova mora gađati
+  samo crteže (`cloud-*`).
+
+## Za UZ
+
+- **Izuzetak `shop_screen.gd`** (odobrio koordinator): samo getteri `get_cosmetic_card` i
+  `get_premium_card` vraćaju `ShopLookCard`, plus komentar iznad `_cosmetic_cards`. Ništa drugo.
+- **Izuzetak `ui_coin_price.gd`** (odobrio koordinator): u `SIZES` dodani `LC`, `LW`, `LH`, `LT` kao
+  zaseban blok na kraju, s jednim redom komentara; S/M/L netaknuti.
+- **Wear poslije kupovine**: kupovina coinima više ne oblači (stranica vrati prethodno); IAP i dalje
+  oblači. Smokeovi koji su očekivali oblačenje pri kupovini su prilagođeni.
+- **`item_preview`**: tap na ukras staze pušta `ui_tap`.
+- **Red Free coins (N-52)**: Looks ga ne gradi; u spajanju `2ed172b` je `UiShopV2.FREE_COINS_PAGE :=
+  "support"` (`ui_shop_v2.gd`, na zahtjev koordinatora). Getter školjke
+  `shop_screen.get_free_coins_row()` od završetka pita `_page(UiShopV2.FREE_COINS_PAGE)` (`09f1322`).
+- **Meni kategorija** (vlasnik 31. 12.): odstupa od odobrenog mockupa (tamo traka skače na sekciju i
+  sve sekcije su jedna ispod druge). Izgled pilula i trake je iz mockupa; mijenja se samo šta tap radi.
+- **Album vidljiv**: odstupa od plana § 6.5 („rezervisano"); razlog u § Meni kategorija. Album nema
+  svoj mockup kartice / pop-upa — koristi `ItemPreview` (vrsta `album`) kao Meadow i Trail u U2-a.
+- **Trail „više odjednom"**: kad stigne API iz posebne sesije (`set_trail_enabled` /
+  `get_enabled_trail_ids`), u Looksu je dovoljno `MULTI_WEAR_SLOTS = ["trail"]` + prekidač On/Off na
+  mjestu dugmeta (§ Trail).
+- **Mochi**: završetak ga ne dira (posebna sesija ga briše).
+- **Školjka U0a u završetku** (`shop_screen.gd`, `shop_buy_button.gd`, `shop_card.gd`, vlasnik ista
+  sesija): getter Free coins, `pass_when_idle` (nema mrtvog tapa), `_set_page_x` (širina stranice u
+  hubu, `453ff2d`). `hub_pressable.gd` (U0b) nije diran.
+- **Dva stara smokea** (`0f3fe5b`): `ads_only_design_smoke` (vlasnik ads-only handoffa) sad prati
+  `visible_tabs()`; `looks_wardrobe_q04_smoke` čeka Shop u hubu.
+- **`low_ram_atlas_smoke` (N-19)**: kartice skinova su sad `ShopLookWindow` sa svojim Pipom, pa ih smoke
+  broji uz ItemPreview; `ShopLookWindow.decor_loaded()` prosljeđuje ukras staze.
+- **Q-04 smoke** prolazi tek uz QA fix `67733a6` (grana qa-fixes).
+- Dijelovi sunca (`s-sun`, `g-sun`) se ne peku i ne miču (mockup je micao samo `#cloud-N`).

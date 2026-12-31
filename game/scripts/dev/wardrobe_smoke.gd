@@ -131,7 +131,7 @@ func _check_catalog() -> void:
 			_fail("slot %s missing or without Default" % sid)
 		if not UiWardrobe.PREVIEW_KINDS.has(str(sd.get("preview", ""))):
 			_fail("slot %s has unknown preview kind" % sid)
-	if CosmeticCatalog.get_meadow_modulate("meadow_sunset") != Color(1.08, 0.94, 0.86, 1.0):
+	if CosmeticCatalog.get_meadow_modulate("meadow_sunset") != Color(1.16, 0.88, 0.72, 1.0):
 		_fail("meadow_sunset tint changed")
 	if CosmeticCatalog.get_journal_title_color("journal_gold") != Color(0.8, 0.8, 0.8, 1.0):
 		_fail("journal_gold title modulate changed")

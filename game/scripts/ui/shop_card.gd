@@ -64,7 +64,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _card_input(pressed: bool, at: Vector2) -> void:
 	if pressed:
-		if buy != null and buy.visible and buy.get_rect().has_point(at):
+		# Dugme koje samo prima dodir je svoje; ugašeno s pass_when_idle (Looks „✓ Wearing") pušta karticu.
+		if buy != null and buy.visible and buy.mouse_filter != Control.MOUSE_FILTER_IGNORE and buy.get_rect().has_point(at):
 			return
 		_card_down = true
 		_card_travel = 0.0

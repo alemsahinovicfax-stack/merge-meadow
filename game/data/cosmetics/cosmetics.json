@@ -172,7 +172,7 @@
       "source": "shop",
       "order": 10,
       "new_since": null,
-      "look": { "tint": [1.08, 0.94, 0.86] }
+      "look": { "tint": [1.16, 0.88, 0.72] }
     },
     {
       "id": "meadow_lavender",
@@ -183,7 +183,7 @@
       "source": "shop",
       "order": 20,
       "new_since": null,
-      "look": { "tint": [0.94, 0.92, 1.06] }
+      "look": { "tint": [0.88, 0.84, 1.12] }
     },
     {
       "id": "meadow_moon",
@@ -194,7 +194,7 @@
       "source": "shop",
       "order": 30,
       "new_since": 2,
-      "look": { "tint": [0.86, 0.93, 1.08] }
+      "look": { "tint": [0.72, 0.86, 1.16] }
     },
     {
       "id": "meadow_peach",
@@ -205,7 +205,7 @@
       "source": "shop",
       "order": 40,
       "new_since": 2,
-      "look": { "tint": [1.07, 0.95, 0.93] }
+      "look": { "tint": [1.14, 0.90, 0.86] }
     },
     {
       "id": "meadow_mint",
@@ -216,7 +216,7 @@
       "source": "shop",
       "order": 50,
       "new_since": 2,
-      "look": { "tint": [0.92, 1.06, 0.98] }
+      "look": { "tint": [0.84, 1.12, 0.96] }
     },
     {
       "id": "journal_gold",

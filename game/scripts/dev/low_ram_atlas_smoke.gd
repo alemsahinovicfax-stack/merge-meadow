@@ -15,6 +15,7 @@ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const SETTLE_CAP_MS := 90000
 ## -s skripta se prevodi prije autoloada: item_preview.gd / ui_pip.gd (koriste GameState) se učitavaju tek u _run.
 const ITEM_PREVIEW_PATH := "res://scripts/ui/item_preview.gd"
+const LOOK_WINDOW_PATH := "res://scripts/ui/shop/shop_look_window.gd"
 const UI_PIP_PATH := "res://scripts/visual/ui_pip.gd"
 const TRAIL_ITEM := "trail_windmill"
 
@@ -23,6 +24,7 @@ var _failed := false
 var _gs: Node
 var _pip: Variant
 var _preview_script: Script
+var _window_script: Script
 
 
 func _initialize() -> void:
@@ -114,6 +116,8 @@ func _trail_preview_in_view(hub: Node) -> Control:
 		return null
 	shop.call("select_tab", "looks", false)
 	await _frames(3)
+	_looks_category(shop, "trail")
+	await _frames(2)
 	var page: ScrollContainer = shop.call("page_node", "looks")
 	var box := page.get_child(0) as Control
 	page.scroll_vertical = int(maxf(0.0, card.get_global_rect().position.y - box.get_global_rect().position.y - 260.0))
@@ -121,10 +125,20 @@ func _trail_preview_in_view(hub: Node) -> Control:
 	return card.get("preview") as Control
 
 
-## Kartice skinova u Looksu (ItemPreview s Pipom, async).
+## Meni kategorija u Looksu (31. 12.): vidi se samo izabrana kategorija.
+func _looks_category(shop: Node, slot: String) -> void:
+	var looks := shop.call("_page", "looks") as Node
+	if looks != null and looks.has_method("select_category"):
+		looks.call("select_category", slot)
+
+
+## Kartice skinova u Looksu (ItemPreview s Pipom, async; od U2-a izlog ShopLookWindow sa svojim Pipom).
 func _shop_previews(hub: Node) -> Array[Control]:
 	var out: Array[Control] = []
 	for n in hub.find_children("*", "Control", true, false):
+		if n.get_script() == _window_script and str(n.get("kind")) == "companion":
+			out.append(n as Control)
+			continue
 		if n.get_script() != _preview_script:
 			continue
 		var kind := str(n.get("kind"))
@@ -137,6 +151,7 @@ func _run() -> void:
 	_gs = root.get_node("GameState")
 	_pip = load(UI_PIP_PATH)
 	_preview_script = load(ITEM_PREVIEW_PATH)
+	_window_script = load(LOOK_WINDOW_PATH)
 	_gs.set("skip_debug_season_unlock", true)
 	_gs.set("tutorial_complete", true)
 	_gs.set("wallet_coins", 420)
@@ -181,6 +196,7 @@ func _run() -> void:
 		else:
 			print("low_ram_atlas_smoke: Home OK — ukras staze čeka")
 		# Looks nazad na vrh: koraci 2 i 3 gledaju kartice skinova (vrh liste).
+		_looks_category(_hub_shop(hub), "pip_skin")
 		var looks: ScrollContainer = _hub_shop(hub).call("page_node", "looks")
 		looks.scroll_vertical = 0
 		await _frames(4)

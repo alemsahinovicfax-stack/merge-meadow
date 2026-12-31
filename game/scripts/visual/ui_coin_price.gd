@@ -17,6 +17,11 @@ const SIZES := {
 	"S": {"w": 300.0, "h": 120.0, "font": 44.0, "icon": 48.0, "gap": 12.0},
 	"M": {"w": 320.0, "h": 120.0, "font": 52.0, "icon": 56.0, "gap": 12.0},
 	"L": {"w": 360.0, "h": 132.0, "font": 56.0, "icon": 64.0, "gap": 14.0},
+	# Shop › Looks v3 (U2-a, spec shop-looks § 2–3): kartica mreže, pop-up Wear / Wearing / Take off.
+	"LC": {"w": 456.0, "h": 128.0, "font": 46.0, "icon": 52.0, "gap": 12.0},
+	"LW": {"w": 1016.0, "h": 140.0, "font": 52.0, "icon": 60.0, "gap": 14.0},
+	"LH": {"w": 720.0, "h": 140.0, "font": 52.0, "icon": 60.0, "gap": 14.0},
+	"LT": {"w": 272.0, "h": 140.0, "font": 44.0, "icon": 48.0, "gap": 12.0},
 }
 
 const BUY := "buy"
