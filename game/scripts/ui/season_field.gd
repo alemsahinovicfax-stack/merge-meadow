@@ -2031,9 +2031,12 @@ func pip_life_clip() -> String:
 # --- Build 24 · § 12.5 (D7): Pip drži najbolji plijen ---
 
 ## Pip smije držati sjeme: otvoreno polje kita koje prima tapove i vidi se na ekranu, Pip je
-## aktivni ljubimac, nema vodiča ni G4 poklona.
+## aktivni ljubimac, nema vodiča ni G4 poklona. Pregled sezone (pop-up u Shopu, preview_tier > 0)
+## nikad: nalaz poslije runa pripada Homeu (review N-61).
 func _find_allowed() -> bool:
 	if not pip_find_enabled or _pip_hold or not _kit or meadow_pip == null or not meadow_pip.visible:
+		return false
+	if preview_tier > 0:
 		return false
 	if _open_season_id.is_empty() or not is_harvest_on() or not meadow_pip.has_method("hold_seed"):
 		return false

@@ -153,3 +153,28 @@ func test_list_is_catalog_order_free_then_paid() -> void:
 		else:
 			assert_true(defs[i].is_paid(), "paid seasons after the free ones (%s)" % defs[i].id)
 			assert_false(defs[i].iap_product_id.is_empty())
+
+
+# --- review U1 (2026-12-31) ---
+
+
+## N-58: veliko dugme pop-upa okida na puštanje (O2), kao X, čipovi i tierovi pop-upa.
+func test_sheet_buy_button_acts_on_release() -> void:
+	var row := SeasonSheetBuy.new()
+	assert_true(row.get_buy_button().action_on_release, "N-58: pop-up buy button acts on release")
+	row.free()
+
+
+## N-60: status kupovine u redu pop-upa skloni sljedeći tap ili druga sezona.
+func test_sheet_buy_status_clears_on_tap_and_new_season() -> void:
+	var row := SeasonSheetBuy.new()
+	row.show_status("Cancelled", UiShopV2.STATUS_FAIL_BG)
+	assert_eq(row.get_status_text(), "Cancelled")
+	row._on_clicked()
+	assert_eq(row.get_status_text(), "", "N-60: the next tap clears the status")
+	row.show_status("Pending", UiShopV2.STATUS_PENDING_BG)
+	var card := SeasonShopCard.new()
+	row.sync_from(card, false)
+	assert_eq(row.get_status_text(), "", "N-60: another season clears the status")
+	card.free()
+	row.free()

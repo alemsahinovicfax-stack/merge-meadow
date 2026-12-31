@@ -7,6 +7,8 @@ extends SceneTree
 ##  3. Povlačenje po ladici otvorenog pop-upa ne skrola listu ispod.
 ##  4. Tap na X zatvara pop-up; lista opet skrola.
 ##  5. Tap na dugme kartice: dugme reaguje (potvrda), kartica ne otvara pop-up.
+##  6. Review N-58: veliko dugme pop-upa okida na PUŠTANJE — prst koji sklizne s dugmeta ne radi
+##     ništa, pritisak sam ne naoruža; puštanje naoruža, drugi tap kupi.
 ## UI klase samo kroz load() / call().
 
 const SeasonsProbe := preload("res://scripts/dev/shop_probes/seasons_probe.gd")
@@ -133,7 +135,48 @@ func _run() -> void:
 		_fail("button tap must not open the pop-up")
 	if TouchDrive.sent == 0:
 		_fail("no touch events were sent")
+	await _check_sheet_buy(shop, page, card, price)
 	_finish(shop)
+
+
+## 6. N-58: dugme kupovine u pop-upu, pravim prstom.
+func _check_sheet_buy(shop: Control, page: ScrollContainer, card: Control, price: int) -> void:
+	(shop.get("_flow") as Object).call("cancel_confirm")
+	await TouchDrive.frames(self, 3)
+	var face := (card.get("art") as Control).get_global_rect()
+	await TouchDrive.tap(self, face.position + Vector2(face.size.x * 0.5, face.size.y * 0.35))
+	await SmokeWait.until(func() -> bool:
+		var sh := page.call("get_sheet") as Node
+		return sh != null and bool(sh.call("is_fully_open")), 10.0)
+	var sheet := page.call("get_sheet") as Control
+	if sheet == null or not bool(sheet.call("is_fully_open")):
+		_fail("N-58: pop-up should open for the buy button check")
+		return
+	var big := (sheet.get("buy_row") as Node).get("buy") as Control
+	var c := big.get_global_rect().get_center()
+	var confirm := "coins.confirm"
+	# Prst na dugmetu, pa klizne lijevo (dalje od TAP_SLOP) i pusti: ni potvrda ni kupovina.
+	await TouchDrive.drag(self, c, c + Vector2(-260.0, 0.0), 8, 0.05)
+	await TouchDrive.frames(self, 3)
+	if str(sheet.call("get_state")) == confirm:
+		_fail("N-58: sliding off the big buy button must not arm the confirm")
+	# Pritisak sam ne naoruža (radnja ide na puštanje).
+	TouchDrive.press(self, c)
+	await TouchDrive.frames(self, 3)
+	if str(sheet.call("get_state")) == confirm:
+		_fail("N-58: pressing the big buy button must not arm the confirm yet")
+	TouchDrive.release(self, c)
+	await TouchDrive.frames(self, 3)
+	if str(sheet.call("get_state")) != confirm:
+		_fail("N-58: release on the big buy button should arm the confirm, got %s" % sheet.call("get_state"))
+	await TouchDrive.tap(self, c)
+	await TouchDrive.frames(self, 6)
+	if str(sheet.call("get_state")) != "play":
+		_fail("N-58: second finger tap should buy, got %s" % sheet.call("get_state"))
+	if int(_gs.get("wallet_coins")) != 0:
+		_fail("N-58: the purchase should spend %d coins, wallet %d" % [price, _gs.get("wallet_coins")])
+	sheet.call("close", false)
+	await TouchDrive.frames(self, 2)
 
 
 func _finish(shop: Control) -> void:
