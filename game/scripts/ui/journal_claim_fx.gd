@@ -335,7 +335,8 @@ static func fly_coins(host: CanvasItem, from_canvas: Vector2, coins: int) -> voi
 	var from := inv * from_canvas
 	var n := UiMotion.count(FLY_COUNT)
 	var sec := UiMotion.dur(FLY_SEC)
-	# /root/GameState, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
+	# /root/GameState, ne ime autoloada: fx kompajliraju i -s testovi prije nego što autoloadi postoje
+	# kao imena (plant_frame_fit_smoke, katalog #100).
 	var gs := tree.root.get_node_or_null("GameState")
 	var wallet := int(gs.get("wallet_coins")) if gs != null else coins
 	var state := {"shown": wallet - coins, "left": n}
@@ -364,7 +365,7 @@ static func fly_coins(host: CanvasItem, from_canvas: Vector2, coins: int) -> voi
 			f.queue_free()
 			state["shown"] = int(state["shown"]) + part
 			state["left"] = int(state["left"]) - 1
-			# /root/AudioManager, ne ime autoloada (vidi collection_journal_row._on_claim_tapped).
+			# /root/AudioManager, ne ime autoloada (vidi gore; Sfx je samo statički omotač, /root/Sfx ne postoji).
 			var sfx := gs.get_node_or_null("/root/AudioManager") if gs != null else null
 			if sfx != null:
 				sfx.call("play", "coin")

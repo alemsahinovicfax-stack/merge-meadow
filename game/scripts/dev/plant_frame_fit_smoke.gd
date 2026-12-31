@@ -1,10 +1,14 @@
 extends SceneTree
 
 ## Dimenzije plant-frame prenosa: čip, kolizija i okviri ostaju dovoljno veliki
-## da biljka stane unutra, a Journal red i dalje stane u 1032 × 200.
+## da biljka stane unutra, a cvijet kartice Journala (U4: 3 u redu) stane na njenu ploču.
 
 
 var _backup: String = ""
+## Kartica se učita tek u _run (ne preload / class_name): kompajlira HubPressable, a on SceneRouter
+## (autoload), koji -s skripta pri svom parsiranju još ne zna.
+const CARD_PATH := "res://scripts/ui/journal/journal_flower_card.gd"
+var _card_script: GDScript = null
 
 
 func _initialize() -> void:
@@ -18,6 +22,10 @@ func _quit(code: int) -> void:
 
 
 func _run() -> void:
+	_card_script = load(CARD_PATH) as GDScript
+	if _card_script == null:
+		_fail("journal flower card script missing")
+		return
 	var msg := _constants()
 	if not msg.is_empty():
 		_fail(msg)
@@ -26,9 +34,10 @@ func _run() -> void:
 	if not msg.is_empty():
 		_fail(msg)
 		return
-	var row := CollectionJournalRow.new()
-	get_root().add_child(row)
-	row.apply({
+	var card: Control = _card_script.new()
+	card.size = Vector2(_card_w(), UiJournal.CARD_H)
+	get_root().add_child(card)
+	card.call("apply", {
 		"state": "album_t3",
 		"type_id": "clover",
 		"rarity": 1,
@@ -36,7 +45,8 @@ func _run() -> void:
 		"is_new": false,
 	})
 	await process_frame
-	msg = _journal_row(row)
+	await process_frame
+	msg = _journal_card(card)
 	if not msg.is_empty():
 		_fail(msg)
 		return
@@ -72,14 +82,12 @@ func _constants() -> String:
 		return "T2 plant %.0f does not fit the well %.0f" % [UiArena.FLOWER_SIZE_T2, well_t2]
 	if not is_equal_approx(CampPlantDraw.FIT_FRAC, 0.36):
 		return "Home/basket fit frac must stay 0.36"
-	# Red 1032, margine 31+27, razmak 24. Slot 136 mora stati u unutrašnjih 154 px.
-	var info_w := 1032.0 - 31.0 - 27.0 - float(UiJournal.ROW_INNER_GAP) - _strip_w()
-	if info_w < 480.0:
-		return "journal info column %.0f is too narrow" % info_w
-	if float(UiJournal.SLOT) > 200.0 - 23.0 - 23.0:
-		return "journal slot does not fit the 200 px row"
-	if float(UiJournal.ART) > float(UiJournal.SLOT) - 16.0:
-		return "journal art does not fit the slot"
+	# Kartica Journala (U4): 3 u redu na stranici 1032; cvijet CARD_ART stoji na ploči CARD_PLATE_H.
+	var consts := _card_script.get_script_constant_map()
+	if UiJournal.CARD_ART.x > _card_w() - 2.0 * float(consts["PAD"]) - 16.0:
+		return "journal card art %.0f is wider than the plate" % UiJournal.CARD_ART.x
+	if UiJournal.CARD_ART.y + float(consts["ART_BOTTOM"]) > UiJournal.CARD_PLATE_H - 8.0:
+		return "journal card art %.0f does not fit the %.0f plate" % [UiJournal.CARD_ART.y, UiJournal.CARD_PLATE_H]
 	if not _art_fits(float(UiCamp.CHIP_ART_SEED), float(UiCamp.CHIP_ART_FRAME), 3):
 		return "camp seed art overflows the frame"
 	if not _art_fits(float(UiCamp.CHIP_ART_FLOWER), float(UiCamp.CHIP_ART_FRAME), 3):
@@ -111,8 +119,9 @@ func _chip_diameter() -> float:
 	return base * scale * 2.0
 
 
-func _strip_w() -> float:
-	return float(UiJournal.SLOT * 3 + UiJournal.SLOT_GAP * 2)
+## Širina kartice: 3 u redu na stranici 1032 (razmak GRID_GAP).
+func _card_w() -> float:
+	return (1032.0 - UiJournal.GRID_GAP.x * 2.0) / 3.0
 
 
 func _art_fits(art: float, frame: float, border: int) -> bool:
@@ -134,17 +143,16 @@ func _crop() -> String:
 	return ""
 
 
-func _journal_row(row: Node) -> String:
-	if _find_named(row, "TierLabel") != null:
-		return "TierLabel should be gone"
-	if _find_named(row, "ArtWell") != null:
-		return "ArtWell should be gone"
-	var slot := _find_named(row, "SlotBox") as Control
-	if slot == null or not is_equal_approx(slot.custom_minimum_size.x, float(UiJournal.SLOT)):
-		return "journal slot size"
-	var icon := row.call("get_tier_icon", 1) as Control
-	if icon == null or not is_equal_approx(icon.size.x, float(UiJournal.ART)):
-		return "journal art size"
+## Prava kartica: ploča CARD_PLATE_H, cvijet tačno CARD_ART i cijeli na ploči (ne viri preko ivice).
+func _journal_card(card: Control) -> String:
+	var plate: Rect2 = card.call("plate_rect")
+	if not is_equal_approx(plate.size.y, UiJournal.CARD_PLATE_H):
+		return "journal card plate height %.0f" % plate.size.y
+	var art := card.call("get_art") as Control
+	if art == null or not art.size.is_equal_approx(UiJournal.CARD_ART):
+		return "journal card art size %s" % str(art.size if art != null else Vector2.ZERO)
+	if not plate.grow(0.5).encloses(art.get_rect()):
+		return "journal card art overflows the plate (%s / %s)" % [str(art.get_rect()), str(plate)]
 	return ""
 
 
