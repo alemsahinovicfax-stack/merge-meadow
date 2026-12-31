@@ -44,6 +44,8 @@ const PIP_IN_SEC := 0.18
 const BOUGHT_GREET_DELAY := 1.1
 ## Zadnji korak pripreme (prepare_step 0–13).
 const PREP_LAST := 13
+## N-53: koliko nepreuzetih tekstura take_orphans() pusti po pozivu (komad ≤ 2,5 ms, pravilo 12).
+const ORPHAN_TAKE := 6
 
 # --- vrh (mock × 2,6667) ---
 const TOP_PAD := 27.0
@@ -132,6 +134,10 @@ var _field_tier: int = 3
 var _bg_tex: Dictionary = {}
 var _prep_i: int = 0
 var _prep_id: String = ""
+## N-53: pozadine bine koje je prekinuta priprema zatražila (koraci 7–9), a nije preuzela (11–13):
+## putanja → true. take_orphans() ih preuzme čim thread završi i pusti ih (pravilo 7: teksture samo
+## sezone u pregledu). Inače ResourceLoader drži PNG-ove svake sezone preko koje je lista prešla.
+var _bg_orphans: Dictionary = {}
 var _bloom_log: Array[int] = []
 
 
@@ -325,6 +331,18 @@ func _add_clipped(c: Control) -> void:
 	_layer.add_child(c)
 
 
+func _notification(what: int) -> void:
+	# N-53: pop-up nestaje (Shop se gradi iznova): gotovi nepreuzeti zahtjevi se puste odmah; oni još
+	# u threadu ostaju BackgroundLoad._drain-u na izlazu.
+	if what == NOTIFICATION_PREDELETE:
+		_orphan_requests(_prep_id)
+		while not _bg_orphans.is_empty():
+			var before := _bg_orphans.size()
+			take_orphans()
+			if _bg_orphans.size() == before:
+				break
+
+
 func _ready() -> void:
 	super()
 	panel.visible = false
@@ -416,11 +434,14 @@ func prepare_step(p_season_id: String, blocking: bool = false) -> bool:
 	if p_season_id.is_empty() or size.x < 8.0:
 		return true
 	if p_season_id != _prep_id:
+		_orphan_requests(_prep_id)
 		_prep_id = p_season_id
 		_prep_i = 0
+		_adopt_requests(p_season_id)
 	var d := SeasonCatalog.get_def(p_season_id)
 	if d == null:
 		return true
+	take_orphans()
 	match _prep_i:
 		0:
 			SeasonBackdrop.field_scene(p_season_id)
@@ -475,6 +496,51 @@ func prepare_step(p_season_id: String, blocking: bool = false) -> bool:
 			_prep_i += 1
 			return _prep_i > PREP_LAST
 	return true
+
+
+## N-53: nepreuzeti zahtjevi pozadina sezone `old_id` (priprema prelazi na drugu) idu u red.
+func _orphan_requests(old_id: String) -> void:
+	var d := SeasonCatalog.get_def(old_id) if not old_id.is_empty() else null
+	if d == null:
+		return
+	for path in _bg_paths(d):
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_bg_orphans[path] = true
+
+
+## Priprema se vraća sezoni čiji zahtjevi čekaju u redu: preuzmu ih njeni koraci 11–13 (bez novog
+## zahtjeva i bez dekodiranja u glavnom threadu).
+func _adopt_requests(new_id: String) -> void:
+	if _bg_orphans.is_empty():
+		return
+	var d := SeasonCatalog.get_def(new_id)
+	if d == null:
+		return
+	for path in _bg_paths(d):
+		_bg_orphans.erase(path)
+
+
+## Preuzme i pusti gotove nepreuzete zahtjeve, najviše ORPHAN_TAKE po pozivu (bez čekanja threada).
+## true = red je prazan.
+func take_orphans() -> bool:
+	if _bg_orphans.is_empty():
+		return true
+	var n := 0
+	for path: String in _bg_orphans.keys():
+		var st := ResourceLoader.load_threaded_get_status(path)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		if st != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
+		_bg_orphans.erase(path)
+		n += 1
+		if n >= ORPHAN_TAKE:
+			break
+	return _bg_orphans.is_empty()
+
+
+func has_orphans() -> bool:
+	return not _bg_orphans.is_empty()
 
 
 func is_prepared(p_season_id: String) -> bool:

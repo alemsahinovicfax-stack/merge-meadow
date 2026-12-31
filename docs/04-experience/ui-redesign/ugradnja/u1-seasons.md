@@ -12,7 +12,7 @@ povezano:
   - u0b-shared
   - u5-art
   - greske-katalog
-ai_sažetak: "U1 · Seasons — Shop › Seasons iz odobrenog mockupa u igri: lista od 3 kartice po ekranu (pečena scena sezone, cvjetovi i dijelovi se miču samo na kartici u fokusu, jedan ambijent), pop-up koji raste iz kartice (livada sezone, Pip, ladica s čipovima, binom i tierovima, kupovina), N-25 tekst tema, stara season_pack_card obrisana; prvo crtanje livade se priprema unaprijed (keš geometrije SeasonBackdrop, pravilo 12/14)."
+ai_sažetak: "U1 · Seasons — Shop › Seasons iz odobrenog mockupa u igri: lista od 3 kartice po ekranu (pečena scena sezone, cvjetovi i dijelovi se miču samo na kartici u fokusu, jedan ambijent), pop-up koji raste iz kartice (livada sezone, Pip, ladica s čipovima, binom i tierovima, kupovina), N-25 tekst tema, stara season_pack_card obrisana; prvo crtanje livade se priprema unaprijed (keš geometrije SeasonBackdrop, pravilo 12/14). Popravke reviewa N-53, N-58–N-62 (2026-12-31): dugme na puštanje, zatvaranje otkaže potvrdu, poruke kupovine u pop-upu, Pipov nalaz ostaje Homeu, priprema bez zaglavljivanja, nepreuzeti zahtjevi pozadina pušteni."
 ---
 
 # U1 · Seasons — izvještaj
@@ -258,3 +258,115 @@ Prijedlozi za `greske-katalog.md` (UZ ih upisuje; ovaj paket ne dira zajedničke
 - Slike na 6 omjera (`scripts/screen-matrix.ps1`, Shop › Seasons i otvoren pop-up) i GPU mjerenje (budžet lista
   ≤ 4,92 ms GPU, pop-up 3,64) traže prozor; dok vlasnik ne dozvoli prozore, FPS ovdje je samo CPU (headless).
   Kad prozori budu dozvoljeni: `.\scripts\redesign-bench.ps1 -Script res://scripts/dev/redesign_real_seasons_bench.gd -Groups "seasons_list,season_popup,blossom"`.
+
+## Popravke reviewa (N-53, N-58–N-62) — 2026-12-31
+
+Izvor: `docs/06-production/sljedeci-build/review-bug-security.md` (`claude/review-bug-sec-e13111` @ `665bca5`),
+§ 2g, tabela N-58–N-62 i U1 dio N-53. Grana `claude/fix-u1-review` od integracije `2be1d5d` (U1 spojen u
+`8037bd2`), nije pushana. Commit: isti commit kao ova sekcija
+(`git log --oneline -1 -- docs/04-experience/ui-redesign/ugradnja/u1-seasons.md`).
+
+### Urađeno
+
+| Nalaz | Popravka | Fajl |
+|---|---|---|
+| **N-58** dugme kupovine u pop-upu okida na dodir | `buy.action_on_release = true` (O2, kao X, čipovi i tierovi). Prst koji sklizne s dugmeta ne radi ništa. | `shop/season_sheet_buy.gd` |
+| **N-59** zatvaranje ne otkaže potvrdu | Stranica sluša `closing` pop-upa: `confirm_id` sezone se očisti, a osvježe se samo kartica te sezone i red pop-upa. Važi za X, Back, Esc, skrivanje taba i odlazak sa Shopa. | `shop/shop_page_seasons.gd` |
+| **N-60** poruke kupovine se ne crtaju | Red pop-upa crta pilulu statusa (ista kao `ShopCard._draw_status`) na mjestu napomene. Sljedeći tap ili druga sezona je skloni. | `shop/season_sheet_buy.gd` |
+| **N-61** pregled uzme Pipov nalaz | `_find_allowed()` vraća `false` kad je `preview_tier > 0`. Nalaz poslije runa ostaje Homeu. | `ui/season_field.gd` |
+| **N-62** priprema zaglavljena između dvije sezone | Jedan izvor: `_prep_id` prati fokus i dok je pop-up otvoren, a `prewarm_step` priprema isti `_prep_id`. Poslije zatvaranja se kartica u fokusu ponovo priprema ako je pop-up pokazao drugu sezonu. `_process` stranice radi samo dok ima posla (`_needs_process`): otvoren pop-up ga ugasi, zatvaranje, skrol, fokus i ulaz ga pale. | `shop/shop_page_seasons.gd` |
+| **N-53** (U1) nepreuzeti zahtjevi pozadina | Kad priprema pređe na drugu sezonu, njeni zatraženi a nepreuzeti PNG-ovi idu u red (`_bg_orphans`). `take_orphans()` ih preuzme čim thread završi i pusti ih, najviše 6 po pozivu. Zove ga svaki korak pripreme i `_process` stranice. Povratak na tu sezonu ih uzme nazad bez novog zahtjeva. Pri brisanju pop-upa se puste gotovi, a oni u threadu ostaju `BackgroundLoad._drain`-u. | `shop/season_sheet.gd` |
+
+**Kako je N-62 potvrđen (tajming test prije popravke):** `season_sheet_review_smoke` korak 4 na starom kodu
+(`2be1d5d`):
+- lista stane na A, priprema dođe do koraka 8–10;
+- skrol na C i tap na B prije 0,25 s;
+- fokus pređe na C dok je pop-up otvoren;
+- zatvaranje, a „hub" zove `prewarm_step` svaki frejm.
+
+Rezultat: poslije 240 frejmova pop-up **nije spreman** za C, priprema stoji na „lantern_meadow step 1"
+(A i C jedno drugom vraćaju korak na 0), a `_process` stranice radi i ispod otvorenog pop-upa.
+
+### Odstupanja i odluke
+
+- **N-59 nije `flow.cancel_confirm()`.** Prva verzija ga je zvala u `SeasonSheet.close()`. A/B: sam
+  poziv `close()` je trajao **11–12,5 ms**, sve u frejmu tapa X, jer `changed` osvježi cijeli Shop (`refresh_shop`, sve stranice). To bi
+  poništilo #339 (cijeli frejm tapa X 6,6–6,9 ms). Sada stranica sama očisti `flow.confirm_id` (javno polje U0a; fajl
+  `shop_purchase_flow.gd` nije diran) i osvježi jednu karticu. Tajmer potvrde ostaje, ali ništa ne radi,
+  jer `_on_confirm_timeout` traži isti `confirm_id`. Ako je potvrda neke druge stavke (ne bi smjelo biti, jer
+  otvaranje pop-upa otkazuje potvrdu), ide stari `cancel_confirm()`.
+- **N-61: `_life_allowed` nije mijenjan** (review kaže „vjerovatno"). Pipov život u pregledu (divljenje,
+  kihanje, sezonski rekvizit) je dio odobrenog mockupa. `PipFieldLife` ne čita i ne piše GameState, pa ne
+  uzima ništa Homeu.
+- **N-58, zvuk u stanju „fali coina":** van liste dugme s `action_on_release` pusti `ui_tap` na pritisak, a
+  odbijen tap pusti `ui_denied` na puštanje. Dva zvuka, isto kao dugme u pregledu traka (U3b,
+  `boost_track_sheet.gd`). `ShopBuyButton` je U0a fajl, pa ga ne diram. Ako treba jedan zvuk, to je
+  `_tap_sound()` za `_DENIED` stanja u `ShopBuyButton`.
+- **N-62, najskuplji korak poslije zatvaranja:** novi kod stvarno pripremi C, pa plati uobičajenu pripremu
+  (gradnja polja, 4,4–7 ms headless, hub poslije njega preskoči frejmove). Stari kod je stajao na koracima
+  0/1 (≤ 6 ms), ali je sljedeći tap plaćao punu pripremu u frejmu tapa (115–211 ms).
+
+### Testovi
+
+| Test | Rezultat |
+|---|---|
+| `season_sheet_review_smoke` (novi: N-59, N-60, N-61, N-62, N-53, Back u hubu) | **OK** na popravci. Na starom kodu (`2be1d5d`) pada svaki nalaz: N-59 jedan tap na karticu poslije zatvaranja **kupi** sezonu; N-60 red ne crta poruku i tap je ne skloni; N-61 pregled uzme nalaz i Pip ga drži; N-62 kao gore; N-53 **12 od 18** zahtjeva sezone A nikad preuzeto |
+| `touch_scroll_seasons_smoke` korak 6 (N-58, pravi `InputEventScreenTouch`) | **OK**: prst koji sklizne s dugmeta ništa, pritisak sam ništa, puštanje naoruža, drugi tap kupi (wallet 0). Na starom kodu klizanje naoruža potvrdu, a sam pritisak poslije toga već kupi |
+| `test_season_shop_states.gd` (2 nova GUT testa: N-58, N-60) | oba prošla u punom GUT-u ispod |
+| Back sa otvorenim `SeasonSheet`-om | korak 6 novog smokea, u hubu, isti događaj kao `back_button_smoke` (`NOTIFICATION_WM_GO_BACK_REQUEST` + `go_back_requested`): zatvori samo pop-up (akcija `screen`, Shop ostaje), otkaže potvrdu, ne kupi; drugi Back → Home. `back_button_smoke` (opšti `ShopSheet`) u mješovitom krugu |
+| GUT, puni, svježi APPDATA | **844 / 844**, 12 469 asserta, 0 `SCRIPT ERROR` |
+| Smokeovi `-CleanSave -Workers 1`, jedan po jedan (`smoke-all.ps1` s #241) | **21 / 21**: Seasons (`season_sheet`, `season_sheet_review`, `season_shop_list`, `touch_scroll_seasons`), Shop (`shop_shell`, `shop_open`, `shop_nav`, `season_iap`, `shop`, `iap_off`, `low_ram_atlas`, `hub_prewarm`), mješoviti (`reduce_motion`, `text_clip_audit`, `meta_hub_flow`, **`back_button`**, `touch_scroll`) i polje (N-61: `field_pip_holds_loot`, `premium_motif`, `season_home`, `field_pip_life`) |
+| Kompajliranje svih dirnutih skripti | OK (0 loših) |
+
+Reduce motion: popravke ne dodaju animaciju (pilula statusa je statična, kartica se vrati iz potvrde istim
+`configure` kao i do sada); `reduce_motion_smoke` i RM korak `season_sheet_smoke` su zeleni.
+
+### FPS / cijena u frejmu (headless CPU, A/B naizmjenično, 2 kruga)
+
+| Mjereno | Stari kod `2be1d5d` | Popravka |
+|---|---|---|
+| `close()` pop-upa s naoružanom potvrdom | 0,69–0,76 ms (ali potvrda ostaje) | **0,91–1,07 ms** medijan (prva verzija s `cancel_confirm()`: 11,1–12,5 ms) |
+| `close()` bez potvrde | 0,57–0,73 ms | 0,54–0,74 ms |
+| tap prije pripreme (rezerva, s nepreuzetim zahtjevima) | 140–143 ms medijan | 128–133 ms medijan (šum ±100 ms u oba) |
+| `take_orphans()` | — | ≤ 0,14 ms po pozivu |
+| najskuplji korak pripreme poslije zatvaranja | ≤ 6 ms, ali priprema nikad ne završi | 4,4–7,0 ms, priprema završi za 20–62 frejma |
+
+Sonda: `review_cost_probe.gd` (scratch, nije u repou), isti scenarij kao smoke.
+
+### Za katalog (#460–#462; blok #330–339 je pun)
+
+- **#460 · Bench `-s` skripta s direktnim imenom UI klase daje brojeve iz pokvarenog Shopa.**
+  - Simptom: sonda je ispisala sva mjerenja i izašla s 0, a log ima ~800 `SCRIPT ERROR` (`tab_x0`,
+    `season_state`, `price_font_px` „Nonexistent function"). Zatvaranje s potvrdom je pokazalo 0,5 ms,
+    a pravo je 11 ms.
+  - Uzrok: `UiShopV2.CONTENT_TOP` direktno u skripti pokrenutoj s `-s`. Kompajlira se prije autoloada,
+    `ui_shop_v2.gd` padne na `IAPManager` (katalog #250) i ostane pokvaren cijeli run.
+  - Prevencija: u `-s` sondama UI klase samo kroz `load()`. Prije nego što se brojevima vjeruje, broj
+    `SCRIPT ERROR` u logu mora biti 0.
+- **#461 · Zajednički „otkaži" (`flow.cancel_confirm`) košta osvježavanje cijelog Shopa u frejmu tapa.**
+  - Simptom: N-59 popravka u `close()` je X tap pomjerila s 0,7 na 11–12,5 ms.
+  - Uzrok: `changed` → `refresh_shop()` → `refresh()` svih stranica, sinhrono.
+  - Prevencija: u frejmu tapa osvježiti samo ono što se promijenilo (jedna kartica), i izmjeriti A/B svaki
+    poziv toka kupovine koji se doda u tap.
+- **#462 · A/B novog testa na starom kodu: „Invalid call" prekine korutinu i sakrije ostale provjere.**
+  - Simptom: na starom kodu je smoke stao na N-60 i N-53 (`drawn_status`, `has_orphans` ne postoje),
+    pa se nije vidjelo pada li i N-53.
+  - Prevencija: kuke koje dodaje popravka zvati uz `has_method()`, da test na starom kodu stigne do kraja
+    i pokaže svaki pad.
+
+### Za UZ
+
+- Diran samo U1 kod: `season_sheet.gd`, `season_sheet_buy.gd`, `shop_page_seasons.gd`, `season_field.gd`
+  (pregled, kao u U1), `touch_scroll_seasons_smoke.gd`, `test_season_shop_states.gd` i novi
+  `season_sheet_review_smoke.gd`. Tuđi fajlovi nisu dirani.
+- N-59 piše javno polje `ShopPurchaseFlow.confirm_id` (U0a) bez signala `changed`. Ako UZ želi API, to je
+  jedna funkcija u toku kupovine („tiho otkaži za id"), pa stranica zove nju.
+- Sitnice bez ID-a iz reviewa (§ U1) **nisu** rađene, jer nisu u zadatku:
+  - provjera veličine i tipa JSON-a dijelova;
+  - pozadine bine samo za indekse 0–5;
+  - novi fokus briše `_bg_tex` i gradi polje u jednom koraku;
+  - nedovršen `prep_state` u `season_backdrop.gd`;
+  - besplatno otključavanje bez „✓ Yours";
+  - `shop_open_smoke` broji kartice istom funkcijom koja gradi listu.
+
+  Jedna je usput pokrivena: kupovina iz pop-upa sad provjerava `wallet_coins` (N-58 korak, wallet 0).

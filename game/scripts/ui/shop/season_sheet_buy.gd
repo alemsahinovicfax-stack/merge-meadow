@@ -7,6 +7,9 @@ extends ShopCard
 ## stranica, dok je pop-up otvoren, za tu sezonu vraća OVAJ red (card_for_sku): oblačić „Need N
 ## more coins" i status stoje iznad dugmeta pop-upa, ne iznad kartice ispod.
 ## Odstupanje od mockupa: dugme nije cijele širine (UiCoinPrice nema takvu veličinu; L = 360 × 132).
+## Review (N-58): dugme okida na puštanje (O2), kao X, čipovi i tierovi pop-upa — potez s dugmeta
+## prema ručki ladice ne naoruža ni ne kupi. N-60: status kupovine (Cancelled / Pending / Didn't go
+## through) stoji na mjestu napomene dok ga sljedeći tap ne skloni.
 
 const NOTE_PX := 35.0
 const ROW_GAP := 13.0
@@ -23,12 +26,16 @@ var _rows: Array = []
 var _note_bold: String = ""
 var _note_text: String = ""
 var _short: bool = false
+## Testovi (N-60): status koji je zadnji _draw stvarno nacrtao ("" = nijedan) i gdje.
+var _drawn_status: String = ""
+var _drawn_status_rect: Rect2 = Rect2()
 
 
 func _init() -> void:
 	super()
 	name = "SeasonSheetBuy"
 	_make_buy(UiCoinPrice.L)
+	buy.action_on_release = true
 	buy.clicked.connect(_on_clicked)
 	buy.short_tapped.connect(_on_short)
 
@@ -51,6 +58,8 @@ func _place_buy() -> void:
 
 ## Stanje iz kartice liste (stranica zove poslije svakog refresh-a).
 func sync_from(p_card: SeasonShopCard, pop: bool = true) -> void:
+	if p_card != card:
+		clear_status()
 	card = p_card
 	if card == null or card.def == null:
 		buy.visible = false
@@ -81,8 +90,17 @@ func get_note_text() -> String:
 
 
 func _on_clicked() -> void:
+	clear_status()
 	if card != null:
 		card.tap_button()
+
+
+func drawn_status() -> String:
+	return _drawn_status
+
+
+func drawn_status_rect() -> Rect2:
+	return _drawn_status_rect
 
 
 func _on_short() -> void:
@@ -154,6 +172,16 @@ func _req_rows(def: SeasonDef) -> Array:
 func _draw() -> void:
 	var right := (buy.position.x - 24.0) if buy.visible else row_w
 	var mid := UiCoinPrice.button_size(UiCoinPrice.L).y * 0.5
+	_drawn_status = ""
+	_drawn_status_rect = Rect2()
+	if not status_text.is_empty():
+		# Pilula kao na kartici liste (ShopCard._draw_status), na mjestu napomene, lijevo od dugmeta
+		# (smoke provjeri da stane i najduža, „Didn't go through").
+		var pos := Vector2(0.0, mid - STATUS_H * 0.5)
+		_draw_status(pos)
+		_drawn_status = status_text
+		_drawn_status_rect = Rect2(pos, Vector2(44.0 + UiHomeV3.text_w(900, UiShopV2.FONT_STATUS, status_text), STATUS_H))
+		return
 	if not _rows.is_empty():
 		var line_h := NOTE_PX * 1.2
 		var total := line_h * 2.0 + ROW_GAP
