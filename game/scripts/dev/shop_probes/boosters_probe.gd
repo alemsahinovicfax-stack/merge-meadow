@@ -1,15 +1,51 @@
 extends RefCounted
 
-## Sonda taba Boosters (U0a; vlasnik poslije U3a). Mješoviti smokeovi (coin_offers, iap_off,
-## fixes_1016) pitaju Boosters samo kroz ovo. U3a mijenja tab → mijenja SAMO ovu sondu.
-## Bez autoloada i UI klasa (preload iz smokea prije autoloada).
+## Sonda taba Boosters (vlasnik U3a). Mješoviti smokeovi (coin_offers, iap_off, fixes_1016) pitaju
+## Boosters samo kroz ovo. Bez autoloada i UI klasa (preload iz smokea prije autoloada).
+## Kartice idu kroz stranicu (`booster_card` / `get_card`): Loot Burst je ShopLootCard, a trake U3b
+## su kartice iz boost_track_card.gd — nisu ShopBoosterCard, pa ih getter školjke ne vraća.
 
 const ShopProbe := preload("res://scripts/dev/shop_probes/shop_probe.gd")
 
 
-## Kartica boostera po id-u („merge_hint", „loot_burst"); null = nije ponuđen.
+## Kartica boostera po id-u („merge_hint", „loot_burst"; trake U3b po id-u reda: „auto_merge"…);
+## null = nije ponuđen.
 static func card(shop: Node, booster_id: String) -> Node:
-	return shop.call("get_booster_card", booster_id) as Node
+	var p := boosters_page(shop)
+	return p.call("booster_card", booster_id) as Node if p != null else null
+
+
+## Skripta stranice Boosters (ShopPage; `ShopProbe.page` daje njen ScrollContainer).
+static func boosters_page(shop: Node) -> Node:
+	return shop.call("get_page", "boosters") as Node
+
+
+## Redoslijed na stranici: „section:<id>", „card:<id>", „end" (spec § 1, ugovor U3a/U3b).
+static func layout_order(shop: Node) -> Array:
+	var p := boosters_page(shop)
+	return p.call("layout_order") if p != null else []
+
+
+static func section_visible(shop: Node, section_id: String) -> bool:
+	var p := boosters_page(shop)
+	return p != null and bool(p.call("section_visible", section_id))
+
+
+## Sheet Merge Hinta (ShopBoosterSheet) — napravljen na ulazu u Shop (pravilo 15), null prije toga.
+static func hint_sheet(shop: Node) -> Node:
+	var p := boosters_page(shop)
+	return p.call("hint_sheet") as Node if p != null else null
+
+
+static func is_hint_sheet_ready(shop: Node) -> bool:
+	var p := boosters_page(shop)
+	return p != null and bool(p.call("is_sheet_ready"))
+
+
+static func open_hint_sheet(shop: Node) -> void:
+	var p := boosters_page(shop)
+	if p != null:
+		p.call("open_hint_sheet")
 
 
 ## Kartica je ponuđena i vidi se (Loot Burst samo dok ima zaključane besplatne sezone).

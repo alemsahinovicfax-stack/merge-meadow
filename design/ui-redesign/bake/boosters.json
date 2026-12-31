@@ -1,0 +1,36 @@
+{
+	"group": "boosters",
+	"about": "U3a: Shop > Boosters. Ruka pregleda Merge Hinta (prst i pritisak; 320 viewBox x 0,8 = 256 px, vrh prsta na (-40, -80) od sredine), mirna vinjeta kartice Merge Hinta (isjecak polja Arene 984 x 300: field-ground + field-scatter; ziva livada na listi je kostala do 36 ms u jednom koraku pripreme) i ikone Loot Bursta (512 viewBox -> 304 px: krug 236 + 34 sa svake strane, spec § 3 Loot). Livada pozornice u sheetu, sjemenke, oznaka, Muncher i Pip su zivi cvorovi igre i ne peku se.",
+	"art": "design/ui-redesign/art",
+	"out": "game/assets/ui/redesign/boosters",
+	"align": 4,
+	"import": "lossless",
+	"vars": {
+		"season": [
+			"country_bloom",
+			"frost_orchard",
+			"lantern_meadow"
+		]
+	},
+	"items": [
+		{
+			"tag": "hand",
+			"glob": "boosters/merge_hint/motifs/hand_*.svg",
+			"scale": 0.8,
+			"out": "merge_hint/{name}.png"
+		},
+		{
+			"tag": "vignette",
+			"src": "boosters/merge_hint/vignette_meadow.svg",
+			"width": 984,
+			"out": "merge_hint/vignette_meadow.png"
+		},
+		{
+			"tag": "loot_icon",
+			"for": "season",
+			"src": "boosters/loot_burst/{season}/icon.svg",
+			"width": 304,
+			"out": "loot/{season}.png"
+		}
+	]
+}
