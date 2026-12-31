@@ -125,7 +125,6 @@ const pipSkin = (id, title, body, order, extra) => Object.assign({ id, slot: 'pi
   look: { recolor: { '#A8E6CF': body, '#D4F5E4': lighten(body, 0.6) } } }, extra || {});
 export const DEMO = {
   slots: [
-    { id: 'mochi_skin', title: 'Mochi', icon: 'res://demo/slot_mochi.svg', order: 40, preview: 'companion', preview_args: { subject: 'mochi' }, applies_to: ['camp', 'run', 'run_hud'], allow_default: true, default_title: 'Classic Mochi', toast: 'Mochi wears {title}', empty_text: "Mochi's looks come from the Shop." },
     { id: 'album_paper', title: 'Paper', icon: 'res://demo/slot_paper.svg', order: 50, preview: 'album', preview_args: {}, applies_to: ['journal'], allow_default: true, default_title: 'Cream paper', toast: 'Your Album uses {title}', empty_text: 'Album papers come from the Shop.' },
     { id: 'basket_cloth', title: 'Cloth', icon: 'res://demo/slot_cloth.svg', order: 60, preview: 'swatch', preview_args: {}, applies_to: ['arena'], allow_default: true, default_title: 'Peach cloth', toast: 'Your basket wears {title}', empty_text: 'Basket cloths come from the Shop.' },
     { id: 'gift_ribbon', title: 'Ribbon', icon: 'res://demo/slot_ribbon.svg', order: 70, preview: 'swatch', preview_args: {}, applies_to: ['field'], allow_default: true, default_title: 'Cream ribbon', toast: 'Gifts wear {title}', empty_text: 'Ribbons come from the Shop.' },
@@ -138,8 +137,6 @@ export const DEMO = {
     pipSkin('demo_pip_oat', 'Pip Oat', '#F0DFCC', 90), pipSkin('demo_pip_aqua', 'Pip Aqua', '#C6F0EC', 100),
     pipSkin('demo_pip_honey', 'Pip Honey', '#FFE3A8', 110, { new_since: 2 }),
     pipSkin('demo_pip_frost', 'Pip Frost', '#DCE6EE', 120, { source: 'season', source_ref: 'frost_orchard' }),
-    { id: 'demo_mochi_cocoa', slot: 'mochi_skin', title: 'Mochi Cocoa', order: 10, source: 'shop', new_since: null, look: { recolor: { '#EBE6F0': '#F0DFCC', '#E0D6E6': '#E3CDB6' } } },
-    { id: 'demo_mochi_snow', slot: 'mochi_skin', title: 'Mochi Snow', order: 20, source: 'shop', new_since: null, look: { recolor: { '#EBE6F0': '#F7F9FB', '#E0D6E6': '#E6ECF2' } } },
     { id: 'demo_paper_mint', slot: 'album_paper', title: 'Mint paper', order: 10, source: 'shop', new_since: null, look: { paper: '#E3F6EC' } },
     { id: 'demo_paper_sky', slot: 'album_paper', title: 'Sky paper', order: 20, source: 'shop', new_since: null, look: { paper: '#E6F1FC' } },
     { id: 'demo_cloth_mint', slot: 'basket_cloth', title: 'Mint cloth', order: 10, source: 'shop', new_since: null, look: { colors: ['#A8E6CF', '#7FC9AC'] } },
@@ -149,7 +146,7 @@ export const DEMO = {
     { id: 'demo_ring_gold', slot: 'combo_ring', title: 'Gold ring', order: 10, source: 'shop', new_since: null, look: { colors: ['#FFD56B'] } }
   ],
   owned: ['demo_pip_peach', 'demo_pip_lilac', 'demo_pip_butter', 'demo_pip_lime', 'demo_pip_coral', 'demo_pip_snow', 'demo_pip_oat', 'demo_pip_aqua', 'demo_pip_honey',
-    'demo_mochi_cocoa', 'demo_paper_mint', 'demo_cloth_mint', 'demo_cloth_lilac', 'demo_ribbon_gold', 'demo_ring_gold'],
+    'demo_paper_mint', 'demo_cloth_mint', 'demo_cloth_lilac', 'demo_ribbon_gold', 'demo_ring_gold'],
   seen_version: 1
 };
 // N stavki u slotu Pip — za pravilo mreže (1 / 5 / 30). Samo podaci.
@@ -196,20 +193,11 @@ export function runColors(tint, season) {
 
 // ── Art: pravi pip_idle.svg + zamjena boja po mapi (isto radi PipAssets.get_texture(skin)) ──
 export const PIP_SVG = "<svg width=\"256\" height=\"256\" viewBox=\"0 0 256 256\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\">\n  <ellipse cx=\"176\" cy=\"198\" rx=\"17\" ry=\"15\" fill=\"#D4F5E4\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n  <g transform=\"rotate(-14, 104, 104)\">\n    <ellipse cx=\"104\" cy=\"62\" rx=\"14\" ry=\"40\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n    <ellipse cx=\"104\" cy=\"65\" rx=\"7\" ry=\"27\" fill=\"#D4F5E4\"></ellipse>\n  </g>\n  <g transform=\"rotate(10, 154, 104)\">\n    <ellipse cx=\"154\" cy=\"58\" rx=\"14\" ry=\"40\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n    <ellipse cx=\"154\" cy=\"61\" rx=\"7\" ry=\"27\" fill=\"#D4F5E4\"></ellipse>\n  </g>\n  <ellipse cx=\"128\" cy=\"188\" rx=\"52\" ry=\"50\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n  <ellipse cx=\"128\" cy=\"194\" rx=\"30\" ry=\"36\" fill=\"#D4F5E4\"></ellipse>\n  <ellipse cx=\"100\" cy=\"226\" rx=\"20\" ry=\"11\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n  <ellipse cx=\"156\" cy=\"226\" rx=\"20\" ry=\"11\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\" stroke-linejoin=\"round\"></ellipse>\n  <circle cx=\"128\" cy=\"116\" r=\"46\" fill=\"#A8E6CF\" stroke=\"#2D3436\" stroke-width=\"3\"></circle>\n  <ellipse cx=\"110\" cy=\"112\" rx=\"11\" ry=\"12\" fill=\"#FFFFFF\" stroke=\"#2D3436\" stroke-width=\"2\"></ellipse>\n  <circle cx=\"111\" cy=\"113\" r=\"6.5\" fill=\"#4A4A4A\"></circle>\n  <circle cx=\"113.5\" cy=\"110\" r=\"2.5\" fill=\"#FFFFFF\"></circle>\n  <ellipse cx=\"148\" cy=\"112\" rx=\"11\" ry=\"12\" fill=\"#FFFFFF\" stroke=\"#2D3436\" stroke-width=\"2\"></ellipse>\n  <circle cx=\"149\" cy=\"113\" r=\"6.5\" fill=\"#4A4A4A\"></circle>\n  <circle cx=\"151.5\" cy=\"110\" r=\"2.5\" fill=\"#FFFFFF\"></circle>\n  <ellipse cx=\"94\" cy=\"124\" rx=\"14\" ry=\"9\" fill=\"#FFB88C\" opacity=\"0.32\"></ellipse>\n  <ellipse cx=\"164\" cy=\"124\" rx=\"14\" ry=\"9\" fill=\"#FFB88C\" opacity=\"0.32\"></ellipse>\n  <ellipse cx=\"128\" cy=\"130\" rx=\"5\" ry=\"4\" fill=\"#2D3436\"></ellipse>\n  <path d=\"M 121 135 Q 128 142 135 135\" stroke=\"#2D3436\" stroke-width=\"2.5\" stroke-linecap=\"round\" fill=\"none\"></path>\n</svg>";
-// MochiDraw (mochi_draw.gd) prenesen 1:1 u SVG 256 — samo za demo slota Mochi.
-export const MOCHI_SVG = '<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">' +
-  '<circle cx="68.2" cy="45.8" r="41.4" fill="#E0D6E6"/><circle cx="187.8" cy="45.8" r="41.4" fill="#E0D6E6"/>' +
-  '<circle cx="68.2" cy="45.8" r="20.7" fill="#FFC7D1"/><circle cx="187.8" cy="45.8" r="20.7" fill="#FFC7D1"/>' +
-  '<circle cx="128" cy="147" r="96.6" fill="#EBE6F0" stroke="#736B85" stroke-opacity=".85" stroke-width="9.2"/>' +
-  '<circle cx="72.8" cy="142.4" r="18.4" fill="#FFB8C7" fill-opacity=".45"/><circle cx="183.2" cy="142.4" r="18.4" fill="#FFB8C7" fill-opacity=".45"/>' +
-  '<circle cx="95.8" cy="119.4" r="14.7" fill="#38334A"/><circle cx="160.2" cy="119.4" r="14.7" fill="#38334A"/>' +
-  '<circle cx="128" cy="147" r="13.8" fill="#F28C9E"/>' +
-  '<path d="M128 160.8 L109.6 174.6 M128 160.8 L146.4 174.6" stroke="#736B85" stroke-opacity=".85" stroke-width="6.9" stroke-linecap="round"/></svg>';
 export function recolor(svg, map) { let s = svg; Object.keys(map || {}).forEach(k => { s = s.split(k).join(map[k]); }); return s; }
 const _art = new Map();
 export function creatureUrl(subject, map) {
   const key = subject + '|' + JSON.stringify(map || {});
-  if (!_art.has(key)) _art.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(recolor(subject === 'mochi' ? MOCHI_SVG : PIP_SVG, map)));
+  if (!_art.has(key)) _art.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(recolor(PIP_SVG, map)));
   return _art.get(key);
 }
 export function iconUrl(res) { if (!res) return 'icons/slot_generic.svg'; const b = res.split('/').pop(); return res.indexOf('/demo/') >= 0 ? 'demo/' + b : 'icons/' + b; }

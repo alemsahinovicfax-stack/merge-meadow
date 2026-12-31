@@ -319,7 +319,7 @@
       "kinds": {
         "companion": {
           "args": [
-            "subject: pip|mochi"
+            "subject: pip"
           ],
           "look": [
             "recolor{hex:hex}"

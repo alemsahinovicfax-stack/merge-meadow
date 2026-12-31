@@ -133,4 +133,4 @@ Provjereno 2026-10-07 u pregledaču, `design/Pip Specs.dc.html` (sekcija Self-ch
 
 - §4 / §5 / §8.3 iz `pip-cd-brief.md` nisu bili dostupni. Ako se format riga razlikuje od ovog, exporter (`Pip.exportAll()`) je jedno mjesto za promjenu.
 - `ui_pip.gd` nije pokrenut u Godotu (nema projekta ovdje). Logika je 1:1 s playerom u pregledaču; treba smoke test po uzoru na `run_redesign_smoke.gd`.
-- Mochi i Muncher nisu dirani. Camp i Journal koriste `UiPip(front)` bez novih animacija.
+- Muncher nije diran. Camp i Journal koriste `UiPip(front)` bez novih animacija.
