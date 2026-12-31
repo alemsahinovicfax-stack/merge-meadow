@@ -28,6 +28,7 @@ ai_sažetak: "Integraciona grana sljedećeg builda (claude/next-build-integratio
 - Dva sudara koje git nije pokazao kao sukob: brojevi u katalogu (build 23 #130–#134 → **#230–#234**) i `daily_gift_smoke` (jedna grana je obrisala `_wait`, druga je dodala pozive) — katalog **#235**, **#236**.
 - **13 popravki iz pregleda builda 24** ([[06-production/build-24/pregled-koda-oblak|pregled]]): #2–#13. #1 je već bio popravljen (#127), samo provjeren. Svaka popravka ima test i svoj commit. Na starom kodu testovi padaju (A/B ispod).
 - **Poslije talasa 0** (§ 1c): talas 1 redizajna (U0b, U5, U0a), kapija izdanja, FPS krugovi 6–8, popravke reviewa (N-12–N-28, #304) i QA (Q-01–Q-14). Dva sudara koja git nije pokazao: **#240** (Q-02 isključi `quit_on_go_back`, od kog zavisi N-20 — podsjetnici na izlazu Backom) i **#241** (dva kruga `smoke-all` u istoj sekundi dijele APPDATA); oba popravljena, s testom i A/B. Statički pregled poslije spajanja našao je treći: **#242** (Back na sheetu Shopa ne javlja `BackNav`u), takođe popravljen.
+- **Talas 2** (§ 1d): U4-a Journal spojen (`137bc20`), GUT 802 / 802, 34 / 34 smokea, hladan start OK.
 - Testovi: pun GUT i pun `smoke-all -CleanSave -Workers 1` na kraju (§ 5).
 - **Za vlasnika, na telefonu:** dvije odluke dizajna (#6 oznaka „This week“ u uglu reda, #8 providna naljepnica) i #10 (podsjetnici poslije izlaza na Back) — § 4.
 
@@ -110,6 +111,16 @@ Koordinator je talas 1 pokrenuo od `6b9a851` (sav talas 0 je u njemu). Gotovi pa
 | _integracija_ | — | `b9cfbbc` | **#242** (statički pregled QA / review / FPS 8 poslije spajanja): `ShopSheet` (U0a) se zatvara na Android Back, ali to ne javlja `BackNav`u (Q-02), pa bi isti Back sa Shopa prebacio i na Home, a na Homeu (Boosts sheet, U3b) upalio toast za izlaz. `ShopSheet` sada zove `SceneRouter.note_back_handled()`, a `BackNav.page_idle()` gleda grupu `shop_sheet_open`. GUT `test_back_nav_shop_sheet` (3) + korak 3b u `back_button_smoke`; A/B u oba |
 
 Sukobi: changelog kod `1631445` (dva unosa, oba zadržana), `redesign-bench.ps1` kod U0b, katalog kod QA popravki i `scene_router.gd` kod FPS kruga 8; ostali bez sukoba. Nijedan merge commit ne nosi EOL šum `.import` fajlova (provjereno po commitu).
+
+## 1d. Talas 2 redizajna
+
+Paketi talasa 2 stižu redom (koordinator); svaki se spaja s punim GUT-om i smokeovima koje dira (`-CleanSave -Workers 1`). Pun `smoke-all -CleanSave` s rezervacijom ide kad je talas 2 spojen.
+
+| Grana | Vrh | Merge | Šta |
+|---|---|---|---|
+| `claude/redesign-u4-journal` | `9e20c3c` (U4-a, od `2bd8bff`) | `137bc20` | Journal: školjka, knjiga, Seasons, Blooms, shader okreta stranice ([[04-experience/ui-redesign/ugradnja/u4-journal|izvještaj]]). Obrisan `album_window_smoke`; izmijenjeni tuđi `perf_suite_bench`, `premium_motif_smoke`, `rarity_colors_home_smoke`, `rarity_marks_smoke`, `weekly_seed_smoke`. Jedan sukob, `journal_detail_smoke.gd`: provjere review N-22 (zalijepljeno zaglavlje nad ★3 koja čeka, #11b T2 s očišćenim kešom `FlowerAssets`) su se srele s prepisanim smokeom; U4 ih već nosi na novim karticama (`_bar_over_pill`, T2 kartice T1), pa je uzeta njegova verzija. Lokalni `b06ba0f` paketa (spojio je `32884c0` u svoju granu) je isto tako riješio |
+
+Tiho (git ne vidi), provjereno poslije U4-a: Journal nema svoj Back (samo detalj cvijeta, koji javlja `BackNav`u); `on_meta_page_left` iz Q-04 i dalje postoji u novom `collection_journal.gd`; FPS 8 i dalje u threadu pri startu učitava `collection_journal.tscn` (sada teži) — proba hladnog starta prolazi.
 
 ## 2. Popravke iz pregleda builda 24
 
@@ -202,12 +213,14 @@ Svi smokeovi i GUT idu sa `APPDATA` na scratch kopiju (pravi save vlasnika nije 
 | **FPS krug 8** (`d023ceb` + import) | **798 / 798** (84 skripte, 11809 provjera); proba hladnog starta (`cold_start_probe`, `MM_BOOT_PREFETCH=1`, pravi prozor van ekrana, čist save): cijeli tok, 18 koraka, bez grešaka, exit 0 | **43 / 43** (`-CleanSave -Workers 1`): Back, Ormar, Settings, podsjetnici, run, Arena, Home, sezone, hub; `season_sync` je u krugu pao zbog #241 (tuđi krug u istom folderu), sam 3 / 3 OK |
 | #240 jednom (`32884c0`) | **799 / 799**; A/B: bez čuvara `_left` 797 / 799 (padaju `test_back_nav_quit_schedules_once` i `test_one_exit_schedules_once`) | — |
 | #242 (`b9cfbbc` + import) | **802 / 802** (85 skripti, 11822 provjere); A/B: stari `shop_sheet.gd` + `back_nav.gd` 799 / 802 (padaju tačno 3 nova testa) | **6 / 6** (`-CleanSave -Workers 1`): `back_button` (novi korak 3b; A/B: stari kod pada na 3b), `shop_shell`, `daily_goals`, `journal_detail`, `run_pause_sound`, `run_head_contact` |
+| **U4-a Journal** (`137bc20` + import) | **802 / 802** (85 skripti, 11822 provjere); proba hladnog starta (`MM_BOOT_PREFETCH=1`, prozor van ekrana, čist save): cijeli tok do `end`, exit 0, bez grešaka; `perf_suite_bench` `MM_ONLY=journal` (headless) radi na novom Journalu | **34 / 34** (`-CleanSave -Workers 1`): Journal (`collection_journal`, `journal_book`, `journal_claim`, `journal_detail`, `journal_new_snapshot`, `journal_run_seed`, `touch_scroll_journal`), hub (`meta_hub`, `meta_hub_flow`, `hub_chrome`, `hub_chrome_icons`, `hub_coin_count`, `hub_prewarm`, `swipe_snap`, `home_tab_news`, `arena_tab_news`, `arena_auto_merge_hub`, `back_button`), motif / rarity (`premium_motif`, `rarity_colors_home`, `rarity_colors_camp`, `rarity_marks`), `weekly_seed` i ostali koji otvaraju Journal (`camp_sell_sections`, `ember_fen`, `fix_tel5`, `guide`, `level_path_swipe`, `low_ram_atlas`, `plant_frame_fit`, `reduce_motion`, `text_clip_audit`, `touch_rail`, `touch_scroll`). Krug paketa iz 02:20 (sudar #241) nije uzet u obzir |
 
 ## 6. Otvoreno
 
 - **#304** (GUT IAP testovi ostave tokene u saveu) — popravljeno u popravkama reviewa (`401cccd`); ovdje se nije vidjelo jer svaki GUT ide s `-Clean` scratch savea.
 - **#240, provjera na telefonu:** dva Backa na Homeu ugase igru; sutradan treba stići Pipov podsjetnik (uz uključene podsjetnike i dozvolu).
 - **#242, za talas 2:** svaki novi sheet ili prozor koji se zatvara na Back javlja `SceneRouter.note_back_handled()` i ima grupu koju `BackNav.page_idle()` gleda (`ShopSheet` to sada ima). Boosts sheet na Homeu (U3b) mora se zatvoriti i u `main_menu.on_meta_page_left()` (Q-04), kao Ormar. Na telefonu: Shop → otvori sheet → Back zatvori samo sheet.
+- **Poslije U4-a (za UZ, iz izvještaja paketa):** `premium_motif_capture.gd` i `ui_redesign_capture.gd` (dio Journal) pucaju na novom Journalu (stari kostur liste); `weekly_seed_capture.gd` radi samo kad je kartica na ulaznoj stranici. Zvukovi `journal_page`, `journal_season`, `collect_all` imaju `"pending": "ui-redesign"`. Na telefonu: swipe na Journal odmah poslije pokretanja (hladna priprema ~6,7 s u pozadini). U4-b stiže na istu granu.
 - **`fixes_1016_smoke` zavisi od savea** (javila FPS sesija, 2026-12-29): pada na kopiji vlasnikovog savea (i na kodu prije FPS izmjene 24), s `-CleanSave` prolazi — isti obrazac kao #91. Nije blokada: `smoke-all -CleanSave` ga vodi kao OK; popravka je da smoke sam postavi stanje koje traži.
 - **Van talasa 0 (nije spojeno):** `claude/b23-test-hardening` WIP `ba86eb2` — preskočen (§ 1b red 1: 8 sukoba, 32 nikad pokrenuta smokea). Prijedlog: grana se u svojoj sesiji prebaci na vrh integracije, razriješi 8 sukoba i pusti svoja 43 smokea (normalno i `-FrameDelayMs 80`, A/B), pa preda testiran vrh; vrh Boostersa `f8b9476` (krug 7) je lokalan, nije pushan.
 - **Odluke vlasnika (2026-12-28) za redizajn:** budžet paketa za art do +25 MB AAB-a; bez događaja `look_view`; Boosters sheet dobija Magnet, Twin i Loot (U3).
