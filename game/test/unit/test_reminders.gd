@@ -244,6 +244,25 @@ func test_back_nav_quit_schedules_before_quit() -> void:
 	assert_eq(rem.last_plan.size(), 2, "the plan from Back stays")
 
 
+## Izlaz kroz BackNav zakaže jednom: APPLICATION_PAUSED, WM_CLOSE_REQUEST i _exit_tree koji stignu
+## poslije quit() (plugin još živ) ne brišu i ne zakazuju ponovo.
+func test_back_nav_quit_schedules_once() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	var nav: Node = autofree(load("res://scripts/autoload/back_nav.gd").new())
+	nav.set("reminders", rem)
+	nav.set("quit_override", func() -> void: pass)
+	nav.call("quit_game")
+	assert_eq(fake.scheduled.size(), 2, "Back quit: tomorrow + day 3")
+	var c := fake.cancels
+	rem.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	rem.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	remove_child(rem)
+	add_child(rem)
+	assert_eq(fake.cancels, c, "pause, close and _exit_tree after the Back quit do not schedule again")
+	assert_eq(fake.scheduled.size(), 2, "still two reminders, scheduled once")
+
+
 func test_back_inside_the_game_schedules_nothing() -> void:
 	_set_pref(UiSettings.K_REMINDERS, true)
 	fake.enabled = true
