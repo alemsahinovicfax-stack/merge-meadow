@@ -88,7 +88,19 @@ func _run() -> void:
 		return
 	await _wait(1.2)
 	_w = _home.get("wardrobe_sheet") as Node
-	var shop := host.get_node("Page_%d" % MetaHubPages.SHOP)
+	# Shop se u hubu učitava u pozadini (lijeno): sačekaj ga (spor laptop), pa ga po potrebi učitaj.
+	var shop := host.get_node_or_null("Page_%d" % MetaHubPages.SHOP)
+	var t_shop := Time.get_ticks_msec()
+	while shop == null and Time.get_ticks_msec() - t_shop < 20000:
+		await process_frame
+		shop = host.get_node_or_null("Page_%d" % MetaHubPages.SHOP)
+	if shop == null:
+		_hub.call("_load_page", MetaHubPages.SHOP)
+		shop = host.get_node_or_null("Page_%d" % MetaHubPages.SHOP)
+	if shop == null:
+		_fail("Shop page did not load in the hub")
+		_finish()
+		return
 	var screen := shop if shop.has_method("_page") else shop.find_child("ShopScreen", true, false)
 	if screen == null:
 		for n in shop.find_children("*", "", true, false):

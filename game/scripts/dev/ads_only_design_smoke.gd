@@ -98,13 +98,21 @@ func _check_shop() -> void:
 	await _frames(3)
 	var bar := shop.find_child("ShopTabBar", true, false) as Control
 	var tabs: Array = bar.call("get_tabs")
+	# Od U3a je Support tab vidljiv i bez kupovina (pošten tekst, N-51): u v1 su 4 taba (249 /
+	# x 24·285·546·807), a ne 3 iz prvog handoffa. Tenda se puni za onoliko tabova koliko ih se vidi.
+	var n := tabs.size()
+	if n != (Shop.call("visible_tabs") as Array).size():
+		_fail("tab bar shows %d tabs, visible_tabs says %d" % [n, (Shop.call("visible_tabs") as Array).size()])
+	var want_xs: Array = []
+	for i in n:
+		want_xs.append(int(Shop.call("tab_x0", n)) + i * int(Shop.call("tab_step", n)))
 	var xs: Array = []
 	for t in tabs:
 		xs.append(int((t as Control).position.x))
-		if int((t as Control).size.x) != 336:
-			_fail("v1 tab should be 336 wide, got %s" % (t as Control).size.x)
-	if xs != [24, 372, 720]:
-		_fail("v1 tabs should sit at 24 / 372 / 720, got %s" % str(xs))
+		if int((t as Control).size.x) != int(Shop.call("tab_w", n)):
+			_fail("v1 tab should be %d wide (%d tabs), got %s" % [int(Shop.call("tab_w", n)), n, (t as Control).size.x])
+	if xs != want_xs:
+		_fail("v1 tabs should sit at %s, got %s" % [str(want_xs), str(xs)])
 	var card: Node = shop.call("get_season_card", MOONLIT)
 	var btn := card.get("buy") as Control
 	var widths := {}
