@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · Wardrobe redesign (mockup)</title>
+<link rel="stylesheet" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="../kit/components.css">
+<link rel="stylesheet" href="../shop-looks/looks.css">
+<link rel="stylesheet" href="wardrobe.css">
+</head>
+<body>
+<!--
+  Garderoba (Ormar) — redizajn u jeziku novog Shopa (Looks, U2 6091236) i Journala. Spec: spec.md.
+  Otvori direktno (file://) u Edgeu/Chromeu. Stanja:
+    ?state=a  — preporučena varijanta A „Sve tvoje odjednom" (meni kategorija + velika bina + mreža tvojih izgleda)
+    ?state=b  — alternativa B „Probna kabina" (jedan izgled preko cijele bine, traka sličica, dugme Wear)
+  Parametri: cat=pip_skin|meadow_bg|journal_frame|trail · player=full|empty · act=wear:<id>|toggle:<id>
+  Bez Mochija (izlazi iz igre, claude/remove-mochi). Trail: više ukrasa odjednom (prekidač po ukrasu).
+-->
+<!-- kit v1.3 redom (pokret-i-zvuk.md): podaci, kit, pokret (UiMotion), zvuk (Sfx), telefon, Pip, komponente -->
+<script src="../kit/gen/pip_data.js"></script>
+<script src="../kit/gen/ui_data.js"></script>
+<script src="../kit/gen/flower_data.js"></script>
+<script src="../kit/gen/audio_data.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="../kit/motion.js"></script>
+<script src="../kit/audio.js"></script>
+<script src="../kit/phone.js"></script>
+<script src="../kit/pip.js"></script>
+<script src="../kit/flowers.js"></script>
+<script src="../kit/particles.js"></script>
+<script src="../kit/components.js"></script>
+<!-- bine skinova, katalog, staza runa i pejzaži sezona iz Shop Looks mockupa (isti podaci igre) -->
+<script src="../shop-looks/gen/stage_art.js"></script>
+<script src="../shop-looks/stages.js"></script>
+<script src="../shop-looks/gen/looks_data.js"></script>
+<script src="../shop-looks/runlane.js"></script>
+<script src="../shop-looks/gen/season_land.js"></script>
+<script src="../shop-looks/clip.js"></script>
+<script src="wardrobe.js"></script>
+<script>
+(function () {
+  "use strict";
+  const Q = (k, d) => MM.param(k, d);
+  async function show(variant) {
+    WD.setPlayer(Q("player", "full"));
+    WD.mount(variant, Q("cat", ""));
+    const now = MM.now();
+    const act = Q("act", "");
+    if (act) {
+      const [a, id] = act.split(":");
+      if (a === "wear") WD.wear(id, now - 0.45, { toast: true });
+      if (a === "pick") WD.pick(id, now - 0.3);
+      if (a === "toggle") WD.toggle(id, now - 0.35, { toast: true });
+    }
+    await MM.ready();
+    WD.afterReady();
+    await MM.ready();
+    // scroll=end: lista do kraja (Trail: zadržani ukras, put u Shop, napomena)
+    if (Q("scroll", "") === "end") document.querySelectorAll(".wd-scroll").forEach((n) => { n.scrollTop = 1e6; });
+  }
+  MM.state("a", () => show("a"));
+  MM.state("b", () => show("b"));
+  MM.boot("a");
+})();
+</script>
+</body>
+</html>
