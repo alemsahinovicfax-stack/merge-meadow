@@ -5,12 +5,13 @@ function Get-RepoRoot {
 }
 
 function Get-GodotExecutable {
-    $candidates = @(
+    # @(...) oko cijelog pipelinea: s jednim kandidatom Where-Object vraća string, pa bi [0] dao „C".
+    $candidates = @(@(
         $env:GODOT_PATH,
         "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe",
         "$env:USERPROFILE\Downloads\Godot_v4.7-stable_win64.exe",
         "C:\Godot\Godot_v4.7-stable_win64.exe"
-    ) | Where-Object { $_ -and (Test-Path $_) }
+    ) | Where-Object { $_ -and (Test-Path $_) })
 
     if (-not $candidates) {
         throw @"
@@ -39,6 +40,22 @@ function Get-GameProjectPath {
 
 function Get-GameDir {
     return Join-Path (Get-RepoRoot) "game"
+}
+
+# Novi folder za jedan krug smokeova (smoke-all.ps1). Ime ima i PID: dva kruga pokrenuta u istoj
+# sekundi (druga sesija, drugi worktree) su dobijala isti folder, pa i isti APPDATA radnika - jedan
+# test je čitao save dok ga je drugi pisao (katalog #241). Petlja: isti proces dva puta u sekundi.
+function New-SmokeRunRoot {
+    param([string]$Base = [IO.Path]::GetTempPath())
+    $stamp = "mm_smokes_{0}_{1}" -f (Get-Date -Format "yyyyMMdd_HHmmss"), $PID
+    $root = Join-Path $Base $stamp
+    $n = 1
+    while (Test-Path -LiteralPath $root) {
+        $n++
+        $root = Join-Path $Base "${stamp}_$n"
+    }
+    New-Item -ItemType Directory -Force $root | Out-Null
+    return $root
 }
 
 function Test-WatchedGameFile {
