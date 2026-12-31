@@ -10,10 +10,10 @@ povezano:
   - pokret-i-zvuk
   - u0b-shared
   - greske-katalog
-ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-b: novi detalj cvijeta (heroj, portret, ‹ ›, „Not found yet", Android Back), Collect N jednim saveom (claim_journal_t3_batch), detalj nacrtan ispod pokrova, stranica ispod detalja skrivena u RenderingServeru (#369), obrisan stari red i stari dio ui_journal.gd."
+ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-c: topli tap na detalj izmjeren (brisanje glyph keša #142 ~2 ms samo izolovano, prikovani unosi probani i nisu ušli); U4-c (2): Album traži T1–T2 stranice unaprijed, detalj ne čeka sliku (T3 pa zamjena), A/B u istom procesu −4,3 ms na tapovima koji su čekali sliku, skrol bez promjene, +4 MB tekstura, katalog #445–447. U4-b: novi detalj cvijeta (heroj, portret, ‹ ›, „Not found yet", Android Back), Collect N jednim saveom (claim_journal_t3_batch), detalj nacrtan ispod pokrova, stranica ispod detalja skrivena u RenderingServeru (#369), obrisan stari red i stari dio ui_journal.gd."
 ---
 
-# U4 · Journal — izvještaj ugradnje (U4-a i U4-b)
+# U4 · Journal — izvještaj ugradnje (U4-a, U4-b, U4-c)
 
 Paket **U4** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 6.7), talas 2. Grana
 `claude/redesign-u4-journal`, baza integracija `2bd8bff` (U0b `9b86f71`, U5 `a0e5531`, U0a `2bd8bff`).
@@ -314,7 +314,9 @@ prvog frejma; drugi Godoti 3,1 / 3,6):
 Hladni prvi tap je sada kao stari (priprema crta detalj ispod pokrova). Topli tap je i dalje skuplji od
 starog (bogatiji sheet: heroj, portret, pilule, bilješka, brojke; poziv 2–3 ms + prvi frejm 4–8 ms), a dio
 razlike je brisanje glyph keša huba (`GlyphCacheTrim`, katalog #142), koje izbaci glifove detalja pa se
-rasterizuju ponovo — vidi *Za UZ*. Jedan frejm na početku klizanja sheeta (0,3 s).
+rasterizuju ponovo — vidi *Za UZ*. Jedan frejm na početku klizanja sheeta (0,3 s). **Ispravka (U4-c niže):**
+razlika 11 / 7 ms je većinom bila opterećenje laptopa (drugi Godoti 3,6 naspram 1,1); brisanje keša u punom
+tapu nije mjerljivo, a pravi trošak toplog tapa je učitavanje slike novog cvijeta.
 
 ### Reduce motion (U4-b)
 
@@ -324,6 +326,193 @@ rasterizuju ponovo — vidi *Za UZ*. Jedan frejm na početku klizanja sheeta (0,
 | čestice heroja | stoje (`follow_reduce_motion`) | bench (main 0,11 ms) |
 | ‹ › u heroju | korak × 0,55 | — |
 | Collect N | jedan novčić po cvijetu, isti novčanik, jedan save | `journal_collect_smoke` 5 |
+
+## U4-c — topli tap na detalj i brisanje glyph keša (#142)
+
+Grana `claude/hub-warm-tap` od `7431850`. Zadatak (koordinator): prijedlog iz *Za UZ* — smije li se brisanje
+keša na 1,0 (`GlyphCacheTrim`, #142) suziti ili odgoditi, bez gubitka #142; izmjena koda samo ako dobitak
+≥ 2 ms i nije rizična.
+
+### Zašto #142 uopšte briše
+
+Raspored teksta u Godotu uvijek rasterizuje glifove u keš fonta na oversamplingu 1,0, a crta iz keša na
+oversamplingu ekrana (širina / 1080). Na telefonu koji nije širok tačno 1080 px keš na 1,0 drži slike koje
+se nikad ne crtaju: brisanje (tajmer od 10 s pod `SceneRouter`-om) štedi 29–32 MB static (Home 174 → 145 MB
+na 1440 px, 147 → 118 na 720 px). Na 1080 px se ne briše ništa — tamo ovaj trošak ne postoji. Brisanje nije
+vezano za prelaz ekrana nego za tajmer, pa „odgoda u frejm poslije prelaska" nema šta pomjeriti: igrač tapne
+cvijet kad hoće, a keš je obrisan ako je od zadnjeg rasporeda prošlo do 10 s.
+
+### Mjerenja (laptop, prozor 540 px = oversampling 0,5, brisanje aktivno)
+
+Novi bench način `MM_WARM_TAP=1` (`redesign_real_journal_bench.gd`, hub): poslije ulaska u Journal N tapova
+na detalj, svaki put **drugi** cvijet (sve sezone otkrivene), naizmjenično „trim" (brisanje 0,4 s prije tapa)
+i „keep" (bez brisanja); periodični tajmer stoji. `MM_WARM_PARTS=1` mjeri dijelove `_Body.apply` za
+cvjetove koje tapovi nisu otvorili, `MM_WARM_DUMP=1` ispisuje nove glifove po unosu keša.
+
+| Topli tap (poziv + 1. frejm) | Mediana | Prosjek | Raspon |
+|---|---|---|---|
+| isti cvijet ponovo, trim / keep (2 ulaska × 10 tapova) | 4,75–5,44 / 4,89–5,17 ms | — | 4,4–6,5 (jedan keep 13,6) |
+| novi cvijet, trim (20, drugi Godoti 0,5) | 14,0 ms | 13,6 ms | 8,4–19,9 |
+| novi cvijet, keep (20) | 12,1 ms | 12,2 ms | 7,8–16,6 |
+| novi cvijet, trim / keep, 2 procesa × 40 (drugi 1,3–2,1) | 15,2 / 15,5 ms | 15,8 / 15,5 ms | — |
+
+Isti cvijet ne treba keš na 1,0 (oblikovan tekst je već u kešu fonta): brisanje tu ne košta ništa. Za novi
+cvijet brisanje u punom tapu nije razdvojivo od šuma (u istom procesu −0,3 do +1,9 ms, šum ±3–5 ms).
+
+**Dijelovi, izolovano** (8 cvjetova, svaki dio sam):
+
+| Dio `_Body.apply` | poslije brisanja | bez brisanja |
+|---|---|---|
+| raspored imena (900 / 72 px) | 1,5–3,2 ms | 0,4–0,8 ms |
+| raspored bilješke (750 / 40 px) | 1,2–2,1 ms | 0,3–1,2 ms |
+| tekstura tiera odmah poslije zahtjeva (`load_threaded_get` čeka) | T1 / T2: 1,9–5,7 ms · T3: 0,01 ms | isto |
+| `FlowerAssets.prefetch` T1–T3 (3 × `ResourceLoader.exists`) | 0,8–1,0 ms | isto |
+| bilješka, brojka uzgoja | < 0,02 ms | isto |
+
+Brojanje glifova je prvo pokazalo +150 do +800 na tap: Nunito ima ~20 indeksa keša s težinom 900 (svaki
+`UiStage.font` s drugim razmakom je svoja varijacija), a dijele isti keš (#207), pa je isti glif brojan 20
+puta. Stvarno: novi cvijet rasporedi ~10 glifova na 72 px, ~21 na 40 px i ~15 na 35 px; poslije brisanja
+unos od 72 px nastaje ispočetka (stranica 1024²).
+
+### Proba: prikovani unosi (nije ušlo)
+
+`GlyphCacheTrim.pin(owner, [[900, 72], [750, 40]])` dok je Journal trenutna stranica (`hub_page_entered` /
+`hub_page_left` / `_exit_tree`, prijava mrtvog vlasnika se sama izbaci); brisanje i Prewarmer preskaču te
+unose. GUT 6 / 6 (unos ostaje, druga težina se briše, unpin, oslobođen vlasnik, isti raspored). A/B u istom
+buildu, prekidač `MM_TRIM_PIN`, naizmjenično 0 / 1 / 0 / 1 (4 procesa × 40 tapova):
+
+| | bez prijave | s prijavom |
+|---|---|---|
+| glifova rasporeda po tapu poslije brisanja (mediana) | 49 | 18 |
+| tap poslije brisanja, mediana | 15,2 ms | 12,9 ms |
+| tap bez brisanja (kontrola — prijava ga ne mijenja), mediana | 15,5 ms | 13,5 ms |
+| static dok je Journal trenutan | — | **+2,51 MB** |
+
+Kontrola se pomjerila isto koliko i tap poslije brisanja (−2 ms između procesa), pa dobitak prijave u punom
+tapu nije dokazan; izolovano bi bio ~1,8–3 ms. Po pravilu zadatka (< 2 ms dokazano, uz +2,5 MB static na
+720 / 1440 px) izmjena **nije ušla**: `GlyphCacheTrim`, školjka i detalj su kao na `7431850`. Diff i test su u
+scratchpadu sesije (`u4c_pin_try/pin.diff`, `test_glyph_trim_pin.gd`) ako se odluka promijeni.
+
+### Preporuka
+
+1. **#142 ostaje kako jeste.** Na 1080 px ne radi; na 720 / 1440 px štedi 29–32 MB, a toplom tapu dodaje
+   ~2 ms samo izolovano. Ako se ipak želi, gornja prijava je gotova i testirana (+2,5 MB samo dok je Journal
+   trenutan).
+2. **Pravi trošak toplog tapa na nov cvijet je slika, ne font** (urađeno u *U4-c (2)* niže, s izmjerenim
+   dobitkom; ovdje je prvobitna procjena):
+   - `_Hero.apply_art` zove `FlowerAssets.get_texture` u istom pozivu u kom je `prefetch` tek poslao zahtjev,
+     pa `load_threaded_get` čeka učitavanje: **1,9–5,7 ms** za T1 / T2 (hub unaprijed učitava samo T3 svih
+     rostera). Prijedlog: kad stranica Albuma postane vidljiva, `FlowerAssets.prefetch` za T1–T2 njenih
+     otkrivenih cvjetova u pozadini (6 cvjetova × 2), i u detalju ne čekati — ako slika još nije gotova,
+     pokazati T3 iz keša i zamijeniti je kad stigne. Očekivano −2 do −6 ms na tap.
+   - `FlowerAssets.prefetch` zove `ResourceLoader.exists` 3 puta po tapu (~0,8 ms; čita `.import`, #367);
+     keš kao `UiJournal.res_exists` bi to skinuo. `FlowerAssets` je zajednički fajl (Home, Shop, polje).
+   - Ostatak: prvi frejm 4–8 ms (novi glifovi na oversamplingu ekrana, prvo slanje novih slika na GPU).
+
+## U4-c (2) — slike tierova unaprijed i bez čekanja
+
+Odobrena sva 3 koraka iz *U4-c · Preporuka*, ista grana `claude/hub-warm-tap`.
+
+### Urađeno
+
+1. **Album traži T1–T2 trenutne stranice unaprijed** (`journal_album.gd`). Kad stranica postane trenutna
+   (`_arm_idle_build`: ulazak, kraj okreta, Album opet vidljiv), red `[type_id, tier]` za T1 i T2 svakog
+   otkrivenog cvijeta (zaključan ne; sezona koja se ne igra ne, jer su kartice siluete bez detalja). Red ide
+   u `_idle_step` prije gradnje sljedeće stranice: najviše 2 zahtjeva po frejmu (`ART_PER_FRAME`), samo kad
+   je ekran miran (`UiActivity.busy()`: prst dolje ili < 650 ms od pokreta, kinetički skrol). Dok prst radi,
+   red čeka, a gradnja sljedeće stranice ide po svom starom pravilu. Na telefonu s malo RAM-a
+   (`LowRamMode`) reda nema. Jednom po stranici (`_art_sid`).
+2. **Detalj ne čeka sliku** (`flower_detail_sheet.gd`, `_Hero` i `_Tier`). `_Hero.art_texture` pita
+   `FlowerAssets.peek_texture`. Ako slika tiera još stiže, veliki cvijet i bunar pokažu T3 (hub ga
+   unaprijed ima za svaki roster), nikad prazno. `_process` heroja gleda koje slike stižu (maska bitova); u
+   frejmu kad stigne, zamijeni veliki cvijet i ponovo nacrta bunare T1–T3. Zamjena je samo nova tekstura,
+   bez tweena i popa (isto i pod Reduce motion); `_process` se ugasi kad nema čekanja.
+3. **`FlowerAssets.gd` (zajednički fajl: Home, Shop, polje, Journal):**
+   - `has_file(path)` — `ResourceLoader.exists` jednom po putanji, pod `Mutex`-om (sigurno iz threada);
+   - `peek_texture(type_id, tier)` — tekstura bez čekanja: iz keša, gotova iz pozadine, ili null i zahtjev;
+   - `is_loading(type_id, tier)` — slika zatražena i još nije gotova;
+   - `wait_for_art` (static, uvijek false u igri) — prekidač za bench A/B: ponašanje kao prije U4-c.
+
+   `get_texture` i `prefetch` rade kao prije (samo `exists` ide kroz `has_file`).
+   **Ispravka moje procjene:** keš za `exists` u tapu ne štedi mjerljivo. `FlowerAssets._cache` već pamti
+   svaki ključ, pa se `exists` za istu putanju i prije zvao jednom; keš pomaže samo kod ponovljenog promašaja
+   (vrsta bez slike, `prefetch` je pita svaki put). Onih ~0,8 ms `exists` iz tapa sada plaća red Albuma u
+   mirnim frejmovima prije tapa.
+
+### Kako je mjereno
+
+Novi način bencha `MM_WARM_PAGE=1` (`redesign_real_journal_bench.gd`, pravi hub): kao igrač, na vidljivoj
+stranici Albuma 1 s gledanja, pa tap na svaki otkriven cvijet (detalj, 3 frejma, zatvaranje, 0,5 s), pa
+animiran okret na sljedeću stranicu; 40 tapova po procesu, svaki cvijet jednom. Brisanje keša na 1,0 stoji.
+Po tapu ispisuje stanje slika T1–T3 prije tapa (`c` u kešu, `L` učitana, `P` učitava se, `-` ništa).
+
+Dvije zamke prije pravog A/B-a:
+
+- **A/B između procesa na zauzetom laptopu ne vrijedi** (drugi Godoti, 2–4 procesa): isti B kod je dao
+  medijanu 11,1 ms pa 17,5 ms u sljedećem procesu, a A 12,5 / 13,1 / 20,2 ms. Zato **A/B u istom procesu,
+  stranica po stranica** (`MM_ART_AB=1`, `FlowerAssets.wait_for_art`): A, B, A, B…; `MM_ART_PHASE` bira kojom
+  počinje, pa svaki cvijet ima i A i B tapove u drugim procesima (upareno po cvijetu).
+- **Stanje bencha mora biti igrivo:** u prvoj probi samo prva sezona se igrala; kartice ostalih su siluete
+  bez detalja, a bench je ipak otvarao detalj direktno (35 od 40 tapova = slučaj koji u igri ne postoji;
+  slike `--c` i u A i u B). Bench sada otključa sve sezone (besplatne `unlocked`, plaćene `owned_paid`) i
+  preskače stranicu koja se ne igra.
+
+### Rezultati (4 procesa × 40 tapova, A/B u istom procesu; 80 A + 80 B)
+
+Ko je imao šta prije tapa: kartica učita svoj tier, kartica T1 cvijeta zatraži T2 (b24 #11b), polje na
+stranici crta roster cvjetova u T1, hub ima T3 svih rostera. U ovom stanju je bez slike ostao **T2 cvijeta
+s karticom T3** (13 od 40 cvjetova, stanje `c-c` u A); B ga je dobio od reda Albuma (`cLc`).
+
+| Topli tap (poziv + 1. frejm) | A (kao prije) | B (U4-c) | Razlika |
+|---|---|---|---|
+| cvijet kome slika tiera fali (13 cvjetova, 26 + 26 tapova) | med. 13,36 · prosjek 12,94 · p90 17,21 ms | med. 9,03 · prosjek 9,72 · p90 13,23 ms | **−4,3 ms** (upareno po cvijetu med. −4,15, prosjek −3,21; B brži za 10 od 13) |
+| isti, po procesu (medijane) | 13,09 · 11,27 · 14,56 · 13,86 | 9,50 · 7,80 · 11,09 · 9,13 | −3,6 · −3,5 · −3,5 · −4,7 |
+| cvijet kome su sve slike već tu (27 cvjetova) | med. 9,29 · prosjek 10,08 | med. 9,64 · prosjek 10,19 | ±0 (šum) |
+| svi tapovi | med. 9,83 · prosjek 11,01 · p90 16,90 | med. 9,36 · prosjek 10,04 · p90 14,17 | −0,5 / −1,0 / −2,7 |
+| najgori od frejmova 0–2 (medijana) | 5,64 | 5,48 | zamjena ne dodaje trzaj |
+
+Dobitak je tačno tamo gdje je tap čekao sliku: −3,5 do −4,7 ms u svakom od 4 procesa. Gdje je slika već
+bila tu, nema razlike (ni gubitka). Koliko tapova je „bez slike" zavisi od zbirke: u benchu trećina. Kod
+igrača koji je cvijeće uzgojio do ★3 polje crta T3 umjesto T1, pa i T2 cvjetovi ostaju bez T1. Takvih tapova
+je onda više, ali to nije izmjereno.
+
+**Memorija:** 7 stranica bez tapova (samo okreti): tekstura A +11,85 MB, B +15,85 MB → **+4,0 MB**
+(13 slika ~256 KB). Plaća se samo za stranice koje igrač otvori a cvijeće ne tapne; tap bi iste slike
+učitao i u A. Na telefonu s malo RAM-a reda nema.
+
+**Skrol Albuma** (`perf_suite_bench` `journal`, stari i novi fajlovi naizmjenično, 3 + 3 procesa, p99 ms):
+
+| | A (kao `4a5a244`) | B (U4-c) |
+|---|---|---|
+| `journal_scroll` p99 | 9,58 · 10,89 · 9,68 (prosjek 10,05) | 9,38 · 11,10 · 9,01 (prosjek 9,83) |
+| `journal_scroll_gold` p99 | 7,74 · 7,93 · 8,73 (prosjek 8,13) | 6,86 · 8,72 · 9,00 (prosjek 8,19) |
+
+Bez pogoršanja: razlike su u šumu (B2 je trčao pri opterećenju 3,3). Skrol u benchu je programski (bez
+dodira), pa red Albuma tu nije ni čekao na `UiActivity`, i opet bez traga.
+
+### Testovi (U4-c)
+
+Na konačnom kodu, kroz kapiju čuvara, jedan headless Godot, `--audio-driver Dummy`:
+
+- **GUT:** **806 / 806** (izolovan APPDATA), s novim `test_flower_assets_cache` (4 testa: `has_file` jednom
+  po putanji i za promašaj, isti odgovor iz `WorkerThreadPool` taska, `peek_texture` ne čeka pa vrati istu
+  teksturu kao `get_texture`, promašaj je null i ne učitava se).
+- **Smokeovi (`smoke-all.ps1 -CleanSave -Workers 1`, isti skup kao U4-b):** **41 / 41 OK** (15,1 min):
+  Journal, hub (`hub_prewarm`, `meta_hub`, `meta_hub_flow`, `hub_chrome`…), Home, Shop, polje
+  (`FlowerAssets` je zajednički), `reduce_motion`, `low_ram_atlas`, `back_button`.
+- **`journal_detail_smoke` 11 (novo):** Album stavi u red 6 slika (T1–T2 tri otkrivena cvijeta), dok je prst
+  dolje (`UiActivity.poke(true)`) ne traži ništa, poslije traži sve; zaključan cvijet ne; s `LowRamMode`
+  red je prazan. Detalj: T1 nije učitan, tap na T1 odmah poslije otvaranja → veliki cvijet je T3 (nikad
+  prazan), slika stigne i zamijeni se u istom frejmu („arrived f0, swapped f0"), `_process` se ugasi; pod
+  Reduce motion zamjena bez skaliranja i tweena.
+- Izmjena poslije A/B mjerenja: dok prst radi, red slika čeka, a gradnja sljedeće stranice ide po svom
+  starom pravilu (prvo je i ona čekala red). U benchu nema dodira, pa je izmjerena putanja ista.
+
+### Odluka
+
+Ostaje. Dobitak ≥ 2 ms je dokazan na tapovima koji su čekali sliku (−4,3 ms medijana, u sva 4 procesa), a
+na ostalim tapovima i na skrolu nema gubitka; cijena je do +4 MB tekstura dok igrač lista stranice
+(ne na telefonu s malo RAM-a). Prosjek svih tapova u benchu je −1,0 ms, p90 −2,7 ms.
 
 ## Za katalog (rezervisano #360–369)
 
@@ -371,12 +560,39 @@ rasterizuju ponovo — vidi *Za UZ*. Jedan frejm na početku klizanja sheeta (0,
   stvarno mijenja dok je skriveno. Pazi da RS i `visible` ostanu usklađeni (vrati RS vidljivost na
   `n.visible and not covered`).
 
+## Za katalog (U4-c, #445–449)
+
+- **#445 · Brojanje glifova po indeksu keša pretjera ~20 puta.** Nunito ima ~20 indeksa keša s težinom 900:
+  svaki `UiStage.font` s drugim razmakom je svoja `FontVariation`, a varijacije iste težine dijele isti keš
+  (#207). Zbir po indeksima je isti glif brojao 20 puta (+150 do +800 „novih" glifova po tapu umjesto ~45).
+  Pravilo: brojač glifova grupiše po (težina, veličina) i uzima max, ne zbir.
+- **#446 · A/B između procesa na zauzetom laptopu ne dokazuje ništa; i stanje bencha mora biti igrivo.**
+  Isti kod je u dva uzastopna procesa dao medijanu toplog tapa 11,1 pa 17,5 ms (drugi Godoti, 2–4 procesa
+  opterećenja), više nego razlika koja se mjeri. A/B ide u istom procesu, naizmjenično po jedinici (stranica
+  Albuma), s prekidačem u kodu (`FlowerAssets.wait_for_art`, kao `GlyphCacheTrim.enabled`) i pola procesa
+  počne s A, pola s B. Drugo: bench je prvo otvarao detalj cvijeća sezona koje se ne igraju (kartice su tamo
+  zaključane siluete, detalja nema) — 35 od 40 tapova je bio slučaj koji u igri ne postoji. Ispis stanja
+  prije svakog tapa (koje slike su u kešu) je to pokazao.
+- **#447 · `load_threaded_get` odmah poslije zahtjeva je sinhrono učitavanje u frejmu tapa.** Detalj je
+  zvao `FlowerAssets.prefetch` pa u istom pozivu `get_texture`: zahtjev još nije ni krenuo, pa
+  `load_threaded_get` učita sliku na glavnom threadu (1,9–5,7 ms po slici). Pravilo: ono što ekran može
+  pokazati drugačije dok slika stiže pita `FlowerAssets.peek_texture` (null dok stiže) i zamijeni sliku u
+  frejmu kad stigne; slike koje će tap trebati traže se ranije, u mirnim frejmovima (red Albuma).
+
 ## Za UZ
 
-- **U4-b:** `GlyphCacheTrim` (#142) izbaci glifove detalja Journala (veličine koje hub ne koristi) iz keša,
-  pa svako prvo otvaranje detalja poslije brisanja plati rasterizaciju (topli tap 11 ms naspram 7 ms bez
-  brisanja, laptop). Prijedlog za vlasnika: detalj (ili `UiJournal`) javi svoje veličine kroz
-  `GlyphCacheTrim.remember_font`, ili se priprema detalja ponovi poslije brisanja. Journal fajl to ne dira.
+- **U4-b → U4-c (riješeno mjerenjem, bez izmjene #142):** brisanje keša (#142) toplom tapu dodaje ~2 ms
+  samo izolovano, u punom tapu nije mjerljivo; prikovani unosi bi koštali +2,5 MB static. Pravi trošak
+  toplog tapa na nov cvijet je bila slika — urađeno u *U4-c (2)*.
+- **U4-c (2) dira zajednički `game/scripts/visual/flower_assets.gd`** (Home, Shop, polje, Journal):
+  `has_file` (keš za `exists`, pod mutexom), `peek_texture`, `is_loading`, `wait_for_art` (samo bench).
+  `get_texture` i `prefetch` rade isto kao prije. Integracija: ako drugi paket mijenja isti fajl, spojiti
+  ručno.
+- **U4-c (2), telefon:** dok slika tiera stiže, detalj pokaže T3 pa ga zamijeni (na laptopu u istom frejmu
+  kad slika stigne, `journal_detail_smoke` 11). Na sporom telefonu bi se zamjena mogla vidjeti kao kratak
+  skok slike ako igrač tapne odmah poslije okreta stranice — vrijedi pogledati na telefonu.
+- **Katalog:** #445 (brojanje glifova), #446 (A/B u istom procesu, igrivo stanje bencha), #447
+  (`load_threaded_get` odmah poslije zahtjeva) — tekst u *Za katalog (U4-c)*.
 - **U4-b, telefon:** prvi frejm otvaranja detalja (~4–8 ms laptop) i čestice heroja dok je detalj otvoren
   (main 0,5–0,8 ms, Reduce motion ih gasi) — vrijedi pogledati na telefonu.
 
