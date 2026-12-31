@@ -7,7 +7,7 @@ povezano:
   - dizajn-build-25
   - dizajn-sljedeci-talas
   - CHECKPOINT
-ai_sažetak: "WIP lokalne sesije za dizajn builda 25 (grana claude/design-b25-01be43), sačuvano 2026-12-27. Glavni dokument je napisala sesija u oblaku (origin/cloud/design-b25). Ovdje je samo ono što tamo fali: sim s blažom krivom levela builda 24, kalibracija festivala s laticama (prelagana, sve profile završe), mapa koda za kasnije stavke (vrijeme, krtica, Bramble, tablet, prevod) i razlike u prijedlozima."
+ai_sažetak: "WIP lokalne sesije za dizajn builda 25 (grana claude/design-b25-01be43), sačuvano 2026-12-27; 2026-12-31 dodan spec formacija prepreka (build-25/formacije-prepreka). Glavni dokument je napisala sesija u oblaku (origin/cloud/design-b25). Ovdje je samo ono što tamo fali: sim s blažom krivom levela builda 24, kalibracija festivala s laticama (prelagana, sve profile završe), mapa koda za kasnije stavke (vrijeme, krtica, Bramble, tablet, prevod) i razlike u prijedlozima."
 ---
 
 # WIP — lokalni dizajn builda 25 (sačuvano 2026-12-27)
@@ -22,6 +22,9 @@ Grana `claude/design-b25-01be43` (od 467ab1d). Master nije diran. Godot nije pok
 |---|---|
 | `scripts/analytics/b24_economy_sim.py` | proširen sim (vidi § 2) |
 | `scripts/analytics/b25_sim_report.py` | izvještaj: dani do sezona, coini po danu, festival, kasna igra, vrijeme |
+| `docs/06-production/build-25/formacije-prepreka.md` | **2026-12-31:** spec B6 formacija prepreka (12 × 3 težine, ritam, Second wind #411, fer pravila, analitika, JSON, kod, FPS, effort, 3 primjera za vlasnika) |
+| `scripts/analytics/b25_formations_draft.json` | nacrt podataka formacija (budući `game/data/run/formations.json`) |
+| `scripts/analytics/b25_formations_check.py` | provjera fer pravila (sve 36 prolaze), crteži (`--draw`), mjerenje nasumičnog toka (`--random N`) |
 | ovaj fajl | bilješka |
 
 **Pažnja pri spajanju:** grana iz oblaka mijenja **iste** fajlove (`b24_economy_sim.py` +207 linija, novi `b25_sim_report.py`), ali na drugi način. Ne spajati obje. Za build 25 vrijedi verzija iz oblaka. Iz ove grane prenijeti samo blažu krivu levela (§ 2.1), ako zatreba.
