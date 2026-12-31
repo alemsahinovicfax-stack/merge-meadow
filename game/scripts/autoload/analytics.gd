@@ -16,6 +16,7 @@ extends Node
 ## Ključ aplikacije iz Aptabase dashboarda (Instructions). Nije tajna — ide u svaki build.
 const APP_KEY := "A-EU-0244822697"
 const STATE_PATH := "user://analytics.json"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const SDK_VERSION := "merge-meadow-gd@1"
 const POLL_SEC := 20.0
 const FLUSH_DELAY_SEC := 2.0
@@ -448,6 +449,8 @@ func _load_state() -> void:
 
 
 func _save_state() -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var tmp := _state_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

@@ -31,6 +31,7 @@ const ADMOB_PLUGIN_CFG := "res://addons/admob/plugin.cfg"
 const ADMOB_BACKEND_SCRIPT := "res://scripts/monetization/admob_backend.gd"
 ## Debug build: dev prekidač „UMP as EEA" (Settings → Developer) da se forma vidi i izvan EU.
 const DEBUG_CFG_PATH := "user://ads_debug.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const REWARDED_LOAD_TIMEOUT_SEC := 8.0
 ## Build 21 (10d): ponovni pokušaj učitavanja s razmakom (ranije 30 s zauvijek); uspjeh i povratak u
 ## igru kreću ispočetka.
@@ -652,7 +653,7 @@ func is_debug_eea_enabled() -> bool:
 
 ## Dev: forma pristanka kao u EU (važi od sljedećeg pokretanja). Samo debug build.
 func set_debug_eea(on: bool) -> void:
-	if not OS.is_debug_build():
+	if not OS.is_debug_build() or RealSaveGuard.writes_blocked():
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("ump", "debug_eea", on)

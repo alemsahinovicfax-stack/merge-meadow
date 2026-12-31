@@ -6,6 +6,8 @@ extends RefCounted
 ## design_handoff_camp. Vidi greske-katalog #25.
 
 const SAVE_PATH := "user://player_save.json"
+## Review N-47: smoke na pravom folderu savea ne piše ništa — ni vraćanje backupa.
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 
 
 ## Prazan string = save nije postojao. Usput gasi Reduce motion u memoriji (ne snima settings.cfg):
@@ -45,6 +47,8 @@ static func press_hold(button: Node) -> void:
 
 
 static func restore_save(tree: SceneTree, backup: String) -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	# Odgođeni save iz Arene (save_player_save_soon) ne smije poslije prepisati vraćeni save.
 	var pending := tree.get_root().get_node_or_null("GameState")
 	if pending and "_save_soon_pending" in pending:

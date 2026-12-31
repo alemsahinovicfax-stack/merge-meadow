@@ -7,6 +7,7 @@ class_name SessionMarker
 extends RefCounted
 
 const PATH := "user://session_state.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const FOREGROUND := "fg"
 const BACKGROUND := "bg"
 
@@ -25,6 +26,8 @@ static func read(path: String = PATH) -> Dictionary:
 
 
 static func write(state: String, build: int, path: String = PATH) -> bool:
+	if RealSaveGuard.writes_blocked():
+		return false
 	var cfg := ConfigFile.new()
 	cfg.set_value("session", "state", state)
 	cfg.set_value("session", "build", build)

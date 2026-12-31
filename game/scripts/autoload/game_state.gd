@@ -22,6 +22,8 @@ signal daily_goals_event(event_name: String, props: Dictionary)
 
 ## Build 23 · G1 Daily Goals (preload: bez class_name, vidi daily_goals.gd).
 const DailyGoalsScript := preload("res://scripts/economy/daily_goals.gd")
+## Review N-47: dev skripta na pravom folderu ne piše ništa i ugasi se (izlaz 3).
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 
 ## Tuned for ArenaSeedChip.DISPLAY_SCALE 1.4 (chip radius 67.2): snap/magnet
 ## scaled 1.4x from the original 100/130.
@@ -424,6 +426,7 @@ var skip_debug_season_unlock: bool = false
 
 
 func _ready() -> void:
+	_refuse_dev_run_on_real_save()
 	# Settings (zvuk, vibracija, pokreti) prije svega ostalog — busovi postoje i bez zvukova.
 	UiSettings.apply(UiSettings.load_settings())
 	_apply_tall_screen()
@@ -514,6 +517,9 @@ func load_player_save() -> bool:
 ## Nečitljivi fajlovi savea se sklone pod novo ime (corrupt-<unix>), ne brišu se. Ako ni to ne
 ## uspije, ostaje stara zaštita: _save_unreadable = igra ne prepisuje fajl.
 func _quarantine_unreadable_saves(paths: Array[String]) -> void:
+	if RealSaveGuard.writes_blocked():
+		_save_unreadable = true
+		return
 	var stamp := int(Time.get_unix_time_from_system())
 	for path in paths:
 		var suffix := ""
@@ -581,6 +587,8 @@ func _save_needs_reset(data: Dictionary) -> bool:
 
 ## Briše save i njegovu kopiju; igra nastavlja kao nova instalacija (tutorijal).
 func _wipe_save_for_reset() -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	for path in [PLAYER_SAVE_PATH, PLAYER_SAVE_BAK_PATH, PLAYER_SAVE_TMP_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -833,9 +841,29 @@ func _build_save_text() -> String:
 	return JSON.stringify(data)
 
 
+## Review N-47: dev skripta (`--script res://scripts/dev/…`) na pravom folderu savea se ugasi poslije
+## prvog frejma sa izlazom 3. Nijedan pisač u user:// ne piše (RealSaveGuard.writes_blocked()); save
+## se samo čita, kao kad se igra pokrene. Skripta se skine s glavne petlje: od nje je prošao samo
+## _initialize (nijedna dev skripta tu ne piše), a ostatak bi u prvom frejmu sam pisao ili brisao —
+## save_persistence_smoke briše player_save.json (provjera 2026-12-31, katalog #415). Izlaz 3 se
+## ponovi i pri gašenju, da krug ne izgleda kao prošao.
+func _refuse_dev_run_on_real_save() -> void:
+	if not RealSaveGuard.writes_blocked():
+		return
+	var reason := RealSaveGuard.refusal()
+	print("%s: %s" % [RealSaveGuard.REFUSED, reason])
+	push_error(reason)
+	get_tree().set_script(null)
+	var refuse := func() -> void: get_tree().quit(RealSaveGuard.EXIT_CODE)
+	get_tree().process_frame.connect(refuse, CONNECT_ONE_SHOT)
+	tree_exiting.connect(refuse, CONNECT_ONE_SHOT)
+
+
 ## Piše tmp, sačuva prethodni fajl kao .bak, pa preimenuje tmp preko živog.
 ## Ako preimenovanje ne uspije, živi fajl se ne briše prije uspjeha.
 func _write_save_atomic(text: String) -> bool:
+	if RealSaveGuard.writes_blocked():
+		return false
 	var tmp := FileAccess.open(PLAYER_SAVE_TMP_PATH, FileAccess.WRITE)
 	if tmp == null:
 		push_error("GameState: could not write %s" % PLAYER_SAVE_TMP_PATH)
