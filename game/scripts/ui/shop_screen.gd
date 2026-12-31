@@ -491,10 +491,10 @@ func get_booster_card(booster_id: String) -> ShopBoosterCard:
 	return boosters.call("booster_card", booster_id) as ShopBoosterCard if boosters != null else null
 
 
-func get_season_card(sku: String) -> SeasonPackCard:
+func get_season_card(sku: String) -> SeasonShopCard:
 	_finish_build()
 	var seasons := _page("seasons")
-	return seasons.card_for_sku(sku) as SeasonPackCard if seasons != null else null
+	return seasons.call("season_card_for_sku", sku) as SeasonShopCard if seasons != null else null
 
 
 func get_support_card(sku: String) -> ShopSupportCard:
