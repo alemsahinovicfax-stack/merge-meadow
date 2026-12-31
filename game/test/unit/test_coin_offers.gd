@@ -206,7 +206,7 @@ func test_remove_ads_and_starter_pack_stay_hidden() -> void:
 	assert_false(_gs.ads_removed)
 	assert_false(_gs.starter_pack_owned)
 	assert_eq(_gs.wallet_coins, 100000)
-	assert_false(UiShopV2.visible_tabs().has("support"), "no Support tab (Remove Ads, Starter Pack, Restore)")
+	assert_true(UiShopV2.visible_tabs().has("support"), "O1: Support tab stays (Not available, no Restore)")
 
 
 func test_ember_hidden_while_not_in_game() -> void:

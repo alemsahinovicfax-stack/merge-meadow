@@ -185,8 +185,9 @@ Iz njega: komadi pripreme Boosters ≤ 2,8 ms osim rigova (hub: 35 komada, max 2
 pod otvorenim sheetom 4 reda se ne crtaju, poslije zatvaranja 0; telefonski put (veo ×2, vinjeta)
 provjeren; Free coins: „Looks still owns the row (before U2) — Support waits" (dok U2 ne uđe).
 
-**GUT** (pun, čist APPDATA, 31. 12. 01:53): **762 / 764** (asserta 11 613 / 11 615). Padaju samo dva stara testa koja tvrde suprotno od O1
-(`test_iap_switch.gd:39`, `test_coin_offers.gd:209` — tuđi; prijedlog u Za UZ 3). Novi:
+**GUT** (pun, čist APPDATA, 31. 12. 01:58): **764 / 764** (asserta 11 615). Prije toga (01:53)
+762 / 764: padala su samo dva stara asserta koja tvrde suprotno od O1 — okrenuta uz odobrenje
+koordinatora (Za UZ 3). Novi:
 `test_booster_catalog.gd` (katalog, ugovor U3b), `test_support_guard.gd` (čuvar, 8 / 8),
 `test_loot_card_text.gd` (tekstovi Loot kartice staju za sve parove; pomoćnici fit).
 
@@ -277,10 +278,14 @@ Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
    izbacuje red i bilježenje ponude iz Looksa (`on_shown`). Do tada je red u Looksu, nikad u oba.
    Poslije U2 `shop_support_free_coins_smoke` ispiše da je red u Supportu (dio 2) — dobra provjera
    pri spajanju.
-3. **Dva stara testa protiv O1** (tuđi fajlovi, pitanje poslano koordinatoru 31. 12.):
-   `test_iap_switch.gd:39` očekuje tabove bez Supporta, `test_coin_offers.gd:209` „no Support tab".
-   O1 to namjerno mijenja (Support se vidi, „Not available", bez Restorea). Prijedlog: prvi assert →
-   `UiShopV2.TABS`, drugi → `has("support")` true. Ostatak testova ostaje.
+3. **Izmjene tuđih testova (O1), odobrio koordinator 31. 12.** — po jedan assert, ništa drugo:
+   - `test_iap_switch.gd:39`: tabovi bez IAP-a `["seasons", "looks", "boosters"]` → `UiShopV2.TABS`
+     („O1: Support tab stays without IAP").
+   - `test_coin_offers.gd:209`: `assert_false(…has("support"))` → `assert_true(…has("support"))`
+     („O1: Support tab stays (Not available, no Restore)").
+   Razlog: O1 je odobren dizajn, a Support postoji i bez IAP-a (u njega prelazi Free coins iz U2).
+   Pillar 2 i dalje čuvaju `test_support_guard.gd` (oba smjera) i `shop_support_smoke` — okretanje
+   asserta ne skida zaštitu. Poslije izmjene GUT 764 / 764.
 4. **Komentar `UiShopV2.visible_tabs` (U0a)** još kaže da se Support bez IAP-a skriva — zastario
    poslije O1.
 5. **Dugme u sheetu:** `UiCoinPrice.L` (kao druge kartice), ne puna širina iz mockupa —
@@ -310,6 +315,7 @@ preklapanja; sheet na 16:9 ostavlja veo iznad (pozornica se ne smanjuje ispod 88
 ## Commitovi
 
 - `5df5f69` — U3a: Boosters + Support (kod, art, testovi, bench, ovaj izvještaj).
-- sljedeći „Docs" commit — hash u ovoj sekciji i slike.
+- `fcc1fb5` — Docs: hash u ovoj sekciji i slike.
+- sljedeći commit — O1 asserti u `test_iap_switch` / `test_coin_offers` (Za UZ 3), GUT 764 / 764.
 
 Grana `claude/redesign-u3a-boosters`, nije pushana.
