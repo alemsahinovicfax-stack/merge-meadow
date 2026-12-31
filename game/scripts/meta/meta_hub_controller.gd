@@ -139,6 +139,12 @@ func _ready() -> void:
 	# Android reports the cutout a frame after the window exists.
 	call_deferred("_refresh_safe_insets")
 	refresh_top_bar()
+	# N-42: Godot zove _exit_tree huba tek kad su sva djeca izašla, pa bi stranica tamo dobila
+	# hub_page_left van stabla. Djeca izlaze od zadnjeg: ovaj čvor (iza stranica) izlazi prije njih.
+	var exit_marker := Node.new()
+	exit_marker.name = "HubExitMarker"
+	exit_marker.tree_exiting.connect(_leave_pages)
+	add_child(exit_marker)
 
 
 var _guide_acc: float = 0.0
@@ -404,6 +410,8 @@ func _on_page_changed(index: int) -> void:
 	_load_neighbors(index)
 	_update_tab_highlight(index)
 	refresh_top_bar()
+	# Ugovor kuka (N-40): ulaz = refresh_for_meta_hub, pa hub_page_entered, u istom frejmu. Stranica
+	# koja ima oba ne radi isti posao dvaput (Shop: kuka ne radi ništa kad je ulaz već bio u frejmu).
 	_refresh_embedded_page(index)
 	# Journal briše "novo" tek u refresh_for_meta_hub, pa badge ide poslije.
 	_refresh_tab_badges()
@@ -1006,12 +1014,18 @@ func _notify_arena_page_active(active: bool) -> void:
 		_arena_page.call("set_arena_page_active", active)
 
 
-func _exit_tree() -> void:
+## Izlazak iz huba: pokrov nazad, trenutna stranica dobije hub_page_left dok je još u stablu
+## (HubExitMarker; tween, get_tree() i zvuk tu rade). Drugi poziv (_exit_tree) ne radi ništa.
+func _leave_pages() -> void:
 	end_cover_draws(true)
 	var entered := _page_node(_entered_page)
 	_entered_page = -1
 	if entered != null and entered.has_method("hub_page_left"):
 		entered.call("hub_page_left")
+
+
+func _exit_tree() -> void:
+	_leave_pages()
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
 	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).

@@ -37,6 +37,25 @@ static func in_scroll(control: Control) -> bool:
 	return find_scroll(control.get_parent()) != null
 
 
+## Tačka je na kontroli i u vidljivom dijelu svakog roditelja koji je odsijeca (ScrollContainer,
+## clip_contents) — kao kad GUI bira kontrolu pod prstom. _input to sam ne zna: traka odskrolana
+## van liste (iznad zaglavlja, tabova) inače hvata dodir i blokira swipe huba (review N-41).
+## Penje se samo kroz CanvasIteme istog platna: top_level, CanvasLayer i Viewport prekidaju
+## odsijecanje (i imaju svoje koordinate).
+static func visible_at(control: Control, global_pos: Vector2) -> bool:
+	if control == null or not control.get_global_rect().has_point(global_pos):
+		return false
+	var item: CanvasItem = control
+	while item != null and not item.top_level:
+		var parent := item.get_parent()
+		var clip := parent as Control
+		if clip != null and (clip is ScrollContainer or clip.clip_contents) \
+				and not clip.get_global_rect().has_point(global_pos):
+			return false
+		item = parent as CanvasItem
+	return true
+
+
 ## Djeca skrola koja samo crtaju ne smiju pojesti dodir (Control je po defaultu STOP).
 static func let_touch_through(node: Node) -> void:
 	for child in node.get_children():

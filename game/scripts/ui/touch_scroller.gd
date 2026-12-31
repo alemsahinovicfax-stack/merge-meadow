@@ -135,7 +135,8 @@ func _input(event: InputEvent) -> void:
 func _begin(pos: Vector2, from_touch: bool) -> void:
 	_active = false
 	_scrolling = false
-	if not _usable() or not _scroll.get_global_rect().has_point(pos):
+	# Samo vidljivi dio: traka u listi odskrolana van liste ne hvata dodir (N-41).
+	if not _usable() or not DRAG_SCROLL.visible_at(_scroll, pos):
 		return
 	# Dodir zaustavlja inerciju prošle geste.
 	_fling = 0.0
