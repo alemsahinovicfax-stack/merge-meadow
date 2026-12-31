@@ -299,6 +299,17 @@ Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
    laptopu (zavisno od opterećenja); prvi klip je odvojen u svoj komad. Dalje dijeljenje traži izmjenu
    `muncher_rig.gd` / `ui_pip.gd` (niko ne dira) — npr. `build_step()` po pogledu. Brojke u § FPS.
 
+## Slike (6 omjera)
+
+`boosters_matrix_capture.gd` kroz `screen-matrix.ps1 -Offscreen` na 16:9, 19,5:9, 20:9, 21:9,
+tablet 16:10 i 4:3 — 9 kadrova po omjeru (lista, kraj liste, sheet, sheet T3, sheet kupljen, sheet RM,
+Support bez IAP-a, „Not available" oblačić, Support s IAP-om). Slike nisu u repou (scratch sesije);
+pregledane: na 20:9 je pao opis cilja Loot kartice (ispravljeno, gore), ostalo bez sječenja i
+preklapanja; sheet na 16:9 ostavlja veo iznad (pozornica se ne smanjuje ispod 880 na telefonima).
+
 ## Commitovi
 
-⏳
+- `5df5f69` — U3a: Boosters + Support (kod, art, testovi, bench, ovaj izvještaj).
+- sljedeći „Docs" commit — hash u ovoj sekciji i slike.
+
+Grana `claude/redesign-u3a-boosters`, nije pushana.
