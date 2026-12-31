@@ -47,6 +47,9 @@ const ARENA_MERGE_STACK := 4
 ## Dnevni poklon (balans ciklus 1: ranije 8 C + 3 sjemena — nevidljivo uz nove cijene).
 ## Build 23 (G2): = dan 1 niza; cijeli niz je DailyGiftDomain.LADDER.
 const DAILY_CHEST_COINS := 75
+## Review N-46: sat više od ovoliko dana iza dana igre = greška sata, dan igre postane današnji.
+## Do ovoliko (let preko vremenske zone) dan igre čeka kao prije (N-23).
+const CLOCK_FIX_DAYS := 2
 const DAILY_CHEST_SEEDS := 5
 const MAX_MERGE_TIER := 3
 const MAGNET_MAX_LEVEL := 4
@@ -142,8 +145,21 @@ var wallet_coins: int = 0
 var last_failed: bool = false
 var last_raw_seed_total: int = 0
 var loot_doubled: bool = false
-## Review N-23: najveći lokalni dan koji je igra vidjela (game_day). U saveu.
+## Review N-23: dan igre (game_day) — najveći lokalni dan koji je igra vidjela; od N-46 se vrati na
+## današnji kad je sat bio više od CLOCK_FIX_DAYS dana ispred. U saveu.
 var max_seen_day: String = ""
+## Review N-46: najveći dan koji je sat uređaja ikad pokazao (≥ max_seen_day). U saveu.
+var day_high: String = ""
+## Review N-46: dani koje je skok sata unaprijed preskočio, [day_gap_from, day_gap_to) — nikad nisu
+## bili dan igre, pa ih igra smije dati kad se sat vrati. U saveu; prazno = nema.
+var day_gap_from: String = ""
+var day_gap_to: String = ""
+## Review N-46: dan igre koji je već bio dan igre (sat vraćen, pa opet naprijed) — nagrade tog dana su
+## već uzete. U saveu.
+var day_reused: String = ""
+## Stari save (bez day_high): prvo odmrzavanje smatra dane od danas do max_seen_day svježim — stari
+## build nije pamtio koje je dane preskočio. Samo u memoriji.
+var _day_legacy: bool = false
 ## Samo testovi: lažni lokalni datum („YYYY-MM-DD") umjesto sata sistema (kao WeeklySeedDomain.debug_date).
 var debug_today: String = ""
 ## Review N-24: coini koje je Revive skinuo (pola plijena s pada) dok nastavljeni run ne završi.
@@ -784,6 +800,9 @@ func _build_save_text() -> String:
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
 		"max_seen_day": max_seen_day,
+		"day_high": day_high,
+		"day_gap": [day_gap_from, day_gap_to],
+		"day_reused": day_reused,
 		DailyGiftDomain.SAVE_KEY: daily_gift.save_value(),
 		# Review N-24: plijen runa koji još nije u korpi (ekran plijena, ×2, Revive) — preživi gašenje.
 		"pending_loot": _parse_string_int_dict(last_seed_bag),
@@ -1193,6 +1212,7 @@ func _apply_save_dict(data: Dictionary) -> bool:
 		daily_gift.last_seen_day, daily_goals.day, arena_domain.combo_coin_day, arena_domain.daily_day,
 		arena_domain.daily_claimed_day, rewarded_spots.free_day,
 	])
+	_load_day_clock(data)
 	_normalize_season_progress()
 	if data.has("season_upgrades"):
 		season_upgrades = _parse_season_upgrades(data.get("season_upgrades", {}))
@@ -2640,17 +2660,148 @@ func try_grant_arena_combo_coins() -> int:
 
 
 ## Review N-23: dan za dnevne nagrade (sanduk, Pipov poklon, dnevni ciljevi, strop Arene, weekly
-## bloom, Free coins, sjeme berbe) = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u
-## saveu). Datum vraćen unazad — ručno ili letom preko vremenske zone — ne pravi novi dan: nagrade
-## tog najvećeg dana koje još nisu uzete i dalje stoje, a sljedeće čekaju da kalendar pređe taj
-## dan (ništa se ne gubi, samo se čeka). Skok unaprijed radi kao i prije (bez servera se ne
-## razlikuje od pravog vremena), ali poslije njega dnevne nagrade stoje dok pravi datum ne stigne.
+## bloom, Free coins, sjeme berbe) = dan igre (`max_seen_day`, u saveu). Datum vraćen unazad za
+## najviše CLOCK_FIX_DAYS dana — let preko vremenske zone — ne pravi novi dan: nagrade najvećeg dana
+## koje još nisu uzete i dalje stoje, a sljedeće čekaju da kalendar pređe taj dan.
+## Review N-46 (odluka 2026-12-31): sat koji je bio više od CLOCK_FIX_DAYS dana ispred (prazna
+## baterija, ručno namješten sat) se ne čeka — dan igre postane današnji. Pravilo: SVAKI DAN IGRE
+## DAJE NAGRADE NAJVIŠE JEDNOM. Dani koje je skok unaprijed preskočio (day_gap) su svježi; dani koji
+## su već bili dan igre (prošli, i oni dok je sat bio ispred) su iskorišteni: kad kalendar opet
+## stigne do njih, igra ih broji kao uzete (_reuse_day). Danas, kad je iskorišten, ne daje ništa
+## (igrač gubi najviše taj dan); varanje satom tako ne daje ništa što skok unaprijed ne daje već danas.
 ## Analitika i ActivityLog i dalje broje stvarni lokalni datum (`_today_key`).
 func game_day() -> String:
 	var today := _today_key()
-	if ActivityLog.is_new_day(max_seen_day, today):
+	var t := ActivityLog.day_number(today)
+	var g := ActivityLog.day_number(max_seen_day)
+	if t < 0 or g < 0:
+		# Prvi dan ili pokvaren ključ: staro pravilo (različit ključ = novi dan).
+		if ActivityLog.is_new_day(max_seen_day, today):
+			max_seen_day = today
+		if ActivityLog.day_number(day_high) < ActivityLog.day_number(max_seen_day):
+			day_high = max_seen_day
+		return max_seen_day
+	var h := maxi(g, ActivityLog.day_number(day_high))
+	if t > h:
+		# Dan koji sat još nikad nije pokazao. Skok veći od CLOCK_FIX_DAYS: dani između nikad nisu bili
+		# dan igre (svježi, ako se sat vrati); stari razmak je tada iza kalendara i ne vrijedi više.
+		if t - h > CLOCK_FIX_DAYS:
+			day_gap_from = DailyGiftDomain.days_ago(today, t - h - 1)
+			day_gap_to = today
+		else:
+			_clear_day_gap()
+		_day_legacy = false
 		max_seen_day = today
+		day_high = today
+		return max_seen_day
+	if g - t > CLOCK_FIX_DAYS:
+		_unfreeze_game_day(today, t, g)
+	elif t > g:
+		# Hod naprijed poslije odmrzavanja (sat još iza najvećeg dana koji je pokazao).
+		max_seen_day = today
+		if _day_gap_has(t):
+			_use_gap_day(today)
+		else:
+			_reuse_day(today)
 	return max_seen_day
+
+
+## Danas je dan igre koji je već bio dan igre (N-46): njegove nagrade su već uzete.
+func is_game_day_reused() -> bool:
+	var day := game_day()
+	return not day_reused.is_empty() and day_reused == day
+
+
+func _day_gap_has(t: int) -> bool:
+	var a := ActivityLog.day_number(day_gap_from)
+	var b := ActivityLog.day_number(day_gap_to)
+	return a >= 0 and b > a and t >= a and t < b
+
+
+## Svjež dan postane dan igre: od sada je iskorišten (razmak počinje sutra).
+func _use_gap_day(today: String) -> void:
+	day_reused = ""
+	day_gap_from = DailyGiftDomain.days_ago(today, -1)
+	if ActivityLog.day_number(day_gap_from) >= ActivityLog.day_number(day_gap_to):
+		_clear_day_gap()
+
+
+func _clear_day_gap() -> void:
+	day_gap_from = ""
+	day_gap_to = ""
+
+
+## N-46: sat je više od CLOCK_FIX_DAYS dana iza dana igre → dan igre postane današnji. Oznake dnevnih
+## nagrada iza današnjeg dana se spuste: na jučer kad je danas svjež dan (nikad nije bio dan igre),
+## inače na danas (današnje nagrade su već uzete). Svježi dani poslije današnjeg ostaju svježi.
+func _unfreeze_game_day(today: String, t: int, g: int) -> void:
+	var fresh := _day_gap_has(t)
+	if _day_legacy:
+		# Stari save: dani od danas do starog dana igre (bez njega) se smatraju preskočenim.
+		fresh = true
+		day_gap_to = max_seen_day
+	_day_legacy = false
+	var mark := DailyGiftDomain.days_ago(today, 1) if fresh else today
+	_set_day_marks(func(day: String) -> String:
+		return mark if ActivityLog.day_number(day) > t else day)
+	field_harvest.clamp_seed_days_after(t, mark)
+	max_seen_day = today
+	if fresh:
+		_use_gap_day(today)
+	else:
+		_reuse_day(today)
+	note_analytics("clock_fix", {"ahead": g - t, "fresh": fresh})
+	save_player_save_soon()
+
+
+## N-46: kalendar je stigao do dana koji je već bio dan igre — njegove nagrade su uzete.
+func _reuse_day(today: String) -> void:
+	var t := ActivityLog.day_number(today)
+	_set_day_marks(func(day: String) -> String:
+		return today if ActivityLog.day_number(day) < t else day)
+	# Razmak ostaje i kad je sat na njegovom kraju: njegovi dani su i dalje svježi ako se sat vrati
+	# (sat koji poslije svakog restarta skoči na isti krivi datum ne smije opet zamrznuti nagrade).
+	# Nestaje kad se njegovi dani potroše (_use_gap_day) ili kad kalendar pređe najveći dan.
+	day_reused = today
+	_use_daily_caps()
+	save_player_save_soon()
+
+
+## Dnevni stropovi iskorištenog dana su puni (Arena combo coini, Free coins).
+func _use_daily_caps() -> void:
+	arena_domain.combo_coins_granted_today = ArenaDomain.COMBO_COIN_DAILY_CAP
+	rewarded_spots.free_count = rewarded_spots.free_coins_daily
+
+
+## Oznake dana dnevnih nagrada (dan zadnjeg uzimanja / viđenja) — `fn(dan) -> novi dan`.
+func _set_day_marks(fn: Callable) -> void:
+	last_daily_chest_day = fn.call(last_daily_chest_day)
+	daily_gift.last_claim_day = fn.call(daily_gift.last_claim_day)
+	daily_gift.pip_day = fn.call(daily_gift.pip_day)
+	daily_gift.last_seen_day = fn.call(daily_gift.last_seen_day)
+	daily_goals.day = fn.call(daily_goals.day)
+	daily_goals.opened_day = fn.call(daily_goals.opened_day)
+	arena_domain.combo_coin_day = fn.call(arena_domain.combo_coin_day)
+	arena_domain.daily_day = fn.call(arena_domain.daily_day)
+	arena_domain.daily_claimed_day = fn.call(arena_domain.daily_claimed_day)
+	rewarded_spots.free_day = fn.call(rewarded_spots.free_day)
+	field_harvest.bag_note_day = fn.call(field_harvest.bag_note_day)
+
+
+func _load_day_clock(data: Dictionary) -> void:
+	_day_legacy = not data.has("day_high")
+	day_high = str(data.get("day_high", ""))
+	if ActivityLog.day_number(day_high) < ActivityLog.day_number(max_seen_day):
+		day_high = max_seen_day
+	_clear_day_gap()
+	var gap: Variant = data.get("day_gap", [])
+	if gap is Array and (gap as Array).size() == 2:
+		var a := str(gap[0])
+		var b := str(gap[1])
+		if ActivityLog.day_number(a) >= 0 and ActivityLog.day_number(b) > ActivityLog.day_number(a):
+			day_gap_from = a
+			day_gap_to = b
+	day_reused = str(data.get("day_reused", ""))
 
 
 ## Najkasniji ispravan dan iz liste („YYYY-MM-DD"); "" kad nijedan ne valja.
@@ -2780,7 +2931,7 @@ func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 	out["coins"] = coins
 	_add_coins(coins, "field")
 	_daily_goals_note(DailyGoalsScript.HARVEST, 1)
-	if not type_id.is_empty() and field_harvest.roll_seed(season_id, spot, today):
+	if not type_id.is_empty() and not is_game_day_reused() and field_harvest.roll_seed(season_id, spot, today):
 		var added := add_seeds_to_bag(type_id, 1)
 		if added > 0:
 			field_harvest.note_seed(season_id, spot, today)
@@ -2792,9 +2943,10 @@ func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 	return out
 
 
-## Mjesto danas još može pustiti sjeme (FIX-TEL-9c: najviše jednom dnevno po mjestu).
+## Mjesto danas još može pustiti sjeme (FIX-TEL-9c: najviše jednom dnevno po mjestu). Iskorišten dan
+## igre (N-46) ne pušta sjeme — to je bilo kad je taj dan prvi put bio dan igre.
 func field_can_drop_seed(season_id: String, spot: int) -> bool:
-	return field_harvest.can_drop_seed(season_id, spot, game_day())
+	return field_harvest.can_drop_seed(season_id, spot, game_day()) and not is_game_day_reused()
 
 
 ## Oblačić „Basket full" jednom dnevno (sjeme berbe nije stalo u korpu).

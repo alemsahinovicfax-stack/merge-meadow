@@ -42,7 +42,8 @@ const ONE_SHOTS: Array[String] = ["first_fail"]
 ## Build 23: događaji o greškama traže novu politiku privatnosti i Data safety (*Crash logs*).
 ## ISKLJUČENO dok vlasnik ne objavi politiku (analitika-v2.md § 5, 6, 8) — tada jedan red: true.
 const ERROR_EVENTS_ENABLED := false
-const ERROR_EVENTS: Array[String] = ["err_unclean", "err_save_restored", "err_save_unreadable"]
+## Review N-46: `err_clock` = sat je bio više od 2 dana ispred i dan igre se vratio na današnji.
+const ERROR_EVENTS: Array[String] = ["err_unclean", "err_save_restored", "err_save_unreadable", "err_clock"]
 ## `summary` na pauzi najviše ovoliko puta dnevno (ostatak ide na prelazu dana) — Aptabase budžet.
 const SUMMARY_MAX_PER_DAY := 2
 ## Pad / prelaz se broji samo za ove levele (BAL-01: zid na 15–20).
