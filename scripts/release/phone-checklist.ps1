@@ -1,6 +1,7 @@
 ﻿# Ručna lista „provjeri rukom na telefonu“ (release-check.ps1, korak 6/6; review N-30, 2026-12-29).
 # Vlasnik je prolazi na telefonu, s builda iz internog testa. Redoslijed: prvo novo u ovom buildu, pa
-# redizajn (svaki paket kad je u kodu), pa stare stavke iz buildova 14-22. Stavka je „uradi -> mora biti“.
+# redizajn (svaki paket kad je u kodu), pa stare stavke iz buildova 14-22. Stavka je „uradi -> mora biti“;
+# stavke za 1.1 (2026-12-31, mm-watchdog\queue.md i koordinator) nose i koliko traju (~N min).
 #
 #   . "$PSScriptRoot\release\phone-checklist.ps1"
 #   Get-PhoneChecklist $gameDir   # sekcije { Title; Items }
@@ -32,18 +33,20 @@ function Get-PhoneChecklist([string]$GameDir) {
         'Korpa: izaberi korpu na Home polju pa igraj run -> Pip je nosi na leđima s tim cvijetom, i na traci napretka; bez izabrane korpe nema je',
         'Let cvijeta: Upgrades (gore desno) -> kupi level -> 3-5 cvjetova i coin polete od cijene do nove tačke levela, pa ona zasvijetli; s Reduce motion tačka zasvijetli odmah',
         'Mali RAM (D4), telefon sa ≤ 4 GB: Shop -> Looks skrol do dna, uđi u run, vrati se, otvori Journal -> sve se učita, bez rušenja i bez praznih sličica (igra danas ne pokazuje je li mod uključen)',
-        'Android Back na svakom ekranu (popravka Q-02): Back ili potez s ivice na otvorenom Ormaru, Settingsu, detalju cvijeta, u pauzi i usred runa -> zatvori prozor ili pauzira run; igra se zatvori samo s Homea bez otvorenih prozora',
+        'Android Back na svakom ekranu (Q-02): Back ili potez s ivice na otvorenom Ormaru, Settingsu, detalju cvijeta, u pauzi i usred runa -> zatvori prozor ili pauzira run; na Homeu bez ičega otvorenog prvi Back pokaže „Press back again to exit“, tek drugi Back u 2 s ugasi igru (~3 min)',
+        'Splash (N-48): pokreni igru i tapkaj po sredini i dnu ekrana dok se učitava -> kad se Home pokaže, nijedno dugme nije pritisnuto (ne otvori se Play, Shop ni Journal); ako jeste, popravka N-48 nije u buildu (~1 min)',
         'Tekst na telefonu koji nije širok 1080 px (Q-01): otvori polje sezone i ne diraj ga 15 s; pogledaj i Level Path, izbor Endlessa i dnevni poklon -> „Play“ i ostali natpisi ostaju čitljiv tekst, nikad crni blok'
     )
     if (Test-SecondWindOn $GameDir) {
-        $new += 'Second wind (uključen u levels.json): 3 pada zaredom na istom kamenu -> uvod levela „Second wind · fewer obstacles“; Pause -> Quit se ne broji kao pad'
+        $new += 'Lakši level / Second wind (uključen u levels.json; svaki level na čelu puta, ne Endless ni ponavljanje pređenog): padni 2 puta zaredom na istom levelu -> treći pokušaj ima pilulu „A gentle breeze helps you“ i manje prepreka; poslije 3, 5 i 7 padova još lakše, poslije 7 skoro bez prepreka; Pause -> Quit se ne broji kao pad; prelaz levela vraća na početak (~10 min)'
     }
     $sections = @([pscustomobject]@{ Title = "Novo u ovom buildu (23 + 24)"; Items = $new })
 
     $parts = @(
         @{ Title = "Redizajn Shopa: Seasons (U1)"; Marker = "scripts\ui\shop\season_sheet.gd"; Items = @(
             'Shop -> Seasons: tri kartice pune tab, animira se samo srednja; tap na karticu -> pop-up raste iz nje (polje, Pip reaguje na tap, ladica sa 6 cvjetova)',
-            'Shop -> Seasons: kupovina kao do sada: dva tapa, traka potvrde 3 s, „Need N more coins“; poslije kupovine Pip skoči, „Open on Home“ vodi na tu sezonu'
+            'Shop -> Seasons: kupovina kao do sada: dva tapa, traka potvrde 3 s, „Need N more coins“; poslije kupovine Pip skoči, „Open on Home“ vodi na tu sezonu',
+            'Pop-up sezone, kupovina tek na puštanje (N-58): pritisni dugme cijene, pa ne puštajući povuci prst na ručku ladice i tamo pusti -> ništa se ne kupi ni ne naoruža; običan tap (pusti na dugmetu) -> kupovina kao na kartici (~2 min)'
         ) },
         @{ Title = "Redizajn Shopa: Looks (U2)"; Marker = "scripts\ui\shop\look_sheet.gd"; Items = @(
             'Shop -> Looks: traka gore (Pip · Meadow · Trail, filter All / Not yours yet / Yours) ostaje dok skroluješ',
@@ -51,17 +54,24 @@ function Get-PhoneChecklist([string]$GameDir) {
         ) },
         @{ Title = "Redizajn Shopa: Boosters i Support (U3a)"; Marker = "scripts\ui\shop\shop_booster_sheet.gd"; Items = @(
             'Shop -> Boosters: Merge Hint otvori živi pregled Arene; Loot Burst postane „Open on Home“ kad je cilj dostignut',
-            'Shop -> Support: kad kupovina ne radi, miran tekst i „Not available“, bez greške'
+            'Shop -> Support: kad kupovina ne radi, miran tekst i „Not available“, bez greške',
+            'Shop -> Boosters (N-54): kartice traka se pojave ~2 s poslije otvaranja taba (namjerno, zbog glađih frejmova); kad se pojave, ništa ispod ne skoči i skrol ne trzne (~1 min)'
         ) },
         @{ Title = "Redizajn: Boosts, 4 traka (U3b)"; Marker = "scripts\ui\boosts\boost_track_sheet.gd"; Items = @(
             'Boosts: Auto Merge, Magnet, Twin Seeds i Loot Boost (Shop -> Boosters i Home -> Boosts) otvore isti pregled, s istim levelima; kupuje se samo sljedeći level',
-            'Boosts: kad fali cvijet ili coini, dugme se trese i ekran ode u Camp (nikad u Shop)'
+            'Boosts: kad fali cvijet ili coini, dugme se trese i ekran ode u Camp (nikad u Shop)',
+            'Boosts kartice u Shopu i na Homeu: kupi nivo jedne trake u Shop -> Boosters, pa otvori Home -> Boosts -> ista traka ima isti nivo i istu cijenu sljedećeg; obrnuto isto (~2 min)',
+            'Boosts, brzi tapovi (N-49): na dugme cijene trake tapni brzo 3-4 puta zaredom (u Shopu i na Homeu) -> kupi se tačno jedan nivo, coini skinuti jednom (~2 min)'
         ) },
         @{ Title = "Redizajn Journala (U4)"; Marker = "scripts\ui\journal\journal_album.gd"; Items = @(
             'Journal: knjiga, stranica po sezoni, tabovi se listaju potezom; 3 kartice u redu, zlatno dugme „+60“ uzme nagradu',
             'Journal: tap na karticu -> detalj klizne gore, strelice vode na sljedeći cvijet; detalj ne prekriva brojače gore ni meni dole',
             'Journal: indeks All · Rewards · New · Missing radi; zalijepljeno zaglavlje ne otvara red ispod; oznaka „Week“ ne skraćuje imena',
-            'Journal: okret stranice i Collect bez zastoja; s Reduce motion bez okretanja, samo smjena'
+            'Journal: okret stranice i Collect bez zastoja; s Reduce motion bez okretanja, samo smjena',
+            'Journal Collect N: stranica sezone s više neuzetih nagrada -> gore uz sezonu zlatno dugme „Collect N“; tap -> coini odlete u novčanik, novčanik poraste tačno za N, nagrade na stranici su uzete, dugme nestane (~2 min)',
+            'Journal, hladni ulaz (U4): ugasi igru i izbaci je iz nedavnih, pokreni je, pa čim se pojavi Home odmah otvori Journal (tap ili potez) -> Journal se otvori bez zastoja i bez praznog ekrana (~1 min)',
+            'Journal, detalj cvijeta (U4-b): prvi put otvori detalj -> klizne glatko, oko velike slike lete čestice; s Reduce motion bez čestica (~1 min)',
+            'Journal, tap odmah poslije okreta (U4-c): okreni stranicu pa odmah tapni cvijet koji nije T3 -> detalj pokaže sliku tog tiera; kratak skok slike (T3 -> pravi tier) na sporom telefonu je poznat, javi ako smeta (~1 min)'
         ) }
     )
     $anyRedesign = $false
@@ -74,7 +84,11 @@ function Get-PhoneChecklist([string]$GameDir) {
         }
     }
     if ($anyRedesign) {
-        $sections += [pscustomobject]@{ Title = "Redizajn svuda"; Items = @('Redizajn svuda: skrol prstom preko kartica i dugmadi na novim ekranima; s Reduce motion ništa ne skače, prelazi su kraći; Android Back zatvori pop-up') }
+        $sections += [pscustomobject]@{ Title = "Redizajn svuda"; Items = @(
+            'Redizajn, skrol: na svakom novom ekranu skroluj prstom preko kartica i dugmadi -> skrol radi, ništa se ne kupi ni ne otvori dok prst klizi (~2 min)',
+            'Redizajn, Back na novim prozorima: pop-up sezone, Boosters sheet, pregled trake Boosts (Shop i Home), detalj cvijeta u Journalu -> svaki Back zatvori samo taj prozor, ekran ispod ostane; nijedan ne ugasi igru (~3 min)',
+            'Redizajn, Reduce motion: Settings -> Gameplay -> Reduce motion uključi, pa prođi Shop (Seasons pop-up, Boosters, Support), Home -> Boosts i Journal (okret stranice, detalj, Collect) -> ništa ne skače ni ne leti, stranice se smjenjuju bez okretanja, nema čestica; isključi ga poslije (~4 min)'
+        ) }
     }
 
     $sections += [pscustomobject]@{ Title = "Stare stavke (buildovi 14-22)"; Items = @(
