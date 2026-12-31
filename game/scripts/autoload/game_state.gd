@@ -153,8 +153,10 @@ var revive_used_this_run: bool = false
 ## Build 21 (10a): ovaj run je već pomjerio Home polje (najviše jednom po runu, i kroz Revive).
 ## Samo u memoriji — Revive je u istoj sesiji.
 var field_counted_this_run: bool = false
-## Build 24 · Second wind (BAL-01): koliki dio prepreka otpada u ovom runu (0 = nema). Zaključa se na
-## startu (Play / Retry, begin_fresh_run); Revive nastavlja isti run s istim brojem.
+## Build 24 · Second wind (BAL-01; #411 stepenice): stepenica ovog runa (0 = bez pomoći) i dio prepreka
+## koji tada otpada. Zaključa se na startu (Play / Retry, begin_fresh_run); Revive nastavlja isti run s
+## istom stepenicom. Izvana se čita second_wind_step_of_run() (build 25: lakše formacije).
+var run_second_wind_step: int = 0
 var run_second_wind_cut: float = 0.0
 ## Zadnji kadar runa (R5 · kraj runa se crta preko njega). Samo u memoriji, ne u saveu.
 var last_run_snapshot: Texture2D = null
@@ -2387,8 +2389,8 @@ func get_active_run_level_config():
 	if is_endless_mode():
 		return RunLevelLibrary.get_endless_config_at(0.0)
 	var cfg = RunLevelLibrary.get_level(run_level)
-	if run_second_wind_cut > 0.0:
-		return RunLevelLibrary.with_second_wind(cfg, run_second_wind_cut)
+	if run_second_wind_step > 0:
+		return RunLevelLibrary.with_second_wind(cfg, run_second_wind_step)
 	return cfg
 
 
@@ -2397,16 +2399,27 @@ func is_frontier_run() -> bool:
 	return not run_is_endless and level_path_domain.level_of(active_season_id) == run_level
 
 
-## Build 24 · Second wind za sljedeći run: od padova zaredom na ovom levelu (0 kad je isključen).
+## Build 24 · Second wind za sljedeći run: stepenica od padova zaredom na ovom levelu (0 kad je
+## isključen, u Endlessu i na ponavljanju pređenog levela).
+func second_wind_step_for_next_run() -> int:
+	if not RunLevelLibrary.second_wind_enabled or not is_frontier_run():
+		return 0
+	return RunLevelLibrary.second_wind_step(level_path_domain.fail_streak_of(active_season_id, run_level))
+
+
 func second_wind_cut_for_next_run() -> float:
-	if not is_frontier_run():
-		return 0.0
-	return RunLevelLibrary.second_wind_cut(level_path_domain.fail_streak_of(active_season_id, run_level))
+	return RunLevelLibrary.second_wind_step_cut(second_wind_step_for_next_run())
 
 
-## Uvod levela pokaže pilulu „Second wind" (samo kad ovaj run ima manje prepreka).
+## Stepenica Second winda ovog runa: 0 = bez pomoći, 1…RunLevelLibrary.second_wind_max_step()
+## (zadnja = mreža). Ostaje ista i poslije Revivea. Za build 25 formacije i dev alate.
+func second_wind_step_of_run() -> int:
+	return 0 if run_is_endless else run_second_wind_step
+
+
+## Uvod levela pokaže toplu pilulu vjetra (samo kad ovaj run ima pomoć).
 func is_second_wind_run() -> bool:
-	return run_second_wind_cut > 0.0 and not run_is_endless
+	return run_second_wind_step > 0 and not run_is_endless
 
 
 ## Endless nema tajmer (INF) — traje dok Pip ne udari ili igrač ne izađe.
@@ -2487,7 +2500,8 @@ func begin_fresh_run() -> void:
 	revive_used_this_run = false
 	field_counted_this_run = false
 	daily_goals.start_run()
-	run_second_wind_cut = second_wind_cut_for_next_run()
+	run_second_wind_step = second_wind_step_for_next_run()
+	run_second_wind_cut = RunLevelLibrary.second_wind_step_cut(run_second_wind_step)
 	resume_pending = false
 	revive_world = []
 	carry_seed_bag = {}
