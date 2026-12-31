@@ -41,7 +41,7 @@ static func _item(id: String, slot: String, title: String, order: int, look: Dic
 static func catalog() -> Dictionary:
 	var cat := base()
 	var slots: Array = cat["slots"]
-	slots.append(_slot("mochi_skin", "Mochi", 40, "companion", {"subject": "mochi"}, ["camp", "run", "run_hud"], "Classic Mochi", "Mochi wears {title}", "Mochi's looks come from the Shop."))
+	slots.append(_slot("pip_scarf", "Scarf", 40, "swatch", {}, ["camp", "run", "run_hud"], "No scarf", "Pip wears {title}", "Scarves come from the Shop."))
 	slots.append(_slot("album_paper", "Paper", 50, "album", {}, ["journal"], "Cream paper", "Your Album uses {title}", "Album papers come from the Shop."))
 	slots.append(_slot("basket_cloth", "Cloth", 60, "swatch", {}, ["arena"], "Peach cloth", "Your basket wears {title}", "Basket cloths come from the Shop."))
 	slots.append(_slot("gift_ribbon", "Ribbon", 70, "swatch", {}, ["field"], "Cream ribbon", "Gifts wear {title}", "Ribbons come from the Shop."))
@@ -54,8 +54,8 @@ static func catalog() -> Dictionary:
 		_pip("demo_pip_oat", "Pip Oat", "#F0DFCC", 90), _pip("demo_pip_aqua", "Pip Aqua", "#C6F0EC", 100),
 		_pip("demo_pip_honey", "Pip Honey", "#FFE3A8", 110, {"new_since": 2}),
 		_pip("demo_pip_frost", "Pip Frost", "#DCE6EE", 120, {"source": "season", "source_ref": "frost_orchard"}),
-		_item("demo_mochi_cocoa", "mochi_skin", "Mochi Cocoa", 10, {"recolor": {"#EBE6F0": "#F0DFCC"}}),
-		_item("demo_mochi_snow", "mochi_skin", "Mochi Snow", 20, {"recolor": {"#EBE6F0": "#F7F9FB"}}),
+		_item("demo_scarf_cocoa", "pip_scarf", "Cocoa scarf", 10, {"colors": ["#F0DFCC", "#C9A98A"]}),
+		_item("demo_scarf_snow", "pip_scarf", "Snow scarf", 20, {"colors": ["#F7F9FB", "#D5DDE4"]}),
 		_item("demo_paper_mint", "album_paper", "Mint paper", 10, {"paper": "#E3F6EC"}),
 		_item("demo_paper_sky", "album_paper", "Sky paper", 20, {"paper": "#E6F1FC"}),
 		_item("demo_cloth_mint", "basket_cloth", "Mint cloth", 10, {"colors": ["#A8E6CF", "#7FC9AC"]}),
@@ -70,7 +70,7 @@ static func catalog() -> Dictionary:
 static func owned() -> Dictionary:
 	var out := {"pip_blossom": true, "meadow_sunset": true, "meadow_lavender": true, "journal_gold": true}
 	for id in ["demo_pip_peach", "demo_pip_lilac", "demo_pip_butter", "demo_pip_lime", "demo_pip_coral",
-			"demo_pip_snow", "demo_pip_oat", "demo_pip_aqua", "demo_pip_honey", "demo_mochi_cocoa",
+			"demo_pip_snow", "demo_pip_oat", "demo_pip_aqua", "demo_pip_honey", "demo_scarf_cocoa",
 			"demo_paper_mint", "demo_cloth_mint", "demo_cloth_lilac", "demo_ribbon_gold", "demo_ring_gold"]:
 		out[id] = true
 	return out
