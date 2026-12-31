@@ -1,10 +1,11 @@
 class_name LooksRail
 extends Control
 
-## Shop › Looks · traka sekcija (U2-a, spec § 1.2): pilula po slotu (ikona slota u krem krugu + ime) i
-## dugme Filter desno. Aktivna pilula je ink s krem tekstom; roza tačka na pilulici sekcije s NEW
-## stavkama. Kad filter nije „All looks": dugme zlatno + tačka. Stranica traku drži zalijepljenu ispod
-## tende (tada dobije tvrdu sjenu) i radi scroll-spy; traka samo javlja izbor.
+## Shop › Looks · meni kategorija (U2, spec § 1.2; vlasnik 31. 12.): pilula po slotu iz cosmetics.json
+## (ikona slota u krem krugu + ime) i dugme Filter desno. Aktivna pilula (ink, krem tekst) = kategorija koja
+## se vidi; roza tačka na pilulici kategorije s NEW stavkama. Kad filter nije „All looks": dugme zlatno +
+## tačka. Stranica traku drži zalijepljenu ispod tende (tada dobije tvrdu sjenu) i pokaže samo izabranu
+## kategoriju; traka samo javlja izbor (`section_picked`).
 ## Pilule su u vodoravnom ScrollContaineru: kad ih bude više nego što stane, traka se skrola prstom
 ## (TouchScroller.attach_rail — tek tada, jer traka u `block_hub_swipe` gasi swipe huba s nje).
 ## Dugmad: HubPressable s radnjom na puštanje (O2), `ui_tap`.
@@ -50,6 +51,13 @@ func set_slots(slots: Array) -> void:
 	for c in _row.get_children():
 		c.queue_free()
 	_pills.clear()
+	_layout()
+	# Meni mora pokazati sve kategorije bez skrola (vlasnik 31. 12.): pilule se stisnu dok ne stanu
+	# (puna → zbijena → bez ikone); skrol trake ostaje samo kao rezerva.
+	var labels: Array[String] = []
+	for s in slots:
+		labels.append(str((s as Dictionary).get("title", (s as Dictionary).get("id", ""))))
+	var fit := fit_level(labels, _scroll.size.x)
 	for s in slots:
 		var slot := str((s as Dictionary).get("id", ""))
 		var pill := _Pill.new()
@@ -57,6 +65,7 @@ func set_slots(slots: Array) -> void:
 		pill.slot = slot
 		pill.label = str((s as Dictionary).get("title", slot))
 		pill.icon = UiWardrobe.icon(str((s as Dictionary).get("icon", "")))
+		pill.fit = fit
 		pill.action_on_release = true
 		_row.add_child(pill)
 		pill.clicked.connect(_on_pill.bind(slot))
@@ -69,6 +78,35 @@ func set_slots(slots: Array) -> void:
 	_row.reset_size()
 	if _row.get_combined_minimum_size().x > _scroll.size.x + 1.0:
 		TouchScroller.attach_rail(_scroll)
+
+
+## Stepen zbijanja pilula: 0 puna (mockup: ikona 85, font 40), 1 zbijena (ikona 64, font 34), 2 bez ikone.
+const FIT_ICON: Array[float] = [85.0, 64.0, 0.0]
+const FIT_FONT: Array[int] = [40, 34, 34]
+const FIT_PAD: Array[float] = [21.0, 12.0, 24.0]
+const FIT_GAP: Array[float] = [14.0, 10.0, 0.0]
+
+
+static func pill_w(label: String, fit: int) -> float:
+	var ic := FIT_ICON[fit]
+	var pad := FIT_PAD[fit]
+	var gap := FIT_GAP[fit]
+	return ceilf(pad + ic + gap + UiHomeV3.text_w(800, FIT_FONT[fit], label) + pad * 1.4)
+
+
+static func fit_level(labels: Array[String], room: float) -> int:
+	for fit in FIT_ICON.size():
+		var w := UiShopLooks.PILL_GAP * float(maxi(0, labels.size() - 1))
+		for l in labels:
+			w += pill_w(l, fit)
+		if w <= room:
+			return fit
+	return FIT_ICON.size() - 1
+
+
+func pills_fit() -> bool:
+	_row.reset_size()
+	return _row.get_combined_minimum_size().x <= _scroll.size.x + 1.0
 
 
 func set_active(slot: String) -> void:
@@ -167,11 +205,11 @@ class _Pill:
 	var icon: Texture2D
 	var active: bool = false
 	var dot: bool = false
+	var fit: int = 0
 
 	func _ready() -> void:
 		super()
-		var w := UiShopLooks.PILL_PAD + UiShopLooks.PILL_ICON + 14.0 + UiHomeV3.text_w(800, UiShopLooks.PILL_FONT, label) + UiShopLooks.PILL_PAD * 1.4
-		custom_minimum_size = Vector2(ceilf(w), UiShopLooks.RAIL_H + 12.0)
+		custom_minimum_size = Vector2(LooksRail.pill_w(label, fit), UiShopLooks.RAIL_H + 12.0)
 
 	func _apply_state() -> void:
 		queue_redraw()
@@ -185,14 +223,18 @@ class _Pill:
 		if not active:
 			draw_style_box(UiShopV2.box(Color(0.102, 0.102, 0.078, 0.12), roundi(h * 0.5)), Rect2(r.position + Vector2(0.0, 6.0 - down), r.size))
 		draw_style_box(UiShopV2.box(fill, roundi(h * 0.5), 4, edge), r)
-		var ic := UiShopLooks.PILL_ICON
-		var c := Vector2(r.position.x + UiShopLooks.PILL_PAD * 0.5 + ic * 0.5, r.get_center().y)
-		draw_circle(c, ic * 0.5, UiShopV2.CREAM)
-		if icon != null:
-			draw_texture_rect(icon, Rect2(c - Vector2(ic, ic) * 0.36, Vector2(ic, ic) * 0.72), false)
-		var tx := c.x + ic * 0.5 + 14.0
+		var ic := LooksRail.FIT_ICON[fit]
+		var pad := LooksRail.FIT_PAD[fit]
+		var font := LooksRail.FIT_FONT[fit]
+		var tx := r.position.x + pad
+		if ic > 0.0:
+			var c := Vector2(r.position.x + pad * 0.5 + ic * 0.5, r.get_center().y)
+			draw_circle(c, ic * 0.5, UiShopV2.CREAM)
+			if icon != null:
+				draw_texture_rect(icon, Rect2(c - Vector2(ic, ic) * 0.36, Vector2(ic, ic) * 0.72), false)
+			tx = c.x + ic * 0.5 + LooksRail.FIT_GAP[fit]
 		var col := UiShopV2.CREAM if active else UiShopV2.INK
-		UiHomeV3.draw_text(self, 800, UiShopLooks.PILL_FONT, label, Vector2(tx, r.get_center().y - UiShopLooks.PILL_FONT * 0.5), col)
+		UiHomeV3.draw_text(self, 800, font, label, Vector2(tx, r.get_center().y - font * 0.5), col)
 		if dot:
 			draw_circle(Vector2(r.end.x - 18.0, r.position.y + 16.0), 11.0, UiShopLooks.NEW_DOT)
 			draw_arc(Vector2(r.end.x - 18.0, r.position.y + 16.0), 11.0, 0.0, TAU, 20, UiShopV2.INK, 3.0, true)

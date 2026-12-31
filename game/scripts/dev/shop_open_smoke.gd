@@ -134,6 +134,15 @@ func _run() -> void:
 	if str(shop.call("active_tab")) != "looks":
 		_fail("More in Shop should open Looks")
 		return
+	var looks_page := shop.call("_page", "looks") as Node
+	if looks_page != null and looks_page.has_method("get_category"):
+		await _frames(3)
+		if str(looks_page.call("get_category")) != "journal_frame":
+			_fail("More in Shop should open the Album category, got %s" % str(looks_page.call("get_category")))
+			return
+		if not (shop.find_child("LooksSlot_journal_frame", true, false) as Control).visible:
+			_fail("Album section should show in its category")
+			return
 
 	# Nijedan izbačeni tekst.
 	var text := _all_text(shop)

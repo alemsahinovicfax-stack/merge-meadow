@@ -45,8 +45,14 @@ const MENU_ROW := 128.0
 ## Traka se zalijepi ispod tende (vidljivi vrh stranice je ispod štanda Shopa).
 const RAIL_STICK_Y := UiShopV2.TABBAR_H + 8.0
 const RAIL_SHADOW_Y := 8.0
-const T_JUMP := 0.32
 const SLOT_FLASH_SEC := 1.2
+
+# ── Kategorije (meni na vrhu Looksa, vlasnik 31. 12.) ────────────────────────
+## Looks pokazuje jednu kategoriju (slot): pilula u traci bira koju, bez dugog skrola kroz sve.
+## Prva u sesiji igre: kategorija s NEW stvarima, inače Pip. Promjena: novi sadržaj se pretopi
+## (UiMotion.TAB_SEC, K7 — kao sadržaj taba Shopa; uz Reduce motion kraće, bez pomaka).
+const DEFAULT_CATEGORY := "pip_skin"
+const T_CATEGORY := UiMotion.TAB_SEC
 
 # ── Spotlight (spec § 1.3) ───────────────────────────────────────────────────
 const SPOT_H := 288.0
@@ -111,9 +117,10 @@ const SECTION_SUBS := {
 	"pip_skin": "One look at a time, everywhere Pip goes",
 	"meadow_bg": "Tints the run lanes · every season",
 	"trail": "Decor beside the run lane",
-	"journal_frame": "Comes after the Journal",
+	"journal_frame": "Frames the Bloom Album in your Journal",
 }
-const SPOT_LINES := {"pip_skin": "%d new looks for Pip", "meadow_bg": "%d new tints for the run lanes", "trail": "%d new looks beside the run lane"}
+const SPOT_LINES := {"pip_skin": "%d new looks for Pip", "meadow_bg": "%d new tints for the run lanes",
+	"trail": "%d new looks beside the run lane", "journal_frame": "%d new frames for your Album"}
 ## Domaća sezona stavke Meadow / Trail (spec § 2.3, § 2.4, pitanje 11): svaka kartica u drugoj sezoni,
 ## da se nijansa / ukras vidi na pravoj stazi. Skin: sezona nije bitna (bina je svoja).
 const HOME_SEASONS := {
@@ -122,9 +129,16 @@ const HOME_SEASONS := {
 	"trail_flower_arch": "country_bloom", "trail_paper_lanterns": "lantern_meadow", "trail_windmill": "coral_tide",
 	"trail_mushroom_ring": "amber_canopy", "trail_bunting": "frost_orchard", "trail_crystal_post": "starfall_glade",
 }
-## Album (Golden Album) dolazi poslije Journala: sekcija se gradi (kartice postoje za Ormar i testove),
-## ali se ne vidi i nema pilulu (plan § 6.5).
-const HIDDEN_SLOTS: Array[String] = ["journal_frame"]
+## Slotovi koji se grade, a ne vide (nema pilule ni kategorije). Album (okviri Journala) je bio skriven
+## dok Journal nije bio gotov (plan § 6.5); od U4 Journal crta nošeni okvir (JournalFrameStyle), pa je
+## Album kategorija kao ostale (U2 završetak, 31. 12.: vlasnik ima kupljene okvire).
+const HIDDEN_SLOTS: Array[String] = []
+## Slotovi u kojima je više stvari uključeno odjednom (Trail, posebna sesija: API
+## `GameState.set_trail_enabled(id, on)` / `get_enabled_trail_ids()`). Prazno = svaki slot nosi jednu stvar
+## (Wear / ✓ Wearing / Take off). Kad Trail uđe ovdje, dugme kartice i pop-upa postaje prekidač On/Off na
+## istom mjestu: stanje daju is_worn() / item_state(), radnju ShopPageLooks.set_worn() — ništa drugo se ne
+## mijenja (vidi docs u2-looks.md § Trail: više uključeno).
+const MULTI_WEAR_SLOTS: Array[String] = []
 
 const STAGES_PATH := "res://data/cosmetics/look_stages.json"
 const BAKE_FILE := "_bake.json"
@@ -164,6 +178,11 @@ static func home_season(item_id: String) -> String:
 
 static func slot_shown(slot: String) -> bool:
 	return not HIDDEN_SLOTS.has(slot)
+
+
+## Slot nosi više stvari odjednom (prekidač On/Off umjesto Wear / Take off).
+static func is_multi_wear(slot: String) -> bool:
+	return MULTI_WEAR_SLOTS.has(slot)
 
 
 ## Ime stavke u traci / pop-upu za default slota („Classic Pip", „Season colors", „No decor").
@@ -214,7 +233,10 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 
 
 static func is_worn(item_id: String) -> bool:
-	return GameState.get_equipped_cosmetic(CosmeticCatalog.get_slot(item_id)) == item_id
+	var slot := CosmeticCatalog.get_slot(item_id)
+	if is_multi_wear(slot) and GameState.has_method("get_enabled_trail_ids"):
+		return (GameState.call("get_enabled_trail_ids") as Array).has(item_id)
+	return GameState.get_equipped_cosmetic(slot) == item_id
 
 
 static func is_yours(item_id: String) -> bool:

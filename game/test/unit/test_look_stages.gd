@@ -85,9 +85,14 @@ func test_motion_patterns_compile() -> void:
 		assert_true(re != null and re.is_valid(), "motion pattern %s" % str((m as Dictionary).get("match", "")))
 
 
-func test_album_is_hidden_and_spotlight_strings_are_calm() -> void:
-	assert_false(UiShopLooks.slot_shown("journal_frame"), "Album stays hidden until the Golden Album")
-	assert_true(UiShopLooks.slot_shown("pip_skin"))
+func test_every_slot_is_a_category_and_spotlight_strings_are_calm() -> void:
+	# Meni kategorija (vlasnik 31. 12.): svaki slot iz cosmetics.json je kategorija, i Album (okviri Journala).
+	for slot_def in CosmeticCatalog.slots():
+		var slot := str(slot_def.get("id", ""))
+		assert_true(UiShopLooks.slot_shown(slot), "%s should be a Looks category" % slot)
+		assert_true(UiShopLooks.SECTION_SUBS.has(slot), "%s needs a section line" % slot)
+	assert_eq(UiShopLooks.DEFAULT_CATEGORY, "pip_skin")
+	assert_false(UiShopLooks.is_multi_wear("trail"), "Trail On/Off waits for set_trail_enabled (design-b25)")
 	# Pillar 2: bez odbrojavanja i „ograničeno vrijeme".
 	var words := [UiShopLooks.S_SPOT_KICKER, UiShopLooks.S_SPOT_CTA, UiShopLooks.S_END]
 	for line in UiShopLooks.SPOT_LINES.values():

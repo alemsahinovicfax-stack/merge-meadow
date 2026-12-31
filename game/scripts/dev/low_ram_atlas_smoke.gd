@@ -116,11 +116,20 @@ func _trail_preview_in_view(hub: Node) -> Control:
 		return null
 	shop.call("select_tab", "looks", false)
 	await _frames(3)
+	_looks_category(shop, "trail")
+	await _frames(2)
 	var page: ScrollContainer = shop.call("page_node", "looks")
 	var box := page.get_child(0) as Control
 	page.scroll_vertical = int(maxf(0.0, card.get_global_rect().position.y - box.get_global_rect().position.y - 260.0))
 	await _frames(4)
 	return card.get("preview") as Control
+
+
+## Meni kategorija u Looksu (31. 12.): vidi se samo izabrana kategorija.
+func _looks_category(shop: Node, slot: String) -> void:
+	var looks := shop.call("_page", "looks") as Node
+	if looks != null and looks.has_method("select_category"):
+		looks.call("select_category", slot)
 
 
 ## Kartice skinova u Looksu (ItemPreview s Pipom, async; od U2-a izlog ShopLookWindow sa svojim Pipom).
@@ -187,6 +196,7 @@ func _run() -> void:
 		else:
 			print("low_ram_atlas_smoke: Home OK — ukras staze čeka")
 		# Looks nazad na vrh: koraci 2 i 3 gledaju kartice skinova (vrh liste).
+		_looks_category(_hub_shop(hub), "pip_skin")
 		var looks: ScrollContainer = _hub_shop(hub).call("page_node", "looks")
 		looks.scroll_vertical = 0
 		await _frames(4)

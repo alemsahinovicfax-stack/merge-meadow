@@ -1,12 +1,15 @@
 extends ShopPage
 
-## Shop · tab Looks v3 (U2-a, plan-ugradnje § 6.5, spec design/ui-redesign/shop-looks/spec.md).
-## Redom: traka sekcija (LooksRail: pilula po slotu + Filter; zalijepi se ispod tende, scroll-spy) · Spotlight (najnovije nekupljene stvari, bez
-## odbrojavanja — Pillar 2) · sekcije `LooksSlot_<slot>` (zaglavlje s medaljonom i „2 / 8", mreža 2
-## kolone ShopLookCard: CosmeticCard_<id> za coine, PremiumCard_<id> za Sir Pipa) · kraj (Ormar +
-## „New looks arrive with updates.").
-## Album (Golden Album) se gradi, ali se ne vidi i nema pilulu — dolazi poslije Journala.
-## Tap na karticu (van dugmeta) → pop-up stavke (LookSheet): bina, ‹ ›, Wear / ✓ Wearing / Take off.
+## Shop · tab Looks v3 (U2, plan-ugradnje § 6.5, spec design/ui-redesign/shop-looks/spec.md).
+## Redom: meni kategorija (LooksRail: pilula po slotu + Filter; zalijepi se ispod tende) · Spotlight
+## (najnovije nekupljene stvari svoje kategorije, bez odbrojavanja — Pillar 2) · sekcija IZABRANE
+## kategorije `LooksSlot_<slot>` (zaglavlje s medaljonom i „2 / 8", mreža 2 kolone ShopLookCard:
+## CosmeticCard_<id> za coine, PremiumCard_<id> za Sir Pipa) · kraj (Ormar + „New looks arrive with updates.").
+## Kategorije (vlasnik 31. 12.: „meni gdje se bira šta se prikazuje, a ne da se skrola 4 km"): grade se
+## sve sekcije, vidi se jedna; pilula je bira. Zadnja kategorija živi dok igra radi; prva u sesiji je ona
+## s NEW stvarima, inače Pip. Back i promjena taba Shopa ne diraju kategoriju (ona nije nivo navigacije).
+## Tap na karticu (van dugmeta, i na dugme koje trenutno ništa ne radi — „✓ Wearing") → pop-up stavke
+## (LookSheet): bina, ‹ ›, Wear / ✓ Wearing / Take off.
 ## Wear / Take off idu kroz GameState.apply_wardrobe (F3: save odgođen 0,5 s, kao zatvaranje Ormara) s
 ## cijelim stanjem slotova, pa ih Ormar (Q-04) ne vraća.
 ## Red „Free coins" (J2) više nije u Looksu: gradi ga Support (U3a). Build 24 (kozmetika 2): NEW na
@@ -16,6 +19,9 @@ extends ShopPage
 const SLOT_FLASH_SEC := UiShopLooks.SLOT_FLASH_SEC
 ## Sekcija ispod zalijepljene trake: razmak od trake do zaglavlja.
 const JUMP_GAP := 16.0
+
+## Zadnja izabrana kategorija u ovoj sesiji igre (preživi novu gradnju stranice, npr. poslije runa).
+static var _session_category: String = ""
 
 var _cosmetic_cards: Dictionary = {}
 ## Sir Pip: sku → ShopLookCard (PremiumCard_<id>).
@@ -34,8 +40,9 @@ var _filter_menu: LooksFilterMenu
 var _filter: int = 0
 var _spot: _Spotlight
 var _sheet: LookSheet
-var _jump_tween: Tween
-var _jumping: bool = false
+## Kategorija koja se vidi (slot id).
+var _category: String = ""
+var _cat_tween: Tween
 ## Stvari s oznakom NEW u ovoj posjeti (snimak pri ulasku u Shop).
 var _new_looks: Dictionary = {}
 ## Igrač je stvarno u Shopu (hub gradi stranicu unaprijed — tada se ništa ne označava viđenim).
@@ -61,6 +68,7 @@ func queue_build(steps: Array[Callable]) -> void:
 		_slot_items[slot_id] = items
 		if UiShopLooks.slot_shown(slot_id):
 			_rail_slots.append(slot)
+	_category = _pick_category()
 	steps.append(_add_rail_slot)
 	steps.append(_add_spotlight)
 	for slot in CosmeticCatalog.slots():
@@ -75,10 +83,8 @@ func queue_build(steps: Array[Callable]) -> void:
 	steps.append(_add_sheet)
 
 
-## Red „Free coins" gradi Support (vlasnik UiShopV2.FREE_COINS_PAGE, review N-52); Looks ga ne gradi.
-## Školjka (`get_free_coins_row`) i dalje pita ovdje, pa je odgovor uvijek null.
-func get_free_coins_row() -> ShopFreeCoinsRow:
-	return null
+## Red „Free coins" gradi Support (vlasnik UiShopV2.FREE_COINS_PAGE, review N-52); Looks ga ne gradi,
+## a školjka (`shop_screen.get_free_coins_row`) pita stranicu vlasnika.
 
 
 # --- traka, Spotlight, sekcije, kartice ---
@@ -107,7 +113,7 @@ func _add_slot_group(slot: Dictionary) -> void:
 	group.name = "LooksSlot_%s" % slot_id
 	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	group.add_theme_constant_override("separation", 24)
-	group.visible = UiShopLooks.slot_shown(slot_id)
+	group.visible = slot_id == _category and UiShopLooks.slot_shown(slot_id)
 	content.add_child(group)
 	var head := _SlotHeader.new()
 	head.name = "SlotHeader"
@@ -184,7 +190,8 @@ func _add_rail_host() -> void:
 	_rail = LooksRail.new()
 	_rail_host.add_child(_rail)
 	_rail.set_slots(_rail_slots)
-	_rail.section_picked.connect(jump_to_section)
+	_rail.set_active(_category)
+	_rail.section_picked.connect(select_category)
 	_rail.filter_pressed.connect(_open_filter)
 	_filter_menu = LooksFilterMenu.new()
 	_filter_menu.z_index = 2
@@ -198,6 +205,8 @@ func _add_rail_host() -> void:
 ## Pop-up stavke: gradi se unaprijed (pravilo 6), u školjci iznad tende (add_sheet).
 func _add_sheet() -> void:
 	_sheet = LookSheet.new()
+	# Pravilo 5: kad pop-up stane, lista Looksa ispod se ne crta (kao Seasons).
+	_sheet.under = self
 	if flow.host != null and flow.host.has_method("add_sheet"):
 		flow.host.call("add_sheet", _sheet)
 	else:
@@ -267,7 +276,7 @@ func wear(item_id: String) -> void:
 	if not GameState.owns_cosmetic(item_id):
 		return
 	var slot := CosmeticCatalog.get_slot(item_id)
-	_apply(slot, item_id)
+	set_worn(item_id, true)
 	Sfx.play("wear")
 	_hop_for(item_id)
 	flow.toast.show_text(UiShopLooks.slot_toast(slot, CosmeticCatalog.get_title(item_id)))
@@ -276,13 +285,26 @@ func wear(item_id: String) -> void:
 ## „Take off" (pop-up, nošena stavka): slot nazad na default (Classic Pip, boje sezone, bez ukrasa).
 func take_off(item_id: String) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
-	if GameState.get_equipped_cosmetic(slot) != item_id:
+	if not UiShopLooks.is_worn(item_id):
 		return
-	_apply(slot, "")
+	set_worn(item_id, false)
 	Sfx.play("wear")
 	if _sheet != null and _sheet.is_open():
 		_sheet.hop()
 	flow.toast.show_text(UiShopLooks.slot_toast(slot, UiShopLooks.default_title(slot)))
+
+
+## Jedino mjesto koje oblači / skida stvar iz Looksa (kartica, pop-up). Slot s jednom stvari: cijelo stanje
+## slotova kroz apply_wardrobe (F3, Q-04). Slot s više uključenih (UiShopLooks.MULTI_WEAR_SLOTS, Trail
+## kasnije): prekidač te jedne stvari kroz GameState.set_trail_enabled — dugme On/Off zove ovo isto.
+func set_worn(item_id: String, on: bool) -> void:
+	var slot := CosmeticCatalog.get_slot(item_id)
+	if UiShopLooks.is_multi_wear(slot) and GameState.has_method("set_trail_enabled"):
+		flow.cancel_confirm()
+		GameState.call("set_trail_enabled", item_id, on)
+		flow.changed.emit()
+		return
+	_apply(slot, item_id if on else "")
 
 
 func _apply(slot: String, item_id: String) -> void:
@@ -369,7 +391,7 @@ func get_sheet() -> LookSheet:
 	return _sheet
 
 
-# --- traka: lijepljenje, scroll-spy, skok ---
+# --- traka: lijepljenje i kategorije ---
 
 
 func _on_scrolled(_v: float) -> void:
@@ -388,49 +410,96 @@ func _sync_rail() -> void:
 	var stick := _stick_y()
 	_rail.position = Vector2(0.0, maxf(natural, stick) - _rail_host.position.y)
 	_rail.set_stuck(stick > natural + 0.5)
-	if not _jumping:
-		_rail.set_active(_spy_slot(stick))
+	_rail.set_active(_category)
 
 
-## Sekcija čije je zaglavlje zadnje prošlo ispod zalijepljene trake.
-func _spy_slot(stick: float) -> String:
-	var line := stick + UiShopLooks.RAIL_ROW_H + JUMP_GAP + 40.0
-	var best := ""
+## Kategorija na početku: zapamćena u ovoj sesiji, inače prva s NEW stvarima (snimak posjete), inače Pip.
+func _pick_category() -> String:
+	if _category_ok(_session_category):
+		return _session_category
 	for s in _rail_slots:
 		var slot := str((s as Dictionary).get("id", ""))
-		var g := _groups.get(slot) as Control
-		if g == null or not g.visible:
-			continue
-		if best.is_empty() or g.position.y <= line:
-			best = slot
-	return best
+		for iid: String in _slot_items.get(slot, []):
+			if _is_new_card(iid):
+				return slot
+	if _category_ok(UiShopLooks.DEFAULT_CATEGORY):
+		return UiShopLooks.DEFAULT_CATEGORY
+	return str((_rail_slots[0] as Dictionary).get("id", "")) if not _rail_slots.is_empty() else ""
 
 
-## Pilula: skrol do sekcije (zaglavlje odmah ispod trake), 0,32 s CUBIC OUT; Reduce motion: odmah.
+func _category_ok(slot: String) -> bool:
+	if slot.is_empty() or not UiShopLooks.slot_shown(slot) or not _slot_items.has(slot):
+		return false
+	return true
+
+
+## Pilula menija: pokaži samo tu kategoriju (zvuk `ui_tap` pušta pilula).
+func select_category(slot: String) -> void:
+	_set_category(slot, true)
+
+
+## Stari ključ (Ormar, testovi): skok na sekciju je sada izbor kategorije.
 func jump_to_section(slot: String) -> void:
-	var g := _groups.get(slot) as Control
-	if g == null:
+	select_category(slot)
+
+
+func get_category() -> String:
+	return _category
+
+
+## Testovi: nova „sesija igre" (zaboravi zapamćenu kategoriju).
+static func reset_session_category() -> void:
+	_session_category = ""
+
+
+static func session_category() -> String:
+	return _session_category
+
+
+## Vidljive su samo sekcija i Spotlight izabrane kategorije. Ako je lista bila skrolana ispod menija,
+## nova kategorija počinje odmah ispod zalijepljenog menija (ne skače se na vrh stranice).
+func _set_category(slot: String, animated: bool) -> void:
+	if not _category_ok(slot):
 		return
+	var changed := slot != _category
+	_category = slot
+	_session_category = slot
 	_close_filter()
-	var target := int(clampf(g.position.y - (UiShopLooks.RAIL_STICK_Y + UiShopLooks.RAIL_ROW_H + JUMP_GAP - float(UiShopV2.CONTENT_TOP)),
-		0.0, maxf(0.0, get_v_scroll_bar().max_value - size.y)))
-	if _jump_tween != null and _jump_tween.is_valid():
-		_jump_tween.kill()
-	_rail.set_active(slot)
-	if UiMotion.on() or not is_inside_tree():
-		scroll_vertical = target
-		_sync_rail()
-		return
-	_jumping = true
-	_jump_tween = create_tween()
-	_jump_tween.tween_property(self, "scroll_vertical", target, UiShopLooks.T_JUMP) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_jump_tween.tween_callback(_on_jump_done)
-
-
-func _on_jump_done() -> void:
-	_jumping = false
+	_apply_category()
+	if _rail != null:
+		_rail.set_active(slot)
+	if changed and _rail_slot != null:
+		var top := int(maxf(0.0, _rail_slot.position.y + float(UiShopV2.CONTENT_TOP) - UiShopLooks.RAIL_STICK_Y))
+		if scroll_vertical > top:
+			scroll_vertical = top
+		if animated and is_inside_tree():
+			_fade_in_category()
 	_sync_rail()
+
+
+func _apply_category() -> void:
+	for slot in _groups:
+		(_groups[slot] as Control).visible = str(slot) == _category and UiShopLooks.slot_shown(str(slot))
+	_sync_spotlight()
+
+
+## Novi sadržaj se pretopi (K7: kao sadržaj taba Shopa; Reduce motion — kraće, i dalje bez pomaka).
+func _fade_in_category() -> void:
+	if _cat_tween != null and _cat_tween.is_valid():
+		_cat_tween.kill()
+	var parts: Array[CanvasItem] = []
+	var g := _groups.get(_category) as CanvasItem
+	if g != null:
+		parts.append(g)
+	if _spot != null and _spot.visible:
+		parts.append(_spot)
+	if parts.is_empty():
+		return
+	_cat_tween = create_tween().set_parallel(true)
+	for part in parts:
+		part.modulate.a = 0.0
+		_cat_tween.tween_property(part, "modulate:a", 1.0, UiMotion.dur(UiShopLooks.T_CATEGORY)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func get_rail() -> LooksRail:
@@ -516,11 +585,12 @@ func _spotlight_items() -> Array[String]:
 	return out
 
 
+## Spotlight stoji samo u kategoriji svojih stvari.
 func _sync_spotlight() -> void:
 	if _spot == null:
 		return
 	var items := _spotlight_items()
-	_spot.visible = not items.is_empty()
+	_spot.visible = not items.is_empty() and CosmeticCatalog.get_slot(items[0]) == _category
 	if items.is_empty():
 		return
 	_spot.configure(items)
@@ -541,6 +611,8 @@ func on_visit_begin() -> void:
 	for iid in CosmeticCatalog.all_ids():
 		if GameState.cosmetics.is_new_in_shop(iid):
 			_new_looks[iid] = true
+	# Prva posjeta u sesiji: kategorija s NEW (snimak iznad), inače Pip; kasnije zapamćena.
+	_set_category(_pick_category(), false)
 
 
 func _is_new_card(item_id: String) -> bool:
@@ -594,6 +666,7 @@ func scroll_to_slot(slot: String, item_id: String = "") -> void:
 		return
 	if _filter != 0:
 		set_filter(0)
+	_set_category(slot, false)
 	await get_tree().process_frame
 	if not is_instance_valid(head):
 		return
@@ -605,8 +678,6 @@ func scroll_to_slot(slot: String, item_id: String = "") -> void:
 	var y := target.get_global_rect().position.y - content.get_global_rect().position.y
 	var off := UiShopLooks.RAIL_STICK_Y + UiShopLooks.RAIL_ROW_H + JUMP_GAP - float(UiShopV2.CONTENT_TOP)
 	scroll_vertical = int(maxf(0.0, y - off))
-	if _rail != null:
-		_rail.set_active(slot)
 	_sync_rail()
 	head.flash(SLOT_FLASH_SEC)
 

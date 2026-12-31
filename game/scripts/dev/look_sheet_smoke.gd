@@ -19,6 +19,12 @@ var _looks: Node
 var _sheet: Node
 
 
+## `-s` test se kompajlira prije autoloada: klase koje (i preko ovisnosti) zovu GameState / IAPManager
+## učitavaju se tek u _run() (greske-katalog, -s i autoload).
+var _SS: GDScript
+var _LSP: GDScript
+var _UL: GDScript
+
 func _initialize() -> void:
 	_backup = CampSmokeUtil.backup_save()
 	call_deferred("_run")
@@ -82,6 +88,9 @@ func _wait_ready(key: String, sec: float = 6.0) -> bool:
 
 
 func _run() -> void:
+	_SS = load("res://scripts/ui/shop/shop_sheet.gd") as GDScript
+	_LSP = load("res://scripts/ui/shop/look_stage_pip.gd") as GDScript
+	_UL = load("res://scripts/visual/ui_shop_looks.gd") as GDScript
 	_gs = root.get_node("GameState")
 	await process_frame
 	_gs.set("reduce_motion", false)
@@ -167,7 +176,7 @@ func _check_open() -> void:
 	if not await _wait_ready("lantern"):
 		_fail("Lantern stage not ready in 6 s")
 		return
-	await _wait(ShopSheet.T_IN + 0.15)
+	await _wait(_SS.T_IN + 0.15)
 	if not bool(_sheet.call("is_under_hidden")):
 		_fail("the Shop under an open pop-up should be hidden (rule 5)")
 	if not _heard("wear"):
@@ -176,8 +185,8 @@ func _check_open() -> void:
 	if actor == null or str(actor.get("skin")) != "lantern":
 		_fail("stage Pip should wear Lantern")
 		return
-	LookStagePip._tap_hint_done = false
-	await _wait(UiPip.anim_length("apply") + LookStagePip.BUBBLE_DELAY + 0.3)
+	_LSP._tap_hint_done = false
+	await _wait(UiPip.anim_length("apply") + _LSP.BUBBLE_DELAY + 0.3)
 	if not bool(_stage().call("bubble_shown")):
 		_fail("'Tap Pip!' should show after the try-on")
 	_clear_heard()
@@ -186,7 +195,7 @@ func _check_open() -> void:
 		_fail("tap on Pip should hide the bubble")
 	if not _heard("pip_pop") or not bool(actor.call("is_playing", "sig_lantern")):
 		_fail("tap on Pip should play pip_pop and sig_lantern")
-	if not LookStagePip._tap_hint_done:
+	if not _LSP._tap_hint_done:
 		_fail("the hint should not come back once Pip was tapped")
 
 
@@ -234,7 +243,7 @@ func _check_steps() -> void:
 	_sheet.call("step", 1)
 	_sheet.call("step", -1)
 	var want := str(_sheet.get("item_id"))
-	var key := UiShopLooks.skin_key(want)
+	var key: String = str(_UL.skin_key(want))
 	if not await _wait_ready(key):
 		_fail("stage for %s not ready after fast steps" % want)
 		return
@@ -255,8 +264,8 @@ func _check_close() -> void:
 		_fail("close(false) should close at once")
 	if bool(_stage().call("is_walking")) or bool(_stage().call("bubble_shown")):
 		_fail("closing should park the stage (no walk, no bubble)")
-	if LookStagePip.cached_skins().size() > 2:
-		_fail("stage cache keeps at most 2 skins, has %s" % str(LookStagePip.cached_skins()))
+	if _LSP.cached_skins().size() > 2:
+		_fail("stage cache keeps at most 2 skins, has %s" % str(_LSP.cached_skins()))
 
 
 # 6 ─────────────────────────────────────────────────────────────────────────
