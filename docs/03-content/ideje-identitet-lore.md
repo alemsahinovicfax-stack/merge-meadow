@@ -127,6 +127,6 @@ Sve su ovo **placeholder→art** zamjene, ne nove mehanike:
 ## Povezano
 
 - [[svijet-i-lore|svijet-i-lore]] — trenutni flavor (draft)
-- [[likovi/_index|likovi]] — Pip / Mochi / Bramble
+- [[likovi/_index|likovi]] — Pip / Bramble
 - [[narativ|narativ]] — puni narativ OUT v1
 - [[../01-vision/pitch|pitch]] · [[../02-design/spec-vertical-slice|spec-vertical-slice]]

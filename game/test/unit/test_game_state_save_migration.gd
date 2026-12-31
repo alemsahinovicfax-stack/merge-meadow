@@ -36,6 +36,22 @@ func test_old_save_with_diamonds_still_loads() -> void:
 	assert_false("wallet_diamonds" in _gs, "GameState must not keep a diamond wallet")
 
 
+## Drugi pratilac (mačka) je izbačen (2026-12-31): stari save gdje je ona aktivna, s otključanim
+## kampom i viđenim „unlock" tostom, učita se kao Pip; sljedeći save više ne nosi stari ključ.
+func test_old_save_with_removed_companion_loads_as_pip() -> void:
+	var ok: bool = _gs.call("_apply_save_dict", {
+		"version": 1, "magnet_level": 2, "multiplier_level": 1,
+		"active_companion_id": "mochi", "mochi_unlock_seen": true,
+	})
+	assert_true(ok, "a save with the removed companion must load")
+	assert_eq(_gs.get_active_companion_id(), _gs.COMPANION_PIP, "the removed companion loads as Pip")
+	var saved: Variant = JSON.parse_string(str(_gs.call("_build_save_text")))
+	assert_true(saved is Dictionary, "the next save must build")
+	if saved is Dictionary:
+		assert_eq(str((saved as Dictionary).get("active_companion_id", "")), _gs.COMPANION_PIP)
+		assert_false((saved as Dictionary).has("mochi_unlock_seen"), "the old unlock flag is dropped on the next save")
+
+
 func test_apply_save_dict_defaults_missing_fields() -> void:
 	var ok: bool = _gs.call("_apply_save_dict", {"version": 1})
 	assert_true(ok)

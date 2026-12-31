@@ -169,7 +169,7 @@ Trenutni izgled je **polazna tačka, ne šablon.**
 - **Tekst** ≥ **38 px**, brojevi ≥ **44 px**; EN; najduži timer string (`Endless · Hard · 60s`) mora stati.
 - **Touch:** Pause (ako ga dodaš) i bitni brojači ≥ **120 px** hit.
 - **Fair F2P:** bez mid-run ads, IAP, energije, "hurry" odbrojavanja koje stvara paniku. Timer smije biti miran countdown.
-- **Companion lik** — ne mijenjaj dizajn Pipa/Mochija; samo pozu, sjenu, magnet ring, lane dust.
+- **Companion lik** — ne mijenjaj dizajn Pipa; samo pozu, sjenu, magnet ring, lane dust.
 
 ### 4.2 SMIJE (sloboda)
 

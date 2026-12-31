@@ -2624,6 +2624,30 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 9 provjera (Q-04 7, Q-13 2). Poslije snimanja na pauzi snimljeno stanje postaje novo polazno, inače izbor poslije povratka u igru koji je jednak starom stanju ne bi bio primijenjen (smoke je to uhvatio).
 **Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
 
+## #463 — brisanje smokea izbačene funkcije obriše i provjere koje važe za ostatak igre
+
+**Datum:** 2026-12-31 (Mochi izbačen, `docs/06-production/sljedeci-build/mochi-izbacen.md`)
+**Simptom:** `companion_picker_smoke.gd` je obrisan s Mochijem. U njemu je bio i dio g6: tap na nekupljen Blossom pod velom zatvori Ormar, otvori Shop i skrola Looks do Blossom kartice. Nijedan drugi smoke to ne provjerava (`premium_pip_smoke` gleda samo signal `shop_requested` za Sir Pipa). Bez nje bi pukla veza Ormar → Shop prošla sve testove.
+**Uzrok:** ime fajla je govorilo o izbačenoj funkciji („companion picker“), pa je izgledalo da je cijeli fajl o njoj. Provjere su bile grupisane po buildu (g1, T15, g6), ne po funkciji.
+**Rješenje:** g6 je prenesen u novi `wardrobe_shop_link_smoke.gd`, sa čekanjem stanja (`SmokeWait`) iz grane za testove builda 23. g1 (birač) i T15 (kartica vodiča na Mochiju) su obrisani.
+**Pravilo:** prije brisanja test fajla izbačene funkcije pročitaj svaku provjeru u njemu. Za svaku pitaj važi li i bez te funkcije. Ako važi, prenesi je u fajl s imenom koje opisuje šta provjerava. `git grep` po imenu metode (npr. `_cosmetic_cards`) pokaže pokriva li je još neko.
+
+## #464 — headless proba na više veličina ekrana: `root.size` bez `_apply_tall_screen()` ostane 1080×1920
+
+**Datum:** 2026-12-31 (Mochi izbačen, proba rasporeda Ormara i Arene umjesto `screen-matrix`)
+**Simptom:** proba je postavila `root.size` na 1080×1920, 1080×2400 i 1440×1920 i javila `PROBE OK`. Ispis je pokazao da je `get_visible_rect()` na sve tri bio 1080×1920. Proba je tri puta provjerila isti ekran. Lažno zeleno.
+**Uzrok:** stretch je `canvas_items` sa osnovom 1080×1920 i aspektom `KEEP`. Za ekran viši od 16:9 `GameState._apply_tall_screen()` prebaci aspekt na `EXPAND`, pa stranica postane viša. Poziva se na boot i na `size_changed` prozora, ali u headless `-s` skripti promjena `root.size` to ne pokrene. Zato ga svi smokeovi na više omjera zovu ručno (`daily_goals_smoke`, `app_update_smoke`). Širi ekran (1440×1920) namjerno ostaje 1080×1920.
+**Rješenje:** poslije `root.size = …` pozovi `GameState._apply_tall_screen()` pa sačekaj 2 frejma (kao `daily_goals_smoke` korak 9). Proba ispisuje vidljivi pravougaonik za svaku veličinu.
+**Pravilo:** test na više omjera mora ispisati `get_visible_rect()` i provjeriti da je na visokom ekranu (1080×2400) stranica zaista viša od 1920. Inače ne zna testira li išta. Šablon: `daily_goals_smoke._step_sizes`.
+
+## #480 — `git status --short` stavi navodnike oko putanje s razmakom, pa masovno vraćanje fajlova pukne
+
+**Datum:** 2026-12-31 (Mochi izbačen, vraćanje EOL šuma poslije `--import`)
+**Simptom:** lista ` M` fajlova iz `git status --short` ide u `xargs git checkout --`. Git javi `pathspec '"design_handoff_wardrobe/design/Wardrobe Specs.dc.html"' did not match` i stane, pa ~970 `.import` fajlova ostane izmijenjeno. Lista „mojih“ fajlova (`git diff --name-only`) nije imala navodnike, pa se ista putanja nije poklopila ni pri izuzimanju.
+**Uzrok:** `git status` po defaultu citira putanje sa razmakom ili ne-ASCII slovima (`core.quotepath`). `git diff --name-only` citira samo ne-ASCII. Dvije liste istog fajla nisu iste.
+**Rješenje:** `git -c core.quotepath=off status --porcelain`, skini navodnike, a za `xargs` koristi `-z` / `-0`. Poslije provjeri `git status` da je ostalo samo tvoje.
+**Pravilo:** spisak fajlova za skriptu uzimaj sa `-z` (`git status -z`, `git diff --name-only -z`) i `xargs -0`. Nikad ne poredi spiskove iz dvije različite git komande bez `core.quotepath=off`. Repo ima foldere s razmakom (`Mobilna igra`, `Wardrobe Specs.dc.html`).
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

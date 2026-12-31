@@ -192,8 +192,6 @@ func _check_status(shop: Control, page: ScrollContainer, sheet: Control) -> void
 
 func _check_pip_find(page: ScrollContainer, sheet: Control) -> void:
 	var f0 := _fails
-	if str(_gs.call("get_active_companion_id")) != "pip":
-		_gs.call("try_set_active_companion", "pip")
 	var field := sheet.get("field") as Control
 	field.set("pip_gift_check", func() -> bool: return false)
 	var seed_id := str(SeasonCatalog.get_def("moonlit_warren").seed_type_ids[0])

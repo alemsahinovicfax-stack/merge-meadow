@@ -46,7 +46,6 @@ Igraču se prikazuje kroz imena ljubimaca, nazive upgradea i opise u shopu — *
 | Ljubimac | Unlock | Uloga |
 |----------|--------|-------|
 | **Pip** (bunny) | Default | Tutorial companion |
-| **Mochi** (cat) | Kamp Lv. 2 | Cosmetic |
 | **Bramble** (fox) | 50 runova | Cosmetic |
 | +2 | Post-launch | Live ops / IAP skins |
 

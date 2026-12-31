@@ -109,9 +109,9 @@ static func _home(hub: Node, menu: Node) -> void:
 		return
 	if menu.get("basket_picker_overlay") != null and (menu.get("basket_picker_overlay") as Control).visible:
 		return
+	# Dok je Ormar otvoren, Home kartice čekaju (Ormar nema svoju lekciju od 2026-12-31).
 	var ws: Node = menu.get("wardrobe_sheet")
 	if ws != null and is_instance_valid(ws) and bool(ws.call("is_open")):
-		_wardrobe(ws)
 		return
 	var gs := Guide._gs()
 	var play: Control = stage.get_node_or_null("%PlayButton")
@@ -225,19 +225,6 @@ static func _home_extra(menu: Node) -> void:
 	if Guide.start(menu, str(card[0]), [{"title": card[1], "text": card[2], "target": _cb_rect(card[3]),
 			"gesture": card[4]}]) != null:
 		_last_home_ms = Time.get_ticks_msec()
-
-
-## Build 21 (10h T15): Mochi se bira u Ormaru (g1) — jedna kartica kad je otključan.
-static func _wardrobe(ws: Node) -> void:
-	if not _tutorial_done() or bool(ws.call("is_closing")):
-		return
-	if not bool(Guide._gs().call("is_companion_unlocked", CompanionConfig.ID_MOCHI)):
-		return
-	var pill: Variant = ws.call("runner_pill", CompanionConfig.ID_MOCHI)
-	if not _shown(pill):
-		return
-	Guide.start(ws, "wardrobe_mochi", [{"title": "Mochi", "text": "Mochi can run for you now. Tap here to pick who runs.",
-		"target": _cb_rect(pill, 8.0), "gesture": "tap"}])
 
 
 static func _shown(node: Variant) -> bool:

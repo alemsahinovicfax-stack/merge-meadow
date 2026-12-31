@@ -43,7 +43,7 @@ Primjena: `Cosmetics.apply_wardrobe(pending)` na početku zatvaranja → jedan `
 
 ## § Proširivost
 - **Nova stavka** = jedan zapis u `items[]`: `id, slot, title, description, coin_cost, source, order, new_since, look`. `look` ima polja koja traži vrsta pregleda slota. Kartica, mreža, tab-tačka „new“ i pozornica rade sami.
-- **Novi slot** = jedan zapis u `slots[]`: `id, title, icon, order, preview, preview_args, applies_to[], allow_default, default_title, toast, empty_text`. `preview` bira postojeću vrstu: `companion` (bilo koji lik s SVG artom + recolor; Mochi = `subject: mochi`), `meadow` (tint pozadine runa), `album` (frame / paper / title_modulate), `swatch` (rezerva: 1–2 boje). Ikona 128 u stilu chrome ikona; bez ikone → `slot_generic.svg`.
+- **Novi slot** = jedan zapis u `slots[]`: `id, title, icon, order, preview, preview_args, applies_to[], allow_default, default_title, toast, empty_text`. `preview` bira postojeću vrstu: `companion` (Pip s SVG artom + recolor), `meadow` (tint pozadine runa), `album` (frame / paper / title_modulate), `swatch` (rezerva: 1–2 boje). Ikona 128 u stilu chrome ikona; bez ikone → `slot_generic.svg`.
 - **Mreža:** uvijek 4 kolone × 240 (gap 24 = 1032). Ćelije = Default + vidljive stavke (po `order`) + ShopLink | EmptyState (span 3). Redova ⌈n / 4⌉; mreža skrola, pozornica/tabovi/Close stoje. 1 stavka → 1 red; 5 → 2 reda; 30 → 8 redova.
 - **Tabovi:** ako svi stanu u 1032 → rastegnu se (3 slota); inače prirodna širina i vodoravni skrol, aktivni ≥ 24 od ruba, zadnji vidljivi uvijek odsječen kao znak (8 slotova). Bez fade-a.
 - **Izvori:** `source: shop` (danas) — skriveno dok nije tvoje; `season` / `event` — vidljivo pod velom, `source_ref` kaže odakle.

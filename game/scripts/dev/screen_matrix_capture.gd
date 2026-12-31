@@ -66,7 +66,7 @@ func _run() -> void:
 		stage.call("_on_field_tween_finished")
 		await create_timer(1.4).timeout
 		await _shot("home_field")
-		# Build 21 · g1: Ormar — pilule Pip | Mochi u redu naslova, na svakom omjeru.
+		# Ormar na svakom omjeru (od 2026-12-31 bez pilula „ko trči": naslov sam u redu).
 		var ws: Node = page.get("wardrobe_sheet")
 		if ws != null:
 			ws.call("open", sid, false)

@@ -1,17 +1,12 @@
 class_name CompanionConfig
 extends RefCounted
 
-## Launch companions — cosmetic only (v1).
+## Launch companions — cosmetic only (v1). Pip is the only one (2026-12-31).
 
 const ID_PIP := "pip"
-const ID_MOCHI := "mochi"
-
-## Kamp level = Sprinkler Lv + Loot Boost Lv (0–8). Mochi at 2+.
-const MOCHI_UNLOCK_CAMP_LEVEL := 2
 
 const DISPLAY_NAMES: Dictionary = {
 	ID_PIP: "Pip",
-	ID_MOCHI: "Mochi",
 }
 
 const RUN_DISPLAY_HEIGHT := 112.0

@@ -29,7 +29,7 @@ Potpuna promjena izgleda i UI/UX-a počinje od Shopa i Journala. Prije redizajna
 | `01`–`04_home_sezona_*` | Home: kartice besplatnih sezona (izbor sezone, tab Journey) — Amber Canopy, Country Bloom, Frost Orchard, Lantern Meadow |
 | `05`–`07_home_premium_*` | Home, tab Themes: Ember Fen (kupljena, „Yours"), Moonlit Warren i Starfall Glade (za coine) |
 | `10`, `11_polje_amber_canopy_pip_*` | Polje sezone s Pipom (dva trenutka), dugmad Gift / Goals / Choose / Looks / Seasons / Play / Endless |
-| `12`–`14_wardrobe_*` | Wardrobe (Ormar): Pip, Meadow, Album; pilule Pip / Mochi |
+| `12`–`14_wardrobe_*` | Wardrobe (Ormar): Pip, Meadow, Album (slike su od prije 2026-12-31, s pilulama „ko trči“ kojih više nema) |
 | `15_daily_goals` | Daily goals (modal s polja) |
 | `16_level_path` | Level Path (put levela) |
 | `18_polje_country_bloom` | Polje druge sezone |
@@ -41,4 +41,4 @@ Potpuna promjena izgleda i UI/UX-a počinje od Shopa i Journala. Prije redizajna
 | `55_endless_run_*` | Endless run (HUD s vremenom i tempom) |
 | `60`–`63_kraj_*` | Kraj runa: Run Complete (pa poslije animacije), Run Failed, Endless s novim rekordom |
 
-**Nije snimljeno:** pop-up poruke i sitnice (po dogovoru); Level Path nema skrola u ovoj verziji; Mochi kao aktivni lik.
+**Nije snimljeno:** pop-up poruke i sitnice (po dogovoru); Level Path nema skrola u ovoj verziji.

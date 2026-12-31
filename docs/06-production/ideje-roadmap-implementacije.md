@@ -226,7 +226,7 @@ Redoslijed unutar F8 (može paralelno s artom):
 | F8.6 | **Daily chest** | scope IN |
 | F8.7 | **Save JSON** `user://` | C1½ odluka |
 | F8.8 | **100 runova** + endless stub | M8 |
-| F8.9 | **Mochi** cosmetic unlock | likovi |
+| F8.9 | ~~Drugi ljubimac, cosmetic unlock~~ (urađen u buildu 21, izbačen 2026-12-31) | likovi |
 | F8.10 | **SFX** po rarity | A1 |
 | F8.11 | **Set bonus** Meadow + Summer | 2 seta |
 | F8.12 | iOS export test | C4 |
