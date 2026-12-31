@@ -19,6 +19,9 @@ var _backup := ""
 var _failed := false
 
 
+## `-s` test se kompajlira prije autoloada: UiShopV2 (GameState / IAPManager) učitava se tek u _run().
+var _V2: GDScript
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -54,6 +57,7 @@ func _finish() -> void:
 
 
 func _run() -> void:
+	_V2 = load("res://scripts/visual/ui_shop_v2.gd") as GDScript
 	_backup = CampSmokeUtil.backup_save()
 	MonetizationConfig.iap_override = 1
 	var gs := _gs()
@@ -109,7 +113,7 @@ func _run() -> void:
 		_fail("purchase should own and wear Sir Pip")
 	if UiPip.equipped_skin_key() != "knight":
 		_fail("equipped Pip skin should be knight, got %s" % UiPip.equipped_skin_key())
-	if str(card.call("get_state")) != UiShopV2.WEARING_STATE or not bool(card.call("is_worn")):
+	if str(card.call("get_state")) != _V2.WEARING_STATE or not bool(card.call("is_worn")):
 		_fail("card should say Wearing after purchase, got %s" % str(card.call("get_state")))
 	if int(gs.get("wallet_coins")) != coins_before or str(gs.get("seed_bag")) != seeds_before:
 		_fail("Sir Pip must not touch coins or seeds (Pillar 2)")
@@ -120,7 +124,7 @@ func _run() -> void:
 	gs.call("equip_cosmetic", "pip_blossom")
 	shop.call("refresh_shop")
 	await _frames(3)
-	if bool(card.call("is_worn")) or str(card.call("get_state")) != UiShopV2.WEAR_STATE:
+	if bool(card.call("is_worn")) or str(card.call("get_state")) != _V2.WEAR_STATE:
 		_fail("card should offer Wear after wearing Blossom, got %s" % str(card.call("get_state")))
 	if not bool(btn.call("is_tappable")):
 		_fail("Wear premium button should be tappable")

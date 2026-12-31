@@ -32,6 +32,10 @@ var _failed := false
 var _gs: Node
 
 
+## `-s` test se kompajlira prije autoloada: klase koje (i preko ovisnosti) zovu GameState / IAPManager
+## učitavaju se tek u _run() (greske-katalog, -s i autoload).
+var _UCP: GDScript
+
 func _initialize() -> void:
 	_backup = CampSmokeUtil.backup_save()
 	call_deferred("_run")
@@ -106,6 +110,12 @@ func _reset_looks(seen: int) -> void:
 
 ## Kartica na ekranu: skrol tako da je kartica (pregled + dugme) cijela u prozoru stranice.
 func _scroll_to(shop: Node, card: Control) -> void:
+	# Meni kategorija (31. 12.): kartica se vidi samo u svojoj kategoriji.
+	var looks := shop.call("_page", "looks") as Node
+	var iid := str(card.get("item_id"))
+	if looks != null and looks.has_method("select_category") and not iid.is_empty():
+		looks.call("select_category", CosmeticCatalog.get_slot(iid))
+		await _frames(2)
 	var page: ScrollContainer = shop.call("page_node", "looks")
 	var box := page.get_child(0) as Control
 	page.scroll_vertical = int(maxf(0.0, card.get_global_rect().position.y - box.get_global_rect().position.y - 260.0))
@@ -171,7 +181,7 @@ func _check_trail(shop: Node) -> void:
 		_fail("Trail: wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
 	if not bool(_gs.call("owns_cosmetic", "trail_paper_lanterns")) or not str(_gs.call("get_equipped_cosmetic", "trail")).is_empty():
 		_fail("Paper Lanterns should be bought, not yet shown in runs (Wear after purchase)")
-	await _wait(UiCoinPrice.T_BUYING + 0.2)
+	await _wait(_UCP.T_BUYING + 0.2)
 	await _tap(buy.get_global_rect().get_center())
 	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
 		_fail("Wear should show Paper Lanterns in runs")
@@ -191,6 +201,7 @@ func _check_trail(shop: Node) -> void:
 
 
 func _run() -> void:
+	_UCP = load("res://scripts/visual/ui_coin_price.gd") as GDScript
 	_gs = root.get_node("GameState")
 	await process_frame
 	_gs.set("reduce_motion", false)
@@ -257,7 +268,7 @@ func _run() -> void:
 		_fail("wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
 	if not bool(_gs.call("owns_cosmetic", "pip_frost")) or not str(_gs.call("get_equipped_cosmetic", "pip_skin")).is_empty():
 		_fail("Frost should be bought and Pip still Classic (Wear after purchase)")
-	await _wait(UiCoinPrice.T_BUYING + 0.2)
+	await _wait(_UCP.T_BUYING + 0.2)
 	await _tap(buy.get_global_rect().get_center())
 	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "pip_frost":
 		_fail("Wear should put Frost on")

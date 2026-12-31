@@ -8,6 +8,10 @@ extends SceneTree
 var _backup := ""
 
 
+## `-s` test se kompajlira prije autoloada: UiShopV2 (GameState / IAPManager) učitava se tek u _run().
+var _V2: GDScript
+var _UCP: GDScript
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -28,6 +32,8 @@ func _frames(n: int) -> void:
 
 
 func _run() -> void:
+	_V2 = load("res://scripts/visual/ui_shop_v2.gd") as GDScript
+	_UCP = load("res://scripts/visual/ui_coin_price.gd") as GDScript
 	_backup = CampSmokeUtil.backup_save()
 	var err := change_scene_to_file("res://scenes/ui/shop_screen.tscn")
 	if err != OK:
@@ -87,7 +93,7 @@ func _run() -> void:
 	if not str(gs.call("get_equipped_cosmetic", "meadow_bg")).is_empty():
 		_fail("buying should not change what the meadow wears (spec: Wear after purchase)")
 		return
-	if str(card.call("get_state")) != UiShopV2.WEAR_STATE or bool(card.call("is_worn")):
+	if str(card.call("get_state")) != _V2.WEAR_STATE or bool(card.call("is_worn")):
 		_fail("card should offer Wear after purchase, got %s" % str(card.call("get_state")))
 		return
 	if not bool(card.get("yours")):
@@ -107,13 +113,13 @@ func _run() -> void:
 		return
 
 	# Wear na kartici → nošeno, „✓ Wearing".
-	await create_timer(UiCoinPrice.T_BUYING + 0.1).timeout
+	await create_timer(float(_UCP.T_BUYING) + 0.1).timeout
 	btn.emit_signal("clicked")
 	await _frames(3)
 	if str(gs.call("get_equipped_cosmetic", "meadow_bg")) != "meadow_sunset":
 		_fail("Wear should put Sunset on the meadow")
 		return
-	if str(card.call("get_state")) != UiShopV2.WEARING_STATE or not bool(card.call("is_worn")) or str(btn.get("owned_label")) != UiShopV2.S_WEARING:
+	if str(card.call("get_state")) != _V2.WEARING_STATE or not bool(card.call("is_worn")) or str(btn.get("owned_label")) != _V2.S_WEARING:
 		_fail("card should show Wearing after Wear, got %s" % str(card.call("get_state")))
 		return
 
@@ -121,7 +127,7 @@ func _run() -> void:
 	gs.call("apply_wardrobe", {"meadow_bg": ""})
 	shop.call("refresh_shop")
 	await _frames(3)
-	if bool(card.call("is_worn")) or str(card.call("get_state")) != UiShopV2.WEAR_STATE:
+	if bool(card.call("is_worn")) or str(card.call("get_state")) != _V2.WEAR_STATE:
 		_fail("after Default in the Wardrobe the Shop should offer Wear")
 		return
 	CampSmokeUtil.restore_save(self, _backup)
