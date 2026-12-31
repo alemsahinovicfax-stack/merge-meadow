@@ -7,6 +7,7 @@ extends SceneTree
 ##  2. Home bez ičega otvorenog: toast „Press back again to exit"; drugi Back u 2 s = izlaz (quit_override); poslije
 ##     2 s opet samo toast;
 ##  3. Shop, Journal, Camp, Arena → Home; 3b. otvoren ShopSheet na Shopu: Back zatvori samo njega (katalog #242);
+##     3c. isto za pop-up sezone (U1 SeasonSheet, otvoren tapom na karticu u hubu);
 ##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, pregled traka
 ##     iznad Boosts sheeta (samo pregled, katalog #243), Boosts
 ##     sheet i Ormar se zatvaraju, a polje ostaje;
@@ -86,6 +87,58 @@ func _open_field() -> void:
 func _expect(what: String, action: String) -> void:
 	if _action() != action:
 		_fail("%s: Back action %s, expected %s" % [what, _action(), action])
+
+
+## 3c. U1 · pop-up sezone (SeasonSheet na ShopSheetu, bez svog Back koda): pravi WM_GO_BACK_REQUEST zatvara samo
+## pop-up, hub ostaje na Shopu (#242 kroz baznu klasu). U1-ov season_sheet_smoke šalje samo ui_cancel.
+func _season_sheet_back() -> void:
+	var fails0 := _fails
+	await _go_page(MetaHubPages.SHOP)
+	var shop := _hub().find_child("Page_%d" % MetaHubPages.SHOP, true, false)
+	if shop == null or not shop.has_method("page_node"):
+		_fail("Shop page has no page_node")
+		return
+	shop.call("select_tab", "seasons", false)
+	var page := shop.call("page_node", "seasons") as Node
+	var card: Control = null
+	var t0 := Time.get_ticks_msec()
+	while page != null and card == null and Time.get_ticks_msec() - t0 < 60000:
+		var focus := str(page.call("focused_season"))
+		if not focus.is_empty():
+			card = page.call("card_for_season", focus) as Control
+		if card == null:
+			var all: Array = page.call("cards")
+			card = all[0] as Control if not all.is_empty() else null
+		if card == null:
+			await process_frame
+	if card == null:
+		_fail("the Seasons page has no card to open")
+		return
+	card.emit_signal("card_tapped")
+	var sheet: Control = null
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 10000:
+		sheet = page.call("get_sheet") as Control
+		if sheet != null and bool(sheet.call("is_fully_open")):
+			break
+		await process_frame
+	if sheet == null or not bool(sheet.call("is_fully_open")):
+		_fail("the season pop-up did not open")
+		return
+	if not sheet.is_in_group("shop_sheet_open"):
+		_fail("an open season pop-up should be in shop_sheet_open")
+	await _back()
+	await create_timer(0.8).timeout
+	_expect("season pop-up", "screen")
+	if bool(sheet.call("is_open")):
+		_fail("Back should close the season pop-up")
+	if _page() != MetaHubPages.SHOP:
+		_fail("Back on the season pop-up should stay on Shop, page %d" % _page())
+	await _back()
+	await create_timer(0.6).timeout
+	_expect("Shop after the season pop-up", "home_page")
+	if _fails == fails0:
+		print("back_button_smoke: season pop-up Back OK")
 
 
 func _run() -> void:
@@ -172,6 +225,7 @@ func _run() -> void:
 		await _back()
 		await create_timer(0.6).timeout
 		_expect("Shop after the sheet", "home_page")
+	await _season_sheet_back()
 	if _page() != MetaHubPages.MAIN:
 		await _go_page(MetaHubPages.MAIN)
 
