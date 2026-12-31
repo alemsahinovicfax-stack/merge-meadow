@@ -1,11 +1,12 @@
 extends SceneTree
 
 ## U3a · Support (spec shop-boosters § 3; O1 = da): tab se vidi i bez kupovina pravim novcem.
-##  1. Bez IAP-a: tab Support postoji; sekcija „Store", napomena „Store purchases aren't available…";
+##  1. Bez IAP-a: tab Support postoji; sekcija „Store", napomena „Store purchases aren't available yet…"
+##     (N-51: bez „in your country" — kupovine su isključene svugdje);
 ##     Remove Ads i Starter Pack „Not available" (bez cijene u €); Restore se ne gradi; ČUVAR:
 ##     support_probe.sells_for_money = false; nema reda „Free coins" u Supportu.
-##  2. Pravi prst (TouchDrive) na „Not available": `ui_denied`, oblačić „Not available in your
-##     country yet" iznad dugmeta, nestane poslije 1,6 s; kupovina se ne pokušava.
+##  2. Pravi prst (TouchDrive) na „Not available": `ui_denied`, oblačić „Not available yet" (N-51)
+##     iznad dugmeta, nestane poslije 1,6 s; kupovina se ne pokušava.
 ##  3. S IAP-om (stub): napomene nema, cijene u €, sonda kaže „prodaje", Restore postoji (stub: skriven).
 ##  4. Kupljeno bez IAP-a: „✓ Ads off" ostaje (ne „Not available"); sonda: ne prodaje.
 ##  5. Starter Pack bez „6d left" i bez vela: istekao (8 dana) se ne crta i ne prodaje.
@@ -14,7 +15,7 @@ extends SceneTree
 const ShopProbe := preload("res://scripts/dev/shop_probes/shop_probe.gd")
 const SupportProbe := preload("res://scripts/dev/shop_probes/support_probe.gd")
 const SHOP_SCENE := "res://scenes/ui/shop_screen.tscn"
-const S_NA_BUBBLE := "Not available in your country yet"
+const S_NA_BUBBLE := "Not available yet"
 
 var _backup := ""
 var _failed := false
@@ -94,6 +95,10 @@ func _check_iap_off() -> void:
 		_fail("Support should have the Store section head")
 	if not SupportProbe.note_visible(shop):
 		_fail("without IAP the Store note should be shown")
+	var note := page.get("_note") as Object
+	var note_text := str(note.call("text")) if note != null else ""
+	if note_text.findn("country") >= 0 or not note_text.begins_with("Store purchases aren"):
+		_fail("N-51: purchases are off everywhere, the Store note must not name a country: '%s'" % note_text)
 	for sku in ["remove_ads", "starter_pack"]:
 		var st := SupportProbe.state(shop, sku)
 		if st != "na":

@@ -128,11 +128,11 @@ booster za coine (§ Loot Burst niže).
 ### Support (`shop_page_support.gd`, `shop_support_card.gd`) — O1 = da
 
 - Tab Support se vidi i bez IAP-a (4 taba). Glava „Store" (ikona special) + napomena
-  „Store purchases aren’t available in your country yet. Everything in the game can still be earned
-  by playing." (samo kad je IAP ugašen).
+  „Store purchases aren’t available yet. Everything else in the game can be earned by playing."
+  (samo kad je IAP ugašen; bez „in your country" — review N-51, § Popravke reviewa).
 - Kartice Remove Ads (disk s precrtanom ikonom videa) i Starter Pack (pločice coini / izgled / sjeme,
   „Coins, a look for Pip and seeds"). Bez IAP-a dugme je „Not available" (stanje `na`, sivo, bez
-  cijene); tap → trese se, `ui_denied`, oblačić „Not available in your country yet" iznad dugmeta
+  cijene); tap → trese se, `ui_denied`, oblačić „Not available yet" iznad dugmeta
   (1,6 s). Kupljeno ostaje „Yours" i bez IAP-a.
 - Starter Pack kojem je istekao rok se **ne nudi** (kartica skrivena, bez odbrojavanja i vela);
   rok i dalje vodi GameState / IAPManager (N-26).
@@ -142,9 +142,9 @@ booster za coine (§ Loot Burst niže).
   `rewarded_completed`, „No ad · Retry", dnevni limit, let novčića u hubu) premještena 1:1 iz Looksa.
   Ponuda (`ad_offer` / `free_coins`) se bilježi kad se **Support** prikaže, jednom po posjeti.
   Dok je prekidač isključen (v1), nema ni reda ni naslova i ne ostaje prazno mjesto (Store je prvi).
-  **Prelaz do U2:** Support gradi red tek kad Looks više nema svoj builder (`_add_free_coins_row`); dok
-  ga ima, red ostaje u Looksu — u Shopu nikad dva reda ni dvije nagrade za jednu reklamu
-  (`shop_support_free_coins_smoke` provjerava oba stanja).
+  **Vlasnik reda je jedan** (ugovor `UiShopV2.FREE_COINS_PAGE`, review N-52): do U2 je to Looks,
+  pa Support ne gradi red; U2 prebaci vlasnika na `"support"`. U Shopu nikad dva reda ni dvije
+  nagrade za jednu reklamu (GUT `test_free_coins_owner`, `shop_support_free_coins_smoke`).
 - **Čuvar „ništa za pravi novac dok je IAP ugašen"** (`shop_probes/support_probe.gd`):
   `sells_for_money(shop)` = vidljiva Support kartica sa stanjem `money.*` ili cijenom u €/$, ili
   izgrađen i vidljiv Restore. Testirano u oba smjera (`test_support_guard.gd`, `shop_support_smoke`):
@@ -238,7 +238,7 @@ Varijante se smjenjuju po ponavljanju (A B, B A …); medijane. Laptop je bio po
 UZ 10); main max 7,6–12,7 ms. Prije ispravki ovog kruga: vinjeta 25–36 ms u jednom komadu (živa
 livada), ikona sekcije 1 797 ms (čekanje threada), `_b_fx` 14 ms (sinhroni load prsta).
 
-## Za katalog (rezervisani brojevi #350–359)
+## Za katalog (rezervisani brojevi #350–359, #465–469)
 
 Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
 
@@ -262,6 +262,22 @@ Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
   livadu polja 1080 × 1633: korak rasutih elemenata (jedna vrsta odjednom, ne dijeli se) 4–36 ms —
   6× više elemenata nego pozornica 984 × 880. Za mirnu sliku: peći isječak (`redesign-bake`), ne
   graditi livadu.
+- **#359 · Ugovor između stranica po imenu funkcije (review N-52).** Support je odlučivao da li gradi
+  red Free coins tako što je u `get_script_method_list()` Looksa tražio `_add_free_coins_row`.
+  Preimenovanje te funkcije (U2) ne bi srušilo ni jedan test, a u Shopu bi bila dva reda koja oba
+  plate istu reklamu. Pravilo: ko gradi zajednički element kaže jedna konstanta (vlasnik), a test
+  broji element u pravom ekranu (ne gleda imena) — i zna pasti (drugi smjer).
+- **#465 · `xargs` u Git Bashu probije limit komandne linije Windowsa.** Vraćanje EOL šuma poslije
+  `--import` (`git diff --name-only -z | xargs -0 git checkout --`) za 1 113 fajlova nije uradilo
+  ništa: GNU `xargs` računa limit po POSIX-u, a Windows pušta najviše 32 767 znakova, pa `git.exe`
+  nije ni pokrenut — greška je bila sakrivena s `2>/dev/null`. Ispravno: `xargs -0 -n 100` (ili
+  petlja kao `redesign-bake.ps1 -RevertEolNoise`), pa provjera `git status` da je stablo čisto.
+- **#466 · Čvor napravljen unaprijed, a u stablo tek kasnije, curi ako roditelj ode prije.** Sheet
+  Merge Hinta (i njegovo dugme i pozornica) se prave pri gradnji, a `add_child` dolazi tek u
+  pripremi / otvaranju; Shop ugašen prije toga ostavi ih kao orphane (GUT ispis „8 Orphans" po
+  Shopu). Pravilo: ko drži čvor van stabla, briše ga u `NOTIFICATION_PREDELETE`
+  (`if is_instance_valid(n) and n.get_parent() == null: n.free()`); GUT ispis orphana je vrijedan —
+  test koji pravi pravi ekran ga pokaže.
 - **#354 · Bake na zatvorenoj kapiji pukne poslije pečenja, prije importa.** `redesign-bake.ps1`
   (29. 12.) je ispekao PNG-ove pa 3 600 s čekao kapiju (rezervisana „pauza-vlasnik") i stao: slike
   bez `.import` → `load()` vrati null. Oporavak: ponovo samo import (ili cijeli bake), pa revert
@@ -274,10 +290,11 @@ Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
    kartice Boosters različitih klasa (Merge Hint `ShopBoosterCard`, Loot `ShopLootCard`, trake U3b).
    Odobrio koordinator 31. 12.; ništa drugo u fajlu se ne mijenja. Pozivi u
    `ui_redesign_capture.gd:367-368` već tipiziraju kao `Control`.
-2. **Free coins prelaz (U2):** Support gradi red tek kad Looks više nema `_add_free_coins_row`; U2
-   izbacuje red i bilježenje ponude iz Looksa (`on_shown`). Do tada je red u Looksu, nikad u oba.
-   Poslije U2 `shop_support_free_coins_smoke` ispiše da je red u Supportu (dio 2) — dobra provjera
-   pri spajanju.
+2. **Free coins prelaz (U2) — ugovor vlasnika reda (N-52, § Popravke reviewa):** red gradi samo
+   stranica `UiShopV2.FREE_COINS_PAGE` (danas `"looks"`). U2 u istom commitu: Looks prestane graditi
+   red (ili ga gradi samo kroz `UiShopV2.builds_free_coins_row("looks")`), izbaci bilježenje ponude
+   (`on_shown`) i u `ui_shop_v2.gd` stavi `FREE_COINS_PAGE := "support"`. GUT `test_free_coins_owner`
+   i `shop_support_free_coins_smoke` dio 2 to provjere pri spajanju (ispis „row owner = support").
 3. **Izmjene tuđih testova (O1), odobrio koordinator 31. 12.** — po jedan assert, ništa drugo:
    - `test_iap_switch.gd:39`: tabovi bez IAP-a `["seasons", "looks", "boosters"]` → `UiShopV2.TABS`
      („O1: Support tab stays without IAP").
@@ -303,6 +320,63 @@ Ne upisujem u `greske-katalog.md` (zajednički fajl) — UZ prepisuje:
 10. **Muncher i Pip u pripremi:** gradnja riga (`build()` u `_ready`) je jedan komad 2,5–6 ms na
    laptopu (zavisno od opterećenja); prvi klip je odvojen u svoj komad. Dalje dijeljenje traži izmjenu
    `muncher_rig.gd` / `ui_pip.gd` (niko ne dira) — npr. `build_step()` po pogledu. Brojke u § FPS.
+11. **Stari tekst „in your country" (N-51) van mog koda:** `design/ui-redesign/shop-boosters/spec.md`
+   § 3 (napomena i oblačić) i `docs/04-experience/ui-redesign/novi-zvukovi.md` SP6 — prepisati na
+   „Store purchases aren’t available yet. Everything else in the game can be earned by playing." i
+   „Not available yet".
+12. **`ui_shop_v2.gd` (U0a):** dodati su `FREE_COINS_PAGE` i `builds_free_coins_row()` (N-52), ništa
+   drugo; U2 mijenja samo vrijednost konstante (Za UZ 2).
+13. **`item_preview._wait_for_atlas` (stari pregled Looksa, nije moj):** kad se Shop obriše dok
+   pregledi čekaju atlas (`await process_frame` u petlji), korutina se nastavi na obrisanoj instanci —
+   „ERROR: Resumed function '_wait_for_atlas()' after await, but class instance is gone"
+   (`item_preview.gd:247`). U hubu se Shop ne briše, pa je to samo kod samostalnog Shopa / testova.
+   GUT `test_free_coins_owner` zato Shop prvo skine iz stabla, pa obriše (`_close_shop`). Ako U2
+   zadrži `item_preview`, isto vrijedi i za njegove testove.
+
+## Popravke reviewa (31. 12., `review-bug-security.md` N-51, N-52)
+
+Grana `claude/fix-u3a-review` od vrha integracije `2be1d5d` (koordinator; U3a je u njemu); poslije
+prelaska `--import`, EOL šum vraćen (#465).
+
+- **N-51 · tekst bez IAP-a (Pillar 2 iskrenost).** Kupovine pravim novcem su u v1 isključene svugdje
+  (`MonetizationConfig.IAP_ENABLED = false`), a tekst je govorio „not available in your country
+  yet". Sada (`ui_shop_boosters.gd`):
+  - napomena: „Store purchases aren’t available yet. Everything else in the game can be earned by
+    playing." — „else", jer Remove Ads i izgled iz Starter Packa nisu nešto što se zaslužuje igrom;
+  - oblačić na „Not available": „Not available yet".
+  `shop_support_smoke` provjerava novi oblačić i da napomena ne spominje zemlju. Spec
+  (`design/ui-redesign/shop-boosters/spec.md` § 3) i `novi-zvukovi.md` SP6 i dalje imaju stari tekst —
+  nisu moji (Za UZ 11).
+- **N-52 · Free coins red po imenu funkcije → ugovor vlasnika.** U `UiShopV2` (`ui_shop_v2.gd`, U0a,
+  samo dodato): `FREE_COINS_PAGE := "looks"` (jedan vlasnik reda) i
+  `builds_free_coins_row(tab)` = prekidač uključen i `tab == FREE_COINS_PAGE`. Support pita samo to
+  (`builds_free_coins_row()` → `UiShopV2.builds_free_coins_row("support")`), nikad skriptu Looksa;
+  `LOOKS_ROW_BUILDER` i čitanje `get_script_method_list()` su izbačeni. Stari Looks gradi red bez
+  pitanja, pa je vlasnik do U2 `"looks"` — u Shopu je danas tačno jedan red (u Looksu), kao i prije.
+  - **Ugovor za U2** (Looks još nije commitan, pa ga U2 prati odavde): u istom commitu (1) Looks ne
+    gradi red, ili ga gradi samo kad `UiShopV2.builds_free_coins_row("looks")`; (2) bilježenje ponude
+    i slušanje `rewarded_completed` idu samo uz red; (3) `FREE_COINS_PAGE := "support"`. Imena
+    funkcija u Looksu više nisu bitna.
+  - **GUT `test_free_coins_owner.gd` (novo):** vlasnik je jedan tab; uz uključen prekidač
+    `builds_free_coins_row` kaže „da" tačno za jedan tab; Support pita samo ugovor; u PRAVOM Shopu
+    (`shop_screen.tscn`, sve stranice) ugašen prekidač = 0 redova i 0 nagrade, uključen = tačno 1 red,
+    na stranici vlasnika, i jedna reklama plati jednom. Drugi smjer: Support mimo ugovora (`force`)
+    → isto brojanje nađe 2 reda i duplu nagradu. Test ne gleda imena funkcija, pa ga preimenovanje
+    u U2 ne zavara; pada i kad U2 zaboravi prebaciti vlasnika (2 reda) ili izbaci red bez
+    prebacivanja (0 redova).
+  - `shop_support_free_coins_smoke` dio 2: red je na stranici vlasnika, Support ga ima samo kad je
+    vlasnik (ispis „row owner = looks (before U2)"); dio 3 simulira U2 samo dok vlasnik nije Support.
+  - Usput: Support više ne učitava skriptu Looksa (`load` + lista metoda) pri gradnji.
+- **Usput, našao novi GUT test (#466): Merge Hint sheet je curio kad se Shop ugasi prije pripreme.**
+  Sheet nastaje pri gradnji stranice Boosters, a u stablo ide tek u pripremi huba ili pri otvaranju;
+  dugme i pozornica nastaju u `_init` sheeta, a u njega ulaze tek u gradnji. Samostalan Shop
+  (`shop_screen.tscn`) ugašen prije toga je ostavljao 8 orphana (sheet, pozornica, dugme…), a u hubu
+  isto pri izlazu iz igre bez posjete Shopu. Ispravka: `shop_page_boosters.gd` i
+  `shop_booster_sheet.gd` u `NOTIFICATION_PREDELETE` obrišu svoje dijelove koji nisu u stablu
+  (hostovan sheet ide s domaćinom). Poslije: 0 orphana iz testa (pun GUT: 3, svi tuđi i od ranije).
+
+**Testovi (čist save, kapija, headless):** GUT **846 / 846** (asserta 12 481; novi `test_free_coins_owner.gd` 4 / 4, bez orphana i bez ERROR ispisa; ukupno 3 orphana, svi tuđi i od ranije). Smokeovi Support i Shop
+(`-CleanSave -Workers 1`): **25 / 25** — u krugu 07:14–07:26 24 / 25: `shop_booster_sheet_smoke` je pao samo na vremenu komada pripreme (`_b_meadow` 12,7 ms, `_b_muncher` 37 ms, `_b_finish` 13,8 ms; laptop pod opterećenjem, dva tuđa Godota); ponovljen sam dvaput prolazi (`_b_meadow` 1,1–1,4 ms, `_b_muncher` 3–5 ms, `_b_finish` 1,5–2,6 ms). Te korake ova popravka ne dira. Smokeovi: `coin_offers`, `field_harvest_fast_tap`, `fixes_1016`, `hub_prewarm`, `iap_off`, `reduce_motion`, `rewarded_spots`, `season_shop_list`, `shop_boost_tracks`, `shop_booster_guard`, `shop_booster_sheet`, `shop_cosmetic_buy`, `shop_looks_v2`, `shop_nav`, `shop_open`, `shop_shell`, `shop`, `shop_support_free_coins` (ispis „row owner = looks (before U2)"), `shop_support`, `text_clip_audit`, `touch_scroll` ×5 (boosters, boosts, journal, seasons, osnovni).
 
 ## Slike (6 omjera)
 
@@ -316,6 +390,8 @@ preklapanja; sheet na 16:9 ostavlja veo iznad (pozornica se ne smanjuje ispod 88
 
 - `5df5f69` — U3a: Boosters + Support (kod, art, testovi, bench, ovaj izvještaj).
 - `fcc1fb5` — Docs: hash u ovoj sekciji i slike.
-- sljedeći commit — O1 asserti u `test_iap_switch` / `test_coin_offers` (Za UZ 3), GUT 764 / 764.
+- `fb5cd4a` — O1 asserti u `test_iap_switch` / `test_coin_offers` (Za UZ 3), GUT 764 / 764.
+- `7b440d1` — smoke-all folder kruga s PID-om iz integracije (c22bd40, #241).
 
-Grana `claude/redesign-u3a-boosters`, nije pushana.
+Grana `claude/redesign-u3a-boosters`, nije pushana. Popravke reviewa (N-51, N-52): grana
+`claude/fix-u3a-review` od `2be1d5d`, jedan commit, nije pushana.

@@ -11,7 +11,7 @@ extends ShopCard
 ##                  ne nudi — kartica se ne crta.
 ## Bez kupovina pravim novcem (MonetizationConfig.iap_enabled() == false, O1): dugme „Not available"
 ## (UiShopV2.NA_STATE, bez cijene u €), tap = drhtaj + `ui_denied` + `na_tapped` (stranica pokaže
-## oblačić „Not available in your country yet"). Kupljeno ostaje „✓ …" i tada.
+## oblačić „Not available yet", N-51). Kupljeno ostaje „✓ …" i tada.
 
 signal buy_pressed(sku: String)
 signal na_tapped(sku: String)

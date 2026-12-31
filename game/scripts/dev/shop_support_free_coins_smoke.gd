@@ -3,9 +3,10 @@ extends SceneTree
 ## U3a · Free coins (J2) u Supportu (odluka koordinatora 31. 12.; spec shop-boosters § 3: Free → Store).
 ##  1. Prekidač isključen: Support nema red ni naslov „Free" (prvi je „Store", bez praznog mjesta),
 ##     u cijelom Shopu nema reda, ponuda se ne bilježi.
-##  2. Prekidač uključen: u cijelom Shopu tačno JEDAN red. Dok stari Looks gradi svoj (prije U2),
-##     Support ga ne gradi — nema dva reda ni dvije nagrade za jednu reklamu; poslije U2 je u Supportu.
-##  3. Red u Supportu (prije U2 prisilno: test sam ukloni red iz Looksa, kao U2): „Free" → red →
+##  2. Prekidač uključen: u cijelom Shopu tačno JEDAN red, na stranici vlasnika iz ugovora
+##     (UiShopV2.FREE_COINS_PAGE, review N-52 — ne po imenu funkcije Looksa). Do U2 vlasnik je Looks;
+##     nema dva reda ni dvije nagrade za jednu reklamu.
+##  3. Red u Supportu (dok vlasnik nije Support, prisilno: test sam ukloni red iz Looksa, kao U2): „Free" → red →
 ##     „Store"; ponuda `ad_offer` / free_coins jednom kad se Support prikaže; pravi prst → stub
 ##     reklama → +N jednom; „No ad · Retry" pa nazad; dnevni limit → „done", četvrti tap ne daje ništa.
 ##   godot --headless --audio-driver Dummy --path game -s res://scripts/dev/shop_support_free_coins_smoke.gd
@@ -13,6 +14,7 @@ extends SceneTree
 const SHOP := "res://scenes/ui/shop_screen.tscn"
 const SUPPORT := "res://scripts/ui/shop/shop_page_support.gd"
 const ROW_SCRIPT := "res://scripts/ui/shop_free_coins_row.gd"
+const SHOP_V2 := "res://scripts/visual/ui_shop_v2.gd"
 const STUB_AD_SEC := 1.7
 
 var _backup := ""
@@ -94,12 +96,9 @@ func _content_names(page: Node) -> Array[String]:
 	return out
 
 
-func _looks_builds_row() -> bool:
-	var looks := load("res://scripts/ui/shop/shop_page_looks.gd") as Script
-	for m in looks.get_script_method_list():
-		if str(m.get("name", "")) == "_add_free_coins_row":
-			return true
-	return false
+## Vlasnik reda iz ugovora (UiShopV2.FREE_COINS_PAGE, N-52); smoke klase čita kroz load().
+func _owner() -> String:
+	return str((load(SHOP_V2) as Script).get_script_constant_map().get("FREE_COINS_PAGE", ""))
 
 
 func _run() -> void:
@@ -147,13 +146,16 @@ func _check_one_row() -> void:
 	var rows := _rows(shop)
 	if rows.size() != 1:
 		_fail("switch on: exactly one Free coins row in the Shop, got %d" % rows.size())
+	var owner := _owner()
+	var owner_page := shop.call("get_page", owner) as Node
+	if owner_page == null:
+		_fail("FREE_COINS_PAGE '%s' is not a Shop tab" % owner)
+	elif rows.size() == 1 and not owner_page.is_ancestor_of(rows[0]):
+		_fail("the Free coins row must be on its owner page '%s'" % owner)
 	var in_support := _support(shop).call("get_free_coins_row") != null
-	if _looks_builds_row():
-		if in_support:
-			_fail("Looks still builds its row (before U2): Support must not build a second one")
-		print("shop_support_free_coins_smoke: Looks still owns the row (before U2) — Support waits")
-	elif not in_support:
-		_fail("Looks no longer builds the row: it must be in Support")
+	if in_support != (owner == "support"):
+		_fail("Support builds the row only when it is the owner (owner '%s', in Support %s)" % [owner, in_support])
+	print("shop_support_free_coins_smoke: row owner = %s (%s)" % [owner, "before U2" if owner == "looks" else "after U2"])
 
 
 # --- 3 ---
@@ -167,7 +169,7 @@ func _check_in_support() -> void:
 	var shop := await _open_shop("looks")
 	# Prije U2: ukloni red iz Looksa kao da ga U2 izbacio (odspoji reklame, bez reda).
 	var looks := shop.call("get_page", "looks") as Node
-	if looks.has_method("get_free_coins_row"):
+	if _owner() != "support" and looks.has_method("get_free_coins_row"):
 		var lrow := looks.call("get_free_coins_row") as Node
 		if lrow != null:
 			looks.call("_exit_tree")
