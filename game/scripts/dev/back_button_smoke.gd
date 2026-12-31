@@ -6,7 +6,7 @@ extends SceneTree
 ##  1. quit_on_go_back = false (projekat i SceneTree);
 ##  2. Home bez ičega otvorenog: toast „Press back again to exit"; drugi Back u 2 s = izlaz (quit_override); poslije
 ##     2 s opet samo toast;
-##  3. Shop, Journal, Camp, Arena → Home;
+##  3. Shop, Journal, Camp, Arena → Home; 3b. otvoren ShopSheet na Shopu: Back zatvori samo njega (katalog #242);
 ##  4. polje sezone: Back zatvara polje (bez toasta za izlaz); preko polja: Daily goals, izbor Endlessa, Boosts
 ##     sheet i Ormar se zatvaraju, a polje ostaje;
 ##  5. Settings se zatvara, stranica ostaje;
@@ -15,6 +15,7 @@ extends SceneTree
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const HUB := "res://scenes/meta/meta_hub.tscn"
+const SHOP_SHEET := "res://scripts/ui/shop/shop_sheet.gd"
 const RUN := "res://scenes/run/run_scene.tscn"
 const SID := "country_bloom"
 const S_RUNNING := 0
@@ -147,6 +148,31 @@ func _run() -> void:
 			_fail("Back on page %d should go to Home, page %d" % [p, _page()])
 	if _quits != 1 or bool(_nav.call("is_exit_armed")):
 		_fail("page → Home must not arm the exit")
+
+	# 3b. Katalog #242 (U0a uz Q-02): otvoren ShopSheet na Shopu — Back zatvara samo sheet, Shop ostaje.
+	await _go_page(MetaHubPages.SHOP)
+	var shop := _hub().find_child("Page_%d" % MetaHubPages.SHOP, true, false)
+	if shop == null or not shop.has_method("open_sheet"):
+		_fail("Shop page has no open_sheet")
+	else:
+		# Katalog #250: klasa koja koristi autoload (ShopSheet → SceneRouter) samo kroz load() u runtimeu.
+		var sheet: Control = (load(SHOP_SHEET) as GDScript).new()
+		sheet.set("sheet_h", 600.0)
+		shop.call("open_sheet", sheet, false)
+		await create_timer(0.2).timeout
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("Shop sheet", "screen")
+		if bool(sheet.call("is_open")):
+			_fail("Back should close the Shop sheet")
+		if _page() != MetaHubPages.SHOP:
+			_fail("Back on a Shop sheet should stay on Shop, page %d" % _page())
+		sheet.queue_free()
+		await _back()
+		await create_timer(0.6).timeout
+		_expect("Shop after the sheet", "home_page")
+	if _page() != MetaHubPages.MAIN:
+		await _go_page(MetaHubPages.MAIN)
 
 	# 4. Polje sezone i ono preko njega.
 	await _open_field()

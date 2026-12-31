@@ -27,6 +27,8 @@ const G_MODAL := "popup_modal"  # PopupModal.GROUP
 const G_SETTINGS := "settings_screen"  # SettingsScreen.GROUP
 const G_WARDROBE := "wardrobe_sheet_open"  # WardrobeSheet.OPEN_GROUP
 const G_FLOWER := "flower_detail_open"  # FlowerDetailSheet OPEN_GROUP
+## U0a (katalog #242): generički sheet Shopa (Looks, Merge Hint, Boosts — i na Homeu).
+const G_SHOP_SHEET := "shop_sheet_open"  # ShopSheet.OPEN_GROUP
 const TOAST_SCRIPT := "res://scripts/ui/popup/popup_toast.gd"
 
 ## Zadnja odluka (testovi): "screen", "modal", "modal_blocked", "home_page", "exit_hint", "quit", "none".
@@ -151,7 +153,8 @@ func top_open_modal() -> Control:
 	return best
 
 
-## Stranica huba bez ičega otvorenog preko nje (prozor, Ormar, detalj cvijeta, Settings, runda Arene).
+## Stranica huba bez ičega otvorenog preko nje (prozor, Ormar, detalj cvijeta, sheet Shopa, Settings,
+## runda Arene).
 func page_idle() -> bool:
 	var hub := _hub()
 	if hub == null:
@@ -160,6 +163,8 @@ func page_idle() -> bool:
 	if top_open_modal() != null or not tree.get_nodes_in_group(G_SETTINGS).is_empty():
 		return false
 	if not tree.get_nodes_in_group(G_WARDROBE).is_empty() or not tree.get_nodes_in_group(G_FLOWER).is_empty():
+		return false
+	if not tree.get_nodes_in_group(G_SHOP_SHEET).is_empty():
 		return false
 	if bool(hub.call("is_nav_locked")) or bool(hub.call("is_notice_open")):
 		return false

@@ -359,6 +359,8 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _open and not _closing and not SettingsScreen.is_open(get_tree()):
+		# Q-02 (BackNav, katalog #242): Back je iskorišten — BackNav ne smije još i na Home / izlaz.
+		SceneRouter.note_back_handled()
 		close()
 	elif what == NOTIFICATION_RESIZED and panel != null:
 		_layout()
