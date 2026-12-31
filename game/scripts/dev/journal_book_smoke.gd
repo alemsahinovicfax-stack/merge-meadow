@@ -100,10 +100,15 @@ func _run() -> void:
 		await process_frame
 	_journal = host.get_node("Page_%d" % MetaHubPages.COLLECTION)
 	t0 = Time.get_ticks_msec()
-	while not bool(_journal.call("prewarm_done")) and Time.get_ticks_msec() - t0 < 10000:
+	# Integracija (talas 2): album gradi trenutnu pa susjednu stranicu komad po frejmu (~2,6 s svaka headless) i
+	# čeka grbove jahača — u punom hubu 5,7–9,9 s na laptopu pod opterećenjem (i prije U4-c 8,1–8,3 s), pa je
+	# 10 s bilo na granici. Provjera je „gotovo dok je Journal van ekrana", ne rok.
+	while not bool(_journal.call("prewarm_done")) and Time.get_ticks_msec() - t0 < 20000:
 		await process_frame
 	if not bool(_journal.call("prewarm_done")):
 		_fail("hub_prewarm_step never finished while the Journal was off screen")
+	else:
+		print("journal_book_smoke: hub prewarm done in %d ms" % (Time.get_ticks_msec() - t0))
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	await TouchDrive.frames(self, 8)
 

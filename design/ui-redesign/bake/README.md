@@ -27,6 +27,14 @@ Alat paketa **U5 · Art** (plan ugradnje § 6.3). Svaki paket peče svoju grupu 
   izbačen art) obori pečenje s listom slika; `-Prune` ih obriše zajedno s `.import`, uvezenim fajlovima i praznim
   folderima (N-35). Djelimično pečenje (`-Only`) dopuni stari `_bake.json` i zastarjele slike ne traži.
   Ako je ijedna slika pala, `_bake.json` se ne piše i ništa se ne briše.
+- **Jedan manifest = jedan `out` folder; folderi ne idu jedan u drugi** (N-43). `out` svakog paketa je njegov
+  folder pored ostalih (`game/assets/ui/redesign/<grupa>`), nikad `game/assets/ui/redesign` sam ni folder unutar
+  tuđeg. Pečenje pada prije crtanja (ništa se ne peče ni briše) kad je `out`:
+  - isti kao, unutar ili iznad `out`-a drugog manifesta iz `design/ui-redesign/bake/` ili iz istog poziva;
+  - folder u kojem je `_bake.json` drugog manifesta, ili ima `_bake.json` u podfolderu ili iznad sebe.
+
+  Zastarjele slike se traže samo u folderima kojih je manifest vlasnik: podfolder sa svojim `_bake.json` se
+  preskače, a `-Prune` tamo ne briše ništa ni kad bi provjera bila zaobiđena.
 
 ## Manifest
 

@@ -129,6 +129,8 @@ var pages: Array = []
 var frame_style: JournalFrameStyle = JournalFrameStyle.from_key(JournalFrameStyle.KEY_BASE)
 ## Panel ispod (knjiga / lista): dok je sheet otvoren ne radi (TouchScroller gleda dodir u _input).
 var paused_scroller: Node = null
+## N-57: školjka kaže je li igrač u Journalu; van njega Back ne zatvara sheet (ide hubu). Prazno = uvijek.
+var shell_active: Callable = Callable()
 
 var _type_id: String = ""
 var _is_open: bool = false
@@ -393,6 +395,8 @@ func _notification(what: int) -> void:
 
 ## Gornji sheet: „Not found yet" pa detalj. true = nešto je zatvoreno.
 func _close_top() -> bool:
+	if shell_active.is_valid() and not bool(shell_active.call()):
+		return false
 	if _mystery.is_open():
 		_mystery.close(true)
 		return true
@@ -1012,7 +1016,7 @@ class _Body extends Control:
 				if k == "rarity":
 					UiPalette.draw_rarity_mark(self, ic.get_center(), rarity, PILL_ICON * 0.8)
 				else:
-					var em := _Util.tex(ART + "headers/%s/emblem.png" % sid)
+					var em := UiJournal.tex_for_draw(self, ART + "headers/%s/emblem.png" % sid)
 					if em != null:
 						draw_texture_rect(em, ic, false)
 				tx = ic.end.x + 13.0
@@ -1081,6 +1085,14 @@ class _Hero extends Control:
 	var _prev: _Nav
 	var _next: _Nav
 	var _art_tween: Tween
+	## U4-c: scena heroja još stiže (UiJournal.tex) / koje slike tiera (bit 1–3) se još učitavaju u pozadini.
+	var _scene_wait: bool = false
+	var _art_wait: int = 0
+	## N-55: portret rijetkosti još stiže (UiJournal.tex); _process ga pita dok ne stigne.
+	var _portrait_path: String = ""
+	var _portrait_wait: bool = false
+	## Scena koju je hero zadnji put nacrtao (null = samo nebo); testovi (N-55).
+	var drawn_scene: Texture2D = null
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1128,24 +1140,51 @@ class _Hero extends Control:
 			_scene_path = UiJournal.event_asset("journal_header")
 		else:
 			_scene_path = ART + "hero/%s.png" % sid
-		_Util.tex(_scene_path)
-		_portrait.texture = _Util.tex(ART + "flower/portrait_%s.png" % RARITY_KEYS[body.rarity - 1])
+		_scene_wait = _Util.tex(_scene_path) == null and _Util.tex_pending(_scene_path)
+		_portrait_path = ART + "flower/portrait_%s.png" % RARITY_KEYS[body.rarity - 1]
+		_portrait.texture = _Util.tex(_portrait_path)
+		_portrait_wait = _portrait.texture == null and _Util.tex_pending(_portrait_path)
 		_ambient.set_season(sid if UiSeasons.has_kit(sid) else "", AMBIENT_CAP)
 		_ambient.visible = true
 		_mark.rarity = body.rarity
 		apply_art()
-		set_process(_Util.tex_pending(_scene_path))
+		set_process(_scene_wait or _portrait_wait or _art_wait != 0)
 		_over.queue_redraw()
 		queue_redraw()
 
 	func release() -> void:
 		_ambient.visible = false
+		_scene_wait = false
+		_portrait_wait = false
+		_art_wait = 0
 		set_process(false)
 
+	## U4-c: tap ne čeka sliku. Dok slika tiera stiže u pozadini, veliki cvijet je T3 iz keša (hub ga učita za
+	## svaki roster); kad stigne, _process je zamijeni u tom frejmu (i bunare T1–T3), bez praznog frejma.
 	func apply_art() -> void:
 		var has := body.owned >= body.tier
-		_art.texture = FlowerAssets.get_texture(body.type_id, body.tier)
+		_art.texture = art_texture(body.type_id, body.tier)
 		_art.self_modulate = Color.WHITE if has else SILHOUETTE
+		_art_wait = art_loading(body.type_id)
+		if _art_wait != 0:
+			set_process(true)
+
+	static func art_texture(type_id: String, tier: int) -> Texture2D:
+		var t := FlowerAssets.peek_texture(type_id, tier)
+		if t == null and tier != 3:
+			t = FlowerAssets.peek_texture(type_id, 3)
+		return t
+
+	static func art_loading(type_id: String) -> int:
+		var m := 0
+		for tier in [1, 2, 3]:
+			if FlowerAssets.is_loading(type_id, tier):
+				m |= 1 << tier
+		return m
+
+	## Neka slika tiera još stiže (testovi, bench).
+	func is_art_waiting() -> bool:
+		return _art_wait != 0
 
 	func set_nav(prev_on: bool, next_on: bool) -> void:
 		_prev.set_enabled(prev_on)
@@ -1185,14 +1224,29 @@ class _Hero extends Control:
 		queue_redraw()
 
 	func _process(_delta: float) -> void:
-		if not _Util.tex_pending(_scene_path):
-			_Util.tex(_scene_path)
-			set_process(false)
+		# N-55: tex_pending ostaje true dok neko ne pozove tex() (tek on pita status threada i preuzme
+		# sliku), pa se pita svaki frejm. tex() nikad ne čeka.
+		if _scene_wait and (_Util.tex(_scene_path) != null or not _Util.tex_pending(_scene_path)):
+			_scene_wait = false
 			queue_redraw()
+		if _portrait_wait:
+			var pt := _Util.tex(_portrait_path)
+			if pt != null or not _Util.tex_pending(_portrait_path):
+				_portrait_wait = false
+				_portrait.texture = pt
+		if _art_wait != 0:
+			var m := art_loading(body.type_id)
+			if m != _art_wait:
+				apply_art()
+				for z in body._tiers:
+					z.queue_redraw()
+		if not _scene_wait and not _portrait_wait and _art_wait == 0:
+			set_process(false)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var t: Texture2D = _Util.tex(_scene_path) if not _Util.tex_pending(_scene_path) else null
+		var t: Texture2D = _Util.tex(_scene_path)
+		drawn_scene = t
 		# Nebo samo dok se scena učitava: hero/{sezona}.png je neprozirna i pokrije cijeli hero (cover).
 		# Festivalsko zaglavlje može imati providne dijelove, pa ispod njega nebo ostaje.
 		if t == null or body.kind == UiJournal.KIND_EVENT:
@@ -1214,6 +1268,8 @@ class _Hero extends Control:
 ## Bedževi NEW / Week, foto-uglovi okvira, maska zaobljenih uglova (papir) i ivica heroja.
 class _HeroOver extends Control:
 	var hero: _Hero
+	## Foto-ugao zadnjeg crtanja (null = još stiže); testovi (N-55).
+	var drawn_corner: Texture2D = null
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1237,7 +1293,9 @@ class _HeroOver extends Control:
 			draw_style_box(UiStage.box(tg[1] as Color, int(TAG_H * 0.5), 5, UiJournal.INK), r)
 			UiStage.draw_text_centered(self, f, TAG_FONT, str(tg[0]), r, UiJournal.INK)
 			x -= TAG_GAP
-		var corner: Texture2D = _Util.tex(ART + "flower/photo_corner_%s.png" % fs.art_key())
+		# N-55: dok ugao stiže, tex_for_draw zakaže ponovno crtanje (inače ostaje bez uglova do ‹ ›).
+		var corner: Texture2D = UiJournal.tex_for_draw(self, ART + "flower/photo_corner_%s.png" % fs.art_key())
+		drawn_corner = corner
 		if corner != null:
 			var c := Vector2(CORNER, CORNER)
 			draw_texture_rect(corner, Rect2(Vector2.ZERO, c), false)
@@ -1322,7 +1380,7 @@ class _Tier extends HubPressable:
 		draw_style_box(UiStage.box(Color.WHITE if sel else Color("#FBF3E6"), TIER_R, 7, UiJournal.INK if sel else Color(0.176, 0.204, 0.212, 0.14)), r)
 		var well := Rect2(Vector2(13.0, 13.0), Vector2(size.x - 26.0, TIER_WELL_H))
 		draw_style_box(UiStage.box(fs.well, 27), well)
-		var t := FlowerAssets.get_texture(body.type_id, tier)
+		var t := _Hero.art_texture(body.type_id, tier)  # U4-c: bez čekanja (T3 dok tier stiže)
 		if t != null:
 			var ts := Vector2(t.get_size())
 			var k := minf(TIER_ART.x / ts.x, TIER_ART.y / ts.y)

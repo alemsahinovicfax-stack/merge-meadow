@@ -1018,8 +1018,11 @@ func _job_pick_json() -> int:
 	PickupArt.data()
 	_pick_json_ready = true
 	var path := _atlas_path()
-	if not path.is_empty() and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
-		ResourceLoader.load_threaded_request(path)
+	# N-53: BackgroundLoad — ako `_job_art` ne stigne preuzeti zahtjev (pozornica oslobođena usred
+	# pripreme), preuzme ga izlaz iz igre. Zahtjev koji je već u toku (druga pozornica) se ne ponavlja.
+	if not path.is_empty() and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path) \
+			and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		BackgroundLoad.request(path)
 	return JOB_DONE
 
 
@@ -1039,11 +1042,13 @@ func _job_season() -> int:
 ## Atlas pickupa (jedna tekstura za sve efekte) i regioni.
 func _job_art() -> int:
 	var path := _atlas_path()
-	if not path.is_empty() and not ResourceLoader.has_cached(path):
+	# N-53: prvo status zahtjeva, pa tek keš — gotov zahtjev je već u kešu, pa ga je stari kod
+	# preskakao i ostavljao nepreuzet. Svaki zahtjev (i tuđi, i neuspio) se preuzme.
+	if not path.is_empty():
 		var st := ResourceLoader.load_threaded_get_status(path)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return JOB_WAIT
-		if st == ResourceLoader.THREAD_LOAD_LOADED:
+		if st != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_get(path)
 	for id in PickupArt.data().get("regions", {}):
 		PickupArt.tex(str(id))

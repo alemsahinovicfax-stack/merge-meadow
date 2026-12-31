@@ -22,6 +22,9 @@ var _ambient: SeasonAmbient
 var _sheet: SeasonSheet
 var _focus_id: String = ""
 var _settle_left: float = -1.0
+## Sezona čiji se pop-up priprema ("" = gotovo). Jedini izvor (N-62): prati fokus i kad je pop-up
+## otvoren, a _process i prewarm_step pripremaju istu sezonu (dva različita id-a su jedan drugom
+## vraćala pripremu na korak 0, pa nijedna nije završila).
 var _prep_id: String = ""
 var _cover_phase: int = 0
 var _covered_once: bool = false
@@ -214,12 +217,27 @@ func _process(delta: float) -> void:
 	# Igrač gleda Seasons: umjetnost koja fali, korak po frejmu dok lista miruje.
 	if _art_pending and _entered and _settle_left < 0.0 and is_visible_in_tree():
 		_art_step()
-	# Pop-up za karticu u fokusu se priprema dok lista miruje (komad po frejmu).
-	if _settle_left < 0.0 and _sheet != null and not _prep_id.is_empty() and not _sheet.is_open():
-		if _sheet.prepare_step(_prep_id):
+	# Pop-up za karticu u fokusu se priprema dok lista miruje (komad po frejmu); prekinuta priprema
+	# druge sezone pusti svoje teksture (N-53).
+	if _settle_left < 0.0 and _sheet != null and not _sheet.is_open():
+		if not _prep_id.is_empty() and _sheet.prepare_step(_prep_id):
 			_prep_id = ""
-	if _settle_left < 0.0 and _prep_id.is_empty() and not _art_pending:
+		_sheet.take_orphans()
+	if not _needs_process():
 		set_process(false)
+
+
+## N-62: _process samo dok ima posla — smirivanje skrola, umjetnost dok igrač gleda Seasons, priprema
+## pop-upa i red nepreuzetih tekstura dok je pop-up zatvoren. Otvoren pop-up ga ugasi; zatvaranje
+## (_on_sheet_closed), skrol, fokus i ulaz ga ponovo pale.
+func _needs_process() -> bool:
+	if _settle_left >= 0.0:
+		return true
+	if _art_pending and _entered and is_visible_in_tree():
+		return true
+	if _sheet == null or _sheet.is_open():
+		return false
+	return not _prep_id.is_empty() or _sheet.has_orphans()
 
 
 ## Kartice na ekranu (±1) imaju umjetnost; fokus = kartica najbliža sredini liste. `settle` = lista
@@ -263,7 +281,8 @@ func _set_focus(card: SeasonShopCard) -> void:
 	for c in _cards:
 		c.set_focus(c == card)
 	_place_ambient(card)
-	if _sheet != null and not _sheet.is_open():
+	# N-62: priprema prati fokus i dok je pop-up otvoren (_process je ne radi dok se pop-up ne zatvori).
+	if _sheet != null:
 		_prep_id = card.season_id
 		set_process(true)
 
@@ -305,18 +324,22 @@ func get_ambient() -> SeasonAmbient:
 func refresh() -> void:
 	var restoring := flow.restoring()
 	for c in _cards:
-		var before := str(_states.get(c.season_id, ""))
-		c.apply(flow.confirm_id, flow.iap_busy_sku(), restoring)
-		flow.sync_need(c)
-		var now := c.get_card_state()
-		_states[c.season_id] = now
-		var owned_now := now in [UiSeasonShop.OWNED, UiSeasonShop.ACTIVE]
-		var owned_before := before in [UiSeasonShop.OWNED, UiSeasonShop.ACTIVE]
-		if owned_now and not owned_before and _sheet != null and _sheet.card == c:
-			_sheet.on_owned()
+		_refresh_card(c, restoring)
 	if _sheet != null and _sheet.card != null:
 		_sheet.sync_from_card()
 		flow.sync_need(_sheet.buy_row)
+
+
+func _refresh_card(c: SeasonShopCard, restoring: bool) -> void:
+	var before := str(_states.get(c.season_id, ""))
+	c.apply(flow.confirm_id, flow.iap_busy_sku(), restoring)
+	flow.sync_need(c)
+	var now := c.get_card_state()
+	_states[c.season_id] = now
+	var owned_now := now in [UiSeasonShop.OWNED, UiSeasonShop.ACTIVE]
+	var owned_before := before in [UiSeasonShop.OWNED, UiSeasonShop.ACTIVE]
+	if owned_now and not owned_before and _sheet != null and _sheet.card == c:
+		_sheet.on_owned()
 
 
 func tab_dot() -> bool:
@@ -404,10 +427,37 @@ func _ensure_sheet() -> void:
 	_sheet.flow = flow
 	_sheet.under = self
 	_sheet.under_paused.connect(_on_under_paused)
+	_sheet.closing.connect(_on_sheet_closing)
+	_sheet.closed.connect(_on_sheet_closed)
 	if shell.has_method("add_sheet"):
 		shell.call("add_sheet", _sheet)
 	else:
 		shell.add_child(_sheet)
+
+
+## N-59: naoružana potvrda pop-upa ne preživi zatvaranje (kartica u listi bi inače kupila jednim
+## tapom), kao otvaranje pop-upa, promjena taba i „Open on Home". Tiho: samo kartica te sezone i red
+## pop-upa — flow.cancel_confirm() osvježi cijeli Shop (refresh_shop, ~11 ms u frejmu tapa X; A/B u
+## izvještaju), a potvrda dok je pop-up otvoren može biti samo za njegovu sezonu.
+func _on_sheet_closing() -> void:
+	if flow == null or flow.confirm_id.is_empty():
+		return
+	var c := _sheet.card
+	if c == null or (flow.confirm_id != c.sku and flow.confirm_id != c.season_id):
+		flow.cancel_confirm()
+		return
+	# Tajmer potvrde ostaje, ali ne radi ništa: _on_confirm_timeout traži isti confirm_id.
+	flow.confirm_id = ""
+	_refresh_card(c, flow.restoring())
+	_sheet.sync_from_card(false)
+
+
+## N-62: pop-up je možda pokazao drugu sezonu (tap prije pripreme) — kartica u fokusu se ponovo
+## priprema, da sljedeći tap ne plati pripremu u frejmu tapa.
+func _on_sheet_closed() -> void:
+	if not _focus_id.is_empty() and not _sheet.is_prepared(_focus_id):
+		_prep_id = _focus_id
+	set_process(true)
 
 
 ## Hub priprema Shop dok miruje (shop_screen.hub_prewarm_step → ovdje), komad po pozivu:
@@ -424,7 +474,9 @@ func prewarm_step() -> bool:
 		return false
 	if _sheet.is_open():
 		return true
-	var target := _focus_id if not _focus_id.is_empty() else _cards[0].season_id
+	var target := _prep_id
+	if target.is_empty():
+		target = _focus_id if not _focus_id.is_empty() else _cards[0].season_id
 	if not _sheet.is_prepared(target):
 		_sheet.prepare_step(target)
 		return false
@@ -458,11 +510,14 @@ func prewarm_step() -> bool:
 func on_enter() -> void:
 	super()
 	_entered = true
+	if _art_pending:
+		set_process(true)
 
 
 func on_shown() -> void:
 	_update_view(true)
 	_finish_visible_art()
+	set_process(true)
 	if _ambient != null:
 		_ambient.visible = true
 

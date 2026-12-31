@@ -11,6 +11,13 @@ const DIR := "res://assets/sprites/flowers/"
 static var _cache: Dictionary = {}
 ## key → putanja koja se učitava u pozadinskom threadu (prefetch).
 static var _pending: Dictionary = {}
+## U4-c: ResourceLoader.exists po putanji. Čita `.import` (~0,3–0,4 ms po pozivu, katalog #367), a `res://` se dok
+## igra radi ne mijenja — pa jednom po putanji. Pod mutexom: keš je siguran i ako ga neko pozove iz threada.
+static var _exists: Dictionary = {}
+static var _exists_lock := Mutex.new()
+## Bench A/B (redesign_real_journal_bench, MM_ART_AB): true = kao prije U4-c — slika tiera se čeka, Album ne traži
+## T1–T2 unaprijed, exists bez keša. U igri uvijek false (kao GlyphCacheTrim.enabled za MM_GLYPH_TRIM).
+static var wait_for_art: bool = false
 
 
 static func get_texture(type_id: String, tier: int) -> Texture2D:
@@ -22,10 +29,46 @@ static func get_texture(type_id: String, tier: int) -> Texture2D:
 	if _pending.has(key):
 		_pending.erase(key)
 		tex = ResourceLoader.load_threaded_get(path) as Texture2D
-	elif ResourceLoader.exists(path):
+	elif has_file(path):
 		tex = load(path) as Texture2D
 	_cache[key] = tex
 	return tex
+
+
+## U4-c: tekstura BEZ čekanja — iz keša, ili gotova iz pozadinskog učitavanja (tada je preuzme), inače null i
+## zahtjev u pozadini (ako ga nema). Za ekrane koji mogu pokazati nešto drugo dok slika stiže (detalj cvijeta).
+static func peek_texture(type_id: String, tier: int) -> Texture2D:
+	if wait_for_art:
+		return get_texture(type_id, tier)
+	var key := "%s_t%d" % [type_id, tier]
+	if _cache.has(key):
+		return _cache[key]
+	if not _pending.has(key):
+		prefetch([type_id], tier)
+	if _pending.has(key) and ResourceLoader.load_threaded_get_status(str(_pending[key])) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return null
+	return get_texture(type_id, tier)
+
+
+## U4-c: slika je zatražena u pozadini i još nije gotova (peek_texture bi vratio null).
+static func is_loading(type_id: String, tier: int) -> bool:
+	var key := "%s_t%d" % [type_id, tier]
+	return _pending.has(key) and ResourceLoader.load_threaded_get_status(str(_pending[key])) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+## U4-c: ResourceLoader.exists jednom po putanji (vidi _exists).
+static func has_file(path: String) -> bool:
+	if wait_for_art:
+		return ResourceLoader.exists(path)
+	_exists_lock.lock()
+	var known: Variant = _exists.get(path)
+	_exists_lock.unlock()
+	if known == null:
+		known = ResourceLoader.exists(path)
+		_exists_lock.lock()
+		_exists[path] = known
+		_exists_lock.unlock()
+	return bool(known)
 
 
 ## Teksture unaprijed, u pozadinskom threadu (perf 2026-10-10): prvi crtež cvijeća sezone
@@ -36,7 +79,7 @@ static func prefetch(type_ids: Array, tier: int) -> void:
 		if _cache.has(key) or _pending.has(key):
 			continue
 		var path := DIR + key + ".svg"
-		if ResourceLoader.exists(path) and BackgroundLoad.request(path):
+		if has_file(path) and BackgroundLoad.request(path):
 			_pending[key] = path
 
 

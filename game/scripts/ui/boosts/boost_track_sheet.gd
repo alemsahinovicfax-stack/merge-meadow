@@ -10,7 +10,11 @@ extends ShopSheet
 ## Kupovina: iste GameState.try_upgrade_* kao Home (nivo je isti svuda), `upgrade` + haptika 25,
 ## „−N" ispod coin chipa, „✓ Lv N" 0,6 s, pa pregled prelazi na sljedeći nivo.
 ## Fali: tres + `ui_denied` (dugme), pa BoostMissingRoute → Camp (nikad Shop).
+## U Shopu potvrda (prvi tap) ide kroz ShopPurchaseFlow školjke (review N-50); na Homeu svoj token.
+## Tokom „✓ Lv N" dugme ne prima tap (review N-49).
 ## Pregled je TIH (B1 A). Pozornice se pripremaju unaprijed (`prewarm_step`, ≤ 2,5 ms po pozivu);
+## i sam sheet se gradi u komadima (review N-54): `for_host` napravi samo okvir (ShopSheet), sadržaj
+## ide kroz `prewarm_step` / `build_step` (~0,5 ms po komadu); tap i testovi zovu `ensure_built()`.
 ## petlja svira samo dok je sheet otvoren do kraja.
 
 signal bought(track: String, level: int)
@@ -34,6 +38,8 @@ const STAGE_SCRIPTS := {
 	"loot": "res://scripts/ui/boosts/boost_stage_loot.gd",
 }
 const META_KEY := "boost_track_sheet"
+## confirm_id pregleda u ShopPurchaseFlow: "boost_preview:" + trak (kartica ima svoj, "boost_track:").
+const CONFIRM_ID_PREFIX := "boost_preview:"
 
 ## Odakle je pregled otvoren (UiBoosts.FROM_SHOP / FROM_HOME) — red ispod dugmeta.
 var from: String = UiBoosts.FROM_SHOP
@@ -57,6 +63,8 @@ var _buy: BoostBuyButton
 var _fine: Label
 var _confirm_token: int = 0
 var _stage_h: float = UiBoosts.STAGE.y
+## N-54: koraci gradnje koji su ostali (prazno = sheet izgrađen).
+var _build_left: Array[Callable] = []
 
 
 ## Jedan sheet po domaćinu (Shop školjka ili Home): prvi poziv ga napravi i doda, ostali ga nađu.
@@ -82,12 +90,12 @@ func _init() -> void:
 	super()
 	name = "BoostTrackSheet"
 	panel_fill = UiShopV2.PAGE
-	_build()
+	# N-54: jedan komad gradnje bio je 3,3–5,3 ms na laptopu (preko 2,5 ms, telefon 4–8× sporiji).
+	_build_left = [_build_head, _build_stage, _build_chips.bind(0, 2), _build_chips.bind(2, UiCamp.UP_LEVELS),
+		_build_say, _build_buy, _build_fine]
 
 
 func _ready() -> void:
-	if _title == null:
-		_build()
 	super()
 	opened.connect(_on_opened)
 	closing.connect(_on_closing)
@@ -97,10 +105,33 @@ func _ready() -> void:
 	panel.position.y = size.y
 
 
-# --- gradnja (unaprijed; pozornice kroz prewarm_step) ---
+# --- gradnja (unaprijed, u komadima; pozornice kroz prewarm_step) ---
 
 
-func _build() -> void:
+## Jedan komad gradnje sadržaja (N-54). true = sheet izgrađen.
+func build_step() -> bool:
+	if _build_left.is_empty():
+		return true
+	(_build_left.pop_front() as Callable).call()
+	if not _build_left.is_empty():
+		return false
+	if is_inside_tree():
+		_fit_height()
+		_layout()
+	return true
+
+
+## Sve što je ostalo od gradnje, sad (tap otvara pregled, testovi).
+func ensure_built() -> void:
+	while not build_step():
+		pass
+
+
+func is_built() -> bool:
+	return _build_left.is_empty()
+
+
+func _build_head() -> void:
 	_head_box = _HeadIcon.new()
 	_head_box.name = "BoostIcon"
 	body.add_child(_head_box)
@@ -109,6 +140,9 @@ func _build() -> void:
 	_desc = _label("Desc", 800, UiBoosts.DESC_PX, UiShopV2.INK_SUB)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_desc)
+
+
+func _build_stage() -> void:
 	_stage_shadow = _Shadow.new()
 	_stage_shadow.name = "StageShadow"
 	body.add_child(_stage_shadow)
@@ -116,7 +150,10 @@ func _build() -> void:
 	_stage_host.name = "StageHost"
 	_stage_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_stage_host)
-	for i in UiCamp.UP_LEVELS:
+
+
+func _build_chips(from: int, to: int) -> void:
+	for i in range(from, to):
 		var chip := _LevelChip.new()
 		chip.name = "Level%d" % (i + 1)
 		chip.level = i + 1
@@ -125,6 +162,9 @@ func _build() -> void:
 		chip.clicked.connect(select_level.bind(i + 1))
 		body.add_child(chip)
 		_chips.append(chip)
+
+
+func _build_say() -> void:
 	_say = RichTextLabel.new()
 	_say.name = "PreviewSay"
 	_say.bbcode_enabled = true
@@ -138,6 +178,9 @@ func _build() -> void:
 	_say.add_theme_font_size_override("bold_font_size", UiBoosts.SAY_PX)
 	_say.add_theme_color_override("default_color", UiShopV2.INK_SUB)
 	body.add_child(_say)
+
+
+func _build_buy() -> void:
 	_buy = BoostBuyButton.new()
 	_buy.name = "BuyButton"
 	_buy.face_h = UiBoosts.BUY_H
@@ -147,6 +190,9 @@ func _build() -> void:
 	_buy.clicked.connect(_on_buy)
 	_buy.short_tapped.connect(_on_short)
 	body.add_child(_buy)
+
+
+func _build_fine() -> void:
 	_fine = _label("Fine", 800, UiBoosts.FINE_PX, UiShopV2.INK_SUB)
 	_fine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fine.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -180,7 +226,7 @@ func _fit_height() -> void:
 
 
 func _layout_body() -> void:
-	if _title == null:
+	if not is_built():
 		return
 	var w := size.x if size.x > 1.0 else 1080.0
 	var pad := UiBoosts.SHEET_PAD_X
@@ -225,7 +271,7 @@ func _layout_body() -> void:
 
 ## _notification je višenivojski (ShopSheet svoj dio radi sam).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and _title != null:
+	if what == NOTIFICATION_RESIZED and is_built():
 		var before := sheet_h
 		_fit_height()
 		if not is_equal_approx(before, sheet_h):
@@ -238,26 +284,26 @@ func _notification(what: int) -> void:
 
 
 ## Skripta pozornice traka. Hladni load() skripte pozornice je kompajliranje (debug: 35–750 ms) —
-## priprema je zato traži u pozadini (load_threaded_request) i vraća null dok nije gotova;
-## `wait` = sad (tap otvara pregled prije kraja pripreme: tada se čeka, kao i prije).
+## priprema je zato traži u pozadini i vraća null dok nije gotova; `wait` = sad (tap otvara pregled
+## prije kraja pripreme: tada se čeka, kao i prije).
+## Review N-53: svoj zahtjev se UVIJEK preuzme (`load_threaded_get`) — prvo status zahtjeva, pa tek keš
+## (gotov zahtjev je već u kešu, pa je stari kod uzimao load() i zahtjev ostavljao nepreuzet). Zahtjev
+## ide kroz BackgroundLoad: ako ga priprema ne stigne preuzeti, preuzme ga izlaz iz igre.
 static func stage_script(p_track: String, wait: bool = false) -> Script:
 	var path := str(STAGE_SCRIPTS.get(p_track, ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
-	if ResourceLoader.has_cached(path):
-		return load(path) as Script
 	var st := ResourceLoader.load_threaded_get_status(path)
-	if st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		if wait:
-			return load(path) as Script
-		if ResourceLoader.load_threaded_request(path) != OK:
-			return load(path) as Script
-		return null
 	if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not wait:
 		return null
-	# LOADED (ili čekanje na tap): preuzmi rezultat; FAILED → običan load kao rezerva.
-	var res := ResourceLoader.load_threaded_get(path) as Script
-	return res if res != null else load(path) as Script
+	if st != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		# LOADED, FAILED ili čekanje na tap: preuzmi zahtjev; FAILED → običan load kao rezerva.
+		var res := ResourceLoader.load_threaded_get(path) as Script
+		return res if res != null else load(path) as Script
+	# Nema zahtjeva: iz keša, sad (tap) ili novi zahtjev u pozadini.
+	if wait or ResourceLoader.has_cached(path) or not BackgroundLoad.request(path):
+		return load(path) as Script
+	return null
 
 
 ## Pozornica traka (napravi je ako je nema; priprema ide kroz prewarm_step / open_track).
@@ -271,6 +317,7 @@ func get_stage(p_track: String, wait: bool = true) -> BoostStage:
 	var stage := script.new() as BoostStage
 	if stage == null:
 		return null
+	ensure_built()
 	stage.name = "Stage_%s" % p_track
 	stage.track = p_track
 	stage.visible = false
@@ -289,6 +336,10 @@ func current_stage() -> BoostStage:
 ## pa ostali redom UPGRADE_TRACKS. true = sve 4 spremne. Zove ga domaćin dok je otvoren tab
 ## Boosters u Shopu ili Boosts sheet na Homeu (kuka huba / kartica).
 func prewarm_step(first: String = "") -> bool:
+	# N-54: prvo sam sheet, komad po pozivu.
+	if not is_built():
+		build_step()
+		return false
 	if _prep_order.is_empty():
 		if not first.is_empty():
 			_prep_order.append(first)
@@ -316,10 +367,13 @@ static func _stage_loading(p_track: String) -> bool:
 	return not path.is_empty() and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
+## Sve 4 pozornice napravljene i pripremljene (ne pravi ih i ne učitava skripte — samo pita).
 func is_prewarmed() -> bool:
+	if not is_built():
+		return false
 	for t in GameState.UPGRADE_TRACKS:
-		var stage := get_stage(t)
-		if stage != null and not stage.is_prepared():
+		var stage := _stages.get(t) as BoostStage
+		if stage == null or not stage.is_prepared():
 			return false
 	return true
 
@@ -330,6 +384,7 @@ func is_prewarmed() -> bool:
 ## Otvori pregled traka (tap na karticu). Sezona = upgrade_sheet_season_id(); odabran je sljedeći
 ## nivo (na max nivou Lv 4).
 func open_track(p_track: String, animated: bool = true) -> void:
+	ensure_built()
 	track = p_track
 	_season = GameState.upgrade_sheet_season_id()
 	var level := GameState.get_upgrade_level(track, _season)
@@ -396,12 +451,15 @@ func owned_level() -> int:
 func refresh() -> void:
 	if track.is_empty():
 		return
+	ensure_built()
 	var level := owned_level()
 	for chip in _chips:
 		chip.queue_redraw()
 	_say.text = _say_bbcode(level)
 	_fine.text = UiBoosts.fine_text(track, _season, from)
-	var keep_confirm := _buy.state == UiShopV2.COINS_CONFIRM
+	# Potvrda: u Shopu je drži ShopPurchaseFlow (N-50), na Homeu dugme.
+	var flow := purchase_flow()
+	var keep_confirm := flow.confirm_id == confirm_id() if flow != null else _buy.state == UiShopV2.COINS_CONFIRM
 	if level >= UiCamp.UP_LEVELS:
 		_buy.configure(UiShopV2.MAX_STATE, "", "Max", false)
 		return
@@ -411,7 +469,7 @@ func refresh() -> void:
 	var st := UiShopV2.COINS_SHORT_STATE
 	if can:
 		st = UiShopV2.COINS_CONFIRM if keep_confirm else UiShopV2.COINS_BUY_FLOWERS
-	_buy.configure(st, "", "Max", not keep_confirm)
+	_buy.configure(st, "", "Max", not keep_confirm or _buy.state != UiShopV2.COINS_CONFIRM)
 
 
 func _say_bbcode(level: int) -> String:
@@ -427,18 +485,22 @@ func say_text() -> String:
 
 
 func fine_text() -> String:
+	ensure_built()
 	return _fine.text
 
 
 func title_text() -> String:
+	ensure_built()
 	return _title.text
 
 
 func buy_button() -> BoostBuyButton:
+	ensure_built()
 	return _buy
 
 
 func level_chip(lv: int) -> Control:
+	ensure_built()
 	return _chips[lv - 1] if lv >= 1 and lv <= _chips.size() else null
 
 
@@ -446,17 +508,67 @@ func level_chip(lv: int) -> Control:
 
 
 func _on_buy() -> void:
+	# N-49: „✓ Lv N" — dugme već sam ne šalje klik; i ovdje, za svaki slučaj.
+	if _buy.is_tap_blocked():
+		return
+	var flow := purchase_flow()
 	match _buy.state:
 		UiShopV2.COINS_BUY_FLOWERS:
-			_buy.configure(UiShopV2.COINS_CONFIRM, "", "Max")
-			_confirm_token += 1
-			var token := _confirm_token
-			await get_tree().create_timer(UiShopV2.T_CONFIRM_TIMEOUT).timeout
-			if token == _confirm_token and is_instance_valid(_buy) and _buy.state == UiShopV2.COINS_CONFIRM:
-				_buy.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max")
+			_arm(flow)
 		UiShopV2.COINS_CONFIRM:
+			# Potvrda koju Shop više ne drži (istekla, otkazana) ne kupuje: tap je opet prvi.
+			if flow != null and flow.confirm_id != confirm_id():
+				_arm(flow)
+				return
 			_confirm_token += 1
 			buy_now()
+
+
+## Zajednički tok kupovine Shopa (N-50): domaćin je Shop školjka; na Homeu null. Sheet sluša `changed`
+## (refresh_shop ga ne osvježava): tuđa potvrda, promjena taba i istek vrate dugme.
+func purchase_flow() -> ShopPurchaseFlow:
+	var host := get_parent()
+	if host == null or not host.has_method("get_purchase_flow"):
+		return null
+	var flow := host.call("get_purchase_flow") as ShopPurchaseFlow
+	if flow != null and not flow.changed.is_connected(_on_flow_changed):
+		flow.changed.connect(_on_flow_changed)
+	return flow
+
+
+func confirm_id() -> String:
+	return CONFIRM_ID_PREFIX + track
+
+
+func _on_flow_changed() -> void:
+	if _buy != null and _buy.state == UiShopV2.COINS_CONFIRM and not track.is_empty():
+		var flow := purchase_flow()
+		if flow != null and flow.confirm_id != confirm_id():
+			_confirm_token += 1
+			refresh()
+
+
+## Prvi tap: dugme postaje potvrda s trakom 3 s. U Shopu kroz ShopPurchaseFlow (istek i otkazivanje
+## stižu kroz `changed`), na Homeu svoj token.
+func _arm(flow: ShopPurchaseFlow) -> void:
+	if flow != null:
+		flow.request_confirm(confirm_id())
+		_buy.configure(UiShopV2.COINS_CONFIRM, "", "Max")
+		return
+	_buy.configure(UiShopV2.COINS_CONFIRM, "", "Max")
+	_confirm_token += 1
+	var token := _confirm_token
+	await get_tree().create_timer(UiShopV2.T_CONFIRM_TIMEOUT).timeout
+	if token == _confirm_token and is_instance_valid(_buy) and _buy.state == UiShopV2.COINS_CONFIRM:
+		_buy.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max")
+
+
+## Potvrda pregleda u ShopPurchaseFlow je potrošena / otkazana (changed → refresh_shop: i kartice u
+## Shopu vide novi nivo i novčanik).
+func _end_flow_confirm() -> void:
+	var flow := purchase_flow()
+	if flow != null and flow.confirm_id == confirm_id():
+		flow.cancel_confirm()
 
 
 ## Kupi sljedeći nivo (drugi tap). true = kupljeno.
@@ -465,12 +577,15 @@ func buy_now() -> bool:
 	var coins := UiCamp.upgrade_coin_cost(level) if level < UiCamp.UP_LEVELS else 0
 	if not UiBoosts.try_buy(track):
 		_buy.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
+		_end_flow_confirm()
 		refresh()
 		return false
 	var new_level := owned_level()
 	BoostTrackSheet.play_bought_feedback(self, coins)
-	# Potvrda je potrošena: sljedeći nivo kreće od cijene (ne od potvrde), „✓ Lv N" 0,6 s preko nje.
+	# Potvrda je potrošena: sljedeći nivo kreće od cijene (ne od potvrde), „✓ Lv N" 0,6 s preko nje
+	# (bez tapa, N-49).
 	_buy.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
+	_end_flow_confirm()
 	selected = clampi(new_level + 1, 1, UiCamp.UP_LEVELS)
 	var stage := current_stage()
 	if stage != null:
@@ -495,6 +610,8 @@ static func play_bought_feedback(node: Node, coins: int) -> void:
 
 func _cancel_confirm() -> void:
 	_confirm_token += 1
+	if not track.is_empty():
+		_end_flow_confirm()
 	if _buy != null and _buy.state == UiShopV2.COINS_CONFIRM:
 		_buy.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
 

@@ -8,10 +8,14 @@ extends ShopCard
 ## teksturu: pravilo 7), oznaka „Lv 2 · every 6s" / „Off" gore lijevo, „▶ Preview" gore desno, ime +
 ## opis + crtice nivoa i sezona, BoostBuyButton (cvijeće + coini, DVA tapa).
 ## Tap van dugmeta → BoostTrackSheet (isti sheet kao s Homea). Kupovina = GameState.try_upgrade_*
+## Potvrda (prvi tap) ide kroz ShopPurchaseFlow Shopa (review N-50): jedna naoružana u Shopu, otkažu je
+## promjena taba, otvaranje sheeta, druga potvrda i istek 3 s. Bez Shopa (test) — svoj token.
+## Tokom „✓ Lv N" (0,6 s) dugme ne prima tap (review N-49, BoostBuyButton.is_tap_blocked).
 ## (isti nivo kao Home), `upgrade` + haptika 25 + „−N". Fali → tres + `ui_denied`, pa Camp (nikad Shop).
 ## Priprema (vinjeta, pozornice sheeta) ide u komadima ≤ 2,5 ms: `prewarm_step()` (stranica / hub), a
 ## dok ga niko ne zove kartica sama radi jedan komad po frejmu dok je vidljiva (jedan komad po frejmu
-## za SVE kartice zajedno).
+## za SVE kartice zajedno) — po pravilima huba (review N-54): ne dok igrač dira ekran, ne prvih 0,35 s
+## poslije pojave, ne dok hub ima svoju pripremu (najviše 4 s), a skup komad plati pauzom.
 
 const VIS_POS := Vector2(24, 24)
 const ROW_GAP := 20.0
@@ -21,6 +25,8 @@ const DASH_TOP := 14.0
 const TAG_PAD := 24.0
 const PILL_PAD := Vector2(20, 26)
 const DASH_ON := Color("#7FC9AC")
+## confirm_id u ShopPurchaseFlow: "boost_track:" + trak.
+const CONFIRM_ID_PREFIX := "boost_track:"
 
 var track: String = ""
 var _level: int = 0
@@ -37,6 +43,19 @@ static var _vignettes: Dictionary = {}
 static var _bakes: Dictionary = {}
 ## Jedan komad pripreme po frejmu za sve kartice traka (pravilo 12).
 static var _chunk_frame: int = -1
+
+## N-54: kartica sama (stranica Boosters ne vodi kartice traka kroz prewarm huba) — ista pravila kao
+## meta_hub_controller._poll_page_prewarm (fps-budzet-godot § 9, pravila 12 i 14).
+const SELF_SETTLE_MS := 350      # PREWARM_PAGE_DELAY_SEC: snap stranice prođe
+const SELF_BUDGET_MS := 2.5      # PREWARM_BUDGET_MS
+const SELF_MAX_SKIP := 30        # PREWARM_MAX_SKIP
+## Hub ima svoju pripremu: kartica čeka najviše ovoliko (vinjeta se mora pojaviti i ako hub ne stane).
+const SELF_HUB_WAIT_MS := 4000
+static var _self_skip_until: int = -1
+static var _gate_frame: int = -1
+static var _gate_ok: bool = false
+static var _self_stats: Dictionary = {"chunks": 0, "max_ms": 0.0, "over": 0, "waited": 0}
+var _shown_ms: int = -1
 
 
 ## Ugovor U3a / U3b (§ 6.6a): jedna kartica po traku (`track` iz GameState.UPGRADE_TRACKS).
@@ -108,7 +127,9 @@ func refresh() -> void:
 	_level = GameState.get_upgrade_level(track, _season)
 	yours = _level >= UiCamp.UP_LEVELS
 	var btn := boost_button()
-	var keep_confirm := btn.state == UiShopV2.COINS_CONFIRM
+	# Potvrda: u Shopu je drži ShopPurchaseFlow (N-50), van Shopa dugme.
+	var flow := purchase_flow()
+	var keep_confirm := flow.confirm_id == confirm_id() if flow != null else btn.state == UiShopV2.COINS_CONFIRM
 	if _level >= UiCamp.UP_LEVELS:
 		btn.configure(UiShopV2.MAX_STATE, "", "Max", false)
 	else:
@@ -118,7 +139,7 @@ func refresh() -> void:
 		var st := UiShopV2.COINS_SHORT_STATE
 		if can:
 			st = UiShopV2.COINS_CONFIRM if keep_confirm else UiShopV2.COINS_BUY_FLOWERS
-		btn.configure(st, "", "Max", not keep_confirm)
+		btn.configure(st, "", "Max", not keep_confirm or btn.state != UiShopV2.COINS_CONFIRM)
 	# Vinjeta prati nivo (Lv 0 pokazuje Lv 1): pečena iz keša ili se peče ponovo (stara ostaje do tad).
 	var key := _vignette_key()
 	if _vignettes.has(key):
@@ -209,6 +230,18 @@ func _shop_host() -> Node:
 	return null
 
 
+## Zajednički tok kupovine Shopa (potvrda coin kupovine, N-50); null van Shopa.
+func purchase_flow() -> ShopPurchaseFlow:
+	var host := _shop_host()
+	if host == null or not host.has_method("get_purchase_flow"):
+		return null
+	return host.call("get_purchase_flow") as ShopPurchaseFlow
+
+
+func confirm_id() -> String:
+	return CONFIRM_ID_PREFIX + track
+
+
 func sheet_for_card() -> BoostTrackSheet:
 	var host := _shop_host()
 	if host == null:
@@ -225,17 +258,46 @@ func _on_sheet_bought(_t: String, _lv: int) -> void:
 
 func _on_buy() -> void:
 	var btn := boost_button()
+	# N-49: „✓ Lv N" — dugme već sam ne šalje klik; i ovdje, za svaki slučaj.
+	if btn.is_tap_blocked():
+		return
+	var flow := purchase_flow()
 	match btn.state:
 		UiShopV2.COINS_BUY_FLOWERS:
-			btn.configure(UiShopV2.COINS_CONFIRM, "", "Max")
-			_confirm_token += 1
-			var token := _confirm_token
-			await get_tree().create_timer(UiShopV2.T_CONFIRM_TIMEOUT).timeout
-			if token == _confirm_token and is_instance_valid(btn) and btn.state == UiShopV2.COINS_CONFIRM:
-				btn.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max")
+			_arm(flow)
 		UiShopV2.COINS_CONFIRM:
+			# Potvrda koju Shop više ne drži (istekla, otkazana) ne kupuje: tap je opet prvi.
+			if flow != null and flow.confirm_id != confirm_id():
+				_arm(flow)
+				return
 			_confirm_token += 1
 			buy_now()
+
+
+## Prvi tap: dugme postaje potvrda s trakom 3 s. U Shopu kroz ShopPurchaseFlow (njegov istek i
+## otkazivanje vrate karticu kroz refresh_shop → refresh()), van Shopa svoj token.
+func _arm(flow: ShopPurchaseFlow) -> void:
+	var btn := boost_button()
+	if flow != null:
+		flow.request_confirm(confirm_id())
+		# refresh_shop ne osvježi dok se Shop gradi — kartica se postavi sama.
+		if btn.state != UiShopV2.COINS_CONFIRM:
+			refresh()
+		return
+	btn.configure(UiShopV2.COINS_CONFIRM, "", "Max")
+	_confirm_token += 1
+	var token := _confirm_token
+	await get_tree().create_timer(UiShopV2.T_CONFIRM_TIMEOUT).timeout
+	if token == _confirm_token and is_instance_valid(btn) and btn.state == UiShopV2.COINS_CONFIRM:
+		btn.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max")
+
+
+## Potvrda ove kartice u ShopPurchaseFlow je potrošena / otkazana (changed → refresh_shop: i ostale
+## kartice vide novi novčanik).
+func _end_flow_confirm() -> void:
+	var flow := purchase_flow()
+	if flow != null and flow.confirm_id == confirm_id():
+		flow.cancel_confirm()
 
 
 ## Drugi tap: kupi sljedeći nivo. true = kupljeno.
@@ -245,12 +307,14 @@ func buy_now() -> bool:
 	var coins := UiCamp.upgrade_coin_cost(lv) if lv < UiCamp.UP_LEVELS else 0
 	if not UiBoosts.try_buy(track):
 		btn.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
+		_end_flow_confirm()
 		refresh()
 		return false
 	BoostTrackSheet.play_bought_feedback(self, coins)
 	var new_level := lv + 1
-	# Potvrda je potrošena: sljedeći nivo kreće od cijene, „✓ Lv N" 0,6 s preko nje.
+	# Potvrda je potrošena: sljedeći nivo kreće od cijene, „✓ Lv N" 0,6 s preko nje (bez tapa, N-49).
 	btn.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
+	_end_flow_confirm()
 	refresh()
 	btn.play_bought(new_level)
 	return true
@@ -258,6 +322,7 @@ func buy_now() -> bool:
 
 func _cancel_confirm() -> void:
 	_confirm_token += 1
+	_end_flow_confirm()
 	var btn := boost_button()
 	if btn != null and btn.state == UiShopV2.COINS_CONFIRM:
 		btn.configure(UiShopV2.COINS_BUY_FLOWERS, "", "Max", false)
@@ -283,11 +348,60 @@ func _process(_delta: float) -> void:
 		set_process(false)
 		return
 	# Stranica / hub vodi pripremu kroz prewarm_step: kartica tad ne radi sama.
-	if Engine.get_process_frames() - _driven_frame <= 2:
+	var frame := Engine.get_process_frames()
+	if frame - _driven_frame <= 2:
 		return
 	if not is_visible_in_tree():
+		_shown_ms = -1
 		return
+	var now := Time.get_ticks_msec()
+	if _shown_ms < 0:
+		_shown_ms = now
+	if now - _shown_ms < SELF_SETTLE_MS or not _self_gate(now - _shown_ms):
+		return
+	var had_chunk := _chunk_frame == frame
+	var t0 := Time.get_ticks_usec()
 	_step()
+	if had_chunk or _chunk_frame != frame:
+		return
+	# Ovaj frejm je komad uradila ova kartica: izmjeri ga; skup komad plati pauzom (kao hub).
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	_self_stats["chunks"] = int(_self_stats["chunks"]) + 1
+	_self_stats["max_ms"] = maxf(float(_self_stats["max_ms"]), ms)
+	if ms > SELF_BUDGET_MS:
+		_self_stats["over"] = int(_self_stats["over"]) + 1
+		_self_skip_until = frame + mini(SELF_MAX_SKIP, ceili(ms / SELF_BUDGET_MS) - 1)
+
+
+## Smije li kartica ovaj frejm sama raditi komad (jedna odluka po frejmu za sve kartice).
+func _self_gate(shown_for_ms: int) -> bool:
+	var frame := Engine.get_process_frames()
+	if _gate_frame == frame:
+		return _gate_ok
+	_gate_frame = frame
+	_gate_ok = _self_gate_now(shown_for_ms)
+	if not _gate_ok:
+		_self_stats["waited"] = int(_self_stats["waited"]) + 1
+	return _gate_ok
+
+
+func _self_gate_now(shown_for_ms: int) -> bool:
+	if Engine.get_process_frames() <= _self_skip_until:
+		return false
+	# Igrač skrola / vuče (FIX-TEL-6c): gradnja čeka.
+	if UiActivity.busy():
+		return false
+	# Hub radi svoj komad pripreme (jedan komad po frejmu ukupno) — čekaj, ali ne zauvijek.
+	if shown_for_ms < SELF_HUB_WAIT_MS:
+		var hub := get_tree().get_first_node_in_group("meta_hub")
+		if hub != null and hub.has_method("prewarm_pending") and not (hub.call("prewarm_pending") as Array).is_empty():
+			return false
+	return true
+
+
+## Testovi i bench (N-54): komadi koje su kartice uradile same, najskuplji (ms), preko budžeta, čekanja.
+static func self_drive_stats() -> Dictionary:
+	return _self_stats.duplicate()
 
 
 func _step() -> bool:

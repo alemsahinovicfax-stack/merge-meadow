@@ -49,6 +49,11 @@ const STEP_SCENE := 2
 const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
 
 static var _bake: Dictionary = {}
+## N-53: zahtjevi za slike scene koje je begin() (ili brisanje stranice) napustio dok su bili u threadu.
+## Svaki load_threaded_request mora dobiti svoj load_threaded_get, inače ResourceLoader drži sliku do
+## izlaza iz igre (pravilo Journala: teksture najviše 2 sezone). Preuzmu se čim stignu (process_frame,
+## nikad se ne čeka), a pri izlasku sve što je ostalo.
+static var _orphans: PackedStringArray = []
 static var _veil_light: GradientTexture2D = null
 static var _veil_dark: GradientTexture2D = null
 
@@ -115,6 +120,12 @@ func _init() -> void:
 		_cards.append(card)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and not _loading.is_empty():
+		_orphan(_loading)
+		_loading = PackedStringArray()
+
+
 func _ready() -> void:
 	TouchScroller.attach(_scroll)
 	_scroll.get_v_scroll_bar().value_changed.connect(_on_scrolled)
@@ -128,6 +139,8 @@ func begin(p_page: Dictionary) -> void:
 	page = p_page
 	_step = 0
 	_tex.clear()
+	if not _loading.is_empty():
+		_orphan(_loading)
 	_loading = PackedStringArray()
 	_scroll.scroll_vertical = 0
 	for c in _cards:
@@ -362,6 +375,46 @@ func _poll_textures(block: bool) -> bool:
 
 func texture(path: String) -> Texture2D:
 	return _tex.get(path, null) as Texture2D
+
+
+## Napušteni zahtjevi (N-53) koji još nisu preuzeti; testovi.
+static func orphan_count() -> int:
+	return _orphans.size()
+
+
+static func _orphan(paths: PackedStringArray) -> void:
+	_orphans.append_array(paths)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if not tree.process_frame.is_connected(_sweep_orphans):
+		tree.process_frame.connect(_sweep_orphans)
+	if tree.root != null and not tree.root.tree_exiting.is_connected(_drain_orphans):
+		tree.root.tree_exiting.connect(_drain_orphans)
+
+
+## Jednom po frejmu dok ih ima: gotovo (ili neuspjelo) se preuzme i pusti; u threadu čeka sljedeći frejm.
+static func _sweep_orphans() -> void:
+	var still := PackedStringArray()
+	for path in _orphans:
+		var st := ResourceLoader.load_threaded_get_status(path)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			still.append(path)
+		elif st != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
+	_orphans = still
+	if still.is_empty():
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and tree.process_frame.is_connected(_sweep_orphans):
+			tree.process_frame.disconnect(_sweep_orphans)
+
+
+## Izlaz: preuzmi i ono što je još u threadu (čeka se), kao BackgroundLoad._drain.
+static func _drain_orphans() -> void:
+	for path in _orphans:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
+	_orphans = PackedStringArray()
 
 
 func _build_scene() -> void:

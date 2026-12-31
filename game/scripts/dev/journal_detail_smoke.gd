@@ -24,6 +24,9 @@ extends SceneTree
 ##      (seed_pick + gift), dno postane „Crystal reward collected"; dok sheet pokriva stranicu, Journal
 ##      ispod je skriven (pravilo 5) i vrati se pri zatvaranju;
 ##  10. U4-b Reduce motion: detalj i „Not found yet" se pojave i zatvore na mjestu, čestice heroja stoje.
+##  11. U4-c: Album za trenutnu stranicu zatraži T1–T2 otkrivenih cvjetova u pozadini (čeka dok prst radi,
+##      zaključan ne, malo RAM-a ne); detalj ne čeka sliku tiera — T3 dok stiže, zamjena u frejmu kad stigne,
+##      nikad prazan, bez animacije (i pod Reduce motion).
 ##   godot --headless --path game -s res://scripts/dev/journal_detail_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -287,6 +290,102 @@ func _rm_detail(t2: String, locked: String) -> void:
 			_fail("10: with Reduce motion 'Not found yet' should close at once")
 	else:
 		_fail("10: the locked card should open 'Not found yet' (Reduce motion)")
+	_gs.set("reduce_motion", false)
+
+
+## Slika ponovo „neučitana": ako se još učitava, preuzme se (bez sudara s novim zahtjevom), pa se briše.
+func _forget_art(type_id: String, tier: int) -> void:
+	var key := "%s_t%d" % [type_id, tier]
+	if FlowerAssets._pending.has(key):
+		FlowerAssets.get_texture(type_id, tier)
+	FlowerAssets._cache.erase(key)
+
+
+func _art_known(type_id: String, tier: int) -> bool:
+	var key := "%s_t%d" % [type_id, tier]
+	return FlowerAssets._cache.has(key) or FlowerAssets._pending.has(key)
+
+
+## 11 · U4-c: slike tierova unaprijed (Album) i bez čekanja (detalj).
+func _u4c_art(t1: String, t2: String, t3: String, locked: String) -> void:
+	var album: Node = _journal.call("album")
+	var want: Array = [[t3, 1], [t3, 2], [t2, 1]]
+	var never: Array = [[locked, 1], [locked, 2]]
+	for a: Array in want + never:
+		_forget_art(str(a[0]), int(a[1]))
+	album.set("_art_sid", "")
+	UiActivity.poke(true)
+	album.call("set_active", true)
+	var queued := int(album.call("art_queue_size"))
+	if queued != 6:
+		_fail("11: the Album should queue T1 and T2 of the 3 found flowers on the page (queued %d)" % queued)
+	await _frames(10)
+	if int(album.call("art_queue_size")) != queued:
+		_fail("11: while a finger is down the Album must not request art (queue %d -> %d)" % [queued, int(album.call("art_queue_size"))])
+	for a: Array in want:
+		if _art_known(str(a[0]), int(a[1])):
+			_fail("11: %s T%d was requested while a finger was down" % [str(a[0]), int(a[1])])
+	UiActivity.poke(false)
+	var t0 := Time.get_ticks_msec()
+	while int(album.call("art_queue_size")) > 0 and Time.get_ticks_msec() - t0 < 3000:
+		await process_frame
+	if int(album.call("art_queue_size")) > 0:
+		_fail("11: the Album should request the page art once the screen is quiet (left %d)" % int(album.call("art_queue_size")))
+	for a: Array in want:
+		if not _art_known(str(a[0]), int(a[1])):
+			_fail("11: the Album should have requested %s T%d for the detail" % [str(a[0]), int(a[1])])
+	for a: Array in never:
+		if _art_known(str(a[0]), int(a[1])):
+			_fail("11: the locked %s T%d must not be requested" % [str(a[0]), int(a[1])])
+	LowRamMode.force(1)
+	album.set("_art_sid", "")
+	album.call("set_active", true)
+	if int(album.call("art_queue_size")) != 0:
+		_fail("11: on a low-RAM phone the Album should not request page art (queued %d)" % int(album.call("art_queue_size")))
+	LowRamMode.force(-1)
+	# Detalj: T1 cvijeta t2 nije učitan; tap na T1 odmah poslije otvaranja.
+	for rm: bool in [false, true]:
+		_gs.set("reduce_motion", rm)
+		_forget_art(t2, 1)
+		var t3_tex := FlowerAssets.get_texture(t2, 3)
+		_journal.call("open_flower_detail", t2, false)
+		var d := _detail()
+		d.call("pick_tier", 1)
+		var hero: Node = d.call("hero")
+		var art: TextureRect = hero.get("_art")
+		var waited := bool(hero.call("is_art_waiting"))
+		if art.texture == null:
+			_fail("11: the hero must never be empty while T1 loads (rm %s)" % str(rm))
+		elif waited and art.texture != t3_tex:
+			_fail("11: while T1 loads the hero should show the T3 art (rm %s)" % str(rm))
+		var loaded_at := -1
+		var swapped_at := -1
+		var empty := false
+		for f in 300:
+			await process_frame
+			if art.texture == null:
+				empty = true
+			if loaded_at < 0 and not FlowerAssets.is_loading(t2, 1):
+				loaded_at = f
+			if swapped_at < 0 and FlowerAssets._cache.has("%s_t1" % t2) and art.texture == FlowerAssets._cache["%s_t1" % t2]:
+				swapped_at = f
+			if loaded_at >= 0 and swapped_at >= 0:
+				break
+		if empty:
+			_fail("11: the hero went empty for a frame during the swap (rm %s)" % str(rm))
+		if swapped_at < 0:
+			_fail("11: the hero should show the T1 art once it arrives (rm %s, waited %s)" % [str(rm), str(waited)])
+		elif swapped_at - loaded_at > 1:
+			_fail("11: the swap should follow the arrival within a frame (arrived %d, swapped %d)" % [loaded_at, swapped_at])
+		if bool(hero.call("is_art_waiting")):
+			_fail("11: after the swap the hero should stop waiting for art")
+		if rm:
+			var tw: Variant = hero.get("_art_tween")
+			if art.scale != Vector2.ONE or (tw is Tween and (tw as Tween).is_valid() and (tw as Tween).is_running()):
+				_fail("11: with Reduce motion the art swap is plain (scale %s)" % str(art.scale))
+		print("journal_detail_smoke 11: rm %s, T3 while loading %s, arrived f%d, swapped f%d" % [str(rm), str(waited), loaded_at, swapped_at])
+		_journal.call("close_flower_detail", false)
+		await _frames(3)
 	_gs.set("reduce_motion", false)
 
 
@@ -728,6 +827,7 @@ func _run() -> void:
 	# 9 · U4-b: ‹ ›, tier, claim iz detalja, pokrivanje (pravilo 5)
 	await _u4b_detail(t1, t2, t3, locked)
 	await _rm_detail(t2, locked)
+	await _u4c_art(t1, t2, t3, locked)
 
 	# 8 · Home polje: tagline; vodič: uvod
 	_hub.call("go_to_page", MetaHubPages.MAIN, false)

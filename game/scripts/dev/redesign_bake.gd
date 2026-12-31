@@ -9,6 +9,10 @@ extends SceneTree
 ## - Nepoznat predložak uvoza ili nepoznat parametar (greška u kucanju) obori pečenje (review N-34).
 ## - Puno pečenje (bez --only) pravi _bake.json iznova; PNG u `out` koji manifest više ne daje
 ##   (preimenovan / izbačen art) obori pečenje, a uz --prune se obriše s .import i uvezenim fajlovima (N-35).
+## - Jedan manifest = jedan `out` folder; folderi ne idu jedan u drugi (N-43). Pečenje pada prije crtanja ako
+##   je `out` isti kao, unutar ili iznad `out`-a drugog manifesta (isti folder manifesta ili isti poziv), ili ako
+##   u stablu `out`-a (iznad / ispod) postoji tuđi _bake.json. Zastarjele slike se traže samo u folderima kojih
+##   je ovaj manifest vlasnik: podfolder sa svojim _bake.json se preskače, a --prune tamo ništa ne briše.
 ## - Crta ThorVG (Image.load_svg_from_string), isto kao bench i telefon; skala = px po jedinici viewBoxa.
 ## - Više izvora (slojeva) se crta u istom kadru i slaže redom (blend) u jednu sliku.
 ## - Stranice svake slike su višekratnik `align` (4): ASTC sliku koja to nije skalira i zamuti
@@ -128,9 +132,13 @@ func _parse_args() -> void:
 
 ## Putanja iz manifesta / argumenta: apsolutna ostaje, ostale su od korijena repoa.
 func _abs(p: String) -> String:
+	return abs_from(_repo, p)
+
+
+static func abs_from(repo: String, p: String) -> String:
 	if p.is_absolute_path() or p.begins_with("/"):
 		return p.replace("\\", "/")
-	return _repo.path_join(p.replace("\\", "/"))
+	return repo.path_join(p.replace("\\", "/"))
 
 
 # ── Manifest ─────────────────────────────────────────────────────────────────
@@ -147,11 +155,25 @@ func _bake_manifest(rel: String) -> Dictionary:
 	var man: Dictionary = data
 	var group := str(man.get("group", path.get_file().get_basename()))
 	var art := _abs(str(man.get("art", "design/ui-redesign/art")))
-	var man_out := str(man.get("out", ""))
-	if _out_override.is_empty() and (man_out.is_empty() or man_out == "-"):
+	var out_root := manifest_out(_repo, man, path, _out_override)
+	if out_root.is_empty():
 		_fails.append("%s: manifest nema \"out\" (probni manifest se peče samo uz --out <folder>)" % group)
 		return {}
-	var out_root := _abs(_out_override.path_join(group) if not _out_override.is_empty() else man_out)
+	# N-43: out drugih manifesta iz istog foldera i iz ovog poziva (uz --out su to <out>/<group>).
+	var others := folder_outs(_repo, path.get_base_dir())
+	for m in _manifests:
+		var mp := _abs(m)
+		var md: Variant = read_json(mp)
+		if md is Dictionary:
+			var mo := manifest_out(_repo, md, mp, _out_override)
+			if not mo.is_empty():
+				others.append([mp, mo])
+	var oerrs := overlap_errors(_repo, path, out_root, others)
+	if not oerrs.is_empty():
+		for e in oerrs:
+			_fails.append("%s: %s" % [group, e])
+		print("[bake] %s: out se preklapa s drugim pečenjem; ništa nije pečeno ni obrisano" % group)
+		return {}
 	var defaults := {
 		"align": int(man.get("align", 4)),
 		"import": man.get("import", "astc"),
@@ -242,8 +264,140 @@ func _bake_manifest(rel: String) -> Dictionary:
 	return {"n": n, "px": px}
 
 
+## Out manifesta `man` (fajl `path`) kao puna putanja, ili "" kad ga nema / probni je ("-"). Uz --out
+## (`override`) je to <override>/<group>.
+static func manifest_out(repo: String, man: Dictionary, path: String, override: String) -> String:
+	var group := str(man.get("group", path.get_file().get_basename()))
+	if not override.is_empty():
+		return abs_from(repo, override.path_join(group))
+	var o := str(man.get("out", ""))
+	return "" if o.is_empty() or o == "-" else abs_from(repo, o)
+
+
+## [[manifest, out]] za manifeste (JSON objekat s "items") u folderu `dir` koji imaju pravi out (ne "-").
+static func folder_outs(repo: String, dir: String) -> Array:
+	var res: Array = []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return res
+	for f in d.get_files():
+		if f.get_extension().to_lower() != "json":
+			continue
+		var p := dir.path_join(f)
+		var data: Variant = read_json(p)
+		if not data is Dictionary or not (data as Dictionary).has("items"):
+			continue
+		var o := manifest_out(repo, data, p, "")
+		if not o.is_empty():
+			res.append([p, o])
+	return res
+
+
+## Putanja za poređenje: "/" umjesto "\", bez "." / ".." i "/" na kraju; na Windowsu bez razlike u veličini slova.
+static func norm_path(p: String) -> String:
+	var s := p.replace("\\", "/").simplify_path().trim_suffix("/")
+	return s.to_lower() if OS.get_name() == "Windows" else s
+
+
+## Odnos foldera `a` prema `b`: "isti", "unutar" (a je u b), "iznad" (b je u a) ili "" (odvojeni).
+static func out_relation(a: String, b: String) -> String:
+	var x := norm_path(a)
+	var y := norm_path(b)
+	if x == y:
+		return "isti"
+	if x.begins_with(y + "/"):
+		return "unutar"
+	if y.begins_with(x + "/"):
+		return "iznad"
+	return ""
+
+
+## JSON iz fajla, ili null kad fajla nema ili nije ispravan JSON (bez greške u ispisu).
+static func read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var j := JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK:
+		return null
+	return j.data
+
+
+## Manifest koji je napisao `bake_json` (polje "manifest"), ili "" kad je fajl nečitljiv.
+static func bake_owner(bake_json: String) -> String:
+	var data: Variant = read_json(bake_json)
+	if not data is Dictionary:
+		return ""
+	return str((data as Dictionary).get("manifest", ""))
+
+
+## N-43: greške kad se `out_root` manifesta `manifest` preklapa s drugim pečenjem (prazno = u redu):
+## - `others` ([[manifest, out]]): isti out, ili jedan unutar drugog;
+## - _bake.json drugog manifesta (koji još postoji) u samom `out_root`;
+## - bilo koji _bake.json u podfolderu ili iznad `out_root` (tuđi, ili stari ovog manifesta).
+## Nečitljiv _bake.json je greška: ne zna se čiji je. _bake.json manifesta kojeg više nema u samom
+## `out_root` je u redu (preimenovan manifest; puno pečenje ga napiše iznova).
+static func overlap_errors(repo: String, manifest: String, out_root: String, others: Array) -> Array[String]:
+	var errs: Array[String] = []
+	var me := norm_path(manifest)
+	var seen := {}
+	for o: Array in others:
+		var other := str(o[0])
+		var rel := out_relation(out_root, str(o[1]))
+		if norm_path(other) == me or rel.is_empty() or seen.has(norm_path(other)):
+			continue
+		seen[norm_path(other)] = true
+		match rel:
+			"isti":
+				errs.append("isti out kao manifest %s (%s): jedan manifest = jedan out folder" % [other, out_root])
+			"unutar":
+				errs.append("out %s je unutar out-a manifesta %s (%s): folderi out ne idu jedan u drugi" % [out_root, other, o[1]])
+			"iznad":
+				errs.append("out %s je iznad out-a manifesta %s (%s): folderi out ne idu jedan u drugi" % [out_root, other, o[1]])
+	var own := out_root.path_join("_bake.json")
+	if FileAccess.file_exists(own):
+		var m := bake_owner(own)
+		if m.is_empty():
+			errs.append("nečitljiv %s (ne zna se čiji je): popravi ga ili obriši" % own)
+		elif norm_path(abs_from(repo, m)) != me and FileAccess.file_exists(abs_from(repo, m)):
+			errs.append("u %s je _bake.json manifesta %s: jedan manifest = jedan out folder" % [out_root, m])
+	var subs: Array[String] = []
+	_find_bakes(out_root, "", subs)
+	for s in subs:
+		var b := out_root.path_join(s)
+		var m := bake_owner(b.path_join("_bake.json"))
+		errs.append("u %s je pečenje %s: folderi out ne idu jedan u drugi" % [b, m if not m.is_empty() else "(nečitljiv _bake.json)"])
+	var dir := out_root.trim_suffix("/").get_base_dir()
+	for _i in 64:
+		if FileAccess.file_exists(dir.path_join("_bake.json")):
+			var m := bake_owner(dir.path_join("_bake.json"))
+			errs.append("out %s je unutar pečenja %s (%s): folderi out ne idu jedan u drugi" % [
+				out_root, m if not m.is_empty() else "(nečitljiv _bake.json)", dir])
+		var up := dir.get_base_dir()
+		if up == dir or up.is_empty():
+			break
+		dir = up
+	return errs
+
+
+## Podfolderi `base` (putanje od `base`) sa svojim _bake.json; u njih se dalje ne ulazi. Skriveni se preskaču.
+static func _find_bakes(base: String, rel: String, found: Array[String]) -> void:
+	var here := base.path_join(rel) if not rel.is_empty() else base
+	var d: DirAccess = DirAccess.open(here) if DirAccess.dir_exists_absolute(here) else null
+	if d == null:
+		return
+	for sub in d.get_directories():
+		if sub.begins_with("."):
+			continue
+		var sub_rel := sub if rel.is_empty() else rel.path_join(sub)
+		if FileAccess.file_exists(base.path_join(sub_rel).path_join("_bake.json")):
+			found.append(sub_rel)
+		else:
+			_find_bakes(base, sub_rel, found)
+
+
 ## PNG-ovi u `root` (rekurzivno, putanje od `root` sa "/") koji nisu ključ u `keep`, sortirano. Broji i
-## .png.import bez PNG-a. Skriveni folderi (".") se preskaču.
+## .png.import bez PNG-a. Skriveni folderi (".") se preskaču, kao i podfolder sa svojim _bake.json: tim
+## slikama vlasnik je drugi manifest (N-43).
 static func stale_pngs(root: String, keep: Dictionary) -> Array[String]:
 	var found := {}
 	_find_pngs(root, "", found)
@@ -267,17 +421,39 @@ static func _find_pngs(base: String, rel: String, found: Dictionary) -> void:
 	for sub in d.get_directories():
 		if sub.begins_with("."):
 			continue
-		_find_pngs(base, sub if rel.is_empty() else rel.path_join(sub), found)
+		var sub_rel := sub if rel.is_empty() else rel.path_join(sub)
+		if FileAccess.file_exists(base.path_join(sub_rel).path_join("_bake.json")):
+			continue  # tuđe pečenje: ovaj manifest mu nije vlasnik (N-43)
+		_find_pngs(base, sub_rel, found)
+
+
+## Folder između `base` i slike `rel` koji ima svoj _bake.json (drugi vlasnik), ili "" kad ga nema. `rel`
+## koji izlazi iz `base` ("..") ili je apsolutan vraća `base`: takva slika nije ovog manifesta.
+static func owner_dir(base: String, rel: String) -> String:
+	if rel.is_absolute_path() or rel.begins_with("/") or rel.replace("\\", "/").split("/").has(".."):
+		return base
+	var dir := base
+	var parts := rel.replace("\\", "/").get_base_dir().split("/", false)
+	for p in parts:
+		dir = dir.path_join(p)
+		if FileAccess.file_exists(dir.path_join("_bake.json")):
+			return dir
+	return ""
 
 
 ## Briše zastarjele slike iz `root`: PNG, njegov .import i ono što je uvoz napravio u res://.godot/imported
-## (dest_files i .md5); zatim prazne foldere do `root`. Vraća greške (prazno = sve obrisano).
+## (dest_files i .md5); zatim prazne foldere do `root`. Slika u podfolderu sa svojim _bake.json (drugi vlasnik,
+## N-43) se ne briše nego je greška. Vraća greške (prazno = sve obrisano).
 static func prune_pngs(root: String, rels: Array[String]) -> Array[String]:
 	var errs: Array[String] = []
 	var md5_re := RegEx.create_from_string("^(res://\\.godot/imported/[^/]+?-[0-9a-f]{32})\\.")
 	var base := root.trim_suffix("/")
 	for rel in rels:
 		var png := base.path_join(rel)
+		var foreign := owner_dir(base, rel)
+		if not foreign.is_empty():
+			errs.append("%s: nije obrisano, vlasnik je drugo pečenje (%s/_bake.json)" % [rel, foreign])
+			continue
 		var imp := png + ".import"
 		var victims: Array[String] = []
 		if FileAccess.file_exists(imp):

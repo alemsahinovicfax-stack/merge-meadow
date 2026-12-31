@@ -1,0 +1,596 @@
+{
+  "_doc": [
+    "Build 25 · B6 formacije prepreka — NACRT podataka (dizajn, nije u igri). Spec: docs/06-production/build-25/formacije-prepreka.md.",
+    "U igri bi isti format bio game/data/run/formations.json. Provjera: scripts/analytics/b25_formations_check.py.",
+    "lines: redovi u vremenskom redu (prvi stiže prvi do Pipa). Svaki red je pola takta (gap / 2) iza prethodnog.",
+    "  Znakovi po stazi (lijevo, sredina, desno): X prepreka, o coin, * sjeme na sigurnom putu, ? sjeme izazova (nije obavezno),",
+    "  . prazno. Red 'b0' / 'b1' = grm na šavu lijevo / desno (obični ili zlatni po rasporedu, nikad dodatni).",
+    "gap: sekunde između dva reda prepreka na susjednim cijelim taktovima (vrijeme svijeta). Igra ga nikad ne skraćuje;",
+    "  čuvar ga produži ako na toj brzini ne stigne (gap_eff = max(gap, potrebno)).",
+    "mirror: igra formaciju zrcali lijevo ↔ desno u pola slučajeva (ljevaci i dešnjaci jednako).",
+    "levels: od kojeg levela se težina pojavljuje; endless_from: od kojeg sata Endlessa (s)."
+  ],
+  "version": 1,
+  "rules": {
+    "overlap_px": 184,
+    "move_sec": [
+      0.0,
+      0.12,
+      0.24
+    ],
+    "margin_sec": {
+      "easy": 0.5,
+      "normal": 0.35,
+      "hard": 0.25
+    },
+    "double_move_extra_sec": 0.15,
+    "pickup_clear_px": 170,
+    "bush_fair_px": 300,
+    "breather_min_sec": 1.5,
+    "lead_in_min_sec": 1.2,
+    "bands": {
+      "easy": {
+        "from_level": 3,
+        "endless_from": 0
+      },
+      "normal": {
+        "from_level": 10,
+        "endless_from": 120
+      },
+      "hard": {
+        "from_level": 15,
+        "endless_from": 240
+      }
+    }
+  },
+  "formations": [
+    {
+      "id": "gate",
+      "name": "Kapija",
+      "min_level": 3,
+      "mirror": false,
+      "teaches": "kroz sredinu",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X.X",
+            ".o.",
+            "...",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X.X",
+            ".o.",
+            "X.X",
+            ".o.",
+            "...",
+            ".*."
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X.X",
+            ".o.",
+            "X.X",
+            ".o.",
+            "X.X",
+            "...",
+            ".*."
+          ]
+        }
+      }
+    },
+    {
+      "id": "wave",
+      "name": "Talas",
+      "min_level": 4,
+      "mirror": true,
+      "teaches": "prepreka putuje preko staza, ti bježiš na drugu stranu",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X..",
+            "..o",
+            ".X.",
+            "..o",
+            "..X",
+            "o.."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X..",
+            "..o",
+            ".X.",
+            "..o",
+            "..X",
+            "o..",
+            ".X.",
+            "o..",
+            "X..",
+            "..o"
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X..",
+            "..o",
+            "XX.",
+            "..o",
+            "..X",
+            ".o.",
+            ".XX",
+            "o..",
+            "X..",
+            ".*."
+          ]
+        }
+      }
+    },
+    {
+      "id": "coin_trail",
+      "name": "Staza novčića",
+      "min_level": 4,
+      "mirror": true,
+      "teaches": "prati novčiće, oni pokazuju siguran put",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X..",
+            ".o.",
+            "..X",
+            ".o.",
+            "X..",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X..",
+            ".o.",
+            "..X",
+            "o..",
+            ".XX",
+            "o..",
+            "X..",
+            ".o."
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X.X",
+            ".o.",
+            "..X",
+            "o..",
+            ".XX",
+            "o..",
+            "X.X",
+            ".o.",
+            "XX.",
+            "..o"
+          ]
+        }
+      }
+    },
+    {
+      "id": "corridor",
+      "name": "Hodnik",
+      "min_level": 6,
+      "mirror": true,
+      "teaches": "ostani mirno u svojoj stazi dok se oko tebe sve mijenja",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            ".XX",
+            "o..",
+            ".X.",
+            "o.."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            ".XX",
+            "o..",
+            ".X.",
+            "o..",
+            ".XX",
+            "o.."
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            ".XX",
+            "o..",
+            ".X.",
+            "o..",
+            ".XX",
+            "o..",
+            ".X.",
+            "*.."
+          ]
+        }
+      }
+    },
+    {
+      "id": "bush_finale",
+      "name": "Grm na kraju",
+      "min_level": 7,
+      "mirror": true,
+      "teaches": "čist prolaz vodi do nagrade",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X.X",
+            ".o.",
+            "...",
+            "b0"
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X.X",
+            ".o.",
+            ".XX",
+            "o..",
+            "...",
+            "b0"
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X.X",
+            ".o.",
+            ".XX",
+            "o..",
+            "X.X",
+            ".o.",
+            "...",
+            "b0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "slalom",
+      "name": "Slalom",
+      "min_level": 8,
+      "mirror": true,
+      "teaches": "ritam lijevo-desno, jedna staza po potezu",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X.X",
+            "o..",
+            ".XX",
+            ".o.",
+            "X.X",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X.X",
+            "o..",
+            ".XX",
+            ".o.",
+            "X.X",
+            "..o",
+            "XX.",
+            "..o"
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X.X",
+            "o..",
+            ".XX",
+            ".o.",
+            "X.X",
+            "..o",
+            "XX.",
+            ".o.",
+            "X.X",
+            "o..",
+            ".XX",
+            "*.."
+          ]
+        }
+      }
+    },
+    {
+      "id": "checker",
+      "name": "Šahovnica",
+      "min_level": 9,
+      "mirror": false,
+      "teaches": "sam biraš stranu, obje su sigurne",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X.X",
+            "...",
+            ".X.",
+            "o.o",
+            "X.X",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X.X",
+            "...",
+            ".X.",
+            "o.o",
+            "X.X",
+            "...",
+            ".X.",
+            "o.o"
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X.X",
+            "...",
+            ".X.",
+            "o.o",
+            "X.X",
+            "...",
+            ".X.",
+            "o.o",
+            "X.X",
+            ".*."
+          ]
+        }
+      }
+    },
+    {
+      "id": "stairs",
+      "name": "Stepenice",
+      "min_level": 10,
+      "mirror": true,
+      "teaches": "kreni na vrijeme, uvijek u istom smjeru",
+      "variants": {
+        "easy": {
+          "gap": 1.3,
+          "lines": [
+            ".XX",
+            "o..",
+            "X.X",
+            ".o.",
+            "XX.",
+            "..o"
+          ]
+        },
+        "normal": {
+          "gap": 0.95,
+          "lines": [
+            ".XX",
+            "o..",
+            "X.X",
+            ".o.",
+            "XX.",
+            "..o",
+            "XX.",
+            "..o"
+          ]
+        },
+        "hard": {
+          "gap": 0.8,
+          "lines": [
+            ".XX",
+            "o..",
+            ".XX",
+            "...",
+            "X.X",
+            ".o.",
+            "XX.",
+            "..o",
+            "XX.",
+            "..*"
+          ]
+        }
+      }
+    },
+    {
+      "id": "seed_dare",
+      "name": "Izazov sjemena",
+      "min_level": 11,
+      "mirror": true,
+      "teaches": "rizik za nagradu, po izboru: sredina je uvijek sigurna",
+      "variants": {
+        "easy": {
+          "gap": 1.3,
+          "lines": [
+            "X.X",
+            ".o.",
+            "?..",
+            "X.X",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 1.15,
+          "lines": [
+            "X.X",
+            ".o.",
+            "?..",
+            "X.X",
+            ".o.",
+            "..?",
+            "X.X",
+            ".o."
+          ]
+        },
+        "hard": {
+          "gap": 1.1,
+          "lines": [
+            "X.X",
+            ".o.",
+            "?..",
+            "X.X",
+            ".o.",
+            "..?",
+            "X.X",
+            ".o.",
+            "?..",
+            "X.X"
+          ]
+        }
+      }
+    },
+    {
+      "id": "funnel",
+      "name": "Lijevak",
+      "min_level": 12,
+      "mirror": true,
+      "teaches": "široko pa usko: na vrijeme u sredinu",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            "X..",
+            "...",
+            "X.X",
+            ".o.",
+            "...",
+            ".o."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            "X..",
+            "...",
+            "..X",
+            "...",
+            "X.X",
+            ".o.",
+            "X.X",
+            ".*."
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            "X..",
+            "...",
+            "..X",
+            "...",
+            "X.X",
+            ".o.",
+            "X.X",
+            ".o.",
+            ".XX",
+            "o.."
+          ]
+        }
+      }
+    },
+    {
+      "id": "split",
+      "name": "Račvanje",
+      "min_level": 13,
+      "mirror": true,
+      "teaches": "izbor puta: lijevo novčići, desno sjeme, oba sigurna",
+      "variants": {
+        "easy": {
+          "gap": 1.2,
+          "lines": [
+            ".X.",
+            "o.*",
+            ".X.",
+            "o.."
+          ]
+        },
+        "normal": {
+          "gap": 0.9,
+          "lines": [
+            ".X.",
+            "o.*",
+            ".X.",
+            "o.o",
+            ".X.",
+            "o.*"
+          ]
+        },
+        "hard": {
+          "gap": 0.75,
+          "lines": [
+            ".X.",
+            "o.*",
+            ".X.",
+            "o.o",
+            ".X.",
+            "o.*",
+            "X.X",
+            ".o."
+          ]
+        }
+      }
+    },
+    {
+      "id": "switch",
+      "name": "Prebacivanje",
+      "min_level": 14,
+      "mirror": true,
+      "teaches": "dvostruki potez s kraja na kraj",
+      "variants": {
+        "easy": {
+          "gap": 1.6,
+          "lines": [
+            ".XX",
+            "o..",
+            "XX.",
+            "..o"
+          ]
+        },
+        "normal": {
+          "gap": 1.15,
+          "lines": [
+            ".XX",
+            "o..",
+            "XX.",
+            "..o",
+            ".XX",
+            "o.."
+          ]
+        },
+        "hard": {
+          "gap": 1.0,
+          "lines": [
+            ".XX",
+            "o..",
+            "XX.",
+            "..o",
+            ".XX",
+            "o..",
+            "XX.",
+            "..*"
+          ]
+        }
+      }
+    }
+  ]
+}
