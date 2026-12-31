@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-31
+
+- **Scope (vlasnik, poslije probe na laptopu):** Mochi izlazi iz igre; Looks dobija meni s kategorijama i ispravan tap; ukrasi uz stazu — više odjednom, nasumičan raspored, neki izlaze, dolaze sezonski; kompletan redizajn Garderobe. Detalji u [[06-production/scope-i-granice|scope-i-granice]].
+
 ## 2026-12-29
 
 - **Scope (vlasnik):** u sljedeći build ulaze „Tap to move“ uključen po defaultu, šira prilagodljiva težina (Second wind od L15, ranije stepenice, garantovan prolaz) i novi izgled Home liste Boostsa (mockup krug 8 prije koda); formacije prepreka s lakšim varijantama idu u build 25 (spec). Detalji u [[06-production/scope-i-granice|scope-i-granice]].
