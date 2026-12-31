@@ -202,6 +202,7 @@ func _run() -> void:
 	if not _page.is_visible_in_tree():
 		_fail("Shop should open on Looks")
 		return _finish()
+	_check_widths()
 	for mode in ["mouse", "touch"]:
 		_mode = mode
 		await _sweep()
@@ -219,6 +220,28 @@ func _finish() -> void:
 
 
 # --- provjere ---
+
+
+## Stranice Shopa u hubu široke kao Shop, sadržaj Looksa ne izlazi iz ekrana. Hub gradi Shop dok je
+## još uži od ekrana; pomak taba preko `position.x` je tu širinu „ispekao" u offsete (Looks 1 128 px,
+## čip „0 / 8" / „All yours" zaglavlja van ekrana).
+func _check_widths() -> void:
+	var shop_w := (_shop as Control).size.x
+	for tab_id in ["seasons", "looks", "boosters", "support"]:
+		var p := _shop.call("page_node", tab_id) as Control
+		if p != null and absf(p.size.x - shop_w) > 0.5:
+			_fail("Shop page %s is %.0f wide, the Shop is %.0f" % [tab_id, p.size.x, shop_w])
+	var screen_end := (_shop as Control).get_global_rect().end.x
+	var box := _page.get_child(0) as Control
+	var content := box.get_child(0) as Control if box.get_child_count() > 0 else null
+	if content == null:
+		return
+	for group in content.get_children():
+		var c := group as Control
+		if c == null or not c.visible:
+			continue
+		if c.get_global_rect().end.x > screen_end - 20.0:
+			_fail("Looks %s runs off screen (ends %.0f, screen %.0f)" % [c.name, c.get_global_rect().end.x, screen_end])
 
 
 func _sheet() -> Node:
