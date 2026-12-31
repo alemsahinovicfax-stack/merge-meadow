@@ -15,7 +15,10 @@ extends SceneTree
 ##   8. kontrola: vodoravno povlačenje van trake (prazan dio liste) mijenja stranicu huba;
 ##      staro dugme (action_on_release = false) i dalje klikne na pritisak (kao do sada);
 ##   9. telefon (Input.parse_input_event + emulirani miš), ako ga ovaj proces isporuči: tap na
-##      karticu u traci = jedan klik.
+##      karticu u traci = jedan klik;
+##  10. N-41: lista odskrolana tako da traka ode iznad nje — vodoravno povlačenje preko tog mjesta
+##      mijenja stranicu huba, a traka stoji; stranica pod pokrovom huba (ugašena, na mjestu
+##      trenutne) sa čvorom u block_hub_swipe ne blokira swipe.
 ##   godot --headless --audio-driver Dummy --path game -s res://scripts/dev/touch_rail_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -383,6 +386,54 @@ func _run() -> void:
 	await _frames(2)
 	if _clicks_of(_old_btn) != 1:
 		_fail("default HubPressable clicked again on release")
+
+	# 10 · N-41: traka van vidnog dijela liste i stranica pod pokrovom ne hvataju swipe huba
+	await _home(main)
+	_list.scroll_vertical = 560
+	await _frames(3)
+	var rr := _rail.get_global_rect()
+	if rr.end.y > _list.get_global_rect().position.y:
+		_fail("setup: the rail should sit above the scrolled list (rail %s, list %s)" % [rr, _list.get_global_rect()])
+	# Između dva dugmeta, desno: swipe od 620 px ulijevo mora završiti u pageru (katalog #313).
+	var gap_x := _out_btn.get_global_rect().position.x - 40.0
+	var over := Vector2(gap_x, rr.get_center().y)
+	if _old_btn.get_global_rect().has_point(over) or _out_btn.get_global_rect().has_point(over):
+		_fail("setup: the point above the list lands on a button (%s)" % over)
+	if _pager.should_block_hub_swipe_at(over):
+		_fail("a rail scrolled out of its list still blocks the hub swipe at %s" % over)
+	_reset_counts()
+	await TouchDrive.swipe(self, over, Vector2(-620, 0))
+	if not await _await_page(main + 1):
+		_fail("horizontal drag over a rail scrolled out of its list should swipe the hub (page %d)" % _page())
+	if _rail.scroll_horizontal != 0:
+		_fail("a rail scrolled out of its list took the drag (scroll %d)" % _rail.scroll_horizontal)
+	if _total_clicks() != 0:
+		_fail("drag over the hidden rail clicked something")
+	# stranica pod pokrovom: Home (ugašen, van ekrana) sa čvorom u block_hub_swipe preko cijele stranice
+	await _home(main)
+	var home := _pager.get_pages_host().get_node_or_null("Page_%d" % MetaHubPages.MAIN) as Control
+	if home == null:
+		_fail("setup: Home page missing")
+	else:
+		var blocker := Control.new()
+		blocker.name = "CoverBlocker"
+		blocker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blocker.size = home.size
+		blocker.add_to_group(SwipePager.BLOCK_HUB_SWIPE_GROUP)
+		home.add_child(blocker)
+		var lr2 := _list.get_global_rect()
+		var spot := Vector2(lr2.position.x + lr2.size.x * 0.8, _rail.get_global_rect().end.y + 300)
+		_hub.call("draw_under_cover", home, true)
+		await _frames(1)
+		if not blocker.get_global_rect().has_point(spot):
+			_fail("setup: the covered page should sit where the current one is (%s, spot %s)" % [blocker.get_global_rect(), spot])
+		elif _pager.should_block_hub_swipe_at(spot):
+			_fail("a page under the hub cover (process off) blocks the hub swipe")
+		await TouchDrive.swipe(self, spot, Vector2(-620, 0))
+		if not await _await_page(main + 1):
+			_fail("hub swipe while a page draws under the cover should change the page (page %d)" % _page())
+		_hub.call("draw_under_cover", home, false)
+		blocker.free()
 
 	# 9 · telefon: emulirani miš + dodir
 	await _home(main)

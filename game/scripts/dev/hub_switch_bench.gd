@@ -3,6 +3,7 @@ extends SceneTree
 ## Dev mjerenje (FIX-TEL 2026-11): koliko CPU vremena košta ulazak na svaku stranicu huba.
 ## Mjeri sinhroni dio prelaza (go_to_page → refresh stranice) i najduži frejm u sljedećih
 ## 40 frejmova, za 1., 2. i 3. ulazak; na kraju razbija Home i hub refresh po funkcijama.
+## Poslije: 15 toplih ulaza u Shop i Journal (min / medijana / max sinhronog dijela; review N-40).
 ## Headless = bez crtanja; telefon je ~4–8× sporiji od laptopa, pa je cilj ovdje < 4 ms po ulasku.
 ##   godot --headless --path game -s res://scripts/dev/hub_switch_bench.gd
 
@@ -13,6 +14,8 @@ const HOME_PARTS := [
 	"_refresh_endless_button", "_refresh_seasons_row_button", "sync_field_backdrop", "_refresh_chest_card",
 ]
 const HUB_PARTS := ["refresh_top_bar", "_refresh_tab_badges"]
+## Topli ulazi po stranici (N-40: dupli refresh_shop se vidi tek kad gradnja nije u ulazu).
+const WARM_ENTRIES := 15
 
 var _backup := ""
 
@@ -55,6 +58,23 @@ func _run() -> void:
 		visit[page] = int(visit.get(page, 0)) + 1
 		print("bench %-8s visit %d  switch %6.2f ms  worst frame after %6.2f ms" % [NAMES[page], visit[page], sync_ms, worst])
 		await create_timer(1.3).timeout
+
+	# Topli ulazi (review N-40): stranica je izgrađena, mjeri se samo sinhroni dio ulaza
+	# (refresh_for_meta_hub + hub_page_entered). Journal je kontrola za šum.
+	for target: int in [MetaHubPages.SHOP, MetaHubPages.COLLECTION]:
+		var times: Array[float] = []
+		for _i in WARM_ENTRIES:
+			hub.call("go_to_page", MetaHubPages.MAIN, false)
+			for _f in 20:
+				await process_frame
+			var w0 := Time.get_ticks_usec()
+			hub.call("go_to_page", target, false)
+			times.append(float(Time.get_ticks_usec() - w0) / 1000.0)
+			for _f in 20:
+				await process_frame
+		times.sort()
+		print("bench %-8s warm entry x%d  min %6.2f  median %6.2f  max %6.2f ms" % [NAMES[target], times.size(),
+			times[0], times[int(times.size() / 2.0)], times[times.size() - 1]])
 
 	var home: Node = hub.find_child("Page_%d" % MetaHubPages.MAIN, true, false)
 	for m in HOME_PARTS:

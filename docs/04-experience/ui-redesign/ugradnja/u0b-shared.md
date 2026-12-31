@@ -10,7 +10,7 @@ povezano:
   - novi-zvukovi
   - vizuelni-jezik
   - greske-katalog
-ai_sažetak: "U0b · Zajedničko (talas 0 ugradnje Shop/Journal redizajna): vodoravna traka u TouchScrolleru (attach_rail), radnja na puštanje u HubPressable (action_on_release, O2), UiMotion tokeni + Reduce motion, PartMotion (shader pokreta dijelova + njihanje), SeasonAmbient kapa i premještanje, kuke huba (hub_page_entered / hub_page_left / hub_prewarm_step ≤ 2,5 ms) + pokrov za prvo crtanje, S2 B (unlock 0,3 s poslije kupovine sezone), TouchDrive (pravi dodir u testovima), -Script u bench skriptama; API za U0a / U1 / U2 / U4, testovi, FPS i unosi za katalog i UZ."
+ai_sažetak: "U0b · Zajedničko (talas 0 ugradnje Shop/Journal redizajna): vodoravna traka u TouchScrolleru (attach_rail), radnja na puštanje u HubPressable (action_on_release, O2), UiMotion tokeni + Reduce motion, PartMotion (shader pokreta dijelova + njihanje), SeasonAmbient kapa i premještanje, kuke huba (hub_page_entered / hub_page_left / hub_prewarm_step ≤ 2,5 ms) + pokrov za prvo crtanje, S2 B (unlock 0,3 s poslije kupovine sezone), TouchDrive (pravi dodir u testovima), -Script u bench skriptama; API za U0a / U1 / U2 / U4, testovi, FPS i unosi za katalog i UZ. Popravke reviewa (grana claude/redesign-u0b-fixes): N-40 ulaz u Shop jedan refresh_shop() umjesto dva (hub i dalje zove refresh_for_meta_hub pa hub_page_entered — U4-a Journal ulazi u refreshu; Shopova kuka u frejmu ulaska ne radi ništa), N-41 traka van vidnog dijela liste i stranica pod pokrovom ne hvataju dodir (DragScroll.visible_at), N-42 hub_page_left pri izlasku iz huba dok je stranica u stablu (HubExitMarker)."
 ---
 
 # U0b · Zajedničko — izvještaj ugradnje
@@ -19,6 +19,10 @@ Paket **U0b** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 
 `claude/redesign-u0b-b4b6cb`, baza integracija `6b9a851`. Ovo su zajedničke kocke na kojima stoje
 U0a (Shop), U1 (Seasons), U2 (Looks), U3a / U3b (Boosters, Boosts) i U4 (Journal). Shop, Journal i `sounds.json`
 ovaj paket ne dira.
+
+Popravke poslije reviewa (N-40–N-42, `review-bug-security.md` § 2e) i #362 (brojač novčića huba) su na
+grani `claude/redesign-u0b-fixes`, baza integracija `def4fc8` (U0a, U0b, U1, U3a, U3b, U4-a–c spojeni;
+N-40–N-42 su pisani i mjereni na `9147fd6`) — sekcija „Popravke poslije reviewa (N-40–N-42)" niže.
 
 ## Urađeno
 
@@ -36,7 +40,58 @@ ovaj paket ne dira.
 | `game/scripts/dev/touch_drive.gd` (novo) | `TouchDrive` — tap / povlačenje / bacanje / swipe pravim `InputEventScreenTouch` / `ScreenDrag`; `phone = true` ide kroz `Input` (emulirani miš kao na telefonu) |
 | `scripts/screen-matrix.ps1`, `scripts/redesign-bench.ps1` | parametar `-Script <dev skripta>` (+ `-Offscreen` u screen-matrix: prozor van ekrana i `--audio-driver Dummy`) |
 
-`drag_scroll.gd` nije trebalo mijenjati (TAP_SLOP 12 px i `in_scroll` su dovoljni).
+`drag_scroll.gd` u prvom krugu nije trebalo mijenjati (TAP_SLOP 12 px i `in_scroll` su dovoljni); popravka
+N-41 mu je dodala `visible_at()`.
+
+## Popravke poslije reviewa (N-40–N-42)
+
+| Nalaz | Popravka | Fajl |
+|---|---|---|
+| **N-40** (važno, spoj U0a × U0b): ulaz u Shop je zvao `refresh_shop()` dvaput u istom frejmu (`refresh_for_meta_hub`, pa `hub_page_entered`, a Shopova kuka opet zove refresh) | **u Shopu**: `hub_page_entered()` ne radi ništa kad je ulaz (`_enter_shop`) već bio u istom frejmu; sama (trenutna stranica se tek učitala) radi cijeli ulaz. Hub ostaje kakav je bio i zove oba — prijedlog iz reviewa „hub ne zove refresh stranici s kukom" bi na `9147fd6` pokvario U4-a Journal: njegova kuka samo pali knjigu, a ulaz (viđeno, zvuk „novo", slika knjige, kraj pokrova) radi `refresh_for_meta_hub` | `shop_screen.gd` (`hub_page_entered`); ugovor zapisan u `meta_hub_controller.gd` |
+| **N-41** (sitno, uspavano): traka odskrolana van liste i stranica pod pokrovom hvatale su dodir i blokirale swipe huba | `DragScroll.visible_at(control, pos)`: tačka mora biti i u vidljivom dijelu svakog roditelja koji odsijeca (`ScrollContainer`, `clip_contents`), kao kad GUI bira kontrolu; penje se samo kroz isto platno (`top_level`, `CanvasLayer`, `Viewport` prekidaju). Koriste je `TouchScroller._begin` i `SwipePager.should_block_hub_swipe_at`; ovaj drugi preskače i ugašen čvor (`can_process()` false — stranica pod pokrovom stoji na mjestu trenutne) | `drag_scroll.gd`, `touch_scroller.gd`, `swipe_pager.gd` |
+| **#362** (javila U4 sesija, ostatak N-56 na strani huba): hub je zvao `refresh_top_bar()` i kad se swipe vrati na istu stranicu i pri svakom zatvaranju Settingsa. `refresh_top_bar` postavi brojač na novčanik, pa usred leta novčića Collect N (ili berbe) brojač skoči prije nego novčići slete | (1) `_on_page_changed` za stranicu koju je već osvježio (`_shown_page`; swipe ispod praga javi isti indeks) ne zove ni `refresh_top_bar` ni `refresh_for_meta_hub` — ni Shop ne prolazi opet `refresh_shop()`; (2) `refresh_top_bar` pokaže novčanik minus ono što leti (`_harvest_air`, kao `_sync_harvest_labels`), pa ni ulaz u drugu stranicu ni group poziv (Shop, Camp) usred berbe ne gurne brojač; (3) zatvaranje Settingsa osvježi zaglavlje samo ako su se novčanik, sjeme ili cvijeće promijenili dok su bili otvoreni (Dev dugmad, kupovine) — pokriva i prve cvjetove Collect N, koji lete bez knjigovodstva huba (dvostruki tap na zupčanik: X je na njegovom mjestu). Stranica se pri zatvaranju osvježi uvijek | `meta_hub_controller.gd` |
+| **N-42** (sitno, uspavano): pri izlasku iz huba `hub_page_left` je stizao kad je stranica već van stabla (Godot zove `_exit_tree` roditelja tek kad su sva djeca izašla) | hub u `_ready` doda prazan čvor `HubExitMarker` kao zadnje dijete. Djeca izlaze od zadnjeg, pa njegov `tree_exiting` javi `hub_page_left` dok su stranice još u stablu. `_exit_tree` zove isto (drugi put ne radi ništa) | `meta_hub_controller.gd` (`_leave_pages`) |
+
+### Testovi popravki
+
+| Test | Na kodu `9147fd6` (bez popravke) | S popravkom |
+|---|---|---|
+| `hub_prewarm_smoke` (dopunjen): korak 0 broji `refresh_shop()` u frejmu ulaska u pravi Shop (2. i 3. ulaz; prvi zagrijava NEW izglede) preko grupe `meta_hub`; korak 1 ugovor probne stranice (`refresh`, pa `entered`); korak 7 `is_inside_tree()` u `hub_page_left` pri izlasku iz huba | **pada**: „ran refresh_shop() 2 times in one frame" (2. i 3. ulaz), „hub_page_left came after the page left the tree". Originalni smoke sa `9147fd6` na istom kodu prolazi | OK |
+| `touch_rail_smoke` (dopunjen, korak 10): lista odskrolana 560 px pa je traka iznad nje; `should_block_hub_swipe_at`, pravi swipe preko tog mjesta (hub pređe, traka stoji); Home pod pokrovom sa čvorom u `block_hub_swipe` preko cijele stranice | **pada** na svih 5 provjera N-41 (traka blokira i pojede potez: skrol 2173; pokrov blokira swipe) | OK |
+| GUT `test_drag_scroll_visible_at` (novo, 4) | — | 4 / 4 |
+| `hub_coin_hold_smoke` (novo, #362, na `def4fc8`): novčići vise u zraku (`show_harvest_from`, novčanik već upisan); `refresh_top_bar`, ulaz u Shop i povratak na Home usred leta; pravi swipe ispod praga na Shopu (`InputEventScreenDrag`, isti indeks); Settings otvoren i zatvoren bez promjene dok „prvi cvjetovi" lete bez knjigovodstva huba; Settings koji promijeni novčanik; brojač odbroji do novčanika kad novčići slete | **pada** na hubu prije #362 na svih 6 provjera (brojač skoči na novčanik; swipe koji se vrati zove `refresh_shop()`; Settings gurne brojač 40 → 70) | OK |
+| Smokeovi koji diraju zaglavlje ili stranicu huba (17, na `def4fc8` s #362): `hub_coin_count`, `hub_chrome`, `hub_prewarm`, `touch_rail`, `settings_cover`, `meta_hub_flow`, `back_button`, `season_sync`, `shop_looks_v2`, `camp_sell_sections`, `boost_missing_to_camp`, `ember_fen`, `fixes_1016`, `journal_claim`, `field_harvest`, `field_harvest_fast_tap`, `daily_goals` | — | 17 / 17 |
+| Cijeli GUT (čist APPDATA) | — | **834 / 834** (12 051 provjera) |
+| Svi smokeovi, jedan po jedan, čist save svakom, kroz čuvara (scratch runner: ispis u fajl, granica 50 MB; kriterij kao `smoke-all.ps1 -CleanSave -Workers 1`) | `ads_only_design_smoke` i `low_ram_atlas_smoke` padaju **isto** i na `9147fd6` kodu | **189 / 191**; ista dva pada (nisu U0b, Za UZ 9) |
+
+Korak 2 `hub_prewarm_smoke` je u 2 od 4 runa pao („0 prewarm steps"), i prije i poslije popravke. Od U4-a
+Journal ima svoju pripremu, a trenutna stranica je prva u redu, pa probna stranica pod opterećenjem
+laptopa čeka duže od 4 s. Čekanje je sad 12 s (staje čim komadi stignu). Poruka o padu ispisuje red i
+statistiku pripreme.
+
+### FPS popravki (`hub_switch_bench`, headless, A/B naizmjenično 3 + 3)
+
+Laptop je radio s još 2–3 Godota drugih sesija, pa su pojedinačni brojevi bučni.
+
+| Mjerenje | Prije (`9147fd6`) | Poslije |
+|---|---|---|
+| prvi ulaz u Shop (`switch`; u njemu je i ostatak gradnje Shopa) | 110,7 / 38,8 / 81,1 / 41,4 / 22,9 / 26,6 ms | 225,9 / 61,0 / 31,7 / 33,2 / 43,3 / 27,4 ms |
+| **topli ulaz u Shop** (novo u benchu: 15 ulaza, Shop izgrađen) — medijana | 29,5 / 23,9 / 31,4 ms | **17,3 / 22,2 / 11,6 ms** |
+| topli ulaz u Shop — min | 19,1 / 18,0 / 20,0 ms | **12,2 / 13,5 / 10,6 ms** |
+| topli ulaz u Journal (kontrola, kod isti) — medijana | 9,9 / 9,5 / 12,1 ms | 13,4 / 8,5 / 6,9 ms |
+
+- **Prvi ulaz** je pun gradnje Shopa (`_finish_build` u `_enter_shop`), pa se drugi `refresh_shop()` u šumu
+  ne vidi — zato je benchu dodan topli dio. Prvih 6 runova (bez toplog dijela) dalo je isto: prvi ulaz
+  110 / 39 / 81 prema 226 / 61 / 32 ms, bez smjera.
+- **Topli ulaz: oko −7 ms po ulasku u Shop** na laptopu (min prema min), koliko traje jedan
+  `refresh_shop()` (`part shop refresh_for_meta_hub` 7–12 ms). Na telefonu je to nekoliko puta više, u
+  frejmu ulaska (`hub_shop_first_1s`). Kontrola (Journal) ostaje u šumu.
+- I s popravkom topli ulaz u Shop traje 11–17 ms (jedan `refresh_shop()` svih stranica), iznad cilja
+  benchmarka od 4 ms — Za UZ 7.
+
+Prvi pokušaj (grana na `2bd8bff`) je N-40 rješavao u hubu. Kad je grana prešla na `9147fd6`, U4-a Journal
+je već imao kuke i oslanjao se na oba poziva, pa je popravka premještena u Shop (dva reda), iako je plan bio
+da se `shop_screen.gd` ne dira — drugog mjesta bez lomljenja Journala nema.
 
 ## API za ostale pakete
 
@@ -51,6 +106,9 @@ TouchScroller.attach_rail(rail_scroll)       # vodoravna traka u listi ili na st
   uspravni i doda traku u `block_hub_swipe`: gesta koja krene na traci nikad ne postane swipe huba,
   ni na krajevima trake. Uspravan potez s trake skrola listu oko nje.
 - Dugme u traci: tap na puštanje (kao u listi); povlačenje s dugmeta skrola i ne klikne (`cancel_press`).
+- Dodir se računa samo u vidljivom dijelu trake / liste (N-41): dio odskrolan van liste (ili van roditelja
+  sa `clip_contents`) ne pokrene skrol i ne blokira swipe huba. Isto važi za svaki čvor u `block_hub_swipe`;
+  ugašen čvor (`can_process()` false) ne blokira nikad. Pomoćnik: `DragScroll.visible_at(control, pos)`.
 - Upit: `is_rail()`, `is_scrolling()`.
 
 ### HubPressable — radnja na puštanje (O2)
@@ -119,6 +177,22 @@ func hub_page_entered() -> void      # postala trenutna (i kad se trenutna tek u
 func hub_page_left() -> void         # prestala biti trenutna; i pri izlasku iz huba
 func hub_prewarm_step() -> bool      # jedan komad pripreme (≤ 2,5 ms); true = gotovo
 ```
+
+- **Ugovor ulaza (N-40):** pri promjeni stranice hub nove stranice zove `refresh_for_meta_hub()`, pa (poslije
+  badgeova tabova i Arene) `hub_page_left()` stare i `hub_page_entered()` nove — sve u istom frejmu.
+  Stranica koja ima oba ne smije isti posao raditi dvaput: posao ulaza ide u jedno od njih, ili kuka
+  provjeri frejm (Shop: `_entered_frame == Engine.get_process_frames()` → kuka ne radi ništa; Journal:
+  ulaz u refreshu, kuka samo pali knjigu). Kad se trenutna stranica tek učita, stiže samo
+  `hub_page_entered`. `refresh_for_meta_hub` stiže i bez ulaza, pri zatvaranju Settingsa (ista posjeta).
+  Swipe koji se vrati na istu stranicu (`page_changed` s istim indeksom) od #362 **ne** osvježava ni
+  stranicu ni zaglavlje.
+- **Brojač novčića (#362):** `refresh_top_bar()` pokaže novčanik minus novčiće koji još lete kroz
+  `show_harvest_from` — smije se zvati usred berbe ili claima. Let koji ide pored hubovog knjigovodstva
+  (prvi cvjetovi Collect N, `burst.play` bez taga) hub ne vidi: tada brojač gura samo ulaz u drugu
+  stranicu ili group poziv sa stranice.
+- **Izlazak iz huba (N-42):** `hub_page_left` stiže dok je stranica još u stablu — tween, `get_tree()` i
+  zvuk rade (tween se prekine kad stranica ode). Hub je tada zauzet (izlaze mu djeca): u kuki ne dodavati
+  i ne uklanjati djecu **huba**; djeca same stranice i `queue_free` su u redu.
 
 - Hub zove `hub_prewarm_step` najviše jednom po frejmu, samo kad je miran (pager stoji, prst ne
   radi — `UiActivity`, nema obavještenja) **najmanje 120 ms** (`PREWARM_CALM_MS`; ne u frejmu u kojem
@@ -289,6 +363,18 @@ u oba kraka i nisu od ovog koda; gledaju se main nit i prosjeci. Srednja vrijedn
   ostane isključen, pa 12 kasnijih provjera pada s lažnim porukama („popup box scales…"). **Pravilo:**
   u `extends SceneTree` skripti `call_group(...)` direktno (ili `get_tree()` u čvoru); kod gomile padova
   prvo pročitaj prvi `SCRIPT ERROR` u logu.
+- **#319 — `_exit_tree` roditelja dolazi tek kad su sva djeca izašla iz stabla (N-42).** Hub je u
+  `_exit_tree` javljao stranici `hub_page_left`, a stranica je tada već bila van stabla: `get_tree()` je
+  null, `create_tween()` javi grešku, `call_group` ne ide. Isto važi za `tree_exiting` i
+  `NOTIFICATION_EXIT_TREE` roditelja. **Pravilo:** posao koji djeci treba stablo pri izlasku roditelja
+  ide u `tree_exiting` zadnjeg djeteta (djeca izlaze od zadnjeg prema prvom) ili prije promjene scene;
+  probna stranica u smokeu neka zapiše `is_inside_tree()` u trenutku poziva.
+- Bez broja (za koordinatora, ako želi unos): **N-40 — dvije ispravne grane, dupli posao poslije spajanja.**
+  Hub je zvao `refresh_for_meta_hub` i `hub_page_entered`, Shop je u kuki zvao isti refresh. Testovi
+  obje grane su prolazili, jer je svaka zvala kuke ručno ili probnom stranicom. Popravka iz reviewa u hubu
+  bi pak pokvarila treći paket (U4-a Journal), koji je u međuvremenu napisan za oba poziva. **Pravilo:** test
+  ugovora kuke ide kroz pravi hub i pravu stranicu (`hub_prewarm_smoke` korak 0 broji `refresh_shop()` preko
+  grupe `meta_hub`), a ugovor se mijenja tek kad su pročitani svi potrošači kuke (`git grep hub_page_entered`).
 
 ## Za UZ
 
@@ -296,7 +382,7 @@ u oba kraka i nisu od ovog koda; gledaju se main nit i prosjeci. Srednja vrijedn
    dodati jedan red `tree.call_group(UiMotion.RM_GROUP, "on_reduce_motion_changed")` — tada PartMotion,
    njihanje preko PartMotion i SeasonAmbient (`follow_reduce_motion`) reaguju na prekidač odmah, i kad
    je RM isključen dok je ekran otvoren. `reduce_motion_smoke` već zove istu grupu ručno.
-2. Katalog #310–#318 iz sekcije iznad u `greske-katalog.md`.
+2. Katalog #310–#319 iz sekcije iznad u `greske-katalog.md`.
 3. `changelog.md`: U0b (API iznad).
 4. U4: pokrov za prvo crtanje je samo servis — mjerenje na prozoru (headless ne crta) ostaje U4.
 5. `.uid` fajlovi novih skripti (`part_motion.gd.uid`, `touch_drive.gd.uid`, smokeovi, GUT) su u U0b commitu;
@@ -305,3 +391,15 @@ u oba kraka i nisu od ovog koda; gledaju se main nit i prosjeci. Srednja vrijedn
    `test_iap_billing_flow.test_consumable_consumes_and_grants_once_per_token` padaju kad se cijeli GUT
    pusti drugi put na istom `user://` (token `tok-burst` / `tok-lb` ostane zapisan kao dodijeljen).
    Na čistom APPDATA prolaze. Kandidat za katalog / popravku testa (reset tokena u `before_each`).
+7. **Topli ulaz u Shop i s N-40 traje 11–17 ms na laptopu** (`hub_switch_bench`, topli dio): `refresh_shop()`
+   osvježi sve četiri stranice i prođe kroz sve kartice (`let_touch_through`) pri svakom ulazu. Kandidat za
+   U0a: pri ulazu osvježiti samo vidljivu stranicu, a ostale kroz `hub_prewarm_step`. Nije dio U0b popravke.
+8. **U0a / U3a / U4 nisu dirani osim jednog uslova u `shop_screen.gd`** (N-40). Ugovor kuka je sada zapisan
+   u API-ju: hub zove `refresh_for_meta_hub`, pa `hub_page_entered`; stranica sama pazi da ne radi dvaput.
+9. **Dva smokea padaju na vrhu integracije `9147fd6` (i bez U0b popravki, provjereno istim runom):**
+   - `ads_only_design_smoke`: „v1 tab should be 336 wide, got 249" — Shop ima 4 taba (U3a: Support ostaje i
+     bez IAP-a, O1), smoke očekuje 3. Plan ugradnje smoke daje U1;
+   - `low_ram_atlas_smoke`: „Home: only the equipped skin classic should have an atlas, also: blossom" —
+     pod LowRamMode se na Homeu učita atlas skina koji igrač nije obukao (i „Home poslije runa").
+10. `smoke-all.ps1` drži cijeli ispis Godota u memoriji (`ReadToEndAsync`) — isti obrazac koji je 31. 12.
+   pojeo 5,6 GB. Ovaj krug je zato išao kroz scratch runner s ispisom u fajl i granicom od 50 MB.
