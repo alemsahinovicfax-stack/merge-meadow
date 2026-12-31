@@ -52,6 +52,20 @@ try {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 
+# 5. New-SmokeRunRoot (smoke-all.ps1): dva kruga u istoj sekundi dobiju dva razlicita nova foldera.
+#    Ranije je ime bilo samo vrijeme do sekunde, pa su dvije sesije dijelile APPDATA (katalog #241).
+$base = Join-Path ([IO.Path]::GetTempPath()) ("mm_runroot_test_" + [guid]::NewGuid().ToString("N"))
+try {
+    New-Item -ItemType Directory -Force $base | Out-Null
+    $a = New-SmokeRunRoot -Base $base
+    $b = New-SmokeRunRoot -Base $base
+    Check ($a -ne $b) "dva kruga odmah jedan za drugim: dva foldera ($(Split-Path $a -Leaf), $(Split-Path $b -Leaf))"
+    Check ((Test-Path -LiteralPath $a) -and (Test-Path -LiteralPath $b)) "oba foldera postoje"
+    Check ((Split-Path $a -Leaf) -like "mm_smokes_*_$PID") "ime ima PID procesa (drugi proces = drugo ime)"
+} finally {
+    Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue
+}
+
 if ($fails -gt 0) { Write-Host "GODOT LIB TEST PAO - $fails od $total provjera" -ForegroundColor Red; exit 1 }
 Write-Host "GODOT LIB TEST OK - $total provjera" -ForegroundColor Green
 exit 0

@@ -2389,6 +2389,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `BackNav.quit_game()` prvo zove `Reminders.leave()` (dok je plugin živ), pa `quit()`. GUT `test_reminders.test_back_nav_quit_schedules_before_quit`: u trenutku `quit` su već zakazana 2 podsjetnika, a plan ostaje i kad se plugin oslobodi prije `_exit_tree`. A/B: bez poziva `leave()` test pada.
 **Pravilo:** kad grana mijenja globalnu postavku ili tok (ovdje `quit_on_go_back`, način gašenja), `git grep` po spojenom stablu za sve što tu postavku čita — popravka druge grane može zavisiti od starog ponašanja, a njen test ga sam postavlja pa ne vidi promjenu.
 
+## #241 — dva kruga `smoke-all` u istoj sekundi dijele folder i APPDATA: test čita save koji drugi upravo piše
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda)
+**Simptom:** `season_sync_smoke` je pao s „save unreadable" (`JSON.parse_string` vratio null, „Error at line 0") usred inače zelenog kruga. Sam, tri puta zaredom: OK. U folderu kruga su bili i logovi smokeova koje taj krug nije pustio (`collection_journal_smoke`, `journal_*`, `premium_motif_smoke`).
+**Uzrok:** `smoke-all.ps1` je folder kruga zvao samo po vremenu do sekunde (`%TEMP%\mm_smokes_yyyyMMdd_HHmmss`), a `New-Item -Force` ne javlja da folder već postoji. Druga sesija je u istoj sekundi pokrenula svoj krug (drugi worktree), pa su oba Godota radila u istom `appdata_0`: dok je jedan pisao `player_save.json` (tmp → .bak → preimenovanje), drugi ga je čitao prazan. Sa više sesija i čuvarom koji pušta Godote u istom trenutku (kad `ok_godot` postane true) to više nije rijetko.
+**Rješenje:** `New-SmokeRunRoot` u `scripts/godot-lib.ps1`: ime ima i PID (`mm_smokes_<vrijeme>_<pid>`), a isti proces dva puta u sekundi dobije `_2`, `_3`. `smoke-all.ps1` ga koristi. `scripts/godot-lib-test.ps1` (bez Godota): dva poziva odmah jedan za drugim daju dva nova foldera, ime ima PID. A/B: staro ime pada na 2 provjere (isti folder).
+**Pravilo:** privremeni folder koji alat dijeli s drugim pokretanjima (APPDATA, logovi, export) dobija ime koje je jedinstveno po procesu (PID ili GUID), ne samo po vremenu — paralelne sesije kreću u istoj sekundi kad im kapija javi „slobodno".
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
