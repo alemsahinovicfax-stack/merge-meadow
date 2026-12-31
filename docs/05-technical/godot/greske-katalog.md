@@ -2430,6 +2430,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** `_add_pip` uz `LowRamMode.on()` čeka (`ItemPreview.NEAR_CHECK_FRAMES`, pa `ItemPreview.near_hub_page`) da Shop bude trenutna ili susjedna stranica, pa tek onda traži atlas. Na običnom telefonu ništa se ne mijenja. A/B: bez popravke `low_ram_atlas_smoke` pada na Homeu i na Homeu poslije runa, s popravkom prolazi; Support smokeovi (`shop_support`, `shop_support_free_coins`, `shop_shell`, `iap_off`) ostaju zeleni.
 **Pravilo:** kad odobrena izmjena gradi nešto što ranije nije bilo izgrađeno (tab koji se nije vidio, red koji se preskakao), pusti i smokeove memorije i FPS-a za taj ekran (`low_ram_atlas`, bench) — ne samo smokeove paketa. Svako učitavanje atlasa skina u Shopu ide kroz isto pravilo blizine kao `ItemPreview`.
 
+## #246 — rok smokea izmjeren na grani paketa, a u punom hubu je priprema duža: smoke na granici
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, krug poslije U4-c)
+**Simptom:** `journal_book_smoke` pada u krugu poslije U4-c: „hub_prewarm_step never finished while the Journal was off screen". Sam, odmah poslije, prolazi. Poslije U4-b je prolazio.
+**Uzrok:** smoke čeka da hub pripremi Journal najviše 10 s. U punom hubu integracije (Shop s U1 / U3a / U3b, Journal U4) album gradi trenutnu pa susjednu stranicu komad po frejmu (~2,6 s svaka, headless) i čeka grbove jahača (~2,7 s): sonda je izmjerila 5,7–9,9 s, zavisno od opterećenja laptopa (radio je i Godot druge sesije). A/B: tri fajla igre iz U4-c vraćena na stanje prije spajanja daju 8,1–8,3 s, s U4-c 6,7–9,9 s — paket nije uzrok, rok je bio na granici od ranije.
+**Rješenje:** rok 20 s (provjera je „gotovo dok je Journal van ekrana", ne brzina) i smoke ispiše izmjereno vrijeme, da se rast vidi u logu.
+**Pravilo:** rok smokea koji čeka pripremu huba izmjeri se u punom hubu integracije, ne na grani paketa, i ima bar 2× rezerve; smoke ispiše izmjereno vrijeme. Prije podizanja roka A/B (uz sondu), da se ne sakrije stvarno usporenje.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
