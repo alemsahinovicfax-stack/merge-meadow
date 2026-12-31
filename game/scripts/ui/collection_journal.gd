@@ -51,6 +51,8 @@ var _entries: Array = []
 var _pages: Array[Dictionary] = []
 var _active: bool = false
 var _has_new: bool = false
+## Cvjetovi s NEW u ovoj posjeti (type_id → true); vidi _visit_entries. Prazno van posjete.
+var _visit_new: Dictionary = {}
 var _detail: Control = null
 var _toast: PopupToast = null
 ## Priprema u komadima: faza ("data" → "head" → "album" → "contents" → "index" → "cover" → "done").
@@ -285,6 +287,7 @@ func on_meta_page_left() -> void:
 	close_flower_detail(false)
 	_album.set_active(false)
 	_has_new = false
+	_visit_new.clear()
 	_prep = "data"
 
 
@@ -294,13 +297,16 @@ func set_meta_hub_mode(enabled: bool) -> void:
 
 
 func _begin_visit() -> void:
-	_active = true
 	if _cover_item != null:
 		var hub := _hub()
 		if hub != null and hub.has_method("end_cover_draws"):
 			hub.call("end_cover_draws", false)
 		_restore_cover_visibility(_cover_item)
 		_cover_item = null
+	if _active:
+		_refresh_visit()
+		return
+	_active = true
 	# Priprema je već uzela istu sliku knjige (ništa se nije promijenilo od tada): ulazni frejm ne gradi
 	# knjigu ponovo (U4 FPS: 4–9 ms u frejmu swipea). Inače nova slika, kao ranije.
 	var fresh := GameState.get_collection_journal_entries()
@@ -312,12 +318,43 @@ func _begin_visit() -> void:
 	# Priprema dok je Journal na ekranu samo dograđuje (spec § 3.4: NEW se gasi tek pri odlasku).
 	if PREP_DATA.has(_prep):
 		_prep = "album"
+	_visit_new.clear()
+	for e in _entries:
+		if bool((e as Dictionary).get("is_new", false)):
+			_visit_new[str((e as Dictionary).get("type_id", ""))] = true
 	GameState.mark_collection_journal_viewed()
 	if _has_new:
 		Sfx.play("discover")
 	_album.set_active(_tab == TAB_ALBUM)
 	if is_inside_tree():
 		get_tree().call_group("meta_hub", "refresh_top_bar")
+
+
+## N-56: hub osvježi stranicu koja je već na ekranu (swipe koji se vrati na Journal, zatvoren Settings).
+## To je ista posjeta: stranica knjige, NEW (spec § 3.4: gasi se tek pri odlasku), zvuk i brojač ostaju;
+## nova slika samo ako se nešto stvarno promijenilo, i to na stranici na kojoj je igrač.
+func _refresh_visit() -> void:
+	var fresh := _visit_entries()
+	if fresh != _entries:
+		_set_entries(fresh)
+		_refresh_in_place()
+
+
+## Unosi iz GameStatea s NEW ove posjete: GameState ga briše pri ulasku (mark_collection_journal_viewed),
+## a kartice ga drže do odlaska (claim i povratak huba usred posjete ne smiju ugasiti NEW).
+func _visit_entries() -> Array[Dictionary]:
+	var fresh := GameState.get_collection_journal_entries()
+	if _visit_new.is_empty():
+		return fresh
+	var out: Array[Dictionary] = []
+	for e in fresh:
+		if _visit_new.has(str(e.get("type_id", ""))) and not bool(e.get("is_new", false)):
+			var d := e.duplicate()
+			d["is_new"] = true
+			out.append(d)
+		else:
+			out.append(e)
+	return out
 
 
 ## Nova slika knjige iz GameStatea. Ulazna stranica po pravilu spec § 3.2 — isto u pripremi i pri
@@ -539,16 +576,21 @@ func _fly_coins(at: Vector2, coins: int) -> void:
 
 
 func _after_claim() -> void:
-	_entries = GameState.get_collection_journal_entries()
-	_pages = UiJournal.book_pages(_entries)
+	# N-56: NEW ove posjete ostaje i poslije claima; _has_new se računa iznova (_set_entries).
+	_set_entries(_visit_entries())
+	_refresh_in_place()
+	# Bez refresh_top_bar: brojač novčića huba raste tek kad novčići slete (berba, P11-A); refresh bi ga
+	# odmah gurnuo na novčanik. Badge taba hub osvježi sam (svake sekunde).
+
+
+## Nova slika na mjestu: knjiga ostaje na stranici na kojoj je igrač (set_pages bez ulazne stranice).
+func _refresh_in_place() -> void:
 	_album.set_pages(_pages)
 	_contents.set_pages(_pages)
 	_index.set_pages(_pages)
 	_apply_head()
 	if _detail != null and is_instance_valid(_detail):
 		_detail.set("pages", _pages)
-	# Bez refresh_top_bar: brojač novčića huba raste tek kad novčići slete (berba, P11-A); refresh bi ga
-	# odmah gurnuo na novčanik. Badge taba hub osvježi sam (svake sekunde).
 
 
 # --- navigacija iz stranice ---
@@ -667,6 +709,8 @@ func _ensure_detail() -> Control:
 	_detail.set("paused_scroller", _panel(_tab))
 	_detail.set("pages", _pages)
 	_detail.set("frame_style", frame_style)
+	# N-57: Back zatvara sheet samo dok je Journal stranica na kojoj je igrač.
+	_detail.set("shell_active", is_visit_active)
 	return _detail
 
 
@@ -705,13 +749,24 @@ func is_page_covered() -> bool:
 	return _page_covered
 
 
+## Zatvori detalj i „Not found yet" (N-57: odlazak donjim menijem ostavljao je „Not found yet" otvoren,
+## pa je overlay ostao u grupi flower_detail_open i prvi Back na drugoj stranici se izgubio).
 func close_flower_detail(animated: bool = true) -> void:
-	if _detail != null and is_instance_valid(_detail) and bool(_detail.call("is_open")):
+	if _detail == null or not is_instance_valid(_detail):
+		return
+	if bool(_detail.call("is_mystery_open")):
+		_detail.call("close_mystery", animated)
+	if bool(_detail.call("is_open")):
 		_detail.call("close", animated)
 
 
 func flower_detail() -> Control:
 	return _detail
+
+
+## Igrač je u Journalu (posjeta huba je aktivna, ili Journal kao samostalan ekran).
+func is_visit_active() -> bool:
+	return _active
 
 
 func is_flower_detail_open() -> bool:
