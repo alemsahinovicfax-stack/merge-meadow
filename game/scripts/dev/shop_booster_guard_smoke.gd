@@ -3,7 +3,7 @@ extends SceneTree
 ## Shop v2 · nove ponude (stub IAP): Merge Hint je jednokratan („Yours", ne prodaje se
 ## ponovo), Loot Burst daje +5 ★3 cvjetova sezone koja otključava sljedeću besplatnu i
 ## nestaje kad je sve otključano („All set here"), Starter Pack daje 100 coina + Pip
-## Blossom + 5 × 10 sjemenki bez Merge Hinta i poslije 7 dana je istekao (veo, ne kupuje se).
+## Blossom + 5 × 10 sjemenki bez Merge Hinta i poslije 7 dana je istekao (ne crta se, ne kupuje se).
 ## Stara zaliha boostera se migrira (merge_hint > 0 → owned).
 ## Play tok (€, Starter Pack) → iap_override = 1, jer mora raditi kad se kupovine vrate; v1
 ## kupovina boostera za coine je u coin_offers_smoke.
@@ -66,7 +66,7 @@ func _run() -> void:
 
 	# Merge Hint: jednokratno.
 	shop.call("refresh_shop")
-	var hint: Node = shop.call("get_booster_card", "merge_hint")
+	var hint: Node = (shop.call("get_page", "boosters") as Node).call("booster_card", "merge_hint")
 	if str(hint.call("get_state")) != "money.buy":
 		_fail("Merge Hint should be for sale, got %s" % str(hint.call("get_state")))
 		return
@@ -90,7 +90,7 @@ func _run() -> void:
 	if int(stash.get("pumpkin", 0)) != 10:
 		_fail("two Loot Bursts should give 10 pumpkins, got %d" % int(stash.get("pumpkin", 0)))
 		return
-	var loot: Control = shop.call("get_booster_card", "loot_burst")
+	var loot: Control = (shop.call("get_page", "boosters") as Node).call("booster_card", "loot_burst")
 	if not loot.visible or bool(shop.call("is_all_set_visible")):
 		_fail("Loot Burst should still be on sale")
 		return
@@ -136,12 +136,13 @@ func _run() -> void:
 		_fail("bought Starter Pack should be Claimed")
 		return
 
-	# Istek: 7 dana bez kupovine → veo, purchase odbijen.
+	# Istek: 7 dana bez kupovine → ponuda se ne crta (U3a: bez odbrojavanja i vela), purchase odbijen.
 	iap.call("reset_purchases_for_dev")
 	gs.set("first_launch_unix", int(Time.get_unix_time_from_system()) - 8 * 86400)
 	shop.call("refresh_shop")
 	await _frames(3)
-	if str(starter.call("get_starter_state")) != "expired" or not bool(starter.call("is_expired_veil_visible")):
+	if str(starter.call("get_starter_state")) != "expired" or bool(starter.call("is_offered")) \
+			or bool(starter.get("visible")):
 		_fail("Starter Pack should be expired after 7 days")
 		return
 	var coins_before := int(gs.get("wallet_coins"))

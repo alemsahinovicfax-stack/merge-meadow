@@ -1,29 +1,41 @@
 class_name ShopSupportCard
 extends ShopCard
 
-## Shop v2 · Support kartice.
-##   remove_ads   — jedan red: ime + „No ads between runs" · dugme (kupljeno → „Ads off").
-##   starter_pack — pločice sadržaja (100 coina · Pip Blossom iz riga · 5 sjemenki × 10) + red s
-##                  „6d left" (zadnji dan u satima) · dugme. Istekao (7 dana, nije kupljen):
-##                  siv veo 84 % preko cijele kartice + katanac 128 + „Expired"; veo guta tap.
+## Shop v2 · Support kartice (U3a, spec shop-boosters § 3; „card flat": tap na karticu ne radi ništa).
+##   remove_ads   — disk 140 (video ikona precrtana) · „Remove Ads" / „No ads between runs" · dugme
+##                  (kupljeno → „✓ Ads off").
+##   starter_pack — pločice sadržaja (coini · Pip Blossom iz riga · 5 sjemenki × 10), pa red „Starter
+##                  Pack" / „Coins, a look for Pip and seeds" · dugme (kupljeno → „✓ Claimed").
+##                  Bez „6d left" odbrojavanja i bez vela „Expired" (Pillar 2, spec § 3). Ponuda i dalje
+##                  ističe poslije 7 dana (GameState / IAPManager, N-26 u izvještaju U3a): istekla se
+##                  ne nudi — kartica se ne crta.
+## Bez kupovina pravim novcem (MonetizationConfig.iap_enabled() == false, O1): dugme „Not available"
+## (UiShopV2.NA_STATE, bez cijene u €), tap = drhtaj + `ui_denied` + `na_tapped` (stranica pokaže
+## oblačić „Not available in your country yet"). Kupljeno ostaje „✓ …" i tada.
 
 signal buy_pressed(sku: String)
+signal na_tapped(sku: String)
 
-const STARTER_TILES_H := 228.0
+const STARTER_TILES_H := 240.0
 const COIN_TILE_W := 236.0
 const SKIN_TILE_W := 296.0
 const TILE_GAP := 16.0
+const DISC_D := 140.0
+const DISC_ART := 76.0
+const DISC_EDGE := 6.0
+const DISC_GAP := 26.0
+const ROW_GAP := 20.0
 
 var sku: String = ""
 var _state: String = ""
 var _starter_state: String = ""
-var _veil: Control
+var _offered: bool = true
 
 
 func setup(p_sku: String) -> void:
 	sku = p_sku
 	if sku == MonetizationConfig.SKU_STARTER_PACK:
-		set_card_height(4.0 + PAD + STARTER_TILES_H + PAD + float(UiShopV2.BUTTON_H) + PAD + 4.0)
+		set_card_height(4.0 + PAD + STARTER_TILES_H + ROW_GAP + float(UiShopV2.BUTTON_H) + PAD + 4.0)
 		var tiles := _Tiles.new()
 		tiles.name = "StarterContent"
 		tiles.card = self
@@ -31,29 +43,37 @@ func setup(p_sku: String) -> void:
 		tiles.size = Vector2(UiShopV2.CARD_W - 8.0 - PAD * 2.0, STARTER_TILES_H)
 		add_child(tiles)
 	else:
-		set_card_height(4.0 + PAD + float(UiShopV2.BUTTON_H) + PAD + 4.0)
-	_make_buy()
+		set_card_height(4.0 + PAD + DISC_D + PAD + 4.0)
+	_make_buy(UiCoinPrice.M)
 	buy.clicked.connect(_on_buy)
-	if sku == MonetizationConfig.SKU_STARTER_PACK:
-		_veil = _Veil.new()
-		_veil.name = "ExpiredVeil"
-		_veil.position = Vector2(-4, -4)
-		_veil.size = Vector2(UiShopV2.CARD_W + 8.0, card_h + 8.0)
-		_veil.visible = false
-		add_child(_veil)
+	buy.short_tapped.connect(_on_denied)
+
+
+func row_top() -> float:
+	if sku == MonetizationConfig.SKU_REMOVE_ADS:
+		return (card_h - float(UiShopV2.BUTTON_H)) * 0.5
+	return super()
 
 
 func apply(busy_sku: String, pending: bool, restoring: bool) -> void:
-	_state = UiShopV2.money_state(sku, busy_sku, pending, restoring)
 	var label := UiShopV2.S_ADS_OFF
-	if sku == MonetizationConfig.SKU_STARTER_PACK:
+	var starter := sku == MonetizationConfig.SKU_STARTER_PACK
+	if starter:
 		label = UiShopV2.S_CLAIMED
 		_starter_state = UiShopV2.starter_state(busy_sku)
-		if _starter_state == UiShopV2.STARTER_EXPIRED:
-			_state = UiShopV2.MONEY_DIM
-		_veil.visible = _starter_state == UiShopV2.STARTER_EXPIRED
+	if IAPManager.owns_product(sku):
+		_state = UiShopV2.OWNED_STATE
+	elif not MonetizationConfig.iap_enabled():
+		_state = UiShopV2.NA_STATE
+	else:
+		_state = UiShopV2.money_state(sku, busy_sku, pending, restoring)
+	_offered = not (starter and _starter_state == UiShopV2.STARTER_EXPIRED)
+	visible = _offered
 	yours = _state == UiShopV2.OWNED_STATE
-	buy.configure(_state, IAPManager.get_price_label(sku), label)
+	# Cijena u € samo kad kupovina radi; „Not available" je nosi u sebi (UiCoinPrice.NA).
+	var price := IAPManager.get_price_label(sku) if _state.begins_with("money.") else ""
+	# Lice „Not available" crta svoj tekst samo uz podrazumijevani owned_label (ShopBuyButton._draw).
+	buy.configure(_state, price, label if _state == UiShopV2.OWNED_STATE else UiShopV2.S_YOURS)
 	queue_redraw()
 	for c in get_children():
 		if c is _Tiles:
@@ -68,8 +88,19 @@ func get_starter_state() -> String:
 	return _starter_state
 
 
+## Ponuda se crta (istekli Starter Pack ne).
+func is_offered() -> bool:
+	return _offered
+
+
+## Prodaje za pravi novac upravo sada: stanje `money.*` (cijena, tri tačke, prigušeno).
+func sells_for_money() -> bool:
+	return _offered and _state.begins_with("money.")
+
+
+## Veo „Expired" je uklonjen (spec § 3); ostaje za stare testove.
 func is_expired_veil_visible() -> bool:
-	return _veil != null and _veil.visible
+	return false
 
 
 func _on_buy() -> void:
@@ -78,33 +109,25 @@ func _on_buy() -> void:
 		buy_pressed.emit(sku)
 
 
+func _on_denied() -> void:
+	if _state == UiShopV2.NA_STATE:
+		na_tapped.emit(sku)
+
+
 func _draw() -> void:
 	_draw_card_bg(UiShopV2.CARD_YOURS if yours else UiShopV2.CARD)
 	if sku == MonetizationConfig.SKU_REMOVE_ADS:
-		_draw_name_block(UiShopV2.S_REMOVE_ADS, UiShopV2.S_REMOVE_ADS_SUB, 4.0 + 32.0)
+		var c := Vector2(4.0 + PAD + DISC_D * 0.5, card_h * 0.5)
+		draw_circle(c, DISC_D * 0.5, UiShopV2.INK)
+		draw_circle(c, DISC_D * 0.5 - DISC_EDGE, UiShopV2.COIN_TILE)
+		var tex := UiAssets.get_chrome_icon("icon_video")
+		if tex != null:
+			draw_texture_rect(tex, Rect2(c - Vector2(DISC_ART, DISC_ART) * 0.5, Vector2(DISC_ART, DISC_ART)), false)
+		var d := Vector2(cos(deg_to_rad(-40.0)), sin(deg_to_rad(-40.0))) * 48.0
+		draw_line(c - d, c + d, UiShopV2.INK, 8.0, true)
+		_draw_name_block(UiShopV2.S_REMOVE_ADS, UiShopV2.S_REMOVE_ADS_SUB, 4.0 + PAD + DISC_D + DISC_GAP)
 		return
-	if _starter_state == UiShopV2.STARTER_AVAILABLE and status_text.is_empty():
-		_draw_starter_name_with_time()
-	else:
-		_draw_name_block(UiShopV2.S_STARTER_PACK)
-
-
-func _draw_starter_name_with_time() -> void:
-	var x := 4.0 + PAD
-	var top := row_top()
-	var block := NAME_PX * 1.05 + 8.0 + STATUS_H
-	var y := top + (float(UiShopV2.BUTTON_H) - block) * 0.5
-	UiHomeV3.draw_text(self, 900, NAME_PX, UiShopV2.S_STARTER_PACK, Vector2(x, y + NAME_PX * 0.025), UiShopV2.INK)
-	y += NAME_PX * 1.05 + 8.0
-	var text := UiShopV2.starter_time_text()
-	var w := 14.0 + 30.0 + 10.0 + UiHomeV3.text_w(900, UiShopV2.FONT_STATUS, text) + 22.0
-	var chip := Rect2(Vector2(x, y), Vector2(w, STATUS_H))
-	draw_style_box(UiShopV2.box(UiShopV2.DISC, 28, 3), chip)
-	var c := chip.position + Vector2(14.0 + 15.0, STATUS_H * 0.5)
-	draw_arc(c, 13.0, 0.0, TAU, 24, UiShopV2.INK, 4.0, true)
-	draw_line(c, c + Vector2(0, -7), UiShopV2.INK, 4.0, true)
-	draw_line(c, c + Vector2(6, 0), UiShopV2.INK, 4.0, true)
-	UiHomeV3.draw_text(self, 900, UiShopV2.FONT_STATUS, text, chip.position + Vector2(14.0 + 30.0 + 10.0, (STATUS_H - UiShopV2.FONT_STATUS) * 0.5), UiShopV2.INK)
+	_draw_name_block(UiShopV2.S_STARTER_PACK, UiShopBoosters.S_STARTER_SUB)
 
 
 ## Pločice sadržaja Starter Packa.
@@ -158,7 +181,7 @@ class _Tiles:
 			draw_style_box(UiShopV2.box(t[1], 24, 4), t[0])
 		# 100 coina
 		var tex := UiAssets.get_chrome_icon("icon_coin")
-		var coin_txt := str(MonetizationConfig.STARTER_PACK_COINS)
+		var coin_txt := UiChrome.format_count(MonetizationConfig.STARTER_PACK_COINS)
 		var top := (h - 96.0 - 12.0 - 52.0) * 0.5
 		if tex != null:
 			draw_texture_rect(tex, Rect2(coin.get_center().x - 48.0, top, 96, 96), false)
@@ -188,32 +211,3 @@ class _Tiles:
 		var times := "×%d" % MonetizationConfig.STARTER_PACK_SEEDS_EACH
 		var tw := UiHomeV3.text_w(900, 48, times, 0.0, true)
 		UiHomeV3.draw_text(self, 900, 48, times, Vector2(seeds.get_center().x - tw * 0.5, top + 84.0), UiShopV2.INK, 0.0, true)
-
-
-## Istekao: veo preko cijele kartice, katanac i „Expired"; guta tap.
-class _Veil:
-	extends Control
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton or event is InputEventScreenTouch:
-			accept_event()
-
-	func _draw() -> void:
-		draw_style_box(UiShopV2.box(UiShopV2.VEIL, UiShopV2.RADIUS_CARD), Rect2(Vector2.ZERO, size))
-		var block := 128.0 + 20.0 + 72.0
-		var top := (size.y - block) * 0.5
-		var c := Vector2(size.x * 0.5, top + 64.0)
-		draw_circle(c + Vector2(0, 6), 64.0, Color(UiShopV2.SHADOW_CARD, 0.24))
-		draw_circle(c, 64.0, UiShopV2.INK)
-		draw_circle(c, 60.0, UiShopV2.DISC)
-		var lock := UiAssets.get_chrome_icon("icon_lock")
-		if lock != null:
-			draw_texture_rect(lock, Rect2(c - Vector2(32, 32), Vector2(64, 64)), false)
-		var label := UiShopV2.S_EXPIRED
-		var w := 30.0 * 2.0 + UiHomeV3.text_w(900, 44, label)
-		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, top + 128.0 + 20.0), Vector2(w, 72))
-		draw_style_box(UiShopV2.box(UiShopV2.DISC, 36, 4), r)
-		UiHomeV3.draw_text(self, 900, 44, label, r.position + Vector2(30.0, 14.0), UiShopV2.INK)

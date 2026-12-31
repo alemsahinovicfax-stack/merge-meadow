@@ -1,0 +1,12 @@
+{
+	"group": "boosters",
+	"manifest": "design/ui-redesign/bake/boosters.json",
+	"items": {
+		"loot/country_bloom.png": {"canvas":[304,304],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":0.59375,"size":[304,304],"tag":"loot_icon"},
+		"loot/frost_orchard.png": {"canvas":[304,304],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":0.59375,"size":[304,304],"tag":"loot_icon"},
+		"loot/lantern_meadow.png": {"canvas":[304,304],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":0.59375,"size":[304,304],"tag":"loot_icon"},
+		"merge_hint/hand_point.png": {"canvas":[256,256],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":0.8,"size":[256,256],"tag":"hand"},
+		"merge_hint/hand_press.png": {"canvas":[256,256],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":0.8,"size":[256,256],"tag":"hand"},
+		"merge_hint/vignette_meadow.png": {"canvas":[984,300],"import":"lossless","offset":[0,0],"params":{"compress/mode":0,"mipmaps/generate":false,"process/fix_alpha_border":true,"process/size_limit":0},"scale":1.0,"size":[984,300],"tag":"vignette"}
+	}
+}
