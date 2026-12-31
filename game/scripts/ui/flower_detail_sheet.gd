@@ -129,6 +129,8 @@ var pages: Array = []
 var frame_style: JournalFrameStyle = JournalFrameStyle.from_key(JournalFrameStyle.KEY_BASE)
 ## Panel ispod (knjiga / lista): dok je sheet otvoren ne radi (TouchScroller gleda dodir u _input).
 var paused_scroller: Node = null
+## N-57: školjka kaže je li igrač u Journalu; van njega Back ne zatvara sheet (ide hubu). Prazno = uvijek.
+var shell_active: Callable = Callable()
 
 var _type_id: String = ""
 var _is_open: bool = false
@@ -393,6 +395,8 @@ func _notification(what: int) -> void:
 
 ## Gornji sheet: „Not found yet" pa detalj. true = nešto je zatvoreno.
 func _close_top() -> bool:
+	if shell_active.is_valid() and not bool(shell_active.call()):
+		return false
 	if _mystery.is_open():
 		_mystery.close(true)
 		return true
@@ -1012,7 +1016,7 @@ class _Body extends Control:
 				if k == "rarity":
 					UiPalette.draw_rarity_mark(self, ic.get_center(), rarity, PILL_ICON * 0.8)
 				else:
-					var em := _Util.tex(ART + "headers/%s/emblem.png" % sid)
+					var em := UiJournal.tex_for_draw(self, ART + "headers/%s/emblem.png" % sid)
 					if em != null:
 						draw_texture_rect(em, ic, false)
 				tx = ic.end.x + 13.0
@@ -1084,6 +1088,11 @@ class _Hero extends Control:
 	## U4-c: scena heroja još stiže (UiJournal.tex) / koje slike tiera (bit 1–3) se još učitavaju u pozadini.
 	var _scene_wait: bool = false
 	var _art_wait: int = 0
+	## N-55: portret rijetkosti još stiže (UiJournal.tex); _process ga pita dok ne stigne.
+	var _portrait_path: String = ""
+	var _portrait_wait: bool = false
+	## Scena koju je hero zadnji put nacrtao (null = samo nebo); testovi (N-55).
+	var drawn_scene: Texture2D = null
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1131,20 +1140,22 @@ class _Hero extends Control:
 			_scene_path = UiJournal.event_asset("journal_header")
 		else:
 			_scene_path = ART + "hero/%s.png" % sid
-		_Util.tex(_scene_path)
-		_portrait.texture = _Util.tex(ART + "flower/portrait_%s.png" % RARITY_KEYS[body.rarity - 1])
+		_scene_wait = _Util.tex(_scene_path) == null and _Util.tex_pending(_scene_path)
+		_portrait_path = ART + "flower/portrait_%s.png" % RARITY_KEYS[body.rarity - 1]
+		_portrait.texture = _Util.tex(_portrait_path)
+		_portrait_wait = _portrait.texture == null and _Util.tex_pending(_portrait_path)
 		_ambient.set_season(sid if UiSeasons.has_kit(sid) else "", AMBIENT_CAP)
 		_ambient.visible = true
 		_mark.rarity = body.rarity
-		_scene_wait = _Util.tex_pending(_scene_path)
 		apply_art()
-		set_process(_scene_wait or _art_wait != 0)
+		set_process(_scene_wait or _portrait_wait or _art_wait != 0)
 		_over.queue_redraw()
 		queue_redraw()
 
 	func release() -> void:
 		_ambient.visible = false
 		_scene_wait = false
+		_portrait_wait = false
 		_art_wait = 0
 		set_process(false)
 
@@ -1213,22 +1224,29 @@ class _Hero extends Control:
 		queue_redraw()
 
 	func _process(_delta: float) -> void:
-		if _scene_wait and not _Util.tex_pending(_scene_path):
+		# N-55: tex_pending ostaje true dok neko ne pozove tex() (tek on pita status threada i preuzme
+		# sliku), pa se pita svaki frejm. tex() nikad ne čeka.
+		if _scene_wait and (_Util.tex(_scene_path) != null or not _Util.tex_pending(_scene_path)):
 			_scene_wait = false
-			_Util.tex(_scene_path)
 			queue_redraw()
+		if _portrait_wait:
+			var pt := _Util.tex(_portrait_path)
+			if pt != null or not _Util.tex_pending(_portrait_path):
+				_portrait_wait = false
+				_portrait.texture = pt
 		if _art_wait != 0:
 			var m := art_loading(body.type_id)
 			if m != _art_wait:
 				apply_art()
 				for z in body._tiers:
 					z.queue_redraw()
-		if not _scene_wait and _art_wait == 0:
+		if not _scene_wait and not _portrait_wait and _art_wait == 0:
 			set_process(false)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var t: Texture2D = _Util.tex(_scene_path) if not _Util.tex_pending(_scene_path) else null
+		var t: Texture2D = _Util.tex(_scene_path)
+		drawn_scene = t
 		# Nebo samo dok se scena učitava: hero/{sezona}.png je neprozirna i pokrije cijeli hero (cover).
 		# Festivalsko zaglavlje može imati providne dijelove, pa ispod njega nebo ostaje.
 		if t == null or body.kind == UiJournal.KIND_EVENT:
@@ -1250,6 +1268,8 @@ class _Hero extends Control:
 ## Bedževi NEW / Week, foto-uglovi okvira, maska zaobljenih uglova (papir) i ivica heroja.
 class _HeroOver extends Control:
 	var hero: _Hero
+	## Foto-ugao zadnjeg crtanja (null = još stiže); testovi (N-55).
+	var drawn_corner: Texture2D = null
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1273,7 +1293,9 @@ class _HeroOver extends Control:
 			draw_style_box(UiStage.box(tg[1] as Color, int(TAG_H * 0.5), 5, UiJournal.INK), r)
 			UiStage.draw_text_centered(self, f, TAG_FONT, str(tg[0]), r, UiJournal.INK)
 			x -= TAG_GAP
-		var corner: Texture2D = _Util.tex(ART + "flower/photo_corner_%s.png" % fs.art_key())
+		# N-55: dok ugao stiže, tex_for_draw zakaže ponovno crtanje (inače ostaje bez uglova do ‹ ›).
+		var corner: Texture2D = UiJournal.tex_for_draw(self, ART + "flower/photo_corner_%s.png" % fs.art_key())
+		drawn_corner = corner
 		if corner != null:
 			var c := Vector2(CORNER, CORNER)
 			draw_texture_rect(corner, Rect2(Vector2.ZERO, c), false)

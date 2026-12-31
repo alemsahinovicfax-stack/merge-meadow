@@ -2,7 +2,7 @@
 type: produkcija
 status: aktivan
 milestone: M8
-tags: [ui-redesign, ugradnja, u4, journal, album, fps, reduce-motion, n-17]
+tags: [ui-redesign, ugradnja, u4, journal, album, fps, reduce-motion, n-17, review, n-53, n-55, n-56, n-57]
 povezano:
   - plan-ugradnje
   - journal
@@ -10,10 +10,10 @@ povezano:
   - pokret-i-zvuk
   - u0b-shared
   - greske-katalog
-ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-c: topli tap na detalj izmjeren (brisanje glyph keša #142 ~2 ms samo izolovano, prikovani unosi probani i nisu ušli); U4-c (2): Album traži T1–T2 stranice unaprijed, detalj ne čeka sliku (T3 pa zamjena), A/B u istom procesu −4,3 ms na tapovima koji su čekali sliku, skrol bez promjene, +4 MB tekstura, katalog #445–447. U4-b: novi detalj cvijeta (heroj, portret, ‹ ›, „Not found yet", Android Back), Collect N jednim saveom (claim_journal_t3_batch), detalj nacrtan ispod pokrova, stranica ispod detalja skrivena u RenderingServeru (#369), obrisan stari red i stari dio ui_journal.gd."
+ai_sažetak: "U4-a · Journal (talas 2 ugradnje redizajna): knjiga s 3 taba (Album, Seasons, Blooms), stranica sezone u komadima, kartica cvijeta, jahači sezona u attach_rail, okret stranice shaderom bez SubViewporta, okviri (osnovni, Pressed Petals, Night Sky), priprema kroz kuke huba i prvo crtanje ispod pokrova, N-17 (traka sezone iznad bedževa), ulazna stranica po spec § 3.2; testovi, FPS A/B prema starom Journalu, unosi za katalog (#360–369) i UZ. U4-c: topli tap na detalj izmjeren (brisanje glyph keša #142 ~2 ms samo izolovano, prikovani unosi probani i nisu ušli); U4-c (2): Album traži T1–T2 stranice unaprijed, detalj ne čeka sliku (T3 pa zamjena), A/B u istom procesu −4,3 ms na tapovima koji su čekali sliku, skrol bez promjene, +4 MB tekstura, katalog #445–447. U4-b: novi detalj cvijeta (heroj, portret, ‹ ›, „Not found yet", Android Back), Collect N jednim saveom (claim_journal_t3_batch), detalj nacrtan ispod pokrova, stranica ispod detalja skrivena u RenderingServeru (#369), obrisan stari red i stari dio ui_journal.gd. Popravke reviewa (claude/fix-u4-review): N-55 hero, portret i uglovi detalja stignu pri prvom otvaranju (čekanje kroz tex()), N-56 vraćeni swipe / Settings / claim ne ponavljaju posjetu (stranica i NEW ostaju), N-57 „Not found yet" se zatvara pri odlasku i ne guta Back, N-53 napušteni zahtjevi stranice se preuzmu; A/B stari kod pada, katalog #448, #449, #455, #456."
 ---
 
-# U4 · Journal — izvještaj ugradnje (U4-a, U4-b, U4-c)
+# U4 · Journal — izvještaj ugradnje (U4-a, U4-b, U4-c, popravke reviewa)
 
 Paket **U4** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 6.7), talas 2. Grana
 `claude/redesign-u4-journal`, baza integracija `2bd8bff` (U0b `9b86f71`, U5 `a0e5531`, U0a `2bd8bff`).
@@ -514,6 +514,108 @@ Ostaje. Dobitak ≥ 2 ms je dokazan na tapovima koji su čekali sliku (−4,3 ms
 na ostalim tapovima i na skrolu nema gubitka; cijena je do +4 MB tekstura dok igrač lista stranice
 (ne na telefonu s malo RAM-a). Prosjek svih tapova u benchu je −1,0 ms, p90 −2,7 ms.
 
+## Popravke reviewa (talas 2: N-55, N-56, N-57, N-53)
+
+Izvor: `docs/06-production/sljedeci-build/review-bug-security.md` (`665bca5`, § 2g i 2h). Grana
+`claude/fix-u4-review` od U4-c `dd85bf6`, sa spojenim vrhom integracije `2be1d5d` (bez konflikta), pa
+`--import` (šum krajeva redova vraćen). N-55 je popravljen na U4-c verziji `_Hero._process`, kako review traži.
+Dirani su samo fajlovi Journala; `meta_hub_controller.gd` i `swipe_pager.gd` (hub) nisu dirani.
+
+### N-55 · Hero, portret i uglovi pri prvom otvaranju detalja (važno)
+
+- **Uzrok:** `UiJournal.tex_pending(path)` je `_tex_wait.has(path)`, a `_tex_wait` briše samo `tex()` (on
+  pita status threada i preuzme sliku). `_Hero._process` je čekao `not tex_pending` prije poziva `tex()`, a
+  `_draw` je zvao `tex()` samo kad putanja nije na čekanju, pa je scena ostala „na čekanju" dok je sheet
+  otvoren. Portret se pitao jednom (null na prvi zahtjev), a uglovi okvira su se crtali bez ponovnog crtanja.
+  Slika se pojavila tek na ‹ ›, jer `apply()` ponovo pita.
+- **Popravka** (`flower_detail_sheet.gd`):
+  - `_process` pita `tex()` svaki frejm dok scena ne stigne (`tex()` nikad ne čeka);
+  - portret ima svoje čekanje (`_portrait_wait`) u istom `_process`;
+  - `_draw` uzima scenu kroz `tex()` bez uslova;
+  - foto-uglovi (`_HeroOver`) i grb sezone u pilulici idu kroz `UiJournal.tex_for_draw`, koji zakaže ponovno
+    crtanje dok slika stiže;
+  - za testove: `drawn_scene` (hero) i `drawn_corner` (uglovi) pamte šta je stvarno nacrtano.
+
+### N-56 · Swipe koji se vrati i zatvaranje Settingsa ne ponavljaju posjetu (važno)
+
+- **Uzrok:** hub zove `refresh_for_meta_hub` i kad se stranica ne promijeni. `SwipePager._end_drag` uvijek
+  pošalje `page_changed`, a `_on_settings_closed` uvijek osvježi trenutnu stranicu. `_begin_visit` je tada
+  uzeo novu sliku iz GameStatea, u kojoj je NEW već upisan kao viđen. Slika se razlikovala, pa je knjiga
+  građena iznova od ulazne stranice (sinhrono, u tom frejmu) i NEW je nestao. Isto je radio `_after_claim`:
+  poslije claima su NEW bedževi nestali do kraja posjete, a `_has_new` je ostao true, pa bi sljedeći
+  vraćeni swipe ponovo pustio „discover".
+- **Popravka** (`collection_journal.gd`):
+  - `_begin_visit` dok je posjeta već aktivna (`_active`) radi samo `_refresh_visit()`. To je ista posjeta:
+    stranica knjige, NEW, zvuk i brojač huba ostaju. Nova slika se pravi samo kad se nešto stvarno
+    promijenilo, i to na stranici na kojoj je igrač (`_refresh_in_place`, `set_pages` bez ulazne stranice);
+  - skup `_visit_new` pamti NEW ove posjete prije `mark_collection_journal_viewed`, a `_visit_entries()` ga
+    vrati na unose iz GameStatea. Tako NEW ostaje i poslije claima i povratka huba, a gasi se pri odlasku
+    (spec § 3.4, `journal_new_snapshot_smoke` i dalje prolazi);
+  - `_after_claim` koristi isti put (`_set_entries`, pa se i `_has_new` računa iznova).
+- **Nije u ovom paketu:** hub i dalje sam zove `refresh_top_bar()` u `_on_page_changed` i
+  `_on_settings_closed`. Swipe koji se vrati usred leta novčića Collect N zato još pomjeri brojač (#362);
+  vidi *Za UZ*.
+
+### N-57 · „Not found yet" se zatvara pri odlasku; Back drugdje nije izgubljen (sitno)
+
+- **Uzrok:** `close_flower_detail` je zatvarao samo detalj (`is_open`). „Not found yet" je drugi sloj istog
+  overlaya: ostao je otvoren i vidljiv, a overlay je ostao u grupi `flower_detail_open`. `BackNav.page_idle()`
+  je zato mislio da je nešto otvoreno, a prvi Back na drugoj stranici je tiho zatvorio sheet van ekrana.
+- **Popravka:**
+  - `close_flower_detail` zatvara i „Not found yet" (`collection_journal.gd`);
+  - zaštita u `_close_top` (`flower_detail_sheet.gd`): školjka predaje `shell_active` (`is_visit_active`), pa
+    Back i Escape ne zatvaraju sheet kad igrač nije u Journalu.
+
+### N-53 (dio U4) · Napušteni zahtjevi stranice se preuzmu (sitno)
+
+- **Uzrok:** `JournalPage.begin()` je praznio `_loading` bez `load_threaded_get`. Godot broji zahtjeve po
+  putanji: svaki `load_threaded_request` je +1, svaki `load_threaded_get` −1. Dok brojač nije 0,
+  ResourceLoader drži zadatak i sliku. Skok na drugu sezonu prije nego što su slike stigle, ili brisanje
+  stranice usred učitavanja (hub ode u run), ostavljao je sliku scene u memoriji do izlaza. To krši pravilo
+  „teksture najviše 2 sezone".
+- **Popravka** (`journal_page.gd`):
+  - `begin()` i `NOTIFICATION_PREDELETE` predaju zahtjeve u toku u statički red `_orphans`;
+  - red se prazni na `process_frame` i nikad ne čeka: kad slika stigne (ili ne uspije), uzme se
+    `load_threaded_get` i pusti;
+  - pri izlasku iz igre se preuzme i ono što je još u threadu (kao `BackgroundLoad._drain`);
+  - `orphan_count()` postoji za testove.
+- Dijelovi N-53 u U3b i U1 nisu dio ovog paketa.
+
+### A/B: stari kod pada, novi prolazi
+
+Isti test i smoke su pokrenuti na novom kodu, pa na starom (3 fajla privremeno vraćena na `d73d475`, poslije
+vraćena i provjerena `cmp`).
+
+| Nalaz | Test | Stari kod | Novi kod |
+|---|---|---|---|
+| N-53 | `test_journal_page_orphans` (3 testa) | 0/3: nijedan napušteni zahtjev nije preuzet (ni dvostruki zahtjev za istu putanju) | 3/3 |
+| N-55 | `journal_visit_smoke` § 2 | scena, portret i uglovi nisu stigli ni poslije 4 s (566 frejmova) | sve stiže za 2 frejma |
+| N-56 | `journal_visit_smoke` § 1 | NEW nestane poslije vraćenog swipea, Settingsa i claima; knjiga skoči s `frost_orchard` na `country_bloom` | stranica i NEW ostaju |
+| N-57 | `journal_visit_smoke` § 3 | „Not found yet" ostaje otvoren, overlay u `flower_detail_open`, prvi Back u Shopu ne ide na Home | zatvoren pri odlasku, Back → Home |
+
+`journal_visit_smoke` ide kroz pravi hub:
+- vraćeni swipe je pravi dodir na zaglavlju Journala: potez od 80 px (ispod praga), prst stane, pa pusti.
+  Pager pošalje `page_changed` za Journal, kao na telefonu;
+- Settings se otvori i zatvori kroz hub;
+- claim ide kroz signal kartice;
+- N-55 prvo pusti da stigne sve što je u toku, pa iz keša sesije izbaci slike heroja (scene, portrete,
+  uglove). Otvaranje cvijeta druge sezone je onda pravo prvo otvaranje u sesiji. Provjera gleda nacrtanu
+  teksturu, ne čvor; na starom kodu sliku u kešu sesije (stari kod nema `drawn_scene`);
+- odlazak sa Journala i dalje gasi NEW (§ 3.4).
+
+### Testovi (popravke reviewa)
+
+- Novi: `test/unit/test_journal_page_orphans.gd` (GUT, N-53) i `scripts/dev/journal_visit_smoke.gd`
+  (N-55, N-56, N-57).
+- GUT na završnom kodu (s integracijom `2be1d5d`): **849/849**.
+- Smokeovi: **42/42** za 17,1 min (`-Workers 1`, čist save). To je set U4-b (svi Journal smokeovi,
+  `back_button`, `meta_hub`, `meta_hub_flow`, `hub_prewarm`, `hub_chrome`…) plus novi `journal_visit`.
+  Nijedan log nema `SCRIPT ERROR`. `journal_new_snapshot` (NEW se gasi pri odlasku) i `journal_detail` (U4-c
+  zamjena slike, § 11) prolaze bez izmjene.
+- Brzina nije posebno mjerena: izmjene ne diraju skrol ni gradnju stranice. Vraćeni swipe i Settings više
+  ne grade knjigu sinhrono (to je bio frejm od 4–9 ms, #368), a heroj pita `tex()` samo dok slika ne stigne
+  (u smokeu 2 frejma).
+
 ## Za katalog (rezervisano #360–369)
 
 - **#360 · Nebo kita je niz, ne boja.** `palette.sky` u kitu sezone je 4 tačke gradijenta (vrh → horizont).
@@ -579,7 +681,48 @@ na ostalim tapovima i na skrolu nema gubitka; cijena je do +4 MB tekstura dok ig
   pokazati drugačije dok slika stiže pita `FlowerAssets.peek_texture` (null dok stiže) i zamijeni sliku u
   frejmu kad stigne; slike koje će tap trebati traže se ranije, u mirnim frejmovima (red Albuma).
 
+## Za katalog (popravke reviewa, #448–449 i #455–459)
+
+- **#448 · Zastavicu „na čekanju" briše samo getter: čekaj kroz getter.** `UiJournal.tex_pending(path)` je
+  `_tex_wait.has(path)`, a `_tex_wait` briše samo `UiJournal.tex()`, jer tek on pita status threada i
+  preuzme sliku. Hero detalja je čekao `not tex_pending` prije poziva `tex()`, pa je čekao zauvijek (N-55).
+  Scena i portret su se pojavili tek na ‹ ›. Pravilo: slika koja stiže se čeka kroz getter (`tex()` svaki
+  frejm u `_process`, ili `tex_for_draw` u `_draw`), nikad samo kroz zastavicu. Test zaboravi sliku iz keša
+  sesije i provjerava nacrtanu teksturu, ne čvor. Stari smoke je otvarao samo cvijet koji je priprema već
+  otvorila, pa greška nije bila vidljiva.
+- **#449 · Kuka „stranica je na ekranu" se zove i kad se stranica nije promijenila.** Hub zove
+  `refresh_for_meta_hub` i za swipe koji se vrati (`SwipePager._end_drag` uvijek pošalje `page_changed`) i
+  poslije zatvaranja Settingsa. Ulazak u posjetu mora biti idempotentan: kad je posjeta aktivna, samo
+  osvježi na mjestu (stranica, NEW, zvuk). Ono što GameState briše pri ulasku (NEW) za vrijeme posjete drži
+  školjka, i za svaku novu sliku usred posjete (claim). Test: pravi kratak potez ispod praga (18 % širine), a
+  prst stane prije puštanja, inače brzina > 320 px/s okrene stranicu.
+- **#455 · Odlazak zatvara sve slojeve overlaya; Back ga dira samo dok je stranica aktivna.** „Not found
+  yet" je drugi sloj overlaya detalja. `close_flower_detail` je gledao samo detalj, pa je overlay ostao
+  vidljiv i u grupi `flower_detail_open` (N-57). `BackNav.page_idle()` je zato vidio „nešto je otvoreno", a
+  prvi Back na drugoj stranici je tiho zatvorio sheet van ekrana. Pravilo: zatvaranje na odlasku pita svaki
+  sloj; overlay koji hvata Back pita vlasnika je li njegova stranica aktivna.
+- **#456 · `load_threaded_request` i `load_threaded_get` idu u paru, jedan na jedan.** Godot broji zahtjeve
+  po putanji (+1 po zahtjevu, −1 po `get`) i dok brojač nije 0 drži zadatak i resurs. Napušten zahtjev (skok
+  stranice, obrisan čvor usred učitavanja) drži sliku do izlaza iz igre (N-53). Dvostruki zahtjev za istu
+  putanju traži i dva `get`. `load_threaded_get_status(path) == THREAD_LOAD_INVALID_RESOURCE` znači da
+  nijedan zahtjev nije ostao, i to je provjera u testu. Pravilo: ko napusti zahtjev, preda ga u red koji ga
+  preuzme kad stigne (`process_frame`, bez čekanja) i na izlazu (`JournalPage._orphans`, kao
+  `BackgroundLoad`).
+- `journal_visit_smoke` je prvo pao na kompajliranju (`preload` skripte detalja, koja zove `SceneRouter`, u
+  `-s` skripti). To je već #46: putanje se čitaju preko `load()` za vrijeme rada.
+
 ## Za UZ
+
+- **Popravke reviewa (N-55, N-56, N-57, N-53 U4):** dirani su samo fajlovi Journala
+  (`collection_journal.gd`, `flower_detail_sheet.gd`, `journal/journal_page.gd`), uz novi test i smoke.
+  Zajednički fajlovi nisu dirani.
+- **N-56, ostatak na strani huba (`meta_hub_controller.gd`, nije diran):** `_on_page_changed` i
+  `_on_settings_closed` i dalje zovu `refresh_top_bar()` i kad se stranica nije promijenila. Swipe koji se
+  vrati, ili zatvaranje Settingsa usred leta novčića Collect N, zato postavi brojač na novčanik prije nego
+  novčići slete (#362). Prijedlog za vlasnika huba: u `_on_page_changed` za isti indeks ne zvati
+  `refresh_top_bar` ni `_refresh_embedded_page` (Journal je sada otporan i bez toga), ili `hold_coins` za
+  Collect N.
+- **Katalog:** #448, #449, #455, #456 (tekst u *Za katalog (popravke reviewa)*). #457–459 nisu iskorišteni.
 
 - **U4-b → U4-c (riješeno mjerenjem, bez izmjene #142):** brisanje keša (#142) toplom tapu dodaje ~2 ms
   samo izolovano, u punom tapu nije mjerljivo; prikovani unosi bi koštali +2,5 MB static. Pravi trošak
