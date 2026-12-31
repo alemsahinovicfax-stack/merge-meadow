@@ -20,9 +20,9 @@ Paket **U0b** iz [[04-experience/ui-redesign/plan-ugradnje|plana ugradnje]] (§ 
 U0a (Shop), U1 (Seasons), U2 (Looks), U3a / U3b (Boosters, Boosts) i U4 (Journal). Shop, Journal i `sounds.json`
 ovaj paket ne dira.
 
-Popravke poslije reviewa (N-40–N-42, `review-bug-security.md` § 2e) su na grani
-`claude/redesign-u0b-fixes`, baza integracija `9147fd6` (U0a, U0b, U4-a, U3a i U3b spojeni) — sekcija
-„Popravke poslije reviewa (N-40–N-42)" niže.
+Popravke poslije reviewa (N-40–N-42, `review-bug-security.md` § 2e) i #362 (brojač novčića huba) su na
+grani `claude/redesign-u0b-fixes`, baza integracija `def4fc8` (U0a, U0b, U1, U3a, U3b, U4-a–c spojeni;
+N-40–N-42 su pisani i mjereni na `9147fd6`) — sekcija „Popravke poslije reviewa (N-40–N-42)" niže.
 
 ## Urađeno
 
@@ -49,6 +49,7 @@ N-41 mu je dodala `visible_at()`.
 |---|---|---|
 | **N-40** (važno, spoj U0a × U0b): ulaz u Shop je zvao `refresh_shop()` dvaput u istom frejmu (`refresh_for_meta_hub`, pa `hub_page_entered`, a Shopova kuka opet zove refresh) | **u Shopu**: `hub_page_entered()` ne radi ništa kad je ulaz (`_enter_shop`) već bio u istom frejmu; sama (trenutna stranica se tek učitala) radi cijeli ulaz. Hub ostaje kakav je bio i zove oba — prijedlog iz reviewa „hub ne zove refresh stranici s kukom" bi na `9147fd6` pokvario U4-a Journal: njegova kuka samo pali knjigu, a ulaz (viđeno, zvuk „novo", slika knjige, kraj pokrova) radi `refresh_for_meta_hub` | `shop_screen.gd` (`hub_page_entered`); ugovor zapisan u `meta_hub_controller.gd` |
 | **N-41** (sitno, uspavano): traka odskrolana van liste i stranica pod pokrovom hvatale su dodir i blokirale swipe huba | `DragScroll.visible_at(control, pos)`: tačka mora biti i u vidljivom dijelu svakog roditelja koji odsijeca (`ScrollContainer`, `clip_contents`), kao kad GUI bira kontrolu; penje se samo kroz isto platno (`top_level`, `CanvasLayer`, `Viewport` prekidaju). Koriste je `TouchScroller._begin` i `SwipePager.should_block_hub_swipe_at`; ovaj drugi preskače i ugašen čvor (`can_process()` false — stranica pod pokrovom stoji na mjestu trenutne) | `drag_scroll.gd`, `touch_scroller.gd`, `swipe_pager.gd` |
+| **#362** (javila U4 sesija, ostatak N-56 na strani huba): hub je zvao `refresh_top_bar()` i kad se swipe vrati na istu stranicu i pri svakom zatvaranju Settingsa. `refresh_top_bar` postavi brojač na novčanik, pa usred leta novčića Collect N (ili berbe) brojač skoči prije nego novčići slete | (1) `_on_page_changed` za stranicu koju je već osvježio (`_shown_page`; swipe ispod praga javi isti indeks) ne zove ni `refresh_top_bar` ni `refresh_for_meta_hub` — ni Shop ne prolazi opet `refresh_shop()`; (2) `refresh_top_bar` pokaže novčanik minus ono što leti (`_harvest_air`, kao `_sync_harvest_labels`), pa ni ulaz u drugu stranicu ni group poziv (Shop, Camp) usred berbe ne gurne brojač; (3) zatvaranje Settingsa osvježi zaglavlje samo ako su se novčanik, sjeme ili cvijeće promijenili dok su bili otvoreni (Dev dugmad, kupovine) — pokriva i prve cvjetove Collect N, koji lete bez knjigovodstva huba (dvostruki tap na zupčanik: X je na njegovom mjestu). Stranica se pri zatvaranju osvježi uvijek | `meta_hub_controller.gd` |
 | **N-42** (sitno, uspavano): pri izlasku iz huba `hub_page_left` je stizao kad je stranica već van stabla (Godot zove `_exit_tree` roditelja tek kad su sva djeca izašla) | hub u `_ready` doda prazan čvor `HubExitMarker` kao zadnje dijete. Djeca izlaze od zadnjeg, pa njegov `tree_exiting` javi `hub_page_left` dok su stranice još u stablu. `_exit_tree` zove isto (drugi put ne radi ništa) | `meta_hub_controller.gd` (`_leave_pages`) |
 
 ### Testovi popravki
@@ -58,6 +59,8 @@ N-41 mu je dodala `visible_at()`.
 | `hub_prewarm_smoke` (dopunjen): korak 0 broji `refresh_shop()` u frejmu ulaska u pravi Shop (2. i 3. ulaz; prvi zagrijava NEW izglede) preko grupe `meta_hub`; korak 1 ugovor probne stranice (`refresh`, pa `entered`); korak 7 `is_inside_tree()` u `hub_page_left` pri izlasku iz huba | **pada**: „ran refresh_shop() 2 times in one frame" (2. i 3. ulaz), „hub_page_left came after the page left the tree". Originalni smoke sa `9147fd6` na istom kodu prolazi | OK |
 | `touch_rail_smoke` (dopunjen, korak 10): lista odskrolana 560 px pa je traka iznad nje; `should_block_hub_swipe_at`, pravi swipe preko tog mjesta (hub pređe, traka stoji); Home pod pokrovom sa čvorom u `block_hub_swipe` preko cijele stranice | **pada** na svih 5 provjera N-41 (traka blokira i pojede potez: skrol 2173; pokrov blokira swipe) | OK |
 | GUT `test_drag_scroll_visible_at` (novo, 4) | — | 4 / 4 |
+| `hub_coin_hold_smoke` (novo, #362, na `def4fc8`): novčići vise u zraku (`show_harvest_from`, novčanik već upisan); `refresh_top_bar`, ulaz u Shop i povratak na Home usred leta; pravi swipe ispod praga na Shopu (`InputEventScreenDrag`, isti indeks); Settings otvoren i zatvoren bez promjene dok „prvi cvjetovi" lete bez knjigovodstva huba; Settings koji promijeni novčanik; brojač odbroji do novčanika kad novčići slete | **pada** na hubu prije #362 na svih 6 provjera (brojač skoči na novčanik; swipe koji se vrati zove `refresh_shop()`; Settings gurne brojač 40 → 70) | OK |
+| Smokeovi koji diraju zaglavlje ili stranicu huba (17, na `def4fc8` s #362): `hub_coin_count`, `hub_chrome`, `hub_prewarm`, `touch_rail`, `settings_cover`, `meta_hub_flow`, `back_button`, `season_sync`, `shop_looks_v2`, `camp_sell_sections`, `boost_missing_to_camp`, `ember_fen`, `fixes_1016`, `journal_claim`, `field_harvest`, `field_harvest_fast_tap`, `daily_goals` | — | 17 / 17 |
 | Cijeli GUT (čist APPDATA) | — | **834 / 834** (12 051 provjera) |
 | Svi smokeovi, jedan po jedan, čist save svakom, kroz čuvara (scratch runner: ispis u fajl, granica 50 MB; kriterij kao `smoke-all.ps1 -CleanSave -Workers 1`) | `ads_only_design_smoke` i `low_ram_atlas_smoke` padaju **isto** i na `9147fd6` kodu | **189 / 191**; ista dva pada (nisu U0b, Za UZ 9) |
 
@@ -180,8 +183,13 @@ func hub_prewarm_step() -> bool      # jedan komad pripreme (≤ 2,5 ms); true =
   Stranica koja ima oba ne smije isti posao raditi dvaput: posao ulaza ide u jedno od njih, ili kuka
   provjeri frejm (Shop: `_entered_frame == Engine.get_process_frames()` → kuka ne radi ništa; Journal:
   ulaz u refreshu, kuka samo pali knjigu). Kad se trenutna stranica tek učita, stiže samo
-  `hub_page_entered`. `refresh_for_meta_hub` stiže i bez ulaza: zatvaranje Settingsa, swipe koji se vrati
-  na istu stranicu (`page_changed` bez promjene).
+  `hub_page_entered`. `refresh_for_meta_hub` stiže i bez ulaza, pri zatvaranju Settingsa (ista posjeta).
+  Swipe koji se vrati na istu stranicu (`page_changed` s istim indeksom) od #362 **ne** osvježava ni
+  stranicu ni zaglavlje.
+- **Brojač novčića (#362):** `refresh_top_bar()` pokaže novčanik minus novčiće koji još lete kroz
+  `show_harvest_from` — smije se zvati usred berbe ili claima. Let koji ide pored hubovog knjigovodstva
+  (prvi cvjetovi Collect N, `burst.play` bez taga) hub ne vidi: tada brojač gura samo ulaz u drugu
+  stranicu ili group poziv sa stranice.
 - **Izlazak iz huba (N-42):** `hub_page_left` stiže dok je stranica još u stablu — tween, `get_tree()` i
   zvuk rade (tween se prekine kad stranica ode). Hub je tada zauzet (izlaze mu djeca): u kuki ne dodavati
   i ne uklanjati djecu **huba**; djeca same stranice i `queue_free` su u redu.
