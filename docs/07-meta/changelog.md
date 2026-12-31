@@ -20,6 +20,17 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-31
+
+- **Sljedeći build · „Tap to move" po defaultu (grana `claude/run-tap-default`, ide u sljedeći build; [[06-production/sljedeci-build/run-tap|run-tap]]):**
+  - Vlasnik: tap na lijevu / desnu stranu ekrana = Pip skoči lijevo / desno, „da mogu klikati prstima lijevo-desno". Prekidač u Settings ostaje, swipe radi isto (bench: iste staze, isti prvi potez).
+  - **Default uključen**, i za postojeće igrače koji prekidač nisu dirali. Nova zastavica `tap_to_move_chosen` u settings.cfg postavlja se samo dodirom prekidača, pa ručno isključeno ostaje isključeno. Migracija po vrijednosti ne radi, jer Settings snima cijeli rječnik (katalog #430).
+  - **Dva palca naizmjenično:** L-D-L-D svakih 60–170 ms, i s preklopljenim dodirima (index 0 i 1), daje korak po tapu, bez izgubljenih i dvostrukih. `player.gd` nije mijenjan.
+  - **Lekcije** „Swipe to move" i „Dodge!" kažu „or tap" kad je tap uključen. Tap u njima radi van kartice lekcije (kartica + 16 px, tu je Skip) — katalog #431. HUD, pauza (i u modu za ljevake), odbrojavanje, kraj runa i Revive i dalje ne primaju tap.
+  - **Analitika:** postavka se ne šalje; prolazi / padovi po levelu i `guide_skip` za prvu lekciju poslije ovog builda nisu uporedivi s buildom 20 jedan na jedan.
+  - **Testovi:** GUT 755 / 755 (novih 11: `test_tap_to_move_default`); `run_lane_swipe_smoke` §13 (pravi dodir, dva prsta) i `settings_screen_smoke` OK; 5 mutacija (stara migracija, stari default, stari gate, gate bez kartice, prekidač bez zastavice) — svaka pada; bench A/B `run_lane_swipe_bench` OK. Svih 178 smokeova još nije prošlo (kapija zatvorena) — [[06-production/sljedeci-build/run-tap|run-tap]] § 6.
+  - Katalog grešaka #430, #431.
+
 ## 2026-12-28
 
 - **Build 24 · run, drugi talas (grana `claude/b24-run`, ide u sljedeći build; [[06-production/build-24/run|run]] § 8–11):**

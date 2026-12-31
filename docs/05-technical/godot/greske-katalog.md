@@ -2413,6 +2413,22 @@ Stara verzija pada na prva dva.
 **Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
 **Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
 
+## #430 — promjena defaulta postavke: vrijednost iz settings.cfg ne kaže da je igrač birao
+
+**Datum:** 2026-12-29 (run tap: „Tap to move" po defaultu uključen, grana `claude/run-tap-default`)
+**Simptom (izbjegnut):** naivna migracija „ako je `tap_to_move` false, upali ga" bi upalila i igraču koji ga je sam ugasio. Obratno, „poštuj snimljeno" bi ostavila ugašeno svakome ko je ikad snimio bilo koju postavku.
+**Uzrok:** `SettingsScreen._save` i `Reminders` snimaju **cijeli rječnik** postavki. Promjena muzike zato u settings.cfg upiše i `tap_to_move: false` (stari default), a to nije igračev izbor. Po vrijednosti se ne može razlikovati „nije dirao" od „ugasio je".
+**Rješenje:** zastavica `tap_to_move_chosen` u settings.cfg postavlja se samo kad igrač dodirne prekidač (`settings_screen._on_toggle`). `UiSettings.tap_to_move_of` uzima snimljenu vrijednost samo uz zastavicu, a inače vraća novi default (uključeno). `load_settings` / `save_settings` primaju putanju, pa GUT `test_tap_to_move_default` radi s pravim ConfigFileom.
+**Pravilo:** kad se mijenja default postavke koja se snima uz ostale, dodaj zastavicu „igrač birao" (ili verziju defaulta) i migriraj po njoj, nikad po vrijednosti. Prije toga provjeri u `play-uploads.md` koji je build uopšte imao tu postavku (ovdje build 22, koji nikad nije bio na Playu).
+
+## #431 — tap_gate odbija tap u lekciji koja ga spominje (Player dobija dodir prije kartice)
+
+**Datum:** 2026-12-29 (run tap)
+**Simptom:** lekcija prvog runa „Swipe to move" čeka potez lijevo i desno. Sa „or tap either side" u tekstu tap ne bi radio, jer `_tap_allowed` odbija sve dok `Guide.is_running()`.
+**Uzrok:** build 22 je odbijao tap za vrijeme bilo koje lekcije. `Player._input` dobija svaki dodir prije GUI-ja, pa bi tap na karticu (Skip) pomjerio Pipa. Lekcija tipa `wait: action` pušta dodire kroz overlay (`MOUSE_FILTER_IGNORE`), ali tap nikad nije stizao do koraka.
+**Rješenje:** `_tap_allowed` u stanju `_STATE_GUIDE` pita `_guide_takes_tap`: korak čeka potez (`wait == "action"`), a tap nije na `card_rect()` + 16 px. Lekcije s dugmetom pauziraju stablo, pa ih gate i dalje odbija. `run_lane_swipe_smoke` §10 / §13: tap na karticu ne radi ništa, a swipe desno + tap lijevo završi lekciju (ne kao Skip).
+**Pravilo:** gesta koju tekst lekcije spominje mora proći kroz isti gate kao u igri. Sve što čita `_input` prije GUI-ja mora isključiti karticu vodiča (`card_rect`), ne cijelo vrijeme lekcije.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
