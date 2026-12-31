@@ -13,7 +13,7 @@ povezano:
   - shop-boosters
   - journal
   - greske-katalog
-ai_sažetak: "U5 · Art: alat redesign_bake.gd + redesign-bake.ps1 peče SVG art redizajna (ThorVG) u PNG po manifestu i upiše parametre uvoza; zajednički art (UI, fx, scena sezone za Shop i Journal, 157 slika) uvezen; ThorVG = pretraživač za svih 8 grupa; mjerenje svih grupa (662 slike, 161 Mpx, potvrđeno pravim uvozom ±4 %) pokazuje da AAB .ctex čuva deflate-om pa je i najgori slučaj 20,6 MB, a preporuka po grupi (ASTC 4×4 za velike scene, Lossless za UI i flower_bg jer Lossy briše zrake) je 13,7 MB od budžeta +25 MB — sve grupe mogu u talas 2; VRAM ekrana 1,9–8,8 MB, mali RAM pola. Review N-34–N-36 popravljen: nepoznat format obori pečenje, smoke poredi .import s manifestom i tabelom po grupi, zastarjele slike obore pečenje ili ih --prune briše, nečitljiv state.json čuvara = čekaj."
+ai_sažetak: "U5 · Art: alat redesign_bake.gd + redesign-bake.ps1 peče SVG art redizajna (ThorVG) u PNG po manifestu i upiše parametre uvoza; zajednički art (UI, fx, scena sezone za Shop i Journal, 157 slika) uvezen; ThorVG = pretraživač za svih 8 grupa; mjerenje svih grupa (662 slike, 161 Mpx, potvrđeno pravim uvozom ±4 %) pokazuje da AAB .ctex čuva deflate-om pa je i najgori slučaj 20,6 MB, a preporuka po grupi (ASTC 4×4 za velike scene, Lossless za UI i flower_bg jer Lossy briše zrake) je 13,7 MB od budžeta +25 MB — sve grupe mogu u talas 2; VRAM ekrana 1,9–8,8 MB, mali RAM pola. Review N-34–N-36 popravljen: nepoznat format obori pečenje, smoke poredi .import s manifestom i tabelom po grupi, zastarjele slike obore pečenje ili ih --prune briše, nečitljiv state.json čuvara = čekaj. N-43: jedan manifest = jedan out folder; pečenje se odbije kad se folderi preklapaju, a --prune briše samo slike svog manifesta."
 ---
 
 # U5 · Art: pečenje i uvoz (izvještaj)
@@ -51,7 +51,7 @@ Upotreba (paket peče svoju grupu svojim manifestom):
 .\scripts\redesign-bake.ps1 -Manifest design/ui-redesign/bake/_probe/looks.json -Out $env:TEMP\probe -Measure -Report $env:TEMP\probe\m.json
 ```
 
-### Popravke reviewa (N-34–N-36, 2026-12-29)
+### Popravke reviewa (N-34–N-36, N-43, 2026-12-29)
 
 Review faze 1e (`review-bug-security.md` § 2e, `claude/review-bug-sec-e13111` @ `4078e2a`) je našao tri sitne
 stvari u alatu. Popravljene su prije nego što paketi talasa 2 peku svoje manifeste:
@@ -61,9 +61,11 @@ stvari u alatu. Popravljene su prije nego što paketi talasa 2 peku svoje manife
 | N-34 | nepoznat predložak (`"loseless"`) tiho je postajao ASTC; smoke je `.import` poredio samo sa `_bake.json`, koji piše isti alat | `import_error()`: nepoznato ime, `base` ili parametar (lista `KNOWN_PARAMS` uvoznika Godota 4.7) obori pečenje prije crtanja, jedna poruka po stavci. `import_params()` za nepoznato daje prazno, nikad ASTC. Smoke `.import` poredi i s vlastitom tabelom `POLICY` po tagu (§ Preporuka po grupi) i s predloškom koji manifest daje tagu (`PRESET_MEANS`, napisano u smokeu, ne uzeto iz alata). Nepoznat predložak u manifestu je pad |
 | N-35 | puno pečenje dopunjavalo je stari `_bake.json`; PNG preimenovanog ili izbačenog arta ostajao je u AAB-u | puno pečenje (bez `--only`) pravi `_bake.json` iznova. PNG (ili `.png.import`) u `out` bez reda obori pečenje s listom slika; `--prune` (ps1 `-Prune`) ga obriše s `.import`, uvezenim fajlovima iz `.godot/imported` i praznim folderima. Ako je ijedna slika pala, `_bake.json` se ne piše i ništa se ne briše. Djelimično pečenje (`--only`) dopuni stari `_bake.json`. Smoke pada na svaki PNG u folderu koji nije u `_bake.json` |
 | N-36 | greška pri čitanju `state.json` računala se kao dozvola | Godot samo uz izričito `ok_godot: true`. Nečitljiv, prazan ili upravo zamijenjen fajl znači „čekaj 15 s pa opet"; ispis kaže zašto se čeka (i `reserved_for`). Bez foldera čuvara (drugi računar): jedan red i bez čekanja. Privremeni APPDATA se briše u `finally`, i kad istekne `TimeoutSec` |
+| N-43 (nastavak § 2e, poslije `db79c49`) | puno pečenje je zastarjelim proglašavalo svaki PNG ispod `out` koji nije u njegovom `_bake.json`. Kad je `out` jednog manifesta iznad foldera drugog paketa (npr. `game/assets/ui/redesign`), `-Prune` bi obrisao tuđe slike | dvije brave. **(1) Pečenje se odbije prije crtanja** (`overlap_errors()`; ništa se ne peče ni briše) kad je `out` isti kao, unutar ili iznad `out`-a drugog manifesta (isti folder manifesta ili isti poziv, uz `--out` je to `<out>/<group>`), kad je u samom `out`-u `_bake.json` drugog postojećeg manifesta, ili kad u podfolderu ili iznad `out`-a postoji bilo koji `_bake.json`. Nečitljiv `_bake.json` je greška (ne zna se čiji je); `_bake.json` manifesta kojeg više nema (preimenovan manifest) je u redu. **(2) Vlasnik slike:** `stale_pngs()` ne ulazi u podfolder sa svojim `_bake.json`, a `prune_pngs()` odbije sliku iza tuđeg `_bake.json` ili van foldera (`..`), pa `-Prune` tuđe ne briše ni kad bi (1) bila zaobiđena. Smoke `common` pada na tuđe pečenje unutar `common/`. README: „jedan manifest = jedan `out` folder; folderi ne idu jedan u drugi" |
 
 Paket talasa 2 koji pravi svoj smoke po uzoru na `redesign_common_art_smoke` pravi i svoju tabelu `POLICY` (tag →
-očekivani `compress/mode` / `high_quality`).
+očekivani `compress/mode` / `high_quality`). `out` paketa je njegov folder pored `common/`
+(`game/assets/ui/redesign/<grupa>`), nikad `game/assets/ui/redesign` sam (N-43).
 
 ### Zajednički art (`game/assets/ui/redesign/common/`)
 
@@ -240,13 +242,14 @@ Godot u isto vrijeme.
 
 | Test | Rezultat |
 |---|---|
-| GUT cijeli (`res://test/unit`, 75 skripti) uz novi `test_redesign_bake.gd` (10 testova: poravnanje na blok, `viewBox`, rezanje / izvlačenje po id-u s precima i `<defs>`, kadar u tačnoj veličini, `sub_image`, preseti uvoza, nepoznat predložak / parametar = greška (N-34), zastarjele slike i `--prune` na pravim fajlovima: `.import`, `.godot/imported`, prazni folderi, ništa van toga (N-35), `re_escape`) | **705 / 705**, 11 271 assert (poslije reviewa; prije 703 / 703) |
-| `redesign_common_art_smoke` (novi: svaka slika iz `_bake.json` postoji za `ResourceLoader`, `load()` daje teksturu tačne veličine, `.import` = `_bake.json` = `POLICY` po tagu = predložak iz manifesta, VRAM slike su višekratnik 4, nijedna slika nema mipmape, nijedan PNG u folderu bez reda u `_bake.json`) | OK, 157 slika (57 VRAM) |
+| GUT cijeli (`res://test/unit`) uz novi `test_redesign_bake.gd` (13 testova: poravnanje na blok, `viewBox`, rezanje / izvlačenje po id-u s precima i `<defs>`, kadar u tačnoj veličini, `sub_image`, preseti uvoza, nepoznat predložak / parametar = greška (N-34), zastarjele slike i `--prune` na pravim fajlovima: `.import`, `.godot/imported`, prazni folderi, ništa van toga (N-35), `out_relation` / `manifest_out`, dva manifesta jedan iznad drugog u privremenom folderu: pečenje odbijeno iz oba smjera, zastarjele samo svoje, `--prune` na gornjem ostavi slike donjeg, `owner_dir` odbije tuđe i `..` (N-43), isti out i vlasnik `_bake.json`-a: svoj, tuđi, preimenovan manifest, nečitljiv (N-43), `re_escape`) | **747 / 747**, 11 542 asserta, 78 / 78 skripti učitano (N-43, na `2bd8bff`; poslije N-34–N-36 705 / 705, prije 703 / 703) |
+| `redesign_common_art_smoke` (novi: svaka slika iz `_bake.json` postoji za `ResourceLoader`, `load()` daje teksturu tačne veličine, `.import` = `_bake.json` = `POLICY` po tagu = predložak iz manifesta, VRAM slike su višekratnik 4, nijedna slika nema mipmape, nijedan PNG u folderu bez reda u `_bake.json`, nijedno tuđe pečenje unutar `common/`) | OK, 157 slika (57 VRAM) |
 | Smoke mora pasti (review N-34 / N-35): u `common` privremeno zastarjeli PNG, `"loseless"` za `fx` u manifestu i `.import` scene s `high_quality=false`, pa vraćeno | pada sa sve tri poruke (zastarjela slika, nepoznat import u manifestu, `.import` mimo `POLICY[season_scene.back]`) |
-| Alat od početka do kraja u privremeni folder (7 koraka, 23 provjere): greška u kucanju u predlošku i nepoznat parametar; zastarjele slike (preimenovan i izbačen art); `--only`; pad jedne slike uz `--prune`; `--prune` | **23 / 23**: kucanje i parametar padaju prije ijednog upisa; zastarjele slike obore pečenje, a bez `--prune` se ništa ne briše; `--only` ih ne traži i čuva ostale redove; uz pad jedne slike `--prune` ne briše ništa i `_bake.json` ostaje isti; `--prune` briše PNG, `.import` i prazne foldere |
+| Alat od početka do kraja u privremeni folder (7 koraka, 23 provjere): greška u kucanju u predlošku i nepoznat parametar; zastarjele slike (preimenovan i izbačen art); `--only`; pad jedne slike uz `--prune`; `--prune` | **23 / 23**: kucanje i parametar padaju prije ijednog upisa; zastarjele slike obore pečenje, a bez `--prune` se ništa ne briše; `--only` ih ne traži i čuva ostale redove; uz pad jedne slike `--prune` ne briše ništa i `_bake.json` ostaje isti; `--prune` briše PNG, `.import` i prazne foldere. Poslije N-43 isto 23 / 23; u koraku 6 sliku bez izvora sad dobije isti manifest koji je vlasnik foldera (ranije je to bio drugi manifest u isti `out`, što N-43 s pravom odbija) |
+| Alat od početka do kraja za N-43 u privremeni folder (7 slučajeva, 15 provjera): dva manifesta, `out` jednog iznad `out`-a drugog; isti `out` u istom pozivu; pravi `common.json`; tuđe pečenje unutar `common/` | **15 / 15**: donji paket se ispeče; gornji uz `--prune` (manifest u drugom folderu) se odbije zbog tuđeg `_bake.json` ispod, slike donjeg su iste (veličina i vrijeme), gornji ništa ne napiše; kad su manifesti u istom folderu i donji se odbije (`out` unutar `out`-a drugog); isti `out` iz dva foldera u istom pozivu: odbijena oba, ništa pečeno; gornji premješten u svoj folder radi i `--prune` briše samo njegovu zastarjelu sliku; `common.json --list` prolazi provjeru; smoke `common` pada na privremeni podfolder sa svojim `_bake.json` (pa obrisan) |
 | Čuvar (N-36): `Test-GateOnce` / `Wait-Gate` iz same skripte (AST) na lažnim `state.json` | 9 / 9: samo `ok_godot: true` (i s BOM-om) pušta; `false`, rezervacija za drugog, prazan fajl, pola JSON-a, nema polja, `"false"` kao tekst, fajl trenutno ne postoji = čekaj; `Wait-Gate` na nečitljivom fajlu čeka do isteka; bez foldera čuvara jedan red i bez čekanja |
 | `svg_source_smoke`, `low_ram_atlas_smoke`, `hub_chrome_icons_smoke` (povezani: SVG izvor, mali RAM, ikone iz `assets/ui`) | OK (poruke „resources still in use at exit" su od ranije, nisu greška testa) |
-| Alat od početka do kraja: `redesign-bake.ps1 -Manifest common.json` (peče, upiše `.import`, uveze, provjeri `.ctex`) | `REDESIGN BAKE OK 157 slika uvezeno`; drugi put ništa ne mijenja (PNG isti bajt po bajt, 0 `.import` izmjena). Poslije reviewa isto: puno pečenje pravi `_bake.json` iznova, a on je isti bajt po bajt; nema zastarjelih slika; skripta je pred `--import` sama sačekala čuvara (`ok_godot=False`) |
+| Alat od početka do kraja: `redesign-bake.ps1 -Manifest common.json` (peče, upiše `.import`, uveze, provjeri `.ctex`) | `REDESIGN BAKE OK 157 slika uvezeno`; drugi put ništa ne mijenja (PNG isti bajt po bajt, 0 `.import` izmjena). Poslije reviewa isto: puno pečenje pravi `_bake.json` iznova, a on je isti bajt po bajt; nema zastarjelih slika; skripta je pred `--import` sama sačekala čuvara (`ok_godot=False`). Poslije N-43 (na `2bd8bff`, prije toga `--import` zbog keša klasa) isto: provjera preklapanja prolazi na pravom `common.json` i `_bake.json`, a art, `.import` i `_bake.json` su isti bajt po bajt |
 | Mjerenje svih grupa (`-Measure -Report`) | 662 slike, 161 Mpx, 400 s |
 | Procjena ↔ pravi uvoz (8 uzoraka × 4 formata, deflate `.ctex` iz `.godot/imported`) | odnos 0,96–1,01 |
 | ThorVG ↔ pretraživač (8 grupa) | 32,7–46,1 dB, razlika samo na ivicama (§ ThorVG) |
@@ -333,6 +336,15 @@ Brojevi rezervisani za U5: #320–329. Predlog unosa za `docs/05-technical/godot
 - **Rješenje:** sve što nije izričito `ok_godot: true` znači „čekaj": greška parsiranja, prazan fajl, nema polja,
   fajl trenutno ne postoji. Čuvar piše atomski (privremeni fajl, pa preimenovanje).
 
+**#328 — Čišćenje „sve što nije moje" u dijeljenom folderu briše tuđe** (review N-43)
+- **Simptom:** `-Prune` jednog paketa obriše slike drugog paketa kad je izlazni folder prvog iznad foldera drugog
+  (ili su isti).
+- **Uzrok:** „zastarjelo" je značilo „ispod mog foldera, a nije u mom spisku", a ne „moje, a više nije u spisku".
+  Nijedno pravilo nije branilo da se izlazni folderi preklapaju.
+- **Rješenje:** vlasništvo je izričito (`_bake.json` u korijenu foldera kaže čiji je), čišćenje ne ulazi u tuđi
+  korijen, a alat odbije posao kad se folderi preklapaju, prije ijednog upisa. Test: dva manifesta, jedan iznad
+  drugog, `--prune` na gornjem, slike donjeg ostaju.
+
 ## Za UZ
 
 Za integraciju (UZ) i pakete talasa 2:
@@ -340,7 +352,7 @@ Za integraciju (UZ) i pakete talasa 2:
 1. **Dijeljeni docovi** (U5 ih ne dira): `changelog.md` (red „U5 · Art: alat za pečenje SVG → PNG po manifestu,
    zajednički art Shopa / Journala, mjerenje veličine: preporuka 13,7 MB AAB-a od budžeta 25"), `CHECKPOINT.md`
    (U5 gotov; odluka o budžetu, § Veličina), `docs/04-experience/ui-redesign/_index.md` (link na ovaj izvještaj),
-   `greske-katalog.md` (#320–327 iz § Za katalog), plan § 6.3 / § 8.6 (budžet: mjerenje pokazuje da je
+   `greske-katalog.md` (#320–328 iz § Za katalog), plan § 6.3 / § 8.6 (budžet: mjerenje pokazuje da je
    procjena od ~77 MB bila 5–10× previsoka).
 2. **Commit nosi** samo U5 fajlove (§ Urađeno, plus `game/assets/ui/redesign/common/**` s `.import` i `_bake.json`).
    `project.godot`, `export_presets.cfg` i `redesign_bench_*.gd` nisu dirani. `.import` fajlovi kojima je uvoz u
@@ -363,3 +375,8 @@ Za integraciju (UZ) i pakete talasa 2:
 7. **Review N-34–N-36** (§ Popravke reviewa) je jedan commit na ovoj grani poslije `a0d551e`: samo alat, ps1,
    README, smoke i GUT; art, `.import` i `_bake.json` se nisu promijenili. U `review-bug-security.md` N-34–N-36
    mogu dobiti status „riješeno" s hash-om tog commita.
+8. **Review N-43** (§ Popravke reviewa) je jedan commit na grani `claude/redesign-u5-n43`, napravljenoj od vrha
+   integracije `2bd8bff`: opet samo alat, README, smoke, GUT i ovaj izvještaj; art, `.import` i `_bake.json` isti.
+   Mora ući prije nego što paketi talasa 2 dodaju svoje manifeste.
+   Prije njega je na grani zaseban commit `bcbe177`, koji iz `ba65ddf` uzima popravke integracije #241
+   (`smoke-all` po krugu ima svoj folder) i `Get-GodotExecutable`. To nije U5 kod i integracija ga već ima.

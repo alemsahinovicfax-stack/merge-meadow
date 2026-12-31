@@ -7,6 +7,7 @@ extends SceneTree
 ## - .import mora odgovarati POLICY (preporuka po grupi iz u5-art.md) i predlošku koji manifest daje grupi;
 ## - manifest smije imati samo poznate predloške (greška u kucanju = pad, ne tihi ASTC);
 ## - svaki PNG u folderu mora biti u _bake.json (preimenovan / izbačen art ne ostaje u AAB-u).
+## Review N-43: u common/ nema tuđeg pečenja (podfolder sa svojim _bake.json): folderi out ne idu jedan u drugi.
 ##   godot --headless --audio-driver Dummy --path game -s res://scripts/dev/redesign_common_art_smoke.gd
 
 const ROOT := "res://assets/ui/redesign/common/"
@@ -90,12 +91,15 @@ func _run() -> void:
 			vram += 1
 			if want.x % 4 != 0 or want.y % 4 != 0:
 				fails.append("%s: VRAM slika %s nije višekratnik 4" % [rel, want])
-	# 3. Nijedan PNG (ili .png.import) u folderu bez reda u _bake.json
+	# 3. Nijedan PNG (ili .png.import) u folderu bez reda u _bake.json; nijedno tuđe pečenje u common/ (N-43)
 	var found := {}
-	_find_pngs(ROOT, "", found)
+	var nested: Array[String] = []
+	_find_pngs(ROOT, "", found, nested)
 	for rel: String in found:
 		if not items.has(rel):
 			fails.append("%s: zastarjela slika (nije u _bake.json); obriši je ili peci s -Prune" % rel)
+	for rel in nested:
+		fails.append("%s: tuđe pečenje (svoj _bake.json) unutar common/; folderi out ne idu jedan u drugi (N-43)" % rel)
 	_done(fails, items.size(), vram)
 
 
@@ -144,7 +148,7 @@ func _check(cfg: ConfigFile, want: Dictionary, src: String, rel: String, fails: 
 			fails.append("%s: .import %s = %s, %s traži %s" % [rel, key, have, src, want[key]])
 
 
-func _find_pngs(base: String, rel: String, found: Dictionary) -> void:
+func _find_pngs(base: String, rel: String, found: Dictionary, nested: Array[String]) -> void:
 	var d := DirAccess.open(base + rel)
 	if d == null:
 		return
@@ -153,8 +157,12 @@ func _find_pngs(base: String, rel: String, found: Dictionary) -> void:
 		if name.get_extension().to_lower() == "png":
 			found[rel + name] = true
 	for sub in d.get_directories():
-		if not sub.begins_with("."):
-			_find_pngs(base, rel + sub + "/", found)
+		if sub.begins_with("."):
+			continue
+		if FileAccess.file_exists(base + rel + sub + "/_bake.json"):
+			nested.append(rel + sub)
+		else:
+			_find_pngs(base, rel + sub + "/", found, nested)
 
 
 func _same(a: Variant, b: Variant) -> bool:
