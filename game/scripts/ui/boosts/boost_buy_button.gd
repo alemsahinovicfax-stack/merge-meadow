@@ -211,3 +211,46 @@ func play_bought(level: int) -> void:
 	bought_label = "Lv %d" % level
 	_play_buying()
 	queue_redraw()
+
+
+# --- review N-49: „✓ Lv N" ne prima tap ---
+# Stanje ispod „✓" je već sljedeća cijena (dodirljivo), a lice još crta „✓ Lv N". Tap tada bi naoružao
+# nevidljivu potvrdu, a sljedeći kupio nivo čiju cijenu igrač nije vidio. Zato dok traje „✓" (i za
+# pritisak koji je tada POČEO) dugme je kao isključeno: bez pritiska, bez zvuka, bez signala — ni
+# potvrda, ni Camp. Isto kao Home cijena (UpgradePriceButton je `disabled` tokom bljeska).
+
+
+var _press_blocked: bool = false
+var _was_pressing: bool = false
+
+
+## Tap trenutno ne radi ništa („✓ Lv N", ili pritisak koji je počeo tokom njega).
+func is_tap_blocked() -> bool:
+	return is_buying() or _press_blocked
+
+
+func _apply_state() -> void:
+	var pressing := is_pressing()
+	if pressing and not _was_pressing:
+		_press_blocked = is_buying()
+	_was_pressing = pressing
+	if _press_blocked:
+		_press_k = 0.0
+		queue_redraw()
+		return
+	super()
+
+
+func _tap_sound() -> String:
+	if is_tap_blocked():
+		return ""
+	return super()
+
+
+func _emit_clicked() -> void:
+	var blocked := is_tap_blocked()
+	_press_blocked = false
+	if blocked:
+		_sound_done = false
+		return
+	super()

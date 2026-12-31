@@ -9,7 +9,7 @@ povezano:
   - shop-boosters
   - fps-budzet-godot
   - greske-katalog
-ai_sažetak: U3b · Boosts — 4 traka (Auto Merge, Magnet, Twin Seeds, Loot Boost) imaju isti pregled (BoostTrackSheet, pozornica u petlji, nivoi 1–4, kupovina u dva tapa) iz Shopa i s Homea; Shop kartica traka po ugovoru s U3a (make_shop_card); Home Boosts lista je u krugu 8 prešla na jezik Shopa (vinjeta iz istog keša, crtice, Shop dugme, jedan tap); fali → uvijek Camp (BoostMissingRoute).
+ai_sažetak: U3b · Boosts — 4 traka (Auto Merge, Magnet, Twin Seeds, Loot Boost) imaju isti pregled (BoostTrackSheet, pozornica u petlji, nivoi 1–4, kupovina u dva tapa) iz Shopa i s Homea; Shop kartica traka po ugovoru s U3a (make_shop_card); Home Boosts lista je u krugu 8 prešla na jezik Shopa (vinjeta iz istog keša, crtice, Shop dugme, jedan tap); fali → uvijek Camp (BoostMissingRoute). Review N-49/50/53/54: „✓ Lv N” ne prima tap, potvrda kroz ShopPurchaseFlow, pozadinski zahtjevi se uvijek preuzmu, sheet pregleda se gradi u komadima po pravilima huba.
 ---
 
 # U3b · Boosts: 4 traka u Shopu i na Homeu — izvještaj
@@ -18,6 +18,7 @@ Roditelj: [[04-experience/ui-redesign/_index|UI redizajn]] · plan: `plan-ugradn
 `design/ui-redesign/shop-boosters/spec.md` (krug 7 § 2–2c, krug 8 § 2b) · FPS pravila: [[fps-budzet-godot]] § 9.
 
 Grana `claude/redesign-u3b-boosts` (od integracije `2bd8bff`), nije pushana.
+Popravke reviewa (N-49, N-50, N-53, N-54): grana `claude/fix-u3b-review` od `2be1d5d` — § Popravke reviewa.
 
 ## Urađeno
 
@@ -124,6 +125,89 @@ opterećenje 80–115 %), zato su ovo **medijani** tri ponavljanja, u ms. Sirovi
 - **Otvoranje pregleda — otvoreno:** prvi frejm poslije tapa ima 17–29 ms maina (laptop, zauzet). Gradnje nema (sve je pripremljeno), ali pozornica se tada **prvi put crta** (dotad je `visible = false`). Prijedlog za sljedeći krug: jedno crtanje pozornice van vidnog polja na kraju pripreme, da se taj trošak plati u praznom frejmu.
 - **Pečenje vinjete:** `get_image()` čeka GPU. Prijedlog za sljedeći krug: držati `ViewportTexture` (SubViewport ostaje, `UPDATE_DISABLED`, pozornica se oslobodi) — bez čitanja slike.
 - Pravila § 9: nema `clip_children`; na tap se ništa ne gradi; `_process` samo dok svira (popravljeno — vidi „Popravke”); Reduce motion = Timer 2,4 s i mirne slike; vinjete pečene; Boosts sheet ispod pregleda `visible = false`.
+
+## Popravke reviewa (N-49, N-50, N-53, N-54) — 2026-12-31
+
+Review: `docs/06-production/sljedeci-build/review-bug-security.md` (grana `claude/review-bug-sec-e13111` @ `665bca5`), tabela N-49 do N-54.
+Grana `claude/fix-u3b-review` od lokalnog vrha integracije `2be1d5d` (U3a, U3b, U4-b, U1, prilagodljiva težina, #242–#245). Nije pushana.
+N-51 i N-52 su U3a, a N-53 za U4 i U1 su njihovi paketi — nisu dirani.
+
+| ID | Problem | Popravka (fajl) |
+|---|---|---|
+| **N-49** (važno, ekonomija) | Poslije kupovine nivoa dugme 0,6 s crta „✓ Lv N”, ali je stanje ispod već sljedeća cijena (`COINS_BUY_FLOWERS`, može se tapnuti). Treći brzi tap naoruža potvrdu koju igrač ne vidi, a četvrti kupi sljedeći nivo. | `boost_buy_button.gd`: dok traje „✓” (`is_buying()`), dugme ne prima tap. Pritisak ne mijenja crtež, ne pušta `ui_tap` i ne šalje `clicked` (`is_tap_blocked`, `_apply_state`, `_tap_sound`, `_emit_clicked`). Tap koji je počeo za vrijeme „✓” ostaje blokiran i ako se pusti poslije. Isto pravilo kao Home cijena (`upgrade_price_button._set_final`). U `_on_buy` kartice i sheeta je dodatna provjera na početku. |
+| **N-50** | Potvrda traka (kartica i pregled) imala je svoj token i tajmer od 3 s, mimo `ShopPurchaseFlow`. Promjena taba je nije otkazivala, a moglo je biti više naoružanih odjednom. | U Shopu kartica i pregled idu kroz `flow.request_confirm(id)` (`boost_track:<trak>`, `boost_preview:<trak>`). Istek od 3 s, promjenu taba, `open_sheet` i tuđu potvrdu vodi flow. Kartica se osvježi kroz `refresh_shop`, a pregled sluša `flow.changed` (`_on_flow_changed`). Kupovina i otkazivanje zovu `cancel_confirm` samo za svoj id. Na Homeu flowa nema, pa ostaje lokalni token (Home ima jedno dugme po kartici i jedan pregled). |
+| **N-53** (U3b dio) | `stage_script` i `_job_pick_json` / `_job_art` su prvo pitali `has_cached`. Kad pozadinsko učitavanje završi, resurs je u kešu, pa `load_threaded_get` nije pozvan i zahtjev je ostao nepreuzet. | `boost_track_sheet.stage_script`: prvo `load_threaded_get_status`. Dok učitavanje traje, prewarm čeka (tap čeka `load_threaded_get`). Svaki drugi status osim `INVALID` (gotov ili neuspio) uvijek ide kroz `load_threaded_get`, uz `load()` kao rezervu. Novi zahtjev ide kroz `BackgroundLoad.request`, koji pri izlasku preuzme sve. `boost_stage_run`: `_job_pick_json` traži novi zahtjev samo kad ga nema i kad JSON nije u kešu. `_job_art` uvijek preuzme svoj zahtjev. |
+| **N-54** | Kartica sama (u `_process`) gradi cijeli `BoostTrackSheet` u jednom komadu, van budžeta i pravila huba. Shop i Home drže svaki svoj sheet. | Izmjereno (tabela niže), pa popravljen trošak frejmova. **(1)** `BoostTrackSheet` se gradi u 7 komada (`build_step`: zaglavlje, pozornica, čipovi 1–2, 3–4, „Preview”, dugme, sitni tekst). `for_host` napravi samo okvir, `prewarm_step` prvo gradi sheet pa pozornice, a `open_track` / `refresh` / getteri zovu `ensure_built()`. Home (`_boost_prewarm`) dobija isto. **(2)** Kartica sama radi komad samo po pravilima huba (`_poll_page_prewarm`): ne dok igrač dira ekran (`UiActivity.busy()`), ne prvih 0,35 s poslije pojave, ne dok hub ima svoju pripremu (`prewarm_pending`, najviše 4 s), a komad preko 2,5 ms plati pauzom (`ceil(ms / 2,5) − 1` frejmova, najviše 30). `self_drive_stats()` za bench. **Memorija nije dirana** (odluka niže). |
+
+### A/B
+
+**N-49 i N-50:** `scripts/dev/boost_fast_tap_smoke.gd`. Pravi hub, pravi dodir (`TouchDrive`, `InputEventScreenTouch`), 4 tapa s razmakom 80 ms. A = isti smoke na `2be1d5d` (4 fajla vraćena, pa opet B).
+
+| Provjera | A (`2be1d5d`) | B |
+|---|---|---|
+| Shop kartica: 4 brza tapa | **2 nivoa**, `ui_tap` ×2 za vrijeme „✓” | **1 nivo**, nijedan `ui_tap` za vrijeme „✓”; poslije 0,7 s potvrda + kupovina rade |
+| Pregled traka u Shopu: 4 brza tapa | **2 nivoa**, dva `upgrade` | **1 nivo**, jedan `upgrade` |
+| Magnet pa Loot: jedna potvrda u isto vrijeme | ✗ (obje naoružane) | ✓ |
+| Promjena taba (Looks → Boosters) otkaže potvrdu | ✗ (jedan tap poslije povratka kupi, nivo 0 → 1) | ✓ (jedan tap ne kupi) |
+| Istek 3,3 s otkaže potvrdu | ✓ | ✓ |
+| Otvaranje pregleda otkaže potvrdu kartice; potvrda pregleda ide kroz flow; zatvaranje je otkaže | ✗ | ✓ |
+| Ukupno | **11 grešaka** | **OK** (i s Reduce motion) |
+
+**N-54:** `scripts/dev/boost_preview_cost_bench.gd`, prozor van ekrana (vinjete se stvarno peku), pravi hub, čist save. „main” = CPU frejma od `process_frame` do `frame_pre_draw` (kao `redesign_real_boosts_bench`). A = kod bez N-54 (s N-49/50/53), B = s N-54. Redoslijed A1, B1, A2, B2; laptop je bio zauzet Godotima drugih sesija (~18 fps u prozoru van ekrana).
+
+| Mjera | A1 / A2 | B1 / B2 |
+|---|---|---|
+| gradnja sheeta, jedan komad (`new` + ulaz u stablo), ms: hladno · toplo medijan · max | 2,57 · 3,19 · 3,72 / 3,70 · 3,51 · 3,84 (prvi prolaz: 4,00 · 5,62 · 5,87) | 0,41 · 0,43 · 0,48 / 0,47 · 0,45 · 0,88 (samo okvir) |
+| najskuplji od 7 komada gradnje, ms: hladno · toplo medijan · max | — | 0,68 · 0,52 · 0,69 / 0,83 · 0,56 · 0,78 |
+| main frejma u kojem sheet nastane (prvi ulaz u Shop) | **5,31 / 5,38 ms** | **1,94 / 1,45 ms** |
+| prvi ulaz u Shop do spremnih kartica: main medijan · p95 | 2,13 · 8,58 / 2,07 · 7,91 | 1,85 · 5,79 / 1,88 · 6,25 |
+| frejmova > 8 ms · > 16,7 ms | 22 · 6 / 22 · 11 | 20 · 9 / 21 · 6 |
+| komadi koje kartica radi sama: broj · najskuplji · preko 2,5 ms · frejmova čekanja | — | 421 · 7,55 · 35 · 102 / 425 · 6,65 · 34 · 99 |
+| kartice spremne (vinjete + sheet + 4 pozornice) | 418 / 436 frejmova (22,7 / 24,1 s) | 529 / 530 frejmova (28,6 / 28,6 s) |
+| jedan pripremljen sheet (4 pozornice) | static 5,17 MB · 1 759 objekata · 977 čvorova · teksture 0 MB | isto |
+
+- **Trošak je bio stvaran, ali mali.** Gradnja sheeta je bila jedan komad od 2,6–5,9 ms na laptopu (telefon je 4–8× sporiji, dakle 10–45 ms), van budžeta 2,5 ms i van pravila huba. Sada je to 7 komada ≤ 0,9 ms, a frejm u kojem sheet nastane pao je sa 5,3 na 1,5–1,9 ms.
+- **Pozornice:** najskuplji komad je i dalje 6,7–7,6 ms. To su nedjeljivi Pip i Muncher rigovi iz kruga 7 (§ FPS). Sada ih prati pauza kao u huba, pa se skupi komadi ne nižu u uzastopnim frejmovima.
+- **Cijena:** kartice su spremne ~100 frejmova kasnije (pauze poslije skupih komada i čekanje huba). Na telefonu sa 60 fps to je ~1,7 s. Tap prije kraja pripreme radi kao i prije (`open_track` dovrši pripremu).
+- **Ostali skokovi pri ulasku u Shop** (frejmovi 1 i 3: 30–49 ms; nalet od 4 frejma 16–68 ms ~10 s poslije ulaska) postoje i u A i u B, a nijedan komad kartice nije duži od 7,6 ms. To nije N-54. Vidi otvoreno niže.
+- **Memorija — ne diram.** Jedan pripremljen sheet drži 5,17 MB statičke memorije i 977 čvorova. Teksture su dijeljene, pa sheet nema svojih. Home pravi svoj tek dok je otvoren Boosts sheet na Homeu (`main_menu._boost_prewarm`), Shop dok je otvoren tab Boosters. Dvije kopije znače ~10 MB i ~2 000 čvorova bez `_process` (#389). Oslobađanje na `hub_page_left` bi pri svakom povratku ponovo platilo ~420 komada pripreme, a tap prije kraja pripreme bi dao skok. Dijeljenje jednog sheeta između Shopa i Homea traži premještanje među roditeljima usred tuđih sheetova (U0a i Home). Za D4 (≤ 3 GB) to je kandidat ako memorija na telefonu pokaže potrebu. Prijedlog: pod `LowRamMode.on()` Home pregled oslobodi kad se Boosts sheet zatvori.
+
+### Testovi (B, čist save, jedan Godot, headless osim bencha)
+
+| Grupa | Rezultat |
+|---|---|
+| GUT (cijeli) | **842 / 842**, 12 465 asserta |
+| Kompajliranje | `u3b_compile_check`: 55 skripti, 0 grešaka |
+| Novi smoke | `boost_fast_tap_smoke` ✓ (i Reduce motion ✓) — A/B gore |
+| `boost_*` | `boost_missing_to_camp_smoke` ✓ (i Reduce motion ✓), `boost_same_level_smoke` ✓, `boost_price_smoke` ✓, `boost_track_sheet_smoke` ✓, `boost_track_sheet_run_smoke` ✓, `boost_track_sheet_arena_smoke` ✓ |
+| Home | `upgrade_sheet_v2_smoke` ✓ (i Reduce motion ✓), `upgrades_per_season_smoke` ✓, `loot_boost_twin_smoke` ✓, `home_back_button_smoke` ✓ |
+| Shop | `shop_boost_tracks_smoke` ✓, `shop_shell_smoke` ✓ (vidi napomenu), `shop_booster_sheet_smoke` ✓, `shop_booster_guard_smoke` ✓, `shop_nav_smoke` ✓, `shop_open_smoke` ✓, `coin_offers_smoke` ✓, `iap_off_smoke` ✓, `touch_scroll_boosts_smoke` ✓, `touch_scroll_boosters_smoke` ✓, `back_button_smoke` ✓ |
+| Hub | `meta_hub_smoke` ✓, `meta_hub_flow_smoke` ✓, `hub_prewarm_smoke` ✓, `hub_chrome_smoke` ✓ |
+| Bench | `boost_preview_cost_bench` (prozor van ekrana) — tabela N-54 gore |
+
+- **Napomena `shop_shell_smoke`:** u jednom od dva B prolaza smoke je prošao, ali je ispisao 12 × „Animation not found: m_hunt_side / m_hunt_back / m_eat_front / m_eat_side” (`MuncherRig.play` ← `boost_stage_automerge._step_muncher_clips`). Ponovljeni B, A (bez N-54) i `2be1d5d`: 0. **Uzrok je latentni bag u `scripts/camp/muncher_rig.gd` (nije U3b):** `build()` zakači biblioteku animacija za Reduce motion kakav je u tom trenutku (`_library(rm)`), a `_ensure_anim` kasnije dodaje klip u biblioteku za trenutni Reduce motion. Ako se Reduce motion promijeni između gradnje riga i prvog puštanja klipa, klip završi u biblioteci koja nije zakačena. Smoke baš tada mijenja Reduce motion (`_check_reduce_motion`), a N-54 pomjera pripremu pozornica kasnije, pa je pogodak češći. U igri: igrač promijeni Reduce motion dok se priprema pregled Auto Merge, i Muncher tog klipa stoji. Ako je klip već bio u zakačenoj biblioteci, pusti se verzija starog načina (Reduce motion ne važi za taj rig). Isto vrijedi za `merge_hint_stage` (U3a). Prijedlog je u „Otvoreno”.
+
+### Za katalog (#450–454)
+
+Blok #388–389 je već zauzet u ovom izvještaju (§ Za katalog: kit `setBuy`, `_process` na `READY`), pa popravke reviewa idu od #450.
+
+- **#450 — „✓” koji se samo crta (N-49).** `ShopBuyButton._play_buying` 0,6 s crta „✓”, ali `disabled` i `state` ostaju. Kad je stanje ispod opet tap (trak: sljedeći nivo, `COINS_BUY_FLOWERS`), brzi tapovi naoružaju nevidljivu potvrdu i kupe sljedeći nivo. Ostala Shop dugmad idu u „✓” samo prema završnim stanjima (Yours, Max…; Wear i Home su tap, ali bez novca). **Pravilo:** dok dugme crta „gotovo”, ne prima tap ni zvuk. Testira se s 4 brza tapa pravim dodirom, ne s 2 (`boost_fast_tap_smoke`).
+- **#451 — vlastita potvrda mimo `ShopPurchaseFlow` (N-50).** Lokalni token i tajmer od 3 s ne znaju za promjenu taba, otvaranje sheeta ni tuđu potvrdu. **Pravilo:** u Shopu svaka potvrda u dva tapa ide kroz `flow.request_confirm(id)` s jedinstvenim id-om. Ko ne dobija `refresh_shop` (sheet u školjci) sluša `flow.changed`.
+- **#452 — `has_cached` prije `load_threaded_get` (N-53).** Kad pozadinsko učitavanje završi, resurs je u kešu. Provjera keša tada preskoči `load_threaded_get` i zahtjev ostane nepreuzet do izlaza (poruke „still in use”, #39). **Pravilo:** prvo `load_threaded_get_status(path)`. Ako nije `INVALID`, uvijek `load_threaded_get`, a `has_cached` / `load()` tek kad zahtjeva nema. Novi zahtjevi idu kroz `BackgroundLoad.request`.
+- **#453 — samostalna priprema mimo pravila huba (N-54).** Čvor koji sam vodi pripremu u `_process`, kad ga hub ne vodi, mora imati ista pravila: komadi ≤ 2,5 ms (gradnju dijeli na korake), ne dok igrač dira ekran (`UiActivity.busy()`), ne odmah po pojavi, ne usporedo s pripremom huba, a skup komad plati pauzom. Mjeri se `main` frejma (`process_frame` → `frame_pre_draw`), ne `TIME_PROCESS`: taj monitor u `-s` skripti daje istu, zastarjelu vrijednost za mnogo frejmova (45,7 ms u 30 frejmova zaredom).
+- **#454 — GDScript lambda hvata lokalnu varijablu po vrijednosti (test).** `var sheet = null; await SmokeWait.until(func(): sheet = ...; return sheet != null)` čeka dok se sheet ne otvori, ali poslije čekanja `sheet` je i dalje `null`, jer je lambda dodjeljivala svojoj kopiji. Smoke je javio „pregled se ne otvara”, a pregled je bio otvoren i sljedeći tapovi su pali na njegov veo. **Pravilo:** u lambdi samo čitaj, a vrijednost uzmi ponovo poslije `await`, ili koristi polje klase ili Array / Dictionary.
+
+Bez broja: smoke koji tapne karticu na vrhu ScrollContainera može pogoditi traku tabova iznad nje. `boost_fast_tap_smoke._shop_card` karticu prvo centrira u listi.
+
+### Otvoreno / za UZ
+
+- **U0a (`shop_screen.gd`):** `hub_page_left` ne otkaže potvrdu u `ShopPurchaseFlow`. Potvrda traka sada živi u flowu, pa vrijedi isto kao za sve Shop potvrde: istek od 3 s ostaje.
+- **U3a (`shop_page_boosters.gd`):** `prewarm_step` stranice ne zove `card.prewarm_step()` kartica traka, pa kartice uvijek same rade pripremu (sad po pravilima huba). Bolje je da ih stranica vodi kroz hub prewarm (pokrov, jedan budžet): jedan red u petlji stranice, a samostalni rad ostaje kao rezerva. Nije moj fajl, pa nije diran.
+- **Skokovi pri ulasku u Shop** koji nisu od kartica (A i B: frejmovi 1 i 3, 30–49 ms; nalet od 4 frejma do 68 ms ~10 s poslije ulaska) — za FPS pregled huba (`hub_switch_bench`, profiler).
+- **N-53 za U4 (`journal_page.gd`) i U1 (`season_sheet.gd`)** — isti obrazac, njihovi paketi (pravilo #452).
+- **`MuncherRig` i promjena Reduce motion** (vlasnik `scripts/camp/muncher_rig.gd`). Prijedlog: u `_ensure_anim`, prije dodavanja klipa, zakačiti biblioteku trenutnog načina kad se razlikuje od zakačene:
+  `var lib := _library(rm)` → `if body.get_animation_library("") != lib:` → `body.remove_animation_library("")`, `body.add_animation_library("", lib)`, isto za `overlay`.
+  Test: `muncher_rig_smoke` s promjenom `reduce_motion` između `build()` i `play()`.
 
 ## Za katalog (rezervisani brojevi #380–389)
 
