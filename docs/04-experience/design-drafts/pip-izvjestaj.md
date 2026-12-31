@@ -22,7 +22,7 @@ Pip više nije jedan `pip_idle.svg` s recolorom. U igri je **cutout rig**: dijel
 
 - **Jedan čvor `UiPip`** crta Pipa na kartici (230, `card_idle`), polju (190, hop / idle / sniff / sleep), Areni (150, `arena_idle` + combo / T3), runu odozgo (150, galop + traka / pickup / pad), HUD-u (88, crop glave) i Shop / Ormar (3/4, poza ili `stage_idle`).
 - **Novi skin = zapis** u `game/data/pip/skins.json` (7 tokena + overlayi). Dijelovi ostaju u Classic hexovima; recolor je isti mehanizam kao u Ormaru.
-- **Stari `pip_idle.svg` / poze** ostaju u projektu kao rezerva (PipAssets, Mochi put, Camp biranje lika 80 px, stari smokeovi). Polje, kartica, run, Arena, HUD, Shop i Ormar više ih ne crtaju za Pipa.
+- **Stari `pip_idle.svg` / poze** ostaju u projektu kao rezerva (PipAssets, put drugog ljubimca — izbačen 2026-12-31, Camp biranje lika 80 px, stari smokeovi). Polje, kartica, run, Arena, HUD, Shop i Ormar više ih ne crtaju za Pipa.
 
 ## Po površini
 

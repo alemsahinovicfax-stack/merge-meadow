@@ -112,7 +112,7 @@ Očekuje se još kozmetike. Dodavanje nove stavke ili novog slota mora biti **za
    - `slots[]`: `id`, `title`, `icon`, `order`, `preview` (vrsta), `applies_to[]` (gdje se u igri vidi, §6), `allow_default`;
    - `items[]`: `id`, `slot`, `title`, `description`, `coin_cost`, `source` (`shop` danas; kasnije npr. `season`, `event`), `order`, `new_since` (za oznaku „new"), i **podatke za izgled** (paleta za Pip skin, množitelj za tint, stil okvira) — sve što igri treba da stavku nacrta.
    - Postojećih 5 stavki mora ući u šemu bez gubitka (isti `id`, isti `slot`, iste cijene) — save igrača ih već drži po `id`.
-3. **Primjeri proširenja u Specs** (samo kao demonstracija pravila, ne kao nova ekonomija): pokaži ormar s **dodatnim slotom** (npr. `companion` — igra već ima drugog saputnika, Mochi, `game/scripts/visual/companion_config.gd`) i s **više stavki** u jednom slotu (npr. 12 Pip skinova). Te stavke ne ulaze u katalog.
+3. **Primjeri proširenja u Specs** (samo kao demonstracija pravila, ne kao nova ekonomija): pokaži ormar s **dodatnim slotom** (npr. još jedan `swatch` slot; Pip je jedini lik u igri) i s **više stavki** u jednom slotu (npr. 12 Pip skinova). Te stavke ne ulaze u katalog.
 
 ## 6. Primjena u igri — MORA
 
@@ -263,7 +263,7 @@ Pročitaj po ovim tačnim putanjama (repo, master):
      slot, title, description, coin_cost, source, order, new_since +
      podaci za izgled: paleta, množitelj tinta, stil okvira). Postojećih
      5 stavki ulazi s ISTIM id, slot i cijenom (save ih drži po id-u).
-   - u Specs pokaži ormar s 8 slotova (npr. companion — igra ima Mochi)
+   - u Specs pokaži ormar s 8 slotova
      i 12 stavki u jednom slotu, NAPRAVLJEN SAMO IZMJENOM PODATAKA.
      Te demo stavke ne ulaze u katalog.
 

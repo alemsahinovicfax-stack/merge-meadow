@@ -189,7 +189,7 @@ Stacking / max 1 aktivni — TBD. Monetizacija: IAP "start with shield" opcional
 - Lane dekoracije iz ideje 6 pojavljuju se i ovdje kao statični elementi.
 - Zašto bolje: jedan kontinuirani svijet umjesto "ekran s gumbima".
 
-### K8. Ljubimci u kampu (Mochi, Bramble)
+### K8. Ljubimci u kampu (Pip, Bramble)
 
 - Merge grid zamijenjen ili dopunjen: **ljubimci šetaju kampom**, tap = mali bonus ili flavor.
 - Unlock ljubimca = kamp milestone (već u draftu `likovi`).
@@ -379,7 +379,6 @@ grid kamp           →  vrt+staklenik+loadout →  craft, streak     →  battl
 | Pasivni novčići (K5) | ❌ | 🟡 cap 2h | ✅ cap 4h |
 | Craft lane dekor (K10) | ❌ | ❌ | 🟡 3 dekoracije |
 | Pip tap gift (C5) | ❌ | 🟡 | ✅ |
-| Ljubimac #2 (Mochi) | ❌ | ✅ cosmetic | ✅ |
 | Daily chest | ❌ | ✅ | ✅ |
 | Zamjena viška (K4) | ❌ | 🟡 | ✅ |
 
