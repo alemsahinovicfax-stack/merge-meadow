@@ -69,6 +69,13 @@ func is_open() -> bool:
 	return visible
 
 
+## N-66: Back dok je meni otvoren zatvori samo meni (kao ShopSheet, Q-02): BackNav ne ide na Home.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible and not SettingsScreen.is_open(get_tree()):
+		SceneRouter.note_back_handled()
+		close()
+
+
 func get_option(i: int) -> Control:
 	return _rows[i] if i >= 0 and i < _rows.size() else null
 
