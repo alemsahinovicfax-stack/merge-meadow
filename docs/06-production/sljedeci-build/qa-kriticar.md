@@ -10,7 +10,7 @@ povezano:
   - greske-katalog
   - optimizacija-memorija-start-paket
   - fps-optimizacija-b24
-ai_sažetak: "Strogi QA sljedećeg builda (integracija 6b9a851, bez redizajna) prije testa na telefonu: matrica ekrana (6 omjera × osnovno / Reduce motion / ljevoruko / low RAM / čist i stari save), probe stvarnim dodirom, čitanje koda i puna smoke petlja. 15 nalaza (2 blokira, 3 važno, 10 sitno); najveći: tekst „Play“ postane crni blok na ekranima koji nisu široki 1080 px (GlyphCacheTrim)."
+ai_sažetak: "Strogi QA sljedećeg builda (integracija 6b9a851, bez redizajna) prije testa na telefonu: matrica ekrana (6 omjera × osnovno / Reduce motion / ljevoruko / low RAM / čist i stari save), probe stvarnim dodirom, čitanje koda i puna smoke petlja. 15 nalaza (2 blokira, 3 važno, 10 sitno); najveći: tekst „Play“ postane crni blok na ekranima koji nisu široki 1080 px (GlyphCacheTrim). Smokeovi 174 / 174 OK, nestabilni 21 / 21 — ne hvataju Q-01 ni Q-02."
 ---
 
 # Sljedeći build — QA kritičar
@@ -29,7 +29,7 @@ ai_sažetak: "Strogi QA sljedećeg builda (integracija 6b9a851, bez redizajna) p
   4. **Q-04** — Ormar ostaje otvoren preko Shop taba; njegovo zatvaranje **skine izgled koji je igrač upravo kupio** (coini potrošeni).
   5. **Q-05** — run se ne pauzira kad igrač povuče zavjesu obavještenja.
 - **Novo u ovom buildu:** Q-01, Q-04 (tok F3 / Shop v2), Q-06, Q-08, Q-09, Q-10, Q-11, Q-12, Q-14. **Od ranije:** Q-02, Q-03, Q-05, Q-07, Q-13.
-- Smoke petlja: u toku (rezultat ide u ovaj dokument kad završi).
+- **Smoke petlja: 174 / 174 OK** (čist save, jedan worker, 159 min). 7 ranije nestabilnih smokeova je ponovljeno 3 puta: 21 / 21 OK, nijedan pad. Smokeovi ne hvataju Q-01 ni Q-02 (vidi Q-15).
 
 ## Kako je testirano
 
@@ -38,7 +38,7 @@ ai_sažetak: "Strogi QA sljedećeg builda (integracija 6b9a851, bez redizajna) p
   - Automatska provjera svih slika na pune tamne pravougaonike (crni blok umjesto teksta) i poređenje osnovno ↔ Reduce motion (razlike samo u runu, gdje su prepreke nasumične).
 - **Probe stvarnim dodirom** (`InputEventScreenTouch`): GlyphCacheTrim uključen / isključen (A/B), Ormar → Shop tab → kupovina → Home → Close, Android Back (isti događaj kao na telefonu: `NOTIFICATION_WM_GO_BACK_REQUEST` + `go_back_requested`) na Homeu i u runu, kill na loot ekranu (sa i bez Revivea), ponoć s otvorenim Daily goals i Daily gift.
 - **Čitanje koda** (tri odvojena pregleda): run i loot, Home i dnevni sistemi, Arena / Shop / Ormar / J2 / Boosts / kozmetika / Settings. U tabelu su ušli samo nalazi koje sam provjerio u kodu ili probom.
-- **Smoke petlja:** svi `scripts/dev/*_smoke.gd`, svaki na praznom `user://` (kao `smoke-all.ps1 -CleanSave -Workers 1`), headless, `--audio-driver Dummy`, isti kriterij prolaza (exit 0 + „… OK“ + bez SCRIPT ERROR / Parse Error), timeout 420 s; pali su ponovljeni 3 puta.
+- **Smoke petlja:** svi `scripts/dev/*_smoke.gd`, svaki na praznom `user://` (kao `smoke-all.ps1 -CleanSave -Workers 1`), headless, `--audio-driver Dummy`, isti kriterij prolaza (exit 0 + „… OK“ + bez SCRIPT ERROR / Parse Error), timeout 420 s. Nijedan nije pao, pa su 3 puta ponovljeni oni koje dokumenti builda 23 / 24 vode kao nestabilne.
 - **Igra iz paketa (phone-like):** paket exportovan iz ovog stabla (`--export-pack "Android Release APK"`, 17,8 MB, 0 grešaka; bez `sync-svg-src`, bez AAB), RAM ≥ 2,5 GB provjeren. Iz paketa: matrica na 20:9 i 21:9 (stari save) i 16:9, plus `svg_source_smoke`, `touch_scroll_smoke`, `daily_goals_smoke` — sve prolazi, sve slike i skinovi su tu; Q-01 se vidi i u paketu.
 
 ## Nalazi
@@ -136,7 +136,21 @@ QA RESULT wardrobe_over_shop=BUG final_skin=
 
 ## Smoke petlja (`-CleanSave`, jedan worker)
 
-U toku.
+- **Pun prolaz: 174 / 174 OK** za 159 min (2026-12-29), stablo `6b9a851`, jedan Godot u isto vrijeme, uz 3 tuđa Godota druge sesije (watchdog je pauzirao petlju kad je trebalo). Najsporiji: `text_clip_audit_smoke` 111 s, `daily_goals_smoke` 71 s, `reduce_motion_smoke` 69 s, `endless_goals_smoke` 61 s.
+- **Nestabilni, 3 ponavljanja** (lista iz `build-23/integracija.md` § 3 i `build-23/K1-ocjena-i-tehnika.md` (d2)):
+
+| Smoke | Pun prolaz | Ponavljanja | Palo |
+|-------|-----------|-------------|------|
+| `journal_claim_smoke` | OK 23 s | OK 20 / 48 / 32 s | 0 / 3 |
+| `muncher_rig_smoke` | OK 12 s | OK 8 / 20 / 9 s | 0 / 3 |
+| `season_home_smoke` | OK 28 s | OK 23 / 40 / 28 s | 0 / 3 |
+| `boost_missing_to_camp_smoke` | OK 30 s | OK 30 / 40 / 38 s | 0 / 3 |
+| `field_harvest_smoke` | OK 31 s | OK 22 / 36 / 33 s | 0 / 3 |
+| `fix_tel6_smoke` | OK 30 s | OK 34 / 31 / 30 s | 0 / 3 |
+| `level_path_smoke` | OK 28 s | OK 23 / 34 / 32 s | 0 / 3 |
+
+- **Šum u logovima (nije nalaz):** 116 logova ima „resources still in use / ObjectDB instances leaked at exit“ (gašenje skriptom bez prozora). `save_lost_notice_smoke` namjerno kvari JSON („Parse JSON failed“, „unreadable save moved to …corrupt…“). Upozorenja „written by a newer game … read-only“ dolaze iz testa zaštite savea. Nijedna druga greška nije ispisana.
+- **Šta smokeovi ne pokrivaju:** sve prolazi, a Q-01 i Q-02 su ipak u buildu. Smokeovi rade headless (bez crtanja teksta), a `glyph_trim_pixel_check.gd` sve precrta prije slike (Q-15). Četiri smokea šalju Back (`daily_goals`, `journal_detail`, `run_pause_sound`, `run_head_contact`), ali samo kao `propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)` ili poziv `_notification` na runu. To zaobiđe `Window.go_back_requested` → `SceneTree._main_window_go_back`, a to je put kojim telefon gasi igru (`quit_on_go_back`). Zato su zeleni, a Q-02 ostaje. Test za Q-02 mora emitovati i `get_root().go_back_requested`.
 
 ## Povezano
 

@@ -350,7 +350,8 @@ func _on_double_pressed() -> void:
 	double_state = "loading"
 	_placement_busy = CONFIG.PLACEMENT_DOUBLE_LOOT
 	_apply_buttons()
-	AdManager.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT)
+	# N-13: Camp / Retry dok se reklama učitava je otkaže (ne iskače kasnije preko Campa ili runa).
+	AdManager.request_rewarded(CONFIG.PLACEMENT_DOUBLE_LOOT, self)
 
 
 func _on_revive_pressed() -> void:
@@ -359,7 +360,7 @@ func _on_revive_pressed() -> void:
 	revive_state = "loading"
 	_placement_busy = CONFIG.PLACEMENT_REVIVE
 	_apply_buttons()
-	AdManager.request_rewarded(CONFIG.PLACEMENT_REVIVE)
+	AdManager.request_rewarded(CONFIG.PLACEMENT_REVIVE, self)
 
 
 func _on_rewarded_completed(placement: String) -> void:
@@ -394,12 +395,14 @@ func _on_rewarded_ready() -> void:
 		_apply_buttons()
 
 
-func _on_rewarded_failed(placement: String, _reason: String) -> void:
+func _on_rewarded_failed(placement: String, reason: String) -> void:
 	_placement_busy = ""
+	# N-13: otkazana dok se učitavala (ekran je stao, npr. vodič je pauzirao igru) — nije „No ad".
+	var st := "ready" if reason == "cancelled" and AdManager.can_request_rewarded() else "none"
 	if placement == CONFIG.PLACEMENT_REVIVE:
-		revive_state = "none"
+		revive_state = st
 	else:
-		double_state = "none"
+		double_state = st
 	_apply_buttons()
 
 

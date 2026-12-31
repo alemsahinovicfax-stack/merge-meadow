@@ -204,7 +204,8 @@ static func ladder_average_seeds() -> float:
 func pip_kind(today: String) -> String:
 	if has_comeback():
 		return KIND_COMEBACK
-	if ActivityLog.day_number(today) >= 0 and pip_day != today:
+	# Datum vraćen unazad nije novi dan (review N-16) — kao touch().
+	if ActivityLog.day_number(today) >= 0 and ActivityLog.is_new_day(pip_day, today):
 		return KIND_DAILY
 	return KIND_NONE
 

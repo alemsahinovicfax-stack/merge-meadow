@@ -158,19 +158,31 @@ func claim(doubled: bool = false) -> void:
 	# Reklama „×2" upravo traje — Claim čeka njen ishod (inače bi odgledana reklama ostala bez nagrade).
 	if double_state == "loading":
 		return
+	if _take(doubled):
+		_present()
+
+
+## Review N-13: upiše nagradu (GameState + save) i pripremi header za let; false = nema šta uzeti
+## (modal se zatvori). Odvojeno od prikaza: ×2 se upiše odmah poslije reklame, a prikaz čeka hold.
+func _take(doubled: bool) -> bool:
 	var coins_before := int(GameState.wallet_coins)
 	var flowers_before := int(GameState.get_garden_crystal_total())
 	var got := GameState.claim_level_reward(season_id, n, doubled)
 	if got.is_empty():
 		modal.close(true)
 		_busy = false
-		return
+		return false
 	_got = got
-	Sfx.play("gift")
-	Sfx.haptic(30)
 	_shown = {"coins": coins_before, "flowers": flowers_before}
 	_hub_call("preview_top_counts", [coins_before, flowers_before])
 	claimed.emit(n)
+	return true
+
+
+## Zvuk, zatvaranje modala i let nagrade u header (poslije _take).
+func _present() -> void:
+	Sfx.play("gift")
+	Sfx.haptic(30)
 	_note_review_moment()
 	var starts := _chip_starts()
 	modal.close(true)
@@ -231,7 +243,9 @@ func _on_double_pressed() -> void:
 		return
 	double_state = "loading"
 	_apply_double()
-	AdManager.request_rewarded(MonetizationConfig.PLACEMENT_CHEST_DOUBLE)
+	# N-13: stranica Level Patha van ekrana (drugi tab huba) ili zatvorena dok se reklama učitava →
+	# reklama se otkaže i ne iskače na drugoj stranici.
+	AdManager.request_rewarded(MonetizationConfig.PLACEMENT_CHEST_DOUBLE, self)
 
 
 func _on_rewarded_completed(placement: String) -> void:
@@ -245,12 +259,17 @@ func _on_rewarded_completed(placement: String) -> void:
 	_show_doubled_chip()
 	Sfx.play("loot_double")
 	Sfx.haptic(30)
+	# N-13: ×2 se upiše ODMAH — hold je samo prikaz. Tween stoji dok je stranica van ekrana
+	# (PROCESS_MODE_DISABLED), a ubijena aplikacija u tom prozoru ne smije progutati odgledanu reklamu.
+	if not _take(true):
+		double_state = ""
+		return
 	var hold := DOUBLE_HOLD_SEC if UiMotion.fx() else DOUBLE_HOLD_SEC_CALM
 	var t := create_tween()
 	t.tween_interval(hold)
 	t.tween_callback(func() -> void:
 		double_state = ""
-		claim(true)
+		_present()
 	)
 
 
@@ -259,6 +278,11 @@ func _on_rewarded_failed(placement: String, reason: String) -> void:
 		return
 	# Dupli tap: reklama ovog dugmeta i dalje traje — ne pokazuj „No ad".
 	if reason == "busy" and AdManager.busy_placement() == placement:
+		return
+	# N-13: igrač je otišao dok se reklama učitavala — nije „No ad"; ponuda ostaje kad se vrati.
+	if reason == "cancelled":
+		double_state = "ready" if AdManager.can_request_rewarded() else "none"
+		_apply_double()
 		return
 	double_state = "none"
 	_apply_double()

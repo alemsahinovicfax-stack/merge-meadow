@@ -121,6 +121,11 @@ func _compare(label: String, scene: Node) -> void:
 		var wr := "PREWARM %-8s nacrtano %d zapamćenih glifova prije novog rasporeda" % [label, warmed]
 		print(wr)
 		_rows.append(wr)
+	# B0 (Q-01 / Q-15): igra poslije brisanja ništa ne precrtava — tekst koji je već nacrtan ostaje
+	# u komandama crtanja. Ovo je slika koju igrač vidi; mora biti ista kao A2.
+	await _frames(3)
+	var b0 := _svp.get_texture().get_image()
+	var changed0 := _diff_count(a2, b0)
 	scene.propagate_notification(Control.NOTIFICATION_THEME_CHANGED)
 	for n in scene.find_children("*", "CanvasItem", true, false):
 		(n as CanvasItem).queue_redraw()
@@ -128,16 +133,20 @@ func _compare(label: String, scene: Node) -> void:
 	var b := _svp.get_texture().get_image()
 	var after := _entries_at_1()
 	var changed := _diff_count(a2, b)
-	var row := "PIX %-8s %dx%d  A-A2 %d  A2-B %d  (od %d)  keš 1,0 unosa (po varijacijama) prije %d, obrisano %d, poslije novog rasporeda %d  shadera s TIME %d" % [
-		label, a.get_width(), a.get_height(), noise, changed, a.get_width() * a.get_height(), before, removed, after, saved.size()]
+	var row := "PIX %-8s %dx%d  A-A2 %d  A2-B0 %d  A2-B %d  (od %d)  keš 1,0 unosa (po varijacijama) prije %d, obrisano %d, poslije novog rasporeda %d  shadera s TIME %d" % [
+		label, a.get_width(), a.get_height(), noise, changed0, changed, a.get_width() * a.get_height(), before, removed, after, saved.size()]
 	print(row)
 	_rows.append(row)
-	if noise != 0 or changed != 0:
+	# Polje: B (prisilno precrtavanje svega) pomjeri nasumične latice ambijenta — tu vrijedi samo B0.
+	if noise != 0 or changed0 != 0 or (changed != 0 and label != "field"):
 		_fails += 1
 	var dir := OS.get_environment("MM_SHOTS")
 	if not dir.is_empty():
 		a2.save_png(dir.path_join("%s_A.png" % label))
 		b.save_png(dir.path_join("%s_B.png" % label))
+		b0.save_png(dir.path_join("%s_B0.png" % label))
+		if changed0 != 0:
+			_diff_image(a2, b0).save_png(dir.path_join("%s_diff0.png" % label))
 		if changed != 0:
 			_diff_image(a2, b).save_png(dir.path_join("%s_diff.png" % label))
 	_unfreeze(saved)
@@ -195,6 +204,15 @@ func _run() -> void:
 		hub.call("go_to_page", int(pages[label]), false)
 		await _frames(90)
 		await _compare(label, hub)
+	# Q-01: polje sezone — dugme Play crta tekst u _draw i ne precrtava se dok igrač ništa ne dira.
+	hub.call("go_to_page", MetaHubPages.MAIN, false)
+	await _frames(30)
+	var home_page: Node = hub.find_child("Page_%d" % MetaHubPages.MAIN, true, false)
+	var stage: Node = home_page.get_node_or_null("%SeasonStage") if home_page else null
+	if stage != null:
+		stage.call("open_season_field", str(_gs.get("active_season_id")), false)
+		await _frames(90)
+		await _compare("field", hub)
 	hub.queue_free()
 	await _frames(3)
 

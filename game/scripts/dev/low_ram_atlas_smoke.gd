@@ -6,6 +6,8 @@ extends SceneTree
 ##  3. Shop: vidljive kartice skinova imaju Pipa;
 ##  4. run (SceneRouter, kao Play): ostaje samo nošeni skin (+ skinovi živih Pipova);
 ##  5. povratak u hub na Home: opet samo nošeni skin dok igrač ne priđe Shopu.
+## Review N-19: i slike ukrasa staze (Looks → Trail) čekaju isto pravilo — na Homeu se ne učitaju ni
+## kad je kartica u vidljivom dijelu Looksa (1c), a na Shopu se učitaju (3b).
 ## Bez force(1) (normalan telefon) Shop traži atlase već na Homeu — provjerava se u 1b.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/low_ram_atlas_smoke.gd
 
@@ -14,6 +16,7 @@ const SETTLE_CAP_MS := 90000
 ## -s skripta se prevodi prije autoloada: item_preview.gd / ui_pip.gd (koriste GameState) se učitavaju tek u _run.
 const ITEM_PREVIEW_PATH := "res://scripts/ui/item_preview.gd"
 const UI_PIP_PATH := "res://scripts/visual/ui_pip.gd"
+const TRAIL_ITEM := "trail_windmill"
 
 var _backup := ""
 var _failed := false
@@ -87,6 +90,37 @@ func _only_equipped(where: String) -> void:
 		print("low_ram_atlas_smoke: %s OK — atlasi %s" % [where, str(keys)])
 
 
+## Shop u hubu (stranica SHOP) — čvor koji daje kartice Looksa.
+func _hub_shop(hub: Node) -> Node:
+	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
+	var page := host.get_node_or_null("Page_%d" % MetaHubPages.SHOP)
+	if page == null:
+		return null
+	if page.has_method("get_cosmetic_card"):
+		return page
+	for n in page.find_children("*", "", true, false):
+		if n.has_method("get_cosmetic_card") and n.has_method("page_node"):
+			return n
+	return null
+
+
+## Pregled kartice ukrasa staze, Looks odskrolan tako da je kartica u vidljivom dijelu.
+func _trail_preview_in_view(hub: Node) -> Control:
+	var shop := _hub_shop(hub)
+	if shop == null:
+		return null
+	var card := shop.call("get_cosmetic_card", TRAIL_ITEM) as Control
+	if card == null:
+		return null
+	shop.call("select_tab", "looks", false)
+	await _frames(3)
+	var page: ScrollContainer = shop.call("page_node", "looks")
+	var box := page.get_child(0) as Control
+	page.scroll_vertical = int(maxf(0.0, card.get_global_rect().position.y - box.get_global_rect().position.y - 260.0))
+	await _frames(4)
+	return card.get("preview") as Control
+
+
 ## Kartice skinova u Looksu (ItemPreview s Pipom, async).
 func _shop_previews(hub: Node) -> Array[Control]:
 	var out: Array[Control] = []
@@ -136,6 +170,21 @@ func _run() -> void:
 	await _wait(4.0)
 	_only_equipped("Home")
 
+	# 1c. N-19: ukras staze u vidljivom dijelu Looksa, a Shop je dvije stranice dalje → slike čekaju.
+	var trail := await _trail_preview_in_view(hub)
+	if trail == null:
+		_fail("no Shop trail decor preview (%s) in the hub" % TRAIL_ITEM)
+	else:
+		await _wait(1.5)
+		if bool(trail.call("decor_loaded")):
+			_fail("Home: the trail decor preview loaded its art while the Shop is two pages away (N-19)")
+		else:
+			print("low_ram_atlas_smoke: Home OK — ukras staze čeka")
+		# Looks nazad na vrh: koraci 2 i 3 gledaju kartice skinova (vrh liste).
+		var looks: ScrollContainer = _hub_shop(hub).call("page_node", "looks")
+		looks.scroll_vertical = 0
+		await _frames(4)
+
 	# 2. Journal je susjed Shopa: pregledi traže atlase.
 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	var previews := _shop_previews(hub)
@@ -173,6 +222,18 @@ func _run() -> void:
 		_fail("Shop: no skin preview shows Pip")
 	else:
 		print("low_ram_atlas_smoke: Shop OK — Pip na %d vidljivih kartica" % shown)
+
+	# 3b. N-19: na Shopu se ukras staze učita kad mu igrač priđe u Looksu.
+	if trail != null and is_instance_valid(trail):
+		trail = await _trail_preview_in_view(hub)
+	if trail != null:
+		t0 = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 10000 and not bool(trail.call("decor_loaded")):
+			await process_frame
+		if not bool(trail.call("decor_loaded")):
+			_fail("Shop: the trail decor preview should load its art")
+		else:
+			print("low_ram_atlas_smoke: Shop OK — ukras staze učitan")
 
 	# 4. Run kao Play: ostaje nošeni skin.
 	_gs.call("set_active_season", "country_bloom")

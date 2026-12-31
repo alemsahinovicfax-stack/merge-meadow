@@ -6,7 +6,7 @@ tags: [tehnicko, performanse, fps, build-24]
 povezano:
   - performanse
   - greske-katalog
-ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); krug 5: Pip rig čuva sagrađen pogled (prelaz hod ↔ stajanje 5–7 → ~2 ms, release_pip 9,4 → 5,4 ms, slike iste i za Pipa polja), arena_redesign_smoke sam postavlja sezonu, F3 na zasebnoj grani (vlasnik odobrio), review N-09 / N-10 popravljene; krug 6: perf_suite p99 s prozorom (cijela grana: Home main p99 13 → 3 ms), prvi frejm poslije release_pip nije sporiji; krug 7 (spojeni sljedeći build): pogled za hod Pipa unaprijed (prvi release_pip 7,8–10,6 → 4,5–7,0 ms), otvaranje polja bez osvježavanja skrivenog sheeta (sync_content 15,9 → 9,9 ms), livada susjednih karata unaprijed (swipe 15,4 → 4,9 ms), nove stavke b24 bez nalaza."
+ai_sažetak: "FPS b24: kraći frejm bez vizuelne promjene — Home polje 5,2 → 2,0 ms glavnog threada (slojevi umjesto ponovnog crtanja), otvaranje polja ~20 ms kraće; krug 2: Pip atlas bez rastera na glavnom threadu (start), prvo otvaranje polja 240 → ~110 ms, 6 smokeova bez fiksnog čekanja; krug 3: pečenje Arene van boot frejma (najgori 79–173 → 55–69 ms), postepena gradnja staze i livade (korak ≤ ~3–4 ms) za redizajn, shaderi provjereni; krug 4: skriveni oblačić i Pip rigovi stoje (Home main 0,36 → 0,27 ms), prva debela linija nije skupa (nije reprodukovano); krug 5: Pip rig čuva sagrađen pogled (prelaz hod ↔ stajanje 5–7 → ~2 ms, release_pip 9,4 → 5,4 ms, slike iste i za Pipa polja), arena_redesign_smoke sam postavlja sezonu, F3 na zasebnoj grani (vlasnik odobrio), review N-09 / N-10 popravljene; krug 6: perf_suite p99 s prozorom (cijela grana: Home main p99 13 → 3 ms), prvi frejm poslije release_pip nije sporiji; krug 7 (spojeni sljedeći build): pogled za hod Pipa unaprijed (prvi release_pip 7,8–10,6 → 4,5–7,0 ms), otvaranje polja bez osvježavanja skrivenog sheeta (sync_content 15,9 → 9,9 ms), livada susjednih karata unaprijed (swipe 15,4 → 4,9 ms), nove stavke b24 bez nalaza.; krug 8: Home i susjedi u threadu od _init autoloada (prvi frejm 9 → 1–2 s, Home 1,4–4,2 s ranije), sivi shader pod splashom; nalazi: Ormar 0,5–0,75 s na otvaranju polja, start runa 0,29 s, povratak u hub 0,25 s"
 ---
 
 # FPS optimizacija — build 24 (2026-12-27)
@@ -33,6 +33,8 @@ Cilj: kraće vrijeme frejma, **bez ikakve vizuelne ili gameplay promjene**. Gran
 | 14 | Pogled za hod Pipa polja unaprijed (krug 7) | `71542c0` | prvi `release_pip` 7,8–10,6 → 4,5–7,0 ms; gradnja 8 ms u mirnom frejmu |
 | 15 | Otvaranje polja: skriven Boosts sheet i isti stilovi se ne diraju (krug 7) | `c2eafbd` | `sync_content` 15,9 → 9,9 ms; `home_open_close` p99 51,6 → 28,6 ms |
 | 16 | Karte sezona: livada susjeda unaprijed (krug 7) | `b5544b3` | swipe na novu sezonu 15,4 → 4,9 ms |
+| 17 | Hladan start: Home i susjedi u threadu od `_init` autoloada (krug 8) | `79c963d` | prvi frejm 8,9–9,0 → 0,9–2,0 s; do prvog frejma Homea −1,4…−4,2 s (vlasnik, čist, D4) |
+| 18 | Sivi shader polja u prvom frejmu, pod splashom (krug 8) | `355f470` | frejm 41–86 ms na ~1,3 s poslije Homea: 6 / 6 → 0 / 6 startova; prvi frejm +48–73 ms crtanja |
 
 Testovi i alati (krug 2): smokeovi bez fiksnog čekanja `ae40b64`, `run_perf_bench` `e38856b`, `restore_save` čeka pozadinski save `aca1e5f`.
 
@@ -637,6 +639,166 @@ Poslije kruga 7:
 - 14 smokeova Pipa i polja OK;
 - alati za ovaj krug: `148e13c` (`run_early` / `run_mid` / `run_late`, `MM_PART` `prebuild` / `backdrop` / `cardfirst` / `swipes`).
 
+## Krug 8 — hladan start i trzaji (2026-12-29)
+
+Cilj: ono što igrač na telefonu najviše osjeti — koliko traje od pokretanja do Homea i koliko trzaja ima prvi put na svakom mjestu.
+
+**Alat: `cold_start_probe.gd` (dev, `093b695`).** Oponaša start igre:
+- hub se učita u `_initialize`, kao glavna scena u `Main::start`;
+- bilježi vrijeme svake faze i svaki frejm (glavni thread i crtanje odvojeno, novi čvorovi po podstablu, teksture);
+- pa prolazi tok kao igrač: Camp, Arena (sipanje, merge), Home, polje, Boosts sheet, Endless run, pad, loot, Revive, run, pad, loot, povratak u hub.
+
+Uslovi mjerenja:
+- prozor van ekrana, 540 × 960, OpenGL, `--audio-driver Dummy`;
+- kopija savea u scratch APPDATA: vlasnikov save, čist save, D4 (`MM_LOW_RAM=1`);
+- `MM_BOOT_PREFETCH=1`, jer s `-s` skriptom igra inače ne traži stranice unaprijed (§ 26).
+
+Laptop je bio pod opterećenjem drugih sesija (CPU 35–100 % prije svakog starta), pa se apsolutni brojevi pomjeraju. Zato je svaka izmjena mjerena A/B, naizmjenično, 3 kruga po saveu.
+
+### Polazno stanje — faze hladnog starta (vlasnikov save, dva toka)
+
+| Faza | Vrijeme |
+|---|---|
+| Prozor i GL kontekst (`[Servers] Display`, `--benchmark`) | 9,7 s (5–15 s: AMD drajver pod opterećenjem, šum) |
+| Rendering server | 1,2 s |
+| Autoloadi: prevođenje skripti i `_init` (`Load Autoloads`) | 4,4 s |
+| Učitavanje huba (`meta_hub.tscn`) | 1,6–1,9 s |
+| `_ready` autoloada (GameState 35 ms, u tome i učitavanje savea) | ~40 ms |
+| `_ready` huba | 121 ms |
+| Hub → Home: **sinhrono učitavanje `main_menu.tscn`** u prvom frejmu | **8,3 s** |
+| `_ready` Homea / Journala / Campa | 146 / 9 / ~100 ms |
+| Prvi frejm (pod splashom), ukupno | 8,6–9,2 s (crtanje 190–232 ms) |
+| Od pokretanja do prvog frejma Homea | 26,4–26,9 s |
+
+- **Prvi dozvoljeni tap:** ulaz nije blokiran na startu. `SceneRouter` blokira tap samo 400 ms poslije `change_to`, a nav huba nije zaključan. Tap je dakle dozvoljen od prvog frejma Homea.
+- Frejmovi preko 50 ms traju još 1,7–2,9 s poslije prvog frejma Homea (`settled` u tabelama).
+- **Shaderi — prvi i drugi start:**
+  - Isti tok je pokrenut po dva puta s praznim kešom shadera i s kešom (`user://shader_cache` iz prvog starta).
+  - Ni na jednom mjestu nema razlike veće od šuma (tabela ispod).
+  - Jedini stalan trošak prvog crtanja je sivi shader polja: 37–87 ms crtanja u svakom startu, i s kešom (§ 27).
+  - Prva debela linija (pravilo 17) ni ovdje nije reprodukovana (kao § 17).
+  - Drugih skokova samo crtanja (37–60 ms, bez novih čvorova) ima, ali u slučajnim trenucima i na obje strane A/B. Zato opšti „canvas warm-up" svih vrsta crtanja nije uveden: nije bilo čega dokazati.
+
+### Trzaji po mjestu (6 tokova, vlasnikov save: 2 bez izmjene 26, 4 s njom; svi bez izmjene 27)
+
+Najgori frejm po koraku, u ms; „>33 / >50" je medijan broja takvih frejmova.
+
+| Mjesto | Najgori (medijan, raspon) | >33 / >50 | Uzrok | Čiji je kod |
+|---|---|---|---|---|
+| Prvi frejm (pod splashom) | 8 600–9 200 bez § 26; 750–1 030 s § 26 | — | `main_menu.tscn` sinhrono | **§ 26** |
+| Home, prvih 8 s | 59 (57–61) | 4 / 2 | 0,7 s: HarvestBurst prewarm + lista Journala, 40–46 ms main; 1,3 s: sivi shader, 37–87 ms crtanja; 1,75 s: Shop `TabEnd` ×69, 49–60 ms; 2,6 s: Settings prebuild + Arena `ChipBake` u istom frejmu, 44–52 ms | U4 · **§ 27** · U0a · hub (U0b) |
+| Prvi ulazak u Camp | 28 (18–29) | 0 / 0 | — | — |
+| Prvi ulazak u Arenu | 12 (12–30) | 0 / 0 | — | — |
+| Prvo sipanje u Areni | 21 (19–48) | 0 / 0 | — | — |
+| Prvi merge u Areni | 6 (5–27) | 0 / 0 | — | — |
+| **Prvo otvaranje polja** | **647 (526–751)** | 2 / 2 | Ormar unaprijed: `_rebuild_grid` gradi ~340 `item_card` (+749 čvorova, +16 MB tekstura) u jednom pozivu, 0,5 s poslije otvaranja | Ormar (`wardrobe_sheet.gd`, `main_menu._prewarm_wardrobe_soon`) |
+| Prvi Boosts sheet | 46 (31–55) | 1 / 0 | SeasonTitle pill + KeptNote | U3b |
+| **Start runa** | **289 (196–412)** | 2 / 2 | RunScene: 339 čvorova, a u `_ready` sinhrono ~20 SVG-ova grmlja, ikone, pickup atlas i muzika (`--verbose`). Drugi put (Revive) 96–125 ms | run (`scripts/run/*`, `ui_run.gd`) |
+| Prvi run: pickup, žbun, rasipanje | 30 (15–42) | 0 / 0 | prva prepreka (`obstacle`), 38 ms main | run |
+| Kraj runa → loot | 61 (48–138) | 2 / 1 | LootScreen + GlyphPrewarm; drugi put 34–55 | `loot_screen.gd` (malo) |
+| Revive | 114 (96–126) | 1 / 1 | RunScene ponovo | run |
+| Povratak u hub (To Camp) | 248 (168–262) | 2 / 2 | hub i 3 stranice (900–1 000 čvorova) u jednom frejmu; pa Shop `TabEnd` 49–60 ms | U0b · U0a |
+
+Prvi start (prazan keš shadera) prema drugom (keš), najgori frejm po koraku, dva para:
+
+| Korak | Prvi start | Drugi start |
+|---|---|---|
+| prvi frejm | 973 / 1 031 | 991 / 752 |
+| Home 8 s | 57 / 58 | 57 / 61 |
+| otvaranje polja | 545 / 736 | 526 / 560 |
+| Boosts sheet | 31 / 43 | 49 / 34 |
+| start runa | 288 / 196 | 251 / 290 |
+| prvi run | 17 / 15 | 37 / 40 |
+| kraj runa → loot | 59 / 60 | 61 / 48 |
+| Revive | 105 / 96 | 113 / 114 |
+| povratak u hub | 251 / 168 | 245 / 192 |
+
+### 26. Home i susjedi u threadu od `_init` autoloada (`scene_router.gd`, `79c963d`)
+
+**Problem:**
+- Hub u prvom frejmu gradi početnu stranicu (Home) preko `SceneRouter.packed(main_menu.tscn)`. To je bilo **sinhrono učitavanje cijele stranice**: skripte, scene i teksture.
+- Na laptopu pod opterećenjem to traje 8,3 s na glavnom threadu, dok splash stoji.
+- Hub je susjede (Journal, Camp) tražio u threadu tek u svom `_ready`, pa ih je prvi frejm dočekao napola učitane.
+
+**Izmjena:**
+- `SceneRouter._init` (autoload se instancira u `Main::start`, prije huba) traži Home, Journal i Camp u threadu (`BackgroundLoad.request`).
+- Oni se učitavaju dok glavni thread prevodi ostale autoloade i učitava hub.
+- `packed()` preuzme učitano (`load_threaded_get`, čeka samo ostatak) i zapamti scenu kao i prije.
+- `is_kept()` vraća `true` i za scenu u toku, pa hub istu scenu ne traži ponovo.
+- Isti `PackedScene`, isti čvorovi, bez vizuelne promjene.
+- Samo pravi start igre: s `-s` / `--script` (GUT, smokeovi, alati) je ugašeno; okolina `MM_BOOT_PREFETCH=1` / `0` ga pali ili gasi.
+- Provjera na pravom startu (glavna scena, `--verbose`, vlasnikov save):
+  - `main_menu.tscn` je gotov u threadu 3 s prije `meta_hub.tscn`;
+  - Journal je gotov prije huba, Camp 0,5 s poslije.
+
+**A/B** (`abcold boot`, `MM_FLOW=0`, 6 s Homea), medijan A → B, u zagradi koliko je krugova B niži:
+
+| Mjera | Vlasnikov save | Čist save | D4 (mali RAM) |
+|---|---|---|---|
+| Prvi frejm | 8 953 → **2 027** ms (3/3) | 9 039 → **899** ms (3/3) | 6 893 → **1 831** ms (3/3) |
+| Hub `_ready` → prvi frejm Homea | 8 835 → **1 877** ms (3/3) | 8 886 → **721** ms (3/3) | 6 746 → **1 650** ms (3/3) |
+| Od pokretanja do prvog frejma Homea | 17 654 → **15 197** ms (2/3) | 19 467 → **15 295** ms (3/3) | 14 678 → **12 948** ms (2/3) |
+| Od GL konteksta do prvog frejma Homea | 15 704 → 14 515 (1 krug) | 15 615 → **13 475** ms (2/3) | 12 662 → **11 250** ms (2/3) |
+| Do kraja zadnjeg frejma > 50 ms (`settled`) | 19 383 → **17 091** ms (2/3) | 21 424 → **18 239** ms (3/3) | 17 417 → **15 367** ms (2/3) |
+| Najgori frejm Homea, 6 s | 58 → 60 | 92 → 84 | 52 → 60 |
+
+- Prvi frejm je 5–8 s kraći u svakom krugu.
+- Ukupno do Homea igrač čeka 1,4–4,2 s kraće (medijan).
+- Faza autoloada (`init`) je zato duža: 6,7 → 11,4 s na vlasnikovom saveu, 0–1/3 krugova niži.
+  - Thread koji učitava stranice dijeli CPU s glavnim threadom koji prevodi autoloade. Laptop je već bio pun drugih sesija.
+  - Glavni thread čeka i skripte koje thread već učitava.
+  - Posao se samo preraspodijelio, a ukupno je kraće. Na telefonu sa slobodnim jezgrama dobitak bi trebao biti veći, ali to treba izmjeriti na telefonu.
+- Trzaji na Homeu se ne mijenjaju: isti su, samo dođu ranije.
+
+### 27. Sivi shader polja u prvom frejmu, pod splashom (`scene_router.gd`, `355f470`)
+
+**Problem:**
+- Sivi shader polja (`SeasonFieldFlower`) košta 40–86 ms crtanja u frejmu u kojem se prvi put nacrta. To se ponavlja u svakom startu, i s kešom shadera.
+- Hub ga je grijao 1,5 s poslije starta (`_prewarm_field`, izmjena 8), u frejmu na ~1,3 s poslije prvog frejma Homea. Tada igrač već tapka.
+
+**Izmjena:**
+- Pod istim uslovom kao § 26, `SceneRouter._ready` odgodi (`call_deferred`) `SeasonFieldFlower.prewarm_grey(root)`.
+- Taj poziv se izvrši u prvom frejmu, prije crtanja, dok je splash još na ekranu (pravila 14 i 17).
+- Crta se isti sićušni, skoro providni `ColorRect` 2 × 2 px, alfa 0,01, 0,2 s, kao što ga je hub crtao u svom gornjem lijevom uglu.
+- Hubov kasniji poziv tada ništa ne radi (jednom po procesu).
+
+**A/B** (`abcold grey`, vlasnikov i čist save, 3 + 3 kruga):
+
+| Mjera | A (samo § 26) | B (§ 26 + 27) |
+|---|---|---|
+| Frejm sivog shadera na Homeu | 6 / 6 startova: 48, 54, 46 / 41, 56, 86 ms (crtanje 40–82) na 1,27–1,33 s | **0 / 6** — nijedan frejm s crtanjem > 30 ms u 1,0–1,6 s |
+| Crtanje prvog frejma | 226 / 143 ms | 274 / 216 ms (+48 / +73 ms, pod splashom) |
+| Home 6 s, frejmova > 50 ms (čist save) | 3 | **1** (2/3) |
+| Home 6 s, zbir frejmova > 33 ms (čist save) | 319 ms | **199 ms** (2/3) |
+
+- Na vlasnikovom saveu najgori frejmovi Homea u B (91–127 ms) nisu od ove izmjene:
+  - B1, 91 ms na 2,66 s: isti frejm Settings prebuilda i Arene kao u A (§ nalaz 6), ovaj put duži.
+  - B2 i B3, 127 i 103 ms na 3,5–4,6 s: skokovi glavnog threada bez novih čvorova i tekstura. Isti takav ima i A3 (87 ms).
+  - Izmjena dira samo crtanje u prvom frejmu, pa su ti skokovi opterećenje laptopa.
+  - Na šum upućuje i faza `init`: ona prethodi izmjeni, a ipak se razlikuje po ±3 s između strana.
+- Prvi frejm Homea u vremenu nije pomjeren mjerljivo: razlika A/B je u šumu (hub → Home ±0,5 s, zavisi od čekanja na thread Campa).
+
+### Nalazi za druge pakete i zabranjene fajlove (zapisano, nije mijenjano)
+
+Poredano po tome koliko igrač osjeti:
+
+1. **Prvo otvaranje polja: 526–751 ms (Ormar).**
+   - Gdje: `main_menu._prewarm_wardrobe_soon` → `wardrobe_sheet.gd` `_rebuild_grid`. Gradi ~340 `item_card` u jednom pozivu, 0,5 s poslije otvaranja polja.
+   - Prijedlog: gradnja u komadima ≤ 2,5 ms po frejmu (pravilo 12), ili tek kad igrač otvori Ormar.
+   - Kod Ormara je sada u popravci, pa nije diran.
+2. **Start runa: 250–290 ms main, prvi put** (Revive, ista scena drugi put: 96–125 ms).
+   - Razlika od ~170 ms je sinhrono učitavanje u `_ready` RunScene: ~20 SVG-ova grmlja sezone, ikone (`icon_pause`, `icon_half`, `icon_sound`), `gust_streak`, `progress_flag`, `pickup_fx_atlas`, muzika runa.
+   - Prijedlog: `BackgroundLoad` te liste dok igrač stoji na Homeu, i držati ih kao `SceneRouter` scene.
+   - Fajlovi: `scripts/run/*` (niko ne dira), `ui_run.gd`, `run_trail_decor.gd`.
+3. **Povratak u hub: 168–262 ms** (U0b).
+   - Hub i 3 stranice (900–1 000 čvorova) u jednom frejmu.
+   - Susjedi bi mogli doći frejm-dva kasnije, kao Shop i Arena na startu.
+4. **Shop `TabEnd` ×69: 49–60 ms** (U0a), na ~1,75 s poslije starta i ponovo poslije povratka u hub.
+5. **Home, 0,7 s poslije starta: 40–46 ms** (U4 / U0b): `prewarm_reward_burst` (HarvestBurst ×25) iz Journala, u istom frejmu s listom Journala.
+6. **Settings prebuild + Arena `ChipBake` u istom frejmu, 44–52 ms** (hub, U0b): `prebuild_over` sinhrono učita `settings_screen.tscn`. Razmaknuti ih za frejm ili tražiti scenu u threadu.
+7. **Prvi Boosts sheet 31–55 ms** (U3b).
+8. **Prvi loot 48–78 ms**, drugi 34–55 (`loot_screen.gd`): mala razlika, nije rađeno.
+
 ## Nalazi za sesiju „Optimizacija memorije, starta i paketa" (zapisano, nije mijenjano)
 
 - `hub_load` 12,7 s pod opterećenjem; `hub_home_idle` main 3,0 ms zbog gradnje stranica u pozadini (ta grana je već prebacila susjedne stranice u thread).
@@ -662,6 +824,10 @@ Poslije kruga 7:
 10. **Skrol Journala** (`main` 4,7 ms stalno, p99 19 ms) — za U4 (novi Journal), § Nalazi za pakete redizajna.
 11. **Prvo crtanje livade nove sezone na kartici** (`main` 10–27 ms prvog frejma swipea) — za U1 (`season_backdrop.gd`).
 12. **`fixes_1016_smoke` zavisi od savea** (pada na kopiji vlasnikovog savea, s `-CleanSave` prolazi) — za integraciju.
+13. **Prvo otvaranje polja 526–751 ms** — Ormar unaprijed gradi ~340 kartica u jednom pozivu (krug 8, nalaz 1). Za kod Ormara.
+14. **Prvi start runa 250–290 ms** — sinhrono učitavanje grmlja, ikona i atlasa u `_ready` RunScene (krug 8, nalaz 2). Za run fajlove.
+15. **Povratak u hub 168–262 ms** — hub i 3 stranice u jednom frejmu (krug 8, nalaz 3). Za U0b.
+16. **Dobitak § 26 na telefonu** — na laptopu pod opterećenjem faza autoloada je duža za 3–5 s (thread dijeli CPU); izmjeriti vrijeme do Homea na telefonu.
 
 ## Povezano
 

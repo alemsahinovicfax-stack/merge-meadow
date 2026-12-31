@@ -68,6 +68,18 @@ static func day_number(key: String) -> int:
 	return int(floorf(float(unix) / 86400.0))
 
 
+## Review N-16: je li `today` novi dan poslije `last` (dana kad je dnevna stvar zadnji put uzeta).
+## Sat vraćen unazad (today prije last) NIJE novi dan — dnevni limit vrijedi dok kalendar opet ne
+## pređe `last`; isto pravilo kao DailyGiftDomain.touch. Prazan ili neispravan ključ: staro
+## pravilo (različit ključ = novi dan), pa pokvaren save nikad ne zaključa poklon.
+static func is_new_day(last: String, today: String) -> bool:
+	var a := day_number(last)
+	var b := day_number(today)
+	if a < 0 or b < 0:
+		return last != today
+	return b > a
+
+
 ## Lokalni datum za unix vrijeme (stari save zna samo first_launch_unix).
 static func local_day_key(unix: int) -> String:
 	var bias := int(Time.get_time_zone_from_system().get("bias", 0))

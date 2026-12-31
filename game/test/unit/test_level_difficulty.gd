@@ -1,5 +1,6 @@
 ## Build 24 · težina levela 15–25 (BAL-01, docs/06-production/build-24/tezina-levela.md): blaža kriva i
-## Second wind iza prekidača u levels.json "assist" — po defaultu ISKLJUČENI, igra je tada ista kao prije.
+## Second wind iza prekidača u levels.json "assist". Review N-28: Second wind je UKLJUČEN, blaža kriva
+## isključena; isključeno = igra ista kao prije (testovi „off" ga gase sami).
 ## Brojač padova zaredom (po sezoni, u saveu), zaključan run (Revive ga ne mijenja), Endless i ponavljanje
 ## pređenog levela bez pomoći, analitika (`sw` / `swr` / `swp`, `second_wind`). Run scena: level_assist_smoke.
 extends "res://test/unit/game_state_test_base.gd"
@@ -65,20 +66,22 @@ func _pass_frontier() -> void:
 
 # --- prekidači ------------------------------------------------------------------------
 
-func test_switches_are_off_in_the_data() -> void:
+func test_switches_in_the_data() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(RunLevelLibrary.LEVELS_PATH))
 	assert_true(raw is Dictionary and (raw as Dictionary).has("assist"), "levels.json has the assist block")
 	var assist: Dictionary = (raw as Dictionary).get("assist", {})
 	assert_false(bool(assist.get("gentle_curve", true)), "gentle curve OFF until the data says so")
-	assert_false(bool(assist.get("second_wind", true)), "Second wind OFF until the data says so")
+	# Review N-28: Second wind ON — pomaže samo poslije 3 pada zaredom; bez njega lagan igrač ne pređe L20.
+	assert_true(bool(assist.get("second_wind", false)), "Second wind ON (review N-28)")
 	assert_false(RunLevelLibrary.gentle_curve_enabled)
-	assert_false(RunLevelLibrary.second_wind_enabled)
+	assert_true(RunLevelLibrary.second_wind_enabled)
 	assert_eq(RunLevelLibrary.second_wind_after_fails, 3)
 	assert_almost_eq(RunLevelLibrary.second_wind_cut_per_step, 0.1, 0.0001)
 	assert_almost_eq(RunLevelLibrary.second_wind_max_cut, 0.3, 0.0001)
 
 
 func test_off_means_the_game_is_as_before() -> void:
+	RunLevelLibrary.set_assist(false, false)
 	for n in range(1, 26):
 		var cfg = RunLevelLibrary.get_level(n)
 		assert_same(cfg, RunLevelLibrary.base_level(n), "level %d is the table row" % n)
@@ -150,6 +153,33 @@ func test_second_wind_steps_with_fails_in_a_row() -> void:
 	assert_eq(_gs.level_path_domain.fail_streak_of(SID, 18), 0)
 	_gs.begin_fresh_run()
 	assert_eq(_gs.run_second_wind_cut, 0.0, "a new level starts without help")
+
+
+## Review N-28: Second wind kako ide u igru (levels.json) — besplatan i bez reklame. Tri obična pada
+## zaredom (bez Revivea, bez ijedne reklame) i sljedeći pokušaj ima manje prepreka; ništa se ne plaća,
+## isto i kad su reklame uklonjene; nijedno mjesto reklame ni ponuda u Shopu ga ne prodaje.
+func test_shipped_second_wind_is_free_and_needs_no_ad() -> void:
+	assert_true(RunLevelLibrary.second_wind_enabled, "levels.json: Second wind ON")
+	assert_false(RunLevelLibrary.gentle_curve_enabled, "levels.json: only Second wind (gentle curve OFF)")
+	_gs.level_path_domain.set_level(SID, 18)
+	_gs.wallet_coins = 1234
+	for _i in 2:
+		_fail_frontier()
+	_gs.begin_fresh_run()
+	assert_eq(_gs.run_second_wind_cut, 0.0, "two fails: no help yet")
+	_gs.finish_run({}, 0, true, 12.0, 0)
+	var wallet: int = _gs.wallet_coins
+	for removed in [false, true]:
+		_gs.ads_removed = removed
+		_gs.begin_fresh_run()
+		assert_almost_eq(_gs.run_second_wind_cut, 0.1, 0.0001, "3 fails in a row (ads removed: %s)" % removed)
+		assert_true(_gs.is_second_wind_run())
+		assert_almost_eq(_gs.get_active_run_level_config().obstacle_scale, 0.9, 0.0001)
+	assert_eq(_gs.wallet_coins, wallet, "Second wind costs nothing")
+	for placement in MonetizationConfig.REWARDED_PLACEMENTS:
+		assert_eq(str(placement).find("wind"), -1, "no ad placement sells Second wind")
+	for sku in MonetizationConfig.IAP_PRODUCTS:
+		assert_eq(str(sku).find("wind"), -1, "no paid offer sells Second wind")
 
 
 ## Build 24 pregled #5: izlaz iz runa (Pauza → Quit) nije pad — niz padova ostaje isti (ni ne
@@ -255,6 +285,7 @@ func test_streak_is_per_season_level_and_saved() -> void:
 # --- analitika ------------------------------------------------------------------------
 
 func test_game_notes_a_new_step_only() -> void:
+	RunLevelLibrary.set_assist(false, false)
 	_gs.level_path_domain.set_level(SID, 16)
 	for _i in 10:
 		_fail_frontier()

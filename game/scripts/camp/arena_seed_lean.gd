@@ -69,6 +69,11 @@ func is_active() -> bool:
 	return _held != null or not _targets.is_empty()
 
 
+## Q-14: prati li nagib baš ovu sjemenku (dva prsta: puštanje druge ne gasi nagib).
+func holds(chip: ArenaSeedChip) -> bool:
+	return chip != null and is_instance_valid(_held) and _held == chip
+
+
 ## Sjemenke koje se trenutno naginju (ili vraćaju) — testovi.
 func leaners() -> Array:
 	var out: Array = []
