@@ -2381,6 +2381,14 @@ Stara verzija pada na prva dva.
 - Mjerenje memorije kompresovanih tekstura ima smisla samo na GPU-u koji taj format čita.
 - Kompresija mijenja veličinu slike čija strana nije višekratnik bloka. S3TC, BPTC i ETC2 je dopune do višekratnika 4, ASTC je skalira (1411 → 1412). Pečene slike peci u višekratniku 4.
 
+## #240 — dvije grane bez sukoba, a popravka jedne tiho prestane raditi: N-20 zavisi od `quit_on_go_back`, Q-02 ga isključi
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda)
+**Simptom:** nijedan test ne pada. Na telefonu bi drugi Back na Homeu ugasio igru bez zakazanih podsjetnika (G5), iako obje grane imaju svoje testove zelene.
+**Uzrok:** review N-20 (`reminders.gd`) zakazuje podsjetnike na `NOTIFICATION_WM_GO_BACK_REQUEST` samo kad je `get_tree().quit_on_go_back` uključen, jer se na Androidu plugin odjavi PRIJE nego autoload izađe iz stabla. QA Q-02 (`back_nav.gd`, #421) je pisan od starijeg koda: postavi `application/config/quit_on_go_back=false` i gasi igru sam kroz `get_tree().quit()`, računajući na `_exit_tree` — upravo put koji N-20 kaže da na Androidu ne radi. Git spoji oba fajla čisto; N-20 test i dalje prolazi jer sam uključi `quit_on_go_back`.
+**Rješenje:** `BackNav.quit_game()` prvo zove `Reminders.leave()` (dok je plugin živ), pa `quit()`. GUT `test_reminders.test_back_nav_quit_schedules_before_quit`: u trenutku `quit` su već zakazana 2 podsjetnika, a plan ostaje i kad se plugin oslobodi prije `_exit_tree`. A/B: bez poziva `leave()` test pada.
+**Pravilo:** kad grana mijenja globalnu postavku ili tok (ovdje `quit_on_go_back`, način gašenja), `git grep` po spojenom stablu za sve što tu postavku čita — popravka druge grane može zavisiti od starog ponašanja, a njen test ga sam postavlja pa ne vidi promjenu.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)

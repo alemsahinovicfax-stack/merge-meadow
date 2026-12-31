@@ -226,6 +226,24 @@ func test_quit_by_back_schedules_before_the_plugin_is_gone() -> void:
 	assert_eq(rem.last_plan.size(), 2, "the plan from Back stays")
 
 
+## N-20 uz Q-02: projekat ima quit_on_go_back = false, pa drugi Back na Homeu gasi igru kroz
+## BackNav.quit_game() (get_tree().quit()). Podsjetnici se moraju zakazati PRIJE quit(), dok je plugin živ.
+func test_back_nav_quit_schedules_before_quit() -> void:
+	_set_pref(UiSettings.K_REMINDERS, true)
+	fake.enabled = true
+	var nav: Node = autofree(load("res://scripts/autoload/back_nav.gd").new())
+	nav.set("reminders", rem)
+	var at_quit: Array = []
+	nav.set("quit_override", func() -> void: at_quit.append(fake.scheduled.size()))
+	nav.call("quit_game")
+	assert_eq(at_quit, [2], "quit sees tomorrow + day 3 already scheduled")
+	# Android gasi plugin, pa tek onda autoload izlazi iz stabla.
+	fake.free()
+	remove_child(rem)
+	add_child(rem)
+	assert_eq(rem.last_plan.size(), 2, "the plan from Back stays")
+
+
 func test_back_inside_the_game_schedules_nothing() -> void:
 	_set_pref(UiSettings.K_REMINDERS, true)
 	fake.enabled = true

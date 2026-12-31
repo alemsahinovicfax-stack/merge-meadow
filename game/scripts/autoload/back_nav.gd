@@ -11,7 +11,8 @@ extends Node
 ##   2. hub na drugoj stranici, ništa otvoreno → Home;
 ##   3. Home, ništa otvoreno (ni polje sezone) → toast „Press back again to exit"; drugi Back u 2 s izlazi.
 ##      Tako rade Android igre koje ne pitaju dijalogom: slučajan Back (gest s ivice) ne gasi igru, a dva
-##      namjerna da. Izlaz ide kroz get_tree().quit() — podsjetnici se zakazuju u _exit_tree (Reminders).
+##      namjerna da. Izlaz ide kroz quit_game(): prvo zakaže podsjetnike (Reminders.leave), pa
+##      get_tree().quit() — review N-20: na Androidu se plugin odjavi prije Remindersovog _exit_tree.
 ## Run, loot i ekrani van huba: Back nikad ne gasi igru (run ga sam pretvara u pauzu / Keep running).
 ## Autoload ne učitava skripte ekrana (start igre): prozore, Ormar i Settings prepoznaje po grupama i pozivima.
 
@@ -32,6 +33,8 @@ const TOAST_SCRIPT := "res://scripts/ui/popup/popup_toast.gd"
 var last_action: String = ""
 ## Testovi: poziva se umjesto get_tree().quit() (smoke mora preživjeti drugi Back).
 var quit_override: Callable = Callable()
+## Testovi: čvor umjesto autoloada /root/Reminders (null = autoload).
+var reminders: Node = null
 
 var _handled: bool = false
 var _queued: bool = false
@@ -105,14 +108,24 @@ func _after_back() -> void:
 	if is_exit_armed():
 		_exit_until_ms = 0
 		last_action = "quit"
-		if quit_override.is_valid():
-			quit_override.call()
-		else:
-			get_tree().quit()
+		quit_game()
 		return
 	_exit_until_ms = Time.get_ticks_msec() + EXIT_WINDOW_MS
 	_show_exit_hint()
 	last_action = "exit_hint"
+
+
+## Izlaz drugim Backom. Review N-20 uz Q-02: quit_on_go_back je isključen, pa Remindersov put na
+## WM_GO_BACK_REQUEST (zakaži dok je plugin živ) više ne radi, a na Androidu se plugin odjavi PRIJE nego
+## Reminders izađe iz stabla — _exit_tree tada nema s čim. Zato podsjetnike zakaži ovdje, pa tek onda gasi.
+func quit_game() -> void:
+	var rem: Node = reminders if reminders != null else get_node_or_null("/root/Reminders")
+	if rem != null and rem.has_method("leave"):
+		rem.call("leave")
+	if quit_override.is_valid():
+		quit_override.call()
+	else:
+		get_tree().quit()
 
 
 func _hub() -> Node:

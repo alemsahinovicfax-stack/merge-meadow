@@ -92,7 +92,9 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			# Review N-20: Back koji gasi igru (quit_on_go_back) — zakaži odmah, dok je plugin još živ.
 			# Na Androidu se singletoni pluginova odjave PRIJE nego autoload izađe iz stabla, pa bi
-			# _exit_tree tiho prošao bez plana.
+			# _exit_tree tiho prošao bez plana. Od Q-02 projekat ima quit_on_go_back = false i drugi
+			# Back na Homeu gasi kroz BackNav.quit_game(), koji zove leave() prije quit(); ovaj put
+			# ostaje za SceneTree s uključenim quit_on_go_back.
 			if is_inside_tree() and get_tree().quit_on_go_back:
 				leave()
 		NOTIFICATION_APPLICATION_RESUMED:
