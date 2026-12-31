@@ -1,6 +1,6 @@
 ## U5 · Art: čiste funkcije alata za pečenje (scripts/dev/redesign_bake.gd) — poravnanje na blok,
 ## rezanje / izvlačenje SVG elemenata po id-u, kadar u tačnoj veličini, parametri uvoza (nepoznat predložak =
-## greška, N-34), zastarjele slike i --prune (N-35).
+## greška, N-34), zastarjele slike i --prune (N-35), folderi out jedan u drugom i vlasnik slike (N-43).
 extends GutTest
 
 const BAKE := preload("res://scripts/dev/redesign_bake.gd")
@@ -128,6 +128,104 @@ func test_stale_pngs_found_and_pruned() -> void:
 	for p in [cache + ".astc.ctex", cache + ".md5"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+
+
+func test_out_relation_and_manifest_out() -> void:
+	assert_eq(BAKE.out_relation("C:/r/game/redesign", "C:/r/game/redesign/common"), "iznad")
+	assert_eq(BAKE.out_relation("C:/r/game/redesign/common", "C:/r/game/redesign"), "unutar")
+	assert_eq(BAKE.out_relation("C:\\r\\game\\redesign\\common\\", "C:/r/game/redesign/x/../common"), "isti",
+		"\\, / na kraju i .. ne mijenjaju folder")
+	assert_eq(BAKE.out_relation("C:/r/game/redesign/common", "C:/r/game/redesign/common2"), "",
+		"isti početak imena nije folder u folderu")
+	if OS.get_name() == "Windows":
+		assert_eq(BAKE.out_relation("C:/R/Game", "c:/r/game"), "isti", "Windows ne razlikuje veličinu slova")
+	assert_eq(BAKE.manifest_out("C:/r", {"group": "g", "out": "game/x"}, "C:/r/m.json", ""), "C:/r/game/x")
+	assert_eq(BAKE.manifest_out("C:/r", {"group": "g", "out": "game/x"}, "C:/r/m.json", "C:/tmp"), "C:/tmp/g")
+	assert_eq(BAKE.manifest_out("C:/r", {"out": "-"}, "C:/r/probe.json", ""), "", "probni manifest bez --out")
+	assert_eq(BAKE.manifest_out("C:/r", {"out": "-"}, "C:/r/probe.json", "C:/tmp"), "C:/tmp/probe")
+
+
+## Review N-43: dva manifesta u privremenom folderu, out jednog je iznad out-a drugog. Pečenje prvog se odbije
+## (isti folder manifesta i tuđi _bake.json ispod), zastarjele slike prvog su samo njegove, a --prune na
+## prvom obriše samo njegovu sliku: slike drugog paketa ostaju.
+func test_nested_outs_refused_and_prune_keeps_other_package() -> void:
+	var tmp := OS.get_temp_dir().replace("\\", "/").path_join("mm_u5_n43_%d" % Time.get_ticks_usec())
+	var bake := tmp.path_join("bake")
+	var out := tmp.path_join("out")
+	var child_out := out.path_join("child")
+	var parent_m := bake.path_join("parent.json")
+	var child_m := bake.path_join("child.json")
+	_touch(parent_m, JSON.stringify({"group": "parent", "out": out, "items": []}))
+	_touch(child_m, JSON.stringify({"group": "child", "out": child_out, "items": []}))
+	_touch(bake.path_join("probe.json"), JSON.stringify({"group": "probe", "out": "-", "items": []}))
+	_touch(bake.path_join("notes.json"), JSON.stringify({"out": out}))  # nije manifest (nema items)
+	# Pečenje drugog paketa (child) i prvog (parent) koje je ostalo od ranije.
+	_touch(child_out.path_join("_bake.json"), JSON.stringify({"group": "child", "manifest": child_m, "items": {"a.png": {}, "sub/b.png": {}}}))
+	_touch(child_out.path_join("a.png"))
+	_touch(child_out.path_join("a.png.import"))
+	_touch(child_out.path_join("sub/b.png"))
+	_touch(out.path_join("_bake.json"), JSON.stringify({"group": "parent", "manifest": parent_m, "items": {"p.png": {}}}))
+	_touch(out.path_join("p.png"))
+	_touch(out.path_join("old.png"))  # izbačen iz parent.json
+	var others: Array = BAKE.folder_outs("", bake)
+	assert_eq(others.size(), 2, "probni manifest (out \"-\") i JSON bez items nisu manifesti s out-om")
+	# 1. Pečenje se odbije, iz oba smjera.
+	var perr: Array[String] = BAKE.overlap_errors("", parent_m, out, others)
+	assert_eq(perr.size(), 2, str(perr))
+	assert_true(perr.any(func(e: String) -> bool: return e.contains("iznad out-a manifesta") and e.contains("child.json")), str(perr))
+	assert_true(perr.any(func(e: String) -> bool: return e.contains("je pečenje") and e.contains("child.json")), str(perr))
+	var cerr: Array[String] = BAKE.overlap_errors("", child_m, child_out, others)
+	assert_eq(cerr.size(), 2, str(cerr))
+	assert_true(cerr.any(func(e: String) -> bool: return e.contains("unutar out-a manifesta") and e.contains("parent.json")), str(cerr))
+	assert_true(cerr.any(func(e: String) -> bool: return e.contains("unutar pečenja") and e.contains("parent.json")), str(cerr))
+	assert_eq(BAKE.overlap_errors("", bake.path_join("other.json"), tmp.path_join("out2"), others), [] as Array[String],
+		"out2 nije u out-u (isti početak imena)")
+	# 2. Ista provjera bez drugog manifesta u folderu: tuđi _bake.json ispod je dovoljan.
+	assert_eq(BAKE.overlap_errors("", parent_m, out, []).size(), 1)
+	# 3. Zastarjele slike prvog su samo njegove; --prune ne dira drugi paket.
+	var stale: Array[String] = BAKE.stale_pngs(out, {"p.png": {}})
+	assert_eq(stale, ["old.png"] as Array[String], "child/ ima svoj _bake.json: nije zastarjelo za parent")
+	assert_eq(BAKE.prune_pngs(out, stale), [] as Array[String])
+	assert_false(FileAccess.file_exists(out.path_join("old.png")), "zastarjela slika prvog obrisana")
+	assert_true(FileAccess.file_exists(out.path_join("p.png")))
+	for f in ["a.png", "a.png.import", "sub/b.png", "_bake.json"]:
+		assert_true(FileAccess.file_exists(child_out.path_join(f)), "slika drugog paketa ostaje: " + f)
+	# 4. Ni izričit spisak ne briše tuđe ni van foldera.
+	assert_eq(BAKE.owner_dir(out, "child/sub/b.png"), child_out)
+	assert_eq(BAKE.owner_dir(out, "p.png"), "")
+	assert_eq(BAKE.owner_dir(out, "../x.png"), out)
+	var errs: Array[String] = BAKE.prune_pngs(out, ["child/a.png", "child/sub/b.png", "../x.png"] as Array[String])
+	assert_eq(errs.size(), 3, str(errs))
+	assert_true(FileAccess.file_exists(child_out.path_join("a.png")))
+	assert_true(FileAccess.file_exists(child_out.path_join("sub/b.png")))
+	_rm_tree(tmp)
+
+
+## N-43: isti out i vlasnik _bake.json-a u samom out-u.
+func test_same_out_and_bake_owner() -> void:
+	var tmp := OS.get_temp_dir().replace("\\", "/").path_join("mm_u5_n43b_%d" % Time.get_ticks_usec())
+	var out := tmp.path_join("out")
+	var a := tmp.path_join("a.json")
+	var b := tmp.path_join("b.json")
+	_touch(a, "{}")
+	_touch(b, "{}")
+	var same: Array[String] = BAKE.overlap_errors("", a, out, [[b, out + "/"]])
+	assert_eq(same.size(), 1)
+	assert_string_contains(same[0], "isti out kao manifest")
+	assert_eq(BAKE.overlap_errors("", a, out, [[a, out]]), [] as Array[String], "svoj red se preskače")
+	_touch(out.path_join("_bake.json"), JSON.stringify({"manifest": a, "items": {}}))
+	assert_eq(BAKE.overlap_errors("", a, out, []), [] as Array[String], "svoj _bake.json")
+	assert_eq(BAKE.bake_owner(out.path_join("_bake.json")), a)
+	_touch(out.path_join("_bake.json"), JSON.stringify({"manifest": b, "items": {}}))
+	assert_eq(BAKE.overlap_errors("", a, out, []).size(), 1, "_bake.json drugog manifesta koji postoji")
+	_touch(out.path_join("_bake.json"), JSON.stringify({"manifest": tmp.path_join("renamed_away.json"), "items": {}}))
+	assert_eq(BAKE.overlap_errors("", a, out, []), [] as Array[String], "manifest preimenovan: stari više ne postoji")
+	_touch(out.path_join("_bake.json"), "{")
+	assert_eq(BAKE.bake_owner(out.path_join("_bake.json")), "")
+	var bad: Array[String] = BAKE.overlap_errors("", a, out, [])
+	assert_eq(bad.size(), 1)
+	assert_string_contains(bad[0], "nečitljiv")
+	_rm_tree(tmp)
 
 
 func _touch(path: String, text: String = "x") -> void:
