@@ -221,7 +221,16 @@ func _add_sheet() -> void:
 	_sheet.wear_pressed.connect(wear)
 	_sheet.take_off_pressed.connect(take_off)
 	_sheet.money_buy_pressed.connect(flow.money_buy)
+	_sheet.closing.connect(_on_sheet_closing)
 	flow.connect_coin_card(_sheet.holder)
+
+
+## N-64 (kao N-59 na Seasons): zatvaranje pop-upa (X, veo, Back, swipe) otkaže potvrdu — dok je pop-up
+## otvoren, potvrda može biti samo njegova (open_sheet otkaže staru), a kartica u listi ispod bi je
+## inače kupila jednim tapom.
+func _on_sheet_closing() -> void:
+	if flow != null and not flow.confirm_id.is_empty():
+		flow.cancel_confirm()
 
 
 func refresh() -> void:
