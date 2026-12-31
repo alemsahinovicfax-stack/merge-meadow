@@ -495,6 +495,14 @@ func _set_category(slot: String, animated: bool) -> void:
 
 
 func _apply_category() -> void:
+	# N-68: prekinuto pretapanje ne ostavlja grupu poluprozirnu (izbor bez animacije je ne bi vratio).
+	if _cat_tween != null and _cat_tween.is_valid():
+		_cat_tween.kill()
+	_cat_tween = null
+	for slot in _groups:
+		(_groups[slot] as CanvasItem).modulate.a = 1.0
+	if _spot != null:
+		_spot.modulate.a = 1.0
 	for slot in _groups:
 		(_groups[slot] as Control).visible = str(slot) == _category and UiShopLooks.slot_shown(str(slot))
 	_sync_spotlight()
