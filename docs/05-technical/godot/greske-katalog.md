@@ -2438,6 +2438,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** rok 20 s (provjera je „gotovo dok je Journal van ekrana", ne brzina) i smoke ispiše izmjereno vrijeme, da se rast vidi u logu.
 **Pravilo:** rok smokea koji čeka pripremu huba izmjeri se u punom hubu integracije, ne na grani paketa, i ima bar 2× rezerve; smoke ispiše izmjereno vrijeme. Prije podizanja roka A/B (uz sondu), da se ne sakrije stvarno usporenje.
 
+## #247 — odobrena promjena dizajna okrene assert u GUT-u, a smoke s istom tvrdnjom ostane star
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, pun `smoke-all -CleanSave` talasa 2)
+**Simptom:** `ads_only_design_smoke` pada: „v1 tab should be 336 wide, got 249.0" i „v1 tabs should sit at 24 / 372 / 720, got [24, 285, 546, 807]". Igra crta tendu tačno po dizajnu za 4 taba.
+**Uzrok:** U3a (O1, odobreno 31. 12.) pokazuje Support i bez kupovina pravim novcem, pa Shop u v1 ima 4 taba. Grana je okrenula dva GUT asserta koja su tvrdila suprotno (`test_iap_switch`, `test_coin_offers`), ali `ads_only_design_smoke` (build 19, ads-only paket) je tvrdio „v1 = 3 taba" fiksnim brojevima. Krugovi paketa ga nisu puštali (nije Support / Shop izbor), pa je pao tek u punom krugu.
+**Rješenje:** smoke uzme broj tabova od stranica (`UiShopV2.visible_tabs()`, ugovor `tab_visible()`), traži da ih traka pokaže tačno toliko i provjeri raspored iz dizajna za taj broj (3 taba 336 / 24·372·720, 4 taba 249 / 24·285·546·807).
+**Pravilo:** kad odobrena promjena okrene neku tvrdnju, `grep` po cijelom `game/scripts/dev/` i `game/test/` za istu tvrdnju (broj tabova, tekst, mjere), ne samo testove koji padnu u krugu paketa. Smoke ne tvrdi broj nečega što drugi ugovor određuje: pita taj ugovor.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)

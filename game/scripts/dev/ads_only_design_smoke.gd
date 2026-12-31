@@ -98,13 +98,25 @@ func _check_shop() -> void:
 	await _frames(3)
 	var bar := shop.find_child("ShopTabBar", true, false) as Control
 	var tabs: Array = bar.call("get_tabs")
-	var xs: Array = []
-	for t in tabs:
-		xs.append(int((t as Control).position.x))
-		if int((t as Control).size.x) != 336:
-			_fail("v1 tab should be 336 wide, got %s" % (t as Control).size.x)
-	if xs != [24, 372, 720]:
-		_fail("v1 tabs should sit at 24 / 372 / 720, got %s" % str(xs))
+	# Tenda iz dizajna za 3 i 4 taba; traka pokazuje tačno tabove čije stranice kažu tab_visible().
+	# Od U3a (O1, odobreno) Support se vidi i bez kupovina pravim novcem, pa v1 ima 4 taba (katalog #247:
+	# smoke je tvrdio 3 i pao tek na integraciji talasa 2).
+	var layout := {3: [336, [24, 372, 720]], 4: [249, [24, 285, 546, 807]]}
+	var want_n: int = (load("res://scripts/visual/ui_shop_v2.gd").call("visible_tabs") as Array).size()
+	if tabs.size() != want_n:
+		_fail("the Shop tab bar shows %d tabs, the pages say %d" % [tabs.size(), want_n])
+	if not layout.has(tabs.size()):
+		_fail("the Shop tab bar has %d tabs; the design covers 3 or 4" % tabs.size())
+	else:
+		var want_w: int = (layout[tabs.size()] as Array)[0]
+		var want_x: Array = (layout[tabs.size()] as Array)[1]
+		var xs: Array = []
+		for t in tabs:
+			xs.append(int((t as Control).position.x))
+			if int((t as Control).size.x) != want_w:
+				_fail("v1 tab (%d tabs) should be %d wide, got %s" % [tabs.size(), want_w, (t as Control).size.x])
+		if xs != want_x:
+			_fail("v1 tabs (%d) should sit at %s, got %s" % [tabs.size(), str(want_x), str(xs)])
 	var card: Node = shop.call("get_season_card", MOONLIT)
 	var btn := card.get("buy") as Control
 	var widths := {}
