@@ -20,6 +20,20 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2026-12-31
+
+- **Sljedeći build · adaptivna težina (#411, grana `claude/adaptive-difficulty`; [[06-production/build-24/tezina-levela|tezina-levela]] § 10):** vlasnik 2026-12-29: „ne želimo nikoga zarobiti … da svi pređu svih 25 levela“. Second wind ima stepenice u podacima (`levels.json` → `second_wind_steps`): 2 / 3 / 5 / 7 padova zaredom na kamenu na kojem Pip stoji → 25 / 45 / 70 / 95 % manje redova prepreka, od 5 padova bez parova. Zadnja stepenica je mreža za slabog igrača. Do sada 3 / 6 / 9 → 10 / 20 / 30 %. Prva dva pokušaja na svakom levelu su tabela. Pilula je tiha: `A gentle breeze helps you`. Besplatno, bez reklame (Pillar 2). Stepenica runa se čita izvana (`GameState.second_wind_step_of_run()`) za lakše formacije u buildu 25. `gentle_curve` ostaje isključen. Katalog #411, #412.
+- **GUT kapija (#413):** `gut-run.ps1` (i `release-check.ps1`) izlazi sa 5 kad GUT preskoči test skriptu koja se ne parsira („Ignoring script … does not extend GutTest“). Do sada je krug ostao zelen: A/B na starom kodu je prijavio 786 / 786 bez 14 novih testova, a zastario keš klasa 775 umjesto 800.
+
+## 2026-12-29
+
+- **Sljedeći build · popravke QA nalaza (grana `claude/qa-fixes`; [[06-production/sljedeci-build/qa-popravke|qa-popravke]]):**
+  - **Q-01 crni tekst:** `GlyphCacheTrim` više ne briše unos keša fonta iz kog se crta (sudar ključeva raspored / crtanje, npr. 540 px). Pixel-check ima sliku bez precrtavanja (B0) i ekran polja; A/B na 540 px: stari kod 1498 / 2416 px razlike, novi 0. Cijena na 540 px +1,4 do +2,7 MB static. Katalog #420.
+  - **Q-02 Android Back:** `quit_on_go_back = false` i `BackNav` pod `SceneRouter`om: ekran ili prozor se zatvori → stranica huba → Home → „Press back again to exit" (drugi Back u 2 s). U runu Back pauzira. Smoke `back_button_smoke`. Katalog #421.
+  - **Q-04 / Q-13 Ormar:** zatvara se kad igrač ode s Homea, ne skida izgled kupljen ili obučen u Shopu, a izbor se snima i kad aplikacija ode u pozadinu. Katalog #422.
+  - **Sitno:** Q-05 pauza runa na gubitak fokusa (telefon), Q-06 pop-upovi runa iznad svega u HUD-u (Pip na traci, naljepnica bonusa), Q-07 pauza bez prazne kutije, Q-09 tabovi Ormara prirodne širine, Q-12 pločica Gift se pali preko ponoći, Q-14 nagib sjemena s dva prsta.
+  - **Testovi:** novi smokeovi `back_button_smoke` i `qa_fixes_smoke` (pada sa starim kodom), GUT `test_wardrobe_tabs`, a `test_glyph_cache_trim` i `test_arena_seed_lean` su prošireni. Q-03 nije diran (review sesija); Q-08, Q-10 i Q-11 su u izvještaju s prijedlogom.
+
 ## 2026-12-28
 
 - **Build 24 · run, drugi talas (grana `claude/b24-run`, ide u sljedeći build; [[06-production/build-24/run|run]] § 8–11):**

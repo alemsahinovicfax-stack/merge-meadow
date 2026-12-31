@@ -160,6 +160,13 @@ const PAGE_SCRIPTS: Dictionary = {
 	"boosters": "res://scripts/ui/shop/shop_page_boosters.gd",
 	"support": "res://scripts/ui/shop/shop_page_support.gd",
 }
+## UGOVOR reda „Free coins" (J2, placement free_coins; review N-52): red ima tačno JEDNOG vlasnika,
+## stranicu ovog taba. Stranica gradi red samo kad builds_free_coins_row(svoj tab_id()) kaže da —
+## nikad po imenu funkcije neke druge stranice (preimenovanje = dva reda, jedna reklama plati dvaput).
+## Od U2-a Looks red više ne gradi (izbačen), pa je vlasnik "support" (do U2 je bio "looks").
+## GUT test_free_coins_owner broji redove u pravom Shopu (ne gleda imena): uvijek tačno jedan, na
+## stranici vlasnika.
+const FREE_COINS_PAGE := "support"
 ## Build 22 (izmjena 1): Shop iz menija (donji meni / swipe) otvara Looks. Ulaz iz Ormara i dalje
 ## ide na Looks sa slotom (show_cosmetic_slot); drugih ulaza nema (boost bez resursa vodi u Camp).
 const ENTRY_TAB := "looks"
@@ -184,6 +191,14 @@ static func visible_tabs() -> Array[String]:
 		if page == null or bool(page.call("tab_visible")):
 			out.append(tab_id)
 	return out
+
+
+## Da li stranica taba `tab` gradi red „Free coins": prekidač free_coins uključen i ona je vlasnik
+## reda (FREE_COINS_PAGE, review N-52). Jedino pitanje koje stranice smiju postaviti za taj red.
+static func builds_free_coins_row(tab: String) -> bool:
+	if GameState.rewarded_spots == null or not GameState.rewarded_spots.free_coins_on:
+		return false
+	return tab == FREE_COINS_PAGE
 const TAB_LABELS: Array[String] = ["Seasons", "Looks", "Boosters", "Support"]
 
 

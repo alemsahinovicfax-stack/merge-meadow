@@ -4,7 +4,8 @@ extends Node2D
 ## Build 24 (kozmetika 3): ukras pored staze u runu — opremljena stvar iz slota Trail.
 ## Samo izgled: bez Area2D, sudara i nagrade, ne broji se nigdje (Pillar 2).
 ## Pravila (docs/06-production/build-23/kozmetika-paket-3.md § 4):
-##   * uvijek uz DESNI rub (centar x 995 u bazi 1080; lijevo je traka napretka);
+##   * uvijek uz DESNI rub (centar x 995 u bazi 1080; lijevo je traka napretka); review N-14: u modu
+##     za ljevake traka je zrcaljena u desni pojas, pa ukras ide uz LIJEVI rub (centar x 85);
 ##   * najviše JEDAN na ekranu;
 ##   * razmak po pređenom putu: prvi poslije 1600–2400 px skrola, pa svakih 2800–4400 px;
 ##   * kreće se s tlom (isti put kao Background.add_scroll), sloj iznad tla, ispod World i Pipa;
@@ -98,9 +99,14 @@ func _spawn() -> void:
 	queue_redraw()
 
 
+## N-14: centar ukrasa u px baze — zrcalno uz lijevi rub kad je traka napretka desno (ljevak).
+static func center_x(left_handed: bool) -> float:
+	return UiRun.BASE_W - CENTER_X if left_handed else CENTER_X
+
+
 func _place() -> void:
 	var sx := _sx()
-	position = Vector2(CENTER_X * sx, _foot_y * sx)
+	position = Vector2(center_x(GameState.left_handed) * sx, _foot_y * sx)
 	scale = Vector2(sx, sx)
 
 
@@ -140,9 +146,9 @@ func is_active() -> bool:
 	return _active
 
 
-## Okvir ukrasa u px baze 1080 (x 920–1070 za okvir širine 150).
+## Okvir ukrasa u px baze 1080 (x 920–1070 za okvir širine 150; ljevak x 10–160).
 func decor_rect_base() -> Rect2:
-	return Rect2(Vector2(CENTER_X - _size.x * 0.5, _foot_y - _foot.y), _size)
+	return Rect2(Vector2(center_x(GameState.left_handed) - _size.x * 0.5, _foot_y - _foot.y), _size)
 
 
 func is_on_screen() -> bool:

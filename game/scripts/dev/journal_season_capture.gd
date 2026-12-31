@@ -93,14 +93,18 @@ func _run() -> void:
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	var journal := _page(MetaHubPages.COLLECTION)
 	var t0 := Time.get_ticks_msec()
+	# U4: Journal je knjiga — stranica sezone pumpkin, traka sezone iznad kartica.
+	var album: Node = journal.call("album")
+	album.call("open_page", SeedCatalog.season_id_for("pumpkin"), "", false)
 	while (journal.call("row_for", "pumpkin") == null or bool(journal.call("is_building"))) and Time.get_ticks_msec() - t0 < 10000:
 		await process_frame
 	await _wait(0.5)
-	var scroll: ScrollContainer = journal.get("list_scroll")
+	var page: Node = album.call("current_page")
+	var scroll: ScrollContainer = page.call("scroll")
 	scroll.scroll_vertical = 0
 	await _wait(0.3)
 	await _shot("4_journal_header")
-	scroll.scroll_vertical = 520
+	scroll.scroll_vertical = int(float(page.call("scene_height")) + 120.0)
 	await _wait(0.4)
 	await _shot("5_journal_sticky")
 	scroll.scroll_vertical = 0

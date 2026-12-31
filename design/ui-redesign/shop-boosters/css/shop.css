@@ -306,57 +306,62 @@ body.mm-bare #controls { display: none; }
 .bt-tile .row i.on { background: #A8E6CF; box-shadow: inset 0 0 0 2px var(--ink); }
 .bt-tile .ndot { position: absolute; right: -10px; top: -10px; width: 36px; height: 36px; border-radius: 50%; background: #E8504A; border: 4px solid var(--ink); }
 
-/* ---------- Home Boosts sheet (main_menu.gd + UiPopups.sheet_panel) ---------- */
+/* ---------- Home Boosts sheet, round 8: Shop / preview language (owner 2026-12-29) ---------- */
 #hsheet-layer { position: absolute; inset: 0; z-index: 45; }
-#hsheet-layer .hdim { position: absolute; inset: 0; background: rgba(26,22,30,.55); opacity: 0; }
-.hpanel { position: absolute; left: 0; right: 0; bottom: 0; background: #FFF8F0; border-top: 4px solid var(--ink); border-radius: 36px 36px 0 0; padding: 24px 24px 28px; display: flex; flex-direction: column; }
-.hhandle { width: 120px; height: 12px; border-radius: 6px; background: rgba(45,52,54,.28); margin: 0 auto 18px; flex: none; }
-.hseason { align-self: center; height: 96px; padding: 0 36px; border-radius: 48px; background: #E6F2DB; border: 3px solid #B8C2AF; display: flex; align-items: center; font-weight: 900; font-size: 56px; color: #1A1A14; flex: none; }
-.hnote { height: 36px; flex: none; text-align: center; font-weight: 800; font-size: 30px; line-height: 36px; color: var(--ink-sub); }
-.hcards { display: flex; flex-direction: column; gap: 22px; flex: none; }
-.hspacer { flex: 1; }
-.hclose { height: 132px; border-radius: 36px; background: #FFFFFF; border: 4px solid var(--ink); box-shadow: 0 8px 0 rgba(26,26,20,.28); font-weight: 900; font-size: 52px; flex: none; cursor: pointer; }
-.hclose.pressed { translate: 0 6px; box-shadow: 0 2px 0 rgba(26,26,20,.28); }
-/* UpgradeCard 1032 × 264 (ui_popups.gd:70, 193-199) */
-.ucard { height: 264px; border-radius: 32px; background: #FFFFFF; border: 3px solid rgba(45,52,54,.18); padding: 26px 28px; display: flex; align-items: center; gap: 24px; cursor: pointer; flex: none; }
-.ucard.flash { background: #E9F8F0; border: 4px solid var(--ink); }
-.ucard.pressed:not(:has(.uface.pressed)) { background: #FBF8F3; }
-.ucard .uic { width: 120px; height: 120px; border-radius: 34px; border: 3px solid var(--ink); flex: none; }
-.ucopy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.ucopy h4 { margin: 0; font-weight: 900; font-size: 50px; line-height: 1.05; }
-.ucopy p { margin: 0 0 6px; font-weight: 800; font-size: 30px; color: #555C5E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 500px; }
-.udots { height: 40px; display: flex; align-items: center; gap: 12px; }
-.udots i { width: 34px; height: 34px; border-radius: 50%; background: #FFF8F0; box-shadow: inset 0 0 0 3px rgba(45,52,54,.28); position: relative; }
-.udots i.on { background: #A8E6CF; box-shadow: inset 0 0 0 3px var(--ink); }
-.udots i.on::after { content: ""; position: absolute; left: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.75); }
-.udots i.pop { scale: 1.25; }
-.udots span { margin-left: -6px; font-weight: 900; font-size: 30px; color: #555C5E; padding-left: 12px; }
-.ueff { height: 54px; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; color: #555C5E; }
-.ueff .v { font-size: 38px; }
+#hsheet-layer .hdim { position: absolute; inset: 0; background: rgba(42, 34, 51, .48); opacity: 0; } /* kit --veil, like the preview */
+.hpanel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--page); border: 6px solid var(--ink); border-bottom: 0; border-radius: 64px 64px 0 0; padding: 0 18px 44px; display: flex; flex-direction: column; box-shadow: 0 -16px 0 rgba(26,26,20,.18); }
+.hhandle { width: 140px; height: 14px; border-radius: 7px; background: rgba(45,52,54,.3); margin: 22px auto 18px; flex: none; }
+.hpanel > .close { position: absolute; right: 22px; top: 28px; width: 120px; height: 120px; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.hpanel > .close span { width: 88px; height: 88px; border-radius: 50%; background: var(--disc); border: 6px solid var(--ink); display: grid; place-items: center; font-weight: 900; font-size: 56px; line-height: 1; }
+.hhead { display: flex; align-items: center; gap: 28px; min-height: 140px; padding: 0 140px 0 26px; flex: none; }
+.hic { width: 124px; height: 124px; border-radius: 34px; background: var(--owned); border: 6px solid var(--ink); box-shadow: 0 6px 0 var(--shadow-card); display: grid; place-items: center; flex: none; }
+.hic svg { width: 96px; height: 96px; }
+.hhead h2 { margin: 0; font-weight: 900; font-size: 64px; line-height: 1.02; }
+.hhead p { margin: 8px 0 0; font-weight: 800; font-size: 38px; color: var(--ink-sub); line-height: 1.2; }
+.hhead p b { color: var(--ink); font-weight: 900; }
+.hnote { height: 30px; flex: none; }
+.hnote.on { height: 64px; align-self: center; margin: 4px 0 18px; padding: 0 26px; border-radius: 32px; background: #EEF3E4; border: 3px solid rgba(45,52,54,.18); display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 32px; color: var(--ink-sub); }
+.hnote img { width: 36px; height: 36px; opacity: .8; }
+.hcards { display: flex; flex-direction: column; gap: 28px; flex: none; padding: 0 6px 12px; }
+.hpanel.scroll .hcards { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+/* track card, mode "home": the Shop card (white, ink 6, radius 52, shadow 11) with its still beside the copy */
+.ucard.k8 { width: 1032px; height: auto; background: var(--card); border: 6px solid var(--ink); border-radius: 52px; box-shadow: 0 11px 0 var(--shadow-card); padding: 20px; display: flex; align-items: stretch; gap: 28px; cursor: pointer; flex: none; position: relative; }
+.ucard.k8.yours { background: var(--yours); }
+.ucard.k8.pressed:not(:has(.uface.pressed)) { scale: .985; }
+.uvig { width: 340px; height: 248px; border-radius: 34px; border: 6px solid var(--ink); overflow: hidden; position: relative; flex: none; background: #B4D497; }
+.uvig.run { background: #2F4A33; }
+.uvig .in { position: absolute; top: 0; width: 980px; height: 300px; border: 0; border-radius: 0; transform: scale(.78667); transform-origin: 0 0; }
+.uvig .utag { position: absolute; left: 12px; top: 12px; height: 60px; padding: 0 20px; border-radius: 30px; background: var(--disc); border: 5px solid var(--ink); display: flex; align-items: center; font-weight: 900; font-size: 32px; }
+.uvig .utag.mint { background: var(--owned); }
+.uvig .upv { position: absolute; right: 12px; bottom: 12px; width: 64px; height: 64px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+.uvig .upv i { width: 0; height: 0; border-left: 20px solid var(--disc); border-top: 13px solid transparent; border-bottom: 13px solid transparent; margin-left: 6px; }
+.ucard.k8 .ucopy { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 0; padding: 2px 0 10px; }
+.utop { display: flex; align-items: center; gap: 14px; height: 64px; }
+.utop h4 { margin: 0; font-weight: 900; font-size: 52px; line-height: 1.05; white-space: nowrap; }
+.udash { margin-left: auto; display: flex; gap: 8px; }
+.udash span { width: 40px; height: 20px; border-radius: 10px; border: 4px solid var(--ink); background: var(--disc); }
+.udash span.on { background: var(--mint); }
+.udash span.pop { scale: 1.25; }
+.ucard.k8 .ueff { height: 60px; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 34px; color: var(--ink-sub); white-space: nowrap; }
+.ueff .v { font-size: 40px; color: var(--ink); font-weight: 900; }
 .ueff .v.max { font-weight: 900; color: var(--ink); }
-.ueff .arr { width: 30px; height: 4px; background: var(--ink); position: relative; }
+.ueff .top { margin-left: 6px; font-size: 32px; }
+.ueff .arr { width: 30px; height: 4px; background: var(--ink); position: relative; flex: none; }
 .ueff .arr::after { content: ""; position: absolute; right: -2px; top: -7px; width: 12px; height: 12px; border-right: 4px solid var(--ink); border-top: 4px solid var(--ink); rotate: 45deg; }
-.ueff .nx { height: 50px; padding: 0 16px; border-radius: 25px; background: #A8E6CF; border: 3px solid var(--ink); font-weight: 900; font-size: 38px; color: var(--ink); display: flex; align-items: center; }
-/* UpgradePriceButton: face 300 × 132 (+ 10 + hint row 36) */
-.upb { width: 300px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.uface { width: 300px; height: 132px; border-radius: 36px; background: #FFB88C; border: 4px solid var(--ink); box-shadow: 0 8px 0 rgba(26,26,20,.28); display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0; cursor: pointer; font-weight: 900; }
-.uface.pressed { translate: 0 6px; box-shadow: 0 2px 0 rgba(26,26,20,.28); }
-.uface.short { background: #F1EAE0; border-color: rgba(45,52,54,.30); box-shadow: none; }
-.uface.done { background: #A8E6CF; box-shadow: none; font-size: 46px; gap: 10px; }
-.uface.done img.ck { width: 40px; height: 40px; }
-.uface .disc { width: 100px; height: 100px; border-radius: 50%; border: 4px solid; display: grid; place-items: center; flex: none; }
+.ueff .nx { height: 54px; padding: 0 18px; border-radius: 27px; background: var(--owned); border: 4px solid var(--ink); font-weight: 900; font-size: 38px; color: var(--ink); display: flex; align-items: center; }
+/* missing flower / coins: ghost chip have / need, as the Camp ghost card (0 / 5); the tap leads to Camp */
+.uneed { margin-left: auto; height: 60px; padding: 0 18px 0 8px; border-radius: 30px; background: #FFFFFF; border: 4px dashed #EF5D7A; display: flex; align-items: center; gap: 4px; font-weight: 900; font-size: 36px; color: var(--ink); }
+.uneed + .uneed { margin-left: 10px; }
+.uneed .gd { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; opacity: .6; margin-right: 6px; }
+.uneed .gd img { width: 38px; height: 38px; object-fit: contain; }
+.uneed img.coin { width: 40px; height: 40px; margin: 0 6px 0 4px; }
+.uneed b { color: #D04A64; }
+.buy.uface { width: 100%; height: 112px; --bh: 112px; border-radius: 56px; font-size: 48px; padding: 0 28px; }
+.buy.uface img.fl { width: 58px; height: 58px; }
+.buy.uface img.coin { width: 54px; height: 54px; }
+.buy.uface.owned .ck { width: 46px; height: 46px; }
 .disc.r2 { background: #DCC2FB; border-color: #A983D8; }
 .disc.r3 { background: #FFDB80; border-color: #D9A73A; }
-.uface .disc img { width: 86px; height: 86px; object-fit: contain; }
-.uface .col { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.uface .col b { font-size: 46px; line-height: 1.1; padding: 0 10px; border-radius: 30px; margin-left: -10px; }
-.uface .col .cl { display: flex; align-items: center; gap: 6px; font-size: 36px; padding: 0 10px; border-radius: 30px; margin-left: -10px; }
-.uface .col .cl img { width: 34px; height: 34px; }
-.uface .miss { background: #FFCCD5; }
-.uhint { height: 36px; display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 30px; color: #555C5E; white-space: nowrap; }
-.uhint .disc { width: 32px; height: 32px; border-width: 2px; }
-.uhint .disc img { width: 26px; height: 26px; object-fit: contain; }
-.uhint img.coin { width: 32px; height: 32px; }
 
 /* ---------- Camp (ui_camp.gd, camp_stash_chip.gd, camp_section_header.gd) ---------- */
 .gp.hub.camp { background: #4E3F5A; }

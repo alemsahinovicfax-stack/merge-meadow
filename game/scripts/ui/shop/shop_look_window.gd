@@ -87,6 +87,11 @@ func is_ready() -> bool:
 	return preview != null
 
 
+## Ukras staze (trail): slike učitane (ItemPreview.decor_loaded) — low_ram_atlas_smoke, N-19.
+func decor_loaded() -> bool:
+	return preview != null and preview.decor_loaded()
+
+
 func _ensure_preview() -> void:
 	if preview != null:
 		preview.visible = true

@@ -75,7 +75,8 @@ func queue_build(steps: Array[Callable]) -> void:
 	steps.append(_add_sheet)
 
 
-## Red „Free coins" je u Supportu (U3a); školjka (`get_free_coins_row`) ga do spajanja pita ovdje.
+## Red „Free coins" gradi Support (vlasnik UiShopV2.FREE_COINS_PAGE, review N-52); Looks ga ne gradi.
+## Školjka (`get_free_coins_row`) i dalje pita ovdje, pa je odgovor uvijek null.
 func get_free_coins_row() -> ShopFreeCoinsRow:
 	return null
 

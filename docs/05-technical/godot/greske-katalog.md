@@ -2381,6 +2381,55 @@ Stara verzija pada na prva dva.
 - Mjerenje memorije kompresovanih tekstura ima smisla samo na GPU-u koji taj format čita.
 - Kompresija mijenja veličinu slike čija strana nije višekratnik bloka. S3TC, BPTC i ETC2 je dopune do višekratnika 4, ASTC je skalira (1411 → 1412). Pečene slike peci u višekratniku 4.
 
+## #240 — dvije grane bez sukoba, a popravka jedne tiho prestane raditi: N-20 zavisi od `quit_on_go_back`, Q-02 ga isključi
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda)
+**Simptom:** nijedan test ne pada. Na telefonu bi drugi Back na Homeu ugasio igru bez zakazanih podsjetnika (G5), iako obje grane imaju svoje testove zelene.
+**Uzrok:** review N-20 (`reminders.gd`) zakazuje podsjetnike na `NOTIFICATION_WM_GO_BACK_REQUEST` samo kad je `get_tree().quit_on_go_back` uključen, jer se na Androidu plugin odjavi PRIJE nego autoload izađe iz stabla. QA Q-02 (`back_nav.gd`, #421) je pisan od starijeg koda: postavi `application/config/quit_on_go_back=false` i gasi igru sam kroz `get_tree().quit()`, računajući na `_exit_tree` — upravo put koji N-20 kaže da na Androidu ne radi. Git spoji oba fajla čisto; N-20 test i dalje prolazi jer sam uključi `quit_on_go_back`.
+**Rješenje:** `BackNav.quit_game()` prvo zove `Reminders.leave()` (dok je plugin živ), pa `quit()`. GUT `test_reminders.test_back_nav_quit_schedules_before_quit`: u trenutku `quit` su već zakazana 2 podsjetnika, a plan ostaje i kad se plugin oslobodi prije `_exit_tree`. A/B: bez poziva `leave()` test pada. Jednom, ne dvaput: poslije `quit()` stižu i `APPLICATION_PAUSED`, `WM_CLOSE_REQUEST` i `_exit_tree`, a čuvar `_left` u `leave()` ih propusti bez novog brisanja i zakazivanja — GUT `test_back_nav_quit_schedules_once` (A/B: bez čuvara 4 brisanja umjesto 1).
+**Pravilo:** kad grana mijenja globalnu postavku ili tok (ovdje `quit_on_go_back`, način gašenja), `git grep` po spojenom stablu za sve što tu postavku čita — popravka druge grane može zavisiti od starog ponašanja, a njen test ga sam postavlja pa ne vidi promjenu.
+
+## #241 — dva kruga `smoke-all` u istoj sekundi dijele folder i APPDATA: test čita save koji drugi upravo piše
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda)
+**Simptom:** `season_sync_smoke` je pao s „save unreadable" (`JSON.parse_string` vratio null, „Error at line 0") usred inače zelenog kruga. Sam, tri puta zaredom: OK. U folderu kruga su bili i logovi smokeova koje taj krug nije pustio (`collection_journal_smoke`, `journal_*`, `premium_motif_smoke`).
+**Uzrok:** `smoke-all.ps1` je folder kruga zvao samo po vremenu do sekunde (`%TEMP%\mm_smokes_yyyyMMdd_HHmmss`), a `New-Item -Force` ne javlja da folder već postoji. Druga sesija je u istoj sekundi pokrenula svoj krug (drugi worktree), pa su oba Godota radila u istom `appdata_0`: dok je jedan pisao `player_save.json` (tmp → .bak → preimenovanje), drugi ga je čitao prazan. Sa više sesija i čuvarom koji pušta Godote u istom trenutku (kad `ok_godot` postane true) to više nije rijetko.
+**Rješenje:** `New-SmokeRunRoot` u `scripts/godot-lib.ps1`: ime ima i PID (`mm_smokes_<vrijeme>_<pid>`), a isti proces dva puta u sekundi dobije `_2`, `_3`. `smoke-all.ps1` ga koristi. `scripts/godot-lib-test.ps1` (bez Godota): dva poziva odmah jedan za drugim daju dva nova foldera, ime ima PID. A/B: staro ime pada na 2 provjere (isti folder).
+**Pravilo:** privremeni folder koji alat dijeli s drugim pokretanjima (APPDATA, logovi, export) dobija ime koje je jedinstveno po procesu (PID ili GUID), ne samo po vremenu — paralelne sesije kreću u istoj sekundi kad im kapija javi „slobodno".
+
+## #242 — Back na novom sheetu, a BackNav ga ne vidi: Q-02 je pisan prije U0a, sheet zatvori sebe, BackNav ode dalje
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, statički pregled QA / review / FPS 8 poslije spajanja)
+**Simptom:** nijedan test ne pada. Na telefonu: na Shopu s otvorenim sheetom (U2 Looks, U3a Merge Hint, U3b Boosts) jedan Back zatvori sheet i prebaci na Home; na Homeu s Boosts sheetom (U3b) Back zatvori sheet i pokaže „Press back again to exit", pa drugi Back ugasi igru umjesto da ostane na Homeu.
+**Uzrok:** QA Q-02 (`BackNav`) i redizajn U0a (`ShopSheet`) su pisani odvojeno. Back stiže prvo autoloadu (BackNav zapamti stanje, odluka na kraju frejma), pa ekranima. Svaki stari sheet (Ormar, detalj cvijeta, Settings) javlja `SceneRouter.note_back_handled()` i ima svoju grupu u `BackNav.page_idle()`; `ShopSheet` (U0a) se zatvara na `WM_GO_BACK_REQUEST`, ali ne javlja ništa, a `shop_sheet_open` BackNav ne gleda. Git nije javio sukob (različiti fajlovi), a testovi obje grane su prolazili.
+**Rješenje:** `ShopSheet._notification` zove `SceneRouter.note_back_handled()` prije `close()`; `BackNav.page_idle()` vraća false dok postoji čvor u grupi `shop_sheet_open` (`G_SHOP_SHEET`). GUT `test_back_nav_shop_sheet` (3 testa: otvoren sheet nije „mirna" stranica; Back na Shopu zatvori samo sheet; Back na Homeu zatvori sheet bez toasta za izlaz) i korak 3b u `back_button_smoke` (pravi hub, Back kroz cijelo stablo). A/B: sa starim `shop_sheet.gd` i `back_nav.gd` GUT 799 / 802 (padaju tačno 3 nova testa), s popravkom 802 / 802; `back_button_smoke` sa starim kodom pada tačno na koraku 3b (4 provjere), s popravkom OK. Smoke ide kroz `load()` (#250): `ShopSheet` koristi autoload, pa ga SceneTree skripta ne smije imenovati.
+**Pregledano i bez sukoba (isti pregled):** Q-12 (Gift pločica preko ponoći) i N-23 koriste isti `game_day()`; Q-04 kuka `on_meta_page_left` se i dalje zove iz huba poslije U0a / U0b; FPS 8 `BOOT_PAGES` ide preko `MetaHubPages` konstanti, pa prati U0a raspored; Q-05 (pauza na gubitak fokusa) ne sreće rewarded oglase — Revive i dupli plijen su na ekranu plijena, run je tada završen; dvostruko zakazivanje podsjetnika na izlazu Backom — vidi #240.
+**Pravilo:** svaki novi sheet / prozor koji zatvara sebe na Back mora (1) javiti `SceneRouter.note_back_handled()` i (2) biti u grupi koju `BackNav.page_idle()` gleda. Za talas 2: U3b pregled traka je `ShopSheet` (pokriven); na Homeu je dijete Boosts sheeta, koji se zatvara u `main_menu.on_meta_page_left()` (Q-04) i pri tome zatvori i pregled — provjereno poslije spajanja U3b. Back na pregledu iznad Boosts sheeta: #243.
+
+## #243 — Back na sheetu koji je dijete drugog sheeta: roditelj dobije Back prvi i zatvori oba (Q-02 uz U3b)
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, spajanje U3b)
+**Simptom:** na Homeu: Boosts sheet → tap na karticu (U3b pregled traka) → Android Back zatvori i pregled i Boosts sheet; sljedeći Back zatvori polje sezone. Testovi obje grane su prolazili (U3b je od `2bd8bff`, prije QA Q-02).
+**Uzrok:** Back (`NOTIFICATION_WM_GO_BACK_REQUEST`) ide kroz stablo od korijena, roditelj PRIJE djece (`propagate_notification`). Q-02 `main_menu._close_sheet_on_back` zatvara Boosts sheet (`_close_upgrades_sheet`, koji zatvori i pregled) i javi `note_back_handled`; U3b pregled (`BoostTrackSheet`, ShopSheet) je dijete `UpgradesOverlay`a, pa je zatvoren prije nego Back stigne do njega.
+**Rješenje:** `_close_sheet_on_back` prvo pita za otvoren pregled (`_boost_preview`): zatvori samo njega i javi `note_back_handled`. `back_button_smoke` korak 4: pregled iznad Boosts sheeta — Back zatvori samo pregled, Boosts sheet i polje ostaju. A/B: bez popravke smoke pada („Back on the track preview must keep the Boosts sheet open", pa lanac: sljedeći Back zatvori polje), s popravkom OK.
+**Pravilo:** kad je sheet dijete drugog sheeta ili ekrana koji obrađuje Back, roditelj prvi dobije Back: on mora pitati ima li otvoreno dijete iznad sebe i zatvoriti samo njega. Ne računati da dijete „prvo" vidi Back — vidi ga zadnje.
+
+## #244 — dva paketa, dva ključa: jedan traži karticu po traku, drugi je pamti po id-u reda; smoke tiho pravi svoju
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, U3a + U3b se prvi put sreću)
+**Simptom:** nijedan test ne pada. U3b smokeovi (`touch_scroll_boosts`, `boost_same_level`, `boost_missing_to_camp`) za Shop kartice `automerge`, `loot` i `twin` nisu našli pravu karticu na stranici Boosters, pa su napravili svoju (`make_shop_card`) — testirali su karticu koje na tom mjestu u igri nema. Samo `magnet` je bio pravi.
+**Uzrok:** U3a (`shop_page_boosters.gd`) pamti kartice po id-u reda kataloga (`auto_merge`, `loot_boost`, `twin_seeds`), a U3b smokeovi pitaju `get_card(<trak>)`; isti su samo za `magnet`. Paketi su testirani odvojeno (U3b bez U3a, rezerva je tada bila namjerna), pa razlika nije mogla pasti.
+**Rješenje:** `get_card(id)` prima i ime traka (`BoosterCatalog.row_for_track`). Novi `shop_boost_tracks_smoke` (pravi hub, bez rezerve): svaki red s trakom je `BoostTrackCard` tog traka, vidljiv, u redu kataloga; `get_card(id reda)` i `get_card(trak)` daju isti čvor; tap prstom (TouchDrive) na Magnet otvori pregled u Shop školjci; Back zatvori samo pregled (#242). A/B: bez popravke pada tačno na 3 traka (`automerge`, `loot`, `twin`), s popravkom OK.
+**Pravilo:** rezerva u testu („nema prave stvari → napravi svoju") je u redu dok drugi paket ne postoji, ali kad se paketi sretnu, test ugovora mora ići bez rezerve — inače prolazi bez onoga što provjerava.
+
+## #245 — odobrena izmjena jednog paketa (O1) probudi stari kod koji ne zna za pravilo memorije (D4)
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, krug poslije U4-b)
+**Simptom:** `low_ram_atlas_smoke` pada: u „malom RAM" načinu (`LowRamMode`) na Homeu je u kešu UiPipa i atlas skina Blossom, ne samo nošenog („Home: only the equipped skin classic should have an atlas, also: blossom"), i opet poslije runa. Poslije U4-a je prolazio; U3a ga u svom krugu nije pokretao.
+**Uzrok:** do U3a Support bez kupovina pravim novcem nije gradio ništa. U3a (O1, odobreno) Support gradi uvijek, dok je igrač na Homeu (Shop se gradi u pozadini), pa kartica Starter Packa (`shop_support_card.gd`, `_Tiles._add_pip`) odmah traži atlas skina Blossom — direktno kroz `UiPip.request_atlas`, bez pravila blizine koje ima `ItemPreview` (D4 / N-19: uz LowRamMode atlas tek kad je Shop trenutna ili susjedna stranica). Kod kartice nije nov; nov je samo put koji ga pokreće.
+**Rješenje:** `_add_pip` uz `LowRamMode.on()` čeka (`ItemPreview.NEAR_CHECK_FRAMES`, pa `ItemPreview.near_hub_page`) da Shop bude trenutna ili susjedna stranica, pa tek onda traži atlas. Na običnom telefonu ništa se ne mijenja. A/B: bez popravke `low_ram_atlas_smoke` pada na Homeu i na Homeu poslije runa, s popravkom prolazi; Support smokeovi (`shop_support`, `shop_support_free_coins`, `shop_shell`, `iap_off`) ostaju zeleni.
+**Pravilo:** kad odobrena izmjena gradi nešto što ranije nije bilo izgrađeno (tab koji se nije vidio, red koji se preskakao), pusti i smokeove memorije i FPS-a za taj ekran (`low_ram_atlas`, bench) — ne samo smokeove paketa. Svako učitavanje atlasa skina u Shopu ide kroz isto pravilo blizine kao `ItemPreview`.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
@@ -2412,6 +2461,160 @@ Stara verzija pada na prva dva.
 **Uzrok:** ugao se mijenjao na Controlu crteža (`_art.rotation`). `Control.set_rotation` (kao i `scale`, `pivot_offset`) zove `queue_redraw()`, pa je svaka nagnuta sjemenka svaki frejm dok se ugao kreće iznova izvršavala svoj `_draw` (sjemenka, prsten rijetkosti, oznaka oblika).
 **Rješenje:** crtež je dijete `Node2D` „Tilt“ u centru sjemenke i nagib okreće taj Node2D — mijenja se samo transform, `_draw` se ne ponavlja. A/B u istom pokretanju (`MM_OLD=1`): Control +0,67 / +0,75 ms, Node2D −0,02 / +0,23 ms.
 **Pravilo:** ono što se animira svaki frejm (rotacija, scale) na čvoru s vlastitim `_draw` radi kroz roditelja `Node2D` (ili `RenderingServer` transform), ne kroz svojstvo samog Controla. A/B performansi pravi naizmjenično u istom stanju (off, on, off …) i poredi s prosjekom susjednih blokova — opterećen laptop daje drift veći od efekta.
+
+## #304 — GUT IAP testovi ostave tokene u saveu; drugi krug na istom APPDATA pada
+
+**Datum:** 2026-12-29 (sljedeći build · prijavio U0a, popravka na grani review-fixes)
+**Simptom:** `test_iap_billing_flow.test_consumable_consumes_and_grants_once_per_token` i `test_iap_grant.test_loot_burst_token_grants_once` padaju kad GUT ide drugi put na istom APPDATA (`[] != ["tok-lb"]`, `first` false). Izmjereno: svjež APPDATA 731/731, isti folder drugi put 729/731, a save poslije prvog kruga nosi `tok-lb` i `tok-burst`. Bez scratch APPDATA bi tokeni išli u pravi save.
+**Uzrok:** IAP testovi su skripte 46–47 od 77, a na svježem APPDATA tada još nema savea. `game_state_test_base.gd` bez savea samo obriše fajlove, a `load_player_save()` u `after_each` bez fajla ne vrati memoriju. Tokeni ostanu u `GameState.granted_purchase_tokens`, i kasniji save (najkasnije odloženi save na izlasku) ih upiše. Test sam ne curi: pušten pojedinačno, sa saveom i bez njega, ostavi čist fajl.
+**Rješenje:**
+- oba testa u `before_each` sačuvaju i isprazne `granted_purchase_tokens`, a u `after_each` ga vrate. Ne zavise ni od savea s kojim krug počne: na saveu koji već nosi oba tokena IAP testovi prolaze 21/21;
+- `test/save_guard.gd`: GUT ne piše u pravi folder (sve ispod `%USERPROFILE%\AppData\Roaming`). Pre-run hook iz `.gutconfig.json` prekine CLI krug prije prvog testa. `game_state_test_base.gd` → `should_skip_script()` preskoči GameState testove i u GUT panelu editora, koji `.gutconfig.json` ne čita;
+- `scripts/gut-run.ps1`: kad je APPDATA pravi, napravi svjež privremeni folder i poslije ga obriše. Prekinut krug (GUT tada izlazi sa 0) javi kao pad, exit 3, a krug bez ijednog testa exit 4. Uvijek `--audio-driver Dummy`;
+- `release-check.ps1` obriše svoj GUT folder prije kruga.
+
+GUT `test_save_guard` (5). Dokaz:
+- dva kruga zaredom kroz `gut-run.ps1` na istom APPDATA: 736/736 i 736/736, bez tokena u saveu (prije: 731/731, pa 729/731);
+- lažni profil, folder izgleda kao pravi: hook prekine krug, `gut-run` exit 3, a save se ne promijeni. Bez hooka baza preskoči 3 IAP skripte. Stari kod u istom folderu pusti svih 21 test i piše u folder (nastaje `.bak`);
+- APPDATA = (lažni) Roaming: `gut-run` ode u svoj privremeni folder, 736/736, i obriše ga.
+
+**Pravilo:** test koji mijenja GameState vraća i memoriju, ne samo fajl, jer `load_player_save()` bez savea na disku ne vraća ništa. GUT ide samo sa scratch APPDATA: `gut-run.ps1`, kapija ili smoke s kopijom.
+
+## #400 — sat koji ne kreće od nule: jedan pozivalac ispravljen, drugi (iz druge grane) ne
+
+**Datum:** 2026-12-29 (sljedeći build · review N-12; #400+ su popravke reviewa)
+**Simptom:** Brisk Endless kreće od sata 2:00. Pokretanje Briska pa Quit poslije 1 s ispuni dnevni cilj „Last 2 min in one Endless run" (+20 coina, i dio bonusa +40). Jednokratni cilj 5:00 (400 coina) Brisk igrač dobije poslije 3:00 igre, a rekord Brisk runa ga kasnije plati i kroz „rekord iz vremena prije ciljeva" (`maxf(elapsed, endless_best)`).
+**Uzrok:** #18 (grana `b24-run`) je ispravio samo provjeru polja (`elapsed - run_start_clock()`). Dnevni ciljevi (build 23 G1) na toj grani još nisu postojali, pa je spoj ostavio `_daily_goals_note_run(…, elapsed)` sa satom. Jednokratni ciljevi su uzimali max sa rekordom, a rekord je po satu.
+**Rješenje:** `finish_run` jednom računa `played = elapsed − run_start_clock()` i daje ga polju, dnevnim ciljevima i ciljevima Endlessa. Najduže odigrano po sezoni je novi ključ `season_endless_played` (sezona bez reda uzima rekord: prije Briska sat = odigrano). Poruka „Goal 5:00!" u runu takođe ide po odigranom. GUT `test_endless_brisk` (3 testa; bez popravke padaju).
+**Pravilo:** kad uvedeš pomak sata (start od 2:00, Revive, pauza), izračunaj „stvarno odigrano" na JEDNOM mjestu i proslijedi ga svim potrošačima; pri spajanju grana traži sve pozivaoce iste vrijednosti, ne samo one koje je grana znala.
+
+## #401 — rewarded koji se učitava nema vlasnika: kasna reklama iskoči na drugom ekranu, nagrada nestane
+
+**Datum:** 2026-12-29 (sljedeći build · review N-13; Double i Revive su na Playu od builda 21)
+**Simptom:** reklama nije unaprijed učitana, igrač tapne Double (učitavanje do 8 s), pa Camp ili Retry. Loot ekran nestane, reklama se učita i iskoči preko Campa ili usred novog runa. Igrač je odgleda, a `rewarded_completed` nema slušaoca (ekran se odjavio u `_exit_tree`) — plijen se ne udvostruči, analitika je broji kao datu nagradu. Isto za ×2 na sanduku kad igrač pređe na drugi tab huba (stranica ostaje u stablu, `PROCESS_MODE_DISABLED`). ×2 se upisivao tek poslije hold tweena od 0,55 s, a tween stoji na stranici van ekrana.
+**Uzrok:** `AdManager.request_rewarded` nije znao ko čeka ishod; callback učitavanja je provjeravao samo serijski broj. Isplatu radi ekran, pa ekran koji je otišao = izgubljena nagrada.
+**Rješenje:** `request_rewarded(placement, requester)` — AdManager drži WeakRef i sluša `tree_exiting` → `cancel_rewarded()` (`rewarded_failed(…, "cancelled")`, nije `ad_fail`). Kad reklama stigne, ne prikaže se ako je vlasnik otišao ili stao (`can_process()`). `SceneRouter.change_to` otkaže reklamu koja se učitava i kad pozivalac nije dao vlasnika. Reklama koja je već na ekranu se ne prekida. ×2 se upiše odmah poslije reklame (`_take`), hold je samo prikaz (`_present`). Izabrano „ne prikazuj" umjesto „prikaži pa plati iz autoloada": nagrade se vežu za stanje ekrana koji je otišao, a reklama u trenutku koji igrač nije izabrao krši Pillar 2 i AdMob pravilo za rewarded. GUT `test_ad_placements` (4) i `test_ad_manager` (2), lažni backend s odgođenim `load_rewarded`; bez popravke padaju.
+**Pravilo:** asinhroni zahtjev koji traje sekundama (reklama, kupovina, mreža) mora znati ko čeka odgovor i moći se otkazati kad taj ode; odgovor koji stigne bez slušaoca je greška, ne „no-op". Nagradu upiši čim je zarađena, animacija ide poslije.
+
+## #402 — zrcaljen raspored (ljevak) pomjeri traku, ali ne i ono što je stajalo „na drugoj strani" od nje
+
+**Datum:** 2026-12-29 (sljedeći build · review N-14, N-21)
+**Simptom:** u modu za ljevake traka napretka je u desnom pojasu (x 912–1056). Kupljeni ukras staze (npr. Crystal Posts, 4000 coina) je i dalje stajao uz desni rub (x 920–1070) — traka i mali Pip su ga prekrivali. Poruka plijena ispod Seed čipa (x 606–1046) je prekrivala cvijet cilja na vrhu trake (i metu vodiča „Reach the gate").
+**Uzrok:** K11 je zrcalio samo čvorove gornjeg reda i traku. Ukras (kozmetika 3, druga grana) i poruka su svoje mjesto birali po pravilu „desno je slobodno, jer je traka lijevo" — pravilo koje mod za ljevake obrće.
+**Rješenje:** `RunTrailDecor.center_x(left_handed)` (995 → 85 px baze, uz lijevi rub; pregled u Shopu / Ormaru isto, `ItemPreview._trail_x(…, left_handed)`), `UiRun.feed_rect(left_handed)` — desni rub poruke = desni rub staza (910). `left_handed_smoke` (3 omjera) provjerava da se poruka i ukras ne sijeku s trakom (bez popravke 6 padova); GUT `test_trail_decor_spawn`, `test_left_handed`. Slike prije / poslije: `docs/06-production/sljedeci-build/review-popravke-slike/`.
+**Pravilo:** kad uvodiš zrcaljen raspored, potraži sve što je mjesto biralo RELATIVNO prema onome što se zrcali (komentari tipa „desno, jer je lijevo X") i dodaj provjeru preklapanja za oba moda u smoke koji vidi pravu scenu.
+
+## #403 — „novi dan" kao „drugi datum": sat vraćen unazad ponovo daje dnevne limite
+
+**Datum:** 2026-12-29 (sljedeći build · review N-16)
+**Simptom:** igrač 30.12. iskoristi 3 × Free coins, vrati datum na 29.12. i dobije još 3, pa na 30.12. još 3. Isto je bilo i kod dnevnih ciljeva (novo izvlačenje i isplata nepokupljenog), Pipovog poklona G4, dnevnog sanduka G2 (niz ide korak naprijed), Arena combo coina (dnevni strop 30), Arena dnevnog badgea (niz +1) i sjemena s mjesta na polju.
+**Uzrok:** svaki dnevni brojač je pitao `zadnji_dan != danas`. Vraćen datum je „drugi datum", pa novi dan. Samo `DailyGiftDomain.touch` (G3) je ignorisao sat unazad.
+**Rješenje:** `ActivityLog.is_new_day(last, today)`: novi dan je samo dan POSLIJE zadnjeg (`day_number`). Za neispravan ili prazan ključ vrijedi staro pravilo, da pokvaren save nikad ne zaključa poklon. Koriste ga `RewardedSpots`, `DailyGoals.needs_roll`, `DailyGiftDomain.pip_kind`, `GameState.can_claim_daily_chest` / `daily_gift_day`, `ArenaDomain` (combo strop, dnevni zadatak, badge, red na Homeu) i `FieldHarvestDomain` (`can_drop_seed`; `prune` čuva budući dan). GUT `test_clock_moved_back` ima 7 testova; bez popravke pada njih 6.
+**Pravilo:** dnevni limit poredi dane po redoslijedu (`day_number(today) > day_number(last)`), nikad samo po različitosti ključa. Novi dnevni brojač ide kroz `ActivityLog.is_new_day`.
+
+## #404 — klip preko „držanja": stanje polja kaže „drži", a šape su prazne
+
+**Datum:** 2026-12-29 (sljedeći build · review N-18)
+**Simptom:** Pip na Home polju drži najbolji nalaz runa (20 s). Igrač otvori Ormar, promijeni skin i zatvori ga. Pip odigra apply klip i sjeme nestane, ali polje ostane u stanju HOLD do kraja 20 s: Pip stoji praznih šapa, tap i dalje kaže „Best find: …", a `pip_find()` javlja nalaz.
+**Uzrok:** `_begin_clip` (svaki klip) zove `drop_seed(false)`. Polje kod apply klipa (`play_apply_moment`) nije znalo da je Pip pustio sjeme.
+**Rješenje:** `season_field_pip.play_apply` zapamti sjeme koje je Pip držao i vrati ga u šape kad apply klip završi (`_on_actor_done`). Ako se klip ne pusti, sjeme se vraća odmah. `drop_seed` briše zapamćeno, pa poslije tapa, kraja držanja ili zatvorenog polja ništa se ne vraća. Nalaz ostaje igraču. `field_pip_holds_loot_smoke` korak 3b provjerava da se stanje polja i šape slažu poslije apply klipa. Bez popravke smoke pada („field state 7 but paws hold ''"), s popravkom prolazi.
+**Pravilo:** kad zajednička funkcija klipa mijenja rekvizit (sjeme u šapama), svaki pozivalac koji čuva svoje stanje mora ga vratiti ili završiti. Provjeri invarijantu „stanje == ono što se vidi", ne samo kraj klipa.
+
+## #405 — pravilo „mali RAM" (D4) primijenjeno samo na atlas, ne i na drugu sliku iste kartice
+
+**Datum:** 2026-12-29 (sljedeći build · review N-19)
+**Simptom:** na telefonu s ≤ 3 GB RAM-a kartice ukrasa staze u Shop → Looks učitaju SVG teksture i dok je igrač na Homeu, dvije stranice od Shopa. Atlas skina na istim karticama čeka.
+**Uzrok:** spoj kozmetike 3 i D4 (`1b12e1d`) je provjeru `_may_request_atlas()` (LowRamMode + `near_hub_page`) zadržao samo za atlas. Ukras je čekao samo `_until_near_scroll_view()`.
+**Rješenje:** `ItemPreview._until_may_request()` čeka isto pravilo kao atlas, i ukras staze ga koristi. `low_ram_atlas_smoke` 1c: na Homeu, kad je kartica u vidljivom dijelu Looksa, ukras nije učitan. 3b: na Shopu jeste. Bez popravke 1c pada, s popravkom smoke prolazi.
+**Pravilo:** kad grana komponenti doda novu vrstu sporog učitavanja, a komponenta već ima pravilo „kad smije učitati", novo učitavanje ide kroz ISTU funkciju pravila, ne kroz vlastitu provjeru. Smoke koji skrola listu vraća skrol na mjesto koje očekuju sljedeći koraci.
+
+## #406 — zakazivanje na gašenju: na Androidu je plugin već odjavljen kad autoload izađe iz stabla
+
+**Datum:** 2026-12-29 (sljedeći build · review N-20; na telefonu još nije provjereno)
+**Simptom (vjerovatno, iz izvornog koda Godota):** igrač uključi podsjetnike i izađe Back dugmetom s Homea, a podsjetnik se ne zakaže. `_exit_tree` autoloada dođe poslije odjave JNI singletona `MeadowNotify`, pa `leave()` tiho izađe (`is_instance_valid(_backend)`). GUT je prolazio jer lažni backend ostaje živ.
+**Uzrok:** popravka #10 (`597d7eb`) je zakazivala u `_exit_tree`, a pri gašenju na Androidu Godot (`_terminate`) prvo oslobodi singletone pluginova, pa tek onda završi `SceneTree`.
+**Rješenje:** `Reminders` zakazuje na `NOTIFICATION_WM_GO_BACK_REQUEST` kad je `get_tree().quit_on_go_back` uključen (Back koji gasi igru), dok je plugin još živ. `_exit_tree` ostaje rezerva. Zastavica `_left` sprečava dvostruko zakazivanje istog izlaza (Back → pauza → gašenje), a `back()` je briše. GUT `test_reminders` ima 3 nova testa: lažni plugin se oslobodi prije izlaska iz stabla (kao na Androidu), Back u igri bez quit ne zakazuje, a jedan izlaz zakazuje jednom. Bez popravke 2 testa padaju.
+**Pravilo:** posao koji traži plugin (JNI singleton) radi dok je igra još živa, na pauzi ili na zahtjevu za izlaz, a ne u `_exit_tree` ni u `NOTIFICATION_PREDELETE`. Lažni backend u testu mora moći „umrijeti" prije čvora koji ga koristi.
+
+## #407 — provjera koja ne može pasti: red bez kristala i statičan keš
+
+**Datum:** 2026-12-29 (sljedeći build · review N-22)
+**Simptom:** dvije provjere iz popravki oblaka bi prolazile i bez popravke. (1) `journal_detail_smoke` 7b, „tap na zalijepljeno zaglavlje ništa ne plati": ispod zaglavlja je bio red T2, a on nema zonu claima ★3. (2) #11b, „red T1 unaprijed traži T2": `FlowerAssets._cache` / `_pending` su statični za cijeli proces, pa bi provjeru zadovoljio i `<other>_t2` koji je učitao neko drugi.
+**Rješenje:** u koraku 7b-2 se ispod zaglavlja postavi kristal ★3 koji čeka claim (`T3ClaimZone`) i tapne se. Novčanik se ne smije promijeniti, a claim mora i dalje čekati. Za #11b se T2 tog cvijeta briše iz keša prije huba. A/B: bez popravki oblaka (`StickyBg` na `MOUSE_FILTER_IGNORE`, bez `FlowerAssets.prefetch`) obje provjere padaju („wallet 220 -> 340", „should prefetch its T2"). S popravkama smoke prolazi.
+**Pravilo:** svaku novu provjeru popravke treba probati A/B: vrati popravku i provjera mora pasti. Meta tapa mora imati baš reakciju koju provjera zabranjuje. Stanje iz statičnog keša očisti na početku koraka.
+
+## #408 — zarađeno, a nije na disku: sjeme runa čeka tap na Camp
+
+**Datum:** 2026-12-29 (sljedeći build · review N-24; postoji od F3)
+**Simptom:** igrač završi run i na ekranu plijena zatvori igru (prevlačenje iz liste aplikacija), ili Android ugasi igru dok traje reklama ×2 ili usred nastavka poslije Revivea. Coini runa ostanu, a sjeme runa nestane; udvostručeno sjeme isto. Poslije Revivea nestanu i coini koje je Revive skinuo.
+**Uzrok:** `finish_run` je coine upisao u novčanik i snimio, ali sjeme je držao samo u memoriji (`last_seed_bag`). U korpu je išlo tek na Camp / Retry (`deposit_loot_to_camp`). Ni ×2 sjemena ni povrat Revivea nisu bili u saveu.
+**Rješenje:** save nosi `pending_loot` (sjeme koje još nije u korpi; ×2 ga snimi odmah) i `pending_revive_coins` (koliko je Revive skinuo, dok nastavljeni run ne plati). Na startu `recover_pending_loot()`: sjeme ide u korpu, povrat u novčanik, `pending_*` se isprazni i snimi, pa kasniji Camp / Retry nema šta platiti. GUT `test_run_loot_survives_kill` (5; „ponovo pokrenuta igra" je nova instanca `game_state.gd` koja čita save s diska) i `loot_kill_resume_smoke` (pravi ekran plijena; Double i Revive kroz dugmad, stub reklama). Bez popravke: GUT pada 4 od 5 (peti, Camp pa gašenje, čuva od dvostruke isplate i prolazi i prije), smoke pada na A, B i C. S popravkom sve prolazi.
+**Pravilo:** sve što je igrač zaradio (ili za šta je gledao reklamu) mora biti na disku u trenutku dodjele, ne tek na sljedećem tapu. Stanje „čeka tap" ide u save, a start ga dovrši tačno jednom.
+
+## #409 — svaki dnevni sistem sa svojim „danas": sedmica unazad ponovo daje bloom
+
+**Datum:** 2026-12-29 (sljedeći build · review N-23; nastavak #403)
+**Simptom:** sedmica vraćena unazad pa nazad: weekly bloom daje 150 C svaki put (4 promjene → +600 C). Let na zapad poslije sanduka davao je Pipov poklon za raniji dan, pa još jedan kad kalendar opet stigne do istog dana. Prije #403 je bilo gore: 10 promjena datuma = 10 sanduka i 10 Pipovih poklona.
+**Uzrok:** `WeeklySeedDomain.bloomed_this_week` je poredio samo „ista sedmica" (`week == current_week_key()`). #403 je pravilo „dan samo naprijed" dao svakom brojaču posebno, svakom prema njegovom zadnjem danu.
+**Rješenje:** jedan dan igre `GameState.game_day()` = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u saveu; stari save ga izvede iz najkasnijeg dana dnevnih nagrada). Kroz njega idu sanduk, Pipov poklon (i G3 `touch`), dnevni ciljevi, Arena (strop, zadatak, badge), Free coins, sjeme berbe i sedmica (`WeeklySeedDomain.today()`). Analitika i ActivityLog broje stvarni datum. Kad se sat vrati (ručno ili zbog zone), nagrada najvećeg dana koja još nije uzeta stoji, a ostale čekaju; ništa se ne gubi. GUT `test_game_day` (7, lažni sat `debug_today`). A/B: na kodu prije #403 pada svih 7 (10 dodatnih sanduka, 10 Pipovih poklona, novi ciljevi, strop Arene, +600 C bloom). Na kodu s #403 padaju 3 (bloom, let na zapad, restart i stari save); četiri dnevna slučaja je već zatvorio #403.
+**Pravilo:** dnevna i sedmična nagrada pita `game_day()` (ili sedmicu iz njega), nikad sat sistema direktno. Novi „jednom dnevno" sistem ne smije imati samo svoj zadnji dan kao zaštitu.
+
+## #410 — cijena 0 u podacima = besplatno: Sir Pip kroz kupovinu Looksa
+
+**Datum:** 2026-12-29 (sljedeći build · review N-27; uspavano)
+**Simptom:** `Cosmetics.buy_with_coins("pip_knight")` daje i obuče Sir Pipa za 0 C („Purchased Sir Pip!"). Danas ga ništa ne zove (Looks pravi kartice samo za `source: shop`), ali bi ga svaki budući put kroz UI dao besplatno.
+**Uzrok:** Sir Pip ima `source: iap` i `coin_cost: 0` (za 3000 C ga prodaje IAPManager), a `_try_spend_coins(0)` vraća true.
+**Rješenje:** `buy_with_coins` odbije stvar koja nije iz Shopa ili nema cijenu („Not for sale here."). Već kupljenu stvar i dalje samo obuče. GUT `test_coin_offers` (+2): Sir Pip kroz Looks se odbija i novčanik ostaje isti; kupljen kroz IAPManager se samo obuče; stvar iz Shopa se i dalje kupuje. Bez popravke pada prvi test (A/B), s popravkom prolaze oba.
+**Pravilo:** kupovina za coine provjerava izvor i cijenu > 0 prije trošenja. „Besplatno" nikad ne dolazi iz cijene 0 u podacima.
+
+## #411 — pomoć sa stropom: Second wind olakša malo, a slab igrač i dalje ne pređe
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina; vlasnik 2026-12-29: „ne želimo nikoga zarobiti“)
+**Simptom:** u modelu (`b24_level_calib.py`, n = 1000) casual igrač i sa Second windom pređe L20 u 10 pokušaja samo 6 % puta, a L22–25 1 % ili manje; stres profil `weak` (1,5 × casual hazard) od L19 praktično nikad. Pomoć je uključena, a igrač je i dalje zarobljen.
+**Uzrok:** stepenice su bile formula (`second_wind_after_fails` 3 × `cut_per_step` 0,1 do `max_cut` 0,3). Kalibracija je gledala prolaz **po pokušaju** prosječnog igrača, a nije provjerila da li najslabiji igrač na najtežem levelu ikad pređe. Strop od 30 % na L25 daje casual igraču 0 % po pokušaju.
+**Rješenje:** stepenice su lista u podacima (`second_wind_steps` [{fails, cut, pairs}]): 2 / 3 / 5 / 7 padova → 25 / 45 / 70 / 95 % manje redova prepreka, od 5 padova bez parova. Zadnja stepenica je mreža. Model: `weak` L15–25 za 5,6–8,1 pokušaja (≥ 98 % u 10), casual 4,3–7,7 (100 % u 10); na mreži `weak` prelazi L25 u 72 % pokušaja. Prva dva pokušaja su tabela (dobar igrač ne osjeti razliku). Pokvaren JSON vraća istu tabelu iz koda, ne stari strop. GUT `test_level_difficulty` (14) i `level_assist_smoke` (tri prava pada u run sceni → ×0,55; 7 padova → ×0,05 bez parova). A/B na starom kodu: `gut-run.ps1` exit 5 (skripta testova se ne učita, #413), smoke pada (poslije 2 prava pada ×1,0 umjesto ×0,75). GUT 800 / 800.
+**Pravilo:** pomoć protiv zaglavljivanja se mjeri na najslabijem realnom profilu i najtežem levelu, metrikom „prolaz u N pokušaja“, ne samo „prolaz po pokušaju“. Zadnja stepenica mora garantovati prolaz; stepenice drži u podacima, ne u formuli.
+
+## #412 — izvještaj koji računa 10 minuta pa padne na prvom ispisu: stdout u fajl je cp1252
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411)
+**Simptom:** `python scripts/analytics/b24_level_calib.py --n 1000 --levels 10-25 > report.md` radi ~10 minuta (model, 1000 runova po ćeliji), pa padne s `UnicodeEncodeError: 'charmap' codec can't encode character '\u0107'`. Fajl ostane prazan, a računanje je izgubljeno. U konzoli isti poziv radi.
+**Uzrok:** Python na Windowsu piše u preusmjeren stdout kodnom stranicom sistema (cp1252), a ona nema „ć“ / „č“. Izvještaj se ispisuje tek na kraju, pa greška dođe poslije cijelog računanja.
+**Rješenje:** `main()` prebaci stdout na UTF-8 (`sys.stdout.reconfigure(encoding="utf-8")`), kao što već rade `retention_forecast.py` i `aab_diff.py`. Isti poziv s preusmjerenjem poslije toga prođe i napiše izvještaj.
+**Pravilo:** skripta koja ispisuje naša slova postavi UTF-8 na stdout (ili piše kroz `--out` s `encoding="utf-8"`). Dug proračun ne čuva rezultat samo za zadnji `print`: ili ga upiši usput, ili prvo provjeri ispis kratkim pokretanjem (`--n 10`).
+
+## #413 — test skripta koja se ne parsira tiho nestane iz GUT-a, a kapija ostane zelena
+
+**Datum:** 2026-12-31 (sljedeći build · adaptivna težina #411, nađeno A/B provjerom)
+**Simptom:** (1) GUT na starom kodu s novim testovima: „786 / 786 passing“ — `test_level_difficulty.gd` (14 testova) nije ni pokrenut. (2) Svjež prelazak grane bez `--import`: 773 / 775 sa 2 pala, a 25 testova iz `test_shop_purchase_flow.gd` i `test_ui_motion_tokens.gd` nije ni pokrenuto. `gut-run.ps1` (i zato `release-check.ps1`) bi oba kruga pustio, odnosno prijavio samo 2 pala.
+**Uzrok:** kad se test skripta ne parsira (zastario keš klasa — `ShopPage`, `PartMotion` iz integracije; ili poziv funkcije koje u starom kodu nema), GUT je preskoči uz upozorenje `Ignoring script … because it does not extend GutTest` i broji samo ostale. Ishod gleda samo „failing tests“ i „Tests 0“.
+**Rješenje:** `gut-run.ps1` skuplja skripte iz tog upozorenja i tada izlazi sa **5** („Test scripts did not load and were skipped“). Zeleni krug (800 / 800 poslije `--import`) nema nijedno takvo upozorenje. Smoke koji zove metodu novog API-ja prvo provjeri `has_method` (inače poziv prekine funkciju prije ijedne provjere i smoke kaže OK).
+**Pravilo:** broj pokrenutih testova i preskočene skripte su dio ishoda, ne samo pali testovi. Poslije prelaska grane prvo `--import` (keš klasa). A/B koji „prolazi“ na starom kodu prvo provjeri da li je test uopšte pokrenut.
+
+## #420 — `GlyphCacheTrim` obriše unos keša fonta iz kog se upravo crta: tekst postane pun crni pravougaonik
+
+**Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-01 i Q-15, [[06-production/sljedeci-build/qa-popravke|qa-popravke]]; nastavak #142)
+**Simptom:** na telefonu koji nije širok tačno 1080 px, ~10 s poslije otvaranja polja sezone dugme **Play** (i naslov sezone, Level Path, izbor Endlessa) postane pun pravougaonik u boji teksta i ostaje takav do sljedećeg crtanja (dodir). `glyph_trim_pixel_check` je pokazivao „0 različitih piksela", a headless stres-test (`MM_GLYPH_TRIM=force`) ništa.
+**Uzrok:** ključ unosa u kešu fonta je veličina × 64 × oversampling. Raspored traži veličinu `k` na 1,0 (ključ `k·64`), a crtanje veličinu `n` na oversamplingu ekrana (ključ `n·m`, `m` = oversampling × 64, zaokruženo). Kad je `k·64 = n·m` (540 px: `m` = 32, pa tekst od 64 px crta iz unosa rasporeda od 32 px; 360 px: `m` = 21), crtanje i raspored dijele **isti** unos, a `get_size_cache_list` ga vraća kao unos na 1,0. `remove_size_cache` oslobodi njegove teksture, a već snimljene komande crtanja ih i dalje koriste. Tekst ostaje pravougaonik dok se kontrola ne precrta. Stari pixel-check je poslije brisanja slao `THEME_CHANGED` i `queue_redraw` cijelom stablu, pa nikad nije vidio sliku koju vidi igrač. Headless nema crtanja.
+**Rješenje:** `GlyphCacheTrim.trim_font` pamti oversampling ekrana (`m`, i dolje i gore zaokruženo) i sve veličine koje je vidio po fontu (ključ: instanca, varijacija, embolden, transform, face). Unos `k` se ne briše kad je `k·64` djeljivo s nekim `m` i `k·64 / m` je viđena veličina. Isto pravilo važi za brisanje na prvom radnom frejmu predgrijavanja i za `force`. `glyph_trim_pixel_check` dobija sliku **B0** (3 frejma poslije brisanja, bez `THEME_CHANGED` / `queue_redraw`), ekran „field" (polje sezone) i pada na bilo kakvu razliku A2 → B0. A/B na 540 × 1200: stari kod Home 1498 px i field 2416 px razlike (naslov „Country Bloom" pun crnih blokova), novi 0 na 7 ekrana. Na 720 × 1600 i 1440 × 3200 je novi kod 0. GUT: 4 nova testa (pravilo ključa, sačuvan dijeljeni unos, brisanje nedijeljenih).
+**Cijena:** na 540 × 1200 ostaje 99 unosa na 1,0 sa 6 slika (1,9 MB). Static je Home 120,0 prema 117,3 MB, run 103,5 prema 101,7 i Arena 120,6 prema 119,2 MB (+1,4 do +2,7 MB, po jedan prolaz, `startup_memory_bench` MM_IDLE=11). Na 720 i 1440 px sudara skoro nema (`m` = 42/43 i 85), pa ušteda iz #142 ostaje. Na 1080 px brisanja nema, kao i prije.
+**Pravilo:** keš fonta na 1,0 smije se brisati samo kad se iz tog unosa ne crta, a to nije isto što i „oversampling ekrana ≠ 1". Provjera ide preko ključa (`k·64 = n·m`). Test koji provjerava brisanje keša slika ekran **bez** ponovnog crtanja (ono što igrač vidi), na širini koja daje sudar (540 px), i ne oslanja se na headless.
+
+## #421 — Android Back na Homeu (i gest „nazad" s ivice) gasi igru bez pitanja
+
+**Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-02, [[06-production/sljedeci-build/qa-popravke|qa-popravke]])
+**Simptom:** Back (dugme ili gest s ivice ekrana) na Homeu, na Shopu / Journalu / Campu / Areni, na polju sezone bez otvorenog sheeta, i usred runa — igra se odmah ugasi. Gest s ivice se lako desi pri swipeu po hubu ili u runu.
+**Uzrok:** `application/config/quit_on_go_back` nije postavljen, pa vrijedi zadani `true`: `SceneTree` na `Window.go_back_requested` zove `quit()`. Ekrani su `NOTIFICATION_WM_GO_BACK_REQUEST` obrađivali samo za svoje prozore (Settings, Ormar, cvijet, polje, pauza), a ostalo je padalo na izlaz. Run je Back primao samo na pauzi.
+**Rješenje:** `quit_on_go_back = false` u `project.godot`. `BackNav` (dijete `SceneRoutera`, `scripts/autoload/back_nav.gd`) prima Back prvi (roditelj prije djece), zapamti stanje i odluku donese na kraju frejma, kad su ekrani rekli svoje. Ekran koji iskoristi Back javi `SceneRouter.note_back_handled()` (polje, sheet korpe / Boosts, Ormar, cvijet, Settings, prozor Arene, run). Ostatak: najgornji otvoren `PopupModal` se zatvori ako se zatvara tapom van, inače ostaje (odluka); stranica huba ≠ Home → Home; Home bez ičega otvorenog → toast „Press back again to exit", drugi Back u 2 s izlazi. Run: Back usred trke ili odbrojavanja → pauza, na pauzi → Keep running. Smoke `back_button_smoke` šalje pravi `NOTIFICATION_WM_GO_BACK_REQUEST` i `go_back_requested` na 14 mjesta. A/B: sa starim `project.godot` proces izađe na prvom Backu, bez reda „OK".
+**Pravilo:** svaki ekran ili prozor koji sam obradi Back javi `SceneRouter.note_back_handled()`, i provjeri `SceneRouter.is_back_handled()` ako je ispod nečega što Back zatvara prvo (sheet na polju). Novi `PopupModal` ne treba ništa: BackNav zatvara najgornji. Smoke za Back šalje i notifikaciju (`root.propagate_notification`) i signal (`root.go_back_requested.emit()`), jer `quit_on_go_back` reaguje na signal.
+
+## #422 — sheet koji pri otvaranju snimi stanje, pa ga primijeni na zatvaranje, pregazi promjenu napravljenu negdje drugo
+
+**Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-04 i Q-13)
+**Simptom:** Ormar otvoren → tab bar → Shop → kupi ili obuci Frost → Home: Ormar je i dalje otvoren, pokazuje stari izgled i Frost kao nekupljen; zatvaranje skine Frost (coini ostaju potrošeni). Ormar otvoren → aplikacija u pozadinu → ubijena: izbor iz Ormara izgubljen.
+**Uzrok:** `WardrobeSheet.open` snimi obučeno (`_saved`, `pending`), a `close` primijeni cijeli `pending`. Ništa između ne javlja sheetu da se `GameState` promijenio. Home pri odlasku na drugu stranicu (`on_meta_page_left`) zatvara samo Daily goals i Level Path, pa Ormar ostaje otvoren iza Shopa. Snimanje je bilo samo na zatvaranje.
+**Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 9 provjera (Q-04 7, Q-13 2). Poslije snimanja na pauzi snimljeno stanje postaje novo polazno, inače izbor poslije povratka u igru koji je jednak starom stanju ne bi bio primijenjen (smoke je to uhvatio).
+**Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

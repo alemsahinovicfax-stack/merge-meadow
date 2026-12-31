@@ -20,11 +20,10 @@ const ENDLESS_TOAST_HOLD := 1.6
 ## do +12 (efektivno ≤ 32) — poruka je bila ispod njegove glave. 6 + 34 = 40: iznad Pipa,
 ## ispod sheetova (Basket / Upgrades z 45).
 const FIELD_MSG_Z := 34
-## FIX-TEL-9d · boost bez resursa → Camp: pauza poslije shakea dugmeta (shake 0,32 s se završi),
-## s Reduce motion (nema shakea) cijela pauza; sheet se zatvori kad Home klizne van ekrana.
-const MISSING_ROUTE_BEAT := 0.14
-const MISSING_ROUTE_RM_WAIT := 0.3
-const MISSING_SHEET_CLOSE_AFTER := 0.35
+## FIX-TEL-9d · boost bez resursa → Camp: vrijeme i pravila su u BoostMissingRoute (U3b — isti put iz
+## Shopa, pregleda i Home Boosts sheeta).
+## U3b: priprema pregleda traka počinje kad Boosts sheet uđe (ms poslije otvaranja).
+const BOOST_PREWARM_DELAY_MS := 450
 ## Build 23 · D3: vijenac pune livade — vrh bedža (ime sezone na polju je 36 + 56 px), centar x
 ## stranice; ulaz čeka da rast cvijeća stane, najviše MEADOW_TROPHY_WAIT s.
 const MEADOW_TROPHY_TOP := 104.0
@@ -49,7 +48,8 @@ var _week_bubble: NeedCoinsBubble = null
 @onready var upgrades_panel: PanelContainer = %UpgradesPanel
 @onready var upgrades_vbox: VBoxContainer = %UpgradesVBox
 @onready var upgrades_title: Label = %UpgradesTitle
-@onready var upgrades_close_button: PopupButton = %UpgradesCloseButton
+## U3b krug 8: "x" u zaglavlju Boosts sheeta (boost_sheet_close.gd), isto ime čvora kao prije.
+@onready var upgrades_close_button: HubPressable = %UpgradesCloseButton
 @onready var seasons_row_button: UiClickButton = %SeasonsRowButton
 @onready var endless_play_button: UiClickButton = %EndlessPlayButton
 @onready var stage_hint: HomeStageHint = %StageHint
@@ -68,7 +68,15 @@ var _transition_blocker: Control
 var _basket_locked: bool = false
 var _upgrade_flash_kind: String = ""
 ## FIX-TEL-9d: jedan prelaz u Camp na čekanju (dupli tap na sivo dugme = samo zvuk + shake).
-var _missing_route_pending: bool = false
+## U3b: stanje drži BoostMissingRoute (jedan prelaz za cijelu igru); ovo ime čita smoke.
+var _missing_route_pending: bool:
+	get:
+		return BoostMissingRoute.is_pending()
+## U3b · pregled traka otvoren s Homea (BoostTrackSheet u UpgradesOverlay; gradi se dok je Boosts
+## sheet otvoren, kroz _boost_prewarm — jedan komad ≤ 2,5 ms po frejmu).
+var _boost_preview: BoostTrackSheet
+var _boost_prewarm_on: bool = false
+var _boost_prewarm_from_ms: int = 0
 ## FIX-TEL-8e · kartice boostova (UpgradeCardScript) po vrsti; grade se iz koda u _build_upgrade_cards.
 var _upgrade_cards: Dictionary = {}
 ## FPS b24: labela kojom je donji red polja zadnji put stilizovan ("" = još nije).
@@ -85,6 +93,8 @@ var _sheet_drag: Dictionary = {}
 ## Ormar (design_handoff_wardrobe)
 var wardrobe_button: FieldWardrobeButton
 var wardrobe_sheet: WardrobeSheet
+## Q-04: Ormar se zatvara jer je igrač otišao s Homea (bez zvuka i toasta).
+var _wardrobe_quiet: bool = false
 var _apply_toast: ApplyToast
 ## Toast polja / puta (zaključan Endless).
 var _field_toast: ApplyToast
@@ -132,6 +142,13 @@ func _ready() -> void:
 	if gift_chest:
 		gift_chest.gui_input.connect(_on_daily_chest_gui_input)
 		gift_chest.drop = true
+		# Q-12: Home otvoren preko ponoći — pločica se upali kao tačka na Home tabu (hub je provjerava svake 1 s).
+		var day_timer := Timer.new()
+		day_timer.name = "GiftDayTimer"
+		day_timer.wait_time = 1.0
+		day_timer.autostart = true
+		day_timer.timeout.connect(_check_gift_day)
+		add_child(day_timer)
 	if season_stage:
 		# Build 23 (G3): Pip predao poklon za povratak → prozor „Welcome back!".
 		var meadow := season_stage.get_node_or_null("%SeasonField")
@@ -163,7 +180,7 @@ func _setup_typography() -> void:
 	_style_sheet(picker_panel, basket_picker_overlay, UiHomeField.SHEET_BASKET_H)
 	_style_sheet(upgrades_panel, upgrades_overlay, UiHomeField.SHEET_UPGRADES_H)
 	_style_sheet_label(picker_panel.get_node("PickerVBox/PickerTitle") as Label, 900, UiPopups.PLATE_TITLE, UiPopups.OUTLINE)
-	_style_sheet_label(upgrades_title, 900, UiPopups.PLATE_TITLE, UiPopups.OUTLINE)
+	_style_boosts_sheet()
 	if picker_subtitle:
 		_style_sheet_label(picker_subtitle, 800, 32, UiPopups.INK_SOFT)
 		picker_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -173,7 +190,6 @@ func _setup_typography() -> void:
 		picker_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	picker_clear_button.configure("secondary", UiPopups.S_BASKET_CLEAR, false, UiPopups.icon("icon_basket"))
 	picker_close_button.configure("secondary", UiPopups.S_CLOSE)
-	upgrades_close_button.configure("secondary", UiPopups.S_CLOSE)
 
 
 ## Sheet sistema: krem, rub 4 gore, radius 36, ručka 120 × 12, padding 24 / 24 / 24 / 28.
@@ -335,6 +351,11 @@ func apply_level_path_chrome(v: Vector2) -> void:
 ## povratak na Home pokazuje polje, ne put. Modal Daily goals se zatvori (ne prelazi na drugu stranicu).
 func on_meta_page_left() -> void:
 	close_daily_goals(false)
+	# Q-04: Ormar i sheetovi polja se ne ostavljaju otvoreni iza druge stranice — Shop može obući ili kupiti
+	# izgled, a kasnije zatvaranje starog Ormara bi ga skinulo. Zatvaranje Ormara snima izbor (kao Close).
+	_close_wardrobe_quietly()
+	_close_basket_picker()
+	_close_upgrades_sheet()
 	if season_stage != null and season_stage.has_method("reset_level_path_for_page_leave"):
 		season_stage.call("reset_level_path_for_page_leave")
 
@@ -670,13 +691,38 @@ func _refresh_upgrade_kept_note(season_id: String) -> void:
 		note = Label.new()
 		note.name = "KeptNote"
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_style_sheet_label(note, 800, 30, UiPopups.INK_SOFT)
+		# LEFT, ne CENTER: Label centrira po cijeloj širini i ne poštuje nesimetrične margine stila
+		# (katanac lijevo) — pilula je široka koliko sadržaj i sama je centrirana u TitleGap.
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_style_sheet_label(note, 800, 32, UiShopV2.INK_SUB)
+		# Krug 8: pilula (kit `.hnote.on`) u sredini TitleGap; kartice se ne pomjeraju.
+		var pill := UiShopV2.box(BOOSTS_NOTE_BG, 30, 3, Color(UiShopV2.INK, 0.18))
+		pill.content_margin_left = 26.0 + BOOSTS_NOTE_LOCK + 12.0
+		pill.content_margin_right = 26.0
+		note.add_theme_stylebox_override("normal", pill)
+		# Katanac (mockup krug 8): u lijevoj margini pilule, tekst i ime čvora ostaju isti.
+		var lock_tex := UiAssets.get_chrome_icon("icon_lock_ink")
+		if lock_tex != null:
+			var lock := TextureRect.new()
+			lock.name = "KeptLock"
+			lock.texture = lock_tex
+			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			lock.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+			lock.offset_left = 26.0
+			lock.offset_right = 26.0 + BOOSTS_NOTE_LOCK
+			lock.offset_top = -BOOSTS_NOTE_LOCK * 0.5
+			lock.offset_bottom = BOOSTS_NOTE_LOCK * 0.5
+			note.add_child(lock)
 		gap.add_child(note)
-		# Širina prati TitleGap (širina sheeta) i kad je sheet još skriven.
-		note.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		note.offset_top = -2.0
-		note.offset_bottom = 38.0
+		note.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		note.offset_left = 0.0
+		note.offset_right = 0.0
+		note.offset_top = 2.0
+		note.offset_bottom = 2.0 + 56.0
 	var show := false
 	var next_id := GameState.next_locked_free_id()
 	if GameState.upgrade_uses_kept_flowers(season_id) and not next_id.is_empty():
@@ -740,6 +786,7 @@ func _build_upgrade_card(kind: String, host: Container) -> UpgradeCardScript:
 		n.owner = self
 		n.unique_name_in_owner = true
 	card.buy_pressed.connect(_on_upgrade_buy)
+	card.preview_requested.connect(_on_upgrade_preview)
 	_upgrade_cards[kind] = card
 	return card
 
@@ -765,43 +812,118 @@ func _style_upgrade_season_title() -> void:
 		return
 	var season_id := GameState.upgrade_sheet_season_id()
 	var def: SeasonDef = GameState.get_season_def(season_id)
-	upgrades_title.text = def.display_name if def != null else "Upgrades"
-	# SeasonTitle (camp v3): pilula 96, ime 56 / DARK_INK centrirano u njoj. Natpis iz scene
-	# ima min. visinu 92 i tekst na dnu, pa je ime sjedilo nisko — zato se ovdje poništava.
+	var season_name := def.display_name if def != null else "Upgrades"
+	if upgrades_title.text != season_name:
+		upgrades_title.text = season_name
+
+
+## U3b krug 8 (vlasnik 2026-12-29: „Boosts lista u Homeu kao Shop"): sheet jezikom Shopa — stranica
+## PAGE, rub tinte 6, radius 64 gore, ručka 140 × 14; zaglavlje = mint pločica s dvostrukom strelicom,
+## „Boosts" 64 i „Levels for <sezona>" (upgrades_title = ime sezone, testovi ga čitaju) + „×"
+## (%UpgradesCloseButton) desno. Napomena o čuvanom cvijeću je pilula u TitleGap. Gradi se jednom.
+const BOOSTS_HEAD_H := 124
+const BOOSTS_ICON := 124.0
+const BOOSTS_GAP_H := 64
+const BOOSTS_NOTE_BG := Color("#EEF3E4")
+const BOOSTS_NOTE_LOCK := 30.0
+
+
+func _style_boosts_sheet() -> void:
+	if upgrades_panel == null or upgrades_vbox == null:
+		return
+	var sb := UiShopV2.box(UiShopV2.PAGE, UiShopV2.RADIUS_SHEET, UiShopV2.SHEET_EDGE)
+	sb.corner_radius_bottom_left = 0
+	sb.corner_radius_bottom_right = 0
+	sb.border_width_bottom = 0
+	sb.content_margin_left = SHEET_PAD.x
+	sb.content_margin_top = 22.0
+	sb.content_margin_right = SHEET_PAD.z
+	sb.content_margin_bottom = SHEET_PAD.w
+	upgrades_panel.add_theme_stylebox_override("panel", sb)
+	var handle := upgrades_vbox.get_node_or_null("SheetHandle") as Panel
+	if handle != null:
+		handle.custom_minimum_size = Vector2(140, 14)
+		handle.add_theme_stylebox_override("panel", UiShopV2.box(Color(UiShopV2.INK, 0.3), 7))
+	var gap := upgrades_vbox.get_node_or_null("TitleGap") as Control
+	if gap != null:
+		gap.custom_minimum_size.y = BOOSTS_GAP_H
+	if upgrades_vbox.has_node("BoostsHead") or upgrades_title == null:
+		return
+	var at := upgrades_title.get_index()
+	var head_gap := Control.new()
+	head_gap.name = "HeadGap"
+	head_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_gap.custom_minimum_size = Vector2(0, 14)
+	upgrades_vbox.add_child(head_gap)
+	upgrades_vbox.move_child(head_gap, at)
+	var head := HBoxContainer.new()
+	head.name = "BoostsHead"
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.custom_minimum_size = Vector2(0, BOOSTS_HEAD_H)
+	head.add_theme_constant_override("separation", 28)
+	upgrades_vbox.add_child(head)
+	upgrades_vbox.move_child(head, at + 1)
+	var icon := Control.new()
+	icon.name = "BoostsIcon"
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.custom_minimum_size = Vector2(BOOSTS_ICON, BOOSTS_ICON)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.draw.connect(_draw_boosts_icon.bind(icon))
+	head.add_child(icon)
+	var copy := VBoxContainer.new()
+	copy.name = "BoostsCopy"
+	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.alignment = BoxContainer.ALIGNMENT_CENTER
+	copy.add_theme_constant_override("separation", 2)
+	head.add_child(copy)
+	var name_label := Label.new()
+	name_label.name = "BoostsName"
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label.text = UiBoosts.S_SHEET_TITLE
+	_style_sheet_label(name_label, 900, 64, UiShopV2.INK)
+	copy.add_child(name_label)
+	var line := HBoxContainer.new()
+	line.name = "BoostsFor"
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 0)
+	copy.add_child(line)
+	var lead_label := Label.new()
+	lead_label.name = "LevelsFor"
+	lead_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lead_label.text = UiBoosts.S_LEVELS_FOR
+	_style_sheet_label(lead_label, 800, 38, UiShopV2.INK_SUB)
+	line.add_child(lead_label)
+	# Ime sezone (%UpgradesTitle) i „×" (%UpgradesCloseButton) sele u zaglavlje — vlasnik ostaje
+	# ova scena, pa jedinstvena imena i dalje rade.
+	upgrades_title.reparent(line, false)
 	upgrades_title.custom_minimum_size = Vector2.ZERO
-	upgrades_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	upgrades_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	upgrades_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_style_sheet_label(upgrades_title, 900, 56, UiCamp.DARK_INK)
-	var host := upgrades_title.get_parent()
-	if host == null or host.name == "SeasonTitle":
-		if host is PanelContainer:
-			(host as PanelContainer).add_theme_stylebox_override("panel", _season_title_style(season_id))
-		return
-	var pill := PanelContainer.new()
-	pill.name = "SeasonTitle"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	pill.custom_minimum_size = Vector2(0, 96)
-	var idx := upgrades_title.get_index()
-	host.remove_child(upgrades_title)
-	pill.add_child(upgrades_title)
-	host.add_child(pill)
-	host.move_child(pill, idx)
-	pill.add_theme_stylebox_override("panel", _season_title_style(season_id))
+	_style_sheet_label(upgrades_title, 900, 38, UiShopV2.INK)
+	if upgrades_close_button != null:
+		upgrades_close_button.reparent(head, false)
+		upgrades_close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for n: Node in [upgrades_title, upgrades_close_button]:
+		if n != null:
+			n.owner = self
+			n.unique_name_in_owner = true
 
 
-func _season_title_style(season_id: String) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = UiCamp.sheet_season_tint(season_id)
-	s.border_color = UiCamp.sheet_season_tint_edge(season_id)
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(48)
-	s.content_margin_left = 36.0
-	s.content_margin_right = 36.0
-	s.content_margin_top = 0.0
-	s.content_margin_bottom = 0.0
-	return s
+## Mint pločica 124 (rub 6, tvrda sjena 6) s dvostrukom strelicom nagore — kit `.hic`.
+func _draw_boosts_icon(icon: Control) -> void:
+	var r := Rect2(Vector2.ZERO, Vector2(BOOSTS_ICON, BOOSTS_ICON - 6.0))
+	icon.draw_style_box(UiShopV2.box(UiShopV2.SHADOW_CARD, 34), Rect2(Vector2(0, 6), r.size))
+	icon.draw_style_box(UiShopV2.box(UiBoosts.OWNED, 34, UiShopV2.SHEET_EDGE), r)
+	var c := r.get_center()
+	var k := 96.0 / 74.0
+	for dy: float in [-8.0, 8.0]:
+		var pts := PackedVector2Array([
+			c + Vector2(-19.0, 7.0 + dy) * k, c + Vector2(0.0, -7.0 + dy) * k, c + Vector2(19.0, 7.0 + dy) * k
+		])
+		icon.draw_polyline(pts, UiShopV2.INK, 7.0 * k, true)
+		for pt in pts:
+			icon.draw_circle(pt, 3.5 * k, UiShopV2.INK, true, -1.0, true)
 
 
 ## Efekat boosta kao [oznaka, sada, poslije]; poslije = "" na max nivou.
@@ -848,10 +970,15 @@ func _apply_upgrade_card(kind: String, level: int, season_id: String) -> void:
 	var max_level := UiCamp.UP_LEVELS
 	var flash := _upgrade_flash_kind == kind
 	var eff := _effect_parts(kind, level, max_level)
+	card.set_season(season_id)
 	card.apply(level, max_level, flash, eff[0], eff[1], eff[2])
+	# Vinjeta novog nivoa / sezone se peče dok je sheet otvoren (isti red i keš kao Shop kartica).
+	if not BoostTrackCard.is_vignette_done(kind, level, season_id) and upgrades_overlay != null \
+			and upgrades_overlay.visible:
+		_start_boost_prewarm()
 	var state := GameState.upgrade_button_state(kind, season_id)
 	if flash:
-		card.button.set_done()
+		card.button.set_done("Lv %d" % level)
 	elif state == UiCamp.UP_MAX:
 		card.button.set_max()
 	else:
@@ -933,39 +1060,94 @@ func _meta_hub() -> Node:
 	return hubs[0] if not hubs.is_empty() else null
 
 
-## Prelaz u Camp poslije shakea. Otkazuje se ako je igrač u međuvremenu zatvorio sheet, otišao s
-## Homea ili je hub zaključan; bez huba (samostalna scena) ostaje samo zvuk + shake.
+## Prelaz u Camp poslije shakea (BoostMissingRoute). Otkazuje se ako je igrač u međuvremenu zatvorio
+## sheet, otišao s Homea ili je hub zaključan; bez huba (samostalna scena) ostaje samo zvuk + shake.
+## Sheet je dio Home stranice — klizne s njom; zatvara se kad je van ekrana (bez animacije).
 func _route_missing_to_camp(kind: String, shake_sec: float) -> void:
-	if _missing_route_pending:
+	BoostMissingRoute.start(self, kind, shake_sec, _upgrades_sheet_still_open, _close_upgrades_sheet)
+
+
+func _upgrades_sheet_still_open() -> bool:
+	return is_inside_tree() and upgrades_overlay != null and upgrades_overlay.visible \
+		and GameState.home_season_field_open
+
+
+# --- U3b · pregled traka s Homea ---
+
+
+## Tap na Home karticu van cijene: isti pregled kao u Shopu (BoostTrackSheet), preko Boosts sheeta.
+func _on_upgrade_preview(kind: String) -> void:
+	if not GameState.home_season_field_open or upgrades_overlay == null or not upgrades_overlay.visible:
 		return
-	var hub := _meta_hub()
-	if hub == null or not hub.has_method("show_missing_resources"):
+	if BoostMissingRoute.is_pending():
 		return
-	var req := GameState.upgrade_shortfall(kind)
-	if req.is_empty() or (int(req.get("flower_need", 0)) <= 0 and int(req.get("coin_need", 0)) <= 0):
+	var sheet := _boost_preview_sheet()
+	if sheet == null:
 		return
-	_missing_route_pending = true
-	var wait := shake_sec + MISSING_ROUTE_BEAT if shake_sec > 0.0 else MISSING_ROUTE_RM_WAIT
-	await get_tree().create_timer(wait).timeout
-	_missing_route_pending = false
-	if not is_inside_tree() or upgrades_overlay == null or not upgrades_overlay.visible:
+	# Boosts sheet se sakrije samo kad ga pregled cijelog pokriva (niži ekran: pregled je niži).
+	sheet.under = upgrades_panel if upgrades_panel != null and sheet.sheet_h >= upgrades_panel.size.y else null
+	sheet.open_track(kind)
+
+
+func _boost_preview_sheet() -> BoostTrackSheet:
+	if _boost_preview != null and is_instance_valid(_boost_preview):
+		return _boost_preview
+	if upgrades_overlay == null:
+		return null
+	_boost_preview = BoostTrackSheet.for_host(upgrades_overlay, UiBoosts.FROM_HOME)
+	_boost_preview.from = UiBoosts.FROM_HOME
+	_boost_preview.on_route_close = _close_upgrades_sheet
+	_boost_preview.bought.connect(_on_boost_preview_bought)
+	return _boost_preview
+
+
+func get_boost_preview() -> BoostTrackSheet:
+	return _boost_preview
+
+
+## Kupljeno u pregledu: Home kartice (sakrivene ispod pregleda) pokažu novi nivo; coin chip huba
+## osvježi pregled sam (BoostTrackSheet.play_bought_feedback).
+func _on_boost_preview_bought(_kind: String, _level: int) -> void:
+	_refresh_field_upgrades(true)
+
+
+## Dok je Boosts sheet otvoren: jedan komad pripreme pregleda po frejmu (prvi komad napravi sheet,
+## pa pozornice redom) — tap na karticu samo pokaže pripremljeno.
+func _start_boost_prewarm() -> void:
+	if _boost_prewarm_on or not is_inside_tree():
 		return
-	if not GameState.home_season_field_open or not is_instance_valid(hub):
+	_boost_prewarm_on = true
+	# Prvi komad tek kad Boosts sheet uđe (SheetSlide: 2 frejma + 0,32 s) — ulaz ostaje gladak.
+	_boost_prewarm_from_ms = Time.get_ticks_msec() + BOOST_PREWARM_DELAY_MS
+	get_tree().process_frame.connect(_boost_prewarm)
+
+
+func _stop_boost_prewarm() -> void:
+	if not _boost_prewarm_on:
 		return
-	if int(hub.call("current_page_index")) != MetaHubPages.MAIN or bool(hub.call("is_nav_locked")):
+	_boost_prewarm_on = false
+	if is_inside_tree() and get_tree().process_frame.is_connected(_boost_prewarm):
+		get_tree().process_frame.disconnect(_boost_prewarm)
+
+
+func _boost_prewarm() -> void:
+	if upgrades_overlay == null or not upgrades_overlay.visible:
+		_stop_boost_prewarm()
 		return
-	# Stanje se moglo promijeniti dok je trajao shake — šta fali računa se ponovo.
-	req = GameState.upgrade_shortfall(kind)
-	if req.is_empty() or (int(req.get("flower_need", 0)) <= 0 and int(req.get("coin_need", 0)) <= 0):
+	if Time.get_ticks_msec() < _boost_prewarm_from_ms or not _sheet_drag.is_empty():
 		return
-	if not bool(hub.call("show_missing_resources", req)):
+	# Krug 8: prvo vinjete Home kartica (vide se), jedan komad po frejmu za sve kartice traka.
+	for kind in UPGRADE_KINDS:
+		var card := get_upgrade_card(kind)
+		if card != null and not card.prewarm_step():
+			return
+	if _boost_preview == null or not is_instance_valid(_boost_preview):
+		_boost_preview_sheet()
 		return
-	# Sheet je dio Home stranice — klizne s njom; zatvara se kad je van ekrana (bez animacije).
-	# Ako se igrač u međuvremenu vratio na Home (i možda ponovo otvorio sheet), ne dira se.
-	await get_tree().create_timer(MISSING_SHEET_CLOSE_AFTER).timeout
-	if is_inside_tree() and is_instance_valid(hub) \
-			and int(hub.call("current_page_index")) != MetaHubPages.MAIN:
-		_close_upgrades_sheet()
+	if _boost_preview.is_open():
+		return
+	if _boost_preview.prewarm_step():
+		_stop_boost_prewarm()
 
 
 func _flash_upgrade(kind: String) -> void:
@@ -985,6 +1167,34 @@ func _flash_upgrade(kind: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_refresh_chest_card()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_close_sheet_on_back()
+
+
+## Q-02: Back na polju prvo zatvara otvoren sheet (korpa, Boosts) — polje ostaje. Ranije je Back zatvarao polje
+## ispod sheeta (SeasonStage prima Back poslije ovog čvora i vidi da je iskorišten).
+func _close_sheet_on_back() -> void:
+	if SceneRouter.is_back_handled() or SettingsScreen.is_open(get_tree()) or not is_visible_in_tree():
+		return
+	var hubs := get_tree().get_nodes_in_group("meta_hub")
+	if not hubs.is_empty() and (int(hubs[0].call("current_page_index")) != MetaHubPages.MAIN \
+			or bool(hubs[0].call("is_nav_locked"))):
+		return
+	if _boost_preview != null and is_instance_valid(_boost_preview) and _boost_preview.is_open() \
+			and not _boost_preview.is_closing():
+		# Katalog #243: U3b pregled traka je dijete Boosts sheeta, pa Back stiže prvo ovdje — zatvara se samo
+		# pregled (ShopSheet sam svira ui_close), Boosts sheet ostaje otvoren.
+		_boost_preview.close()
+		SceneRouter.note_back_handled()
+		return
+	if basket_picker_overlay != null and basket_picker_overlay.visible:
+		_close_basket_picker()
+	elif upgrades_overlay != null and upgrades_overlay.visible:
+		_close_upgrades_sheet()
+	else:
+		return
+	Sfx.play("ui_close")
+	SceneRouter.note_back_handled()
 
 
 func _refresh_chest_card() -> void:
@@ -1004,6 +1214,13 @@ func _refresh_chest_card() -> void:
 		_chest_ui_state = ChestUiState.CLAIMED
 	gift_chest.claimable = claimable
 	gift_chest.locked = not GameState.tutorial_complete
+
+
+## Q-12: novi dan dok je Home otvoren — samo prelaz „uzet danas → čeka"; ostalo radi _refresh_chest_card.
+func _check_gift_day() -> void:
+	if gift_chest != null and gift_chest.visible and _chest_ui_state == ChestUiState.CLAIMED \
+			and GameState.can_claim_daily_chest():
+		_refresh_chest_card()
 
 
 ## Roze tacka na Gift kartici = poklon ceka (DailyGiftCard u dizajnu).
@@ -1665,9 +1882,13 @@ func _open_upgrades_sheet() -> void:
 	_fit_upgrades_panel()
 	_refresh_field_upgrades(true)
 	_open_sheet(upgrades_overlay, upgrades_panel, UiHomeField.SHEET_UPGRADES_H)
+	_start_boost_prewarm()
 
 
 func _close_upgrades_sheet() -> void:
+	if _boost_preview != null and is_instance_valid(_boost_preview) and _boost_preview.is_open():
+		_boost_preview.close(false)
+	_stop_boost_prewarm()
 	if upgrades_overlay:
 		upgrades_overlay.visible = false
 
@@ -1918,13 +2139,20 @@ func _close_wardrobe(animated: bool = true) -> void:
 		wardrobe_sheet.close(animated)
 
 
+## Zatvaranje van ekrana (igrač je na drugoj stranici): bez zvuka, toasta i animacije na polju.
+func _close_wardrobe_quietly() -> void:
+	_wardrobe_quiet = true
+	_close_wardrobe(false)
+	_wardrobe_quiet = false
+
+
 func is_wardrobe_open() -> bool:
 	return wardrobe_sheet != null and wardrobe_sheet.is_open()
 
 
 func _on_wardrobe_closed(changed: Array) -> void:
 	_refresh_wardrobe_button()
-	if changed.is_empty() or not GameState.home_season_field_open:
+	if changed.is_empty() or not GameState.home_season_field_open or _wardrobe_quiet:
 		return
 	var slots := {}
 	for sd in CosmeticCatalog.slots():

@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Build 22 P6 (izmjene 8 i 16): slike Journala (ulazak bez skrola, ★3 „Tap!" — sjaj / titranje /
 ## prsten i coini poslije tapa / Reduce motion / poslije claima) i FPS mjerenje efekta.
+## U4: Journal je knjiga — ★3 kartice su na stranici aktivne sezone (_top_sid); ulazak s NEW u
+## četvrtoj sezoni otvori tu stranicu (spec § 3.2), pa _visit poslije ulaska otvori stranicu _top_sid.
 ## Hub se crta u SubViewport (MM_SIZE, npr. 1080x2400); prozor igre je samo nosač, van ekrana.
 ## Slike u $MM_OUT. MM_BENCH=1 → samo mjerenje (frejm bez vsynca):
 ##   A · nijedan ★3 ne čeka · B · svih 6 redova sezone na vrhu čeka (najgori slučaj na ekranu) ·
@@ -18,6 +20,7 @@ var _out := ""
 var _tag := ""
 var _gs: Node
 var _top: Array = []
+var _top_sid := ""
 var _far := ""
 
 
@@ -45,21 +48,8 @@ func _capture(shot: String) -> void:
 	print("captured ", path.get_file())
 
 
-func _rows(n: Node, out: Array) -> void:
-	for child in n.get_children():
-		if child.has_method("is_t3_claim_waiting"):
-			out.append(child)
-		else:
-			_rows(child, out)
-
-
 func _row(type_id: String) -> Node:
-	var all: Array = []
-	_rows(_journal.get_node("%List"), all)
-	for r in all:
-		if str(r.call("get_type_id")) == type_id:
-			return r
-	return null
+	return _journal.call("row_for", type_id)
 
 
 ## Stanje: ★3 za `t3` (čeka ili ne), T2 za ostatak sezone na vrhu, NEW u četvrtoj sezoni.
@@ -78,13 +68,15 @@ func _state(t3: Array, claimed: Array) -> void:
 	_gs.set("collection_journal_pending", {_far: 1})
 
 
-func _visit() -> void:
+func _visit(top: bool = true) -> void:
 	_hub.call("go_to_page", MetaHubPages.CAMP, false)
 	await _frames(4)
 	_hub.call("go_to_page", MetaHubPages.COLLECTION, false)
 	var t0 := Time.get_ticks_msec()
 	await _frames(4)
-	while bool(_journal.get("_building")) and Time.get_ticks_msec() - t0 < 8000:
+	if top:
+		(_journal.call("album") as Node).call("open_page", _top_sid, "", false)
+	while bool(_journal.call("is_building")) and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await _wait(0.5)
 
@@ -116,10 +108,15 @@ func _run() -> void:
 	_gs.set("reduce_motion", false)
 	_gs.set("wallet_coins", 1240)
 	var uj: GDScript = load("res://scripts/visual/ui_journal.gd")
-	var order: Array = uj.call("order_seasons", _gs.call("get_collection_journal_entries"), str(_gs.get("active_season_id")))
-	for e: Dictionary in order[0]["entries"]:
+	var order: Array = uj.call("book_pages", _gs.call("get_collection_journal_entries"))
+	_top_sid = str(_gs.get("active_season_id"))
+	var top_i := 0
+	for i in order.size():
+		if str(order[i]["sid"]) == _top_sid:
+			top_i = i
+	for e: Dictionary in order[top_i]["entries"]:
 		_top.append(str(e["type_id"]))
-	_far = str((order[3]["entries"] as Array)[0]["type_id"])
+	_far = str((order[(top_i + 3) % order.size()]["entries"] as Array)[0]["type_id"])
 	_svp = SubViewport.new()
 	_svp.size = vp_size
 	_svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -163,9 +160,9 @@ func _run() -> void:
 
 	var a := str(_top[0])
 	var b := str(_top[min(3, _top.size() - 1)])
-	# 1. Prije: ulazak s novim cvijetom u četvrtoj sezoni, bez ★3 (lista na vrhu, sezona cijela).
+	# 1. Prije: ulazak s novim cvijetom u četvrtoj sezoni, bez ★3 (ulazna stranica = ta sezona, NEW).
 	_state([], [])
-	await _visit()
+	await _visit(false)
 	await _capture("journal_enter_top")
 	# 2. ★3 čeka tap (dva reda): sjaj, iskrice, oznaka; pa trenutak titranja.
 	_state([a, b], [])

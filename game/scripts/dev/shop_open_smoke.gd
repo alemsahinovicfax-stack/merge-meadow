@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Shop v2 (design_handoff_shop_v2): četiri taba = četiri ScrollContainera, Seasons prvi i
 ## podrazumijevani, tab pamti skrol, pergament umjesto zelene, jedno dugme po prodajnoj
-## kartici, pravi portreti (6, >= 148), Looks iz cosmetics.json, nema izbačenog teksta.
+## kartici, Seasons kartice po listi stranice (U1: 6 cvjetova, Ember skriven dok je zaključan za
+## test), Looks iz cosmetics.json, nema izbačenog teksta.
 ## Raspored s kupovinama pravim novcem (4 taba, Support) → iap_override = 1; v1 raspored (3 taba,
 ## coin cijene) provjerava iap_off_smoke.
 
@@ -11,6 +12,9 @@ const REMOVED := [
 	"wear one", "Journal page", "looks only", "earn in runs", "You have", "to your stock",
 	"Bag is full", "for good, on this account", "once per account", "Buy & wear", "Use one",
 ]
+
+## Stranica Seasons (U1) se učitava tek u radu: smoke se kompajlira prije autoloada.
+const SEASONS_PAGE := "res://scripts/ui/shop/shop_page_seasons.gd"
 
 var _backup := ""
 
@@ -72,17 +76,22 @@ func _run() -> void:
 			_fail("only Looks page should be visible at start (%s)" % tab)
 			return
 
-	# Seasons: 4 kartice, 6 pravih portreta >= 148, jedno dugme ili Coming soon.
+	# Seasons (U1): kartica po sezoni iz liste stranice (besplatne, pa plaćene teme), 6 cvjetova
+	# scene kartice, jedno dugme. Ember Fen nije na listi dok je zaključan za test (inače bi se broj
+	# kartica neprimjetno pomjerio).
 	var cards := shop.find_children("SeasonCard_*", "", true, false)
-	if cards.size() != 4:
-		_fail("expected 4 season cards, got %d" % cards.size())
+	var defs: Array = (load(SEASONS_PAGE) as GDScript).call("list_defs")
+	if cards.size() != defs.size() or defs.is_empty():
+		_fail("expected %d season cards (list_defs), got %d" % [defs.size(), cards.size()])
 		return
-	for card in cards:
-		if int(card.call("portrait_count")) != 6:
-			_fail("%s should have 6 portraits" % card.name)
+	var ember := SeasonCatalog.get_def("ember_fen")
+	if ember != null and bool(get_root().get_node("GameState").call("is_test_locked_season", "ember_fen")):
+		if shop.find_child("SeasonCard_ember_fen", true, false) != null or defs.has(ember):
+			_fail("Ember Fen must not be listed while it is test-locked")
 			return
-		if float(card.call("min_portrait_d")) < 148.0:
-			_fail("%s portraits should be >= 148" % card.name)
+	for card in cards:
+		if int(card.call("flower_count")) != 6:
+			_fail("%s should show 6 flowers" % card.name)
 			return
 		var buttons := (card as Node).find_children("BuyButton", "", true, false)
 		if buttons.size() != 1:

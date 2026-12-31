@@ -1,24 +1,16 @@
 class_name UpgradePriceButton
 extends HubPressable
 
-## FIX-TEL-8e · dugme cijene boosta (sheet nadogradnji). Dugme 300 × 132, ispod njega red „Need …".
-## [disk boje RARITETA cvijeta (UiPalette) s crtežom T3] „×N" iznad coin cijene.
-## Stanja: can (peach, tvrda sjena) · short (sivo; ono što fali na rozoj pilulici + „Need 8 ✿ · 150 ◎"
-## ispod) · max (mint, ✓ Max, bez sjene) · done (mint ✓ Done, kratko poslije kupovine).
-## Boja dugmeta NE prati tier ni raritet — raritet nosi samo disk iza cvijeta.
+## FIX-TEL-8e · dugme cijene boosta na Home Boosts sheetu (jedan tap kupuje — odluka 15).
+## Krug 8 (U3b, vlasnik 2026-12-29: „da izgleda kao u Shopu"): lice je ISTO kao Shop dugme traka —
+## BoostBuyButton.draw_face (zlatna pilula, disk cvijeta + broj │ coin + cijena; fali = ravno, ikone
+## blijede; Max = svijetla mint „✓ Max"; kupljeno = mint „✓ Lv N" + prsten). Puna širina kolone kartice.
+## API ostaje (testovi i main_menu): state can / short / max / done, `label` („×10" / „Max" / …),
+## need_flowers / need_coins, has_hint / hint_text, nudge(), flower_point / coin_point (let #17).
+## Red „Need …" više nije ispod dugmeta: šta fali kartica crta kao isprekidani chip „2 / 5" (Camp ghost).
 
-const BTN_H := 132.0
-const HINT_GAP := 10.0
-const HINT_H := 36.0
-const DISC := 100.0
-const ART := 86.0
-const GAP := 16.0
-const COUNT_PX := 46
-const COIN_PX := 36
-const COIN_ICON := 34.0
-const HINT_PX := 30
-const HINT_ICON := 32.0
-const SHORT_PILL := Color("#FFCCD5")
+const FACE_H := 122.0
+const FONT_PX := 48.0
 
 const STATE_CAN := "can"
 const STATE_SHORT := "short"
@@ -26,34 +18,46 @@ const STATE_MAX := "max"
 const STATE_DONE := "done"
 
 var state: String = STATE_CAN
-## „×10" / „Max" / „Done" — smoke testovi čitaju `label`.
+## „×10" / „Max" / „Lv 2" — smoke testovi čitaju `label`.
 var label: String = ""
 var flower_type: String = ""
 var flower_rarity: int = 2
+var flower_cost: int = 0
+var coin_cost: int = 0
 var coin_text: String = ""
 var need_flowers: int = 0
 var need_coins: int = 0
 
 var _nudge: Tween = null
 var _nudge_x0: float = 0.0
+var _ring_k: float = -1.0
+var _ring_tween: Tween = null
 
 
 func _ready() -> void:
 	super()
 	tap_sfx = ""
 	add_to_group(UiPalette.RARITY_MARK_GROUP)
-	custom_minimum_size = Vector2(UiPopups.UPGRADE_BTN.x, BTN_H + HINT_GAP + HINT_H)
+	custom_minimum_size = Vector2(UiPopups.UPGRADE_BTN.x, FACE_H + UiCoinPrice.SHADOW_Y + 2.0)
 
 
 ## Cijena: `need_*` > 0 znači da toga fali (dugme sivo, ali tap i dalje javlja „ne može").
-func set_price(p_flower: String, p_rarity: int, flower_cost: int, coin_cost: int, p_need_flowers: int, p_need_coins: int) -> void:
+func set_price(p_flower: String, p_rarity: int, p_flower_cost: int, p_coin_cost: int, p_need_flowers: int, p_need_coins: int) -> void:
+	var p_need_f := maxi(0, p_need_flowers)
+	var p_need_c := maxi(0, p_need_coins)
+	var p_state := STATE_CAN if p_need_f == 0 and p_need_c == 0 else STATE_SHORT
+	if state == p_state and flower_type == p_flower and flower_cost == p_flower_cost and coin_cost == p_coin_cost \
+			and need_flowers == p_need_f and need_coins == p_need_c and not disabled:
+		return
 	flower_type = p_flower
 	flower_rarity = p_rarity
-	label = "×%d" % flower_cost
-	coin_text = str(coin_cost)
-	need_flowers = maxi(0, p_need_flowers)
-	need_coins = maxi(0, p_need_coins)
-	state = STATE_CAN if need_flowers == 0 and need_coins == 0 else STATE_SHORT
+	flower_cost = p_flower_cost
+	coin_cost = p_coin_cost
+	label = "×%d" % p_flower_cost
+	coin_text = str(p_coin_cost)
+	need_flowers = p_need_f
+	need_coins = p_need_c
+	state = p_state
 	disabled = false
 	queue_redraw()
 
@@ -62,11 +66,30 @@ func set_max() -> void:
 	_set_final(STATE_MAX, UiPopups.S_UPGRADE_MAX)
 
 
-func set_done() -> void:
-	_set_final(STATE_DONE, UiPopups.S_UPGRADE_DONE)
+## Kupljeno jednim tapom: „✓ Lv N" (kao Shop) + prsten 0,42 s; `p_label` prazan = „Done".
+func set_done(p_label: String = "") -> void:
+	var was := state
+	_set_final(STATE_DONE, p_label if not p_label.is_empty() else UiPopups.S_UPGRADE_DONE)
+	if was == STATE_DONE:
+		return
+	if _ring_tween != null and _ring_tween.is_valid():
+		_ring_tween.kill()
+	_ring_k = -1.0
+	if UiMotion.fx() and is_inside_tree():
+		_ring_tween = create_tween()
+		_ring_tween.tween_method(func(k: float) -> void:
+			_ring_k = k
+			queue_redraw()
+		, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_ring_tween.tween_callback(func() -> void:
+			_ring_k = -1.0
+			queue_redraw()
+		)
 
 
 func _set_final(p_state: String, p_label: String) -> void:
+	if state == p_state and label == p_label and disabled:
+		return
 	state = p_state
 	label = p_label
 	need_flowers = 0
@@ -92,8 +115,8 @@ func hint_text() -> String:
 
 
 ## Tap na sivo dugme: shake (uz „denied" zvuk iz main_menu). FIX-TEL-9d: isti obrazac kao Shop
-## „fali coina" (−12 / 12 / −8 / 8 / 0, 0,32 s; ranije ±8 / 0,18 s) — vidi se da se završi prije
-## prelaza u Camp. Vraća trajanje shakea (0 = nije ga bilo: Reduce motion ili van stabla).
+## „fali coina" (−12 / 12 / −8 / 8 / 0, 0,32 s) — vidi se da se završi prije prelaza u Camp.
+## Vraća trajanje shakea (0 = nije ga bilo: Reduce motion ili van stabla).
 func nudge() -> float:
 	if not UiMotion.fx() or not is_inside_tree():
 		return 0.0
@@ -108,133 +131,48 @@ func nudge() -> float:
 	return UiCamp.T_MISSING_SHAKE
 
 
+## Lice dugmeta (bez spuštanja na pritisak).
 func button_rect() -> Rect2:
-	var top := 0.0 if has_hint() else (size.y - BTN_H) * 0.5
-	return Rect2(0.0, top, size.x, BTN_H)
+	return Rect2(0.0, 0.0, size.x, FACE_H)
 
 
 func _apply_state() -> void:
 	queue_redraw()
 
 
+func _face_mode() -> String:
+	match state:
+		STATE_SHORT:
+			return BoostBuyButton.FACE_SHORT
+		STATE_MAX:
+			return BoostBuyButton.FACE_MAX
+		STATE_DONE:
+			return BoostBuyButton.FACE_BOUGHT
+	return BoostBuyButton.FACE_BUY
+
+
 func _draw() -> void:
 	var r := button_rect()
-	var press := is_pressing() and not disabled
-	if press:
-		r.position.y += 6.0
-	var sb: StyleBoxFlat
-	match state:
-		STATE_CAN:
-			sb = UiPopups.button("primary")
-		STATE_SHORT:
-			sb = UiPopups.button("disabled")
-		_:
-			sb = UiPopups.button("done")
-	if press:
-		sb = UiPopups.button_pressed(sb)
-	draw_style_box(sb, r)
-	var ink := UiPopups.OUTLINE
-	if state == STATE_MAX or state == STATE_DONE:
-		var lw := UiPopups.text_w(900, 46, label)
-		var cw := 40.0 + 14.0 + lw
-		var x0 := r.position.x + (r.size.x - cw) * 0.5
-		var cy0 := r.get_center().y
-		UiPopups.draw_check(self, Vector2(x0 + 20.0, cy0), 40.0, ink, 7.0)
-		UiPopups.draw_text(self, 900, 46, label, Vector2(x0 + 54.0, cy0 - 23.0), ink)
-		return
-	_draw_price(r, ink)
-	if has_hint():
-		_draw_hint(Rect2(0.0, BTN_H + HINT_GAP, size.x, HINT_H))
-
-
-## Raspored cijene: disk cvijeta, x kolone brojeva, centar ikone coina (lokalno, bez pritiska).
-func _price_layout(r: Rect2) -> Dictionary:
-	var w_count := UiPopups.text_w(900, COUNT_PX, label)
-	var w_coin := COIN_ICON + 6.0 + UiPopups.text_w(900, COIN_PX, coin_text)
-	var col_w := maxf(w_count, w_coin)
-	var x := r.position.x + (r.size.x - (DISC + GAP + col_w)) * 0.5
-	var cy := r.get_center().y
-	var col_x := x + DISC + GAP
-	var y2 := cy + 8.0
-	return {
-		"disc": Rect2(x, cy - DISC * 0.5, DISC, DISC), "col_x": col_x, "w_count": w_count,
-		"w_coin": w_coin, "coin": Vector2(col_x + COIN_ICON * 0.5, y2 + (COIN_PX - COIN_ICON) * 0.5 + 1.0 + COIN_ICON * 0.5),
-	}
+	var mode := _face_mode()
+	var flat := mode == BoostBuyButton.FACE_SHORT or mode == BoostBuyButton.FACE_MAX
+	if flat:
+		r.position.y += UiCoinPrice.DOWN_Y
+	elif is_pressing() and not disabled:
+		r.position.y += 4.0
+	var have := flower_cost - need_flowers
+	var text := label if mode == BoostBuyButton.FACE_MAX or mode == BoostBuyButton.FACE_BOUGHT else ""
+	BoostBuyButton.draw_face(self, r, mode, flower_type, flower_cost, have, coin_cost, text, FONT_PX,
+		Vector2(0.0, UiCoinPrice.SHADOW_Y))
+	if _ring_k >= 0.0 and _ring_k < 1.0:
+		var rr := r.size.y * lerpf(UiCoinPrice.RING_FROM, UiCoinPrice.RING_TO, _ring_k)
+		draw_arc(r.get_center(), maxf(1.0, rr - UiCoinPrice.RING_BORDER * 0.5), 0.0, TAU, 48,
+			Color(UiCoinPrice.RING, 1.0 - _ring_k), UiCoinPrice.RING_BORDER, true)
 
 
 ## Build 24 #17: odakle polijeću cvjetići i coin pri kupovini (lokalne koordinate dugmeta).
 func flower_point() -> Vector2:
-	return (_price_layout(button_rect())["disc"] as Rect2).get_center()
+	return BoostBuyButton.face_points(button_rect(), flower_cost, coin_cost, FONT_PX)[0]
 
 
 func coin_point() -> Vector2:
-	return _price_layout(button_rect())["coin"]
-
-
-func _draw_price(r: Rect2, ink: Color) -> void:
-	var lay := _price_layout(r)
-	var w_count: float = lay["w_count"]
-	var w_coin: float = lay["w_coin"]
-	var cy := r.get_center().y
-	var disc: Rect2 = lay["disc"]
-	draw_style_box(UiPalette.rarity_frame_style(flower_rarity, int(DISC * 0.5), 4), disc)
-	UiPopups.draw_flower(self, disc.get_center(), flower_type, 3, ART)
-	# Build 24 · K10: znak rijetkosti na rubu diska (mala pločica: 24).
-	UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(disc), flower_rarity, UiPalette.RARITY_MARK_SMALL)
-	var x: float = lay["col_x"]
-	var y1 := cy - 48.0
-	if need_flowers > 0:
-		_pill(Rect2(x - 10.0, y1 - 2.0, w_count + 20.0, COUNT_PX + 6.0))
-	UiPopups.draw_text(self, 900, COUNT_PX, label, Vector2(x, y1), ink)
-	var y2 := cy + 8.0
-	if need_coins > 0:
-		_pill(Rect2(x - 10.0, y2 - 4.0, w_coin + 20.0, COIN_PX + 8.0))
-	var coin := UiAssets.get_chrome_icon("icon_coin")
-	if coin:
-		draw_texture_rect(coin, Rect2(Vector2(x, y2 + (COIN_PX - COIN_ICON) * 0.5 + 1.0), Vector2(COIN_ICON, COIN_ICON)), false)
-	UiPopups.draw_text(self, 900, COIN_PX, coin_text, Vector2(x + COIN_ICON + 6.0, y2), ink)
-
-
-## „Need 8 [cvijet] · 150 [coin]" — ikone kažu čega fali, broj koliko.
-func _draw_hint(r: Rect2) -> void:
-	var ink := UiPopups.INK_SOFT
-	var segs: Array = []   # [tekst | ikona]
-	segs.append("Need")
-	if need_flowers > 0:
-		segs.append(str(need_flowers))
-		segs.append("@flower")
-	if need_coins > 0:
-		if need_flowers > 0:
-			segs.append("·")
-		segs.append(str(need_coins))
-		segs.append("@coin")
-	var space := 8.0
-	var total := 0.0
-	for s in segs:
-		total += (HINT_ICON if str(s).begins_with("@") else UiPopups.text_w(900, HINT_PX, str(s))) + space
-	total -= space
-	var x := r.position.x + (r.size.x - total) * 0.5
-	var cy := r.get_center().y
-	for s in segs:
-		var t := str(s)
-		if t == "@flower":
-			var d := Rect2(x, cy - HINT_ICON * 0.5, HINT_ICON, HINT_ICON)
-			draw_style_box(UiPalette.rarity_frame_style(flower_rarity, int(HINT_ICON * 0.5), 2), d)
-			UiPopups.draw_flower(self, d.get_center(), flower_type, 3, HINT_ICON * 0.86)
-			x += HINT_ICON + space
-		elif t == "@coin":
-			var coin := UiAssets.get_chrome_icon("icon_coin")
-			if coin:
-				draw_texture_rect(coin, Rect2(Vector2(x, cy - HINT_ICON * 0.5), Vector2(HINT_ICON, HINT_ICON)), false)
-			x += HINT_ICON + space
-		else:
-			UiPopups.draw_text(self, 900, HINT_PX, t, Vector2(x, cy - HINT_PX * 0.5), ink)
-			x += UiPopups.text_w(900, HINT_PX, t) + space
-
-
-func _pill(rect: Rect2) -> void:
-	var s := StyleBoxFlat.new()
-	s.bg_color = SHORT_PILL
-	s.set_corner_radius_all(int(rect.size.y * 0.5))
-	s.anti_aliasing = true
-	draw_style_box(s, rect)
+	return BoostBuyButton.face_points(button_rect(), flower_cost, coin_cost, FONT_PX)[1]

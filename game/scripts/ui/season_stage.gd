@@ -23,6 +23,8 @@ const TAB_PREMIUM := "premium"
 const S_MEADOW_COMPLETE := "Meadow complete"
 ## FPS b24: livada kartice susjeda se gradi unaprijed (_warm_neighbours) — pauza između pokušaja.
 const WARM_NEIGHBOURS_SEC := 0.8
+## U1 (FPS): razmak između komada pripreme crtanja livade susjeda (≤ 2 ms po komadu).
+const WARM_PREP_SEC := 0.05
 
 @onready var page_bg: ColorRect = %PageBg
 @onready var season_tabs: HomeV3Tabs = %SeasonTabs
@@ -578,11 +580,11 @@ func _refresh_view() -> void:
 ## FPS b24: livada kartice (SeasonBackdrop.field_scene, statički keš) se gradila prvi put kad se
 ## sezona prikaže — 5–10 ms u frejmu swipea. Sada se gradi za susjede prikazane kartice, jedna
 ## sezona po mirnom frejmu (polje zatvoreno, kartica miruje, igrač ne dira ekran). Isti keš, ista slika.
-func _warm_neighbours_soon() -> void:
+func _warm_neighbours_soon(sec: float = WARM_NEIGHBOURS_SEC) -> void:
 	if _warm_pending or not is_inside_tree():
 		return
 	_warm_pending = true
-	get_tree().create_timer(WARM_NEIGHBOURS_SEC).timeout.connect(_warm_neighbours)
+	get_tree().create_timer(sec).timeout.connect(_warm_neighbours)
 
 
 func _warm_neighbours() -> void:
@@ -601,9 +603,17 @@ func _warm_neighbours() -> void:
 	if is_busy() or UiActivity.busy():
 		_warm_neighbours_soon()
 		return
-	_warmed[todo] = true
-	SeasonBackdrop.field_scene(todo)
-	_warm_neighbours_soon()
+	# U1 (FPS): prvo gradnja scene (jednom), pa priprema crtanja za veličinu kartice u komadima
+	# ≤ 2 ms (pravilo 12): swipe na tu sezonu onda samo preda gotove nizove (prije 10–27 ms).
+	var built := SeasonBackdrop.has_scene("field:" + todo)
+	var sc := SeasonBackdrop.field_scene(todo)
+	if built and season_card != null and season_card.size.x >= 8.0 \
+			and not SeasonBackdrop.prepare_step(sc, season_card.size):
+		_warm_neighbours_soon(WARM_PREP_SEC)
+		return
+	if built or sc.is_empty():
+		_warmed[todo] = true
+	_warm_neighbours_soon(WARM_PREP_SEC if not built else WARM_NEIGHBOURS_SEC)
 
 
 # --- crtanje stanja (biranje + prelaz) ---
@@ -1355,9 +1365,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Back zatvara Settings koji je iznad, ne i polje ispod njega.
-		if not SettingsScreen.is_open(get_tree()):
-			_try_close_field_on_back()
+		# Back zatvara Settings koji je iznad, ne i polje ispod njega; sheet polja je već zatvorio Home (Q-02).
+		if not SettingsScreen.is_open(get_tree()) and not SceneRouter.is_back_handled() \
+				and _try_close_field_on_back():
+			SceneRouter.note_back_handled()
 	elif what == NOTIFICATION_RESIZED:
 		_apply()
 

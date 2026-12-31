@@ -17,6 +17,8 @@ func after_each() -> void:
 	Trim.stop_prewarm()
 	Trim.forget()
 	Trim.prewarm_stats()["hold_until_ms"] = 0
+	(Trim.prewarm_stats()["seen"] as Dictionary).clear()
+	(Trim.prewarm_stats()["levels"] as Dictionary).clear()
 
 
 func _fv(weight: int) -> FontVariation:
@@ -127,6 +129,68 @@ func test_layout_is_identical_after_trim() -> void:
 			assert_eq(after, before, "weight %d, %d px: same lines, sizes and glyph positions" % [weight, px])
 
 
+func _sizes_at_1() -> Array:
+	var out: Array = []
+	for ci in NUNITO.get_cache_count():
+		for sz in NUNITO.get_size_cache_list(ci):
+			if not NUNITO.get_glyph_list(ci, sz).is_empty() and not out.has(sz.x):
+				out.append(sz.x)
+	out.sort()
+	return out
+
+
+## Q-01 (katalog #420): ključ keša je veličina × 64 (raspored) i veličina × m (crtanje). Na ekranu od 540 px
+## (m = 32) se tekst od 64 px crta iz unosa rasporeda od 32 px — brisanje ga ne smije obrisati (crni „Play").
+func test_trim_keeps_layout_entry_that_text_is_drawn_from() -> void:
+	var fv := _fv(900)
+	for px in [64, 32, 40]:
+		_layout(fv, px, 900.0)
+	Trim.note_level(540.0 / 1080.0)
+	assert_eq(_sizes_at_1(), [32, 40, 64], "layout made entries at 1.0")
+	Trim.trim_font(NUNITO)
+	assert_eq(_sizes_at_1(), [32], "32 px is the draw cache of 64 px at m = 32; 40 and 64 are only layout")
+	assert_gt(Trim.kept_count(), 0, "kept entries are counted")
+
+
+## Tekst od 64 px je i dalje nacrtan kad je njegov unos rasporeda obrisan: sljedeće brisanje i dalje čuva 32 px.
+func test_shared_entry_stays_kept_after_its_text_layout_is_gone() -> void:
+	var fv := _fv(900)
+	_layout(fv, 64, 900.0)
+	_layout(fv, 32, 900.0)
+	Trim.note_level(0.5)
+	Trim.trim_font(NUNITO)
+	_layout(fv, 32, 900.0)
+	Trim.trim_font(NUNITO)
+	assert_eq(_sizes_at_1(), [32], "64 px was on screen: its draw entry (32 px at 1.0) is still kept")
+
+
+## Bez poklapanja (720 px: m = 42 / 43, nijedan od ovih tekstova ne pada na cijelu veličinu rasporeda) se briše sve.
+func test_trim_removes_entries_that_no_draw_level_shares() -> void:
+	var fv := _fv(900)
+	for px in [64, 32, 40]:
+		_layout(fv, px, 900.0)
+	Trim.note_level(720.0 / 1080.0)
+	Trim.trim_font(NUNITO)
+	assert_eq(_sizes_at_1(), [], "no draw level makes k x 64 = n x m for these sizes")
+
+
+## Pravilo je samo aritmetika ključa: k × 64 = n × m, n je bio na rasporedu u istom kešu (QA slučaj: 506 px).
+func test_shared_rule_matches_key_arithmetic() -> void:
+	var fv := _fv(900)
+	_layout(fv, 64, 900.0)
+	_layout(fv, 30, 900.0)
+	Trim.note_level(506.0 / 1080.0)
+	var ci := -1
+	for i in NUNITO.get_cache_count():
+		if NUNITO.get_size_cache_list(i).has(Vector2i(30, 0)):
+			ci = i
+	assert_gt(ci, -1, "cache of the 900 weight")
+	Trim.trim_font(NUNITO)
+	assert_true(Trim.shared_with_draw(NUNITO, ci, Vector2i(30, 0)), "506 px: m = 30, 64 x 30 = 30 x 64")
+	assert_false(Trim.shared_with_draw(NUNITO, ci, Vector2i(31, 0)), "31 x 64 is not 64 x 30")
+	assert_true(NUNITO.get_size_cache_list(ci).has(Vector2i(30, 0)), "the Play draw entry survives the trim")
+
+
 func test_trim_if_needed_follows_target_and_switch() -> void:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(1080, 2400)
@@ -160,8 +224,11 @@ func test_force_trims_even_when_not_needed() -> void:
 	_layout(_fv(700), 29, 300.0)
 	assert_eq(Trim.trim_if_needed(), 0, "1080 px: nothing removed")
 	Trim.force = true
-	assert_gt(Trim.trim_if_needed(), 0, "force: removed even at 1.0")
-	assert_eq(_entries_at_1(), 0)
+	# Q-01 (katalog #420): na 1,0 je svaki unos i keš iz kog se crta — ni stres-test ga više ne briše (tekst
+	# nacrtan iz obrisanog unosa je pun pravougaonik do sljedećeg crtanja).
+	assert_eq(Trim.trim_if_needed(), 0, "force at 1.0: entries text is drawn from stay")
+	assert_gt(_entries_at_1(), 0)
+	assert_gt(Trim.kept_count(), 0, "counted as kept")
 
 
 func test_start_adds_periodic_timer() -> void:

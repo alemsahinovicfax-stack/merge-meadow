@@ -65,6 +65,10 @@ func buy_with_coins(cosmetic_id: String) -> String:
 		equip(cosmetic_id)
 		return "%s equipped." % CosmeticCatalog.get_title(cosmetic_id)
 	var cost: int = CosmeticCatalog.get_coin_cost(cosmetic_id)
+	# Review N-27: za coine se prodaje samo stvar iz Shopa s cijenom. Sir Pip (`source: iap`,
+	# `coin_cost: 0`) ide kroz IAPManager (Play ili coin_price) — ovdje bi bio besplatan.
+	if not CosmeticCatalog.is_shop_item(cosmetic_id) or cost <= 0:
+		return "Not for sale here."
 	if not _owner._try_spend_coins(cost, "look"):
 		return "Need %d coins." % cost
 	owned[cosmetic_id] = true

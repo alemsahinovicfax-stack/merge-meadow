@@ -142,12 +142,21 @@ var wallet_coins: int = 0
 var last_failed: bool = false
 var last_raw_seed_total: int = 0
 var loot_doubled: bool = false
+## Review N-23: najveći lokalni dan koji je igra vidjela (game_day). U saveu.
+var max_seen_day: String = ""
+## Samo testovi: lažni lokalni datum („YYYY-MM-DD") umjesto sata sistema (kao WeeklySeedDomain.debug_date).
+var debug_today: String = ""
+## Review N-24: coini koje je Revive skinuo (pola plijena s pada) dok nastavljeni run ne završi.
+## U saveu: kad se igra ugasi usred nastavka, sljedeće pokretanje ih vrati (recover_pending_loot).
+var revive_refund_coins: int = 0
 var revive_used_this_run: bool = false
 ## Build 21 (10a): ovaj run je već pomjerio Home polje (najviše jednom po runu, i kroz Revive).
 ## Samo u memoriji — Revive je u istoj sesiji.
 var field_counted_this_run: bool = false
-## Build 24 · Second wind (BAL-01): koliki dio prepreka otpada u ovom runu (0 = nema). Zaključa se na
-## startu (Play / Retry, begin_fresh_run); Revive nastavlja isti run s istim brojem.
+## Build 24 · Second wind (BAL-01; #411 stepenice): stepenica ovog runa (0 = bez pomoći) i dio prepreka
+## koji tada otpada. Zaključa se na startu (Play / Retry, begin_fresh_run); Revive nastavlja isti run s
+## istom stepenicom. Izvana se čita second_wind_step_of_run() (build 25: lakše formacije).
+var run_second_wind_step: int = 0
 var run_second_wind_cut: float = 0.0
 ## Zadnji kadar runa (R5 · kraj runa se crta preko njega). Samo u memoriji, ne u saveu.
 var last_run_snapshot: Texture2D = null
@@ -437,6 +446,7 @@ func _ready() -> void:
 			_ensure_first_launch()
 	else:
 		apply_debug_leftover_test_bag()
+		recover_pending_loot()
 	_start_activity()
 
 
@@ -773,7 +783,11 @@ func _build_save_text() -> String:
 		"lifetime_seeds_collected": lifetime_seeds_collected.duplicate(),
 		"collection_kept_tiers": collection_kept_tiers.duplicate(),
 		"last_daily_chest_day": last_daily_chest_day,
+		"max_seen_day": max_seen_day,
 		DailyGiftDomain.SAVE_KEY: daily_gift.save_value(),
+		# Review N-24: plijen runa koji još nije u korpi (ekran plijena, ×2, Revive) — preživi gašenje.
+		"pending_loot": _parse_string_int_dict(last_seed_bag),
+		"pending_revive_coins": revive_refund_coins,
 		"collection_journal_pending": collection_journal_pending.duplicate(),
 		"journal_t3_claimed": journal_t3_claimed.duplicate(),
 		"basket_seen": basket_seen.duplicate(),
@@ -997,7 +1011,7 @@ func free_coins_shown() -> bool:
 
 
 func free_coins_left() -> int:
-	return rewarded_spots.free_coins_left(_today_key())
+	return rewarded_spots.free_coins_left(game_day())
 
 
 func free_coins_amount() -> int:
@@ -1013,7 +1027,7 @@ func free_coins_daily() -> int:
 func grant_free_coins() -> int:
 	if not free_coins_shown():
 		return 0
-	var amount := rewarded_spots.take_free_coins(_today_key())
+	var amount := rewarded_spots.take_free_coins(game_day())
 	if amount <= 0:
 		return 0
 	_add_coins(amount, "ad")
@@ -1151,6 +1165,11 @@ func _apply_save_dict(data: Dictionary) -> bool:
 		crystal_stash_domain.seed_grown_from_history(collection_kept_tiers, MAX_MERGE_TIER)
 	last_daily_chest_day = str(data.get("last_daily_chest_day", ""))
 	daily_gift.apply_from_save(data, last_daily_chest_day)
+	last_seed_bag = _parse_string_int_dict(data.get("pending_loot", {}))
+	for retired in RETIRED_SEED_TYPE_IDS:
+		last_seed_bag.erase(retired)
+	last_loot = sum_seed_bag(last_seed_bag)
+	revive_refund_coins = maxi(0, int(data.get("pending_revive_coins", 0)))
 	arena_domain.apply_from_save(data)
 	daily_goals.apply_from_save(data)
 	companions.apply_from_save(data)
@@ -1168,6 +1187,12 @@ func _apply_save_dict(data: Dictionary) -> bool:
 	season_ready.apply_from_save(data)
 	rewarded_spots.apply_from_save(data)
 	activity.apply_from_save(data)
+	# N-23: save bez ključa (prije popravke) — najkasniji dan koji je neka dnevna nagrada već vidjela.
+	max_seen_day = _latest_day([
+		data.get("max_seen_day", ""), last_daily_chest_day, daily_gift.last_claim_day, daily_gift.pip_day,
+		daily_gift.last_seen_day, daily_goals.day, arena_domain.combo_coin_day, arena_domain.daily_day,
+		arena_domain.daily_claimed_day, rewarded_spots.free_day,
+	])
 	_normalize_season_progress()
 	if data.has("season_upgrades"):
 		season_upgrades = _parse_season_upgrades(data.get("season_upgrades", {}))
@@ -2081,6 +2106,24 @@ func claim_journal_t3(type_id: String) -> int:
 	return coins
 
 
+## Collect N (spec Journala § 7, U4): ★3 nagrade više vrsta odjednom, jednim saveom. Isto pravilo kao
+## claim_journal_t3 (vrsta jednom, iznos po rijetkosti, novčići kroz _add_coins po cvijetu, kao N tapova).
+## Vraća {type_id: coins} plaćenih vrsta (prazno = ništa, bez savea).
+func claim_journal_t3_batch(type_ids: Array) -> Dictionary:
+	var paid := {}
+	for id in type_ids:
+		var type_id := str(id)
+		if paid.has(type_id) or not is_journal_t3_claimable(type_id):
+			continue
+		var coins := journal_t3_reward(type_id)
+		journal_t3_claimed[type_id] = true
+		_add_coins(coins, "journal")
+		paid[type_id] = coins
+	if not paid.is_empty():
+		save_player_save()
+	return paid
+
+
 func mark_collection_journal_viewed() -> void:
 	if collection_journal_pending.is_empty():
 		return
@@ -2187,6 +2230,8 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	# FIX-TEL-9h: kraj poslije Revivea je kraj ISTOG runa — prvi pad ga je već prebrojao (polje,
 	# statistika, Endless runovi). Bez ovoga je jedan revive pomjerao polje kao 2 runa.
 	var already_counted := revive_used_this_run
+	# N-24: nastavljeni run sad plaća sve (carry), pa coini skinuti za Revive više ne čekaju povrat.
+	revive_refund_coins = 0
 	var mult := get_loot_multiplier()
 	var scaled_coins := scale_loot_coins(raw_coins, mult)
 	var scaled_seeds := scale_loot_seeds(seeds_by_type, mult)
@@ -2227,13 +2272,16 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 	_add_coins(last_run_coins, "run")
 	# 10a: polje raste samo od pređenog levela ili 2+ min Endlessa — pad na prvoj prepreci
 	# (pa Retry) ga više ne pomjera. Revive: broji se kad run PRVI PUT ispuni uslov.
-	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s).
-	if not field_counted_this_run and run_counts_for_field(failed, elapsed - run_start_clock(), run_is_endless):
+	# #18: polje broji stvarno odigrano vrijeme (Brisk 2:00 → 3:30 = 90 s). Review N-12: isto i
+	# dnevni zadaci i jednokratni Endless ciljevi — Brisk Quit poslije 1 s nije „2 min Endlessa".
+	# Rekord, Pace i težina idu po satu (`elapsed`).
+	var played := maxf(0.0, elapsed - run_start_clock())
+	if not field_counted_this_run and run_counts_for_field(failed, played, run_is_endless):
 		field_harvest.note_run()
 		field_counted_this_run = true
 	# Build 23 · G1: dnevni zadaci (prije tutorijala ih nema — prvi run se ne broji).
 	if daily_goals_active():
-		_daily_goals_note_run(seeds_by_type, raw_coins, failed, elapsed)
+		_daily_goals_note_run(seeds_by_type, raw_coins, failed, played)
 	# Build 21 (10i): prvi run je pravi Level 1 — pomjera Level Path kao svaki drugi i završi tutorijal.
 	var played_level := run_level
 	# Analitika v2: pokušaj levela na kojem Pip stoji (ne ponavljanje pređenog) — prije advance().
@@ -2245,8 +2293,9 @@ func finish_run(seeds_by_type: Dictionary, raw_coins: int, failed: bool, elapsed
 		# Endless nema cilja: svaki kraj (pad ili izlazak) je završen run i kandidat za rekord.
 		if not already_counted:
 			endless_runs_completed += 1
-		# B15: ciljevi do max(ovaj run, stari rekord) — rekord iz vremena prije ciljeva se nagradi ovdje.
-		last_endless_goals = level_path_domain.reach_endless_goals(active_season_id, maxf(elapsed, endless_best_sec(active_season_id)))
+		# B15: ciljevi do max(ovaj run, staro najduže) — rekord iz vremena prije ciljeva se nagradi ovdje.
+		# N-12: po odigranom vremenu (Goal 5:00 u Brisku tek poslije 5:00 igre); prije record_endless.
+		last_endless_goals = level_path_domain.reach_endless_goals_played(active_season_id, played)
 		last_endless_goal_coins = LevelPathDomain.EndlessGoalsScript.coins_for(last_endless_goals)
 		_add_coins(last_endless_goal_coins, "path")
 		level_path_domain.record_endless(active_season_id, elapsed)
@@ -2358,8 +2407,8 @@ func get_active_run_level_config():
 	if is_endless_mode():
 		return RunLevelLibrary.get_endless_config_at(0.0)
 	var cfg = RunLevelLibrary.get_level(run_level)
-	if run_second_wind_cut > 0.0:
-		return RunLevelLibrary.with_second_wind(cfg, run_second_wind_cut)
+	if run_second_wind_step > 0:
+		return RunLevelLibrary.with_second_wind(cfg, run_second_wind_step)
 	return cfg
 
 
@@ -2368,16 +2417,27 @@ func is_frontier_run() -> bool:
 	return not run_is_endless and level_path_domain.level_of(active_season_id) == run_level
 
 
-## Build 24 · Second wind za sljedeći run: od padova zaredom na ovom levelu (0 kad je isključen).
+## Build 24 · Second wind za sljedeći run: stepenica od padova zaredom na ovom levelu (0 kad je
+## isključen, u Endlessu i na ponavljanju pređenog levela).
+func second_wind_step_for_next_run() -> int:
+	if not RunLevelLibrary.second_wind_enabled or not is_frontier_run():
+		return 0
+	return RunLevelLibrary.second_wind_step(level_path_domain.fail_streak_of(active_season_id, run_level))
+
+
 func second_wind_cut_for_next_run() -> float:
-	if not is_frontier_run():
-		return 0.0
-	return RunLevelLibrary.second_wind_cut(level_path_domain.fail_streak_of(active_season_id, run_level))
+	return RunLevelLibrary.second_wind_step_cut(second_wind_step_for_next_run())
 
 
-## Uvod levela pokaže pilulu „Second wind" (samo kad ovaj run ima manje prepreka).
+## Stepenica Second winda ovog runa: 0 = bez pomoći, 1…RunLevelLibrary.second_wind_max_step()
+## (zadnja = mreža). Ostaje ista i poslije Revivea. Za build 25 formacije i dev alate.
+func second_wind_step_of_run() -> int:
+	return 0 if run_is_endless else run_second_wind_step
+
+
+## Uvod levela pokaže toplu pilulu vjetra (samo kad ovaj run ima pomoć).
 func is_second_wind_run() -> bool:
-	return run_second_wind_cut > 0.0 and not run_is_endless
+	return run_second_wind_step > 0 and not run_is_endless
 
 
 ## Endless nema tajmer (INF) — traje dok Pip ne udari ili igrač ne izađe.
@@ -2458,7 +2518,8 @@ func begin_fresh_run() -> void:
 	revive_used_this_run = false
 	field_counted_this_run = false
 	daily_goals.start_run()
-	run_second_wind_cut = second_wind_cut_for_next_run()
+	run_second_wind_step = second_wind_step_for_next_run()
+	run_second_wind_cut = RunLevelLibrary.second_wind_step_cut(run_second_wind_step)
 	resume_pending = false
 	revive_world = []
 	carry_seed_bag = {}
@@ -2508,6 +2569,7 @@ func _apply_revive_clawback() -> bool:
 	var clawed := mini(wallet_coins, last_run_coins)
 	wallet_coins = maxi(0, wallet_coins - last_run_coins)
 	_note_coins(-clawed, "run")
+	revive_refund_coins = clawed
 	revive_used_this_run = true
 	resume_pending = true
 	return true
@@ -2543,12 +2605,32 @@ func deposit_loot_to_camp() -> int:
 	return deposited
 
 
+## Review N-24: igra je ugašena prije nego što je plijen runa stigao u korpu (ekran plijena, reklama
+## ×2, nastavak poslije Revivea). Pri pokretanju: sjeme iz savea ide u korpu, a coini koje je Revive
+## skinuo se vrate — igrač ima isto što bi imao da je tapnuo Camp. Polaganje briše `pending_loot`,
+## pa kasniji Camp / Retry ne plaća ništa ponovo. Vraća {seeds, coins}.
+func recover_pending_loot() -> Dictionary:
+	var out := {"seeds": 0, "coins": 0}
+	if revive_refund_coins > 0:
+		out["coins"] = revive_refund_coins
+		_add_coins(revive_refund_coins, "run")
+		revive_refund_coins = 0
+		resume_pending = false
+	if sum_seed_bag(last_seed_bag) > 0:
+		out["seeds"] = deposit_loot_to_camp()
+	elif int(out["coins"]) > 0:
+		save_player_save()
+	return out
+
+
 ## Lokalni datum „YYYY-MM-DD" (ključ dana za ActivityLog, dnevni sanduk, analitiku).
 func today_key() -> String:
 	return _today_key()
 
 
 func _today_key() -> String:
+	if not debug_today.is_empty():
+		return debug_today
 	var d := Time.get_date_dict_from_system()
 	return "%04d-%02d-%02d" % [int(d.year), int(d.month), int(d.day)]
 
@@ -2557,15 +2639,42 @@ func try_grant_arena_combo_coins() -> int:
 	return arena_domain.grant_combo_coins()
 
 
+## Review N-23: dan za dnevne nagrade (sanduk, Pipov poklon, dnevni ciljevi, strop Arene, weekly
+## bloom, Free coins, sjeme berbe) = najveći lokalni dan koji je igra vidjela (`max_seen_day`, u
+## saveu). Datum vraćen unazad — ručno ili letom preko vremenske zone — ne pravi novi dan: nagrade
+## tog najvećeg dana koje još nisu uzete i dalje stoje, a sljedeće čekaju da kalendar pređe taj
+## dan (ništa se ne gubi, samo se čeka). Skok unaprijed radi kao i prije (bez servera se ne
+## razlikuje od pravog vremena), ali poslije njega dnevne nagrade stoje dok pravi datum ne stigne.
+## Analitika i ActivityLog i dalje broje stvarni lokalni datum (`_today_key`).
+func game_day() -> String:
+	var today := _today_key()
+	if ActivityLog.is_new_day(max_seen_day, today):
+		max_seen_day = today
+	return max_seen_day
+
+
+## Najkasniji ispravan dan iz liste („YYYY-MM-DD"); "" kad nijedan ne valja.
+static func _latest_day(days: Array) -> String:
+	var best := ""
+	for d in days:
+		var s := str(d)
+		if ActivityLog.day_number(s) > ActivityLog.day_number(best):
+			best = s
+	return best
+
+
+## Datum vraćen unazad nije novi dan (review N-16, N-23): sanduk i niz čekaju dok kalendar ne pređe
+## dan zadnjeg otvaranja.
 func can_claim_daily_chest() -> bool:
-	return tutorial_complete and last_daily_chest_day != _today_key()
+	return tutorial_complete and ActivityLog.is_new_day(last_daily_chest_day, game_day())
 
 
 ## Build 23 (G2): dan niza (1…7) koji sanduk daje sljedeći put (ili je dao danas, kad je uzet).
 func daily_gift_day() -> int:
-	if not can_claim_daily_chest() and last_daily_chest_day == _today_key():
+	var today := game_day()
+	if not last_daily_chest_day.is_empty() and not ActivityLog.is_new_day(last_daily_chest_day, today):
 		return posmod(daily_gift.step - 1, DailyGiftDomain.LADDER.size()) + 1
-	return daily_gift.step_for(_today_key()) + 1
+	return daily_gift.step_for(today) + 1
 
 
 ## Build 23 (G2): sanduk po nizu od 7 dana. Vraća {} kad se ne može otvoriti, inače
@@ -2573,7 +2682,7 @@ func daily_gift_day() -> int:
 func claim_daily_gift() -> Dictionary:
 	if not can_claim_daily_chest():
 		return {}
-	var today := _today_key()
+	var today := game_day()
 	var reward := daily_gift.claim_daily(today)
 	var type_id := _gift_seed_type(bool(reward.get("rare", false)))
 	var seeds := int(reward.get("seeds", 0))
@@ -2607,11 +2716,11 @@ func _gift_seed_type(rare: bool) -> String:
 ## "daily" (mali poklon) ili "" (već uzet, tutorijal još traje). Usput označi današnji dan kao
 ## viđen (hub pita 1 × u s): prvi put poslije pauze od 3+ dana Pip dobije poklon za povratak.
 func pip_gift_kind() -> String:
-	if daily_gift.touch(_today_key()):
+	if daily_gift.touch(game_day()):
 		save_player_save_soon()
 	if not tutorial_complete:
 		return ""
-	return daily_gift.pip_kind(_today_key())
+	return daily_gift.pip_kind(game_day())
 
 
 ## Build 23 (G4): Pip predaje poklon (tap na Pipa na polju). Vraća {} kad nema poklona, inače
@@ -2619,7 +2728,7 @@ func pip_gift_kind() -> String:
 func claim_pip_gift() -> Dictionary:
 	if pip_gift_kind().is_empty():
 		return {}
-	var got := daily_gift.claim_pip(_today_key())
+	var got := daily_gift.claim_pip(game_day())
 	if got.is_empty():
 		return {}
 	var type_id := _gift_seed_type(bool(got.get("rare", false)))
@@ -2662,7 +2771,7 @@ func field_spot_stage(season_id: String, spot: int) -> int:
 ## stalo u korpu (korpa je danas bez limita — zaštita ostaje).
 func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 	var now := field_now()
-	var today := _today_key()
+	var today := game_day()
 	field_harvest.prune(now, today)
 	var out := {"coins": -1, "seed_type": "", "seeds": 0, "bag_full": false}
 	var coins := field_harvest.pick(season_id, spot, get_seed_rarity(type_id), now)
@@ -2685,12 +2794,12 @@ func field_pick(season_id: String, spot: int, type_id: String) -> Dictionary:
 
 ## Mjesto danas još može pustiti sjeme (FIX-TEL-9c: najviše jednom dnevno po mjestu).
 func field_can_drop_seed(season_id: String, spot: int) -> bool:
-	return field_harvest.can_drop_seed(season_id, spot, _today_key())
+	return field_harvest.can_drop_seed(season_id, spot, game_day())
 
 
 ## Oblačić „Basket full" jednom dnevno (sjeme berbe nije stalo u korpu).
 func field_take_bag_note() -> bool:
-	return field_harvest.take_bag_note(_today_key())
+	return field_harvest.take_bag_note(game_day())
 
 
 ## Oblačić za izdanak: „Blooms after 1 cleared level · or 1h 20m" (build 21, 10a).
@@ -2802,7 +2911,7 @@ func daily_goals_active() -> bool:
 func ensure_daily_goals() -> void:
 	if not daily_goals_active():
 		return
-	var today := _today_key()
+	var today := game_day()
 	if not daily_goals.needs_roll(today):
 		return
 	var res: Dictionary = daily_goals.ensure(today, daily_goals_context())
@@ -2888,7 +2997,7 @@ func claim_daily_goals_bonus() -> Dictionary:
 ## Modal je otvoren: `goals_open` najviše jednom dnevno (n = gotovih zadataka u tom trenutku).
 func mark_daily_goals_opened() -> void:
 	ensure_daily_goals()
-	var today := _today_key()
+	var today := game_day()
 	if daily_goals.opened_day == today:
 		return
 	daily_goals.opened_day = today

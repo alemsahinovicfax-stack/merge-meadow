@@ -18,7 +18,7 @@ povezano:
   - analitika-v2
   - play-console-sutra
   - privacy-policy-draft
-ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi); U0b još nije commitao."
+ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8)."
 ---
 
 # Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d i 1e
@@ -31,7 +31,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći 
 > **Faza 1b (2026-12-29):** pregledano ono što faza 1 nije: integracija `claude/next-build-integration-88396f` do `bdec5b9`. Nalazi N-12–N-22, § 2b i § 4b.
 > **Faza 1c (2026-12-29):** ekonomija i Pillar 2 cijelog builda na `6b9a851` (integracija poslije popravki faze 1b). Nalazi N-23–N-28 su u § 2c, provjereno u § 4c, model prihoda u § 5a.
 > **Faza 1d (2026-12-29):** privatnost, Play pravila i spremnost za izdanje na `6b9a851`. Nalazi N-29–N-33 su u § 2d, tabela spremnosti u § 6.
-> **Faza 1e (2026-12-29):** rani review talasa 1 redizajna: U5 Art `a0d551e` i U0a Shop školjka `e545cea`. Nalazi N-34–N-39 su u § 2e. U0b još nije commitao.
+> **Faza 1e (2026-12-29):** rani review talasa 1 redizajna: U5 Art `a0d551e` i U0a Shop školjka `e545cea`. Nalazi N-34–N-39 su u § 2e. Nastavak istog dana: U0b `9c24c11` i provjera popravki (U5 `db79c49`, U0a `979efa9`, kapija `b3d45d8`); nalazi N-40–N-43.
 
 ## 0. Ukratko
 
@@ -72,7 +72,12 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći 
     - premješteni kod kupovina radi kao prije: zaštite, save, analitika, IAP isključen, dodir;
     - novi zajednički dijelovi imaju 2 uspavane greške. Najvažnija: otvoren sheet ne zaustavlja skrol stranice ispod (N-37), a mora se popraviti prije nego što ga U2, U3a ili U3b koriste. Druga: brz treći tab preskoči `on_hidden()` (N-38);
     - novi testovi ne pokrivaju uspjeh kupovine ukrasa ni pravi dodir preko sheeta (N-39);
-  - U0b još nije commitao. Šta treba provjeriti kad stigne piše u § 2e.
+  - **U0b Zajedničko (`9c24c11`):**
+    - dugme u skrol listi i dalje okida na puštanje. `action_on_release`, traka (`attach_rail`), `PartMotion` (shader kao resurs), kapa ambijenta i fanfara kupljene sezone rade kako piše, a testovi mogu pasti;
+    - **važan je 1 nalaz, i to na spoju s U0a:** ulaz u Shop zove `refresh_shop()` dvaput u istom frejmu (N-40);
+    - sitno i uspavano: traka van vidnog dijela liste i dalje hvata dodir (N-41), a `hub_page_left` pri izlasku iz huba stiže kad je stranica van stabla (N-42);
+    - Settings još ne javlja promjenu Reduce motiona novim pokretima (`u0b-shared.md` § Za UZ, tačka 1). To mora ući s U1 i U4;
+  - **popravke:** N-34–N-39 i zastoj #302 su riješeni (U5 `db79c49`, U0a `979efa9`, kapija `b3d45d8`). Popravka N-35 je ostavila jednu sitnicu: `-Prune` i folderi jedan u drugom (N-43).
 
 ## 1. Pregledane grane
 
@@ -125,12 +130,16 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d i 1e bug i security reviewa grana za sljedeći 
 | N-31 | sitno · izdanje | integracija `6b9a851` | `export_presets.cfg:47-48, 548-549, 782-783`; `release-check.ps1:137-146` | verzija je 22 / „1.0.3" i kapija bi je pustila (plan: 23 / 1.1) | potvrđeno (čitanje) |
 | N-32 | sitno · izdanje | integracija `6b9a851` | `release-check.ps1:201-202` | nema praga ni poređenja za veličinu AAB-a | potvrđeno (čitanje) |
 | N-33 | sitno · podaci | integracija `6b9a851` | `analytics_events.gd:116-117` | release APK (emulator, proba) šalje analitiku kao prava igra | potvrđeno (čitanje) |
-| N-34 | sitno · alat, test | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:396, 399`; `redesign_common_art_smoke.gd:45-49` | nepoznat format uvoza (greška u kucanju) tiho postane ASTC; smoke poredi `.import` samo sa `_bake.json` istog alata | potvrđeno (čitanje) |
-| N-35 | sitno · alat, veličina | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:149-153` | puno pečenje zadrži stavke i PNG-ove za izbačen ili preimenovan art; idu u AAB, a test ne pada | potvrđeno (čitanje) |
-| N-36 | sitno · proces | U5 `a0d551e` | `scripts/redesign-bake.ps1:48, 52, 75-79` | greška pri čitanju `state.json` računa se kao `ok_godot: true` | potvrđeno (čitanje); utrka **vjerovatno** rijetka |
-| N-37 | sitno danas · **važno prije U2 / U3a / U3b** | U0a `e545cea` | `ui/shop/shop_sheet.gd:69, 113-114, 192-196`; `ui/touch_scroller.gd:52-58, 88-91` | otvoren sheet ne zaustavlja skrol stranice ispod (`TouchScroller` čita dodir u `_input`); `open()` usred zatvaranja se gubi | potvrđeno (čitanje); uspavano |
-| N-38 | sitno · uspavano | U0a `e545cea` | `ui/shop_screen.gd:199, 204, 225-229` | brz treći tab ubije prelaz, pa stranica koja izlazi ne dobije `on_hidden()` | potvrđeno (čitanje) |
-| N-39 | sitno · test | U0a `e545cea` | `test/unit/test_shop_purchase_flow.gd:19-36, 98-101, 164-166`; `scripts/dev/shop_shell_smoke.gd:70-71, 219, 416-432` | grana uspjeha kupovine ukrasa, IAP povratni pozivi i pravi dodir preko sheeta / na dugme nisu testirani | potvrđeno (čitanje) |
+| N-34 | sitno · alat, test | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:396, 399`; `redesign_common_art_smoke.gd:45-49` | nepoznat format uvoza (greška u kucanju) tiho postane ASTC; smoke poredi `.import` samo sa `_bake.json` istog alata | **riješeno** · `db79c49` |
+| N-35 | sitno · alat, veličina | U5 `a0d551e` | `scripts/dev/redesign_bake.gd:149-153` | puno pečenje zadrži stavke i PNG-ove za izbačen ili preimenovan art; idu u AAB, a test ne pada | **riješeno** · `db79c49` (ostatak: N-43) |
+| N-36 | sitno · proces | U5 `a0d551e` | `scripts/redesign-bake.ps1:48, 52, 75-79` | greška pri čitanju `state.json` računa se kao `ok_godot: true` | **riješeno** · `db79c49` (i u `redesign-bench.ps1`: `b3d45d8`) |
+| N-37 | sitno danas · **važno prije U2 / U3a / U3b** | U0a `e545cea` | `ui/shop/shop_sheet.gd:69, 113-114, 192-196`; `ui/touch_scroller.gd:52-58, 88-91` | otvoren sheet ne zaustavlja skrol stranice ispod (`TouchScroller` čita dodir u `_input`); `open()` usred zatvaranja se gubi | **riješeno** · `979efa9` |
+| N-38 | sitno · uspavano | U0a `e545cea` | `ui/shop_screen.gd:199, 204, 225-229` | brz treći tab ubije prelaz, pa stranica koja izlazi ne dobije `on_hidden()` | **riješeno** · `979efa9` |
+| N-39 | sitno · test | U0a `e545cea` | `test/unit/test_shop_purchase_flow.gd:19-36, 98-101, 164-166`; `scripts/dev/shop_shell_smoke.gd:70-71, 219, 416-432` | grana uspjeha kupovine ukrasa, IAP povratni pozivi i pravi dodir preko sheeta / na dugme nisu testirani | **riješeno** · `979efa9` |
+| N-40 | **važno** · performanse (spoj) | U0b `9c24c11` × U0a `979efa9` | `meta/meta_hub_controller.gd:407, 411`; `ui/shop_screen.gd:336-345, 383-392` | ulaz u Shop zove `refresh_shop()` dvaput u istom frejmu (`refresh_for_meta_hub`, pa `hub_page_entered`) | potvrđeno (čitanje); trošak **vjerovatno** |
+| N-41 | sitno · uspavano | U0b `9c24c11` | `ui/touch_scroller.gd:138`; `ui/swipe_pager.gd:184-194` | traka odskrolana van liste (i stranica pod pokrovom) i dalje hvata dodir i blokira swipe huba | potvrđeno (čitanje) |
+| N-42 | sitno · uspavano | U0b `9c24c11` | `meta/meta_hub_controller.gd:1009-1014` | pri izlasku iz huba `hub_page_left` stiže kad je stranica van stabla; tween i `get_tree()` tu ne rade | potvrđeno (čitanje, dokumentacija Godota) |
+| N-43 | sitno · alat | U5 `db79c49` | `scripts/dev/redesign_bake.gd` (`stale_pngs`, `_find_pngs`) | `-Prune` briše tuđe slike kad je `out` jednog manifesta iznad foldera drugog | potvrđeno (čitanje) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -645,7 +654,7 @@ Pitanje: ima li FOMO-a, odbrojavanja ili kazne za propušten dan, i je li ijedna
 >
 > Oba su jedan commit na `6b9a851`, pa je diff rađen prema `6b9a851`. `498a5d5` nije predak `a0d551e`.
 >
-> **U0b** (`claude/redesign-u0b-b4b6cb`) do ~04:40 nije commitao, jer je grana i dalje na `6b9a851`. Pregled U0b slijedi kad stigne, a stvari koje U0b mora spojiti su na kraju dijela o U0a.
+> **U0b** (`claude/redesign-u0b-b4b6cb`) je commitao kasnije (`9c24c11`, 05:32) i pregledan je u dijelu „U0b Zajedničko" niže. Popravke U5 (`db79c49`), U0a (`979efa9`) i kapije (`b3d45d8`) su provjerene u „Provjera popravki". Nalazi tog nastavka su N-40–N-43.
 > **Kako:** samo čitanje (`git show` / `git grep` / `git diff`). Uz to je pročitan čuvar laptopa `C:\Users\Alem\mm-watchdog\watchdog.ps1`, ali nije mijenjan.
 >
 > Godot nije pokretan: čuvar je pri provjeri davao `ok_godot: false`, a nijedan nalaz ne treba igru da se dokaže.
@@ -702,6 +711,8 @@ Jedan commit na `6b9a851`: 334 fajla, od toga 157 PNG-ova s `.import` i `_bake.j
 
 ### N-34 · Alat tiho pretvara nepoznat format uvoza u ASTC, a smoke to ne vidi — sitno (alat, test)
 
+> **Riješeno** · `db79c49` (provjereno 2026-12-29, § 2e „Provjera popravki").
+
 - **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
 - **Gdje:** `game/scripts/dev/redesign_bake.gd:396, 399` (`PRESETS.get(preset, PRESETS["astc"])`), `:375`; `game/scripts/dev/redesign_common_art_smoke.gd:45-49`.
 - **Šta:**
@@ -724,6 +735,8 @@ Jedan commit na `6b9a851`: 334 fajla, od toga 157 PNG-ova s `.import` i `_bake.j
 
 ### N-35 · `_bake.json` zadržava stavke za izbačen art; stari PNG ostaje u AAB-u — sitno (alat, veličina)
 
+> **Riješeno** · `db79c49`, a ostatak je N-43 (provjereno 2026-12-29, § 2e „Provjera popravki").
+
 - **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
 - **Gdje:** `game/scripts/dev/redesign_bake.gd:149-153` (počinje od starog `_bake.json`), `:160-167`. Nigdje se ne briše PNG koji više nije u manifestu.
 - **Šta:**
@@ -743,6 +756,8 @@ Jedan commit na `6b9a851`: 334 fajla, od toga 157 PNG-ova s `.import` i `_bake.j
   - smoke: rekurzivno izlistati `*.png` u `ROOT` i pasti na svaki koji nije u `_bake.json`.
 
 ### N-36 · `redesign-bake.ps1` pusti Godot kad ne može pročitati stanje čuvara — sitno (proces)
+
+> **Riješeno** · `db79c49`; isti problem u `redesign-bench.ps1` riješen je u `b3d45d8` (provjereno 2026-12-29, § 2e „Provjera popravki").
 
 - **Grana · commit:** `claude/redesign-u5-32e2d8` @ `a0d551e`.
 - **Gdje:** `scripts/redesign-bake.ps1:48, 52`; `:75-79`.
@@ -806,7 +821,17 @@ Pregled je rađen čitanjem, uz jednog pomoćnog agenta koji je uporedio staro i
   - da kartice ne ostanu neosvježene kad gradnju završi `_finish_build()` poslije `hub_prewarm_step`. `_finish_build()` osvježava samo dok je spojen vlastiti korak (`:159-164`), a danas pokrivene putanje pozovu `refresh_shop()` odmah poslije, pa je ovo **vjerovatno** bez posljedica;
   - koliko košta učitavanje četiri skripte stranica na glavnoj niti (`shop_screen.gd:128`, `load(...)`). One više nisu zavisnosti `shop_screen.tscn`, pa ih učitavanje u pozadinskoj niti ne pokupi. To treba izmjeriti sa `shop_shell_bench.gd`.
 
+**Ishod (U0b `9c24c11` i U0a `979efa9`):**
+
+- footer tab i swipe zovu `hub_page_left`, a Shop tada zatvori sheet bez animacije: riješeno;
+- `hub_prewarm_step` Shopa sam zove `refresh_shop()` kad gradnja završi, pa kartice ne ostanu neosvježene: u redu;
+- skripte stranica su sada `preload` (#302): riješeno.
+
+Na samom spoju je nastao novi problem, N-40.
+
 ### N-37 · Otvoren `ShopSheet` ne zaustavlja skrol stranice ispod — sitno danas, važno prije U2 / U3a / U3b (uspavano)
+
+> **Riješeno** · `979efa9` (provjereno 2026-12-29, § 2e „Provjera popravki").
 
 - **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
 - **Gdje:**
@@ -831,6 +856,8 @@ Pregled je rađen čitanjem, uz jednog pomoćnog agenta koji je uporedio staro i
 
 ### N-38 · Prekinut prelaz taba preskoči `on_hidden()` stranice koja je izlazila — sitno, uspavano
 
+> **Riješeno** · `979efa9` (provjereno 2026-12-29, § 2e „Provjera popravki").
+
 - **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
 - **Gdje:** `game/scripts/ui/shop_screen.gd:199` (`_page_tween.kill()`), `:204` (`p.visible = false`), `:225-229` (`tween_callback` sa `outgoing.on_hidden()`).
 - **Šta:**
@@ -847,6 +874,8 @@ Pregled je rađen čitanjem, uz jednog pomoćnog agenta koji je uporedio staro i
 - **Prijedlog:** prije `kill()` zapamtiti stranicu koja je izlazila. Ako tween nije završio, za nju pozvati `on_hidden()` i vratiti `modulate.a = 1`. GUT ili smoke: dva brza `select_tab` zaredom, pa brojač `on_hidden` na probnoj stranici.
 
 ### N-39 · Novi testovi U0a ne mogu pasti na dijelu onoga što tvrde — sitno (test)
+
+> **Riješeno** · `979efa9` (provjereno 2026-12-29, § 2e „Provjera popravki").
 
 - **Grana · commit:** `claude/redesign-u0a-8a5e3f` @ `e545cea`.
 - **Gdje:** `game/test/unit/test_shop_purchase_flow.gd:19-36, 98-101, 116, 164-166`; `game/scripts/dev/shop_shell_smoke.gd:70-71, 175, 185, 208, 219, 416-432`.
@@ -868,6 +897,173 @@ Pregled je rađen čitanjem, uz jednog pomoćnog agenta koji je uporedio staro i
   - jedan test sa `connect_iap()` i lažnim `purchase_completed` / `purchase_failed`;
   - zaključan test sezone isprobati preko `override` umjesto konstante;
   - u smokeu pravi dodir na dugme kupovine u kartici, plus dodir iz N-37.
+
+### U0b Zajedničko — `claude/redesign-u0b-b4b6cb` @ `9c24c11`
+
+Jedan commit na `6b9a851`, 27 fajlova (+2 820 / −56). U igri mijenja:
+
+- `touch_scroller.gd`: vodoravna traka `attach_rail`;
+- `hub_pressable.gd`: `action_on_release`;
+- `ui_motion.gd`: tokeni redizajna i grupa `RM_GROUP`;
+- `season_ambient.gd`: kapa, `move_to` i Reduce motion;
+- `audio_manager.gd`: fanfara kupljene sezone (S2 B);
+- `sfx.gd`: `bloom_step`;
+- `meta_hub_controller.gd`: kuke stranica, red pripreme i pokrov za prvo crtanje.
+
+Novo je `part_motion.gd` sa dva shadera. Ostalo su testovi (`touch_rail_smoke`, `hub_prewarm_smoke`, `touch_drive.gd`, dva GUT-a), dvije PowerShell skripte i izvještaj `u0b-shared.md`.
+
+Pregled je rađen čitanjem. U0a i U0b su odvojene grane na `6b9a851`, pa je njihov spoj provjeren čitanjem obje grane (`979efa9` i `9c24c11`), bez spajanja i bez pokretanja. Godot ni ovdje nije pokretan: čuvar je pri provjeri davao `ok_godot: false`, a nijedan nalaz ne traži igru da se dokaže.
+
+**Provjereno i u redu:**
+
+- **Dugme u skrol listi i dalje okida na puštanje.** Stari put `HubPressable` (bez `action_on_release`) je isti kao prije:
+  - `_sound_done` je na tom putu uvijek false, pa zvuk i signal idu kao do sada;
+  - `_input` dugmeta je ugašen (`set_process_input(false)` u `_ready`), a sve podklase zovu `super._ready()`.
+- **`action_on_release`:**
+  - van liste zvuk ide na pritisak, a u listi i traci na puštanje. `clicked` ide samo na puštanje na dugmetu (± `TAP_SLOP`);
+  - emulirani miš s telefona se proguta, a gleda se samo prvi prst (`index 0`);
+  - pomak veći od 12 px poništi pritisak, i kroz `gui_input` i kroz `_input`. Swipe huba zato ne okine dugme: dugme je dublje u stablu od pagera, pa njegov `_input` vidi pomak prvi;
+  - kad puštanje pojede neko drugi (pager), `_drop_stale_press` pusti dugme odmah poslije, pa ne ostane pritisnuto;
+  - `_input` dugmeta radi samo dok je prst dolje.
+- **Traka (`attach_rail`):**
+  - os je zamijenjena na svim mjestima (`_axis`, `_cross`, `_get_value`, `_set_value`), pa uspravna lista radi isto kao prije;
+  - traka u listi: `TouchScroller` liste je `INTERNAL_MODE_BACK` dijete, pa `_input` dobije prije trake. Ko prvi pređe prag, uzme gestu (`_claim_gesture`), a drugi je pusti. Dijagonala ne skrola nijedno;
+  - traka je u `block_hub_swipe`, pa gesta koja krene na njoj ne pomjeri hub.
+- **`touch_rail_smoke` može pasti** na svakom od ovih pravila. Ima ~40 provjera s pravim `InputEventScreenTouch` / `ScreenDrag`, i kroz `Input` s emuliranim mišem. Šta ne pokriva piše u N-41.
+- **`PartMotion`:**
+  - shader je `preload` resurs (`part_motion.gd:22-23`), nigdje nema `Shader.new()`;
+  - materijal je po instanci jer nosi svoju teksturu parametara, a njihanje dijeli najviše 2 × 16 materijala;
+  - tekstura parametara je RGBAF i čita se sa `texelFetch` i `filter_nearest`. Zato ne treba linearno filtriranje float tekstura, koje dio Mali i PowerVR GPU-ova nema;
+  - `custom_aabb` je postavljen, pa 2D renderer ne odsiječe dijelove koji se pomjeraju (#316).
+- **Reduce motion:**
+  - uniform `still` i grupa `RM_GROUP` rade;
+  - Settings tu grupu još ne zove (`u0b-shared.md` § Za UZ, tačka 1). Do tada prekidač ne zaustavi `PartMotion` i ambijent na ekranu koji je već otvoren. Taj red mora ući zajedno s U1 i U4 (§ 5, tačka 8).
+- **`SeasonAmbient`:**
+  - kapa bira čestice ravnomjerno kroz sve slojeve;
+  - `max_particles = 0` ostavlja Home i run kao do sada;
+  - `move_to` koristi `reparent`, pa vrijeme petlje ne skoči;
+  - pod Reduce motion petlja stvarno stane (`set_process(false)`).
+- **Fanfara kupljene sezone (S2 B):**
+  - rok je po satu (`Time.get_ticks_msec()`), pa dug frejm kupovine ne skrati 0,3 s;
+  - stari tajmer poništi serijski broj;
+  - dok je fanfara zakazana, tuđi `unlock` se ne pusti drugi put;
+  - obnova kupovina ide kroz `purchase_restored`, a ne `purchase_completed` (`iap_manager.gd:604-606`), pa pri pokretanju igre nema lažne fanfare;
+  - GUT `test_season_unlock_sound` provjerava prozor 250–480 ms i ostale slučajeve.
+- **Kuke huba:**
+  - i footer tab i swipe idu kroz `_on_page_changed` → `_sync_page_hooks`. Shop zato dobije `hub_page_left`, a U0a tada zatvori sheet bez animacije (`shop_screen.gd:397-402` na `979efa9`). To rješava prvu stavku iz liste „Za U0b" iznad;
+  - red pripreme radi najviše jedan komad po frejmu i samo kad je hub miran 120 ms, a skup komad plati pauzom;
+  - stari Journal `prewarm()` ide kroz isti red i, kao i prije, samo dok Journal nije na ekranu.
+- **Pokrov za prvo crtanje:**
+  - stanje stranice se čuva jednom, s brojačem (`_cover_pages`, #312);
+  - dodir vrati sve prije GUI-ja, a izlazak iz huba prekine pokrov;
+  - da li je crtanje stvarno skriveno iza pozadine, headless ne vidi. To mjeri U4 na prozoru.
+- **`TouchDrive`** je u `scripts/dev/`, koje AAB isključuje, i koristi ga samo dev kod. `class_name` u `scripts/dev/` već postoji (`CampSmokeUtil`).
+- **Skripte:** `redesign-bench.ps1 -Script` i `screen-matrix.ps1 -Script` / `-Offscreen` samo dodaju parametar. Ne gase tuđe procese i ne diraju APPDATA van onoga što su već radile.
+
+### N-40 · Na spoju U0a i U0b ulaz u Shop zove `refresh_shop()` dvaput u istom frejmu — važno (performanse, poslije spajanja)
+
+- **Grana · commit:** spoj `claude/redesign-u0b-b4b6cb` @ `9c24c11` i `claude/redesign-u0a-8a5e3f` @ `979efa9`. Svaka grana je sama za sebe u redu.
+- **Gdje:**
+  - `game/scripts/meta/meta_hub_controller.gd:407` (`_refresh_embedded_page(index)` → `:829` `page.refresh_for_meta_hub()`);
+  - `:411` (`_sync_page_hooks()` → `:496` `cur.call("hub_page_entered")`);
+  - `game/scripts/ui/shop_screen.gd:336-345, 383-386, 391-392` (na `979efa9`).
+- **Šta:**
+  - pri promjeni stranice hub prvo zove `refresh_for_meta_hub()` nove stranice, pa odmah `hub_page_entered()`;
+  - Shop u `hub_page_entered()` opet zove `refresh_for_meta_hub()`. Ulaz (`_enter_shop`) se u istom frejmu preskoči, ali `refresh_shop()` se ne preskoči;
+  - `refresh_shop()` osvježi sve kartice na sve četiri stranice, prođe kroz sve kartice (`let_touch_through`) i javi hubu (`_notify_hub_chrome`). Sve to se u frejmu ulaska u Shop uradi dvaput;
+  - isto se desi kad hub krene sa Shopa (`_finish_boot` → `_on_page_changed`).
+- **Scenarij:** igrač pređe na Shop swipeom ili tabom. U frejmu kad Shop postane trenutna stranica `refresh_shop()` radi dvaput.
+
+  Danas cijeli `refresh_for_meta_hub` Shopa traje ~10,4 ms na laptopu (`hub_switch_bench`, `u0b-shared.md` § FPS), a veći dio toga je `refresh_shop()`. Na telefonu je to nekoliko puta više, i to baš u frejmu koji redizajn mjeri (`hub_shop_first_1s`).
+- **Zašto testovi ne vide:**
+  - U0a kuke zove ručno (`shop_shell_smoke`);
+  - U0b ima probnu stranicu koja samo bilježi pozive (`hub_prewarm_smoke`);
+  - na `9c24c11` Shop još nema `hub_page_entered`, pa ni FPS tabela U0b ovo ne mjeri.
+- **Dokaz:** čitanje obje grane. Koliko košta drugi poziv nije mjereno: **vjerovatno** +5–8 ms na laptopu. Izmjeriti `hub_switch_bench` poslije spajanja.
+- **Prijedlog:**
+  - u hubu: stranici koja ima `hub_page_entered` ne zvati `refresh_for_meta_hub()` u `_refresh_embedded_page()`, jer je kuka zamjenjuje. To važi i za Journal kad U4 doda kuke;
+  - ili u Shopu: `hub_page_entered()` ne radi ništa kad je `_entered_frame == Engine.get_process_frames()`;
+  - test poslije spajanja: jedna promjena stranice = tačno jedan poziv `refresh_shop()`.
+
+### N-41 · Traka odskrolana van liste i dalje hvata dodir i blokira swipe huba — sitno, uspavano
+
+- **Grana · commit:** `claude/redesign-u0b-b4b6cb` @ `9c24c11`.
+- **Gdje:**
+  - `game/scripts/ui/touch_scroller.gd:138` (`_scroll.get_global_rect().has_point(pos)`);
+  - `game/scripts/ui/swipe_pager.gd:184-194` (`should_block_hub_swipe_at` gleda samo `is_visible_in_tree()` i pravougaonik);
+  - `game/scripts/meta/meta_hub_controller.gd:613-641` (pokrov).
+- **Šta:**
+  - `TouchScroller` i `SwipePager` gledaju cijeli pravougaonik čvora, a ne da li ga lista oko njega odsijeca;
+  - `attach_rail` izričito podržava traku u listi. Kad se lista odskrola, traka leži iznad ili ispod vidljivog dijela liste: preko zaglavlja, tabova Shopa ili donjeg menija;
+  - GUI tu radi dobro, jer odsječene kontrole ne primaju dodir. `_input` to ne zna.
+- **Scenarij:**
+  1. Paket stavi traku u listu, npr. red sezona.
+  2. Igrač skrola listu dolje, pa traka ode ispod zaglavlja.
+  3. Igrač povuče vodoravno preko zaglavlja da pređe na drugu stranicu huba.
+  4. Nevidljiva traka se pomjeri i `TouchScroller` pojede gestu. `SwipePager` vidi traku u `block_hub_swipe` i hub se ne pomjeri.
+
+  Isto se desi i na frejm-dva dok je stranica pod pokrovom pomjerena na mjesto trenutne (`:634`): njeni čvorovi u `block_hub_swipe` blokiraju swipe koji tada krene.
+- **Zašto je uspavano:**
+  - prema specovima traka Journala stoji iznad knjige, a traka sekcija Looksa je zalijepljena iznad liste (`journal/spec.md:49, 102`; `shop-looks/spec.md:51`);
+  - `touch_rail_smoke` testira traku u listi samo dok je lista na vrhu (`_home`, `scroll_vertical = 0`).
+- **Dokaz:** čitanje.
+- **Prijedlog:**
+  - u `TouchScroller._begin` i u `should_block_hub_swipe_at` tačka mora biti i u pravougaoniku svakog roditelja koji odsijeca (`ScrollContainer` ili `clip_contents`). Dovoljna je jedna pomoćna funkcija u `drag_scroll.gd`;
+  - u `should_block_hub_swipe_at` preskočiti čvor koji ne radi (`not ctrl.can_process()`), jer je stranica pod pokrovom ugašena;
+  - u `touch_rail_smoke`: skrolati listu tako da traka ode iznad nje, povući vodoravno preko tog mjesta i provjeriti da se hub pomjeri, a traka ne.
+
+### N-42 · Pri izlasku iz huba `hub_page_left` stiže kad je stranica već van stabla — sitno, uspavano (ugovor kuke)
+
+- **Grana · commit:** `claude/redesign-u0b-b4b6cb` @ `9c24c11`.
+- **Gdje:** `game/scripts/meta/meta_hub_controller.gd:1009-1014` (`_exit_tree` → `hub_page_left`); API u `u0b-shared.md` § Kuke huba.
+- **Šta:**
+  - Godot zove `_exit_tree` roditelja tek kad su sva djeca izašla iz stabla;
+  - zato stranica pri izlasku iz huba dobije `hub_page_left()` dok je `is_inside_tree()` false. Tada je `get_tree()` null, a `create_tween()` javi grešku;
+  - API to ne kaže, a ista kuka se pri običnoj promjeni stranice zove dok je stranica u stablu.
+- **Scenarij:** U1, U2 ili U4 u `hub_page_left()` / `on_left()` pokrene tween zatvaranja ili zove `get_tree().call_group(...)`. Pri svakom ulasku u run (hub izlazi) log dobije grešku, a taj dio posla se ne uradi.
+
+  Danas je lanac U0a siguran: `on_left()` je prazan, a `close(false)` ne treba stablo.
+- **Zašto testovi ne vide:** probna stranica u `hub_prewarm_smoke` samo zapiše „left" i ne gleda `is_inside_tree()`.
+- **Dokaz:** čitanje, i dokumentacija Godota 4 za `Node._exit_tree`: kod čvora s djecom zove se zadnji, kad su sva djeca već izašla iz stabla.
+- **Prijedlog:**
+  - u API-ju (`u0b-shared.md`) napisati: pri izlasku iz huba `hub_page_left` dolazi van stabla, pa tu bez tweena, `get_tree()` i zvuka;
+  - ili da hub zove `hub_page_left` prije nego što scena ode, npr. iz `SceneRouter`-a prije promjene scene;
+  - u `hub_prewarm_smoke` probna stranica neka zapiše i `is_inside_tree()` u trenutku poziva.
+
+### Provjera popravki (2026-12-29)
+
+| Nalaz | Popravka | Šta je provjereno | Status |
+|---|---|---|---|
+| N-34 | U5 `db79c49` | `import_error()` obori pečenje za nepoznat predložak, `base` i parametar (`KNOWN_PARAMS`), i na nivou manifesta i po stavci. `import_params()` više nema tihi ASTC. Smoke ima svoje tabele `POLICY` (po tagu) i `PRESET_MEANS`, nezavisne od alata, i pada na tag bez reda | **riješeno** · `db79c49` |
+| N-35 | U5 `db79c49` | Puno pečenje pravi `_bake.json` iznova. Zastarjeli PNG obori pečenje, a `--prune` ga obriše s `.import` i samo s fajlovima iz `.godot/imported` (regex). Kad ijedna slika padne, ništa se ne piše i ne briše. Smoke pada na PNG bez reda. Ostala je jedna sitnica, N-43 | **riješeno** · `db79c49` |
+| N-36 (pečenje) | U5 `db79c49` | `Test-GateOnce`: Godot samo uz `ok_godot: true`. Fajl koji fali, nečitljiv ili prazan znači „čekaj". Bez foldera čuvara ispiše jedan red i ne čeka. Privremeni APPDATA se briše u `finally`, i poslije isteka vremena | **riješeno** · `db79c49` |
+| N-36 (bench) | kapija `b3d45d8` | Ista rupa je bila i u `redesign-bench.ps1`: fajl koji fali značio je „ne čekaj". Nova `godot-gate.ps1` pušta samo pravi JSON `true` i praznu `reserved_for`. Fajl koji fali, prazan ili pola JSON-a znači „čekaj". `godot-gate-test.ps1` ima 15 provjera, i za fajl koji postane ispravan dok se čeka | **riješeno** · `b3d45d8` |
+| N-37 | U0a `979efa9` | Sheet od `open()` do kraja zatvaranja ugasi `_input` svakom `TouchScroller`-u ispod sebe (`find_children`, ~1 ms), a svoje ostavi. Vrati ih u `_finish_close` i `_exit_tree`. `open()` usred zatvaranja okrene sheet nazad. Smoke vuče pravim dodirom preko sheeta, ručke i vela i provjerava `scroll_vertical` | **riješeno** · `979efa9` |
+| N-38 | U0a `979efa9` | Odmah poslije `kill()` školjka zove `_finish_leaving()`, koji stranici što je izlazila da `on_hidden()` i vrati joj alfu. Novi su signali `page_shown` / `page_hidden`. Smoke: brz treći tab, pa povratak na stranicu koja je izlazila | **riješeno** · `979efa9` |
+| N-39 | U0a `979efa9` | GUT: uspješna kupovina ukrasa na probnoj kartici (`cosmetics_changed`, `show_bought`, „−N"), IAP povratni pozivi kroz `connect_iap()` i zaključana sezona kroz `season_locked()`. Smoke: pravi dodir na dugme kupovine u kartici | **riješeno** · `979efa9` |
+| #302 (zastoj `load()`) | U0a `979efa9` | Skripte stranica su `preload` u školjci, pa se prevode u pozadinskoj niti zajedno sa scenom. Skripta sekcije Boosts ide kroz `BackgroundLoad`. `UiShopV2.visible_tabs()` (još ima `load`) zovu samo Shop i njegova tab traka. Smoke provjerava da su stranice učitane u niti | **riješeno** · `979efa9` |
+
+Čuvar laptopa (`watchdog.ps1`, vlasnikov alat van repoa) sada piše `state.json` preko privremenog fajla i `Move-Item`. Pola JSON-a se zato više ne vidi, ali fajl na tren fali. Baš zato je „fajl fali = čekaj" u obje kapije ispravno. U praksi obje kapije odlučuju isto, jer čuvar sam stavi `ok_godot: false` dok traje tuđa rezervacija.
+
+### N-43 · `-Prune` briše tuđe slike kad je `out` jednog manifesta iznad foldera drugog — sitno (alat)
+
+- **Grana · commit:** `claude/redesign-u5-32e2d8` @ `db79c49`. Nastalo je popravkom N-35.
+- **Gdje:** `game/scripts/dev/redesign_bake.gd`: `stale_pngs` / `_find_pngs` (rekurzivno kroz `out`) i puno pečenje u `_bake_manifest`; `design/ui-redesign/bake/README.md`.
+- **Šta:**
+  - puno pečenje proglasi zastarjelim svaki PNG ispod `out` (rekurzivno) koji nije u njegovom `_bake.json`;
+  - ako paket talasa 2 stavi `out` na folder iznad tuđeg (npr. `game/assets/ui/redesign`, gdje je i `common/`), ili dva manifesta pišu u isti folder, tuđe slike ispadnu „zastarjele". Bez `-Prune` pečenje pada, a s `-Prune` ih obriše zajedno s `.import`;
+  - README kaže „svaki paket peče svoju grupu", ali ni alat ni README ne kažu da folderi ne smiju biti jedan u drugom.
+- **Scenarij:**
+  1. U1 napravi `seasons.json` s `out: game/assets/ui/redesign` i stavkama `seasons/…`.
+  2. Prvo pečenje padne s listom svih slika iz `common/`.
+  3. Neko ga pokrene ponovo s `-Prune` da prođe, i sve slike iz `common/` se obrišu.
+
+  Git ih vraća, pa šteta nije trajna.
+- **Dokaz:** čitanje.
+- **Prijedlog:**
+  - `_find_pngs` neka ne ulazi u podfolder koji ima svoj `_bake.json`;
+  - alat neka obori pečenje kad dva manifesta u istom pozivu imaju isti `out`;
+  - u README dodati red: „jedan manifest = jedan `out` folder; folderi ne idu jedan u drugi".
 
 ## 3. Spajanje: fajlovi koje dira više grana
 
@@ -974,10 +1170,12 @@ Interakcije provjerene čitanjem, bez nalaza:
    - model iz § 5a ponoviti kad se N-28 odluči. `b24_economy_sim.py` ne čita `assist` iz `levels.json`, pa pomoći prvo treba dodati u model.
 7. Faza 1d: redoslijed je u § 6 („Šta mora prije uploada”). N-29 radi vlasnik, a ostalo sesija za popravke.
 8. Faza 1e:
-   - **N-37** popraviti u U0a ili kao prvi korak U2, prije nego što ijedan paket otvori `ShopSheet`. Uz to ide test pravim dodirom;
-   - **N-34, N-35 i N-36** riješiti prije nego što paketi talasa 2 peku svoje manifeste;
-   - **N-38 i N-39** popraviti uz U0a;
-   - pregledati U0b kad commita (§ 2e: kuke huba, `_finish_build`, učitavanje skripti stranica) i izmjenu `support_probe.gd` u U3a.
+   - N-34–N-39 i zastoj #302 su riješeni (§ 2e „Provjera popravki");
+   - **N-40** riješiti kad se U0a i U0b spoje u integraciju (jedan uslov), pa izmjeriti `hub_switch_bench`;
+   - **N-41** popraviti prije prvog paketa koji stavi traku u listu, a **N-42** prije prvog paketa čiji `hub_page_left` / `on_left` radi više od `pass`;
+   - **N-43** popraviti prije nego što paketi talasa 2 dodaju svoje manifeste;
+   - jedan red u `ui_settings.gd` (`u0b-shared.md` § Za UZ, tačka 1) mora ući zajedno s U1 i U4. Inače prekidač Reduce motion u Settingsu ne zaustavi nove pokrete na ekranu koji je već otvoren;
+   - u U3a posebno pogledati izmjenu `support_probe.gd` (zaštita „bez IAP-a se ništa ne prodaje za novac").
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 

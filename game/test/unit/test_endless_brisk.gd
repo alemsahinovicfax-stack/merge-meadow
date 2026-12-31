@@ -76,6 +76,81 @@ func test_field_counts_real_play_time() -> void:
 	assert_eq(_gs.field_harvest.runs_total, field0 + 2, "Calm 0:00 → 2:10 counts as before")
 
 
+func _fixed_daily_goals(spec: Array) -> void:
+	_gs.ensure_daily_goals()
+	_gs.daily_goals.goals.clear()
+	for e in spec:
+		_gs.daily_goals.goals.append({"k": str(e[0]), "t": int(e[1]), "p": 0, "c": false})
+
+
+## Review N-12: Brisk kreće od sata 2:00 — Quit poslije 5 s nije „Last 2 min in one Endless run"
+## (+20 coina i dio bonusa +40). Dnevni cilj broji stvarno odigrano vrijeme, kao polje.
+func test_daily_endless_goal_counts_real_play_time() -> void:
+	var before: Variant = JSON.parse_string(_gs._build_save_text())
+	_fixed_daily_goals([["endless", 1], ["run_seeds", 999], ["merge", 999]])
+	_gs.level_path_domain.record_endless(SID, 300.0)
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 125.0, 0, true)
+	assert_eq(int(_gs.daily_goals.goals[0].p), 0, "Brisk 2:00 → 2:05 (Quit) is 5 s of play")
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 239.0, 0)
+	assert_eq(int(_gs.daily_goals.goals[0].p), 0, "2:00 → 3:59 is 119 s")
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 240.0, 0)
+	assert_eq(int(_gs.daily_goals.goals[0].p), 1, "2:00 → 4:00 is 2 min of play")
+	_gs._apply_save_dict(before)
+
+
+## Review N-12 (odluka koordinatora 2026-12-29): jednokratni Endless ciljevi (B15) idu po stvarno
+## odigranom vremenu — Goal 5:00 (400 coina) tek poslije 5:00 igre i u Brisku, ne poslije 3:00.
+## Rekord ostaje po satu, pa ni rekord Brisk runa ne smije kasnije platiti cilj preko starog
+## „rekord iz vremena prije ciljeva" puta.
+func test_one_time_goals_count_real_play_time() -> void:
+	_gs.begin_endless_run(false)
+	_gs.finish_run({}, 0, true, 250.0, 0)
+	assert_eq(_gs.level_path_domain.endless_goals_of(SID), [60, 120, 180, 240] as Array[int])
+	assert_true(_gs.is_endless_brisk_open(SID))
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 310.0, 0)
+	assert_eq(_gs.last_endless_goals, [] as Array[int], "Brisk 2:00 → 5:10 is 3:10 of play: no Goal 5:00")
+	assert_eq(_gs.last_endless_goal_coins, 0)
+	assert_almost_eq(_gs.endless_best_sec(SID), 310.0, 0.001, "the record still goes by the clock")
+	_gs.begin_endless_run(false)
+	_gs.finish_run({}, 0, true, 30.0, 0)
+	assert_eq(_gs.last_endless_goals, [] as Array[int], "the Brisk clock record pays no goal later")
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 419.0, 0)
+	assert_eq(_gs.last_endless_goals, [] as Array[int], "4:59 of play")
+	_gs.begin_endless_run(true)
+	var w0: int = _gs.wallet_coins
+	_gs.finish_run({}, 0, true, 420.0, 0)
+	assert_eq(_gs.last_endless_goals, [300] as Array[int], "2:00 → 7:00 is 5:00 of play")
+	assert_eq(_gs.last_endless_goal_coins, 400)
+	assert_eq(_gs.wallet_coins - w0, 400 + int(_gs.last_run_coins))
+
+
+## Rekord iz starog savea (prije Briska sat = odigrano) i dalje plati ciljeve na sljedećem runu,
+## i kad je taj run Brisk; najduže odigrano se snima.
+func test_old_record_still_pays_goals_and_played_best_is_saved() -> void:
+	var data: Dictionary = JSON.parse_string(_gs._build_save_text())
+	data["season_endless_best"] = {SID: 330.0}
+	data.erase("season_endless_goals")
+	data.erase("season_endless_played")
+	_gs._apply_save_dict(data)
+	_gs.begin_endless_run(true)
+	_gs.finish_run({}, 0, true, 130.0, 0)
+	assert_eq(_gs.last_endless_goals, [60, 120, 180, 240, 300] as Array[int], "old 5:30 record was real play")
+	var saved: Dictionary = JSON.parse_string(_gs._build_save_text())
+	assert_almost_eq(float((saved.get("season_endless_played", {}) as Dictionary).get(SID, -1.0)), 330.0, 0.001)
+	saved["season_endless_played"] = {SID: 100.0, "bad": "x"}
+	saved["season_endless_goals"] = {}
+	_gs._apply_save_dict(saved)
+	assert_almost_eq(_gs.level_path_domain.endless_played_best_of(SID), 100.0, 0.001, "loaded")
+	_gs.begin_endless_run(false)
+	_gs.finish_run({}, 0, true, 10.0, 0)
+	assert_eq(_gs.last_endless_goals, [60] as Array[int], "goals up to the saved 1:40 of play, not the 5:30 clock")
+
+
 func test_record_is_shared() -> void:
 	_gs.level_path_domain.record_endless(SID, 250.0)
 	_gs.begin_endless_run(true)
