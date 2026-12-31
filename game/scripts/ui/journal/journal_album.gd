@@ -34,10 +34,17 @@ const EDGE_PX := 48.0                          # 18 CSS
 ## Album sam gradi sljedeću stranicu poslije okreta (hub ponovo zove pripremu tek na promjenu stranice
 ## huba) — kad prst miruje bar ovoliko, kao PREWARM_CALM_MS huba.
 const IDLE_BUILD_MS := 120
+## U4-c: slike T1–T2 otkrivenih cvjetova trenutne stranice (detalj crta T1–T3, hub unaprijed ima samo T3) se
+## traže u pozadini, najviše ovoliko po frejmu i samo kad niko ne dira ekran (UiActivity.busy). Na telefonu s
+## malo RAM-a ne.
+const ART_PER_FRAME := 2
 
 var frame_style: JournalFrameStyle = JournalFrameStyle.from_key(JournalFrameStyle.KEY_BASE)
 
 var _pages: Array[Dictionary] = []
+## U4-c: [type_id, tier] slika koje trenutna stranica još treba zatražiti; stranica za koju je red napravljen.
+var _art_queue: Array = []
+var _art_sid: String = ""
 var _rail: JournalSeasonRail
 var _book: Control
 var _back: _BookBack
@@ -418,8 +425,47 @@ func _end_turn(top: JournalPage, under: JournalPage) -> void:
 func _arm_idle_build() -> void:
 	if not _active:
 		return
+	_queue_art()
 	_idle_build = true
 	set_process(true)
+
+
+## U4-c: red slika T1–T2 za trenutnu stranicu (jednom po stranici; ponovo tek kad se stranica promijeni).
+func _queue_art() -> void:
+	if _art_sid == _sid:
+		return
+	_art_sid = _sid
+	_art_queue.clear()
+	var i := UiJournal.page_index(_pages, _sid)
+	if i < 0 or LowRamMode.on() or FlowerAssets.wait_for_art:
+		return
+	var p: Dictionary = _pages[i]
+	if not bool(p.get("playable", true)):
+		return
+	for e: Dictionary in p.get("entries", []):
+		var id := str(e.get("type_id", ""))
+		if id.is_empty() or str(e.get("state", "locked")) == "locked":
+			continue
+		for tier in [1, 2]:
+			_art_queue.append([id, tier])
+
+
+## true = ovaj frejm je zatražio slike (jedan posao po frejmu). Dok prst radi (i kinetički skrol poslije) red
+## čeka, a gradnja sljedeće stranice ide po svom pravilu (IDLE_BUILD_MS) kao prije U4-c.
+func _art_step() -> bool:
+	if _art_queue.is_empty() or UiActivity.busy():
+		return false
+	for k in ART_PER_FRAME:
+		if _art_queue.is_empty():
+			break
+		var job: Array = _art_queue.pop_front()
+		FlowerAssets.prefetch([job[0]], int(job[1]))
+	return true
+
+
+## Slike koje stranica još treba zatražiti (testovi).
+func art_queue_size() -> int:
+	return _art_queue.size()
 
 
 func _idle_step() -> void:
@@ -429,10 +475,14 @@ func _idle_step() -> void:
 		return
 	if Time.get_ticks_msec() - _touch_ms < IDLE_BUILD_MS or _press_pos != Vector2.INF:
 		return
+	if _art_step():
+		return
 	if not prewarm_step():
 		return
 	if _spare.is_built() and not _spare_drawn and _spare.season_id() == _neighbor_sid():
 		_begin_spare_draw()
+		return
+	if not _art_queue.is_empty():
 		return
 	_idle_build = false
 	set_process(_drawing_spare)

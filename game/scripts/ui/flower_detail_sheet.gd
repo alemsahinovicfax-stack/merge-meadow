@@ -1081,6 +1081,9 @@ class _Hero extends Control:
 	var _prev: _Nav
 	var _next: _Nav
 	var _art_tween: Tween
+	## U4-c: scena heroja još stiže (UiJournal.tex) / koje slike tiera (bit 1–3) se još učitavaju u pozadini.
+	var _scene_wait: bool = false
+	var _art_wait: int = 0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1133,19 +1136,44 @@ class _Hero extends Control:
 		_ambient.set_season(sid if UiSeasons.has_kit(sid) else "", AMBIENT_CAP)
 		_ambient.visible = true
 		_mark.rarity = body.rarity
+		_scene_wait = _Util.tex_pending(_scene_path)
 		apply_art()
-		set_process(_Util.tex_pending(_scene_path))
+		set_process(_scene_wait or _art_wait != 0)
 		_over.queue_redraw()
 		queue_redraw()
 
 	func release() -> void:
 		_ambient.visible = false
+		_scene_wait = false
+		_art_wait = 0
 		set_process(false)
 
+	## U4-c: tap ne čeka sliku. Dok slika tiera stiže u pozadini, veliki cvijet je T3 iz keša (hub ga učita za
+	## svaki roster); kad stigne, _process je zamijeni u tom frejmu (i bunare T1–T3), bez praznog frejma.
 	func apply_art() -> void:
 		var has := body.owned >= body.tier
-		_art.texture = FlowerAssets.get_texture(body.type_id, body.tier)
+		_art.texture = art_texture(body.type_id, body.tier)
 		_art.self_modulate = Color.WHITE if has else SILHOUETTE
+		_art_wait = art_loading(body.type_id)
+		if _art_wait != 0:
+			set_process(true)
+
+	static func art_texture(type_id: String, tier: int) -> Texture2D:
+		var t := FlowerAssets.peek_texture(type_id, tier)
+		if t == null and tier != 3:
+			t = FlowerAssets.peek_texture(type_id, 3)
+		return t
+
+	static func art_loading(type_id: String) -> int:
+		var m := 0
+		for tier in [1, 2, 3]:
+			if FlowerAssets.is_loading(type_id, tier):
+				m |= 1 << tier
+		return m
+
+	## Neka slika tiera još stiže (testovi, bench).
+	func is_art_waiting() -> bool:
+		return _art_wait != 0
 
 	func set_nav(prev_on: bool, next_on: bool) -> void:
 		_prev.set_enabled(prev_on)
@@ -1185,10 +1213,18 @@ class _Hero extends Control:
 		queue_redraw()
 
 	func _process(_delta: float) -> void:
-		if not _Util.tex_pending(_scene_path):
+		if _scene_wait and not _Util.tex_pending(_scene_path):
+			_scene_wait = false
 			_Util.tex(_scene_path)
-			set_process(false)
 			queue_redraw()
+		if _art_wait != 0:
+			var m := art_loading(body.type_id)
+			if m != _art_wait:
+				apply_art()
+				for z in body._tiers:
+					z.queue_redraw()
+		if not _scene_wait and _art_wait == 0:
+			set_process(false)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -1322,7 +1358,7 @@ class _Tier extends HubPressable:
 		draw_style_box(UiStage.box(Color.WHITE if sel else Color("#FBF3E6"), TIER_R, 7, UiJournal.INK if sel else Color(0.176, 0.204, 0.212, 0.14)), r)
 		var well := Rect2(Vector2(13.0, 13.0), Vector2(size.x - 26.0, TIER_WELL_H))
 		draw_style_box(UiStage.box(fs.well, 27), well)
-		var t := FlowerAssets.get_texture(body.type_id, tier)
+		var t := _Hero.art_texture(body.type_id, tier)  # U4-c: bez čekanja (T3 dok tier stiže)
 		if t != null:
 			var ts := Vector2(t.get_size())
 			var k := minf(TIER_ART.x / ts.x, TIER_ART.y / ts.y)
