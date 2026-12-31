@@ -229,11 +229,15 @@ Sve kroz kapiju čuvara (jedan Godot, `--audio-driver Dummy`, svjež APPDATA), 3
   `look_sheet` § 6.
 - **Ponovljeni krug za `ads_only_design` i `looks_wardrobe_q04`** (poslije `0f3fe5b`): 2 / 2 OK.
   `ads_only_design` na `bd2049a`: pada isto („v1 tab should be 336 wide, got 249") — stari kvar od U3a.
-- **Širina stranice u hubu (`453ff2d`):** mjereno u hubu prije popravke — `TabPage_Looks` 1 128 px,
-  ostale 1 080. Provjera `_check_widths` i ponovljeni smokeovi koji diraju prelaz taba
-  (`looks_no_dead_tap`, `shop_shell`, `reduce_motion`, `shop_looks_v3`, `shop_open`, `touch_scroll`,
-  `hub_chrome`, `look_sheet`) + nove slike menija: **na čekanju** — kapija je 31. 12. od 23:22
-  rezervisana za `next-build-int`. Rezultat javljam koordinatoru čim prođe.
+- **Širina stranice u hubu (`453ff2d`), 1. 1. iza ponoći:**
+  - Prije (kopija `bd2049a`, novi `looks_no_dead_tap_smoke`): pada na širini — „Shop page looks is
+    1128 wide, the Shop is 1080", sve sekcije Looksa završavaju na 1 104 (ekran 1 080).
+  - Poslije: slike menija u hubu s vlasnikovim saveom — sve 4 stranice 1 080, zaglavlje 1 032, čipovi
+    „0 / 8" i „All yours" cijeli u ekranu.
+  - Smokeovi prelaza taba (`shop_shell`, `reduce_motion`, `shop_looks_v3`, `shop_open`, `touch_scroll`,
+    `hub_chrome`, `look_sheet`): 7 / 7 OK. `looks_no_dead_tap` je u tom krugu ugasio čuvar (RAM 756 MB,
+    `events.log` 00:19, exit −1; sekundu prije „X did not close the pop-up" dok je laptop gušio);
+    ponovljen dva puta sam: OK (101 s, 96 s).
 
 ## FPS
 
