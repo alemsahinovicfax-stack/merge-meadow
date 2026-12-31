@@ -13,6 +13,7 @@ extends SceneTree
 ##  E. Tap tokom rasta (play_grow) i nudge / grow / sniff tokom berbe ne ostave šaren cvijet.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 ## Berba traje naklon + latice (0,8 s) + rast izdanka (0,32 s); čekamo malo duže.
 const PICK_WAIT := 1.5
 
@@ -41,21 +42,23 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
-func _tap(pos: Vector2) -> void:
+## Stanje, ne vrijeme (#115): pritisak i puštanje u istom frejmu — polje broji tap samo do
+## TAP_MS = 650 ms po satu, a 2 frejma pod opterećenjem traju i duže. Berba je sinhrona s puštanjem;
+## `after` frejmova poslije (0 = provjera odmah, dok berba sigurno još traje).
+func _tap(pos: Vector2, after: int = 1) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	root.push_input(up, true)
-	await _frames(1)
+	await _frames(after)
 
 
 func _flower(field: Node, spot: int) -> Control:
@@ -79,11 +82,11 @@ func _shown_tier(fl: Control) -> int:
 	return int(fl.get("plant_tier"))
 
 
-## Čeka kraj animacije cvijeta (stroj zna biti spor kad paralelno rade drugi testovi), najviše 4 s.
+## Čeka kraj animacije cvijeta (stroj zna biti spor kad paralelno rade drugi testovi).
+## Stanje, ne vrijeme (#115): rok 10 s (bio 4 s) — gornja granica za zagušen laptop.
 func _settle(fl: Control) -> void:
-	var t0 := Time.get_ticks_msec()
-	while fl != null and is_instance_valid(fl) and bool(fl.call("is_fx_playing")) and Time.get_ticks_msec() - t0 < 4000:
-		await process_frame
+	await SmokeWait.until(func() -> bool:
+		return fl == null or not is_instance_valid(fl) or not bool(fl.call("is_fx_playing")), 10.0)
 
 
 func _check_grey(fl: Control, what: String) -> void:
@@ -136,14 +139,20 @@ func _run() -> void:
 	for t in ["clover", "daisy", "buttercup", "tulip", "pumpkin"]:
 		grown[t] = 1
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub never loaded")
+		CampSmokeUtil.restore_save(self, _backup)
+		quit(1)
+		return
+	await _frames(2)
 	var stage: Node = menu.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
 	await _wait(1.5)
 	var field: Control = stage.get_node("%SeasonField")
+	# Stanje, ne vrijeme (#115): tapovi rade tek kad polje prima dodir (rok 10 s).
+	await SmokeWait.until(func() -> bool: return bool(field.call("is_harvest_on")), 10.0)
 	if not bool(field.call("has_kit")):
 		_fail("country_bloom must have a kit (sniff bows the flower only with a kit)")
 
@@ -207,16 +216,19 @@ func _run() -> void:
 	var d_spot: int = _spots_of_type(gs, "clover")[0]
 	var fd := _flower(field, d_spot)
 	_pip_far_from(field, fd)
-	await _tap(fd.get_global_rect().get_center())
+	# Stanje, ne vrijeme (#115): tap bez frejma poslije, refresh_growth i provjera odmah — berba (0,8 s)
+	# pod opterećenjem završi za 2–3 frejma, pa bi „1 + 2 frejma" provjeravalo već gotovu berbu.
+	await _tap(fd.get_global_rect().get_center(), 0)
 	# Povratak iz Arene usred berbe: nova gradnja čeka kraj berbe (ne briše animaciju) …
 	field.call("refresh_growth")
-	await _frames(2)
 	if not is_instance_valid(fd) or fd.is_queued_for_deletion() or not bool(fd.call("is_picking")):
 		_fail("D: a rebuild must not cut a running pick")
 	# … pa se izgradi sama (pick_finished), bez novog refresh_growth.
 	if is_instance_valid(fd):
 		await _settle(fd)
-	await _wait(0.4)
+	# Stanje, ne vrijeme (#115): gradnja ide odloženo poslije kraja berbe — čekaj novo mjesto (rok 5 s),
+	# ne 0,4 s (anketa polja je tek svakih 15 s, pa ne prikriva grešku).
+	await SmokeWait.until(func() -> bool: return _flower(field, sun_spots[0]) != null, 5.0)
 	var sun := _flower(field, sun_spots[0])
 	if sun == null:
 		_fail("D: a bloom merged in the Arena must grow on the field (pick hid the roster change)")
