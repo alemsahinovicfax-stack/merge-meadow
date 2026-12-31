@@ -11,6 +11,7 @@ const TOLERANCE := 1.5
 ## Sjemenke ispod (djetelina, tratinčica…) su Country Blooma. Vreća, vrata i kristali Arene idu po
 ## aktivnoj sezoni, pa postavka sama bira ovu sezonu (greske-katalog #194).
 const SEASON := "country_bloom"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _failed: bool = false
 
@@ -128,7 +129,8 @@ func _check_t3_moment(arena: Control, gs: Node) -> void:
 		return
 	chips[0].call("set_center", chips[1].get_center() + Vector2(8.0, 0.0))
 	arena.call("_on_chip_released", chips[0])
-	await create_timer(1.0).timeout
+	# Stanje, ne vrijeme (#115): let kristala (0,74 s) na sporom frejmu traje duže — čekaj da duh nestane.
+	await SmokeWait.until(func() -> bool: return not _has_vacuum_ghost(arena), 5.0)
 	var after := int(gs.call("get_garden_crystal_total"))
 	if after != before + 1:
 		_fail("T3 should add 1 crystal to the stash (%d → %d)" % [before, after])
@@ -136,6 +138,13 @@ func _check_t3_moment(arena: Control, gs: Node) -> void:
 		if child.name.begins_with("VacuumFly"):
 			_fail("T3 ghost left behind after landing")
 			return
+
+
+func _has_vacuum_ghost(arena: Control) -> bool:
+	for child in arena.get_children():
+		if child.name.begins_with("VacuumFly"):
+			return true
+	return false
 
 
 func _field_chips(arena: Control) -> Array:
