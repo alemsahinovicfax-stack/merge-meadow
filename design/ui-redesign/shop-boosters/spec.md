@@ -208,6 +208,24 @@ Sva tri mjesta zovu istu funkciju igre (`GameState.try_upgrade_magnet` / `try_up
 
 Preview sheet otvoren s Homea potpuno pokriva Boosts sheet (vidi `png/home-preview.png`). Zato Boosts sheet ispod njega može biti `visible = false` (pravilo 5) bez promjene izgleda. Zatvaranje pregleda ga vraća.
 
+### Krug 8 (2026-12-31) — Home lista jezikom Shopa
+
+Vlasnik je tražio da lista Boosts na Homeu izgleda kao Shop kartica traka i pop-up. Stari izgled `upgrade_card.gd` (ikona, opis, tačke) više ne ostaje. Mockup: `png/krug8/` (k8-home, k8-home-max, k8-home-short, k8-home-bought, k8-home-preview, k8-home-opening, k8-home-route, `1920/k8-home.png`).
+
+| Element | Mjere (Godot) | Šta je novo |
+|---|---|---|
+| Sheet | visina 1486 (ista), boja stranice `#FBEDD7`, rub tinte 6, gornji radius 64, ručka 140 × 14 | kao `ShopSheet` |
+| Zaglavlje | mint pločica 124 s dvostrukom strelicom, „Boosts” 64, „Levels for **Country Bloom**” 38, krug „×” 112 desno | „×” zamjenjuje dugme Close na dnu (isti čvor `%UpgradesCloseButton`) |
+| Napomena | pilula `#EEF3E4`, 56 visoka, u razmaku 64 iznad kartica | ista rečenica „Uses flowers saved for …”, kartice se ne pomjeraju |
+| Kartica | 1032 × 288, bijela, rub 4, radius 36, tvrda sjena (Shop `card_style`); na Lv 4 krem „yours” | |
+| Vinjeta | 332 × 240, isječak Shop vinjete (ista pečena slika, isti keš), okvir radius 24, oznaka „Lv 2” / „Off”, ▶ | dok se peče: ikona boosta na boji pozornice |
+| Red imena | ime 52 + 4 crtice 40 × 20 (mint = kupljeno) | crtica novog nivoa čeka let cvjetića (#17) |
+| Efekat | „Reach 150 → [205]” (mint pilula), na max „Reach 260 Top level” | |
+| Fali | isprekidan roze chip „2 / 5” s cvijetom i / ili „300 / 500” s coinom (Camp ghost) | red „Need …” ispod dugmeta je nestao |
+| Cijena | puna širina kolone, lice Shop dugmeta (`BoostBuyButton.draw_face`): zlatno, disk cvijeta + broj │ coin + cijena; fali = ravno; max „✓ Max”; kupljeno „✓ Lv N” + prsten | i dalje **jedan** tap (odluka 15) |
+
+Tap na karticu van cijene i dalje otvara pregled; manjak i dalje ide u Camp (§ 2c).
+
 ## 2c. Fali cvijet ili coini → Camp (krug 7, FIX-TEL-9d)
 
 Isto iz Shopa (kartica ili sheet) i s Home (kartica ili preview sheet). Kod igre: `main_menu.gd:816-867`, `meta_hub_controller.gd:1072-1201`, `camp_controller.gd:1098-1290`, `ui_camp.gd:986-1033`, test `boost_missing_to_camp_smoke.gd`.
