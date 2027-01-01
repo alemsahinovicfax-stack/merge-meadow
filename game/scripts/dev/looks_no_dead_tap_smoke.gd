@@ -340,6 +340,12 @@ func _check_card(card: Control) -> void:
 		reaction = "worn"
 	elif before == _V2.COINS_SHORT_STATE and not need.is_empty():
 		reaction = "need"
+	elif before == _V2.LOCKED_STATE and not need.is_empty():
+		# N-70: zaključan sezonski ukras — oblačić kaže razlog, nikad „Need N more coins".
+		reaction = "locked"
+		if need != str(_gs.call("cosmetic_locked_reason", item_id)):
+			_fail("tap on the locked %s should say why ('%s'), shows '%s'" % [
+				item_id, _gs.call("cosmetic_locked_reason", item_id), need])
 	if reaction.is_empty():
 		_fail("tap on the %s button (%s) did nothing" % [item_id, before])
 	if before == str(_V2.WEAR_STATE):

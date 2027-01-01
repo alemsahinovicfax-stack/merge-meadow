@@ -8,6 +8,10 @@ extends SceneTree
 ##  4. pop-up B: jedan prekidač pune širine (bez „Take off"), uključen → tap → [D]; kartica B „Wear";
 ##  5. Wear Pip skina (drugi slot, apply_wardrobe) ne dira uključene ukrase → i dalje [D];
 ##  6. save: učitan iznova daje iste uključene.
+##  7. N-70: sezonski ukras zaključane sezone (Iceberg, Frost Orchard) — kartica katanac + ime sezone umjesto
+##     cijene, tap kaže „Unlock Frost Orchard first." (ne „Need N more coins"), ne kupi i ne naoruža; pop-up
+##     pokaže cijeli razlog na dugmetu (tap: bez oblačića); ukras otvorene sezone (Scarecrow, Country Bloom)
+##     ima cijenu; poslije otključavanja sezone Iceberg ima cijenu.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/looks_trail_switch_smoke.gd
 
 const COINS := 20000
@@ -16,6 +20,10 @@ const B := "trail_windmill"
 const C := "trail_crystal_post"
 const D := "trail_paper_lanterns"
 const PIP := "pip_blossom"
+## N-70: sezonski ukrasi (Trail v2) — zaključana i otvorena sezona.
+const LOCKED_DECOR := "trail_iceberg"
+const LOCKED_SEASON := "frost_orchard"
+const OPEN_DECOR := "trail_scarecrow"
 
 var _backup := ""
 var _failed := false
@@ -84,6 +92,10 @@ func _run() -> void:
 	var none: Array[String] = []
 	cos.set("trail_on", none)
 	cos.set("looks_seen", CosmeticCatalog.catalog_version())
+	# N-70: otvorena samo prva sezona (Country Bloom).
+	var dom: Object = _gs.get("seasons_domain")
+	dom.set("unlocked", ["country_bloom"] as Array[String])
+	dom.set("owned_paid", [] as Array[String])
 	var page_script := load("res://scripts/ui/shop/shop_page_looks.gd") as Script
 	page_script.call("reset_session_category")
 	if change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene"))) != OK:
@@ -120,6 +132,7 @@ func _run() -> void:
 	if str(_looks.call("get_category")) != "trail":
 		_fail("Trail pill should show the Trail category, got %s" % _looks.call("get_category"))
 		return _finish()
+	await _check_locked_season_decor()
 	await _check_two_on_one_off()
 	await _check_buy_keeps_others()
 	await _check_sheet_switch()
@@ -198,6 +211,72 @@ func _expect_card(iid: String, on: bool, what: String) -> void:
 	var knob := float((c.get("buy") as Object).call("knob_k"))
 	if absf(knob - (1.0 if on else 0.0)) > 0.01:
 		_fail("%s: card %s switch knob at %.2f" % [what, iid, knob])
+
+
+# --- 7 (N-70): zaključan sezonski ukras ---
+
+
+func _check_locked_season_decor() -> void:
+	var reason := str(_gs.call("cosmetic_locked_reason", LOCKED_DECOR))
+	var cat := load("res://scripts/seasons/season_catalog.gd") as GDScript
+	var season_name := str((cat.call("get_def", LOCKED_SEASON) as Object).get("display_name"))
+	if reason != "Unlock %s first." % season_name:
+		_fail("N-70: %s lock reason '%s'" % [LOCKED_DECOR, reason])
+		return
+	var lc := _card(LOCKED_DECOR)
+	var oc := _card(OPEN_DECOR)
+	if lc == null or oc == null:
+		_fail("N-70: no card for %s or %s" % [LOCKED_DECOR, OPEN_DECOR])
+		return
+	if _state(LOCKED_DECOR) != str(_UV2["LOCKED_STATE"]):
+		_fail("N-70: %s (season locked) state %s, want locked" % [LOCKED_DECOR, _state(LOCKED_DECOR)])
+	var lbtn := lc.get("buy") as Object
+	var card_label := str(lbtn.get("owned_label"))
+	if card_label != season_name:
+		_fail("N-70: locked card should name the season, label '%s'" % lbtn.get("owned_label"))
+	if _state(OPEN_DECOR) != str(_UV2["COINS_BUY"]):
+		_fail("N-70: %s (season open) state %s, want the price" % [OPEN_DECOR, _state(OPEN_DECOR)])
+	var coins := int(_gs.get("wallet_coins"))
+	for i in 2:
+		await _tap_switch(LOCKED_DECOR)
+		var note := str(_flow.call("need_text"))
+		if note != reason:
+			_fail("N-70: tap %d on the locked card shows '%s', want '%s'" % [i + 1, note, reason])
+		if not str(_flow.get("confirm_id")).is_empty():
+			_fail("N-70: tap on the locked card armed a confirm (%s)" % _flow.get("confirm_id"))
+	if bool(_gs.call("owns_cosmetic", LOCKED_DECOR)) or int(_gs.get("wallet_coins")) != coins:
+		_fail("N-70: locked decor bought or coins spent (%d → %d)" % [coins, _gs.get("wallet_coins")])
+	# pop-up: cijeli razlog na dugmetu pune širine, tap kaže isto
+	await _scroll_to(lc)
+	await _tap(lc.get("window") as Control)
+	await _wait_sheet(true)
+	var s := _sheet()
+	var holder := s.get("holder") as Node
+	var btn := holder.call("get_buy_button") as Control
+	if str(s.get("item_id")) != LOCKED_DECOR or str(holder.call("get_state")) != str(_UV2["LOCKED_STATE"]):
+		_fail("N-70: pop-up %s state %s, want locked" % [s.get("item_id"), holder.call("get_state")])
+	elif str(btn.get("owned_label")) != reason:
+		_fail("N-70: pop-up button '%s', want '%s'" % [btn.get("owned_label"), reason])
+	await _tap(btn)
+	await _wait(0.3)
+	# pop-up: razlog već piše na dugmetu — tap samo drhti, bez oblačića preko teksta pop-upa
+	if not str(_flow.call("need_text")).is_empty() or bool(_gs.call("owns_cosmetic", LOCKED_DECOR)):
+		_fail("N-70: pop-up tap shows a bubble '%s' (owned %s)" % [_flow.call("need_text"), _gs.call("owns_cosmetic", LOCKED_DECOR)])
+	if not str(_flow.get("confirm_id")).is_empty():
+		_fail("N-70: pop-up tap armed a confirm (%s)" % _flow.get("confirm_id"))
+	await _tap(s.get("close_button") as Control)
+	await _wait_sheet(false)
+	# sezona otključana → cijena
+	var dom: Object = _gs.get("seasons_domain")
+	var unl: Array[String] = (dom.get("unlocked") as Array[String]).duplicate()
+	unl.append(LOCKED_SEASON)
+	dom.set("unlocked", unl)
+	_shop.call("refresh_shop")
+	await _frames(2)
+	if _state(LOCKED_DECOR) != str(_UV2["COINS_BUY"]):
+		_fail("N-70: after unlocking %s the card state is %s, want the price" % [LOCKED_SEASON, _state(LOCKED_DECOR)])
+	print("N-70 %s: '%s' on the card, '%s' on tap; after the unlock: %s" % [
+		LOCKED_DECOR, card_label, reason, _state(LOCKED_DECOR)])
 
 
 # --- 1–2: uključi dva, isključi jedan ---

@@ -409,9 +409,9 @@ func _check_back_closes_filter() -> void:
 # --- N-72 ---
 
 
-## Nova stvar koja se smije kupiti (Trail v2: sezonski ukras zaključane sezone ne smije).
+## Nova stvar koja se smije kupiti (Trail v2 / N-70: sezonski ukras zaključane sezone ne smije).
 func _buyable(iid: String) -> bool:
-	if _gs.has_method("trail_locked_reason") and not str(_gs.call("trail_locked_reason", iid)).is_empty():
+	if _gs.has_method("is_cosmetic_for_sale") and not bool(_gs.call("is_cosmetic_for_sale", iid)):
 		return false
 	return CosmeticCatalog.get_coin_cost(iid) > 0 and CosmeticCatalog.get_coin_cost(iid) <= _coins()
 
