@@ -45,6 +45,7 @@ func _init() -> void:
 
 func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = "", pending: bool = false,
 		restoring: bool = false) -> void:
+	var other_item := p_item_id != item_id
 	item_id = p_item_id
 	sku = CosmeticCatalog.get_sku(item_id) if CosmeticCatalog.is_iap_item(item_id) else ""
 	_state = UiShopLooks.item_state(item_id, confirm_id, busy_sku, pending, restoring)
@@ -52,6 +53,10 @@ func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = ""
 	yours = UiShopLooks.is_yours(item_id)
 	buy.size_key = UiShopLooks.SHEET_WEARING_KEY if _worn else UiShopLooks.SHEET_BUTTON_KEY
 	buy.configure(_state, UiShopLooks.price_text(item_id), UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS)
+	if other_item:
+		# N-65: druga stvar (‹ ›) — bez „✓ Yours" prošle kupovine; ni prelaz potvrda → kupljeno tuđe
+		# stvari ne pušta animaciju kupovine.
+		buy.reset_buying()
 	take_off.visible = _worn
 	if _worn:
 		take_off.configure(UiShopV2.TAKE_OFF_STATE, "", "", false)

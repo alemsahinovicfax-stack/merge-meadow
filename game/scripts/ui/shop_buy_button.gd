@@ -157,6 +157,16 @@ func is_buying() -> bool:
 	return _buying
 
 
+## N-65: dugme dobije drugu stvar (pop-up ‹ ›) — „✓ Yours" prošle kupovine ne prelazi na nju.
+func reset_buying() -> void:
+	if _buy_tween != null and _buy_tween.is_valid():
+		_buy_tween.kill()
+	_buy_tween = null
+	_buying = false
+	_ring_k = -1.0
+	queue_redraw()
+
+
 ## Stanje lica u UiCoinPrice rječniku; "" = staro crtanje (money.busy / money.dim).
 func coin_face() -> String:
 	if _buying:

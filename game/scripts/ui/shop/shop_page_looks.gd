@@ -38,6 +38,10 @@ var _rail_slot: Control
 var _rail_host: Control
 var _filter_menu: LooksFilterMenu
 var _filter: int = 0
+## N-63: kartice koje su se vidjele kad su filter / kategorija izabrani ostaju vidljive dok se izbor ne
+## promijeni. Inače „Not yours yet" sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst i
+## brzi tapovi kupe stvar koju igrač nije birao.
+var _filter_view: Dictionary = {}
 var _spot: _Spotlight
 var _sheet: LookSheet
 ## Kategorija koja se vidi (slot id).
@@ -186,6 +190,9 @@ func _add_rail_host() -> void:
 	_rail_host.name = "LooksRailHost"
 	_rail_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rail_host.custom_minimum_size = Vector2(UiShopV2.CARD_W, 0.0)
+	# N-67: zalijepljen meni i meni filtera crtaju se iznad slika kartica (Pip, luk, NEW do TAG_Z 18),
+	# ispod trake tabova (20) i pop-upa (21).
+	_rail_host.z_index = ShopLookCard.TAG_Z + 1
 	content.add_child(_rail_host)
 	_rail = LooksRail.new()
 	_rail_host.add_child(_rail)
@@ -194,7 +201,7 @@ func _add_rail_host() -> void:
 	_rail.section_picked.connect(select_category)
 	_rail.filter_pressed.connect(_open_filter)
 	_filter_menu = LooksFilterMenu.new()
-	_filter_menu.z_index = 2
+	_filter_menu.z_index = 1
 	_rail_host.add_child(_filter_menu)
 	_filter_menu.picked.connect(set_filter)
 	get_v_scroll_bar().value_changed.connect(_on_scrolled)
@@ -217,7 +224,16 @@ func _add_sheet() -> void:
 	_sheet.wear_pressed.connect(wear)
 	_sheet.take_off_pressed.connect(take_off)
 	_sheet.money_buy_pressed.connect(flow.money_buy)
+	_sheet.closing.connect(_on_sheet_closing)
 	flow.connect_coin_card(_sheet.holder)
+
+
+## N-64 (kao N-59 na Seasons): zatvaranje pop-upa (X, veo, Back, swipe) otkaže potvrdu — dok je pop-up
+## otvoren, potvrda može biti samo njegova (open_sheet otkaže staru), a kartica u listi ispod bi je
+## inače kupila jednim tapom.
+func _on_sheet_closing() -> void:
+	if flow != null and not flow.confirm_id.is_empty():
+		flow.cancel_confirm()
 
 
 func refresh() -> void:
@@ -469,6 +485,7 @@ func _set_category(slot: String, animated: bool) -> void:
 	_session_category = slot
 	_close_filter()
 	_apply_category()
+	_reset_filter_view()
 	if _rail != null:
 		_rail.set_active(slot)
 	if changed and _rail_slot != null:
@@ -481,6 +498,14 @@ func _set_category(slot: String, animated: bool) -> void:
 
 
 func _apply_category() -> void:
+	# N-68: prekinuto pretapanje ne ostavlja grupu poluprozirnu (izbor bez animacije je ne bi vratio).
+	if _cat_tween != null and _cat_tween.is_valid():
+		_cat_tween.kill()
+	_cat_tween = null
+	for slot in _groups:
+		(_groups[slot] as CanvasItem).modulate.a = 1.0
+	if _spot != null:
+		_spot.modulate.a = 1.0
 	for slot in _groups:
 		(_groups[slot] as Control).visible = str(slot) == _category and UiShopLooks.slot_shown(str(slot))
 	_sync_spotlight()
@@ -532,7 +557,7 @@ func set_filter(f: int) -> void:
 	_filter = clampi(f, 0, 2)
 	if _filter_menu != null:
 		_filter_menu.current = _filter
-	_apply_filter()
+	_reset_filter_view()
 	_sync_rail()
 
 
@@ -551,7 +576,7 @@ func _apply_filter() -> void:
 			var card := get_card(iid)
 			if card == null:
 				continue
-			card.visible = UiShopLooks.passes_filter(iid, _filter)
+			card.visible = UiShopLooks.passes_filter(iid, _filter) or _filter_view.has(iid)
 			any = any or card.visible
 		var empty := _empty_rows.get(slot) as Control
 		if empty != null:
@@ -561,6 +586,17 @@ func _apply_filter() -> void:
 			grid.visible = any
 	if _rail != null:
 		_rail.set_filter_on(_filter != 0)
+
+
+## Novi izbor (filter, kategorija, posjeta, tab): vidi se tačno ono što filter pušta, i to se pamti.
+func _reset_filter_view() -> void:
+	_filter_view.clear()
+	_apply_filter()
+	for slot in _slot_items:
+		for iid: String in _slot_items[slot]:
+			var card := get_card(iid)
+			if card != null and card.visible:
+				_filter_view[iid] = true
 
 
 # --- Spotlight ---
@@ -652,6 +688,7 @@ func on_shown() -> void:
 
 func on_hidden() -> void:
 	_close_filter()
+	_reset_filter_view()
 
 
 ## Shop više nije stranica huba: pop-up i meni se zatvore bez animacije.
