@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnv8jwarvfbae"
-path="res://.godot/imported/bunting_base.svg-a16e0a78e5327f05e477779b6221469d.ctex"
+uid="uid://blkiexjgg3u2m"
+path="res://.godot/imported/moon_chimes_part.svg-b2c7ccdaa619a937d7fe3c14e81f721a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/run/trail/bunting_base.svg"
-dest_files=["res://.godot/imported/bunting_base.svg-a16e0a78e5327f05e477779b6221469d.ctex"]
+source_file="res://assets/run/trail/moon_chimes_part.svg"
+dest_files=["res://.godot/imported/moon_chimes_part.svg-b2c7ccdaa619a937d7fe3c14e81f721a.ctex"]
 
 [params]
 

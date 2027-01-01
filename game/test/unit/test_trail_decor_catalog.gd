@@ -1,12 +1,22 @@
-## Build 24 · kozmetika paket 3: slot Trail, 6 ukrasa i trail_decor.json su u skladu.
+## Build 24 · kozmetika paket 3: slot Trail, ukrasi i trail_decor.json su u skladu.
 ## Spec: docs/06-production/build-23/kozmetika-paket-3.md § 3, § 5, § 7.
+## Trail v2 (docs/06-production/sljedeci-build/trail-ukrasi-v2.md): Mushroom Rings i Bunting Flags su
+## izbačeni (cosmetics.json "retired"), 8 sezonskih ukrasa — svi ukrasi slota prolaze iste provjere.
 extends GutTest
 
-const PACK_3 := [
-	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
-	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post",
-]
-const PACK_3_TOTAL := 14500
+const PACK_3 := ["trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_crystal_post"]
+const PACK_3_TOTAL := 9500
+const SEASONAL := {
+	"trail_scarecrow": "country_bloom", "trail_iceberg": "frost_orchard",
+	"trail_firefly_jar": "lantern_meadow", "trail_acorn_house": "amber_canopy",
+	"trail_moon_chimes": "moonlit_warren", "trail_lighthouse": "coral_tide",
+	"trail_star_pinwheel": "starfall_glade", "trail_ember_brazier": "ember_fen",
+}
+const RETIRED := ["trail_mushroom_ring", "trail_bunting"]
+
+
+func _all_trail() -> Array:
+	return PACK_3 + SEASONAL.keys()
 
 
 func before_each() -> void:
@@ -28,22 +38,60 @@ func test_trail_slot_is_a_run_look() -> void:
 
 
 func test_pack_3_items_are_coin_looks() -> void:
-	assert_eq(CosmeticCatalog.catalog_version(), 3, "pack 3 raises the catalog version")
+	assert_eq(CosmeticCatalog.catalog_version(), 4, "Trail v2 raises the catalog version")
 	var total := 0
 	for iid: String in PACK_3:
 		assert_eq(CosmeticCatalog.get_slot(iid), CosmeticCatalog.SLOT_TRAIL, "%s is a Trail look" % iid)
 		assert_true(CosmeticCatalog.is_shop_item(iid), "%s sells for coins" % iid)
 		assert_eq(CosmeticCatalog.get_new_since(iid), 3, "%s is new in version 3" % iid)
+		assert_eq(CosmeticCatalog.get_item_season(iid), "", "%s shows in every season" % iid)
 		assert_lte(CosmeticCatalog.get_description(iid).length(), 40, "%s description fits" % iid)
 		# Pillar 2: look nosi samo crtež — nikakav bonus, brzina ili nagrada.
 		assert_eq(CosmeticCatalog.get_look(iid).keys(), ["decor"], "%s look is only a drawing" % iid)
 		total += CosmeticCatalog.get_coin_cost(iid)
-	assert_eq(total, PACK_3_TOTAL, "pack 3 total")
-	assert_eq(CosmeticCatalog.items_in_slot(CosmeticCatalog.SLOT_TRAIL).size(), PACK_3.size())
+	assert_eq(total, PACK_3_TOTAL, "pack 3 total (without the retired two)")
+	assert_eq(CosmeticCatalog.items_in_slot(CosmeticCatalog.SLOT_TRAIL).size(), PACK_3.size() + SEASONAL.size())
+
+
+## Trail v2: jedan sezonski ukras po sezoni, 2 000 coina, kupuje se coinima, nov u verziji 4.
+func test_one_seasonal_decor_per_season() -> void:
+	var seasons := {}
+	for sd: SeasonDef in SeasonCatalog.all_defs():
+		seasons[sd.id] = 0
+	assert_eq(seasons.size(), 8, "8 seasons")
+	for iid: String in SEASONAL:
+		var sid: String = SEASONAL[iid]
+		assert_eq(CosmeticCatalog.get_slot(iid), CosmeticCatalog.SLOT_TRAIL, "%s is a Trail look" % iid)
+		assert_eq(CosmeticCatalog.get_item_season(iid), sid, "%s belongs to %s" % [iid, sid])
+		assert_true(seasons.has(sid), "%s season %s exists" % [iid, sid])
+		seasons[sid] = int(seasons.get(sid, 0)) + 1
+		assert_true(CosmeticCatalog.is_shop_item(iid), "%s sells for coins" % iid)
+		assert_eq(CosmeticCatalog.get_coin_cost(iid), 2000, "%s costs 2 000" % iid)
+		assert_eq(CosmeticCatalog.get_new_since(iid), 4, "%s is new in version 4" % iid)
+		assert_lte(CosmeticCatalog.get_description(iid).length(), 40, "%s description fits" % iid)
+		assert_lte(CosmeticCatalog.get_title(iid).length(), 18, "%s title fits a card" % iid)
+		assert_eq(CosmeticCatalog.get_look(iid).keys(), ["decor"], "%s look is only a drawing" % iid)
+	for sid in seasons:
+		assert_eq(int(seasons[sid]), 1, "season %s has exactly one decor" % sid)
+
+
+func test_retired_decor_left_the_catalog_with_a_refund() -> void:
+	assert_true(CosmeticCatalog.is_multi_slot(CosmeticCatalog.SLOT_TRAIL), "Trail holds many looks at once")
+	assert_false(CosmeticCatalog.is_multi_slot(CosmeticCatalog.SLOT_PIP_SKIN), "Pip wears one look")
+	var retired := {}
+	for r in CosmeticCatalog.retired():
+		retired[str(r["id"])] = r
+	for iid: String in RETIRED:
+		assert_true(CosmeticCatalog.get_item(iid).is_empty(), "%s left the catalog" % iid)
+		assert_true(retired.has(iid), "%s is listed as retired" % iid)
+		assert_eq(int((retired.get(iid, {}) as Dictionary).get("refund", 0)), 2500, "%s refunds its full price" % iid)
+		assert_false((retired.get(iid, {}) as Dictionary).get("title", "") == "", "%s keeps a title for the notice" % iid)
+	for key in ["mushroom_ring", "bunting"]:
+		assert_false(CosmeticCatalog.trail_decor_defs().has(key), "%s art data is gone" % key)
 
 
 func test_every_decor_has_art_inside_the_frame() -> void:
-	for iid: String in PACK_3:
+	for iid: String in _all_trail():
 		var key := CosmeticCatalog.get_trail_decor_key(iid)
 		var def := CosmeticCatalog.get_trail_decor(iid)
 		assert_false(def.is_empty(), "%s → %s is in trail_decor.json" % [iid, key])
@@ -66,7 +114,7 @@ func test_every_decor_has_art_inside_the_frame() -> void:
 
 
 func test_rest_pose_is_still() -> void:
-	for iid: String in PACK_3:
+	for iid: String in _all_trail():
 		var def := CosmeticCatalog.get_trail_decor(iid)
 		for t in [0.0, 0.4, 1.1, 2.7]:
 			assert_eq(TrailDecorArt.part_xform(def, t, true), Transform2D.IDENTITY, "%s still at %s s" % [iid, t])
@@ -77,7 +125,7 @@ func test_rest_pose_is_still() -> void:
 
 
 func test_tap_plays_once_and_returns_to_rest() -> void:
-	for iid: String in PACK_3:
+	for iid: String in _all_trail():
 		var def := CosmeticCatalog.get_trail_decor(iid)
 		if str(def.get("anim", "")) == "glint":
 			assert_true(TrailDecorArt.part_visible(def, 0.3, false, true), "%s tap shows the glint" % iid)

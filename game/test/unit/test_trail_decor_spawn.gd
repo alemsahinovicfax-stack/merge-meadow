@@ -59,10 +59,10 @@ func test_first_decor_then_spacing_by_distance() -> void:
 
 
 func test_never_two_on_screen() -> void:
-	var d := _decor("trail_bunting", 3, true)
+	var d := _decor("trail_paper_lanterns", 3, true)
 	var marks := _spawn_marks(d, 40000.0)
 	assert_gt(marks.size(), 3)
-	var h := 4000.0 + TrailDecorArt.size_of(CosmeticCatalog.get_trail_decor("trail_bunting")).y
+	var h := 4000.0 + TrailDecorArt.size_of(CosmeticCatalog.get_trail_decor("trail_paper_lanterns")).y
 	for i in range(1, marks.size()):
 		assert_gte(marks[i] - marks[i - 1], h, "next decor waits until the last one left the screen")
 
