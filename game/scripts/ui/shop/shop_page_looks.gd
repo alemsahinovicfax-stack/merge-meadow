@@ -234,9 +234,27 @@ func _add_sheet() -> void:
 ## N-64 (kao N-59 na Seasons): zatvaranje pop-upa (X, veo, Back, swipe) otkaže potvrdu — dok je pop-up
 ## otvoren, potvrda može biti samo njegova (open_sheet otkaže staru), a kartica u listi ispod bi je
 ## inače kupila jednim tapom.
+## Tiho, kao Seasons (U1 N-59): potvrda dok je pop-up otvoren može biti samo za njegovu stvar (id ili SKU
+## Sir Pipa), pa se osvježe samo kartica te stvari i red pop-upa. flow.cancel_confirm() bi osvježio cijeli
+## Shop (refresh_shop, sve 4 stranice) u frejmu tapa X: izmjereno medijan 21 ms (headless, ovaj laptop).
+## Tajmer potvrde ostaje, ali ne radi ništa (_on_confirm_timeout traži isti confirm_id).
 func _on_sheet_closing() -> void:
-	if flow != null and not flow.confirm_id.is_empty():
+	if flow == null or flow.confirm_id.is_empty():
+		return
+	var id := _sheet.item_id
+	var sku := CosmeticCatalog.get_sku(id) if CosmeticCatalog.is_iap_item(id) else ""
+	if id.is_empty() or (flow.confirm_id != id and (sku.is_empty() or flow.confirm_id != sku)):
 		flow.cancel_confirm()
+		return
+	flow.confirm_id = ""
+	var busy := flow.iap_busy_sku()
+	var restoring := flow.restoring()
+	var card := get_card(id) as ShopLookCard
+	if card != null:
+		card.configure(id, "", busy, false, restoring)
+		flow.sync_need(card)
+	_sheet.sync_state("", busy, restoring)
+	flow.sync_need(_sheet.holder)
 
 
 func refresh() -> void:
