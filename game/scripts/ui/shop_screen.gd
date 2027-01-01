@@ -67,6 +67,8 @@ var _entry_override_item: String = ""
 var _entry_override_at: int = 0
 ## Igrač je stvarno u Shopu (hub gradi stranicu unaprijed — tada se ništa ne označava viđenim).
 var _visit: bool = false
+## Hub: Shop je trenutna stranica (od ulaza do hub_page_left). Van huba uvijek true.
+var _current: bool = false
 ## Frejm zadnjeg ulaza: hub_page_entered i refresh_for_meta_hub u istom frejmu = jedan ulaz.
 var _entered_frame: int = -1
 ## Hub (U0b) vodi gradnju kroz hub_prewarm_step — vlastiti process_frame korak se gasi.
@@ -89,7 +91,7 @@ func _ready() -> void:
 	_flow.connect_iap()
 	if not _hub_embedded:
 		SAFE_AREA.apply_top_margin(_tab_bar, 8.0)
-	GameState.cosmetics_changed.connect(func(_slots: Array) -> void: refresh_shop())
+	GameState.cosmetics_changed.connect(_on_cosmetics_changed)
 	call_deferred("refresh_shop")
 
 
@@ -282,6 +284,7 @@ func _hide_page(page: ShopPage) -> void:
 ## kad je upravo stigao link iz Ormara (Looks + slot).
 func _enter_shop() -> void:
 	_entered_frame = Engine.get_process_frames()
+	_current = true
 	_begin_visit()
 	_finish_build()
 	_flow.clear_need()
@@ -343,6 +346,15 @@ func is_looks_dot_on() -> bool:
 
 
 # --- osvježavanje ---
+
+
+## Kozmetika promijenjena (kupovina ovdje, ili Ormar na Homeu: od redizajna 2027-01 oblači na svaki tap).
+## Dok Shop nije trenutna stranica huba ne osvježava se — to je bilo ~50–65 ms u frejmu tapa u Ormaru;
+## ulaz u Shop (refresh_for_meta_hub) ionako zove refresh_shop().
+func _on_cosmetics_changed(_slots: Array) -> void:
+	if _hub_embedded and not _current:
+		return
+	refresh_shop()
 
 
 func refresh_shop() -> void:
@@ -410,6 +422,7 @@ func hub_page_entered() -> void:
 ## Kuka huba: Shop više nije trenutna stranica — stranice zaustave svoje petlje; otvoren sheet se
 ## zatvori bez animacije. Posjeta (NEW) traje do sljedećeg ulaza, kao prije.
 func hub_page_left() -> void:
+	_current = false
 	for page in _page_list:
 		page.on_left()
 	for child in get_children():

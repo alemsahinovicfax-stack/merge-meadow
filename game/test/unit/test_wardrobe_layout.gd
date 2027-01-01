@@ -96,3 +96,29 @@ func test_menu_fits_without_the_filter_button() -> void:
 	rail.set_count("trail", 3)
 	assert_eq(rail.get_count("trail"), 3)
 	assert_false(rail.get_filter_button().visible, "the Wardrobe has no filter")
+
+
+## Bina Pipa u Ormaru je široka i niska (16:9 ≈ 1032 × 425): contain drži glavu Pipa u bini (ranije je
+## išla 170 px iznad, preko menija kategorija). Na visokoj bini Pip ostaje iste veličine kao u Looksu.
+func test_short_stage_keeps_pip_inside() -> void:
+	for h in [425.0, 560.0, 877.0]:
+		var st := LookStagePip.new()
+		st.contain = true
+		add_child_autofree(st)
+		st.size = Vector2(1032.0, h)
+		st.call("_layout")
+		assert_true(st.pip_top_px() >= LookStagePip.CONTAIN_TOP - 0.5, "stage %d: Pip head at %.0f" % [h, st.pip_top_px()])
+		var free := LookStagePip.new()
+		add_child_autofree(free)
+		free.size = Vector2(1032.0, h)
+		free.call("_layout")
+		if h >= 877.0:
+			assert_almost_eq(st.pip_box_px(), free.pip_box_px(), 0.5, "tall stage: same Pip as the Looks pop-up")
+		else:
+			assert_true(st.pip_box_px() >= free.pip_box_px() * 0.85, "stage %d: Pip shrinks at most 15 %%" % h)
+	var u2 := LookStagePip.new()
+	add_child_autofree(u2)
+	u2.size = Vector2(1032.0, 425.0)
+	u2.call("_layout")
+	assert_true(u2.pip_top_px() < 0.0, "the Looks pop-up framing is unchanged (contain is off by default)")
+

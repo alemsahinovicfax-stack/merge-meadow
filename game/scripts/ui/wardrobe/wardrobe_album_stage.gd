@@ -9,6 +9,9 @@ extends Control
 
 const CELLS := 9
 const CORNER := 104.0
+## Stranica u punoj veličini (bina 21:9 / 20:9). Niža bina (16:9, ~425) crta istu stranicu umanjenu
+## (draw_set_transform), da pločica, broj i ćelije ne ulete jedno u drugo.
+const REF_PAGE_H := 700.0
 
 var frame_id: String = ""
 var panel_fill: Color = UiShopV2.CREAM
@@ -21,6 +24,9 @@ var _total: int = 0
 ## Slike cvjetova stižu iz pozadine (FlowerAssets.peek_texture, U4-c): crtanje se ponovi najviše ovoliko frejmova.
 var _waits: int = 0
 const MAX_WAITS := 90
+## Transformacija stranice u ovom _draw (ishodište na bini, umanjenje).
+var _origin: Vector2 = Vector2.ZERO
+var _sc: float = 1.0
 
 
 func _init() -> void:
@@ -66,11 +72,19 @@ func _draw() -> void:
 		return
 	var full := Rect2(Vector2.ZERO, size)
 	draw_rect(full, UiWardrobe.ALBUM_BG)
-	var top := 120.0
-	var bottom := 40.0
+	var top := clampf(size.y * 0.14, 64.0, 120.0)
+	var bottom := clampf(size.y * 0.05, 24.0, 40.0)
 	var ph := size.y - top - bottom
+	var sc := minf(1.0, ph / REF_PAGE_H)
 	var pw := minf(size.x - 120.0, ph * 0.86)
-	var page := Rect2(Vector2((size.x - pw) * 0.5, top), Vector2(pw, ph))
+	var origin := Vector2((size.x - pw) * 0.5, top)
+	_origin = origin
+	_sc = sc
+	# Sve ispod je u jedinicama stranice pune veličine; transformacija je umanji na binu.
+	draw_set_transform(origin, 0.0, Vector2(sc, sc))
+	pw /= sc
+	ph /= sc
+	var page := Rect2(Vector2.ZERO, Vector2(pw, ph))
 	# Sjena stranice + papir + traka okvira (isto kao _Frame u collection_journal: ivica pa traka).
 	draw_style_box(UiStage.box(Color(0.0, 0.0, 0.0, 0.25), 40), Rect2(page.position + Vector2(0.0, 12.0), page.size))
 	draw_style_box(UiStage.box(_style.paper, 40, 4, UiShopV2.INK), page)
@@ -84,10 +98,10 @@ func _draw() -> void:
 	draw_style_box(UiStage.box(_style.plaque, 20, 3, _style.plaque_edge), plaque)
 	draw_rect(Rect2(plaque.position + Vector2(18.0, -8.0), Vector2(22.0, plaque.size.y + 16.0)), _style.ribbon)
 	var ink := _style.plaque_ink
-	UiHomeV3.draw_text(self, 900, 38.0, "Bloom Album", Vector2(plaque.position.x + 58.0, plaque.get_center().y - 19.0), ink)
+	_text(900, 38.0, "Bloom Album", Vector2(plaque.position.x + 58.0, plaque.get_center().y - 19.0), ink)
 	var n := found_text()
 	var nw := UiHomeV3.text_w(900, 34, n)
-	UiHomeV3.draw_text(self, 900, 34.0, n, Vector2(page.end.x - pad - nw, plaque.get_center().y - 17.0), UiShopV2.INK_SUB)
+	_text(900, 34.0, n, Vector2(page.end.x - pad - nw, plaque.get_center().y - 17.0), UiShopV2.INK_SUB)
 	# 3 × 3 ćelije.
 	var grid := Rect2(Vector2(page.position.x + pad, plaque.end.y + 28.0), Vector2(pw - pad * 2.0, page.end.y - pad - plaque.end.y - 28.0))
 	var gap := 18.0
@@ -111,15 +125,26 @@ func _draw() -> void:
 		else:
 			var q := "?"
 			var qw := UiHomeV3.text_w(900, 44, q)
-			UiHomeV3.draw_text(self, 900, 44.0, q, cell.get_center() - Vector2(qw * 0.5, 22.0), Color(UiShopV2.INK, 0.3))
+			_text(900, 44.0, q, cell.get_center() - Vector2(qw * 0.5, 22.0), Color(UiShopV2.INK, 0.3))
 	if _corner != null:
 		for i in 4:
 			var flip := Vector2(-1.0 if i % 2 == 1 else 1.0, -1.0 if i >= 2 else 1.0)
 			var at := Vector2(page.position.x if i % 2 == 0 else page.end.x, page.position.y if i < 2 else page.end.y)
-			draw_set_transform(at, 0.0, flip)
+			draw_set_transform(origin + at * sc, 0.0, flip * sc)
 			draw_texture_rect(_corner, Rect2(Vector2.ZERO, Vector2(CORNER, CORNER)), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_frame()
+
+
+## Tekst u jedinicama stranice. UiHomeV3.draw_text postavi svoju transformaciju i vrati IDENTITY, pa bi sve
+## poslije njega (ćelije) ispalo neumanjeno (greske-katalog #504): ovdje je slovo veličine px × _sc, oštro.
+func _text(weight: int, px: float, text: String, pos: Vector2, color: Color) -> void:
+	var n := maxi(1, ceili(px * _sc - 0.001))
+	var f := UiStage.font(weight, n, 1.0, 0.0)
+	var k := px * _sc / float(n)
+	draw_set_transform(_origin + pos * _sc, 0.0, Vector2(k, k))
+	draw_string(f, Vector2(0.0, f.get_ascent(n)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, n, color)
+	draw_set_transform(_origin, 0.0, Vector2(_sc, _sc))
 
 
 ## Okvir bine: uglovi u boji panela, pa rub tinte (kao ItemPreview._draw_frame / LookStagePip maska).

@@ -32,6 +32,11 @@ const SKY_LINE := 420.0
 const PIP_HIT_W := 0.34
 const PIP_HIT_H := 0.78
 const MASK_EXTRA := 80.0
+## `contain`: Pip ne ide iznad vrha bine bliže od ovoga; stopala ostaju bar ovoliko iznad dna.
+const CONTAIN_TOP := 16.0
+const CONTAIN_GROUND := 36.0
+## contain: oblačić „Tap Pip!" ne ide iznad ovoga (vrh bine); kad iznad glave nema mjesta, stoji desno od glave.
+const BUBBLE_TOP_MIN := 10.0
 const BUBBLE_DELAY := 1.1
 const BUBBLE_FONT := 36
 const TAP_SLOP := 14.0
@@ -50,9 +55,15 @@ static var _tap_hint_done: bool = false
 var skin_key: String = ""
 var panel_fill: Color = UiShopV2.CREAM
 var actor: UiPip
+## Ormar (redizajn 2027-01): bina je široka i niska (16:9 ≈ 1032 × 425), a iznad nje nije puno zaglavlje
+## kao u pop-upu nego meni kategorija. Ništa ne smije izaći iznad bine (GL Compat ne reže, #24):
+## Pip stane cijeli (slika se spusti, Pip se smanji tek ako ni to nije dosta), dijelovi koji počinju iznad
+## vrha bine se ne crtaju, a pad (latice, pahulje) kreće od vrha bine. Pop-up u Looksu: false (kao prije).
+var contain: bool = false
 
 var _k: float = 1.0
 var _origin: Vector2 = Vector2.ZERO
+var _box: float = 0.0
 var _sky: Texture2D
 var _back: Texture2D
 var _front: Texture2D
@@ -538,10 +549,12 @@ func _setup_pm(pm: PartMotion, layer: Dictionary, fall: bool) -> void:
 	var k := _k
 	var origin := _origin
 	var use: Array = parts
+	var regions: Array = layer.get("regions", [])
 	if fall:
 		var f := float(UiShopLooks.stages().get("fall_field", 1.35))
 		k = _k * f
-		origin = _origin + Vector2(0.0, 40.0 * f * _k)
+		# contain: -40 pada na vrh BINE (ne vrh slike, koji je iznad nje).
+		origin = (Vector2(_origin.x, 0.0) if contain else _origin) + Vector2(0.0, 40.0 * f * _k)
 		use = []
 		for p: Dictionary in parts:
 			var q := p.duplicate()
@@ -552,7 +565,21 @@ func _setup_pm(pm: PartMotion, layer: Dictionary, fall: bool) -> void:
 			q["a"] = float(p.get("a", 0.0)) / f
 			q["sway"] = float(p.get("sway", 0.0)) / f
 			use.append(q)
-	pm.setup(use, tex, layer.get("regions", []), k, origin)
+	elif contain:
+		# Dio koji počinje iznad vrha bine bi se crtao preko menija kategorija: ne crta se.
+		var keep: Array = []
+		var keep_regions: Array = []
+		for idx in parts.size():
+			var p: Dictionary = parts[idx]
+			if origin.y + (float(p["cy"]) - float(p["h"]) * 0.5) * k >= -2.0:
+				keep.append(p)
+				keep_regions.append(regions[idx])
+		use = keep
+		regions = keep_regions
+		if use.is_empty():
+			pm.visible = false
+			return
+	pm.setup(use, tex, regions, k, origin)
 	pm.visible = true
 	pm.set_still(not is_visible_in_tree())
 
@@ -566,12 +593,37 @@ func _layout() -> void:
 	var cx := float(UiShopLooks.stages().get("art_cx", 480.0))
 	_k = maxf(size.x / w, size.y / h)
 	_origin = Vector2(size.x * 0.5 - cx * _k, size.y - h * _k)
+	_box = roundf(float(UiShopLooks.stages().get("pip_units", 410.0)) * _k)
+	if contain:
+		_contain_pip()
 	_front_node.size = size
 	_mask.size = size
 	_bubble.size = size
 	if not _ready_key.is_empty() and _ready_key == skin_key:
 		_apply_ready(_ready_key)
 	queue_redraw()
+
+
+## contain: glava Pipa bar CONTAIN_TOP ispod vrha bine. Prvo se cijela slika spusti (stopala najviše do
+## CONTAIN_GROUND iznad dna; vrh slike ostaje iznad bine), pa se Pip smanji za ostatak.
+func _contain_pip() -> void:
+	var feet := _origin.y + _feet().y * _k
+	var over := CONTAIN_TOP - (feet - _box)
+	if over <= 0.0:
+		return
+	var d := clampf(over, 0.0, maxf(0.0, size.y - CONTAIN_GROUND - feet))
+	_origin.y += d
+	_box = minf(_box, roundf(feet + d - CONTAIN_TOP))
+
+
+## Visina Pipa na bini u pikselima (testovi: contain drži glavu u bini).
+func pip_box_px() -> float:
+	return _box
+
+
+## Vrh glave Pipa u koordinatama bine (testovi).
+func pip_top_px() -> float:
+	return _origin.y + _feet().y * _k - _box
 
 
 func _feet() -> Vector2:
@@ -586,7 +638,7 @@ func _art_to_px(a: Vector2) -> Vector2:
 func _place_actor() -> void:
 	if actor == null:
 		return
-	actor.set_box(roundf(float(UiShopLooks.stages().get("pip_units", 410.0)) * _k))
+	actor.set_box(_box)
 	actor.position = _art_to_px(Vector2(_pip_x, _feet().y))
 	if _bubble.visible:
 		_bubble.queue_redraw()
@@ -772,6 +824,19 @@ func _draw_mask() -> void:
 	_mask.draw_style_box(sb, r)
 
 
+## Niska bina (Ormar 16:9): oblačić desno od glave, rep ulijevo prema Pipu.
+func _draw_side_bubble(head: Vector2, sz: Vector2) -> void:
+	var tip := head + Vector2(actor.box_px * 0.16, actor.box_px * 0.14)
+	var r := Rect2(Vector2(tip.x + 30.0, tip.y - sz.y * 0.5 - 6.0), sz)
+	var cy := r.get_center().y
+	_bubble.draw_colored_polygon(PackedVector2Array([
+		Vector2(r.position.x + 3.0, cy - 14.0), Vector2(r.position.x + 3.0, cy + 14.0), tip]), UiShopV2.INK)
+	_bubble.draw_style_box(UiShopV2.box(Color.WHITE, roundi(sz.y * 0.5), 4), r)
+	_bubble.draw_colored_polygon(PackedVector2Array([
+		Vector2(r.position.x + 5.0, cy - 9.0), Vector2(r.position.x + 5.0, cy + 9.0), tip + Vector2(7.0, 0.0)]), Color.WHITE)
+	UiHomeV3.draw_text(_bubble, 900, BUBBLE_FONT, UiShopLooks.S_TAP_PIP, Vector2(r.position.x + 24.0, r.position.y + 17.0), UiShopV2.INK)
+
+
 ## „Tap Pip!" — bijeli oblačić iznad glave, ink rub, rep prema Pipu (tiho, bez zvuka).
 func _draw_bubble() -> void:
 	if actor == null:
@@ -780,6 +845,9 @@ func _draw_bubble() -> void:
 	var tw := UiHomeV3.text_w(900, BUBBLE_FONT, UiShopLooks.S_TAP_PIP)
 	var sz := Vector2(tw + 48.0, BUBBLE_FONT + 34.0)
 	var r := Rect2(head - Vector2(sz.x * 0.5, sz.y + 18.0), sz)
+	if contain and r.position.y < BUBBLE_TOP_MIN:
+		_draw_side_bubble(head, sz)
+		return
 	_bubble.draw_colored_polygon(PackedVector2Array([
 		Vector2(head.x - 14.0, r.end.y - 3.0), Vector2(head.x + 14.0, r.end.y - 3.0), Vector2(head.x, head.y)]), UiShopV2.INK)
 	_bubble.draw_style_box(UiShopV2.box(Color.WHITE, roundi(sz.y * 0.5), 4), r)

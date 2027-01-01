@@ -75,7 +75,8 @@ func _run() -> void:
 	await create_timer(1.2).timeout
 	var ws: Node = page.get("wardrobe_sheet")
 	ws.call("open", sid, false, "pip_skin")
-	await create_timer(1.0).timeout
+	# Slike bine i izloga stižu iz pozadine (BackgroundLoad); na sporom laptopu 1 s nije uvijek dosta.
+	await create_timer(2.5).timeout
 	_check(ws, page, "pip")
 	await _shot("1_pip")
 	(ws.call("grid_scroll") as ScrollContainer).scroll_vertical = 500

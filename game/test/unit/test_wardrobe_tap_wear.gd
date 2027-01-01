@@ -180,3 +180,51 @@ func test_layout_follows_the_page_height() -> void:
 		assert_true(_ws.grid_scroll().get_global_rect().end.y <= (_ws.get_parent() as Control).get_global_rect().end.y + 1.0,
 			"page %d: the grid ends on the page" % h)
 		_ws.close(false)
+
+
+func test_only_the_last_toast_stays() -> void:
+	_ws.open("country_bloom", false, "pip_skin")
+	_ws.pick("pip_skin", SKIN)
+	_ws.pick("pip_skin", OTHER)
+	var pills := 0
+	for c in _ws.toast().get_children():
+		if c is Control and (c as Control).visible and not c.is_queued_for_deletion():
+			pills += 1
+	assert_eq(pills, 1, "a second tap replaces the toast (two would stack behind the nav bar)")
+	assert_string_contains(_ws.last_toast(), CosmeticCatalog.get_title(OTHER))
+
+
+## Tap u Ormaru oblači odmah (#503): skriven rig koji prati obučeno (Level Path, Camp…) gradi novi skin tek
+## kad se opet vidi, a vidljiv (Pip na polju ispod Ormara) čim atlas stigne s niti — ne u frejmu tapa.
+func test_hidden_pip_builds_the_new_skin_when_shown() -> void:
+	var hidden_host := Control.new()
+	hidden_host.visible = false
+	add_child_autofree(hidden_host)
+	var hidden := UiPip.new()
+	hidden.follow_equipped = true
+	hidden_host.add_child(hidden)
+	var shown := UiPip.new()
+	shown.follow_equipped = true
+	add_child_autofree(shown)
+	await get_tree().process_frame
+	var before := hidden.skin
+	var keep: Array[String] = [before]
+	UiPip.release_atlases_except(keep)
+	_gs.apply_wardrobe({"pip_skin": SKIN})
+	var want := UiPip.equipped_skin_key()
+	assert_ne(want, before, "the test changes the skin")
+	assert_eq(shown.skin, before, "no atlas yet: the visible rig keeps the old skin in the tap frame")
+	assert_eq(hidden.skin, before, "a hidden rig waits")
+	await _until(func() -> bool: return shown.skin == want)
+	assert_eq(shown.skin, want, "the visible rig switches once the atlas is ready")
+	assert_eq(hidden.skin, before, "the hidden rig still waits")
+	hidden_host.visible = true
+	await _until(func() -> bool: return hidden.skin == want)
+	assert_eq(hidden.skin, want, "shown again: the new skin is built")
+
+
+## Čeka uslov najviše `msec` (atlas na niti; poslije ATLAS_WAIT_MSEC ga UiPip napravi na glavnom threadu).
+func _until(done: Callable, msec: int = 4000) -> void:
+	var end := Time.get_ticks_msec() + msec
+	while not done.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame

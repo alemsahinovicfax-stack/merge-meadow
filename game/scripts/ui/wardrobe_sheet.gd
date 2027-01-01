@@ -27,6 +27,11 @@ signal shop_requested(slot_id: String, item_id: String)
 
 const OPEN_GROUP := "wardrobe_sheet_open"
 const CHIPS_Z := UiPip.HOST_LIFT + 20
+## Bina Pipa crta dijelove i masku do HOST_LIFT + 15 (LookStagePip). Ispod bine je traka u boji panela
+## iznad tih dijelova, a naslov sekcije i mreža su iznad trake: pad (pahulje) i tlo spuštene slike
+## (LookStagePip.contain) ne izlaze preko kartica. GL Compat ne reže (greske-katalog #24).
+const COVER_Z := UiPip.HOST_LIFT + 21
+const ABOVE_Z := UiPip.HOST_LIFT + 22
 const TOAST_Z := UiPip.HOST_LIFT + 30
 
 ## Ono što se sad nosi, po slotu (čitaju ga main_menu i testovi; Ormar više nema „pending" izbor).
@@ -42,6 +47,7 @@ var _laid_h: float = -1.0
 var _sub: Control
 var _rail: LooksRail
 var _stage_slot: Control
+var _stage_cover: Control
 var _stage_pip: LookStagePip
 var _stage_preview: ItemPreview
 var _stage_album: WardrobeAlbumStage
@@ -234,8 +240,10 @@ func toggle_trail(item_id: String, on: bool) -> void:
 	_show_toast(text % [CosmeticCatalog.get_title(item_id), n], WardrobeTrail.SLOT)
 
 
+## Važi samo zadnja promjena: nova poruka zamijeni staru (dvije složene bi druga pala iza donje trake).
 func _show_toast(text: String, slot_id: String) -> void:
 	_last_toast = text
+	_toast.clear()
 	_toast.show_text(text, _slot_icon(slot_id))
 
 
@@ -312,6 +320,7 @@ func _build() -> void:
 	_stage_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_stage_slot)
 	_stage_pip = LookStagePip.new()
+	_stage_pip.contain = true
 	_stage_pip.visible = false
 	_stage_slot.add_child(_stage_pip)
 	_stage_preview = ItemPreview.new()
@@ -334,8 +343,16 @@ func _build() -> void:
 	_stage_slot.add_child(_compare)
 	_compare.held.connect(_on_compare)
 
+	_stage_cover = Control.new()
+	_stage_cover.name = "StageCover"
+	_stage_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_cover.z_index = COVER_Z
+	_stage_cover.draw.connect(_draw_stage_cover)
+	body.add_child(_stage_cover)
+
 	_section = SectionHead.new()
 	_section.name = "SectionHead"
+	_section.z_index = ABOVE_Z
 	body.add_child(_section)
 
 	_scroll = ScrollContainer.new()
@@ -343,6 +360,7 @@ func _build() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_scroll.z_index = ABOVE_Z
 	body.add_child(_scroll)
 	_grid = Control.new()
 	_grid.name = "Grid"
@@ -392,6 +410,11 @@ func _layout(force: bool) -> void:
 		n.size = _stage_slot.size
 	_compare.size = _compare.get_combined_minimum_size()
 	_compare.position = Vector2(w - UiWardrobe.CHIP2_INSET - _compare.size.x, stage_h - UiWardrobe.CHIP2_INSET - UiWardrobe.CHIP2_H)
+	# Traka od dna bine do dna panela, unutar ivice panela (ivica ostaje vidljiva).
+	var edge := float(UiShopV2.SHEET_EDGE)
+	_stage_cover.position = Vector2(edge, stage_y + stage_h)
+	_stage_cover.size = Vector2(size.x - edge * 2.0, body_h - stage_y - stage_h + UiShopV2.RADIUS_SHEET)
+	_stage_cover.queue_redraw()
 	var sec_y := stage_y + stage_h + UiWardrobe.STAGE_BELOW
 	_section.position = Vector2(x, sec_y)
 	_section.size = Vector2(w, UiWardrobe.SECTION_H)
@@ -399,6 +422,10 @@ func _layout(force: bool) -> void:
 	_scroll.position = Vector2(x, grid_y)
 	_scroll.size = Vector2(w, maxf(100.0, body_h - grid_y))
 	_toast.setup(sheet.sheet_h - UiWardrobe.TOAST_LANE_UP, 1.6, size.x * 0.5)
+
+
+func _draw_stage_cover() -> void:
+	_stage_cover.draw_rect(Rect2(Vector2.ZERO, _stage_cover.size), sheet.panel_fill)
 
 
 func _draw_head() -> void:
