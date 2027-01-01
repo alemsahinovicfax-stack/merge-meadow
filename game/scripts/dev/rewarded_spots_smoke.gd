@@ -3,8 +3,9 @@ extends SceneTree
 ## Build 24 (J2, docs/06-production/build-24/rewarded-mjesta.md): dva nova rewarded mjesta s
 ## lažnom reklamom (desktop stub AdManagera: 1,2 s „reklame" pa nagrada) i PRAVIM dodirom
 ## (InputEventScreenTouch kroz viewport, ne signal):
-##   1. prekidač isključen (kao u data fajlu): Shop · Looks nema reda „Free coins", sanduk nema „×2";
-##   2. uključen: red je prvi u Looks, tekstovi staju; „No ad · Retry" kad reklama ne stigne i nazad
+##   1. prekidač isključen (kao u data fajlu): Shop nema reda „Free coins", sanduk nema „×2";
+##   2. uključen: red je u Supportu (U3a; Looks ga nema od U2-a — dok U3a nije spojen, provjere reda
+##      se preskaču), tekstovi staju; „No ad · Retry" kad reklama ne stigne i nazad
 ##      kad stigne; 3 tapa prstom → +120 i „3 → 0 / 3 today", pa „Come back tomorrow" (4. tap ništa);
 ##   3. sanduk Level Patha: tap prstom na „×2 coins" → coini ×2, cvijeće ×1; reklama nije stigla →
 ##      „No ad · Retry", tap na Claim radi kao prije.
@@ -101,7 +102,7 @@ func _run() -> void:
 
 	# 1 · isključeno: ništa se ne vidi.
 	var shop := await _open_shop()
-	if shop.call("get_free_coins_row") != null:
+	if shop.call("get_free_coins_row") != null or _free_row_tab(shop) != "":
 		_fail("switch off: Shop must not build the Free coins row")
 	var popup := await _open_chest()
 	if str(popup.get("double_state")) != "" or (popup.call("double_button") as Control).get_parent() != null:
@@ -112,18 +113,26 @@ func _run() -> void:
 	# 2 · uključeno: red u Shopu.
 	_spots().call("set_switches", true, true)
 	shop = await _open_shop()
-	var row: Control = shop.call("get_free_coins_row")
-	if row == null:
-		_fail("switch on: no Free coins row")
+	var tab := _free_row_tab(shop)
+	if tab == "":
+		# U2-a izbacio red iz Looksa; Support ga gradi tek od U3a (builds_free_coins_row).
+		var support: Node = shop.call("page_node", "support")
+		if support != null and support.has_method("builds_free_coins_row"):
+			_fail("switch on: no Free coins row (Support should build it)")
+		else:
+			print("rewarded_spots_smoke: no page builds the Free coins row yet (Looks dropped it in U2, Support builds it from U3a); row checks skipped")
+		await _check_chest()
 		return _finish()
-	var box: Node = row.get_parent()
-	if box.get_child(0) != row:
+	shop.call("select_tab", tab, false)
+	await _frames(10)
+	var page: ScrollContainer = shop.call("page_node", tab)
+	var row: Control = page.call("get_free_coins_row")
+	if tab == "looks" and row.get_parent().get_child(0) != row:
 		_fail("Free coins row should be first in Looks")
 	if not row.is_visible_in_tree():
 		_fail("Free coins row is not visible")
-	var page: ScrollContainer = shop.call("page_node", "looks")
 	if not page.get_global_rect().encloses(row.get_global_rect()):
-		_fail("Free coins row is not on screen at the top of Looks (%s in %s)" % [row.get_global_rect(), page.get_global_rect()])
+		_fail("Free coins row is not on screen at the top of %s (%s in %s)" % [tab, row.get_global_rect(), page.get_global_rect()])
 	_check_row(row, "ready", "3 / 3 today", "first look")
 	# Reklama nije stigla → poruka; stigne → nazad.
 	_ads.emit_signal("rewarded_failed", "free_coins", "no_fill")
@@ -155,9 +164,23 @@ func _run() -> void:
 	await create_timer(STUB_AD_SEC).timeout
 	if int(_gs.get("wallet_coins")) != wallet + 120:
 		_fail("a fourth tap must give nothing (wallet +%d)" % (int(_gs.get("wallet_coins")) - wallet))
+	await _check_chest()
+	_finish()
 
+
+## Red „Free coins": do U2 u Looksu, od U3a u Supportu — tab čija ga stranica gradi ("" = nijedna).
+func _free_row_tab(shop: Node) -> String:
+	for tab: String in ["looks", "support"]:
+		var page: Node = shop.call("page_node", tab)
+		if page != null and page.has_method("get_free_coins_row") and page.call("get_free_coins_row") != null:
+			return tab
+	return ""
+
+
+## 3 · sanduk Level Patha (prekidač uključen).
+func _check_chest() -> void:
 	# 3 · sanduk: ×2 prstom.
-	popup = await _open_chest()
+	var popup: Node = await _open_chest()
 	var dbl: Control = popup.call("double_button")
 	if str(popup.get("double_state")) != "ready" or dbl.get_parent() == null:
 		_fail("switch on: chest popup should offer ×2 coins (state %s)" % str(popup.get("double_state")))
@@ -191,7 +214,6 @@ func _run() -> void:
 		_fail("Claim after no ad should give the plain chest (+%d, got +%d)" % [int(r[1]), int(_gs.get("wallet_coins")) - coins])
 	popup.queue_free()
 	await _frames(2)
-	_finish()
 
 
 func _open_chest() -> Node:

@@ -190,7 +190,8 @@ func _sync_actor() -> void:
 	if live_pose:
 		actor.still = false
 		actor.set_loop("stage_idle")
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Bina Ormara: tap na Pipa pusti potpis + `pip_pop` (U2, plan § 6.5).
+		mouse_filter = Control.MOUSE_FILTER_PASS if stage else Control.MOUSE_FILTER_IGNORE
 	else:
 		actor.pose(UiPip.pose_for_skin(_skin_key))
 		mouse_filter = Control.MOUSE_FILTER_PASS if stage else Control.MOUSE_FILTER_IGNORE
@@ -304,12 +305,22 @@ func _gui_input(event: InputEvent) -> void:
 	if kind == "trail":
 		# Tap pusti pokret ukrasa jednom (ili skok ukrasa bez pokreta); ne kupuje i ne oprema.
 		if not _decor_tex.is_empty():
+			# Spec Looks P8: tap na ukras = `ui_tap` (pop-up Shopa i bina Ormara).
+			Sfx.play("ui_tap")
 			hop()
 			accept_event()
 		return
-	if live_pose or actor == null or not actor.visible:
+	if actor == null or not actor.visible:
 		return
-	actor.play_then_pose(UiPip.signature_for_skin(_skin_key), UiPip.pose_for_skin(_skin_key))
+	# Tap na Pipa: potpis skina + `pip_pop` (L1 A, kao bina u Shopu); u Ormaru (live_pose) potpis pa
+	# nazad u `stage_idle`, na kartici potpis pa poza skina.
+	Sfx.play("pip_pop")
+	if live_pose:
+		actor.still = false
+		actor.loop_id = "stage_idle"
+		actor.play(UiPip.signature_for_skin(_skin_key))
+	else:
+		actor.play_then_pose(UiPip.signature_for_skin(_skin_key), UiPip.pose_for_skin(_skin_key))
 	accept_event()
 
 

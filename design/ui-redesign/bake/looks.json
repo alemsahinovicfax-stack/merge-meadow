@@ -1,0 +1,101 @@
+{
+	"group": "looks",
+	"about": "Shop › Looks (U2-a). Izlog kartice skina: bina bez Pipa u veličini izloga (iza + ispred, Pip je živi UiPip između). Bina pop-upa: nebo (pola rezolucije), iza i ispred (isječeni), plus živi dijelovi po sloju (PartMotion). Kadar bine je cijela širina umjetnine (-50…1060) da pokrije i 16:9; visina 1104 px = bina u Shopu u hubu (2400 visok telefon). Zrake i duga ostaju mirne u slici (kao zasebni dijelovi bi bili ~5 MB VRAM-a). spec § 4, plan § 6.5, u5-art.md § Preporuka.",
+	"art": "design/ui-redesign/art",
+	"out": "game/assets/ui/redesign/looks",
+	"align": 4,
+	"import": "astc",
+	"vars": {
+		"skin": ["classic", "blossom", "sky", "knight", "frost", "lantern", "acorn", "honey", "gardener"]
+	},
+	"items": [
+		{
+			"tag": "card.back",
+			"for": "skin",
+			"src": [
+				"skin_stages/{skin}/layers/sky.svg",
+				"skin_stages/{skin}/layers/back.svg",
+				"skin_stages/{skin}/layers/ground.svg",
+				"skin_stages/{skin}/layers/side.svg"
+			],
+			"crop": [-9, 242, 978, 838],
+			"height": 400,
+			"out": "cards/{skin}/back.png"
+		},
+		{
+			"tag": "card.front",
+			"for": "skin",
+			"src": ["skin_stages/{skin}/layers/front.svg", "skin_stages/{skin}/layers/fx.svg"],
+			"crop": [-9, 242, 978, 838],
+			"height": 400,
+			"trim": true,
+			"out": "cards/{skin}/front.png"
+		},
+		{
+			"tag": "stage.sky",
+			"for": "skin",
+			"src": "skin_stages/{skin}/layers/sky.svg",
+			"cut": ["cloud-[^\"]*"],
+			"crop": [-50, 0, 1110, 1080],
+			"height": 552,
+			"out": "stages/{skin}/sky.png"
+		},
+		{
+			"tag": "stage.back",
+			"for": "skin",
+			"src": [
+				"skin_stages/{skin}/layers/back.svg",
+				"skin_stages/{skin}/layers/ground.svg",
+				"skin_stages/{skin}/layers/side.svg"
+			],
+			"cut": ["tower-flag-[^\"]*"],
+			"crop": [-50, 0, 1110, 1080],
+			"height": 1104,
+			"trim": true,
+			"out": "stages/{skin}/back.png"
+		},
+		{
+			"tag": "stage.front",
+			"for": "skin",
+			"src": ["skin_stages/{skin}/layers/front.svg", "skin_stages/{skin}/layers/fx.svg"],
+			"cut": ["fx-(petal|leaf|flake|star|twinkle|drop|sparkle|firefly|bee|butterfly)-[^\"]*|fx-birds"],
+			"crop": [-50, 0, 1110, 1080],
+			"height": 1104,
+			"trim": true,
+			"out": "stages/{skin}/front.png"
+		},
+		{
+			"tag": "parts.sky",
+			"for": "skin",
+			"src": "skin_stages/{skin}/layers/sky.svg",
+			"extract": "cloud-[^\"]*",
+			"crop": [-50, 0, 1110, 1080],
+			"height": 1104,
+			"import": "lossless",
+			"align": 1,
+			"out": "stages/{skin}/parts/sky/{id}.png"
+		},
+		{
+			"tag": "parts.back",
+			"for": "skin",
+			"src": "skin_stages/{skin}/layers/back.svg",
+			"extract": "tower-flag-[^\"]*",
+			"crop": [-50, 0, 1110, 1080],
+			"height": 1104,
+			"import": "lossless",
+			"align": 1,
+			"out": "stages/{skin}/parts/back/{id}.png"
+		},
+		{
+			"tag": "parts.fx",
+			"for": "skin",
+			"src": "skin_stages/{skin}/layers/fx.svg",
+			"extract": "fx-(petal|leaf|flake|star|twinkle|drop|sparkle|firefly|bee|butterfly)-[^\"]*|fx-birds",
+			"crop": [-50, 0, 1110, 1080],
+			"height": 1104,
+			"import": "lossless",
+			"align": 1,
+			"out": "stages/{skin}/parts/fx/{id}.png"
+		}
+	]
+}
