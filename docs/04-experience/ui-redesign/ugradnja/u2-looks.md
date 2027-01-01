@@ -140,6 +140,29 @@ Test: `9989233` (`scripts/dev/looks_review_fixes_smoke.gd`). Prijedlog reviewa d
 N-49 premjesti iz `BoostBuyButton` (U3b) u `ShopBuyButton` nisam uradio: dugme traka nije moje, a za
 Looks su dovoljne popravke iznad (kupljena kartica ostaje na mjestu, dugme ne nosi „✓" na drugu stvar).
 
+## Review krug 4: N-72 i cijena zatvaranja (N-64), 1. 1. 2027
+
+Review krug 4 (`afbf447`, § 2l) zatvorio je N-63–N-68 i dodao jedan sitan nalaz i jednu napomenu.
+
+- **N-72 (sitno, UX; postojalo i na `78a7434`).** Kupovina zadnje od najnovijih stvari iz mreže skloni
+  Spotlight (288 + 10 + 44 = 342 px) u frejmu tapa, pa mreža skoči gore. Tap 3 padne na prozor kartice
+  ispod i otvori njen pop-up; tap 4 najviše naoruža potvrdu (coini su sigurni).
+  - Izmjereno (`looks_review_fixes_smoke`, novi korak, na `a9e79f6`): kartica `trail_flower_arch` pomjerena
+    −342 px, brzi tapovi otvorili pop-up `trail_windmill`.
+  - Popravka (`49b94c9`): Spotlight pokazuje ono što je zapamćeno pri zadnjem izboru igrača (kategorija,
+    filter, posjeta, tab) — isto pravilo kao `_filter_view` iz N-63. Do sljedećeg izbora ne mijenja ni
+    visinu ni broj u tekstu („6 new looks beside the run lane"). Sljedeći izbor ga skloni ako novih nema.
+  - Poslije: kartica pomjerena 0 px, ništa drugo se ne otvori ni naoruža (tap 3 i 4 pogode kupljenu
+    stvar: Wear, pa njen pop-up — besplatno i povratno, kao N-63).
+- **Napomena uz N-64: cijena X-a.** `flow.cancel_confirm()` pri zatvaranju pušta cijeli `refresh_shop`
+  (sve 4 stranice) u frejmu tapa. Mjereno u pravom hubu, 15 puta, headless na ovom laptopu (skripta
+  `looks_cancel_cost_probe.gd` u scratchpadu): **medijan 21–54 ms** (zavisi od opterećenja laptopa).
+  Popravka (`7e22b34`), kao U1 na Seasons (N-59): potvrda dok je pop-up otvoren može biti samo njegova
+  (id ili SKU Sir Pipa), pa se osvježe samo kartica te stvari i red pop-upa — **medijan 1,4 ms** u istom
+  mjerenju. Ako je potvrda tuđa (ne bi trebalo da se desi), ide stari `cancel_confirm()`.
+- Test: `272d5c5` (korak N-72 u `looks_review_fixes_smoke`; N-64 korak i dalje provjerava da se
+  potvrda otkaže i da jedan tap na karticu ne kupi).
+
 ## Urađeno
 
 ### Nova stranica Looks (`scripts/ui/shop/shop_page_looks.gd`, 420 → 829 linija)
@@ -298,6 +321,13 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
   `shop_open`, `shop_shell`, `back_button`, `reduce_motion`, `text_clip_audit`): 15 / 15 OK.
 - GUT: 865 / 865, 13 148 asserta.
 
+### Poslije kruga 4 (N-72, tiho zatvaranje; 1. 1. 2027, ~02:15)
+
+- `looks_review_fixes_smoke` (sa korakom N-72): OK — kartica pomjerena 0 px do sljedećeg izbora.
+- `back_button`, `look_sheet`, `looks_no_dead_tap`, `premium_pip`, `shop_cosmetic_buy`, `shop_looks_v2`,
+  `shop_looks_v3`: 7 / 7 OK.
+- GUT: 865 / 865, 13 148 asserta.
+
 ## Commitovi (završetak, grana `claude/u2-looks-finish`)
 
 | Commit | Šta |
@@ -313,9 +343,13 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
 | `78a7434` · `57893e8` | Ovaj izvještaj; provjera širine prije / poslije |
 | `9989233` · `d9faea8` | `looks_review_fixes_smoke` (N-63–N-68; pada na kodu prije popravki) |
 | `42554d7` · `930bfcb` · `1708fe2` · `58b58c7` · `3fd38de` · `5a0efcd` | Popravke N-63 · N-64 · N-65 · N-66 · N-67 · N-68 |
-| _(zadnji)_ | Izvještaj: review N-63–N-68 |
+| `a9e79f6` | Izvještaj: review N-63–N-68 |
+| `272d5c5` | `looks_review_fixes_smoke`: korak N-72 (pada na `a9e79f6`) |
+| `49b94c9` | N-72: Spotlight ostaje do sljedećeg izbora |
+| `7e22b34` | N-64 napomena: tiho otkazivanje potvrde pri zatvaranju pop-upa (21–54 → 1,4 ms) |
+| _(zadnji)_ | Izvještaj: review krug 4 (N-72, cijena X-a) |
 
-## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, pa #505–512 za review)
+## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, #505–512 za review, #513+ za krug 4)
 
 `greske-katalog.md` je zajednički fajl: unose upisuje UZ / koordinator.
 
@@ -374,6 +408,13 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
 - **#512 — smoke ugašen od čuvara izgleda kao bag.** `exit -1` i zadnja greška („X did not close the
   pop-up") bili su posljedica gušenja i gašenja zbog malo RAM-a (`mm-watchdog/events.log`). Prije
   traženja baga pogledati `events.log` i ponoviti smoke sam.
+- **#513 — kupovina skloni blok iznad mreže (Spotlight), mreža skoči ispod prsta (N-72).** Isto pravilo
+  kao #505, ali za raspored: ništa iznad kartica ne mijenja visinu u frejmu tapa. Stanje koje utiče na
+  raspored (filter, Spotlight) se pamti pri izboru igrača i važi do sljedećeg izbora.
+- **#514 — zajedničko „otkaži" osvježi cijeli Shop u frejmu tapa (N-64, ponavlja #461 sa Seasons).**
+  `flow.cancel_confirm()` → `changed` → `refresh_shop` (4 stranice): 21–54 ms u Looksu. Kad stranica zna
+  čija je potvrda, očisti je tiho i osvježi samo tu karticu i red pop-upa (1,4 ms). Kad se jedna stranica
+  popravi, provjeriti i ostale (#506).
 - **#474 — Gradient id u regexu pečenja** (bilo #340 u nacrtu U2-a): `s-sun` / `g-sun` su
   `radialGradient` id-jevi, pa ih `extract` „nađe", a PNG ispadne prazan. Regex dijelova mora gađati
   samo crteže (`cloud-*`).
