@@ -122,14 +122,14 @@ func _run() -> void:
 	w.call("close", false)
 	await _frames(4)
 
-	# Toast (slot koji se ne vidi na polju)
+	# Poruka u Ormaru odmah na tap (redizajn 2027-01).
 	cos.owned = {"meadow_sunset": true}
-	w.call("open", "country_bloom", false)
-	w.call("select_slot", "meadow_bg")
+	w.call("open", "country_bloom", false, "meadow_bg")
 	w.call("pick", "meadow_bg", "meadow_sunset")
-	w.call("close", false)
 	await _frames(20)
 	await _capture("09_toast")
+	w.call("close", false)
+	await _frames(4)
 
 	# Proširenje: 8 slotova, 12 Pip skinova (demo katalog), jedan pod velom, jedan New.
 	CosmeticCatalog.load_from_dict(DEMO.catalog())

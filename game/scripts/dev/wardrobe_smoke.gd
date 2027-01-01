@@ -1,16 +1,18 @@
 extends SceneTree
 
-## design_handoff_wardrobe · § Samoprovjera — Ormar u pravoj igri (headless):
-##  1. pločica Looks (876, 1265, 180) na polju, 0 presjeka s keepoutima / cvijećem / Pipom;
-##  2. mjere: kartica 240 x 272, tab 120, Close 132, sheet 1326 od y 307;
-##  3. svaki slot tačno 1 DefaultCard; Blossom → Close → Pip na polju u Blossomu;
-##     Default → tap na scrim → Pip opet klasičan; povlačenje > 160 zatvara;
-##  4. najviše 1 ShopLink po ekranu, 0 cijena; stavke iz Shopa koje igrač nema samo u Pip
-##     slotu i samo pod velom (settings_fixes · B: igrač vidi sva tri Pipa);
-##  5. proširenje samo podacima: 8 slotova / Pip 12 + Classic; demoN 1 / 5 / 30;
-##  6. katalog iz cosmetics.json: 5 id / slot / cijena kao prije;
+## Ormar u pravoj igri (headless). Redizajn 2027-01 (garderoba.md, varijanta A; plan garderoba-plan.md):
+##  1. pločica Looks na polju, 0 presjeka s keepoutima / cvijećem / Pipom (kao prije);
+##  2. mjere: sheet od vrha stranice (−24), X 96, meni kategorija stane, bina ≥ 420 i mreža vidljiva,
+##     kartice 328 × 466 u 3 kolone;
+##  3. tap = obuci odmah (Blossom → Pip na polju u Blossomu, poruka u Ormaru); Classic skida izgled;
+##     X, veo, povlačenje > 160 i Back zatvaraju; poslije zatvaranja Pip na polju skoči (ApplyMoment),
+##     bez druge poruke na polju; Meadow poruka „Runs use Lavender Meadow";
+##  4. samo tvoje stvari + osnovna, 0 zaključanih, najviše 1 kartica „+N more in the Shop", 0 cijena;
+##  5. proširenje samo podacima: 9 kategorija (meni se skrola), demoN 1 / 5 / 30;
+##  6. katalog iz cosmetics.json: id / slot / cijena kao prije;
 ##  7. svaki recolor ključ postoji u pip parts SVG-ima, atlas skina se rasterizuje;
-##  8. Android back zatvara (i snima) ormar, ne polje; nema riječi „Save".
+##  8. Android back zatvara ormar, ne polje; nema riječi „Save";
+##  9. Trail: red po ukrasu s prekidačem, broj uključenih na pilulici / bini / zaglavlju.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
 
 const DEMO := preload("res://scripts/dev/wardrobe_demo_catalog.gd")
@@ -98,7 +100,6 @@ func _run() -> void:
 	await _check_back()
 	await _check_trail()
 	await _check_extra()
-	await _check_shop_link(hub)
 	_finish()
 
 
@@ -209,19 +210,33 @@ func _check_field() -> void:
 func _check_sheet_layout() -> void:
 	_w.call("open", "", false)
 	await _settle(4)
+	var page := _home as Control
 	var sheet := _w.call("sheet_node") as Control
-	if absf(sheet.position.y - 307.0) > 1.5 or absf(sheet.size.y - 1326.0) > 0.5:
-		_fail("sheet rect %s, expected y 307 h 1326" % Rect2(sheet.position, sheet.size))
+	var top := sheet.get_global_rect().position.y - page.get_global_rect().position.y
+	# Panel ide UiShopV2.RADIUS_SHEET (64) ispod dna (donji uglovi se ne vide, kao u Shopu); mreža ostaje na stranici.
+	if absf(top - UiWardrobe.TOP_GAP) > 1.5 or absf(sheet.size.y - 64.0 - (page.size.y - UiWardrobe.TOP_GAP)) > 1.5:
+		_fail("sheet rect %s on page %.0f, expected top %.0f" % [Rect2(sheet.position, sheet.size), page.size.y, UiWardrobe.TOP_GAP])
 	var close_btn := _w.call("close_button") as Control
-	if absf(close_btn.size.y - 132.0) > 0.5 or close_btn.position.y + close_btn.size.y > 1326.0 - 27.5:
-		_fail("Close button %s" % Rect2(close_btn.position, close_btn.size))
-	for slot_id in CosmeticCatalog.slot_ids():
+	if close_btn == null or not close_btn.is_visible_in_tree() or absf(close_btn.size.y - 96.0) > 0.5:
+		_fail("X button %s" % (Rect2(close_btn.position, close_btn.size) if close_btn else "missing"))
+	var rail := _w.call("rail") as Control
+	if not bool(rail.call("pills_fit")):
+		_fail("the 4 categories should fit in one row")
+	if rail.call("get_filter_button") != null and (rail.call("get_filter_button") as Control).visible:
+		_fail("the Wardrobe menu has no Filter")
+	var stage: Rect2 = _w.call("stage_rect")
+	if stage.size.y < UiWardrobe.STAGE_MIN_H - 0.5:
+		_fail("stage %.0f px, expected at least %.0f" % [stage.size.y, UiWardrobe.STAGE_MIN_H])
+	var grid := _w.call("grid_scroll") as Control
+	if grid.get_global_rect().end.y > page.get_global_rect().end.y + 0.5:
+		_fail("the grid ends under the page bottom (%.0f > %.0f)" % [grid.get_global_rect().end.y, page.get_global_rect().end.y])
+	var visible_rows := (grid.get_global_rect().end.y - grid.get_global_rect().position.y) / (UiWardrobe.CARD3.y + UiWardrobe.GRID3_GAP)
+	if visible_rows < 1.49:
+		_fail("only %.2f rows of cards visible under the stage" % visible_rows)
+	for slot_id in (_rules().call("categories") as Array).map(func(sd: Dictionary) -> String: return str(sd.get("id", ""))):
 		_w.call("select_slot", slot_id)
 		await _settle(2)
 		_check_screen(slot_id)
-	for tab in _w.call("get_tabs"):
-		if absf((tab as Control).size.y - 120.0) > 0.5:
-			_fail("tab height %s" % (tab as Control).size.y)
 	_w.call("close", false)
 	await _settle(2)
 
@@ -231,71 +246,80 @@ func _check_screen(slot_id: String) -> void:
 	var links := 0
 	for n in _w.call("grid_cell_nodes"):
 		var c := n as Control
-		if c.name == "DefaultCard":
-			defaults += 1
-		if c.name == "ShopLink" or c.find_child("ShopLink", true, false) != null:
+		if c.name == "ShopLink":
 			links += 1
+			if int(c.get("count")) != _rules().call("shop_count", _rules().call("listed_items", slot_id), _gs.get("cosmetics").get("owned")):
+				_fail("%s: Shop card says +%d" % [slot_id, int(c.get("count"))])
 		if c.has_method("is_default"):
-			if c.size != Vector2(240, 272):
+			if c.size != UiWardrobe.CARD3:
 				_fail("card size %s" % c.size)
 			var id := str(c.get("item_id"))
-			# Pip slot (settings_fixes · B) pokazuje i nekupljene skinove — samo pod velom.
-			var unowned_shop := not id.is_empty() and CosmeticCatalog.is_shop_item(id) and not bool(_gs.call("owns_cosmetic", id))
-			var veiled := str(c.get("state")) == UiWardrobe.CARD_NONE
-			if unowned_shop and (slot_id != "pip_skin" or not veiled):
-				_fail("%s shows a Shop item the player does not own: %s" % [slot_id, id])
-			var t := str(c.get("title")).to_lower()
-			for word in ["buy", "coins", "price", "$", "€", "save"]:
-				if t.contains(word):
-					_fail("card text '%s' contains '%s'" % [t, word])
-	if defaults != 1:
-		_fail("%s has %d DefaultCards" % [slot_id, defaults])
+			if id.is_empty():
+				defaults += 1
+			elif not bool(_gs.call("owns_cosmetic", id)):
+				_fail("%s shows an item the player does not own: %s" % [slot_id, id])
+		if c.has_method("state_text") and not bool(_gs.call("owns_cosmetic", str(c.get("item_id")))):
+			_fail("%s: trail row for an unowned decor %s" % [slot_id, c.get("item_id")])
+		var t := (str(c.get("title")) + " " + str(c.get("item_id"))).to_lower()
+		for word in ["buy", "coins", "price", "$", "€", "save"]:
+			if t.contains(word):
+				_fail("card text '%s' contains '%s'" % [t, word])
+	var want_default := 0 if slot_id == "trail" else 1
+	if defaults != want_default:
+		_fail("%s has %d default cards, expected %d" % [slot_id, defaults, want_default])
 	if links > 1:
-		_fail("%s has %d ShopLinks" % [slot_id, links])
+		_fail("%s has %d Shop cards" % [slot_id, links])
 
 
-# 3 — živi tok
+# 3 — živi tok: tap = obuci odmah
 func _check_live_flow() -> void:
 	var field := _stage.get_node("%SeasonField")
 	var pip := field.get_node("MeadowPip")
-	_w.call("open", "", false)
-	_w.call("select_slot", "pip_skin")
+	var apply_toast := _home.get_node_or_null("%FieldOverlayInner/ApplyToast") as Control
+	_w.call("open", "", false, "pip_skin")
 	await _settle(2)
+	if str(_w.call("stage_kind")) != "companion":
+		_fail("Pip stage kind %s" % _w.call("stage_kind"))
 	var card := _w.call("get_card", "pip_blossom") as Control
 	if card == null:
 		_fail("pip_blossom card missing")
 		return
 	card.call("simulate_tap")
 	await _settle(2)
-	if str((_w.get("pending") as Dictionary).get("pip_skin", "")) != "pip_blossom":
-		_fail("tap did not pick pip_blossom")
-	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "":
-		_fail("pick must not save before close")
-	var stage_texts: PackedStringArray = _w.call("stage_texts")
-	if stage_texts[0] != "Pip Blossom":
-		_fail("stage name '%s'" % stage_texts[0])
-	(_w.call("close_button") as Control).call("simulate_tap")
 	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "pip_blossom":
-		_fail("Close did not apply pip_blossom")
+		_fail("tap should wear pip_blossom at once")
 	if UiPip.equipped_skin_key() != "blossom":
 		_fail("equipped rig skin is '%s', want blossom" % UiPip.equipped_skin_key())
+	if not bool(card.get("worn")):
+		_fail("Blossom card should say Wearing")
+	var stage_texts: PackedStringArray = _w.call("stage_texts")
+	if stage_texts[0] != "Pip Blossom" or stage_texts[1] != UiWardrobe.WEARING_TEXT:
+		_fail("stage texts %s" % str(stage_texts))
+	if not str(_w.call("last_toast")).contains("Pip Blossom"):
+		_fail("tap should toast in the Wardrobe: '%s'" % _w.call("last_toast"))
+	(_w.call("close_button") as Node).call("_emit_clicked")
 	await create_timer(0.45).timeout
 	if bool(_w.call("is_open")):
-		_fail("sheet still open after Close")
+		_fail("sheet still open after X")
 	if not bool(pip.call("is_apply_playing")):
-		_fail("ApplyMoment hop did not start")
+		_fail("ApplyMoment hop did not start after close")
+	if apply_toast != null and apply_toast.visible and str(apply_toast.get("text")).contains("Blossom"):
+		_fail("the field must not toast again after the Wardrobe closes")
 	await create_timer(0.7).timeout
 
-	_w.call("open", "", false)
+	# Classic Pip skida izgled odmah; tap na veo zatvara.
+	_w.call("open", "", false, "pip_skin")
 	await _settle(2)
-	var def := _w.call("get_card", "") as Control
-	def.call("simulate_tap")
+	(_w.call("get_card", "") as Node).call("simulate_tap")
+	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "":
+		_fail("Classic card should take the look off at once")
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
-	(_w.get_node("WardrobeScrim") as Control).gui_input.emit(ev)
-	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "":
-		_fail("scrim tap did not apply Default")
+	((_w.get("sheet") as Node).get("_veil") as Control).gui_input.emit(ev)
+	await _settle(2)
+	if bool(_w.call("is_open")) and not bool(_w.call("is_closing")):
+		_fail("veil tap did not close the Wardrobe")
 	await create_timer(0.45).timeout
 
 	# Povlačenje: 100 px ostaje, 200 px zatvara.
@@ -309,75 +333,78 @@ func _check_live_flow() -> void:
 		_fail("drag 200 px did not close the sheet")
 	await create_timer(0.45).timeout
 
-	# Slot koji se ne vidi na polju → toast iz slot.toast.
-	_w.call("open", "", false)
-	_w.call("select_slot", "meadow_bg")
+	# Meadow: staza na bini, poruka iz slot.toast odmah na tap.
+	_w.call("open", "", false, "meadow_bg")
+	await _settle(2)
+	if str(_w.call("stage_kind")) != "meadow":
+		_fail("Meadow stage kind %s" % _w.call("stage_kind"))
 	_w.call("pick", "meadow_bg", "meadow_lavender")
+	if str(_w.call("last_toast")) != "Runs use Lavender Meadow":
+		_fail("meadow toast '%s'" % _w.call("last_toast"))
+	if str(_gs.call("get_equipped_cosmetic", "meadow_bg")) != "meadow_lavender":
+		_fail("Lavender should be worn at once")
+	var compare := _w.call("compare_button") as Control
+	if compare == null or not compare.visible:
+		_fail("Meadow stage should offer Hold to compare")
 	_w.call("close", false)
 	await _settle(2)
-	var toast := _home.get_node("%FieldOverlayInner/ApplyToast") as Control
-	if toast == null or not toast.visible or str(toast.get("text")) != "Runs use Lavender Meadow":
-		_fail("toast missing or wrong: %s" % (str(toast.get("text")) if toast else "null"))
 	var save_dict: Dictionary = (_gs.get("cosmetics") as Object).call("to_save_dict")
 	if not save_dict.has("owned_cosmetics") or not save_dict.has("equipped_cosmetics"):
 		_fail("save keys changed")
 	if (save_dict["equipped_cosmetics"] as Dictionary).has("pip_skin"):
 		_fail("Default must be stored as a missing key")
 
+	# Album: stranica Journala s okvirom na bini.
+	_w.call("open", "", false, "journal_frame")
+	await _settle(2)
+	if str(_w.call("stage_kind")) != "album":
+		_fail("Album stage kind %s" % _w.call("stage_kind"))
+	_w.call("pick", "journal_frame", "journal_gold")
+	var album := _w.call("album_stage") as Node
+	if str(album.get("frame_id")) != "journal_gold":
+		_fail("Album stage should show the gold frame, got %s" % album.get("frame_id"))
+	_w.call("pick", "journal_frame", "")
+	_w.call("close", false)
+	await _settle(2)
 
-# 9 — Trail (build 24 · kozmetika 3): 4. tab, „No decor", veo za nekupljene, poruka poslije izbora.
+
+# 9 — Trail: red po ukrasu s prekidačem
 func _check_trail() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	cos.set("owned", {"trail_paper_lanterns": true})
-	_w.call("open", "", false)
-	_w.call("select_slot", "trail")
+	_w.call("open", "", false, "trail")
 	await _settle(3)
 	var tabs: Array = _w.call("get_tabs")
 	if tabs.size() != 4:
-		_fail("trail: %d tabs, expected 4" % tabs.size())
-	var scroll := _w.call("tabs_scroll") as ScrollContainer
-	var last := tabs[tabs.size() - 1] as Control
-	if str(last.get("title")) != "Trail" or last.position.x + last.size.x > scroll.size.x + 0.5:
-		_fail("trail: 4 tabs should fit 1032 without scrolling (last tab %s ends at %.0f)" % [
-			str(last.get("title")), last.position.x + last.size.x])
-	var def := _w.call("get_card", "") as Control
-	if def == null or str(def.get("title")) != "No decor":
-		_fail("trail: default card should read 'No decor', got %s" % (str(def.get("title")) if def else "null"))
-	# Kao Meadow i Album: Ormar pokazuje samo kupljene ukrase (+ Default i link u Shop), bez vela.
-	var shown: Array[String] = []
-	for c in _w.call("get_cards"):
-		var id := str(c.get("item_id"))
-		if id.is_empty():
-			continue
-		shown.append(id)
-		var preview := c.get("preview") as Control
-		if str(preview.get("kind")) != "trail":
-			_fail("trail: card %s preview kind %s" % [id, str(preview.get("kind"))])
-		if not bool(preview.call("decor_loaded")):
-			_fail("trail: card %s should draw its decor" % id)
-	if shown != ["trail_paper_lanterns"]:
-		_fail("trail: cards %s, expected only the owned Paper Lanterns" % str(shown))
-	var link := false
-	for n in _w.call("grid_cell_nodes"):
-		link = link or (n as Control).name == "ShopLink"
-	if not link:
-		_fail("trail: the tab should link to the Shop for more decor")
-	var stage := _w.get("_stage_preview") as Control
-	if stage == null or str(stage.get("kind")) != "trail":
-		_fail("trail: stage preview should be kind trail")
-	_w.call("pick", "trail", "trail_paper_lanterns")
+		_fail("trail: %d categories, expected 4" % tabs.size())
+	if (_w.call("get_cards") as Array).size() != 0:
+		_fail("trail: no cards, only rows (no 'No decor' card any more)")
+	var rows: Array = _w.call("trail_rows")
+	if rows.size() != 1 or str((rows[0] as Node).get("item_id")) != "trail_paper_lanterns":
+		_fail("trail: rows %s, expected only the owned Paper Lanterns" % str(rows.map(func(r: Node) -> String: return str(r.get("item_id")))))
+		return
+	var row := rows[0] as Node
+	var thumb := row.get("thumb") as Control
+	if thumb == null or str(thumb.get("kind")) != "trail" or not bool(thumb.call("decor_loaded")):
+		_fail("trail: the row should draw its decor")
+	if _w.call("more_card") == null:
+		_fail("trail: the list should link to the Shop for more decor")
+	var stage := _w.call("stage_preview") as Control
+	if str(stage.get("kind")) != "trail" or str((_w.call("stage_texts") as PackedStringArray)[1]) != "No decor on":
+		_fail("trail: empty stage should say No decor on")
+	row.call("simulate_tap")
 	await _settle(2)
-	if stage != null and not bool(stage.call("is_playing_decor")):
-		_fail("trail: picking a decor should play its motion on the stage")
+	if not bool(row.get("on")) or not bool(_w.call("rail").call("get_count", "trail") == 1):
+		_fail("trail: tap should switch the decor on and count it on the pill")
+	if not _trail().call("is_on", "trail_paper_lanterns"):
+		_fail("trail: GameState should have Paper Lanterns on")
+	if str(_w.call("shown_decor")) != "trail_paper_lanterns" or not bool(stage.call("is_playing_decor")):
+		_fail("trail: the stage should play Paper Lanterns")
+	if str(_w.call("last_toast")) != "Paper Lanterns on · 1 on":
+		_fail("trail toast '%s'" % _w.call("last_toast"))
 	_w.call("close", false)
 	await _settle(2)
-	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
-		_fail("trail: Close should apply Paper Lanterns")
-	var toast := _home.get_node("%FieldOverlayInner/ApplyToast") as Control
-	if toast == null or not toast.visible or str(toast.get("text")) != "Runs show Paper Lanterns":
-		_fail("trail toast missing or wrong: %s" % (str(toast.get("text")) if toast else "null"))
-	await create_timer(0.45).timeout
-	(_gs.get("cosmetics") as Object).call("unequip", "trail")
+	_trail().call("set_on", "trail_paper_lanterns", false)
 	cos.set("owned", {})
 
 
@@ -397,77 +424,47 @@ func _check_back() -> void:
 	await create_timer(0.45).timeout
 
 
-# ShopLink → Shop · Looks (jedini put u Shop iz ormara); zatvaranje = snimanje.
-func _check_shop_link(hub: Control) -> void:
-	var cos: Object = _gs.get("cosmetics")
-	cos.set("owned", {"pip_blossom": true})
-	_w.call("open", "", false)
-	_w.call("select_slot", "pip_skin")
-	await _settle(2)
-	var link: Control = null
-	for n in _w.call("grid_cell_nodes"):
-		if (n as Control).name == "ShopLink":
-			link = n
-	if link == null:
-		_fail("ShopLink cell missing")
-		return
-	link.call("simulate_tap")
-	await create_timer(1.0).timeout
-	if bool(_w.call("is_open")):
-		_fail("ShopLink did not close the wardrobe")
-	if int(hub.call("current_page_index")) != 0:
-		_fail("ShopLink did not open the Shop page (page %d)" % int(hub.call("current_page_index")))
-	hub.call("go_to_page", 2, false)
-	await _settle(4)
-
-
-# 5 — proširenje
+# 5 — proširenje samo podacima
 func _check_extra() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	CosmeticCatalog.load_from_dict(DEMO.catalog())
 	cos.set("owned", DEMO.owned())
 	cos.set("equipped", {})
 	cos.set("wardrobe_seen", 1)
-	_w.call("open", "", false)
-	_w.call("select_slot", "pip_skin")
+	_w.call("open", "", false, "pip_skin")
 	await _settle(3)
 	var tabs: Array = _w.call("get_tabs")
-	# 4 prava slota (Pip, Meadow, Album, Trail — build 24 · kozmetika 3) + 5 demo slotova.
-	if tabs.size() != 9:
-		_fail("extra: %d tabs, expected 9" % tabs.size())
+	var want_tabs: int = (_rules().call("categories") as Array).size()
+	if tabs.size() != want_tabs or want_tabs < 5:
+		_fail("extra: %d pills, expected %d (4 real + demo slots)" % [tabs.size(), want_tabs])
 	var cards: Array = _w.call("get_cards")
-	# 18 skinova (Blossom, Sky, Sir Pip i 5 iz paketa 2 pod velom, 9 demo, Frost iz sezone pod velom) + Classic.
-	if cards.size() != 19:
-		_fail("extra: %d Pip cards, expected 18 + Classic" % cards.size())
-	var veiled := 0
+	var owned_pips := 0
+	for it in CosmeticCatalog.items_in_slot("pip_skin"):
+		if bool(DEMO.owned().get(str(it.get("id", "")), false)):
+			owned_pips += 1
+	if cards.size() != owned_pips + 1:
+		_fail("extra: %d Pip cards, expected %d owned + Classic" % [cards.size(), owned_pips])
 	var fresh := 0
 	for c in cards:
-		if str(c.get("state")) == UiWardrobe.CARD_NONE:
-			veiled += 1
 		if bool(c.get("is_new")):
 			fresh += 1
-	if veiled != 8 or fresh != 1:
-		_fail("extra: veiled %d / new %d, expected 8 / 1" % [veiled, fresh])
-	var last := tabs[tabs.size() - 1] as Control
-	var scroll := _w.call("tabs_scroll") as ScrollContainer
-	if last.position.x + last.size.x <= scroll.size.x:
-		_fail("extra: 9 tabs should scroll")
+	if fresh != 1:
+		_fail("extra: %d NEW cards, expected 1" % fresh)
 	_w.call("select_slot", "combo_ring")
 	await _settle(3)
-	var now: Array = _w.call("get_tabs")
-	var act := now[now.size() - 1] as Control
-	if not bool(act.get("active")):
-		_fail("extra: last tab not active after select")
-	if act.position.x + act.size.x > float(scroll.scroll_horizontal) + scroll.size.x + 0.5:
-		_fail("extra: active tab not scrolled into view")
+	if str(_w.call("current_slot")) != "combo_ring" or str(_w.call("rail").call("active_slot")) != "combo_ring":
+		_fail("extra: the last category should be active after select")
+	var act := _w.call("rail").call("get_pill", "combo_ring") as Control
+	var rail := _w.call("rail") as Control
+	if act == null or act.get_global_rect().end.x > rail.get_global_rect().end.x + 0.5:
+		_fail("extra: active pill not in view")
 	_w.call("close", false)
 	await _settle(2)
 	for n in [1, 5, 30]:
 		CosmeticCatalog.load_from_dict(DEMO.catalog_n(n))
 		cos.set("owned", DEMO.owned_n(n))
 		cos.set("equipped", {})
-		_w.call("open", "", false)
-		_w.call("select_slot", "pip_skin")
+		_w.call("open", "", false, "pip_skin")
 		await _settle(2)
 		var got: int = (_w.call("get_cards") as Array).size() - 1
 		if got != n:
@@ -477,3 +474,12 @@ func _check_extra() -> void:
 	CosmeticCatalog.reload()
 	cos.set("owned", {})
 	cos.set("equipped", {})
+
+
+## WardrobeRules / WardrobeTrail koriste GameState: -s skripta ih ne smije imenovati (#250) — load u runtimeu.
+func _rules() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_rules.gd") as GDScript
+
+
+func _trail() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_trail.gd") as GDScript

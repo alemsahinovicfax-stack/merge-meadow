@@ -754,7 +754,7 @@ func _other_part() -> void:
 		ws.call("open", "amber_canopy", false)
 		await _wait(1.0)
 		var k := 12
-		for slot in ["pip_skin", "meadow_bg", "journal_frame"]:
+		for slot in ["pip_skin", "meadow_bg", "journal_frame", "trail"]:
 			ws.call("select_slot", slot)
 			await _wait(1.0)
 			await _shot("ostalo", "%d_wardrobe_%s" % [k, slot])
