@@ -92,7 +92,9 @@ func test_every_slot_is_a_category_and_spotlight_strings_are_calm() -> void:
 		assert_true(UiShopLooks.slot_shown(slot), "%s should be a Looks category" % slot)
 		assert_true(UiShopLooks.SECTION_SUBS.has(slot), "%s needs a section line" % slot)
 	assert_eq(UiShopLooks.DEFAULT_CATEGORY, "pip_skin")
-	assert_false(UiShopLooks.is_multi_wear("trail"), "Trail On/Off waits for set_trail_enabled (design-b25)")
+	# Trail v2 (N-71): Trail nosi više ukrasa odjednom (prekidač On / Off), ostali slotovi jednu stvar.
+	assert_true(UiShopLooks.is_multi_wear("trail"), "Trail v2: several decors at once (On/Off switch)")
+	assert_false(UiShopLooks.is_multi_wear("pip_skin"), "Pip wears one skin")
 	# Pillar 2: bez odbrojavanja i „ograničeno vrijeme".
 	var words := [UiShopLooks.S_SPOT_KICKER, UiShopLooks.S_SPOT_CTA, UiShopLooks.S_END]
 	for line in UiShopLooks.SPOT_LINES.values():
