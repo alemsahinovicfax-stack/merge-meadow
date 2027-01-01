@@ -17,8 +17,9 @@ extends SceneTree
 ## tapu na prozor (nema pop-upa) i na „✓ Yours" (ugašeno dugme): izvještaj u2-looks.md § Bag.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/looks_no_dead_tap_smoke.gd
 
-const OWNED := ["trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_mushroom_ring",
-	"trail_bunting", "trail_crystal_post", "journal_gold", "journal_pressed", "journal_night"]
+## Trail v2: Mushroom Rings i Bunting Flags su izbačeni iz kataloga (povrat coina) — nemaju karticu.
+const OWNED := ["trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_crystal_post",
+	"journal_gold", "journal_pressed", "journal_night"]
 const COINS := 9759
 
 var _backup := ""
@@ -156,6 +157,9 @@ func _run() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	cos.set("owned", owned)
 	cos.set("equipped", {"trail": "trail_windmill", "journal_frame": "journal_gold"})
+	# Trail v2: uključeni ukrasi su posebna lista (equipped["trail"] je samo ogledalo zadnjeg).
+	var trail_on: Array[String] = ["trail_windmill"]
+	cos.set("trail_on", trail_on)
 	cos.set("looks_seen", CosmeticCatalog.catalog_version())
 	var page_script := load("res://scripts/ui/shop/shop_page_looks.gd") as Script
 	for m in page_script.get_script_method_list():
@@ -344,6 +348,12 @@ func _check_card(card: Control) -> void:
 	elif before == str(_V2.WEARING_STATE):
 		if not _sheet_open() or str(_sheet().get("item_id")) != item_id:
 			_fail("tap on ✓ Wearing (%s) should open its pop-up (Take off)" % item_id)
+	elif before == str(_V2.SWITCH_OFF_STATE):
+		if not bool(_gs.call("is_trail_enabled", item_id)):
+			_fail("the off switch on %s should switch it on" % item_id)
+	elif before == str(_V2.SWITCH_ON_STATE):
+		if bool(_gs.call("is_trail_enabled", item_id)):
+			_fail("the on switch on %s should switch it off" % item_id)
 	elif before == str(_V2.COINS_BUY):
 		if after != str(_V2.COINS_CONFIRM):
 			_fail("first tap on %s should arm the confirm, got %s" % [item_id, after])
