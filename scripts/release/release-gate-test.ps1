@@ -366,6 +366,20 @@ version/name="1.0.4"
         $sw = (@(Get-PhoneChecklist $g3)[0].Items -join " ") -match "Second wind"
         Check ($sw -and -not ($newText -match "Second wind")) "Second wind u listi samo kad je uključen u levels.json"
         Check ($newText -match "Yes, please" -and $newText -match "RAM" -and $newText -match "Back") "nova lista ima obavještenja, mali RAM i Back"
+        $f0 = @(Get-PhoneChecklist $g0 | Where-Object { $_.Title -match "^Novo u 1\.1" -and @($_.Items).Count -gt 0 })
+        Check ($f0.Count -eq 0) "bez novog koda: nijedan dio Novo u 1.1 (Mochi, tap, Trail v2, N-46) se ne uključi"
+        $g4 = Join-Path $tmp "game_1_1"
+        Write-File (Join-Path $g4 "scripts\economy\companions.gd") "## stari save: `"mochi_unlock_seen`" ispada`nextends RefCounted`n"
+        Write-File (Join-Path $g4 "scripts\autoload\game_state.gd") "const CLOCK_FIX_DAYS := 2`nvar tap_to_move: bool = true`n"
+        Write-File (Join-Path $g4 "scripts\run\trail_decor_bag.gd") "extends RefCounted"
+        Write-File (Join-Path $g4 "scripts\ui\wardrobe\wardrobe_trail.gd") "extends Node"
+        $on4 = (@(Get-PhoneChecklist $g4 | Where-Object { @($_.Items).Count -gt 0 } | ForEach-Object { $_.Title }) -join ";")
+        Check (($on4 -match "Mochi") -and ($on4 -match "tap lijevo") -and ($on4 -match "\(Trail\)") -and ($on4 -match "N-46") -and ($on4 -match "Garderobe") -and ($on4 -match "Redizajn svuda")) "kod 1.1 (Mochi izbačen, tap, Trail v2, N-46, Garderoba): svi ti dijelovi se uključe"
+        $g5 = Join-Path $tmp "game_old_1_0"
+        Write-File (Join-Path $g5 "scripts\economy\companions.gd") "var mochi_unlock_seen: bool = false`n"
+        Write-File (Join-Path $g5 "scripts\autoload\game_state.gd") "var tap_to_move: bool = false`n"
+        $f5 = @(Get-PhoneChecklist $g5 | Where-Object { $_.Title -match "^Novo u 1\.1" -and @($_.Items).Count -gt 0 })
+        Check ($f5.Count -eq 0) "stari kod (Mochi tu, tap isključen, bez N-46 i Trail v2): dijelovi Novo u 1.1 ostaju isključeni"
 
         Section "Kapija u lažnom repou: novo pravilo pada / prolazi"
         # Lažni repo: prava kapija i scripts\release, lažne pod-skripte. Export: "fail" = exit 1;
