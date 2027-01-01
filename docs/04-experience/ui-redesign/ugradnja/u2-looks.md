@@ -10,7 +10,7 @@ povezano:
   - shop-looks
   - fps-budzet-godot
   - greske-katalog
-ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, šav za Trail On/Off, pečenje 163 slike, testovi i FPS.
+ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (+ review N-63–N-68 popravljen 1. 1. 2027) (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, šav za Trail On/Off, pečenje 163 slike, testovi i FPS.
 ---
 
 # U2 · Shop › Looks v3 — izvještaj
@@ -120,6 +120,25 @@ zauvijek ostala 1 080 + 48. Kartice se nisu raširile (mreža fiksne širine), z
 Popravka: `ShopScreen._set_page_x()` pomjera oba offseta jednako (i za klizanje, kroz `tween_method`),
 širina uvijek prati Shop. Provjera u `looks_no_dead_tap_smoke` (`_check_widths`): sve 4 stranice široke
 kao Shop, nijedna vidljiva sekcija Looksa ne izlazi iz ekrana. Bez popravke pada (rezultat u § Testovi).
+
+## Review U2 (N-63–N-68, 1. 1. 2027)
+
+Statički review (`review-bug-security.md` § 2i, sesija review-bug-sec, na `78a7434`) našao je 1 važan
+i 5 sitnih nalaza. Novi `looks_review_fixes_smoke` (pravi hub, pravi `InputEventScreenTouch`) na kodu
+prije popravki pada na svih šest; poslije popravki rezultat je u § Testovi.
+
+| Nalaz | Šta je bilo (izmjereno smokeom prije popravke) | Popravka | Commit |
+|---|---|---|---|
+| **N-63** (važno) | filter „Not yours yet", 4 brza tapa na dugme kartice: kupljeni `pip_blossom` **i** `pip_sky` (20 000 → 15 500) | kartice koje su se vidjele pri izboru filtera / kategorije ostaju vidljive do sljedećeg izbora (filter, kategorija, posjeta, tab) — kupljena ne nestane ispod prsta | `42554d7` |
+| N-64 | potvrda iz pop-upa ostala poslije X; jedan tap na karticu kupio `pip_frost` | `closing` pop-upa otkaže potvrdu | `930bfcb` |
+| N-65 | poslije kupovine u pop-upu › na `pip_acorn`: dugme crta „✓ Yours", stanje `coins.buy` | `ShopBuyButton.reset_buying()`; `LookSheetButtons` ga zove kad se stvar promijeni | `1708fe2` |
+| N-66 | Back s otvorenim menijem filtera: hub na Home (stranica 2) | meni hvata `WM_GO_BACK_REQUEST` kao ShopSheet (`note_back_handled`, `close`) | `58b58c7` |
+| N-67 | meni kategorija z 0, meni filtera z 2, slike kartica do z 18 | meni z 19 (`TAG_Z + 1`), filter 20; ispod pop-upa (21) | `3fd38de` |
+| N-68 | brz prelaz Meadow → Trail, pa Ormar na Meadow: alfa 0,48 | `_apply_category` prekine pretapanje i vrati alfu 1 svim grupama i Spotlightu | `5a0efcd` |
+
+Test: `9989233` (`scripts/dev/looks_review_fixes_smoke.gd`). Prijedlog reviewa da se blokada tapa iz
+N-49 premjesti iz `BoostBuyButton` (U3b) u `ShopBuyButton` nisam uradio: dugme traka nije moje, a za
+Looks su dovoljne popravke iznad (kupljena kartica ostaje na mjestu, dugme ne nosi „✓" na drugu stvar).
 
 ## Urađeno
 
@@ -268,6 +287,17 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
   najduža kategorija (9 kartica), pa je to najgori slučaj za B.
 - Sirovi CSV: scratchpad sesije (`bench_old_1/2.csv`, `bench_new_1/2.csv`), skripta `ab_summary.py`.
 
+### Poslije popravki reviewa (1. 1. 2027, ~01:10)
+
+- `looks_review_fixes_smoke`: OK — N-63 kupljena samo `pip_blossom` (20 000 → 17 500), kupljena kartica
+  ostaje do promjene filtera; tap 3 i 4 pogode nju (Wear, pa pop-up) — besplatno i povratno; z: kartice
+  18, meni 19, filter 20, pop-up 21. Prvi krug je pao na samom testu (pop-up iz N-63 ostao otvoren u
+  koraku N-64); test ga sad zatvara (`d9faea8`), ponovljen: OK.
+- Looks / Shop smokeovi (`looks_no_dead_tap`, `shop_looks_v3`, `shop_looks_v2`, `look_sheet`,
+  `premium_pip`, `shop_cosmetic_buy`, `wardrobe`, `looks_wardrobe_q04`, `low_ram_atlas`, `touch_scroll`,
+  `shop_open`, `shop_shell`, `back_button`, `reduce_motion`, `text_clip_audit`): 15 / 15 OK.
+- GUT: 865 / 865, 13 148 asserta.
+
 ## Commitovi (završetak, grana `claude/u2-looks-finish`)
 
 | Commit | Šta |
@@ -280,9 +310,12 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
 | `27e99eb` | `looks_no_dead_tap_smoke` |
 | `0f3fe5b` | Stari smokeovi: `ads_only_design` (4 taba od U3a), `looks_wardrobe_q04` (čeka Shop u hubu) |
 | `453ff2d` | Širina stranice Shopa u hubu (`_set_page_x`) + provjera u smokeu |
-| _(zadnji)_ | Ovaj izvještaj |
+| `78a7434` · `57893e8` | Ovaj izvještaj; provjera širine prije / poslije |
+| `9989233` · `d9faea8` | `looks_review_fixes_smoke` (N-63–N-68; pada na kodu prije popravki) |
+| `42554d7` · `930bfcb` · `1708fe2` · `58b58c7` · `3fd38de` · `5a0efcd` | Popravke N-63 · N-64 · N-65 · N-66 · N-67 · N-68 |
+| _(zadnji)_ | Izvještaj: review N-63–N-68 |
 
-## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–469, #470–479)
+## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, pa #505–512 za review)
 
 `greske-katalog.md` je zajednički fajl: unose upisuje UZ / koordinator.
 
@@ -322,6 +355,25 @@ Redom A B A B, 2 ponavljanja u krugu → medijan 4 mjerenja po ćeliji. RM = Red
   izmjeriti `size` svih stranica u pravom hubu (ne samo u samostalnoj sceni). Rješenje: pomak preko
   `offset_left` i `offset_right` zajedno. Prevencija: full-rect stranice ne pomjerati kroz `position`;
   smoke mjeri širine u hubu.
+- **#505 — filter sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst (N-63).** Brzi
+  tapovi kupe stvar koju igrač nije birao. Pravilo: poslije radnje ništa se ne pomjera ispod prsta;
+  kartica koja ispada iz filtera ostaje do sljedećeg izbora. Test: filter + 4 brza tapa pravim dodirom.
+- **#506 — popravka u jednoj podklasi ne pokriva sestre (N-63 / N-65).** Blokada tapa iz N-49 je samo u
+  `BoostBuyButton`, pa isti kvar živi u Looksu. Kad se popravlja ponašanje zajedničkog dugmeta,
+  provjeriti sve stranice koje ga koriste.
+- **#507 — zatvaranje pop-upa mora otkazati njegovu potvrdu (N-64, ponavlja N-59).** Svaka `ShopSheet`
+  podklasa s kupovinom spaja `closing` na otkazivanje.
+- **#508 — ponovo korišteno dugme nosi prolazno stanje na novu stvar (N-65).** Animacija kupovine
+  (`_buying`) preživi promjenu stavke. Kad komponenta dobije drugi sadržaj, resetovati prolazna stanja.
+- **#509 — novi meni / overlay bez Back koda (N-66).** Sve što se otvara iznad stranice hvata
+  `WM_GO_BACK_REQUEST` i zove `SceneRouter.note_back_handled()`, inače BackNav ode korak dalje.
+- **#510 — z_index overlaya u istoj listi kao slike s visokim z (N-67).** Zalijepljen meni mora imati
+  z iznad najvećeg z kartica (`TAG_Z`), a ispod trake tabova i sheeta. Provjera: zbir z uz roditelje.
+- **#511 — `kill()` tweena ostavi svojstvo na pola puta (N-68).** Prije `kill()` (ili pri sljedećem
+  primjenjivanju stanja) vratiti krajnju vrijednost; izbor bez animacije ne smije naslijediti alfu.
+- **#512 — smoke ugašen od čuvara izgleda kao bag.** `exit -1` i zadnja greška („X did not close the
+  pop-up") bili su posljedica gušenja i gašenja zbog malo RAM-a (`mm-watchdog/events.log`). Prije
+  traženja baga pogledati `events.log` i ponoviti smoke sam.
 - **#474 — Gradient id u regexu pečenja** (bilo #340 u nacrtu U2-a): `s-sun` / `g-sun` su
   `radialGradient` id-jevi, pa ih `extract` „nađe", a PNG ispadne prazan. Regex dijelova mora gađati
   samo crteže (`cloud-*`).
