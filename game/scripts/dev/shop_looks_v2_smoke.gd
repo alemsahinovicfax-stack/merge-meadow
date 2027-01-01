@@ -20,9 +20,11 @@ const PACK_2 := [
 	"pip_frost", "pip_lantern", "pip_acorn", "pip_honey", "pip_gardener",
 	"meadow_moon", "meadow_peach", "meadow_mint", "journal_pressed", "journal_night",
 ]
+## Trail v2: Mushroom Rings i Bunting Flags izbačeni (povrat coina), 8 sezonskih ukrasa.
 const PACK_3 := [
-	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
-	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post",
+	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_crystal_post",
+	"trail_scarecrow", "trail_iceberg", "trail_firefly_jar", "trail_acorn_house",
+	"trail_moon_chimes", "trail_lighthouse", "trail_star_pinwheel", "trail_ember_brazier",
 ]
 const START_COINS := 2600
 
