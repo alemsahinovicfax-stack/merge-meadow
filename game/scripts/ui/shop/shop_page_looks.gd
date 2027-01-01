@@ -42,6 +42,9 @@ var _filter: int = 0
 ## promijeni. Inače „Not yours yet" sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst i
 ## brzi tapovi kupe stvar koju igrač nije birao.
 var _filter_view: Dictionary = {}
+## N-72: stvari Spotlighta pri zadnjem izboru igrača. Kupovina zadnje nove stvari iz mreže ne skloni
+## Spotlight (288 px + razmak) do sljedećeg izbora — mreža ispod prsta se ne pomakne (kao _filter_view).
+var _spot_hold: Array[String] = []
 var _spot: _Spotlight
 var _sheet: LookSheet
 ## Kategorija koja se vidi (slot id).
@@ -586,7 +589,10 @@ func _apply_filter() -> void:
 
 
 ## Novi izbor (filter, kategorija, posjeta, tab): vidi se tačno ono što filter pušta, i to se pamti.
+## Isto za Spotlight (N-72): pokaže trenutno najnovije nekupljene i drži ih do sljedećeg izbora.
 func _reset_filter_view() -> void:
+	_spot_hold = _spotlight_items()
+	_sync_spotlight()
 	_filter_view.clear()
 	_apply_filter()
 	for slot in _slot_items:
@@ -621,11 +627,14 @@ func _spotlight_items() -> Array[String]:
 	return out
 
 
-## Spotlight stoji samo u kategoriji svojih stvari.
+## Spotlight stoji samo u kategoriji svojih stvari. Između dva izbora igrača pokazuje ono što je
+## zapamćeno pri izboru (N-72): kupovina ne mijenja ni visinu ni broj u tekstu dok igrač ne izabere dalje.
 func _sync_spotlight() -> void:
 	if _spot == null:
 		return
 	var items := _spotlight_items()
+	if not _spot_hold.is_empty() and CosmeticCatalog.get_slot(_spot_hold[0]) == _category:
+		items = _spot_hold
 	_spot.visible = not items.is_empty() and CosmeticCatalog.get_slot(items[0]) == _category
 	if items.is_empty():
 		return
