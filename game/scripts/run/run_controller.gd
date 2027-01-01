@@ -268,7 +268,8 @@ func _ready() -> void:
 	finish_banner.visible = false
 	await _wait_for_viewport()
 	_setup_world()
-	trail_decor.setup(GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_TRAIL))
+	# Trail v2: svi uključeni ukrasi, filter sezone runa, redoslijed iz vreće (RunTrailDecor).
+	trail_decor.setup(GameState.get_enabled_trail_ids(), -1, GameState.active_season_id)
 	if GameState.resume_pending:
 		_resume_run()
 	else:

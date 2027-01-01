@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsd7i8hb37xje"
-path="res://.godot/imported/bunting_flags.svg-ff58737be749cfafc94efff307d52ba3.ctex"
+uid="uid://b1rbnyje01544"
+path="res://.godot/imported/ember_brazier_flame.svg-1ab19f1b560871942f1b3fa91e22f123.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/run/trail/bunting_flags.svg"
-dest_files=["res://.godot/imported/bunting_flags.svg-ff58737be749cfafc94efff307d52ba3.ctex"]
+source_file="res://assets/run/trail/ember_brazier_flame.svg"
+dest_files=["res://.godot/imported/ember_brazier_flame.svg-1ab19f1b560871942f1b3fa91e22f123.ctex"]
 
 [params]
 

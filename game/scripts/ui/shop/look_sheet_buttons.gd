@@ -7,6 +7,7 @@ extends ShopCard
 ##   pripada, ne nosi se: „Wear" pune širine;
 ##   nosi se: „✓ Wearing" (LH, ne tapa se) + „Take off" (LT) — skida na default slota (Classic Pip,
 ##            boje sezone, bez ukrasa).
+##   Trail v2 (slot s više uključenih), pripada: jedan prekidač pune širine „Wear ○" / „Wearing ●".
 
 signal buy_requested(item_id: String)
 signal buy_confirmed(item_id: String)
@@ -45,15 +46,25 @@ func _init() -> void:
 
 func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = "", pending: bool = false,
 		restoring: bool = false) -> void:
+	var other_item := p_item_id != item_id
 	item_id = p_item_id
 	sku = CosmeticCatalog.get_sku(item_id) if CosmeticCatalog.is_iap_item(item_id) else ""
 	_state = UiShopLooks.item_state(item_id, confirm_id, busy_sku, pending, restoring)
-	_worn = _state == UiShopV2.WEARING_STATE
+	_worn = UiShopLooks.is_wearing_state(_state)
 	yours = UiShopLooks.is_yours(item_id)
-	buy.size_key = UiShopLooks.SHEET_WEARING_KEY if _worn else UiShopLooks.SHEET_BUTTON_KEY
-	buy.configure(_state, UiShopLooks.price_text(item_id), UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS)
-	take_off.visible = _worn
-	if _worn:
+	var two := _state == UiShopV2.WEARING_STATE
+	buy.size_key = UiShopLooks.SHEET_WEARING_KEY if two else UiShopLooks.SHEET_BUTTON_KEY
+	var label := UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS
+	if _state == UiShopV2.LOCKED_STATE:
+		# N-70: pop-up ima mjesta za cijeli razlog („Unlock Frost Orchard first.").
+		label = UiShopLooks.locked_label(item_id, true)
+	buy.configure(_state, UiShopLooks.price_text(item_id), label)
+	if other_item:
+		# N-65: druga stvar (‹ ›) — bez „✓ Yours" prošle kupovine; ni prelaz potvrda → kupljeno tuđe
+		# stvari ne pušta animaciju kupovine.
+		buy.reset_buying()
+	take_off.visible = two
+	if two:
 		take_off.configure(UiShopV2.TAKE_OFF_STATE, "", "", false)
 	layout_buttons()
 	queue_redraw()
@@ -109,8 +120,10 @@ func layout_buttons() -> void:
 func _on_buy() -> void:
 	clear_status()
 	match _state:
-		UiShopV2.WEAR_STATE:
+		UiShopV2.WEAR_STATE, UiShopV2.SWITCH_OFF_STATE:
 			wear_pressed.emit(item_id)
+		UiShopV2.SWITCH_ON_STATE:
+			take_off_pressed.emit(item_id)
 		UiShopV2.MONEY_BUY:
 			money_pressed.emit(sku)
 		UiShopV2.COINS_BUY:

@@ -21,9 +21,11 @@ const PACK_2 := [
 	"pip_frost", "pip_lantern", "pip_acorn", "pip_honey", "pip_gardener",
 	"meadow_moon", "meadow_peach", "meadow_mint", "journal_pressed", "journal_night",
 ]
+## Trail v2: Mushroom Rings i Bunting Flags izbačeni (povrat coina), 8 sezonskih ukrasa.
 const PACK_3 := [
-	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
-	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post",
+	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_crystal_post",
+	"trail_scarecrow", "trail_iceberg", "trail_firefly_jar", "trail_acorn_house",
+	"trail_moon_chimes", "trail_lighthouse", "trail_star_pinwheel", "trail_ember_brazier",
 ]
 const START_COINS := 2600
 
@@ -179,12 +181,17 @@ func _check_trail(shop: Node) -> void:
 	var price := CosmeticCatalog.get_coin_cost("trail_paper_lanterns")
 	if int(_gs.get("wallet_coins")) != START_COINS - price:
 		_fail("Trail: wallet %d, expected %d" % [int(_gs.get("wallet_coins")), START_COINS - price])
-	if not bool(_gs.call("owns_cosmetic", "trail_paper_lanterns")) or not str(_gs.call("get_equipped_cosmetic", "trail")).is_empty():
-		_fail("Paper Lanterns should be bought, not yet shown in runs (Wear after purchase)")
+	# Trail v2 (T4): kupovina uključi ukras uz ostale; dugme je prekidač „Wearing ●".
+	if not bool(_gs.call("owns_cosmetic", "trail_paper_lanterns")) or not bool(_gs.call("is_trail_enabled", "trail_paper_lanterns")):
+		_fail("Paper Lanterns should be bought and switched on for runs (Trail v2 T4)")
 	await _wait(_UCP.T_BUYING + 0.2)
 	await _tap(buy.get_global_rect().get_center())
-	if str(_gs.call("get_equipped_cosmetic", "trail")) != "trail_paper_lanterns":
-		_fail("Wear should show Paper Lanterns in runs")
+	if bool(_gs.call("is_trail_enabled", "trail_paper_lanterns")):
+		_fail("the switch should take Paper Lanterns out of runs")
+	await _wait(0.3)
+	await _tap(buy.get_global_rect().get_center())
+	if not bool(_gs.call("is_trail_enabled", "trail_paper_lanterns")):
+		_fail("the switch should put Paper Lanterns back in runs")
 	if bool(lanterns.call("is_new_shown")):
 		_fail("NEW should go away on the bought Trail card")
 	var crystal := shop.call("get_cosmetic_card", "trail_crystal_post") as Control

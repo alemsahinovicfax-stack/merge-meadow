@@ -7,7 +7,10 @@ extends SceneTree
 ##   3. pauza: ukras stoji (pozicija i sat pokreta), poslije nastavka ide dalje;
 ##   4. najviše jedan ukras na ekranu kroz cijeli run;
 ##   5. Endless: isto (ukras se pojavi, desno);
-##   6. ništa opremljeno: TrailDecor ne crta ništa.
+##   6. ništa opremljeno: TrailDecor ne crta ništa;
+##   7. Trail v2 (sljedeci-build/trail-ukrasi-v2.md): 3 opšta + 2 sezonska uključena, run u Country
+##      Bloom: vide se opšti i Scarecrow (nikad Iceberg iz Frost Orcharda), prva vreća je permutacija,
+##      isti ukras nikad dvaput zaredom, razmak i „jedan na ekranu" isti kao prije.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/run_trail_decor_smoke.gd
 ## Save se vraća na kraju (CampSmokeUtil); pokreći s APPDATA na kopiji (memorija agenta).
 ## Bez statičkog tipa RunTrailDecor: -s skripta se kompajlira prije autoloada, a ukras čita GameState.
@@ -46,15 +49,18 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+## Trail v2: `ids` = uključeni ukrasi (prazno = ništa); ostali Trail ukrasi se ugase.
 func _equip(item_id: String) -> void:
+	_enable([] if item_id.is_empty() else [item_id])
+
+
+func _enable(ids: Array) -> void:
 	var cos: Object = _gs.get("cosmetics")
 	var owned: Dictionary = cos.get("owned")
-	var equipped: Dictionary = cos.get("equipped")
-	if item_id.is_empty():
-		equipped.erase("trail")
-	else:
-		owned[item_id] = true
-		equipped["trail"] = item_id
+	cos.call("unequip", "trail")
+	for iid in ids:
+		owned[str(iid)] = true
+		cos.call("set_trail_enabled", str(iid), true)
 
 
 ## Run bez kraja od sudara (smoke gleda ukras, ne igru).
@@ -201,4 +207,54 @@ func _run() -> void:
 	await _until_decor(run, decor)
 	if decor.call("has_decor") or int(decor.get("spawn_count")) != 0 or decor.visible:
 		_fail("no Trail look equipped = no decor")
+
+	# 7. Više uključenih + filter sezone.
+	await _check_multi()
 	_finish()
+
+
+const MULTI_GENERAL := ["trail_flower_arch", "trail_windmill", "trail_crystal_post"]
+const MULTI_HOME := "trail_scarecrow"     # Country Bloom
+const MULTI_AWAY := "trail_iceberg"       # Frost Orchard — ne smije se vidjeti u Country Bloom
+
+
+func _check_multi() -> void:
+	_gs.set("active_season_id", "country_bloom")
+	_enable(MULTI_GENERAL + [MULTI_HOME, MULTI_AWAY])
+	var on: Array = _gs.call("get_enabled_trail_ids")
+	if on.size() != 5:
+		_fail("multi: 5 decors should be on, got %s" % str(on))
+	var run := await _start_run(false)
+	var decor: Node2D = run.get_node("TrailDecor")
+	var ids: Array = decor.call("run_ids")
+	var want := MULTI_GENERAL + [MULTI_HOME]
+	if ids.size() != want.size() or ids.has(MULTI_AWAY):
+		_fail("multi: run decors %s, expected the general ones + %s (no %s)" % [str(ids), MULTI_HOME, MULTI_AWAY])
+	# Pusti dok ne izađe 2 vreće (8 ukrasa) ili istekne 120 s runa; razmak i jedan na ekranu kao prije.
+	Engine.time_scale = 4.0
+	var seen := 0
+	var was_on := false
+	while int(decor.get("spawn_count")) < 8 and float(run.get("elapsed")) < 110.0 and is_instance_valid(run) \
+			and int(run.get("_state")) == 0:
+		await process_frame
+		if int(decor.get("spawn_count")) != seen:
+			if was_on and decor.call("decor_rect_base").position.y > -decor.call("decor_rect_base").size.y:
+				_fail("multi: a new decor appeared while the last one was on screen")
+			seen = int(decor.get("spawn_count"))
+		was_on = decor.call("is_on_screen")
+	Engine.time_scale = 1.0
+	var got: Array = decor.get("spawned_ids")
+	print("trail multi: %d decors in %.0f s of run: %s" % [got.size(), float(run.get("elapsed")), str(got)])
+	if got.size() < 5:
+		_fail("multi: expected at least 5 decors, got %d" % got.size())
+	for i in got.size():
+		if got[i] == MULTI_AWAY or not want.has(got[i]):
+			_fail("multi: %s should not show in Country Bloom" % got[i])
+		if i > 0 and got[i] == got[i - 1]:
+			_fail("multi: %s came twice in a row (%d)" % [got[i], i])
+	if got.size() >= want.size():
+		var first: Array = got.slice(0, want.size())
+		for iid in want:
+			if not first.has(iid):
+				_fail("multi: the first bag %s should hold every decor once (missing %s)" % [str(first), iid])
+	_check_frame(decor, "multi")
