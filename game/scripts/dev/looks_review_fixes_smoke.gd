@@ -285,6 +285,14 @@ func _check_filter_fast_taps() -> void:
 		_fail("N-63: coins %d → %d, expected only %s (−%d)" % [before, _coins(), a_id, price_a])
 	if not a.visible:
 		_fail("N-63: bought %s should stay on screen until the filter changes" % a_id)
+	# Tap 3 i 4 pogode kupljenu A (ostala na mjestu): Wear, pa „✓ Wearing" pusti tap kartici → pop-up A.
+	# Besplatno i povratno, kao bez filtera. Pop-up se zatvara prije sljedećeg koraka.
+	var s := _sheet()
+	if bool(s.call("is_open")):
+		if str(s.get("item_id")) != a_id:
+			_fail("N-63: the fast taps opened the pop-up of %s, not of the bought %s" % [s.get("item_id"), a_id])
+		await _tap(s.get("close_button") as Control)
+		await _wait_sheet(false)
 	_looks.call("set_filter", 0)
 	_looks.call("set_filter", 1)
 	await _frames(3)
