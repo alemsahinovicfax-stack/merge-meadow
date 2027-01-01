@@ -62,6 +62,9 @@ func _run() -> void:
 	_had_cfg = FileAccess.file_exists(UiS.SETTINGS_PATH)
 	if _had_cfg:
 		_cfg_backup = FileAccess.get_file_as_string(UiS.SETTINGS_PATH)
+		# Default-provjere (Tap to move) traže čist settings.cfg; original se vraća na kraju.
+		DirAccess.remove_absolute(UiS.SETTINGS_PATH)
+		UiS.apply(UiS.load_settings())
 	var gs := get_root().get_node("GameState")
 	gs.set("tutorial_complete", true)
 	var hub := (load("res://scenes/meta/meta_hub.tscn") as PackedScene).instantiate()
@@ -115,14 +118,20 @@ func _run() -> void:
 	screen.call("_on_toggle", "vibration")
 	if bool(gs.get("vibration_enabled")) == vib:
 		_fail("Vibration toggle did not reach GameState")
-	# Build 22 (izmjena 4): Tap to move — red u Gameplay, po defaultu isključen, stiže u GameState.
+	# Build 22 (izmjena 4) / run tap (2026-12-29): Tap to move — red u Gameplay, po defaultu UKLJUČEN;
+	# prekidač ga gasi, stiže u GameState i bilježi igračev izbor (tap_to_move_chosen).
 	if screen.find_child("ToggleRow_tap_to_move", true, false) == null:
 		_fail("Gameplay should have the Tap to move row")
-	if bool(gs.get("tap_to_move")) or bool((screen.get("values") as Dictionary).get("tap_to_move", true)):
-		_fail("Tap to move must be off by default")
+	var vals := screen.get("values") as Dictionary
+	if not bool(gs.get("tap_to_move")) or not bool(vals.get("tap_to_move", false)):
+		_fail("Tap to move must be on by default")
+	if bool(vals.get("tap_to_move_chosen", true)):
+		_fail("the default must not count as the player's choice")
 	screen.call("_on_toggle", "tap_to_move")
-	if not bool(gs.get("tap_to_move")):
+	if bool(gs.get("tap_to_move")):
 		_fail("Tap to move toggle did not reach GameState")
+	if not bool(vals.get("tap_to_move_chosen", false)):
+		_fail("turning Tap to move off should mark the player's choice")
 
 	# Restore (stub) — samo kad postoji (kupovine pravim novcem uključene)
 	if iap:
@@ -169,8 +178,11 @@ func _run() -> void:
 	if is_instance_valid(screen) and screen.visible:
 		_fail("X did not close Settings")
 	var saved: Dictionary = UiS.load_settings()
-	if int(saved["music"]) != 30 or bool(saved["vibration"]) == vib or not bool(saved.get("tap_to_move", false)):
+	if int(saved["music"]) != 30 or bool(saved["vibration"]) == vib or bool(saved.get("tap_to_move", true)):
 		_fail("settings.cfg not saved on close: %s" % str(saved))
+	# Run tap: igrač ga je isključio → poslije snimanja i novog učitavanja ostaje isključen.
+	if not bool(saved.get("tap_to_move_chosen", false)):
+		_fail("settings.cfg should keep the Tap to move choice: %s" % str(saved))
 
 	# Back (ui_cancel) zatvara
 	screen = await _open(hub)

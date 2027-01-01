@@ -297,7 +297,8 @@ var reduce_motion: bool = false
 ## Settings (user://settings.cfg, ne u saveu napretka): vibracija na merge / pickup.
 var vibration_enabled: bool = true
 ## Build 22 (izmjena 4), settings.cfg: tap u lijevu / desnu polovinu ekrana u runu = jedna staza.
-var tap_to_move: bool = false
+## Od 2026-12-29 po defaultu uključen (UiSettings.tap_to_move_of).
+var tap_to_move: bool = true
 ## Build 24 · K11, settings.cfg: mod za ljevake — u runu pauza lijevo i traka napretka desno, u Areni
 ## Pip desno (UiRun.pause_rect / hud_rect / rail_*, UiArena.pip_position).
 var left_handed: bool = false

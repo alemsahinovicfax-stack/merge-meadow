@@ -2665,6 +2665,22 @@ Igra, GUT (svoja zaštita) i sve `.ps1` skripte (smoke-all, phone-like-run, scre
 **Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 9 provjera (Q-04 7, Q-13 2). Poslije snimanja na pauzi snimljeno stanje postaje novo polazno, inače izbor poslije povratka u igru koji je jednak starom stanju ne bi bio primijenjen (smoke je to uhvatio).
 **Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
 
+## #430 — promjena defaulta postavke: vrijednost iz settings.cfg ne kaže da je igrač birao
+
+**Datum:** 2026-12-29 (run tap: „Tap to move" po defaultu uključen, grana `claude/run-tap-default`)
+**Simptom (izbjegnut):** naivna migracija „ako je `tap_to_move` false, upali ga" bi upalila i igraču koji ga je sam ugasio. Obratno, „poštuj snimljeno" bi ostavila ugašeno svakome ko je ikad snimio bilo koju postavku.
+**Uzrok:** `SettingsScreen._save` i `Reminders` snimaju **cijeli rječnik** postavki. Promjena muzike zato u settings.cfg upiše i `tap_to_move: false` (stari default), a to nije igračev izbor. Po vrijednosti se ne može razlikovati „nije dirao" od „ugasio je".
+**Rješenje:** zastavica `tap_to_move_chosen` u settings.cfg postavlja se samo kad igrač dodirne prekidač (`settings_screen._on_toggle`). `UiSettings.tap_to_move_of` uzima snimljenu vrijednost samo uz zastavicu, a inače vraća novi default (uključeno). `load_settings` / `save_settings` primaju putanju, pa GUT `test_tap_to_move_default` radi s pravim ConfigFileom.
+**Pravilo:** kad se mijenja default postavke koja se snima uz ostale, dodaj zastavicu „igrač birao" (ili verziju defaulta) i migriraj po njoj, nikad po vrijednosti. Prije toga provjeri u `play-uploads.md` koji je build uopšte imao tu postavku (ovdje build 22, koji nikad nije bio na Playu).
+
+## #431 — tap_gate odbija tap u lekciji koja ga spominje (Player dobija dodir prije kartice)
+
+**Datum:** 2026-12-29 (run tap)
+**Simptom:** lekcija prvog runa „Swipe to move" čeka potez lijevo i desno. Sa „or tap either side" u tekstu tap ne bi radio, jer `_tap_allowed` odbija sve dok `Guide.is_running()`.
+**Uzrok:** build 22 je odbijao tap za vrijeme bilo koje lekcije. `Player._input` dobija svaki dodir prije GUI-ja, pa bi tap na karticu (Skip) pomjerio Pipa. Lekcija tipa `wait: action` pušta dodire kroz overlay (`MOUSE_FILTER_IGNORE`), ali tap nikad nije stizao do koraka.
+**Rješenje:** `_tap_allowed` u stanju `_STATE_GUIDE` pita `_guide_takes_tap`: korak čeka potez (`wait == "action"`), a tap nije na `card_rect()` + 16 px. Lekcije s dugmetom pauziraju stablo, pa ih gate i dalje odbija. `run_lane_swipe_smoke` §10 / §13: tap na karticu ne radi ništa, a swipe desno + tap lijevo završi lekciju (ne kao Skip).
+**Pravilo:** gesta koju tekst lekcije spominje mora proći kroz isti gate kao u igri. Sve što čita `_input` prije GUI-ja mora isključiti karticu vodiča (`card_rect`), ne cijelo vrijeme lekcije.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

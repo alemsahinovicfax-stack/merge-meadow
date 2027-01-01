@@ -152,9 +152,15 @@ const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const K_REMINDERS := "reminders"
 const K_REMINDERS_ASKED := "reminders_asked"
 const K_REMINDERS_DENIED := "reminders_denied"
+## Run tap (2026-12-29): „Tap to move" je po defaultu uključen. `tap_to_move_chosen` = igrač je sam
+## dirao prekidač u Settings — samo tada vrijedi snimljena vrijednost (i isključeno ostaje isključeno).
+## Bez zastavice je uključeno: `_save` snima cijeli rječnik, pa `tap_to_move: false` iz starijeg
+## settings.cfg ne znači da ga je igrač isključio (katalog #430).
+const K_TAP := "tap_to_move"
+const K_TAP_CHOSEN := "tap_to_move_chosen"
 const DEFAULTS := {
 	"music": 80, "music_mute": false, "sfx": 100, "sfx_mute": false,
-	"vibration": true, "reduce_motion": false, "tap_to_move": false,
+	"vibration": true, "reduce_motion": false, K_TAP: true, K_TAP_CHOSEN: false,
 	K_REMINDERS: false, K_REMINDERS_ASKED: false, K_REMINDERS_DENIED: false,
 	# Build 24 · K10 (Q9): znak oblika uz boju rijetkosti, po defaultu uključen.
 	"rarity_shapes": true,
@@ -240,22 +246,30 @@ static func volume_db(value: int, muted: bool) -> float:
 	return linear_to_db(k * k)
 
 
-static func load_settings() -> Dictionary:
+static func load_settings(path: String = SETTINGS_PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	var out := DEFAULTS.duplicate()
-	if cfg.load(SETTINGS_PATH) == OK:
+	if cfg.load(path) == OK:
 		for k in DEFAULTS:
 			out[k] = cfg.get_value("settings", k, DEFAULTS[k])
+	out[K_TAP] = tap_to_move_of(out)
 	return out
 
 
-static func save_settings(values: Dictionary) -> void:
+## Run tap: snimljena vrijednost vrijedi samo ako je igrač sam dirao prekidač; inače uključeno.
+static func tap_to_move_of(values: Dictionary) -> bool:
+	if bool(values.get(K_TAP_CHOSEN, false)):
+		return bool(values.get(K_TAP, true))
+	return true
+
+
+static func save_settings(values: Dictionary, path: String = SETTINGS_PATH) -> void:
 	if RealSaveGuard.writes_blocked():
 		return
 	var cfg := ConfigFile.new()
 	for k in values:
 		cfg.set_value("settings", k, values[k])
-	cfg.save(SETTINGS_PATH)
+	cfg.save(path)
 
 
 ## Verzija iz project.godot (application/config/version).
@@ -271,7 +285,7 @@ static func apply(values: Dictionary) -> void:
 			AudioServer.set_bus_volume_db(bus, volume_db(int(values[pair[1]]), bool(values[pair[1] + "_mute"])))
 			AudioServer.set_bus_mute(bus, bool(values[pair[1] + "_mute"]) or int(values[pair[1]]) == 0)
 	GameState.vibration_enabled = bool(values.vibration)
-	GameState.tap_to_move = bool(values.get("tap_to_move", false))
+	GameState.tap_to_move = bool(values.get(K_TAP, true))
 	var rm_was := bool(GameState.reduce_motion)
 	GameState.reduce_motion = bool(values.reduce_motion)   # UiPip čita Pip.reduce_motion iz ovoga
 	# FIX-TEL-6b: prekidač u Settings djeluje odmah i na Pipove koji već dišu.

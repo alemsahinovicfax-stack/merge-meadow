@@ -73,6 +73,13 @@ const COUNTDOWN_MAX_STEP := 0.1
 const _STATE_RUNNING := 0
 ## Build 22: tap ispod HUD-a — ovoliko px razmaka od dna čipova / pauze (prst je širok).
 const TAP_HUD_PAD := 40.0
+## Run tap: tap za vrijeme lekcije kretanja ne pomjera Pipa na kartici lekcije i ovoliko oko nje (Skip).
+const TAP_CARD_PAD := 16.0
+## Run tap: lekcije kretanja spominju tap samo kad je uključen (Settings → Tap to move, default uključen).
+const GUIDE_MOVE_TEXT := "Swipe left or right to change lanes. Try both ways!"
+const GUIDE_MOVE_TAP_TEXT := "Swipe left or right to change lanes, or tap either side. Try both ways!"
+const GUIDE_DODGE_TEXT := "Logs and hay end the run. Swipe to a free lane."
+const GUIDE_DODGE_TAP_TEXT := "Logs and hay end the run. Swipe or tap to a free lane."
 const _STATE_ENDED := 1
 const _STATE_PAUSED := 2
 ## Poslije „Keep running": meni je zatvoren, ide 3 → 2 → 1, staza još stoji.
@@ -735,7 +742,7 @@ func _guide_begin_swipe() -> void:
 	_state = _STATE_GUIDE
 	var o := Guide.start(self, "run_swipe", [{
 		"title": "Swipe to move",
-		"text": "Swipe left or right to change lanes. Try both ways!",
+		"text": GUIDE_MOVE_TAP_TEXT if GameState.tap_to_move else GUIDE_MOVE_TEXT,
 		"target": _guide_around(player, Vector2(170, 150)),
 		"round": true,
 		"gesture": "swipe",
@@ -753,7 +760,7 @@ func _guide_begin_obstacle(ob: Node2D) -> void:
 	_state = _STATE_GUIDE
 	var o := Guide.start(self, "run_obstacle", [{
 		"title": "Dodge!",
-		"text": "Logs and hay end the run. Swipe to a free lane.",
+		"text": GUIDE_DODGE_TAP_TEXT if GameState.tap_to_move else GUIDE_DODGE_TEXT,
 		"target": func() -> Rect2:
 			var a: Rect2 = _guide_around(ob, Vector2(110, 90)).call()
 			var b: Rect2 = _guide_around(player, Vector2(110, 120)).call()
@@ -1221,8 +1228,15 @@ func _calculate_lanes() -> void:
 
 ## Build 22 (Tap to move): tap pomjera Pipa samo dok run teče, bez vodiča, i ne u pojasu HUD-a
 ## gore (pauza, čipovi) — Player dobija svaki dodir prije dugmadi (_input).
+## Run tap (2026-12-29): i u lekciji koja čeka potez (run_swipe, run_obstacle — tekst kaže „or tap"),
+## ali ne na njenoj kartici (Skip). Lekcije s dugmetom pauziraju stablo ili ne čekaju potez.
 func _tap_allowed(at: Vector2) -> bool:
-	if _state != _STATE_RUNNING or Guide.is_running() or get_tree().paused:
+	if get_tree().paused:
+		return false
+	if _state == _STATE_GUIDE:
+		if not _guide_takes_tap(at):
+			return false
+	elif _state != _STATE_RUNNING or Guide.is_running():
 		return false
 	# Samo header (čipovi, pauza, Endless) — traka napretka je u TopHud, ali nije dugme.
 	var hud_bottom := 0.0
@@ -1230,6 +1244,16 @@ func _tap_allowed(at: Vector2) -> bool:
 		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
 			hud_bottom = maxf(hud_bottom, c.get_global_rect().end.y)
 	return at.y > hud_bottom + TAP_HUD_PAD
+
+
+## Run tap: lekcija kretanja u toku čeka potez, a tap nije na njenoj kartici.
+func _guide_takes_tap(at: Vector2) -> bool:
+	if not Guide.is_running():
+		return false
+	var o: GuideOverlay = Guide.active
+	if str(o.current().get("wait", "")) != "action":
+		return false
+	return not o.card_rect().grow(TAP_CARD_PAD).has_point(at)
 
 
 func _clear_world_entities() -> void:
