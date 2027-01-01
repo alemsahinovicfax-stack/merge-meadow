@@ -57,15 +57,16 @@ Provjeri da se projekt i scena učitaju bez grešaka, bez GUI-a:
 - `--quit-after N` = odradi N frame-ova pa izađi.
 - Ako konzola pokaže `SCRIPT ERROR` → popravi prije nego što otvoriš editor.
 
-**D0-F smoke suite** (`game/scripts/dev/`):
+**D0-F smoke suite** (`game/scripts/dev/`): pokreći kroz `.\scripts\smoke-all.ps1 -Workers 1 -Filter <ime>` (svaki smoke dobije svoju kopiju APPDATA).
+
+**Pravi save je zaštićen (review N-47, [[greske-katalog|greske-katalog]] #415):** skripta iz `res://scripts/dev/` pokrenuta s pravim APPDATA (`%APPDATA%\Godot\app_userdata\Merge Meadow`) ne piše ništa u `user://` i ugasi se sa izlazom **3** i porukom `MM SMOKE REFUSED`. Ručno pokretanje zato ide sa scratch APPDATA:
 
 ```powershell
-$g = "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe"
-$p = "game"
-foreach ($s in @("meta_hub_flow_smoke","loot_camp_nav_smoke","shop_open_smoke","save_persistence_smoke","balance_snapshot")) {
-  & $g --headless --rendering-driver opengl3 --path $p --script "res://scripts/dev/$s.gd"
-}
+$g = "$env:USERPROFILE\Desktop\Godot_v4.7-stable_win64.exe"; $real = $env:APPDATA; $env:APPDATA = "$env:TEMP\mm_manual"
+try { & $g --headless --rendering-driver opengl3 --audio-driver Dummy --path game --script "res://scripts/dev/<ime>.gd" } finally { $env:APPDATA = $real }
 ```
+
+Alat koji namjerno mijenja pravi save (npr. `grant_test_seeds_and_flowers.gd`) ide sa `MM_ALLOW_REAL_SAVE=1`. GUT ima istu zaštitu od #304 (`test/save_guard.gd`, isto pravilo u `scripts/autoload/real_save_guard.gd`).
 
 Matrica: [[../../06-production/_archive/d0-functional-audit|d0-functional-audit]] (arhiva).
 

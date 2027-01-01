@@ -7,7 +7,7 @@ povezano:
   - _index
   - ../../02-design/kontrole-i-input
   - greske-katalog
-ai_sažetak: "Touch/swipe input u Godotu — miš je poseban „prst“ (emulacija isključena), potez tokom prevlačenja (50 px), druga staza 160 px + 16 px poslije slijetanja (build 22 P3/P3b), Tap to move u Settings (default isključen), ignoriranje vertikale, enable/disable."
+ai_sažetak: "Touch/swipe input u Godotu — miš je poseban „prst“ (emulacija isključena), potez tokom prevlačenja (50 px), druga staza 160 px + 16 px poslije slijetanja (build 22 P3/P3b), Tap to move u Settings (od 2026-12-29 default uključen, zastavica `tap_to_move_chosen`; tap radi i u lekciji kretanja van kartice), ignoriranje vertikale, enable/disable."
 ---
 
 # Input i touch
@@ -43,13 +43,16 @@ Lijeva → desna u jednom potezu ≈ 50 + 160 = **~210 px** (~1,4 cm; build 21 j
 
 ### Tap to move (build 22)
 
-- Settings → Gameplay → „Tap to move“ (ispod Reduce motion), **po defaultu isključen**. Snima se u `settings.cfg` (`tap_to_move`), u igri je `GameState.tap_to_move`.
+- Settings → Gameplay → „Tap to move“ (ispod Reduce motion). Snima se u `settings.cfg` (`tap_to_move`), u igri je `GameState.tap_to_move`.
+- *Ažurirano 2026-12-29 (run tap, vlasnik: „kad kliknem na lijevu stranu … da Pip skoči lijevo"):* **po defaultu uključen**, i za postojeće igrače koji prekidač nisu dirali. `UiSettings.tap_to_move_of`: snimljena vrijednost vrijedi samo uz `tap_to_move_chosen = true`, a tu zastavicu postavlja samo dodir prekidača u Settings. Bez nje je uključeno, jer `_save` snima cijeli rječnik, pa `tap_to_move: false` iz settings.cfg builda 22–24 ne znači izbor igrača (katalog #430). Build 22 nikad nije bio na Playu, pa ručno isključen tap ima samo vlasnik na test buildu.
 - Tap = pušten prst bez poteza: pomak < `TAP_MAX_PX` = 24 px i trajanje < `TAP_MAX_MS` = 300 ms (`_try_tap`). Lijeva polovina ekrana = staza lijevo, desna = desno. U zid — ništa.
-- `tap_gate` = `run_controller._tap_allowed`: tap ne radi iznad dna headera + 40 px (pauza, čipovi, Endless), dok vodič radi, u pauzi, odbrojavanju i poslije kraja runa.
+- `tap_gate` = `run_controller._tap_allowed`: tap ne radi iznad dna headera + 40 px (pauza, čipovi, Endless; u modu za ljevake pauza je lijevo, pojas je isti), u pauzi, odbrojavanju, poslije kraja runa (i Revive ponude) i dok lekcija s dugmetom stoji.
+- *2026-12-29:* lekcija koja čeka potez (`run_swipe`, `run_obstacle`, `wait: action`) prima tap van svoje kartice (`card_rect` + `TAP_CARD_PAD` 16 px, tu je Skip). Tekst lekcije tada kaže „or tap either side" / „Swipe or tap to a free lane" (samo kad je tap uključen). Katalog #431.
+- Dva palca naizmjenično: svaki prst (index) ima svoj potez, tap se okida na puštanje, a svaki `_step` kreće tween s trenutne x — L-D-L-D svakih 60–170 ms daje korak po tapu (smoke §13, bench „tap geste").
 
 ## Pravila
 
-- **Prag** (`SWIPE_THRESHOLD`) sprječava da tap slučajno mijenja lane (osim kad je igrač sam uključio Tap to move).
+- **Prag** (`SWIPE_THRESHOLD`) sprječava da kratak potez mijenja lane. Tap (pomak < 24 px, < 300 ms) mijenja lane jer je Tap to move po defaultu uključen. Pomak 24–50 px nije ni tap ni swipe.
 - **Ulaz isključen** (pauza, odbrojavanje, kraj runa, priprema poslije Revive) briše sve prste — prst koji je ostao na ekranu ne nastavlja potez poslije.
 - **Ignoriraj vertikalu** (`absf(delta.x) < absf(delta.y)`) da scroll gore/dolje ne triggera lane promjenu.
 - **Enable/disable input** kad run nije aktivan (loot ekran):

@@ -19,10 +19,14 @@ const WEEKLY_SEED_MULT := 1.5
 const WEEKLY_BLOOM_COINS := 150
 ## Formula indeksa: godina × 53, da prelaz sedmice 53 → 1 ne ponovi istu vrstu.
 const YEAR_STRIDE := 53
+const MAX_BLOOM_WEEKS := 12
 
 ## Sedmica u kojoj je zadnji put pokupljen bloom (ključ ISO sedmice) i da li je pokupljen.
 var week: String = ""
 var bloomed: bool = false
+## Review N-46: zadnjih MAX_BLOOM_WEEKS sedmica s bloomom. Sat koji je bio ispred pa se vratio vrati i
+## sedmicu — bloom ranije sedmice tada ne smije ponovo (jedna oznaka „week" to ne zna).
+var bloomed_weeks: Array[String] = []
 ## Izbor ove sedmice po sezoni ({sezona: vrsta}) i ISO sedmica kojoj pripada. Nova sedmica ga briše.
 var picks_week: String = ""
 var picks: Dictionary = {}
@@ -44,6 +48,13 @@ func apply_from_save(data: Dictionary) -> void:
 	var d: Dictionary = raw if raw is Dictionary else {}
 	week = str(d.get("week", ""))
 	bloomed = bool(d.get("bloomed", false))
+	bloomed_weeks.clear()
+	var raw_weeks: Variant = d.get("weeks", [])
+	if raw_weeks is Array:
+		for w: Variant in raw_weeks:
+			_note_bloom_week(str(w))
+	if bloomed:
+		_note_bloom_week(week)
 	picks_week = str(d.get("picks_week", ""))
 	picks = {}
 	var raw_picks: Variant = d.get("picks", {})
@@ -53,7 +64,10 @@ func apply_from_save(data: Dictionary) -> void:
 
 
 func to_save_dict() -> Dictionary:
-	return {SAVE_KEY: {"week": week, "bloomed": bloomed, "picks_week": picks_week, "picks": picks.duplicate()}}
+	return {SAVE_KEY: {
+		"week": week, "bloomed": bloomed, "weeks": bloomed_weeks.duplicate(), "picks_week": picks_week,
+		"picks": picks.duplicate(),
+	}}
 
 
 # ── Sedmica ──────────────────────────────────────────────────────────────────
@@ -163,7 +177,24 @@ func weight_mult(type_id: String) -> float:
 # ── Weekly bloom ─────────────────────────────────────────────────────────────
 
 func bloomed_this_week() -> bool:
-	return bloomed and week == current_week_key()
+	var wk := current_week_key()
+	if (bloomed and week == wk) or bloomed_weeks.has(wk):
+		return true
+	# N-46: iskorišten dan igre (sat vraćen, pa opet naprijed) iz sedmice prije zadnjeg blooma — bloom
+	# te sedmice je možda uzet prije nego što je ispao sa liste; ne daje se ponovo.
+	return (
+		not bloomed_weeks.is_empty() and wk < bloomed_weeks.back()
+		and _owner != null and _owner.has_method("is_game_day_reused") and bool(_owner.is_game_day_reused())
+	)
+
+
+func _note_bloom_week(wk: String) -> void:
+	if wk.is_empty() or bloomed_weeks.has(wk):
+		return
+	bloomed_weeks.append(wk)
+	bloomed_weeks.sort()
+	while bloomed_weeks.size() > MAX_BLOOM_WEEKS:
+		bloomed_weeks.remove_at(0)
 
 
 ## Prvi T3 sjemenke sedmice u Areni ove sedmice → coini (vraća iznos; 0 = ništa).
@@ -172,6 +203,7 @@ func try_bloom(type_id: String) -> int:
 		return 0
 	week = current_week_key()
 	bloomed = true
+	_note_bloom_week(week)
 	_owner._add_coins(WEEKLY_BLOOM_COINS, "week")
 	_owner.save_player_save_soon()
 	return WEEKLY_BLOOM_COINS

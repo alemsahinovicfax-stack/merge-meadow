@@ -2438,6 +2438,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** rok 20 s (provjera je „gotovo dok je Journal van ekrana", ne brzina) i smoke ispiše izmjereno vrijeme, da se rast vidi u logu.
 **Pravilo:** rok smokea koji čeka pripremu huba izmjeri se u punom hubu integracije, ne na grani paketa, i ima bar 2× rezerve; smoke ispiše izmjereno vrijeme. Prije podizanja roka A/B (uz sondu), da se ne sakrije stvarno usporenje.
 
+## #247 — odobrena promjena dizajna okrene assert u GUT-u, a smoke s istom tvrdnjom ostane star
+
+**Datum:** 2026-12-31 (integracija sljedećeg builda, pun `smoke-all -CleanSave` talasa 2)
+**Simptom:** `ads_only_design_smoke` pada: „v1 tab should be 336 wide, got 249.0" i „v1 tabs should sit at 24 / 372 / 720, got [24, 285, 546, 807]". Igra crta tendu tačno po dizajnu za 4 taba.
+**Uzrok:** U3a (O1, odobreno 31. 12.) pokazuje Support i bez kupovina pravim novcem, pa Shop u v1 ima 4 taba. Grana je okrenula dva GUT asserta koja su tvrdila suprotno (`test_iap_switch`, `test_coin_offers`), ali `ads_only_design_smoke` (build 19, ads-only paket) je tvrdio „v1 = 3 taba" fiksnim brojevima. Krugovi paketa ga nisu puštali (nije Support / Shop izbor), pa je pao tek u punom krugu.
+**Rješenje:** smoke uzme broj tabova od stranica (`UiShopV2.visible_tabs()`, ugovor `tab_visible()`), traži da ih traka pokaže tačno toliko i provjeri raspored iz dizajna za taj broj (3 taba 336 / 24·372·720, 4 taba 249 / 24·285·546·807).
+**Pravilo:** kad odobrena promjena okrene neku tvrdnju, `grep` po cijelom `game/scripts/dev/` i `game/test/` za istu tvrdnju (broj tabova, tekst, mjere), ne samo testove koji padnu u krugu paketa. Smoke ne tvrdi broj nečega što drugi ugovor određuje: pita taj ugovor.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
@@ -2599,6 +2607,39 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `gut-run.ps1` skuplja skripte iz tog upozorenja i tada izlazi sa **5** („Test scripts did not load and were skipped“). Zeleni krug (800 / 800 poslije `--import`) nema nijedno takvo upozorenje. Smoke koji zove metodu novog API-ja prvo provjeri `has_method` (inače poziv prekine funkciju prije ijedne provjere i smoke kaže OK).
 **Pravilo:** broj pokrenutih testova i preskočene skripte su dio ishoda, ne samo pali testovi. Poslije prelaska grane prvo `--import` (keš klasa). A/B koji „prolazi“ na starom kodu prvo provjeri da li je test uopšte pokrenut.
 
+## #414 — skok sata unaprijed zamrzne dnevne nagrade dok kalendar ne stigne
+
+**Datum:** 2026-12-31 (sljedeći build · review N-46; nastavak #403 i #409)
+**Simptom:** sat telefona ode 10 dana naprijed (ručno ili pogrešan datum mreže), igrač uzme sanduk, pa se sat vrati: sanduk, Pipov poklon, dnevni ciljevi, Free coins, strop Arene i sjeme berbe stoje do dana na koji je sat bio otišao (ovdje 9 dana bez dnevnih nagrada).
+**Uzrok:** #409 je dan igre napravio „samo naprijed" (`max_seen_day`), da sat unazad ne daje ništa. Za sat koji se vrati s pogrešne budućnosti nije bilo izlaza.
+**Rješenje:** `GameState.game_day()`: kad je zapamćeni dan više od `CLOCK_FIX_DAYS` (2) ispred sata uređaja, dan igre postaje današnji (`_unfreeze_game_day`). Varanje sa satom ne daje ništa više nego danas:
+- dan čije su nagrade uzete dok je sat bio naprijed ostaje uzet (`day_reused`: dnevni limiti iskorišteni, sjeme berbe zatvoreno);
+- svjež je samo dan koji je skok unaprijed preskočio (`day_gap_from` / `day_gap_to`), i samo jednom;
+- weekly bloom pamti sedmice koje su cvjetale (`WeeklySeedDomain.bloomed_weeks`, najviše 12);
+- pošten igrač gubi najviše jedan dan.
+Bilješka `clock_fix` → `err_clock` bez datuma (`a` 3 / 7 / 30, `f`; iza `ERROR_EVENTS_ENABLED`). GUT `test_clock_fix` (12): +10 dana pa nazad pa normalan dan; 2 dana nazad čeka, 3 popravi; varanje naprijed-nazad nikad ne da isti dan dvaput (put od 25 dana: bez duplikata); sat koji stalno skače na isti pogrešan dan dobije sanduk svaki pravi dan; bloom, polje, stari save, restart, analitika. A/B na kodu prije popravke (`11f2f39`): pada 9 od 12. Prolaze samo tri testa protiv varanja (isti dan dvaput, naprijed-nazad, bloom jednom sedmično) — zamrzavanje ni prije nije davalo ništa više, popravka to drži.
+**Pravilo:** zaštita od sata unazad mora imati izlaz za sat koji je bio pogrešno naprijed. Dan igre se smije vratiti samo tako da nijedan dan ne da nagrade drugi put: uzet dan ostaje uzet, svjež je samo dan koji igra nikad nije vidjela.
+
+## #415 — zaštita pravog savea samo u GUT-u: smoke pokrenut ručno piše vlasnikov save
+
+**Datum:** 2026-12-31 (sljedeći build · review N-47; nastavak #304)
+**Simptom:** agent ili vlasnik pokrene jedan smoke direktno (`godot --path game -s res://scripts/dev/x_smoke.gd`, bez scratch APPDATA). Smoke snimi coine, sezonu, `reduce_motion`, tokene analitike i marker sesije u pravi folder (`%APPDATA%\Godot\app_userdata\Merge Meadow`).
+**Uzrok:** #304 je zaštitio samo GUT (pre-run hook `test/save_guard.gd`). Dev skripte (316 sa `_initialize` u `scripts/dev/`) nemaju zajedničku bazu, a pisači u `user://` su u igri.
+**Rješenje:** `scripts/autoload/real_save_guard.gd` (preload, bez class_name): skripta glavne petlje iz `res://scripts/dev/` + `user://` pod `%USERPROFILE%\AppData\Roaming` (isto pravilo kao #304, jedno mjesto) = `writes_blocked()`. Tada:
+- nijedan pisač ne piše: save (`_write_save_atomic`, karantin, reset), `settings.cfg`, `analytics.json`, `session_state.cfg`, `in_app_review.cfg`, `dev_flags.cfg`, `ads_debug.cfg`, `balance_log.csv`, `CampSmokeUtil.restore_save`;
+- `GameState._ready` ispiše `MM SMOKE REFUSED: …` (kako pokrenuti) i ugasi proces poslije prvog frejma sa izlazom **3** (ponovi ga i pri gašenju, da smoke koji sam zove `quit(0)` ne izgleda kao prošao).
+Igra, GUT (svoja zaštita) i sve `.ps1` skripte (smoke-all, phone-like-run, screen-matrix, redesign-bench / -bake, ui-redesign-capture, release-check: sve već daju scratch APPDATA) rade kao prije. `MM_ALLOW_REAL_SAVE=1` namjerno pusti alat na pravi save (`grant_test_seeds_and_flowers.gd`). GUT `test_real_save_guard` (6): odluka u oba smjera, komandna linija, isto pravilo kao GUT; save i settings stoje kad je blokirano, a pišu kad nije. Pravi krug na lažnom „pravom" profilu (`USERPROFILE` i `APPDATA` u scratchu, `save_persistence_smoke`): izlaz 3, `player_save.json` i `settings.cfg` bajt po bajt isti (piše samo engine u `logs/`, kao i igra); isti krug sa `MM_ALLOW_REAL_SAVE=1`: `save_persistence_smoke OK`.
+**Zamka (mjereno, prva verzija):** samo ugašeni pisači + izlaz poslije prvog frejma su bili GORI od ništa. `quit()` gasi proces tek na kraju frejma, a `save_persistence_smoke` u tom frejmu (poslije `await process_frame`) sam briše `player_save.json` (`DirAccess.remove_absolute`). Snimanje i vraćanje backupa su tada blokirani, pa je save na lažnom „pravom" profilu nestao. Zato `GameState._ready` skine skriptu s glavne petlje (`set_script(null)`): od nje prođe samo `_initialize`, a nijedna od 316 dev skripti tu ne piše u `user://` (provjereno skriptom).
+**Pravilo:** novi pisač u `user://` (u igri ili u pomoćniku smokeova) prvo pita `RealSaveGuard.writes_blocked()`. Dev skripta se ručno pokreće sa scratch APPDATA (dev-workflow.md § 2).
+
+## #416 — tap na splashu okine dugme Homea: dodir iz prvog frejma stigne poslije njega
+
+**Datum:** 2026-12-31 (sljedeći build · review N-48; krug 8 skraćuje prozor, postojalo i prije)
+**Simptom:** igrač tapne splash dok se igra pali; kad se Home pojavi, Play je već pritisnut (otvori se polje ili krene run), a Home nije ni vidio. Potvrđeno smokeom (2026-12-31): pravi `InputEventScreenTouch` (pritisak + puštanje) poslan usred prvog frejma huba, na mjestu gdje će biti Play, stigne na početku sljedećeg frejma i okine Play (`splash_tap_fired=1`), i kao `-s` skripta i na pravom hladnom startu (`MM_BOOT_PREFETCH=1`).
+**Uzrok:** hub gradi Home u svom prvom frejmu (`_finish_boot`), a splash ostaje dok se taj frejm ne nacrta. Dodir iz tog vremena ulaz preda na početku sljedećeg frejma, kad je Home već tu, a ulaz nije blokiran. Blokada `SceneRouter.is_input_blocked()` (400 ms) postoji samo poslije `change_to`. Prijedlog iz reviewa („sva dugmad već poštuju blokadu") ne bi pomogao: Play (`HomeV3PlayButton._gui_input`) je ne pita.
+**Rješenje:** `SceneRouter.guard_boot_touches()`: na hladnom startu (isti uslov kao boot prefetch) root ne prima ulaz (`gui_disable_input`) do procesnog frejma POSLIJE prvog frejma, tačno ono što je stiglo dok je splash bio vidljiv. Pritisak progutan → ni puštanje ne okida. Root koji je isključio neko drugi ne dira; router koji nestane vrati ulaz. Smoke `splash_tap_smoke`: prije popravke `splash_tap_fired=1`, poslije 0, a tap kad je Home na ekranu okine Play tačno jednom (oba načina pokretanja). GUT `test_scene_router_boot` +3 (dva frejma, tuđi isključen root, obrisan router). Na telefonu nije provjereno; smoke koristi isti red ulaza (`Input` drži dodir do sljedećeg flush-a).
+**Pravilo:** ulaz koji stigne u frejmu poslije dugog frejma je napravljen DOK je taj frejm trajao (igrač nije vidio novi ekran). Ekran koji se pojavi poslije dugog frejma (start, prelaz) ne smije primiti dodir iz tog vremena, a „sva dugmad pitaju blokadu" se provjeri, ne pretpostavi.
+
 ## #420 — `GlyphCacheTrim` obriše unos keša fonta iz kog se upravo crta: tekst postane pun crni pravougaonik
 
 **Datum:** 2026-12-29 (sljedeći build, QA kritičar Q-01 i Q-15, [[06-production/sljedeci-build/qa-popravke|qa-popravke]]; nastavak #142)
@@ -2624,6 +2665,22 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 9 provjera (Q-04 7, Q-13 2). Poslije snimanja na pauzi snimljeno stanje postaje novo polazno, inače izbor poslije povratka u igru koji je jednak starom stanju ne bi bio primijenjen (smoke je to uhvatio).
 **Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
 
+## #430 — promjena defaulta postavke: vrijednost iz settings.cfg ne kaže da je igrač birao
+
+**Datum:** 2026-12-29 (run tap: „Tap to move" po defaultu uključen, grana `claude/run-tap-default`)
+**Simptom (izbjegnut):** naivna migracija „ako je `tap_to_move` false, upali ga" bi upalila i igraču koji ga je sam ugasio. Obratno, „poštuj snimljeno" bi ostavila ugašeno svakome ko je ikad snimio bilo koju postavku.
+**Uzrok:** `SettingsScreen._save` i `Reminders` snimaju **cijeli rječnik** postavki. Promjena muzike zato u settings.cfg upiše i `tap_to_move: false` (stari default), a to nije igračev izbor. Po vrijednosti se ne može razlikovati „nije dirao" od „ugasio je".
+**Rješenje:** zastavica `tap_to_move_chosen` u settings.cfg postavlja se samo kad igrač dodirne prekidač (`settings_screen._on_toggle`). `UiSettings.tap_to_move_of` uzima snimljenu vrijednost samo uz zastavicu, a inače vraća novi default (uključeno). `load_settings` / `save_settings` primaju putanju, pa GUT `test_tap_to_move_default` radi s pravim ConfigFileom.
+**Pravilo:** kad se mijenja default postavke koja se snima uz ostale, dodaj zastavicu „igrač birao" (ili verziju defaulta) i migriraj po njoj, nikad po vrijednosti. Prije toga provjeri u `play-uploads.md` koji je build uopšte imao tu postavku (ovdje build 22, koji nikad nije bio na Playu).
+
+## #431 — tap_gate odbija tap u lekciji koja ga spominje (Player dobija dodir prije kartice)
+
+**Datum:** 2026-12-29 (run tap)
+**Simptom:** lekcija prvog runa „Swipe to move" čeka potez lijevo i desno. Sa „or tap either side" u tekstu tap ne bi radio, jer `_tap_allowed` odbija sve dok `Guide.is_running()`.
+**Uzrok:** build 22 je odbijao tap za vrijeme bilo koje lekcije. `Player._input` dobija svaki dodir prije GUI-ja, pa bi tap na karticu (Skip) pomjerio Pipa. Lekcija tipa `wait: action` pušta dodire kroz overlay (`MOUSE_FILTER_IGNORE`), ali tap nikad nije stizao do koraka.
+**Rješenje:** `_tap_allowed` u stanju `_STATE_GUIDE` pita `_guide_takes_tap`: korak čeka potez (`wait == "action"`), a tap nije na `card_rect()` + 16 px. Lekcije s dugmetom pauziraju stablo, pa ih gate i dalje odbija. `run_lane_swipe_smoke` §10 / §13: tap na karticu ne radi ništa, a swipe desno + tap lijevo završi lekciju (ne kao Skip).
+**Pravilo:** gesta koju tekst lekcije spominje mora proći kroz isti gate kao u igri. Sve što čita `_input` prije GUI-ja mora isključiti karticu vodiča (`card_rect`), ne cijelo vrijeme lekcije.
+
 ## #463 — brisanje smokea izbačene funkcije obriše i provjere koje važe za ostatak igre
 
 **Datum:** 2026-12-31 (Mochi izbačen, `docs/06-production/sljedeci-build/mochi-izbacen.md`)
@@ -2639,6 +2696,75 @@ GUT `test_save_guard` (5). Dokaz:
 **Uzrok:** stretch je `canvas_items` sa osnovom 1080×1920 i aspektom `KEEP`. Za ekran viši od 16:9 `GameState._apply_tall_screen()` prebaci aspekt na `EXPAND`, pa stranica postane viša. Poziva se na boot i na `size_changed` prozora, ali u headless `-s` skripti promjena `root.size` to ne pokrene. Zato ga svi smokeovi na više omjera zovu ručno (`daily_goals_smoke`, `app_update_smoke`). Širi ekran (1440×1920) namjerno ostaje 1080×1920.
 **Rješenje:** poslije `root.size = …` pozovi `GameState._apply_tall_screen()` pa sačekaj 2 frejma (kao `daily_goals_smoke` korak 9). Proba ispisuje vidljivi pravougaonik za svaku veličinu.
 **Pravilo:** test na više omjera mora ispisati `get_visible_rect()` i provjeriti da je na visokom ekranu (1080×2400) stranica zaista viša od 1920. Inače ne zna testira li išta. Šablon: `daily_goals_smoke._step_sizes`.
+
+## #467 — „klik ne radi" u Shopu nije bio bag unosa nego ugašeno dugme
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** vlasnik (miš, laptop) klikne kupljenu stvar ili prozor kartice u Looksu — ništa se ne desi.
+**Uzrok:** stari Looks za `owned` crta ugašeno „✓ Yours" (`is_tappable` false), a prozor kartice nema radnju. Klik stiže do dugmeta, samo ga dugme ignoriše.
+**Dijagnostika:** sonda s pravim klikom (`Input.parse_input_event`, prozor van ekrana), spisak kontrola ispod tačke i stanje dugmeta.
+**Rješenje:** svaka kartica ima radnju (pop-up); ugašeno dugme pušta dodir kartici (`ShopBuyButton.pass_when_idle`).
+**Pravilo:** `looks_no_dead_tap_smoke`: svaki tap mora dati reakciju. Test ide sa saveom kao igračev (s kupljenim stvarima), ne s praznim saveom.
+
+## #468 — `-s` smokeovi napisani bez pokretanja nisu se ni kompajlirali
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); dopuna za #250
+**Simptom:** novi smokeovi U2 nisu prošli ni kompajliranje.
+**Uzrok:** statički su koristili `UiShopLooks`, `UiShopV2`, `LookStagePip`, `UiCoinPrice` i `ShopSheet`: klase koje (i preko ovisnosti) zovu `GameState` / `IAPManager`, kojih u `-s` kompajliranju još nema (#250).
+**Rješenje:** te klase se učitaju u `_run()` kroz `load()`.
+**Pravilo:** smoke se pokrene prije nego što se javi gotovim. Brza provjera bez Godota: skripta koja za svaki `class_name` prati ovisnosti do autoloada i javi koje „otrovne" klase smoke koristi statički.
+
+## #469 — pop-up bez `under` ne sakriva listu ispod (pravilo 5), i niko to ne vidi
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** lista Looksa se crtala ispod neprozirnog pop-upa. Na ekranu se ne vidi, ali troši crtanje.
+**Uzrok:** `LookSheet` nije postavio `under`. Uhvatio ga je samo `look_sheet_smoke` (`is_under_hidden`).
+**Rješenje:** `_sheet.under = self`, kao u Seasons.
+**Pravilo:** svaka nova `ShopSheet` podklasa postavlja `under` ili izričito kaže zašto ne.
+
+## #470 — meni s više pilula nego što stane: zadnja pilula ispod Filtera, tap ide u prazno
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kad je Album postao kategorija (4 pilule), red je bio ~1 100 px u 888 px. Trail je bio pola sakriven, a tap na njega nije mijenjao kategoriju.
+**Rješenje:** pilule se stisnu (`LooksRail.fit_level`); smoke provjerava da sve stoje lijevo od Filtera (`pills_fit`).
+**Pravilo:** kad se doda kategorija, test mjeri širinu reda, ne samo da pilula postoji.
+
+## #471 — zvuk s cooldownom „nestane" u testu koji tapka brže od igrača
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** Take off odmah poslije Wear nije pustio zvuk u smokeu.
+**Uzrok:** `wear` ima cooldown 250 ms (`sounds.json`). Nije bag igre.
+**Rješenje:** test čeka 0,3 s.
+**Pravilo:** prije provjere `_heard(x)` pogledaj `cooldown_ms` tog zvuka.
+
+## #472 — `redesign-bake.ps1 -RevertEolNoise` u svježem worktreeju vraća fajl po fajl
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** 972 fajla ≈ 40 min, i sudar s drugim `git checkout` na `index.lock`.
+**Rješenje:** jedan `git diff --ignore-cr-at-eol --name-only`, pa `git checkout` u paketima (`xargs -0 -n 100`, #465).
+**Pravilo:** masovno vraćanje fajlova ide u paketima, nikad jedan `git` poziv po fajlu.
+
+## #473 — `Start-Process -PassThru` bez `$p.Handle` vrati prazan `ExitCode`
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** poslije `WaitForExit` je `ExitCode` prazan, pa skripta ne zna je li Godot pao.
+**Rješenje / pravilo:** u PowerShellu 5.1 odmah poslije pokretanja `$null = $p.Handle`; tek tada `ExitCode` poslije `WaitForExit` ima vrijednost.
+
+## #474 — Gradient id u regexu pečenja
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); u nacrtu U2-a bilo #340
+**Simptom:** pečeni PNG dijela scene ispadne prazan.
+**Uzrok:** `s-sun` / `g-sun` su id-jevi `radialGradient`, pa ih `extract` „nađe" kao dio.
+**Pravilo:** regex dijelova gađa samo crteže (`cloud-*`), ne id-jeve iz `<defs>`.
+
+## #475 — `position.x = …` na Controlu s anchorima „ispeče" širinu u offsete
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); ispravka `453ff2d`, provjerena tek u krugu integracije poslije spajanja
+**Simptom:** u hubu je Shop › Looks bio 1 128 px (ekran 1 080), pa je desni čip zaglavlja bio van ekrana. U samostalnom Shopu sve je bilo uredu.
+**Uzrok:** prelaz taba je klizao stranicu preko `position.x`. Godot tada računa offsete iz trenutne širine, a hub gradi stranicu dok je roditelj uži, pa razlika ostane zauvijek.
+**Dijagnostika:** izmjeri `size` svih stranica u pravom hubu, ne samo u samostalnoj sceni.
+**Rješenje:** `ShopScreen._set_page_x` pomjera `offset_left` i `offset_right` zajedno, pa širina uvijek prati roditelja.
+**Pravilo:** full-rect stranice se ne pomjeraju kroz `position`; smoke mjeri širine stranica u hubu.
 
 ## #480 — `git status --short` stavi navodnike oko putanje s razmakom, pa masovno vraćanje fajlova pukne
 
@@ -2766,6 +2892,85 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 - Ormar prije nove poruke zove `_toast.clear()`, jer važi samo zadnja promjena.
 - GUT `test_only_the_last_toast_stays`; matrica.
 **Pravilo:** crtež u okviru promjenljive visine crtaj u jednoj referentnoj veličini i skaliraj cijeli (ne samo okvir). Pomoćne funkcije za crtanje koje same zovu `draw_set_transform` (`UiHomeV3.draw_text`) brišu tvoju transformaciju: unutar skalirane stranice ih ne zovi. Traka poruka mora imati mjesta za `TOAST_MAX` pilula iznad donje trake, ili pokazuje samo jednu.
+
+## #505 — filter sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst (N-63)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** brzi tapovi u filtriranom Looksu kupe stvar koju igrač nije birao.
+**Uzrok:** kupljena kartica ispadne iz filtera u frejmu kupovine, mreža se složi ponovo i sljedeća kartica dođe pod prst.
+**Rješenje:** kartica koja ispada iz filtera ostaje do sljedećeg izbora igrača.
+**Pravilo:** poslije radnje ništa se ne pomjera ispod prsta. Test: filter + 4 brza tapa pravim dodirom.
+
+## #506 — popravka u jednoj podklasi ne pokriva sestre (N-63 / N-65)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kvar brzih tapova popravljen u Boostsu živi i u Looksu.
+**Uzrok:** blokada tapa iz N-49 je samo u `BoostBuyButton`, ne u zajedničkom dugmetu.
+**Pravilo:** kad se popravlja ponašanje zajedničkog dugmeta, provjeriti sve stranice koje ga koriste.
+
+## #507 — zatvaranje pop-upa mora otkazati njegovu potvrdu (N-64, ponavlja N-59)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** pop-up se zatvori, a potvrda kupovine ostane naoružana.
+**Pravilo:** svaka `ShopSheet` podklasa s kupovinom spaja `closing` na otkazivanje potvrde.
+
+## #508 — ponovo korišteno dugme nosi prolazno stanje na novu stvar (N-65)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** animacija kupovine (`_buying`) preživi promjenu stavke i pojavi se na drugoj stvari.
+**Pravilo:** kad komponenta dobije drugi sadržaj, resetuje prolazna stanja.
+
+## #509 — novi meni / overlay bez Back koda (N-66)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** Back na otvorenom meniju ode korak dalje (BackNav ne zna da je meni otvoren).
+**Pravilo:** sve što se otvara iznad stranice hvata `WM_GO_BACK_REQUEST` i zove `SceneRouter.note_back_handled()` (kao #242).
+
+## #510 — z_index overlaya u istoj listi kao slike s visokim z (N-67)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** zalijepljen meni se crta ispod oznaka na karticama.
+**Pravilo:** overlay ima z iznad najvećeg z kartica (`TAG_Z`), a ispod trake tabova i sheeta. Provjera: zbir z uz roditelje.
+
+## #511 — `kill()` tweena ostavi svojstvo na pola puta (N-68)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** izbor bez animacije naslijedi alfu prekinutog prelaza.
+**Pravilo:** prije `kill()` (ili pri sljedećem primjenjivanju stanja) vrati krajnju vrijednost.
+
+## #512 — smoke ugašen od čuvara izgleda kao bag
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `exit -1` i zadnja greška („X did not close the pop-up").
+**Uzrok:** gušenje i gašenje zbog malo RAM-a (`mm-watchdog/events.log`), ne igra.
+**Pravilo:** prije traženja baga pogledaj `events.log` i ponovi smoke sam.
+
+## #513 — kupovina skloni blok iznad mreže (Spotlight), mreža skoči ispod prsta (N-72)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kao #505, ali za raspored: kupovina skloni Spotlight iznad mreže i kartice skoče.
+**Pravilo:** ništa iznad kartica ne mijenja visinu u frejmu tapa. Stanje koje utiče na raspored (filter, Spotlight) se pamti pri izboru igrača i važi do sljedećeg izbora.
+
+## #514 — zajedničko „otkaži" osvježi cijeli Shop u frejmu tapa (N-64, ponavlja #461 sa Seasons)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `flow.cancel_confirm()` → `changed` → `refresh_shop` (4 stranice): 21–54 ms u Looksu.
+**Rješenje:** stranica koja zna čija je potvrda očisti je tiho i osvježi samo tu karticu i red pop-upa (1,4 ms).
+**Pravilo:** kad se jedna stranica popravi, provjeriti i ostale (#506).
+
+## #515 — kupovina koju odbija nešto osim novca mora se vidjeti prije tapa (N-70)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** sezonski ukras zaključane sezone imao je cijenu; tap je naoružao potvrdu, kupovina vratila „Unlock … first." i kartica rekla „Didn't go through".
+**Rješenje:** stanje dugmeta i odbijanje kupovine čitaju isti izvor (`cosmetic_locked_reason`); tap na takvo dugme kaže razlog, ne „Need N more coins".
+**Pravilo:** svaki razlog odbijanja kupovine je vidljiv na dugmetu prije tapa.
+
+## #516 — test koji drži šav zatvorenim pao tek poslije spajanja (N-71)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `test_look_stages` je tvrdio `is_multi_wear("trail") == false` („čeka set_trail_enabled") i pao tek na kraju.
+**Uzrok:** GUT nije pušten na WIP grani (Trail commit bez testova je lomio svoje testove).
+**Pravilo:** poslije spajanja grane s API-jem pusti cijeli GUT prije prenošenja UI commitova; test šava u poruci kaže koja grana ga otvara.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

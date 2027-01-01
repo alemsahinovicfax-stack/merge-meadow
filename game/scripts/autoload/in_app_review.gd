@@ -28,6 +28,7 @@ const MOMENT_TTL_SEC := 20.0
 const POLL_SEC := 0.25
 const SINGLETON := "PlayInAppReview"
 const STATE_PATH := "user://in_app_review.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 ## Vrste lijepih trenutaka (idu i u analitiku kao `m`).
 const KIND_REWARD := "reward"
 const KIND_SEASON := "season"
@@ -232,6 +233,8 @@ func _load_state() -> void:
 
 
 func _save_state() -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("review", "last_ask_unix", last_ask_unix)
 	cfg.set_value("review", "asks", asks)

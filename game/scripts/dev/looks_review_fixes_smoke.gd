@@ -8,6 +8,8 @@ extends SceneTree
 ##  N-66  Back s otvorenim menijem filtera zatvori meni, hub ostaje na Shopu.
 ##  N-67  zalijepljeni meni kategorija i meni filtera crtaju se iznad slika kartica (z), ispod sheeta.
 ##  N-68  brz prelaz kategorija pa izbor bez animacije (Ormar) → grupa potpuno vidljiva (alfa 1).
+##  N-72  kupovina zadnje nove stvari iz mreže: Spotlight ostaje do sljedećeg izbora igrača, pa 2 brza tapa
+##        poslije kupovine ne padnu na karticu ispod (ne otvore njen pop-up ni ne naoružaju potvrdu).
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/looks_review_fixes_smoke.gd
 
 const COINS := 20000
@@ -114,6 +116,7 @@ func _run() -> void:
 	await _check_close_cancels()
 	await _check_step_after_buy()
 	await _check_back_closes_filter()
+	await _check_spotlight_hold()
 	_finish()
 
 
@@ -401,3 +404,95 @@ func _check_back_closes_filter() -> void:
 		_fail("N-66: Back with the filter menu open left the Shop (hub page %d)" % page)
 	elif not _page.is_visible_in_tree():
 		_fail("N-66: Back with the filter menu open left Looks")
+
+
+# --- N-72 ---
+
+
+## Nova stvar koja se smije kupiti (Trail v2 / N-70: sezonski ukras zaključane sezone ne smije).
+func _buyable(iid: String) -> bool:
+	if _gs.has_method("is_cosmetic_for_sale") and not bool(_gs.call("is_cosmetic_for_sale", iid)):
+		return false
+	return CosmeticCatalog.get_coin_cost(iid) > 0 and CosmeticCatalog.get_coin_cost(iid) <= _coins()
+
+
+func _check_spotlight_hold() -> void:
+	_looks.call("set_filter", 0)
+	await _frames(3)
+	var spot := _looks.call("get_spotlight") as Control
+	var news: Array = (spot.get("items") as Array).duplicate() if spot != null else []
+	if news.is_empty():
+		_fail("N-72: no unowned newest looks for the Spotlight")
+		return
+	var slot := CosmeticCatalog.get_slot(str(news[0]))
+	var grid := (_looks.get("content") as Node).get_node_or_null("LooksSlot_%s/Grid" % slot) as GridContainer
+	if grid == null:
+		_fail("N-72: no grid for %s" % slot)
+		return
+	# Zadnja nova stvar: prva u mreži koja se smije kupiti i ispod koje ima kartica (tu bi pao tap 3).
+	var cols := grid.columns
+	var order: Array[String] = []
+	for c in grid.get_children():
+		if (c as Control).visible and str(c.name).begins_with("CosmeticCard_"):
+			order.append(_id(c as Control))
+	var t_id := ""
+	for i in order.size():
+		if news.has(order[i]) and i + cols < order.size() and _buyable(order[i]):
+			t_id = order[i]
+			break
+	if t_id.is_empty():
+		_fail("N-72: no buyable newest look with a card under it in %s" % slot)
+		return
+	var cos: Object = _gs.get("cosmetics")
+	var owned: Dictionary = (cos.get("owned") as Dictionary).duplicate()
+	for iid in news:
+		if str(iid) != t_id:
+			owned[str(iid)] = true
+	cos.set("owned", owned)
+	_shop.call("refresh_shop")
+	await _frames(3)
+	# Izbor igrača: kategorija (Spotlight se „zapamti" tada).
+	var rail := _looks.call("get_rail") as Control
+	await _tap(rail.call("get_pill", slot) as Control)
+	await _wait(0.6)
+	if not spot.visible or (spot.get("items") as Array) != [t_id]:
+		_fail("N-72: Spotlight should show the one new look left (%s), visible %s items %s" % [t_id, spot.visible, spot.get("items")])
+		return
+	var t := _looks.call("get_card", t_id) as Control
+	var below := _looks.call("get_card", order[order.find(t_id) + cols]) as Control
+	var below_id := _id(below)
+	var below_owned := _owns(below_id)
+	await _scroll_to(t)
+	var pos := (t.get("buy") as Control).get_global_rect().get_center()
+	var y0 := t.get_global_rect().position.y
+	var before := _coins()
+	for i in 4:
+		await TouchDrive.tap(self, pos, 2)
+		await _wait(0.04)
+	await _wait(0.9)
+	if not _owns(t_id) or _coins() != before - CosmeticCatalog.get_coin_cost(t_id):
+		_fail("N-72: two taps should buy %s (owned %s, coins %d → %d)" % [t_id, _owns(t_id), before, _coins()])
+	var moved := t.get_global_rect().position.y - y0
+	if absf(moved) > 1.0:
+		_fail("N-72: buying the last new look moved its card %.0f px under the finger" % moved)
+	if not spot.visible:
+		_fail("N-72: the Spotlight should stay until the next choice (it left and the grid jumped)")
+	var s := _sheet()
+	if bool(s.call("is_open")) and str(s.get("item_id")) != t_id:
+		_fail("N-72: the fast taps after the purchase opened the pop-up of %s (card under the finger)" % s.get("item_id"))
+	var armed := str(_flow.get("confirm_id"))
+	if not armed.is_empty() and armed != t_id:
+		_fail("N-72: the fast taps after the purchase armed the confirm of %s" % armed)
+	if _owns(below_id) != below_owned:
+		_fail("N-72: the fast taps changed %s under the bought card" % below_id)
+	if bool(s.call("is_open")):
+		await _tap(s.get("close_button") as Control)
+		await _wait_sheet(false)
+	_flow.call("cancel_confirm")
+	# Sljedeći izbor (ista kategorija): Spotlight bez novih stvari ode.
+	await _tap(rail.call("get_pill", slot) as Control)
+	await _wait(0.6)
+	if spot.visible and CosmeticCatalog.get_slot(str((spot.get("items") as Array)[0])) == slot \
+			and _owns(str((spot.get("items") as Array)[0])):
+		_fail("N-72: after the next choice the Spotlight should not show bought looks")
+	print("looks_review_fixes_smoke: N-72 bought the last new look %s, card moved %.0f px before the next choice" % [t_id, moved])

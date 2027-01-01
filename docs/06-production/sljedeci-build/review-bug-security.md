@@ -186,9 +186,9 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | N-43 | sitno · alat | U5 `db79c49` | `scripts/dev/redesign_bake.gd` (`stale_pngs`, `_find_pngs`) | `-Prune` briše tuđe slike kad je `out` jednog manifesta iznad foldera drugog | potvrđeno (čitanje) |
 | N-44 | **važno** · UX (spoj) | integracija `ba65ddf` (Q-02 `a0ffd14` × U0a `979efa9`) | `ui/shop/shop_sheet.gd:361`; `autoload/back_nav.gd:80-99, 155` | Back na otvorenom Shop sheetu zatvori sheet i odmah prebaci hub na Home (sheet ne zove `note_back_handled`); pogađa i sheetove U3a, U1 i U3b | **riješeno** · `b9cfbbc` (#242, na integraciji) |
 | N-45 | sitno · UX (spoj) | U3b `5617fb0` × integracija `ba65ddf` | `ui/main_menu.gd:1008` (`ba65ddf`), `:1839-1844` (`5617fb0`) | na Homeu jedan Back zatvori i pregled trake i Boosts sheet ispod njega | **riješeno** · `2b95383` (#243, na integraciji) |
-| N-46 | sitno · dnevne nagrade (rijetko, duga posljedica) | popravke reviewa `55c5657` | `autoload/game_state.gd:146, 1189, 2617` | poslije skoka sata unaprijed dnevne nagrade stoje dok pravi datum ne stigne | potvrđeno (čitanje); odluka vlasnika |
-| N-47 | sitno · proces (postojeće) | integracija `ba65ddf` | `test/save_guard.gd`; 14 skripti u `scripts/dev/` | zaštita pravog savea važi samo za GUT; smoke pokrenut ručno piše pravi save | potvrđeno (čitanje) |
-| N-48 | sitno · dodir (postojeće) | integracija `ba65ddf` (krug 8 skraćuje prozor) | `meta/meta_hub_controller.gd:314`; `autoload/scene_router.gd:98-103` | tap na splashu može pogoditi dugme Homea poslije prvog frejma | **vjerovatno** (telefon) |
+| N-46 | sitno · dnevne nagrade (rijetko, duga posljedica) | popravke reviewa `55c5657` | `autoload/game_state.gd:146, 1189, 2617` | poslije skoka sata unaprijed dnevne nagrade stoje dok pravi datum ne stigne | **riješeno** · `cbb8f6c` (A/B 9 / 12; katalog #414) |
+| N-47 | sitno · proces (postojeće) | integracija `ba65ddf` | `test/save_guard.gd`; 14 skripti u `scripts/dev/` | zaštita pravog savea važi samo za GUT; smoke pokrenut ručno piše pravi save | **riješeno** · `68822de` (lažni profil u oba smjera; katalog #415) |
+| N-48 | sitno · dodir (postojeće) | integracija `ba65ddf` (krug 8 skraćuje prozor) | `meta/meta_hub_controller.gd:314`; `autoload/scene_router.gd:98-103` | tap na splashu može pogoditi dugme Homea poslije prvog frejma | **potvrđeno** (smoke, pravi dodir) · **riješeno** · `2e76e41` (katalog #416) |
 | N-49 | **važno** · ekonomija u igri, UX | U3b `c342a00` (`226b602`) | `ui/boosts/boost_track_card.gd:226-255`; `ui/boosts/boost_track_sheet.gd:448-483`; `ui/shop_buy_button.gd:65-73, 113-131` | za 0,6 s „✓ Lv N" dugme se može tapnuti: treći tap naoruža nevidljivu potvrdu, četvrti kupi sljedeći nivo | potvrđeno (čitanje) |
 | N-50 | sitno · UX | U3b `c342a00` | `boost_track_card.gd:29, 226-236`; `boost_track_sheet.gd:58, 448-459` | potvrda traka mimo `ShopPurchaseFlow`: preživi promjenu taba, više potvrda istovremeno | potvrđeno (čitanje) |
 | N-51 | sitno · tekst (Pillar 2 iskrenost) | U3a `5df5f69` | `visual/ui_shop_boosters.gd:107, 109` | bez IAP-a: „not available in your country yet", a IAP je isključen svugdje | potvrđeno (čitanje) |
@@ -1316,6 +1316,7 @@ Odgovori na tri pitanja koordinatora:
   - (a) ostaviti kako jeste i dodati red u FAQ / podršku;
   - (b) dan više od 2 dana ispred pravog datuma računati kao grešku sata. Tada `max_seen_day` i zadnje dane nagrada spustiti na jučer, jednom po skoku. Varalica tako dobije najviše jednu nagradu više po skoku, a pošten igrač ne čeka mjesecima;
   - u oba slučaja dodati GUT test „skok godinu unaprijed pa nazad".
+- **Status:** **riješeno** `cbb8f6c` (grana `claude/fix-review-small`, 2026-12-31). Koordinator je odlučio (vlasnik mu je dao pravo): varijanta (b), ali strože. Dan igre postane današnji kad je zapamćeni dan više od 2 dana ispred sata. Dan čije su nagrade već uzete ostaje uzet, a svjež je samo dan koji je skok preskočio, i to jednom. Varalica zato ne dobije ništa više nego danas, a pošten igrač gubi najviše jedan dan. Uz to: event `err_clock` bez datuma. GUT `test_clock_fix` ima 12 testova (među njima +10 dana pa nazad, pa normalan dan); na starom kodu pada njih 9. Detalji su u katalogu #414.
 
 ### N-47 · Zaštita pravog savea važi samo za GUT; smoke pokrenut ručno piše pravi save — sitno (proces, postojalo i prije)
 
@@ -1326,6 +1327,11 @@ Odgovori na tri pitanja koordinatora:
 - **Scenarij:** agent ili vlasnik pokrene jedan smoke direktno da brže provjeri popravku. Test snimi svoje stanje u vlasnikov pravi save: coine, sezonu, `reduce_motion`, tokene.
 - **Dokaz:** čitanje. `godot-run.ps1` (vlasnikova igra) jedini namjerno koristi pravi save.
 - **Prijedlog:** zajednički pomoćnik smokeova (`SmokeWait` ili novi `smoke_save_guard.gd` u `scripts/dev/`) na startu zove isto pravilo kao `SaveGuard.refusal()` i ugasi smoke s jasnom porukom. `MM_ALLOW_REAL_SAVE=1` ga može namjerno preskočiti.
+- **Status:** **riješeno** `68822de` (grana `claude/fix-review-small`).
+  - `RealSaveGuard` drži jedno pravilo za GUT i dev skripte. Dev skripta na pravom folderu ne piše ništa: ugašeni su svi pisači u `user://` i `CampSmokeUtil.restore_save`.
+  - `GameState` tada skine skriptu s glavne petlje i izađe sa 3.
+  - Provjera na lažnom „pravom" profilu: save i settings ostaju bajt po bajt isti, a sa `MM_ALLOW_REAL_SAVE=1` smoke prolazi.
+  - Prva verzija (samo pisači) je save brisala, jer ga smoke u prvom frejmu sam obriše. Detalji su u katalogu #415.
 
 ### N-48 · Tap na splashu može pogoditi dugme Homea poslije prvog frejma — sitno (vjerovatno; postojalo i prije, krug 8 ga skraćuje)
 
@@ -1342,6 +1348,11 @@ Odgovori na tri pitanja koordinatora:
 - **Prijedlog:**
   - na kraju `_finish_boot` postaviti blokadu ulaza `SceneRoutera` na `INPUT_BLOCK_MS` (400 ms; isto što radi `change_to`). Sva dugmad već poštuju `is_input_blocked()` (`HubPressable`, `UiClickButton`, `TouchScroller`, Arena);
   - test u `cold_start_probe` ili `phone-like-run`: dodir poslan prije prvog frejma ne okida dugme.
+- **Status:** **potvrđeno i riješeno** `2e76e41` (grana `claude/fix-review-small`).
+  - Smoke `splash_tap_smoke` šalje pravi `InputEventScreenTouch` usred prvog frejma huba. Prije popravke to okine Play.
+  - Blokada od 400 ms iz prijedloga ne bi pomogla: Play (`HomeV3PlayButton`) ne pita `is_input_blocked()`.
+  - Popravka: `SceneRouter.guard_boot_touches()` isključi ulaz roota do procesnog frejma poslije prvog. Poslije toga tap sa splasha ne okida ništa, a tap na vidljivom Homeu okine Play tačno jednom.
+  - Na telefonu nije provjereno. Detalji su u katalogu #416.
 
 ## 2g. Talas 2 redizajna i prilagodljiva težina (2026-12-31)
 
@@ -1848,9 +1859,9 @@ Nijedno nije bug. Treba samo uskladiti tekst.
 | N-25 | sitno · tekst | U1 | „Cosmetic only" na plaćenim temama | **riješeno** · U1 `1a3a7f3`, na integraciji `8037bd2` |
 | N-44 | **važno** · Back | Q-02 × U0a | Back na Shop sheetu ode i na Home | **riješeno na integraciji** · `b9cfbbc` (#242) |
 | N-45 | sitno · Back | U3b × Q-02 | Back na pregledu trake zatvori i Boosts sheet | **riješeno na integraciji** · `2b95383` (#243) |
-| N-46 | sitno · dnevne nagrade | review-fixes | skok sata unaprijed zamrzne dnevne nagrade | otvoreno · odluka vlasnika |
-| N-47 | sitno · proces | testovi | ručni smoke piše pravi save | otvoreno |
-| N-48 | sitno · dodir | hub (krug 8) | tap na splashu pogodi dugme Homea | otvoreno · **vjerovatno** |
+| N-46 | sitno · dnevne nagrade | review-fixes | skok sata unaprijed zamrzne dnevne nagrade | **riješeno** · `cbb8f6c` (grana `claude/fix-review-small`) |
+| N-47 | sitno · proces | testovi | ručni smoke piše pravi save | **riješeno** · `68822de` (grana `claude/fix-review-small`) |
+| N-48 | sitno · dodir | hub (krug 8) | tap na splashu pogodi dugme Homea | **riješeno** · `2e76e41` (potvrđeno smokeom; grana `claude/fix-review-small`) |
 | N-49 | **važno** · ekonomija u igri | U3b | brzi tapovi kupe sljedeći nivo traka bez viđene potvrde | otvoreno |
 | N-50 | sitno · UX | U3b | potvrda traka mimo zajedničke potvrde Shopa | otvoreno |
 | N-51 | sitno · tekst | U3a | „not available in your country yet" | otvoreno |

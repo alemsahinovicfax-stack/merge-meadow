@@ -16,6 +16,7 @@ extends Node
 ## Ključ aplikacije iz Aptabase dashboarda (Instructions). Nije tajna — ide u svaki build.
 const APP_KEY := "A-EU-0244822697"
 const STATE_PATH := "user://analytics.json"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const SDK_VERSION := "merge-meadow-gd@1"
 const POLL_SEC := 20.0
 const FLUSH_DELAY_SEC := 2.0
@@ -304,6 +305,14 @@ func _on_game_note(kind: String, data: Dictionary) -> void:
 					int(data.get("step", 0)), bool(data.get("on", false)), bool(data.get("gentle", false)),
 					day, _stamp()):
 				_queued()
+		"clock_fix":
+			# Review N-46: koliko je sat bio ispred (grubo: 3–6 / 7–29 / 30+ dana) i da li je danas bio
+			# svjež dan. Bez datuma; ide samo kad su događaji o greškama uključeni.
+			var ahead := int(data.get("ahead", 0))
+			var bucket := 30 if ahead >= 30 else (7 if ahead >= 7 else 3)
+			var cal_day := floori(Time.get_unix_time_from_system() / 86400.0)
+			if events.note_error("err_clock", cal_day, day, {"a": bucket, "f": bool(data.get("fresh", false))}, _stamp()):
+				_queued()
 		"weekly_bloom", "look_buy":
 			if events.note_rare(kind, data, day, _stamp()):
 				_queued()
@@ -440,6 +449,8 @@ func _load_state() -> void:
 
 
 func _save_state() -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var tmp := _state_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

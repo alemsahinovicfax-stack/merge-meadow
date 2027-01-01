@@ -33,6 +33,45 @@ func test_tests_do_not_prefetch() -> void:
 	assert_false(bool(live.get("_boot_warm")), "no first-frame shader warm under -s")
 
 
+## Review N-48: dodir sa splasha. Root ne prima ulaz do procesnog frejma poslije prvog (pa se sam vrati);
+## pravi dodir u hubu provjerava smoke splash_tap_smoke.
+func test_boot_touch_guard_lasts_two_frames() -> void:
+	var root := get_tree().root
+	assert_false(root.gui_disable_input)
+	var r: Node = ROUTER.new()
+	r.call("guard_boot_touches")
+	assert_true(root.gui_disable_input, "the splash: no input")
+	assert_true(bool(r.call("is_boot_touch_guarded")))
+	r.call("guard_boot_touches")
+	await get_tree().process_frame
+	assert_true(root.gui_disable_input, "the first frame (Home is built, the splash is still up): no input")
+	await get_tree().process_frame
+	assert_false(root.gui_disable_input, "the frame after the first frame: input again")
+	assert_false(bool(r.call("is_boot_touch_guarded")))
+	r.free()
+
+
+func test_boot_touch_guard_leaves_a_root_it_did_not_disable() -> void:
+	var root := get_tree().root
+	root.gui_disable_input = true
+	var r: Node = ROUTER.new()
+	r.call("guard_boot_touches")
+	assert_false(bool(r.call("is_boot_touch_guarded")), "someone else disabled the root: not ours")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(root.gui_disable_input, "still theirs")
+	root.gui_disable_input = false
+	r.free()
+
+
+func test_a_freed_router_gives_the_input_back() -> void:
+	var r: Node = ROUTER.new()
+	r.call("guard_boot_touches")
+	assert_true(get_tree().root.gui_disable_input)
+	r.free()
+	assert_false(get_tree().root.gui_disable_input)
+
+
 func test_packed_takes_the_thread_load() -> void:
 	var r: Node = ROUTER.new()
 	assert_true(BackgroundLoad.request(SMALL_SCENE))

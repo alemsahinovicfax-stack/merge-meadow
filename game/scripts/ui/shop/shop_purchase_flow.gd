@@ -105,6 +105,9 @@ func buy_cosmetic(item_id: String, card_of: Callable) -> void:
 		GameState.cosmetics_changed.emit([CosmeticCatalog.get_slot(item_id)])
 	elif result.begins_with("Need"):
 		show_need(card, cost)
+	elif not GameState.cosmetic_locked_reason(item_id).is_empty():
+		# N-70: sezona nije otključana — isti tekst kao na dugmetu, ne „Didn't go through".
+		show_note(card, GameState.cosmetic_locked_reason(item_id))
 	else:
 		card.show_status(UiShopV2.S_FAILED, UiShopV2.STATUS_FAIL_BG)
 
@@ -135,21 +138,38 @@ func short_feedback(card: ShopCard, price: int) -> void:
 	show_need(card, price)
 
 
+## Zaključana stvar (N-70, zaključan sezonski ukras): dugme već drhti; oblačić kaže zašto (isti kao „Need").
+## `reason` "" = bez oblačića (dugme samo piše razlog, npr. u pop-upu).
+func locked_feedback(card: ShopCard, reason: String) -> void:
+	cancel_confirm()
+	if reason.is_empty():
+		clear_need()
+		return
+	show_note(card, reason)
+
+
 func show_need(card: ShopCard, price: int) -> void:
-	if card == null or price <= 0 or card.buy == null or need_bubble == null:
+	if price <= 0:
+		return
+	show_note(card, UiShopV2.need_coins_text(price))
+
+
+## Oblačić iznad dugmeta kartice (tekst „Need N more coins" ili razlog zaključavanja).
+func show_note(card: ShopCard, text: String) -> void:
+	if card == null or text.is_empty() or card.buy == null or need_bubble == null:
 		return
 	_need_card = card
 	var face := Rect2(card.buy.get_global_rect().position, UiCoinPrice.button_size(card.buy.size_key))
 	if card.buy.size_key.is_empty():
 		face.size = Vector2(card.buy.size.x, float(UiShopV2.BUTTON_H))
-	need_bubble.show_need(UiShopV2.need_coins_text(price), host.get_global_transform().affine_inverse() * face)
+	need_bubble.show_need(text, host.get_global_transform().affine_inverse() * face)
 
 
 ## Oblačić pripada kartici dok je u coins.short; čim coina ima dovoljno, nestaje.
 func sync_need(card: ShopCard) -> void:
 	if card != _need_card or need_bubble == null or not need_bubble.visible:
 		return
-	if card.get_state() != UiShopV2.COINS_SHORT_STATE:
+	if card.get_state() != UiShopV2.COINS_SHORT_STATE and card.get_state() != UiShopV2.LOCKED_STATE:
 		clear_need()
 
 

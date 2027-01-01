@@ -25,6 +25,7 @@ func before_each() -> void:
 	_ws.debug_date = DAY
 	_ws.week = ""
 	_ws.bloomed = false
+	_ws.bloomed_weeks.clear()
 	_ws.picks_week = ""
 	_ws.picks = {}
 
@@ -151,9 +152,12 @@ func test_save_round_trip_and_old_save() -> void:
 	_gs.try_weekly_bloom(_ws.seed_for_season(SID))
 	var data: Dictionary = JSON.parse_string(_gs._build_save_text())
 	var picked: String = _ws.seed_for_season(SID)
-	assert_eq(data.get("weekly_seed", {}), {"week": "2027-W06", "bloomed": true, "picks_week": "2027-W06", "picks": {SID: picked}})
+	assert_eq(data.get("weekly_seed", {}), {
+		"week": "2027-W06", "bloomed": true, "weeks": ["2027-W06"], "picks_week": "2027-W06", "picks": {SID: picked},
+	})
 	_ws.bloomed = false
 	_ws.week = ""
+	_ws.bloomed_weeks.clear()
 	_ws.picks = {}
 	_gs._apply_save_dict(data)
 	assert_true(_gs.weekly_bloom_done(), "bloom survives a save")

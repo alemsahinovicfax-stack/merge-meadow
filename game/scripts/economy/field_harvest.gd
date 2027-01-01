@@ -174,6 +174,16 @@ func note_seed(season_id: String, spot: int, today: String) -> void:
 	seed_days[season_id] = spots
 
 
+## Review N-46: dani sjemena poslije dana `after` (sat je bio ispred) postanu `to` — inače bi mjesto
+## čekalo da kalendar stigne do tog dana.
+func clamp_seed_days_after(after: int, to: String) -> void:
+	for season_id in seed_days.keys():
+		var days: Dictionary = seed_days[season_id]
+		for key in days.keys():
+			if ActivityLog.day_number(str(days[key])) > after:
+				days[key] = to
+
+
 ## true jednom dnevno — za oblačić „Basket full" kad sjeme nije stalo u korpu.
 func take_bag_note(today: String) -> bool:
 	if bag_note_day == today:

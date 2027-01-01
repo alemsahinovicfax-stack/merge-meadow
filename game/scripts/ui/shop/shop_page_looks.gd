@@ -42,6 +42,9 @@ var _filter: int = 0
 ## promijeni. Inače „Not yours yet" sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst i
 ## brzi tapovi kupe stvar koju igrač nije birao.
 var _filter_view: Dictionary = {}
+## N-72: stvari Spotlighta pri zadnjem izboru igrača. Kupovina zadnje nove stvari iz mreže ne skloni
+## Spotlight (288 px + razmak) do sljedećeg izbora — mreža ispod prsta se ne pomakne (kao _filter_view).
+var _spot_hold: Array[String] = []
 var _spot: _Spotlight
 var _sheet: LookSheet
 ## Kategorija koja se vidi (slot id).
@@ -151,6 +154,7 @@ func _add_cosmetic_card(slot_id: String, iid: String) -> void:
 	card.open_requested.connect(_open_sheet)
 	card.press_started.connect(_prepare_sheet)
 	card.wear_pressed.connect(wear)
+	card.take_off_pressed.connect(take_off)
 	if iap:
 		card.buy_pressed.connect(flow.money_buy)
 		flow.connect_coin_card(card)
@@ -231,9 +235,27 @@ func _add_sheet() -> void:
 ## N-64 (kao N-59 na Seasons): zatvaranje pop-upa (X, veo, Back, swipe) otkaže potvrdu — dok je pop-up
 ## otvoren, potvrda može biti samo njegova (open_sheet otkaže staru), a kartica u listi ispod bi je
 ## inače kupila jednim tapom.
+## Tiho, kao Seasons (U1 N-59): potvrda dok je pop-up otvoren može biti samo za njegovu stvar (id ili SKU
+## Sir Pipa), pa se osvježe samo kartica te stvari i red pop-upa. flow.cancel_confirm() bi osvježio cijeli
+## Shop (refresh_shop, sve 4 stranice) u frejmu tapa X: izmjereno medijan 21 ms (headless, ovaj laptop).
+## Tajmer potvrde ostaje, ali ne radi ništa (_on_confirm_timeout traži isti confirm_id).
 func _on_sheet_closing() -> void:
-	if flow != null and not flow.confirm_id.is_empty():
+	if flow == null or flow.confirm_id.is_empty():
+		return
+	var id := _sheet.item_id
+	var sku := CosmeticCatalog.get_sku(id) if CosmeticCatalog.is_iap_item(id) else ""
+	if id.is_empty() or (flow.confirm_id != id and (sku.is_empty() or flow.confirm_id != sku)):
 		flow.cancel_confirm()
+		return
+	flow.confirm_id = ""
+	var busy := flow.iap_busy_sku()
+	var restoring := flow.restoring()
+	var card := get_card(id) as ShopLookCard
+	if card != null:
+		card.configure(id, "", busy, false, restoring)
+		flow.sync_need(card)
+	_sheet.sync_state("", busy, restoring)
+	flow.sync_need(_sheet.holder)
 
 
 func refresh() -> void:
@@ -264,16 +286,27 @@ func refresh() -> void:
 ## Spec § 3 (L-kupovina): poslije kupovine dugme kaže „Wear" — igrač bira kad obući (namjerno jedan tap
 ## više). Ekonomija (buy_with_coins) kupljeno odmah obuče, pa Shop slot vrati na ono što je Pip nosio
 ## (apply_wardrobe: F3, bez zvuka i toasta). Analitika `look_buy` ostaje ista.
+## Trail v2 (T4, trail-ukrasi-v2.md): u slotu s više uključenih kupovina uključi novi ukras UZ ostale
+## (ništa se ne gasi), pa prekidač odmah stoji na „Wearing" — Shop to ne vraća (vraćanje kroz
+## apply_wardrobe bi ugasilo sve ostale uključene, review N-71).
 func buy_confirmed(item_id: String) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
 	var had := GameState.owns_cosmetic(item_id)
 	var before := GameState.get_equipped_cosmetic(slot)
 	flow.buy_cosmetic(item_id, func() -> ShopCard: return _buy_target(item_id))
+	if UiShopLooks.is_multi_wear(slot):
+		return
 	if not had and GameState.owns_cosmetic(item_id) and GameState.get_equipped_cosmetic(slot) != before:
 		_apply(slot, before)
 
 
+## coins.short → „Need N more coins"; zaključan sezonski ukras (N-70) → razlog u istom oblačiću na
+## kartici. U pop-upu razlog već piše na dugmetu pune širine: samo drhtaj i zvuk, bez oblačića preko teksta.
 func _on_cosmetic_short(item_id: String) -> void:
+	var locked := UiShopLooks.locked_reason(item_id)
+	if not locked.is_empty():
+		flow.locked_feedback(_buy_target(item_id), "" if _sheet_shows(item_id) else locked)
+		return
 	flow.short_feedback(_buy_target(item_id), UiShopLooks.coin_price(item_id))
 
 
@@ -299,6 +332,7 @@ func wear(item_id: String) -> void:
 
 
 ## „Take off" (pop-up, nošena stavka): slot nazad na default (Classic Pip, boje sezone, bez ukrasa).
+## Trail v2: prekidač na „Wearing" (kartica ili pop-up) isključi samo tu stvar; ostale uključene ostaju.
 func take_off(item_id: String) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
 	if not UiShopLooks.is_worn(item_id):
@@ -307,17 +341,17 @@ func take_off(item_id: String) -> void:
 	Sfx.play("wear")
 	if _sheet != null and _sheet.is_open():
 		_sheet.hop()
-	flow.toast.show_text(UiShopLooks.slot_toast(slot, UiShopLooks.default_title(slot)))
+	flow.toast.show_text(UiShopLooks.slot_toast_off(slot, CosmeticCatalog.get_title(item_id)))
 
 
 ## Jedino mjesto koje oblači / skida stvar iz Looksa (kartica, pop-up). Slot s jednom stvari: cijelo stanje
-## slotova kroz apply_wardrobe (F3, Q-04). Slot s više uključenih (UiShopLooks.MULTI_WEAR_SLOTS, Trail
-## kasnije): prekidač te jedne stvari kroz GameState.set_trail_enabled — dugme On/Off zove ovo isto.
+## slotova kroz apply_wardrobe (F3, Q-04). Slot s više uključenih (Trail v2, UiShopLooks.is_multi_wear):
+## prekidač te jedne stvari kroz GameState.set_trail_enabled — ostali uključeni ostaju.
 func set_worn(item_id: String, on: bool) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
-	if UiShopLooks.is_multi_wear(slot) and GameState.has_method("set_trail_enabled"):
+	if UiShopLooks.is_multi_wear(slot):
 		flow.cancel_confirm()
-		GameState.call("set_trail_enabled", item_id, on)
+		GameState.set_trail_enabled(item_id, on)
 		flow.changed.emit()
 		return
 	_apply(slot, item_id if on else "")
@@ -589,7 +623,10 @@ func _apply_filter() -> void:
 
 
 ## Novi izbor (filter, kategorija, posjeta, tab): vidi se tačno ono što filter pušta, i to se pamti.
+## Isto za Spotlight (N-72): pokaže trenutno najnovije nekupljene i drži ih do sljedećeg izbora.
 func _reset_filter_view() -> void:
+	_spot_hold = _spotlight_items()
+	_sync_spotlight()
 	_filter_view.clear()
 	_apply_filter()
 	for slot in _slot_items:
@@ -624,11 +661,14 @@ func _spotlight_items() -> Array[String]:
 	return out
 
 
-## Spotlight stoji samo u kategoriji svojih stvari.
+## Spotlight stoji samo u kategoriji svojih stvari. Između dva izbora igrača pokazuje ono što je
+## zapamćeno pri izboru (N-72): kupovina ne mijenja ni visinu ni broj u tekstu dok igrač ne izabere dalje.
 func _sync_spotlight() -> void:
 	if _spot == null:
 		return
 	var items := _spotlight_items()
+	if not _spot_hold.is_empty() and CosmeticCatalog.get_slot(_spot_hold[0]) == _category:
+		items = _spot_hold
 	_spot.visible = not items.is_empty() and CosmeticCatalog.get_slot(items[0]) == _category
 	if items.is_empty():
 		return

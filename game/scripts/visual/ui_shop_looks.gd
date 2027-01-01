@@ -127,18 +127,16 @@ const HOME_SEASONS := {
 	"meadow_sunset": "amber_canopy", "meadow_lavender": "frost_orchard", "meadow_moon": "moonlit_warren",
 	"meadow_peach": "coral_tide", "meadow_mint": "country_bloom",
 	"trail_flower_arch": "country_bloom", "trail_paper_lanterns": "lantern_meadow", "trail_windmill": "coral_tide",
-	"trail_mushroom_ring": "amber_canopy", "trail_bunting": "frost_orchard", "trail_crystal_post": "starfall_glade",
+	"trail_crystal_post": "starfall_glade",
+	# Trail v2: sezonski ukras se vidi samo u runu svoje sezone, pa ga pop-up pokazuje u njoj.
+	"trail_scarecrow": "country_bloom", "trail_iceberg": "frost_orchard", "trail_firefly_jar": "lantern_meadow",
+	"trail_acorn_house": "amber_canopy", "trail_moon_chimes": "moonlit_warren", "trail_lighthouse": "coral_tide",
+	"trail_star_pinwheel": "starfall_glade", "trail_ember_brazier": "ember_fen",
 }
 ## Slotovi koji se grade, a ne vide (nema pilule ni kategorije). Album (okviri Journala) je bio skriven
 ## dok Journal nije bio gotov (plan § 6.5); od U4 Journal crta nošeni okvir (JournalFrameStyle), pa je
 ## Album kategorija kao ostale (U2 završetak, 31. 12.: vlasnik ima kupljene okvire).
 const HIDDEN_SLOTS: Array[String] = []
-## Slotovi u kojima je više stvari uključeno odjednom (Trail, posebna sesija: API
-## `GameState.set_trail_enabled(id, on)` / `get_enabled_trail_ids()`). Prazno = svaki slot nosi jednu stvar
-## (Wear / ✓ Wearing / Take off). Kad Trail uđe ovdje, dugme kartice i pop-upa postaje prekidač On/Off na
-## istom mjestu: stanje daju is_worn() / item_state(), radnju ShopPageLooks.set_worn() — ništa drugo se ne
-## mijenja (vidi docs u2-looks.md § Trail: više uključeno).
-const MULTI_WEAR_SLOTS: Array[String] = []
 
 const STAGES_PATH := "res://data/cosmetics/look_stages.json"
 const BAKE_FILE := "_bake.json"
@@ -171,6 +169,9 @@ static func section_sub(slot: String) -> String:
 
 static func home_season(item_id: String) -> String:
 	var sid := str(HOME_SEASONS.get(item_id, ""))
+	if sid.is_empty():
+		# Sezonska stvar koje nema u tabeli (novi paket): njena sezona iz kataloga.
+		sid = CosmeticCatalog.get_item_season(item_id)
 	if not sid.is_empty() and SeasonCatalog.get_def(sid) != null:
 		return sid
 	return "country_bloom"
@@ -180,9 +181,12 @@ static func slot_shown(slot: String) -> bool:
 	return not HIDDEN_SLOTS.has(slot)
 
 
-## Slot nosi više stvari odjednom (prekidač On/Off umjesto Wear / Take off).
+## Slot u kojem je više stvari uključeno odjednom (Trail v2: `"multi": true` u cosmetics.json; API
+## `GameState.set_trail_enabled` / `is_trail_enabled`). Kupljena stvar takvog slota ima prekidač On / Off
+## na mjestu dugmeta (kartica i pop-up): stanje daju is_worn() / item_state(), radnju
+## ShopPageLooks.set_worn(). Ostali slotovi: Wear / ✓ Wearing / Take off (jedna stvar po slotu).
 static func is_multi_wear(slot: String) -> bool:
-	return MULTI_WEAR_SLOTS.has(slot)
+	return CosmeticCatalog.is_multi_slot(slot)
 
 
 ## Ime stavke u traci / pop-upu za default slota („Classic Pip", „Season colors", „No decor").
@@ -194,6 +198,15 @@ static func default_title(slot: String) -> String:
 static func slot_toast(slot: String, title: String) -> String:
 	var fmt := str(CosmeticCatalog.get_slot_def(slot).get("toast", UiShopV2.S_TOAST_WEARS.replace("%s", "{title}")))
 	return fmt.replace("{title}", title)
+
+
+## Toast kad se stvar skine: slot s više uključenih kaže koja je stvar otišla („Crystal Posts left your
+## runs", `toast_off`); ostali kažu šta je sad na slotu (default: „Pip wears Classic Pip").
+static func slot_toast_off(slot: String, title: String) -> String:
+	var fmt := str(CosmeticCatalog.get_slot_def(slot).get("toast_off", ""))
+	if is_multi_wear(slot) and not fmt.is_empty():
+		return fmt.replace("{title}", title)
+	return slot_toast(slot, default_title(slot))
 
 
 ## Površine iz `applies_to` slota (bez „shop"), imena iz `surfaces` bez ponavljanja: Home · Arena · Runs · Camp.
@@ -219,6 +232,8 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 	var base := ""
 	if GameState.owns_cosmetic(item_id):
 		base = UiShopV2.OWNED_STATE
+	elif not locked_reason(item_id).is_empty():
+		return UiShopV2.LOCKED_STATE
 	elif CosmeticCatalog.is_iap_item(item_id):
 		var sku := CosmeticCatalog.get_sku(item_id)
 		if MonetizationConfig.iap_enabled():
@@ -228,14 +243,39 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 	else:
 		base = UiShopV2.cosmetic_state(CosmeticCatalog.get_item(item_id), confirm_id)
 	if base == UiShopV2.OWNED_STATE:
+		if is_multi_wear(CosmeticCatalog.get_slot(item_id)):
+			return UiShopV2.SWITCH_ON_STATE if is_worn(item_id) else UiShopV2.SWITCH_OFF_STATE
 		return UiShopV2.WEARING_STATE if is_worn(item_id) else UiShopV2.WEAR_STATE
 	return base
 
 
+## N-70 (Trail v2): sezonska stvar sezone koju igrač nema — "" = tvoja je ili se smije kupiti; inače tekst
+## za igrača („Unlock Frost Orchard first."). Dugme je tada zaključano (katanac) umjesto cijene, a tap kaže
+## razlog u oblačiću umjesto „Need N more coins" (kupovina bi vratila isti tekst i ne bi trošila coine).
+static func locked_reason(item_id: String) -> String:
+	if GameState.owns_cosmetic(item_id) or GameState.is_cosmetic_for_sale(item_id):
+		return ""
+	return GameState.cosmetic_locked_reason(item_id)
+
+
+## Tekst zaključanog dugmeta: kartica (uska) — katanac + ime sezone; pop-up (puna širina) — cijeli razlog.
+static func locked_label(item_id: String, long: bool) -> String:
+	var reason := locked_reason(item_id)
+	if reason.is_empty() or long:
+		return reason
+	var def := SeasonCatalog.get_def(CosmeticCatalog.get_item_season(item_id))
+	return def.display_name if def != null else UiCoinPrice.S_UNLOCK
+
+
+## Stanje dugmeta znači „nosi se" (✓ Wearing ili uključen prekidač) — značka na kartici, „Wearing".
+static func is_wearing_state(state: String) -> bool:
+	return state == UiShopV2.WEARING_STATE or state == UiShopV2.SWITCH_ON_STATE
+
+
 static func is_worn(item_id: String) -> bool:
 	var slot := CosmeticCatalog.get_slot(item_id)
-	if is_multi_wear(slot) and GameState.has_method("get_enabled_trail_ids"):
-		return (GameState.call("get_enabled_trail_ids") as Array).has(item_id)
+	if is_multi_wear(slot):
+		return GameState.is_trail_enabled(item_id)
 	return GameState.get_equipped_cosmetic(slot) == item_id
 
 

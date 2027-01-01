@@ -3,9 +3,10 @@ extends SceneTree
 ## U2-a · Shop › Looks v3 (plan-ugradnje § 6.5, spec design/ui-redesign/shop-looks/spec.md) — PRAVI
 ## InputEventScreenTouch kroz viewport gdje god igrač tapa:
 ##  1. raspored: meni kategorija (Pip · Meadow · Album · Trail, slotovi iz cosmetics.json), vidi se samo
-##     izabrana kategorija (bez NEW: Pip), 21 CosmeticCard_ + PremiumCard_pip_knight, mreža 2 kolone
-##     (502 široko, isti red = isti y), sve kartice iste visine, Spotlight za najnovije nekupljene
-##     (Trail, 6) samo u kategoriji Trail — bez odbrojavanja;
+##     izabrana kategorija (bez NEW: Pip), CosmeticCard_ za svaku coin stvar kataloga (27 od Trail v2)
+##     + PremiumCard_pip_knight, mreža 2 kolone (502 široko, isti red = isti y), sve kartice iste visine,
+##     Spotlight za najnoviji paket nekupljenih (Trail v2: 8 sezonskih ukrasa) samo u kategoriji Trail —
+##     bez odbrojavanja;
 ##  2. meni (vlasnik 31. 12.): tap na pilulu pokaže samo tu kategoriju (`ui_tap`, pretapanje), lista je
 ##     kratka (bez „4 km"); zalijepljen meni → nova kategorija počinje odmah ispod njega; kategorija se
 ##     pamti u sesiji igre (nova gradnja Shopa je zadrži); prva u sesiji je ona s NEW;
@@ -207,8 +208,14 @@ func _check_layout() -> void:
 			_fail("%s section should be built but hidden while Pip is shown" % slot)
 	if not (_looks.call("section", "pip_skin") as Control).visible:
 		_fail("Pip section should show")
-	if _shop.find_children("CosmeticCard_*", "", true, false).size() != 21:
-		_fail("expected 21 coin cards, got %d" % _shop.find_children("CosmeticCard_*", "", true, false).size())
+	# Broj iz kataloga (Trail v2: +8 sezonskih, −2 izbačena = 27), ne konstanta.
+	var coin_cards := 0
+	for slot in CosmeticCatalog.slot_ids():
+		for iid in _UL.shop_items(str(slot)):
+			if not CosmeticCatalog.is_iap_item(str(iid)):
+				coin_cards += 1
+	if _shop.find_children("CosmeticCard_*", "", true, false).size() != coin_cards:
+		_fail("expected %d coin cards, got %d" % [coin_cards, _shop.find_children("CosmeticCard_*", "", true, false).size()])
 	if _shop.find_child("PremiumCard_pip_knight", true, false) == null:
 		_fail("Sir Pip card missing")
 	var a := _card("pip_blossom")
@@ -266,15 +273,19 @@ func _check_rail() -> void:
 	var album := _looks.call("section", "journal_frame") as Control
 	if not album.visible or album.find_children("CosmeticCard_*", "", true, false).size() != 3:
 		_fail("Album category should show its 3 frames")
-	# Trail: Spotlight (6 najnovijih) stoji u svojoj kategoriji.
+	# Trail: Spotlight (najnoviji paket nekupljenih — Trail v2: 8 sezonskih) stoji u svojoj kategoriji.
 	await _pick("trail")
 	var spot := _looks.call("get_spotlight") as Control
 	if spot == null or not spot.visible:
 		_fail("Spotlight should show in the Trail category")
 	else:
 		var items: Array = spot.get("items")
-		if items.size() != 6 or CosmeticCatalog.get_slot(str(items[0])) != "trail":
-			_fail("Spotlight should show the 6 Trail looks, got %s" % str(items))
+		var newest: Array[String] = []
+		for iid in _UL.shop_items("trail"):
+			if int(CosmeticCatalog.get_new_since(str(iid))) == CosmeticCatalog.catalog_version():
+				newest.append(str(iid))
+		if items.size() != newest.size() or items.is_empty() or CosmeticCatalog.get_slot(str(items[0])) != "trail":
+			_fail("Spotlight should show the %d newest Trail looks, got %s" % [newest.size(), str(items)])
 	# Zalijepljen meni: skrol niz Trail, pa Pip → Pip počinje odmah ispod menija.
 	_page.scroll_vertical = int(vbar.max_value)
 	await _frames(4)
