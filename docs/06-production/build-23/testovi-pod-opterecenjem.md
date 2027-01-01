@@ -92,7 +92,7 @@ Grana `claude/b23-test-hardening-v3` (od integracije `11f2f39`, poslije talasa 2
 | `settings_screen`, `hub_chrome`, `activity_stats`, `settings_slider_touch` | srednji | Settings 0,6–0,8 s | Settings stao / zatvoren |
 | `coin_offers` | visok | toast, pilula „Need…", „burst" poslije 3–4 frejma | stanje (kupljeno, tekst postavljen); Shop probe iz talasa 2 ostaju |
 | `premium_pip` | visok | „busy" 2 frejma vs stub 0,9 s; toast | „busy" viđen bilo kad do kupovine; toast po stanju |
-| `companion_picker` | visok | Shop skrol 1,2 s; lekcija 4 s | skrol do kartice (rok 30 s); prelaz polja; lekcija 15 s |
+| `companion_picker` → `wardrobe_shop_link` | visok | Shop skrol 1,2 s; lekcija 4 s | Mochi izlazi iz igre (`claude/remove-mochi`): provjera g6 (Blossom → Shop) je prešla u `wardrobe_shop_link_smoke` već s ovim čekanjem (skrol do kartice, rok 30 s); `companion_picker` se briše, pa ga ova grana ne mijenja |
 | `wardrobe` | visok | 1,2 / 0,45 / 1,0 s | `is_open` / `is_closing`, stranica Shopa |
 | `text_clip_audit` | srednji | audit sheeta poslije 0,6 s (`SheetSlide` još putuje) | audit kad sheet stane |
 | `rarity_colors_home` | visok | 1,5 s + 8 s; `open_page` prije sadržaja albuma ne radi ništa | stranica Journala, sadržaj albuma, izgrađena stranica sezone |

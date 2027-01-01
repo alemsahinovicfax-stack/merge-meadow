@@ -1,6 +1,6 @@
 # Jedan Godot posao (smoke ili --import), bezbjedno za laptop s drugim sesijama:
 #  - ceka kapiju cuvara (C:\Users\Alem\mm-watchdog\state.json: ok_godot = true, reserved_for prazan)
-#    i >= 2 GB slobodnog RAM-a;
+#    i >= 1400 MB slobodnog RAM-a (kao kapija; cuvar gasi agent Godote ispod 800 MB);
 #  - ispis Godota ide DIREKTNO u fajl (cmd > log), nikad u memoriju; posao se ubija (taskkill /T)
 #    kad log ili Godotov user://logs predje 50 MB ili istekne rok;
 #  - svaki put prazan APPDATA (cist save), reduce_motion iskljucen kao u smoke-all;
@@ -37,7 +37,7 @@ function Test-Gate {
             if ($s.reserved_for) { $ok = $false; $why = "reserved_for=$($s.reserved_for)" }
         } catch { $ok = $false; $why = "state.json unreadable" }
     }
-    if ($free -lt 2048) { $ok = $false; $why = "free RAM ${free} MB" }
+    if ($free -lt 1400) { $ok = $false; $why = "free RAM ${free} MB" }
     return @($ok, $why, $free)
 }
 
