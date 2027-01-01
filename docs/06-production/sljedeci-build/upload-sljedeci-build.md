@@ -3,53 +3,57 @@ type: produkcija
 status: draft
 milestone: M8
 tags: [sljedeci-build, release, play, uputa, privatnost, store]
-povezano: [upload-build-22, play-uploads, review-bug-security, analitika-v2, featuring-store-paket, featuring-prijava, store-listing-en, integracija]
-ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2026-12-31 na stanje integracije bd2049a. Šta je unutra (talas 1 i 2 redizajna, prilagodljiva težina, buildovi 23 i 24, FPS krug 8) i šta još fali (U2 Looks, UZ, popravke U3a i U0b, tap po defaultu, N-46 do N-48). Redoslijed: spajanje, review faza 2, verzija 1.1 / 23, release-check.ps1, interni test i proba na telefonu (~90 min), produkcija. Politika privatnosti (N-29, nema novih događaja), Data safety bez izmjena, release notes 491 / 478 znakova (2027-01-01) (igra nema ekran What's new), store listing, screenshotovi i Featuring prema featuring-prijava."
+povezano: [upload-build-22, play-uploads, review-bug-security, analitika-v2, featuring-store-paket, featuring-prijava, play-opis-1-1, store-listing-en, integracija]
+ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01-01 na integraciju d370cae. Unutra: sve do bd2049a plus U2 Looks, Trail v2, Mochi izbačen, tap po defaultu, N-46 do N-48, popravke U3a i U0b. Fali: Garderoba (claude/wardrobe-redesign), review faza 2 cijele integracije, UZ (5 zvukova pending), pun smoke-all, verzija 1.1 / 23, release-check.ps1. Prije updatea na telefonu izabrati Mochija i zapisati coine; proba ~2,5 h (88 stavki, s Garderobom 93); politika privatnosti (N-29) bez novih događaja; release notes 491 / 478 znakova; opis na Playu: verzija A (Nibbs) odmah, B na dan objave (play-opis-1-1); Featuring prema featuring-prijava."
 ---
 
 # Upload sljedećeg builda (1.1, code 23) — uputa
 
-> Za vlasnika. Pripremljeno **2026-12-29**, ažurirano **2026-12-31** na stanje integracije **`bd2049a`**. Prethodno: [[upload-build-22]] · dnevnik: [[play-uploads]] · review: [[review-bug-security]] § N-29 do N-33 · store i Featuring: [[featuring-store-paket]], [[featuring-prijava]] (grana `claude/featuring-next-build` @ `5852e35` dok se ne spoji) · [[06-production/_index|← Produkcija]]
+> Za vlasnika. Pripremljeno **2026-12-29**, ažurirano **2027-01-01** na stanje integracije **`d370cae`**. Prethodno: [[upload-build-22]] · dnevnik: [[play-uploads]] · review: [[review-bug-security]] § N-29 do N-33 · store i Featuring: [[featuring-store-paket]], [[featuring-prijava]] (grana `claude/featuring-next-build` @ `5852e35` dok se ne spoji) · opis na Playu: [[play-opis-1-1]] · [[06-production/_index|← Produkcija]]
 >
 > **Stanje:** AAB još nije napravljen. Tabelu u § 0 popuni agent kad kapija kaže `RELEASE OK`. Ono što zavisi od dijela koji još nije spojen označeno je **[ako uđe]**.
 
-## Stanje na `bd2049a` (2026-12-31)
+## Stanje na `d370cae` (2027-01-01)
 
-**Unutra** (provjereno u kodu `bd2049a`, detalji u [[06-production/sljedeci-build/integracija|integracija]]):
+**Unutra** (provjereno u kodu `d370cae`, detalji u [[06-production/sljedeci-build/integracija|integracija]]):
 
-- **Buildovi 23 i 24:**
-  - Ember Fen (otvoren, 10 000 coina);
-  - Daily Goals (3 + bonus), dnevni poklon kroz 7 dana i Pipov poklon;
-  - trofej livade, Calm / Brisk, mod za ljevake, korpa na runu, nagib sjemenki;
-  - motivi plaćenih tema, podsjetnici od Pipa i prozor za ocjenu.
-- **Talas 1 redizajna:** U0a (kostur Shopa), U0b (zajednički dijelovi), U5 (art).
-- **Talas 2 redizajna:**
-  - U4 Journal: knjiga, Collect N, detalj cvijeta;
-  - U3a Boosters i Support;
-  - U3b Boosts: 4 trake, u Shopu i na Homeu;
-  - U1 Seasons: pop-up sezone.
-- **Prilagodljiva težina (#411):** Second wind je uključen (`"second_wind": true` u `levels.json`).
-  - Važi na svakom levelu na čelu puta.
-  - Kreće od 2 pada zaredom, u 4 stepenice (2 / 3 / 5 / 7 padova). Zadnja stepenica skoro skida prepreke.
-  - Nema ga u Endlessu ni na ponavljanju pređenog levela.
-- **FPS krug 8** i popravke:
-  - reviewa (N-12 do N-28, te popravke za U1, U3b i U4);
-  - QA (Q-01 do Q-14).
-- **Kapija izdanja** (N-07, N-30 do N-33) i lista za telefon.
-- Verzija je još **1.0.3 / 22**. Zvukova s `"pending"` ima 5.
+- **Sve što je bilo na `bd2049a`:**
+  - buildovi 23 i 24 (Ember Fen, Daily Goals, poklon kroz 7 dana, trofej, Calm / Brisk, ljevaci, korpa, motivi tema, podsjetnici);
+  - talas 1 i 2 redizajna (U0a, U0b, U5, U1 Seasons, U3a Boosters i Support, U3b Boosts, U4 Journal);
+  - prilagodljiva težina: Second wind od 2 pada zaredom, na svakom levelu;
+  - FPS krug 8, popravke reviewa i QA, kapija izdanja.
+- **Popravke U3a i U0b:** U3a N-51, N-52; U0b #362.
+- **U2 Looks:**
+  - meni kategorija Pip · Meadow · Album · Trail umjesto duge liste;
+  - nijedan mrtav tap (tvoj bag od 31. 12.);
+  - kupljena kartica ostaje na mjestu pod filterom (N-63);
+  - popravke N-64 do N-72.
+- **Ukrasi uz stazu v2 (Trail):**
+  - više ukrasa odjednom, svaki s prekidačem On / Off;
+  - run ih vrti nasumično, nikad isti dvaput zaredom;
+  - 8 sezonskih ukrasa, po 2 000 coina, svaki se vidi samo u svojoj sezoni;
+  - zaključan sezonski ukras pokazuje „Unlock *sezona* first.";
+  - Mushroom Rings i Bunting Flags su izbačeni, uz povrat 2 500 coina po komadu (jednom) i poruku na Homeu.
+- **Mochi izbačen:** stari save sa Mochijem se učita kao Pip, bez poruke.
+- **Tap lijevo/desno po defaultu:**
+  - `tap_to_move = true`;
+  - ko ga sam isključi u Settings, ostaje isključen;
+  - dva palca naizmjenično rade.
+- **Sitne popravke:** N-46 (sat i dnevne nagrade), N-47 (dev skripte ne pišu pravi save), N-48 (tap sa splasha ne pogodi Home).
+- **Još staro:** verzija je 1.0.3 / 22, a 5 zvukova još ima `"pending"`.
 
-**Još fali** (spaja se prije kapije):
+**Još fali:**
 
 | Šta | Gdje je | Stanje |
 |---|---|---|
-| U2 Looks | `claude/redesign-u2-looks` @ `2ed172b` | kod gotov. Godot provjere (pečenje, import, GUT, smoke, FPS) čekaju |
-| Popravke U3a (N-51, N-52) | `claude/fix-u3a-review` @ `e3a55ae` | gotovo. Ulazi zajedno s U2, jer ga U2 grana već sadrži |
-| Popravke U0b (#362, brojač coina na hubu) | `claude/redesign-u0b-fixes` @ `d2c664c` | gotovo, nije spojeno |
-| UZ (završni korak redizajna) | — | skida `"pending"` sa zvukova i čisti stare capture skripte |
-| Tap lijevo/desno po defaultu | sesija small-polish | `tap_to_move: false`. Čeka tvoju odluku |
-| N-46: poslije skoka sata unaprijed dnevne nagrade stoje | [[review-bug-security]] | otvoreno, tvoja odluka |
-| N-47: smoke pokrenut ručno piše pravi save | [[review-bug-security]] | otvoreno. Tiče se samo testova, ne ide u igru |
-| N-48: tap na splashu može pogoditi dugme Homea | [[review-bug-security]] | otvoreno, vjerovatno. Lista za telefon ga provjerava |
+| Garderoba, varijanta A | `claude/wardrobe-redesign` @ `6cf438e` | još se radi (kod A + smokeovi; ima U2, Mochi i Trail v2) |
+| Review faza 2 cijele integracije | sesija review-bug-sec | kad se spoji Garderoba |
+| UZ (završni korak redizajna) | — | skida `"pending"` s 5 zvukova i čisti stare capture skripte |
+| Pun `smoke-all -CleanSave` | integracija | poslije zadnjeg spajanja, s rezervacijom |
+| Verzija 1.1 / 23 | `export_presets.cfg`, `project.godot` | poslije svega |
+| `release-check.ps1` → `RELEASE OK` | — | poslije verzije |
+| Hardening testova v3 | `claude/b23-test-hardening-v3` @ `a96713d` | samo testovi, odluka koordinatora |
+| Featuring paket (dokument) | `claude/featuring-next-build` @ `5852e35` | samo docs |
 
 Kalendar u [[featuring-prijava]] § 5 računa da kapija prođe do **7. 1. 2027**.
 
@@ -57,20 +61,23 @@ Kalendar u [[featuring-prijava]] § 5 računa da kapija prođe do **7. 1. 2027**
 
 | # | Ko | Šta | § |
 |---|---|---|---|
-| 1 | 🤖 | **Spajanje** onoga što fali: U2 (s popravkama U3a), popravke U0b, UZ. Tap i N-46 tek kad odlučiš | Stanje |
-| 2 | 🤖 | **Review faza 2** spojenog koda, pa njegove popravke | — |
-| 3 | 🤖 | **Verzija 1.1 / 23**: tri Android preseta i `project.godot` | 0 |
-| 4 | 🤖 | `scripts\release-check.ps1` → **`RELEASE OK`** | 0 |
-| 5 | 👤 | Odobri tekst politike privatnosti. Agent ga objavi **prije uploada** | 1 |
-| 6 | 👤 | Data safety: ništa ne mijenjaš (osim uz izvještaje o greškama) | 2 |
-| 7 | 👤 | Upload na **interni test**, pa update na telefonu | 3 |
-| 8 | 👤 | **Proba na telefonu** po listi kapije (~90 min) | 4 |
-| 9 | 🤖 | Popravke s telefona, ako ih ima. Onda nazad na korak 4, s code **24**, jer je 23 već na Playu | — |
-| 10 | 👤 | **Promote → Production**, s upravljanim objavljivanjem | 5 |
-| 11 | 👤 | Simboli (po želji) | 6 |
-| 12 | 👤 + 🤖 | Red u `play-uploads.md` + commit `release-history.json` | 7 |
-| 13 | 👤 | Store listing: tekst i screenshotovi, **na dan objave** | 9 |
-| 14 | 👤 | Major update kartica i Featuring | 10 |
+| 1 | 🤖 | **Spajanje Garderobe** i UZ | Stanje |
+| 2 | 🤖 | **Review faza 2** cijele integracije, pa njegove popravke | — |
+| 3 | 🤖 | Pun **`smoke-all -CleanSave`** na integraciji | — |
+| 4 | 🤖 | **Verzija 1.1 / 23**: sva 4 Android preseta i `project.godot` | 0 |
+| 5 | 🤖 | `scripts\release-check.ps1` → **`RELEASE OK`** | 0 |
+| 6 | 👤 | Po želji: igraš kopiju builda na laptopu (agent je pripremi) | — |
+| 7 | 👤 | Odobri tekst politike privatnosti. Agent ga objavi **prije uploada** | 1 |
+| 8 | 👤 | Data safety: ništa ne mijenjaš (osim uz izvještaje o greškama) | 2 |
+| 9 | 👤 | **Prije updatea** na telefonu: izaberi Mochija u Ormaru i zapiši coine | 3 |
+| 10 | 👤 | Upload na **interni test**, pa update na telefonu | 3 |
+| 11 | 👤 | **Proba na telefonu** po listi kapije (~2,5 h, može u 2–3 dijela) | 4 |
+| 12 | 🤖 | Popravke s telefona, ako ih ima. Onda nazad na korak 5, s code **24**, jer je 23 već na Playu | — |
+| 13 | 👤 | **Promote → Production**, s upravljanim objavljivanjem | 5 |
+| 14 | 👤 | Simboli (po želji) | 6 |
+| 15 | 👤 + 🤖 | Red u `play-uploads.md` + commit `release-history.json` | 7 |
+| 16 | 👤 | Store listing: opis B, tekst i screenshotovi **na dan objave**. Opis A (Nibbs) može odmah | 9 |
+| 17 | 👤 | Major update kartica i Featuring | 10 |
 
 ## 0. Šta mora biti gotovo prije uploada
 
@@ -78,8 +85,8 @@ Agent to radi prije nego što ti išta uploaduješ:
 
 - Sve iz tabele „Još fali" (gore) je spojeno ili svjesno ostavljeno za sljedeći build.
 - Review faza 2 je gotov, a njegove popravke su spojene.
-- Verzija je podignuta na **1.1 / code 23** u `export_presets.cfg` (sva tri Android preseta) i `project.godot`. Na `bd2049a` još piše 1.0.3 / 22. Kapija više ne pušta 22 / 1.0.3, jer je code 22 već dobio AAB iz `985565b` (`release-history.json`).
-- Zvukovi redizajna nemaju `"pending"` (korak UZ; na `bd2049a` ih je 5). Kapija sa zastavicom `-AllowPendingSounds` daje samo **PROBNI** build (žuti `RELEASE OK`). Takav AAB smije na interni test, ali **nikad u produkciju**.
+- Verzija je podignuta na **1.1 / code 23** u `export_presets.cfg` i `project.godot`. U `export_presets.cfg` su 4 Android preseta (Debug, Release AAB, Release APK, Phone Perf) i svi dobiju 23. Kapija provjerava prva tri. Na `d370cae` još piše 1.0.3 / 22. Kapija više ne pušta 22 / 1.0.3, jer je code 22 već dobio AAB iz `985565b` (`release-history.json`).
+- Zvukovi redizajna nemaju `"pending"` (korak UZ; na `d370cae` ih je 5). Kapija sa zastavicom `-AllowPendingSounds` daje samo **PROBNI** build (žuti `RELEASE OK`). Takav AAB smije na interni test, ali **nikad u produkciju**.
 - `scripts\release-check.ps1` → **`RELEASE OK`**. Bez toga nema uploada.
 
 | | (popunjava agent poslije kapije) |
@@ -90,7 +97,7 @@ Agent to radi prije nego što ti išta uploaduješ:
 | SHA-256 | `___` |
 | Napravljen | ___, iz commita `___` |
 | Kapija | `RELEASE OK` (___ min). Upozorenja: ___ |
-| Redizajn | Seasons (U1), Boosters i Support (U3a), Boosts (U3b), Journal (U4) su na `bd2049a`. Looks (U2): ___ |
+| Redizajn | Seasons (U1), Boosters i Support (U3a), Boosts (U3b), Journal (U4), Looks (U2) su na `d370cae`. Garderoba: ___ |
 
 Uploaduj **samo** ovaj fajl. `merge_meadow_UNCHECKED.aab` nikad ne ide na Play.
 
@@ -109,7 +116,14 @@ Uploaduj **samo** ovaj fajl. `merge_meadow_UNCHECKED.aab` nikad ne ide na Play.
 
 Play traži da politika opiše sve što igra skuplja ([[review-bug-security]] N-29).
 
-**Provjereno na `bd2049a`:** od 29. 12. nije dodan nijedan novi događaj analitike. Prilagodljiva težina šalje postojeći događaj `second_wind` (sa stepenicom), a njega § 1.3 već pokriva (*„how often a level is failed several times in a row and whether the game then made it easier"*). Tekst ispod ostaje isti.
+**Provjereno na `d370cae` (2027-01-01):** od 29. 12. nije dodan nijedan novi događaj analitike koji se šalje.
+
+- Prilagodljiva težina šalje postojeći događaj `second_wind` (sa stepenicom). Njega § 1.3 već pokriva (*„how often a level is failed several times in a row and whether the game then made it easier"*).
+- Povrat coina za izbačene ukrase (Trail v2) ide u postojeći zbir coina po izvoru.
+- Tap po defaultu se ne šalje.
+- Popravka sata (N-46) pravi samo izvještaj o grešci `err_clock`. Izvještaji o greškama su isključeni, pa se ne šalje (§ 1.7).
+
+Tekst ispod ostaje isti.
 
 **Gdje:**
 
@@ -167,7 +181,7 @@ Izvještaji o greškama su opcija iz [[analitika-v2]] § 8. To mijenja kod, pa i
 
 - **u § 1.3**, prije „app version", dodaj:
   ```
-  technical error reports: whether the previous session ended unexpectedly, and whether your saved game had to be restored from its backup copy or could not be read;
+  technical error reports: whether the previous session ended unexpectedly, whether your saved game had to be restored from its backup copy or could not be read, and whether the device clock had been set ahead (roughly how many days, without any date);
   ```
 - **u § 1.4**, na kraju: `…so we can improve it` → `…, and to find and fix crashes and lost saves, so we can improve it.`
 - **u § 5**, dodaj stavku:
@@ -203,11 +217,14 @@ Preporuka: **ne za ovaj build.** Build je velik i bez toga, a ova opcija dodaje 
 6. **Next**. Žuta upozorenja za datoteku za demaskiranje i nativne simbole su očekivana.
    - Ako Play traži nešto novo (npr. deklaraciju), **stani i javi**.
 7. **Save and publish** (ili **Start rollout to Internal testing**).
-8. Na telefonu: Play Store → Merge Meadow → **Update**.
+8. **Prije updatea**, još u buildu 21 na telefonu. Ovo treba listi u § 4, a poslije updatea se ne može ponoviti:
+   - Ormar → izaberi da trči **Mochi** i odigraj jedan run (stavka „Mochi izbačen");
+   - zapiši coine i provjeri u Shop → Looks da imaš Mushroom Rings ili Bunting Flags (stavka „Povrat").
+9. Na telefonu: Play Store → Merge Meadow → **Update**.
    - Prozor za ažuriranje iz igre (build 22 P15) ovdje još ne vidiš: na telefonu je build 21, a on ga nema.
    - Prvi put ga vidiš kad na interni test dođe build poslije 23 ([[P15-azuriranje]] § Kako vlasnik testira).
 
-## 4. Proba na telefonu (~90 min)
+## 4. Proba na telefonu (~2,5 h)
 
 Lista je u kapiji. Kapija je ispiše na kraju (korak 6/6), a možeš je dobiti i sam:
 
@@ -215,37 +232,61 @@ Lista je u kapiji. Kapija je ispiše na kraju (korak 6/6), a možeš je dobiti i
 . .\scripts\release\phone-checklist.ps1; Get-PhoneChecklist .\game | ForEach-Object { ""; "-- $($_.Title) --"; $_.Items | ForEach-Object { "[ ] $_" } }
 ```
 
-Na `bd2049a` lista ima **71 stavku**. Svaka kaže šta tapnuti i šta mora biti. Nove stavke za 1.1 kažu i koliko traju (~N min).
+- **Koliko je stavki:** na `d370cae` lista ima **88 stavki**. Kad se spoji Garderoba, ima **93**.
+- **Sama se slaže:** svaki dio se pokaže kad je taj kod u buildu. Inače piše „nije u ovom buildu, preskoči".
+- **Vrijeme:**
+  - Svaka stavka kaže šta tapnuti i šta mora biti. Nove kažu i koliko traju (~N min).
+  - Ukupno je oko **2,5 h**. Podijeli probu na 2–3 dijela.
+  - Stavke „preko ponoći", „sutra u 18:00" i N-46 traju danima, ali tebi uzmu po par minuta.
+
+Dijelovi:
 
 - **Novo u ovom buildu (23 + 24): 23 stavke.**
-  - Obavještenja na Androidu 13+ i ocjena.
-  - Pristanak (UMP) i dnevni ciljevi preko ponoći.
-  - Pipov poklon i niz dana.
-  - Calm / Brisk (s N-12), ljevaci, nagib sjemenki, motivi tema, korpa i let cvijeta.
-  - Mali RAM.
-  - Back na svakom ekranu (Q-02), uz „Press back again to exit" na Homeu.
-  - Splash (N-48).
-  - Tekst na telefonu koji nije širok 1080 px (Q-01).
-  - **Lakši level / Second wind:** 2 pada zaredom daju pilulu *„A gentle breeze helps you"*, a 3 / 5 / 7 padova još lakši level (~10 min). Stavka se pokaže sama, jer je Second wind uključen u `levels.json`.
-- **Redizajn:** dio za svaki paket se pokaže sam kad je paket u buildu.
-  - **Seasons, 3 stavke:** pop-up i kupovina tek na puštanje prsta (N-58).
-  - **Boosters i Support, 3 stavke:** kartice traka stižu ~2 s kasnije, namjerno (N-54).
-  - **Boosts, 4 stavke:** iste trake u Shopu i na Homeu; brzi tapovi kupe tačno jedan nivo (N-49).
-  - **Journal, 8 stavki:**
-    - Collect N;
-    - prvi ulazak odmah poslije pokretanja;
-    - prvo otvaranje detalja cvijeta, s česticama;
-    - tap odmah poslije okreta stranice.
+  - Obavještenja, ocjena i pristanak (UMP).
+  - Dnevni ciljevi, Pipov poklon i niz dana.
+  - Calm / Brisk, ljevaci, nagib sjemenki, motivi tema, korpa i let cvijeta.
+  - Mali RAM, Back (Q-02), splash (N-48) i tekst (Q-01).
+  - Lakši level / Second wind.
+- **Novo u 1.1:**
+  - **Mochi izbačen, 2 stavke:** stari save sa Mochijem se otvori s Pipom, bez poruke. Zato Mochija izaberi **prije updatea** (§ 3).
+  - **Tap lijevo/desno po defaultu, 4 stavke:**
+    - tap bez Settingsa;
+    - dva palca naizmjenično;
+    - tvoj izbor ostaje poslije ponovnog pokretanja;
+    - lekcija.
+  - **Ukrasi uz stazu v2, 4 stavke:**
+    - 3 uključena ukrasa u jednom runu: svi se pojave, nijedan dvaput zaredom;
+    - sezonski ukras se vidi samo u svojoj sezoni;
+    - povrat za Mushroom Rings i Bunting Flags tačno jednom;
+    - run bez ukrasa i Reduce motion.
+  - **Sat i dnevne nagrade (N-46), 1 stavka, po želji.**
+- **Redizajn:**
+  - **Seasons, 3 stavke.**
+  - **Looks, 6 stavki:**
+    - meni kategorija;
+    - nijedan mrtav tap;
+    - 2 brza tapa na kupljenu karticu pod „Not yours yet" (N-63);
+    - pop-up i Back;
+    - Trail prekidač;
+    - zaključan sezonski ukras.
+  - **Boosters i Support, 3 stavke.**
+  - **Boosts, 4 stavke.**
+  - **Journal, 8 stavki.**
+  - **Garderoba, 5 stavki:**
+    - meni i bina;
+    - tap odmah obuče;
+    - Trail prekidači;
+    - nizak telefon 16:9;
+    - veza sa Shopom.
   - **Redizajn svuda, 3 stavke:** skrol, Back na svim novim prozorima, Reduce motion.
-  - **Looks:** piše „nije u ovom buildu, preskoči" dok U2 ne uđe. Tada se dodaju 2 stavke.
 - **Stare stavke** iz buildova 14–22: 27 kratkih provjera.
 
 Prije probe:
 
 - Tvoj save ostaje.
 - Reduce motion je kod tebe uključen. Nove animacije probaj **s njim i bez njega** (stavka „Redizajn, Reduce motion").
-- Za mali RAM treba telefon sa ≤ 4 GB. Ako ga nemaš, preskoči i javi.
-- Stavke „preko ponoći" i „sutra u 18:00" traju danima, ali tebi uzmu po minutu. Probu možeš podijeliti na dva dijela.
+- Za mali RAM treba telefon sa ≤ 4 GB. Za Garderobu na niskom ekranu treba telefon 16:9 (npr. 1080 × 1920). Ako ih nemaš, javi: agent to provjeri na laptopu (`scripts\screen-matrix.ps1`).
+- Ako si tap ranije sam isključio na test buildu, poslije updatea je opet uključen. To je namjerno: isključi ga još jednom ako ti ne treba.
 
 ## 5. Produkcija (kad je proba u redu)
 
@@ -332,22 +373,21 @@ Namjerno izostavljeno:
 
 ### 9.1 Tekst (`store-listing-en.md`, `play-listing-paste.txt`)
 
-Tabela izmjena opisa je u [[featuring-prijava]] § 3 i zamjenjuje raniju tabelu iz ovog vodiča:
+Gotov tekst za copy-paste je u [[play-opis-1-1]]:
 
-- Nibbs umjesto Munchera;
-- „daily gift" umjesto „daily chest";
-- 8 livada i 25 levela po livadi;
-- Endless s Brisk startom;
-- Daily Goals, trofej i „Play your way".
+- **Verzija A, odmah:** samo „Muncher" → **„Nibbs"**. Igra ga tako zove od 15. 10. 2026, pa to važi i za živi build 20.
+- **Verzija B, na dan objave 1.1:**
+  - izmjene iz [[featuring-prijava]] § 3: Nibbs, „daily gift", 8 livada, 25 levela po livadi, Brisk, Daily Goals, trofej, „Play your way";
+  - plus *„Swipe or tap"* u dijelu 🏃 RUN, jer je tap sada po defaultu.
 
 Ostalo:
 
 - Naslov (*Merge Meadow: Cozy Flower Run*) i kratki opis ostaju.
 - **Ne dodavati:**
   - „Plays offline";
-  - tap po defaultu;
-  - „gentler levels" (Second wind je pomoć u pozadini; u release notes je, u listingu nije).
-- Kad odobriš, agent ažurira oba fajla. Ti zalijepiš u Play Console → **Main store listing** na **dan objave** (ne ranije, jer Ember Fen tada mora biti u igri).
+  - „gentler levels" (Second wind je pomoć u pozadini; u release notes je, u listingu nije);
+  - Mochi.
+- Tekst lijepiš sam u Play Console → **Main store listing**. Javi kad uneseš A ili B, pa agent prepiše isti tekst u oba fajla.
 
 ### 9.2 Screenshotovi
 
@@ -384,5 +424,6 @@ Za karticu:
 ## 11. Šta javiti poslije
 
 - „Build 23 uploadan na interni test" i datum (§ 7).
+- „Opis A unesen" (Nibbs) ili „opis B unesen" i datum ([[play-opis-1-1]]).
 - Šta si našao na telefonu: broj stavke i šta se desilo.
 - Kad pošalješ u produkciju, kad Google odobri i koji dan biraš za objavu (§ 10).
