@@ -72,7 +72,7 @@ var _entered_frame: int = -1
 ## Hub (U0b) vodi gradnju kroz hub_prewarm_step — vlastiti process_frame korak se gasi.
 var _hub_drives_build: bool = false
 
-## Stari ključ (companion_picker_smoke i sl.): item id → ShopLookCard iz Looksa.
+## Stari ključ (wardrobe_shop_link_smoke i sl.): item id → ShopLookCard iz Looksa.
 var _cosmetic_cards: Dictionary:
 	get:
 		var looks := _page("looks")

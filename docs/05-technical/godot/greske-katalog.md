@@ -2697,6 +2697,75 @@ Igra, GUT (svoja zaštita) i sve `.ps1` skripte (smoke-all, phone-like-run, scre
 **Rješenje:** poslije `root.size = …` pozovi `GameState._apply_tall_screen()` pa sačekaj 2 frejma (kao `daily_goals_smoke` korak 9). Proba ispisuje vidljivi pravougaonik za svaku veličinu.
 **Pravilo:** test na više omjera mora ispisati `get_visible_rect()` i provjeriti da je na visokom ekranu (1080×2400) stranica zaista viša od 1920. Inače ne zna testira li išta. Šablon: `daily_goals_smoke._step_sizes`.
 
+## #467 — „klik ne radi" u Shopu nije bio bag unosa nego ugašeno dugme
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** vlasnik (miš, laptop) klikne kupljenu stvar ili prozor kartice u Looksu — ništa se ne desi.
+**Uzrok:** stari Looks za `owned` crta ugašeno „✓ Yours" (`is_tappable` false), a prozor kartice nema radnju. Klik stiže do dugmeta, samo ga dugme ignoriše.
+**Dijagnostika:** sonda s pravim klikom (`Input.parse_input_event`, prozor van ekrana), spisak kontrola ispod tačke i stanje dugmeta.
+**Rješenje:** svaka kartica ima radnju (pop-up); ugašeno dugme pušta dodir kartici (`ShopBuyButton.pass_when_idle`).
+**Pravilo:** `looks_no_dead_tap_smoke`: svaki tap mora dati reakciju. Test ide sa saveom kao igračev (s kupljenim stvarima), ne s praznim saveom.
+
+## #468 — `-s` smokeovi napisani bez pokretanja nisu se ni kompajlirali
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); dopuna za #250
+**Simptom:** novi smokeovi U2 nisu prošli ni kompajliranje.
+**Uzrok:** statički su koristili `UiShopLooks`, `UiShopV2`, `LookStagePip`, `UiCoinPrice` i `ShopSheet`: klase koje (i preko ovisnosti) zovu `GameState` / `IAPManager`, kojih u `-s` kompajliranju još nema (#250).
+**Rješenje:** te klase se učitaju u `_run()` kroz `load()`.
+**Pravilo:** smoke se pokrene prije nego što se javi gotovim. Brza provjera bez Godota: skripta koja za svaki `class_name` prati ovisnosti do autoloada i javi koje „otrovne" klase smoke koristi statički.
+
+## #469 — pop-up bez `under` ne sakriva listu ispod (pravilo 5), i niko to ne vidi
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** lista Looksa se crtala ispod neprozirnog pop-upa. Na ekranu se ne vidi, ali troši crtanje.
+**Uzrok:** `LookSheet` nije postavio `under`. Uhvatio ga je samo `look_sheet_smoke` (`is_under_hidden`).
+**Rješenje:** `_sheet.under = self`, kao u Seasons.
+**Pravilo:** svaka nova `ShopSheet` podklasa postavlja `under` ili izričito kaže zašto ne.
+
+## #470 — meni s više pilula nego što stane: zadnja pilula ispod Filtera, tap ide u prazno
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kad je Album postao kategorija (4 pilule), red je bio ~1 100 px u 888 px. Trail je bio pola sakriven, a tap na njega nije mijenjao kategoriju.
+**Rješenje:** pilule se stisnu (`LooksRail.fit_level`); smoke provjerava da sve stoje lijevo od Filtera (`pills_fit`).
+**Pravilo:** kad se doda kategorija, test mjeri širinu reda, ne samo da pilula postoji.
+
+## #471 — zvuk s cooldownom „nestane" u testu koji tapka brže od igrača
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** Take off odmah poslije Wear nije pustio zvuk u smokeu.
+**Uzrok:** `wear` ima cooldown 250 ms (`sounds.json`). Nije bag igre.
+**Rješenje:** test čeka 0,3 s.
+**Pravilo:** prije provjere `_heard(x)` pogledaj `cooldown_ms` tog zvuka.
+
+## #472 — `redesign-bake.ps1 -RevertEolNoise` u svježem worktreeju vraća fajl po fajl
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** 972 fajla ≈ 40 min, i sudar s drugim `git checkout` na `index.lock`.
+**Rješenje:** jedan `git diff --ignore-cr-at-eol --name-only`, pa `git checkout` u paketima (`xargs -0 -n 100`, #465).
+**Pravilo:** masovno vraćanje fajlova ide u paketima, nikad jedan `git` poziv po fajlu.
+
+## #473 — `Start-Process -PassThru` bez `$p.Handle` vrati prazan `ExitCode`
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** poslije `WaitForExit` je `ExitCode` prazan, pa skripta ne zna je li Godot pao.
+**Rješenje / pravilo:** u PowerShellu 5.1 odmah poslije pokretanja `$null = $p.Handle`; tek tada `ExitCode` poslije `WaitForExit` ima vrijednost.
+
+## #474 — Gradient id u regexu pečenja
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); u nacrtu U2-a bilo #340
+**Simptom:** pečeni PNG dijela scene ispadne prazan.
+**Uzrok:** `s-sun` / `g-sun` su id-jevi `radialGradient`, pa ih `extract` „nađe" kao dio.
+**Pravilo:** regex dijelova gađa samo crteže (`cloud-*`), ne id-jeve iz `<defs>`.
+
+## #475 — `position.x = …` na Controlu s anchorima „ispeče" širinu u offsete
+
+**Datum:** 2026-12-31 (U2 Looks, grana `claude/u2-looks-finish`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji); ispravka `453ff2d`, provjerena tek u krugu integracije poslije spajanja
+**Simptom:** u hubu je Shop › Looks bio 1 128 px (ekran 1 080), pa je desni čip zaglavlja bio van ekrana. U samostalnom Shopu sve je bilo uredu.
+**Uzrok:** prelaz taba je klizao stranicu preko `position.x`. Godot tada računa offsete iz trenutne širine, a hub gradi stranicu dok je roditelj uži, pa razlika ostane zauvijek.
+**Dijagnostika:** izmjeri `size` svih stranica u pravom hubu, ne samo u samostalnoj sceni.
+**Rješenje:** `ShopScreen._set_page_x` pomjera `offset_left` i `offset_right` zajedno, pa širina uvijek prati roditelja.
+**Pravilo:** full-rect stranice se ne pomjeraju kroz `position`; smoke mjeri širine stranica u hubu.
+
 ## #480 — `git status --short` stavi navodnike oko putanje s razmakom, pa masovno vraćanje fajlova pukne
 
 **Datum:** 2026-12-31 (Mochi izbačen, vraćanje EOL šuma poslije `--import`)
