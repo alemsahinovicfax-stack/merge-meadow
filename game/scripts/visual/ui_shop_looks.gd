@@ -232,6 +232,8 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 	var base := ""
 	if GameState.owns_cosmetic(item_id):
 		base = UiShopV2.OWNED_STATE
+	elif not locked_reason(item_id).is_empty():
+		return UiShopV2.LOCKED_STATE
 	elif CosmeticCatalog.is_iap_item(item_id):
 		var sku := CosmeticCatalog.get_sku(item_id)
 		if MonetizationConfig.iap_enabled():
@@ -245,6 +247,24 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 			return UiShopV2.SWITCH_ON_STATE if is_worn(item_id) else UiShopV2.SWITCH_OFF_STATE
 		return UiShopV2.WEARING_STATE if is_worn(item_id) else UiShopV2.WEAR_STATE
 	return base
+
+
+## N-70 (Trail v2): sezonska stvar sezone koju igrač nema — "" = tvoja je ili se smije kupiti; inače tekst
+## za igrača („Unlock Frost Orchard first."). Dugme je tada zaključano (katanac) umjesto cijene, a tap kaže
+## razlog u oblačiću umjesto „Need N more coins" (kupovina bi vratila isti tekst i ne bi trošila coine).
+static func locked_reason(item_id: String) -> String:
+	if GameState.owns_cosmetic(item_id) or GameState.is_cosmetic_for_sale(item_id):
+		return ""
+	return GameState.cosmetic_locked_reason(item_id)
+
+
+## Tekst zaključanog dugmeta: kartica (uska) — katanac + ime sezone; pop-up (puna širina) — cijeli razlog.
+static func locked_label(item_id: String, long: bool) -> String:
+	var reason := locked_reason(item_id)
+	if reason.is_empty() or long:
+		return reason
+	var def := SeasonCatalog.get_def(CosmeticCatalog.get_item_season(item_id))
+	return def.display_name if def != null else UiCoinPrice.S_UNLOCK
 
 
 ## Stanje dugmeta znači „nosi se" (✓ Wearing ili uključen prekidač) — značka na kartici, „Wearing".

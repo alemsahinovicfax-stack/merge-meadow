@@ -300,7 +300,13 @@ func buy_confirmed(item_id: String) -> void:
 		_apply(slot, before)
 
 
+## coins.short → „Need N more coins"; zaključan sezonski ukras (N-70) → razlog u istom oblačiću na
+## kartici. U pop-upu razlog već piše na dugmetu pune širine: samo drhtaj i zvuk, bez oblačića preko teksta.
 func _on_cosmetic_short(item_id: String) -> void:
+	var locked := UiShopLooks.locked_reason(item_id)
+	if not locked.is_empty():
+		flow.locked_feedback(_buy_target(item_id), "" if _sheet_shows(item_id) else locked)
+		return
 	flow.short_feedback(_buy_target(item_id), UiShopLooks.coin_price(item_id))
 
 

@@ -54,7 +54,11 @@ func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = ""
 	yours = UiShopLooks.is_yours(item_id)
 	var two := _state == UiShopV2.WEARING_STATE
 	buy.size_key = UiShopLooks.SHEET_WEARING_KEY if two else UiShopLooks.SHEET_BUTTON_KEY
-	buy.configure(_state, UiShopLooks.price_text(item_id), UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS)
+	var label := UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS
+	if _state == UiShopV2.LOCKED_STATE:
+		# N-70: pop-up ima mjesta za cijeli razlog („Unlock Frost Orchard first.").
+		label = UiShopLooks.locked_label(item_id, true)
+	buy.configure(_state, UiShopLooks.price_text(item_id), label)
 	if other_item:
 		# N-65: druga stvar (‹ ›) — bez „✓ Yours" prošle kupovine; ni prelaz potvrda → kupljeno tuđe
 		# stvari ne pušta animaciju kupovine.

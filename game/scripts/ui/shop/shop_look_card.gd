@@ -93,6 +93,9 @@ func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = ""
 	window.configure(item_id, fill)
 	_sync_special()
 	var label := UiShopV2.S_WEARING if _worn else UiShopV2.S_YOURS
+	if _state == UiShopV2.LOCKED_STATE:
+		# N-70: zaključan sezonski ukras — katanac + ime sezone umjesto cijene (tap kaže razlog).
+		label = UiShopLooks.locked_label(item_id, false)
 	buy.configure(_state, UiShopLooks.price_text(item_id), label)
 	_desc = UiShopLooks.wrap(CosmeticCatalog.get_description(item_id), 700, UiShopLooks.DESC_PX,
 		UiShopLooks.CARD_W - UiShopLooks.CARD_PAD * 2.0 - 8.0, 2)
