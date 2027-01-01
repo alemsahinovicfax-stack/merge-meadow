@@ -230,6 +230,9 @@ const HOME_STATE := "home"                       # breskva, kućica + „Open on
 const WEAR_STATE := "wear"                       # breskva „Wear" (Looks: kupljeno, nije na Pipu)
 const WEARING_STATE := "wearing"                 # breskva blijeda „✓ Wearing", bez sjene
 const TAKE_OFF_STATE := "take_off"               # krem „Take off" (pop-up Looksa)
+## Trail v2 (više ukrasa odjednom): kupljena stvar slota s više uključenih — prekidač On / Off u dugmetu.
+const SWITCH_OFF_STATE := "switch_off"           # breskva „Wear" + prekidač lijevo (isključen)
+const SWITCH_ON_STATE := "switch_on"             # breskva blijeda „Wearing" + prekidač desno (mint)
 const YOURS_STATE := "yours"                     # svijetla mint, tekst OK_INK, bez sjene (Boosters)
 const MAX_STATE := "max"                         # kao YOURS, „✓ Max"
 const NA_STATE := "na"                           # „Not available" (Support bez kupovina)

@@ -133,12 +133,6 @@ const HOME_SEASONS := {
 ## dok Journal nije bio gotov (plan § 6.5); od U4 Journal crta nošeni okvir (JournalFrameStyle), pa je
 ## Album kategorija kao ostale (U2 završetak, 31. 12.: vlasnik ima kupljene okvire).
 const HIDDEN_SLOTS: Array[String] = []
-## Slotovi u kojima je više stvari uključeno odjednom (Trail, posebna sesija: API
-## `GameState.set_trail_enabled(id, on)` / `get_enabled_trail_ids()`). Prazno = svaki slot nosi jednu stvar
-## (Wear / ✓ Wearing / Take off). Kad Trail uđe ovdje, dugme kartice i pop-upa postaje prekidač On/Off na
-## istom mjestu: stanje daju is_worn() / item_state(), radnju ShopPageLooks.set_worn() — ništa drugo se ne
-## mijenja (vidi docs u2-looks.md § Trail: više uključeno).
-const MULTI_WEAR_SLOTS: Array[String] = []
 
 const STAGES_PATH := "res://data/cosmetics/look_stages.json"
 const BAKE_FILE := "_bake.json"
@@ -180,9 +174,12 @@ static func slot_shown(slot: String) -> bool:
 	return not HIDDEN_SLOTS.has(slot)
 
 
-## Slot nosi više stvari odjednom (prekidač On/Off umjesto Wear / Take off).
+## Slot u kojem je više stvari uključeno odjednom (Trail v2: `"multi": true` u cosmetics.json; API
+## `GameState.set_trail_enabled` / `is_trail_enabled`). Kupljena stvar takvog slota ima prekidač On / Off
+## na mjestu dugmeta (kartica i pop-up): stanje daju is_worn() / item_state(), radnju
+## ShopPageLooks.set_worn(). Ostali slotovi: Wear / ✓ Wearing / Take off (jedna stvar po slotu).
 static func is_multi_wear(slot: String) -> bool:
-	return MULTI_WEAR_SLOTS.has(slot)
+	return CosmeticCatalog.is_multi_slot(slot)
 
 
 ## Ime stavke u traci / pop-upu za default slota („Classic Pip", „Season colors", „No decor").
@@ -194,6 +191,15 @@ static func default_title(slot: String) -> String:
 static func slot_toast(slot: String, title: String) -> String:
 	var fmt := str(CosmeticCatalog.get_slot_def(slot).get("toast", UiShopV2.S_TOAST_WEARS.replace("%s", "{title}")))
 	return fmt.replace("{title}", title)
+
+
+## Toast kad se stvar skine: slot s više uključenih kaže koja je stvar otišla („Crystal Posts left your
+## runs", `toast_off`); ostali kažu šta je sad na slotu (default: „Pip wears Classic Pip").
+static func slot_toast_off(slot: String, title: String) -> String:
+	var fmt := str(CosmeticCatalog.get_slot_def(slot).get("toast_off", ""))
+	if is_multi_wear(slot) and not fmt.is_empty():
+		return fmt.replace("{title}", title)
+	return slot_toast(slot, default_title(slot))
 
 
 ## Površine iz `applies_to` slota (bez „shop"), imena iz `surfaces` bez ponavljanja: Home · Arena · Runs · Camp.
@@ -228,14 +234,21 @@ static func item_state(item_id: String, confirm_id: String, busy_sku: String = "
 	else:
 		base = UiShopV2.cosmetic_state(CosmeticCatalog.get_item(item_id), confirm_id)
 	if base == UiShopV2.OWNED_STATE:
+		if is_multi_wear(CosmeticCatalog.get_slot(item_id)):
+			return UiShopV2.SWITCH_ON_STATE if is_worn(item_id) else UiShopV2.SWITCH_OFF_STATE
 		return UiShopV2.WEARING_STATE if is_worn(item_id) else UiShopV2.WEAR_STATE
 	return base
 
 
+## Stanje dugmeta znači „nosi se" (✓ Wearing ili uključen prekidač) — značka na kartici, „Wearing".
+static func is_wearing_state(state: String) -> bool:
+	return state == UiShopV2.WEARING_STATE or state == UiShopV2.SWITCH_ON_STATE
+
+
 static func is_worn(item_id: String) -> bool:
 	var slot := CosmeticCatalog.get_slot(item_id)
-	if is_multi_wear(slot) and GameState.has_method("get_enabled_trail_ids"):
-		return (GameState.call("get_enabled_trail_ids") as Array).has(item_id)
+	if is_multi_wear(slot):
+		return GameState.is_trail_enabled(item_id)
 	return GameState.get_equipped_cosmetic(slot) == item_id
 
 

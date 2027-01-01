@@ -58,6 +58,8 @@ var _bar_tween: Tween
 var _ring_k: float = -1.0
 var _buying: bool = false
 var _buy_tween: Tween
+var _knob_k: float = 0.0
+var _knob_tween: Tween
 
 
 func _ready() -> void:
@@ -74,7 +76,9 @@ func configure(p_state: String, p_price: String, p_owned_label: String = "Yours"
 	var changed := p_state != state
 	var bought := changed and state == UiShopV2.COINS_CONFIRM \
 		and p_state in [UiShopV2.OWNED_STATE, UiShopV2.PLAY_STATE, UiShopV2.WEAR_STATE, UiShopV2.WEARING_STATE,
-			UiShopV2.YOURS_STATE, UiShopV2.MAX_STATE, UiShopV2.HOME_STATE]
+			UiShopV2.YOURS_STATE, UiShopV2.MAX_STATE, UiShopV2.HOME_STATE, UiShopV2.SWITCH_OFF_STATE,
+			UiShopV2.SWITCH_ON_STATE]
+	var switch_from := state in _SWITCH and p_state in _SWITCH and changed
 	state = p_state
 	price = p_price
 	owned_label = p_owned_label
@@ -89,6 +93,7 @@ func configure(p_state: String, p_price: String, p_owned_label: String = "Yours"
 		_play_buying()
 	if changed and pop and is_inside_tree():
 		_pop()
+	_sync_knob(switch_from)
 	queue_redraw()
 
 
@@ -104,7 +109,10 @@ func _sync_pass() -> void:
 
 ## Stanja redizajna koja su tap (ostala: wearing, yours, max, progress, done — ništa).
 const _TAPPABLE_V2: Array[String] = [UiShopV2.COINS_BUY_FLOWERS, UiShopV2.HOME_STATE, UiShopV2.WEAR_STATE,
-	UiShopV2.TAKE_OFF_STATE, UiShopV2.NA_STATE, UiShopV2.UNLOCK_STATE, UiShopV2.LOCKED_STATE]
+	UiShopV2.TAKE_OFF_STATE, UiShopV2.NA_STATE, UiShopV2.UNLOCK_STATE, UiShopV2.LOCKED_STATE,
+	UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE]
+## Trail v2: prekidač On / Off u dugmetu (kružić klizi UiSettings.TOGGLE_SEC; uz Reduce motion skoči).
+const _SWITCH: Array[String] = [UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE]
 ## Odbijen tap (kao coins.short): drhtaj + `ui_denied` + `short_tapped`.
 const _DENIED: Array[String] = [UiShopV2.COINS_SHORT_STATE, UiShopV2.NA_STATE, UiShopV2.LOCKED_STATE]
 
@@ -164,6 +172,8 @@ func reset_buying() -> void:
 	_buy_tween = null
 	_buying = false
 	_ring_k = -1.0
+	# Druga stvar: kružić prekidača stoji tamo gdje je njeno stanje (ne klizi od prošle stvari).
+	_sync_knob(false)
 	queue_redraw()
 
 
@@ -194,6 +204,10 @@ func coin_face() -> String:
 			return UiCoinPrice.WEARING
 		UiShopV2.TAKE_OFF_STATE:
 			return UiCoinPrice.TAKE_OFF
+		UiShopV2.SWITCH_OFF_STATE:
+			return UiCoinPrice.SWITCH_OFF
+		UiShopV2.SWITCH_ON_STATE:
+			return UiCoinPrice.SWITCH_ON
 		UiShopV2.YOURS_STATE, UiShopV2.MAX_STATE:
 			return UiCoinPrice.YOURS
 		UiShopV2.NA_STATE:
@@ -250,11 +264,36 @@ func _emit_clicked() -> void:
 ## utiša i ostala stanja (dugme čija radnja ima svoj zvuk).
 func _tap_sound() -> String:
 	match state:
-		UiShopV2.COINS_CONFIRM, UiShopV2.OWNED_STATE, UiShopV2.WEAR_STATE, UiShopV2.TAKE_OFF_STATE:
+		UiShopV2.COINS_CONFIRM, UiShopV2.OWNED_STATE, UiShopV2.WEAR_STATE, UiShopV2.TAKE_OFF_STATE, \
+				UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE:
 			return ""
 		UiShopV2.PLAY_STATE, UiShopV2.HOME_STATE:
 			return "ui_play"
 	return "ui_tap" if not tap_sfx.is_empty() else ""
+
+
+## Položaj kružića prekidača: klizi kad se prekidač prebaci (off ↔ on), inače stoji na kraju stanja.
+func _sync_knob(slide: bool) -> void:
+	var goal := 1.0 if state == UiShopV2.SWITCH_ON_STATE else 0.0
+	if _knob_tween != null and _knob_tween.is_valid():
+		_knob_tween.kill()
+	_knob_tween = null
+	if not slide or not is_inside_tree() or not UiMotion.fx():
+		_knob_k = goal
+		return
+	_knob_tween = create_tween()
+	_knob_tween.tween_method(_set_knob, _knob_k, goal, UiSettings.TOGGLE_SEC) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _set_knob(k: float) -> void:
+	_knob_k = k
+	queue_redraw()
+
+
+## Kružić prekidača (0 lijevo … 1 desno) — za testove.
+func knob_k() -> float:
+	return _knob_k
 
 
 func _apply_state() -> void:
@@ -316,10 +355,15 @@ func _draw() -> void:
 		elif state == UiShopV2.MAX_STATE:
 			label = "Max"
 		elif face in [UiCoinPrice.HOME, UiCoinPrice.WEAR, UiCoinPrice.WEARING, UiCoinPrice.TAKE_OFF,
-				UiCoinPrice.YOURS, UiCoinPrice.NA, UiCoinPrice.UNLOCK, UiCoinPrice.LOCKED, UiCoinPrice.DONE]:
+				UiCoinPrice.YOURS, UiCoinPrice.NA, UiCoinPrice.UNLOCK, UiCoinPrice.LOCKED, UiCoinPrice.DONE,
+				UiCoinPrice.SWITCH_OFF, UiCoinPrice.SWITCH_ON]:
 			# Podrazumijevani owned_label („Yours") = tekst lica (S_HOME, S_WEAR…); inače owned_label.
 			label = "" if owned_label == UiShopV2.S_YOURS else owned_label
-		UiCoinPrice.draw(self, Vector2(_shake_x, 0.0), size_key, face, label, _press_k, _bar_k, _ring_k, extra)
+		var ex := extra
+		if face in [UiCoinPrice.SWITCH_OFF, UiCoinPrice.SWITCH_ON]:
+			ex = extra.duplicate()
+			ex["knob"] = _knob_k
+		UiCoinPrice.draw(self, Vector2(_shake_x, 0.0), size_key, face, label, _press_k, _bar_k, _ring_k, ex)
 		return
 	var w := custom_minimum_size.x
 	var flat := state in [UiShopV2.COINS_SHORT_STATE, UiShopV2.MONEY_DIM, UiShopV2.OWNED_STATE, UiShopV2.MONEY_BUSY]

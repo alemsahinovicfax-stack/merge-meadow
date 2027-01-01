@@ -154,6 +154,7 @@ func _add_cosmetic_card(slot_id: String, iid: String) -> void:
 	card.open_requested.connect(_open_sheet)
 	card.press_started.connect(_prepare_sheet)
 	card.wear_pressed.connect(wear)
+	card.take_off_pressed.connect(take_off)
 	if iap:
 		card.buy_pressed.connect(flow.money_buy)
 		flow.connect_coin_card(card)
@@ -285,11 +286,16 @@ func refresh() -> void:
 ## Spec § 3 (L-kupovina): poslije kupovine dugme kaže „Wear" — igrač bira kad obući (namjerno jedan tap
 ## više). Ekonomija (buy_with_coins) kupljeno odmah obuče, pa Shop slot vrati na ono što je Pip nosio
 ## (apply_wardrobe: F3, bez zvuka i toasta). Analitika `look_buy` ostaje ista.
+## Trail v2 (T4, trail-ukrasi-v2.md): u slotu s više uključenih kupovina uključi novi ukras UZ ostale
+## (ništa se ne gasi), pa prekidač odmah stoji na „Wearing" — Shop to ne vraća (vraćanje kroz
+## apply_wardrobe bi ugasilo sve ostale uključene, review N-71).
 func buy_confirmed(item_id: String) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
 	var had := GameState.owns_cosmetic(item_id)
 	var before := GameState.get_equipped_cosmetic(slot)
 	flow.buy_cosmetic(item_id, func() -> ShopCard: return _buy_target(item_id))
+	if UiShopLooks.is_multi_wear(slot):
+		return
 	if not had and GameState.owns_cosmetic(item_id) and GameState.get_equipped_cosmetic(slot) != before:
 		_apply(slot, before)
 
@@ -320,6 +326,7 @@ func wear(item_id: String) -> void:
 
 
 ## „Take off" (pop-up, nošena stavka): slot nazad na default (Classic Pip, boje sezone, bez ukrasa).
+## Trail v2: prekidač na „Wearing" (kartica ili pop-up) isključi samo tu stvar; ostale uključene ostaju.
 func take_off(item_id: String) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
 	if not UiShopLooks.is_worn(item_id):
@@ -328,17 +335,17 @@ func take_off(item_id: String) -> void:
 	Sfx.play("wear")
 	if _sheet != null and _sheet.is_open():
 		_sheet.hop()
-	flow.toast.show_text(UiShopLooks.slot_toast(slot, UiShopLooks.default_title(slot)))
+	flow.toast.show_text(UiShopLooks.slot_toast_off(slot, CosmeticCatalog.get_title(item_id)))
 
 
 ## Jedino mjesto koje oblači / skida stvar iz Looksa (kartica, pop-up). Slot s jednom stvari: cijelo stanje
-## slotova kroz apply_wardrobe (F3, Q-04). Slot s više uključenih (UiShopLooks.MULTI_WEAR_SLOTS, Trail
-## kasnije): prekidač te jedne stvari kroz GameState.set_trail_enabled — dugme On/Off zove ovo isto.
+## slotova kroz apply_wardrobe (F3, Q-04). Slot s više uključenih (Trail v2, UiShopLooks.is_multi_wear):
+## prekidač te jedne stvari kroz GameState.set_trail_enabled — ostali uključeni ostaju.
 func set_worn(item_id: String, on: bool) -> void:
 	var slot := CosmeticCatalog.get_slot(item_id)
-	if UiShopLooks.is_multi_wear(slot) and GameState.has_method("set_trail_enabled"):
+	if UiShopLooks.is_multi_wear(slot):
 		flow.cancel_confirm()
-		GameState.call("set_trail_enabled", item_id, on)
+		GameState.set_trail_enabled(item_id, on)
 		flow.changed.emit()
 		return
 	_apply(slot, item_id if on else "")

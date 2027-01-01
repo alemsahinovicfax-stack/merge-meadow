@@ -9,6 +9,7 @@ extends ShopCard
 ## 0,97 tamo i nazad 0,08 s linear (O7, kao kartica Ormara; ne kroz UiMotion, isto uz RM). Pomak > TAP_SLOP
 ## ili skrol poništi tap. Tap na dugme kupuje direktno:
 ##   coins.buy → potvrda (mint, traka 3 s) → kupljeno → „Wear" (breskva) → „✓ Wearing" (nošeno).
+## Trail v2 (slot s više uključenih): kupljena stvar ima prekidač „Wear ○" / „Wearing ●" — tap ga prebaci.
 ## Sir Pip (IAP SKU) bez kupovina pravim novcem ide za coine istim dugmetom (ShopCard.coin_*, flow).
 
 signal open_requested(item_id: String)
@@ -18,6 +19,8 @@ signal buy_requested(item_id: String)
 signal buy_confirmed(item_id: String)
 signal short_tapped(item_id: String)
 signal wear_pressed(item_id: String)
+## Trail v2: uključen prekidač → isključi (slot s više uključenih; ostali slotovi skidaju u pop-upu).
+signal take_off_pressed(item_id: String)
 ## Sir Pip uz uključene kupovine pravim novcem.
 signal buy_pressed(sku: String)
 
@@ -84,7 +87,7 @@ func configure(p_item_id: String, confirm_id: String = "", busy_sku: String = ""
 	slot = CosmeticCatalog.get_slot(item_id)
 	sku = CosmeticCatalog.get_sku(item_id) if CosmeticCatalog.is_iap_item(item_id) else ""
 	_state = UiShopLooks.item_state(item_id, confirm_id, busy_sku, pending, restoring)
-	_worn = _state == UiShopV2.WEARING_STATE
+	_worn = UiShopLooks.is_wearing_state(_state)
 	yours = UiShopLooks.is_yours(item_id)
 	var fill := UiShopV2.CARD_YOURS if yours else UiShopV2.CREAM
 	window.configure(item_id, fill)
@@ -149,8 +152,10 @@ func _sync_special() -> void:
 func _on_buy() -> void:
 	clear_status()
 	match _state:
-		UiShopV2.WEAR_STATE:
+		UiShopV2.WEAR_STATE, UiShopV2.SWITCH_OFF_STATE:
 			wear_pressed.emit(item_id)
+		UiShopV2.SWITCH_ON_STATE:
+			take_off_pressed.emit(item_id)
 		UiShopV2.MONEY_BUY:
 			buy_pressed.emit(sku)
 		UiShopV2.COINS_BUY:

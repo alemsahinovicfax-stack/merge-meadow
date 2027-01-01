@@ -38,6 +38,10 @@ const HOME := "home"                   # breskva, kućica + „Open on Home"
 const WEAR := "wear"                   # breskva „Wear"
 const WEARING := "wearing"             # breskva blijeda, „✓ Wearing", bez sjene
 const TAKE_OFF := "take_off"           # krem, rub tinte 0,3, „Take off"
+## Trail v2: prekidač On / Off u dugmetu (slot s više uključenih). `extra.knob` 0..1 = položaj kružića
+## (animacija prelaza); bez njega kružić stoji na kraju stanja. Oba sa sjenom — oba se tapkaju.
+const SWITCH_OFF := "switch_off"       # breskva, „Wear" + prekidač isključen (siva staza, kružić lijevo)
+const SWITCH_ON := "switch_on"         # breskva blijeda, „Wearing" + prekidač uključen (mint, kružić desno)
 const YOURS := "yours"                 # svijetla mint, tekst OK_INK, „✓ Yours" / „✓ Max", bez sjene
 const NA := "na"                       # „Not available" #EFE7DC, bez sjene
 const UNLOCK := "unlock"               # mint „Unlock"
@@ -60,6 +64,13 @@ const PEACH_SOFT := Color("#FFE3CF")
 const WEAR_INK := Color("#7A3E1C")
 const CREAM := Color("#FFF8F0")
 const NA_BG := Color("#EFE7DC")
+## Staza prekidača: iste boje kao prekidač u Settings (UiSettings.ON / OFF), kružić bijel.
+const SWITCH_TRACK_OFF := Color("#E3DCD3")
+const SWITCH_KNOB := Color("#FFFFFF")
+## Staza = pola visine dugmeta; širina 1,75 × visina staze; kružić odmaknut 6 px od ruba staze.
+const SWITCH_TRACK_K := 0.5
+const SWITCH_W_K := 1.75
+const SWITCH_INSET := 6.0
 const DOT_OFF := Color(0.176, 0.204, 0.212, 0.22)
 const S_HOME := "Open on Home"
 const S_WEAR := "Wear"
@@ -116,11 +127,11 @@ static func fill(state: String) -> Color:
 			return INK
 		BUYING, OWNED, CONFIRM_MINT, UNLOCK:
 			return MINT
-		PLAY, HOME, WEAR:
+		PLAY, HOME, WEAR, SWITCH_OFF:
 			return PEACH
 		EUR:
 			return MONEY
-		WEARING:
+		WEARING, SWITCH_ON:
 			return PEACH_SOFT
 		TAKE_OFF:
 			return CREAM
@@ -139,7 +150,7 @@ static func ink(state: String) -> Color:
 			return INK_SUB
 		YOURS, PROGRESS:
 			return OK_INK
-		WEARING:
+		WEARING, SWITCH_ON:
 			return WEAR_INK
 	return INK
 
@@ -223,12 +234,41 @@ static func draw(
 			_draw_icon_label(ci, face, d, null, _or(label, str(fallback[state])), col)
 		PROGRESS:
 			_draw_dots(ci, face, int(extra.get("done", 0)), int(extra.get("total", 3)), col)
+		SWITCH_OFF, SWITCH_ON:
+			var on := state == SWITCH_ON
+			var knob := clampf(float(extra.get("knob", 1.0 if on else 0.0)), 0.0, 1.0)
+			_draw_switch_label(ci, face, d, _or(label, S_WEARING if on else S_WEAR), col, knob)
 		_:
 			var tw := UiHomeV3.text_w(900, font, label, 0.0, true)
 			UiHomeV3.draw_text(ci, 900, font, label, Vector2(face.get_center().x - tw * 0.5, cy - font * 0.5), col, 0.0, true)
 	if ring_k >= 0.0 and ring_k < 1.0:
 		var r := sz.y * lerpf(RING_FROM, RING_TO, ring_k)
 		ci.draw_arc(face.get_center(), maxf(1.0, r - RING_BORDER * 0.5), 0.0, TAU, 48, Color(RING, 1.0 - ring_k), RING_BORDER, true)
+
+
+## Prekidač desno u dugmetu (koncentričan s njegovim zaobljenim krajem), tekst centriran lijevo od njega.
+static func switch_rect(face: Rect2) -> Rect2:
+	var th := roundf(face.size.y * SWITCH_TRACK_K)
+	var tw := roundf(th * SWITCH_W_K)
+	var inset := (face.size.y - th) * 0.5
+	return Rect2(Vector2(face.end.x - inset - tw, face.position.y + inset), Vector2(tw, th))
+
+
+static func _draw_switch_label(ci: CanvasItem, face: Rect2, d: Dictionary, label: String, col: Color, knob: float) -> void:
+	var track := switch_rect(face)
+	var left := face.position.x + face.size.y * 0.3
+	var right := track.position.x - float(d["gap"])
+	var px := fit_px(label, minf(float(d["font"]), OWNED_FONT_MAX), right - left)
+	var tw := UiHomeV3.text_w(900, px, label)
+	var cy := face.get_center().y
+	UiHomeV3.draw_text(ci, 900, px, label, Vector2((left + right - tw) * 0.5, cy - px * 0.5), col)
+	var r := roundi(track.size.y * 0.5)
+	ci.draw_style_box(UiStage.box(SWITCH_TRACK_OFF.lerp(MINT, knob), r, roundi(BORDER), INK), track)
+	var kd := track.size.y - SWITCH_INSET * 2.0
+	var travel := track.size.x - SWITCH_INSET * 2.0 - kd
+	var kc := Vector2(track.position.x + SWITCH_INSET + kd * 0.5 + travel * knob, track.get_center().y)
+	ci.draw_circle(kc, kd * 0.5, SWITCH_KNOB)
+	ci.draw_arc(kc, kd * 0.5 - 1.5, 0.0, TAU, 32, INK, 3.0, true)
 
 
 static func _or(label: String, fallback: String) -> String:
