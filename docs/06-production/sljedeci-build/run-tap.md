@@ -102,7 +102,8 @@ Sve headless, `--audio-driver Dummy`, APPDATA = prazan scratch folder (pravi sav
   - 8 tap gesta: stari = novi, sve staze i vremena ista; svaki korak u frejmu puštanja svog prsta (8 / 8, 6 / 6). Tap s pomakom 12 / 20 px radi, 30 px ništa (granica 24 px).
   - Trošak `_input`: 58–168 µs po tapu (pritisak + puštanje + emulirani miš), swipe 113–258 µs, u dva kruga; razlika stari / novi i između krugova je šum laptopa (logika `player.gd` ista). Ispod 0,2 ms po dodiru — ne vidi se u frejmu.
 - **Puni GUT:** 755 / 755 (79 skripti; 2 orphana su od ranije, `test_ad_placements`).
-- **Svi smokeovi (178):** nisu završeni 31. 12. — kapija čuvara je bila zatvorena skoro cijelo veče (slobodan RAM ~1,75 GB, 2–3 Godota drugih sesija), za sat prošla 2 / 2. Petlja (jedan po jedan, prazan save, ispis u fajl s granicom 50 MB — `smoke-all.ps1` drži ispis u memoriji) nastavlja u pozadini; rezultat ide koordinatoru. Povezani smokeovi gore prolaze.
+- **Ciljani smokeovi (20, 1. 1. 2027): 20 / 20 OK.** Svi koji diraju run, vodič, postavke ili ljevake, plus run smokeovi koji šalju pravi dodir: `left_handed`, `reminders`, `run_pause_sound`, `rarity_marks`, `guide`, `guide_tap_through`, `guide_touch`, `run_revive_resume`, `run_near_miss`, `run_basket_back`, `run_golden_bush`, `run`, `run_pickups`, `run_hud_v2`, `run_redesign`, `run_head_contact`, `reduce_motion`, `notify_dots`, `settings_slider_touch`, `analytics_v2`. Prije toga po abecedi 4 / 4 OK (`activity_stats`, `ads_only_design`, `album_window`, `analytics_send`). Ukupno s dva tap smokea gore: 26 smokeova, 0 pada.
+- **Ostala ~152 smokea nisu pokrenuta:** kapija čuvara je bila zatvorena skoro cijelu noć (slobodan RAM 1,1–1,75 GB, 2–4 Godota drugih sesija). Petlja ide jedan po jedan, s praznim saveom i ispisom u fajl s granicom 50 MB (`smoke-all.ps1` drži ispis u memoriji). Puni krug ostaje za integraciju prije `release-check`.
 
 ## 7. Odluke za vlasnika
 
