@@ -282,7 +282,11 @@ func _run() -> void:
 	_gs.set("garden_crystal_stash", rich)
 	_gs.set("wallet_coins", 100000)
 	home.call("_open_upgrades_sheet")
-	await create_timer(0.5).timeout
+	# #115: tap tek kad sheet stane (SheetSlide 1/30 s po frejmu; 0,5 s je pod teretom usred klizanja).
+	var sheet6 := home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return sheet6 == null or not SheetSlide.is_running_on(sheet6), 10.0)
+	await _frames(2)
 	var mcard := home.call("get_upgrade_card", "magnet") as Control
 	var lv_before := int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))
 	await _tap(mcard.get("title") as Control)
@@ -300,14 +304,18 @@ func _run() -> void:
 			_fail("opening the preview must not buy")
 		preview.close(false)
 		await _frames(3)
-	await _tap(home.get_node("%MagnetButton") as Control)
+	# #115: kupovina je sinhrona, a lice „Lv N" traje bljesak od 0,4 s — čita se odmah poslije tapa
+	# (pritisak i puštanje u istom frejmu); 5 sporih frejmova bi ga preskočilo („Max").
+	var mbtn := home.get_node("%MagnetButton") as Control
+	_tap_now(mbtn)
+	var bought_label := str(mbtn.get("label"))
+	await _frames(3)
 	if int(_gs.call("get_upgrade_level", "magnet", "frost_orchard")) != lv_before + 1:
 		_fail("the Home price still buys with one tap (Lv %d → %d)" % [lv_before, int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))])
 	if preview != null and preview.is_open():
 		_fail("a price tap must not open the preview")
-	var mbtn := home.get_node("%MagnetButton") as Control
-	if not str(mbtn.get("label")).begins_with("Lv "):
-		_fail("krug 8: the bought face should read Lv N like the Shop, got '%s'" % mbtn.get("label"))
+	if not bought_label.begins_with("Lv "):
+		_fail("krug 8: the bought face should read Lv N like the Shop, got '%s'" % bought_label)
 
 	# 7. Krug 8: pravi dodir na „x" u zaglavlju zatvara sheet (isto kao Close prije).
 	await create_timer(0.6).timeout
