@@ -127,7 +127,11 @@ const HOME_SEASONS := {
 	"meadow_sunset": "amber_canopy", "meadow_lavender": "frost_orchard", "meadow_moon": "moonlit_warren",
 	"meadow_peach": "coral_tide", "meadow_mint": "country_bloom",
 	"trail_flower_arch": "country_bloom", "trail_paper_lanterns": "lantern_meadow", "trail_windmill": "coral_tide",
-	"trail_mushroom_ring": "amber_canopy", "trail_bunting": "frost_orchard", "trail_crystal_post": "starfall_glade",
+	"trail_crystal_post": "starfall_glade",
+	# Trail v2: sezonski ukras se vidi samo u runu svoje sezone, pa ga pop-up pokazuje u njoj.
+	"trail_scarecrow": "country_bloom", "trail_iceberg": "frost_orchard", "trail_firefly_jar": "lantern_meadow",
+	"trail_acorn_house": "amber_canopy", "trail_moon_chimes": "moonlit_warren", "trail_lighthouse": "coral_tide",
+	"trail_star_pinwheel": "starfall_glade", "trail_ember_brazier": "ember_fen",
 }
 ## Slotovi koji se grade, a ne vide (nema pilule ni kategorije). Album (okviri Journala) je bio skriven
 ## dok Journal nije bio gotov (plan § 6.5); od U4 Journal crta nošeni okvir (JournalFrameStyle), pa je
@@ -165,6 +169,9 @@ static func section_sub(slot: String) -> String:
 
 static func home_season(item_id: String) -> String:
 	var sid := str(HOME_SEASONS.get(item_id, ""))
+	if sid.is_empty():
+		# Sezonska stvar koje nema u tabeli (novi paket): njena sezona iz kataloga.
+		sid = CosmeticCatalog.get_item_season(item_id)
 	if not sid.is_empty() and SeasonCatalog.get_def(sid) != null:
 		return sid
 	return "country_bloom"
