@@ -41,7 +41,7 @@ func _disk_skin() -> String:
 	return str((eq as Dictionary).get("pip_skin", "")) if eq is Dictionary else "?"
 
 
-## Isto što WardrobeSheet.close radi na početku zatvaranja.
+## Isto što tap u Ormaru radi (redizajn 2027-01: obuci odmah; „viđeno" na zatvaranju).
 func _close_wardrobe_with_skin() -> Array:
 	var changed: Array = _gs.apply_wardrobe({"pip_skin": SKIN})
 	_gs.cosmetics.mark_wardrobe_seen()

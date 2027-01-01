@@ -119,7 +119,12 @@ func _make_pm(n: String, z: int) -> PartMotion:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
+	if what == NOTIFICATION_EXIT_TREE:
+		# Promjena scene usred pripreme (npr. Ormar otvoren → run): priprema staje na sljedećoj provjeri
+		# tokena, prije nego zove get_tree() (null van stabla). Isti skin se kasnije sprema iznova.
+		_token += 1
+		_prep_key = ""
+	elif what == NOTIFICATION_RESIZED:
 		_layout()
 	elif what == NOTIFICATION_VISIBILITY_CHANGED:
 		var on := is_visible_in_tree()

@@ -1,66 +1,63 @@
 class_name WardrobeSheet
 extends Control
 
-## Ormar (design_handoff_wardrobe/design/Wardrobe.dc.html) — treći sheet polja sezone
-## (porodica BasketSheet 1326 / UpgradesSheet 922). Gradi se iz CosmeticCatalog:
-## ništa ovdje ne zna za konkretan slot. Raspored: SheetHead → PreviewStage 1032 x 300
-## (uvijek vidljiv) → SlotTabs 120 → ItemGrid (skrola) → Close.
-## Jedan tap = izbor (najviše jedna stavka po slotu; Default skida). Zatvaranje JE
-## snimanje: Close, tap na scrim, povlačenje > 160 px i Android back rade isto —
-## GameState.apply_wardrobe(pending) na početku zatvaranja (jedan save).
+## Ormar (Wardrobe) — redizajn 2027-01, varijanta A (docs/04-experience/ui-redesign/garderoba.md;
+## mockup design/ui-redesign/wardrobe; plan ugradnja/garderoba-plan.md). Otvara se s polja sezone
+## (dugme „Looks") i iz Shop › Looks („Wardrobe"); zatvara X, povlačenjem, tapom na veo i Backom.
+## Raspored (sheet = ShopSheet U0a do vrha stranice; ništa nije konstanta 1633 / 1920):
+##   zaglavlje — „Wardrobe" + X; ispod „Looks only — no effect on play" (Pillar 2);
+##   meni kategorija — LooksRail (U2) bez Filtera: Pip · Meadow · Album · Trail; roza tačka = NEW,
+##                     Trail pilula nosi broj uključenih ukrasa;
+##   bina — ono što se nosi, veliko: Pip na bini skina (LookStagePip), Meadow na stazi runa (ItemPreview),
+##          Album kao stranica Journala (WardrobeAlbumStage), Trail sa uključenim ukrasima koji se
+##          smjenjuju nasumičnim redom (kao vreća u runu); čip „✓ Wearing" / „3 on" i natpis;
+##   sekcija — „Your Pip looks" + podnaslov + čip „4 / 8" (Trail „3 of 5 on");
+##   mreža — SAMO tvoje stvari (3 kolone, WardrobeCard) + osnovna; ništa zaključano; na kraju
+##           „+N more in the Shop" (WardrobeMoreCard → Shop › Looks, ista kategorija);
+##   Trail — redovi s prekidačem (WardrobeTrailRow, WardrobeTrail šav prema trail-decor-v2).
+## Tap = obuci odmah (apply_wardrobe sa svim slotovima, isto kao Looks; save „uskoro", F3): nema pending
+## stanja ni snimanja na zatvaranju (Q-04 / Q-13 klasa bugova nestaje). Poruka (PopupToast) u sheetu.
 
-## (pending, changed) — emituje se na POČETKU zatvaranja, poslije snimanja.
+## (nošeno, promijenjeni slotovi) — na početku zatvaranja.
 signal applied(pending: Dictionary, changed: Array)
 ## Sheet je sasvim spušten (ApplyMoment na polju kreće odavde).
 signal close_finished(changed: Array)
-## item_id = nekupljen premium skin (Shop skrola na njegovu karticu); "" = ShopLink.
+## item_id "" = „+N more in the Shop" (Shop › Looks na kategoriji slota).
 signal shop_requested(slot_id: String, item_id: String)
 
 const OPEN_GROUP := "wardrobe_sheet_open"
-const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
+const CHIPS_Z := UiPip.HOST_LIFT + 20
+const TOAST_Z := UiPip.HOST_LIFT + 30
 
-const Y_GRABBER := 23.0
-const Y_TITLE := 57.0
-const Y_SUB := 125.0
-const Y_STAGE := 193.0
-const Y_TABS := 517.0
-const Y_GRID := 661.0
-const Y_CLOSE := 1166.0
-const GRID_TOP_PAD := 6.0
-## Build 22 P7: tačka (NotifyDot) viri 10 px iznad i desno od taba, a ScrollContainer reže
-## djecu — traka tabova dobija toliko zraka gore i desno (stage završava na 493, traka počinje 503).
-const TAB_DOT_ROOM := 14
-
+## Ono što se sad nosi, po slotu (čitaju ga main_menu i testovi; Ormar više nema „pending" izbor).
 var pending: Dictionary = {}
-var _saved: Dictionary = {}
+var sheet: ShopSheet
+
 var _slot: String = ""
 var _season: String = ""
-var _is_open: bool = false
-var _closing: bool = false
 var _changed: Array = []
-var _tween: Tween
-## Ulazak (SheetSlide) još traje — sheet ne smije skočiti na mjesto pri promjeni veličine.
-var _slide: SheetSlide
-## Šta je trenutno izgrađeno u mreži (slot, sezona, vlasništvo, „new"): isto = bez nove gradnje.
 var _grid_sig: String = ""
+var _laid_h: float = -1.0
 
-var _scrim: ColorRect
-var _sheet: Panel
-var _head: Control
-var _title: Label
-var _sub: Label
-var _stage: Control
+var _sub: Control
+var _rail: LooksRail
+var _stage_slot: Control
+var _stage_pip: LookStagePip
 var _stage_preview: ItemPreview
-var _stage_chips: Control
-var _tabs_scroll: ScrollContainer
-var _tabs_box: HBoxContainer
-var _grid_scroll: ScrollContainer
+var _stage_album: WardrobeAlbumStage
+var _chips: StageChips
+var _compare: CompareButton
+var _section: SectionHead
+var _scroll: ScrollContainer
 var _grid: Control
-var _close: CloseButton
-
-var _drag_on: bool = false
-var _drag_start: float = 0.0
-var _drag_y: float = 0.0
+var _toast: PopupToast
+var _cycle: Timer
+var _bag: Array[String] = []
+var _shown_decor: String = ""
+var _swap_tween: Tween
+## Ormar sam oblači (pick / toggle_trail): cosmetics_changed tog tapa ne gradi binu drugi put.
+var _applying: bool = false
+var _last_toast: String = ""
 
 
 func _ready() -> void:
@@ -72,175 +69,399 @@ func _ready() -> void:
 	visible = false
 	_build()
 	GameState.cosmetics_changed.connect(_on_cosmetics_changed)
+	WardrobeTrail.connect_changed(_on_trail_changed)
 
 
 func is_open() -> bool:
-	return _is_open
+	return sheet != null and sheet.is_open()
 
 
 func is_closing() -> bool:
-	return _closing
+	return sheet != null and sheet.is_closing()
 
 
 func current_slot() -> String:
 	return _slot
 
 
-func sheet_node() -> Panel:
-	return _sheet
+func sheet_node() -> Control:
+	return sheet.panel
 
 
 func open_y() -> float:
-	return size.y - float(UiWardrobe.SHEET_H)
+	return sheet.open_y()
 
 
 # ── Otvaranje / zatvaranje ────────────────────────────────────────────────────
 
-func open(season_id: String = "", animated: bool = true) -> void:
-	if _is_open:
+## `slot` = kategorija koju traži link iz Shop › Looksa ("" = prva s NEW, inače Pip).
+func open(season_id: String = "", animated: bool = true, slot: String = "") -> void:
+	if is_open() and not is_closing():
 		return
-	_is_open = true
-	_closing = false
-	_changed = []
 	_season = season_id
-	_saved = {}
-	for sid in CosmeticCatalog.slot_ids():
-		var eq := GameState.get_equipped_cosmetic(sid)
-		if not eq.is_empty():
-			_saved[sid] = eq
-	pending = _saved.duplicate()
-	var ids := _visible_slot_ids()
-	if _slot.is_empty() or not ids.has(_slot):
-		_slot = ids[0] if not ids.is_empty() else ""
+	_changed = []
+	_snapshot()
+	var ids := _category_ids()
+	_slot = WardrobeRules.first_category(ids, slot, _new_slots())
 	visible = true
 	add_to_group(OPEN_GROUP)
-	add_to_group(BLOCK_HUB_SWIPE_GROUP)
-	_build_for_open()
-	_grid_scroll.scroll_vertical = 0
-	_kill_tween()
-	if animated:
-		Sfx.play("ui_open")
-		# SheetSlide: gradnja i prvo crtanje prođu ispod ekrana, spor frejm ne preskače put.
-		_slide = SheetSlide.run(_sheet, size.y, open_y(), UiWardrobe.T_OPEN, _scrim, UiWardrobe.T_OPEN * 0.62)
-		_slide.finished.connect(func() -> void: _slide = null)
-	else:
-		_sheet.position.y = open_y()
-		_scrim.modulate.a = 1.0
-	call_deferred("_ensure_tab_visible")
+	_layout(true)
+	_rebuild_rail()
+	_show_slot()
+	sheet.open(animated)
 
 
-## Zatvori i primijeni. Prihvata zatvaranje usred otvaranja (tween iz trenutnog
-## položaja, trajanje × preostali put).
+## Zatvori (X, veo, povlačenje, Back). Izbor je već snimljen na tap — ovdje samo „viđeno" (NEW).
 func close(animated: bool = true) -> void:
-	if not _is_open or _closing:
+	if not is_open() or is_closing():
 		return
-	if animated:
-		Sfx.play("ui_close")
-	_closing = true
-	_changed = GameState.apply_wardrobe(_to_apply())
+	sheet.close(animated)
+
+
+func _on_sheet_closing() -> void:
 	GameState.cosmetics.mark_wardrobe_seen()
+	_stop_cycle()
+	if _stage_pip != null:
+		_stage_pip.park()
+	_toast.clear()
+	_last_toast = ""
 	applied.emit(pending.duplicate(), _changed.duplicate())
-	_kill_tween()
-	var travel := maxf(0.0, size.y - _sheet.position.y)
-	var u := clampf(travel / float(UiWardrobe.SHEET_H), 0.0, 1.0)
-	if not animated or u <= 0.001:
-		_finish_close()
-		return
-	# Reduce motion (audit b24): zatvaranje ~55 % vremena, kao otvaranje (SheetSlide → UiMotion.dur).
-	var sec := UiMotion.dur(UiWardrobe.T_CLOSE * u)
-	_tween = create_tween().set_parallel()
-	_tween.tween_property(_sheet, "position:y", size.y, sec) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_scrim, "modulate:a", 0.0, sec)
-	_tween.chain().tween_callback(_finish_close)
 
 
-## Q-04: primjenjuju se samo slotovi koje je igrač mijenjao u Ormaru (pending ≠ stanje pri otvaranju); ostali
-## ostaju kako su u GameStateu — izgled kupljen ili obučen negdje drugo dok je Ormar bio otvoren se ne skida.
-func _to_apply() -> Dictionary:
-	var out := {}
-	for sid in CosmeticCatalog.slot_ids():
-		var picked := str(pending.get(sid, ""))
-		var want := picked if picked != str(_saved.get(sid, "")) else GameState.get_equipped_cosmetic(sid)
-		if not want.is_empty():
-			out[sid] = want
-	return out
-
-
-## Q-04: dok je Ormar otvoren, izgled obučen ili kupljen negdje drugo (Shop, poklon) postaje novo polazno stanje
-## tog slota, a pregled pokazuje ono što Pip stvarno nosi. Vlastito snimanje (zatvaranje, pauza) se preskače.
-func _on_cosmetics_changed(slots: Array) -> void:
-	if not _is_open or _closing:
-		return
-	var touched := false
-	for s in slots:
-		var slot := str(s)
-		var eq := GameState.get_equipped_cosmetic(slot)
-		if eq == str(_saved.get(slot, "")):
-			continue
-		touched = true
-		if eq.is_empty():
-			_saved.erase(slot)
-			pending.erase(slot)
-		else:
-			_saved[slot] = eq
-			pending[slot] = eq
-	if not touched:
-		return
-	if _grid_signature() != _grid_sig or _grid.get_child_count() == 0:
-		_rebuild_grid()
-	else:
-		_sync_cards()
-	_refresh_stage()
-
-
-## Q-13: aplikacija ide u pozadinu (ili se gasi) s otvorenim Ormarom — ono što Pip nosi u pregledu se snimi
-## odmah (Android je smije ubiti u pozadini). Sheet ostaje otvoren; kasnije zatvaranje primijeni isto stanje.
-func _save_now() -> void:
-	_closing = true
-	GameState.apply_wardrobe(_to_apply())
-	_closing = false
-	# Snimljeno je novo polazno stanje: izbor poslije povratka u igru se poredi s njim, ne sa stanjem pri otvaranju.
-	_saved = {}
-	for sid in CosmeticCatalog.slot_ids():
-		var eq := GameState.get_equipped_cosmetic(sid)
-		if not eq.is_empty():
-			_saved[sid] = eq
-	GameState.save_player_save()
-
-
-func _finish_close() -> void:
-	_kill_tween()
-	_is_open = false
-	_closing = false
-	_drag_on = false
+func _on_sheet_closed() -> void:
 	visible = false
 	if is_in_group(OPEN_GROUP):
 		remove_from_group(OPEN_GROUP)
-	if is_in_group(BLOCK_HUB_SWIPE_GROUP):
-		remove_from_group(BLOCK_HUB_SWIPE_GROUP)
+	# Kartice drže NEW do zatvaranja; sljedeće otvaranje gradi mrežu iznova.
+	_grid_sig = ""
 	close_finished.emit(_changed.duplicate())
 
 
-func _kill_tween() -> void:
-	if _tween != null and _tween.is_valid():
-		_tween.kill()
-	_tween = null
-	if _slide != null:
-		SheetSlide.stop_on(_sheet)
-		_slide = null
+func _snapshot() -> void:
+	pending = {}
+	for sid in CosmeticCatalog.slot_ids():
+		var eq := GameState.get_equipped_cosmetic(sid)
+		if not eq.is_empty():
+			pending[sid] = eq
 
 
-## Mreža se gradi samo kad se nešto promijenilo (slot, sezona, kupljeno, „new"); inače se
-## kartice samo usklade s onim što se nosi. Prvi put je obično već izgrađena (`prewarm`).
-func _build_for_open() -> void:
-	_rebuild_tabs()
-	var sig := _grid_signature()
-	if sig == _grid_sig and _grid.get_child_count() > 0:
-		_sync_cards()
-	else:
+## Home: izgradi mrežu dok igrač još gleda polje, da tap na „Looks" ne čeka gradnju kartica (FIX-TEL-2).
+## Sheet ostaje sakriven; izlozi (slike, atlas Pipa) se učitaju lijeno, kao u Looksu.
+func prewarm(season_id: String) -> void:
+	if is_open() or not is_inside_tree():
+		return
+	_season = season_id
+	_snapshot()
+	_slot = WardrobeRules.first_category(_category_ids(), "", _new_slots())
+	_layout(false)
+	if _grid_signature() != _grid_sig:
 		_rebuild_grid()
-	_refresh_stage()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and sheet != null and is_open():
+		_layout(false)
+	elif (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST) and is_open() \
+			and not _changed.is_empty():
+		# Q-13: izbor je već primijenjen, save je bio „uskoro" (F3) — u pozadini ga snimi odmah.
+		GameState.save_player_save()
+
+
+# ── Izbor ─────────────────────────────────────────────────────────────────────
+
+## Tap na karticu: obuci odmah (id "" = osnovna stvar slota). Ista stvar ponovo = samo skok na bini.
+## Trail nema „jednu" stvar: tap prebacuje prekidač tog ukrasa.
+func pick(slot_id: String, item_id: String) -> void:
+	if is_closing():
+		return
+	if slot_id == WardrobeTrail.SLOT:
+		toggle_trail(item_id, not WardrobeTrail.is_on(item_id))
+		return
+	if GameState.get_equipped_cosmetic(slot_id) == item_id:
+		Sfx.play("ui_tap")
+		_hop_stage()
+		return
+	var want := {}
+	for sid in CosmeticCatalog.slot_ids():
+		var eq := GameState.get_equipped_cosmetic(sid)
+		if not eq.is_empty():
+			want[sid] = eq
+	if item_id.is_empty():
+		want.erase(slot_id)
+	else:
+		want[slot_id] = item_id
+	var before := GameState.get_equipped_cosmetic(slot_id)
+	_applying = true
+	var changed := GameState.apply_wardrobe(want)
+	_applying = false
+	if not changed.has(slot_id):
+		Sfx.play("ui_tap")
+		return
+	_note_changed(changed)
+	Sfx.play("wear")
+	_snapshot()
+	_sync_cards()
+	if slot_id == _slot:
+		_refresh_stage(_step_dir(slot_id, before, item_id))
+		var card := get_card(item_id)
+		if card != null:
+			card.show_worn()
+	_show_toast(WardrobeRules.wear_toast(CosmeticCatalog.get_slot_def(slot_id), item_id), slot_id)
+
+
+## Prekidač ukrasa staze (više uključenih odjednom; trail-decor-v2).
+func toggle_trail(item_id: String, on: bool) -> void:
+	if is_closing():
+		return
+	_applying = true
+	var ok := WardrobeTrail.set_on(item_id, on)
+	_applying = false
+	if not ok:
+		return
+	_note_changed([WardrobeTrail.SLOT])
+	Sfx.play("ui_toggle_on" if on else "ui_toggle_off")
+	_snapshot()
+	_sync_trail()
+	if on and _slot == WardrobeTrail.SLOT:
+		# Upravo uključen ukras odmah na bini i pusti svoj pokret (odgovor na tap, i uz Reduce motion).
+		_bag.clear()
+		_show_decor(item_id)
+		_stage_preview.hop()
+		_stop_cycle()
+		_refresh_trail_stage()
+	var n := WardrobeTrail.enabled_ids().size()
+	var text := UiWardrobe.TRAIL_TOAST_ON if on else UiWardrobe.TRAIL_TOAST_OFF
+	_show_toast(text % [CosmeticCatalog.get_title(item_id), n], WardrobeTrail.SLOT)
+
+
+func _show_toast(text: String, slot_id: String) -> void:
+	_last_toast = text
+	_toast.show_text(text, _slot_icon(slot_id))
+
+
+## Zadnja poruka Ormara (testovi; PopupToast pilula je prvih ~180 ms prozirna).
+func last_toast() -> String:
+	return _last_toast
+
+
+func select_slot(slot_id: String) -> void:
+	if slot_id == _slot or not _category_ids().has(slot_id):
+		return
+	_slot = slot_id
+	_rail.set_active(slot_id)
+	_show_slot()
+	_scroll.scroll_vertical = 0
+
+
+func changed_slots() -> Array:
+	return _changed.duplicate()
+
+
+func _note_changed(slots: Array) -> void:
+	for s in slots:
+		if not _changed.has(s):
+			_changed.append(s)
+
+
+## Q-04: izgled obučen ili kupljen negdje drugo dok je Ormar otvoren (Shop, poklon) — Ormar pokaže istinu.
+func _on_cosmetics_changed(slots: Array) -> void:
+	if _applying or not is_open() or is_closing():
+		return
+	_snapshot()
+	if _grid_signature() != _grid_sig:
+		_rebuild_grid()
+		_refresh_stage(0)
+	else:
+		_sync_cards()
+		_sync_trail()
+		if slots.has(_slot) and _slot != WardrobeTrail.SLOT:
+			_refresh_stage(0)
+	_sync_rail()
+
+
+func _on_trail_changed(_ids: Array) -> void:
+	_on_cosmetics_changed([WardrobeTrail.SLOT])
+
+
+# ── Gradnja ───────────────────────────────────────────────────────────────────
+
+func _build() -> void:
+	sheet = ShopSheet.new()
+	sheet.name = "WardrobeSheet"
+	sheet.scroll_root = get_parent()
+	add_child(sheet)
+	sheet.closing.connect(_on_sheet_closing)
+	sheet.closed.connect(_on_sheet_closed)
+	sheet.head.draw.connect(_draw_head)
+	var body := sheet.body
+
+	_sub = Control.new()
+	_sub.name = "LooksOnly"
+	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub.draw.connect(_draw_sub)
+	body.add_child(_sub)
+
+	_rail = LooksRail.new()
+	_rail.show_filter = false
+	_rail.reserve_count([WardrobeTrail.SLOT])
+	body.add_child(_rail)
+	_rail.section_picked.connect(select_slot)
+
+	_stage_slot = Control.new()
+	_stage_slot.name = "StageSlot"
+	_stage_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(_stage_slot)
+	_stage_pip = LookStagePip.new()
+	_stage_pip.visible = false
+	_stage_slot.add_child(_stage_pip)
+	_stage_preview = ItemPreview.new()
+	_stage_preview.name = "StagePreview"
+	_stage_preview.preview_size = ItemPreview.SIZE_STAGE
+	_stage_preview.live_pose = true
+	_stage_preview.visible = false
+	_stage_slot.add_child(_stage_preview)
+	_stage_album = WardrobeAlbumStage.new()
+	_stage_album.visible = false
+	_stage_slot.add_child(_stage_album)
+	_chips = StageChips.new()
+	_chips.name = "StageChips"
+	_chips.z_index = CHIPS_Z
+	_stage_slot.add_child(_chips)
+	_compare = CompareButton.new()
+	_compare.name = "HoldToCompare"
+	_compare.z_index = CHIPS_Z
+	_compare.visible = false
+	_stage_slot.add_child(_compare)
+	_compare.held.connect(_on_compare)
+
+	_section = SectionHead.new()
+	_section.name = "SectionHead"
+	body.add_child(_section)
+
+	_scroll = ScrollContainer.new()
+	_scroll.name = "ItemGrid"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(_scroll)
+	_grid = Control.new()
+	_grid.name = "Grid"
+	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll.add_child(_grid)
+	TouchScroller.attach(_scroll)
+
+	_toast = PopupToast.new()
+	_toast.name = "WardrobeToast"
+	_toast.z_index = TOAST_Z
+	sheet.panel.add_child(_toast)
+
+	_cycle = Timer.new()
+	_cycle.name = "TrailCycle"
+	_cycle.wait_time = UiWardrobe.TRAIL_CYCLE_SEC
+	_cycle.timeout.connect(_next_decor)
+	add_child(_cycle)
+
+
+func _ready_sheet_colors() -> void:
+	_stage_pip.panel_fill = sheet.panel_fill
+	_stage_preview.set_frame(float(UiWardrobe.STAGE2_BORDER), float(UiWardrobe.STAGE2_RADIUS), UiShopV2.INK, sheet.panel_fill)
+	_stage_album.panel_fill = sheet.panel_fill
+
+
+## Raspored iz visine stranice (stranica je viša na visokim telefonima).
+func _layout(force: bool) -> void:
+	if size.y < 10.0 or (not force and is_equal_approx(_laid_h, size.y)):
+		return
+	_laid_h = size.y
+	_ready_sheet_colors()
+	sheet.sheet_h = size.y - UiWardrobe.TOP_GAP
+	sheet.call("_layout")
+	var body_h := sheet.sheet_h - ShopSheet.HEAD_H
+	var x := UiWardrobe.PAD_X
+	var w := size.x - x * 2.0
+	_sub.position = Vector2(x + 16.0, 0.0)
+	_sub.size = Vector2(w, UiWardrobe.SUB_LINE_H)
+	_rail.position = Vector2(x, UiWardrobe.RAIL_TOP - (UiShopLooks.RAIL_ROW_H - UiShopLooks.RAIL_H) * 0.5)
+	_rail.size = Vector2(w, UiShopLooks.RAIL_ROW_H)
+	var stage_y := UiWardrobe.RAIL_TOP + UiShopLooks.RAIL_H + UiWardrobe.STAGE_TOP_GAP
+	var stage_h := WardrobeRules.stage_height(sheet.sheet_h, body_h)
+	_stage_slot.position = Vector2(x, stage_y)
+	_stage_slot.size = Vector2(w, stage_h)
+	for n: Control in [_stage_pip, _stage_preview, _stage_album, _chips]:
+		n.position = Vector2.ZERO
+		n.size = _stage_slot.size
+	_compare.size = _compare.get_combined_minimum_size()
+	_compare.position = Vector2(w - UiWardrobe.CHIP2_INSET - _compare.size.x, stage_h - UiWardrobe.CHIP2_INSET - UiWardrobe.CHIP2_H)
+	var sec_y := stage_y + stage_h + UiWardrobe.STAGE_BELOW
+	_section.position = Vector2(x, sec_y)
+	_section.size = Vector2(w, UiWardrobe.SECTION_H)
+	var grid_y := sec_y + UiWardrobe.SECTION_H
+	_scroll.position = Vector2(x, grid_y)
+	_scroll.size = Vector2(w, maxf(100.0, body_h - grid_y))
+	_toast.setup(sheet.sheet_h - UiWardrobe.TOAST_LANE_UP, 1.6, size.x * 0.5)
+
+
+func _draw_head() -> void:
+	UiHomeV3.draw_text(sheet.head, 900, float(UiWardrobe.TITLE2_PX), UiWardrobe.TITLE, Vector2(40.0, 44.0), UiShopV2.INK)
+
+
+func _draw_sub() -> void:
+	var y := (_sub.size.y - float(UiWardrobe.SUB_LINE_PX)) * 0.5
+	_sub.draw_circle(Vector2(10.0, _sub.size.y * 0.5), 9.0, UiShopLooks.MINT)
+	_sub.draw_arc(Vector2(10.0, _sub.size.y * 0.5), 9.0, 0.0, TAU, 20, UiShopV2.INK, 2.5, true)
+	UiHomeV3.draw_text(_sub, 800, float(UiWardrobe.SUB_LINE_PX), UiShopLooks.S_LOOKS_ONLY, Vector2(32.0, y), UiShopV2.INK_SUB)
+
+
+func _category_ids() -> Array[String]:
+	var out: Array[String] = []
+	for sd in WardrobeRules.categories():
+		out.append(str(sd.get("id", "")))
+	return out
+
+
+func _new_slots() -> Array[String]:
+	var out: Array[String] = []
+	for sid in _category_ids():
+		if _slot_has_new(sid):
+			out.append(sid)
+	return out
+
+
+func _slot_has_new(slot_id: String) -> bool:
+	for it in CosmeticCatalog.items_in_slot(slot_id):
+		if GameState.cosmetics.is_new(str(it.get("id", ""))):
+			return true
+	return false
+
+
+func _slot_icon(slot_id: String) -> Texture2D:
+	return UiWardrobe.icon(str(CosmeticCatalog.get_slot_def(slot_id).get("icon", "")))
+
+
+func _rebuild_rail() -> void:
+	_rail.set_slots(WardrobeRules.categories())
+	_rail.set_active(_slot)
+	_sync_rail()
+
+
+func _sync_rail() -> void:
+	for sid in _category_ids():
+		_rail.set_dot(sid, _slot_has_new(sid))
+	_rail.set_count(WardrobeTrail.SLOT, WardrobeTrail.enabled_ids().size())
+
+
+## Nova kategorija: mreža (ako se promijenila), zaglavlje sekcije i bina.
+func _show_slot() -> void:
+	if _grid_signature() != _grid_sig:
+		_rebuild_grid()
+	else:
+		_sync_cards()
+		_sync_trail()
+	_refresh_stage(0)
+
+
+func _owned_dict() -> Dictionary:
+	return GameState.cosmetics.owned
 
 
 func _grid_signature() -> String:
@@ -251,256 +472,6 @@ func _grid_signature() -> String:
 	return "|".join(parts)
 
 
-## Home: izgradi mrežu dok igrač još gleda polje, da tap na „Looks" ne čeka gradnju kartica
-## (rigovi Pipa po skinu). Sheet ostaje sakriven.
-func prewarm(season_id: String) -> void:
-	if _is_open or not is_inside_tree():
-		return
-	_season = season_id
-	var ids := _visible_slot_ids()
-	if _slot.is_empty() or not ids.has(_slot):
-		_slot = ids[0] if not ids.is_empty() else ""
-	pending = {}
-	for sid in CosmeticCatalog.slot_ids():
-		var eq := GameState.get_equipped_cosmetic(sid)
-		if not eq.is_empty():
-			pending[sid] = eq
-	if _grid_signature() != _grid_sig or _grid.get_child_count() == 0:
-		_rebuild_grid()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not _is_open or _closing or event.is_echo():
-		return
-	var back := event.is_action_pressed("ui_cancel")
-	if not back and event is InputEventKey:
-		var k := event as InputEventKey
-		back = k.pressed and k.keycode == KEY_ESCAPE
-	if back:
-		get_viewport().set_input_as_handled()
-		close()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _is_open and not SettingsScreen.is_open(get_tree()):
-		SceneRouter.note_back_handled()
-		close()
-	elif (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST) \
-			and _is_open and not _closing:
-		_save_now()
-	elif what == NOTIFICATION_RESIZED and _sheet != null and _is_open and not _closing and _tween == null and _slide == null:
-		_sheet.position.y = open_y()
-
-
-# ── Izbor ─────────────────────────────────────────────────────────────────────
-
-## Tap na karticu: id "" = Default. Ista stavka ponovo = samo skok na pozornici.
-func pick(slot_id: String, item_id: String) -> void:
-	if _closing:
-		return
-	if str(pending.get(slot_id, "")) != item_id:
-		if item_id.is_empty():
-			pending.erase(slot_id)
-		else:
-			pending[slot_id] = item_id
-		_sync_cards()
-		_refresh_stage()
-		Sfx.play("wear")
-	else:
-		Sfx.play("ui_tap")
-	_stage_preview.hop()
-
-
-func select_slot(slot_id: String) -> void:
-	if slot_id == _slot or not CosmeticCatalog.get_slot_def(slot_id).has("id"):
-		return
-	_slot = slot_id
-	_rebuild_tabs()
-	_rebuild_grid()
-	_refresh_stage()
-	_grid_scroll.scroll_vertical = 0
-	call_deferred("_ensure_tab_visible")
-
-
-func changed_slots() -> Array:
-	var out: Array = []
-	for sid in CosmeticCatalog.slot_ids():
-		if str(_saved.get(sid, "")) != str(pending.get(sid, "")):
-			out.append(sid)
-	return out
-
-
-# ── Gradnja ───────────────────────────────────────────────────────────────────
-
-func _build() -> void:
-	_scrim = ColorRect.new()
-	_scrim.name = "WardrobeScrim"
-	_scrim.color = UiWardrobe.SCRIM
-	_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_scrim.gui_input.connect(_on_scrim_input)
-	add_child(_scrim)
-
-	_sheet = Panel.new()
-	_sheet.name = "WardrobeSheet"
-	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
-	_sheet.add_theme_stylebox_override("panel", UiWardrobe.sheet())
-	_sheet.size = Vector2(UiHomeField.PAGE.x, UiWardrobe.SHEET_H)
-	_sheet.position = Vector2(0.0, maxf(size.y, float(UiHomeField.PAGE.y)))
-	add_child(_sheet)
-
-	_head = Control.new()
-	_head.name = "SheetHead"
-	_head.mouse_filter = Control.MOUSE_FILTER_STOP
-	_head.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	_head.position = Vector2.ZERO
-	_head.size = Vector2(UiHomeField.PAGE.x, Y_STAGE - 8.0)
-	_head.gui_input.connect(_on_head_input)
-	_head.draw.connect(_draw_grabber)
-	_sheet.add_child(_head)
-
-	_title = Label.new()
-	_title.name = "SheetTitle"
-	_title.text = UiWardrobe.TITLE
-	UiStage.style(_title, 900, UiWardrobe.TITLE_PX, UiWardrobe.INK)
-	_title.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_TITLE)
-	_head.add_child(_title)
-	_sub = Label.new()
-	_sub.name = "SheetSub"
-	_sub.text = UiWardrobe.SUB
-	UiStage.style(_sub, 800, UiWardrobe.SUB_PX, UiWardrobe.INK_SOFT)
-	_sub.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_SUB)
-	_head.add_child(_sub)
-
-	_stage = Control.new()
-	_stage.name = "PreviewStage"
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_STAGE)
-	_stage.size = Vector2(UiWardrobe.STAGE)
-	_sheet.add_child(_stage)
-	_stage_preview = ItemPreview.new()
-	_stage_preview.name = "ItemPreview"
-	_stage_preview.preview_size = ItemPreview.SIZE_STAGE
-	_stage_preview.live_pose = true
-	_stage_preview.size = Vector2(UiWardrobe.STAGE)
-	_stage_preview.set_frame(
-		float(UiWardrobe.STAGE_BORDER), float(UiWardrobe.STAGE_RADIUS), UiWardrobe.STICKER_EDGE, UiWardrobe.STICKER
-	)
-	_stage.add_child(_stage_preview)
-	_stage_chips = StageChips.new()
-	_stage_chips.name = "StageChips"
-	_stage_chips.size = Vector2(UiWardrobe.STAGE)
-	_stage.add_child(_stage_chips)
-
-	_tabs_scroll = ScrollContainer.new()
-	_tabs_scroll.name = "SlotTabs"
-	_tabs_scroll.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_TABS - TAB_DOT_ROOM)
-	_tabs_scroll.size = Vector2(UiWardrobe.STAGE.x, UiWardrobe.TAB_H + TAB_DOT_ROOM)
-	_tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tabs_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	_sheet.add_child(_tabs_scroll)
-	_tabs_box = HBoxContainer.new()
-	_tabs_box.name = "Tabs"
-	_tabs_box.add_theme_constant_override("separation", UiWardrobe.TAB_GAP)
-	_tabs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tabs_box.custom_minimum_size = Vector2(0, UiWardrobe.TAB_H)
-	var tabs_pad := MarginContainer.new()
-	tabs_pad.name = "TabsPad"
-	tabs_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tabs_pad.add_theme_constant_override("margin_top", TAB_DOT_ROOM)
-	tabs_pad.add_theme_constant_override("margin_right", TAB_DOT_ROOM)
-	_tabs_scroll.add_child(tabs_pad)
-	tabs_pad.add_child(_tabs_box)
-
-	_grid_scroll = ScrollContainer.new()
-	_grid_scroll.name = "ItemGrid"
-	_grid_scroll.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_GRID - GRID_TOP_PAD)
-	_grid_scroll.size = Vector2(UiWardrobe.STAGE.x, UiWardrobe.GRID_VIEW_H + GRID_TOP_PAD)
-	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_grid_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	_sheet.add_child(_grid_scroll)
-	_grid = Control.new()
-	_grid.name = "Grid"
-	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_grid_scroll.add_child(_grid)
-
-	_close = CloseButton.new()
-	_close.name = "CloseButton"
-	_close.position = Vector2(UiWardrobe.SHEET_PAD.x, Y_CLOSE)
-	_close.size = Vector2(UiWardrobe.STAGE.x, UiWardrobe.CLOSE_H)
-	_close.tapped.connect(close)
-	_sheet.add_child(_close)
-
-
-func _draw_grabber() -> void:
-	var g := Vector2(UiWardrobe.GRABBER)
-	var r := Rect2(Vector2((_head.size.x - g.x) * 0.5, Y_GRABBER), g)
-	_head.draw_style_box(UiStage.box(UiWardrobe.GRABBER_FILL, int(g.y / 2.0)), r)
-
-
-func _visible_slot_ids() -> Array[String]:
-	return CosmeticCatalog.slot_ids()
-
-
-func _rebuild_all() -> void:
-	_rebuild_tabs()
-	_rebuild_grid()
-	_refresh_stage()
-
-
-func _rebuild_tabs() -> void:
-	for c in _tabs_box.get_children():
-		_tabs_box.remove_child(c)
-		c.queue_free()
-	var slots := CosmeticCatalog.slots()
-	var widths: Array = []
-	for sd in slots:
-		widths.append(UiWardrobe.tab_width(UiHomeV3.text_w(900, UiWardrobe.TAB_FONT, str(sd.get("title", "")))))
-	var fill := UiWardrobe.tabs_fill(widths)
-	var n := slots.size()
-	var fill_ws := UiWardrobe.tab_fill_widths(widths)
-	for i in n:
-		var sd: Dictionary = slots[i]
-		var sid := str(sd.get("id", ""))
-		var tab := SlotTab.new()
-		tab.name = "SlotTab_%s" % sid
-		tab.slot_id = sid
-		tab.title = str(sd.get("title", sid))
-		tab.icon = UiWardrobe.icon(str(sd.get("icon", "")))
-		tab.active = sid == _slot
-		tab.dot = _slot_has_new(sid)
-		var w := fill_ws[i] if fill else float(widths[i])
-		tab.custom_minimum_size = Vector2(floorf(w), UiWardrobe.TAB_H)
-		tab.tapped.connect(select_slot.bind(sid))
-		_tabs_box.add_child(tab)
-
-
-func _ensure_tab_visible() -> void:
-	for t in _tabs_box.get_children():
-		var tab := t as SlotTab
-		if tab == null or not tab.active:
-			continue
-		var x := tab.position.x
-		var w := tab.size.x
-		var view := _tabs_scroll.size.x
-		var s := float(_tabs_scroll.scroll_horizontal)
-		if x + w > s + view - float(UiWardrobe.TAB_EDGE_KEEP) or x < s:
-			_tabs_scroll.scroll_horizontal = int(maxf(0.0, x - float(UiWardrobe.TAB_EDGE_KEEP)))
-
-
-func _slot_has_new(slot_id: String) -> bool:
-	for it in CosmeticCatalog.items_in_slot(slot_id):
-		if GameState.cosmetics.is_new(str(it.get("id", ""))):
-			return true
-	return false
-
-
-func _pip_recolor() -> Dictionary:
-	return CosmeticCatalog.get_pip_look(str(pending.get(CosmeticCatalog.SLOT_PIP_SKIN, "")))
-
-
 func _rebuild_grid() -> void:
 	for c in _grid.get_children():
 		_grid.remove_child(c)
@@ -509,175 +480,324 @@ func _rebuild_grid() -> void:
 	var sd := CosmeticCatalog.get_slot_def(_slot)
 	if sd.is_empty():
 		return
-	# Bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false) Sir Pip ostaje kad se
-	# prodaje za coine (Shop · Looks) ili je već tvoj; IAP kozmetika bez coin cijene samo ako je tvoja.
-	var items: Array[Dictionary] = []
-	for it in CosmeticCatalog.items_in_slot(_slot):
-		var iid := str(it.get("id", ""))
-		if not CosmeticCatalog.is_iap_item(iid) \
-				or MonetizationConfig.shows_paid_offer(GameState.owns_cosmetic(iid), CosmeticCatalog.get_sku(iid)):
-			items.append(it)
-	var by_id := {}
-	for it in items:
-		by_id[str(it.get("id", ""))] = it
-	var cells := UiWardrobe.grid_cells(sd, items, GameState.cosmetics.owned)
-	var worn := str(pending.get(_slot, ""))
-	var pip := _pip_recolor()
+	var items := WardrobeRules.listed_items(_slot)
+	var owned := _owned_dict()
+	var more := WardrobeRules.shop_count(items, owned)
+	var h := 0.0
+	if _slot == WardrobeTrail.SLOT:
+		h = _build_trail(items, owned, more)
+	else:
+		h = _build_cards(sd, items, owned, more)
+	_grid.custom_minimum_size = Vector2(_scroll.size.x, h + UiWardrobe.GRID_BOTTOM_PAD)
+	_grid.size = _grid.custom_minimum_size
+	_sync_section()
+
+
+func _build_cards(sd: Dictionary, items: Array[Dictionary], owned: Dictionary, more: int) -> float:
+	var cells := WardrobeRules.owned_cells(sd, items, owned)
+	var worn := GameState.get_equipped_cosmetic(_slot)
 	var index := 0
 	for cell in cells:
-		var pos := Vector2(UiWardrobe.cell_pos(index)) + Vector2(0.0, GRID_TOP_PAD)
-		if cell == "@shop":
-			var link := ShopLinkCell.new()
-			link.name = "ShopLink"
-			link.position = pos
-			link.tapped.connect(_on_shop_link)
-			_grid.add_child(link)
+		var card := WardrobeCard.new()
+		card.name = "Card_%s" % (cell if not cell.is_empty() else "default")
+		card.position = WardrobeRules.cell3_pos(index)
+		_grid.add_child(card)
+		card.setup(_slot, cell, cell == worn, not cell.is_empty() and GameState.cosmetics.is_new(cell))
+		var sid := _slot
+		card.wear_tapped.connect(func(iid: String) -> void: pick(sid, iid))
+		index += 1
+	if more > 0:
+		var wide := cells.size() <= 1
+		if wide and index % UiWardrobe.GRID3_COLS == UiWardrobe.GRID3_COLS - 1:
 			index += 1
-		elif cell == "@empty":
-			var empty := EmptyState.new()
-			empty.name = "EmptyState"
-			empty.text = str(sd.get("empty_text", ""))
-			empty.position = pos
-			empty.shop_tapped.connect(_on_shop_link)
-			_grid.add_child(empty)
-			index += UiWardrobe.EMPTY_SPAN
-		else:
-			var item: Dictionary = by_id.get(cell, {})
-			var owned := cell.is_empty() or GameState.owns_cosmetic(cell)
-			var state := UiWardrobe.card_state(cell, owned, worn)
-			var card := ItemCard.new()
-			card.position = pos
-			_grid.add_child(card)
-			card.setup(sd, item, state, not cell.is_empty() and GameState.cosmetics.is_new(cell), pip, _season)
-			if card.is_premium() or card.is_shop_locked():
-				card.tapped.connect(_on_premium_locked.bind(cell))
-			else:
-				card.tapped.connect(pick.bind(_slot, cell))
-			index += 1
-	var rows := UiWardrobe.grid_rows(cells)
-	var h := GRID_TOP_PAD + float(rows) * float(UiWardrobe.CARD.y) + float(maxi(0, rows - 1)) * float(UiWardrobe.CARD_GAP) + float(UiWardrobe.CARD_GAP)
-	_grid.custom_minimum_size = Vector2(UiWardrobe.STAGE.x, h)
-	_grid.size = _grid.custom_minimum_size
+		var link := WardrobeMoreCard.new()
+		link.name = "ShopLink"
+		link.position = WardrobeRules.cell3_pos(index)
+		_grid.add_child(link)
+		link.setup(_slot, more, wide)
+		link.shop_tapped.connect(_on_shop_link)
+		index += 2 if wide else 1
+	return WardrobeRules.grid3_height(index)
+
+
+func _build_trail(items: Array[Dictionary], owned: Dictionary, more: int) -> float:
+	var y := 0.0
+	var any := false
+	for it in items:
+		var iid := str(it.get("id", ""))
+		if not bool(owned.get(iid, false)):
+			continue
+		any = true
+		var row := WardrobeTrailRow.new()
+		row.name = "Row_%s" % iid
+		row.position = Vector2(0.0, y)
+		_grid.add_child(row)
+		var season := WardrobeTrail.season_of(iid)
+		var def := SeasonCatalog.get_def(season) if not season.is_empty() else null
+		row.setup(iid, WardrobeTrail.is_on(iid), def.display_name if def != null else "")
+		row.toggled_to.connect(toggle_trail)
+		y += UiWardrobe.TRAIL_ROW_H + UiWardrobe.TRAIL_ROW_GAP
+	if more > 0:
+		var link := WardrobeMoreCard.new()
+		link.name = "ShopLink"
+		link.position = Vector2(0.0, y)
+		_grid.add_child(link)
+		link.setup(_slot, more, not any, any)
+		link.shop_tapped.connect(_on_shop_link)
+		y += link.size.y + UiWardrobe.TRAIL_ROW_GAP
+	if any:
+		var note := Label.new()
+		note.name = "TrailNote"
+		note.text = UiWardrobe.TRAIL_NOTE
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiStage.style(note, 800, UiWardrobe.TRAIL_NOTE_PX, UiShopV2.INK_SUB, 1.2)
+		note.position = Vector2(16.0, y)
+		note.size = Vector2(_scroll.size.x - 32.0, 80.0)
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(note)
+		y += 80.0
+	return y
 
 
 func _sync_cards() -> void:
-	var worn := str(pending.get(_slot, ""))
-	var pip := _pip_recolor()
-	var sd := CosmeticCatalog.get_slot_def(_slot)
-	for c in _grid.get_children():
-		var card := c as ItemCard
-		if card == null:
-			continue
-		var owned := card.is_default() or GameState.owns_cosmetic(card.item_id)
-		card.set_state(UiWardrobe.card_state(card.item_id, owned, worn))
-		# meadow pregled nosi Pipa u izabranom skinu.
-		if str(sd.get("preview", "")) == "meadow":
-			card.preview.pip_recolor = pip
-			card.preview.queue_redraw()
+	var worn := GameState.get_equipped_cosmetic(_slot)
+	for card in get_cards():
+		card.set_worn(card.item_id == worn)
 
 
-func _refresh_stage() -> void:
+func _sync_trail() -> void:
+	if _slot != WardrobeTrail.SLOT:
+		_sync_rail()
+		return
+	for row in trail_rows():
+		row.set_on(WardrobeTrail.is_on(row.item_id))
+		row.queue_redraw()
+	_sync_section()
+	_sync_rail()
+	_refresh_trail_stage()
+
+
+func _sync_section() -> void:
 	var sd := CosmeticCatalog.get_slot_def(_slot)
-	var worn := str(pending.get(_slot, ""))
-	var args: Dictionary = sd.get("preview_args", {})
-	_stage_preview.configure(
-		str(sd.get("preview", "swatch")), CosmeticCatalog.get_look(worn), _pip_recolor(), _season,
-		str(args.get("subject", "pip"))
-	)
-	var chips := _stage_chips as StageChips
-	chips.name_text = CosmeticCatalog.get_title(worn) if not worn.is_empty() else str(sd.get("default_title", ""))
-	chips.where_text = UiWardrobe.where_text(sd.get("applies_to", []), CosmeticCatalog.surfaces())
+	var items := WardrobeRules.listed_items(_slot)
+	var owned := 0
+	for it in items:
+		if GameState.owns_cosmetic(str(it.get("id", ""))):
+			owned += 1
+	var on := WardrobeTrail.enabled_ids().size()
+	_section.title = WardrobeRules.section_title(_slot)
+	_section.sub = WardrobeRules.section_sub(sd)
+	_section.count = WardrobeRules.count_text(_slot, owned, items.size(), on)
+	_section.mint = _slot == WardrobeTrail.SLOT and on > 0
+	_section.queue_redraw()
+
+
+# ── Bina ──────────────────────────────────────────────────────────────────────
+
+func _kind(slot_id: String) -> String:
+	return str(CosmeticCatalog.get_slot_def(slot_id).get("preview", "swatch"))
+
+
+## Smjer ulaska bine pri promjeni skina (‹ › kao u Looksu): kartica desno od stare = s desna.
+func _step_dir(slot_id: String, before: String, after: String) -> int:
+	var cells := WardrobeRules.owned_cells(CosmeticCatalog.get_slot_def(slot_id), WardrobeRules.listed_items(slot_id), _owned_dict())
+	var a := cells.find(before)
+	var b := cells.find(after)
+	if a < 0 or b < 0 or a == b:
+		return 0
+	return 1 if b > a else -1
+
+
+func _refresh_stage(dir: int) -> void:
+	_stop_cycle()
+	_compare.visible = false
+	var kind := _kind(_slot)
+	var worn := GameState.get_equipped_cosmetic(_slot)
+	_stage_pip.visible = kind == "companion"
+	_stage_album.visible = kind == "album"
+	_stage_preview.visible = kind != "companion" and kind != "album"
+	var chips := _chips
+	chips.mode = "wearing"
+	chips.name_text = CosmeticCatalog.get_title(worn) if not worn.is_empty() else str(CosmeticCatalog.get_slot_def(_slot).get("default_title", ""))
+	chips.new_on = not worn.is_empty() and GameState.cosmetics.is_new(worn)
+	chips.swatch = Color.TRANSPARENT
+	chips.decor = []
+	match kind:
+		"companion":
+			_stage_pip.show_skin(UiShopLooks.skin_key(worn), dir, false)
+		"album":
+			_stage_album.show_frame(worn)
+		"trail":
+			_refresh_trail_stage()
+			return
+		_:
+			var args: Dictionary = CosmeticCatalog.get_slot_def(_slot).get("preview_args", {})
+			_stage_preview.configure(kind, CosmeticCatalog.get_look(worn), _pip_look(), _season, str(args.get("subject", "pip")))
+			if kind == "meadow":
+				chips.swatch = _tint_color(worn)
+				_compare.visible = not worn.is_empty()
+			if dir != 0:
+				_swap_in()
 	chips.queue_redraw()
 
 
-# ── Ulaz ──────────────────────────────────────────────────────────────────────
-
-func _on_scrim_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			_scrim.accept_event()
-			close()
-
-
-func _on_head_input(event: InputEvent) -> void:
-	if _closing:
+func _refresh_trail_stage() -> void:
+	if _kind(_slot) != "trail":
 		return
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index != MOUSE_BUTTON_LEFT:
-			return
-		_head.accept_event()
-		if mb.pressed:
-			_drag_on = true
-			_drag_start = mb.global_position.y
-			_drag_y = 0.0
-			_kill_tween()
-		elif _drag_on:
-			_drag_on = false
-			if _drag_y > float(UiWardrobe.DRAG_CLOSE_PX):
-				close()
-			else:
-				_kill_tween()
-				_tween = create_tween()
-				_tween.tween_property(_sheet, "position:y", open_y(), UiWardrobe.T_SNAP) \
-					.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				_tween.tween_callback(func() -> void: _tween = null)
-	elif event is InputEventMouseMotion and _drag_on:
-		var mm := event as InputEventMouseMotion
-		_head.accept_event()
-		var k := get_global_transform_with_canvas().get_scale().y
-		_drag_y = maxf(0.0, (mm.global_position.y - _drag_start) / maxf(0.001, k))
-		_sheet.position.y = open_y() + _drag_y
-
-
-## Za smoke testove: povlačenje sheeta za `dy` px pa otpuštanje.
-func simulate_drag(dy: float) -> void:
-	_drag_y = maxf(0.0, dy)
-	_sheet.position.y = open_y() + _drag_y
-	if _drag_y > float(UiWardrobe.DRAG_CLOSE_PX):
-		close()
-	else:
-		_sheet.position.y = open_y()
-
-
-func _on_shop_link() -> void:
-	shop_requested.emit(_slot, "")
-
-
-## Nekupljen skin iz Shopa (pod velom — Sir Pip, a od builda 21 · g6 i Blossom / Sky za coine):
-## tap vodi u Shop · Looks na njegovu karticu. Kupljen u međuvremenu → samo ga obuci.
-func _on_premium_locked(item_id: String) -> void:
-	if _closing or GameState.owns_cosmetic(item_id):
-		pick(_slot, item_id)
+	var on := WardrobeTrail.enabled_ids()
+	_chips.mode = "trail"
+	_chips.count = on.size()
+	_chips.new_on = false
+	var icons: Array = []
+	for i in mini(3, on.size()):
+		var tex := TrailDecorArt.load_textures(CosmeticCatalog.get_trail_decor_def(str(CosmeticCatalog.get_look(on[i]).get("decor", ""))))
+		icons.append(tex[0] if not tex.is_empty() else null)
+	_chips.decor = icons
+	_chips.queue_redraw()
+	if on.is_empty():
+		_shown_decor = ""
+		_stage_preview.configure("trail", {}, {}, _season)
+		_stop_cycle()
 		return
-	Sfx.play("ui_tap")
-	shop_requested.emit(_slot, item_id)
+	if not on.has(_shown_decor):
+		_bag.clear()
+		_show_decor(on[0] if UiMotion.on() else _draw_from_bag(on))
+	# Reduce motion: bina ne smjenjuje ukrase sama (stoji prvi uključeni; redovi pokazuju sve).
+	if on.size() >= 2 and _cycle.is_stopped() and visible and not UiMotion.on():
+		_cycle.start()
+	elif on.size() < 2 or UiMotion.on():
+		_stop_cycle()
 
 
-# ── Za smoke testove ──────────────────────────────────────────────────────────
+## Vreća kao u runu (trail-ukrasi-v2 § 5): svaki jednom dok se ne prođu svi, nikad isti dvaput zaredom.
+func _draw_from_bag(on: Array[String]) -> String:
+	if _bag.is_empty():
+		_bag = on.duplicate()
+		_bag.shuffle()
+		if _bag.size() > 1 and _bag[0] == _shown_decor:
+			_bag.push_back(_bag.pop_front())
+	return _bag.pop_front()
 
-func get_cards() -> Array[ItemCard]:
-	var out: Array[ItemCard] = []
+
+func _next_decor() -> void:
+	var on := WardrobeTrail.enabled_ids()
+	if on.size() < 2 or not is_open() or _slot != WardrobeTrail.SLOT:
+		_stop_cycle()
+		return
+	_bag = _bag.filter(func(id: String) -> bool: return on.has(id))
+	_show_decor(_draw_from_bag(on))
+	_swap_in()
+	_stage_preview.hop()
+
+
+func _show_decor(item_id: String) -> void:
+	_shown_decor = item_id
+	var season := WardrobeTrail.season_of(item_id)
+	_stage_preview.configure("trail", CosmeticCatalog.get_look(item_id), {}, season if not season.is_empty() else _season)
+
+
+func _stop_cycle() -> void:
+	if _cycle != null and not _cycle.is_stopped():
+		_cycle.stop()
+
+
+## Nova stvar na bini: kratko pretapanje (UiMotion: uz Reduce motion bez pretapanja).
+func _swap_in() -> void:
+	if _swap_tween != null and _swap_tween.is_valid():
+		_swap_tween.kill()
+	if UiMotion.on() or not is_inside_tree():
+		_stage_preview.modulate.a = 1.0
+		return
+	_stage_preview.modulate.a = 0.35
+	_swap_tween = create_tween()
+	_swap_tween.tween_property(_stage_preview, "modulate:a", 1.0, UiWardrobe.T_STAGE_SWAP)
+
+
+func _hop_stage() -> void:
+	match _kind(_slot):
+		"companion":
+			_stage_pip.hop()
+		"album":
+			pass
+		_:
+			_stage_preview.hop()
+
+
+func _pip_look() -> Dictionary:
+	return CosmeticCatalog.get_pip_look(GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_PIP_SKIN))
+
+
+func _tint_color(item_id: String) -> Color:
+	var tint: Variant = CosmeticCatalog.get_look(item_id).get("tint", null)
+	var base := Color("#C3DDA8")
+	if tint is Array and (tint as Array).size() >= 3:
+		return Color(base.r * float(tint[0]), base.g * float(tint[1]), base.b * float(tint[2]))
+	return base
+
+
+## „Hold to compare": dok se drži, staza bez nijanse.
+func _on_compare(down: bool) -> void:
+	var worn := GameState.get_equipped_cosmetic(_slot)
+	_stage_preview.configure("meadow", {} if down else CosmeticCatalog.get_look(worn), _pip_look(), _season)
+	_chips.dim = down
+	_chips.queue_redraw()
+
+
+func _on_shop_link(slot_id: String) -> void:
+	shop_requested.emit(slot_id, "")
+
+
+# ── Za testove ────────────────────────────────────────────────────────────────
+
+func get_cards() -> Array[WardrobeCard]:
+	var out: Array[WardrobeCard] = []
 	for c in _grid.get_children():
-		if c is ItemCard and not c.is_queued_for_deletion():
-			out.append(c as ItemCard)
+		if c is WardrobeCard and not c.is_queued_for_deletion():
+			out.append(c as WardrobeCard)
 	return out
 
 
-func get_card(item_id: String) -> ItemCard:
+func get_card(item_id: String) -> WardrobeCard:
 	for card in get_cards():
 		if card.item_id == item_id:
 			return card
 	return null
 
 
-func get_tabs() -> Array[SlotTab]:
-	var out: Array[SlotTab] = []
-	for c in _tabs_box.get_children():
-		if c is SlotTab and not c.is_queued_for_deletion():
-			out.append(c as SlotTab)
+func trail_rows() -> Array[WardrobeTrailRow]:
+	var out: Array[WardrobeTrailRow] = []
+	for c in _grid.get_children():
+		if c is WardrobeTrailRow and not c.is_queued_for_deletion():
+			out.append(c as WardrobeTrailRow)
 	return out
+
+
+func trail_row(item_id: String) -> WardrobeTrailRow:
+	for row in trail_rows():
+		if row.item_id == item_id:
+			return row
+	return null
+
+
+func more_card() -> WardrobeMoreCard:
+	for c in _grid.get_children():
+		if c is WardrobeMoreCard and not c.is_queued_for_deletion():
+			return c as WardrobeMoreCard
+	return null
+
+
+## Pilule menija (stari smokeovi zovu ih „tabovi").
+func get_tabs() -> Array[Control]:
+	var out: Array[Control] = []
+	for sid in _category_ids():
+		var p := _rail.get_pill(sid)
+		if p != null:
+			out.append(p)
+	return out
+
+
+func rail() -> LooksRail:
+	return _rail
 
 
 func grid_cell_nodes() -> Array[Control]:
@@ -688,184 +808,219 @@ func grid_cell_nodes() -> Array[Control]:
 	return out
 
 
+func stage_kind() -> String:
+	return _kind(_slot)
+
+
+func stage_pip() -> LookStagePip:
+	return _stage_pip
+
+
 func stage_preview() -> ItemPreview:
 	return _stage_preview
 
 
+func album_stage() -> WardrobeAlbumStage:
+	return _stage_album
+
+
+func stage_rect() -> Rect2:
+	return _stage_slot.get_global_rect()
+
+
+## [natpis bine, čip gore lijevo] — „Frost Pip", „Wearing" / „3 on" / „No decor on".
 func stage_texts() -> PackedStringArray:
-	var chips := _stage_chips as StageChips
-	return PackedStringArray([chips.name_text, chips.where_text])
+	return PackedStringArray([_chips.name_text if _chips.mode != "trail" else "", _chips.top_text()])
 
 
-func close_button() -> WardrobePressable:
-	return _close
+func section_texts() -> PackedStringArray:
+	return PackedStringArray([_section.title, _section.sub, _section.count])
+
+
+func shown_decor() -> String:
+	return _shown_decor
+
+
+## Bina Traila sama smjenjuje ukrase (tajmer radi)?
+func trail_cycling() -> bool:
+	return _cycle != null and not _cycle.is_stopped()
+
+
+func toast() -> PopupToast:
+	return _toast
+
+
+func close_button() -> Control:
+	return sheet.close_button
 
 
 func grid_scroll() -> ScrollContainer:
-	return _grid_scroll
+	return _scroll
 
 
-func tabs_scroll() -> ScrollContainer:
-	return _tabs_scroll
+func tabs_scroll() -> Control:
+	return _rail
+
+
+func compare_button() -> Control:
+	return _compare
+
+
+func simulate_drag(dy: float) -> void:
+	sheet.simulate_drag(dy)
 
 
 # ══ Unutrašnje komponente ═════════════════════════════════════════════════════
 
-## StageName (lijevo dolje, 900 40) i StageWhere (desno gore, 800 36) — chipovi.
+## Čipovi bine: gore lijevo „✓ Wearing" (breskva) ili Trail „3 on" + sličice uključenih (mint);
+## NEW pored; dolje lijevo bijeli natpis s imenom (Meadow: s krugom nijanse). Ne hvata dodir.
 class StageChips extends Control:
+	var mode: String = "wearing"
 	var name_text: String = ""
-	var where_text: String = ""
+	var new_on: bool = false
+	var swatch: Color = Color.TRANSPARENT
+	var count: int = 0
+	var decor: Array = []
+	var dim: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func top_text() -> String:
+		if mode == "trail":
+			return UiWardrobe.TRAIL_N_ON % count if count > 0 else UiWardrobe.TRAIL_NONE_ON
+		return UiWardrobe.WEARING_TEXT
+
+	func _draw() -> void:
+		var inset := UiWardrobe.CHIP2_INSET
+		var h := UiWardrobe.CHIP2_H
+		var px := float(UiWardrobe.CHIP2_PX)
+		var x := inset
+		if mode == "trail":
+			x = _draw_trail_chip(Vector2(inset, inset), h, px)
+		else:
+			var tw := UiHomeV3.text_w(900, px, UiWardrobe.WEARING_TEXT)
+			var r := Rect2(Vector2(inset, inset), Vector2(tw + 84.0, h))
+			draw_style_box(UiShopV2.box(UiShopLooks.PEACH, roundi(h * 0.5), 4, UiShopV2.INK), r)
+			var cy := r.get_center().y
+			draw_polyline(PackedVector2Array([Vector2(r.position.x + 24.0, cy + 1.0), Vector2(r.position.x + 32.0, cy + 9.0),
+				Vector2(r.position.x + 46.0, cy - 7.0)]), UiShopV2.INK, 5.0, true)
+			UiHomeV3.draw_text(self, 900, px, UiWardrobe.WEARING_TEXT, Vector2(r.position.x + 58.0, cy - px * 0.5), UiShopV2.INK)
+			x = r.end.x
+		if new_on:
+			UiShopLooks.draw_new_pill(self, Vector2(x + 16.0 + 50.0, inset + h * 0.5), 28.0)
+		if mode == "trail" or name_text.is_empty():
+			return
+		var sw := swatch.a > 0.0
+		var nw := UiHomeV3.text_w(900, 40, name_text)
+		var lead := 66.0 if sw else 32.0
+		var nr := Rect2(Vector2(inset, size.y - inset - 84.0), Vector2(nw + lead + 32.0, 84.0))
+		draw_style_box(UiShopV2.box(Color(0.102, 0.102, 0.078, 0.22), 24), Rect2(nr.position + Vector2(0.0, 6.0), nr.size))
+		draw_style_box(UiShopV2.box(UiShopV2.CREAM, 24, 4, UiShopV2.INK), nr)
+		if sw:
+			var c := Vector2(nr.position.x + 38.0, nr.get_center().y)
+			draw_circle(c, 18.0, UiSettings.OFF if dim else swatch)
+			draw_arc(c, 18.0, 0.0, TAU, 24, UiShopV2.INK, 3.0, true)
+		UiHomeV3.draw_text(self, 900, 40.0, name_text, Vector2(nr.position.x + lead, nr.get_center().y - 20.0), UiShopV2.INK)
+
+	func _draw_trail_chip(at: Vector2, h: float, px: float) -> float:
+		var text := top_text()
+		var tw := UiHomeV3.text_w(900, px, text)
+		var icons := decor.size()
+		var w := tw + 48.0 + float(icons) * (h - 12.0 + 6.0) + (8.0 if icons > 0 else 0.0)
+		var r := Rect2(at, Vector2(w, h))
+		var fill := UiShopV2.CREAM if count > 0 else Color.WHITE
+		draw_style_box(UiShopV2.box(fill, roundi(h * 0.5), 4, UiShopV2.INK), r)
+		var x := r.position.x + 24.0
+		if count > 0:
+			var c := Vector2(x + 18.0, r.get_center().y)
+			draw_circle(c, 22.0, UiShopLooks.MINT)
+			draw_arc(c, 22.0, 0.0, TAU, 24, UiShopV2.INK, 3.0, true)
+			var n := str(count)
+			var nw := UiHomeV3.text_w(900, 30, n)
+			UiHomeV3.draw_text(self, 900, 30.0, n, Vector2(c.x - nw * 0.5, c.y - 15.0), UiShopV2.INK)
+			UiHomeV3.draw_text(self, 900, px, " on", Vector2(x + 40.0, r.get_center().y - px * 0.5), UiShopV2.INK)
+			x += 40.0 + UiHomeV3.text_w(900, px, " on") + 10.0
+		else:
+			UiHomeV3.draw_text(self, 900, px, text, Vector2(x, r.get_center().y - px * 0.5), UiShopV2.INK)
+			x += tw + 10.0
+		var s := h - 12.0
+		for tex in decor:
+			var cell := Rect2(Vector2(x, r.position.y + 6.0), Vector2(s, s))
+			draw_style_box(UiShopV2.box(UiShopLooks.MINT.lerp(Color.WHITE, 0.55), 12, 2, Color(UiShopV2.INK, 0.4)), cell)
+			if tex is Texture2D:
+				var t := tex as Texture2D
+				var k := (s - 8.0) / maxf(1.0, maxf(t.get_width(), t.get_height()))
+				var ts := Vector2(t.get_size()) * k
+				draw_texture_rect(t, Rect2(cell.get_center() - ts * 0.5, ts), false)
+			x += s + 6.0
+		return r.end.x
+
+
+## „Hold to compare": drži = staza bez nijanse (kao Looks); bez zvuka. Pilula dolje desno na bini.
+class CompareButton extends Control:
+	signal held(down: bool)
+	var _down: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _get_minimum_size() -> Vector2:
+		return Vector2(UiHomeV3.text_w(900, 30, UiWardrobe.COMPARE_TEXT) + 96.0, UiWardrobe.CHIP2_H)
+
+	func is_down() -> bool:
+		return _down
+
+	func _gui_input(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		accept_event()
+		set_down(mb.pressed)
+
+	func set_down(on: bool) -> void:
+		if _down == on:
+			return
+		_down = on
+		held.emit(on)
+		queue_redraw()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_VISIBILITY_CHANGED:
+			set_down(false)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(0.0, 3.0 if _down else 0.0), size)
+		draw_style_box(UiShopV2.box(UiShopLooks.GOLD_FLASH if _down else UiShopV2.CREAM, roundi(size.y * 0.5), 4, UiShopV2.INK), r)
+		var c := Vector2(r.position.x + 38.0, r.get_center().y)
+		draw_circle(c, 16.0, Color.WHITE)
+		draw_arc(c, 16.0, 0.0, TAU, 24, UiShopV2.INK, 3.0, true)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -16), c + Vector2(0, 16), c + Vector2(-16, 0)]), UiShopV2.INK)
+		UiHomeV3.draw_text(self, 900, 30.0, UiWardrobe.COMPARE_TEXT, Vector2(r.position.x + 66.0, r.get_center().y - 15.0), UiShopV2.INK)
+
+
+## Zaglavlje sekcije: naslov 48/900, podnaslov 30/800, čip broja desno (Trail: mint kad je nešto uključeno).
+class SectionHead extends Control:
+	var title: String = ""
+	var sub: String = ""
+	var count: String = ""
+	var mint: bool = false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var inset := float(UiWardrobe.STAGE_CHIP_INSET)
-		if not name_text.is_empty():
-			var tw := UiHomeV3.text_w(900, 40, name_text)
-			var r := Rect2(inset, size.y - inset - float(UiWardrobe.STAGE_CHIP_H), tw + 40.0 + 4.0, float(UiWardrobe.STAGE_CHIP_H))
-			draw_style_box(UiWardrobe.label_chip(18), r)
-			UiHomeV3.draw_text(self, 900, 40, name_text, Vector2(r.position.x + 22.0, r.position.y + (r.size.y - 40.0) * 0.5), UiWardrobe.STICKER)
-		if not where_text.is_empty():
-			var tw2 := UiHomeV3.text_w(800, 36, where_text)
-			var w2 := tw2 + 36.0 + 4.0
-			var r2 := Rect2(size.x - inset - w2, inset, w2, float(UiWardrobe.WHERE_CHIP_H))
-			draw_style_box(UiWardrobe.label_chip(16), r2)
-			UiHomeV3.draw_text(self, 800, 36, where_text, Vector2(r2.position.x + 20.0, r2.position.y + (r2.size.y - 36.0) * 0.5), UiWardrobe.STICKER)
-
-
-## SlotTab: ikona 56 + naslov 40/900; aktivni = PEACH + rub 3 ink (navigacija),
-## mirni = bijeli + ROW_EDGE. Tačka „new" gore desno (Build 22 P7: zajednička NotifyDot).
-class SlotTab extends WardrobePressable:
-	var slot_id: String = ""
-	var title: String = ""
-	var icon: Texture2D
-	var active: bool = false
-	var dot: bool = false:
-		set(value):
-			dot = value
-			if _notify != null:
-				_notify.set_on(value)
-	var _notify: NotifyDot = null
-
-	func _ready() -> void:
-		tap_sfx = "ui_tab"
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_notify = NotifyDot.attach(self, float(UiWardrobe.TAB_RADIUS))
-		_notify.set_on(dot)
-
-	func notify_dot() -> NotifyDot:
-		return _notify
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		draw_style_box(UiWardrobe.tab(active), r)
-		var tw := UiHomeV3.text_w(900, UiWardrobe.TAB_FONT, title)
-		var content := float(UiWardrobe.TAB_ICON + UiWardrobe.TAB_INNER_GAP) + tw
-		var x := maxf(float(UiWardrobe.TAB_PAD_X), (size.x - content) * 0.5)
-		var ic := float(UiWardrobe.TAB_ICON)
-		if icon != null:
-			draw_texture_rect(icon, Rect2(Vector2(x, (size.y - ic) * 0.5), Vector2(ic, ic)), false)
-		UiHomeV3.draw_text(
-			self, 900, UiWardrobe.TAB_FONT, title,
-			Vector2(x + ic + float(UiWardrobe.TAB_INNER_GAP), (size.y - float(UiWardrobe.TAB_FONT)) * 0.5), UiWardrobe.INK
-		)
-
-
-## ShopLink ćelija mreže (240 x 272, isprekidan rub) — jedini put u Shop iz ormara.
-class ShopLinkCell extends WardrobePressable:
-	var _icon: Texture2D
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(UiWardrobe.CARD)
-		size = custom_minimum_size
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_icon = UiWardrobe.icon(UiWardrobe.ICON_SHOP)
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		if is_pressed():
-			draw_style_box(UiStage.box(UiWardrobe.PRESSED_TINT, UiWardrobe.CARD_RADIUS), r)
-		UiHomeV3.draw_dashed_round_rect(self, r, float(UiWardrobe.CARD_RADIUS), 3.0, UiWardrobe.DASH_EDGE)
-		var f := UiStage.font(900, 38)
-		var lines := UiStage.balance_lines(UiWardrobe.SHOP_LINK, f, 38, size.x - 30.0)
-		var total := 72.0 + 16.0 + 40.0 * float(lines.size())
-		var y := (size.y - total) * 0.5
-		if _icon != null:
-			draw_texture_rect(_icon, Rect2(Vector2((size.x - 72.0) * 0.5, y), Vector2(72, 72)), false)
-		y += 72.0 + 16.0
-		for line in lines:
-			var w := UiHomeV3.text_w(900, 38, line)
-			UiHomeV3.draw_text(self, 900, 38, line, Vector2((size.x - w) * 0.5, y + 1.0), UiWardrobe.INK)
-			y += 40.0
-
-
-## Dugme „More in Shop" (EmptyState): bijelo, rub 3 ink, tvrda sjena 6.
-class ShopButton extends WardrobePressable:
-	var _icon: Texture2D
-
-	func _ready() -> void:
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		_icon = UiWardrobe.icon(UiWardrobe.ICON_SHOP)
-		var w := 22.0 + 64.0 + 16.0 + UiHomeV3.text_w(900, 44, UiWardrobe.SHOP_LINK) + 32.0
-		custom_minimum_size = Vector2(ceilf(w), UiWardrobe.SHOP_BTN_H)
-		size = custom_minimum_size
-
-	func _draw() -> void:
-		var off := 4.0 if is_pressed() else 0.0
-		var r := Rect2(Vector2(0.0, off), size)
-		draw_style_box(UiWardrobe.shop_button(is_pressed()), r)
-		if _icon != null:
-			draw_texture_rect(_icon, Rect2(Vector2(22.0, off + (size.y - 64.0) * 0.5), Vector2(64, 64)), false)
-		UiHomeV3.draw_text(self, 900, 44, UiWardrobe.SHOP_LINK, Vector2(22.0 + 64.0 + 16.0, off + (size.y - 44.0) * 0.5), UiWardrobe.INK)
-
-
-## EmptyState: slot bez ijedne tvoje stavke — rečenica slota + ShopLink dugme,
-## preko 3 kolone (768 x 272), isprekidan rub.
-class EmptyState extends Control:
-	signal shop_tapped
-	var text: String = ""
-	var _label: Label
-	var _button: ShopButton
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_PASS
-		var w := float(UiWardrobe.CARD.x * UiWardrobe.EMPTY_SPAN + UiWardrobe.CARD_GAP * (UiWardrobe.EMPTY_SPAN - 1))
-		custom_minimum_size = Vector2(w, UiWardrobe.CARD.y)
-		size = custom_minimum_size
-		_label = Label.new()
-		_label.name = "EmptyText"
-		_label.text = text
-		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiStage.style(_label, 800, 40, UiWardrobe.INK, 1.15)
-		_label.position = Vector2(32, 28)
-		_label.size = Vector2(w - 64.0, 96.0)
-		add_child(_label)
-		_button = ShopButton.new()
-		_button.name = "ShopLink"
-		add_child(_button)
-		_button.position = Vector2(32.0, size.y - 28.0 - float(UiWardrobe.SHOP_BTN_H))
-		_button.tapped.connect(func() -> void: shop_tapped.emit())
-
-	func shop_button() -> WardrobePressable:
-		return _button
-
-	func _draw() -> void:
-		UiHomeV3.draw_dashed_round_rect(self, Rect2(Vector2.ZERO, size), float(UiWardrobe.CARD_RADIUS), 3.0, UiWardrobe.DASH_EDGE)
-
-
-## Close 1032 x 132 — zatvori i primijeni (nema Save). Popups v2: PopupButton secondary (bijelo,
-## rub 4, radius 36, sjena 8; pritisak y +6).
-class CloseButton extends WardrobePressable:
-	func _ready() -> void:
-		tap_sfx = "ui_back"
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-	func _draw() -> void:
-		var press := is_pressed()
-		var sb := UiPopups.button("secondary")
-		if press:
-			sb = UiPopups.button_pressed(sb)
-		var r := Rect2(0.0, 6.0 if press else 0.0, size.x, size.y)
-		draw_style_box(sb, r)
-		UiPopups.draw_text_centered(self, 900, UiPopups.BUTTON_TEXT, UiWardrobe.CLOSE_TEXT, r, UiPopups.OUTLINE)
+		var px := float(UiWardrobe.SECTION_TITLE_PX)
+		UiHomeV3.draw_text(self, 900, px, title, Vector2(8.0, 4.0), UiShopV2.INK)
+		var cw := 0.0
+		if not count.is_empty():
+			var tw := UiHomeV3.text_w(900, 32, count, 0.0, true)
+			cw = tw + 44.0
+			var h := UiWardrobe.COUNT_CHIP_H
+			var r := Rect2(Vector2(size.x - cw - 4.0, 2.0), Vector2(cw, h))
+			draw_style_box(UiShopV2.box(UiShopLooks.MINT if mint else UiShopV2.PAGE, roundi(h * 0.5), 3, Color(UiShopV2.INK, 0.5)), r)
+			UiHomeV3.draw_text(self, 900, 32.0, count, Vector2(r.position.x + 22.0, r.get_center().y - 16.0), UiShopV2.INK, 0.0, true)
+		var sp := float(UiWardrobe.SECTION_SUB_PX)
+		var line := UiShopLooks.ellipsize(sub, 800, sp, size.x - 16.0)
+		UiHomeV3.draw_text(self, 800, sp, line, Vector2(8.0, 4.0 + px + 10.0), UiShopV2.INK_SUB)

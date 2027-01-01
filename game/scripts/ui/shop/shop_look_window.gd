@@ -16,6 +16,9 @@ const MASK_Z := UiPip.HOST_LIFT + 13
 const NEAR_CHECK_FRAMES := 8
 
 var item_id: String = ""
+## Ormar (redizajn 2027-01): osnovna stvar slota nema id (Classic Pip, Season colors, Plain Album) —
+## izlog tada uzme vrstu i boju iz ovog slota. Prazno = slot iz item_id (Shop).
+var default_slot: String = ""
 var kind: String = "companion"
 var card_fill: Color = Color.WHITE
 var actor: UiPip
@@ -51,7 +54,7 @@ func _init() -> void:
 func configure(p_item_id: String, fill: Color) -> void:
 	item_id = p_item_id
 	card_fill = fill
-	var slot := CosmeticCatalog.get_slot(item_id)
+	var slot := _slot()
 	kind = str(CosmeticCatalog.get_slot_def(slot).get("preview", "swatch"))
 	if kind == "companion":
 		_want_skin = UiShopLooks.skin_key(item_id)
@@ -254,6 +257,12 @@ func _draw_front() -> void:
 	_front_node.draw_texture_rect(_front, Rect2(_front_rect.position * k, _front_rect.size * k), false)
 
 
+func _slot() -> String:
+	if item_id.is_empty() and not default_slot.is_empty():
+		return default_slot
+	return CosmeticCatalog.get_slot(item_id)
+
+
 func _draw_mask() -> void:
-	var slot := CosmeticCatalog.get_slot(item_id) if not item_id.is_empty() else "pip_skin"
+	var slot := _slot() if not _slot().is_empty() else "pip_skin"
 	UiShopLooks.draw_window_mask(_mask, Rect2(Vector2.ZERO, size), card_fill, UiShopLooks.slot_color(slot))
