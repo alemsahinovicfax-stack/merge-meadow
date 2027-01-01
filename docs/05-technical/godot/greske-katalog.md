@@ -2792,6 +2792,85 @@ Igra, GUT (svoja zaštita) i sve `.ps1` skripte (smoke-all, phone-like-run, scre
 **Pravilo:** sve što `_apply_save_dict` mijenja i snima mora preživjeti i put kroz rezervu — test za novu migraciju učitava i živi fajl i `.tmp` / `.bak`, pa čita disk, ne samo memoriju.
 
 
+## #505 — filter sakrije upravo kupljenu karticu, mreža pomakne sljedeću pod prst (N-63)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** brzi tapovi u filtriranom Looksu kupe stvar koju igrač nije birao.
+**Uzrok:** kupljena kartica ispadne iz filtera u frejmu kupovine, mreža se složi ponovo i sljedeća kartica dođe pod prst.
+**Rješenje:** kartica koja ispada iz filtera ostaje do sljedećeg izbora igrača.
+**Pravilo:** poslije radnje ništa se ne pomjera ispod prsta. Test: filter + 4 brza tapa pravim dodirom.
+
+## #506 — popravka u jednoj podklasi ne pokriva sestre (N-63 / N-65)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kvar brzih tapova popravljen u Boostsu živi i u Looksu.
+**Uzrok:** blokada tapa iz N-49 je samo u `BoostBuyButton`, ne u zajedničkom dugmetu.
+**Pravilo:** kad se popravlja ponašanje zajedničkog dugmeta, provjeriti sve stranice koje ga koriste.
+
+## #507 — zatvaranje pop-upa mora otkazati njegovu potvrdu (N-64, ponavlja N-59)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** pop-up se zatvori, a potvrda kupovine ostane naoružana.
+**Pravilo:** svaka `ShopSheet` podklasa s kupovinom spaja `closing` na otkazivanje potvrde.
+
+## #508 — ponovo korišteno dugme nosi prolazno stanje na novu stvar (N-65)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** animacija kupovine (`_buying`) preživi promjenu stavke i pojavi se na drugoj stvari.
+**Pravilo:** kad komponenta dobije drugi sadržaj, resetuje prolazna stanja.
+
+## #509 — novi meni / overlay bez Back koda (N-66)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** Back na otvorenom meniju ode korak dalje (BackNav ne zna da je meni otvoren).
+**Pravilo:** sve što se otvara iznad stranice hvata `WM_GO_BACK_REQUEST` i zove `SceneRouter.note_back_handled()` (kao #242).
+
+## #510 — z_index overlaya u istoj listi kao slike s visokim z (N-67)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** zalijepljen meni se crta ispod oznaka na karticama.
+**Pravilo:** overlay ima z iznad najvećeg z kartica (`TAG_Z`), a ispod trake tabova i sheeta. Provjera: zbir z uz roditelje.
+
+## #511 — `kill()` tweena ostavi svojstvo na pola puta (N-68)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** izbor bez animacije naslijedi alfu prekinutog prelaza.
+**Pravilo:** prije `kill()` (ili pri sljedećem primjenjivanju stanja) vrati krajnju vrijednost.
+
+## #512 — smoke ugašen od čuvara izgleda kao bag
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `exit -1` i zadnja greška („X did not close the pop-up").
+**Uzrok:** gušenje i gašenje zbog malo RAM-a (`mm-watchdog/events.log`), ne igra.
+**Pravilo:** prije traženja baga pogledaj `events.log` i ponovi smoke sam.
+
+## #513 — kupovina skloni blok iznad mreže (Spotlight), mreža skoči ispod prsta (N-72)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** kao #505, ali za raspored: kupovina skloni Spotlight iznad mreže i kartice skoče.
+**Pravilo:** ništa iznad kartica ne mijenja visinu u frejmu tapa. Stanje koje utiče na raspored (filter, Spotlight) se pamti pri izboru igrača i važi do sljedećeg izbora.
+
+## #514 — zajedničko „otkaži" osvježi cijeli Shop u frejmu tapa (N-64, ponavlja #461 sa Seasons)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `flow.cancel_confirm()` → `changed` → `refresh_shop` (4 stranice): 21–54 ms u Looksu.
+**Rješenje:** stranica koja zna čija je potvrda očisti je tiho i osvježi samo tu karticu i red pop-upa (1,4 ms).
+**Pravilo:** kad se jedna stranica popravi, provjeriti i ostale (#506).
+
+## #515 — kupovina koju odbija nešto osim novca mora se vidjeti prije tapa (N-70)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** sezonski ukras zaključane sezone imao je cijenu; tap je naoružao potvrdu, kupovina vratila „Unlock … first." i kartica rekla „Didn't go through".
+**Rješenje:** stanje dugmeta i odbijanje kupovine čitaju isti izvor (`cosmetic_locked_reason`); tap na takvo dugme kaže razlog, ne „Need N more coins".
+**Pravilo:** svaki razlog odbijanja kupovine je vidljiv na dugmetu prije tapa.
+
+## #516 — test koji drži šav zatvorenim pao tek poslije spajanja (N-71)
+
+**Datum:** 2027-01-01 (review U2 Looks i Trail v2, grana `claude/u2-looks-finish` `ea1dd5e`; prijedlozi iz `u2-looks.md` § Za katalog, upisani pri integraciji)
+**Simptom:** `test_look_stages` je tvrdio `is_multi_wear("trail") == false` („čeka set_trail_enabled") i pao tek na kraju.
+**Uzrok:** GUT nije pušten na WIP grani (Trail commit bez testova je lomio svoje testove).
+**Pravilo:** poslije spajanja grane s API-jem pusti cijeli GUT prije prenošenja UI commitova; test šava u poruci kaže koja grana ga otvara.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
