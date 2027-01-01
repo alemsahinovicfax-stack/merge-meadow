@@ -484,11 +484,15 @@ func load_player_save() -> bool:
 			return _apply_save_dict(parsed)
 		push_warning("GameState: live save missing or unreadable — restored %s" % path.get_file())
 		save_load_report["restored"] = "tmp" if path == PLAYER_SAVE_TMP_PATH else "bak"
+		var hash_before := _save_disk_hash
 		var ok := _apply_save_dict(parsed)
 		# Rezerva odmah postaje živi fajl: inače bi odgođeni save stao na „fajl promijenio neko
 		# drugi" (hash). Pokvaren živi fajl ne prepisuje dobar .bak (_write_save_atomic).
 		# Save iz novije verzije se ne piše ni ovdje (build 23 b) — fajlovi ostaju kakvi jesu.
-		if ok and not save_from_newer and _write_save_atomic(text):
+		# #486: ako je učitavanje već snimilo (povrat izbačenih stvari, migracija boostera), taj save
+		# je noviji od teksta rezerve — ne prepisuj ga (inače povrat nestane s diska i isplati se opet).
+		var saved_on_load := _save_disk_hash != hash_before
+		if ok and not save_from_newer and not saved_on_load and _write_save_atomic(text):
 			_save_disk_hash = text.hash()
 		return ok
 	if not unreadable.is_empty():
@@ -3812,9 +3816,15 @@ func trail_ids_for_run(season_id: String) -> Array[String]:
 	return RunTrailDecor.eligible_ids(cosmetics.enabled_trail_ids(), season_id)
 
 
-## "" = stvar se smije kupiti; inače razlog za igrača („Unlock Frost Orchard first.“).
-func trail_locked_reason(item_id: String) -> String:
+## Shop / Looks (N-70): "" = stvar se smije kupiti; inače tekst za karticu umjesto cijene
+## („Unlock Frost Orchard first.“ — sezonski ukras sezone koju igrač nema). Isti tekst vrati i kupovina.
+func cosmetic_locked_reason(item_id: String) -> String:
 	return cosmetics.locked_reason(item_id)
+
+
+## Shop / Looks: prodaje se za coine, nije tvoja i nije zaključana (coine ne gleda).
+func is_cosmetic_for_sale(item_id: String) -> bool:
+	return cosmetics.is_for_sale(item_id)
 
 
 ## Poruka o izbačenim ukrasima i povratu coina — jednom (Home je pokaže), pa "".

@@ -108,6 +108,7 @@ func is_trail_enabled(item_id: String) -> bool:
 
 
 ## "" = smije se kupiti; inače razlog za igrača (sezonski ukras zaključane sezone, T3).
+## Shop / Looks: kad nije "", kartica pokaže ovaj tekst umjesto cijene (kupovina ga ionako vrati).
 func locked_reason(item_id: String) -> String:
 	var season := CosmeticCatalog.get_item_season(item_id)
 	if season.is_empty():
@@ -117,6 +118,13 @@ func locked_reason(item_id: String) -> String:
 		return ""
 	var def := SeasonCatalog.get_def(season)
 	return "Unlock %s first." % (def.display_name if def != null else season)
+
+
+## Shop / Looks: stvar se sada može kupiti coinima (prodaje se, nije tvoja, nije zaključana).
+## Za "Need N more coins" i dalje gleda cijenu naspram novčanika — ovo ne gleda coine.
+func is_for_sale(item_id: String) -> bool:
+	return CosmeticCatalog.is_shop_item(item_id) and CosmeticCatalog.get_coin_cost(item_id) > 0 \
+		and not owns(item_id) and locked_reason(item_id).is_empty()
 
 
 ## Prekidač jednog ukrasa. false = ništa se nije promijenilo (nije tvoj, nije Trail, već je tako).
@@ -416,8 +424,9 @@ func _emit_changed(slots: Array) -> void:
 		(_owner as Object).emit_signal("trail_enabled_changed", enabled_trail_ids())
 
 
+## `locked` = razlog zaključavanja ("" = nije zaključano; Trail v2: sezonski ukras zaključane sezone).
 func shop_entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for item_id in CosmeticCatalog.all_ids():
-		out.append({"id": item_id})
+		out.append({"id": item_id, "locked": locked_reason(item_id)})
 	return out
