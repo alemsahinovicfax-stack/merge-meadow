@@ -53,7 +53,9 @@ ai_sažetak: "Trail v2 (vlasnik, 31. 12.): igrač uključuje više ukrasa uz sta
   2. igrač dobija `refund` coina (izvor `refund`, u analitici `e_other`);
   3. id ide u `cosmetic_refunds`, a naslov i coini u poruku;
   4. save se snimi odmah.
-- **Poruka:** Home (`refresh_for_meta_hub`) pita `GameState.poll_trail_refund_notice()` i pokaže toast iznad polja jednom: „Mushroom Rings: +2,500 coins back“ (jedan ukras) ili „2 trail looks: +5,000 coins back“ (oba). Kratko jer toast pilula nema max širinu (test: `PopupToast.pill_width` ≤ 1000 px).
+- **Rezerva (.tmp / .bak):** ako je živi fajl nečitljiv, učitava se rezerva; povrat se snimi odmah, a rezerva **ne prepisuje** taj novi save (#486 — prije je originalni tekst rezerve pregazio povrat, pa bi se isplatio opet).
+- **Save iz novije verzije:** ne piše se nikad, pa je povrat samo u memoriji te sesije (ni coini ni brisanje ne idu na disk).
+- **Poruka:** Home (`refresh_for_meta_hub`, i otvaranje polja — `sync_field_backdrop`) pita `GameState.poll_trail_refund_notice()` i pokaže toast iznad polja jednom: „Mushroom Rings: +2,500 coins back“ (jedan ukras) ili „2 trail looks: +5,000 coins back“ (oba). Kratko jer toast pilula nema max širinu (test: `PopupToast.pill_width` ≤ 1000 px).
 
 ## 4. API (za Looks i Garderobu)
 
@@ -64,7 +66,9 @@ ai_sažetak: "Trail v2 (vlasnik, 31. 12.): igrač uključuje više ukrasa uz sta
 | `GameState.is_trail_enabled(id) -> bool` | |
 | `GameState.trail_enabled_changed(ids)` | signal poslije svake promjene; uz njega ide i stari `cosmetics_changed(["trail"])` |
 | `GameState.trail_season_of(id) -> String` | sezona ukrasa (`""` = opšti) |
-| `GameState.trail_locked_reason(id) -> String` | `""` ili „Unlock Frost Orchard first.“ (sezona zaključana) |
+| `GameState.cosmetic_locked_reason(id) -> String` | `""` ili „Unlock Frost Orchard first.“ (sezona zaključana). Looks ga pokaže umjesto cijene; kupovina vrati isti tekst i ne troši coine (review N-70). |
+| `GameState.is_cosmetic_for_sale(id) -> bool` | prodaje se za coine, nije tvoja, nije zaključana (coine ne gleda) |
+| `GameState.get_cosmetic_shop_entries()` | svaki unos ima i `locked` (isti tekst kao gore) |
 | `CosmeticCatalog.is_multi_slot(slot)` | `true` za Trail (`"multi": true` u `cosmetics.json`) |
 
 - Looks (U2, `claude/u2-looks-finish`) već ima šav: `UiShopLooks.MULTI_WEAR_SLOTS` / `is_worn()` / `ShopPageLooks.set_worn()`. Treba samo `MULTI_WEAR_SLOTS = ["trail"]` (ili `CosmeticCatalog.is_multi_slot`).
@@ -95,9 +99,22 @@ Svi u stilu paketa 3: okvir ≤ 150 × 220, tinta `#2D3436`, mirne boje, ništa 
 
 ## 7. Testovi i mjerenje
 
-- GUT `test_trail_decor_v2.gd`: migracija, povrat tačno jednom (i poslije snimanja i učitavanja), prekidač i signal, kupovina, stara Garderoba, vreća (svaki jednom po vreći, nikad zaredom, ponovljivo), filter sezone, ljevak, Reduce motion.
-- GUT `test_trail_decor_catalog.gd` i `test_trail_decor_spawn.gd`: novi katalog (4 opšta + 8 sezonskih).
-- Smoke `run_trail_decor_smoke`: više uključenih u pravom runu, sezonski filter, isti razmak, jedan na ekranu.
-- FPS: headless CPU A/B u runu (1 uključen naspram svih), cilj medijan frejma ≤ +0,3 ms.
+- GUT `test_trail_decor_v2.gd` (21): migracija, povrat tačno jednom, prekidač i signal, kupovina, stara Garderoba, vreća (svaki jednom po vreći, nikad zaredom ni preko granice vreće, ponovljivo sa sjemenom, nasumičan prvi), filter sezone, ljevak, Reduce motion, širina poruke.
+- GUT `test_trail_decor_refund_load.gd` (6, review N-69): pravi fajl na disku → `load_player_save`: dva učitavanja, id već u `cosmetic_refunds`, rezerva `.tmp` i `.bak` (#486), save iz novije verzije (povrat samo u memoriji), migracija s diska.
+- GUT `test_trail_decor_catalog.gd` i `test_trail_decor_spawn.gd`: novi katalog (4 opšta + 8 sezonskih); svi ukrasi prolaze provjere okvira, trake i mirne poze.
+- Smoke `run_trail_decor_smoke`: 5 uključenih u pravom runu Country Bloom → 8 ukrasa za 53 s runa, dvije pune vreće, bez ponavljanja, Icebergs se ne pojavi.
+- Smoke `trail_refund_notice_smoke`: stari save s diska → +5 000 coina; Home sa zatvorenim poljem čeka, otvaranje polja pokaže „2 trail looks: +5,000 coins back“ jednom.
+- Mutacije: bez provjere `cosmetic_refunds`, bez ispravke #486 i bez zamjene na granici vreće testovi padaju.
+
+### FPS (headless CPU, `trail_decor_v2_bench.gd`, run Country Bloom, ukras na ekranu 99 % vremena, 3 kruga A B C)
+
+| Slučaj | Obrada frejma, medijan krugova | `setup()` na startu runa |
+|---|---|---|
+| A bez ukrasa | 3,59 ms | 0,06 ms |
+| B jedan (kao build 24) | 2,58 ms | 4,7–9,7 ms |
+| C svih 12 uključenih (5 u runu) | 2,42 ms | 17–44 ms |
+
+- **C − B = −0,16 ms** → bez dodatnog rada po frejmu (razlika je šum dijeljene mašine). Po frejmu radi samo trenutni ukras, kao prije.
+- **Start runa:** teksture svih ukrasa runa se učitaju jednom, u frejmu učitavanja run scene (taj frejm je ovdje 39–305 ms). Za 5 ukrasa to je ~+12–35 ms, samo na startu; u toku runa se ništa ne učitava.
 
 [[06-production/_index|← Produkcija]]
