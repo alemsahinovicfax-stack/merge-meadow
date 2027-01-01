@@ -28,14 +28,13 @@ static func first_category(ids: Array[String], wanted: String, new_slots: Array[
 
 
 ## Stvari slota koje se mogu pokazati / prodati (Sir Pip bez kupovina pravim novcem samo kad je tvoj ili za
-## coine; izbačene stvari iz cosmetics.json — `retired` — ne idu ni u Shop).
+## coine). Izbačene stvari (Trail v2: cosmetics.json → `retired`, povrat coina pri učitavanju) nisu u
+## items_in_slot, pa ih Ormar ne vidi ni kad ih stari save još ima.
 static func listed_items(slot_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for it in CosmeticCatalog.items_in_slot(slot_id):
 		var iid := str(it.get("id", ""))
 		var own := GameState.owns_cosmetic(iid)
-		if bool(it.get("retired", false)) and not own:
-			continue
 		if CosmeticCatalog.is_iap_item(iid) and not MonetizationConfig.shows_paid_offer(own, CosmeticCatalog.get_sku(iid)):
 			continue
 		out.append(it)
@@ -55,12 +54,12 @@ static func owned_cells(slot: Dictionary, items: Array, owned_ids: Dictionary) -
 	return out
 
 
-## Koliko stvari slota ima u Shopu, a nije tvoje.
+## Koliko stvari slota ima u Shopu, a nije tvoje. Broji i sezonske ukrase zaključane sezone: Shop › Looks
+## ih pokazuje („Unlock … first.", Trail v2 N-70), a „+N more" vodi baš tamo.
 static func shop_count(items: Array, owned_ids: Dictionary) -> int:
 	var n := 0
 	for it in items:
-		var d := it as Dictionary
-		if not bool(owned_ids.get(str(d.get("id", "")), false)) and not bool(d.get("retired", false)):
+		if not bool(owned_ids.get(str((it as Dictionary).get("id", "")), false)):
 			n += 1
 	return n
 

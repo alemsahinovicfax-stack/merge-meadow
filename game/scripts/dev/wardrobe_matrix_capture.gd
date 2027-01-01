@@ -55,8 +55,10 @@ func _run() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	cos.set("owned", {"pip_blossom": true, "pip_sky": true, "pip_frost": true, "pip_honey": true, "pip_lantern": true,
 		"meadow_sunset": true, "meadow_lavender": true, "journal_gold": true,
-		"trail_paper_lanterns": true, "trail_windmill": true, "trail_flower_arch": true})
+		"trail_paper_lanterns": true, "trail_windmill": true, "trail_flower_arch": true,
+		"trail_scarecrow": true, "trail_iceberg": true})
 	cos.set("equipped", {"pip_skin": "pip_frost", "meadow_bg": "meadow_lavender", "journal_frame": "journal_gold"})
+	cos.set("trail_on", [] as Array[String])
 	cos.set("wardrobe_seen", 99)
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
 	await create_timer(2.5).timeout
@@ -90,12 +92,15 @@ func _run() -> void:
 	ws.call("select_slot", "trail")
 	ws.call("toggle_trail", "trail_paper_lanterns", true)
 	ws.call("toggle_trail", "trail_windmill", true)
+	# Trail v2: sezonski ukras (Country Bloom) zadnji uključen → on je na bini; Frost ledenjak ostaje isključen.
+	ws.call("toggle_trail", "trail_scarecrow", true)
 	await create_timer(1.0).timeout
 	await _shot("5_trail")
 	ws.call("close", false)
 	await create_timer(0.4).timeout
 	cos.set("owned", {})
 	cos.set("equipped", {})
+	cos.set("trail_on", [] as Array[String])
 	ws.call("open", sid, false, "pip_skin")
 	await create_timer(1.0).timeout
 	_check(ws, page, "new_player")

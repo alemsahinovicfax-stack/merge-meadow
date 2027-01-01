@@ -39,9 +39,19 @@ func test_trail_has_no_default_card() -> void:
 	assert_eq(Array(WardrobeRules.owned_cells(TRAIL, items, {})), [])
 
 
-func test_retired_items_are_not_counted_for_the_shop() -> void:
-	var items: Array = [{"id": "a"}, {"id": "b", "retired": true}]
-	assert_eq(WardrobeRules.shop_count(items, {}), 1)
+func test_shop_count_is_what_you_do_not_have() -> void:
+	var items: Array = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+	assert_eq(WardrobeRules.shop_count(items, {"b": true}), 2)
+
+
+## Trail v2: izbačeni ukrasi nisu u listi slota, pa ni u mreži ni u „+N more".
+func test_retired_decor_is_not_listed() -> void:
+	var listed: Array[String] = []
+	for it in WardrobeRules.listed_items("trail"):
+		listed.append(str(it.get("id", "")))
+	assert_false(listed.is_empty(), "the catalog has trail decor")
+	for r in CosmeticCatalog.retired():
+		assert_false(listed.has(str((r as Dictionary).get("id", ""))))
 
 
 func test_three_columns_fill_the_page_width() -> void:

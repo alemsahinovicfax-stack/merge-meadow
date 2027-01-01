@@ -74,8 +74,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build()
+	# Trail prekidači (Trail v2) stižu i ovuda: cosmetics_changed(["trail"]), pa trail_enabled_changed.
 	GameState.cosmetics_changed.connect(_on_cosmetics_changed)
-	WardrobeTrail.connect_changed(_on_trail_changed)
 
 
 func is_open() -> bool:
@@ -215,7 +215,7 @@ func pick(slot_id: String, item_id: String) -> void:
 	_show_toast(WardrobeRules.wear_toast(CosmeticCatalog.get_slot_def(slot_id), item_id), slot_id)
 
 
-## Prekidač ukrasa staze (više uključenih odjednom; trail-decor-v2).
+## Prekidač ukrasa staze (više uključenih odjednom; Trail v2 `set_trail_enabled`).
 func toggle_trail(item_id: String, on: bool) -> void:
 	if is_closing():
 		return
@@ -285,10 +285,6 @@ func _on_cosmetics_changed(slots: Array) -> void:
 		if slots.has(_slot) and _slot != WardrobeTrail.SLOT:
 			_refresh_stage(0)
 	_sync_rail()
-
-
-func _on_trail_changed(_ids: Array) -> void:
-	_on_cosmetics_changed([WardrobeTrail.SLOT])
 
 
 # ── Gradnja ───────────────────────────────────────────────────────────────────
