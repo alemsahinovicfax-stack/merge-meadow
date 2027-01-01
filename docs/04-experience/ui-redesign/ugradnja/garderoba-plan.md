@@ -1,6 +1,6 @@
 ---
 type: produkcija
-status: draft
+status: zatvoreno
 milestone: M8
 tags: [ui-redesign, ugradnja, garderoba, wardrobe, trail, plan-koda]
 povezano:
@@ -11,7 +11,11 @@ povezano:
 ai_sažetak: "Plan koda za redizajn Garderobe (varijanta A iz mockupa): WardrobeSheet preko cijelog ekrana, meni kategorija iz U2 (LooksRail bez filtera), bina LookStagePip / mini-run / stranica Journala, mreža samo tvojih stvari s tap = obuci odmah, Trail kao redovi s prekidačem (šav set_worn iz U2 + GameState.set_trail_enabled iz trail-decor-v2); kreće tek kad U2, Mochi i trail-decor-v2 uđu u integraciju."
 ---
 
-# Garderoba — plan koda (za kasnije)
+# Garderoba — plan koda
+
+> **Urađeno 2027-01-01** (grana `claude/wardrobe-redesign`) — izvještaj, odstupanja od ovog plana i rezultati testova su u
+> [[04-experience/ui-redesign/ugradnja/garderoba|ugradnja/garderoba]]. Koordinator je izabrao
+> varijantu A, bez dugmeta Close, bez „All off" i bez ulaza iz Campa. Ovaj plan ostaje kao zapis namjere.
 
 Roditelj: [[04-experience/ui-redesign/plan-ugradnje|plan ugradnje]] · dizajn: [[04-experience/ui-redesign/garderoba|garderoba]] · mockup: `design/ui-redesign/wardrobe/`.
 

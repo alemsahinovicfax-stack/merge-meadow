@@ -2648,6 +2648,108 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `git -c core.quotepath=off status --porcelain`, skini navodnike, a za `xargs` koristi `-z` / `-0`. Poslije provjeri `git status` da je ostalo samo tvoje.
 **Pravilo:** spisak fajlova za skriptu uzimaj sa `-z` (`git status -z`, `git diff --name-only -z`) i `xargs -0`. Nikad ne poredi spiskove iz dvije različite git komande bez `core.quotepath=off`. Repo ima foldere s razmakom (`Mobilna igra`, `Wardrobe Specs.dc.html`).
 
+## #495 — `Callable.bind()` dodaje argumente NA KRAJ: `pick.bind(slot)` na signalu `(item_id)` zove `pick(item_id, slot)`
+
+**Datum:** 2027-01-01 (Garderoba redizajn, `docs/04-experience/ui-redesign/ugradnja/garderoba.md`)
+**Simptom:** GUT `test_wardrobe_tap_wear`: tap na karticu ništa ne obuče. `apply_wardrobe` dobije slot `"pip_blossom"` i stvar `"pip_skin"`, pa vrati prazan spisak promjena. Nema greške u logu.
+**Uzrok:** kartica emituje `wear_tapped(item_id)`, a veza je bila `card.wear_tapped.connect(pick.bind(_slot))`. `bind` argumente dodaje **iza** onih iz signala, pa je poziv bio `pick(item_id, _slot)`. Tipovi su isti (`String`, `String`), zato se ništa ne buni.
+**Rješenje:** lambda koja imenuje redoslijed: `card.wear_tapped.connect(func(iid: String) -> void: pick(sid, iid))` (`sid` je lokalna kopija, ne polje koje se mijenja).
+**Pravilo:** `bind` samo kad vezani argumenti idu na kraj potpisa. Kad vezani argument treba biti prvi, koristi lambdu. Test koji tapne pa provjeri `GameState` to hvata odmah, a test koji gleda samo signal ne hvata.
+
+## #496 — `PopupToast` je prvih ~180 ms proziran: test koji čita tekst pilule odmah poslije radnje vidi prazno
+
+**Datum:** 2027-01-01 (Garderoba redizajn)
+**Simptom:** `test_wardrobe_tap_wear` / `test_wardrobe_trail_toggle`: „toast should name the item", a tekst je `""`, iako poruka na ekranu izađe.
+**Uzrok:** `PopupToast.show_text` pokrene ulaz pilule (alfa 0 → 1) i tekst se u labelu upiše tek u prvom koraku animacije. Test je čitao isti frejm.
+**Rješenje:** `WardrobeSheet.last_toast()` vraća zadnji tekst koji je Ormar poslao (upisuje se u `_show_toast` prije animacije). Testovi čitaju to, a smoke čeka pilulu `SmokeWait`om.
+**Pravilo:** za poruke s animacijom test čita izvor (šta je poslano), ne crtež u istom frejmu. Ako test mora gledati crtež, neka čeka stanje (`SmokeWait.until`), ne fiksni broj frejmova.
+
+## #497 — klasa koju smokeovi imenuju statički počne koristiti autoload: svi `-s` smokeovi s njom padnu na parsiranju (#250 iznova)
+
+**Datum:** 2027-01-01 (Garderoba redizajn)
+**Simptom:** prva verzija je nova pravila (prva kategorija, šta ide u mrežu, broj u Shopu) stavila u `UiWardrobe` kao `static func`, a one čitaju `GameState`. `notify_dots_smoke`, `iap_off_smoke` i `wardrobe_smoke` zovu `UiWardrobe.*` statički, pa bi pali prije prvog reda s `Identifier "GameState" not declared in the current scope` (isto kao #250). Uhvaćeno pregledom prije prvog pokretanja, pomoću `git grep "UiWardrobe\." game/scripts/dev`.
+**Uzrok:** `-s` skripta (`extends SceneTree`) se kompajlira prije autoloada, pa svaka klasa koju imenuje statički, kao i sve što ta klasa imenuje, mora biti bez autoloada. `UiWardrobe` je do tada bio samo konstante i crtanje.
+**Rješenje:** pravila sa stanjem su prebačena u novu `WardrobeRules` (`scripts/ui/wardrobe/wardrobe_rules.gd`), a `UiWardrobe` je opet bez autoloada (samo konstante, boje, tekstovi). Smokeovi `WardrobeRules`, `WardrobeTrail` i `LooksRail` uzimaju kroz `load("res://…").new()` / `load(…)` (helperi `_rules()`, `_trail()`). Ista zamka je u `UiShopV2` (čita `GameState`), pa `wardrobe_smoke` za višak panela koristi broj 64 umjesto `UiShopV2.RADIUS_SHEET`.
+**Pravilo:** `Ui*` klase s konstantama ostaju bez autoloada. Čim funkcija treba `GameState`, ide u posebnu klasu. Prije nego dodaš `GameState` u postojeću klasu, `git grep -l "<Klasa>\." game/scripts/dev` pokaže koji je smokeovi imenuju.
+
+## #498 — ShopSheet panel je namjerno 64 px viši od `sheet_h`: provjera „sheet = visina stranice" uvijek pada
+
+**Datum:** 2027-01-01 (Garderoba redizajn)
+**Simptom:** `wardrobe_smoke`: `sheet rect [P:(0, 24), S:(1080, 1673)] on page 1633`. Izgleda kao da sheet viri 64 px ispod ekrana.
+**Uzrok:** `ShopSheet` (U0a) crta panel visok `sheet_h + UiShopV2.RADIUS_SHEET`, da se donji zaobljeni uglovi sakriju ispod dna stranice (isto radi Shop). Sadržaj (`body`) je `sheet_h - HEAD_H` i završava tačno na stranici.
+**Rješenje:** smoke poredi `panel.size.y - 64` sa `page.size.y - TOP_GAP` i posebno provjerava da mreža (`ItemGrid`) završava na dnu stranice ili iznad.
+**Pravilo:** za sheet provjeravaj kraj **sadržaja** (skrol ili mreža), ne kraj panela. Panel svjesno ide ispod ruba.
+
+## #499 — pločica koja sluša samo `InputEventMouseButton`: smoke s dodirom direktno na čvor kaže „tap ne radi", a na telefonu radi
+
+**Datum:** 2027-01-01 (Garderoba redizajn, `wardrobe_touch_smoke`)
+**Simptom:** `finger tap on Looks did not open the Wardrobe`. Na telefonu pločica „Looks" na polju radi.
+**Uzrok:** `FieldWardrobeButton._gui_input` prima samo miš. Na Androidu dodir ide kroz `Input`, a Godot doda emulirani miš (`emulate_mouse_from_touch`), pa pločica dobije klik. Smoke je slao `InputEventScreenTouch` pravo u `push_input`, pored `Input`a, pa emulirani miš nije nastao.
+**Rješenje:** smoke prvo uključi `TouchDrive.phone = TouchDrive.phone_supported(self)`: dodir ide kroz `Input.parse_input_event`, kao na telefonu, pa nastaje i emulirani miš. Ako proces ne isporučuje dodir kroz `Input`, smoke padne s jasnom porukom, a ne lažno.
+**Pravilo:** smoke „pravi prst" uvijek koristi `TouchDrive.phone` (šablon `looks_no_dead_tap_smoke`). Dodir direktno na viewport ne prolazi kroz emulaciju miša, pa testira drugi put od telefona.
+
+## #500 — link „Wardrobe" iz Shop › Looksa otvara Ormar uvijek na Pipu: rezervni put ne šalje kategoriju
+
+**Datum:** 2027-01-01 (Garderoba redizajn, `wardrobe_shop_link_smoke` g6)
+**Simptom:** Shop › Looks na Meadow → „Wardrobe": Ormar se otvori, ali na Pipu. Smoke: `Looks → Wardrobe should open on meadow_bg, got pip_skin (open true, field true, transitioning false)`.
+**Uzrok:** `ShopPageLooks._on_wardrobe_link` prvo traži čvor u grupi `main_menu` i njemu šalje kategoriju. Home u hubu nije u toj grupi, pa kod uvijek ide drugim putem (stranica `Page_1` iz huba), a taj je zvao `open_wardrobe_from_shop()` bez kategorije. Prvi put je dobio argument, drugi nije, a u hubu radi samo drugi.
+**Rješenje:** kategorija se uzme jednom, prije prelaska, i ide na oba puta. Usput `open_wardrobe_from_shop` više ne čeka fiksno 4 frejma. Čeka dok je polje otvoreno i prelaz stao (najviše 120 frejmova), jer Ormar odustane od otvaranja usred prelaza.
+**Pravilo:** kad funkcija ima dva puta do istog cilja (grupa / rezervna putanja), novi argument dodaj na **oba** (`git grep` po imenu metode). Smoke mora provjeriti **rezultat** (otvorena kategorija), ne samo da se nešto otvorilo. Dijagnostika u poruci pada (otvoren, polje, prelaz) odmah kaže koji dio nije istina.
+
+## #501 — priprema u koracima (`await get_tree().process_frame`) u čvoru koji izađe iz stabla: `get_tree()` je null usred petlje
+
+**Datum:** 2027-01-01 (Garderoba redizajn, `qa_fixes_smoke`)
+**Simptom:** `qa_fixes_smoke` ispiše `OK`, a u logu je dvaput `SCRIPT ERROR: Invalid access to property or key 'process_frame' on a base object of type 'null instance'` u `LookStagePip._pack_layer`. Skripta za smokeove to broji kao pad.
+**Uzrok:** Ormar sada ima `LookStagePip` na bini. Njegova priprema skina (slike → atlas dijelova → rig) ide u koracima i između njih čeka frejm. Smoke je otvorio Ormar i odmah prešao u run. Hub je izašao iz stabla usred pripreme, pa je sljedeći `get_tree()` u petlji vratio null. Token pripreme se mijenjao samo na novi `prepare`, a ne na izlazak iz stabla.
+**Rješenje:** `LookStagePip._notification(NOTIFICATION_EXIT_TREE)` poveća `_token` i obriše `_prep_key`. Svaki korak pripreme poslije `await` provjeri token i stane prije sljedećeg `get_tree()`. Kad se isti skin kasnije traži, priprema kreće iznova (ne ostaje „u toku" zauvijek).
+**Pravilo:** korutina u čvoru koja čeka frejmove mora se prekinuti kad čvor izađe iz stabla: token ili `is_inside_tree()` se provjerava poslije **svakog** `await`, prije sljedećeg `get_tree()`. Izlazak iz stabla poveća token u `NOTIFICATION_EXIT_TREE`.
+
+## #502 — bina Pipa iz Looksa u širokom i niskom okviru: slika, čestice i Pip izlaze iznad bine, preko menija
+
+**Datum:** 2027-01-01 (Garderoba redizajn, matrica ekrana `wardrobe_matrix_capture`)
+**Simptom:** na 16:9 (bina 1032 × 425) Pipova glava i uši idu ~170 px iznad bine, preko pilula Pip / Album. Na 19,5:9 i 20:9 pahulje i oblaci skina lete preko menija kategorija i reda „Looks only". Na 21:9 je sve u redu.
+**Uzrok:** `LookStagePip` kadrira „cover": k = max(širina / 1060, visina / 1080), a slika je poravnata dnom. Slika je skoro kvadratna, pa je na širokoj niskoj bini njen vrh visoko iznad bine. Glava Pipa je u bini tek od visine ~594 px. Pozadinske slike se crtaju odsječene na binu, ali dijelovi (PartMotion), pad (latice, pahulje) i rig Pipa ne. GL Compat na laptopu ne reže ni `clip_contents` (#24). U pop-upu Looksa iznad bine je puno zaglavlje, a u Ormaru su tu providni red i meni.
+**Rješenje:** `LookStagePip.contain` (uključen samo u Ormaru, pop-up je kao prije):
+- Pip stane cijeli: slika se spusti (stopala najviše 36 px iznad dna), a Pip se smanji tek za ostatak (na 16:9 ~7 %).
+- Dio čiji vrh je iznad bine se ne crta.
+- Pad kreće od vrha bine, ne od vrha slike.
+
+Ormar ispod bine ima traku u boji panela iznad dijelova bine (z), a naslov sekcije i mreža su iznad trake, pa pad ne izlazi preko kartica. GUT `test_short_stage_keeps_pip_inside`; matrica na 6 omjera.
+**Pravilo:** kad se postojeća bina (ili bilo šta što crta van svog recta) stavi u novi okvir drugačijeg omjera, prvo slikaj matricu ekrana (`screen-matrix.ps1 -Script … -Offscreen`) i pogledaj **ivice** bine. Zaštita od prelijevanja je ono što je iznad i ispod bine u starom okviru, a ne `clip_contents`.
+
+## #503 — „obuci na tap" plati sve slušaoce `cosmetics_changed` u frejmu tapa: 136 ms (skriven Shop 50–65 ms)
+
+**Datum:** 2027-01-01 (Garderoba redizajn, A/B `wardrobe_ab_bench` + sonda `wardrobe_tap_probe`)
+**Simptom:** A/B: tap na karticu u novom Ormaru 125–200 ms u jednom pozivu (stari 7–15 ms, jer je samo birao). Zatvaranje je palo s 52–93 ms na ~1 ms. Posao se preselio, i bio je veći nego što se mislilo.
+**Uzrok:** svaki `apply_wardrobe` emituje `cosmetics_changed`. Sonda mjeri svakog slušaoca posebno:
+- `ShopScreen` (lambda → `refresh_shop()`) 49–67 ms, iako Shop nije na ekranu;
+- skriveni Pip rigovi koji prate obučeno (Level Path, Camp, Arena, kraj taba) 3–6 ms svaki;
+- bina Ormara ~9 ms;
+- vidljiv Pip na polju ispod Ormara, pri prvom oblačenju skina: 200–300 ms. `set_skin` → `sub()` → `atlas_for()` pravi atlas u tom frejmu (čeka posao na niti ili rasterizuje SVG na glavnom threadu). Ovo se vidjelo tek u drugom krugu sonde, kad atlasi nisu bili unaprijed spremni.
+
+Stari Ormar je to plaćao jednom, na zatvaranju.
+**Rješenje:**
+- `ShopScreen._on_cosmetics_changed` ne osvježava dok Shop nije trenutna stranica huba (`_current` od `_enter_shop` do `hub_page_left`), jer ulaz ionako zove `refresh_shop()`.
+- `UiPip._on_cosmetics`: skriven rig samo označi `_skin_stale` i sagradi skin kad se opet vidi (`_sync_hidden` → `call_deferred`).
+- Vidljiv rig (`_follow_skin`) obuče novi skin tek kad je atlas spreman (`request_atlas`, pa `atlas_ready` po frejmu; poslije `ATLAS_WAIT_MSEC` ga UiPip ionako napravi na glavnom threadu). Do tada nosi stari skin. Direktan `set_skin` ostaje odmah.
+- GUT `test_hidden_pip_builds_the_new_skin_when_shown`.
+**Pravilo:** kad radnja iz „jednom na kraju" postane „na svaki tap", izmjeri slušaoce njenog signala pojedinačno (šablon: `wardrobe_tap_probe.gd` skine veze, pa zove svaki Callable sam). Slušalac čiji rezultat se ne vidi (stranica van ekrana, skriven rig) zapiše „prljavo" i uradi posao kad se pokaže.
+
+## #504 — fiksni pikseli u okviru čija visina zavisi od ekrana: natpis Albuma se preklapa, druga poruka pada iza donje trake
+
+**Datum:** 2027-01-01 (Garderoba redizajn, matrica ekrana)
+**Simptom:**
+- Na 16:9 bina Albuma (425) crta malu stranicu, a pločica „Bloom Album" i broj „4 / 48" su fiksnih 38 / 34 px, pa tekst ulazi jedno u drugo.
+- Dva brza tapa u Traila daju dvije poruke jednu ispod druge. Druga je 116 px niže, iza donje trake huba.
+**Uzrok:**
+- Stranica Albuma je računata od visine bine, a slova, pločica i razmaci su ostali u punoj veličini.
+- `PopupToast` slaže pilule nadolje od `lane_y` (korak 116, najviše 2). Traka Ormara je postavljena za jednu pilulu.
+**Rješenje:**
+- Stranica se crta u jedinicama pune veličine (`REF_PAGE_H` 700) i umanji jednom transformacijom (`draw_set_transform`, i uglovi okvira). Prvi pokušaj nije uspio: `UiHomeV3.draw_text` postavi svoju transformaciju i na kraju vrati IDENTITY, pa su natpis i sve ćelije poslije njega ispali u punoj veličini. Matrica je to pokazala. Album sada ima svoj `_text`, koji slova crta u transformaciji stranice (veličina px × umanjenje, oštro).
+- Ormar prije nove poruke zove `_toast.clear()`, jer važi samo zadnja promjena.
+- GUT `test_only_the_last_toast_stays`; matrica.
+**Pravilo:** crtež u okviru promjenljive visine crtaj u jednoj referentnoj veličini i skaliraj cijeli (ne samo okvir). Pomoćne funkcije za crtanje koje same zovu `draw_set_transform` (`UiHomeV3.draw_text`) brišu tvoju transformaciju: unutar skalirane stranice ih ne zovi. Traka poruka mora imati mjesta za `TOAST_MAX` pilula iznad donje trake, ili pokazuje samo jednu.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
