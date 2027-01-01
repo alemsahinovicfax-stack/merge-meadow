@@ -4,7 +4,7 @@ status: draft
 milestone: M8
 tags: [sljedeci-build, release, play, uputa, privatnost, store]
 povezano: [upload-build-22, play-uploads, review-bug-security, analitika-v2, featuring-store-paket, featuring-prijava, store-listing-en, integracija]
-ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2026-12-31 na stanje integracije bd2049a. Šta je unutra (talas 1 i 2 redizajna, prilagodljiva težina, buildovi 23 i 24, FPS krug 8) i šta još fali (U2 Looks, UZ, popravke U3a i U0b, tap po defaultu, N-46 do N-48). Redoslijed: spajanje, review faza 2, verzija 1.1 / 23, release-check.ps1, interni test i proba na telefonu (~90 min), produkcija. Politika privatnosti (N-29, nema novih događaja), Data safety bez izmjena, release notes 483 / 490 znakova (igra nema ekran What's new), store listing, screenshotovi i Featuring prema featuring-prijava."
+ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2026-12-31 na stanje integracije bd2049a. Šta je unutra (talas 1 i 2 redizajna, prilagodljiva težina, buildovi 23 i 24, FPS krug 8) i šta još fali (U2 Looks, UZ, popravke U3a i U0b, tap po defaultu, N-46 do N-48). Redoslijed: spajanje, review faza 2, verzija 1.1 / 23, release-check.ps1, interni test i proba na telefonu (~90 min), produkcija. Politika privatnosti (N-29, nema novih događaja), Data safety bez izmjena, release notes 491 / 478 znakova (2027-01-01) (igra nema ekran What's new), store listing, screenshotovi i Featuring prema featuring-prijava."
 ---
 
 # Upload sljedećeg builda (1.1, code 23) — uputa
@@ -285,44 +285,48 @@ Red ide u tabelu **tek kad je AAB stvarno uploadan**, jer kapija čita zadnji co
 ## 8. Release notes (copy-paste, engleski)
 
 - Play prima ≤ 500 znakova.
-- Igra **nema** ekran „What's new": u kodu `bd2049a` nema ni teksta ni pamćenja viđene verzije. Zato kraća verzija za igru ne treba.
-- Usklađeno s [[featuring-prijava]].
+- Igra **nema** ekran „What's new" (u kodu nema ni teksta ni pamćenja viđene verzije). Zato kraća verzija za igru ne treba.
+- Ažurirano **2027-01-01** na integraciju `d370cae` (U2 Looks, Trail v2, tap po defaultu, Mochi izbačen) i Garderobu (`claude/wardrobe-redesign`).
 
-**Bez U2 Looks (483 znaka):**
+**S Garderobom (491 znak; i kad bi Play brojao CRLF, 500):**
 
 ```
 What's new in 1.1:
 • Ember Fen, an eighth meadow of firelit blooms.
-• A new Shop for meadows and boosts, and a Bloom Album you leaf through like a book.
+• A new Shop and Wardrobe, and a Bloom Album you leaf through like a book.
+• Trail looks: wear several at once, one for every meadow too.
 • Three Daily Goals and a daily gift that grows all week.
 • A trophy wreath for every meadow you grow in full.
 • Levels ease off after two failed tries in a row.
-• Endless: start Calm, or Brisk to skip the easy part.
-• Left-handed mode, and Pip carries your basket on runs.
-• Smoother play and less memory use.
-• Many small fixes.
+• Tap left or right to move, or swipe.
+• Endless: start Calm, or Brisk to skip ahead.
+• Left-handed mode and smoother play.
 ```
 
-**[ako uđe] U2 Looks (490 znakova):** drugi red postaje `• A new Shop for meadows, looks and boosts, and a Bloom Album you leaf through like a book.`
+**[ako Garderoba ne uđe] (478 znakova):** drugi red postaje `• A new Shop, and a Bloom Album you leaf through like a book.`
 
-Provjereno u kodu `bd2049a`:
+Provjereno u kodu (`d370cae`, Garderoba na `6cf438e`):
 
 - **Ember Fen:** otvoren (`LOCK_UNRELEASED_SEASONS := false`), osma sezona.
-- **Novi Shop:** Seasons (U1), Boosters (U3a) i trake Boosts (U3b).
-- **Bloom Album kao knjiga (U4):** naslov „Bloom Album" ostaje, a stranica se okreće (`journal_page_turn.gdshader`).
-- **Daily Goals:** 3 zadatka (`SLOTS := 3`). Poklon raste 7 dana (`daily_gift.gd`, `LADDER`).
-- **Trofej livade:** `meadow_trophy.gd`, 13 mjesta, 300 coina.
-- **„Levels ease off after two failed tries in a row":**
-  - u `levels.json` je `"second_wind": true`, a prva stepenica je `fails: 2`;
-  - važi na svakom levelu;
-  - isti izraz je u [[featuring-prijava]] § 1.2.
-- **Ostalo iz buildova 23 i 24:** Calm / Brisk (#18), ljevaci (K11, `left_handed`), korpa na leđima (#14).
-- **Glatkija igra i manje memorije:** FPS krugovi 1–8 i D4.
+- **Novi Shop:** Seasons (U1), Boosters (U3a), Boosts trake (U3b) i Looks s menijem kategorija (U2).
+- **Nova Garderoba:** varijanta A, `scripts/ui/wardrobe/`. Za sada samo na grani Garderobe, zato postoji **[ako ne uđe]**.
+- **Bloom Album kao knjiga (U4):** naslov „Bloom Album" ostaje.
+- **„Trail looks: wear several at once, one for every meadow too":**
+  - Trail je `"multi": true` i ima prekidač On / Off;
+  - 8 sezonskih ukrasa s poljem `season` u `cosmetics.json`;
+  - „trail looks" je i riječ iz same igre (poruka povrata).
+- **Daily Goals i poklon:** Daily Goals (`SLOTS := 3`), a poklon raste 7 dana (`daily_gift.gd`).
+- **Trofej livade:** `meadow_trophy.gd`.
+- **„Levels ease off…":** `"second_wind": true`, prva stepenica `fails: 2`.
+- **„Tap left or right to move, or swipe":** `var tap_to_move: bool = true` (spojeno u `6919e85`).
+- **Calm / Brisk i ljevaci:** Calm / Brisk (#18), mod za ljevake (K11).
+- **Glatkija igra:** FPS krugovi 1–8 i D4.
 
 Namjerno izostavljeno:
 
-- **Tap lijevo/desno:** nije po defaultu (`tap_to_move: false`). Ako ga uključiš prije kapije, tekst ostaje isti, kao u Featuring paketu.
-- **Motivi plaćenih tema:** tačno je, ali ne staje. Sa `• Paid themes show their own little motif.` umjesto zadnjeg reda tekst ima 506 znakova.
+- **Mochi izbačen:** odluka je da igrač ne dobije poruku, pa ga ni tekst ne spominje.
+- **Povrat za Mushroom Rings i Bunting Flags:** igra ga sama javi na Homeu.
+- **Motivi plaćenih tema i korpa na leđima:** tačno je, ali ne staje.
 
 ## 9. Store listing
 
