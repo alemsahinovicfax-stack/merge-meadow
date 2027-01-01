@@ -13,9 +13,10 @@ const SEASONS := [
 	"country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy",
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen",
 ]
+## Trail v2: po sezoni njen sezonski ukras (isti red kao SEASONS); opšti idu u Shop snimke.
 const ITEMS := [
-	"trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
-	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post",
+	"trail_scarecrow", "trail_iceberg", "trail_firefly_jar", "trail_acorn_house",
+	"trail_moon_chimes", "trail_lighthouse", "trail_star_pinwheel", "trail_ember_brazier",
 ]
 
 var _svp: SubViewport
@@ -103,6 +104,11 @@ func _equip(slot_items: Dictionary) -> void:
 		owned[iid] = true
 	cos.set("owned", owned)
 	cos.set("equipped", slot_items.duplicate())
+	# Trail v2: run čita uključene ukrase (trail_enabled), ne equipped.
+	var on: Array[String] = []
+	if not str(slot_items.get("trail", "")).is_empty():
+		on.append(str(slot_items["trail"]))
+	cos.set("trail_on", on)
 	cos.set("looks_seen", CosmeticCatalog.catalog_version())
 
 
@@ -182,7 +188,7 @@ func _shop_part() -> void:
 	await _frames(10)
 	var page: ScrollContainer = shop.call("page_node", "looks")
 	var box := page.get_child(0) as Control
-	for sh in [["trail_flower_arch", "a"], ["trail_mushroom_ring", "b"]]:
+	for sh in [["trail_flower_arch", "a"], ["trail_iceberg", "b"]]:
 		var card := shop.call("get_cosmetic_card", str(sh[0])) as Control
 		page.scroll_vertical = int(maxf(0.0, card.get_global_rect().position.y - box.get_global_rect().position.y - 220.0))
 		await _frames(30)

@@ -398,9 +398,12 @@ func refresh_for_meta_hub() -> void:
 	refresh_shop()
 
 
-## Kuka huba (U0b, § 6.2): Shop je postao trenutna stranica. Isto što i refresh_for_meta_hub; u
-## istom frejmu se ulazi samo jednom (hub može zvati obje).
+## Kuka huba (U0b, § 6.2): Shop je postao trenutna stranica. Hub u istom frejmu prvo zove
+## refresh_for_meta_hub — tada kuka ne radi ništa (review N-40: inače refresh_shop() dvaput u frejmu
+## ulaska). Sama (trenutna stranica se tek učitala) radi cijeli ulaz.
 func hub_page_entered() -> void:
+	if _entered_frame == Engine.get_process_frames():
+		return
 	refresh_for_meta_hub()
 
 

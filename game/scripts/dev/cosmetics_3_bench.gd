@@ -17,8 +17,8 @@ extends SceneTree
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
 const RUN_ITEMS := [
-	"", "trail_flower_arch", "trail_paper_lanterns", "trail_windmill",
-	"trail_mushroom_ring", "trail_bunting", "trail_crystal_post", "",
+	"", "trail_flower_arch", "trail_paper_lanterns", "trail_windmill", "trail_crystal_post",
+	"trail_scarecrow", "",
 ]
 
 var SECONDS := float(OS.get_environment("MM_SECONDS")) if OS.get_environment("MM_SECONDS") != "" else 6.0
@@ -51,6 +51,11 @@ func _equip_trail(item_id: String) -> void:
 		owned[iid] = true
 	cos.set("owned", owned)
 	cos.set("equipped", {} if item_id.is_empty() else {"trail": item_id})
+	# Trail v2: run čita uključene ukrase (trail_enabled), ne equipped.
+	var on: Array[String] = []
+	if not item_id.is_empty():
+		on.append(item_id)
+	cos.set("trail_on", on)
 	cos.set("looks_seen", CosmeticCatalog.catalog_version())
 
 

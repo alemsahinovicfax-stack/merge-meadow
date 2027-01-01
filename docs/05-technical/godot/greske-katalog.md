@@ -2624,6 +2624,24 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** `on_meta_page_left` zatvara Ormar (tiho, bez zvuka i toasta; izbor se snimi kao na Close), sheet korpe i Boosts. Zatvaranje primjenjuje samo slotove koje je igrač mijenjao u Ormaru (`pending ≠ _saved`), a ostali ostaju kakvi su u `GameState`u. Dok je Ormar otvoren, `cosmetics_changed` osvježi `_saved`, `pending` i pregled. Na `APPLICATION_PAUSED` / `WM_CLOSE_REQUEST` izbor se primijeni i snimi odmah, a sheet ostaje otvoren. Smoke `qa_fixes_smoke` (Q-04 a–c, Q-13). A/B: stari kod pada na 9 provjera (Q-04 7, Q-13 2). Poslije snimanja na pauzi snimljeno stanje postaje novo polazno, inače izbor poslije povratka u igru koji je jednak starom stanju ne bi bio primijenjen (smoke je to uhvatio).
 **Pravilo:** sheet koji drži „nacrt" (pending) stanja iz `GameState`a pri zatvaranju primjenjuje samo ono što je igrač u njemu mijenjao, sluša signal promjene dok je otvoren i zatvara se kad igrač ode s njegove stranice. Ono što je igrač izabrao snima se i na `APPLICATION_PAUSED` (Android smije ubiti aplikaciju u pozadini).
 
+## #485 — izbačena stvar iz kataloga obori smokeove koji imaju tvrdi spisak ili broj kartica
+
+**Datum:** 2027-01-01 (sljedeći build, [[06-production/sljedeci-build/trail-ukrasi-v2|Trail v2]])
+**Simptom:** poslije izbacivanja Mushroom Rings i Bunting Flags (i 8 novih sezonskih ukrasa) GUT je zelen, a `meta_hub_flow_smoke` pada sa „expected 21 cosmetic cards got 27“. Isti tvrdi broj ima `shop_open_smoke`, a spisak id-jeva `shop_looks_v2_smoke`, `wardrobe_smoke` (s cijenama), `cosmetics_3_bench` i `cosmetics_3_capture`.
+**Uzrok:** smokeovi provjeravaju katalog prepisanim spiskom ili brojem kartica (namjerno, da uhvate slučajno izgubljenu stavku), a GUT ne pokreće smokeove.
+**Rješenje:** svi spiskovi i brojevi ažurirani (27 = 5 + 10 + 4 opšta + 8 sezonskih Trail ukrasa). Smokeovi koji su direktno pisali `equipped["trail"]` sada zovu `set_trail_enabled` (run čita listu uključenih).
+**Pravilo:** kad se stvar dodaje ili izbacuje iz `cosmetics.json`, prvo `grep` po id-ju i po starom broju kartica u `scripts/dev/` i `test/`, pa pusti sve smokeove koji pominju `cosmetic`, `trail`, `looks` ili `wardrobe` — ne samo GUT.
+
+
+## #486 — vraćanje iz .tmp / .bak pregazi save koji je učitavanje upravo snimilo
+
+**Datum:** 2027-01-01 (sljedeći build, [[06-production/sljedeci-build/trail-ukrasi-v2|Trail v2]], review N-69)
+**Simptom:** (test) živi fajl fali, `.tmp` ima Bunting Flags → učitavanje vrati 2 500 coina, ali na disku ostane stari tekst rezerve: Bunting u `owned`, bez `cosmetic_refunds`, stari broj coina. Sljedeće pokretanje bi povrat isplatilo opet.
+**Uzrok:** `load_player_save` u grani rezerve prvo zove `_apply_save_dict` (koji na kraju sam snima: povrat izbačenih stvari, i ranije migracija boostera), pa tek onda upiše **originalni tekst rezerve** u živi fajl — preko upravo snimljenog novijeg stanja.
+**Rješenje:** grana rezerve zapamti `_save_disk_hash` prije primjene; ako se promijenio (učitavanje je već snimilo), tekst rezerve se ne upisuje. Test: `test_trail_decor_refund_load.gd` (`.tmp`, `.bak`, dva učitavanja).
+**Pravilo:** sve što `_apply_save_dict` mijenja i snima mora preživjeti i put kroz rezervu — test za novu migraciju učitava i živi fajl i `.tmp` / `.bak`, pa čita disk, ne samo memoriju.
+
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

@@ -253,6 +253,23 @@ static func get_album_ornament(item_id: String) -> String:
 	return str(get_look(item_id).get("ornament", ""))
 
 
+## Trail v2: slot u kojem je više stvari uključeno odjednom (`"multi": true` u cosmetics.json — Trail).
+static func is_multi_slot(slot_id: String) -> bool:
+	return bool(get_slot_def(slot_id).get("multi", false))
+
+
+## Trail v2: sezona stvari (`"season"`, id iz seasons.json); "" = opšta, vidi se u svakoj sezoni.
+static func get_item_season(item_id: String) -> String:
+	return str(get_item(item_id).get("season", ""))
+
+
+## Trail v2: izbačene stvari ({id, slot, title, refund}) — igrač koji ih ima dobija povrat jednom.
+static func retired() -> Array:
+	_ensure()
+	var r: Variant = _data.get("retired", [])
+	return r if r is Array else []
+
+
 ## Build 24 (kozmetika 3): ključ ukrasa (look.decor, npr. "windmill"); "" = bez ukrasa.
 static func get_trail_decor_key(item_id: String) -> String:
 	if item_id.is_empty():

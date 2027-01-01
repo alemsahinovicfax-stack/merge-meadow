@@ -91,6 +91,7 @@ func _run() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	(cos.get("owned") as Dictionary)[DECOR] = true
 	(cos.get("equipped") as Dictionary)["trail"] = DECOR
+	cos.call("set_trail_enabled", DECOR, true)   # Trail v2: run čita uključene ukrase
 	var defaults: Dictionary = (load("res://scripts/visual/ui_settings.gd") as GDScript).get_script_constant_map().get("DEFAULTS", {})
 	_tag = "defaults"
 	_check(defaults.has("left_handed") and not bool(defaults["left_handed"]), "Left-handed exists and is off by default")

@@ -80,6 +80,7 @@ func _run() -> void:
 	var cos: Object = _gs.get("cosmetics")
 	(cos.get("owned") as Dictionary)[DECOR] = true
 	(cos.get("equipped") as Dictionary)["trail"] = DECOR
+	cos.call("set_trail_enabled", DECOR, true)   # Trail v2: run čita uključene ukrase
 	await _host(SIZE)
 	for lh in [false, true]:
 		_set_lh(lh)

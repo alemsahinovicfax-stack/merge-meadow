@@ -79,8 +79,13 @@ var _arena_page: Control = null
 var _tabs_enabled: bool = true
 var _nav_locked: bool = false
 var _current_page: int = MetaHubPagesScript.MAIN
+## #362: stranica koju je _on_page_changed zadnji put osvježio (-1 = nijedna ili nije bila učitana).
+## Swipe koji se vrati na nju je ne osvježava ponovo.
+var _shown_page: int = -1
 var _safe_insets: Vector4 = Vector4.ZERO
 var _settings: SettingsScreen = null
+## #362: brojevi zaglavlja kad su se Settings otvorili (prazno = nisu otvoreni dugmetom huba).
+var _settings_counts: Array = []
 ## FIX-TEL-6c: poslije svih stranica i Settingsa, run i loot scena se učitaju u pozadini i ostanu
 ## u SceneRouteru — prvi Play u sesiji ne prevodi run skripte u trenutku tapa.
 const PREWARM_SCENES: Array[String] = [
@@ -139,6 +144,12 @@ func _ready() -> void:
 	# Android reports the cutout a frame after the window exists.
 	call_deferred("_refresh_safe_insets")
 	refresh_top_bar()
+	# N-42: Godot zove _exit_tree huba tek kad su sva djeca izašla, pa bi stranica tamo dobila
+	# hub_page_left van stabla. Djeca izlaze od zadnjeg: ovaj čvor (iza stranica) izlazi prije njih.
+	var exit_marker := Node.new()
+	exit_marker.name = "HubExitMarker"
+	exit_marker.tree_exiting.connect(_leave_pages)
+	add_child(exit_marker)
 
 
 var _guide_acc: float = 0.0
@@ -403,8 +414,15 @@ func _on_page_changed(index: int) -> void:
 	_current_page = index
 	_load_neighbors(index)
 	_update_tab_highlight(index)
-	refresh_top_bar()
-	_refresh_embedded_page(index)
+	# #362: swipe koji se vrati (pager javi isti indeks) nije novi ulaz — bez refresh_top_bar (brojač
+	# novčića bi preskočio novčiće koji još lete, npr. Collect N u Journalu) i bez osvježavanja stranice
+	# (Shop bi opet prošao cijeli refresh_shop()).
+	if index != _shown_page:
+		refresh_top_bar()
+		# Ugovor kuka (N-40): ulaz = refresh_for_meta_hub, pa hub_page_entered, u istom frejmu. Stranica
+		# koja ima oba ne radi isti posao dvaput (Shop: kuka ne radi ništa kad je ulaz već bio u frejmu).
+		_refresh_embedded_page(index)
+		_shown_page = index if _page_node(index) != null else -1
 	# Journal briše "novo" tek u refresh_for_meta_hub, pa badge ide poslije.
 	_refresh_tab_badges()
 	_notify_arena_page_active(index == MetaHubPagesScript.ARENA)
@@ -867,16 +885,29 @@ func _on_settings_pressed() -> void:
 		return
 	if is_instance_valid(_settings):
 		if not _settings.visible:
+			_settings_counts = _top_bar_counts()
 			_settings.reopen()
 			_settings.place_close(self, settings_button.get_global_rect())
 		return
+	_settings_counts = _top_bar_counts()
 	_settings = SettingsScreen.open_over(self, settings_button.get_global_rect())
 	_settings.closed.connect(_on_settings_closed)
 
 
+## #362: zaglavlje se osvježi samo ako su Settings promijenili brojeve (Dev dugmad, kupovine). Inače bi
+## brojač skočio na novčanik dok novčići Collect N još lete (dvostruki tap na zupčanik: X je na
+## njegovom mjestu). Stranica se osvježi uvijek.
 func _on_settings_closed() -> void:
-	refresh_top_bar()
+	if _settings_counts != _top_bar_counts():
+		refresh_top_bar()
+	else:
+		_refresh_tab_badges()
+	_settings_counts = []
 	_refresh_embedded_page(_current_page)
+
+
+func _top_bar_counts() -> Array:
+	return [GameState.wallet_coins, GameState.sum_seed_bag_only(), GameState.get_garden_crystal_total()]
 
 
 func is_settings_open() -> bool:
@@ -1006,12 +1037,18 @@ func _notify_arena_page_active(active: bool) -> void:
 		_arena_page.call("set_arena_page_active", active)
 
 
-func _exit_tree() -> void:
+## Izlazak iz huba: pokrov nazad, trenutna stranica dobije hub_page_left dok je još u stablu
+## (HubExitMarker; tween, get_tree() i zvuk tu rade). Drugi poziv (_exit_tree) ne radi ništa.
+func _leave_pages() -> void:
 	end_cover_draws(true)
 	var entered := _page_node(_entered_page)
 	_entered_page = -1
 	if entered != null and entered.has_method("hub_page_left"):
 		entered.call("hub_page_left")
+
+
+func _exit_tree() -> void:
+	_leave_pages()
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
 	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).
@@ -1072,10 +1109,12 @@ func _sync_active_indicator() -> void:
 	active_indicator.size = Vector2(UiChrome.INDICATOR_W, UiChrome.INDICATOR_H)
 
 
+## Brojač = stanje minus ono što još leti (#362: kao _sync_harvest_labels; poziv usred berbe ili
+## claima ne gurne brojač na novčanik prije nego novčići slete).
 func refresh_top_bar() -> void:
-	_show_coins(GameState.wallet_coins)
+	_show_coins(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
 	if seeds_label:
-		seeds_label.text = UiChrome.format_count(GameState.sum_seed_bag_only())
+		seeds_label.text = UiChrome.format_count(maxi(0, GameState.sum_seed_bag_only() - int(_harvest_air["seed"])))
 	if flowers_label:
 		flowers_label.text = UiChrome.format_count(GameState.get_garden_crystal_total())
 	_refresh_tab_badges()

@@ -28,10 +28,14 @@ const PACK_2 := {
 	"meadow_moon": ["meadow_bg", 1500], "meadow_peach": ["meadow_bg", 1200], "meadow_mint": ["meadow_bg", 1200],
 	"journal_pressed": ["journal_frame", 1200], "journal_night": ["journal_frame", 1500],
 }
-## Build 24 · kozmetika 3 (kozmetika-3.md): slot Trail, 6 ukrasa pored staze.
+## Build 24 · kozmetika 3 (kozmetika-3.md): slot Trail. Trail v2 (trail-ukrasi-v2.md): Mushroom Rings i
+## Bunting Flags izbačeni, 8 sezonskih ukrasa po 2 000 coina.
 const PACK_3 := {
 	"trail_flower_arch": ["trail", 1500], "trail_paper_lanterns": ["trail", 2000], "trail_windmill": ["trail", 2000],
-	"trail_mushroom_ring": ["trail", 2500], "trail_bunting": ["trail", 2500], "trail_crystal_post": ["trail", 4000],
+	"trail_crystal_post": ["trail", 4000],
+	"trail_scarecrow": ["trail", 2000], "trail_iceberg": ["trail", 2000], "trail_firefly_jar": ["trail", 2000],
+	"trail_acorn_house": ["trail", 2000], "trail_moon_chimes": ["trail", 2000], "trail_lighthouse": ["trail", 2000],
+	"trail_star_pinwheel": ["trail", 2000], "trail_ember_brazier": ["trail", 2000],
 }
 
 var _failed: bool = false

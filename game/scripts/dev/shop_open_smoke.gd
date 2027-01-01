@@ -106,8 +106,9 @@ func _run() -> void:
 		if shop.find_child("LooksSlot_%s" % slot_id, true, false) == null:
 			_fail("missing Looks slot %s" % slot_id)
 			return
-	if shop.find_children("CosmeticCard_*", "", true, false).size() != 21:
-		_fail("expected 21 cosmetic cards")
+	# Trail v2: 4 opšta + 8 sezonskih ukrasa (Mushroom Rings i Bunting Flags izbačeni) → 27.
+	if shop.find_children("CosmeticCard_*", "", true, false).size() != 27:
+		_fail("expected 27 cosmetic cards")
 		return
 	if shop.find_child("WardrobeLink", true, false) == null:
 		_fail("Looks should end with the Wardrobe link")

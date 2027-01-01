@@ -12,7 +12,12 @@ extends SceneTree
 ##   5. stari Journal (prewarm(), bez kuke) ide kroz isti red: poslije odlaska s Journala, jednom;
 ##   6. draw_under_cover: stranica van ekrana ide na mjesto trenutne, iza pozadine (COVER_Z), i vrati
 ##      se; dodir prekine pokrov odmah, dio stranice tada dobije visible = false;
-##   7. izlazak iz huba javi hub_page_left stranici na kojoj je igrač.
+##   7. izlazak iz huba javi hub_page_left stranici na kojoj je igrač — dok je stranica još u stablu
+##      (N-42: tween, get_tree() i zvuk tu rade);
+##   0. N-40: ulaz u pravi Shop osvježi ga jednom (jedan refresh_shop() u frejmu ulaska). Hub zove
+##      refresh_for_meta_hub pa hub_page_entered (ugovor; U4-a Journal ulazi u refreshu), a Shopova
+##      kuka u istom frejmu ne radi ništa. Prvi ulaz je zagrijavanje: Looks smije javiti chrome_changed
+##      za izglede koje igrač još nije vidio. U koraku 1 probna stranica: refresh tačno jednom, prije kuke.
 ##   godot --headless --audio-driver Dummy --path game -s res://scripts/dev/hub_prewarm_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -28,12 +33,21 @@ class FakePage:
 	var cost_ms: float = 0.2
 	var step_frames: Array[int] = []
 	var step_ms: Array[int] = []
+	## Ugovor ulaza (N-40): refresh_for_meta_hub jednom, pa hub_page_entered.
+	var calls: Array = []
+	## Za svaki hub_page_left: stranica u stablu i get_tree() radi (N-42).
+	var left_in_tree: Array = []
 
 	func hub_page_entered() -> void:
 		log.append("entered")
+		calls.append("entered")
 
 	func hub_page_left() -> void:
 		log.append("left")
+		left_in_tree.append(is_inside_tree() and get_tree() != null)
+
+	func refresh_for_meta_hub() -> void:
+		calls.append("refresh")
 
 	func hub_prewarm_step() -> bool:
 		step_frames.append(Engine.get_process_frames())
@@ -44,6 +58,19 @@ class FakePage:
 		if steps_left > 0:
 			steps_left -= 1
 		return steps_left <= 0
+
+
+## Broji `call_group("meta_hub", "refresh_top_bar")` — Shop ga zove na kraju svakog refresh_shop().
+class ChromeCounter:
+	extends Node
+
+	var calls: int = 0
+
+	func _ready() -> void:
+		add_to_group("meta_hub")
+
+	func refresh_top_bar() -> void:
+		calls += 1
 
 
 var _backup := ""
@@ -109,7 +136,25 @@ func _run() -> void:
 	if (_hub.get("_pages_loaded") as Array).has(false):
 		_fail("setup: hub pages did not load in 20 s")
 		return _finish()
+
+	# 0 · N-40: pravi Shop (refresh_for_meta_hub + hub_page_entered) — jedan refresh_shop() po ulasku;
+	# prvi ulaz zagrijava (NEW izgledi), provjeravaju se drugi i treći
+	await _go(main)
 	var real := _host.get_node("Page_%d" % shop) as Control
+	if not real.has_method("hub_page_entered") or not real.has_method("refresh_for_meta_hub"):
+		_fail("setup: the real Shop should have hub_page_entered and refresh_for_meta_hub")
+	var counter := ChromeCounter.new()
+	root.add_child(counter)
+	for visit in 3:
+		counter.calls = 0
+		_hub.call("go_to_page", shop, false)
+		# Isti frejm: page_changed → _on_page_changed ide sinhrono.
+		if visit > 0 and counter.calls != 1:
+			_fail("entering the Shop (visit %d) ran refresh_shop() %d times in one frame (want 1)" % [visit + 1, counter.calls])
+		await _frames(3)
+		await _go(main)
+	counter.queue_free()
+	await _frames(2)
 	_host.remove_child(real)
 	var fake := FakePage.new()
 	fake.name = "Page_%d" % shop
@@ -131,9 +176,12 @@ func _run() -> void:
 	fake.steps_left = STEPS
 	var changed_ms := Time.get_ticks_msec()
 	await _go(journal)
-	await _await_steps(fake, 4.0)
+	# Od U4-a Journal ima svoju pripremu, a trenutna stranica ide prva u redu: pod opterećenjem laptopa
+	# probna stranica čeka i više od 4 s (dva pada od četiri runa). Čekanje staje čim komadi stignu.
+	await _await_steps(fake, 12.0)
 	if fake.step_frames.size() != STEPS:
-		_fail("expected %d prewarm steps, got %d" % [STEPS, fake.step_frames.size()])
+		_fail("expected %d prewarm steps, got %d (pending %s, current %d, stats %s)" % [STEPS, fake.step_frames.size(),
+			str(_hub.call("prewarm_pending")), int(_hub.call("current_page_index")), str(_hub.call("prewarm_stats"))])
 	elif fake.step_ms[0] - changed_ms < int(_hub.get("PREWARM_PAGE_DELAY_SEC") * 1000.0) - 20:
 		_fail("first prewarm step came %d ms after the page change (delay %.2f s)" % [fake.step_ms[0] - changed_ms, float(_hub.get("PREWARM_PAGE_DELAY_SEC"))])
 	for i in range(1, fake.step_frames.size()):
@@ -186,10 +234,15 @@ func _run() -> void:
 
 	# 1 · ulazak i izlazak
 	fake.log.clear()
+	fake.calls.clear()
 	await _go(shop)
 	await _go(main)
 	if fake.log != ["entered", "left"]:
 		_fail("hub_page_entered / hub_page_left order: %s" % str(fake.log))
+	if fake.calls != ["refresh", "entered"]:
+		_fail("entry contract: refresh_for_meta_hub once, then hub_page_entered (%s)" % str(fake.calls))
+	if fake.left_in_tree.has(false):
+		_fail("hub_page_left on a page change should come while the page is in the tree")
 
 	# 5 · stari Journal kroz isti red
 	_hub.call("reset_prewarm_stats")
@@ -255,12 +308,18 @@ func _run() -> void:
 	# 7 · izlazak iz huba
 	await _go(shop)
 	var log_ref: Array = fake.log
+	var in_tree_ref: Array = fake.left_in_tree
 	log_ref.clear()
+	in_tree_ref.clear()
 	real.free()
 	unload_current_scene()
 	await _frames(4)
 	if not log_ref.has("left"):
 		_fail("leaving the hub should call hub_page_left on the current page (%s)" % str(log_ref))
+	elif log_ref.count("left") != 1:
+		_fail("leaving the hub should call hub_page_left once (%s)" % str(log_ref))
+	elif in_tree_ref.has(false):
+		_fail("leaving the hub: hub_page_left came after the page left the tree (N-42: no tween / get_tree there)")
 	_finish()
 
 

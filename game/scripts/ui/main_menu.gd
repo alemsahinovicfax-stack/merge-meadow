@@ -287,6 +287,7 @@ func sync_field_backdrop() -> void:
 	_refresh_field_upgrades()
 	_refresh_meadow_trophy()
 	_sync_field_hub_swipe_chrome()
+	_show_trail_refund_notice()
 
 
 func _sync_field_hub_swipe_chrome() -> void:
@@ -1535,6 +1536,19 @@ func refresh_for_meta_hub() -> void:
 	_refresh_chest_card()
 	_refresh_goals_button()
 	_refresh_basket_card()
+	_show_trail_refund_notice()
+
+
+## Trail v2 (trail-ukrasi-v2.md § 3): izbačeni ukras → povrat coina; poruka jednom, kad se polje vidi
+## (ulazak na Home ili otvaranje polja — sync_field_backdrop; dotad čeka u saveu).
+func _show_trail_refund_notice() -> void:
+	if not GameState.home_season_field_open or field_overlay_inner == null:
+		return
+	var text := GameState.poll_trail_refund_notice()
+	if text.is_empty():
+		return
+	var icon_path := str(CosmeticCatalog.get_slot_def(CosmeticCatalog.SLOT_TRAIL).get("icon", ""))
+	_show_field_toast(text, UiWardrobe.icon(icon_path) if not icon_path.is_empty() else null, "", -1.0, 3.2)
 
 
 ## ── Daily Goals (build 23 · G1, docs/06-production/build-23/daily-goals.md) ─────
