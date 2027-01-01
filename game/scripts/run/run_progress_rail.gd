@@ -3,7 +3,7 @@ extends Control
 
 ## Build 22 P8 (izmjena 14, smjer D) — traka napretka, CIKLUS 2 („puni upgrade“, 2026-12-22).
 ## Lijevi pojas: 9 toplih riječnih kamenova (pijesak / taupe / sivo-smeđe, tekstura, odsjaj,
-## busen trave) i Pip cijelim tijelom (nošeni skin ili Mochi), ~1,5× veći nego u ciklusu 1, s
+## busen trave) i Pip cijelim tijelom (nošeni skin), ~1,5× veći nego u ciklusu 1, s
 ## mekom sjenom, koji skače s kamena na kamen. Build 22 P13: Pip je novi rig (UiPip, pogled spreda,
 ## petlja idle, svaki skin i Sir Pip), ne više stari pip_idle.svg sa shaderom obruba. Iza trake je mekani tamni pojas
 ## (gradijent bez ivica). Na vrhu je humka s cvijetom koji raste kroz SVE faze:
@@ -45,8 +45,6 @@ const SWEAT_AT := Vector2(34, -106)
 const SWEAT_PX := 24.0
 const SWEAT_FALL := 16.0
 const SWEAT_SEC := 0.8
-## Mochi (proceduralan): visina 52 · s, stopala na +26 · s od centra.
-const MOCHI_SCALE := 2.4
 ## Stopala stoje malo iznad centra kamena (izgleda kao da stoji NA kamenu).
 const FEET_ON_STONE := 0.3
 ## Cilj (globalno): stabljika raste iz humke desno iznad zadnjeg kamena; glava cvijeta FLOWER_HEAD
@@ -193,8 +191,8 @@ void fragment() {
 	COLOR = vec4(t.rgb * tint.rgb * tint.a, t.a * tint.a);
 }
 """
-## Mochi (crtež): disanje (vertex, ishodište = stopala). Pip je rig (UiPip) i sam diše / trepće.
-## t_override ≥ 0 zamrzne vrijeme (slike); motion 0 = Reduce motion (stoji).
+## Rezerva (glava Pipa crtana kad rig nema atlas): disanje (vertex, ishodište = stopala). Pip je rig
+## (UiPip) i sam diše / trepće. t_override ≥ 0 zamrzne vrijeme (slike); motion 0 = Reduce motion (stoji).
 const PIP_CODE := """
 shader_type canvas_item;
 uniform float motion = 1.0;
@@ -349,7 +347,6 @@ func _build() -> void:
 
 	var h := _Hopper.new()
 	h.name = "ProgressPip"
-	h.companion_id = GameState.get_active_companion_id()
 	h.material = _pip_mat
 	h.configure(_pip_mat)
 	hopper = h
@@ -637,7 +634,7 @@ func show_frame(f: int) -> void:
 	goal.scale = Vector2.ONE
 
 
-## Pip u zamrznutom trenutku (slike): rig stane na t sekundi svoje petlje, Mochi shader isto;
+## Pip u zamrznutom trenutku (slike): rig stane na t sekundi svoje petlje, shader rezerve isto;
 ## -1 = pravo vrijeme.
 func freeze_pip_time(t: float) -> void:
 	_pip_mat.set_shader_parameter("t_override", t)
@@ -654,7 +651,6 @@ func freeze_pip_time(t: float) -> void:
 
 ## H6 (build 24): mali Pip na traci se zabrine — `hud_worried` (obrve, mrštenje, mali odskok); `drop`
 ## = i kap znoja koja sklizne niz glavu (SWEAT_SEC). Reduce motion: UiPip „expr" — samo lice, bez kapi.
-## Mochi nema lice za to — ništa.
 func worry(drop: bool) -> void:
 	var a := pip_actor()
 	if a == null:
@@ -698,7 +694,7 @@ func is_sweat_visible() -> bool:
 	return _sweat != null and _sweat.visible
 
 
-## Rig Pipa na traci (null dok se atlas skina pravi, ili kad trči Mochi).
+## Rig Pipa na traci (null dok se atlas skina pravi).
 func pip_actor() -> UiPip:
 	var h := hopper as _Hopper
 	if h == null or h.actor == null or not h.actor.visible:
@@ -1443,31 +1439,23 @@ class _Band:
 			RunProgressRail.BAND_RIGHT, RunProgressRail.BAND_BOTTOM - RunProgressRail.BAND_TOP), false)
 
 
-## Pip (novi rig UiPip, pogled spreda, nošeni skin) ili Mochi (crtež) cijelim tijelom;
+## Pip (novi rig UiPip, pogled spreda, nošeni skin) cijelim tijelom;
 ## ishodište = stopala. Rig sam diše, trepće i mrda ušima. Sjena je PipShadow trake (ostaje na
 ## kamenu dok Pip leti), pa rig svoju ne crta. Build 22 P13 (ranije: pip_idle.svg + shader).
 class _Hopper:
 	extends Node2D
 
-	var companion_id: String = ""
 	var actor: UiPip
 	var _spawning: bool = false
 	## B8: sličica sjemena u korpi na leđima (null = bez korpe); rig se pravi asinhrono.
 	var basket: Texture2D = null
 
-	func is_pip() -> bool:
-		return companion_id.is_empty() or companion_id == CompanionConfig.ID_PIP
-
 	func configure(_mat: ShaderMaterial) -> void:
-		if is_pip():
-			_ensure_actor()
-		elif actor != null:
-			actor.visible = false
+		_ensure_actor()
 		queue_redraw()
 
 	func _ready() -> void:
-		if is_pip():
-			_ensure_actor()
+		_ensure_actor()
 
 	func _ensure_actor() -> void:
 		if actor != null:
@@ -1487,7 +1475,7 @@ class _Hopper:
 			await get_tree().process_frame
 			UiPip.request_atlas(key)
 		_spawning = false
-		if is_inside_tree() and actor == null and is_pip():
+		if is_inside_tree() and actor == null:
 			_spawn(key)
 
 	func _spawn(key: String) -> void:
@@ -1505,10 +1493,6 @@ class _Hopper:
 		queue_redraw()
 
 	func _draw() -> void:
-		if companion_id == CompanionConfig.ID_MOCHI:
-			var s := RunProgressRail.MOCHI_SCALE
-			MochiDraw.draw_mochi(self, Vector2(0.0, -26.0 * s), s)
-			return
 		# Rezerva samo ako atlas riga nema nijedan dio (raster pao): glava novog dizajna.
 		if actor == null or UiPip.atlas_has_regions(actor.skin):
 			return

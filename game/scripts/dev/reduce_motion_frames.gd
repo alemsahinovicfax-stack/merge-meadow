@@ -189,12 +189,12 @@ func _standalone() -> void:
 	intro.queue_free()
 	chip.queue_free()
 
-	# Pregled izgleda (Ormar / Shop Looks): lik koji nije Pip skoči na tap.
+	# Pregled izgleda (Ormar / Shop Looks) bez Pipovog riga: ukras staze bez pokreta skoči na tap.
 	var prev: Control = _new("res://scripts/ui/item_preview.gd")
 	prev.size = Vector2(400, 400)
 	prev.position = Vector2(340, 1100)
 	_host.add_child(prev)
-	prev.call("configure", "companion", {}, {}, "country_bloom", "mochi")
+	prev.call("configure", "trail", {}, {}, "country_bloom")
 	await _frames(2)
 	prev.call("hop")
 	await _sample("preview_hop", 22, func() -> Array:

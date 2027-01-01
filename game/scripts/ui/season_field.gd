@@ -1819,14 +1819,12 @@ func _on_pip_idle_finished() -> void:
 
 # --- Build 24 · § 8.5 (D2): Pip živi na polju ---
 
-## Interakcije samo na otvorenom polju kita koje prima tapove, s Pipom kao aktivnim ljubimcem
-## (Mochi je crtež, ne rig), bez vodiča i dok se nijedan cvijet ne bere.
+## Interakcije samo na otvorenom polju kita koje prima tapove, bez vodiča i dok se nijedan
+## cvijet ne bere.
 func _life_allowed() -> bool:
 	if not pip_life_enabled or _pip_hold or not _kit or meadow_pip == null or not meadow_pip.visible:
 		return false
 	if _open_season_id.is_empty() or not is_harvest_on() or not meadow_pip.has_method("play_life"):
-		return false
-	if GameState.get_active_companion_id() != GameState.COMPANION_PIP:
 		return false
 	return not Guide.is_running() and not _any_flower_picking()
 
@@ -2039,8 +2037,6 @@ func _find_allowed() -> bool:
 	if preview_tier > 0:
 		return false
 	if _open_season_id.is_empty() or not is_harvest_on() or not meadow_pip.has_method("hold_seed"):
-		return false
-	if GameState.get_active_companion_id() != GameState.COMPANION_PIP:
 		return false
 	return not Guide.is_running() and not _pip_gift_pending() and _field_on_screen()
 

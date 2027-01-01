@@ -77,7 +77,7 @@ Linije su s **467ab1d (kod builda 22)**, ne s builda 24 kao u oblaku. Prije kodi
 | B3 vrijeme | udar vjetra: trzaj 50 px × jačina, svakih 15 s (Endless 10 s) | `run_gust_fx.gd`; konstante `ui_levels.gd:51-67` |
 | B3 vrijeme | ambijentne čestice (najviše 24) | `lane_background.gd:302-317`, `season_ambient.gd` |
 | B4 krtica | Nibbs ima klip `m_wake_nest` (izlazi iz rupe), nema klip za povratak u rupu; Moonlit kit već ima prepreku `burrow_mound` | `data/muncher/animations.json`, `rig.json`; `data/seasons/seasons_kit.json` |
-| H1 Bramble | Ormar ima tvrdo upisano `[ID_PIP, ID_MOCHI]`; otključavanje ljubimca; Mochi na Camp Lv 2 | `wardrobe_sheet.gd:543-559`; `economy/companions.gd:36-41`; `game_state.gd:90-92` |
+| H1 Bramble | Od 2026-12-31 Pip je jedini ljubimac: Ormar nema birača „ko trči“, nema otključavanja; domena `Companions` ostaje (samo Pip, save ključ `active_companion_id`) | `economy/companions.gd`; `game_state.gd` (fasade `get_active_companion_id` …) |
 | I3 tablet | omjer i rastezanje; „visok ekran“ | `project.godot:41-46`; `game_state.gd:1126-1138` (`_apply_tall_screen`) |
 | K6 prevod | 0 poziva `tr(`; 134 konstante `S_*` (52 u `ui_popups.gd`); ~270 tekstova direktno u kodu; font Nunito-Variable nema ★ ni ✓ | `scripts/visual/ui_*.gd` |
 | G9 dijeljenje | gotov obrazac za crtanje u `SubViewport` | `arena_chip_bake.gd:49-76` |
@@ -96,7 +96,7 @@ Oblak je donio odluke za sve ove stavke. Ovo su samo drugačiji lokalni prijedlo
 | G7 | plugin u buildu 25, ~20 dostignuća | brojači u buildu 25, 22 dostignuća u buildu 26 |
 | B3 vrijeme | u top 10 (samo pozitivno) | kasnije (FPS kiše, previše novog u istom runu) |
 | N1 + B14 | Endless zastavica rekorda + Brisk u top 10 | B14 u rezervi |
-| H1 Bramble | u top 10, 6000 C, crtan kodom kao Mochi | kasnije, CD brief u buildu 26 |
+| H1 Bramble | u top 10, 6000 C, crtan kodom | kasnije, CD brief u buildu 26 |
 | Lite mode, I3 tablet | samo podaci, kasnije | I3 bez promjene |
 
 Oblak ima i stavke kojih lokalno nije bilo: D7 Pip drži plijen, I5 motivi tema, P1 sedmični dnevnik, P2 posjetilac, P4 Meadow stats, rok i kalendar do Play kartice.

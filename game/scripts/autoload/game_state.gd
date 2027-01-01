@@ -104,8 +104,6 @@ const LOADOUT_SLOT_COUNT := 1
 const LOADOUT_SEED_BONUS := 0.20
 
 const COMPANION_PIP := "pip"
-const COMPANION_MOCHI := "mochi"
-const MOCHI_UNLOCK_CAMP_LEVEL := 2
 
 enum TutorialStep { RUN1, CAMP1, RUN2, CAMP_MERGE, FREE }
 
@@ -3613,11 +3611,7 @@ func get_magnet_radius() -> float:
 	return get_magnet_radius_for_level(magnet_level)
 
 
-func get_camp_progress_level() -> int:
-	return magnet_level + multiplier_level
-
-
-## Facade forwards to Companions (Stage 4.1) — names/signatures unchanged.
+## Facade forwards to Companions (Stage 4.1). Since 2026-12-31 Pip is the only companion.
 func is_companion_unlocked(companion_id: String) -> bool:
 	return companions.is_unlocked(companion_id)
 
@@ -3628,18 +3622,6 @@ func get_active_companion_id() -> String:
 
 func get_companion_display_name(companion_id: String = "") -> String:
 	return companions.display_name(companion_id)
-
-
-func format_mochi_unlock_hint() -> String:
-	return companions.format_mochi_unlock_hint()
-
-
-func try_set_active_companion(companion_id: String) -> String:
-	return companions.try_set_active(companion_id)
-
-
-func poll_mochi_unlock_toast() -> String:
-	return companions.poll_mochi_unlock_toast()
 
 
 func _clear_legacy_beds() -> void:

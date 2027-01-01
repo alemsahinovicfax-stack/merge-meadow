@@ -57,7 +57,7 @@ Korisnikov sud: Pip „izgleda kao da ga je neko dijete nacrtalo za dvije minute
 | Tajminzi kraja runa | pad i cilj imaju fiksne vremenske trake (§4.5). Animacija mora stati u njih. Zadnji kadar se snima i postaje pozadina Loot ekrana. |
 | Rasporedi površina | zone i veličine iz §4.2 ostaju: polje (zona stopala, pločica Looks), kartica sezone, ugao Arene (+ keepout za sjemenke), HUD čip runa, pozornice Shopa i Ormara. Smiješ promijeniti veličinu Pipa unutar svoje kutije (±15 %), ali ne i kutiju. |
 | Ostatak igre | header, footer, UI pop-upovi, sezone, Muncher, prepreke i pickupi se ne diraju. |
-| Drugi ljubimci | Mochi (mačka, `companion_config.gd`) i Bramble (lisica, post-launch) se ne redizajniraju. Format riga mora biti takav da ga kasnije mogu koristiti i oni. |
+| Drugi ljubimci | Bramble (lisica, post-launch) se ne redizajnira. Format riga mora biti takav da ga kasnije može koristiti i on. (Drugi ljubimac iz builda 21 izbačen je 2026-12-31.) |
 | Reduce motion | igra ima postavku `GameState.reduce_motion` (već gasi ambijent). Svaka animacija mora imati mirnu varijantu (§5.5). |
 
 ## 3. Šta se traži
@@ -412,7 +412,7 @@ design_handoff_pip/
 
 ## 9. Ne tražimo
 
-- Redizajn Mochija ili Bramblea.
+- Redizajn Bramblea.
 - Nove skinove za prodaju, nove cijene, novu valutu ili nove mehanike.
 - Promjene gameplay tajminga, kolizije, brzine runa ili Arena mehanike.
 - Nove rasporede ekrana, header, footer, pop-upove, Munchera, prepreke, pickupe ni sezone. Mijenja se samo Pip unutar postojećih okvira, uz opcionalnu novu `slot_pip.svg`.
@@ -507,7 +507,7 @@ Koristi prava zečja ponašanja: binky, flop, thump, periscope, grooming.
 
 FIKSNO: Pillar 2 — skin je samo izgled. ID-jevi i cijene (250 / 200).
 Gameplay runa (0,12 s, 56 x 56, trake 270/540/810, y 1574) i trake pada /
-cilja. Zone i kutije Pipa iz §4.2. Mochi, Muncher, UI, sezone se ne diraju.
+cilja. Zone i kutije Pipa iz §4.2. Muncher, UI, sezone se ne diraju.
 
 PERFORMANSE (MORA, §6): samo transformacije čvorova, nijedan redraw po
 frejmu; jedan atlas po skinu <= 1024 x 1024; <= 30 dijelova po pogledu;
@@ -530,7 +530,7 @@ preuzimanje u chatu:
   (13 stavki iz §8.3, svaka da/ne, provjereno u pregledaču PRIJE nego
   pošalješ zip).
 
-NE RADI: Mochi, Bramble, nove skinove za prodaju, nove cijene ili
+NE RADI: Bramble, nove skinove za prodaju, nove cijene ili
 mehanike, promjene gameplay tajminga, nove rasporede ekrana, više
 varijanti. Jedan dizajn, tvoj izbor — neka Pip bude lik koji igrač voli.
 ```
@@ -544,6 +544,6 @@ varijanti. Jedan dizajn, tvoj izbor — neka Pip bude lik koji igrač voli.
 - [[merge-arena-cd-brief|Arena]] — ugao Pipa, Muncher
 - [[run-cd-brief|Run]] — staze, prepreke, HUD
 - [[../art-direction|art-direction]] — stil
-- [[../../03-content/likovi/_index|Likovi]] — Pip, Mochi, Bramble
+- [[../../03-content/likovi/_index|Likovi]] — Pip, Bramble
 - [[../../05-technical/performanse|performanse]] — benchovi i pravila
 - [[../../01-vision/design-pillars|design-pillars]] — Pillar 2

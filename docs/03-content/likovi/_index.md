@@ -9,6 +9,8 @@ Cute pastel ljubimci — cosmetic + flavor, bez borbenih statova u v1.
 
 ## Popis (launch scope)
 
+> 2026-12-31: Pip je jedini ljubimac u igri. Vlasnik je izbacio drugog (mačku) iz koda, arta i dokumenata.
+
 ### Pip (bunny) — default
 
 | Aspekt | Vrijednost |
@@ -17,14 +19,6 @@ Cute pastel ljubimci — cosmetic + flavor, bez borbenih statova u v1.
 | Uloga | Tutorial companion, lane run sprite |
 | Bonus v1 | Cosmetic only |
 | Vizual | Bijeli/zelenkasti, **flat cartoon** portrait |
-
-### Mochi (cat) — unlock kamp Lv.2
-
-| Aspekt | Vrijednost |
-|--------|------------|
-| Unlock | Kamp level 2 ili 20 T3 orbs |
-| Uloga | Zamjena skin za run |
-| Bonus v1 | Cosmetic only |
 
 ### Bramble (fox) — post-slice
 

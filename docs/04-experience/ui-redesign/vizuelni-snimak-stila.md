@@ -376,7 +376,7 @@ Krem `#FFF8F0`, rub 3 ink, sjena y 8 @28 %; pritisnuto = sjena y **2**, lice se 
 - **Camp:** Trade peach rub 3 `#E8A374` r 20 (hold `#E8A374`, stop `#FFDCC2`, warn `#FFCCD5`, disabled `#EAE4DD`); Unlock zlatna `#E8C44A` rub `#BA9D3B` / `#FFD56B` / krem @55 %; „Merge" prečica mint rub `#7FC9AC` (`ui_camp.gd:647-689,832-846`).
 - **Upgrade (polje — mrtvo, zamijenio UiPopups):** ready `#E8C44A` sjena 6, maxed mint, blocked `#F1EAE0` (`ui_home_field.gd:291-302`).
 - **Legacy `UiClickButton`** (PanelContainer; `scenes/main_menu.tscn`, `scenes/camp/camp_scene.tscn`, `scenes/ui/collection_journal.tscn`): varijante secondary (mint) / primary (peach) / accent (lavanda) / subtle (krem) / gold / price / cta; r 12 (cta 26), rub 2 ink @14 % (gold @25 %), hover +5–7 %, pressed −6–7 % tamnije, tekst `#4A4A4A`, Kenney ikone 32; disabled alfa 0,45 (ghost 0,6) (`ui_palette.gd:119-160`, `scripts/ui/ui_click_button.gd:137-155,244-253`).
-- **Pill linkovi:** „Back to…" (§ 4.3), Pip/Mochi pilule 196 × 80 u Ormaru (aktivna kao tab, `ui_wardrobe.gd:131-141`), Lock pill „Round in progress" ink r 32 rub 3 krem, h 64, 36 px iznad footera, ikona 34, font 38 (`ui_popups.gd:235-236`, `ui_chrome.gd:54-57`, `scripts/meta/meta_hub_controller.gd:208-220`).
+- **Pill linkovi:** „Back to…" (§ 4.3), Lock pill „Round in progress" ink r 32 rub 3 krem, h 64, 36 px iznad footera, ikona 34, font 38 (`ui_popups.gd:235-236`, `ui_chrome.gd:54-57`, `scripts/meta/meta_hub_controller.gd:208-220`).
 
 ### 4.7 Dodir i pritisak
 

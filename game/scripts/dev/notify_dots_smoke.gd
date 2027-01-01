@@ -6,7 +6,7 @@ extends SceneTree
 ##  2. Basket: korpa s Clover (r1) + uhvaćen Tulip (r2) koji još nije viđen u korpi → tačka;
 ##     otvoren picker → viđeno → tačka nestaje (i ostaje u saveu); novi Pumpkin (r3) → tačka opet;
 ##     prazna korpa nikad nema tačku; Pumpkin u korpi (najveći raritet) → nema tačke;
-##  3. footer (Camp tačka, Journal brojač u boji tačke, isto sidro), Ormar (SlotTab, RunnerPill);
+##  3. footer (Camp tačka, Journal brojač u boji tačke, isto sidro), Ormar (SlotTab);
 ##  4. Reduce motion iz Settingsa (UiSettings.apply) smiri sve tačke odmah, i vrati ih;
 ##  5. tap na zaključan Endless: poruka je iznad Pipa (efektivni z) i ispod sheetova.
 ## Headless: godot --headless --path game -s res://scripts/dev/notify_dots_smoke.gd
@@ -231,17 +231,12 @@ func _run() -> void:
 	slot.size = Vector2(260, UiWardrobe.TAB_H)
 	slot.set("dot", true)
 	holder.add_child(slot)
-	var runner := (ws.get("RunnerPill") as GDScript).new() as Control
-	runner.size = Vector2(UiWardrobe.RUNNER_PILL)
-	holder.add_child(runner)
-	runner.set("dot", true)
 	await _frames(2)
 	_check_dot("wardrobe slot tab", slot.call("notify_dot"))
-	_check_dot("wardrobe runner pill", runner.call("notify_dot"))
 
 	# --- 4. Reduce motion iz Settingsa djeluje odmah na sve tačke ---
 	var all_dots: Array[NotifyDot] = []
-	for host in [gift, upg, looks, basket, slot, runner]:
+	for host in [gift, upg, looks, basket, slot]:
 		all_dots.append((host as Object).call("notify_dot") as NotifyDot)
 	all_dots.append(tab_dot)
 	var ui_settings := load(SETTINGS) as GDScript

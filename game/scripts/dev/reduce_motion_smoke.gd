@@ -464,11 +464,11 @@ func _one_shots(hub: Node) -> void:
 	intro.queue_free()
 	lchip.queue_free()
 
-	# Pregled izgleda: lik koji nije Pip ne skače.
+	# Pregled izgleda bez Pipovog riga (ukras staze bez pokreta skače kroz _hop_k): ne skače.
 	var prev: Control = _new("res://scripts/ui/item_preview.gd")
 	prev.size = Vector2(400, 400)
 	layer.add_child(prev)
-	prev.call("configure", "companion", {}, {}, "country_bloom", "mochi")
+	prev.call("configure", "trail", {}, {}, "country_bloom")
 	await process_frame
 	prev.call("hop")
 	var hop_dev: float = await _max_dev(0.3, func() -> float: return float(prev.get("_hop_k")), 0.0)

@@ -3,7 +3,7 @@ extends Node2D
 ## Run companion — Pip je UiPip (pogled odozgo, galop). Magnet krug je u djetetu `_magnet`,
 ## nacrtan jednom (design_handoff_run_pickups: krem tačkice s ink rubom, alfa MAGNET_ALPHA, jedna
 ## mreža = 1 draw poziv); vrti se 18°/s i trzne 4 % kad uhvati pickup — samo rotacija i skala čvora.
-## Mochi i dalje pada na proceduralni crtež.
+## Kad atlas riga ne uspije, crta se glava Pipa (CompanionAssets.draw_run).
 
 const COMPANION_ASSETS := preload("res://scripts/visual/companion_assets.gd")
 ## Alfa tačkica magnet kruga: paket 0,6 → 0,32 (2026-10-21 — veći domet = veći krug, previše se
@@ -54,41 +54,35 @@ func refresh_companion_visual() -> void:
 
 
 func _apply_companion_visual() -> void:
-	var companion_id := GameState.get_active_companion_id()
-	if companion_id == CompanionConfig.ID_PIP:
-		_use_draw_fallback = false
-		if actor == null and not _pip_spawning:
-			_pip_spawning = true
-			var key := UiPip.equipped_skin_key()
-			while not UiPip.atlas_ready(key):
-				UiPip.request_atlas(key)
-				await get_tree().process_frame
-				if not is_inside_tree():
-					_pip_spawning = false
-					return
-			if not UiPip.atlas_has_regions(key):
-				_use_draw_fallback = true
+	_use_draw_fallback = false
+	if actor == null and not _pip_spawning:
+		_pip_spawning = true
+		var key := UiPip.equipped_skin_key()
+		while not UiPip.atlas_ready(key):
+			UiPip.request_atlas(key)
+			await get_tree().process_frame
+			if not is_inside_tree():
 				_pip_spawning = false
-				queue_redraw()
 				return
-			actor = UiPip.new()
-			actor.name = "Actor"
-			actor.view = "top"
-			actor.skin = key
-			actor.box_px = 150.0
-			actor.follow_equipped = true
-			actor.set_basket(_basket_seed)
-			add_child(actor)
+		if not UiPip.atlas_has_regions(key):
+			_use_draw_fallback = true
 			_pip_spawning = false
-		if actor == null:
+			queue_redraw()
 			return
-		actor.visible = true
-		actor.set_view("top")
-		actor.set_loop("run_gallop")
-	else:
-		if actor != null:
-			actor.visible = false
-		_use_draw_fallback = true
+		actor = UiPip.new()
+		actor.name = "Actor"
+		actor.view = "top"
+		actor.skin = key
+		actor.box_px = 150.0
+		actor.follow_equipped = true
+		actor.set_basket(_basket_seed)
+		add_child(actor)
+		_pip_spawning = false
+	if actor == null:
+		return
+	actor.visible = true
+	actor.set_view("top")
+	actor.set_loop("run_gallop")
 
 
 ## B8: korpa na leđima sa sličicom izabranog sjemena (null = bez korpe).
@@ -143,7 +137,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	_draw_ground_shadow()
 	if _use_draw_fallback:
-		COMPANION_ASSETS.draw_run(self, GameState.get_active_companion_id(), CompanionConfig.run_scale())
+		COMPANION_ASSETS.draw_run(self, CompanionConfig.run_scale())
 
 
 func _draw_magnet(canvas: CanvasItem) -> void:
