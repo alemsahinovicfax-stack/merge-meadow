@@ -2,7 +2,7 @@
 # bez telefona, bez pravog keystorea. Lazni paketi idu u TEMP i brisu se na kraju.
 #
 #   .\scripts\release\release-gate-test.ps1                 # sve
-#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio (plugins, env, rules, stage)
+#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio (plugins, env, rules, stage, workers)
 #   .\scripts\release\release-gate-test.ps1 -Only env -From <folder>   # testiraj druge kopije
 #       release-check.ps1 / android-export.ps1 (npr. staru verziju, da se vidi da test hvata bag)
 #
@@ -11,7 +11,7 @@
 # terminala) i gleda sta je ostalo u env. Pravi APPDATA i env ovog procesa se vrate na kraju.
 
 param(
-    [ValidateSet("all", "plugins", "env", "rules", "stage")]
+    [ValidateSet("all", "plugins", "env", "rules", "stage", "workers")]
     [string]$Only = "all",
     [string]$From = (Split-Path $PSScriptRoot -Parent)
 )
@@ -595,6 +595,65 @@ version/name="1.0.4"
         Check ($r.Code -eq 1 -and $r.Out -match 'timeout') "PADA: Godot koji visi - timeout"
         Start-Sleep -Seconds 1
         Check ((Get-OwnGodotCount) -eq 0) "poslije capa i timeouta ne ostaje nijedan proces lažnog Godota (cijelo stablo ubijeno)"
+    }
+
+    if ($Only -in @("all", "workers")) {
+        Section "smoke-all: broj radnika po slobodnom RAM-u (katalog #526)"
+        . (Join-Path $From "godot-lib.ps1")
+        # Pravilo bez procesa: -Workers N > env MM_SMOKE_WORKERS > auto floor((MB - 400) / 600), 1-4.
+        $pw = { param($r, $e, $f) (Get-SmokeWorkerPlan -Requested $r -EnvValue $e -FreeMB $f) }
+        $p = & $pw 0 "" 700;   Check ($p.Workers -eq 1 -and $p.Source -eq "auto") "auto: 700 MB slobodno -> 1 radnik (Docker drži RAM)"
+        $p = & $pw 0 "" 1600;  Check ($p.Workers -eq 2) "auto: 1600 MB -> 2"
+        $p = & $pw 0 "" 2800;  Check ($p.Workers -eq 4) "auto: 2800 MB -> 4"
+        $p = & $pw 0 "" 16000; Check ($p.Workers -eq 4) "auto: 16 GB -> najviše 4"
+        $p = & $pw 0 "" -1;    Check ($p.Workers -eq 1) "auto: RAM nepoznat -> 1"
+        $p = & $pw 0 "1" 16000; Check ($p.Workers -eq 1 -and $p.Source -eq "env") "env MM_SMOKE_WORKERS=1 ima prednost pred autom"
+        $p = & $pw 0 "abc" 1600; Check ($p.Workers -eq 2 -and $p.Source -eq "auto") "env koji nije broj -> auto"
+        $p = & $pw 1 "4" 16000; Check ($p.Workers -eq 1 -and $p.Source -eq "param") "-Workers 1 (retry kapije) pobijedi env 4"
+
+        # Prava smoke-all.ps1 i godot-lib.ps1 u lažnom repou, lažni Godot (.cmd) koji javi OK za sva 3 smokea.
+        $wr = Join-Path $tmp "workers_repo"
+        New-Item -ItemType Directory -Force (Join-Path $wr "scripts") | Out-Null
+        Copy-Item (Join-Path $From "smoke-all.ps1") (Join-Path $wr "scripts")
+        Copy-Item (Join-Path $From "godot-lib.ps1") (Join-Path $wr "scripts")
+        foreach ($s in "wa_smoke", "wb_smoke", "wc_smoke") { Write-File (Join-Path $wr "game\scripts\dev\$s.gd") "extends SceneTree" }
+        $wfake = Join-Path $tmp "fake_smoke_godot.cmd"
+        $wLines = @('@echo off', 'echo wa_smoke OK', 'echo wb_smoke OK', 'echo wc_smoke OK', 'exit /b 0')
+        [IO.File]::WriteAllText($wfake, ($wLines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($false)))
+        function Invoke-SmokeAll([string]$envWorkers, [string[]]$extra = @()) {
+            $old = $env:MM_SMOKE_WORKERS
+            if ($envWorkers -ne "") { $env:MM_SMOKE_WORKERS = $envWorkers } else { Remove-Item Env:\MM_SMOKE_WORKERS -ErrorAction SilentlyContinue }
+            $env:GODOT_PATH = $wfake
+            $tmpEnv = $env:TMP; $tempEnv = $env:TEMP; $env:TMP = $tmp; $env:TEMP = $tmp
+            try {
+                $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $wr "scripts\smoke-all.ps1") -CleanSave @extra 2>&1 | Out-String
+                return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+            } finally {
+                if ($null -ne $old) { $env:MM_SMOKE_WORKERS = $old } else { Remove-Item Env:\MM_SMOKE_WORKERS -ErrorAction SilentlyContinue }
+                $env:GODOT_PATH = $envSaved["GODOT_PATH"]
+                $env:TMP = $tmpEnv; $env:TEMP = $tempEnv
+            }
+        }
+        $r = Invoke-SmokeAll "1"
+        Check ($r.Code -eq 0 -and $r.Out -match 'smoke-all: workers = 1 \(MM_SMOKE_WORKERS=1\)' -and $r.Out -match '3 testova, 1 radnika' -and $r.Out -match '3/3 OK') "bez -Workers, env MM_SMOKE_WORKERS=1 -> 1 radnik (ispis linije, 3/3 OK)"
+        $r = Invoke-SmokeAll "9"
+        Check ($r.Code -eq 0 -and $r.Out -match 'workers = 3 \(MM_SMOKE_WORKERS=9, 3 smoke' -and $r.Out -match '3 testova, 3 radnika') "env 9 sa 3 smokea -> 3 radnika (ne više nego testova)"
+        $r = Invoke-SmokeAll "4" @("-Workers", "1")
+        Check ($r.Code -eq 0 -and $r.Out -match '3 testova, 1 radnika' -and $r.Out -notmatch 'smoke-all: workers') "-Workers 1 radi kao prije i uz env 4 (retry kapije)"
+        $r = Invoke-SmokeAll ""
+        $m = [regex]::Match($r.Out, 'smoke-all: workers auto = (\d+) \(free (-?\d+) MB')
+        $autoOk = $false
+        if ($m.Success) {
+            $want = [math]::Min(3, (Get-SmokeWorkerPlan -EnvValue "" -FreeMB ([long]$m.Groups[2].Value)).Workers)
+            $autoOk = ([int]$m.Groups[1].Value -eq $want) -and $r.Out -match "3 testova, $want radnika"
+        }
+        Check ($r.Code -eq 0 -and $autoOk) "bez -Workers i bez env: auto po slobodnom RAM-u ($(if ($m.Success) { "$($m.Groups[1].Value) radnik(a), $($m.Groups[2].Value) MB" } else { 'nema linije workers auto' }))"
+
+        # Pozivaoci u kapiji: glavni krug bez -Workers (auto), ponavljanje palih s -Workers 1.
+        $rc = Get-Content (Join-Path $From "release-check.ps1") -Raw
+        $main = [regex]::Match($rc, '(?m)^\s*\$smokeOut = .*smoke-all\.ps1.*$').Value
+        Check ($main -ne "" -and $main -notmatch '-Workers') "release-check: glavni smoke-all krug bez -Workers (auto)"
+        Check ($rc -match '(?m)^\s*\$retryOut = .*smoke-all\.ps1"\) -CleanSave -Workers 1 ') "release-check: ponavljanje palih ostaje -Workers 1"
     }
 } finally {
     Reset-TestEnv

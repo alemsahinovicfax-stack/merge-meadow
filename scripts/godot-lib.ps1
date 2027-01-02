@@ -58,6 +58,33 @@ function New-SmokeRunRoot {
     return $root
 }
 
+# Slobodan RAM u MB (Win32_OperatingSystem.FreePhysicalMemory je u KB); -1 kad se ne da pročitati.
+function Get-FreePhysicalMemoryMB {
+    try { return [long][math]::Floor((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1024) }
+    catch {
+        try { return [long][math]::Floor((Get-WmiObject Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1024) }
+        catch { return [long]-1 }
+    }
+}
+
+# Koliko Godota smoke-all.ps1 pusti odjednom (katalog #526). Kapija zove smoke-all bez -Workers;
+# ranije je to bilo uvijek 4, pa s malo slobodnog RAM-a (Docker drugog projekta) laptop ode u swap
+# i čuvar ubija Godote. Redoslijed: -Workers N (> 0) kao prije > env MM_SMOKE_WORKERS (cijeli
+# broj > 0) > auto = floor((slobodni MB - 400) / 600), najmanje 1, najviše 4. Nepoznat RAM -> 1.
+# -FreeMB samo za test (-2 = izmjeri). Vraća { Workers; Source = param | env | auto; FreeMB }.
+function Get-SmokeWorkerPlan {
+    param([int]$Requested = 0, [string]$EnvValue = $env:MM_SMOKE_WORKERS, [long]$FreeMB = -2)
+    if ($Requested -gt 0) { return [pscustomobject]@{ Workers = $Requested; Source = "param"; FreeMB = [long]-1 } }
+    $n = 0
+    if ($EnvValue -and [int]::TryParse($EnvValue.Trim(), [ref]$n) -and $n -gt 0) {
+        return [pscustomobject]@{ Workers = $n; Source = "env"; FreeMB = [long]-1 }
+    }
+    if ($FreeMB -eq -2) { $FreeMB = Get-FreePhysicalMemoryMB }
+    $w = if ($FreeMB -lt 0) { 1 } else { [int][math]::Floor(($FreeMB - 400) / 600) }
+    $w = [math]::Max(1, [math]::Min(4, $w))
+    return [pscustomobject]@{ Workers = [int]$w; Source = "auto"; FreeMB = $FreeMB }
+}
+
 function Test-WatchedGameFile {
     param([string]$Path)
     if ($Path -match '[\\/]\.godot[\\/]') { return $false }

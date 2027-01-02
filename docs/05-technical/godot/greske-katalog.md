@@ -3114,6 +3114,14 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 **Rješenje:** unarni zarez: `@(, @([int64]0, $fs.Length))` (Count 1, unutra par), s komentarom u kodu. Greške (t is null, pad, SCRIPT ERROR, 0 dijelova) `Select-String` ionako traži kroz cijeli fajl, pa ovaj bag nije mogao sakriti grešku, samo OK liniju (lažni pad). Selftest kapije vrti pravu `stage-render-smokes.ps1` s lažnim Godotom i kratkim izlazom („PROLAZI: 3 smokea …“) i s 10 MB izlaza („t is null poslije 10 MB“), pa pokriva oba puta.
 **Pravilo:** niz s jednim nizom u PowerShellu piši sa zarezom (`@(, $par)`) ili ga pravi kao `[object[]]`/`List`. Kad kod ima granu „jedan element“ i granu „više elemenata“, test mora proći kroz obje (kratak i dug ulaz). Provjera `$x.Count` na takvom nizu prije petlje odmah pokaže spljoštavanje.
 
+## #526 — kapija s Dockerom: `smoke-all` bez `-Workers` pusti 4 Godota i kad je slobodno ~700 MB RAM-a
+
+**Datum:** 2027-01-02 (prije kapije za 1.1 / 23, integracija `cfc5dfb`; javio koordinator)
+**Simptom:** vlasniku treba Docker drugog projekta (~6,4 GB), slobodno ostane ~700 MB. `release-check.ps1` zove `smoke-all.ps1` bez `-Workers`, a default je bio **4**: četiri headless Godota odjednom, laptop ode u swap, čuvar (watchdog) ubija Godote, a kapija pada na smokeovima koji nisu pokvareni.
+**Uzrok:** broj radnika je bio konstanta iz vremena kad je laptop imao slobodan RAM; ništa ga nije vezalo za stanje mašine. Ponavljanje palih ide s `-Workers 1`, ali prvi krug već ubije ili uspori sve.
+**Rješenje:** `-Workers` je po defaultu 0 = auto (`Get-SmokeWorkerPlan` u `godot-lib.ps1`): eksplicitni `-Workers N` radi kao prije, zatim env `MM_SMOKE_WORKERS`, inače `floor((slobodni MB − 400) / 600)` iz `Win32_OperatingSystem.FreePhysicalMemory`, najmanje 1, najviše 4 (i ne više nego testova). Ispis: `smoke-all: workers auto = N (free X MB)`. Retry kapije ostaje `-Workers 1`. Selftest kapije (dio `workers`) vrti pravu `smoke-all.ps1` s lažnim Godotom: env 1 → 1 radnik, env 9 sa 3 smokea → 3, `-Workers 1` pobijedi env, auto odgovara formuli; stari `smoke-all` (`cfc5dfb`) pada na 3 od 14 provjera.
+**Pravilo:** broj paralelnih Godota se računa iz slobodnog RAM-a u trenutku pokretanja, ne zadaje se konstantom. Skripta koju pokreće kapija ispiše koliko je radnika uzela i zašto, da se iz loga vidi je li pad od koda ili od mašine.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.

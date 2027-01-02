@@ -1,15 +1,17 @@
 # Svi headless smoke testovi (game/scripts/dev/*_smoke.gd), paralelno.
 # Svaki radnik ima svoj APPDATA (kopija user:// foldera) — pravi save se ne dira, pa je
 # sigurno i prekinuti test koji visi. Settings u kopiji: reduce_motion = false (animacije rade).
-#   .\scripts\smoke-all.ps1                 # svi, 4 radnika
+#   .\scripts\smoke-all.ps1                 # svi; radnika po slobodnom RAM-u (1-4) ili env MM_SMOKE_WORKERS
 #   .\scripts\smoke-all.ps1 -Filter iap     # samo oni čije ime sadrži "iap"
-#   .\scripts\smoke-all.ps1 -Workers 2 -TimeoutSec 600
+#   .\scripts\smoke-all.ps1 -Workers 2 -TimeoutSec 600   # tačno 2 radnika
 #   .\scripts\smoke-all.ps1 -CleanSave       # prazan save (ne zavisi od tvog napretka)
 #   .\scripts\smoke-all.ps1 -FrameDelayMs 80 # svaki frejm 80 ms duži: opterećen laptop bez pravog tereta
 # Prolaz = exit 0 + "<ime> OK" u ispisu + nema "SCRIPT ERROR" / "Parse Error".
 
 param(
-    [int]$Workers = 4,
+    # 0 = auto (katalog #526): env MM_SMOKE_WORKERS, inače floor((slobodni MB - 400) / 600), 1-4.
+    # -Workers N radi kao prije (retry kapije ide s -Workers 1).
+    [int]$Workers = 0,
     [int]$TimeoutSec = 420,
     [string]$Filter = "",
     # Bez kopije pravog savea: testovi kreću od praznog user:// (kapija release-check.ps1).
@@ -28,6 +30,16 @@ $gameDir = Get-GameDir
 $smokes = @(Get-ChildItem (Join-Path $gameDir "scripts\dev") -Filter "*_smoke.gd" |
     Where-Object { -not $Filter -or $_.BaseName -match $Filter } | Sort-Object Name)
 if ($smokes.Count -eq 0) { throw "Nema smoke testova za filter '$Filter'." }
+
+$plan = Get-SmokeWorkerPlan -Requested $Workers
+$Workers = $plan.Workers
+if ($plan.Source -ne "param") {
+    # Nema smisla praviti više radnika (APPDATA kopija) nego testova.
+    $capNote = ""
+    if ($Workers -gt $smokes.Count) { $Workers = $smokes.Count; $capNote = ", $($smokes.Count) smoke(s)" }
+    if ($plan.Source -eq "env") { Write-Host "smoke-all: workers = $Workers (MM_SMOKE_WORKERS=$env:MM_SMOKE_WORKERS$capNote)" }
+    else { Write-Host "smoke-all: workers auto = $Workers (free $($plan.FreeMB) MB$capNote)" }
+}
 
 # Svoj folder po krugu (ime s PID-om): dva kruga u istoj sekundi su dijelila APPDATA (katalog #241).
 $runRoot = New-SmokeRunRoot
