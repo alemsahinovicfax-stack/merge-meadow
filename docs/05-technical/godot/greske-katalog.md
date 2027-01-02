@@ -2446,6 +2446,14 @@ Stara verzija pada na prva dva.
 **Rješenje:** smoke uzme broj tabova od stranica (`UiShopV2.visible_tabs()`, ugovor `tab_visible()`), traži da ih traka pokaže tačno toliko i provjeri raspored iz dizajna za taj broj (3 taba 336 / 24·372·720, 4 taba 249 / 24·285·546·807).
 **Pravilo:** kad odobrena promjena okrene neku tvrdnju, `grep` po cijelom `game/scripts/dev/` i `game/test/` za istu tvrdnju (broj tabova, tekst, mjere), ne samo testove koji padnu u krugu paketa. Smoke ne tvrdi broj nečega što drugi ugovor određuje: pita taj ugovor.
 
+## #248 — `release-gate-test.ps1` iz Git Basha: ispis kapije izgubi dijakritike, provjera N-31 pada
+
+**Datum:** 2027-01-02 (sljedeći build · integracija, poslije spajanja UZ)
+**Simptom:** `release-gate-test.ps1 -Only rules` pokrenut iz Git Basha (`powershell -File …`) daje „GATE TEST PAO - 1 od 44": `FAIL PADA (N-31): code 23 već ima AAB iz drugog commita`. Iz PowerShella isti test na istom commitu: 44 / 44. Grana UZ je javila 44 / 44.
+**Uzrok:** slučaj pokreće pravu kapiju u lažnom repou kao zaseban `powershell` proces i čita njegov ispis. Kapija je ispravno pala (`RELEASE BLOCKED: version/code 23 je vec dobio AAB … abc1234`), ali kad je roditelj pokrenut iz Git Basha, konzola nije UTF-8, pa „već" stigne kao „vec" i regex `već dobio AAB` se ne poklopi. Iz PowerShella je `[Console]::OutputEncoding` UTF-8.
+**Rješenje:** nije mijenjano u kodu; test kapije se pušta iz PowerShella (kao `release-check.ps1`). Prijedlog za hardening: regex bez dijakritike (`ve. dobio AAB`) ili postaviti `[Console]::OutputEncoding = UTF8` u testu prije poziva.
+**Pravilo:** test koji poredi tekst iz drugog procesa ne zavisi od dijakritika u poruci; kad provjera padne samo na regexu, prvo pogledaj stvarni ispis.
+
 ## #250 — smoke (SceneTree skripta) ne vidi autoload po imenu: „Identifier not found“, Godot visi
 
 **Datum:** 2026-12-25 / 2026-12-28 (build 24 #14 `run_basket_back_smoke`, #18 `endless_start_choice_smoke`)
@@ -2495,6 +2503,38 @@ GUT `test_save_guard` (5). Dokaz:
 - APPDATA = (lažni) Roaming: `gut-run` ode u svoj privremeni folder, 736/736, i obriše ga.
 
 **Pravilo:** test koji mijenja GameState vraća i memoriju, ne samo fajl, jer `load_player_save()` bez savea na disku ne vraća ništa. GUT ide samo sa scratch APPDATA: `gut-run.ps1`, kapija ili smoke s kopijom.
+
+## #370 — zvuk za dio koji je otpao ostane „pending" zauvijek
+
+**Datum:** 2027-01-02 (sljedeći build · UZ, završni korak redizajna; #370–#379 su UZ)
+**Simptom:** ambijent Shopa (`amb_shop_seasons`, `shop_seasons.ogg`, ~103 KB) je ostao u katalogu zvukova i u AAB-u s `"pending": "ui-redesign"`, iako ga je vlasnik isključio (P3), a kod ga nikad nije puštao. Kapija (N-07) je zbog njega (i 4 efekta koja su već bila u igri) tražila `-AllowPendingSounds`, tj. samo probni build.
+**Uzrok:** `pending` je značio i „dolazi" i „otpao", pa niko nije imao razlog da ga skine.
+**Rješenje:** (grana `claude/redesign-uz`, `2834c13`) 4 efekta koja se čuju u igri (`journal_page`, `journal_season`, `collect_all`, `bloom_step`) su konačni, bez `pending`; ambijent je izbačen iz kataloga i iz `game/`. `ambience_gen.py`: unos s `"off": razlog` se ne pravi i izbaci se iz kataloga (`--with-off` ga napravi samo za slušanje, s `pending`). `Get-PendingSounds` na katalogu: 5 → 0; `release-gate-test.ps1 -Only rules` 44 provjere.
+**Pravilo:** `pending` je samo za dio koji **dolazi**; zvuk za dio koji je otpao izlazi iz kataloga i iz `game/` u istom koraku kad vlasnik odluči.
+
+## #371 — `boost_track_sheet_smoke` treperi na vremenu pripreme pod opterećenjem
+
+**Datum:** 2027-01-02 (UZ)
+**Simptom:** sa 3 tuđa headless Godota 11–15 od ~500 koraka pripreme Boosts sheeta pređe 12 ms, a dozvoljeno je 2 % (10); na UZ 3 / 5 OK. Sam ili uz jedan Godot prolazi; A/B katalog `d370cae` / UZ (naizmjenično, po 2×) 4 / 4 OK, najgori korak prije 117 i 24 ms, poslije 6,6 i 5,7 ms.
+**Uzrok:** mjerenje vremena na laptopu s 2 jezgre koje dijele drugi Godoti; nije od izmjene (isti obrazac kao `shop_booster_sheet` „section:arena" pod opterećenjem).
+**Rješenje:** nije mijenjano. Prijedlog: kad padne samo ova provjera, ponovi je jednom; ili dozvolu veži za `perf` iz mm-watchdog `state.json`.
+**Pravilo:** pad samo na „prewarm steps over 12 ms" znači: pusti ponovo kad je laptop miran, prije nego se traži uzrok u kodu.
+
+## #372 — capture skripte bez smokea istrunu neprimijećeno
+
+**Datum:** 2027-01-02 (UZ)
+**Simptom:** `ui_redesign_capture.gd` i `premium_motif_capture.gd` su pukle s U4 (čitaju stari kostur liste Journala: `_groups`, `_add_season`, `list_scroll`, `UiJournal.order_seasons`). Vidjelo se tek u reviewu.
+**Uzrok:** ništa ih ne pokreće (ni smoke, ni GUT, ni `smoke-all`, ni `release-check`), pa paket koji briše funkciju ili node ne vidi da ih je slomio.
+**Rješenje:** (`d6b16f3`) obrisane `ui_redesign_capture.gd` + `scripts/ui-redesign-capture.ps1`, `premium_motif_capture.gd`, `boost_stage_arena_capture.gd` (jednokratno poređenje s mockupom, nula referenci). U `ui-redesign/_index.md` piše odakle se vraćaju (`f658c73`).
+**Pravilo:** paket koji briše funkciju ili node pretraži i `scripts/dev/*_capture.gd` / `*_bench.gd`. Jednokratne capture skripte se brišu na kraju paketa, a u izvještaju ostane commit iz kog se vraćaju.
+
+## #373 — necommitani `.uid` se prave na svaki `--import`
+
+**Datum:** 2027-01-02 (UZ)
+**Simptom:** 28 skripti na integraciji nema `.uid` u gitu (npr. `audio_burst_bench.gd.uid`, `test/unit/test_audio_voices.gd.uid`), pa ih svaki worktree napravi pri importu, svaki sa svojim UID-om, i oni stoje kao necommitani fajlovi.
+**Uzrok:** `.uid` nastane tek kad Godot vidi skriptu; grane koje su skripte dodale nisu pokrenule import prije commita.
+**Rješenje:** nije urađeno. Commit iz jednog worktreeja bi u checkoutu koji ih ima kao necommitane srušio `git pull --ff-only` („untracked working tree files would be overwritten"). Prijedlog: jedan commit na masteru kad je glavni checkout čist (ili tamo prvo obrisati necommitane `.uid`).
+**Pravilo:** nova skripta ide u commit zajedno sa svojim `.uid` (pokreni import prije commita); tuđe necommitane `.uid` ne commitaj usput.
 
 ## #400 — sat koji ne kreće od nule: jedan pozivalac ispravljen, drugi (iz druge grane) ne
 
