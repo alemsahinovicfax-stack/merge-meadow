@@ -9,10 +9,12 @@
 #   .\run_smoke.ps1 -Name run_pickups_smoke
 #   .\run_smoke.ps1 -Name run_pickups_smoke -FrameDelayMs 80
 #   .\run_smoke.ps1 -Import
+#   .\run_smoke.ps1 -Gut        (cijeli GUT; pada i kad se neka test skripta ne ucita, #413)
 param(
     [string]$Name = "",
     [int]$FrameDelayMs = 0,
     [switch]$Import,
+    [switch]$Gut,
     [int]$TimeoutSec = 600,
     [int]$MaxLogMB = 50,
     [string]$LogDir = "",
@@ -51,7 +53,7 @@ while ($true) {
     Start-Sleep -Seconds 20
 }
 
-$tag = if ($Import) { "import" } else { $Name }
+$tag = if ($Import) { "import" } elseif ($Gut) { "gut" } else { $Name }
 $stamp = Get-Date -Format "MMdd_HHmmss"
 $log = Join-Path $LogDir "${tag}_fd${FrameDelayMs}_$stamp.log"
 $appdata = Join-Path $env:TEMP "mm_b23h_appdata_$PID"
@@ -62,6 +64,8 @@ New-Item -ItemType Directory -Force $userDir | Out-Null
 $delayArg = if ($FrameDelayMs -gt 0) { "--frame-delay $FrameDelayMs " } else { "" }
 if ($Import) {
     $gArgs = "--headless --rendering-driver opengl3 --path `"$gameDir`" --import"
+} elseif ($Gut) {
+    $gArgs = "--headless --rendering-driver opengl3 --audio-driver Dummy --path `"$gameDir`" -s res://addons/gut/gut_cmdln.gd -gexit"
 } else {
     $gArgs = "--headless --rendering-driver opengl3 $delayArg--path `"$gameDir`" --script res://scripts/dev/$Name.gd"
 }
@@ -99,6 +103,22 @@ if ($Import) {
     $res = if ($killed) { "FAIL ($killed)" } elseif ($code -ne 0) { "FAIL (exit $code)" } else { "OK" }
     "  $res import (${sec}s)"
     exit $(if ($res -eq "OK") { 0 } else { 1 })
+}
+if ($Gut) {
+    # Iste provjere kao scripts/gut-run.ps1: failing tests, REFUSED, 0 testova, skripta se nije ucitala (#413).
+    $failing = Select-String -Path $log -Pattern '----\s*\d+\s+failing tests\s*----|Failing Tests\s+[1-9]' -Quiet
+    $refused = Select-String -Path $log -Pattern 'MM GUT REFUSED|pre-run abort' -Quiet
+    $skipped = @(Select-String -Path $log -Pattern 'Ignoring script (\S+) because it does not extend GutTest' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
+    $ranLine = Select-String -Path $log -Pattern '^\s*(\x1b\[[0-9;]*m)*Tests\s+(\d+)' | Select-Object -Last 1
+    $ran = if ($ranLine) { [int]$ranLine.Matches[0].Groups[2].Value } else { 0 }
+    $passLine = Select-String -Path $log -Pattern '^\s*(\x1b\[[0-9;]*m)*Passing Tests\s+(\d+)' | Select-Object -Last 1
+    $pass = if ($passLine) { [int]$passLine.Matches[0].Groups[2].Value } else { -1 }
+    $why = if ($killed) { $killed } elseif ($refused) { "REFUSED" } elseif ($ran -le 0) { "no test ran" } `
+        elseif ($skipped.Count -gt 0) { "not loaded: " + ($skipped -join ", ") } elseif ($failing -or $code -ne 0) { "failing (exit $code)" } else { "" }
+    $ok = -not $why
+    "  {0} gut ({1}s) tests={2} passing={3} {4}" -f ($(if ($ok) { "OK  " } else { "FAIL" })), $sec, $ran, $pass, $why
+    Select-String -Path $log -CaseSensitive -Pattern '\[Failed\]|FAILED|SCRIPT ERROR|Parse Error' | Select-Object -First 12 | ForEach-Object { "  > " + $_.Line.Trim() }
+    exit $(if ($ok) { 0 } else { 1 })
 }
 $spaced = $Name -replace '_', ' '
 $okRe = "(" + [regex]::Escape($Name) + "|" + [regex]::Escape($spaced) + ") OK"

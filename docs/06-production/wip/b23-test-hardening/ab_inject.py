@@ -25,6 +25,11 @@ INJ = {
     "flight_slow": ("ui/popup/upgrade_card.gd",
                     "_scatter.fly_time = FLY_TIME",
                     "_scatter.fly_time = FLY_TIME + 0.6"),
+    # upgrade_sheet_v2: let cvjetica stigne 0,25 s prerano (flight_slow test NE hvata: rezervni tajmer
+    # u igri, flight_time + 0,3 s, ugasi is_flying prije sporih komada — ograničenje i stare provjere)
+    "flight_fast": ("ui/popup/upgrade_card.gd",
+                    "_scatter.fly_time = FLY_TIME",
+                    "_scatter.fly_time = 0.05"),
     # audio: duck ne stisa muziku
     "duck_flat": ("autoload/audio_manager.gd",
                   "_duck_tween.tween_method(_set_duck, _duck_db, amount_db, 0.06)",

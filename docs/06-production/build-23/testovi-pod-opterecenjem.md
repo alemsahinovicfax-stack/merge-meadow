@@ -52,7 +52,7 @@ Rezultat: oko 60 visokih mjesta u 37 fajlova, ~40 srednjih, ostalo (~600 čekanj
 
 ### Tabela rizika i šta je urađeno
 
-Grana `claude/b23-test-hardening-v3` (od integracije `11f2f39`, poslije talasa 2). „Integracija" = smoke je u međuvremenu ojačala druga grana (#128, #145), pa je ostavljen kako jeste.
+Grana `claude/b23-test-hardening-v3` (zadnja baza integracija `d370cae`; rezultati po pokretanju u [[06-production/wip/b23-test-hardening|b23-test-hardening]]). „Integracija" = smoke je u međuvremenu ojačala druga grana (#128, #145), pa je ostavljen kako jeste.
 
 | Smoke | Rizik | Šta je pucalo pod teretom | Sad čeka |
 |---|---|---|---|
@@ -87,11 +87,11 @@ Grana `claude/b23-test-hardening-v3` (od integracije `11f2f39`, poslije talasa 2
 | `camp_sell_sections` | srednji | zatvaranje Sell all | `is_sell_all_open` |
 | `arena_first_merge` | srednji | Muncher atlas; klip lova | rig do 60 s; klip `m_hunt_` / `m_eat_` |
 | `arena_tab_news` | visok | tačka taba 3 s pravog vremena | integracija (#145, `until_game`) |
-| `upgrade_sheet_v2` | visok | sheet 0,5 s; „Done" 0,4 s; let cvjetića u pravim ms (+400) | `SheetSlide` stao; tap u istom frejmu; let u vremenu igre; pop tačke u trenutku slijetanja (signal) |
+| `upgrade_sheet_v2` | visok | sheet 0,5 s; „Done" 0,4 s; let cvjetića u pravim ms (+400); U3b: tap na karticu dok sheet klizi, lice „Lv N" (bljesak 0,4 s) | `SheetSlide` stao; tap u istom frejmu; let u vremenu igre; pop tačke u trenutku slijetanja (signal); U3b: sheet stao, natpis odmah poslije tapa |
 | `home_basket_picker` | visok | 0,45 s vs tween 0,28 s | korpa skrivena |
 | `settings_screen`, `hub_chrome`, `activity_stats`, `settings_slider_touch` | srednji | Settings 0,6–0,8 s | Settings stao / zatvoren |
 | `coin_offers` | visok | toast, pilula „Need…", „burst" poslije 3–4 frejma | stanje (kupljeno, tekst postavljen); Shop probe iz talasa 2 ostaju |
-| `premium_pip` | visok | „busy" 2 frejma vs stub 0,9 s; toast | „busy" viđen bilo kad do kupovine; toast po stanju |
+| `premium_pip` | visok | „busy" 2 frejma vs stub 0,9 s; toast | „busy" viđen bilo kad do kupovine; toast po stanju (U2: `WEARING_STATE`) |
 | `companion_picker` → `wardrobe_shop_link` | visok | Shop skrol 1,2 s; lekcija 4 s | Mochi izlazi iz igre (`claude/remove-mochi`): provjera g6 (Blossom → Shop) je prešla u `wardrobe_shop_link_smoke` već s ovim čekanjem (skrol do kartice, rok 30 s); `companion_picker` se briše, pa ga ova grana ne mijenja |
 | `wardrobe` | visok | 1,2 / 0,45 / 1,0 s | `is_open` / `is_closing`, stranica Shopa |
 | `text_clip_audit` | srednji | audit sheeta poslije 0,6 s (`SheetSlide` još putuje) | audit kad sheet stane |
