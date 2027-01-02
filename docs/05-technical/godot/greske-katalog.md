@@ -3046,8 +3046,8 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 **Datum:** 2027-01-02 (nađeno uz N-75; postoji od U2)
 **Simptom:** pop-up Looksa ili Ormar: skin A je spreman, › na B, pa ‹ nazad na A prije nego je B spreman. Bina pokaže A, ali kad B završi, Pip obuče B, a pozadina postane B-ova (dijelovi ostanu A-ovi). GUT na starom kodu: poslije ‹ je `_ready_key` „blossom" umjesto „frost", a Pip i pozadina su od blossoma.
 **Uzrok:** `prepare(A)` je za spreman skin odmah izašao i nije zaustavio pripremu B u toku. Njen token je ostao važeći, pa je na kraju upisala `_sky` / `_back` / `_front`, `actor.set_skin(B)` i `_ready_key = B`.
-**Rješenje:** povratak na spreman skin zaustavi pripremu u toku (`_stop_prep`: novi token, otkaže posao učitavanja). Test `test_back_to_the_ready_skin_stops_the_neighbours_prep`.
-**Pravilo:** svaki izlaz iz `prepare()` koji mijenja ono što bina prikazuje mora poništiti pripremu u toku, ne samo izlaz koji kreće novu.
+**Rješenje:** povratak na spreman skin zaustavi pripremu u toku (`_stop_prep`: novi token, otkaže posao učitavanja) i vrati slike, redove i skin Pipa spremnog skina (`_ready_art`, `_restore_ready`). Samo zaustavljanje nije bilo dovoljno: priprema upiše slike i obuče Pipa prije kraja (na telefonu dok gradi poglede Pipa, 2–3 frejma; headless čim je atlas Pipa u kešu), pa je cijeli GUT s prvom ispravkom padao 3 od 3. Testovi: `test_back_to_the_ready_skin_stops_the_neighbours_prep` (rani povratak) i `test_back_to_the_ready_skin_after_the_neighbour_dressed_the_pip` (kasni povratak, atlas Pipa unaprijed u kešu, pada na prvoj ispravci `f8afef8`).
+**Pravilo:** svaki izlaz iz `prepare()` koji mijenja ono što bina prikazuje mora poništiti pripremu u toku, ne samo izlaz koji kreće novu. Ako priprema piše u prikazano stanje prije kraja, poništavanje mora to stanje i vratiti. Test mora pogoditi i kasni prozor (keš koji ubrzava pripremu).
 
 ## #528 — headless kroz red BackgroundLoada i dalje daje „t is null" (1 od 14 punih GUT-ova)
 

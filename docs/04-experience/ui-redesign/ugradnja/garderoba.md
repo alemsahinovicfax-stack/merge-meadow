@@ -250,8 +250,12 @@ testiraju samo smokeovi u prozoru i telefon.
 
 **#527 (nađeno uz N-75, postoji od U2):** › pa odmah ‹ nazad na spreman skin. `prepare()` je za spreman
 skin izašao i pustio pripremu susjeda da teče, a ona je na kraju upisala svoje slike, obukla Pipa u svoj
-skin i postavila `_ready_key`. Sada povratak zaustavi pripremu u toku. U sondi Ormara na starom kodu to se
-vidi kao `right_art=false`: zadnji Wear se vratio na Frost, a bina je ostala s tuđim skinom.
+skin i postavila `_ready_key`. Sada povratak zaustavi pripremu u toku i vrati slike, redove i skin Pipa
+spremnog skina (`_ready_art`). Prva ispravka (`f8afef8`) je samo zaustavljala pripremu. To nije dovoljno kad
+je susjed već upisao slike i obukao Pipa: na telefonu to traje 2–3 frejma, dok se grade pogledi Pipa, a
+headless odmah kad je atlas Pipa u kešu. Cijeli GUT je zato padao 3 od 3, a novi test tog kasnog slučaja
+pada na `f8afef8`. U sondi Ormara na starom kodu bag se vidi kao `right_art=false`: zadnji Wear se vratio na
+Frost, a bina je ostala s tuđim skinom.
 
 **#528, headless „t is null":** na ovom kodu je cijeli GUT prvo bio 5 od 6. `test_wardrobe_tap_wear` je pao
 u `pack_atlas`, jer su se slike napuštene pripreme još učitavale kroz BackgroundLoad u niti. Od `8354726` je
@@ -263,7 +267,7 @@ bine). Telefon i prozor su nepromijenjeni.
 | Provjera | Stari kod | Novi kod |
 |---|---|---|
 | `test_priority_load` (9) | 7 / 9: 8 poslova u poolu, otkazani daju slike, gotov posao nesačekan bez novog `start()` | 9 / 9 |
-| `test_look_stage_release` + `test_look_stage_shared_cache` + `test_look_stages` (13) | 11 / 13: LowRam zatvorena bina drži slike i atlas (4 teksture žive), › ‹ ostavi blossom umjesto frosta | 13 / 13 |
+| `test_look_stage_release` + `test_look_stage_shared_cache` + `test_look_stages` (13; sada 14) | 11 / 13: LowRam zatvorena bina drži slike i atlas (4 teksture žive), › ‹ ostavi blossom umjesto frosta. Prva ispravka `f8afef8`: 13 / 14 (kasni povratak) | 14 / 14, tri puta |
 | `looks_wardrobe_stage_parts_smoke` | FAIL: pod LowRam obje zatvorene bine drže slike | OK: ne drže ništa, dijelovi 14 → 14 → LowRam 14 / 14 |
 
 **A/B u prozoru** (sonda `scripts/dev/stage_quick_steps_probe.gd`, `opengl3`, van ekrana, stari i novi kod
@@ -276,10 +280,16 @@ naizmjenično):
 | Razmak tapova | Looks: stari → novi (ms) | Ormar: stari → novi (ms) |
 |---|---|---|
 | 120 ms (2 kruga) | 138, 155 → 232, 189 | 173, 373 → 223, 351 |
-| 30 ms (2–3 kruga) | 142, 221, 111 → 210, 159 | 158, 141, 130 → 179, 131 |
+| 30 ms (3 kruga) | 142, 221, 111 (i jednom 2690) → 210, 159, 192 | 158, 141, 130, 117 → 179, 131, 114 |
+| 0 ms, svih 8 u istom frejmu (3 kruga) | **339, 330, 349 → 130, 145, 154** | **224, 225, 222 → 142, 135, 149** |
 
-- Na laptopu nema razlike. Posao bine završi prije sljedećeg tapa (novi kod: 7 od 7 poslova dobije nit,
-  nijedan ne čeka u redu), pa se niti nikad ne gomilaju.
+- Na 120 i 30 ms na laptopu nema razlike. Posao bine završi prije sljedećeg tapa (novi kod: 7 od 7 poslova
+  dobije nit, nijedan ne čeka u redu), pa se niti nikad ne gomilaju. Jedno staro mjerenje od 2,69 s je bilo
+  prvo pokretanje odmah po otvaranju kapije, na opterećenoj mašini, pa ga ne računam.
+- Kad se tapovi preklapaju s poslovima (0 ms; na telefonu je posao 5–8 puta sporiji, pa je to bliže njemu),
+  zadnji skin je **2,3 puta brži u Looksu** (~340 → ~145 ms) i **1,6 puta u Ormaru** (~224 → ~142 ms). U Looksu
+  nit dobiju samo 2 posla (prvi, koji je već radio, i zadnji), a u Ormaru 4, jer Wear ide kroz više frejmova.
+  Najgori frejm je isti na starom i novom kodu.
 - Atlas Pipa je na zadnjem tapu već gotov (napravile su ga kartice Shopa i Ormara), a na glavnom threadu
   nije rađen nijedan (`main_raster = 0`).
 - Stari kod je u Ormaru jednom završio s pogrešnom binom (`right_art=false`), kad se zadnji tap vratio na
@@ -294,7 +304,19 @@ naizmjenično):
 - Headless (prije #528): 14 / 14 smokeova Ormara i Looksa, Reduce motion 3 / 3.
 - Cijeli GUT prije #528: 977 / 977 pet puta, jednom 976 (#528).
 
-<!-- FINAL30 -->
+**Konačni kod** (`f8afef8` + dopuna #527):
+- testovi bine 14 / 14 tri puta, loader 9 / 9;
+- u prozoru `looks_wardrobe_stage_parts_smoke`, `wardrobe_smoke`, `wardrobe_touch_smoke` OK; put je
+  „PriorityLoad thread job", a pod LowRam obje zatvorene bine ne drže ništa;
+- headless 14 / 14 smokeova Ormara i Looksa („main thread, no thread job"), Reduce motion 3 / 3;
+- GUT Ormara 40 / 40 dva puta;
+- **cijeli GUT 978 / 978 šest puta zaredom**, bez „t is null", „Invalid Task ID" i SCRIPT ERROR.
+
+**Usput, nije dio ovog posla:** jednom je u cijelom GUT-u pao `test_journal_page_orphans` ›
+`test_built_page_still_gets_its_scene` s „t is null". To je ista headless utrka (#518), ali u Journalu:
+`JournalPage` učitava slike scene kroz BackgroundLoad u niti, a test dvaput zove `begin()` pa `finish()`.
+Bina tu ne učestvuje. Na konačnom kodu je 6 od 6 čisto. Prijedlog za Journal: isti lijek kao #528 (headless
+bez niti za slike scene).
 
 
 ## Reduce motion
@@ -537,4 +559,5 @@ Sve je na grani `claude/wardrobe-redesign`, nije pushano:
 Grana `claude/wardrobe-n75-n76` (1.1.1, od `9109b96`), nije pushano:
 
 15. `f8afef8` — N-75 (red na glavnom threadu, `cancel()`, pumpa svaki frejm), N-76 (LowRam zatvorena bina pušta sve), #527, #528 (headless bez niti); testovi, smoke pod LowRam, sonda `stage_quick_steps_probe`.
-16. Ovaj izvještaj i katalog #525–#528.
+16. `166c2ee` — izvještaj i katalog #525–#528 (prvi dio).
+17. Dopuna #527 (povratak vraća slike i Pipa spremnog skina, test kasnog povratka) i ovaj izvještaj s konačnim provjerama.
