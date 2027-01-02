@@ -375,6 +375,11 @@ version/name="1.0.4"
         Write-File (Join-Path $g4 "scripts\ui\wardrobe\wardrobe_trail.gd") "extends Node"
         $on4 = (@(Get-PhoneChecklist $g4 | Where-Object { @($_.Items).Count -gt 0 } | ForEach-Object { $_.Title }) -join ";")
         Check (($on4 -match "Mochi") -and ($on4 -match "tap lijevo") -and ($on4 -match "\(Trail\)") -and ($on4 -match "N-46") -and ($on4 -match "Garderobe") -and ($on4 -match "Redizajn svuda")) "kod 1.1 (Mochi izbačen, tap, Trail v2, N-46, Garderoba): svi ti dijelovi se uključe"
+        Check ($on4 -notmatch "PriorityLoad") "Garderoba bez PriorityLoad (kod prije 292922b): dio Bina Looksa i Garderobe ostaje isključen"
+        Write-File (Join-Path $g4 "scripts\visual\priority_load.gd") "extends RefCounted"
+        $bina = @(Get-PhoneChecklist $g4 | Where-Object { $_.Title -match "^Bina Looksa i Garderobe" })
+        $binaText = (@($bina | ForEach-Object { $_.Items }) -join " ")
+        Check ($bina.Count -eq 1 -and @($bina[0].Items).Count -eq 3 -and $binaText -match "N-74" -and $binaText -match "N-75" -and $binaText -match "prvi run poslije Garderobe") "kod s PriorityLoad: dio Bina (N-74 tok, N-75 brzo listanje, prvi run poslije Garderobe) se uključi"
         $g5 = Join-Path $tmp "game_old_1_0"
         Write-File (Join-Path $g5 "scripts\economy\companions.gd") "var mochi_unlock_seen: bool = false`n"
         Write-File (Join-Path $g5 "scripts\autoload\game_state.gd") "var tap_to_move: bool = false`n"

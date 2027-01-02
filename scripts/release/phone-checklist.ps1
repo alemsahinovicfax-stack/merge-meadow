@@ -10,6 +10,8 @@
 # Shopa (U0a, shop_page.gd) to nije, jer izgleda kao stari Shop. Stavka za Second wind se pokaže samo
 # kad je uključen u data\run_levels\levels.json. Dijelovi „Novo u 1.1“ (2027-01-01: Mochi, tap po
 # defaultu, Trail v2, N-46) isto se uključe sami, po kodu (Test-GameFileMatch, Test-MochiRemoved).
+# Dio „Bina Looksa i Garderobe“ (2027-01-02, review krug 10: N-74 tok, N-75 brzo listanje, prvi run
+# poslije Garderobe) se uključi kad je u kodu scripts\visual\priority_load.gd (integracija 292922b).
 # Stavke su u jednostrukim navodnicima: PowerShell tipografske navodnike („ “) čita kao ".
 # Proba: release-gate-test.ps1 -Only rules (dio N-30).
 
@@ -111,6 +113,11 @@ function Get-PhoneChecklist([string]$GameDir) {
             'Garderoba -> Trail: red po ukrasu s prekidačem, tap bilo gdje na red ga uključi ili isključi; broj na piluli Trail se promijeni, uključen ukras izađe na binu; bina smjenjuje uključene ukrase, a s Reduce motion stoji na prvom (~3 min)',
             'Garderoba na niskom telefonu (16:9, npr. 1080 x 1920): bina je niska i široka, Pip je cijeli unutar bine (ni uši ni snijeg ne idu preko menija), ispod se vidi bar red i po kartica; Album: stranica se ne preklapa s natpisom. Nemaš takav telefon -> javi, agent to provjeri na laptopu (scripts\screen-matrix.ps1) (~3 min)',
             'Garderoba i Shop: link Wardrobe u Shop -> Looks otvori Garderobu na istoj kategoriji; „+N more in the Shop“ vodi u Looks na istu kategoriju; promjena taba dole tiho zatvori Garderobu, izbor ostaje (~2 min)'
+        ) },
+        @{ Title = "Bina Looksa i Garderobe (PriorityLoad, N-73 - N-75)"; Marker = "scripts\visual\priority_load.gd"; Items = @(
+            'Bina, N-74: Shop -> Looks -> pop-up Frost Pipa (i kad nije tvoj) -> bina ima oblake, pahulje i ostale dijelove -> zatvori -> Home -> Garderoba -> zatvori -> opet Shop -> Looks -> pop-up Frost Pipa -> bina opet ima sve dijelove (oblaci, latice, pahulje) kao prvi put, ne samo pozadinu i Pipa (~3 min)',
+            'Bina, N-75 (brzo listanje): Shop -> Looks -> pop-up bilo kojeg skina -> brzo ‹ › kroz 6-8 skinova zaredom, pa stani; isto u Garderobi brzim tapovima po karticama skinova koje imaš -> zadnji skin se pojavi na bini bez vidljivog zastoja, a Pip na HUD-u gore ne trzne. Vidiš kašnjenje ili trzaj -> zapiši koji skin i otprilike koliko je trajalo (~3 min)',
+            'Bina, prvi run poslije Garderobe: ugasi igru i izbaci je iz nedavnih, pokreni je, na Home odmah otvori Garderobu, zatvori je pa odmah Play (u prve ~3 s) -> run krene bez vidljivog zastoja na startu, Pip i staza idu glatko od prve sekunde; ponovi isto s pop-upom skina u Shop -> Looks (~3 min)'
         ) }
     )
     $anyRedesign = $false
