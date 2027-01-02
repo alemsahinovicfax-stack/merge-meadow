@@ -46,6 +46,19 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
+## Pop-up potpuno otvoren (ShopSheet.is_fully_open): na sporom FPS-u SheetSlide traje duže od fiksnog
+## čekanja, a bina, X i dugmad dotle još putuju — tap na staro mjesto pogodi nešto drugo (integracija 2. 1.).
+func _wait_fully_open(s: Node, limit: float = 4.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(limit * 1000.0):
+		if bool(s.call("is_fully_open")):
+			return true
+		if not bool(s.call("is_open")) or bool(s.call("is_closing")):
+			return false
+		await process_frame
+	return bool(s.call("is_fully_open"))
+
+
 func _touch(pos: Vector2, pressed: bool) -> void:
 	var ev := InputEventScreenTouch.new()
 	ev.index = 0
@@ -176,7 +189,9 @@ func _check_open() -> void:
 	if not await _wait_ready("lantern"):
 		_fail("Lantern stage not ready in 6 s")
 		return
-	await _wait(_SS.T_IN + 0.15)
+	if not await _wait_fully_open(_sheet):
+		_fail("pop-up did not settle in 4 s")
+	await _wait(0.15)
 	if not bool(_sheet.call("is_under_hidden")):
 		_fail("the Shop under an open pop-up should be hidden (rule 5)")
 	if not _heard("wear"):
@@ -277,6 +292,8 @@ func _check_reduce_motion() -> void:
 	if not await _wait_ready("acorn"):
 		_fail("RM: Acorn stage not ready")
 		return
+	if not await _wait_fully_open(_sheet):
+		_fail("RM: pop-up did not settle in 4 s")
 	await _wait(0.5)
 	if not bool(_sheet.call("is_open")):
 		_fail("RM: pop-up should open")

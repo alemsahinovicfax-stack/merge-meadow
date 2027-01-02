@@ -257,10 +257,26 @@ func _sheet_open() -> bool:
 	return s != null and bool(s.call("is_open")) and not bool(s.call("is_closing"))
 
 
+## Pop-up potpuno otvoren (ShopSheet.is_fully_open). Na sporom FPS-u SheetSlide traje duže od fiksnog čekanja
+## (MAX_STEP po frejmu), a X dotle još putuje nagore — klik na staro mjesto pogodi binu (integracija 2. 1.).
+func _wait_fully_open(s: Node, limit: float = 4.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(limit * 1000.0):
+		if bool(s.call("is_fully_open")):
+			return true
+		if not bool(s.call("is_open")) or bool(s.call("is_closing")):
+			return false
+		await process_frame
+	return bool(s.call("is_fully_open"))
+
+
 func _close_sheet() -> void:
 	var s := _sheet()
 	if s == null or not bool(s.call("is_open")):
 		return
+	if not await _wait_fully_open(s):
+		_fail("pop-up %s did not settle in 4 s (open %s, closing %s)" % [
+			s.get("item_id"), s.call("is_open"), s.call("is_closing")])
 	var x := s.get("close_button") as Control
 	await _click(x.get_global_rect().get_center())
 	var t0 := Time.get_ticks_msec()
