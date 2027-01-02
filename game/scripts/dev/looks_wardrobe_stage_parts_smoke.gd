@@ -129,6 +129,10 @@ func _run() -> void:
 	_lrm = load("res://scripts/visual/low_ram_mode.gd") as Script
 	_lsp = load("res://scripts/ui/shop/look_stage_pip.gd") as Script
 	_usl = load("res://scripts/visual/ui_shop_looks.gd") as Script
+	# Koji put učitavanja bine radi: prozor / telefon = PriorityLoad u niti, headless = red BackgroundLoada (#518).
+	var pl := load("res://scripts/visual/priority_load.gd") as Script
+	print("looks_wardrobe_stage_parts_smoke: display %s · stage art %s" % [DisplayServer.get_name(),
+		"PriorityLoad thread job" if bool(pl.get("use_threads")) else "BackgroundLoad queue (headless)"])
 	_lrm.call("force", 0)
 	_gs.set("tutorial_complete", true)
 	_gs.set("reduce_motion", false)

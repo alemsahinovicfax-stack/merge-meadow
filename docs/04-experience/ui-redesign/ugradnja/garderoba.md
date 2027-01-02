@@ -153,6 +153,33 @@ u dummy rendereru): 3 puta u ~14 pokretanja s popravkom, 0 od ~15 na starom kodu
   oba završe. Zadnji test provjerava i headless put.
 - Headless smokeovi i benchevi zato i dalje mjere stari put. Vrijeme bine mjeri sonda u prozoru.
 
+### Koji put učitavanja bine radi gdje
+
+| Gdje | Renderer | Slike bine |
+|---|---|---|
+| Telefon (Android) | GL Compatibility, `opengl3` (`project.godot`: `rendering_method.mobile`, `driver.android`) | `PriorityLoad`: posao visokog prioriteta u niti, jedan po jedan |
+| Prozor na računaru (matrica, sonde, smokeovi u prozoru) | isti, `opengl3` | isto kao telefon |
+| Headless (GUT, `smoke-all`, GUT u `release-check`, headless benchevi) | dummy | red `BackgroundLoad`, kao prije `12d4101` |
+
+- Prekidač je `PriorityLoad.use_threads = DisplayServer.get_name() != "headless"`. `force_sync` više ne
+  postoji ni na jednom putu (`8354726`).
+- **Zašto je „t is null" samo headless:**
+  - Greška dolazi iz `servers/rendering/dummy/storage/texture_storage.h:85`, a to je spremište tekstura
+    dummy renderera. Telefon i prozor ne koriste taj kod.
+  - Sonda `priority_load_race_probe.gd` daje grešku headless u sva tri načina, i sa starim
+    `BackgroundLoad`. S pravim rendererom (`opengl3`, prozor) nema greške ni u jednom načinu (tabela iznad).
+  - Nije potvrđeno iz izvornog koda Godota (pretraga nije dala ništa), nego sondom.
+- **Put s niti se i dalje provjerava:**
+  - GUT `test_priority_load` pali `use_threads` (7 testova, i headless).
+  - U prozoru (`opengl3`, van ekrana, `--audio-driver Dummy`), na `b2a643c`, po 3 puta:
+    `looks_wardrobe_stage_parts_smoke`, `wardrobe_smoke` i `wardrobe_touch_smoke`. Rezultat je **9 / 9 OK**,
+    bez „t is null" i bez prazne bine. Novi smoke ispisuje „display Windows · stage art PriorityLoad
+    thread job", a dijelova je 14 → 14 → LowRam 14 / 14, kao headless.
+  - Matrica i sonde bine uvijek rade u prozoru.
+- U svakom pokretanju u prozoru Godot na izlazu ispiše „2 resources still in use at exit". To je staro:
+  isto je u matrici 5 (prije popravke bine, 2 resursa) i u sondi bez popravke (4 resursa). Nije od ovog
+  posla, a nisam ga tražio dalje.
+
 ## Review krug 9 i faza 2 integracije: N-73, N-74
 
 **N-73 (#523), `PriorityLoad`:**
@@ -418,4 +445,5 @@ Sve je na grani `claude/wardrobe-redesign`, nije pushano:
 10. `8354726` — PriorityLoad jedan po jedan, headless kroz BackgroundLoad (headless GUT pad, #518); sonde `wardrobe_stage_ready_probe.gd` i `priority_load_race_probe.gd`.
 11. `3d8172e` — izvještaj: nalaz bine, mjerenje prewarma i prvog runa, #518, mutacijska proba, smokeovi, matrica i A/B; katalog #517–#520.
 12. `b2a643c` — N-73 (`is_done` za već sačekan posao, `release_finished`) i N-74 (bina drži svoj atlas dijelova), testovi i smoke `looks_wardrobe_stage_parts_smoke`, `fps_spike_probe` na novom API-ju.
-13. Ovaj izvještaj: N-73 / N-74, GUT 6 / 6, smokeovi 14 / 14, matrica; katalog #523 / #524.
+13. `47550ae` — izvještaj: N-73 / N-74, GUT 6 / 6, smokeovi 14 / 14, matrica; katalog #523 / #524.
+14. Ovaj dodatak: koji put radi gdje (telefon / prozor / headless) i zašto je „t is null" samo headless; smokeovi bine 3 × u prozoru; smoke ispisuje put.
