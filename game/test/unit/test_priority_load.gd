@@ -92,3 +92,18 @@ func test_without_threads_the_queue_gives_the_same_images() -> void:
 	assert_true(a.take(SKY) is Texture2D and a.take(BACK) is Texture2D, "both images arrive")
 	assert_same(a.take(SKY), b.take(SKY), "the same path gives the same image")
 	assert_eq(PriorityLoad.running_count(), 0, "no thread job was started")
+
+
+## N-73: start() drugog vlasnika sačeka i posao koji ovaj vlasnik još drži a nije provjerio. is_done() poslije
+## toga mora reći „gotovo" i dati slike (ne pitati pool za već sačekan ID: „Invalid Task ID", false zauvijek).
+func test_a_job_joined_by_another_start_is_still_done() -> void:
+	var paths: Array[String] = [SKY]
+	var job := PriorityLoad.start(paths, "test held")
+	var t0 := Time.get_ticks_msec()
+	while PriorityLoad.running_count() > 0 and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+		var none: Array[String] = []
+		PriorityLoad.start(none)
+	assert_eq(PriorityLoad.running_count(), 0, "the other start joined the held job")
+	assert_true(job.is_done(), "the held job still says done")
+	assert_true(job.take(SKY) is Texture2D, "and gives its image")

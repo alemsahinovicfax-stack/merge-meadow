@@ -67,10 +67,14 @@ func is_done() -> bool:
 		return _collect_queued()
 	if _task < 0:
 		return true
+	if not _running.has(_task):
+		# Već sačekan (`_reap_done` nekog drugog start()-a): rezultati su u `_out`. Pitati pool za taj ID
+		# bi ispisalo „Invalid Task ID" i vraćalo false zauvijek: bina bi ostala prazna (#523).
+		_task = -1
+		return true
 	if not WorkerThreadPool.is_task_completed(_task):
 		return false
-	if _running.has(_task):
-		_join([_task])
+	_join([_task])
 	_task = -1
 	return true
 
@@ -104,7 +108,13 @@ static func _join(tasks: Array[int]) -> void:
 		_running.erase(task_id)
 
 
-## Gotovi poslovi čiji je vlasnik nestao (npr. bina izašla iz stabla usred pripreme).
+## Pusti rezultate gotovih poslova koje vlasnik više ne drži (otkazana priprema bine: ~2,4 MB po skinu
+## dok ih pool drži). Bina ovo zove kad se zatvori ili izađe iz stabla; inače tek sljedeći start().
+static func release_finished() -> void:
+	_reap_done()
+
+
+## Sačekaj gotove poslove (i one čiji vlasnik još nije pitao: njegov is_done() to zna, #523).
 static func _reap_done() -> void:
 	var done: Array[int] = []
 	for task_id: int in _running:

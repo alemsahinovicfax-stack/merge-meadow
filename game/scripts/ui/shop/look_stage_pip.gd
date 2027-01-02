@@ -77,6 +77,10 @@ var _mask: Control
 var _bubble: Control
 var _prep_key: String = ""
 var _ready_key: String = ""
+## Atlas dijelova spremnog skina OVE bine (isti Dictionary kao u _atlas_cache). Keš je statički i dijele ga
+## pop-up Looksa i Ormar: park() ili LRU jedne bine izbaci skin druge, a ta ga i dalje prikazuje, pa ga drži
+## sama (#524). Prazno = nije držan (LowRamMode park): prepare() tada sprema skin iznova.
+var _ready_cache: Dictionary = {}
 var _token: int = 0
 ## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde.
 var _art: PriorityLoad = null
@@ -137,6 +141,8 @@ func _notification(what: int) -> void:
 		# tokena, prije nego zove get_tree() (null van stabla). Isti skin se kasnije sprema iznova.
 		_token += 1
 		_prep_key = ""
+		_art = null
+		PriorityLoad.release_finished()
 	elif what == NOTIFICATION_RESIZED:
 		_layout()
 	elif what == NOTIFICATION_VISIBILITY_CHANGED:
@@ -152,8 +158,13 @@ func _notification(what: int) -> void:
 func prepare(key: String) -> void:
 	if key.is_empty():
 		key = "classic"
-	if key == _ready_key or key == _prep_key:
+	if key == _prep_key:
 		return
+	if key == _ready_key:
+		if not _ready_cache.is_empty():
+			return
+		# Spreman, ali atlas dijelova je pušten (LowRamMode park): bez ovoga bina bez oblaka i latica (#524).
+		_ready_key = ""
 	_prep_key = key
 	_token += 1
 	_run_prep(key, _token)
@@ -161,7 +172,7 @@ func prepare(key: String) -> void:
 
 func is_prepared(key: String = "") -> bool:
 	var k := skin_key if key.is_empty() else key
-	return not k.is_empty() and _ready_key == k
+	return not k.is_empty() and _ready_key == k and not _ready_cache.is_empty()
 
 
 ## Prikaži skin `key`: kad je spreman, bina uđe (pretapanje + ±48 px u smjeru `dir`, RM samo pretapanje)
@@ -331,9 +342,14 @@ func park() -> void:
 	_seq += 1
 	_bubble.visible = false
 	var keep: Array[String] = []
-	if not LowRamMode.on():
+	if LowRamMode.on():
+		_ready_cache = {}
+	else:
 		keep.append(skin_key)
 	release_cache_except(keep)
+	if _prep_key.is_empty():
+		_art = null
+	PriorityLoad.release_finished()
 
 
 static func release_cache_except(keep: Array[String]) -> void:
@@ -357,6 +373,8 @@ func _run_prep(key: String, token: int) -> void:
 		paths.append(dir.path_join("stages/%s/%s.png" % [key, layer]))
 	UiPip.request_atlas(key)
 	var need_parts := not _atlas_cache.has(key)
+	# Keš druge bine se može isprazniti dok ova čeka (park, LRU): uzmi ga sada (#524).
+	var have: Dictionary = _atlas_cache.get(key, {})
 	var part_paths: Dictionary = {}
 	var want: Array[String] = []
 	for p in paths:
@@ -387,7 +405,7 @@ func _run_prep(key: String, token: int) -> void:
 		tex[p] = await _take(p)
 		if token != _token:
 			return
-	var cache := {}
+	var cache: Dictionary = {} if need_parts else have
 	if need_parts:
 		for layer in ["sky", "back", "fx"]:
 			var lp: Array[String] = []
@@ -434,6 +452,7 @@ func _run_prep(key: String, token: int) -> void:
 			return
 	_prep_key = ""
 	_ready_key = key
+	_ready_cache = cache
 	if _art == art:
 		_art = null
 	prepared.emit(key)
@@ -530,7 +549,7 @@ func _ensure_actor(key: String) -> void:
 
 
 func _apply_ready(key: String) -> void:
-	var cache: Dictionary = _atlas_cache.get(key, {})
+	var cache: Dictionary = _ready_cache if key == _ready_key else _atlas_cache.get(key, {})
 	var layers := {"sky": _sky_pm, "back": _back_pm}
 	for layer in layers:
 		_setup_pm(layers[layer] as PartMotion, cache.get(layer, {}) as Dictionary, false)
@@ -618,7 +637,7 @@ func _layout() -> void:
 	_front_node.size = size
 	_mask.size = size
 	_bubble.size = size
-	if not _ready_key.is_empty() and _ready_key == skin_key:
+	if not _ready_key.is_empty() and _ready_key == skin_key and not _ready_cache.is_empty():
 		_apply_ready(_ready_key)
 	queue_redraw()
 
