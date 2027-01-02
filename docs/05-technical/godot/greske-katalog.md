@@ -3012,6 +3012,14 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 **Uzrok:** GUT nije pušten na WIP grani (Trail commit bez testova je lomio svoje testove).
 **Pravilo:** poslije spajanja grane s API-jem pusti cijeli GUT prije prenošenja UI commitova; test šava u poruci kaže koja grana ga otvara.
 
+## #521 — fiksno čekanje pa tap u sheet koji još klizi (smoke „X did not close")
+
+**Datum:** 2027-01-02 (U2, grana `claude/u2-looks-finish` `9166e9f` / `d9f4f74`; nalaz integracije na `d370cae`, prijedlog iz `u2-looks.md` § Za katalog)
+**Simptom:** `looks_no_dead_tap_smoke` povremeno pada na „X did not close the pop-up" (korak tap na prozor kartice → X, `[mouse]`): na integraciji 1 / 3 OK, na grani `ea1dd5e` 0 / 3. Klik ode na `SheetPreview` (binu), jer je X u trenutku klika na y 306–456, a slegne se na 242.
+**Uzrok:** smoke čeka fiksno 0,45 s, a `SheetSlide` drži sheet 2 frejma ispod ekrana i pomjera ga najviše 1/30 s po frejmu; na 16–29 FPS (gušenje, integracija) klizanje traje duže od `T_IN` (0,32 s).
+**Rješenje:** `ShopSheet.is_fully_open()` (kao `SeasonSheet`); 6 Looks smokeova čeka taj uslov prije tapa na X ili dugmad pop-upa. Reprodukcija: `smoke-all -FrameDelayMs 70` (40 ms ne reproducira). Vjerovatno i uzrok #512.
+**Pravilo:** smoke čeka stanje sheeta (`is_fully_open()`), nikad `T_IN + x`.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
