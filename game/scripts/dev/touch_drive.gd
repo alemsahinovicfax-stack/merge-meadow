@@ -138,6 +138,51 @@ static func swipe(tree: SceneTree, from: Vector2, delta: Vector2, steps: int = D
 	await wait(tree, SETTLE_SEC)
 
 
+## Čekaj da lista stane poslije poteza (greske-katalog #532). Inercija TouchScrollera ima brzinu prsta iz zadnjih
+## pomaka: kad frejmovi zapnu (pravi renderer pod opterećenjem), brzina zna skočiti do FLING_MAX (6000 px/s), pa
+## lista ode ~1300 px i traje duže od SETTLE_SEC. Stala je kad je vrijednost ista STILL_FRAMES frejmova zaredom i
+## bar STILL_MSEC. false = nije stala za `max_sec`.
+const STILL_FRAMES := 6
+const STILL_MSEC := 150
+
+
+static func settle(tree: SceneTree, scroll: ScrollContainer, max_sec: float = 4.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	var last := Vector2i(scroll.scroll_horizontal, scroll.scroll_vertical)
+	var still_at := t0
+	var still := 0
+	while Time.get_ticks_msec() - t0 < int(max_sec * 1000.0):
+		await tree.process_frame
+		var now := Vector2i(scroll.scroll_horizontal, scroll.scroll_vertical)
+		if now != last:
+			last = now
+			still = 0
+			still_at = Time.get_ticks_msec()
+			continue
+		still += 1
+		if still >= STILL_FRAMES and Time.get_ticks_msec() - still_at >= STILL_MSEC:
+			return true
+	return false
+
+
+## Je li `c` u kadru liste: pravougaonik kontrole smanjen za `inset` px sa svake strane je unutar liste.
+static func in_view(scroll: ScrollContainer, c: Control, inset: float = 0.0) -> bool:
+	return c.is_visible_in_tree() and scroll.get_global_rect().encloses(c.get_global_rect().grow(-inset))
+
+
+## Dovedi `c` u kadar liste (ScrollContainer.ensure_control_visible) i sačekaj da lista stane. Za tap poslije
+## skrola: test provjerava tap, a ne gdje je inercija stala. true = kontrola je u kadru.
+static func bring_into_view(tree: SceneTree, scroll: ScrollContainer, c: Control, inset: float = 0.0) -> bool:
+	if in_view(scroll, c, inset):
+		return true
+	if not scroll.is_ancestor_of(c):
+		return false
+	scroll.ensure_control_visible(c)
+	await frames(tree, 2)
+	await settle(tree, scroll, 2.0)
+	return in_view(scroll, c, inset)
+
+
 ## Isporučuje li Input.parse_input_event dodir do viewporta (ovaj proces, ovaj DisplayServer).
 ## Probni čvor sluša _input; poziv ne ostavlja ništa iza sebe.
 static func phone_supported(tree: SceneTree) -> bool:

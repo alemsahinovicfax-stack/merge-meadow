@@ -105,6 +105,14 @@ func _run() -> void:
 		await _close_detail()
 	if _page_index() != MetaHubPages.COLLECTION:
 		_fail("a vertical drag must keep the hub on the Journal")
+	# Inercija zna odnijeti karticu iz kadra (pravi renderer pod opterećenjem, #532): sačekaj da stane i dovedi
+	# je u kadar. Testira se tap poslije skrola, a ne gdje je skrol stao.
+	await TouchDrive.settle(self, scroll)
+	if not scroll.get_global_rect().has_point(_center(card)):
+		print("touch_scroll_journal_smoke: the card left the page after the swipe (scroll %d), bringing it back"
+			% scroll.scroll_vertical)
+		if not await TouchDrive.bring_into_view(self, scroll, card):
+			_fail("setup: the card could not be brought into view after the scroll")
 	await TouchDrive.tap(self, _center(card))
 	await TouchDrive.frames(self, 4)
 	if not bool(_journal.call("is_flower_detail_open")):
