@@ -153,6 +153,44 @@ u dummy rendereru): 3 puta u ~14 pokretanja s popravkom, 0 od ~15 na starom kodu
   oba završe. Zadnji test provjerava i headless put.
 - Headless smokeovi i benchevi zato i dalje mjere stari put. Vrijeme bine mjeri sonda u prozoru.
 
+## Review krug 9 i faza 2 integracije: N-73, N-74
+
+**N-73 (#523), `PriorityLoad`:**
+- Problem: `start()` na početku sačeka sve gotove poslove, i one koje vlasnik drži a još nije provjerio.
+  Njegov `is_done()` je zatim pitao pool za već sačekan ID. To ispisuje „Invalid Task ID" i zauvijek vraća
+  false, pa je bina tog skina ostajala prazna.
+- Ispravka: `is_done()` prvo provjeri da li je posao još u `_running`. Ako nije, sačekan je i rezultati su
+  u `_out`.
+- Test: `test_a_job_joined_by_another_start_is_still_done`.
+- Napomena iz reviewa: rezultati otkazane pripreme su ostajali do sljedećeg `start()`. Sada ih bina pusti
+  pri zatvaranju (`park`) i izlasku iz stabla (ulazak u run): `PriorityLoad.release_finished()`.
+
+**N-74 (#524), `LookStagePip`:**
+- Problem: pop-up Looksa i Ormar dijele statički keš atlasa dijelova, a „spreman skin" ima svaka bina
+  svoj. `park()` ili LRU jedne bine izbaci skin druge, i ta ostane bez oblaka, latica i pahulja. Pod
+  LowRamMode se to dešava i istoj bini s istim skinom.
+- Ispravka: svaka bina drži svoj atlas spremnog skina (`_ready_cache`). Pod LowRamMode ga `park()` pusti,
+  pa `prepare()` skin sprema iznova. `_layout()` i `is_prepared()` traže atlas.
+- Provjera:
+  - GUT `test_look_stage_shared_cache.gd`: druga bina zatvori, pa promjena veličine; LowRamMode, isti skin
+    opet.
+  - Smoke `looks_wardrobe_stage_parts_smoke`, pravi tok: Shop › Looks pop-up Frost → Ormar (Blossom) →
+    pop-up Frost, pa isto uz LowRamMode.
+
+**Usput:** `fps_spike_probe.gd` je zvao obrisane `_visible_slot_ids` / `_rebuild_tabs` Ormara. Sada ide
+kroz meni kategorija (`_category_ids`, `select_slot`), i kompajlira se (`--check-only`).
+
+**Stari kod pada, novi prolazi** (`8354726` ima istu logiku za N-73 / N-74 kao `12d4101`):
+
+| Provjera | Stari kod | `b2a643c` |
+|---|---|---|
+| `test_priority_load` (7) | 6 / 7: „the held job still says done", „Method/function failed" | 7 / 7 |
+| `test_look_stage_shared_cache` (3) | 1 / 3: dijelovi 14 → 0, LowRam `is_prepared` ostao true | 3 / 3 |
+| `looks_wardrobe_stage_parts_smoke` | FAIL: pop-up 14 dijelova → poslije Ormara 0 → LowRam 0 / 0 | OK: 14 → 14 → LowRam 14 / 14 |
+
+**Uslov za predaju** (koordinator): cijeli GUT najmanje 6 puta zaredom bez „t is null". Na `b2a643c` je
+**972 / 972 šest puta zaredom**, a nijednom nema „Parameter "t" is null", „Invalid Task ID" ni SCRIPT ERROR.
+
 ## Reduce motion
 
 - Sheet: trajanja idu kroz `UiMotion.dur` (ShopSheet, ~55 %). Povratak poslije kratkog povlačenja je odmah.
@@ -232,7 +270,14 @@ scratch saveu. Fajl je poslije svakog kvara vraćen i provjeren po hashu.
 
 **Poslije popravke bine** (2. 1. 2027):
 
-- Konačni kod `8354726` (PriorityLoad jedan po jedan, headless kroz BackgroundLoad):
+- Konačni kod `b2a643c` (N-73, N-74):
+  - GUT **972 / 972 šest puta zaredom**, bez „t is null" i „Invalid Task ID".
+  - Smokeovi, krug „m", **14 / 14 OK**: novi `looks_wardrobe_stage_parts_smoke` i svih 13 iz kruga „k".
+  - Reduce motion krug `rm5`: 3 / 3 OK.
+  - Matrica `matrix9`, 6 omjera: 0 problema rasporeda. Na slikama je Frost Pip na bini s pahuljama, a na
+    Trail bini sezonski Scarecrow.
+  - Sonda u prozoru (zatvaranje na 2 s): bina Ormara 325 / 353 ms, pop-up Looksa 297 / 232 ms.
+- `8354726` (PriorityLoad jedan po jedan, headless kroz BackgroundLoad):
   - GUT **968 / 968 dva puta**, Ormar 40 / 40 četiri puta, loader 6 / 6 dva puta. Nijednom SCRIPT ERROR ni
     „Parameter "t" is null" (#518).
   - Smokeovi, krug „k", **13 / 13 OK**: `wardrobe_smoke`, `wardrobe_touch_smoke`, `wardrobe_shop_link_smoke`,
@@ -248,10 +293,8 @@ scratch saveu. Fajl je poslije svakog kvara vraćen i provjeren po hashu.
     je cijeli, s oblačićem „Tap Pip!" sa strane. Trail bina pokazuje sezonski Scarecrow, a red kaže
     „On · Country Bloom runs".
   - GUT je tu povremeno padao (#518), zato `8354726`.
-- U redu za kapiju (2. 1. 2027 ~06:45 rezervisana za integraciju): na `8354726` još Reduce motion krug
-  (`rm4`), matrica `matrix8`, A/B krug 12 i serija prewarma s popravkom i bez nje (`p23`). Kod s niti je isti
-  kao u `matrix7` i u seriji prewarma iznad, samo sada ide jedan po jedan. Headless put je opet stari
-  BackgroundLoad, s kojim je Reduce motion krug prošao i prije.
+- Serija prewarma s popravkom i bez nje nije ponovljena na konačnom kodu. Ponovljena sonda (4 mjerenja)
+  daje bine za 0,23–0,35 s, a run scenu gotovu 1,8–3,1 s poslije otvaranja, isti raspon kao ranije.
 
 **Matrica ekrana** (`scripts/dev/wardrobe_matrix_capture.gd`, prozor van ekrana): 6 omjera (16:9, 19,5:9, 20:9, 21:9, tablet 16:10 i 4:3), po 6 slika (Pip, Pip skrolan, Meadow, Album, Trail, novi igrač). Svaka slika ima provjeru rasporeda (sheet 24 ispod vrha, mreža završava na stranici, ≥ 1,5 red): 0 problema u svakom krugu. Provjera rasporeda ne vidi šta je na bini: praznu Pip binu (§ Bina čeka učitavanje) je našao tek pregled slika.
 
@@ -350,12 +393,14 @@ Dodano u `greske-katalog.md` (#495–#504):
 - #503 „obuci na tap" plaća sve slušaoce u frejmu tapa;
 - #504 fiksni pikseli u okviru promjenljive visine (Album, poruke).
 
-Poslije reviewa i matrice na konačnom kodu (#517–#520, broj od koordinatora):
+Poslije reviewa i matrice na konačnom kodu (#517–#520 i #523–#524, brojevi od koordinatora):
 
 - #517 slike bine čekaju u redu pozadinskog učitavanja iza prewarma run scene (prazna Pip bina ~3,4 s);
 - #518 headless (dummy) renderer: teksture iz više niti odjednom daju „Parameter "t" is null";
 - #519 provjera rasporeda u matrici ne vidi šta je na bini;
-- #520 test preko lažnog API-ja prolazi i kad se pravi prekidač pokvari (mutacijska proba).
+- #520 test preko lažnog API-ja prolazi i kad se pravi prekidač pokvari (mutacijska proba);
+- #523 `is_done()` pita pool za posao koji je drugi `start()` već sačekao (N-73);
+- #524 dvije bine dijele statički keš atlasa, a „spreman" ima svaka svoj (N-74).
 
 ## Commitovi
 
@@ -371,4 +416,6 @@ Sve je na grani `claude/wardrobe-redesign`, nije pushano:
 8. `57e9bbf` — izvještaj s rezultatima na konačnom kodu (GUT 962 / 962, smokeovi 16 / 17, `looks_no_dead_tap` je U2 / U0a), plan i dizajn doc usklađeni s Trail v2.
 9. `12d4101` — bina Looksa i Ormara: slike u poslu visokog prioriteta (`PriorityLoad`), test `test_priority_load` (#517).
 10. `8354726` — PriorityLoad jedan po jedan, headless kroz BackgroundLoad (headless GUT pad, #518); sonde `wardrobe_stage_ready_probe.gd` i `priority_load_race_probe.gd`.
-11. Ovaj izvještaj: nalaz bine, mjerenje prewarma i prvog runa, #518, mutacijska proba, konačni smokeovi, matrica i A/B; katalog #517–#520.
+11. `3d8172e` — izvještaj: nalaz bine, mjerenje prewarma i prvog runa, #518, mutacijska proba, smokeovi, matrica i A/B; katalog #517–#520.
+12. `b2a643c` — N-73 (`is_done` za već sačekan posao, `release_finished`) i N-74 (bina drži svoj atlas dijelova), testovi i smoke `looks_wardrobe_stage_parts_smoke`, `fps_spike_probe` na novom API-ju.
+13. Ovaj izvještaj: N-73 / N-74, GUT 6 / 6, smokeovi 14 / 14, matrica; katalog #523 / #524.

@@ -3009,6 +3009,22 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 **Rješenje:** test ide kroz pravi `GameState.set_trail_enabled` / `get_enabled_trail_ids()` na scratch saveu. Mutacijska proba potvrđuje da hvata kvar: 3 mutacije (prekidač ne gasi, Ormar vidi samo jedan ukras, redovi ne prate stanje) obore 2, 4 i 3 testa, a bez mutacije je zeleno.
 **Pravilo:** kad stigne pravi API, test sa šavom se prebacuje na njega u istom commitu. Poslije toga mutacija bar jednom, da se vidi da test pada kad kod pukne.
 
+## #523 — `is_done()` pita pool za posao koji je drugi `start()` već sačekao (N-73)
+
+**Datum:** 2027-01-02 (review Garderobe, krug 9; grana `claude/wardrobe-redesign`)
+**Simptom:** bina jednog skina ostaje prazna zauvijek, a log svaki frejm ispisuje „Invalid Task ID". Ponovno otvaranje istog skina ne pomaže, jer `prepare()` izađe za isti `_prep_key`. Dešava se kad dvije bine (Ormar i pop-up Looksa) pripremaju u isto vrijeme, npr. tap u Ormaru, pa „+N more in the Shop", pa kartica u Looksu. Prozor je jedan frejm.
+**Uzrok:** `PriorityLoad.start()` na početku sačeka (`_reap_done`) **sve** gotove poslove, i one čiji vlasnik još nije pitao `is_done()` (pita jednom po frejmu). `is_done()` je zatim zvao `WorkerThreadPool.is_task_completed()` za ID koji je već sačekan, a Godot za takav ID vraća false.
+**Rješenje:** `is_done()` prvo provjeri `_running`: posla tu više nema, znači da je sačekan i da su rezultati u `_out`, pa je gotovo. Pool se pita samo za posao koji još radi. Test `test_a_job_joined_by_another_start_is_still_done` pada na starom kodu. Usput `PriorityLoad.release_finished()`: bina ga zove na zatvaranju i izlasku iz stabla, pa rezultati otkazane pripreme (~2,4 MB po skinu) ne čekaju sljedeći `start()`.
+**Pravilo:** ID posla u WorkerThreadPoolu se čeka tačno jednom, i poslije toga ga više ništa ne pita. Kad više mjesta može sačekati isti posao, stanje „sačekan" se drži u svom skupu, a ne pita se pool.
+
+## #524 — dvije bine dijele statički keš atlasa, a „spreman" ima svaka svoj (N-74)
+
+**Datum:** 2027-01-02 (review integracije, faza 2; U2 × Garderoba)
+**Simptom:** pop-up Looksa X, zatvori, pa Ormar (nošeni W), zatvori, pa opet pop-up X: bina X je bez oblaka, latica i pahulja, a pozadina i Pip su tu. Obrnuto je isto. Pod `LowRamMode` i isti pop-up s istim skinom ostane bez dijelova (postoji od U2 `8e1e2b7`). Isto se dešava i na promjenu veličine.
+**Uzrok:** `LookStagePip._atlas_cache` je statički i dijele ga obje bine, dok `_ready_key` ima svaka bina svoj. `park()` jedne bine (`release_cache_except([svoj skin])`, pod LowRamMode i svoj) ili LRU od 2 izbaci skin druge bine. Druga bina i dalje misli da je spremna: `prepare()` izađe, a `_apply_ready()` dobije prazan keš i sakrije sve `PartMotion`.
+**Rješenje:** svaka bina drži svoj atlas spremnog skina (`_ready_cache`, isti Dictionary kao u kešu). Izbacivanje iz statičkog keša je tako ne dira, a memorija je najviše atlas po bini. Pod LowRamMode `park()` pusti i taj atlas, pa `prepare()` za „spreman" skin bez atlasa sprema iznova. `_layout()` i `is_prepared()` traže atlas. Provjera: GUT `test_look_stage_shared_cache` i smoke `looks_wardrobe_stage_parts_smoke` (pravi tok), oba padaju na starom kodu.
+**Pravilo:** kad statički keš dijeli više instanci, instanca ne smije računati da je keš i dalje tu, jer ga svaka može smanjiti. Neka drži svoju referencu na ono što prikazuje, ili neka keš zna za sve instance koje ga koriste (kao `UiPip.release_unused_atlases`).
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
