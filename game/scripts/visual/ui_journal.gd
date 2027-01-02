@@ -624,6 +624,8 @@ static func band_style(color: Color, radius: int, width: float) -> StyleBoxFlat:
 ## frejmu pripreme, a hub se poslije svakog runa učita ponovo (nova instanca = ponovo sve). Zato se
 ## učitavaju u pozadini i drže cijelu sesiju (male su: grb ~15 KB, sličica ~40 KB).
 static var _tex_cache: Dictionary = {}
+## Zahtjev za sliku siguran i u headlessu (#532).
+const TEX_REQUEST := preload("res://scripts/visual/tex_request.gd")
 ## Odgovor ResourceLoader.exists po putanji za sesiju: za uvezenu sliku čita `.import` fajl svaki put
 ## (~0,4 ms na laptopu; 12 dijelova scene = 5 ms u jednom komadu pripreme, U4 FPS). Asseti se u igri ne mijenjaju.
 static var _exists_cache: Dictionary = {}
@@ -659,7 +661,8 @@ static func tex(path: String) -> Texture2D:
 	if not res_exists(path):
 		_tex_cache[path] = null
 		return null
-	if ResourceLoader.load_threaded_request(path, "Texture2D", false, ResourceLoader.CACHE_MODE_REUSE) == OK:
+	# Headless: slika odmah, bez niti (#532); prvi poziv i dalje vrati null, kao na telefonu.
+	if TEX_REQUEST.request(path, "Texture2D") == OK:
 		_tex_wait[path] = true
 		return null
 	_tex_cache[path] = load(path) as Texture2D

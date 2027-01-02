@@ -47,6 +47,8 @@ const STEPS := 9
 ## Komad koji čeka slike scene (finish() ih tu uzme blokirajući).
 const STEP_SCENE := 2
 const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
+## Zahtjev za sliku siguran i u headlessu (#532): tamo je slika odmah tu, bez niti.
+const TEX_REQUEST := preload("res://scripts/visual/tex_request.gd")
 
 static var _bake: Dictionary = {}
 ## N-53: zahtjevi za slike scene koje je begin() (ili brisanje stranice) napustio dok su bili u threadu.
@@ -195,7 +197,7 @@ func finish() -> void:
 func _request_scene() -> void:
 	for path in _scene_paths():
 		if UiJournal.res_exists(path):
-			if ResourceLoader.load_threaded_request(path, "Texture2D", false, ResourceLoader.CACHE_MODE_REUSE) == OK:
+			if TEX_REQUEST.request(path, "Texture2D") == OK:
 				_loading.append(path)
 			else:
 				_tex[path] = load(path)

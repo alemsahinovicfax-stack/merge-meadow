@@ -6,6 +6,8 @@ extends RefCounted
 ## procedural CampPlantDraw fallback.
 
 const DIR := "res://assets/sprites/flowers/"
+## Headless: slika odmah, bez niti (#532). Na telefonu i u prozoru ne radi ništa.
+const TEX_REQUEST := preload("res://scripts/visual/tex_request.gd")
 
 ## Misses are cached too — draw_plant runs every frame in Arena/Camp.
 static var _cache: Dictionary = {}
@@ -79,7 +81,11 @@ static func prefetch(type_ids: Array, tier: int) -> void:
 		if _cache.has(key) or _pending.has(key):
 			continue
 		var path := DIR + key + ".svg"
-		if has_file(path) and BackgroundLoad.request(path):
+		if not has_file(path):
+			continue
+		# Headless: slika se učita ovdje i drži dok je zahtjev ne nađe u kešu, pa nijedna nit ne pravi teksturu.
+		var _held := TEX_REQUEST.hold(path)
+		if BackgroundLoad.request(path):
 			_pending[key] = path
 
 
