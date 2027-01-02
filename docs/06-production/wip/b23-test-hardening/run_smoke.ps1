@@ -10,11 +10,13 @@
 #   .\run_smoke.ps1 -Name run_pickups_smoke -FrameDelayMs 80
 #   .\run_smoke.ps1 -Import
 #   .\run_smoke.ps1 -Gut        (cijeli GUT; pada i kad se neka test skripta ne ucita, #413)
+#   .\run_smoke.ps1 -Name exit_drain_probe_smoke -Env "MM_EXIT_DRAIN=0"   (varijabla okruzenja za Godot)
 param(
     [string]$Name = "",
     [int]$FrameDelayMs = 0,
     [switch]$Import,
     [switch]$Gut,
+    [string[]]$Env = @(),
     [int]$TimeoutSec = 600,
     [int]$MaxLogMB = 50,
     [string]$LogDir = "",
@@ -75,8 +77,12 @@ $psi.Arguments = "/d /c `"`"$godot`" $gArgs > `"$log`" 2>&1`""
 $psi.UseShellExecute = $false
 $psi.CreateNoWindow = $true
 $psi.EnvironmentVariables["APPDATA"] = $appdata
+foreach ($kv in $Env) {
+    $i = $kv.IndexOf("=")
+    if ($i -gt 0) { $psi.EnvironmentVariables[$kv.Substring(0, $i)] = $kv.Substring($i + 1) }
+}
 $t0 = Get-Date
-"start $tag delay=$FrameDelayMs free=$($g[2])MB at $(Get-Date -Format HH:mm:ss) log: $log"
+"start $tag delay=$FrameDelayMs $($Env -join ' ') free=$($g[2])MB at $(Get-Date -Format HH:mm:ss) log: $log"
 $proc = [System.Diagnostics.Process]::Start($psi)
 $killed = ""
 while (-not $proc.HasExited) {

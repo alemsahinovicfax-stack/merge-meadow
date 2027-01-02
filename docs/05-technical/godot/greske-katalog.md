@@ -628,6 +628,12 @@ row.buy_pressed.connect(_on_cosmetic_buy)  # koristi emitirani ID
 
 **Prevencija:** svaki `load_threaded_request` ide kroz `BackgroundLoad.request` — kao poslovi u `WorkerThreadPool` (#31), ko pokrene posao, sačeka ga i na izlazu.
 
+**Dopuna 2027-01-02 (`arena_nav_lock_smoke`, pun krug talasa 2):** 2 od 4 pokretanja (pun krug i samostalna ponavljanja `smoke-all -Filter`; logovi `mm_smokes_20270102_014923_60`, `…_031958_13896`) ispišu `arena_nav_lock_smoke OK`, pa `Parse Error … seed_pickup.tscn:12` ili `coin.tscn:12` (red 12 = `script = ExtResource(...)`). Obje scene preloada `run_controller.gd`; greške nema u `user://logs/godot.log` (zatvoren je prije), dakle nastaje u samom gašenju motora, kad Godot prekine učitavanje koje niko nije sačekao.
+- **Lokalno se ne ponavlja:** 0 / 11 bez nove zaštite (5× `run_smoke`, 2× normalno + 3× `--frame-delay 70`; 6× kroz `smoke-all -CleanSave -Workers 1`, kao integracija). Kod integracije se desilo pod teretom više sesija.
+- **Proba `exit_drain_probe_smoke`:** izlaz tačno dok hub u pozadini učitava run scenu (3 učitavanja u toku) — bez greške i **bez** nove zaštite (5 / 5, `MM_EXIT_DRAIN=0`): igrin `BackgroundLoad._drain` na `tree_exiting` taj slučaj pokriva. Pad iz kruga je, znači, učitavanje koje `_drain` ne vidi (pokrenuto mimo `BackgroundLoad` ili poslije `tree_exiting`); izvor nije nađen.
+- **Zaštita u testovima:** zajednički izlaz smokeova `CampSmokeUtil.restore_save()` (zove se tik prije `quit`, 260 skripti) prvo zove `drain_before_quit()` → `SmokeWait.drain_background()`: pozadinska učitavanja i poslovi Pipa / Munchera se sačekaju dok je stablo cijelo i motor radi, ne u gašenju. U probi čeka 2–3 učitavanja 2–4 s i ispiše `smoke exit: waited for N background loads`. `MM_EXIT_DRAIN=0` je gasi (A/B).
+- **Ako se ponovi:** pusti pad s `--verbose` (Godot tada ispiše koje je učitavanje u toku pri gašenju) i traži ko ga pokreće; tek to je pravi uzrok.
+
 ## #40 — sloj iznad stranice (Settings, štand Shopa) ima manji z od sadržaja stranice
 
 **Datum:** 2026-10-16 (playtest)

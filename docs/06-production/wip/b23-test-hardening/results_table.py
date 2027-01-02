@@ -23,7 +23,7 @@ def main() -> None:
     with open(path, encoding="utf-8-sig") as fh:
         for raw in fh:
             raw = raw.rstrip("\n")
-            mb = re.match(r"=== \S+ base (\w+)", raw)
+            mb = re.match(r"=== \S+ base (\S+)", raw)
             if mb:
                 base = mb.group(1)
                 if base not in bases:

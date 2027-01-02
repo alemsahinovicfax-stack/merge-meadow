@@ -54,6 +54,17 @@ Pravilo prenosa: gdje je integracija promijenila ponašanje, ostaje njeno ponaš
 - `upgrade_sheet_v2` (pao pod FD80 na `6919e85`): sekcija 6 (U3b, integracija) je tapala karticu 0,5 s poslije otvaranja sheeta dok ga je SheetSlide još klizao → pregled trake se nije otvorio; lice „Lv N" traje bljesak od 0,4 s, a tap od 5 sporih frejmova ga je preskočio („Max"). Sad čeka da sheet stane, a cijenu tapa u istom frejmu i odmah čita natpis.
 - `premium_pip` (pao na `d370cae`, normalno): moja čekalica je čekala stanje `"owned"`, koje je U2 Looks preimenovao u `WEARING_STATE` → čekanje je isteklo (5 s), a toast od 2 s je nestao. Sad čeka `WEARING_STATE`.
 
+## Izlaz smokeova dok hub učitava u pozadini (#39, `arena_nav_lock`, 2. 1.)
+
+Integracija (`eb5b45b`): `arena_nav_lock_smoke` 2 od 4 pokretanja ispiše `OK`, pa pri izlasku `Parse Error … seed_pickup.tscn:12` / `coin.tscn:12` (preloadi `run_controller.gd`; greška nastaje u gašenju motora, poslije zatvaranja `godot.log`).
+
+- **Zaštita (zajednički izlaz):** `CampSmokeUtil.restore_save()` — zove se tik prije `quit` u 260 skripti — prvo zove `drain_before_quit()` → `SmokeWait.drain_background()` (vraća broj učitavanja koja su bila u toku): pozadinska učitavanja huba i poslovi Pipa / Munchera se sačekaju dok je stablo cijelo, ne u gašenju. Ispiše `smoke exit: waited for N background loads …` kad je nešto zatekao. `MM_EXIT_DRAIN=0` je gasi (A/B).
+- **Dokaz na `arena_nav_lock`:** 5 / 5 s `--frame-delay 70` (u jednom je izlaz zatekao 1 učitavanje u toku i sačekao ga) i 5 / 5 kroz `smoke-all -CleanSave -Workers 1`, kao integracija.
+- **Ali pad se lokalno ne ponavlja ni bez zaštite:** 0 / 11 (5× `run_smoke`, od toga 3× FD70; 6× `smoke-all`). Zato 5 / 5 sam po sebi ne dokazuje popravku.
+- **Proba `exit_drain_probe_smoke`:** izađe tačno dok hub u pozadini učitava run scenu (3 učitavanja u toku): 10 / 10 bez greške — i 5 bez zaštite. Igrin `BackgroundLoad._drain` na `tree_exiting` taj slučaj već pokriva; zaštita čeka 2–3 učitavanja 2–4 s ranije, dok motor još radi. Pad iz kruga je učitavanje koje `_drain` ne vidi — izvor nije nađen. Ako se ponovi: pusti ga s `--verbose` (katalog #39, dopuna).
+- **Uzorak drugih smokeova s novim izlazom:** `arena_tab_news`, `meta_hub`, `shop_shell`, `season_home`, `run_pickups`, `journal_claim`, `coin_offers`, `home_layout`, `settings_screen`, `boost_track_sheet_run` — svih 10 OK. Nijedna nova greška `load_threaded_get` u logovima (curenje 2 `DummyTexture` u `run_pickups` postoji i u logovima od 31. 12.).
+- Alat: `wip/b23-test-hardening/smoke_all_repeat.ps1` — jedan smoke N puta kroz `smoke-all.ps1` (isti put kao pun krug), iza kapije.
+
 ## Rezultati
 
 Headless, čist save (prazan APPDATA po pokretanju), jedan Godot, kroz kapiju čuvara. Ćelija = prošlo / pokrenuto (najduže trajanje). FD80 = `--frame-delay 80` (svaki frejm spava 80 ms — kao zauzet laptop). Tabelu pravi `wip/b23-test-hardening/results_table.py`.
