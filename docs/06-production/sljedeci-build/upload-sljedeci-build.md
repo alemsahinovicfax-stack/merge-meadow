@@ -4,14 +4,14 @@ status: draft
 milestone: M8
 tags: [sljedeci-build, release, play, uputa, privatnost, store]
 povezano: [upload-build-22, play-uploads, review-bug-security, analitika-v2, featuring-store-paket, featuring-prijava, play-opis-1-1, store-listing-en, integracija]
-ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01-02 na integraciju 292922b, dopuna na c16ec3e (verzija 1.1 / 23, release pack, popravke bine N-75–N-77). Unutra: sve do d370cae plus Garderoba (varijanta A), brža bina Looksa i Garderobe (PriorityLoad, N-73, N-74), UZ (0 zvukova pending, Journal Collect N), #522, hardening testova v3, popravke bine N-75, N-76, N-77 (#527–#531). Fali: release-check.ps1 s novim korakom 2b (smokeovi bine na pravom rendereru). Prije updatea na telefonu izabrati Mochija i zapisati coine; proba ~2 h 50 min (96 stavki); politika privatnosti (N-29) bez novih događaja; release notes 491 znak; opis na Playu: verzija A (Nibbs) odmah, B na dan objave (play-opis-1-1); Featuring prema featuring-prijava."
+ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01-02 na integraciju 292922b, dopuna na c16ec3e (verzija 1.1 / 23, release pack, popravke bine N-75–N-77). Unutra: sve do d370cae plus Garderoba (varijanta A), brža bina Looksa i Garderobe (PriorityLoad, N-73, N-74), UZ (0 zvukova pending, Journal Collect N), #522, hardening testova v3, popravke bine N-75, N-76, N-77 (#527–#531). release-check.ps1 → RELEASE OK (9cca649, 2027-01-02): AAB 86,5 MB, SHA-256 A2A8F364…C427. Prije updatea na telefonu izabrati Mochija i zapisati coine; proba ~2 h 50 min (96 stavki); politika privatnosti (N-29) bez novih događaja; release notes 491 znak; opis na Playu: verzija A (Nibbs) odmah, B na dan objave (play-opis-1-1); Featuring prema featuring-prijava."
 ---
 
 # Upload sljedećeg builda (1.1, code 23) — uputa
 
 > Za vlasnika. Pripremljeno **2026-12-29**, ažurirano **2027-01-02** na stanje integracije **`292922b`**, dopuna na **`c16ec3e`** (verzija, release pack, popravke bine N-75–N-77; § Stanje). Prethodno: [[upload-build-22]] · dnevnik: [[play-uploads]] · review: [[review-bug-security]] § N-29 do N-33 · store i Featuring: [[featuring-store-paket]], [[featuring-prijava]] (grana `claude/featuring-next-build` @ `5852e35` dok se ne spoji) · opis na Playu: [[play-opis-1-1]] · [[06-production/_index|← Produkcija]]
 >
-> **Stanje:** AAB još nije napravljen. Tabelu u § 0 popuni agent kad kapija kaže `RELEASE OK`. Svi dijelovi builda su spojeni, pa oznaka **[ako uđe]** više nigdje ne stoji.
+> **Stanje:** **`RELEASE OK`** (2027-01-02 u 21:01, commit `9cca649`). AAB 1.1 / code 23 je napravljen, 86,5 MB, podaci u § 0. Sljedeći korak je tvoj: politika privatnosti (§ 1), pa upload na interni test (§ 3). Svi dijelovi builda su spojeni, pa oznaka **[ako uđe]** više nigdje ne stoji.
 
 ## Stanje na `292922b` (2027-01-02)
 
@@ -63,7 +63,7 @@ ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01
 
 | Šta | Gdje je | Stanje |
 |---|---|---|
-| `release-check.ps1` → `RELEASE OK` | — | poslije verzije. Kapija sad ima i korak **2b**: 3 smokea bine na pravom rendereru (niže) |
+| `release-check.ps1` → `RELEASE OK` | — | ✅ gotovo: `9cca649`, 2027-01-02 21:01, 38,4 min, s korakom **2b** (§ 0) |
 | Featuring paket (dokument) | `claude/featuring-next-build` @ `5852e35` | samo docs, nije spojen |
 
 **Gotovo od `d370cae`:**
@@ -95,7 +95,7 @@ Kalendar u [[featuring-prijava]] § 5 računa da kapija prođe do **7. 1. 2027**
 | 2 | 🤖 | ✅ Review krug 9–11: N-73 do N-77 popravljeni (N-75–N-77 u `c16ec3e`) | Stanje |
 | 3 | 🤖 | ✅ Pun **`smoke-all -CleanSave`** (211 / 211, `a871d07`); put bine iz `292922b` provjerava korak 2b kapije | Stanje |
 | 4 | 🤖 | ✅ **Verzija 1.1 / 23**: sva 4 Android preseta i `project.godot` (`7c291dd`) | 0 |
-| 5 | 🤖 | `scripts\release-check.ps1` → **`RELEASE OK`**, sa korakom 2b (bina na pravom rendereru) | 0 |
+| 5 | 🤖 | ✅ `scripts\release-check.ps1` → **`RELEASE OK`** (`9cca649`, 2027-01-02), sa korakom 2b | 0 |
 | 6 | 👤 | Po želji: igraš kopiju builda na laptopu (agent je pripremi) | — |
 | 7 | 👤 | Odobri tekst politike privatnosti. Agent ga objavi **prije uploada** | 1 |
 | 8 | 👤 | Data safety: ništa ne mijenjaš (osim uz izvještaje o greškama) | 2 |
@@ -123,11 +123,11 @@ Agent to radi prije nego što ti išta uploaduješ:
 |---|---|
 | **AAB** | `C:\Users\Alem\Desktop\Mobilna igra\game\export\android\merge_meadow.aab` |
 | Verzija | **1.1**, version code **23**, paket `com.mergemeadow.game` |
-| Veličina | ___ MB (___ bajtova). Granica kapije je 103 MB, a build 22 je imao 72,8 MB |
-| SHA-256 | `___` |
-| Napravljen | ___, iz commita `___` |
-| Kapija | `RELEASE OK` (___ min). Upozorenja: ___ |
-| Redizajn | Seasons (U1), Boosters i Support (U3a), Boosts (U3b), Journal (U4), Looks (U2) i Garderoba (varijanta A, s `PriorityLoad`) su na `292922b` |
+| Veličina | **86,5 MB** (86 490 009 bajtova). Granica kapije je 103 MB, a build 22 je imao 72,8 MB (rast +18,8 %, ispod praga upozorenja 20 %) |
+| SHA-256 | `A2A8F3646EFE73246E9FED3FF469282B88E0DA532620FF997FD8F8573241C427` |
+| Napravljen | 2027-01-02 u 21:01, iz commita `9cca649` (grana `claude/next-build-integration-88396f`); red u `release-history.json` |
+| Kapija | `RELEASE OK` (38,4 min, krug 7). Upozorenje o rastu AAB-a nije okinuto (+18,8 % < 20 %) |
+| Redizajn | Seasons (U1), Boosters i Support (U3a), Boosts (U3b), Journal (U4), Looks (U2) i Garderoba (varijanta A, s `PriorityLoad` i popravkama N-73 do N-77) su u ovom AAB-u |
 
 Uploaduj **samo** ovaj fajl. `merge_meadow_UNCHECKED.aab` nikad ne ide na Play.
 
