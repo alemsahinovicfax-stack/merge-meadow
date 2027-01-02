@@ -14,6 +14,10 @@ extends SceneTree
 ##  8. Android back zatvara ormar, ne polje; nema riječi „Save";
 ##  9. Trail: red po ukrasu s prekidačem, broj uključenih na pilulici / bini / zaglavlju.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
+## Build 23 (#115): zatvaranje ormara (0,28 s) i skok Pipa poslije njega se čekaju kao STANJE —
+## „0,45 s pa provjeri" je pucalo kad jedan spor frejm pređe i kraj animacije i tajmer.
+
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 const DEMO := preload("res://scripts/dev/wardrobe_demo_catalog.gd")
 const PAGE := Vector2(1080.0, 1633.0)
@@ -63,6 +67,12 @@ func _settle(frames: int = 6) -> void:
 		await process_frame
 
 
+## Ormar je do kraja zatvoren (sljedeći open() inače izađe odmah jer je još „otvoren").
+func _closed() -> void:
+	await SmokeWait.until(func() -> bool: return not bool(_w.call("is_open")) and not bool(_w.call("is_closing")), 5.0)
+	await _settle(2)
+
+
 func _run() -> void:
 	_check_catalog()
 	_check_recolor()
@@ -91,7 +101,8 @@ func _run() -> void:
 		_fail("could not open the season field")
 		_finish()
 		return
-	await create_timer(1.2).timeout
+	await _settle(2)
+	await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
 	await _settle(4)
 	_w = _home.get("wardrobe_sheet") as Node
 	if _w == null:
@@ -302,14 +313,18 @@ func _check_live_flow() -> void:
 	if not str(_w.call("last_toast")).contains("Pip Blossom"):
 		_fail("tap should toast in the Wardrobe: '%s'" % _w.call("last_toast"))
 	(_w.call("close_button") as Node).call("_emit_clicked")
-	await create_timer(0.45).timeout
+	# Stanje, ne vrijeme (#115): skok (0,56 s) krene kad se sheet zatvori — gleda se svaki frejm.
+	var hop := {"seen": false}
+	await SmokeWait.until(func() -> bool:
+		hop["seen"] = bool(hop["seen"]) or bool(pip.call("is_apply_playing"))
+		return not bool(_w.call("is_open")) and bool(hop["seen"]), 5.0)
 	if bool(_w.call("is_open")):
 		_fail("sheet still open after X")
-	if not bool(pip.call("is_apply_playing")):
+	if not bool(hop["seen"]):
 		_fail("ApplyMoment hop did not start after close")
 	if apply_toast != null and apply_toast.visible and str(apply_toast.get("text")).contains("Blossom"):
 		_fail("the field must not toast again after the Wardrobe closes")
-	await create_timer(0.7).timeout
+	await SmokeWait.until(func() -> bool: return not bool(pip.call("is_apply_playing")), 5.0)
 
 	# Classic Pip skida izgled odmah; tap na veo zatvara.
 	_w.call("open", "", false, "pip_skin")
@@ -324,7 +339,7 @@ func _check_live_flow() -> void:
 	await _settle(2)
 	if bool(_w.call("is_open")) and not bool(_w.call("is_closing")):
 		_fail("veil tap did not close the Wardrobe")
-	await create_timer(0.45).timeout
+	await _closed()
 
 	# Povlačenje: 100 px ostaje, 200 px zatvara.
 	_w.call("open", "", false)
@@ -335,7 +350,7 @@ func _check_live_flow() -> void:
 	_w.call("simulate_drag", 200.0)
 	if not bool(_w.call("is_closing")) and bool(_w.call("is_open")):
 		_fail("drag 200 px did not close the sheet")
-	await create_timer(0.45).timeout
+	await _closed()
 
 	# Meadow: staza na bini, poruka iz slot.toast odmah na tap.
 	_w.call("open", "", false, "meadow_bg")
@@ -425,7 +440,7 @@ func _check_back() -> void:
 		_fail("back did not close the wardrobe")
 	if not bool(_gs.get("home_season_field_open")):
 		_fail("back closed the field instead of the wardrobe")
-	await create_timer(0.45).timeout
+	await _closed()
 
 
 # 5 — proširenje samo podacima

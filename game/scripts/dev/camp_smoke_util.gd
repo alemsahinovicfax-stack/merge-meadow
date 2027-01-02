@@ -8,6 +8,7 @@ extends RefCounted
 const SAVE_PATH := "user://player_save.json"
 ## Review N-47: smoke na pravom folderu savea ne piše ništa — ni vraćanje backupa.
 const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 
 ## Prazan string = save nije postojao. Usput gasi Reduce motion u memoriji (ne snima settings.cfg):
@@ -47,6 +48,7 @@ static func press_hold(button: Node) -> void:
 
 
 static func restore_save(tree: SceneTree, backup: String) -> void:
+	drain_before_quit(tree)
 	if RealSaveGuard.writes_blocked():
 		return
 	# Odgođeni save iz Arene (save_player_save_soon) ne smije poslije prepisati vraćeni save.
@@ -72,6 +74,23 @@ static func restore_save(tree: SceneTree, backup: String) -> void:
 	var gs := tree.get_root().get_node_or_null("GameState")
 	if gs and gs.is_node_ready():
 		gs.call("load_player_save")
+
+
+## #39 · 2027-01-02 (arena_nav_lock: OK, pa „Parse Error … seed_pickup.tscn:12" / „coin.tscn:12" pri
+## izlazu, 1 od 3 u punom krugu): hub u pozadini učitava run / loot scenu (BackgroundLoad), a igra
+## ta učitavanja preuzima tek na root.tree_exiting — u gašenju, kad Godot već prekida učitavanja u
+## toku, pa zavisnost scene „ne parsira". restore_save() je zajednički izlaz smokeova (zove se tik
+## prije quit): ovdje se učitavanja (i Pip / Muncher poslovi) sačekaju dok je stablo još cijelo.
+## Samo ako je igra krenula (GameState spreman) — izlaz iz _initialize() nema šta čekati.
+## MM_EXIT_DRAIN=0 ga gasi (A/B: stari izlaz; exit_drain_probe_smoke).
+static func drain_before_quit(tree: SceneTree) -> void:
+	var gs := tree.get_root().get_node_or_null("GameState")
+	if OS.get_environment("MM_EXIT_DRAIN") == "0" or gs == null or not gs.is_node_ready():
+		return
+	var t0 := Time.get_ticks_msec()
+	var in_flight := SmokeWait.drain_background()
+	if in_flight > 0:
+		print("smoke exit: waited for %d background loads still in flight (%d ms)" % [in_flight, Time.get_ticks_msec() - t0])
 
 
 ## Chip: art lijevo, ime bez zvjezdica, bez ★ pipsa (raritet = boja), count pa price pill.

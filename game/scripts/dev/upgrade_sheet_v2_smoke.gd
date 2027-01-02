@@ -15,8 +15,11 @@ extends SceneTree
 ##     kupuje; cijena i dalje kupuje JEDNIM tapom (imena čvorova ostaju).
 ##  7. U3b krug 8: „x" u zaglavlju (%UpgradesCloseButton) je iznad kartica i pravi dodir zatvara sheet;
 ##     kupljeno lice cijene je „✓ Lv N" kao u Shopu.
+## Build 23 (#115): čeka STANJE — sheet do kraja klizanja (SheetSlide ide najviše 1/30 s po frejmu,
+## pa na sporom laptopu traje duže od „0,5 s"), a „Done" (0,4 s) se gleda odmah poslije dodira.
 ## Headless: godot --headless --path game -s res://scripts/dev/upgrade_sheet_v2_smoke.gd
 
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const SID := "country_bloom"
 
 var _backup := ""
@@ -54,6 +57,16 @@ func _tap(ctrl: Control) -> void:
 	await _frames(2)
 	_touch(p, false)
 	await _frames(3)
+
+
+## Dodir bez čekanja: pritisak i puštanje u istom frejmu; kupovina je sinhrona, pa se stanje
+## dugmeta („Done" traje 0,4 s) provjerava odmah — 5 sporih frejmova bi ga preskočilo.
+func _tap_now(ctrl: Control) -> void:
+	var p := ctrl.get_global_rect().get_center()
+	if ctrl.has_method("button_rect"):
+		p = ctrl.get_global_transform() * (ctrl.call("button_rect") as Rect2).get_center()
+	_touch(p, true)
+	_touch(p, false)
 
 
 func _set_levels(magnet: int, loot: int, twin: int, auto_merge: int = 0) -> void:
@@ -98,7 +111,10 @@ func _run() -> void:
 	_gs.set("wallet_coins", 300)
 	_set_levels(1, 2, 0)
 	home.call("_open_upgrades_sheet")
-	await create_timer(0.5).timeout
+	var sheet := home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return sheet == null or not SheetSlide.is_running_on(sheet), 10.0)
+	await _frames(2)
 
 	# 1. Struktura. Build 22: četvrta kartica Auto Merge.
 	var cards := home.get_node("%UpgradesVBox/Cards") as Control
@@ -182,7 +198,7 @@ func _run() -> void:
 		_fail("tap on a short Twin button must not buy")
 	# Dodir na Magnet kupuje.
 	var coins0 := int(_gs.get("wallet_coins"))
-	await _tap(magnet_btn)
+	_tap_now(magnet_btn)
 	if int(_gs.call("get_upgrade_level", "magnet", SID)) != 2:
 		_fail("finger tap on Magnet should buy Lv2, level %d" % int(_gs.call("get_upgrade_level", "magnet", SID)))
 	if int(_gs.get("wallet_coins")) != coins0 - 250:
@@ -193,7 +209,7 @@ func _run() -> void:
 		_fail("just bought: Magnet button should flash Done, got %s" % magnet_btn.get("state"))
 	if int(magnet_card.get("flights_played")) != 0 or bool(magnet_card.call("is_flying")):
 		_fail("Reduce motion: buying must not fly flowers (flights %d)" % int(magnet_card.get("flights_played")))
-	await create_timer(0.6).timeout
+	await SmokeWait.until(func() -> bool: return str(magnet_btn.get("state")) != "done", 5.0)
 	if str(magnet_btn.get("state")) == "done":
 		_fail("Done flash should end")
 	await _check_buy_flight(home, loot_btn, f3)
@@ -266,7 +282,11 @@ func _run() -> void:
 	_gs.set("garden_crystal_stash", rich)
 	_gs.set("wallet_coins", 100000)
 	home.call("_open_upgrades_sheet")
-	await create_timer(0.5).timeout
+	# #115: tap tek kad sheet stane (SheetSlide 1/30 s po frejmu; 0,5 s je pod teretom usred klizanja).
+	var sheet6 := home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return sheet6 == null or not SheetSlide.is_running_on(sheet6), 10.0)
+	await _frames(2)
 	var mcard := home.call("get_upgrade_card", "magnet") as Control
 	var lv_before := int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))
 	await _tap(mcard.get("title") as Control)
@@ -284,14 +304,18 @@ func _run() -> void:
 			_fail("opening the preview must not buy")
 		preview.close(false)
 		await _frames(3)
-	await _tap(home.get_node("%MagnetButton") as Control)
+	# #115: kupovina je sinhrona, a lice „Lv N" traje bljesak od 0,4 s — čita se odmah poslije tapa
+	# (pritisak i puštanje u istom frejmu); 5 sporih frejmova bi ga preskočilo („Max").
+	var mbtn := home.get_node("%MagnetButton") as Control
+	_tap_now(mbtn)
+	var bought_label := str(mbtn.get("label"))
+	await _frames(3)
 	if int(_gs.call("get_upgrade_level", "magnet", "frost_orchard")) != lv_before + 1:
 		_fail("the Home price still buys with one tap (Lv %d → %d)" % [lv_before, int(_gs.call("get_upgrade_level", "magnet", "frost_orchard"))])
 	if preview != null and preview.is_open():
 		_fail("a price tap must not open the preview")
-	var mbtn := home.get_node("%MagnetButton") as Control
-	if not str(mbtn.get("label")).begins_with("Lv "):
-		_fail("krug 8: the bought face should read Lv N like the Shop, got '%s'" % mbtn.get("label"))
+	if not bought_label.begins_with("Lv "):
+		_fail("krug 8: the bought face should read Lv N like the Shop, got '%s'" % bought_label)
 
 	# 7. Krug 8: pravi dodir na „x" u zaglavlju zatvara sheet (isto kao Close prije).
 	await create_timer(0.6).timeout
@@ -317,7 +341,8 @@ func _check_buy_flight(home: Node, loot_btn: Control, f3: String) -> void:
 	if str(loot_btn.get("state")) != "can":
 		_fail("setup: Loot Lv2 should be buyable, got %s" % loot_btn.get("state"))
 	var stash0 := int((_gs.get("garden_crystal_stash") as Dictionary).get(f3, 0))
-	await _tap(loot_btn)
+	# Stanje, ne vrijeme (#115): dodir u istom frejmu, pa „Done" (0,4 s) i početak leta odmah.
+	_tap_now(loot_btn)
 	if int(_gs.call("get_upgrade_level", "loot", SID)) != 3:
 		_fail("finger tap on Loot should buy Lv3, level %d" % int(_gs.call("get_upgrade_level", "loot", SID)))
 	if int((_gs.get("garden_crystal_stash") as Dictionary).get(f3, 0)) != stash0 - 2 or int(_gs.get("wallet_coins")) != 100:
@@ -332,12 +357,22 @@ func _check_buy_flight(home: Node, loot_btn: Control, f3: String) -> void:
 	var want_tex: Texture2D = CampPlantDraw.cropped_texture(f3, 3)
 	var saw_flower := false
 	var lit_early := false
-	var min_pop := 1.0
-	# Trajanje od starta leta (ne od kraja dodira: zagušen laptop zna pojesti 100–200 ms frejmova).
-	var started := int(card.get("flight_started_ms"))
-	var t0 := started if started >= 0 else Time.get_ticks_msec()
-	var arrived_ms := -1
-	while Time.get_ticks_msec() - t0 < 1500:
+	# Stanje, ne vrijeme (#115): trajanje leta se mjeri u vremenu IGRE (zbir delta — isto što dobijaju
+	# tweenovi leta), a ne u pravim ms: frejm od 300–400 ms je sam rušio „+400 ms". Pop tačke (0,2 s)
+	# se čita u trenutku kad zadnji komad stigne (naš handler ide poslije kartičinog), jer jedan
+	# spor frejm pređe cijeli pop i uzorak po frejmu bi vidio samo 1.
+	var seen := {"min_pop": 1.0}
+	var on_arrived := func(_tag: Variant, _index: int, last: bool) -> void:
+		if last and not bool(card.call("is_flying")):
+			seen["min_pop"] = minf(float(seen["min_pop"]), float(card.get("_pop")))
+	if scatter != null:
+		scatter.connect("piece_arrived", on_arrived)
+	var t := 0.0
+	var dt := 0.0
+	var arrived := -1.0
+	var arrived_dt := 0.0
+	var hard_end := Time.get_ticks_msec() + 20000
+	while true:
 		if scatter != null:
 			for c in scatter.get_children():
 				var spr := c as Sprite2D
@@ -347,19 +382,29 @@ func _check_buy_flight(home: Node, loot_btn: Control, f3: String) -> void:
 			# Tačka Lv3 (indeks 2) se ne pali dok let ne stigne.
 			if int(card.get("_fly_index")) != 2:
 				lit_early = true
-		elif arrived_ms < 0:
-			arrived_ms = Time.get_ticks_msec() - t0
-		if arrived_ms >= 0:
-			min_pop = minf(min_pop, float(card.get("_pop")))
+		elif arrived < 0.0:
+			arrived = t
+			arrived_dt = dt
+		if arrived >= 0.0:
+			seen["min_pop"] = minf(float(seen["min_pop"]), float(card.get("_pop")))
+		if t >= 1.5 or Time.get_ticks_msec() > hard_end:
+			break
 		await process_frame
+		dt = root.get_process_delta_time()
+		t += dt
+	if scatter != null and scatter.is_connected("piece_arrived", on_arrived):
+		scatter.disconnect("piece_arrived", on_arrived)
+	var min_pop := float(seen["min_pop"])
 	if not saw_flower:
 		_fail("the paid ★3 flower (%s) should fly from the price" % f3)
 	if lit_early:
 		_fail("flight should target the Lv3 dot")
 	var want_ms := int(float(card.get_script().call("flight_time", 2)) * 1000.0)
-	if arrived_ms < 0:
+	var arrived_ms := int(arrived * 1000.0)
+	# Viđeno u frejmu k: stiglo je između t(k) − delta(k) i t(k) (vrijeme igre).
+	if arrived < 0.0:
 		_fail("flight never arrived")
-	elif arrived_ms < want_ms - 120 or arrived_ms > want_ms + 400:
+	elif arrived_ms < want_ms - 120 or int((arrived - arrived_dt) * 1000.0) > want_ms + 400:
 		_fail("flight took %d ms, want about %d (0.45 s + 0.05 s stagger)" % [arrived_ms, want_ms])
 	if min_pop > 0.6 or int(card.get("_pop_index")) != 2 or absf(float(card.get("_pop_amp")) - 0.2) > 1e-3:
 		_fail("Lv3 dot should pop 1 → 1.2 → 1 when the flight lands (pop %.2f, index %d)" % [min_pop, int(card.get("_pop_index"))])

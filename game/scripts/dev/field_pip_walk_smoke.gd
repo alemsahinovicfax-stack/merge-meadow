@@ -16,6 +16,7 @@ extends SceneTree
 ## S MM_OUT (prozor) snimi 9c_pip_band / 9c_pip_walk / 9c_pip_back / 9c_pip_front (+ _tall).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const ARRIVE_TIMEOUT := 6.0
 
 var _backup := ""
@@ -47,21 +48,23 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
-func _tap(pos: Vector2) -> void:
+## Stanje, ne vrijeme (#115): pritisak i puštanje u istom frejmu — polje broji tap samo do
+## TAP_MS = 650 ms po satu, a 2 frejma pod opterećenjem traju i duže. Hod kreće sinhrono s
+## puštanjem; `after` frejmova poslije (0 = put se čita odmah, prije nego Pip stigne).
+func _tap(pos: Vector2, after: int = 1) -> void:
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	down.position = pos
 	down.global_position = pos
 	root.push_input(down, true)
-	await _frames(2)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
 	up.position = pos
 	up.global_position = pos
 	root.push_input(up, true)
-	await _frames(1)
+	await _frames(after)
 
 
 func _snap(name: String) -> void:
@@ -139,7 +142,9 @@ func _visit(field: Node, fl: Control, what: String, expect_back: bool, snap_mid:
 	var pip := field.get("meadow_pip") as Control
 	var start_feet: Vector2 = field.call("pip_feet")
 	var start_scale := pip.scale.x
-	await _tap(fl.get_global_rect().get_center())
+	# Stanje, ne vrijeme (#115): put se bilježi kad tap padne (bez frejma) — dug frejm poslije tapa
+	# može dovesti Pipa do cvijeta, pa bi put već bio prazan.
+	await _tap(fl.get_global_rect().get_center(), 0)
 	var path: PackedVector2Array = field.call("pip_walk_path")
 	if path.is_empty():
 		_fail("%s: tap must send Pip walking to the bloom" % what)
@@ -266,14 +271,21 @@ func _run() -> void:
 	for t in def.seed_type_ids:
 		grown[str(t)] = 1
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub never loaded")
+		CampSmokeUtil.restore_save(self, _backup)
+		print("field_pip_walk_smoke FAILED")
+		quit(1)
+		return
+	await _frames(2)
 	var stage: Node = menu.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
 	await _wait(1.5)
 	var field: Control = stage.get_node("%SeasonField")
+	# Stanje, ne vrijeme (#115): tapovi rade tek kad polje prima dodir (rok 10 s).
+	await SmokeWait.until(func() -> bool: return bool(field.call("is_harvest_on")), 10.0)
 	var pip := field.get("meadow_pip") as Control
 	_c = (field.get_script() as Script).get_script_constant_map()
 	if _flowers(field).size() != 13:

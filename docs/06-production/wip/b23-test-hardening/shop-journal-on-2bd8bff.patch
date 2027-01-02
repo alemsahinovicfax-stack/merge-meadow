@@ -1,0 +1,302 @@
+diff --git a/game/scripts/dev/companion_picker_smoke.gd b/game/scripts/dev/companion_picker_smoke.gd
+index 9c7d187..b0a4e2d 100644
+--- a/game/scripts/dev/companion_picker_smoke.gd
++++ b/game/scripts/dev/companion_picker_smoke.gd
+@@ -10,7 +10,10 @@ extends SceneTree
+ ##  g6. Nekupljen Blossom (coini) pod velom prima tap → Ormar se zatvori, Shop · Looks skrola
+ ##      na Blossom karticu (vidljiva u skrolu). Sir Pip i dalje vodi u Shop.
+ ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
++## Build 23 (#115): prelaz polja, lekcija vodiča i skrol Shopa se čekaju kao STANJE (Shop stranica
++## se pod opterećenjem učitava duže od „1,2 s", a vodič tika na 0,25 s huba).
+ 
++const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+ const PAGE_W := 1080.0
+ 
+ var _failed: bool = false
+@@ -65,7 +68,8 @@ func _run() -> void:
+ 		_fail("could not open the season field")
+ 		_finish()
+ 		return
+-	await create_timer(1.2).timeout
++	await _settle(2)
++	await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
+ 	await _settle(4)
+ 	_w = _home.get("wardrobe_sheet") as Node
+ 	if _w == null:
+@@ -142,7 +146,7 @@ func _check_picker() -> void:
+ 		_fail("g1: unlock hint is wider than the sheet")
+ 	if str(_gs.call("get_active_companion_id")) != "pip":
+ 		_fail("g1: locked Mochi must not become the runner")
+-	await create_timer(UiWardrobe.RUNNER_MSG_SEC + 0.3).timeout
++	await SmokeWait.until(func() -> bool: return _sub() == UiWardrobe.SUB, UiWardrobe.RUNNER_MSG_SEC + 5.0)
+ 	if _sub() != UiWardrobe.SUB:
+ 		_fail("g1: subtitle should come back after %.1f s (is '%s')" % [UiWardrobe.RUNNER_MSG_SEC, _sub()])
+ 	_w.call("close", false)
+@@ -183,13 +187,13 @@ func _check_guide() -> void:
+ 	seen.erase("wardrobe_mochi")
+ 	guide.set("force_enabled", 1)
+ 	_w.call("open", "", false)
+-	var got: Control = null
+-	var t0 := Time.get_ticks_msec()
+-	while Time.get_ticks_msec() - t0 < 4000 and got == null:
+-		await process_frame
++	var found: Array = [null]
++	await SmokeWait.until(func() -> bool:
+ 		var a: Variant = guide.get("active")
+ 		if a != null and is_instance_valid(a) and str((a as Control).get("id")) == "wardrobe_mochi":
+-			got = a
++			found[0] = a
++		return found[0] != null, 15.0)
++	var got: Control = found[0]
+ 	if got == null:
+ 		_fail("T15: wardrobe_mochi lesson did not start")
+ 	else:
+@@ -210,6 +214,23 @@ func _check_guide() -> void:
+ 	print("companion_picker_smoke: T15 Mochi card in the Wardrobe")
+ 
+ 
++## Shop (stranica 0) je otvoren i Looks skrol pokazuje Blossom karticu.
++func _shop_shows_blossom(hub: Control) -> bool:
++	if int(hub.call("current_page_index")) != 0:
++		return false
++	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
++	var shop := host.get_node_or_null("Page_0")
++	if shop == null:
++		return false
++	var cards: Variant = shop.get("_cosmetic_cards")
++	var pages: Variant = shop.get("_pages")
++	if not (cards is Dictionary) or not (pages is Dictionary):
++		return false
++	var target := (cards as Dictionary).get("pip_blossom") as Control
++	var scroll := (pages as Dictionary).get("looks") as Control
++	return target != null and scroll != null and scroll.get_global_rect().intersects(target.get_global_rect())
++
++
+ # g6 — nekupljen skin za coine vodi u Shop na svoju karticu
+ func _check_shop_locked(hub: Control) -> void:
+ 	var asked: Array = []
+@@ -224,7 +245,8 @@ func _check_shop_locked(hub: Control) -> void:
+ 	if str(card.get("state")) != UiWardrobe.CARD_NONE or not bool(card.get("enabled")):
+ 		_fail("g6: unowned Blossom should be veiled and tappable")
+ 	card.call("simulate_tap")
+-	await create_timer(1.2).timeout
++	# Stanje, ne vrijeme (#115): Shop stranica se može još učitavati — čeka se da skrol stigne do kartice.
++	await SmokeWait.until(func() -> bool: return _shop_shows_blossom(hub) and not bool(_w.call("is_open")), 30.0)
+ 	if asked != [["pip_skin", "pip_blossom"]]:
+ 		_fail("g6: Blossom asked for %s" % str(asked))
+ 	if bool(_w.call("is_open")):
+diff --git a/game/scripts/dev/premium_pip_smoke.gd b/game/scripts/dev/premium_pip_smoke.gd
+index dbb57e4..cb5c893 100644
+--- a/game/scripts/dev/premium_pip_smoke.gd
++++ b/game/scripts/dev/premium_pip_smoke.gd
+@@ -11,6 +11,7 @@ extends SceneTree
+ ## Sve je Play tok (€) → iap_override = 1, jer mora raditi kad se kupovine vrate; v1 kupovina Sir
+ ## Pipa za coine je u coin_offers_smoke.
+ 
++const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+ const SKU := "pip_knight"
+ const ITEM := "pip_knight"
+ 
+@@ -97,11 +98,18 @@ func _run() -> void:
+ 		_fail("pip_knight must not get a coin card")
+ 	var btn: Node = card.call("get_buy_button")
+ 	btn.emit_signal("clicked")
+-	await _frames(2)
+-	if str(card.call("get_state")) != "money.busy":
+-		_fail("expected money.busy while buying, got %s" % card.call("get_state"))
+-	await create_timer(1.3).timeout
+-	await _frames(2)
++	# Stanje, ne vrijeme (#115): „busy" traje dok stub ne završi (0,9 s) — gleda se svaki frejm od
++	# klika do kupovine; toast (2 s) se onda gleda čim je kupljeno, ne „1,3 s + 2 frejma".
++	var seen := {"busy": str(card.call("get_state")) == "money.busy", "last": str(card.call("get_state"))}
++	await SmokeWait.until(func() -> bool:
++		seen["last"] = str(card.call("get_state"))
++		seen["busy"] = bool(seen["busy"]) or seen["last"] == "money.busy"
++		return bool(gs.call("owns_cosmetic", ITEM)), 10.0)
++	if not bool(seen["busy"]):
++		_fail("expected money.busy while buying, got %s" % seen["last"])
++	await SmokeWait.until(func() -> bool:
++		return str(card.call("get_state")) == "owned" and bool(card.call("is_worn")) \
++			and str(shop.call("get_toast_text")).contains("Sir Pip"), 5.0)
+ 
+ 	# 3 — kupljen i nošen
+ 	if not bool(gs.call("owns_cosmetic", ITEM)) or str(gs.call("get_equipped_cosmetic", "pip_skin")) != ITEM:
+diff --git a/game/scripts/dev/rarity_colors_home_smoke.gd b/game/scripts/dev/rarity_colors_home_smoke.gd
+index ceb8e45..17c2c5e 100644
+--- a/game/scripts/dev/rarity_colors_home_smoke.gd
++++ b/game/scripts/dev/rarity_colors_home_smoke.gd
+@@ -13,6 +13,7 @@ extends SceneTree
+ ## Headless: godot --headless --path game -s res://scripts/dev/rarity_colors_home_smoke.gd
+ 
+ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
++const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+ const SID := "country_bloom"
+ const CHIP := "res://scripts/ui/popup/reward_chip.gd"
+ const POPUPS := "res://scripts/visual/ui_popups.gd"
+@@ -79,10 +80,26 @@ func _run() -> void:
+ 	quit(_fails)
+ 
+ 
++## Redovi albuma za vrste Country Blooma (sezona ima 6 vrsta).
++func _cb_rows(journal: Node) -> int:
++	var n := 0
++	for row in journal.find_children("*", "CollectionJournalRow", true, false):
++		if found_in_cb(str(row.call("get_type_id"))):
++			n += 1
++	return n
++
++
+ func _check_album(hub: Node, host: Node) -> void:
+ 	hub.call("go_to_page", MetaHubPages.COLLECTION, false)
+-	await create_timer(1.5).timeout
+-	var journal := host.get_node("Page_%d" % MetaHubPages.COLLECTION) as Control
++	# Stanje, ne vrijeme (#115): stranica Journala se učitava u pozadini, a redove gradi jedan po 2
++	# frejma — čekaj stranicu (rok 60 s), pa kraj gradnje sa svih 6 redova sezone (rok 30 s), ne 1,5 s.
++	var page: Node = await SmokeWait.hub_page(MetaHubPages.COLLECTION, 60.0)
++	if page == null:
++		_fail("album: Journal page never loaded")
++		return
++	var journal := page as Control
++	await SmokeWait.until(func() -> bool:
++		return not bool(journal.call("is_building")) and _cb_rows(journal) >= 6, 30.0)
+ 	var seen := {}
+ 	var crystals := 0
+ 	for row in journal.find_children("*", "CollectionJournalRow", true, false):
+diff --git a/game/scripts/dev/text_clip_audit_smoke.gd b/game/scripts/dev/text_clip_audit_smoke.gd
+index 2270951..51afb49 100644
+--- a/game/scripts/dev/text_clip_audit_smoke.gd
++++ b/game/scripts/dev/text_clip_audit_smoke.gd
+@@ -18,6 +18,7 @@ extends SceneTree
+ ## Pokretanje: godot --headless --path game -s res://scripts/dev/text_clip_audit_smoke.gd
+ 
+ const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
++const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+ const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
+ ## Settings na zatvaranju snimi settings.cfg (i Reduce motion iz testa) — vraća se na kraju.
+ const SETTINGS_CFG := "user://settings.cfg"
+@@ -322,6 +323,16 @@ func _setup_state() -> void:
+ 		found[tp] = true
+ 
+ 
++## Stanje, ne vrijeme (#115): sheet klizi najviše 1/30 s po frejmu (SheetSlide), pa na sporom
++## laptopu poslije „0,6 s" još putuje — tekst koji tada viri ispod ruba stranice bi se brojao
++## kao odsječen. Audit tek kad sheet stane.
++func _sheet_still(home: Node, panel_prop: String) -> void:
++	var panel := home.get(panel_prop) as Control
++	await _wait(0.1)
++	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
++	await _wait(0.1)
++
++
+ func _audit_home() -> void:
+ 	var home := await _go(MetaHubPages.MAIN)
+ 	var stage: Node = home.get_node("%SeasonStage")
+@@ -333,11 +344,11 @@ func _audit_home() -> void:
+ 	await _wait(0.8)
+ 	await _audit("home field")
+ 	home.call("_open_upgrades_sheet")
+-	await _wait(0.6)
++	await _sheet_still(home, "upgrades_panel")
+ 	await _audit("upgrades sheet")
+ 	home.call("_close_upgrades_sheet")
+ 	home.call("_open_basket_picker")
+-	await _wait(0.6)
++	await _sheet_still(home, "picker_panel")
+ 	await _audit("basket picker")
+ 	home.call("_close_basket_picker")
+ 	# Build 23 · G1: modal Daily goals (Claim, bonus, „New goals tomorrow", red „Added from yesterday").
+diff --git a/game/scripts/dev/wardrobe_smoke.gd b/game/scripts/dev/wardrobe_smoke.gd
+index 1b11bd0..41d96c0 100644
+--- a/game/scripts/dev/wardrobe_smoke.gd
++++ b/game/scripts/dev/wardrobe_smoke.gd
+@@ -12,6 +12,10 @@ extends SceneTree
+ ##  7. svaki recolor ključ postoji u pip parts SVG-ima, atlas skina se rasterizuje;
+ ##  8. Android back zatvara (i snima) ormar, ne polje; nema riječi „Save".
+ ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
++## Build 23 (#115): zatvaranje ormara (0,28 s) i skok Pipa poslije njega se čekaju kao STANJE —
++## „0,45 s pa provjeri" je pucalo kad jedan spor frejm pređe i kraj animacije i tajmer.
++
++const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+ 
+ const DEMO := preload("res://scripts/dev/wardrobe_demo_catalog.gd")
+ const PAGE := Vector2(1080.0, 1633.0)
+@@ -57,6 +61,12 @@ func _settle(frames: int = 6) -> void:
+ 		await process_frame
+ 
+ 
++## Ormar je do kraja zatvoren (sljedeći open() inače izađe odmah jer je još „otvoren").
++func _closed() -> void:
++	await SmokeWait.until(func() -> bool: return not bool(_w.call("is_open")) and not bool(_w.call("is_closing")), 5.0)
++	await _settle(2)
++
++
+ func _run() -> void:
+ 	_check_catalog()
+ 	_check_recolor()
+@@ -85,7 +95,8 @@ func _run() -> void:
+ 		_fail("could not open the season field")
+ 		_finish()
+ 		return
+-	await create_timer(1.2).timeout
++	await _settle(2)
++	await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
+ 	await _settle(4)
+ 	_w = _home.get("wardrobe_sheet") as Node
+ 	if _w == null:
+@@ -279,12 +290,16 @@ func _check_live_flow() -> void:
+ 		_fail("Close did not apply pip_blossom")
+ 	if UiPip.equipped_skin_key() != "blossom":
+ 		_fail("equipped rig skin is '%s', want blossom" % UiPip.equipped_skin_key())
+-	await create_timer(0.45).timeout
++	# Stanje, ne vrijeme (#115): skok (0,56 s) krene kad se sheet zatvori — gleda se svaki frejm.
++	var hop := {"seen": false}
++	await SmokeWait.until(func() -> bool:
++		hop["seen"] = bool(hop["seen"]) or bool(pip.call("is_apply_playing"))
++		return not bool(_w.call("is_open")) and bool(hop["seen"]), 5.0)
+ 	if bool(_w.call("is_open")):
+ 		_fail("sheet still open after Close")
+-	if not bool(pip.call("is_apply_playing")):
++	if not bool(hop["seen"]):
+ 		_fail("ApplyMoment hop did not start")
+-	await create_timer(0.7).timeout
++	await SmokeWait.until(func() -> bool: return not bool(pip.call("is_apply_playing")), 5.0)
+ 
+ 	_w.call("open", "", false)
+ 	await _settle(2)
+@@ -296,7 +311,7 @@ func _check_live_flow() -> void:
+ 	(_w.get_node("WardrobeScrim") as Control).gui_input.emit(ev)
+ 	if str(_gs.call("get_equipped_cosmetic", "pip_skin")) != "":
+ 		_fail("scrim tap did not apply Default")
+-	await create_timer(0.45).timeout
++	await _closed()
+ 
+ 	# Povlačenje: 100 px ostaje, 200 px zatvara.
+ 	_w.call("open", "", false)
+@@ -307,7 +322,7 @@ func _check_live_flow() -> void:
+ 	_w.call("simulate_drag", 200.0)
+ 	if not bool(_w.call("is_closing")) and bool(_w.call("is_open")):
+ 		_fail("drag 200 px did not close the sheet")
+-	await create_timer(0.45).timeout
++	await _closed()
+ 
+ 	# Slot koji se ne vidi na polju → toast iz slot.toast.
+ 	_w.call("open", "", false)
+@@ -394,7 +409,7 @@ func _check_back() -> void:
+ 		_fail("back did not close the wardrobe")
+ 	if not bool(_gs.get("home_season_field_open")):
+ 		_fail("back closed the field instead of the wardrobe")
+-	await create_timer(0.45).timeout
++	await _closed()
+ 
+ 
+ # ShopLink → Shop · Looks (jedini put u Shop iz ormara); zatvaranje = snimanje.
+@@ -412,7 +427,8 @@ func _check_shop_link(hub: Control) -> void:
+ 		_fail("ShopLink cell missing")
+ 		return
+ 	link.call("simulate_tap")
+-	await create_timer(1.0).timeout
++	await SmokeWait.until(func() -> bool:
++		return not bool(_w.call("is_open")) and int(hub.call("current_page_index")) == 0, 10.0)
+ 	if bool(_w.call("is_open")):
+ 		_fail("ShopLink did not close the wardrobe")
+ 	if int(hub.call("current_page_index")) != 0:

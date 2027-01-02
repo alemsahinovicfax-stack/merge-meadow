@@ -10,6 +10,7 @@ extends SceneTree
 ##  5. Home polje: stanja prate GameState; tap na spreman sanduk i dalje otvara poklon.
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const CARD := "res://scripts/ui/home_gift_card.gd"
 const TEX := {
 	"ready": "res://assets/home/daily_chest_ready.svg",
@@ -197,10 +198,14 @@ func _run() -> void:
 	_gs.set("tutorial_complete", true)
 	_gs.set("last_daily_chest_day", "")
 	change_scene_to_file("res://scenes/meta/meta_hub.tscn")
-	await _wait(2.5)
-	var hub: Node = current_scene
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var menu: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
+	# Stanje, ne vrijeme (#115): stranice huba se učitavaju u pozadini (pod punim CPU-om i 20+ s).
+	var menu: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if menu == null:
+		_fail("hub never loaded")
+		CampSmokeUtil.restore_save(self, _backup)
+		quit(1)
+		return
+	await _frames(2)
 	var stage: Node = menu.get_node("%SeasonStage")
 	_gs.call("set_active_season", "country_bloom")
 	stage.call("show_season", "country_bloom", false)
@@ -241,7 +246,10 @@ func _run() -> void:
 		var up := down.duplicate() as InputEventMouseButton
 		up.pressed = false
 		root.push_input(up, true)
-		await _wait(1.0)
+		# Stanje, ne vrijeme (#115): čekaj da je današnji poklon uzet i sanduk otvoren (rok 8 s), ne 1 s.
+		var today := Time.get_date_string_from_system()
+		await SmokeWait.until(func() -> bool:
+			return str(_gs.get("last_daily_chest_day")) == today and str(gift.call("chest_state")) == "open", 8.0)
 		if str(_gs.get("last_daily_chest_day")) != Time.get_date_string_from_system():
 			_fail("tapping the ready chest should claim today's gift")
 		if str(gift.call("chest_state")) != "open":
