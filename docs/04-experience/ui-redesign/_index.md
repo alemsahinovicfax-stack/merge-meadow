@@ -20,7 +20,7 @@ Potpuna promjena izgleda i UI/UX-a počinje od Shopa i Journala. Prije redizajna
 | `snimci/shop/`, `snimci/journal/` | Shop i Journal na 1080×2400 (20:9) i 1080×1920 (16:9), stanja na 20:9, duge slike cijelih tabova (spisak u inventaru) |
 | `snimci/ostalo/` | Ostali ekrani na 1080×2400 (spisak ispod) |
 
-**Kako se snima:** `.\scripts\ui-redesign-capture.ps1` (dijelovi `shop`, `shop_iap`, `journal`, `other`) → `game/scripts/dev/ui_redesign_capture.gd`. Hub se crta u SubViewport u logičkim px telefona, prozor je van ekrana, bez zvuka; save je kopija probnog savea (`%TEMP%\mm_preview_b23`: Amber Canopy, 15 000 coina), animacije uključene.
+**Kako je snimljeno (2026-12-25, stari ekrani prije redizajna):** `.\scripts\ui-redesign-capture.ps1` (dijelovi `shop`, `shop_iap`, `journal`, `other`) → `game/scripts/dev/ui_redesign_capture.gd`. Obje skripte su obrisane u koraku UZ (2027-01): tih ekrana više nema, a Journal dio je pucao na novom Journalu. Vrati ih iz gita (`f658c73`) ako zatreba stari kod. Nove ekrane snimaju skripte paketa (`*_matrix_capture.gd`, `screen-matrix.ps1`). Hub se crta u SubViewport u logičkim px telefona, prozor je van ekrana, bez zvuka; save je kopija probnog savea (`%TEMP%\mm_preview_b23`: Amber Canopy, 15 000 coina), animacije uključene.
 
 ## Ostali ekrani (`snimci/ostalo/`, 1080×2400)
 
