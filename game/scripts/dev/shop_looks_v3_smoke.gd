@@ -61,6 +61,19 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 
+## Pop-up potpuno otvoren (ShopSheet.is_fully_open): na sporom FPS-u SheetSlide traje duže od fiksnog
+## čekanja, a bina, X i dugmad dotle još putuju — tap na staro mjesto pogodi nešto drugo (integracija 2. 1.).
+func _wait_fully_open(s: Node, limit: float = 4.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(limit * 1000.0):
+		if bool(s.call("is_fully_open")):
+			return true
+		if not bool(s.call("is_open")) or bool(s.call("is_closing")):
+			return false
+		await process_frame
+	return bool(s.call("is_fully_open"))
+
+
 func _touch(pos: Vector2, pressed: bool) -> void:
 	var ev := InputEventScreenTouch.new()
 	ev.index = 0
@@ -387,6 +400,8 @@ func _check_sheet_skin() -> void:
 	if not bool(stage.call("is_prepared", "frost")):
 		_fail("Frost stage did not get ready in 6 s")
 		return
+	if not await _wait_fully_open(sheet):
+		_fail("Frost pop-up did not settle in 4 s")
 	await _wait(0.8)
 	var actor := stage.get("actor") as Node
 	if actor == null or not bool((actor as CanvasItem).visible) or str(actor.get("skin")) != "frost":
@@ -574,6 +589,8 @@ func _check_reduce_motion() -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 4000 and not bool(stage.call("is_prepared", "frost")):
 		await process_frame
+	if not await _wait_fully_open(sheet):
+		_fail("Reduce motion: Frost pop-up did not settle in 4 s")
 	await _frames(2)
 	if absf(stage.position.x) > 0.5:
 		_fail("Reduce motion: stage should enter without sliding (x %.1f)" % stage.position.x)

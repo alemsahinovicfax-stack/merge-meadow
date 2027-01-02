@@ -167,11 +167,13 @@ func _sheet() -> Node:
 	return _looks.call("get_sheet") as Node
 
 
+## Otvaranje: čeka da pop-up potpuno stane (ShopSheet.is_fully_open) — na sporom FPS-u klizanje traje duže
+## od fiksnog čekanja, a X i dugmad dotle još putuju (tap na staro mjesto pogodi binu).
 func _wait_sheet(open: bool) -> void:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
+	while Time.get_ticks_msec() - t0 < 4000:
 		var s := _sheet()
-		var now_open := bool(s.call("is_open")) and not bool(s.call("is_closing"))
+		var now_open := bool(s.call("is_fully_open"))
 		if now_open == open and (open or not bool(s.call("is_open"))):
 			break
 		await process_frame
@@ -294,6 +296,7 @@ func _check_filter_fast_taps() -> void:
 	if bool(s.call("is_open")):
 		if str(s.get("item_id")) != a_id:
 			_fail("N-63: the fast taps opened the pop-up of %s, not of the bought %s" % [s.get("item_id"), a_id])
+		await _wait_sheet(true)
 		await _tap(s.get("close_button") as Control)
 		await _wait_sheet(false)
 	_looks.call("set_filter", 0)
@@ -486,6 +489,7 @@ func _check_spotlight_hold() -> void:
 	if _owns(below_id) != below_owned:
 		_fail("N-72: the fast taps changed %s under the bought card" % below_id)
 	if bool(s.call("is_open")):
+		await _wait_sheet(true)
 		await _tap(s.get("close_button") as Control)
 		await _wait_sheet(false)
 	_flow.call("cancel_confirm")

@@ -10,7 +10,7 @@ povezano:
   - shop-looks
   - fps-budzet-godot
   - greske-katalog
-ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (+ review N-63–N-68 i N-72 popravljen, Trail v2 uključen: prekidač On / Off, zaključani sezonski ukrasi N-70 — 1. 1. 2027) (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, pečenje 163 slike, testovi i FPS.
+ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (+ review N-63–N-68 i N-72 popravljen, Trail v2 uključen: prekidač On / Off, zaključani sezonski ukrasi N-70 — 1. 1. 2027; smokeovi čekaju da pop-up stane prije tapa na X — 2. 1.) (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, pečenje 163 slike, testovi i FPS.
 ---
 
 # U2 · Shop › Looks v3 — izvještaj
@@ -90,6 +90,35 @@ Na `bd2049a` pada već na prvom prozoru (nema pop-upa) i na „✓ Yours". Rezul
   ispod, pa tap otvori pop-up (tamo je Take off). `ShopBuyButton.pass_when_idle` (Looks ga uključi):
   ugašeno dugme ima `MOUSE_FILTER_IGNORE`; `ShopCard._card_input` preskače dodir na dugmetu samo kad
   dugme samo prima dodir. Ostale kartice (Boosters, Seasons, Support) ne mijenjaju ništa.
+
+### Smoke je tapkao X dok pop-up još klizi (2. 1. 2027, `9166e9f`)
+
+- **Simptom (integracija, `ea1dd5e`):** `looks_no_dead_tap_smoke` u `[mouse]` režimu povremeno pada
+  na „X did not close the pop-up" (3 od 3 puta), u `_check_card()` korak 1.
+- **Uzrok:** smoke je poslije otvaranja pop-upa čekao fiksnih 0,45 s pa kliknuo X. `SheetSlide` prva
+  2 frejma drži sheet ispod ekrana i pomjera najviše 1/30 s po frejmu, pa na ~13–16 FPS klizanje traje
+  duže od `T_IN` (0,32 s). Klik padne 60–200 px ispod mjesta gdje X stane, u `SheetPreview`. Na ~22 FPS
+  (40 ms) se ne vidi: ease-out do tada skoro dovede panel na mjesto.
+- **Popravka:** `ShopSheet.is_fully_open()` (kao `SeasonSheet.is_fully_open`): otvoren, ne zatvara se,
+  nema klizanja ni tweena vraćanja, ništa se ne vuče. Resize u `shop_sheet.gd` koristi istu provjeru,
+  pa igra radi isto. Smokeovi čekaju to (najviše 4 s, pa poruka „did not settle") prije tapa na X ili
+  dugme u pop-upu: `looks_no_dead_tap`, `looks_review_fixes`, `looks_trail_switch`, `shop_looks_v2`,
+  `shop_looks_v3`, `look_sheet`. `back_button` već čeka `SeasonSheet.is_fully_open`; `touch_scroll`,
+  `shop_shell`, `wardrobe` ne tapkaju Looks pop-up poslije fiksnog čekanja.
+- **Provjera** (`smoke-all -FrameDelayMs`, jedan radnik):
+
+  | Šta | Kašnjenje frejma | Rezultat |
+  |---|---|---|
+  | Stari smoke (`ea1dd5e`) | 40 ms (~22 FPS) | prolazi (ne reproducira) |
+  | Stari smoke (`ea1dd5e`) | 70 ms (~13 FPS) | **pada**: 2 × „X did not close the pop-up" `[mouse]` |
+  | Novi `looks_no_dead_tap` | 40 ms | 5 / 5 OK (miš + prst u svakom) |
+  | Novi `looks_no_dead_tap` | 70 ms | 3 / 3 OK |
+  | Ostalih 5 promijenjenih | 40 ms | 5 / 5 OK |
+  | 9 Looks / Shop smokeova | 0 | 9 / 9 OK |
+  | GUT | — | 898 / 898 |
+
+- **#512 ponovo:** „X did not close" pod gušenjem (malo RAM-a) je vjerovatno isti uzrok: gušenje
+  spusti FPS, a fiksno čekanje tapne pop-up u pokretu. Sad smoke čeka da pop-up stane.
 
 ## Trail v2 u Looksu (N-71, N-70; 1. 1. 2027)
 
@@ -450,9 +479,11 @@ sezonskih, prekidač, katanac). Redom A B A B, 2 ponavljanja u krugu → medijan
 | `9fe8176` | `test_look_stages`: Trail je sad slot s više stvari |
 | `21dadee` | N-70 test: korak 7 u `looks_trail_switch_smoke`, zaključana kartica u `looks_no_dead_tap` |
 | `4dc97b3` | N-70: zaključan sezonski ukras pokazuje razlog umjesto cijene |
-| _(zadnji)_ | Izvještaj: Trail v2 u Looksu (N-70, N-71), FPS A/B Trail |
+| `ea1dd5e` | Izvještaj: Trail v2 u Looksu (N-70, N-71), FPS A/B Trail |
+| `9166e9f` | Looks smokeovi čekaju da pop-up stane prije tapa na X (`ShopSheet.is_fully_open`) |
+| _(zadnji)_ | Izvještaj: X u pop-upu na sporom FPS-u, #521 |
 
-## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, #505–512 za review, #513+ za krug 4 i Trail v2)
+## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, #505–512 za review, #513+ za krug 4 i Trail v2, #521+ za X-pad)
 
 `greske-katalog.md` je zajednički fajl: unose upisuje UZ / koordinator.
 
@@ -526,6 +557,11 @@ sezonskih, prekidač, katanac). Redom A B A B, 2 ponavljanja u krugu → medijan
   `is_multi_wear("trail") == false` („čeka set_trail_enabled"). GUT nije pušten na WIP grani (Trail commit
   bez testova je lomio svoje testove), pa je test pao tek na kraju. Poslije spajanja grane s API-jem pusti
   cijeli GUT prije prenošenja UI commitova; test šava neka u poruci kaže koja grana ga otvara.
+- **#521 — fiksno čekanje pa tap u sheet koji još klizi (smoke „X did not close").** `SheetSlide` ima
+  warm-up frejmove i najviše 1/30 s po frejmu, pa na sporom FPS-u (gušenje, integracija) klizanje traje
+  duže od `T_IN` i tap padne ispod dugmeta. Smoke čeka `is_fully_open()` sheeta (`ShopSheet`,
+  `SeasonSheet`), nikad `T_IN + x`. Provjera: `smoke-all -FrameDelayMs 70` (40 ms ne reproducira, jer
+  ease-out do tada skoro završi). Vjerovatno i uzrok #512.
 - **#474 — Gradient id u regexu pečenja** (bilo #340 u nacrtu U2-a): `s-sun` / `g-sun` su
   `radialGradient` id-jevi, pa ih `extract` „nađe", a PNG ispadne prazan. Regex dijelova mora gađati
   samo crteže (`cloud-*`).

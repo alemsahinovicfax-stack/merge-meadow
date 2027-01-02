@@ -116,6 +116,13 @@ func is_closing() -> bool:
 	return _closing
 
 
+## Potpuno otvoren: ulaz (klizanje ili vraćanje usred zatvaranja) je gotov, panel stoji, ništa se ne vuče
+## (kao SeasonSheet.is_fully_open). Na sporom FPS-u SheetSlide traje duže od T_IN (MAX_STEP po frejmu),
+## pa X i dugmad do tada još putuju — testovi tapkaju tek kad je ovo true.
+func is_fully_open() -> bool:
+	return _open and not _closing and _tween == null and _slide == null and not _drag_on
+
+
 ## Pokaži (sadržaj je već izgrađen). `animated = false`: odmah na mjestu, bez zvuka.
 ## Usred zatvaranja: nazad gore iz trenutnog položaja (tap na istu karticu odmah poslije zatvaranja).
 func open(animated: bool = true) -> void:
@@ -364,7 +371,7 @@ func _notification(what: int) -> void:
 		close()
 	elif what == NOTIFICATION_RESIZED and panel != null:
 		_layout()
-		if _open and not _closing and _tween == null and _slide == null and not _drag_on:
+		if is_fully_open():
 			panel.position.y = open_y()
 
 
