@@ -47,7 +47,7 @@ const STEPS := 9
 ## Komad koji čeka slike scene (finish() ih tu uzme blokirajući).
 const STEP_SCENE := 2
 const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
-## Zahtjev za sliku siguran i u headlessu (#532): tamo je slika odmah tu, bez niti.
+## Zahtjev za sliku siguran i u headlessu (#533): tamo je slika odmah tu, bez niti.
 const TEX_REQUEST := preload("res://scripts/visual/tex_request.gd")
 
 static var _bake: Dictionary = {}

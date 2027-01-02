@@ -1,6 +1,6 @@
 extends SceneTree
 
-## #532: izazovi headless utrku Journala. Stranica Journala traži slike scene (kao pri listanju), a glavni
+## #533: izazovi headless utrku Journala. Stranica Journala traži slike scene (kao pri listanju), a glavni
 ## thread za to vrijeme pravi teksture (kao atlas bine ili cvijeća). Na dummy rendereru spremište tekstura
 ## nije thread-safe (#518, #530), pa se uz slike iz niti povremeno javi „Parameter "t" is null".
 ##   MM_TEX_THREADS=1  stari put: slike u niti (TexRequest.use_threads = true)

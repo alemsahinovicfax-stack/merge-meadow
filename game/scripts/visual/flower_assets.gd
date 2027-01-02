@@ -6,7 +6,7 @@ extends RefCounted
 ## procedural CampPlantDraw fallback.
 
 const DIR := "res://assets/sprites/flowers/"
-## Headless: slika odmah, bez niti (#532). Na telefonu i u prozoru ne radi ništa.
+## Headless: slika odmah, bez niti (#533). Na telefonu i u prozoru ne radi ništa.
 const TEX_REQUEST := preload("res://scripts/visual/tex_request.gd")
 
 ## Misses are cached too — draw_plant runs every frame in Arena/Camp.

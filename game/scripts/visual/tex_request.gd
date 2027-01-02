@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Zahtjev za teksturu u pozadini (`ResourceLoader.load_threaded_request`) koji je siguran i u headlessu
-## (greske-katalog #532). Bez class_name (preload po putanji), pa ne treba skeniranje globalnih klasa.
+## (greske-katalog #533). Bez class_name (preload po putanji), pa ne treba skeniranje globalnih klasa.
 ##
 ## Headless (GUT, smokeovi, `release-check`) crta dummy renderer. Njegovo spremište tekstura nije thread-safe
 ## (`RID_PtrOwner<DummyTexture>`, #518 / #530), pa tekstura koju napravi nit ResourceLoadera može pokvariti

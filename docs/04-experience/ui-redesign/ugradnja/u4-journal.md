@@ -616,7 +616,7 @@ vraćena i provjerena `cmp`).
   ne grade knjigu sinhrono (to je bio frejm od 4–9 ms, #368), a heroj pita `tex()` samo dok slika ne stigne
   (u smokeu 2 frejma).
 
-## Headless učitavanje slika (#532, build 1.1.1)
+## Headless učitavanje slika (#533, build 1.1.1)
 
 Grana `claude/journal-headless-load` od `e25a47d`. Na grani Garderobe je cijeli GUT jednom pao na
 `test_journal_page_orphans` › `test_built_page_still_gets_its_scene` s „Parameter "t" is null". To je ista
@@ -635,7 +635,7 @@ thread-safe.
 - telefon i prozor su nepromijenjeni (posao u niti);
 - `FlowerAssets.prefetch` koriste i Shop, run i boostovi, pa i oni u headlessu više ne pune cvijeće iz niti.
 
-Ostala mjesta (sigurna i nesigurna) i prijedlog za `BackgroundLoad` su u katalogu #532.
+Ostala mjesta (sigurna i nesigurna) i prijedlog za `BackgroundLoad` su u katalogu #533.
 
 **Stari kod pada, novi prolazi** (GUT `test_journal_headless_load`, stari = `e25a47d`):
 

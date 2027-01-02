@@ -1,6 +1,6 @@
 extends GutTest
 
-## #532: u headlessu Journal ne pravi teksture u niti. Dummy renderer nema thread-safe spremište tekstura
+## #533: u headlessu Journal ne pravi teksture u niti. Dummy renderer nema thread-safe spremište tekstura
 ## (#518, #530), pa je slika scene iz niti jednom oborila `test_journal_page_orphans` („Parameter "t" is null").
 ## Zahtjev i dalje postoji, kao na telefonu (napušteni zahtjevi se i dalje preuzimaju, N-53), ali je odmah
 ## gotov: slika je učitana na glavnom threadu. Na starom kodu je zahtjev u tom trenutku još u niti.

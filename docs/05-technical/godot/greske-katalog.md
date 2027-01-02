@@ -3122,7 +3122,7 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 **Rješenje:** `-Workers` je po defaultu 0 = auto (`Get-SmokeWorkerPlan` u `godot-lib.ps1`): eksplicitni `-Workers N` radi kao prije, zatim env `MM_SMOKE_WORKERS`, inače `floor((slobodni MB − 400) / 600)` iz `Win32_OperatingSystem.FreePhysicalMemory`, najmanje 1, najviše 4 (i ne više nego testova). Ispis: `smoke-all: workers auto = N (free X MB)`. Retry kapije ostaje `-Workers 1`. Selftest kapije (dio `workers`) vrti pravu `smoke-all.ps1` s lažnim Godotom: env 1 → 1 radnik, env 9 sa 3 smokea → 3, `-Workers 1` pobijedi env, auto odgovara formuli; stari `smoke-all` (`cfc5dfb`) pada na 3 od 14 provjera.
 **Pravilo:** broj paralelnih Godota se računa iz slobodnog RAM-a u trenutku pokretanja, ne zadaje se konstantom. Skripta koju pokreće kapija ispiše koliko je radnika uzela i zašto, da se iz loga vidi je li pad od koda ili od mašine.
 
-## #532 — Journal u headlessu učitava slike u niti: isti „t is null" kao bina (#518 / #530)
+## #533 — Journal u headlessu učitava slike u niti: isti „t is null" kao bina (#518 / #530)
 
 **Datum:** 2027-01-02 (grana `claude/journal-headless-load`, build 1.1.1)
 **Simptom:** cijeli GUT jednom pao na `test_journal_page_orphans` › `test_built_page_still_gets_its_scene`: „Parameter "t" is null" (Unexpected Errors). Rijetko, kao i bina prije #530. Isti pad može oboriti GUT u `release-check`.
