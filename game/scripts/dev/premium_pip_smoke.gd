@@ -113,7 +113,7 @@ func _run() -> void:
 	if not bool(seen["busy"]):
 		_fail("expected money.busy while buying, got %s" % seen["last"])
 	await SmokeWait.until(func() -> bool:
-		return str(card.call("get_state")) == "owned" and bool(card.call("is_worn")) \
+		return str(card.call("get_state")) == _V2.WEARING_STATE and bool(card.call("is_worn")) \
 			and str(shop.call("get_toast_text")).contains("Sir Pip"), 5.0)
 
 	# 3 — kupljen i nošen
