@@ -2536,6 +2536,14 @@ GUT `test_save_guard` (5). Dokaz:
 **Rješenje:** nije urađeno. Commit iz jednog worktreeja bi u checkoutu koji ih ima kao necommitane srušio `git pull --ff-only` („untracked working tree files would be overwritten"). Prijedlog: jedan commit na masteru kad je glavni checkout čist (ili tamo prvo obrisati necommitane `.uid`).
 **Pravilo:** nova skripta ide u commit zajedno sa svojim `.uid` (pokreni import prije commita); tuđe necommitane `.uid` ne commitaj usput.
 
+## #374 — niz letova s jednim knjigovodstvom na kraju: brojač coina skoči na novčanik pa padne
+
+**Datum:** 2027-01-02 (UZ dodatak, grana `claude/redesign-uz` `043fc3e` / `715f609`; review „Sitnice bez ID-a (U4)", #362)
+**Simptom:** Journal „Collect N": novčanik se podigne na tap, a prvi cvjetovi lete bez iznosa u zraku; zbir javi tek zadnji cvijet poslije (N − 1) × 90 ms. Svaki `refresh_top_bar` u tom razmaku (promjena stranice, zatvaranje Settingsa, sletanje drugog claima) pokaže pun novčanik, pa brojač padne za zbir i opet raste.
+**Uzrok:** knjigovodstvo „u zraku" je čekalo kraj niza, a razmak između letova je vodio ekran (Journal) koji može nestati.
+**Rješenje:** `MetaHubController.show_harvest_series(shots, coins, pieces, stagger_sec)`: cijeli zbir ide u zrak odmah, na tap; svaki komad nosi svoj iznos (`["coin", iznos]`); razmak vode tajmeri huba. Journal samo preda tačke i iznose. Smoke `journal_collect_hold_smoke` (pravi dodir, `refresh_top_bar()` svaki frejm, normalno i Reduce motion): stari kod PADA 4 / 4, novi OK 4 / 4.
+**Pravilo:** cijeli iznos ide u zrak u istom frejmu u kom se upiše u novčanik, a svaki dio leta nosi svoj iznos; tajmere niza drži onaj ko drži knjigovodstvo (hub), ne ekran koji može nestati.
+
 ## #400 — sat koji ne kreće od nule: jedan pozivalac ispravljen, drugi (iz druge grane) ne
 
 **Datum:** 2026-12-29 (sljedeći build · review N-12; #400+ su popravke reviewa)
@@ -3019,6 +3027,14 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 **Uzrok:** smoke čeka fiksno 0,45 s, a `SheetSlide` drži sheet 2 frejma ispod ekrana i pomjera ga najviše 1/30 s po frejmu; na 16–29 FPS (gušenje, integracija) klizanje traje duže od `T_IN` (0,32 s).
 **Rješenje:** `ShopSheet.is_fully_open()` (kao `SeasonSheet`); 6 Looks smokeova čeka taj uslov prije tapa na X ili dugmad pop-upa. Reprodukcija: `smoke-all -FrameDelayMs 70` (40 ms ne reproducira). Vjerovatno i uzrok #512.
 **Pravilo:** smoke čeka stanje sheeta (`is_fully_open()`), nikad `T_IN + x`.
+
+## #522 — „iznad A, ispod B" napisano kao isti z: meni filtera Looksa u ravni s trakom tabova Shopa
+
+**Datum:** 2027-01-02 (pun krug talasa 2 na integraciji; popravka U2, grana `claude/u2-looks-finish` `46b8714` / `3bb5320`; ponavlja #510)
+**Simptom:** `fixes_1016_smoke` pada stalno: „Shop tab bar z 20 must be above looks content (max 20)".
+**Uzrok:** N-67 (`3fd38de`) je traku kategorija stavio na z 19 (`ShopLookCard.TAG_Z + 1`), a meni filtera relativno +1 → 20, koliko i `ShopScreen.TAB_BAR_Z`. „Strogo ispod trake tabova" postalo je izjednačenje koje rješava samo redoslijed u stablu, a #40 traži traku strogo iznad sadržaja.
+**Rješenje:** meni filtera nema svoj z (19, kao traka kategorija); crta se iznad nje jer je dodan poslije nje u istom roditelju. `looks_review_fixes_smoke` sada provjerava i gornju granicu (menu < traka tabova). A/B na integraciji prije popravke: sa z 0 `fixes_1016` i `looks_review_fixes` 2 / 2 OK.
+**Pravilo:** za „iznad A, ispod B" izaberi z strogo između; za dva sloja istog nivoa koristi redoslijed djece istog roditelja, ne +1. Test provjerava obje granice, ne samo onu koju je nalaz imenovao.
 
 ## Brza dijagnostika (kad nešto "ne radi")
 
