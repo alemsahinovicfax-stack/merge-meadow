@@ -1,8 +1,9 @@
 """Merge Meadow — ambijent petlje (sinteza) + sekcija "ambience" u katalogu.
 
 Pokretanje iz roota repoa:
-    python scripts/audio/ambience_gen.py              # sve petlje + katalog
+    python scripts/audio/ambience_gen.py              # sve petlje koje igra pušta + katalog
     python scripts/audio/ambience_gen.py --measure    # samo izmjeri fajlove (i prave) i upiši db
+    python scripts/audio/ambience_gen.py --with-off   # i isključene (proba / slušanje), s "pending"
 Pa import (headless, --import).
 
 Za razliku od efekata (sfx_gen.py, WAV) ambijent je dugačka petlja: OGG mono 24 kHz q3, isto
@@ -10,9 +11,11 @@ kodiranje kao muzika (music_gen.ENCODE), šav bez skoka (music_gen.loop_layer). 
 `lufs` = izmjereno u fajlu (ffmpeg ebur128), `db` = pomak do ciljne glasnoće petlje (TARGET).
 Svira na busu Music (Music slider i mute ga vode), ispod muzike.
 
-Prvi ambijent je za UI redizajn (Shop → lista sezona) — "pending": "ui-redesign", "optional":
-true: igra ga još nigdje ne pušta, a i u redizajnu je opcionalan (odluka vlasnika). Ambijent
-vrta po sezoni (I2, plan-zvuka.md § 4) kasnije može ići ovdje, u isti folder i sekciju.
+Prvi ambijent je za UI redizajn (Shop → lista sezona). Vlasnik ga je isključio (P3,
+plan-ugradnje.md § 6.8), pa od koraka UZ (2027-01) nije u igri ni u katalogu: unos ima "off" i
+generator ga preskače. `--with-off` ga napravi s "pending" (za slušanje ili mockup `?amb=1`); kapija
+(release-check, N-07) tada ne pušta build za produkciju dok ga igra ne pušta. Ambijent vrta po
+sezoni (I2, plan-zvuka.md § 4) kasnije može ići ovdje, u isti folder i sekciju.
 """
 import json
 import os
@@ -54,10 +57,11 @@ def loop_filter(sig, fn):
     return fn(list(sig) + list(sig))[n:]
 
 
-# id: (funkcija, fajl, dužina s, kategorija, dodatna polja)
+# id: (funkcija, fajl, dužina s, kategorija, dodatna polja). "off" = isključen (razlog); ide samo uz
+# --with-off, i tada s "pending".
 AMBIENCE = {
     "amb_shop_seasons": (a_shop_seasons, "shop_seasons.ogg", 20.0, "ui",
-                         {"pending": "ui-redesign", "optional": True,
+                         {"off": "P3: vlasnik isključio ambijent Shopa", "optional": True,
                           "where": "Shop → Seasons, lista sezona (UI redizajn)"}),
 }
 
@@ -75,10 +79,20 @@ def save_catalog(cat):
 def main():
     args = sys.argv[1:]
     measure = "--measure" in args
+    with_off = "--with-off" in args
     os.makedirs(OUT_DIR, exist_ok=True)
     cat = load_catalog()
     amb = cat.setdefault("ambience", {})
     for aid, (fn, fname, sec, kind, extra) in AMBIENCE.items():
+        off = extra.get("off")
+        if off and not with_off:
+            # Isključen: nije u igri ni u katalogu (fajl iz game/ obriši ručno, git rm).
+            amb.pop(aid, None)
+            print(f"{aid:20s} off ({off}) — nije u katalogu; --with-off ga napravi")
+            continue
+        extra = {k: v for k, v in extra.items() if k != "off"}
+        if off:
+            extra["pending"] = "off"
         entry = amb.get(aid, {})
         out = os.path.join(OUT_DIR, fname)
         if entry.get("source") != "real" and not measure:
@@ -96,6 +110,8 @@ def main():
         entry["db"] = round(TARGET[kind] - loud, 1)
         amb[aid] = entry
         print(f"{aid:20s} {entry['sec']:5.1f}s  {loud} LUFS  db {entry['db']:+.1f}  {os.path.getsize(out) // 1024} KB")
+    if not amb:
+        cat.pop("ambience", None)
     save_catalog(cat)
     print("catalog:", CATALOG, len(amb), "ambience")
 

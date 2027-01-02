@@ -468,9 +468,10 @@ def s_discover():
 
 # UI redizajn — Shop (Seasons / Looks / Boosters) i Journal (2026-12, HTML mockupi).
 # Interakcija → zvuk: docs/04-experience/ui-redesign/novi-zvukovi.md. Postojeći zvuk igre ima
-# prednost; ovdje su samo oni kojih u igri nema. U katalogu imaju "pending": "ui-redesign" dok
-# redizajn nije uvezan u igru (audio_smoke tada ne traži poziv u kodu) — kad se uveže, obriši
-# "pending" ovdje i u katalogu.
+# prednost; ovdje su samo oni kojih u igri nema. Uvezani su u igru (U1, U4), pa od koraka UZ
+# (2027-01) nemaju "pending": audio_smoke traži poziv u kodu kao za svaki efekat. Novi efekat za dio
+# koji još nije u igri dobija "pending" ovdje i u katalogu — kapija (release-check, N-07) tada ne
+# pušta build za produkciju.
 
 
 TURN = 0.52   # okret stranice u Journal mockupu (spec § Okret stranice: 520 ms, ease in-out)
@@ -614,14 +615,12 @@ SOUNDS = {
     "loot_reveal": (s_loot_reveal, "game", {"cooldown_ms": 60, "chain": {"window_ms": 600, "step": 2, "max_steps": 6}}),
     "loot_double": (s_loot_double, "reward", {"cooldown_ms": 500}),
     "discover": (s_discover, "reward", {"cooldown_ms": 300}),
-    # UI redizajn (pending — vidi komentar iznad s_journal_page)
-    "journal_page": (s_journal_page, "ui", {"pitch": [0.94, 1.06], "cooldown_ms": 150, "max": 2, "group": "nav",
-                                            "pending": "ui-redesign"}),
-    "journal_season": (s_journal_season, "soft", {"cooldown_ms": 300, "pending": "ui-redesign"}),
-    "collect_all": (s_collect_all, "reward", {"cooldown_ms": 600, "duck": [-6.0, 1.0], "pending": "ui-redesign"}),
+    # UI redizajn (vidi komentar iznad s_journal_page)
+    "journal_page": (s_journal_page, "ui", {"pitch": [0.94, 1.06], "cooldown_ms": 150, "max": 2, "group": "nav"}),
+    "journal_season": (s_journal_season, "soft", {"cooldown_ms": 300}),
+    "collect_all": (s_collect_all, "reward", {"cooldown_ms": 600, "duck": [-6.0, 1.0]}),
     "bloom_step": (s_bloom_step, "ui", {"pitch": [0.99, 1.01], "cooldown_ms": 120, "max": 2,
-                                        "chain": {"window_ms": 700, "step": 2, "max_steps": 2},
-                                        "pending": "ui-redesign"}),
+                                        "chain": {"window_ms": 700, "step": 2, "max_steps": 2}}),
 }
 
 
