@@ -80,7 +80,7 @@ func test_two_jobs_at_once_both_finish() -> void:
 	assert_eq(PriorityLoad.running_count(), 0)
 
 
-## Headless put (bez niti, #518 / #528): isti ugovor — slike stižu odmah, ista putanja dva puta ne smeta.
+## Headless put (bez niti, #518 / #530): isti ugovor — slike stižu odmah, ista putanja dva puta ne smeta.
 func test_without_threads_the_images_load_at_once() -> void:
 	PriorityLoad.use_threads = false
 	var first: Array[String] = [SKY, BACK]
@@ -124,7 +124,7 @@ func _skin_sets() -> Array:
 	return sets
 
 
-## N-75 (#525): brzi ‹ › — svaka nova priprema otkaže staru. U poolu je najviše jedan posao (ranije je svaki
+## N-75 (#527): brzi ‹ › — svaka nova priprema otkaže staru. U poolu je najviše jedan posao (ranije je svaki
 ## start() dobio nit, a niti su čekale na mutexu, pa je „pip atlas" ostajao bez niti), otkazani iz reda se
 ## nikad ne pokrenu, a zadnji dobije svoje slike.
 func test_quick_starts_use_one_thread_and_cancelled_jobs_never_run() -> void:

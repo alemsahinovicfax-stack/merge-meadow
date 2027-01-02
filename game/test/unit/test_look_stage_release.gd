@@ -1,7 +1,7 @@
 ## Bina skina (pop-up Looksa, Ormar): LowRamMode i brzi ‹ ›.
-## N-76 (#526): pod LowRamMode zatvorena bina pusti slike bine i atlase dijelova. Ranije se praznio samo
+## N-76 (#528): pod LowRamMode zatvorena bina pusti slike bine i atlase dijelova. Ranije se praznio samo
 ## rječnik, a teksture su držale mreže PartMotion i _sky / _back / _front, a obje bine žive cijeli hub.
-## #527: › pa odmah ‹ nazad na spreman skin — priprema susjeda ne smije na kraju prepisati binu i Pipa.
+## #529: › pa odmah ‹ nazad na spreman skin — priprema susjeda ne smije na kraju prepisati binu i Pipa.
 extends GutTest
 
 const CANDIDATES := ["pip_frost", "pip_blossom", "pip_sky", "pip_honey", "pip_lantern", "pip_knight"]
@@ -119,7 +119,7 @@ func test_back_to_the_ready_skin_stops_the_neighbours_prep() -> void:
 	assert_true(back != null and back.resource_path.contains("/%s/" % a), "the backdrop is still %s" % a)
 
 
-## #527, kasni slučaj: susjed je već upisao svoje slike i obukao Pipa (atlas Pipa je u kešu, pa priprema stigne
+## #531 (N-77), kasni slučaj: susjed je već upisao svoje slike i obukao Pipa (atlas Pipa je u kešu, pa priprema stigne
 ## do toga prije kraja), a tek onda ‹ nazad. Povratak mora vratiti slike i skin Pipa spremnog skina.
 func test_back_to_the_ready_skin_after_the_neighbour_dressed_the_pip() -> void:
 	if _skins.size() < 2:
@@ -146,3 +146,34 @@ func test_back_to_the_ready_skin_after_the_neighbour_dressed_the_pip() -> void:
 	var back := st.get("_back") as Texture2D
 	assert_true(back != null and back.resource_path.contains("/%s/" % a), "the backdrop is %s again" % a)
 	assert_eq(str(st.get("_shown_key")), a, "and the stage shows %s" % a)
+
+
+## #531, drugi put: priprema susjeda stane bez povratka (bina izađe iz stabla, pa se vrati), a slike i Pip
+## susjeda su već na bini. Sljedeći prikaz spremnog skina mora vratiti njegove slike i Pipa.
+func test_the_ready_skin_comes_back_after_a_prep_stopped_by_leaving_the_tree() -> void:
+	if _skins.size() < 2:
+		return
+	LowRamMode.force(0)
+	var a := _skins[0]
+	var b := _skins[1]
+	UiPip.atlas_for(a)
+	UiPip.atlas_for(b)
+	var st := _stage()
+	assert_true(await _show(st, a), "shows %s" % a)
+	st.show_skin(b, 1)
+	var t0 := Time.get_ticks_msec()
+	while st.actor.skin != b and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	assert_eq(st.actor.skin, b, "the neighbour's prep dressed the Pip in %s" % b)
+	var parent := st.get_parent()
+	parent.remove_child(st)
+	parent.add_child(st)
+	assert_eq(str(st.get("_prep_key")), "", "leaving the tree stopped the prep")
+	assert_eq(str(st.get("_ready_key")), a, "%s is still the ready skin" % a)
+	st.show_skin(a, -1)
+	await get_tree().process_frame
+	assert_eq(st.actor.skin, a, "the Pip wears %s again" % a)
+	var back := st.get("_back") as Texture2D
+	assert_true(back != null and back.resource_path.contains("/%s/" % a), "the backdrop is %s again" % a)
+	var sky := st.get("_sky") as Texture2D
+	assert_true(sky != null and sky.resource_path.contains("/%s/" % a), "the sky is %s again" % a)

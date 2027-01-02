@@ -10,7 +10,7 @@ extends RefCounted
 ## Posao koji još radi pri izlasku se sačeka (GDScript u threadu dok se skripte gase = pad, #31).
 ##
 ## Jedan posao u poolu u isto vrijeme, ostali čekaju u redu na glavnom threadu (kao UiPip._job_queue).
-## Ranije je svaki start() odmah dobio nit, a niti su čekale jedna drugu na mutexu (#525): brzi ‹ › je
+## Ranije je svaki start() odmah dobio nit, a niti su čekale jedna drugu na mutexu (#527): brzi ‹ › je
 ## zauzeo sve niti poola, „pip atlas" je čekao pa se rasterizovao na glavnom threadu, a zadnji skin je
 ## čekao sve ranije (mutex nije FIFO). Vlasnik koji odustane zove `cancel()`: posao u redu se ne pokrene,
 ## a posao koji radi se ne prekida, ali se njegovi rezultati puste čim se sačeka. Dok ima posla, pumpa
@@ -20,7 +20,7 @@ extends RefCounted
 ## thread koji pravi svoje teksture povremeno daju „Parameter "t" is null" u texture_2d_initialize (#518;
 ## `RID_PtrOwner<DummyTexture>` nije thread-safe, a RID se pravi na niti; GLES3 ima thread-safe
 ## `RID_Owner<Texture, true>`). Zato headless učitava odmah, na glavnom threadu, bez ijedne niti (kao
-## `GameState.save_async_enabled`). Kroz red BackgroundLoada je i dalje padalo (1 od 14 punih GUT-ova, #528:
+## `GameState.save_async_enabled`). Kroz red BackgroundLoada je i dalje padalo (1 od 14 punih GUT-ova, #530:
 ## slike napuštene pripreme se još učitavaju u niti dok sljedeći test gradi atlas dijelova). Testovi loadera
 ## uključe `use_threads` da provjere i put s niti.
 

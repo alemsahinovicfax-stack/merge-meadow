@@ -4,7 +4,7 @@ extends SceneTree
 ## statičkim kešom atlasa dijelova. Tok: Shop › Looks pop-up Frost Pipa → zatvori → Ormar (nošen Blossom) →
 ## zatvori → opet pop-up Frost Pipa: bina mora imati oblake / pahulje (part_count kao prvi put), a ne samo
 ## pozadinu i Pipa. Pa isto uz LowRamMode (zatvaranje pusti sve, i svoj skin): isti pop-up, isti skin.
-## N-76 (#526): pod LowRamMode zatvorena bina (pop-up Looksa i Ormar) ne drži nijednu sliku ni atlas dijelova.
+## N-76 (#528): pod LowRamMode zatvorena bina (pop-up Looksa i Ormar) ne drži nijednu sliku ni atlas dijelova.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")

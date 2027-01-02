@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Bina Looksa poslije brzih ‹ › (N-75, greske-katalog #525): pop-up Shop › Looks za Frost Pipa, bina
+## Bina Looksa poslije brzih ‹ › (N-75, greske-katalog #527): pop-up Shop › Looks za Frost Pipa, bina
 ## spremna, pa 8 tapova (razmak MM_STEP_MSEC, default 120 ms): ‹ pa 7 × ›. Lista ima 8 skinova, pa bi 8 × ›
 ## vratilo na Frost (već spreman); ovako zadnji skin nije bio viđen, a usput se prođe i povratak na Frost. Mjeri od zadnjeg tapa: kad je atlas Pipa
 ## zadnjeg skina spreman, kad bina pokaže zadnji skin, najgori frejm, koliko atlasa Pipa je rađeno na glavnom

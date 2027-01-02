@@ -83,13 +83,13 @@ var _ready_key: String = ""
 ## sama (#524). Prazno = nije držan (LowRamMode park): prepare() tada sprema skin iznova.
 var _ready_cache: Dictionary = {}
 ## Slike i redovi spremnog skina (sky, back, front, rows). Priprema susjeda ih upiše prije kraja (uz Pipa), pa
-## ih povratak na spreman skin vraća odavde (#527).
+## ih povratak na spreman skin vraća odavde (#531, N-77).
 var _ready_art: Dictionary = {}
 var _token: int = 0
 ## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde. Nova priprema
-## i izlazak iz stabla ga otkažu (#525).
+## i izlazak iz stabla ga otkažu (#527).
 var _art: PriorityLoad = null
-## LowRamMode: park() je tražio da se sve pusti, čim se bina sakrije (kraj animacije zatvaranja, #526).
+## LowRamMode: park() je tražio da se sve pusti, čim se bina sakrije (kraj animacije zatvaranja, #528).
 var _release_pending: bool = false
 var _seq: int = 0
 var _pip_x: float = 480.0
@@ -169,11 +169,13 @@ func prepare(key: String) -> void:
 		return
 	if key == _ready_key:
 		if not _ready_cache.is_empty():
-			# Nazad na spreman skin (› pa ‹ prije nego je susjed spreman): priprema susjeda staje. Inače bi
-			# na kraju prepisala slike bine i Pipa preko ovog skina (#527).
+			# Nazad na spreman skin (› pa ‹ prije nego je susjed spreman): priprema susjeda staje, inače bi na
+			# kraju prepisala slike bine i Pipa preko ovog skina (#529). Slike i Pip spremnog skina se vrate ako
+			# ih je susjed već upisao (#531). Vraća se na svakom povratku, ne samo dok priprema teče: tako ni
+			# priprema prekinuta drugim putem (izlazak iz stabla) ne ostavi tuđe slike na spremnom skinu.
 			if not _prep_key.is_empty():
 				_stop_prep()
-				_restore_ready()
+			_restore_ready()
 			return
 		# Spreman, ali atlas dijelova je pušten (LowRamMode park): bez ovoga bina bez oblaka i latica (#524).
 		_ready_key = ""
@@ -183,22 +185,30 @@ func prepare(key: String) -> void:
 
 
 ## Vrati slike, redove i Pipa spremnog skina: priprema susjeda ih je možda već upisala prije nego je
-## stala (#527; na telefonu dok gradi poglede Pipa, headless čim je atlas Pipa u kešu).
+## stala (#531; na telefonu dok gradi poglede Pipa, 2–3 frejma; headless čim je atlas Pipa u kešu).
+## Kad je na bini već spreman skin, ne radi ništa.
 func _restore_ready() -> void:
 	if _ready_art.is_empty():
 		return
-	_sky = _ready_art.get("sky") as Texture2D
-	_back = _ready_art.get("back") as Texture2D
-	_front = _ready_art.get("front") as Texture2D
-	_rows = _ready_art.get("rows", {}) as Dictionary
-	if actor != null and actor.skin != _ready_key:
+	var sky := _ready_art.get("sky") as Texture2D
+	var back := _ready_art.get("back") as Texture2D
+	var front := _ready_art.get("front") as Texture2D
+	var rows := _ready_art.get("rows", {}) as Dictionary
+	var pip_ok := actor == null or actor.skin == _ready_key
+	if pip_ok and _sky == sky and _back == back and _front == front and is_same(_rows, rows):
+		return
+	_sky = sky
+	_back = back
+	_front = front
+	_rows = rows
+	if not pip_ok:
 		actor.set_skin(_ready_key)
 	queue_redraw()
 	_front_node.queue_redraw()
 
 
 ## Priprema u toku staje (provjera tokena), a njen posao učitavanja se otkaže: posao u redu se ne pokrene,
-## pa zadnji skin poslije brzih ‹ › ne čeka ranije (#525).
+## pa zadnji skin poslije brzih ‹ › ne čeka ranije (#527).
 func _stop_prep() -> void:
 	_token += 1
 	_prep_key = ""
@@ -380,7 +390,7 @@ func park() -> void:
 	_bubble.visible = false
 	var keep: Array[String] = []
 	if LowRamMode.on():
-		# Sve se pusti kad se bina sakrije: za vrijeme animacije zatvaranja bina je još na ekranu (#526).
+		# Sve se pusti kad se bina sakrije: za vrijeme animacije zatvaranja bina je još na ekranu (#528).
 		_release_pending = true
 		if not is_visible_in_tree():
 			_release_art()
@@ -390,7 +400,7 @@ func park() -> void:
 
 
 ## LowRamMode, bina zatvorena: pusti slike bine, atlase dijelova (mreže PartMotion i svoj atlas) i pripremu
-## u toku (#526). Ranije se praznio samo rječnik, a teksture su držale mreže i _sky / _back / _front, dok
+## u toku (#528). Ranije se praznio samo rječnik, a teksture su držale mreže i _sky / _back / _front, dok
 ## obje bine (pop-up Looksa, Ormar) žive cijeli hub: ušteda je bila nula, a ponovno otvaranje istog skina je
 ## kratko držalo dva atlasa. Isti skin se na sljedećem otvaranju sprema iznova.
 func _release_art() -> void:
