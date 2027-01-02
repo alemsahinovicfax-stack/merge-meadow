@@ -143,22 +143,21 @@ func _run() -> void:
 	if not bool(home.call("is_gift_claimable")):
 		_fail("Q-12: Gift tile should light up on a new day while Home stays open")
 
-	# Q-09: tabovi Ormara.
+	# Q-09: meni kategorija Ormara (redizajn 2027-01: LooksRail kao u Shop › Looksu) stane u red,
+	# nijedna pilula ne dodiruje ivicu i nijedna nije uža od svog teksta.
 	await _open_wardrobe()
-	# Klase učitane u runtimeu (katalog #250: smoke ne smije statički povući lanac do autoloada).
-	var uw := load("res://scripts/visual/ui_wardrobe.gd") as GDScript
-	var uh := load("res://scripts/visual/ui_home_v3.gd") as GDScript
-	var uwc := uw.get_script_constant_map()
-	var tabs := _wardrobe().get("_tabs_box") as Control
-	var row_w := 0.0
-	for t in tabs.get_children():
-		var tab := t as Control
-		var text_w := float(uh.call("text_w", 900, int(uwc["TAB_FONT"]), str(tab.get("title"))))
-		var natural := int(uw.call("tab_width", text_w))
-		row_w += tab.custom_minimum_size.x
-		if tab.custom_minimum_size.x + 0.5 < float(natural):
-			_fail("Q-09: tab %s %.0f px is narrower than its text needs (%d)" % [tab.get("title"), tab.custom_minimum_size.x, natural])
-	print("Q-09 tabs: %d, row %.0f of %d" % [tabs.get_child_count(), row_w, (uwc["STAGE"] as Vector2i).x])
+	var rail := _wardrobe().call("rail") as Control
+	if not bool(rail.call("pills_fit")):
+		_fail("Q-09: Wardrobe menu pills should fit in one row")
+	var row_end := 0.0
+	for t in _wardrobe().call("get_tabs"):
+		var pill := t as Control
+		row_end = maxf(row_end, pill.get_global_rect().end.x)
+		if pill.size.x + 0.5 < pill.get_combined_minimum_size().x:
+			_fail("Q-09: pill %s %.0f px is narrower than it needs" % [pill.name, pill.size.x])
+	if row_end > rail.get_global_rect().end.x + 0.5:
+		_fail("Q-09: the last pill pokes out of the menu (%.0f > %.0f)" % [row_end, rail.get_global_rect().end.x])
+	print("Q-09 pills: %d, row ends %.0f of %.0f" % [(_wardrobe().call("get_tabs") as Array).size(), row_end, rail.get_global_rect().end.x])
 
 	# Q-04 a: Ormar otvoren → Shop tab → Ormar zatvoren; Shop obuče Frost; Home → Frost ostaje.
 	await _go_page(MetaHubPages.SHOP)

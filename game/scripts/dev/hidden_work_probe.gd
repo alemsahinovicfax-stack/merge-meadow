@@ -266,7 +266,7 @@ func _enter(s: String) -> Dictionary:
 			var ws: Node = _page(MetaHubPages.MAIN).get("wardrobe_sheet")
 			ws.call("open", "country_bloom", false)
 			await _frames(6)
-			var sheet := ws.get("_sheet") as Control
+			var sheet := ws.call("sheet_node") as Control
 			ctx.overlay = ws
 			ctx.cover = sheet.get_global_rect() if sheet != null else Rect2()
 		"settings_over_field":

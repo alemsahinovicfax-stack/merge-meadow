@@ -389,10 +389,13 @@ func _on_wardrobe_link() -> void:
 	if not GameState.meta_hub_active:
 		SceneRouter.change_to(GameState.SCENE_MAIN)
 		return
+	# Ormar (redizajn 2027-01) se otvori na istoj kategoriji kao Looks — na oba puta ispod
+	# (Home u hubu nije u grupi "main_menu", pa ide drugim putem; ranije bez kategorije → uvijek Pip).
+	var category := _category
 	GameState.go_to_meta_page(MetaHubPages.MAIN)
 	for menu in get_tree().get_nodes_in_group("main_menu"):
 		if menu.has_method("open_wardrobe_from_shop"):
-			menu.call("open_wardrobe_from_shop")
+			menu.call("open_wardrobe_from_shop", category)
 			return
 	var hubs := get_tree().get_nodes_in_group("meta_hub")
 	if hubs.is_empty():
@@ -400,7 +403,7 @@ func _on_wardrobe_link() -> void:
 	var host: Node = hubs[0].get_node("RootVBox/SwipePager").call("get_pages_host")
 	var home := host.get_node_or_null("Page_%d" % MetaHubPages.MAIN)
 	if home != null and home.has_method("open_wardrobe_from_shop"):
-		home.call("open_wardrobe_from_shop")
+		home.call("open_wardrobe_from_shop", category)
 
 
 # --- pop-up ---

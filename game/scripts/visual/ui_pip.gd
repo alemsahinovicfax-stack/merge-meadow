@@ -84,6 +84,11 @@ var _after_pose: String = ""
 var _built: bool = false
 ## Rig se ne vidi: AnimationPlayeri i IdleDetail stoje (_sync_hidden).
 var _paused_hidden: bool = false
+## Skriven rig koji prati obučeno (Level Path, Camp, Arena… dok se ne vide): novi skin se sagradi tek kad se
+## rig opet vidi. Ormar (redizajn 2027-01) oblači na svaki tap, a svaki skriven rig je ~4–6 ms gradnje.
+var _skin_stale: bool = false
+## Vidljiv rig čeka atlas novog skina (pravi se na niti) — prazno = ne čeka.
+var _skin_waiting: String = ""
 ## Sagrađeni pogledi koji se sad ne vide (pogled → dijelovi, playeri, tajmer), van stabla. Polje
 ## mijenja „front" ↔ „side" na svakom hodu; nova gradnja je 5–9 ms (37–41 čvor), a povratak
 ## sagrađenog pogleda ~1,5 ms (FPS b24, greske-katalog #200).
@@ -291,8 +296,56 @@ func _ready() -> void:
 
 
 func _on_cosmetics(_slots: Array) -> void:
+	if not follow_equipped:
+		return
+	if _built and is_inside_tree() and not is_visible_in_tree():
+		_skin_stale = equipped_skin_key() != skin
+		return
+	_skin_stale = false
+	_follow_skin(equipped_skin_key())
+
+
+## Rig se opet vidi, a skin se promijenio dok je bio skriven: sagradi ga (van obavještenja o vidljivosti).
+func _apply_stale_skin() -> void:
+	if not _skin_stale or not is_inside_tree() or not is_visible_in_tree():
+		return
+	_skin_stale = false
 	if follow_equipped:
-		set_skin(equipped_skin_key())
+		_follow_skin(equipped_skin_key())
+
+
+## Vidljiv rig obuče novi skin kad mu je atlas spreman. Atlas koji fali bi se inače napravio u ovom
+## frejmu (atlas_for čeka posao na niti ili radi SVG na glavnom threadu): Pip na polju ispod Ormara
+## je pri prvom oblačenju skina bio 200–300 ms na laptopu (greske-katalog #503). Rig do tada nosi stari.
+func _follow_skin(key: String) -> void:
+	if key.is_empty():
+		key = "classic"
+	if not _built or not is_inside_tree() or (key == skin and _skin_waiting.is_empty()) or atlas_ready(key):
+		_skin_waiting = ""
+		set_skin(key)
+		return
+	request_atlas(key)
+	var waiting := not _skin_waiting.is_empty()
+	_skin_waiting = key
+	if not waiting:
+		_wait_skin_atlas()
+
+
+func _wait_skin_atlas() -> void:
+	while not _skin_waiting.is_empty():
+		if not is_inside_tree():
+			# Van stabla: ponovo kad uđe i vidi se (_sync_hidden → _apply_stale_skin).
+			_skin_waiting = ""
+			_skin_stale = true
+			return
+		await get_tree().process_frame
+		if _skin_waiting.is_empty() or not is_inside_tree():
+			continue
+		if atlas_ready(_skin_waiting):
+			var key := _skin_waiting
+			_skin_waiting = ""
+			if follow_equipped:
+				set_skin(key)
 
 
 func _notification(what: int) -> void:
@@ -312,6 +365,8 @@ func _sync_hidden() -> void:
 	if not _built or not is_inside_tree():
 		return
 	var hidden := not is_visible_in_tree()
+	if not hidden and _skin_stale:
+		call_deferred("_apply_stale_skin")
 	if hidden == _paused_hidden:
 		return
 	_paused_hidden = hidden

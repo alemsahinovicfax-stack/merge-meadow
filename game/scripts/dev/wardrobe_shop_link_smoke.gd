@@ -1,9 +1,9 @@
 extends SceneTree
 
-## Build 21 · g6 — Ormar u pravoj igri (headless): nekupljen Blossom (coini) pod velom prima tap →
-## Ormar se zatvori, Shop · Looks skrola na Blossom karticu (vidljiva u skrolu). Sir Pip (Premium)
-## pokriva premium_pip_smoke.
-## Od 2026-12-31 (Pip je jedini pratilac): ovo je dio bivšeg companion_picker_smoke koji važi za Pipa.
+## Build 21 · g6 — Ormar u pravoj igri (headless). Redizajn 2027-01: Ormar pokazuje samo tvoje stvari;
+## ono što nemaš je jedna kartica „+N more in the Shop" na kraju mreže. Tap na nju → Ormar se zatvori,
+## Shop · Looks se otvori na istoj kategoriji (Pip, pa Meadow), zaglavlje kategorije vidljivo u skrolu.
+## I obrnuto: link „Wardrobe" u Looksu otvara Ormar na kategoriji Looksa.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
 
 const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
@@ -80,47 +80,82 @@ func _finish() -> void:
 	quit(0)
 
 
-## Shop (stranica 0) je otvoren i Looks skrol pokazuje Blossom karticu.
-func _shop_shows_blossom(hub: Control) -> bool:
+func _looks(hub: Control) -> Node:
 	if int(hub.call("current_page_index")) != 0:
-		return false
+		return null
 	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
 	var shop := host.get_node_or_null("Page_0")
 	if shop == null:
-		return false
-	var cards: Variant = shop.get("_cosmetic_cards")
+		return null
 	var pages: Variant = shop.get("_pages")
-	if not (cards is Dictionary) or not (pages is Dictionary):
+	if not (pages is Dictionary):
+		return null
+	return (pages as Dictionary).get("looks") as Node
+
+
+## Shop (stranica 0) je otvoren, Looks je na kategoriji `slot` i njeno zaglavlje je u skrolu.
+func _shop_shows_slot(hub: Control, slot: String) -> bool:
+	var looks := _looks(hub)
+	if looks == null or str(looks.get("_category")) != slot:
 		return false
-	var target := (cards as Dictionary).get("pip_blossom") as Control
-	var scroll := (pages as Dictionary).get("looks") as Control
-	return target != null and scroll != null and scroll.get_global_rect().intersects(target.get_global_rect())
+	var heads: Variant = looks.get("_slot_headers")
+	var head := (heads as Dictionary).get(slot) as Control if heads is Dictionary else null
+	return head != null and (looks as Control).get_global_rect().intersects(head.get_global_rect())
 
 
-# g6 — nekupljen skin za coine vodi u Shop na svoju karticu
+# g6 — „+N more in the Shop" vodi u Shop › Looks na istu kategoriju
 func _check_shop_locked(hub: Control) -> void:
 	var asked: Array = []
 	_w.connect("shop_requested", func(slot_id: String, item_id: String) -> void: asked.append([slot_id, item_id]))
-	_w.call("open", "", false)
-	_w.call("select_slot", "pip_skin")
-	await _settle(3)
-	var card := _w.call("get_card", "pip_blossom") as Control
-	if card == null:
-		_fail("g6: Blossom card missing")
-		return
-	if str(card.get("state")) != UiWardrobe.CARD_NONE or not bool(card.get("enabled")):
-		_fail("g6: unowned Blossom should be veiled and tappable")
-	card.call("simulate_tap")
-	# Stanje, ne vrijeme (#115): Shop stranica se može još učitavati — čeka se da skrol stigne do kartice.
-	await SmokeWait.until(func() -> bool: return _shop_shows_blossom(hub) and not bool(_w.call("is_open")), 30.0)
-	if asked != [["pip_skin", "pip_blossom"]]:
-		_fail("g6: Blossom asked for %s" % str(asked))
-	if bool(_w.call("is_open")):
-		_fail("g6: the wardrobe should close on the way to the Shop")
-	if int(hub.call("current_page_index")) != 0:
-		_fail("g6: Shop page not open (page %d)" % int(hub.call("current_page_index")))
-	elif not _shop_shows_blossom(hub):
-		_fail("g6: Shop did not scroll to Blossom")
-	hub.call("go_to_page", 2, false)
-	await _settle(4)
-	print("wardrobe_shop_link_smoke: g6 Blossom → Shop card")
+	for slot in ["pip_skin", "meadow_bg"]:
+		asked.clear()
+		_home.call("_open_wardrobe", slot)
+		await SmokeWait.until(func() -> bool: return bool(_w.call("is_open")), 10.0)
+		await _settle(3)
+		if _w.call("get_card", "pip_blossom") != null:
+			_fail("g6: unowned Blossom must not be a card in the Wardrobe")
+		var more := _w.call("more_card") as Control
+		if more == null:
+			_fail("g6 %s: no \"+N more in the Shop\" card" % slot)
+			return
+		var missing := int(_rules().call("shop_count", _rules().call("listed_items", slot), {}))
+		if int(more.get("count")) != missing:
+			_fail("g6 %s: card says +%d, Shop has %d" % [slot, int(more.get("count")), missing])
+		more.call("simulate_tap")
+		# Stanje, ne vrijeme (#115): Shop stranica se može još učitavati.
+		await SmokeWait.until(func() -> bool: return _shop_shows_slot(hub, slot) and not bool(_w.call("is_open")), 30.0)
+		if asked != [[slot, ""]]:
+			_fail("g6 %s: asked for %s" % [slot, str(asked)])
+		if bool(_w.call("is_open")):
+			_fail("g6: the wardrobe should close on the way to the Shop")
+		if int(hub.call("current_page_index")) != 0:
+			_fail("g6: Shop page not open (page %d)" % int(hub.call("current_page_index")))
+		elif not _shop_shows_slot(hub, slot):
+			_fail("g6: Shop Looks is not on %s" % slot)
+		# Nazad: link „Wardrobe" u Looksu otvara Ormar na istoj kategoriji.
+		var looks := _looks(hub)
+		if looks != null and looks.has_method("_on_wardrobe_link"):
+			looks.call("_on_wardrobe_link")
+			await SmokeWait.until(func() -> bool: return bool(_w.call("is_open")), 20.0)
+			await _settle(3)
+			if str(_w.call("current_slot")) != slot:
+				_fail("g6: Looks → Wardrobe should open on %s, got %s (open %s, field %s, transitioning %s)" % [
+					slot, _w.call("current_slot"), _w.call("is_open"), _gs.get("home_season_field_open"),
+					_stage.call("is_field_transitioning")])
+			_w.call("close", false)
+			await _settle(3)
+		hub.call("go_to_page", 2, false)
+		await _settle(4)
+		if not bool(_gs.get("home_season_field_open")):
+			_stage.call("open_season_field")
+			await SmokeWait.until(func() -> bool: return not bool(_stage.call("is_field_transitioning")), 20.0)
+	print("wardrobe_shop_link_smoke: g6 +N more → Shop Looks (pip, meadow) and back")
+
+
+## WardrobeRules / WardrobeTrail koriste GameState: -s skripta ih ne smije imenovati (#250) — load u runtimeu.
+func _rules() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_rules.gd") as GDScript
+
+
+func _trail() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_trail.gd") as GDScript

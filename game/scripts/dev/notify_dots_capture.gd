@@ -193,10 +193,10 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	var ws := home.get("wardrobe_sheet") as Node
 	if ws != null:
-		var tabs: Array = ws.call("get_tabs")
-		for i in tabs.size():
-			if i == 1 or i == 3:
-				(tabs[i] as Object).set("dot", true)
+		# Redizajn 2027-01: meni kategorija je LooksRail (roza tačka NEW).
+		var rail: Node = ws.call("rail")
+		for sid in ["meadow_bg", "trail"]:
+			rail.call("set_dot", sid, true)
 	await _frames(4)
 	_freeze(0.3)
 	await _shot("dots_wardrobe")

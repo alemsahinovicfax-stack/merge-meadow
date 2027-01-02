@@ -22,7 +22,7 @@ const DUR_MIN := 0.06
 ## redizajna čitaju samo ove konstante i nemaju svoju logiku Reduce motiona (plan § 8.5).
 
 ## Pritisak kartice / taba (K5, O7): skala 0,97 kroz 0,08 s linear i isto nazad, oko centra
-## (`wardrobe_pressable.gd:92`, `UiWardrobe.T_PRESS`). Ne ide kroz `dur`: isto i uz Reduce motion.
+## (`wardrobe/wardrobe_card.gd`, `UiWardrobe.T_PRESS`). Ne ide kroz `dur`: isto i uz Reduce motion.
 const PRESS_SEC := 0.08
 const PRESS_SCALE := 0.97
 ## Hub tab (`hub_tab.gd:106`).

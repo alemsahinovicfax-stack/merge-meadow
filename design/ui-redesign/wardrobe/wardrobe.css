@@ -1,0 +1,298 @@
+/* Merge Meadow · Garderoba (Wardrobe) redizajn · wardrobe.css
+   Mjere u CSS px telefona 405 široko (= dp; × 2.667 = px igre). Boje i obrubi samo iz ../kit/tokens.css
+   i iz Shop Looks mockupa (../shop-looks/looks.css: pilule menija, izlog kartice, bina, „Hold to compare"). */
+
+/* ============================================================ Home iza zastora */
+.wd-home { position: absolute; inset: 0; overflow: hidden; }
+.wd-home .mm-scene { position: absolute; inset: 0; }
+.wd-veil { position: absolute; inset: 0; z-index: 40; background: var(--veil); }
+
+/* ============================================================ sheet */
+.wd-sheet {
+  position: absolute; z-index: 41; left: 0; right: 0; bottom: 0; top: 28px;
+  display: flex; flex-direction: column; padding: 0 12px calc(var(--safe-bottom) + 10px);
+  background:
+    radial-gradient(circle at 12px 12px, rgba(232, 163, 116, 0.10) 2px, transparent 2.5px) 0 0 / 24px 24px,
+    var(--paper);
+  border-top: var(--bw) solid var(--ink); border-radius: 28px 28px 0 0;
+  box-shadow: var(--sh-sheet);
+}
+.wd-top { flex: none; position: relative; height: 66px; display: flex; align-items: center; gap: 10px; padding-top: 6px; }
+.wd-top .lk-handle { top: 7px; }
+.wd-title { flex: 1; min-width: 0; }
+.wd-title b { display: block; font: 900 26px/1.05 var(--font); color: var(--ink); letter-spacing: -0.01em; }
+.wd-title span { display: flex; align-items: center; gap: 5px; margin-top: 3px; font: 700 13px/1.2 var(--font); color: var(--ink-soft); }
+.wd-close { flex: none; }
+
+/* meni kategorija = isti jezik kao meni u Shop Looksu (U2 6091236): pilula = kategorija, aktivna ink */
+/* 4 pilule u jednom redu (kao U2: manja ikona i slova da sve stanu, višak širine se dijeli — nikad ista širina, Q-09) */
+.wd-pills { flex: none; display: flex; gap: 5px; padding: 2px 0 10px; }
+.wd-pills .lk-pill { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 0 8px 0 4px !important; font-size: 14px !important; }
+.wd-pills .lk-pill-ic { width: 26px; height: 26px; padding: 1px; }
+.wd-count {
+  min-width: 20px; height: 20px; padding: 0 5px; margin-left: 1px; border-radius: 999px;
+  display: inline-grid; place-items: center; font: 900 13px/1 var(--font);
+  background: var(--mint); color: var(--ink); border: 2px solid var(--ink);
+}
+.lk-pill.is-on .wd-count { border-color: var(--cream); }
+.wd-dot {
+  position: absolute; top: 1px; right: 4px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--new-dot); box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* ============================================================ bina (izgled koji se nosi, velik) */
+.wd-stage-wrap { position: relative; flex: none; }
+.wd-stage {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 24px;
+  border: var(--bw) solid var(--ink); box-shadow: var(--sh-card-lg); background: #CFE8B8;
+}
+.wd-over { position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 24px; }
+.wd-over > * { pointer-events: auto; }
+.wd-chip {
+  position: absolute; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px 0 9px;
+  border-radius: 999px; border: 2px solid var(--ink); font: 900 14px/1 var(--font); color: var(--ink); white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(26, 26, 20, 0.22);
+}
+.wd-chip svg { flex: none; }
+.wd-chip-wear { left: 12px; top: 12px; background: var(--peach); color: var(--wear-ink); }
+.wd-chip-try { left: 12px; top: 12px; background: var(--cream); }
+.wd-chip-new { background: var(--new-bg); color: var(--new-ink); }
+.wd-chip-on { left: 12px; top: 12px; height: 36px; padding: 0 10px 0 6px; background: rgba(255, 248, 240, 0.96); }
+.wd-chip-on .wd-on-n { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--mint); border: 2px solid var(--ink); font: 900 14px/1 var(--font); }
+.wd-chip-on .wd-on-ic { width: 26px; height: 26px; margin-left: -3px; border-radius: 8px; background: #E4F1D6; border: 1.5px solid rgba(45, 52, 54, 0.35); position: relative; overflow: hidden; }
+.wd-chip-on .wd-on-ic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wd-chip-off { left: 12px; top: 12px; background: rgba(255, 248, 240, 0.96); color: var(--ink-sub); }
+.wd-plaque {
+  position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); height: 40px; padding: 0 14px;
+  display: flex; align-items: center; gap: 7px; border-radius: 14px;
+  background: rgba(255, 248, 240, 0.96); border: 2px solid var(--ink); box-shadow: 0 3px 0 rgba(26, 26, 20, 0.22);
+  font: 900 18px/1 var(--font); color: var(--ink); white-space: nowrap;
+}
+.wd-plaque small { font: 800 13px/1 var(--font); color: var(--ink-sub); }
+.wd-over .lk-compare { right: 10px; bottom: 10px; }
+.wd-over .lk-tintname { left: 10px; bottom: 12px; }
+.wd-msg {
+  position: absolute; left: 50%; top: 14px; translate: -50% 0; max-width: calc(100% - 28px); padding: 8px 14px;
+  border-radius: 14px; background: rgba(255, 248, 240, 0.96); border: 2px solid var(--ink);
+  font: 800 14px/1.25 var(--font); color: var(--ink); text-align: center; box-shadow: 0 3px 0 rgba(26, 26, 20, 0.22);
+}
+
+/* ============================================================ zaglavlje dijela ispod bine */
+.wd-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 2px 8px; }
+.wd-head-t { flex: 1; min-width: 0; }
+.wd-head-t b { display: block; font: 900 19px/1.1 var(--font); color: var(--ink); }
+.wd-head-t span { display: block; margin-top: 2px; font: 700 13px/1.25 var(--font); color: var(--ink-sub); }
+.wd-n {
+  flex: none; height: 32px; padding: 0 11px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--paper-2); border: 1.5px solid rgba(45, 52, 54, 0.16); font: 900 15px/1 var(--font); color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.wd-n.is-on { background: var(--mint); border: 2px solid var(--ink); }
+
+/* ============================================================ A: mreža tvojih izgleda */
+.wd-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 0 -12px; padding: 2px 12px 14px; }
+.wd-scroll::-webkit-scrollbar { display: none; }
+.wd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.wd-card {
+  --frame: var(--mint); --frame-edge: var(--mint-deep); --sky-1: #E3F3EA;
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  padding: 5px 5px 6px; border-radius: 18px;
+  background: var(--cream); border: var(--bw) solid var(--ink); box-shadow: var(--sh-card);
+  cursor: pointer; transition: scale 0.08s linear;
+}
+.wd-card[data-slot="meadow_bg"] { --frame: var(--peach); --frame-edge: var(--peach-edge); }
+.wd-card[data-slot="trail"] { --frame: var(--r1-bg); --frame-edge: var(--r1-edge); }
+.wd-card[data-slot="journal_frame"] { --frame: var(--gold-soft); --frame-edge: var(--gold-edge); }
+.wd-card.is-press { scale: var(--m-press-scale-seg); }
+.wd-card.is-worn { background: var(--yours); box-shadow: 0 0 0 3px var(--peach), var(--sh-card); }
+.wd-win {
+  position: relative; height: 104px; overflow: hidden;
+  border-radius: 52px 52px 10px 10px / 34px 34px 10px 10px;
+  border: var(--bw) solid var(--ink); background: var(--sky-1);
+}
+.wd-win .lk-win-frame { box-shadow: inset 0 0 0 4px var(--frame), inset 0 0 0 6px rgba(45, 52, 54, 0.28); }
+.wd-win .lk-scene { position: absolute; inset: 0; overflow: hidden; }
+.wd-badge {
+  position: absolute; z-index: 4; right: 6px; top: 24px; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--peach); border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 rgba(26, 26, 20, 0.25);
+}
+.wd-badge img { width: 16px; height: 16px; }
+.wd-tags { position: absolute; z-index: 4; left: 50%; top: 6px; translate: -50% 0; display: flex; gap: 4px; }
+.wd-tags .lk-tag { height: 20px; padding: 0 7px; font-size: 13px; }
+/* ime: do 2 reda, uravnoteženo, bez skraćivanja (kao UiWardrobe CARD_NAME_LINE); visina uvijek 2 reda */
+.wd-name { margin: 6px 2px 0; min-height: 31px; font: 900 14px/1.1 var(--font); color: var(--ink); text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wd-sw { position: absolute; z-index: 4; left: 7px; bottom: 7px; width: 22px; height: 22px; }
+.wd-plaque.is-tr { left: auto; right: 12px; top: 12px; bottom: auto; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 14px; box-shadow: 0 2px 0 rgba(26, 26, 20, 0.22); }
+.wd-over .lk-compare.is-top { top: 10px; bottom: auto; }
+.wd-state {
+  margin: 5px 0 0; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 4px;
+  font: 900 13px/1 var(--font); border: 2px solid var(--ink);
+  background: var(--peach); color: var(--ink); box-shadow: 0 2px 0 rgba(26, 26, 20, 0.25);
+}
+.wd-card.is-worn .wd-state { background: var(--peach-soft); color: var(--wear-ink); border-color: rgba(122, 62, 28, 0.45); box-shadow: none; }
+
+/* „More in the Shop" — jedini put u Shop iz Garderobe (vodi na istu kategoriju u Looksu) */
+.wd-more {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 100%; padding: 10px 6px; border-radius: 18px; text-align: center; cursor: pointer;
+  border: 2px dashed rgba(45, 52, 54, 0.38); background: rgba(255, 248, 240, 0.6);
+}
+.wd-more-ic { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(26, 26, 20, 0.22); }
+.wd-more-ic img { width: 28px; height: 28px; }
+.wd-more b { font: 900 22px/1 var(--font); color: var(--ink); }
+.wd-more span { font: 800 13px/1.2 var(--font); color: var(--ink-sub); }
+.wd-more em { font-style: normal; margin-top: 2px; padding: 6px 11px; border-radius: 999px; background: var(--ink); color: var(--cream); font: 900 13px/1 var(--font); }
+
+/* prazno: ništa kupljeno u kategoriji → široka kartica s putem u Shop */
+.wd-more.is-wide { grid-column: span 2; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; text-align: left; }
+.wd-more.is-wide .wd-more-t { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.wd-more.is-wide b { font-size: 17px; line-height: 1.15; }
+.wd-peek { display: flex; flex: none; }
+.wd-peek > div { width: 34px; height: 52px; margin-left: -10px; position: relative; opacity: 0.9; }
+.wd-peek > div:first-child { margin-left: 0; }
+
+/* ============================================================ A: Trail — red po ukrasu s prekidačem */
+.wd-rows { display: flex; flex-direction: column; gap: 8px; }
+.wd-row {
+  position: relative; display: flex; align-items: center; gap: 11px; min-height: 70px; padding: 6px 10px 6px 6px;
+  border-radius: 18px; background: var(--cream); border: var(--bw) solid var(--ink); box-shadow: var(--sh-card); cursor: pointer;
+}
+.wd-row.is-on { background: var(--yours); }
+.wd-thumb {
+  position: relative; flex: none; width: 58px; height: 58px; border-radius: 14px; overflow: hidden;
+  border: 2px solid var(--ink); background: linear-gradient(180deg, #DCEFFB 0 58%, #C3DDA8 58%);
+}
+.wd-thumb::after { content: ""; position: absolute; left: 0; right: 0; top: 58%; border-top: 2px solid rgba(45, 52, 54, 0.35); }
+.wd-thumb img { position: absolute; left: 4%; top: 4%; width: 92%; height: 92%; object-fit: contain; z-index: 1; }
+.wd-row:not(.is-on) .wd-thumb img { opacity: 0.55; }
+.wd-row-t { flex: 1; min-width: 0; }
+.wd-row-t b { display: block; font: 900 17px/1.1 var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-row-t span { display: block; margin-top: 3px; font: 750 13px/1.2 var(--font); color: var(--ink-sub); }
+.wd-row.is-on .wd-row-t span { color: var(--ok-ink); font-weight: 900; }
+
+/* prekidač = isti kao u Settingsu igre (ui_settings.gd TOGGLE 168 × 96, KNOB 76, ON mint, OFF #E3DCD3) */
+.wd-toggle {
+  position: relative; flex: none; width: 62px; height: 36px; border-radius: 999px; padding: 0 !important;
+  background: #E3DCD3 !important; border: var(--bw) solid var(--ink) !important; box-shadow: inset 0 2px 0 rgba(26, 26, 20, 0.10);
+}
+.wd-toggle::before { content: ""; position: absolute; inset: -8px -4px; } /* dodir 48 dp */
+.wd-toggle i {
+  position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: var(--white); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(26, 26, 20, 0.22);
+  display: grid; place-items: center;
+}
+.wd-toggle.is-on { background: var(--mint) !important; }
+.wd-toggle.is-on i { left: 27px; }
+.wd-toggle i img { width: 15px; height: 15px; opacity: 0; }
+.wd-toggle.is-on i img { opacity: 1; }
+.wd-note { display: flex; align-items: flex-start; gap: 7px; margin: 10px 4px 0; font: 700 13px/1.3 var(--font); color: var(--ink-soft); }
+.wd-note svg { flex: none; margin-top: 1px; }
+
+/* ============================================================ B: probna kabina */
+.wd-sheet.wd-b .wd-stage-wrap { flex: 1 1 auto; min-height: 240px; }
+.wd-b .lk-arrow { position: absolute; top: 50%; margin-top: -24px; z-index: 6; }
+.wd-b .wd-arrow-l { left: 10px; }
+.wd-b .wd-arrow-r { right: 10px; }
+.wd-b .wd-plaque { left: 50%; translate: -50% 0; flex-direction: column; justify-content: center; gap: 5px; height: 56px; padding: 0 18px; }
+.wd-b .wd-plaque .lk-pdots { margin-top: 0; height: 7px; }
+.wd-bbar { flex: none; display: flex; gap: 8px; padding: 10px 0 0; }
+.wd-wear {
+  flex: 1; height: 52px; border-radius: 16px; display: flex !important; align-items: center; justify-content: center; gap: 6px;
+  background: var(--peach) !important; border: var(--bw) solid var(--ink) !important; box-shadow: var(--sh-btn);
+  font: 900 19px/1 var(--font) !important; color: var(--ink) !important;
+}
+.wd-wear.is-worn { background: var(--peach-soft) !important; color: var(--wear-ink) !important; border-color: rgba(122, 62, 28, 0.45) !important; box-shadow: none; }
+.wd-bhead { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 12px 2px 6px; }
+.wd-bhead b { font: 900 15px/1 var(--font); color: var(--ink); }
+.wd-bhead span { font: 700 13px/1 var(--font); color: var(--ink-sub); }
+.wd-strip { flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 4px 12px 6px; }
+.wd-strip::-webkit-scrollbar { display: none; }
+.wd-th {
+  position: relative; flex: none; width: 74px; height: 74px; border-radius: 18px; overflow: hidden; cursor: pointer;
+  border: var(--bw) solid var(--ink); background: var(--sky-1, #E3F3EA); box-shadow: 0 3px 0 rgba(26, 26, 20, 0.2);
+}
+.wd-th .lk-scene { position: absolute; inset: 0; }
+.wd-th.is-sel { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
+.wd-th .wd-badge { top: 4px; right: 4px; width: 22px; height: 22px; }
+.wd-th .wd-badge img { width: 13px; height: 13px; }
+.wd-th .wd-dot { top: 4px; right: 4px; }
+.wd-th.is-more {
+  width: auto; min-width: 74px; padding: 0 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px dashed rgba(45, 52, 54, 0.4); background: rgba(255, 248, 240, 0.7); box-shadow: none;
+}
+.wd-th.is-more b { font: 900 18px/1 var(--font); color: var(--ink); }
+.wd-th.is-more span { font: 800 13px/1.1 var(--font); color: var(--ink-sub); white-space: nowrap; }
+.wd-th.is-more img { width: 24px; height: 24px; }
+.wd-th.is-trail { background: linear-gradient(180deg, #DCEFFB 0 58%, #C3DDA8 58%); }
+.wd-th.is-trail img.wd-dec { position: absolute; left: 6%; top: 6%; width: 88%; height: 88%; object-fit: contain; }
+.wd-th.is-trail:not(.is-on) img.wd-dec { opacity: 0.5; }
+.wd-check {
+  position: absolute; right: 4px; bottom: 4px; z-index: 3; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--white); border: 2px solid var(--ink);
+}
+.wd-th.is-on .wd-check { background: var(--mint); }
+.wd-check img { width: 14px; height: 14px; opacity: 0; }
+.wd-th.is-on .wd-check img { opacity: 1; }
+
+/* ============================================================ Album bina: stranica Journala s okvirom */
+.wd-desk {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 14px 14px, rgba(255, 248, 240, 0.08) 2px, transparent 2.5px) 0 0 / 28px 28px,
+    linear-gradient(180deg, #3D5C42, #2E4733);
+}
+.wd-book {
+  --jf-paper: #FFF8F0; --jf-grain: none; --jf-plaque: #FBEDD7; --jf-plaque-ink: #2D3436; --jf-plaque-edge: #2D3436;
+  --jf-band: #E9DCC8; --jf-edge: #CBC2B6; --jf-band-w: 4px; --jf-radius: 18px; --jf-ribbon: #FFB88C;
+  position: absolute; overflow: hidden; background: var(--jf-paper); border-radius: var(--jf-radius);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.25);
+}
+.wd-book::before { content: ""; position: absolute; inset: 0; background-image: var(--jf-grain); background-size: 101px 101px; }
+.wd-book[data-frame="pressed"] { --jf-paper: #FFF7EE; --jf-plaque: #F7C9D4; --jf-plaque-edge: #B8607A; --jf-band: #F2B8C6; --jf-edge: #B8607A; --jf-band-w: 6px; --jf-radius: 20px; --jf-ribbon: #F2899F; }
+.wd-book[data-frame="night"] { --jf-paper: #F7F4FF; --jf-plaque: #2F4277; --jf-plaque-ink: #FFF3C4; --jf-plaque-edge: #1B2650; --jf-band: #3B5292; --jf-edge: #1B2650; --jf-band-w: 6px; --jf-radius: 20px; --jf-ribbon: #FFD56B; }
+.wd-book[data-frame="gold"] { --jf-plaque: #FFD56B; --jf-plaque-ink: #1A1A14; --jf-plaque-edge: #B8901E; --jf-band: #E8C44A; --jf-edge: #B8901E; --jf-band-w: 6px; --jf-radius: 20px; --jf-ribbon: #E8C44A; }
+.wd-book-frame {
+  position: absolute; inset: 3px; z-index: 4; pointer-events: none; border-radius: var(--jf-radius);
+  border: var(--jf-band-w) solid var(--jf-band);
+  box-shadow: 0 0 0 2px var(--jf-edge), inset 0 0 0 2px var(--jf-edge);
+}
+.wd-book .wd-orn { position: absolute; width: 44px; height: 44px; z-index: 5; }
+.wd-book .wd-orn.tl { left: 0; top: 0; }
+.wd-book .wd-orn.tr { right: 0; top: 0; transform: scaleX(-1); }
+.wd-book .wd-orn.bl { left: 0; bottom: 0; transform: scaleY(-1); }
+.wd-book .wd-orn.br { right: 0; bottom: 0; transform: scale(-1, -1); }
+.wd-book-in { position: absolute; inset: 16px 16px 14px; z-index: 2; display: flex; flex-direction: column; gap: 10px; }
+.wd-book-head { display: flex; align-items: center; gap: 8px; }
+.wd-book-plaque {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 6px; border-radius: 11px;
+  background: var(--jf-plaque); border: 2.5px solid var(--jf-plaque-edge); box-shadow: 0 3px 0 rgba(26, 26, 20, 0.2);
+  font: 900 18px/1 var(--font); color: var(--jf-plaque-ink); white-space: nowrap;
+}
+.wd-book-plaque i { width: 11px; height: 30px; position: relative; top: 5px; background: var(--jf-ribbon); border: 2px solid var(--jf-plaque-edge); border-bottom: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.wd-book-n { margin-left: auto; font: 900 14px/1 var(--font); color: var(--ink-sub); white-space: nowrap; }
+.wd-book-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 8px; min-height: 0; }
+.wd-book-cell {
+  position: relative; border-radius: 12px; background: rgba(255, 255, 255, 0.55); border: 2px solid rgba(45, 52, 54, 0.22);
+  display: grid; place-items: center; overflow: hidden;
+}
+.wd-book-cell img { width: 78%; height: 78%; object-fit: contain; }
+.wd-book-cell.is-empty { border-style: dashed; background: rgba(45, 52, 54, 0.04); }
+.wd-book-cell.is-empty::after { content: "?"; font: 900 20px/1 var(--font); color: rgba(45, 52, 54, 0.22); }
+
+/* mini stranica u kartici / sličici */
+.wd-mini { position: absolute; inset: 9px 12px 7px; }
+.wd-mini .wd-book { inset: 0; }
+.wd-mini .wd-book-frame { inset: 2px; }
+.wd-mini .wd-book-in { inset: 9px 9px 7px; gap: 5px; }
+.wd-mini .wd-book-plaque { height: 15px; padding: 0 6px 0 3px; border-width: 1.5px; border-radius: 5px; font-size: 0; box-shadow: none; width: 52%; }
+.wd-mini .wd-book-plaque i { width: 5px; height: 12px; top: 2px; border-width: 1.5px; }
+.wd-mini .wd-book-n { display: none; }
+.wd-mini .wd-book-grid { gap: 4px; }
+.wd-mini .wd-book-cell { border-radius: 5px; border-width: 1.5px; }
+.wd-mini .wd-book-cell.is-empty::after { content: none; }
+.wd-mini .wd-orn { width: 20px; height: 20px; }
+
+/* napomena mockupa (ne igra) */
+.wd-tag-mock { position: absolute; right: 8px; top: 6px; z-index: 60; padding: 3px 8px; border-radius: 8px; background: rgba(42, 34, 51, 0.8); color: var(--cream); font: 800 13px/1 var(--font); pointer-events: none; }

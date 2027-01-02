@@ -2129,23 +2129,30 @@ func _on_meadow_trophy_clicked() -> void:
 		season_stage.call("refresh")
 
 
-func _open_wardrobe() -> void:
+## `slot` = kategorija Ormara (link iz Shop › Looksa otvara istu kategoriju); "" = NEW, inače Pip.
+func _open_wardrobe(slot: String = "") -> void:
 	if not GameState.home_season_field_open or wardrobe_sheet == null:
 		return
 	if _stage_transitioning():
 		return
 	_close_basket_picker()
 	_close_upgrades_sheet()
-	wardrobe_sheet.open(GameState.home_season_field_id)
+	wardrobe_sheet.open(GameState.home_season_field_id, true, slot)
 
 
-## Shop v2 · Looks → „Wardrobe": otvori polje aktivne sezone (bez prelaza) i Ormar.
-func open_wardrobe_from_shop() -> void:
+## Shop v2 · Looks → „Wardrobe": otvori polje aktivne sezone (bez prelaza) i Ormar na kategoriji Looksa.
+func open_wardrobe_from_shop(slot: String = "") -> void:
 	if not GameState.home_season_field_open and season_stage != null:
 		season_stage.call("open_season_field", GameState.active_season_id, false)
-	for _i in 4:
+	# Polje i prelaz stranice moraju stati (ranije fiksno 4 frejma: dok se polje još otvaralo,
+	# _open_wardrobe je tiho odustao i link iz Looksa nije otvorio Ormar). Najviše ~2 s.
+	for _i in 120:
 		await get_tree().process_frame
-	_open_wardrobe()
+		if not is_inside_tree():
+			return
+		if GameState.home_season_field_open and not _stage_transitioning():
+			break
+	_open_wardrobe(slot)
 
 
 func _close_wardrobe(animated: bool = true) -> void:
@@ -2164,6 +2171,8 @@ func is_wardrobe_open() -> bool:
 	return wardrobe_sheet != null and wardrobe_sheet.is_open()
 
 
+## Redizajn 2027-01: Ormar oblači na tap (zvuk i poruka su bili u Ormaru) — ovdje samo Pip na polju
+## pokaže novi izgled (ApplyMoment), ako se promijenilo nešto što se vidi na polju.
 func _on_wardrobe_closed(changed: Array) -> void:
 	_refresh_wardrobe_button()
 	if changed.is_empty() or not GameState.home_season_field_open or _wardrobe_quiet:
@@ -2171,16 +2180,10 @@ func _on_wardrobe_closed(changed: Array) -> void:
 	var slots := {}
 	for sd in CosmeticCatalog.slots():
 		slots[str(sd.get("id", ""))] = sd
-	Sfx.play("wear")
 	if UiWardrobe.changed_on_field(changed, slots):
 		var meadow := season_stage.get_node_or_null("%SeasonField") if season_stage else null
 		if meadow != null and meadow.has_method("play_apply_moment"):
 			meadow.call("play_apply_moment")
-	var text := UiWardrobe.toast_text(changed, slots, wardrobe_sheet.pending)
-	if not text.is_empty() and _apply_toast != null:
-		var slot_id := str(changed[0]) if changed.size() == 1 else "pip_skin"
-		var icon_path := str((slots.get(slot_id, {}) as Dictionary).get("icon", ""))
-		_apply_toast.show_text(text, UiWardrobe.icon(icon_path) if not icon_path.is_empty() else null)
 
 
 ## ShopLink: zatvori (= snimi) i otvori Shop · Looks na istom slotu.

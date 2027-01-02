@@ -14,6 +14,8 @@ signal section_picked(slot: String)
 signal filter_pressed
 
 const PILLS_GAP_TO_FILTER := 16.0
+## Krug broja na pilulici (Ormar · Trail, 20 CSS).
+const COUNT_D := 53.0
 
 var _scroll: ScrollContainer
 var _row: HBoxContainer
@@ -21,6 +23,13 @@ var _filter: _FilterButton
 var _pills: Dictionary = {}
 var _active: String = ""
 var _stuck: bool = false
+## Ormar (redizajn 2027-01): isti meni bez dugmeta Filter — pilule dobiju cijelu širinu.
+var show_filter: bool = true:
+	set(value):
+		show_filter = value
+		if _filter != null:
+			_filter.visible = value
+		_layout()
 
 
 func _init() -> void:
@@ -57,11 +66,13 @@ func set_slots(slots: Array) -> void:
 	var labels: Array[String] = []
 	for s in slots:
 		labels.append(str((s as Dictionary).get("title", (s as Dictionary).get("id", ""))))
-	var fit := fit_level(labels, _scroll.size.x)
+	var extra := (COUNT_D + 8.0) * float(_count_room.size())
+	var fit := fit_level(labels, _scroll.size.x - extra)
 	for s in slots:
 		var slot := str((s as Dictionary).get("id", ""))
 		var pill := _Pill.new()
 		pill.name = "Pill_%s" % slot
+		pill.count_room = _count_room
 		pill.slot = slot
 		pill.label = str((s as Dictionary).get("title", slot))
 		pill.icon = UiWardrobe.icon(str((s as Dictionary).get("icon", "")))
@@ -138,6 +149,30 @@ func has_dot(slot: String) -> bool:
 	return pill != null and pill.dot
 
 
+## Broj na pilulici (Ormar · Trail: koliko je ukrasa uključeno); 0 = bez broja. Mjesto za broj se drži
+## od set_slots (count_room), pa promjena broja ne pomjera pilule.
+func set_count(slot: String, n: int) -> void:
+	var pill := _pills.get(slot) as _Pill
+	if pill != null and pill.count != n:
+		pill.count = n
+		pill.queue_redraw()
+
+
+func get_count(slot: String) -> int:
+	var pill := _pills.get(slot) as _Pill
+	return pill.count if pill != null else 0
+
+
+## Pilule koje će nositi broj (prije set_slots): dobiju mjesto za krug broja.
+func reserve_count(slots: Array) -> void:
+	_count_room.clear()
+	for s in slots:
+		_count_room.append(str(s))
+
+
+var _count_room: Array[String] = []
+
+
 func set_filter_on(on: bool) -> void:
 	_filter.on = on
 	_filter.queue_redraw()
@@ -184,7 +219,8 @@ func _layout() -> void:
 	_filter.position = Vector2(size.x - UiShopLooks.FILTER_W, y)
 	_filter.size = Vector2(UiShopLooks.FILTER_W, h)
 	_scroll.position = Vector2(0.0, y - 6.0)
-	_scroll.size = Vector2(size.x - UiShopLooks.FILTER_W - PILLS_GAP_TO_FILTER, h + 12.0)
+	var room := size.x - UiShopLooks.FILTER_W - PILLS_GAP_TO_FILTER if show_filter else size.x
+	_scroll.size = Vector2(room, h + 12.0)
 
 
 func _draw() -> void:
@@ -206,10 +242,15 @@ class _Pill:
 	var active: bool = false
 	var dot: bool = false
 	var fit: int = 0
+	var count: int = 0
+	var count_room: Array[String] = []
 
 	func _ready() -> void:
 		super()
-		custom_minimum_size = Vector2(LooksRail.pill_w(label, fit), UiShopLooks.RAIL_H + 12.0)
+		var w := LooksRail.pill_w(label, fit)
+		if count_room.has(slot):
+			w += LooksRail.COUNT_D + 8.0
+		custom_minimum_size = Vector2(w, UiShopLooks.RAIL_H + 12.0)
 
 	func _apply_state() -> void:
 		queue_redraw()
@@ -235,6 +276,13 @@ class _Pill:
 			tx = c.x + ic * 0.5 + LooksRail.FIT_GAP[fit]
 		var col := UiShopV2.CREAM if active else UiShopV2.INK
 		UiHomeV3.draw_text(self, 800, font, label, Vector2(tx, r.get_center().y - font * 0.5), col)
+		if count > 0 and count_room.has(slot):
+			var cc := Vector2(r.end.x - pad * 0.9 - LooksRail.COUNT_D * 0.5, r.get_center().y)
+			draw_circle(cc, LooksRail.COUNT_D * 0.5, UiShopLooks.MINT)
+			draw_arc(cc, LooksRail.COUNT_D * 0.5, 0.0, TAU, 28, UiShopV2.INK, 3.0, true)
+			var n := str(count)
+			var nw := UiHomeV3.text_w(900, 32, n)
+			UiHomeV3.draw_text(self, 900, 32, n, Vector2(cc.x - nw * 0.5, cc.y - 16.0), UiShopV2.INK)
 		if dot:
 			draw_circle(Vector2(r.end.x - 18.0, r.position.y + 16.0), 11.0, UiShopLooks.NEW_DOT)
 			draw_arc(Vector2(r.end.x - 18.0, r.position.y + 16.0), 11.0, 0.0, TAU, 20, UiShopV2.INK, 3.0, true)

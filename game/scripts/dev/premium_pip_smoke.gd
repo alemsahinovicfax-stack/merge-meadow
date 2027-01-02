@@ -165,26 +165,32 @@ func _check_wardrobe(gs: Node, cos: Object) -> void:
 	sheet.name = "WardrobeSmoke"
 	root.add_child(sheet)
 	await _frames(3)
-	sheet.call("open", "", false)
-	sheet.call("select_slot", "pip_skin")
+	# Redizajn 2027-01: Ormar pokazuje samo tvoje; Sir Pip koji nije tvoj je u „+N more in the Shop".
+	sheet.call("open", "", false, "pip_skin")
 	await _frames(4)
+	if sheet.call("get_card", ITEM) != null:
+		_fail("unowned Sir Pip must not be a card in the Wardrobe")
+	var more: Node = sheet.call("more_card")
+	if more == null or int(more.get("count")) < 1:
+		_fail("unowned Sir Pip should be counted in the Shop card")
+	else:
+		var asked := []
+		sheet.connect("shop_requested", func(slot_id: String, item_id: String) -> void: asked.append([slot_id, item_id]))
+		more.call("simulate_tap")
+		await _frames(2)
+		if asked != [["pip_skin", ""]]:
+			_fail("tap on the Shop card should ask the Shop for the Pip looks (%s)" % str(asked))
+	cos.get("owned")[ITEM] = true
+	sheet.call("select_slot", "meadow_bg")
+	sheet.call("select_slot", "pip_skin")
+	await _frames(2)
 	var knight: Node = sheet.call("get_card", ITEM)
 	if knight == null:
-		_fail("wardrobe has no Sir Pip card")
-		return
-	if not bool(knight.call("is_premium")) or str(knight.get("state")) != UiWardrobe.CARD_NONE:
-		_fail("unowned Sir Pip should be a veiled Premium card")
-	if not bool(knight.get("enabled")):
-		_fail("veiled Sir Pip must still take a tap (→ Shop)")
-	var asked := []
-	sheet.connect("shop_requested", func(slot_id: String, item_id: String) -> void: asked.append([slot_id, item_id]))
-	knight.call("simulate_tap")
-	await _frames(2)
-	if asked.is_empty() or str(asked[0][1]) != ITEM:
-		_fail("tap on veiled Sir Pip should ask the Shop for his card (%s)" % str(asked))
+		_fail("owned Sir Pip should get his card")
 	var classic: Node = sheet.call("get_card", "")
-	if classic == null or not bool(classic.call("is_free_skin")) or bool(classic.call("is_premium")):
-		_fail("Classic should keep the Free tag")
+	if classic == null or not bool(classic.call("is_default")):
+		_fail("Classic Pip should always be a card")
 	sheet.call("close", false)
+	cos.get("owned").erase(ITEM)
 	await _frames(2)
 	sheet.queue_free()

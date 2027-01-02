@@ -208,30 +208,41 @@ func _check_stage(gs: Node) -> void:
 
 
 func _check_wardrobe(cos: Object) -> void:
+	# Redizajn 2027-01: Ormar pokazuje samo tvoje stvari; ostalo broji kartica „+N more in the Shop".
+	var host := Control.new()
+	host.size = Vector2(1080, 1633)
+	get_root().add_child(host)
 	var w: Control = (load(WARDROBE) as Script).new()
-	get_root().add_child(w)
+	host.add_child(w)
 	await _frames(3)
-	w.call("select_slot", "meadow_bg")
-	w.call("select_slot", "pip_skin")
+	w.call("open", "", false, "pip_skin")
 	await _frames(2)
-	if w.call("get_card", SIR_PIP) == null:
-		_fail("Wardrobe should offer Sir Pip (for coins in the Shop)")
+	var listed: Array = _rules().call("listed_items", "pip_skin")
+	var ids := listed.map(func(it: Dictionary) -> String: return str(it.get("id", "")))
+	if not ids.has(SIR_PIP):
+		_fail("Wardrobe should count Sir Pip (for coins in the Shop)")
+	var more: Node = w.call("more_card")
+	if more == null or int(more.get("count")) != _rules().call("shop_count", listed, {}):
+		_fail("Shop card should count every Pip look you don't own")
 	cos.set("owned", {SIR_PIP: true})
 	w.call("select_slot", "meadow_bg")
 	w.call("select_slot", "pip_skin")
 	await _frames(2)
 	if w.call("get_card", SIR_PIP) == null:
-		_fail("owned Sir Pip must stay in the Wardrobe")
+		_fail("owned Sir Pip must be in the Wardrobe")
+	_scan(w, "Wardrobe")
 	cos.set("owned", {})
 	MonetizationConfig.iap_override = 1
 	w.call("select_slot", "meadow_bg")
 	w.call("select_slot", "pip_skin")
 	await _frames(2)
-	if w.call("get_card", SIR_PIP) == null:
-		_fail("with IAP on the Wardrobe should offer Sir Pip too")
+	var listed_iap: Array = _rules().call("listed_items", "pip_skin")
+	if not listed_iap.map(func(it: Dictionary) -> String: return str(it.get("id", ""))).has(SIR_PIP):
+		_fail("with IAP on the Wardrobe should count Sir Pip too")
 	MonetizationConfig.iap_override = 0
-	_scan(w, "Wardrobe")
-	w.queue_free()
+	w.call("close", false)
+	await _frames(2)
+	host.queue_free()
 
 
 func _check_camp(gs: Node) -> void:
@@ -264,3 +275,12 @@ func _check_camp(gs: Node) -> void:
 	if not title.replace(",", "").is_valid_int():
 		_fail("Camp button should show a coin price, got '%s'" % title)
 	_scan(camp, "Camp")
+
+
+## WardrobeRules / WardrobeTrail koriste GameState: -s skripta ih ne smije imenovati (#250) — load u runtimeu.
+func _rules() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_rules.gd") as GDScript
+
+
+func _trail() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_trail.gd") as GDScript

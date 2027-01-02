@@ -6,7 +6,8 @@ extends SceneTree
 ##  2. Basket: korpa s Clover (r1) + uhvaćen Tulip (r2) koji još nije viđen u korpi → tačka;
 ##     otvoren picker → viđeno → tačka nestaje (i ostaje u saveu); novi Pumpkin (r3) → tačka opet;
 ##     prazna korpa nikad nema tačku; Pumpkin u korpi (najveći raritet) → nema tačke;
-##  3. footer (Camp tačka, Journal brojač u boji tačke, isto sidro), Ormar (SlotTab);
+##  3. footer (Camp tačka, Journal brojač u boji tačke, isto sidro), Ormar (meni kategorija: roza
+##     tačka NEW kao u Shop › Looksu — redizajn 2027-01, mirna tačka bez disanja);
 ##  4. Reduce motion iz Settingsa (UiSettings.apply) smiri sve tačke odmah, i vrati ih;
 ##  5. tap na zaključan Endless: poruka je iznad Pipa (efektivni z) i ispod sheetova.
 ## Headless: godot --headless --path game -s res://scripts/dev/notify_dots_smoke.gd
@@ -14,7 +15,6 @@ extends SceneTree
 const SID := "country_bloom"
 ## Skripte koje zavise od autoloada (GameState, SceneRouter) — load() u runtimeu, ne tip u ovoj skripti.
 const HUB_TAB := "res://scripts/ui/hub_tab.gd"
-const WARDROBE := "res://scripts/ui/wardrobe_sheet.gd"
 const SETTINGS := "res://scripts/visual/ui_settings.gd"
 
 var _backup := ""
@@ -226,17 +226,19 @@ func _run() -> void:
 		_fail("Journal counter should share the dot anchor (center y %.1f vs %.1f)" % [pill_c.y, dot_c.y])
 	tab.call("set_badge_count", 0)
 	tab.call("set_badge_dot", true)
-	var ws := load(WARDROBE) as GDScript
-	var slot := (ws.get("SlotTab") as GDScript).new() as Control
-	slot.size = Vector2(260, UiWardrobe.TAB_H)
-	slot.set("dot", true)
-	holder.add_child(slot)
+	var rail := (load("res://scripts/ui/shop/looks_rail.gd") as GDScript).new() as Control
+	rail.set("show_filter", false)
+	rail.size = Vector2(1032, 171)
+	holder.add_child(rail)
+	rail.call("set_slots", _rules().call("categories"))
+	rail.call("set_dot", "meadow_bg", true)
 	await _frames(2)
-	_check_dot("wardrobe slot tab", slot.call("notify_dot"))
+	if not bool(rail.call("has_dot", "meadow_bg")) or bool(rail.call("has_dot", "pip_skin")):
+		_fail("wardrobe menu: NEW dot only on the category with something new")
 
 	# --- 4. Reduce motion iz Settingsa djeluje odmah na sve tačke ---
 	var all_dots: Array[NotifyDot] = []
-	for host in [gift, upg, looks, basket, slot]:
+	for host in [gift, upg, looks, basket]:
 		all_dots.append((host as Object).call("notify_dot") as NotifyDot)
 	all_dots.append(tab_dot)
 	var ui_settings := load(SETTINGS) as GDScript
@@ -289,3 +291,12 @@ func _done() -> void:
 	if _fails == 0:
 		print("notify_dots_smoke OK")
 	quit(_fails)
+
+
+## WardrobeRules / WardrobeTrail koriste GameState: -s skripta ih ne smije imenovati (#250) — load u runtimeu.
+func _rules() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_rules.gd") as GDScript
+
+
+func _trail() -> GDScript:
+	return load("res://scripts/ui/wardrobe/wardrobe_trail.gd") as GDScript

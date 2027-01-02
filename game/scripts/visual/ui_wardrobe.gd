@@ -24,63 +24,36 @@ const LOCK_VEIL      := Color("e3d9cc")   # = UiHomeField.LOCKED_FRAME
 const DASH_EDGE      := Color(0.176, 0.204, 0.212, 0.40)  # ShopLink / EmptyState
 const WELL_EDGE      := Color("16211b")   # rub ItemPreview (bivši UiShop.WELL_EDGE)
 const ALBUM_BG       := Color("2e4733")   # bivši UiShop.PAGE_BG
-const LABEL_CHIP     := Color(0.102, 0.141, 0.118, 0.84)  # bivši UiShop.LABEL_CHIP
-const LABEL_CHIP_EDGE := Color(1.0, 0.973, 0.941, 0.40)
 const SCRIM          := Color(0.102, 0.086, 0.118, 0.55)  # = UiHomeField.SCRIM
 const TOAST_BG       := Color("2d3436")
 const RING           := Color(1.0, 0.973, 0.941, 0.55)    # ApplyRing, alpha → 0
 
 # ── Polje: WardrobeButton i sukobi (§ Odlučeno) ───────────────────────────────
-const WARDROBE_BTN       := Rect2i(876, 1265, 180, 180)   # TILE, desna kolona, 16 iznad BOTTOM_ROW
 const WARDROBE_GLYPH     := 84                             # = UiHomeField.TILE_ICON
 const WARDROBE_ICON      := 66
-const WARDROBE_KEEPOUT   := Rect2i(860, 1249, 212, 212)   # dodati u UiHomeField.KEEPOUT
 const PIP_BASE_ZONE      := Rect2i(151, 1306, 614, 131)   # bilo (151,1306,778,131)
 const PIP_DEFAULT_BASE   := Vector2i(756, 1404)           # nepromijenjeno
 
 # ── Sheet ─────────────────────────────────────────────────────────────────────
-const SHEET_H        := 1326          # = UiHomeField.SHEET_BASKET_H → top y 307 na stranici
 const SHEET_RADIUS   := 36
 const SHEET_PAD      := Vector4i(24, 20, 24, 28)   # l, t, r, b
-const GRABBER        := Vector2i(120, 12)   # = UiPopups.HANDLE (popups: 10 → 12)
-const GRABBER_GAP    := 24
 const TITLE_PX       := 56
 const SUB_PX         := 40
-const SUB_GAP        := 12
 const STAGE_GAP      := 28
 const STAGE          := Vector2i(1032, 300)
 const STAGE_RADIUS   := 28
 const STAGE_BORDER   := 3
 const STAGE_CHIP_H   := 60            # StageName 40/900
-const WHERE_CHIP_H   := 56            # StageWhere 36/800
-const STAGE_CHIP_INSET := 16
-const TABS_GAP       := 24
 const TAB_H          := 120
 const TAB_RADIUS     := 24
-const TAB_PAD_X      := 28
 const TAB_ICON       := 56
-const TAB_INNER_GAP  := 12
 const TAB_GAP        := 12
-const TAB_FONT       := 40
-const TAB_EDGE_KEEP  := 24            # aktivni tab najmanje 24 od ruba pri skrolu
-const GRID_GAP_TOP   := 24
 const GRID_COLS      := 4
 const CARD           := Vector2i(240, 272)
 const CARD_GAP       := 24            # 4 x 240 + 3 x 24 = 1032
 const CARD_PAD       := 12
 const CARD_RADIUS    := 28
-const CARD_PREVIEW   := Vector2i(210, 150)
-const CARD_PREVIEW_RADIUS := 18
-const CARD_NAME_PX   := 38
-const CARD_NAME_LINE := 40            # 2 reda max, balance, bez skraćivanja
 const BADGE          := 60            # EquippedBadge, rub 4 krem, kvačica 5 px
-const BADGE_INSET    := 18
-const NEW_TAG_H      := 52            # 34/900
-const EMPTY_SPAN     := 3             # EmptyState preko 3 kolone (768 x 272)
-const SHOP_BTN_H     := 120
-const CLOSE_H        := 132
-const CLOSE_GAP      := 28
-const GRID_VIEW_H    := 477           # 1326 − 3 − 48 − ostalo; 1 red + 181
 const MIN_TEXT       := 34
 const MIN_TOUCH      := 120
 
@@ -92,7 +65,6 @@ const DRAG_CLOSE_PX  := 160
 const T_SNAP         := 0.18
 const T_STAGE_HOP    := 0.28          # stage Pip 1 → 1.12 → 1, y −11 % visine
 const STAGE_HOP_SCALE := 1.12
-const T_TOAST_IN     := 0.18
 const T_TOAST_HOLD   := 2.6
 const TOAST_Y        := 1110
 const TOAST_H        := 100
@@ -106,19 +78,6 @@ const PREVIEW_KINDS: Array[String] = ["companion", "meadow", "album", "trail", "
 # ── Tekst (strings_en) ────────────────────────────────────────────────────────
 const BUTTON_LABEL := "Looks"
 const TITLE        := "Wardrobe"
-const SUB          := "Looks only. Tap one to wear it."
-const CLOSE_TEXT   := "Close"
-const SHOP_LINK    := "More in Shop"
-const NEW_TEXT     := "New"
-## Classic Pip (settings_fixes · B): oznaka umjesto cijene — besplatan, uvijek tvoj.
-const FREE_TEXT    := "Free"
-## Sir Pip (posebno za coine): oznaka „Special" S (SpecialTag) na mjestu pločice „Free".
-## „Free" / „Special" stoje ispod imena (muncher_premium_pip · Wardrobe cards), ne preko
-## pregleda — tamo se sudarala s kvačicom nošenog skina.
-const UNDER_TAG_H     := 44
-const UNDER_TAG_PX    := 30
-const UNDER_TAG_PAD_X := 16.0
-const UNDER_TAG_GAP   := 4.0
 const TOAST_MANY   := "New looks are on"
 
 # ── Asseti ────────────────────────────────────────────────────────────────────
@@ -126,10 +85,7 @@ const ICON_DIR       := "res://assets/ui/wardrobe/"
 const ICON_WARDROBE  := "res://assets/ui/wardrobe/icon_wardrobe.svg"
 const ICON_SHOP      := "res://assets/ui/wardrobe/icon_shop_ink.svg"
 const ICON_GENERIC   := "res://assets/ui/wardrobe/slot_generic.svg"
-const GRABBER_FILL   := Color(0.176, 0.204, 0.212, 0.28)
 const PRESSED_TINT   := Color(0.176, 0.204, 0.212, 0.06)   # ShopLink :active
-const VEIL_LOCK_FILL := Color("efe8de")
-const VEIL_LOCK_EDGE := Color(0.176, 0.204, 0.212, 0.45)
 
 static var _icons: Dictionary = {}
 
@@ -146,74 +102,11 @@ static func icon(path: String) -> Texture2D:
 
 # ── Pravila (gradi se iz kataloga) ────────────────────────────────────────────
 
-## Da li se stavka crta u mreži: Shop stavke samo kad su tvoje; ostali izvori pod velom.
-static func item_visible(item: Dictionary, owned: bool) -> bool:
-	return owned or str(item.get("source", "shop")) != "shop"
-
 
 static func card_state(item_id: String, owned: bool, worn_id: String) -> String:
 	if not owned:
 		return CARD_NONE
 	return CARD_WORN if item_id == worn_id else CARD_OWNED
-
-
-## Ćelije mreže jednog slota: "" = Default, id = stavka, "@shop" = ShopLink, "@empty" = EmptyState.
-## Pip slot (settings_fixes · B): Classic je prva kartica skina, a Blossom i Sky se vide i prije
-## kupovine (pod velom) — igrač odmah vidi sva tri Pipa i zna da je zeleni njegov. Zato tu
-## uvijek ide ShopLink, nikad EmptyState.
-static func grid_cells(slot: Dictionary, items: Array, owned_ids: Dictionary) -> PackedStringArray:
-	var out := PackedStringArray()
-	if bool(slot.get("allow_default", true)):
-		out.append("")
-	var pip := str(slot.get("id", "")) == CosmeticCatalog.SLOT_PIP_SKIN
-	var any_owned := false
-	for it in items:
-		var d: Dictionary = it
-		var iid := str(d.get("id", ""))
-		var own := bool(owned_ids.get(iid, false))
-		any_owned = any_owned or own
-		if pip or item_visible(d, own):
-			out.append(iid)
-	out.append("@shop" if any_owned or pip else "@empty")
-	return out
-
-
-static func grid_rows(cells: PackedStringArray) -> int:
-	var n := 0
-	for c in cells:
-		n += EMPTY_SPAN if c == "@empty" else 1
-	return int(ceil(float(n) / GRID_COLS))
-
-
-static func cell_pos(index: int) -> Vector2i:
-	return Vector2i((index % GRID_COLS) * (CARD.x + CARD_GAP), (index / GRID_COLS) * (CARD.y + CARD_GAP))
-
-
-## Tabovi: fill ako sve stane u 1032, inače prirodna širina + skrol.
-static func tab_width(label_px: float) -> int:
-	return TAB_PAD_X * 2 + TAB_ICON + TAB_INNER_GAP + int(ceil(label_px))
-
-
-static func tabs_fill(widths: Array) -> bool:
-	var total := 0
-	for w in widths:
-		total += int(w)
-	total += TAB_GAP * maxi(0, widths.size() - 1)
-	return total <= STAGE.x
-
-
-## Q-09: red koji stane se raširi do STAGE.x, a svaki tab zadrži prirodnu širinu (tekst + razmak); višak se
-## dijeli jednako. Ranije su svi bili iste širine, pa je najširi („Meadow") dodirivao desnu ivicu.
-static func tab_fill_widths(widths: Array) -> Array[float]:
-	var n := widths.size()
-	var total := 0.0
-	for w in widths:
-		total += float(w)
-	var extra := maxf(0.0, (float(STAGE.x) - float(TAB_GAP * maxi(0, n - 1)) - total) / float(maxi(1, n)))
-	var out: Array[float] = []
-	for w in widths:
-		out.append(floorf(float(w) + extra))
-	return out
 
 
 ## Tekst "gdje se vidi" iz slot.applies_to (bez "shop", bez duplikata).
@@ -291,10 +184,6 @@ static func stage() -> StyleBoxFlat:
 	return _box(Color.TRANSPARENT, STAGE_RADIUS, STAGE_BORDER, STICKER_EDGE)
 
 
-static func label_chip(radius: int = 18) -> StyleBoxFlat:
-	return _box(LABEL_CHIP, radius, 2, LABEL_CHIP_EDGE)
-
-
 static func tab(active: bool) -> StyleBoxFlat:
 	return _box(PEACH, TAB_RADIUS, 3, STICKER_EDGE) if active else _box(ROW_FILL, TAB_RADIUS, 3, ROW_EDGE)
 
@@ -309,40 +198,8 @@ static func card(state: String) -> StyleBoxFlat:
 			return _box(ROW_FILL, CARD_RADIUS, 3, ROW_EDGE)
 
 
-static func card_ink(state: String) -> Color:
-	return INK_SOFT if state == CARD_NONE else INK
-
-
-static func preview_frame() -> StyleBoxFlat:
-	return _box(WELL_EDGE, CARD_PREVIEW_RADIUS, 3, WELL_EDGE)
-
-
 static func badge() -> StyleBoxFlat:
 	return _box(INK, BADGE / 2, 4, STICKER)
-
-
-static func new_tag() -> StyleBoxFlat:
-	return _box(MINT, 16, 3, STICKER_EDGE)
-
-
-## „Free" na Classic Pipu: mint pilula ispod imena, rub 3.
-static func free_tag() -> StyleBoxFlat:
-	return _box(MINT, UNDER_TAG_H / 2, 3, STICKER_EDGE)
-
-
-## ShopLink kartica i EmptyState: isprekidan rub se crta u _draw() (dash 14 / gap 10, 3 px) — StyleBox nema dash.
-static func dashed_cell() -> StyleBoxFlat:
-	var s := _box(Color.TRANSPARENT, CARD_RADIUS)
-	s.draw_center = false
-	return s
-
-
-static func shop_button(pressed: bool = false) -> StyleBoxFlat:
-	var s := _box(ROW_FILL, 28, 3, STICKER_EDGE)
-	s.shadow_color = STICKER_DROP
-	s.shadow_size = 1
-	s.shadow_offset = Vector2(0, 2 if pressed else 6)
-	return s
 
 
 static func close_button(pressed: bool = false) -> StyleBoxFlat:
@@ -351,3 +208,88 @@ static func close_button(pressed: bool = false) -> StyleBoxFlat:
 
 static func toast() -> StyleBoxFlat:
 	return _box(TOAST_BG, 28)
+
+
+# ══ Redizajn 2027-01 (docs/04-experience/ui-redesign/garderoba.md, varijanta A) ═════════════════
+# Mockup: design/ui-redesign/wardrobe/ (CSS px telefona 405 široko; u igri × 2,667). Sheet je ShopSheet
+# (U0a) do vrha stranice, meni kategorija je LooksRail (U2), mreža ima samo tvoje stvari (3 kolone),
+# tap = obuci odmah (nema više snimanja na Close), Trail su redovi s prekidačem (više uključenih).
+
+## Razmak sheeta od vrha stranice Homea (stranica je viša na visokim telefonima — nikad 1633).
+const TOP_GAP := 24.0
+const PAD_X := 24.0
+## „Looks only — no effect on play" ispod naslova (prvi red tijela sheeta).
+const SUB_LINE_H := 44.0
+const SUB_LINE_PX := 32
+const TITLE2_PX := 64
+## Vrh pilula menija u tijelu sheeta (LooksRail ima red od RAIL_ROW_H; pilula je u sredini).
+const RAIL_TOP := 52.0
+const STAGE_TOP_GAP := 20.0
+const STAGE_MIN_H := 420.0
+const STAGE_MAX_H := 1000.0
+const STAGE_SHARE := 0.42
+## LookStagePip maska ide 24 ispod bine (boja panela): zaglavlje sekcije počinje tek ispod nje.
+const STAGE_BELOW := 32.0
+const STAGE2_RADIUS := 64
+const STAGE2_BORDER := 6
+const CHIP2_H := 70.0
+const CHIP2_PX := 32
+const CHIP2_INSET := 20.0
+## Zaglavlje sekcije: „Your Pip looks" 48/900 + podnaslov 30/800 + čip broja desno.
+const SECTION_H := 108.0
+const SECTION_TITLE_PX := 48
+const SECTION_SUB_PX := 30
+const COUNT_CHIP_H := 64.0
+## Mreža: 3 kolone (1032 = 3 × 328 + 2 × 24); kartica = izlog (ShopLookWindow) + ime (2 reda) + dugme.
+const GRID3_COLS := 3
+const GRID3_GAP := 24.0
+const CARD3 := Vector2(328.0, 466.0)
+const CARD3_PAD := 10.0
+## Visina izloga = širina × 400 / 466 (pečena slika kartice U2 je 466 × 400): slika stane bez reza.
+const CARD3_WINDOW_H := 264.0
+const CARD3_NAME_PX := 37
+const CARD3_NAME_LINE := 42.0
+const CARD3_BUTTON_H := 80.0
+const CARD3_RADIUS := 40
+## Koliko redova mreže mora ostati vidljivo ispod bine (i na 16:9).
+const ROWS_SHOWN := 1.5
+const GRID_BOTTOM_PAD := 40.0
+## Trail: red 1032 × 176 (sličica 150, ime 42/900, stanje 30/800, prekidač kao u Settingsu).
+const TRAIL_ROW_H := 176.0
+const TRAIL_ROW_GAP := 20.0
+const TRAIL_THUMB := 150.0
+const TRAIL_NOTE_PX := 30
+## Toast u sheetu: traka iznad dna (PopupToast, kao Shop).
+const TOAST_LANE_UP := 170.0
+const T_STAGE_SWAP := 0.25
+## Trail bina: uključeni ukrasi se smjenjuju nasumičnim redom (kao vreća u runu), jedan po jedan.
+const TRAIL_CYCLE_SEC := 2.4
+
+const WEAR_TEXT := "Wear"
+const WEARING_TEXT := "Wearing"
+const SECTION_TITLES := {
+	"pip_skin": "Your Pip looks", "meadow_bg": "Your meadow tints",
+	"journal_frame": "Your album frames", "trail": "Your trail decor",
+}
+const SECTION_SUBS := {
+	"meadow_bg": "One at a time · colors the run lanes",
+	"journal_frame": "One at a time · frames your Bloom Album",
+	"trail": "Turn on as many as you like · runs mix them at random",
+}
+const SHOP_NOUNS := {
+	"pip_skin": "Pip looks", "meadow_bg": "meadow tints", "journal_frame": "album frames", "trail": "trail decor",
+}
+const MORE_LINE := "more in the Shop"
+const MORE_SUB := "Looks you get there show up here."
+const MORE_CTA := "See them ›"
+const TRAIL_ON := "On · shows in runs"
+const TRAIL_ON_SEASON := "On · %s runs"
+const TRAIL_OFF := "Off"
+const TRAIL_NONE_ON := "No decor on"
+const TRAIL_N_ON := "%d on"
+const TRAIL_N_OF := "%d of %d on"
+const TRAIL_MORE_SUB := "New decor arrives with the seasons"
+const TRAIL_NOTE := "Runs show the ones that are on, in random order beside the lane."
+const TRAIL_TOAST_ON := "%s on · %d on"
+const TRAIL_TOAST_OFF := "%s off · %d on"
+const COMPARE_TEXT := "Hold to compare"
