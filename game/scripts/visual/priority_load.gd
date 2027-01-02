@@ -7,19 +7,27 @@ extends RefCounted
 ## FIX-TEL-6c), muzika, cvijeće sezona… Slike bine su čekale iza njih ~3 s, pa je bina Ormara bila prazna
 ## (greske-katalog #517). Isti razlog i isti lijek kao atlas Pipa (UiPip, #147).
 ## Vlasnik drži objekat dok mu trebaju slike: `_out` drži resurse, pa `load()` iste putanje vraća keš.
+## Posao koji još radi pri izlasku se sačeka (GDScript u threadu dok se skripte gase = pad, #31).
 ##
-## Tekstura napravljena u threadu dobije RID odmah, a sliku tek kad RenderingServer izvrši red komandi.
-## Oslobođena prije toga (posao na koji niko ne čeka, brzo zatvaranje) = „Parameter "t" is null" u
-## texture_2d_initialize (#518). Zato rezultate drži i statički `_outs` dok posao nije sačekan I red izvršen
-## (`RenderingServer.force_sync`), pa ih tek onda pušta. Posao koji još radi pri izlasku se sačeka
-## (GDScript u threadu dok se skripte gase = pad, #31).
+## Poslovi idu jedan po jedan (`_lock`): najviše jedna dodatna nit uz prewarm run scene (#517).
+##
+## Headless (dummy renderer) nije siguran kad teksture pravi više niti odjednom: nit koja učitava i glavni
+## thread koji pravi svoje teksture povremeno daju „Parameter "t" is null" u texture_2d_initialize (#518;
+## sonda `scripts/dev/priority_load_race_probe.gd`: isto i sa BackgroundLoadom, a s pravim rendererom 0).
+## Posao visokog prioriteta kreće odmah, baš dok se Ormar gradi, pa je GUT padao češće. Zato headless ide
+## starim putem, kroz red BackgroundLoada (kao `GameState.save_async_enabled`). Testovi loadera uključe
+## `use_threads` da provjere i put s niti.
 
+## Put s niti (uređaj, prozor). Headless: BackgroundLoad (vidi gore). Testovi ga mijenjaju.
+static var use_threads: bool = DisplayServer.get_name() != "headless"
 ## Pokrenuti poslovi (i oni čiji je vlasnik odustao): sačekaju se kad su gotovi ili na izlazu.
 static var _running: Array[int] = []
-## task → rezultati: žive dok posao nije sačekan i red komandi izvršen (vidi gore).
-static var _outs: Dictionary = {}
+## Jedan posao u isto vrijeme (vidi gore).
+static var _lock := Mutex.new()
 
 var _task := -1
+## Headless: putanje tražene kroz BackgroundLoad dok ih posao ne preuzme.
+var _queued: Array[String] = []
 var _out: Dictionary = {}
 
 
@@ -34,13 +42,20 @@ static func start(paths: Array[String], label: String = "priority load") -> Prio
 			list.append(p)
 	if list.is_empty():
 		return job
+	if not use_threads:
+		for p in list:
+			BackgroundLoad.request(p)
+		job._queued = list
+		return job
 	var out := job._out
+	var lock := _lock
 	var work := func() -> void:
+		lock.lock()
 		for p in list:
 			out[p] = ResourceLoader.load(p)
+		lock.unlock()
 	job._task = WorkerThreadPool.add_task(work, true, label)
 	_running.append(job._task)
-	_outs[job._task] = out
 	var loop := Engine.get_main_loop() as SceneTree
 	if loop != null and loop.root != null and not loop.root.tree_exiting.is_connected(_drain):
 		loop.root.tree_exiting.connect(_drain)
@@ -48,6 +63,8 @@ static func start(paths: Array[String], label: String = "priority load") -> Prio
 
 
 func is_done() -> bool:
+	if not _queued.is_empty():
+		return _collect_queued()
 	if _task < 0:
 		return true
 	if not WorkerThreadPool.is_task_completed(_task):
@@ -65,16 +82,26 @@ func take(path: String) -> Resource:
 	return _out.get(path) as Resource
 
 
-## Sačekaj gotove poslove, izvrši red komandi RenderingServera, pa pusti rezultate.
+## Headless: kad nijedna putanja više nije u toku, preuzmi sve. Već preuzeta (drugi posao iste putanje)
+## dolazi iz keša, dok je onaj drugi drži; inače se učita ovdje.
+func _collect_queued() -> bool:
+	for p in _queued:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	for p in _queued:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_out[p] = ResourceLoader.load_threaded_get(p)
+		else:
+			_out[p] = ResourceLoader.load(p)
+	_queued.clear()
+	return true
+
+
+## Sačekaj gotove poslove (svaki tačno jednom).
 static func _join(tasks: Array[int]) -> void:
-	if tasks.is_empty():
-		return
 	for task_id in tasks:
 		WorkerThreadPool.wait_for_task_completion(task_id)
 		_running.erase(task_id)
-	RenderingServer.force_sync()
-	for task_id in tasks:
-		_outs.erase(task_id)
 
 
 ## Gotovi poslovi čiji je vlasnik nestao (npr. bina izašla iz stabla usred pripreme).
@@ -88,7 +115,6 @@ static func _reap_done() -> void:
 
 static func _drain() -> void:
 	_join(_running.duplicate())
-	_outs.clear()
 
 
 ## Za testove: koliko poslova još nije sačekano.
