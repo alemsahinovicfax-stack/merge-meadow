@@ -20,6 +20,10 @@ Promjene u dizajnu i dokumentaciji kroz vrijeme.
 
 
 
+## 2027-01-02
+
+- **Verzija 1.1 (code 23), sljedeći build ([[06-production/sljedeci-build/integracija|integracija]]):** `version/code=23` i `version/name="1.1"` u sva četiri Android preseta (Debug, Release AAB, Release APK, Phone Perf; iOS nije diran), `config/version="1.1"` i `config/version_code=23` u `project.godot`. Kapija gleda tri preseta po imenu (Phone Perf ne blokira, review N-03); pravila verzije: 23 > zadnji uploadan 21 i > zadnji izgrađen 22, „1.1" > „1.0.3". U buildu: redizajn Shopa (Looks, Boosters, Support, Boosts), Journala, Seasons i Garderobe, Trail v2, Mochi izbačen, Tap to move po defaultu, prilagodljiva težina, konačni zvukovi, `PriorityLoad` za binu (N-73, N-74), hardening testova v3. Na vrhu integracije prije bumpa: GUT 3 × 972 / 972 bez „t is null", ciljani smokeovi 11 / 11; pun krug na `a871d07` 211 / 211. `release-check` pokreće koordinator.
+
 ## 2026-12-31
 
 - **Sljedeći build · „Tap to move" po defaultu (grana `claude/run-tap-default`, ide u sljedeći build; [[06-production/sljedeci-build/run-tap|run-tap]]):**
