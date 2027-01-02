@@ -3106,6 +3106,14 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 **Rješenje:** svaka bina drži svoj atlas spremnog skina (`_ready_cache`, isti Dictionary kao u kešu). Izbacivanje iz statičkog keša je tako ne dira, a memorija je najviše atlas po bini. Pod LowRamMode `park()` pusti i taj atlas, pa `prepare()` za „spreman" skin bez atlasa sprema iznova. `_layout()` i `is_prepared()` traže atlas. Provjera: GUT `test_look_stage_shared_cache` i smoke `looks_wardrobe_stage_parts_smoke` (pravi tok), oba padaju na starom kodu.
 **Pravilo:** kad statički keš dijeli više instanci, instanca ne smije računati da je keš i dalje tu, jer ga svaka može smanjiti. Neka drži svoju referencu na ono što prikazuje, ili neka keš zna za sve instance koje ga koriste (kao `UiPip.release_unused_atlases`).
 
+## #525 — PowerShell spljošti niz s jednim parom: `@(@(0, len))` sakrio OK liniju smokea bine
+
+**Datum:** 2027-01-02 (korak 2b kapije, `scripts/stage-render-smokes.ps1`, grana `claude/release-pack-1-1` `1c4a32d`; nalaz sesije redesign-godot-perf, upisan pri integraciji)
+**Simptom:** skripta ne čita cijeli log Godota u memoriju (do 50 MB), nego početak i kraj, po 4 MB. Za kratak log (do 8 MB, svaki normalan prolaz) ocjena je javljala „nema OK linije“, iako je smoke ispisao OK. Dugi log je radio, pa je greška zavisila od dužine izlaza.
+**Uzrok:** `@(...)` oko jednog elementa koji je i sam niz ne pravi niz nizova, nego ga spljošti: `@(@([int64]0, $fs.Length))` je `[0, len]` (Count 2). `foreach ($c in $chunks)` dobije dva skalara. Na skalaru je `$c[0]` sam broj, a `$c[1]` je `$null`, pa `[int]$null` = 0 i čita se bafer od 0 bajtova. Tekst za ocjenu ostane prazan. Dva para (dugi log) `@(@(a, b), @(c, d))` ostaju niz nizova, zato je taj put radio.
+**Rješenje:** unarni zarez: `@(, @([int64]0, $fs.Length))` (Count 1, unutra par), s komentarom u kodu. Greške (t is null, pad, SCRIPT ERROR, 0 dijelova) `Select-String` ionako traži kroz cijeli fajl, pa ovaj bag nije mogao sakriti grešku, samo OK liniju (lažni pad). Selftest kapije vrti pravu `stage-render-smokes.ps1` s lažnim Godotom i kratkim izlazom („PROLAZI: 3 smokea …“) i s 10 MB izlaza („t is null poslije 10 MB“), pa pokriva oba puta.
+**Pravilo:** niz s jednim nizom u PowerShellu piši sa zarezom (`@(, $par)`) ili ga pravi kao `[object[]]`/`List`. Kad kod ima granu „jedan element“ i granu „više elemenata“, test mora proći kroz obje (kratak i dug ulaz). Provjera `$x.Count` na takvom nizu prije petlje odmah pokaže spljoštavanje.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
