@@ -73,10 +73,15 @@ static func settle(sec: float, min_frames: int = 10) -> void:
 ## jednom (1 od 6 pokretanja bez kašnjenja) je test ispisao OK pa visio na quit 20 min bez CPU-a (#149).
 ## Skripte se učitaju tek ovdje (load u pozivu): ova skripta se preloada u `-s` smokeovima, a UiPip
 ## zove autoload po imenu (#108).
-static func drain_background() -> void:
-	(load("res://scripts/visual/background_load.gd") as GDScript).call("_drain")
+## Vraća koliko je učitavanja još bilo u toku (ispis / dokaz da je izlaz nešto zatekao). Zove ga i
+## CampSmokeUtil.restore_save() — zajednički izlaz smokeova (#39 · arena_nav_lock, 2027-01-02).
+static func drain_background() -> int:
+	var bl := load("res://scripts/visual/background_load.gd") as GDScript
+	var in_flight := int(bl.call("in_progress"))
+	bl.call("_drain")
 	(load("res://scripts/visual/ui_pip.gd") as GDScript).call("_drain_jobs")
 	(load("res://scripts/camp/muncher_rig.gd") as GDScript).call("_drain_job")
+	return in_flight
 
 
 ## Koliko je prošlo od `t0_msec` (za ispis kad je čekanje trajalo duže od očekivanog).
