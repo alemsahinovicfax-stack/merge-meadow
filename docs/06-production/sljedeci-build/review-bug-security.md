@@ -18,10 +18,10 @@ povezano:
   - analitika-v2
   - play-console-sutra
   - privacy-policy-draft
-ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62). Nastavak (§ 2h, vrh 8037bd2 sa U1): U4-c dd85bf6 bez novih nalaza (has_file, peek_texture i red prefetcha u redu, ali N-55 ostaje i u U4-c); Collect N je sve-ili-ništa i kad se igra ugasi; prilagodljiva težina i U4-c se spajaju bez konflikta; završni status: otvorena 3 važna (N-49, N-55, N-56) i 14 sitnih, N-44 i N-45 riješeni na integraciji. Krug četiri grane (2027-01-01, statički, vrh 66f77d8): Mochi izbačen bez gubitka u saveu i bez ostataka u kodu; tap po defaultu ispravan, ali spoj sa zaštitom N-47 u ui_settings.gd ima konflikt; N-46, N-47 i N-48 riješeni na claude/fix-review-small; U2 Looks bez duple naplate i bez FileAccess na .import, 1 važan nalaz (N-63: s filterom Not yours yet četiri brza tapa kupe i drugu stvar) i 5 sitnih (N-64–N-68). Provjera popravki (2027-01-01, 66f77d8): N-49–N-62 riješeni (U3b 882209e, U1 0b18571, U4 8e05b99, U3a e3a55ae; N-54 za frejm, memorija svjesno ostavljena), #362 i #247 u redu, bez novih nalaza; trail-decor-v2 još bez koda. Trail v2 (2027-01-01, 7dfce50): povrat tačno jednom, bez coin exploita, migracija i vreća ispravni; N-69 važan (testovi nisu prilagođeni, kapija pada), N-70 i N-71 sitni (Looks). Krug 4 (2027-01-01, U2 a9e79f6): N-63–N-68 riješeni, bez nove rupe u kupovini; N-72 sitan (Spotlight pomakne mrežu, bez troška coina). Krug 5 (2027-01-01, Trail fcadea8): N-69 riješen, #486 ispravan na svim putevima rezerve; N-70 riješen samo u API-ju (Looks ga ne koristi), N-71 ostaje za spajanje s U2. Krug 6 (2027-01-01, U2 4dc97b3): N-70, N-71 i N-72 riješeni, bez novih nalaza; spoj na integraciju ima samo konflikt u greske-katalog.md, a Trail v2 ulazi istim spajanjem. Krug 7 (2027-01-02, Garderoba 6cf438e): bez novih nalaza; spoj čist, spojiti poslije U2 4dc97b3. Krug 8 (2027-01-02, UZ 8798938, U0a d9f4f74, Garderoba 57e9bbf): bez novih nalaza; spoj UZ × Garderoba traži git rm ui_redesign_capture.gd. Krug 9 (2027-01-02, Garderoba 12d4101, UZ 043fc3e, U0a 46b8714): N-73 sitno (PriorityLoad reap posla koji vlasnik drži, prazna bina); ostalo ispravno, spoj čist."
+ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana za sljedeći build. Faza 1 (2026-12-28): 3 važna nalaza u procesu izdavanja (N-01–N-03), 7 sitnih, 1 vjerovatan; release skripte popravljene (N-02 0f672e3, N-05 3c2a3a3, N-03 7decfed). Faza 1b (2026-12-29, integracija bdec5b9: razrješenja konflikata, grane b24-run/arena/journal-season/cosmetics-3/rewarded, popravke integracije): razrješenja su ispravna; 1 važan nalaz (N-12: Brisk odmah ispuni dnevni cilj Endlessa, +20/+40 coina), 7 sitnih, 3 vjerovatna; J2 rewarded je stvarno isključen. Faza 1c (2026-12-29, 6b9a851, ekonomija i Pillar 2): 2 važna nalaza (N-24: sjeme runa se gubi kad se igra ugasi na ekranu plijena; N-28 vjerovatno: zid L20/L25 dok su pomoći isključene), 4 sitna (N-23 vraćanje datuma, N-25 tekst tema, N-26 odbrojavanje Starter Packa, N-27 buy_with_coins); Pillar 2 drži; model prihoda lagani / srednji / jaki ≈ 310 / 640 / 2 900 C dnevno (§ 5a). Faza 1d (2026-12-29, privatnost, Play, spremnost za izdanje): AdMob, Android i tajne u redu; 2 važna (N-29: objavljena politika privatnosti ne opisuje analitiku v2; N-30: ručna lista kapije bez buildova 23/24 i D4), 3 sitna (N-31 verzija 22, N-32 veličina AAB-a, N-33 release APK šalje analitiku); tabela spremnosti u § 6. Faza 1e (2026-12-29, rani review talasa 1 redizajna): U5 Art a0d551e i U0a Shop školjka e545cea bez kritičnih i važnih nalaza za ovaj build; .import svih 157 slika po preporuci; premješteni kod Shopa radi kao prije; 6 sitnih (N-34–N-36 alat za pečenje, N-37 sheet ne zaustavlja skrol ispod — važno prije U2/U3a/U3b, N-38 on_hidden, N-39 testovi). Nastavak 1e: U0b 9c24c11 radi kako piše (dugme u listi i dalje okida na puštanje); 1 važan nalaz na spoju U0a i U0b (N-40: ulaz u Shop zove refresh_shop() dvaput u istom frejmu), 3 sitna (N-41 traka van vidnog dijela liste, N-42 hub_page_left van stabla, N-43 -Prune i folderi jedan u drugom); popravke N-34–N-39 i zastoj #302 su provjerene i riješene (U5 db79c49, U0a 979efa9, kapija b3d45d8). Faza 1f (2026-12-31, QA popravke 4021af9, popravke reviewa 7a66a10, FPS krug 8 d61da47, integracija ba65ddf): Back nigdje ne ostaje zaglavljen i usred runa pauzira; #304 drži (ni GUT ni kapija ne pišu pravi save); prefetch je siguran za thread i ugašen pod testovima, ali nije mjeren na telefonu; N-12–N-28 riješeni osim N-17, N-25, N-26; 1 važan nalaz na spoju Q-02 i U0a (N-44: Back na Shop sheetu zatvori sheet i prebaci hub na Home) i sitni N-45 (Back na pregledu trake) su već riješeni na integraciji (b9cfbbc, 2b95383); otvorena 3 sitna (N-46 skok sata unaprijed, N-47 ručni smoke i pravi save, N-48 tap na splashu). Talas 2 (2026-12-31: U3a 7b440d1, U3b 5617fb0, U4 7431850, U1 6c88a93, prilagodljiva težina 5140ffd): nigdje dupla naplata ni dupla nagrada; Collect N plaća kao N tapova jednim saveom; Pillar 2 drži (Support bez IAP-a ništa ne prodaje); Second wind besplatan, save i JSON provjereni po tipu; N-17 i N-25 riješeni; 3 važna (N-49: brzi tapovi poslije kupovine nivoa traka kupe sljedeći nivo bez viđene potvrde; N-55: hero i portret detalja cvijeta se pri prvom otvaranju ne pojave; N-56: knjiga Journala skoči na ulaznu stranicu), 11 sitnih (N-50–N-54, N-57–N-62). Nastavak (§ 2h, vrh 8037bd2 sa U1): U4-c dd85bf6 bez novih nalaza (has_file, peek_texture i red prefetcha u redu, ali N-55 ostaje i u U4-c); Collect N je sve-ili-ništa i kad se igra ugasi; prilagodljiva težina i U4-c se spajaju bez konflikta; završni status: otvorena 3 važna (N-49, N-55, N-56) i 14 sitnih, N-44 i N-45 riješeni na integraciji. Krug četiri grane (2027-01-01, statički, vrh 66f77d8): Mochi izbačen bez gubitka u saveu i bez ostataka u kodu; tap po defaultu ispravan, ali spoj sa zaštitom N-47 u ui_settings.gd ima konflikt; N-46, N-47 i N-48 riješeni na claude/fix-review-small; U2 Looks bez duple naplate i bez FileAccess na .import, 1 važan nalaz (N-63: s filterom Not yours yet četiri brza tapa kupe i drugu stvar) i 5 sitnih (N-64–N-68). Provjera popravki (2027-01-01, 66f77d8): N-49–N-62 riješeni (U3b 882209e, U1 0b18571, U4 8e05b99, U3a e3a55ae; N-54 za frejm, memorija svjesno ostavljena), #362 i #247 u redu, bez novih nalaza; trail-decor-v2 još bez koda. Trail v2 (2027-01-01, 7dfce50): povrat tačno jednom, bez coin exploita, migracija i vreća ispravni; N-69 važan (testovi nisu prilagođeni, kapija pada), N-70 i N-71 sitni (Looks). Krug 4 (2027-01-01, U2 a9e79f6): N-63–N-68 riješeni, bez nove rupe u kupovini; N-72 sitan (Spotlight pomakne mrežu, bez troška coina). Krug 5 (2027-01-01, Trail fcadea8): N-69 riješen, #486 ispravan na svim putevima rezerve; N-70 riješen samo u API-ju (Looks ga ne koristi), N-71 ostaje za spajanje s U2. Krug 6 (2027-01-01, U2 4dc97b3): N-70, N-71 i N-72 riješeni, bez novih nalaza; spoj na integraciju ima samo konflikt u greske-katalog.md, a Trail v2 ulazi istim spajanjem. Krug 7 (2027-01-02, Garderoba 6cf438e): bez novih nalaza; spoj čist, spojiti poslije U2 4dc97b3. Krug 8 (2027-01-02, UZ 8798938, U0a d9f4f74, Garderoba 57e9bbf): bez novih nalaza; spoj UZ × Garderoba traži git rm ui_redesign_capture.gd. Krug 9 (2027-01-02, Garderoba 12d4101, UZ 043fc3e, U0a 46b8714): N-73 sitno (PriorityLoad reap posla koji vlasnik drži, prazna bina); ostalo ispravno, spoj čist. Faza 2 (2027-01-02, integracija bd2049a..e0909d4): N-74 sitno (statički keš bine izbacuje dijelove druge bine); migracije, RealSaveGuard i zajedničko stanje ispravni."
 ---
 
-# Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d, 1e, 1f, talas 2, krug četiri grane, provjera popravki, Trail v2, krug 4, krug 5, krug 6, krug 7, krug 8 i krug 9
+# Sljedeći build — bug i security review, faza 1, 1b, 1c, 1d, 1e, 1f, talas 2, krug četiri grane, provjera popravki, Trail v2, krug 4, krug 5, krug 6, krug 7, krug 8, krug 9 i faza 2
 
 > **2026-12-28.** Samo čitanje i probe. Ni u jednoj tuđoj grani ništa nije mijenjano. Popravke dolaze u fazi 2, poslije spajanja na `claude/next-build-integration`.
 > **Baza:** `a483b75` (`claude/build24-integration`). Pregledani su vrhovi grana kakvi su bili 2026-12-28 popodne (tabela u § 1).
@@ -44,6 +44,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 > **Krug 7 (2027-01-02):** Garderoba `6cf438e`, statički. Novih nalaza nema. Spoj na integraciju i sa U2 `4dc97b3` je čist; Garderobu spojiti poslije U2 `4dc97b3` (§ 2o).
 > **Krug 8 (2027-01-02):** UZ `8798938`, U0a `d9f4f74` i Trail API Garderobe `57e9bbf`, statički. Novih nalaza nema. Jedini konflikt pri spajanju je UZ × Garderoba, `ui_redesign_capture.gd` (modify/delete), a fajl ostaje obrisan (§ 2p).
 > **Krug 9 (2027-01-02):** bina Garderobe `12d4101` (`PriorityLoad`), Collect N UZ `043fc3e` i meni filtera U0a `46b8714`, statički. Jedan nov nalaz, **N-73** (sitno): tuđi `start()` sačeka posao bine koji vlasnik još drži, pa ta bina ostaje prazna uz grešku u logu svaki frejm. Spoj na `e0909d4` je čist (§ 2q).
+> **Faza 2 (2027-01-02):** cijela integracija `bd2049a..e0909d4`, statički. Jedan nov nalaz, **N-74** (sitno · izgled): bina Looksa i bina Ormara izbacuju jedna drugoj statički keš dijelova, pa se skin pokaže bez oblaka, latica i pahulja. Migracije (Mochi → boosteri → Trail povrat), `RealSaveGuard` na svih 10 pisača i zajedničko stanje Shop / Looks / Ormar su ispravni (§ 2r).
 
 ## 0. Ukratko
 
@@ -192,6 +193,11 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
   - **N-73** (sitno): `PriorityLoad._reap_done` sačeka i posao koji vlasnik još drži, a `is_done()` tada pita WorkerThreadPool za nepoznat ID i zauvijek vraća `false`. Bina tog skina (Ormar ili pop-up Looksa) ostaje prazna, a „Invalid Task ID" ide u log svaki frejm. Rijetko: dvije bine, jedan frejm;
   - ostalo kod `PriorityLoad` je ispravno: threadovi, textura do `force_sync`, zatvaranje prije kraja, brza otvaranja i prewarm runa;
   - Collect N (#374): cijeli zbir u zraku od tapa, svaki cvijet skida svoj iznos, kraj tačno na novčaniku i kad Journal ode; meni filtera (#522) je na z 19.
+- **Faza 2 cijele integracije (2027-01-02, § 2r):**
+  - **N-74** (sitno · izgled): `LookStagePip._atlas_cache` je statički, a `_ready_key` je po bini. `park()` i LRU jedne bine izbace skin druge, pa `prepare` izađe („spreman") i `_apply_ready` sakrije dijelove. Tok je čest: pop-up X → Ormar → pop-up X. Uz LowRamMode isto i bez Ormara (postojeće od U2);
+  - migracije savea: redoslijed u kodu je Mochi (u memoriji) → boosteri (snimi) → Trail povrat (snimi). Ishod ne zavisi od redoslijeda, povrat je idempotentan, a #486 i save iz novije verzije su pokriveni;
+  - `RealSaveGuard`: svih 10 pisača u `user://` ga pita, a grane poslije N-47 ne dodaju nov pisač;
+  - Shop, Looks i Ormar dijele kozmetiku kroz iste metode i signale. Obrisane klase i Mochi funkcije nigdje nisu pozvane; jedino `fps_spike_probe` (dev) zove obrisane metode Ormara.
 
 ## 2. Nalazi
 
@@ -270,6 +276,7 @@ ai_sažetak: "Faza 1, 1b, 1c, 1d, 1e, 1f i talas 2 bug i security reviewa grana 
 | N-71 | sitno · UX / spajanje | trail `7dfce50` × U2 `78a7434` | `visual/ui_shop_looks.gd:141` (U2); `ui/shop/shop_page_looks.gd:300-306` (U2); `economy/cosmetics.gd:330-339` | spoj je čist, ali `MULTI_WEAR_SLOTS` ostaje `[]`: Looks pokazuje samo zadnji uključeni kao Wearing, a Wear / Take off gasi sve ostale ukrase | **riješeno** · `461d262`, smoke `228a6c2` (§ 2n) |
 | N-72 | sitno · UX | U2 `a9e79f6` (i `78a7434`) | `ui/shop/shop_page_looks.gd:106-111, 255, 603-632` | kupovina zadnje najnovije stvari kategorije sakrije Spotlight, grupa skoči 342 px, pa brzi tap otvori pop-up druge stvari (kupovine nema) | **riješeno** · `49b94c9`, smoke `272d5c5` (§ 2n) |
 | N-73 | sitno · thread / izgled (rijetko) | Garderoba `12d4101` | `visual/priority_load.gd:28-29, 50-58, 81-87`; `ui/shop/look_stage_pip.gd:155, 379` | `start()` druge bine (`_reap_done`) sačeka posao koji vlasnik još drži; `is_done()` pita WorkerThreadPool za sačekan ID, pa zauvijek vraća `false`: bina tog skina prazna, „Invalid Task ID“ u logu svaki frejm | otvoreno (§ 2q) |
+| N-74 | sitno · izgled (spoj U2 × Garderoba; uz LowRamMode i sam U2) | U2 `8e1e2b7` × Garderoba `afaa16b` (spoj `c7a50ec`) | `ui/shop/look_stage_pip.gd:50-51, 153, 325-341, 385-393, 514, 590-603`; `wardrobe_sheet.gd:131`, `look_sheet.gd:223` | statički keš dijelova bine dijele bina Looksa i Ormara, a `_ready_key` je po bini: `park()` / LRU jedne izbaci skin druge, pa `prepare` izađe i `_apply_ready` sakrije oblake, latice i pahulje (pop-up X → Ormar → pop-up X) | otvoreno (§ 2r) |
 
 ### 2a. Popravke prije faze 2 (2026-12-28)
 
@@ -2801,6 +2808,124 @@ Sljedeći slobodni ID: N-73.
 
 Sljedeći slobodni ID: N-74.
 
+## 2r. Faza 2: cijela integracija `bd2049a..e0909d4` (2027-01-02)
+
+> **Šta:** statički, bez Godota. Obuhvaćeno je sve što je ušlo u `claude/next-build-integration-wip` od `bd2049a` do `e0909d4`:
+>
+> - U3a i U0b popravke;
+> - `fix-review-small` (N-46, N-47, N-48);
+> - `run-tap-default`;
+> - `remove-mochi`;
+> - U2 Looks (`78a7434`, `ea1dd5e` s Trail v2, `d9f4f74`);
+> - UZ `8798938`;
+> - Garderoba `57e9bbf`.
+>
+> Fokus su interakcije između grana: redoslijed migracija savea, `RealSaveGuard` na svim pisačima i stanje koje dijele Shop, Looks i Garderoba. Dopune na čekanju (Garderoba `12d4101`, UZ `043fc3e`, U0a `46b8714`) su u § 2q.
+>
+> **Ishod:** jedan nov nalaz, **N-74** (sitno · izgled): statički keš atlasa bine dijele bina Looksa i bina Ormara, a svaka pamti „spremno" samo za sebe. Druga bina izbaci atlas, pa se skin pokaže bez animiranih dijelova. Uz to ide jedna napomena o dev alatu. Migracije i `RealSaveGuard` su ispravni.
+
+### N-74 · bina Looksa i bina Ormara izbacuju jedna drugoj atlas dijelova, a `_ready_key` ostaje
+
+- **Gdje:** `game/scripts/ui/shop/look_stage_pip.gd`:
+  - `:50-51`: `static var _atlas_cache`, `_cache_order`;
+  - `:153`: `prepare` izađe kad je `key == _ready_key`;
+  - `:325-341`: `park` → `release_cache_except([skin_key])`, a uz LowRamMode `[]`;
+  - `:385-393`: LRU od 2 skina, uz LowRamMode samo zadnji;
+  - `:514`: `_apply_ready` čita `_atlas_cache.get(key, {})`.
+
+  Pozivi `park()`: `wardrobe_sheet.gd:131` i `look_sheet.gd:223`.
+- **Šta se desi:** keš atlasa dijelova (nebo, pozadina, fx: oblaci, latice, pahulje) je statički, pa ga dijele sve `LookStagePip`. `_ready_key` je po instanci i nikad se ne poništi kad keš izbaci taj skin.
+  - Od Garderobe (`afaa16b`) postoje dvije bine: pop-up Looksa i Ormar.
+  - `park()` jedne bine pri zatvaranju zadrži samo svoj skin, a LRU od 2 izbaci najstariji, bez obzira čiji je.
+  - Druga bina i dalje misli da je skin spreman: `prepare` izađe, a `show_skin` odmah zove `_apply_ready` s praznim kešom. `_setup_pm` tada sakrije sve `PartMotion` (`pm.visible = false`).
+  - Isto se desi i na `NOTIFICATION_RESIZED` (`_layout`, `:590-603` → `_apply_ready`) dok se skin već vidi.
+- **Tok (čest):**
+  1. Looks → pop-up skina X (Frost) → zatvori;
+  2. „Wardrobe" → Ormar pokaže nošeni skin W → zatvori (`park` zadrži W, pa X ispadne);
+  3. Shop › Looks → ponovo pop-up X.
+  - Bina X ima pozadinu i Pipa, ali nema pahulja ni oblaka, sve dok ta bina ne pripremi drugi skin.
+  - Obrnuto važi isto: dva skina u Looksu izbace W, pa Ormar pokaže W bez dijelova.
+- **Uz LowRamMode i bez Ormara** (postojeće od U2 `8e1e2b7`): `park()` izbaci sve, pa i svoj `_ready_key`. Ponovno otvaranje istog skina u Looksu je već bez dijelova.
+- **Posljedica:** samo izgled. Bina je bez animiranih dijelova; slike, Pip, kupovina i oblačenje rade. Nijedan smoke ne otvara isti skin ponovo poslije druge bine ili uz LowRamMode (`look_sheet_smoke` i `shop_looks_v3_smoke` gledaju samo veličinu keša).
+- **Prijedlog:**
+  - u `prepare()` tretirati skin kao spreman samo ako je i u kešu: kad je `key == _ready_key`, a `_atlas_cache` ga nema, postaviti `_ready_key = ""` i pokrenuti pripremu (`need_parts` je tada true). Isto u `_layout`: ne zvati `_apply_ready` za skin bez keša (ili tada pozvati `prepare`);
+  - alternativa: `release_cache_except` i LRU čuvaju `_ready_key` svih bina u stablu (grupa), kao `UiPip.release_unused_atlases`;
+  - smoke: pop-up X → Ormar (drugi skin) → pop-up X, pa `part_count() > 0`. Isto uz prisilni LowRamMode.
+
+### Migracije savea: redoslijed i međusobni uticaj
+
+- **Redoslijed u `_apply_save_dict`** (`game_state.gd:1184-1271`):
+  1. `cosmetics.apply_from_save`: stari opremljeni Trail postaje jedini uključeni;
+  2. `boosters.apply_from_save`;
+  3. `companions.apply_from_save` (**Mochi** → Pip, samo u memoriji: nepoznat id se učita kao Pip, a `mochi_unlock_seen` se ne čita, pa ga sljedeće snimanje izbaci);
+  4. `_load_day_clock` (N-46), pa ostale popravke u memoriji;
+  5. `boosters.migrate_legacy_inventory()` → `save_player_save()`;
+  6. `cosmetics.retire_removed()` (**Trail povrat**) → `save_player_save()`.
+
+  Dakle Mochi → boosteri → Trail povrat, ne Mochi → Trail → boosteri.
+- **Redoslijed ovdje ne mijenja ishod:**
+  - tri migracije diraju različito stanje (pratilac, inventar boostera, kozmetika plus coini povrata);
+  - Mochi nema kupovina ni stvari u `cosmetics.json`, pa nema šta da se vrati (Pillar 2 je u redu);
+  - povrat je idempotentan preko `refunds[iid]`, a stvar izlazi iz `owned`;
+  - ako igra padne između dva snimanja, prvo (boosteri) je na disku, a povrat se uradi pri sljedećem učitavanju, tačno jednom.
+- **Dva snimanja u učitavanju i rezerva (#486):** na putu `.tmp` / `.bak` `saved_on_load` vidi bilo koje od njih, pa se tekst rezerve ne piše preko (krug 5).
+  - Save iz novije verzije: `_note_save_origin` postavi `save_from_newer` **prije** `_apply_save_dict`, pa `_build_save_text` vrati "" i oba snimanja u učitavanju ne pišu ništa.
+  - Nečitljiv save (`_save_unreadable`) isto blokira.
+- N-46 (`_unfreeze_game_day`, `_reuse_day`) snima samo „uskoro", ne u učitavanju.
+
+### `RealSaveGuard` na pisačima
+
+- Na `e0909d4` u kodu igre (bez `scripts/dev`) postoji 10 mjesta koja pišu u `user://`, i svako prvo pita `RealSaveGuard.writes_blocked()`:
+  - `GameState._write_save_atomic` (save, `.tmp`, `.bak`, rename);
+  - `_wipe_save_for_reset`;
+  - `_quarantine_unreadable_saves`;
+  - `UiSettings.save_settings`;
+  - `Analytics._save_state`;
+  - `SessionMarker.write`;
+  - `InAppReview._save_state`;
+  - `RunTelemetry` (`balance_log.csv`);
+  - `GameStateDebug.set_test_bag_enabled`;
+  - `AdManager.set_debug_eea` (uz `OS.is_debug_build`).
+
+  `tutorial_flags.json` se samo čita.
+- Grane poslije N-47 (U2, Trail v2, Garderoba, UZ, Mochi) ne dodaju nijedan nov pisač.
+  - Dopune na čekanju također ne. `46b8714` u diffu prema `e0909d4` pokazuje `ui_settings.gd` bez čuvara samo zato što je na starijoj bazi; u spoju (`merge-tree`) čuvar ostaje.
+- `_refuse_dev_run_on_real_save` ugasi dev skriptu na pravom folderu poslije prvog frejma (izlaz 3), a svi pisači do tada šute.
+
+### Stanje koje dijele Shop, Looks i Garderoba
+
+- **Kozmetika:** Looks (`_apply`, prekidač Traila, kupovina) i Ormar (`pick`, `toggle_trail`) idu kroz iste metode GameStatea (`apply_wardrobe`, `set_trail_enabled`). Obje strane šalju Trail kao zadnji uključeni, pa oblačenje drugog slota ne gasi ukrase.
+  - Signali su `cosmetics_changed`, pa `trail_enabled_changed`.
+  - Skriven Shop u hubu se ne osvježava dok nije trenutna stranica (`_current`), ali ga ulaz osvježi.
+  - Skriven, zagrijan Ormar ne sluša promjene dok je zatvoren, ali pri otvaranju poredi potpis mreže i gradi je ponovo.
+- **NEW oznake:** `looks_seen` i `wardrobe_seen` su odvojeni brojači (Looks pri posjeti, Ormar pri zatvaranju). Oba se porede s `new_since` iz kataloga, ne s kupovinom, i ove grane ih ne mijenjaju.
+- **Sheetovi:** Looks pop-up, Boosters sheet i Ormar su `ShopSheet` (isti `OPEN_GROUP` i `BLOCK_HUB_SWIPE_GROUP`).
+  - Odlazak sa stranice tiho zatvori Looks pop-up (N-64) i Ormar (`_close_wardrobe_quietly`), pa dva nikad nisu otvorena odjednom.
+  - BackNav čeka dok je bilo koja grupa prisutna.
+- **Bina:** dvije `LookStagePip` dijele statički keš dijelova (N-74). Posao učitavanja iz dopune `12d4101` ima isti obrazac ukrštanja (N-73).
+- **Obrisano i dalje pozivano:**
+  - u kodu igre, testovima i scenama nema reference na obrisane fajlove (14, bez `.import` / `.uid`) ni na njihove klase (`ItemCard`, `ShopCosmeticCard`, `ShopPremiumLookCard`, `WardrobePressable`, `MochiDraw`);
+  - nema ni poziva Mochi funkcija (`try_set_active_companion`, `poll_mochi_unlock_toast`, `format_mochi_unlock_hint`, `get_camp_progress_level`).
+
+### Napomena (dev alat, bez ID-a)
+
+- `game/scripts/dev/fps_spike_probe.gd:289` i `:294` zovu `ward.call("_visible_slot_ids")` i `ward.call("_rebuild_tabs")`, a Garderoba (`afaa16b`) ih je obrisala. Dio probe „WARD_TAB" pada s „Nonexistent function".
+  - Probe nije u `smoke-all` ni u kapiji, pa igra i testovi nisu pogođeni.
+  - Prijedlog: petlja preko `_category_ids()` i `select_slot()` novog Ormara, ili izbaciti taj dio. Garderoba kaže da je probe prilagođen, ali ovaj dio nije.
+
+### Spajanje dopuna
+
+- `git merge-tree` na `e0909d4` je čist za `12d4101`, `043fc3e` i `46b8714` (§ 2q).
+- Poslije njih na integraciji pokrenuti:
+  - `test_priority_load`;
+  - `journal_collect_hold_smoke`;
+  - `looks_review_fixes_smoke`;
+  - ciljani krug Looks + Ormar.
+
+  Idealno dodati i smoke za N-74 (pop-up X → Ormar → pop-up X) i test za N-73.
+
+Sljedeći slobodni ID: N-75.
+
 ## 3. Spajanje: fajlovi koje dira više grana
 
 Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
@@ -2823,6 +2948,7 @@ Ovo nisu greške, nego mjesta gdje treba paziti pri spajanju u fazi 2.
 | `game/scripts/dev/shop_looks_v3_smoke.gd`, `looks_no_dead_tap_smoke.gd` | Garderoba `6cf438e` (sa U2 `a9e79f6`) × U2 `4dc97b3`: spoj je čist i uzima verzije iz U2. Na samom vrhu Garderobe ovi smokeovi padaju (Trail v2 bez N-71 izmjena). Riješeno: vrh `57e9bbf` sadrži integraciju `d370cae` (§ 2p) |
 | `game/scripts/dev/ui_redesign_capture.gd` | UZ `8798938` (briše) × Garderoba `57e9bbf` (mijenja, `ccbb1b0`): modify/delete. Riješiti s `git rm`, jer skripta puca od U4 i ništa je ne pokreće |
 | `game/scripts/visual/priority_load.gd` (novo), `ui/shop/look_stage_pip.gd` | Garderoba `12d4101`: spoj na `e0909d4` je čist. Prije spajanja riješiti N-73 (`is_done()` prvo gleda `_running`) |
+| `game/scripts/ui/shop/look_stage_pip.gd` (statički `_atlas_cache`) | U2 `8e1e2b7` × Garderoba `afaa16b` (spoj `c7a50ec`): tekstualno čist, ali druga bina izbacuje keš prve (N-74) |
 
 Interakcije provjerene čitanjem, bez nalaza:
 - D4 `release_unused_atlases` i FPS `_kept_views`: čuvan pogled je uvijek istog skina kao rig, a `_kept_fits` poredi identitet atlasa.
@@ -2971,6 +3097,9 @@ Interakcije provjerene čitanjem, bez nalaza:
 19. Krug 9 (§ 2q):
    - N-73: u `PriorityLoad.is_done()` prvo provjeriti `_running.has(_task)`, pa tek onda `is_task_completed`; dodati test s poslom koji je pokupio tuđi `start()`;
    - po želji: `_reap_done()` pri ulasku u run uz LowRamMode, da otkazana bina ne ostane u memoriji tokom runa.
+20. Faza 2 (§ 2r):
+   - N-74: `prepare()` ne smatra skin spremnim bez unosa u `_atlas_cache` (ili keš čuva `_ready_key` svih bina); smoke pop-up X → Ormar → pop-up X s `part_count() > 0`, i uz LowRamMode;
+   - `fps_spike_probe.gd:289-294` prilagoditi novom Ormaru (dev, nije blokirajuće).
 
 ### 5a. Model prihoda po danu (faza 1c, kod na `6b9a851`)
 
