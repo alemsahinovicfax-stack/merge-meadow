@@ -329,6 +329,40 @@ version/name="1.0.4"
         $realLimits = Get-ReleaseLimits (Join-Path $PSScriptRoot "release-limits.json")
         Check ($realLimits.aab_max_mb -ge 100 -and $realLimits.aab_max_mb -le 110 -and $realLimits.aab_warn_growth_pct -gt 0) "release-limits.json se čita (granica $($realLimits.aab_max_mb) MB, upozorenje $($realLimits.aab_warn_growth_pct) %)"
 
+        Section "Istorija: upis reda na RELEASE OK (katalog #539)"
+        # Kapija 1.1 (2. 1. 2027) prošla je sve korake pa pala na zadnjoj liniji: istorija je imala 2 builda,
+        # a cijev Read | Where dala je cijeli niz kao jedan red, pa Sort-Object { [int]$_.code } pao.
+        function New-HistEntry([int]$code, [string]$commit, [long]$bytes) {
+            return [pscustomobject]@{ date = "2027-01-02"; code = $code; version = "1.$code"; bytes = $bytes; sha256 = "AB"; commit = $commit; flags = @() }
+        }
+        # Uvijek prvo u varijablu: @(Read-ReleaseHistory ...) bi dao niz s JEDNIM elementom (cijelim nizom).
+        function Get-HistCodes([string]$p) { $hh = Read-ReleaseHistory $p; return (($hh | ForEach-Object { "$($_.code)" }) -join ",") }
+        $hp2 = Join-Path $tmp "history\two.json"
+        Write-File $hp2 '{"builds": [{"date":"2026-12-22","code":21,"version":"1.0.2","bytes":1,"sha256":"A","commit":"","flags":[]},{"date":"2026-12-24","code":22,"version":"1.0.3","bytes":2,"sha256":"B","commit":"985565b","flags":[]}]}'
+        $err = ""; try { Add-ReleaseHistoryEntry $hp2 (New-HistEntry 23 "dcff907" 3) } catch { $err = $_.Exception.Message }
+        Check ($err -eq "" -and (Get-HistCodes $hp2) -eq "21,22,23") "PROLAZI: istorija s 2 builda + novi = 21,22,23 (dobijeno: $(Get-HistCodes $hp2)) $err"
+        $raw2 = Get-Content $hp2 -Raw -Encoding UTF8
+        Check (-not ($raw2 -match '"builds":\s*\[\s*\[')) "upisani JSON nema niz u nizu (builds: [[...]])"
+        $err = ""; try { Add-ReleaseHistoryEntry $hp2 (New-HistEntry 23 "dcff907" 4) } catch { $err = $_.Exception.Message }
+        $h2 = Read-ReleaseHistory $hp2
+        Check ($err -eq "" -and $h2.Count -eq 3 -and [long]$h2[2].bytes -eq 4) "PROLAZI: ista kapija ponovljena (isti code + commit) zamijeni red, ne doda drugi $err"
+        $hp1 = Join-Path $tmp "history\one.json"
+        Write-File $hp1 '{"builds": [{"date":"2026-12-22","code":21,"version":"1.0.2","bytes":1,"sha256":"A","commit":"","flags":[]}]}'
+        $err = ""; try { Add-ReleaseHistoryEntry $hp1 (New-HistEntry 23 "dcff907" 3) } catch { $err = $_.Exception.Message }
+        Check ($err -eq "" -and (Get-HistCodes $hp1) -eq "21,23") "PROLAZI: istorija s 1 buildom + novi = 21,23 $err"
+        $hp0 = Join-Path $tmp "history\none.json"
+        $err = ""; try { Add-ReleaseHistoryEntry $hp0 (New-HistEntry 23 "dcff907" 3) } catch { $err = $_.Exception.Message }
+        $h0 = Read-ReleaseHistory $hp0
+        Check ($err -eq "" -and (Get-HistCodes $hp0) -eq "23" -and $h0.Count -eq 1) "PROLAZI: bez fajla istorije = tačno jedan red $err"
+        $hpr = Join-Path $tmp "history\real.json"
+        $realHist = Join-Path (Split-Path $scriptsDir -Parent) "docs\06-production\release-history.json"
+        Copy-Item $realHist $hpr
+        $hr0 = Read-ReleaseHistory $hpr
+        $nReal = $hr0.Count
+        $err = ""; try { Add-ReleaseHistoryEntry $hpr (New-HistEntry 999 "selftest" 5) } catch { $err = $_.Exception.Message }
+        $hr = Read-ReleaseHistory $hpr
+        Check ($err -eq "" -and $hr.Count -eq $nReal + 1 -and "$($hr[-1].code)" -eq "999") "PROLAZI: kopija prave release-history.json ($nReal builda) + novi red se upiše $err"
+
         Section "N-33: test tagovi analitike"
         $cfgOk = "[preset.0]`nname=`"Android Release AAB`"`ncustom_features=`"`"`n[preset.0.options]`n[preset.1]`nname=`"Android Release APK`"`ncustom_features=`"test_apk`"`n[preset.1.options]`n"
         Check ((Get-AnalyticsFeatureProblems $cfgOk).Count -eq 0) "PROLAZI: AAB bez tagova, release APK s test_apk"

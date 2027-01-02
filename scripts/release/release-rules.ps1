@@ -58,7 +58,10 @@ function Read-ReleaseHistory([string]$Path) {
 # Dopiše (ili zamijeni, za isti code + commit) red i snimi fajl (UTF-8 bez BOM-a).
 function Add-ReleaseHistoryEntry([string]$Path, [pscustomobject]$Entry) {
     $note = "Kapija (scripts\release-check.ps1) dopiše red kad AAB prođe (RELEASE OK). Commitaj ga uz red u play-uploads.md. bytes = tačna veličina AAB-a; MB su decimalni (1 MB = 1 000 000 B)."
-    $builds = @(Read-ReleaseHistory $Path | Where-Object { -not ($_.code -eq $Entry.code -and $_.commit -eq $Entry.commit) })
+    # Prvo u varijablu: Read-ReleaseHistory vraća ,@(...), pa bi ga cijev (Read | Where) dala kao JEDAN
+    # objekt (cijeli niz), $_.code bi bio niz i Sort-Object { [int]$_.code } pao na 2+ builda (katalog #539).
+    $existing = Read-ReleaseHistory $Path
+    $builds = @($existing | Where-Object { -not ($_.code -eq $Entry.code -and $_.commit -eq $Entry.commit) })
     $builds += $Entry
     $builds = @($builds | Sort-Object { [int]$_.code }, { "$($_.date)" })
     $json = ConvertTo-Json -InputObject ([ordered]@{ _napomena = $note; builds = $builds }) -Depth 5

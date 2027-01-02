@@ -3170,6 +3170,15 @@ Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kre�
 4. Node reference `null`? → kriva putanja `$Path` ili tip u `@onready`.
 5. Kolizija ne radi? → [[fizika-kolizije|fizika-kolizije]] layer/mask tablica.
 
+## #539 — kapija prošla sve pa pala na zadnjoj liniji: `Read-ReleaseHistory | Where-Object` dao cijelu istoriju kao jedan red
+
+**Datum:** 2027-01-02 (kapija za 1.1 / 23, krug 6 na `dcff907`; popravio koordinator)
+**Simptom:** svih 6 koraka je prošlo (testovi, bina, paket, version code, AAB 86,5 MB sa sadržajem, lista za telefon), a kapija je pala na upisu u `docs/06-production/release-history.json`: `Sort-Object : Cannot convert the "System.Object[]" value of type "System.Object[]" to type "System.Int32"` (`release-rules.ps1:63`). Nema `RELEASE OK`, pa AAB ne smije na Play; još jedan krug od ~40 min.
+**Uzrok:** `Read-ReleaseHistory` vraća `,@($obj.builds)` (zarez čuva niz). U dodjeli (`$h = Read-ReleaseHistory`) to je običan niz, ali u cijevi `Read-ReleaseHistory $Path | Where-Object { ... }` ide kao JEDAN objekt: `$_` je cijela istorija, `$_.code` je niz `21, 22`, filter ga pusti, pa `Sort-Object { [int]$_.code }` padne. S 0 ili 1 buildom u istoriji greška se ne vidi (`[int]@(21)` radi), a prava istorija je dobila drugi red tek kad su 29. 12. naknadno upisani build 21 i 22. Prva kapija koja je stigla do upisa bila je ova. `Add-ReleaseHistoryEntry` nije imao nijedan test.
+**Rješenje:** u `Add-ReleaseHistoryEntry` prvo `$existing = Read-ReleaseHistory $Path`, pa `$existing | Where-Object`. Selftest kapije ima novi dio „Istorija: upis reda“: 2 builda + novi = `21,22,23`, JSON bez niza u nizu, ponovljena kapija (isti code + commit) zamijeni red, 1 build + novi, bez fajla = tačno 1 red, kopija prave `release-history.json` + red. Stari kod pada na 5 od tih 6 provjera, novi prolazi, a cijeli selftest daje `GATE TEST OK - 111 provjera`.
+**Pravilo:** funkciju koja vraća `,@(...)` nikad ne stavljaj direktno u cijev ni u `@(...)` (i `@(F).Count` je 1): prvo dodjela u varijablu. Svaki kod koji kapija izvrši tek na `RELEASE OK` mora imati selftest s istorijom od 2+ reda, jer ga inače prvi put pokrene pravi build. Vidi i #525 (isti PowerShell trik s nizovima, druga strana).
+Napomena: selftest kapije pokreći iz PowerShella. Iz Git Basha izlaz podskripti gubi dijakritiku („vec“ umjesto „već“), pa jedna provjera (N-31, poruka s „već“) lažno pada.
+
 ## Povezano
 
 - [[scene-node-pravila|scene-node-pravila]]
