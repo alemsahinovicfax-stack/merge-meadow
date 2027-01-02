@@ -778,8 +778,7 @@
    ],
    "cooldown_ms": 150,
    "max": 2,
-   "group": "nav",
-   "pending": "ui-redesign"
+   "group": "nav"
   },
   "journal_season": {
    "files": [
@@ -789,8 +788,7 @@
    "cat": "soft",
    "db": -9.0,
    "sec": 0.94,
-   "cooldown_ms": 300,
-   "pending": "ui-redesign"
+   "cooldown_ms": 300
   },
   "collect_all": {
    "files": [
@@ -804,8 +802,7 @@
    "duck": [
     -6.0,
     1.0
-   ],
-   "pending": "ui-redesign"
+   ]
   },
   "bloom_step": {
    "files": [
@@ -825,8 +822,7 @@
     "window_ms": 700,
     "step": 2,
     "max_steps": 2
-   },
-   "pending": "ui-redesign"
+   }
   }
  },
  "music": {
@@ -1119,20 +1115,5 @@
    "db": -10.1
   }
  },
- "note": "Generisano: scripts/audio/sfx_gen.py (efekti), music_gen.py (muzika) i ambience_gen.py (ambijent). db = pomak do ciljne glasnoće kategorije; source real = pravi zvuk, generator ga ne dira; pending = zvuk za dio koji još nije u igri (audio_smoke ne traži poziv u kodu).",
- "ambience": {
-  "amb_shop_seasons": {
-   "file": "res://assets/audio/ambience/shop_seasons.ogg",
-   "source": "synth",
-   "loop": true,
-   "bus": "Music",
-   "cat": "ui",
-   "sec": 20.0,
-   "pending": "ui-redesign",
-   "optional": true,
-   "where": "Shop → Seasons, lista sezona (UI redizajn)",
-   "lufs": -16.4,
-   "db": -21.6
-  }
- }
+ "note": "Generisano: scripts/audio/sfx_gen.py (efekti), music_gen.py (muzika) i ambience_gen.py (ambijent). db = pomak do ciljne glasnoće kategorije; source real = pravi zvuk, generator ga ne dira; pending = zvuk za dio koji još nije u igri (audio_smoke ne traži poziv u kodu)."
 }

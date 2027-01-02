@@ -31,7 +31,7 @@ var item_id: String = ""
 var sku: String = ""
 var slot: String = ""
 var window: ShopLookWindow
-## Stari ključ (mješoviti smokeovi, ui_redesign_capture): izlog kartice.
+## Stari ključ (mješoviti smokeovi): izlog kartice.
 var preview: ShopLookWindow:
 	get:
 		return window

@@ -892,6 +892,13 @@ stranice (`journal_page.gd`).
 6. **Veličina paketa:** `--export-pack` prema mjerenju iz U5; mora biti u dogovorenom budžetu.
    `release-check.ps1` (kapija za AAB) pokreće onaj ko pravi build, poslije UZ.
 
+**Stanje (2027-01-02, grana `claude/redesign-uz` od `d370cae`):**
+- t. 1 je urađena: 4 efekta bez `"pending"`, ambijent izbačen iz igre i kataloga (P3), kapija javlja 0 pending.
+- t. 3 je urađena: stari fajlovi i reference su provjereni, obrisane su 4 mrtve dev skripte.
+- Testovi: GUT 930/930 i 28 smokeova zvuka i UI-ja.
+- Ostaju t. 2, t. 4 (pun `smoke-all`), t. 5 i t. 6.
+- Izvještaj: [[04-experience/ui-redesign/ugradnja/uz-zavrsni|uz-zavrsni]].
+
 **Veličina: M.**
 
 ## 7. Redoslijed spajanja na `claude/next-build-integration-88396f`
