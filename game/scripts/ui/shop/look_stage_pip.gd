@@ -17,7 +17,8 @@ extends Control
 ## isječene na pravougaonik bine (draw_texture_rect_region), a dijelovi i Pip koji virnu preko ruba su
 ## ispod maske u boji pop-upa (uglovi, bočne trake, traka ispod).
 ## Priprema je u koracima (pravilo 12, ≤ ~2,5 ms po frejmu, osim gradnje riga): počne na pritisak kartice,
-## slike kroz BackgroundLoad, atlas dijelova jednom po skinu (keš; LowRamMode drži samo trenutni skin).
+## slike u poslu visokog prioriteta (PriorityLoad), atlas dijelova jednom po skinu (keš; LowRamMode drži samo
+## trenutni skin, a zatvorena bina pod LowRamMode ne drži ništa).
 
 signal prepared(skin_key: String)
 signal pip_tapped
@@ -81,9 +82,15 @@ var _ready_key: String = ""
 ## pop-up Looksa i Ormar: park() ili LRU jedne bine izbaci skin druge, a ta ga i dalje prikazuje, pa ga drži
 ## sama (#524). Prazno = nije držan (LowRamMode park): prepare() tada sprema skin iznova.
 var _ready_cache: Dictionary = {}
+## Slike i redovi spremnog skina (sky, back, front, rows). Priprema susjeda ih upiše prije kraja (uz Pipa), pa
+## ih povratak na spreman skin vraća odavde (#531, N-77).
+var _ready_art: Dictionary = {}
 var _token: int = 0
-## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde.
+## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde. Nova priprema
+## i izlazak iz stabla ga otkažu (#527).
 var _art: PriorityLoad = null
+## LowRamMode: park() je tražio da se sve pusti, čim se bina sakrije (kraj animacije zatvaranja, #528).
+var _release_pending: bool = false
 var _seq: int = 0
 var _pip_x: float = 480.0
 var _walk_tween: Tween
@@ -139,16 +146,15 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
 		# Promjena scene usred pripreme (npr. Ormar otvoren → run): priprema staje na sljedećoj provjeri
 		# tokena, prije nego zove get_tree() (null van stabla). Isti skin se kasnije sprema iznova.
-		_token += 1
-		_prep_key = ""
-		_art = null
-		PriorityLoad.release_finished()
+		_stop_prep()
 	elif what == NOTIFICATION_RESIZED:
 		_layout()
 	elif what == NOTIFICATION_VISIBILITY_CHANGED:
 		var on := is_visible_in_tree()
 		for pm: PartMotion in [_sky_pm, _back_pm, _fx_pm, _fall_pm]:
 			pm.set_still(not on)
+		if not on and _release_pending:
+			_release_art()
 
 
 # ── Javno ────────────────────────────────────────────────────────────────────
@@ -158,16 +164,57 @@ func _notification(what: int) -> void:
 func prepare(key: String) -> void:
 	if key.is_empty():
 		key = "classic"
+	_release_pending = false
 	if key == _prep_key:
 		return
 	if key == _ready_key:
 		if not _ready_cache.is_empty():
+			# Nazad na spreman skin (› pa ‹ prije nego je susjed spreman): priprema susjeda staje, inače bi na
+			# kraju prepisala slike bine i Pipa preko ovog skina (#529). Slike i Pip spremnog skina se vrate ako
+			# ih je susjed već upisao (#531). Vraća se na svakom povratku, ne samo dok priprema teče: tako ni
+			# priprema prekinuta drugim putem (izlazak iz stabla) ne ostavi tuđe slike na spremnom skinu.
+			if not _prep_key.is_empty():
+				_stop_prep()
+			_restore_ready()
 			return
 		# Spreman, ali atlas dijelova je pušten (LowRamMode park): bez ovoga bina bez oblaka i latica (#524).
 		_ready_key = ""
+	_stop_prep()
 	_prep_key = key
-	_token += 1
 	_run_prep(key, _token)
+
+
+## Vrati slike, redove i Pipa spremnog skina: priprema susjeda ih je možda već upisala prije nego je
+## stala (#531; na telefonu dok gradi poglede Pipa, 2–3 frejma; headless čim je atlas Pipa u kešu).
+## Kad je na bini već spreman skin, ne radi ništa.
+func _restore_ready() -> void:
+	if _ready_art.is_empty():
+		return
+	var sky := _ready_art.get("sky") as Texture2D
+	var back := _ready_art.get("back") as Texture2D
+	var front := _ready_art.get("front") as Texture2D
+	var rows := _ready_art.get("rows", {}) as Dictionary
+	var pip_ok := actor == null or actor.skin == _ready_key
+	if pip_ok and _sky == sky and _back == back and _front == front and is_same(_rows, rows):
+		return
+	_sky = sky
+	_back = back
+	_front = front
+	_rows = rows
+	if not pip_ok:
+		actor.set_skin(_ready_key)
+	queue_redraw()
+	_front_node.queue_redraw()
+
+
+## Priprema u toku staje (provjera tokena), a njen posao učitavanja se otkaže: posao u redu se ne pokrene,
+## pa zadnji skin poslije brzih ‹ › ne čeka ranije (#527).
+func _stop_prep() -> void:
+	_token += 1
+	_prep_key = ""
+	if _art != null:
+		_art.cancel()
+		_art = null
 
 
 func is_prepared(key: String = "") -> bool:
@@ -343,13 +390,48 @@ func park() -> void:
 	_bubble.visible = false
 	var keep: Array[String] = []
 	if LowRamMode.on():
-		_ready_cache = {}
+		# Sve se pusti kad se bina sakrije: za vrijeme animacije zatvaranja bina je još na ekranu (#528).
+		_release_pending = true
+		if not is_visible_in_tree():
+			_release_art()
 	else:
 		keep.append(skin_key)
 	release_cache_except(keep)
-	if _prep_key.is_empty():
-		_art = null
-	PriorityLoad.release_finished()
+
+
+## LowRamMode, bina zatvorena: pusti slike bine, atlase dijelova (mreže PartMotion i svoj atlas) i pripremu
+## u toku (#528). Ranije se praznio samo rječnik, a teksture su držale mreže i _sky / _back / _front, dok
+## obje bine (pop-up Looksa, Ormar) žive cijeli hub: ušteda je bila nula, a ponovno otvaranje istog skina je
+## kratko držalo dva atlasa. Isti skin se na sljedećem otvaranju sprema iznova.
+func _release_art() -> void:
+	_release_pending = false
+	_stop_prep()
+	_ready_key = ""
+	_ready_cache = {}
+	_ready_art = {}
+	_shown_key = ""
+	_sky = null
+	_back = null
+	_front = null
+	_rows = {}
+	for pm: PartMotion in [_sky_pm, _back_pm, _fx_pm, _fall_pm]:
+		pm.visible = false
+		pm.texture = null
+		pm.mesh = null
+	if actor != null:
+		actor.visible = false
+	queue_redraw()
+	_front_node.queue_redraw()
+
+
+## Za testove: drži li bina ijednu sliku ili atlas dijelova.
+func holds_art() -> bool:
+	if _sky != null or _back != null or _front != null or not _ready_cache.is_empty() or not _ready_art.is_empty():
+		return true
+	for pm: PartMotion in [_sky_pm, _back_pm, _fx_pm, _fall_pm]:
+		if pm.texture != null:
+			return true
+	return false
 
 
 static func release_cache_except(keep: Array[String]) -> void:
@@ -453,6 +535,7 @@ func _run_prep(key: String, token: int) -> void:
 	_prep_key = ""
 	_ready_key = key
 	_ready_cache = cache
+	_ready_art = {"sky": _sky, "back": _back, "front": _front, "rows": _rows}
 	if _art == art:
 		_art = null
 	prepared.emit(key)

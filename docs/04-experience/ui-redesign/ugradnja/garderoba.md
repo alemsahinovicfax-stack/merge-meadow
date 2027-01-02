@@ -157,9 +157,9 @@ u dummy rendereru): 3 puta u ~14 pokretanja s popravkom, 0 od ~15 na starom kodu
 
 | Gdje | Renderer | Slike bine |
 |---|---|---|
-| Telefon (Android) | GL Compatibility, `opengl3` (`project.godot`: `rendering_method.mobile`, `driver.android`) | `PriorityLoad`: posao visokog prioriteta u niti, jedan po jedan |
+| Telefon (Android) | GL Compatibility, `opengl3` (`project.godot`: `rendering_method.mobile`, `driver.android`) | `PriorityLoad`: posao visokog prioriteta u niti, jedan po jedan (od 1.1 red na glavnom threadu i `cancel()`, #527) |
 | Prozor na računaru (matrica, sonde, smokeovi u prozoru) | isti, `opengl3` | isto kao telefon |
-| Headless (GUT, `smoke-all`, GUT u `release-check`, headless benchevi) | dummy | red `BackgroundLoad`, kao prije `12d4101` |
+| Headless (GUT, `smoke-all`, GUT u `release-check`, headless benchevi) | dummy | odmah, na glavnom threadu, bez niti (#530); prije toga red `BackgroundLoad`, kao prije `12d4101` |
 
 - Prekidač je `PriorityLoad.use_threads = DisplayServer.get_name() != "headless"`. `force_sync` više ne
   postoji ni na jednom putu (`8354726`).
@@ -168,7 +168,10 @@ u dummy rendereru): 3 puta u ~14 pokretanja s popravkom, 0 od ~15 na starom kodu
     dummy renderera. Telefon i prozor ne koriste taj kod.
   - Sonda `priority_load_race_probe.gd` daje grešku headless u sva tri načina, i sa starim
     `BackgroundLoad`. S pravim rendererom (`opengl3`, prozor) nema greške ni u jednom načinu (tabela iznad).
-  - Nije potvrđeno iz izvornog koda Godota (pretraga nije dala ništa), nego sondom.
+  - **Potvrđeno iz izvora Godota 4.7** (review, krug 10): dummy drži teksture u `RID_PtrOwner<DummyTexture>`
+    bez thread-safe zaštite, a RID pravi na niti koja učitava. GLES3 ima thread-safe `RID_Owner<Texture, true>`
+    i prije svakog poziva s glavnog threada izvrši komande na čekanju (`flush_if_pending`). Rad bez
+    `force_sync` je zato siguran na GL Compat.
 - **Put s niti se i dalje provjerava:**
   - GUT `test_priority_load` pali `use_threads` (7 testova, i headless).
   - U prozoru (`opengl3`, van ekrana, `--audio-driver Dummy`), na `b2a643c`, po 3 puta:
@@ -217,6 +220,161 @@ kroz meni kategorija (`_category_ids`, `select_slot`), i kompajlira se (`--check
 
 **Uslov za predaju** (koordinator): cijeli GUT najmanje 6 puta zaredom bez „t is null". Na `b2a643c` je
 **972 / 972 šest puta zaredom**, a nijednom nema „Parameter "t" is null", „Invalid Task ID" ni SCRIPT ERROR.
+
+## Review krug 10: N-75, N-76, #529, #530 (ulazi u 1.1)
+
+Grana `claude/wardrobe-n75-n76` od `9109b96`. Koordinator je prvo planirao 1.1.1, a onda je granu uvrstio u
+1.1: #529 je vidljiv bag koji je u 1.1 (› pa ‹ nazad pokaže tuđu pozadinu i Pipa), a #530 skida flake
+„t is null" koji bi mogao oboriti kapiju. Brojevi u katalogu: #527–#531 (#525 i #526 su zauzeti na
+integraciji).
+
+**N-75 (#527), `PriorityLoad`, performanse na telefonu:**
+- Problem: napuštene pripreme se nisu otkazivale. Svaki `start()` je odmah dobio nit poola, a niti su
+  čekale jedna drugu na mutexu (koji nije FIFO). Poslije brzih ‹ › zadnji skin je mogao čekati sve ranije,
+  „pip atlas" je čekao slobodnu nit (pa ga `UiPip` poslije 1,2 s rasterizuje na glavnom threadu), a async
+  snimanje i prewarm su čekali.
+- Ispravka:
+  - red na glavnom threadu umjesto mutexa (kao `UiPip._job_queue`), pa je u poolu najviše jedan posao;
+  - `cancel()`: posao u redu se nikad ne pokrene, a posao koji radi završi, ali se rezultati puste čim se
+    sačeka;
+  - bina otkaže svoj posao na svakoj novoj pripremi i na izlasku iz stabla (`_stop_prep`);
+  - dok ima posla, pumpa radi svaki frejm (kao `UiPip._reap_abandoned`), pa gotov posao ne čeka sljedeći
+    `start()`. To zamjenjuje `release_finished()` iz N-73.
+
+**N-76 (#528), `LookStagePip`, LowRamMode:**
+- Problem: `park()` je praznio samo rječnike. Atlas su držale četiri `PartMotion` mreže, a slike bine
+  `_sky` / `_back` / `_front`. Obje bine žive cijeli hub, pa je ušteda bila nula (od U2). Uz to je
+  `b2a643c` pri svakom otvaranju istog skina gradio novi atlas dok je stari još bio u mrežama.
+- Ispravka: pod LowRamMode zatvorena bina pusti sve (`_release_art`): slike, teksture i mreže `PartMotion`,
+  svoj atlas, pripremu u toku, a Pipa sakrije. To se radi kad se bina sakrije, na kraju animacije zatvaranja,
+  jer je za vrijeme klizanja još na ekranu. Ponovno otvaranje sprema skin iznova, bez starog atlasa pored
+  novog. Bez LowRamMode bina drži svoj skin kao i prije.
+
+**#529 (nađeno uz N-75, postoji od U2):** › pa odmah ‹ nazad na spreman skin. `prepare()` je za spreman
+skin izašao i pustio pripremu susjeda da teče, a ona je na kraju upisala svoje slike, obukla Pipa u svoj
+skin i postavila `_ready_key`. Sada povratak zaustavi pripremu u toku (`f8afef8`). U sondi Ormara na starom
+kodu bag se vidi kao `right_art=false`: zadnji Wear se vratio na Frost, a bina je ostala s tuđim skinom.
+Kasni prozor iste stvari je #531 (N-77, niže).
+
+**#530, headless „t is null":** na ovom kodu je cijeli GUT prvo bio 5 od 6. `test_wardrobe_tap_wear` je pao
+u `pack_atlas`, jer su se slike napuštene pripreme još učitavale kroz BackgroundLoad u niti. Od `8354726` je
+to 1 od 14 punih GUT-ova. Headless sada učitava odmah, na glavnom threadu (nijedna nit ne pravi teksture
+bine). Telefon i prozor su nepromijenjeni.
+
+**Stari kod pada, novi prolazi** (stari = `9109b96`):
+
+| Provjera | Stari kod | Novi kod |
+|---|---|---|
+| `test_priority_load` (9) | 7 / 9: 8 poslova u poolu, otkazani daju slike, gotov posao nesačekan bez novog `start()` | 9 / 9 |
+| `test_look_stage_release` + `test_look_stage_shared_cache` + `test_look_stages` (13; sada 14) | 11 / 13: LowRam zatvorena bina drži slike i atlas (4 teksture žive), › ‹ ostavi blossom umjesto frosta. Prva ispravka `f8afef8`: 13 / 14 (kasni povratak) | 14 / 14, tri puta |
+| `looks_wardrobe_stage_parts_smoke` | FAIL: pod LowRam obje zatvorene bine drže slike | OK: ne drže ništa, dijelovi 14 → 14 → LowRam 14 / 14 |
+
+**A/B u prozoru** (sonda `scripts/dev/stage_quick_steps_probe.gd`, `opengl3`, van ekrana, stari i novi kod
+naizmjenično):
+- Tok: pop-up Looksa (ili Ormar), Frost spreman, pa 8 brzih tapova, ‹ pa 7 × ›. Lista ima 8 skinova, pa bi
+  8 × › vratilo na već spreman Frost. U Ormaru je to 8 brzih Wear na kartice skinova.
+- Mjeri se od zadnjeg tapa do bine sa zadnjim skinom, plus atlasi Pipa rađeni na glavnom threadu i broj
+  poslova bine koji su dobili nit.
+
+| Razmak tapova | Looks: stari → novi (ms) | Ormar: stari → novi (ms) |
+|---|---|---|
+| 120 ms (2 kruga) | 138, 155 → 232, 189 | 173, 373 → 223, 351 |
+| 30 ms (3 kruga) | 142, 221, 111 (i jednom 2690) → 210, 159, 192 | 158, 141, 130, 117 → 179, 131, 114 |
+| 0 ms, svih 8 u istom frejmu (3 kruga) | **339, 330, 349 → 130, 145, 154** | **224, 225, 222 → 142, 135, 149** |
+
+- Na 120 i 30 ms na laptopu nema razlike. Posao bine završi prije sljedećeg tapa (novi kod: 7 od 7 poslova
+  dobije nit, nijedan ne čeka u redu), pa se niti nikad ne gomilaju. Jedno staro mjerenje od 2,69 s je bilo
+  prvo pokretanje odmah po otvaranju kapije, na opterećenoj mašini, pa ga ne računam.
+- Kad se tapovi preklapaju s poslovima (0 ms; na telefonu je posao 5–8 puta sporiji, pa je to bliže njemu),
+  zadnji skin je **2,3 puta brži u Looksu** (~340 → ~145 ms) i **1,6 puta u Ormaru** (~224 → ~142 ms). U Looksu
+  nit dobiju samo 2 posla (prvi, koji je već radio, i zadnji), a u Ormaru 4, jer Wear ide kroz više frejmova.
+  Najgori frejm je isti na starom i novom kodu.
+- Atlas Pipa je na zadnjem tapu već gotov (napravile su ga kartice Shopa i Ormara), a na glavnom threadu
+  nije rađen nijedan (`main_raster = 0`).
+- Stari kod je u Ormaru jednom završio s pogrešnom binom (`right_art=false`), kad se zadnji tap vratio na
+  Frost. To je #529.
+- Na telefonu je posao 5–8 puta sporiji, pa se tapovi preklapaju s poslovima. Tu se vidi ono što mjeri GUT:
+  stari kod pusti 8 poslova u pool, a novi 1 i otkaže ostale.
+
+**Smokeovi i GUT:**
+- U prozoru (put s niti), po 3 puta: `looks_wardrobe_stage_parts_smoke`, `wardrobe_smoke`,
+  `wardrobe_touch_smoke`, **9 / 9 OK**, bez „t is null". Pod LowRam obje zatvorene bine ne drže ništa
+  („holds art false").
+- Headless (prije #530): 14 / 14 smokeova Ormara i Looksa, Reduce motion 3 / 3.
+- Cijeli GUT prije #530: 977 / 977 pet puta, jednom 976 (#530).
+
+**Kod kruga 10** (`f8afef8` + `6a115bd`):
+- testovi bine 14 / 14 tri puta, loader 9 / 9;
+- u prozoru `looks_wardrobe_stage_parts_smoke`, `wardrobe_smoke`, `wardrobe_touch_smoke` OK; put je
+  „PriorityLoad thread job", a pod LowRam obje zatvorene bine ne drže ništa;
+- headless 14 / 14 smokeova Ormara i Looksa („main thread, no thread job"), Reduce motion 3 / 3;
+- GUT Ormara 40 / 40 dva puta;
+- **cijeli GUT 978 / 978 šest puta zaredom**, bez „t is null", „Invalid Task ID" i SCRIPT ERROR.
+
+**Usput, nije dio ovog posla:** jednom je u cijelom GUT-u pao `test_journal_page_orphans` ›
+`test_built_page_still_gets_its_scene` s „t is null". To je ista headless utrka (#518), ali u Journalu:
+`JournalPage` učitava slike scene kroz BackgroundLoad u niti, a test dvaput zove `begin()` pa `finish()`.
+Bina tu ne učestvuje. Na kodu kruga 10 je 6 od 6 čisto. Prijedlog za Journal: isti lijek kao #530 (headless
+bez niti za slike scene). Za kapiju 1.1: ova grana skida utrku bine (#530), a ova u Journalu ostaje, pa GUT u
+`release-check` i dalje može rijetko pasti na „t is null" u `test_journal_page_orphans`. Tada treba ponoviti
+kapiju.
+
+## Review krug 11: N-77 (#531)
+
+Review (krug 11, na `f8afef8`) je potvrdio da su N-75 i N-76 zatvoreni i da je otkazivanje sigurno, i našao
+N-77. To je isti kasni prozor koji je GUT već uhvatio poslije kruga 10 (`6a115bd`).
+
+**Problem:** priprema susjeda B upiše `_rows`, `_sky` / `_back` / `_front` i obuče Pipa (`_ensure_actor` →
+`set_skin(B)`), pa 2–3 frejma gradi poglede Pipa, a tek onda postavi `_ready_key = B`. Kad igrač u tom
+prozoru tapne ‹ na A, `prepare(A)` vidi spreman A, zaustavi pripremu i izađe, a `_apply_ready(A)` stavi
+dijelove od A preko slika i Pipa od B. Tako i ostane. Test iz kruga 10 je išao nazad poslije 1 frejma, pa
+ovo nije vidio.
+
+**Ispravka:**
+- `6a115bd`: spremna bina pamti svoje slike i redove (`_ready_art`), a povratak ih vrati zajedno sa skinom Pipa;
+- krug 11: vraća se na **svakom** povratku na spreman skin, a ne samo dok priprema teče. Tako ni priprema
+  prekinuta drugim putem (bina izađe iz stabla usred pripreme) ne ostavi tuđe slike. Kad je na bini već
+  spreman skin, `_restore_ready()` ne radi ništa.
+
+Reviewov prijedlog je bio `_display_key` i nova priprema iz keša. Ovo je isti ishod bez nove pripreme: slike
+spremnog skina su već u memoriji, pa se samo vrate.
+
+**Testovi** (stari kod mora pasti):
+
+| Test | `f8afef8` | `6a115bd` | Novi |
+|---|---|---|---|
+| `test_back_to_the_ready_skin_after_the_neighbour_dressed_the_pip` (nazad tek kad je `actor.skin == b`) | pada | prolazi | prolazi |
+| `test_the_ready_skin_comes_back_after_a_prep_stopped_by_leaving_the_tree` | pada | pada | prolazi |
+| `test_look_stage_release` ukupno (5) | 3 / 5 | 4 / 5 | 5 / 5 |
+
+Svi testovi bine na novom kodu: 15 / 15.
+
+**A/B sa 8 tapova u prozoru, krug 11** (`9109b96` → novi kod, ista sonda):
+
+| Razmak tapova | Looks: stari → novi (ms) | Ormar: stari → novi (ms) |
+|---|---|---|
+| 0 ms, svih 8 u istom frejmu (2 kruga) | 469, 364 → 135, 144 | 281, 225 → 173, 384 |
+| 30 ms (1 krug) | 177 → 276 | 130 → 130 |
+
+- Zajedno s krugom 10 (5 krugova na 0 ms) medijan za Looks je ~350 → ~144 ms, a za Ormar ~225 → ~149 ms.
+  Jedno mjerenje u Ormaru (384 ms) ima frejm od 350 ms, pa je to zastoj mašine, a ne bina.
+- Na 30 ms (4 kruga ukupno) Looks ima 111–221 ms na starom i 159–276 ms na novom kodu. Razlika nije sigurna
+  (raspon je veći od nje), ali novi kod ima jednu moguću cijenu: kad zadnji posao čeka posao koji već radi,
+  novi posao krene tek na sljedećem frejmu (pumpa), a stari je mutex pustio odmah. To je najviše jedan
+  frejm. Na telefonu, gdje se tapovi preklapaju s poslovima, to je mnogo manje od uštede. Ako zatreba,
+  sljedeći korak je otkazivanje i između slika (posao u niti provjeri `Semaphore.try_wait()` prije svake
+  slike), pa otkazan posao koji radi završi ranije.
+- Atlas Pipa nijednom nije rađen na glavnom threadu (`main_raster = 0`), a bina je uvijek sa zadnjim skinom
+  (`right_art = true`).
+
+**Smokeovi i GUT na kodu kruga 11:**
+- testovi bine 15 / 15;
+- u prozoru (`opengl3`, van ekrana, put s niti) `looks_wardrobe_stage_parts_smoke`, `wardrobe_smoke`,
+  `wardrobe_touch_smoke` po 3 puta: **9 / 9 OK**, bez „t is null";
+- GUT Ormara 40 / 40 dva puta;
+- **cijeli GUT 979 / 979 tri puta zaredom** (koordinator: 3 puta zbog RAM-a), bez „t is null", „Invalid Task ID"
+  i SCRIPT ERROR. Cijeli GUT je išao paralelno sa smokeovima u prozoru (dva Godota, svaki sa svojim APPDATA).
+
 
 ## Reduce motion
 
@@ -429,6 +587,14 @@ Poslije reviewa i matrice na konačnom kodu (#517–#520 i #523–#524, brojevi 
 - #523 `is_done()` pita pool za posao koji je drugi `start()` već sačekao (N-73);
 - #524 dvije bine dijele statički keš atlasa, a „spreman" ima svaka svoj (N-74).
 
+Review krug 10 i 11 (ulazi u 1.1; #525 i #526 su na integraciji):
+
+- #527 napuštene pripreme bine drže niti poola i red (N-75);
+- #528 LowRamMode: zatvorena bina pušta samo rječnike, a teksture ostaju (N-76);
+- #529 › pa odmah ‹ nazad na spreman skin: priprema susjeda prepiše binu;
+- #530 headless kroz red BackgroundLoada i dalje daje „t is null" (1 od 14 punih GUT-ova);
+- #531 › pa ‹ nazad kad je susjed već obukao Pipa: bina ostane s tuđom pozadinom i Pipom (N-77).
+
 ## Commitovi
 
 Sve je na grani `claude/wardrobe-redesign`, nije pushano:
@@ -446,4 +612,13 @@ Sve je na grani `claude/wardrobe-redesign`, nije pushano:
 11. `3d8172e` — izvještaj: nalaz bine, mjerenje prewarma i prvog runa, #518, mutacijska proba, smokeovi, matrica i A/B; katalog #517–#520.
 12. `b2a643c` — N-73 (`is_done` za već sačekan posao, `release_finished`) i N-74 (bina drži svoj atlas dijelova), testovi i smoke `looks_wardrobe_stage_parts_smoke`, `fps_spike_probe` na novom API-ju.
 13. `47550ae` — izvještaj: N-73 / N-74, GUT 6 / 6, smokeovi 14 / 14, matrica; katalog #523 / #524.
-14. Ovaj dodatak: koji put radi gdje (telefon / prozor / headless) i zašto je „t is null" samo headless; smokeovi bine 3 × u prozoru; smoke ispisuje put.
+14. `9109b96` — koji put radi gdje (telefon / prozor / headless) i zašto je „t is null" samo headless; smokeovi bine 3 × u prozoru; smoke ispisuje put.
+
+Grana `claude/wardrobe-n75-n76` (ulazi u 1.1, od `9109b96`); `f8afef8` i `166c2ee` je pushao koordinator:
+
+15. `f8afef8` — N-75 (red na glavnom threadu, `cancel()`, pumpa svaki frejm), N-76 (LowRam zatvorena bina pušta sve), #529, #530 (headless bez niti); testovi, smoke pod LowRam, sonda `stage_quick_steps_probe`.
+16. `166c2ee` — izvještaj i katalog (tada #525–#528, sada #527–#530).
+17. `6a115bd` — povratak na spreman skin vraća slike i Pipa (kasni slučaj, kasnije N-77 / #531), test kasnog povratka.
+18. `fe384c5` — izvještaj: konačne provjere kruga 10, A/B u istom frejmu.
+19. Krug 11: N-77 (#531) vraćanje na svakom povratku, test izlaska iz stabla, brojevi #527–#531 u kodu i testovima.
+20. Ovaj izvještaj i katalog #527–#531.
