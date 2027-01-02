@@ -3037,6 +3037,43 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 **Uzrok:** GUT nije pušten na WIP grani (Trail commit bez testova je lomio svoje testove).
 **Pravilo:** poslije spajanja grane s API-jem pusti cijeli GUT prije prenošenja UI commitova; test šava u poruci kaže koja grana ga otvara.
 
+## #517 — slike bine čekaju u redu pozadinskog učitavanja iza prewarma run scene (prazna Pip bina ~3,4 s)
+
+**Datum:** 2027-01-02 (Garderoba na konačnom kodu, grana `claude/wardrobe-redesign` `12d4101`)
+**Simptom:** u matrici ekrana bina plaćenog skina (Frost Pip) u Ormaru je prazna, i tako ostaje ~3,4 s poslije otvaranja. Ista stvar je i u pop-upu Shop › Looks. Na brzom računaru se ne vidi, a provjera rasporeda u matrici prolazi.
+**Uzrok:** LookStagePip je slike bine (`stages/<key>/sky|back|front.png` i dijelove) tražio kroz `BackgroundLoad.request`, tj. `load_threaded_request`. To su poslovi **niskog** prioriteta u WorkerThreadPoolu, a njih na 4 jezgre radi jedan thread (`0,3 × jezgre`). Hub poslije izgradnje stranica učitava run i loot scenu (prewarm, FIX-TEL-6c), pa muziku i cvijeće, i to drži taj thread 2,6–3,2 s. Slike bine čekaju iza toga. Sonda `scripts/dev/wardrobe_stage_ready_probe.gd`: spremno poslije 3 389 / 3 339 / 3 427 ms, a `run_scene.tscn` i `loot_screen.tscn` su se učitavali u trenutku otvaranja.
+**Rješenje:** `scripts/visual/priority_load.gd` (`PriorityLoad`) učitava slike bine jednim poslom **visokog** prioriteta (`WorkerThreadPool.add_task(…, true)`), kao atlas Pipa (#147). Poslovi idu jedan po jedan, a headless ide starim putem (#518). Sada je bina spremna za 0,27–0,42 s, a prewarm ide dalje. Cijena: priprema bine sada ide za vrijeme prewarma, pa run scena bude gotova ~0,2–0,6 s kasnije. Play u prve ~3 s poslije otvaranja Ormara na hladnom hubu kasni jednom (izvještaj Garderobe, § Mjerenje).
+**Pravilo:** ono što igrač čeka na ekranu ne ide u red pozadinskog učitavanja. Taj red je za prewarm i ima jedan thread. Poslije izmjene prewarma huba provjeri i ko još čeka iza njega.
+
+## #518 — headless (dummy) renderer: teksture iz više niti odjednom daju „Parameter "t" is null"
+
+**Datum:** 2027-01-02 (isti posao kao #517)
+**Simptom:** s `PriorityLoad` GUT povremeno pada u `test_wardrobe_tap_wear` ili `test_hidden_pip_builds_the_new_skin_when_shown`: „Parameter "t" is null" (`texture_2d_initialize`, dummy `texture_storage.h:85`). To je 3 puta u ~14 pokretanja, a na starom kodu 0 od ~15. Backtrace pokazuje poziv RenderingServera na glavnom threadu (`set_shader_parameter`, `UiPip._apply_scale`), koji prvo izvrši komande na čekanju.
+**Pogrešan prvi trag:** „tekstura oslobođena prije nego je RenderingServer napravi". Rezultati su zato držani do `RenderingServer.force_sync()`, i to je samo slučajno prošlo par krugova. Red komandi ide po redu (poziv s glavnog threada prvo izvrši red), pa oslobađanje ne može preteći inicijalizaciju.
+**Uzrok:** headless renderer nije siguran kad teksture pravi više niti odjednom (dodjela RID-a teksture ide direktno u niti). Sonda `scripts/dev/priority_load_race_probe.gd` (40 krugova: učitavanje slika bina dok glavni thread pravi i oslobađa teksture):
+- dva PriorityLoad posla odjednom: 12 grešaka;
+- jedan posao: 0–2;
+- **BackgroundLoad (stari put): 0–3**;
+- s pravim rendererom (opengl3, prozor): **0 u svim načinima**.
+
+Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kreće odmah, baš dok glavni thread gradi Ormar, a dva posla odjednom (zatvori pa odmah otvori) je čine još češćom.
+**Rješenje:** PriorityLoad poslovi idu jedan po jedan (mutex), a headless ide kroz red BackgroundLoada kao prije (`PriorityLoad.use_threads`, kao `GameState.save_async_enabled`). Test loadera uključuje niti, a zadnji test provjerava i headless put. `force_sync` i držanje rezultata su izbačeni.
+**Pravilo:** greška u dummy rendereru nije dokaz da je isto na telefonu. Pusti istu sondu s prozorom (opengl3) prije nego što mijenjaš kod za uređaj. Kad popravka prođe 2–3 kruga, ponovi je još nekoliko puta prije nego što je proglasiš rješenjem.
+
+## #519 — provjera rasporeda u matrici ne vidi šta je na bini
+
+**Datum:** 2027-01-02 (isti posao kao #517)
+**Simptom:** `matrix5` je imala 0 problema rasporeda, a Pip bina je bila prazna na svih 6 omjera. To je našao tek pregled slika.
+**Uzrok:** provjera mjeri okvire (sheet, mreža, redovi), a ne sadržaj bine. Prazna bina ima isti okvir kao puna.
+**Pravilo:** poslije svake matrice pogledaj slike. Za stvari koje se učitavaju, sonda koja mjeri „spremno poslije N ms" je pouzdanija od slike u fiksnom trenutku.
+
+## #520 — test preko lažnog API-ja prolazi i kad se pravi prekidač pokvari
+
+**Datum:** 2027-01-02 (review Garderobe, krug 7)
+**Simptom:** `test_wardrobe_trail_toggle` je koristio šav (lažni Trail API) dok Trail v2 nije bio spojen. Kad je pravi `GameState.set_trail_enabled` stigao, test bi prolazio i da prekidač ne radi.
+**Rješenje:** test ide kroz pravi `GameState.set_trail_enabled` / `get_enabled_trail_ids()` na scratch saveu. Mutacijska proba potvrđuje da hvata kvar: 3 mutacije (prekidač ne gasi, Ormar vidi samo jedan ukras, redovi ne prate stanje) obore 2, 4 i 3 testa, a bez mutacije je zeleno.
+**Pravilo:** kad stigne pravi API, test sa šavom se prebacuje na njega u istom commitu. Poslije toga mutacija bar jednom, da se vidi da test pada kad kod pukne.
+
 ## #521 — fiksno čekanje pa tap u sheet koji još klizi (smoke „X did not close")
 
 **Datum:** 2027-01-02 (U2, grana `claude/u2-looks-finish` `9166e9f` / `d9f4f74`; nalaz integracije na `d370cae`, prijedlog iz `u2-looks.md` § Za katalog)
@@ -3052,6 +3089,22 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 **Uzrok:** N-67 (`3fd38de`) je traku kategorija stavio na z 19 (`ShopLookCard.TAG_Z + 1`), a meni filtera relativno +1 → 20, koliko i `ShopScreen.TAB_BAR_Z`. „Strogo ispod trake tabova" postalo je izjednačenje koje rješava samo redoslijed u stablu, a #40 traži traku strogo iznad sadržaja.
 **Rješenje:** meni filtera nema svoj z (19, kao traka kategorija); crta se iznad nje jer je dodan poslije nje u istom roditelju. `looks_review_fixes_smoke` sada provjerava i gornju granicu (menu < traka tabova). A/B na integraciji prije popravke: sa z 0 `fixes_1016` i `looks_review_fixes` 2 / 2 OK.
 **Pravilo:** za „iznad A, ispod B" izaberi z strogo između; za dva sloja istog nivoa koristi redoslijed djece istog roditelja, ne +1. Test provjerava obje granice, ne samo onu koju je nalaz imenovao.
+
+## #523 — `is_done()` pita pool za posao koji je drugi `start()` već sačekao (N-73)
+
+**Datum:** 2027-01-02 (review Garderobe, krug 9; grana `claude/wardrobe-redesign`)
+**Simptom:** bina jednog skina ostaje prazna zauvijek, a log svaki frejm ispisuje „Invalid Task ID". Ponovno otvaranje istog skina ne pomaže, jer `prepare()` izađe za isti `_prep_key`. Dešava se kad dvije bine (Ormar i pop-up Looksa) pripremaju u isto vrijeme, npr. tap u Ormaru, pa „+N more in the Shop", pa kartica u Looksu. Prozor je jedan frejm.
+**Uzrok:** `PriorityLoad.start()` na početku sačeka (`_reap_done`) **sve** gotove poslove, i one čiji vlasnik još nije pitao `is_done()` (pita jednom po frejmu). `is_done()` je zatim zvao `WorkerThreadPool.is_task_completed()` za ID koji je već sačekan, a Godot za takav ID vraća false.
+**Rješenje:** `is_done()` prvo provjeri `_running`: posla tu više nema, znači da je sačekan i da su rezultati u `_out`, pa je gotovo. Pool se pita samo za posao koji još radi. Test `test_a_job_joined_by_another_start_is_still_done` pada na starom kodu. Usput `PriorityLoad.release_finished()`: bina ga zove na zatvaranju i izlasku iz stabla, pa rezultati otkazane pripreme (~2,4 MB po skinu) ne čekaju sljedeći `start()`.
+**Pravilo:** ID posla u WorkerThreadPoolu se čeka tačno jednom, i poslije toga ga više ništa ne pita. Kad više mjesta može sačekati isti posao, stanje „sačekan" se drži u svom skupu, a ne pita se pool.
+
+## #524 — dvije bine dijele statički keš atlasa, a „spreman" ima svaka svoj (N-74)
+
+**Datum:** 2027-01-02 (review integracije, faza 2; U2 × Garderoba)
+**Simptom:** pop-up Looksa X, zatvori, pa Ormar (nošeni W), zatvori, pa opet pop-up X: bina X je bez oblaka, latica i pahulja, a pozadina i Pip su tu. Obrnuto je isto. Pod `LowRamMode` i isti pop-up s istim skinom ostane bez dijelova (postoji od U2 `8e1e2b7`). Isto se dešava i na promjenu veličine.
+**Uzrok:** `LookStagePip._atlas_cache` je statički i dijele ga obje bine, dok `_ready_key` ima svaka bina svoj. `park()` jedne bine (`release_cache_except([svoj skin])`, pod LowRamMode i svoj) ili LRU od 2 izbaci skin druge bine. Druga bina i dalje misli da je spremna: `prepare()` izađe, a `_apply_ready()` dobije prazan keš i sakrije sve `PartMotion`.
+**Rješenje:** svaka bina drži svoj atlas spremnog skina (`_ready_cache`, isti Dictionary kao u kešu). Izbacivanje iz statičkog keša je tako ne dira, a memorija je najviše atlas po bini. Pod LowRamMode `park()` pusti i taj atlas, pa `prepare()` za „spreman" skin bez atlasa sprema iznova. `_layout()` i `is_prepared()` traže atlas. Provjera: GUT `test_look_stage_shared_cache` i smoke `looks_wardrobe_stage_parts_smoke` (pravi tok), oba padaju na starom kodu.
+**Pravilo:** kad statički keš dijeli više instanci, instanca ne smije računati da je keš i dalje tu, jer ga svaka može smanjiti. Neka drži svoju referencu na ono što prikazuje, ili neka keš zna za sve instance koje ga koriste (kao `UiPip.release_unused_atlases`).
 
 ## Brza dijagnostika (kad nešto "ne radi")
 

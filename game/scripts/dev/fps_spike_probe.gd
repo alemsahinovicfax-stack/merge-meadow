@@ -286,14 +286,13 @@ func _wardrobe(page: Node, stage: Node) -> void:
 	# Promjena slota (tab) = nova mreža.
 	page.call("_open_wardrobe")
 	await create_timer(1.0).timeout
-	var ids: Array = ward.call("_visible_slot_ids")
+	# Redizajn 2027-01: meni kategorija (select_slot), ne tabovi (_visible_slot_ids / _rebuild_tabs su obrisani).
+	var ids: Array = ward.call("_category_ids")
 	for rep in 2:
 		for sid in ids:
 			var t := Time.get_ticks_usec()
-			ward.set("_slot", str(sid))
-			ward.call("_rebuild_tabs")
-			ward.call("_rebuild_grid")
-			print("WARD_TAB %s: rebuild_grid %.2f · frame1 %.2f" % [sid, _ms(t), await _next_frame_ms()])
+			ward.call("select_slot", str(sid))
+			print("WARD_TAB %s: select_slot %.2f · frame1 %.2f" % [sid, _ms(t), await _next_frame_ms()])
 			await _frames(10)
 	page.call("_close_wardrobe", false)
 	await _frames(10)
