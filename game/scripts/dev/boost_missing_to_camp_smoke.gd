@@ -11,10 +11,26 @@ extends SceneTree
 ##  6. odlazak sa Campa gasi oznaku (i duha); sama se gasi poslije T_MISSING_HOLD;
 ##  7. Reduce motion: bez shakea i blinka, prsten i poruka ostaju;
 ##  8. dupli tap = jedan prelaz; zatvoren sheet prije isteka pauze = nema prelaza.
+## U3b (BoostMissingRoute — isti put sa svih mjesta kupovine nivoa traka):
+##  9. Shop kartica traka (BoostTrackCard): tres + `ui_denied`, pa Camp; dupli tap = jedan prelaz;
+## 10. pregled iz Shopa (BoostTrackSheet): Camp, pregled zatvoren;
+## 11. pregled s Homea (tap na Home karticu van cijene): Camp, zatvoren i pregled i Boosts sheet.
+## Nikad Shop (Pillar 2).
 ## Pravi InputEventScreenTouch kroz viewport (dugme sheeta okida na pritisak).
+## Build 23: čeka STANJE, ne vrijeme (greske-katalog #115) — pod opterećenjem 4 frejma traju duže
+## od shakea (0,32 s), pa se „hub još čeka" gleda u trenutku pritiska.
+
+## greske-katalog #46: klase koje zovu autoload učitavaju se tek u _initialize (poslije autoloada).
+## greske-katalog #46: klase koje zovu autoload učitavaju se tek u _initialize (poslije autoloada).
+var K_UiShopV2: GDScript
+
+var K_BoostMissingRoute: GDScript
+var K_BoostTrackCard: GDScript
+var K_UiBoosts: GDScript
 
 const SID := "country_bloom"
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _fails := 0
@@ -23,9 +39,16 @@ var _hub: Node
 var _home: Node
 var _pager: Node
 var _pages_seen: Array[int] = []
+## Stranica huba odmah poslije pritiska na boost (prije ijednog frejma).
+var _page_at_press := -1
+var _sounds: Array[String] = []
 
 
 func _initialize() -> void:
+	K_UiShopV2 = load("res://scripts/visual/ui_shop_v2.gd")
+	K_BoostMissingRoute = load("res://scripts/ui/boosts/boost_missing_route.gd")
+	K_BoostTrackCard = load("res://scripts/ui/boosts/boost_track_card.gd")
+	K_UiBoosts = load("res://scripts/visual/ui_boosts.gd")
 	call_deferred("_run")
 
 
@@ -58,11 +81,19 @@ func _tap_at(p: Vector2) -> void:
 	await _frames(2)
 
 
-func _tap_boost(kind: String) -> void:
+func _boost_point(kind: String) -> Vector2:
 	var card: Node = _home.call("get_upgrade_card", kind)
 	var btn := card.get("button") as Control
-	var p := btn.get_global_transform() * (btn.call("button_rect") as Rect2).get_center()
-	await _tap_at(p)
+	return btn.get_global_transform() * (btn.call("button_rect") as Rect2).get_center()
+
+
+func _tap_boost(kind: String) -> void:
+	var p := _boost_point(kind)
+	_touch(p, true)
+	_page_at_press = int(_hub.call("current_page_index"))
+	await _frames(2)
+	_touch(p, false)
+	await _frames(2)
 
 
 func _set_levels(magnet: int, loot: int, twin: int) -> void:
@@ -113,7 +144,10 @@ func _open_sheet(stash: Dictionary, coins: int, levels: Array, seeds: Dictionary
 	_gs.set("seed_bag", seeds.duplicate())
 	_set_levels(int(levels[0]), int(levels[1]), int(levels[2]))
 	_home.call("_open_upgrades_sheet")
-	await _wait(0.5)
+	var panel := _home.get("upgrades_panel") as Control
+	await _frames(2)
+	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
+	await _frames(2)
 	_pages_seen.clear()
 
 
@@ -133,11 +167,15 @@ func _run() -> void:
 		_fail("hub load failed")
 		_done()
 		return
-	await _frames(20)
+	# Stranice huba se učitavaju u pozadini (pod opterećenjem i 40+ s): čeka stranicu, ne frejmove.
+	_home = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	await _frames(4)
 	_hub = current_scene
 	_pager = _hub.get_node("RootVBox/SwipePager")
 	_pager.connect("page_changed", _on_page_changed)
-	_home = _page(MetaHubPages.MAIN)
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null and audio.has_signal("played"):
+		audio.connect("played", func(id: String) -> void: _sounds.append(id))
 	if _home == null or not _hub.has_method("show_missing_resources"):
 		_fail("hub / home missing")
 		_done()
@@ -145,11 +183,7 @@ func _run() -> void:
 	var stage: Node = _home.get_node("%SeasonStage")
 	if not bool(stage.call("open_season_field")):
 		_fail("open Bloom field failed")
-	for _w in 240:
-		if bool(stage.call("is_field_transitioning")):
-			await _wait(0.02)
-		else:
-			break
+	await SmokeWait.until(func() -> bool: return not bool(stage.call("is_field_transitioning")), 20.0)
 	await _frames(2)
 	var tulip := str(_gs.call("season_flower_by_slot", SID, 0))
 	var sunflower := str(_gs.call("season_flower_by_slot", SID, 1))
@@ -161,7 +195,7 @@ func _run() -> void:
 	await _open_sheet({tulip: 2, sunflower: 12, pumpkin: 4}, 300, [1, 2, 0])
 	var t_tap := Time.get_ticks_msec()
 	await _tap_boost("twin")
-	if int(_hub.call("current_page_index")) != MetaHubPages.MAIN:
+	if _page_at_press != MetaHubPages.MAIN:
 		_fail("the hub must wait for the button shake before leaving Home")
 	if not await _await_highlight():
 		_fail("flower-missing highlight never started: %s" % str(_info()))
@@ -190,10 +224,7 @@ func _run() -> void:
 	var bubble_rect: Rect2 = camp.get("bubble_rect", Rect2())
 	if bubble_rect.size.x < 10.0 or bubble_rect.intersects(target_rect.grow(-4.0)):
 		_fail("bubble must sit next to the chip, not on it: bubble %s chip %s" % [bubble_rect, target_rect])
-	for _w in 40:
-		if not overlay.visible:
-			break
-		await _wait(0.05)
+	await SmokeWait.until(func() -> bool: return not overlay.visible, 10.0)
 	if overlay.visible:
 		_fail("the boosts sheet must be closed after the move to Camp")
 	if _pages_seen.has(MetaHubPages.SHOP):
@@ -204,7 +235,8 @@ func _run() -> void:
 	await _tap_at(blank)
 	if bool(_hub.call("is_missing_highlight_active")):
 		_fail("a tap anywhere must dismiss the highlight")
-	await _wait(0.3)
+	await SmokeWait.until(func() -> bool:
+		return not bool(_camp_info().get("ring", false)) and str(_camp_info().get("bubble_text", "")).is_empty(), 5.0)
 	if bool(_camp_info().get("ring", false)) or not str(_camp_info().get("bubble_text", "")).is_empty():
 		_fail("after dismiss: ring off, bubble gone: %s" % str(_camp_info()))
 
@@ -283,19 +315,30 @@ func _run() -> void:
 		_fail("highlight must auto-dismiss after %.1f s" % UiCamp.T_MISSING_HOLD)
 
 	# --- 8a. Dupli tap = jedan prelaz ---
+	# Oba tapa u istom frejmu (dugme okida na pritisak): pod opterećenjem 4 frejma između tapova traju
+	# duže od shakea + pauze, pa bi drugi tap pao na Camp i ugasio oznaku (dodir bilo gdje gasi).
 	await _open_sheet({tulip: 1}, 500, [0, 0, 0])
-	await _tap_boost("magnet")
-	await _tap_boost("magnet")
+	var mp := _boost_point("magnet")
+	for _k in 2:
+		_touch(mp, true)
+		_touch(mp, false)
+	await _frames(2)
 	if not await _await_highlight():
 		_fail("double tap: highlight never started")
 	if _pages_seen.count(MetaHubPages.CAMP) != 1:
 		_fail("double tap must move to Camp once, pages=%s" % str(_pages_seen))
 
 	# --- 8b. Sheet zatvoren prije isteka pauze → ostaje na Homeu ---
+	# Zatvaranje odmah poslije pritiska (u shakeu); pa čeka da pauza prelaza istekne (stanje, ne 0,9 s).
 	await _open_sheet({tulip: 1}, 500, [0, 0, 0])
-	await _tap_boost("magnet")
+	var cp := _boost_point("magnet")
+	_touch(cp, true)
+	_touch(cp, false)
+	if not bool(_home.get("_missing_route_pending")):
+		_fail("the tap on a boost without resources should start the move to Camp")
 	_home.call("_close_upgrades_sheet")
-	await _wait(0.9)
+	await SmokeWait.until(func() -> bool: return not bool(_home.get("_missing_route_pending")), 10.0)
+	await _frames(3)
 	if int(_hub.call("current_page_index")) != MetaHubPages.MAIN or bool(_hub.call("is_missing_highlight_active")):
 		_fail("closing the sheet during the shake cancels the move")
 
@@ -319,7 +362,151 @@ func _run() -> void:
 	_gs.set("reduce_motion", false)
 	if _pages_seen.has(MetaHubPages.SHOP):
 		_fail("never route to the Shop (Pillar 2)")
+
+	# --- 9–11. U3b: Shop kartica, pregled iz Shopa, pregled s Homea ---
+	await _run_track_entries(tulip, sunflower, pumpkin, tulip_name)
 	_done()
+
+
+## U3b · ista provjera kao 1 (Twin L0: fali 3 Barn Tulip), ali ulaz je Shop kartica traka, pregled iz
+## Shopa i pregled s Homea.
+func _run_track_entries(tulip: String, sunflower: String, pumpkin: String, tulip_name: String) -> void:
+	var stash := {tulip: 2, sunflower: 12, pumpkin: 4}
+	# --- 9. Shop kartica ---
+	var shop := await _open_shop(stash)
+	if shop == null:
+		_fail("Shop screen with add_sheet not found")
+		return
+	var card := _shop_track_card(shop, "twin")
+	if card == null:
+		_fail("K_BoostTrackCard.make_shop_card('twin') must give a card")
+		return
+	await _frames(3)
+	if str(card.call("get_state")) != K_UiShopV2.COINS_SHORT_STATE:
+		_fail("Shop card: Twin without Barn Tulip must be short, got %s" % str(card.call("get_state")))
+	var started0 = K_BoostMissingRoute.started_count
+	var denied0 := _sounds.count("ui_denied")
+	var bp := _face_center(card.get("buy") as Control)
+	_touch(bp, true)
+	_page_at_press = int(_hub.call("current_page_index"))
+	await _frames(2)
+	_touch(bp, false)
+	_touch(bp, true)
+	_touch(bp, false)
+	await _frames(2)
+	if _page_at_press != MetaHubPages.SHOP:
+		_fail("Shop card: the hub waits for the shake before leaving the Shop")
+	if _sounds.count("ui_denied") - denied0 < 1:
+		_fail("Shop card: a short tap plays ui_denied")
+	_check_flower_route("Shop card", tulip, tulip_name, await _await_highlight())
+	if K_BoostMissingRoute.started_count - started0 != 1:
+		_fail("Shop card: a double tap must move to Camp once, got %d" % (K_BoostMissingRoute.started_count - started0))
+	card.queue_free()
+
+	# --- 10. Pregled iz Shopa ---
+	shop = await _open_shop(stash)
+	card = _shop_track_card(shop, "twin")
+	await _frames(3)
+	var vis_pos: Vector2 = K_BoostTrackCard.VIS_POS + K_UiBoosts.VIGNETTE * 0.5
+	await _tap_at((card as Control).get_global_transform() * vis_pos)
+	var sheet := card.call("sheet_for_card") as Control
+	if sheet == null or not await _await_sheet(sheet):
+		_fail("Shop preview: a tap on the card must open the track sheet")
+	else:
+		if sheet.title_text() != K_UiBoosts.track_name("twin"):
+			_fail("Shop preview title: '%s'" % sheet.title_text())
+		await _tap_at(_face_center(sheet.buy_button()))
+		_check_flower_route("Shop preview", tulip, tulip_name, await _await_highlight())
+		await SmokeWait.until(func() -> bool: return not sheet.is_open(), 5.0)
+		if sheet.is_open():
+			_fail("Shop preview must be closed after the move to Camp")
+	card.queue_free()
+
+	# --- 11. Pregled s Homea ---
+	await _open_sheet(stash, 300, [1, 2, 0])
+	var home_card := _home.call("get_upgrade_card", "twin") as Control
+	var title := home_card.get("title") as Control
+	await _tap_at(title.get_global_rect().get_center())
+	var preview := _home.call("get_boost_preview") as Control
+	if preview == null or not await _await_sheet(preview):
+		_fail("Home preview: a tap on the Home card (not the price) must open the track sheet")
+		return
+	var overlay := _home.get("upgrades_overlay") as Control
+	if not overlay.visible:
+		_fail("Home preview opens over the Boosts sheet (sheet stays open under it)")
+	await _tap_at(_face_center(preview.buy_button()))
+	_check_flower_route("Home preview", tulip, tulip_name, await _await_highlight())
+	await SmokeWait.until(func() -> bool: return not preview.is_open() and not overlay.visible, 5.0)
+	if preview.is_open() or overlay.visible:
+		_fail("Home preview: preview and Boosts sheet must both be closed after the move to Camp")
+	if _pages_seen.has(MetaHubPages.SHOP):
+		_fail("U3b entries: never route to the Shop (Pillar 2)")
+
+
+func _check_flower_route(where: String, tulip: String, tulip_name: String, started: bool) -> void:
+	if not started:
+		_fail("%s: highlight never started: %s" % [where, str(_info())])
+		return
+	var info := _info()
+	var camp: Dictionary = info.get("camp", {})
+	if int(info.get("page", -1)) != MetaHubPages.CAMP:
+		_fail("%s: must land on Camp, page=%s" % [where, str(info.get("page"))])
+	if str(camp.get("selected", "")) != tulip or str(camp.get("bubble_text", "")) != "Need 3 more %s" % tulip_name:
+		_fail("%s: Camp must point at %s: %s" % [where, tulip, str(camp)])
+
+
+## Shop sa stanjem kao 1; vraća Shop školjku (ima add_sheet / open_sheet).
+func _open_shop(stash: Dictionary) -> Node:
+	_hub.call("clear_missing_highlight", false)
+	_gs.set("garden_crystal_stash", stash.duplicate())
+	_gs.set("wallet_coins", 300)
+	_gs.set("seed_bag", {})
+	_set_levels(1, 2, 0)
+	_hub.call("go_to_page", MetaHubPages.SHOP, false)
+	var page := await SmokeWait.hub_page(MetaHubPages.SHOP)
+	await _frames(4)
+	_pages_seen.clear()
+	if page == null:
+		return null
+	if page.has_method("add_sheet"):
+		return page
+	for n in page.find_children("*", "", true, false):
+		if n.has_method("add_sheet") and n.has_method("open_sheet"):
+			return n
+	return null
+
+
+## Kartica traka sa stranice Boosters (kad je U3a ugradi), inače ista kartica iz ugovora
+## (make_shop_card) stavljena u Shop školjku — dugme i tap rade isto.
+func _shop_track_card(shop: Node, track: String) -> Control:
+	if shop.has_method("get_page"):
+		var page: Node = shop.call("get_page", "boosters")
+		var found := page.call("get_card", track) as Control if page != null and page.has_method("get_card") else null
+		if K_BoostTrackCard.instance_has(found) and found.is_visible_in_tree():
+			(found as Control).refresh()
+			var scroll := found.get_parent()
+			while scroll != null and not scroll is ScrollContainer:
+				scroll = scroll.get_parent()
+			if scroll != null:
+				(scroll as ScrollContainer).ensure_control_visible(found)
+			return found
+	var card = K_BoostTrackCard.make_shop_card(track)
+	card.position = Vector2(24, 560)
+	card.z_index = 5
+	shop.add_child(card)
+	return card
+
+
+func _face_center(btn: Control) -> Vector2:
+	return btn.get_global_transform() * (btn.call("face_rect") as Rect2).get_center()
+
+
+## Sheet otvoren do kraja (ulaz gotov).
+func _await_sheet(sheet: Control) -> bool:
+	var ok := await SmokeWait.until(func() -> bool:
+		return sheet.is_open() and not sheet.is_closing() and absf(sheet.panel.position.y - sheet.open_y()) < 1.0, 8.0)
+	await _frames(2)
+	return ok
 
 
 ## Build 21 (P10): cvijet koji boost čuva stoji u KeptGrid (Not recommended to sell).

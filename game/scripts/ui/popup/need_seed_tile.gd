@@ -27,6 +27,7 @@ func setup(p_type: String, p_have: int) -> NeedSeedTile:
 	name = "NeedSeedTile_%s" % p_type
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(UiPopups.NEED_TILE)
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	queue_redraw()
 	return self
 
@@ -53,6 +54,10 @@ func _draw() -> void:
 		var c := Vector2(size.x * 0.5, ART_CY)
 		draw_style_box(_disc_style, Rect2(c - Vector2(DISC, DISC) * 0.5, Vector2(DISC, DISC)))
 	UiPopups.draw_flower(self, Vector2(size.x * 0.5, ART_CY), type_id, 1, ART_BOX)
+	if _disc_style != null:
+		# Build 24 · K10: znak rijetkosti na rubu diska.
+		var disc := Rect2(Vector2(size.x * 0.5, ART_CY) - Vector2(DISC, DISC) * 0.5, Vector2(DISC, DISC))
+		UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(disc), rarity, UiPalette.RARITY_MARK_SIZE)
 	var dot := Vector2(UiPopups.NEED_DOT)
 	var w := dot.x * SET_SIZE + DOT_GAP * (SET_SIZE - 1)
 	var x := (size.x - w) * 0.5

@@ -1,0 +1,118 @@
+[
+ {
+  "t_ms": 0,
+  "id": "discover",
+  "played": "discover",
+  "file": "res://assets/audio/sfx/discover.wav",
+  "gain": -8.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1000,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 1.0474,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 2400,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 0.9586,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 3900,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 1.0375,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 5400,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 1.0581,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 6800,
+  "id": "ui_tab",
+  "played": "ui_tab",
+  "file": "res://assets/audio/sfx/ui_tab.wav",
+  "gain": -10.5,
+  "rate": 1.0055,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8300,
+  "id": "journal_season",
+  "played": "journal_season",
+  "file": "res://assets/audio/sfx/journal_season.wav",
+  "gain": -9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "field_open",
+   "file": "res://assets/audio/sfx/field_open.wav",
+   "gain": -9.2
+  }
+ },
+ {
+  "t_ms": 9900,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 0.99,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ }
+]

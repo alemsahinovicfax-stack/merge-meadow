@@ -295,6 +295,10 @@ func _on_skip() -> void:
 	if _done:
 		return
 	Sfx.play("ui_back")
+	# Build 23 (T16): koja lekcija i na kojem koraku igrač preskače (Analytics, jednom po lekciji).
+	var analytics := get_node_or_null("/root/Analytics")
+	if analytics != null and analytics.has_method("note_guide_skip"):
+		analytics.call("note_guide_skip", id, step_i + 1, steps.size())
 	_finish(true)
 
 

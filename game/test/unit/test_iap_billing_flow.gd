@@ -50,6 +50,9 @@ var _iap: Node
 var _fake: FakeBillingClient
 var _ads_before: bool
 var _hint_before: bool
+## #304: tokeni ovih testova (tok-lb, tok-p…) ne smiju ostati u GameStateu — bez savea na disku
+## load_player_save u after_each ne vrati memoriju, pa bi ih kasniji save upisao.
+var _tokens_before: Array[String] = []
 var _events: Array[String] = []
 
 
@@ -59,6 +62,8 @@ func before_each() -> void:
 	_iap = get_node("/root/IAPManager")
 	_ads_before = _gs.ads_removed
 	_hint_before = _gs.merge_hint_owned
+	_tokens_before = _gs.granted_purchase_tokens.duplicate()
+	_gs.granted_purchase_tokens.clear()
 	_events.clear()
 	_fake = FakeBillingClient.new()
 	_iap._has_billing_plugin = true
@@ -88,6 +93,7 @@ func after_each() -> void:
 	_fake.queue_free()
 	_gs.ads_removed = _ads_before
 	_gs.merge_hint_owned = _hint_before
+	_gs.granted_purchase_tokens = _tokens_before
 	CONFIG.iap_override = -1
 	super.after_each()
 	_gs.load_player_save()

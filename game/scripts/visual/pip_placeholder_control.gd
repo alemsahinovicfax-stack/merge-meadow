@@ -1,10 +1,8 @@
 extends Control
 
 ## Companion portrait — HUD krop glave (≤ 100), Arena (150), Camp. Run HUD v2 više nema portret.
-## Pip = UiPip cutout rig; Mochi ostaje crtež.
+## Pip = UiPip cutout rig (jedini pratilac od 2026-12-31).
 
-@export var companion_id: String = ""
-@export var follow_active_companion: bool = true
 @export var pip_loop: String = ""
 @export var crop_head: bool = false
 
@@ -42,22 +40,8 @@ func _ensure_size() -> void:
 		size = custom_minimum_size
 
 
-func _resolve_companion_id() -> String:
-	if follow_active_companion:
-		return GameState.get_active_companion_id()
-	if not companion_id.is_empty():
-		return companion_id
-	return CompanionConfig.ID_PIP
-
-
 func _sync_actor() -> void:
 	_ensure_size()
-	var id := _resolve_companion_id()
-	if id != CompanionConfig.ID_PIP:
-		if actor != null:
-			actor.visible = false
-		queue_redraw()
-		return
 	if actor == null:
 		actor = UiPip.new()
 		actor.name = "Actor"
@@ -80,14 +64,3 @@ func _sync_actor() -> void:
 	if actor.loop_id != loop:
 		actor.set_loop(loop)
 	queue_redraw()
-
-
-func _draw() -> void:
-	_ensure_size()
-	var id := _resolve_companion_id()
-	if id == CompanionConfig.ID_PIP:
-		return
-	var side := minf(size.x, size.y)
-	if side < 1.0:
-		return
-	CompanionAssets.draw_portrait(self, id, size * 0.5, side)

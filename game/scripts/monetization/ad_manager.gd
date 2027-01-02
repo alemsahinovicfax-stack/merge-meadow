@@ -1,26 +1,37 @@
 extends Node
 
 ## Reklame — stub na desktopu / u editoru; Poing AdMob (admob_backend.gd) + UMP pristanak na Androidu.
-## Rewarded (×2 loot, revive) bira igrač i ostaje i poslije Remove Ads (Pillar 2).
+## Rewarded (×2 loot, revive; od builda 24 i Free coins, ×2 sanduka — iza prekidača) bira igrač i
+## ostaje i poslije Remove Ads (Pillar 2).
 ## Interstitial (Retry na loot ekranu) je blago ograničen — InterstitialPacer.
 
 signal rewarded_completed(placement: String)
 signal rewarded_failed(placement: String, reason: String)
+## Build 24 (J2): igrač je tapnuo rewarded dugme i zahtjev je krenuo (mjesto dozvoljeno, nije zauzeto) —
+## Analytics broji zahtjeve po mjestu (`q_<mjesto>`), pa se vidi koliko ih reklama stigne.
+signal rewarded_requested(placement: String)
 ## Interstitial je upravo prikazan (analitika broji po danu — RET-01).
 signal interstitial_shown(placement: String)
 ## UMP + MobileAds gotovi (samo Android s pluginom). can_request = smiju se tražiti reklame.
 signal ads_ready_changed(can_request: bool)
 ## Build 21 (10d): rewarded reklama je učitana unaprijed — „No ad · Retry“ na plijenu se vrati u Double / Revive.
 signal rewarded_ready
-## Build 21 (10d): reklama nije stigla / nije prikazana — za Aptabase `ad_fail`. placement = double_loot /
-## revive za zahtjev igrača, "rewarded" / "interstitial" za učitavanje unaprijed. reason: fail_reason().
+## Build 21 (10d): reklama nije stigla / nije prikazana — za Aptabase `ad_fail`. placement = mjesto iz
+## REWARDED_PLACEMENTS za zahtjev igrača, "rewarded" / "interstitial" za učitavanje unaprijed. reason: fail_reason().
 signal ad_failed(placement: String, reason: String)
+## Build 23 (analitika v2): AdMob paid event — procijenjena zarada jednog prikaza (mikro jedinice valute)
+## i mjesto u igri (double_loot / revive / loot_retry). precision: AdValue.PrecisionType (0–3).
+signal ad_paid(placement: String, value_micros: int, currency: String, precision: int)
+## Build 23 (T16): ishod Googleovog UMP-a poslije starta — outcome not_required / obtained / required /
+## unknown; form_shown = prozor je bio na ekranu; can_request = smiju se tražiti reklame.
+signal consent_result(outcome: String, form_shown: bool, can_request: bool)
 
 const CONFIG := preload("res://scripts/monetization/monetization_config.gd")
 const ADMOB_PLUGIN_CFG := "res://addons/admob/plugin.cfg"
 const ADMOB_BACKEND_SCRIPT := "res://scripts/monetization/admob_backend.gd"
 ## Debug build: dev prekidač „UMP as EEA" (Settings → Developer) da se forma vidi i izvan EU.
 const DEBUG_CFG_PATH := "user://ads_debug.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 const REWARDED_LOAD_TIMEOUT_SEC := 8.0
 ## Build 21 (10d): ponovni pokušaj učitavanja s razmakom (ranije 30 s zauvijek); uspjeh i povratak u
 ## igru kreću ispočetka.
@@ -28,7 +39,7 @@ const RETRY_STEPS_SEC: Array[float] = [30.0, 60.0, 120.0, 300.0]
 ## Ponovni UMP + init (start nije dao pristanak) najviše jednom u ovoliko.
 const START_RETRY_GAP_MSEC := 60000
 ## Razlozi koji nisu greška reklame (igrač zatvorio prije kraja, dvostruki tap) — ne idu u ad_fail.
-const NOT_AD_FAILURES: Array[String] = ["not_earned", "busy", "invalid_placement"]
+const NOT_AD_FAILURES: Array[String] = ["not_earned", "busy", "invalid_placement", "cancelled"]
 ## Nagrada ponekad stigne tik poslije „dismissed" — kratko sačekaj prije „nije odgledano".
 const REWARD_GRACE_SEC := 0.5
 
@@ -90,6 +101,21 @@ var _retry_attempt := {"rewarded": 0, "interstitial": 0}
 var _retry_serial := {"rewarded": 0, "interstitial": 0}
 var _last_try_msec := {"rewarded": 0, "interstitial": 0}
 var _last_start_msec: int = -START_RETRY_GAP_MSEC
+## Build 23: zadnji ishod pristanka {o, f, ok} (Analytics ga pročita ako se upali poslije starta).
+var last_consent: Dictionary = {}
+## Build 23: mjesto zadnje prikazane reklame po formatu — paid event stiže dok se prikazuje.
+var _shown_placement := {"rewarded": "", "interstitial": ""}
+## Build 23: reklama preko cijelog ekrana je gore — Android tada pauzira igru, a to nije izlazak
+## (Analytics ne šalje zbir na toj pauzi).
+var _ad_on_screen: bool = false
+## Review N-13: čvor koji je tražio rewarded (ekran, popup) — WeakRef, null = pozivalac ga nije dao.
+## Reklama koja se još UČITAVA (do REWARDED_LOAD_TIMEOUT_SEC) se otkaže kad on ode: izađe iz stabla
+## (Camp / Retry s loot ekrana) ili stane (stranica huba van ekrana ili ispod Settingsa je
+## PROCESS_MODE_DISABLED). Otkazana reklama se NE prikazuje — ne „prikaži pa plati iz autoloada":
+## nagrade (Double, Revive, ×2) vežu se za stanje ekrana koji je otišao, a reklama koja iskoči u
+## trenutku koji igrač nije izabrao krši Pillar 2 i AdMob pravilo da rewarded bira sam korisnik.
+## Reklama koja je već na ekranu se ne prekida (igra je tada pauzirana, igrač je ne može napustiti).
+var _requester: WeakRef = null
 
 
 func _ready() -> void:
@@ -113,6 +139,10 @@ func is_consent_form_open() -> bool:
 	return _ads != null and bool(_ads.get("form_open"))
 
 
+func is_ad_on_screen() -> bool:
+	return _ad_on_screen
+
+
 func is_stub_mode() -> bool:
 	return backend == Backend.STUB
 
@@ -122,6 +152,7 @@ func attach_ads_backend(ads: Object) -> void:
 	_ads = ads
 	backend = Backend.ADMOB_PLUGIN
 	backend_name = "admob_plugin"
+	_connect_paid()
 
 
 func _try_init_admob_plugin() -> bool:
@@ -134,15 +165,39 @@ func _try_init_admob_plugin() -> bool:
 	if script == null:
 		return false
 	_ads = script.new()
+	_connect_paid()
 	return _ads != null
+
+
+func _connect_paid() -> void:
+	if _ads != null and _ads.has_method("set_paid_listener"):
+		_ads.call("set_paid_listener", _on_backend_paid)
+
+
+## format = "rewarded" / "interstitial" (iz admob_backend); mjesto je ono zadnje prikazano tog formata.
+func _on_backend_paid(format: String, value_micros: int, currency: String, precision: int) -> void:
+	var placement := str(_shown_placement.get(format, ""))
+	ad_paid.emit(placement if not placement.is_empty() else format, value_micros, currency, precision)
 
 
 func _on_ads_started(can_request: bool) -> void:
 	_can_request_ads = can_request
+	_report_consent(can_request)
 	if can_request:
 		_preload_rewarded()
 		_preload_interstitial()
 	ads_ready_changed.emit(can_request)
+
+
+## Build 23 (T16): ishod pristanka za analitiku. Backend bez consent_outcome (stari lažni) = unknown.
+func _report_consent(can_request: bool) -> void:
+	var outcome := "unknown"
+	var form := false
+	if _ads != null and _ads.has_method("consent_outcome"):
+		outcome = str(_ads.call("consent_outcome"))
+		form = bool(_ads.get("form_shown"))
+	last_consent = {"o": outcome, "f": form, "ok": can_request}
+	consent_result.emit(outcome, form, can_request)
 
 
 ## Reklama unaprijed, da je spremna kad igrač tapne (na sporom telefonu load traje i 10+ s).
@@ -333,6 +388,12 @@ func diag_text() -> String:
 
 # --- Rewarded ---
 
+## Build 24 (J2): mjesto čija reklama upravo traje ("" = nijedna) — dupli tap dobije „busy", a
+## ekran po ovome zna da njegova reklama i dalje ide (ne prikazuje „No ad").
+func busy_placement() -> String:
+	return _pending_placement if _busy else ""
+
+
 func can_request_rewarded() -> bool:
 	if _busy:
 		return false
@@ -341,15 +402,30 @@ func can_request_rewarded() -> bool:
 	return true
 
 
-func request_rewarded(placement: String) -> void:
+## Smije li se tražiti reklama za ovo mjesto: stara mjesta uvijek, nova (J2) samo kad im je prekidač
+## uključen (data/ads/rewarded_spots.json) — isključeno mjesto ne daje ni reklamu ni nagradu.
+func placement_open(placement: String) -> bool:
+	if not CONFIG.REWARDED_PLACEMENTS.has(placement):
+		return false
+	if placement == CONFIG.PLACEMENT_DOUBLE_LOOT or placement == CONFIG.PLACEMENT_REVIVE:
+		return true
+	return GameState.rewarded_spots != null and GameState.rewarded_spots.is_on(placement)
+
+
+## `requester` (N-13): ekran / popup koji čeka ishod. Kad izađe iz stabla, reklama koja se još učitava
+## se otkaže (`rewarded_failed(placement, "cancelled")`); kad stane (stranica van ekrana), ne prikaže
+## se kad stigne.
+func request_rewarded(placement: String, requester: Node = null) -> void:
 	if _busy:
 		rewarded_failed.emit(placement, "busy")
 		return
-	if placement != CONFIG.PLACEMENT_DOUBLE_LOOT and placement != CONFIG.PLACEMENT_REVIVE:
+	if not placement_open(placement):
 		rewarded_failed.emit(placement, "invalid_placement")
 		return
 	_busy = true
 	_pending_placement = placement
+	_set_requester(requester)
+	rewarded_requested.emit(placement)
 	# Muzika stoji dok reklama svira (i stub: 1,2 s „reklame").
 	Sfx.set_ad_playing(true)
 	var route := reward_route(
@@ -367,8 +443,15 @@ func request_rewarded(placement: String) -> void:
 
 
 func _request_stub_rewarded(placement: String) -> void:
+	_reward_serial += 1
+	var serial := _reward_serial
 	var timer := get_tree().create_timer(1.2)
 	timer.timeout.connect(func() -> void:
+		if not _busy or serial != _reward_serial:
+			return
+		if _requester_left():
+			_cancel_loading(placement)
+			return
 		_finish_rewarded(placement)
 	, CONNECT_ONE_SHOT)
 
@@ -391,6 +474,11 @@ func _request_admob_rewarded(placement: String) -> void:
 	_ads.call("load_rewarded", CONFIG.rewarded_unit_id(), func(ok: bool) -> void:
 		if not _busy or serial != _reward_serial:
 			return
+		# N-13: ekran koji je tražio je otišao ili stao dok se reklama učitavala — ne iskače na drugom
+		# ekranu (učitana reklama ostaje u backendu za sljedeći tap).
+		if _requester_left():
+			_cancel_loading(placement)
+			return
 		if ok:
 			_show_admob_rewarded(placement)
 		else:
@@ -400,6 +488,8 @@ func _request_admob_rewarded(placement: String) -> void:
 
 
 func _show_admob_rewarded(placement: String) -> void:
+	_shown_placement["rewarded"] = placement
+	_ad_on_screen = true
 	_reward_serial += 1
 	var serial := _reward_serial
 	_reward_earned = false
@@ -435,7 +525,9 @@ func _on_rewarded_closed(placement: String, serial: int) -> void:
 func _finish_rewarded(placement: String) -> void:
 	_reward_serial += 1
 	_busy = false
+	_ad_on_screen = false
 	_pending_placement = ""
+	_set_requester(null)
 	Sfx.set_ad_playing(false)
 	rewarded_completed.emit(placement)
 
@@ -444,11 +536,54 @@ func _fail_rewarded(placement: String, reason: String) -> void:
 	if backend == Backend.ADMOB_PLUGIN:
 		push_warning("AdManager: rewarded %s failed — %s" % [placement, reason])
 	_busy = false
+	_ad_on_screen = false
 	_pending_placement = ""
+	_set_requester(null)
 	Sfx.set_ad_playing(false)
 	if backend == Backend.ADMOB_PLUGIN and not NOT_AD_FAILURES.has(reason):
 		ad_failed.emit(placement, reason)
 	rewarded_failed.emit(placement, reason)
+
+
+# --- N-13: otkazivanje reklame koja se učitava ---
+
+## Otkaže rewarded `placement` dok se još učitava (nije na ekranu). true = otkazano. Pozivaju je
+## SceneRouter.change_to (bilo koja promjena scene) i izlazak `requester` čvora iz stabla.
+func cancel_rewarded(placement: String = "") -> bool:
+	if not _busy or _ad_on_screen:
+		return false
+	if not placement.is_empty() and placement != _pending_placement:
+		return false
+	_cancel_loading(_pending_placement)
+	return true
+
+
+func _cancel_loading(placement: String) -> void:
+	_reward_serial += 1
+	_fail_rewarded(placement, "cancelled")
+
+
+func _set_requester(requester: Node) -> void:
+	var old: Node = _requester.get_ref() as Node if _requester != null else null
+	if old != null and old.tree_exiting.is_connected(_on_requester_exiting):
+		old.tree_exiting.disconnect(_on_requester_exiting)
+	_requester = null
+	if requester == null:
+		return
+	_requester = weakref(requester)
+	requester.tree_exiting.connect(_on_requester_exiting)
+
+
+func _on_requester_exiting() -> void:
+	cancel_rewarded()
+
+
+## Ekran koji je tražio reklamu je otišao (oslobođen, van stabla) ili stao (stranica huba van ekrana).
+func _requester_left() -> bool:
+	if _requester == null:
+		return false
+	var n: Node = _requester.get_ref() as Node
+	return n == null or not n.is_inside_tree() or not n.can_process()
 
 
 # --- Interstitial ---
@@ -484,11 +619,14 @@ func show_interstitial(placement: String, on_finished: Callable = Callable()) ->
 	interstitial_shown.emit(placement)
 	Sfx.set_ad_playing(true)
 	var done := func() -> void:
+		_ad_on_screen = false
 		Sfx.set_ad_playing(false)
 		if on_finished.is_valid():
 			on_finished.call()
 	match backend:
 		Backend.ADMOB_PLUGIN:
+			_shown_placement["interstitial"] = placement
+			_ad_on_screen = true
 			_ads.call("show_interstitial", func() -> void:
 				done.call()
 				_preload_interstitial()
@@ -515,7 +653,7 @@ func is_debug_eea_enabled() -> bool:
 
 ## Dev: forma pristanka kao u EU (važi od sljedećeg pokretanja). Samo debug build.
 func set_debug_eea(on: bool) -> void:
-	if not OS.is_debug_build():
+	if not OS.is_debug_build() or RealSaveGuard.writes_blocked():
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("ump", "debug_eea", on)

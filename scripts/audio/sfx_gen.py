@@ -466,20 +466,93 @@ def s_discover():
                (sparkle(0.7, 6, 3500, 7000, seed=129), 0.15, 0.35))
 
 
+# UI redizajn — Shop (Seasons / Looks / Boosters) i Journal (2026-12, HTML mockupi).
+# Interakcija → zvuk: docs/04-experience/ui-redesign/novi-zvukovi.md. Postojeći zvuk igre ima
+# prednost; ovdje su samo oni kojih u igri nema. Uvezani su u igru (U1, U4), pa od koraka UZ
+# (2027-01) nemaju "pending": audio_smoke traži poziv u kodu kao za svaki efekat. Novi efekat za dio
+# koji još nije u igri dobija "pending" ovdje i u katalogu — kapija (release-check, N-07) tada ne
+# pušta build za produkciju.
+
+
+TURN = 0.52   # okret stranice u Journal mockupu (spec § Okret stranice: 520 ms, ease in-out)
+
+
+def paper(sec=TURN, seed=141, f0=2300.0, f1=850.0, grit=0.16):
+    """Okret lista: podigne se (kratak svijetao šum odmah na dodir), preleti (šum klizi naniže,
+    najjači na pola okreta — kad je i pregib najtamniji) i legne."""
+    lift = env_swell(bandpass(noise(0.06, seed), 2600.0, 1.6, 3400.0), 0.5, 0.5)
+    flap = env_swell(bandpass(noise(sec * 0.9, seed + 1, "pink"), f0, 0.9, f1), 0.5, 0.5)
+    crinkle = grains(sec * 0.6, 8, 3000.0, 2.5, seed=seed + 2, curve=1.0, glen=0.006)
+    return mix((lift, 0, 0.4), (flap, 0.03, 1.0), (crinkle, sec * 0.15, grit))
+
+
+def settle(seed=143):
+    """List legne na knjigu: sitan drveni tik + lagan tup (iznad 200 Hz — zvučnik telefona)."""
+    return mix((wood(470, 0.07, 0.02, 0.85), 0, 1.0), (thud(280, 200, 0.06, 0.018, seed=seed), 0, 0.5))
+
+
+def s_journal_page():
+    """Listanje Journala (svaki okret: swipe, tab u traci, „Open ›"): papir preleti i legne
+    na kraju okreta. Sestra `ui_swipe` (ista kategorija, grupa nav, sličan spektar)."""
+    return lowpass(highpass(mix((paper(TURN, 141), 0, 1.0), (settle(143), TURN - 0.06, 0.2)), 220.0), 7000)
+
+
+def s_journal_season():
+    """Otvaranje poglavlja sezone u knjizi (dolazak na stranicu sezone iz Seasons / Blooms
+    liste ili skok preko više stranica): isti okret + tri note harfe, kao `field_open`."""
+    flip = paper(TURN, 145, 2500.0, 760.0, 0.14)
+    harp = arp(["G5", "D6", "G6"], 0.085, "pluck", 0.7, 0.62, 0.24)
+    return lowpass(highpass(mix((flip, 0, 0.85), (settle(147), TURN - 0.06, 0.18), (harp, 0.3, 1.0)), 200.0), 7500)
+
+
+def s_collect_all():
+    """„Collect N": sve nagrade odjednom — brza kaskada sitnih trzaja (svaka nagrada jedan),
+    pa dvije note zvona i topli akord. Pojedinačni komadi koji slete u čip i dalje
+    zvuče `reward_tick` (lanac, ScatterBurst iz huba), kao claim u Journalu."""
+    rng = random.Random(151)
+    cascade = []
+    for i, name in enumerate(["C6", "D6", "E6", "G6", "A6", "C7"]):
+        v = env_exp(pluck(note_hz(name), 0.2, 0.995, 0.6, seed=152 + i), 0.0005, 0.045)
+        mix_into(cascade, v, i * 0.042 + rng.uniform(0.0, 0.008), 0.8 + 0.06 * i)
+    gather = whoosh(0.3, 700, 3200, 1.2, seed=159, rise=0.7, fall=0.3)
+    ta = mix((bell(note_hz("G6"), 0.4, 0.09, 2.0, 0.7), 0, 0.6), (bell(note_hz("C7"), 0.7, 0.18, 2.0, 0.7), 0.07, 0.75))
+    chord = mix((ep(note_hz("C5"), 0.75, 0.32), 0, 0.45), (ep(note_hz("E5"), 0.75, 0.32), 0, 0.4),
+                (ep(note_hz("G5"), 0.75, 0.32), 0, 0.4))
+    return mix((gather, 0, 0.35), (cascade, 0.02, 1.0), (ta, 0.29, 1.0), (chord, 0.3, 0.45),
+               (sparkle(0.6, 7, 3500, 7000, seed=161), 0.34, 0.3))
+
+
+def s_bloom_step():
+    """Bina cvijeta u pop-upu sezone (Shop Seasons): cvijet sam poraste za jedan tier
+    (T1 → T2 → T3, korak 0,45 s, „pop" rast 0,42 s). Iz porodice `merge` (pop + zvono), ali
+    mekši i tiši, jer ga ne pravi igrač: pupoljak se otvori — mjehurić, nota harfe, odsjaj
+    zvona i dašak lišća. Lanac +2 polutona po koraku (step = tier − 1: C → D → E)."""
+    bud = pop(520, 860, 0.12, 0.035, seed=181)
+    harp = env_exp(pluck(note_hz("C6"), 0.4, 0.996, 0.5, seed=182), 0.001, 0.16)
+    glint = bell(note_hz("G6"), 0.3, 0.07, 2.0, 0.5)
+    leaf = grains(0.14, 5, 3200.0, 2.0, seed=183, curve=1.0, glen=0.008)
+    return lowpass(highpass(mix((bud, 0, 0.55), (harp, 0.012, 1.0), (glint, 0.03, 0.22), (leaf, 0, 0.12)),
+                            200.0), 8000)
+
+
 # ── katalog ───────────────────────────────────────────────────────────────────
 # cat → ciljna kratkoročna glasnoća (najglasnijih 150 ms, K-ponderisano, dBFS). UI je tih, nagrade najglasnije.
 TARGET = {"ui": -23.0, "soft": -21.0, "game": -18.0, "reward": -16.0, "big": -15.0}
 # Ručne korekcije poslije slušanja / mjerenja pravog miksa (dB): šum sipanja i led su
 # u miksu iz igre bili najglasniji trenuci (audio_smoke + snimak Master busa, 2026-10-14).
 TRIM = {"pour": -3.0, "muncher_thaw": -2.5, "muncher_freeze": -1.0, "seed_land": -2.0,
-        "muncher_chomp": -5.0, "run_seed": -3.0, "lane": -2.5}
+        "muncher_chomp": -5.0, "run_seed": -3.0, "lane": -2.5,
+        # UI redizajn (2026-12): okret stranice traje 0,52 s, pa je u 400 ms prozoru (momentary)
+        # ~1,5 LU iznad kraćih sestara (ui_swipe −28,1, field_open −25,0) — izjednačeno.
+        "journal_page": -1.0, "journal_season": -1.0}
 MAX_DB = -0.5
 
 
 def target_db(sound_id, kind, loud):
     return round(min(MAX_DB, TARGET[kind] - loud + TRIM.get(sound_id, 0.0)), 1)
 
-# id: (funkcija, kategorija, {pitch: [min,max], cooldown_ms, max, group, chain})
+# id: (funkcija, kategorija, {pitch: [min,max], cooldown_ms, max, group, chain, duck, stack_db})
+# stack_db: svaki glas istog zvuka koji već svira utiša novi za toliko dB (rafal coina, Z4).
 SOUNDS = {
     "ui_tap": (s_ui_tap, "ui", {"pitch": [0.96, 1.05], "cooldown_ms": 40, "max": 3}),
     "ui_back": (s_ui_back, "ui", {"pitch": [0.97, 1.03], "cooldown_ms": 60}),
@@ -495,7 +568,8 @@ SOUNDS = {
     "ui_play": (s_ui_play, "game", {"cooldown_ms": 300}),
     "field_open": (s_field_open, "soft", {"cooldown_ms": 300}),
     "field_close": (s_field_close, "soft", {"cooldown_ms": 300}),
-    "coin": (s_coin, "game", {"pitch": [0.99, 1.01], "cooldown_ms": 35, "max": 4, "chain": {"window_ms": 700, "step": 1, "max_steps": 7}}),
+    "coin": (s_coin, "game", {"pitch": [0.99, 1.01], "cooldown_ms": 35, "max": 4, "chain": {"window_ms": 700, "step": 1, "max_steps": 7},
+                              "stack_db": -2.0}),
     "coins_spend": (s_coins_spend, "reward", {"cooldown_ms": 200}),
     "purchase_ok": (s_purchase_ok, "reward", {"cooldown_ms": 500, "duck": [-8.0, 1.2]}),
     "purchase_fail": (s_purchase_fail, "soft", {"cooldown_ms": 400}),
@@ -541,6 +615,12 @@ SOUNDS = {
     "loot_reveal": (s_loot_reveal, "game", {"cooldown_ms": 60, "chain": {"window_ms": 600, "step": 2, "max_steps": 6}}),
     "loot_double": (s_loot_double, "reward", {"cooldown_ms": 500}),
     "discover": (s_discover, "reward", {"cooldown_ms": 300}),
+    # UI redizajn (vidi komentar iznad s_journal_page)
+    "journal_page": (s_journal_page, "ui", {"pitch": [0.94, 1.06], "cooldown_ms": 150, "max": 2, "group": "nav"}),
+    "journal_season": (s_journal_season, "soft", {"cooldown_ms": 300}),
+    "collect_all": (s_collect_all, "reward", {"cooldown_ms": 600, "duck": [-6.0, 1.0]}),
+    "bloom_step": (s_bloom_step, "ui", {"pitch": [0.99, 1.01], "cooldown_ms": 120, "max": 2,
+                                        "chain": {"window_ms": 700, "step": 2, "max_steps": 2}}),
 }
 
 
@@ -595,6 +675,7 @@ def render(sound_id, fn):
     variants = res if (isinstance(res, list) and res and isinstance(res[0], list)) else [res]
     files = []
     loud = []
+    written = []
     for k, sig in enumerate(variants):
         # Pastelno: bez tutnjave ispod 45 Hz i bez oštrog „zraka" iznad ~11 kHz.
         sig = lowpass(highpass(sig, 45.0), 11000.0)
@@ -604,7 +685,11 @@ def render(sound_id, fn):
         write_wav(os.path.join(OUT_DIR, name), sig)
         files.append(RES_DIR + name)
         loud.append(short_term_db(sig))
-    return files, sum(loud) / len(loud), max(len(v) for v in variants) / SR
+        written.append(len(sig))
+    # "sec" = dužina najdužeg zapisanog fajla (poslije odsijecanja tišine), od 2026-12-27.
+    # Prije je bila dužina prije odsijecanja: kod journal_season 1,17 s za fajl od 0,94 s.
+    # Stari unosi to zadrže dok se ne generišu ponovo (razlika ≤ 0,08 s kod 6 efekata).
+    return files, sum(loud) / len(loud), max(written) / SR
 
 
 def main():
@@ -634,14 +719,15 @@ def main():
             continue
         files, loud, sec = render(sid, fn)
         new = {"files": files, "source": "synth", "cat": kind, "db": target_db(sid, kind, loud), "sec": round(sec, 2)}
-        for k in ("pitch", "cooldown_ms", "max", "group", "chain", "duck"):
+        for k in ("pitch", "cooldown_ms", "max", "group", "chain", "duck", "stack_db", "pending"):
             if k in opts:
                 new[k] = opts[k]
         sfx[sid] = new
         print(f"{sid:16s} {sec:5.2f}s  loud {loud:6.1f} dBFS  db {new['db']:+.1f}  {len(files)} file(s)")
     cat["schema"] = 1
-    cat["note"] = ("Generisano: scripts/audio/sfx_gen.py (efekti) i music_gen.py (muzika). db = pomak do ciljne "
-                   "glasnoće kategorije; source real = pravi zvuk, generator ga ne dira.")
+    cat["note"] = ("Generisano: scripts/audio/sfx_gen.py (efekti), music_gen.py (muzika) i ambience_gen.py "
+                   "(ambijent). db = pomak do ciljne glasnoće kategorije; source real = pravi zvuk, generator ga "
+                   "ne dira; pending = zvuk za dio koji još nije u igri (audio_smoke ne traži poziv u kodu).")
     os.makedirs(os.path.dirname(CATALOG), exist_ok=True)
     with open(CATALOG, "w", encoding="utf-8", newline="\n") as f:
         json.dump(cat, f, ensure_ascii=False, indent=1)

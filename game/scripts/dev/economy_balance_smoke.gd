@@ -266,10 +266,19 @@ func _check_coin_offers() -> void:
 	for def in SeasonCatalog.free_defs_sorted():
 		if def.coins_cost > 0:
 			first_season = mini(first_season, def.coins_cost)
+	# Premium SKU (Sir Pip, teme) je dugi cilj naspram izgleda iz lansiranja (new_since prazan).
+	# Paket 2 (build 24 · kozmetika 2) ima Gardener Pip za 6000 C, skuplji od Sir Pipa (3000) —
+	# cijene iz spec-a (simulacija § 11.7), odluka u kozmetika-2.md § 7. Nijedan izgled ne smije
+	# koštati koliko tema.
 	var dearest_look := 0
 	for id in CosmeticCatalog.all_ids():
-		if CosmeticCatalog.is_shop_item(id):
-			dearest_look = maxi(dearest_look, CosmeticCatalog.get_coin_cost(id))
+		if not CosmeticCatalog.is_shop_item(id):
+			continue
+		var cost := CosmeticCatalog.get_coin_cost(id)
+		if CosmeticCatalog.get_new_since(id) < 0:
+			dearest_look = maxi(dearest_look, cost)
+		if cost >= MonetizationConfig.PREMIUM_SEASON_COINS:
+			_fail("look %s %d C should stay below a theme (%d C)" % [id, cost, MonetizationConfig.PREMIUM_SEASON_COINS])
 	var star3_sell := int((_gs.get_script() as Script).get_script_constant_map() \
 		.get("CRYSTAL_EXCHANGE_COINS_BY_RARITY", {}).get(3, 20))
 	for sku in MonetizationConfig.all_skus():

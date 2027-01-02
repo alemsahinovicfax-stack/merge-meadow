@@ -186,21 +186,17 @@ func _run() -> void:
 	_freeze(0.3)
 	await _shot("dots_camp")
 
-	# Ormar: tab slota + Mochi s tačkom.
+	# Ormar: tabovi slotova s tačkom.
 	hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await _frames(10)
 	home.call("_open_wardrobe")
 	await create_timer(0.8).timeout
 	var ws := home.get("wardrobe_sheet") as Node
 	if ws != null:
-		var tabs: Array = ws.call("get_tabs")
-		for i in tabs.size():
-			if i == 1 or i == 3:
-				(tabs[i] as Object).set("dot", true)
-		var pills: Dictionary = ws.get("_runner_pills")
-		for id in pills:
-			if str(id) == CompanionConfig.ID_MOCHI:
-				(pills[id] as Object).set("dot", true)
+		# Redizajn 2027-01: meni kategorija je LooksRail (roza tačka NEW).
+		var rail: Node = ws.call("rail")
+		for sid in ["meadow_bg", "trail"]:
+			rail.call("set_dot", sid, true)
 	await _frames(4)
 	_freeze(0.3)
 	await _shot("dots_wardrobe")

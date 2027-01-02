@@ -83,6 +83,14 @@ static func interstitial_unit_id() -> String:
 const PLACEMENT_DOUBLE_LOOT := "double_loot"
 const PLACEMENT_REVIVE := "revive"
 const PLACEMENT_LOOT_RETRY := "loot_retry"
+## Build 24 (J2): Shop · „Free coins" i Level Path · „×2 coins" na sanduku — iza prekidača u
+## data/ads/rewarded_spots.json (RewardedSpots), isključeni dok analitika ne pokaže da reklame stižu.
+const PLACEMENT_FREE_COINS := "free_coins"
+const PLACEMENT_CHEST_DOUBLE := "chest_double"
+## Mjesta na kojima igrač sam traži rewarded reklamu (loot_retry je interstitial).
+const REWARDED_PLACEMENTS: Array[String] = [
+	PLACEMENT_DOUBLE_LOOT, PLACEMENT_REVIVE, PLACEMENT_FREE_COINS, PLACEMENT_CHEST_DOUBLE,
+]
 
 const SKU_REMOVE_ADS := "remove_ads"
 const SKU_STARTER_PACK := "starter_pack"
@@ -155,7 +163,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_MOONLIT: {
 		"title": "Moonlit Warren",
-		"description": "Unlock the Moonlit Warren theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Moonlit Warren: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€2.99",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_moonlit_warren",
@@ -164,7 +172,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_CORAL: {
 		"title": "Coral Tide Garden",
-		"description": "Unlock the Coral Tide Garden theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Coral Tide Garden: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€3.49",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_coral_tide",
@@ -173,7 +181,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_STARFALL: {
 		"title": "Starfall Glade",
-		"description": "Unlock the Starfall Glade theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Starfall Glade: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€2.99",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_starfall_glade",
@@ -182,7 +190,7 @@ const IAP_PRODUCTS := {
 	},
 	SKU_SEASON_EMBER: {
 		"title": "Ember Fen",
-		"description": "Unlock the Ember Fen theme. Cosmetic only — no extra loot or magnet power.",
+		"description": "Unlock Ember Fen: a full season with its own seeds, level path and rewards. No extra power in runs.",
 		"price_label": "€3.49",
 		"coin_price": PREMIUM_SEASON_COINS,
 		"play_product_id": "season_pack_ember_fen",

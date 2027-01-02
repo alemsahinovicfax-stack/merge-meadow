@@ -1,0 +1,41 @@
+{
+    "_napomena":  "Kapija (scripts\\release-check.ps1) dopiše red kad AAB prođe (RELEASE OK). Commitaj ga uz red u play-uploads.md. bytes = tačna veličina AAB-a; MB su decimalni (1 MB = 1 000 000 B).",
+    "builds":  [
+                   {
+                       "date":  "2026-12-22",
+                       "code":  21,
+                       "version":  "1.0.2",
+                       "bytes":  72768361,
+                       "sha256":  "22C60C514B9C92B00FB0C5DFB9D68356CAC1BDC3EAEEF46ABA0A270366810DCB",
+                       "commit":  "",
+                       "flags":  [
+
+                                 ],
+                       "izvor":  "upisano naknadno iz build-21/P13-release.md (uploadan 2026-12-22)"
+                   },
+                   {
+                       "date":  "2026-12-24",
+                       "code":  22,
+                       "version":  "1.0.3",
+                       "bytes":  72825337,
+                       "sha256":  "BF6078A171F7DFC7A29BE2F2C41D23AEE18F3B0E056C459F930072290695561F",
+                       "commit":  "985565b",
+                       "flags":  [
+
+                                 ],
+                       "izvor":  "upisano naknadno iz build-22/upload-build-22.md (RELEASE OK, upload nije zabilježen)"
+                   },
+                   {
+                       "date":  "2027-01-02",
+                       "code":  23,
+                       "version":  "1.1",
+                       "bytes":  86490009,
+                       "sha256":  "A2A8F3646EFE73246E9FED3FF469282B88E0DA532620FF997FD8F8573241C427",
+                       "commit":  "9cca649",
+                       "flags":  [
+
+                                 ],
+                       "izvor":  "release-check.ps1"
+                   }
+               ]
+}

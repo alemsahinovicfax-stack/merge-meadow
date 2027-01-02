@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 13+: the game asks for it once, after the player says "Yes, please" (never at start). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Godot Android plugin v2: Engine.get_singleton("MeadowNotify") -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.MeadowNotify"
+            android:value="com.mergemeadow.meadownotify.MeadowNotifyPlugin" />
+    </application>
+
+</manifest>

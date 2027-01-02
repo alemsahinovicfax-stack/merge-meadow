@@ -19,6 +19,12 @@ signal play_run_requested
 const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
 const TAB_FREE := "free"
 const TAB_PREMIUM := "premium"
+## Build 23 · D3: traka stanja kartice kad je svih 13 mjesta livade izraslo.
+const S_MEADOW_COMPLETE := "Meadow complete"
+## FPS b24: livada kartice susjeda se gradi unaprijed (_warm_neighbours) — pauza između pokušaja.
+const WARM_NEIGHBOURS_SEC := 0.8
+## U1 (FPS): razmak između komada pripreme crtanja livade susjeda (≤ 2 ms po komadu).
+const WARM_PREP_SEC := 0.05
 
 @onready var page_bg: ColorRect = %PageBg
 @onready var season_tabs: HomeV3Tabs = %SeasonTabs
@@ -61,6 +67,9 @@ var _known_playable: Dictionary = {}
 var _known_ready: bool = false
 var _chrome: Dictionary = {}
 var _chrome_home: Dictionary = {}
+## Sezone čija je livada kartice sagrađena unaprijed (_warm_neighbours) i tajmer na čekanju.
+var _warmed: Dictionary = {}
+var _warm_pending: bool = false
 
 var _seen_focus: String = ""
 ## Level Path (design_handoff_level_path): put sezone iznad polja; Play u polju ga otvara.
@@ -77,6 +86,23 @@ var _drag_on: bool = false
 var _drag_moved: bool = false
 var _drag_start := Vector2.ZERO
 var _drag_part: String = ""
+## Build 24 (§ 8.6 · H7): tagline sezone ispod imena na Home polju (seasons.json `tagline`).
+## Samo na polju (na kartici je ispod imena blok cvijeća); dva uravnotežena reda između
+## poklona i Boosts pločice (x 204 … 876).
+const TAGLINE_W := 600.0
+const TAGLINE_PX := 32
+const TAGLINE_GAP := 12.0
+var _tagline: Label
+## Build 24 pregled #11a: sezona za koju su tekst / veličina / mjesto (i boja) taglinea već
+## postavljeni — prelaz polja zove _apply_tagline svaki frejm, a tema se mijenja samo uz sezonu.
+var _tagline_sid: String = ""
+var _tagline_ink_sid: String = ""
+## Build 24 (§ 8.8 · D9): spremna sezona (GameState.season_ready) — tačka u gornjem desnom uglu njene
+## kartice i jednom poruka „{Season} is ready to unlock!". Kartica pred igračem (Home, mirna) je
+## „otvorena": tačka na tabu Home se gasi, a na kartici ostaje dok igrač ne ode s nje.
+const SeasonReady := preload("res://scripts/economy/season_ready.gd")
+var _ready_view: String = ""
+var _ready_mark_pending: bool = false
 
 
 func _ready() -> void:
@@ -117,6 +143,9 @@ func refresh() -> void:
 	_clamp_focus()
 	_follow_focus()
 	_detect_fresh()
+	# Odgođeno: pri paljenju huba Home se gradi i kad igrač kreće s druge stranice (hub tek na kraju
+	# frejma kaže koja je stranica pred igračem).
+	_show_ready_toast.call_deferred()
 	if GameState.home_season_field_open and not _moving and _u < 1.0:
 		# Polje je vec otvoreno (povratak iz runa): bez prelaza, odmah livada.
 		_view_season(GameState.home_season_field_id)
@@ -451,7 +480,11 @@ func _strip_items(def: SeasonDef, status: String, prev: String) -> Array:
 			else:
 				out.append({"text": "Level %d / %d" % [lv, LevelPathDomain.LEVELS]})
 			var meadow := _meadow_counts(def)
-			out.append({"icon": "flower", "text": "Meadow %d / %d" % [meadow.x, meadow.y]})
+			# Build 23 · D3: puna livada = vijenac na polju („Meadow complete").
+			if meadow.y > 0 and meadow.x >= meadow.y:
+				out.append({"icon": "flower", "text": S_MEADOW_COMPLETE})
+			else:
+				out.append({"icon": "flower", "text": "Meadow %d / %d" % [meadow.x, meadow.y]})
 			var best := GameState.endless_best_sec(def.id)
 			if best > 0.0:
 				out.append({"text": "%s %s" % [UiLevels.S_ENDLESS, UiLevels.clock(best)]})
@@ -473,19 +506,10 @@ func _strip_items(def: SeasonDef, status: String, prev: String) -> Array:
 	return out
 
 
-## Livada sezone: izraslo / sva mjesta — isti prag kao SeasonField (★3 ikad uzgojeno).
+## Livada sezone: izraslo / sva mjesta — isti prag kao SeasonField (★3 ikad uzgojeno);
+## build 23: jedno pravilo u GameState.meadow_grown (i trofej ga koristi).
 func _meadow_counts(def: SeasonDef) -> Vector2i:
-	var spots := UiSeasons.spots(def.id)
-	var pool: Array[String] = def.seed_type_ids
-	if pool.is_empty():
-		return Vector2i(0, spots.size())
-	var grown := 0
-	for spec in spots:
-		var row := spec as Array
-		var type_id := str(pool[clampi(int(row[3]), 0, pool.size() - 1)])
-		if GameState.star3_grown_count(type_id) >= int(row[4]):
-			grown += 1
-	return Vector2i(grown, spots.size())
+	return GameState.meadow_grown(def.id)
 
 
 ## Svih sest cvjetova sezone (runda 3). Red 1 = trojka iz runde 2: prvi ★1
@@ -550,6 +574,46 @@ func _refresh_view() -> void:
 	season_dots.dots = dots
 	season_dots.queue_redraw()
 	_apply()
+	_warm_neighbours_soon()
+
+
+## FPS b24: livada kartice (SeasonBackdrop.field_scene, statički keš) se gradila prvi put kad se
+## sezona prikaže — 5–10 ms u frejmu swipea. Sada se gradi za susjede prikazane kartice, jedna
+## sezona po mirnom frejmu (polje zatvoreno, kartica miruje, igrač ne dira ekran). Isti keš, ista slika.
+func _warm_neighbours_soon(sec: float = WARM_NEIGHBOURS_SEC) -> void:
+	if _warm_pending or not is_inside_tree():
+		return
+	_warm_pending = true
+	get_tree().create_timer(sec).timeout.connect(_warm_neighbours)
+
+
+func _warm_neighbours() -> void:
+	_warm_pending = false
+	if not is_inside_tree() or GameState.home_season_field_open:
+		return
+	var ids := tab_ids(_tab)
+	var todo := ""
+	for step in [1, -1]:
+		var j: int = _idx + step
+		if j >= 0 and j < ids.size() and not _warmed.has(ids[j]):
+			todo = ids[j]
+			break
+	if todo.is_empty():
+		return
+	if is_busy() or UiActivity.busy():
+		_warm_neighbours_soon()
+		return
+	# U1 (FPS): prvo gradnja scene (jednom), pa priprema crtanja za veličinu kartice u komadima
+	# ≤ 2 ms (pravilo 12): swipe na tu sezonu onda samo preda gotove nizove (prije 10–27 ms).
+	var built := SeasonBackdrop.has_scene("field:" + todo)
+	var sc := SeasonBackdrop.field_scene(todo)
+	if built and season_card != null and season_card.size.x >= 8.0 \
+			and not SeasonBackdrop.prepare_step(sc, season_card.size):
+		_warm_neighbours_soon(WARM_PREP_SEC)
+		return
+	if built or sc.is_empty():
+		_warmed[todo] = true
+	_warm_neighbours_soon(WARM_PREP_SEC if not built else WARM_NEIGHBOURS_SEC)
 
 
 # --- crtanje stanja (biranje + prelaz) ---
@@ -629,6 +693,7 @@ func _apply() -> void:
 	season_name.offset_x = ox
 	season_name.modulate.a = swap_a * (1.0 - _chrome_out)
 	season_name.queue_redraw()
+	_apply_tagline(id if idle else GameState.active_season_id, e)
 
 	# Pip: JEDAN objekat; na polju ga (u = 1) preuzima livada na istom mjestu.
 	var status := str(season_card.content.data.get("status", ""))
@@ -706,6 +771,71 @@ func _apply_chrome(u: float, rect: Rect2, page: Vector2) -> void:
 		n.modulate.a = c
 		var extra_y := maxf(0.0, page.y - UiHomeV3.PAGE.y)
 		n.position = (_chrome_home[key] as Vector2) + Vector2(sgn * UiHomeV3.FIELD_SIDE_SLIDE * (1.0 - ce), extra_y)
+
+
+## Tagline ispod imena sezone na polju: ulazi u zadnjoj trećini prelaza, odlazi s chromeom puta.
+func _apply_tagline(season_id: String, e: float) -> void:
+	var text := _layout_tagline(season_id)
+	if _tagline == null:
+		return
+	var a := clampf((e - 0.66) / 0.34, 0.0, 1.0) * (1.0 - _chrome_out)
+	_tagline.visible = a > 0.001 and not text.is_empty()
+	if not _tagline.visible:
+		return
+	if _tagline_ink_sid != season_id:
+		_tagline_ink_sid = season_id
+		_tagline.add_theme_color_override("font_color", UiSeasons.ink_field(season_id))
+	_tagline.modulate.a = a
+
+
+## Tekst, veličina i mjesto taglinea (i dok je skriven) — vijenac pune livade (D3) mjeri gdje
+## tagline završava i prije nego što polje uđe. Vraća tekst ("" = sezona ga nema).
+func _layout_tagline(season_id: String) -> String:
+	if _tagline == null:
+		if travel_layer == null:
+			return ""
+		_tagline = Label.new()
+		_tagline.name = "SeasonTagline"
+		UiStage.style(_tagline, 800, TAGLINE_PX, UiHomeV3.INK_DEEP, 1.12)
+		_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tagline.max_lines_visible = 2
+		_tagline.custom_minimum_size.x = TAGLINE_W
+		_tagline.visible = false
+		travel_layer.add_child(_tagline)
+		travel_layer.move_child(_tagline, season_name.get_index() + 1)
+	elif season_id == _tagline_sid:
+		return _tagline.text
+	_tagline_sid = season_id
+	var def: SeasonDef = GameState.get_season_def(season_id)
+	var text := def.tagline if def != null else ""
+	if _tagline.text != text:
+		_tagline.text = text
+	if text.is_empty():
+		return text
+	_tagline.size = Vector2(TAGLINE_W, _tagline.get_minimum_size().y)
+	_tagline.position = Vector2(
+		(UiHomeV3.PAGE.x - TAGLINE_W) * 0.5, UiHomeV3.NAME_FIELD_TOP + UiHomeV3.NAME_FIELD_SIZE + TAGLINE_GAP
+	)
+	return text
+
+
+## Integracija build 24: donja ivica taglinea sezone na polju u koordinatama `space` (−INF kad ga
+## sezona nema). main_menu po njoj spusti vijenac pune livade — bio je ispod imena prije taglinea.
+func tagline_bottom_in(space: CanvasItem, season_id: String) -> float:
+	if space == null or _layout_tagline(season_id).is_empty():
+		return -INF
+	var end := _tagline.get_global_transform() * _tagline.size
+	return (space.get_global_transform().affine_inverse() * end).y
+
+
+## Tagline koji se sada vidi na polju (testovi); "" kad ga nema.
+func tagline_text() -> String:
+	return _tagline.text if _tagline != null and _tagline.is_visible_in_tree() else ""
+
+
+func tagline_node() -> Label:
+	return _tagline
 
 
 func _season_name(season_id: String) -> String:
@@ -1196,8 +1326,28 @@ func _try_close_field_on_back() -> bool:
 		return false
 	if not is_visible_in_tree() or not _is_hub_on_home():
 		return false
+	# Otvoren prozor na polju (Daily goals, poklon): back ga zatvara kao tap van, a polje ostaje.
+	# Ranije se zatvaralo polje, a prozor je ostajao preko kartica sezona (greske-katalog #232).
+	if _close_modal_on_back():
+		return true
 	close_season_field()
 	return true
+
+
+## Back dok je prozor otvoren: zatvori ga ako se zatvara tapom van; prozor koji traži odluku
+## (samo dugmetom) ostaje. true = back je potrošen na prozor, polje se ne dira.
+func _close_modal_on_back() -> bool:
+	if not is_inside_tree():
+		return false
+	var any := false
+	for node in get_tree().get_nodes_in_group(PopupModal.GROUP):
+		var modal := node as PopupModal
+		if modal == null or not modal.is_open() or not modal.is_visible_in_tree():
+			continue
+		any = true
+		if modal.dismiss_on_scrim:
+			modal.close()
+	return any
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1215,9 +1365,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Back zatvara Settings koji je iznad, ne i polje ispod njega.
-		if not SettingsScreen.is_open(get_tree()):
-			_try_close_field_on_back()
+		# Back zatvara Settings koji je iznad, ne i polje ispod njega; sheet polja je već zatvorio Home (Q-02).
+		if not SettingsScreen.is_open(get_tree()) and not SceneRouter.is_back_handled() \
+				and _try_close_field_on_back():
+			SceneRouter.note_back_handled()
 	elif what == NOTIFICATION_RESIZED:
 		_apply()
 
@@ -1393,6 +1544,8 @@ func _finish_path_close() -> void:
 ## Igrač je otišao s Homea na drugu stranicu huba dok je put bio otvoren: put se ugasi bez
 ## prelaza (stranica je van vida), povratak pokazuje polje (FIX-TEL-3 2026-11-12).
 func reset_level_path_for_page_leave() -> void:
+	# § 8.8: igrač je napustio karticu spremne sezone — povratak je pokazuje bez tačke.
+	_ready_view = ""
 	if GameState.level_path_open or _path_u > 0.0:
 		_reset_level_path()
 		_refresh_view()
@@ -1486,7 +1639,11 @@ func _apply_badges(idle: bool, id: String, ox: float) -> void:
 		return
 	var on := false
 	if idle:
-		if GameState.is_season_playable(id) and GameState.has_level_reward_ready(id):
+		# Build 23 · D3: i vijenac koji čeka claim (isto kao nagrada Level Patha);
+		# build 24 § 8.8: i tačka spremne sljedeće besplatne sezone.
+		var reward := GameState.is_season_playable(id) and (
+			GameState.has_level_reward_ready(id) or GameState.meadow_trophy_ready(id))
+		if reward or _ready_dot_on(id):
 			var page := size if size.x >= 8.0 else UiHomeV3.PAGE
 			var card := UiHomeV3.card_rect_at(0.0, page)
 			card.position.x += ox
@@ -1507,6 +1664,56 @@ func _apply_badges(idle: bool, id: String, ox: float) -> void:
 
 func has_badge() -> bool:
 	return _badge != null and _badge.visible
+
+
+## § 8.8: tačka na kartici spremne sezone dok je igrač nije otvorio, i dok je otvorena gleda.
+func _ready_dot_on(id: String) -> bool:
+	if id != _ready_view:
+		_ready_view = ""
+	if not GameState.tutorial_complete:
+		_ready_view = ""
+		return false
+	# dot_on usput zaboravi „viđeno" sezone koja više nije spremna (promjena stanja) — odmah, ne
+	# tek na sljedećem osvježavanju tabova u hubu.
+	var on := GameState.season_ready.dot_on(id)
+	if not GameState.season_ready.is_ready(id):
+		_ready_view = ""
+		return false
+	if _ready_view == id:
+		return true
+	if not on:
+		return false
+	if not _ready_mark_pending:
+		_ready_mark_pending = true
+		_mark_ready_seen.call_deferred(id)
+	return true
+
+
+## Kartica spremne sezone stoji pred igračem na Homeu (bez prevlačenja i prelaza): otvorena.
+func _mark_ready_seen(id: String) -> void:
+	_ready_mark_pending = false
+	if not is_inside_tree() or not is_visible_in_tree() or not _is_hub_on_home():
+		return
+	if _u > 0.0 or _swap < 1.0 or _drag_on or absf(_drag_x) > 0.5 or viewed_id() != id:
+		return
+	if not GameState.season_ready.dot_on(id):
+		return
+	_ready_view = id
+	GameState.season_ready.mark_seen(id)
+
+
+## § 8.8: „{Season} is ready to unlock!" jednom po sezoni, na Homeu dok je kartica (polje zatvoreno).
+## „Unlocked" / „Yours" ima prednost — ova poruka tada čeka sljedeći dolazak na Home.
+func _show_ready_toast() -> void:
+	if not is_inside_tree() or not is_visible_in_tree() or not _is_hub_on_home():
+		return
+	if not GameState.tutorial_complete or GameState.home_season_field_open or _moving or _u > 0.0:
+		return
+	if stage_toast == null or stage_toast.visible:
+		return
+	var sid := GameState.season_ready.take_toast()
+	if not sid.is_empty():
+		_show_toast(SeasonReady.toast_text(_season_name(sid)))
 
 
 func badge_dot() -> NotifyDot:

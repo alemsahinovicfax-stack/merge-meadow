@@ -11,11 +11,17 @@ extends Node2D
 ## FIX-TEL-9a: komadi su ISTI crtež koji je virio iz grma — N coina = N komada (1–5), cvijet te
 ## vrste (T2 isječak, RewardBush.flower_texture) 1 / 2 komada; prepare učitava oblike sezone i
 ## T2 cvjetove u pozadinskom threadu (glavni thread: samo list).
+## Build 24 (B1): zlatni grm — prsten ×1,3 sa zlatnim rubom, zlatni listovi, sjeme u SeedChip i
+## coini u CoinChip (najviše GOLDEN_COIN_FLYERS komada, iznos je uvijek pun) — i dalje ≤ 12 dijelova.
 
 ## Nagrada grma je stigla u čip (zadnji komad) — `type_id` prazan za novčiće.
 signal reward_arrived(kind: String, amount: int, type_id: String)
 
 const SEED_FLYERS := 2
+## Zlatni grm: prsten veći, zlatni rub; komadi coina tako da prsten + listovi + let ostanu ≤ 12.
+const GOLDEN_RING_SCALE := 1.3
+const GOLDEN_RIM := Color("#F2B33A")
+const GOLDEN_COIN_FLYERS := 4
 
 
 ## Oznaka komada grma u zajedničkom ScatterBurstu (razlikuje ih od pickupa sa staze).
@@ -32,6 +38,12 @@ var scatter: ScatterBurst
 var _tweens: Array[Tween] = []
 var _season := ""
 var _live_pieces: int = 0
+var _ring_style: StyleBoxFlat
+var _gold_style: StyleBoxFlat
+var _leaf_tex: Texture2D
+var _gold_leaf_tex: Texture2D
+## Zadnji pop je bio zlatni (testovi).
+var last_golden: bool = false
 
 
 func _init() -> void:
@@ -47,6 +59,10 @@ func _init() -> void:
 	s.set_corner_radius_all(int(d * 0.5))
 	s.corner_detail = 16
 	ring.add_theme_stylebox_override("panel", s)
+	_ring_style = s
+	_gold_style = s.duplicate() as StyleBoxFlat
+	_gold_style.border_color = GOLDEN_RIM
+	_gold_style.set_border_width_all(UiRun.BUSH_BURST_RING_W + 2)
 	ring.size = Vector2(d, d)
 	ring.pivot_offset = ring.size * 0.5
 	add_child(ring)
@@ -103,9 +119,10 @@ func prepare(season_id: String) -> void:
 		return
 	_season = season_id
 	RewardBush.warm(season_id)
-	var tex := RewardBush.bush_texture(season_id, "leaf")
+	_leaf_tex = RewardBush.bush_texture(season_id, "leaf")
+	_gold_leaf_tex = RewardBush.bush_texture(RewardBush.GOLDEN_LOOK, "leaf")
 	for leaf in leaves:
-		leaf.texture = tex
+		leaf.texture = _leaf_tex
 	# Samo vrste koje mogu izaći (otključane; na čistom saveu Country Bloom = djetelina).
 	var types: Array = GameState.get_active_season_spawn_types() if season_id == GameState.active_season_id \
 		else SeedCatalog.types_for_season(season_id)
@@ -118,30 +135,50 @@ func play(at: Vector2, season_id: String, kind: String, amount: int, target: Con
 	_kill()
 	_hide_all()
 	prepare(season_id)
+	last_golden = false
 	# FIX-TEL-6b: Reduce motion — bez prstena i lišća; nagrada i dalje stiže (jedan let).
 	if UiMotion.fx():
-		_play_ring(at)
-		_play_leaves(at)
+		_play_ring(at, false)
+		_play_leaves(at, false)
 	_play_flyers(at, kind, amount, target, type_id)
 
 
-func _play_ring(at: Vector2) -> void:
+## B1 · zlatni grm: veći pop sa zlatnim rubom i zlatnim listovima; sjeme leti u `seed_target`, a
+## `coins` u `coin_target` (dva taga → dva reward_arrived). Reduce motion: samo let.
+func play_golden(at: Vector2, season_id: String, type_id: String, seeds: int, seed_target: Control, coins: int, coin_target: Control) -> void:
+	_kill()
+	_hide_all()
+	prepare(season_id)
+	last_golden = true
+	if UiMotion.fx():
+		_play_ring(at, true)
+		_play_leaves(at, true)
+	_play_flyers(at, "seed", seeds, seed_target, type_id)
+	if coins > 0:
+		_play_flyers(at, "coin", coins, coin_target, "", GOLDEN_COIN_FLYERS)
+
+
+func _play_ring(at: Vector2, golden: bool) -> void:
+	ring.add_theme_stylebox_override("panel", _gold_style if golden else _ring_style)
+	var end := GOLDEN_RING_SCALE if golden else 1.0
 	ring.position = at - ring.size * 0.5
-	ring.scale = Vector2.ONE * UiMotion.from_scale(0.4)
+	ring.scale = Vector2.ONE * UiMotion.from_scale(0.4) * end
 	ring.modulate.a = 1.0
 	ring.visible = true
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(ring, "scale", Vector2.ONE, UiRun.BUSH_BURST_TIME).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "scale", Vector2.ONE * end, UiRun.BUSH_BURST_TIME).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ring, "modulate:a", 0.0, UiRun.BUSH_BURST_TIME)
 	tw.chain().tween_callback(ring.hide)
 	_tweens.append(tw)
 
 
-func _play_leaves(at: Vector2) -> void:
+func _play_leaves(at: Vector2, golden: bool) -> void:
+	var tex := _gold_leaf_tex if golden and _gold_leaf_tex != null else _leaf_tex
 	for i in leaves.size():
 		var leaf := leaves[i]
+		leaf.texture = tex
 		var a := float(UiRun.BUSH_LEAF_ANGLES[i])
-		var dist := float(UiRun.BUSH_LEAF_DIST[i % 2])
+		var dist := float(UiRun.BUSH_LEAF_DIST[i % 2]) * (GOLDEN_RING_SCALE if golden else 1.0)
 		leaf.position = at
 		leaf.modulate.a = 1.0
 		leaf.visible = true
@@ -155,7 +192,7 @@ func _play_leaves(at: Vector2) -> void:
 
 
 ## Svaki komad koji uleti u čip „otkuca" (reward_tick, ton se penje); zadnji poveća čip.
-func _play_flyers(at: Vector2, kind: String, amount: int, target: Control, type_id: String) -> void:
+func _play_flyers(at: Vector2, kind: String, amount: int, target: Control, type_id: String, max_pieces: int = 99) -> void:
 	if scatter == null:
 		var own := ScatterBurst.new()
 		add_child(own)
@@ -168,7 +205,7 @@ func _play_flyers(at: Vector2, kind: String, amount: int, target: Control, type_
 	var coin := kind == "coin"
 	var tex := UiAssets.get_chrome_icon("icon_coin") if coin else RewardBush.flower_texture(type_id)
 	var size := PickupFx.PIECE_COIN if coin else PickupFx.PIECE_SEED
-	tag.pieces = scatter.play(get_global_transform_with_canvas() * at, tex, fly_count(kind, amount), target, size, tag)
+	tag.pieces = scatter.play(get_global_transform_with_canvas() * at, tex, mini(fly_count(kind, amount), max_pieces), target, size, tag)
 	_live_pieces += tag.pieces
 
 

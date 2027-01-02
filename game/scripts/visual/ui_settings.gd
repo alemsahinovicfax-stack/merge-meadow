@@ -84,6 +84,10 @@ const S := {
 	"reduce_motion_sub": "Fewer bounces and sparkles. Pip shows feelings with his face.",
 	"tap_to_move": "Tap to move",
 	"tap_to_move_sub": "In a run, tap the left or right side to move one lane. Swipes still work.",
+	"reminders": "Reminders", "reminders_sub": "A gentle note from Pip, at most once a day.",
+	"rarity_shapes": "Rarity shapes", "rarity_shapes_sub": "Shows a shape next to each rarity color.",
+	"left_handed": "Left-handed",
+	"left_handed_sub": "Pause on the left and progress on the right in a run. Pip on the right in the Arena.",
 	"purchases": "Purchases", "restore": "Restore purchases", "restoring": "Restoring",
 	"restored": "✓ Restored", "checked": "✓ Checked", "failed": "Didn’t go through",
 	"restore_idle_sub": "Brings back Remove Ads and Starter Pack on this device.",
@@ -142,10 +146,30 @@ const CREDITS: Array = [
 ]
 
 const SETTINGS_PATH := "user://settings.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
+## Build 24 (G5): Pipovi podsjetnici (autoload Reminders). Isključeni dok igrač ne pristane;
+## `asked` = igra je jednom pitala (više ne pita); `denied` = Android dozvola odbijena.
+const K_REMINDERS := "reminders"
+const K_REMINDERS_ASKED := "reminders_asked"
+const K_REMINDERS_DENIED := "reminders_denied"
+## Run tap (2026-12-29): „Tap to move" je po defaultu uključen. `tap_to_move_chosen` = igrač je sam
+## dirao prekidač u Settings — samo tada vrijedi snimljena vrijednost (i isključeno ostaje isključeno).
+## Bez zastavice je uključeno: `_save` snima cijeli rječnik, pa `tap_to_move: false` iz starijeg
+## settings.cfg ne znači da ga je igrač isključio (katalog #430).
+const K_TAP := "tap_to_move"
+const K_TAP_CHOSEN := "tap_to_move_chosen"
 const DEFAULTS := {
 	"music": 80, "music_mute": false, "sfx": 100, "sfx_mute": false,
-	"vibration": true, "reduce_motion": false, "tap_to_move": false,
+	"vibration": true, "reduce_motion": false, K_TAP: true, K_TAP_CHOSEN: false,
+	K_REMINDERS: false, K_REMINDERS_ASKED: false, K_REMINDERS_DENIED: false,
+	# Build 24 · K10 (Q9): znak oblika uz boju rijetkosti, po defaultu uključen.
+	"rarity_shapes": true,
+	# Build 24 · K11: mod za ljevake, po defaultu isključen.
+	"left_handed": false,
 }
+
+## Build 24 · K11: čvorovi čiji raspored zavisi od moda za ljevake (Arena, run) — `on_left_handed_changed`.
+const LEFT_HANDED_GROUP := "left_handed_layout"
 
 static var _styles: Dictionary = {}
 
@@ -222,20 +246,30 @@ static func volume_db(value: int, muted: bool) -> float:
 	return linear_to_db(k * k)
 
 
-static func load_settings() -> Dictionary:
+static func load_settings(path: String = SETTINGS_PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	var out := DEFAULTS.duplicate()
-	if cfg.load(SETTINGS_PATH) == OK:
+	if cfg.load(path) == OK:
 		for k in DEFAULTS:
 			out[k] = cfg.get_value("settings", k, DEFAULTS[k])
+	out[K_TAP] = tap_to_move_of(out)
 	return out
 
 
-static func save_settings(values: Dictionary) -> void:
+## Run tap: snimljena vrijednost vrijedi samo ako je igrač sam dirao prekidač; inače uključeno.
+static func tap_to_move_of(values: Dictionary) -> bool:
+	if bool(values.get(K_TAP_CHOSEN, false)):
+		return bool(values.get(K_TAP, true))
+	return true
+
+
+static func save_settings(values: Dictionary, path: String = SETTINGS_PATH) -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var cfg := ConfigFile.new()
 	for k in values:
 		cfg.set_value("settings", k, values[k])
-	cfg.save(SETTINGS_PATH)
+	cfg.save(path)
 
 
 ## Verzija iz project.godot (application/config/version).
@@ -251,7 +285,7 @@ static func apply(values: Dictionary) -> void:
 			AudioServer.set_bus_volume_db(bus, volume_db(int(values[pair[1]]), bool(values[pair[1] + "_mute"])))
 			AudioServer.set_bus_mute(bus, bool(values[pair[1] + "_mute"]) or int(values[pair[1]]) == 0)
 	GameState.vibration_enabled = bool(values.vibration)
-	GameState.tap_to_move = bool(values.get("tap_to_move", false))
+	GameState.tap_to_move = bool(values.get(K_TAP, true))
 	var rm_was := bool(GameState.reduce_motion)
 	GameState.reduce_motion = bool(values.reduce_motion)   # UiPip čita Pip.reduce_motion iz ovoga
 	# FIX-TEL-6b: prekidač u Settings djeluje odmah i na Pipove koji već dišu.
@@ -260,6 +294,20 @@ static func apply(values: Dictionary) -> void:
 		if tree != null:
 			tree.call_group("ui_pip", "on_reduce_motion_changed")
 			tree.call_group(NotifyDot.GROUP, "on_reduce_motion_changed")
+	# Build 24 · K10: znak rijetkosti — svaki čvor koji ga crta je u grupi i odmah se precrta.
+	var shapes := bool(values.get("rarity_shapes", true))
+	if shapes != UiPalette.rarity_shapes:
+		UiPalette.rarity_shapes = shapes
+		var tree2 := Engine.get_main_loop() as SceneTree
+		if tree2 != null:
+			tree2.call_group(UiPalette.RARITY_MARK_GROUP, "queue_redraw")
+	# Build 24 · K11: mod za ljevake — otvorena Arena (hub stranica) se odmah presloži.
+	var lh := bool(values.get("left_handed", false))
+	if lh != GameState.left_handed:
+		GameState.left_handed = lh
+		var tree3 := Engine.get_main_loop() as SceneTree
+		if tree3 != null:
+			tree3.call_group(LEFT_HANDED_GROUP, "on_left_handed_changed")
 
 
 static func vibrate(ms: int = 30) -> void:

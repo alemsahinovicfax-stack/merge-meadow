@@ -1,0 +1,63 @@
+{
+	"group": "p_seasons",
+	"about": "PROBA (U5 mjerenje, ne ide u igru): Shop > Seasons (U1). Kartice A = 3 sloja kao u specu (1167 x 677 s preklopom); B je scena sezone iz common.json. flower_bg 320 px (116 dp).",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 4,
+	"import": "astc",
+	"vars": {
+		"season": [
+			"country_bloom",
+			"frost_orchard",
+			"lantern_meadow",
+			"amber_canopy",
+			"moonlit_warren",
+			"coral_tide",
+			"starfall_glade",
+			"ember_fen"
+		]
+	},
+	"items": [
+		{
+			"tag": "cards_A.sky_far",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg"
+			],
+			"scale": 0.94074,
+			"out": "cards_A/{season}/back.png"
+		},
+		{
+			"tag": "cards_A.mid_near",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"scale": 0.94074,
+			"out": "cards_A/{season}/mid.png"
+		},
+		{
+			"tag": "cards_A.rim",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"scale": 0.94074,
+			"out": "cards_A/{season}/rim.png"
+		},
+		{
+			"tag": "flower_bg",
+			"glob": "flower_bg/*/*.svg",
+			"width": 320,
+			"out": "flower_bg/{dir}/{name}.png"
+		},
+		{
+			"tag": "card_motifs",
+			"glob": "season_cards/*/motifs/*.svg",
+			"scale": 0.94444,
+			"out": "motifs/{dir}/{name}.png"
+		}
+	]
+}

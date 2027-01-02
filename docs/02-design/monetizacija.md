@@ -21,13 +21,15 @@ tags: [dizajn, monetizacija]
 
 ## Revenue stack (launch)
 
+> *Ažurirano 2026-12-25:* launch (2026-12-17) je izašao **samo s reklamama**. Rewarded (Double Loot, Revive) je uvijek opcionalan. Interstitial je u igri samo na Retry na loot ekranu: nikad u tutorijalu ni u sesiji u kojoj je tutorijal završen, najviše 1 na 3 Retry-ja, najmanje 3 min razmaka (`AdManager.InterstitialPacer`). IAP redovi ispod nisu P0 — kupovine pravim novcem su blokirane dok BiH nije merchant zemlja (J1 u [[../06-production/plan-build-22|plan-build-22]]).
+
 | Sloj | Implementacija | Prioritet |
 |------|----------------|-----------|
 | Rewarded video | ×2 loot, revive (max 1/run) | P0 — greybox test |
-| Interstitial | Samo loot ekran, opcionalno | P1 — A/B post-launch |
-| IAP remove ads | €3.99 | P0 launch |
-| IAP starter pack | €1.99 jednokratno | P0 launch |
-| IAP boosters | €0.99–1.99 consumable | P1 launch |
+| Interstitial | Samo loot ekran, opcionalno | ~~P1 — A/B post-launch~~ u igri (Retry, pacer) |
+| IAP remove ads | €3.99 | ~~P0 launch~~ ne nudi se u v1 |
+| IAP starter pack | €1.99 jednokratno | ~~P0 launch~~ ne nudi se u v1 |
+| IAP boosters | €0.99–1.99 consumable | ~~P1 launch~~ v1: za coine (Merge Hint 1500, Loot Burst 1000) |
 
 ## Ad plasman (Fair F2P)
 
@@ -35,11 +37,13 @@ tags: [dizajn, monetizacija]
 |--------|--------|------------|
 | Kraj runa — ×2 loot | Rewarded | ✅ |
 | Kraj runa — revive | Rewarded | ✅ max 1/run |
-| Loot ekran — prije retry | Interstitial | ⚠️ opcionalno, A/B |
+| Loot ekran — prije retry | Interstitial | ~~⚠️ opcionalno, A/B~~ ✅ uz ograničenje (1 na 3 Retry-ja, ≥ 3 min) |
 | Usred lane runa | Bilo što | ❌ zabranjeno |
-| Prije prvog mergea (tutorial) | Bilo što | ❌ |
+| Prije prvog mergea (tutorial) | Bilo što | ❌ (interstitial ni u cijeloj prvoj sesiji) |
 
 ## IAP katalog (v1)
+
+> *Ažurirano 2026-12-25:* tabela je prvi nacrt. Pravi katalog je `IAP_PRODUCTS` u `game/scripts/monetization/monetization_config.gd` (9 SKU: `remove_ads`, `starter_pack`, `booster_merge_hint`, `booster_loot_burst`, 4 premium sezone, `pip_knight`). U v1 se ništa ne prodaje za pravi novac; `speed_merge_24h` nije napravljen.
 
 | SKU | Cijena | Sadržaj |
 |-----|--------|---------|
@@ -60,14 +64,16 @@ tags: [dizajn, monetizacija]
 
 | Segment | ~% | Prihod |
 |---------|-----|--------|
-| Samo ads | ~90% | ARPDAU $0.03–0.15 |
+| Samo ads | ~90% | ~~ARPDAU $0.03–0.15~~ |
 | Casual payer | ~5% | €2–5 lifetime |
 | Whales | ~1% | Ignorirati u v1 |
 
+> *Ažurirano 2026-12-25:* ova podjela je zastarjela — v1 nema kupovina, pa su svi igrači „samo ads“. Novija procjena (ads-only, ARPDAU oko $0.01–0.03): [[../06-production/troskovi-launcha|troskovi-launcha]] (§ Projekcija) i [[../01-vision/trziste-analiza-2026-12|trziste-analiza-2026-12]].
+
 ## Integracija (Godot)
 
-- **Android:** AdMob plugin + Google Play Billing
-- **iOS:** AdMob + StoreKit (build preko Mac/CI)
+- **Android:** AdMob plugin + Google Play Billing — *ažurirano 2026-12-25:* Billing plugin je za v1 isključen (`project.godot`), AAB nema dozvolu BILLING
+- **iOS:** AdMob + StoreKit (build preko Mac/CI) — *ažurirano 2026-12-25:* iOS je Faza 4 (kasnije), nije u launchu
 - Test ad uniti tijekom greyboxa
 
 ## Vertical slice vs launch
@@ -75,13 +81,13 @@ tags: [dizajn, monetizacija]
 | Feature | M7 slice | Launch |
 |---------|----------|--------|
 | Rewarded test ads | ✅ | ✅ |
-| IAP remove ads | Stub/test | Production |
-| Interstitial | OUT slice | Opcionalno |
-| Starter pack | OUT slice | ✅ |
+| IAP remove ads | Stub/test | ~~Production~~ ne nudi se u v1 |
+| Interstitial | OUT slice | ~~Opcionalno~~ ✅ samo na Retry |
+| Starter pack | OUT slice | ~~✅~~ ne nudi se u v1 |
 
 ## Otvorena pitanja
 
-- [ ] Točan EUR pricing po regiji (store auto)
+- [ ] Točan EUR pricing po regiji (store auto) — *2026-12-25:* čeka povratak IAP-a (J1, merchant)
 - [x] Ad frequency cap — odluka 2026-10-23 (blago): interstitial nikad u tutorijalu ni u sesiji u kojoj je tutorijal završen, najviše 1 na 3 Retry-ja, min 3 min razmaka; Remove Ads gasi (`AdManager.InterstitialPacer`, [[../05-technical/godot/admob-setup|admob-setup]])
 
 ## Povezano

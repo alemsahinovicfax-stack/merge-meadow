@@ -1,5 +1,5 @@
 ## Dev prekidač „Test seeds" (user://dev_flags.cfg): isključen test-bag ne smije dirati tutorijal ni
-## vreću na pokretanju / Areni (playtest kao novi igrač); bez fajla je uključen kao prije.
+## vreću na pokretanju / Areni (playtest kao novi igrač); bez fajla je isključen (build 23).
 extends "res://test/unit/game_state_test_base.gd"
 
 var _had_file := false
@@ -34,10 +34,38 @@ func test_off_keeps_new_player_state() -> void:
 	assert_eq(_gs.seed_bag.size(), 0, "no test seeds")
 
 
-func test_on_by_default_without_file() -> void:
+## Build 23 (c): bez fajla je test-vreća ISKLJUČENA (greske-katalog #84, #91) — novi save u debug
+## buildu ostaje novi igrač; prekidač „Test seeds" je i dalje pali.
+func test_off_by_default_without_file() -> void:
 	if FileAccess.file_exists(GameStateDebug.DEV_FLAGS_PATH):
 		DirAccess.remove_absolute(GameStateDebug.DEV_FLAGS_PATH)
-	assert_true(GameStateDebug.test_bag_enabled())
-	GameStateDebug.set_test_bag_enabled(false)
+	assert_false(GameStateDebug.test_bag_enabled())
+	_gs.debug.set("_leftover_bag_applied", false)
+	_gs.tutorial_complete = false
+	_gs.seed_bag = {}
+	assert_false(_gs.apply_debug_leftover_test_bag(), "no file = no test bag")
+	assert_false(_gs.tutorial_complete, "tutorial must stay open")
+	assert_eq(_gs.seed_bag.size(), 0, "no test seeds")
 	GameStateDebug.set_test_bag_enabled(true)
 	assert_true(GameStateDebug.test_bag_enabled())
+	GameStateDebug.set_test_bag_enabled(false)
+	assert_false(GameStateDebug.test_bag_enabled())
+
+
+## Fajl bez ključa (npr. samo drugi dev prekidač) je isto isključeno.
+func test_off_when_key_missing() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("dev", "other_flag", true)
+	cfg.save(GameStateDebug.DEV_FLAGS_PATH)
+	assert_false(GameStateDebug.test_bag_enabled())
+
+
+func test_on_applies_once() -> void:
+	GameStateDebug.set_test_bag_enabled(true)
+	_gs.debug.set("_leftover_bag_applied", false)
+	_gs.tutorial_complete = false
+	_gs.seed_bag = {}
+	assert_true(_gs.apply_debug_leftover_test_bag(), "Test seeds on: bag applied")
+	assert_true(_gs.tutorial_complete)
+	assert_eq(_gs.seed_bag.size(), GameStateDebug.DEBUG_LEFTOVER_TEST_BAG.size())
+	assert_false(_gs.apply_debug_leftover_test_bag(), "only once per process")

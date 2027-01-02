@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "rule": "new skin = one entry: tokens (7 hex) + overlays[] (+ optional showcase / signature anim ids). Parts are drawn in classic hexes; recolor = UiPip.recolor_svg(part, classic→skin).",
+ "rule": "new skin = one entry: tokens (7 hex) + overlays[] (+ optional showcase / signature anim ids). Parts are drawn in classic hexes; recolor = UiPip.recolor_svg(part, classic→skin). Prices live in data/cosmetics/cosmetics.json only.",
  "token_names": [
   "fur",
   "fur_sh",
@@ -24,7 +24,6 @@
    "key": "classic",
    "cosmetic_id": "",
    "title": "Classic Pip",
-   "coin_cost": 0,
    "tokens": {
     "fur": "#A8E6CF",
     "fur_sh": "#7CCBAE",
@@ -44,7 +43,6 @@
    "key": "blossom",
    "cosmetic_id": "pip_blossom",
    "title": "Pip Blossom",
-   "coin_cost": 250,
    "tokens": {
     "fur": "#FFD3DE",
     "fur_sh": "#F2AEC1",
@@ -214,7 +212,6 @@
    "key": "sky",
    "cosmetic_id": "pip_sky",
    "title": "Pip Sky",
-   "coin_cost": 200,
    "tokens": {
     "fur": "#C2E2FA",
     "fur_sh": "#96C3EC",
@@ -463,7 +460,6 @@
    "product": "Sir Pip · Meadow Knight",
    "source": "iap",
    "sku": "pip_knight",
-   "coin_cost": 0,
    "tokens": {
     "fur": "#F5D6A6",
     "fur_sh": "#DDAF78",
@@ -928,6 +924,750 @@
    },
    "hud": "res://assets/pip/hud/pip_hud_knight.svg",
    "detail": "Meadow armour: acorn-cap helmet with a coral plume, pewter breastplate with a gold clover, poppy-blue cape, round shield and acorn boots. Signature: plants his banner and salutes."
+  },
+  {
+   "key": "frost",
+   "cosmetic_id": "pip_frost",
+   "title": "Frost Pip",
+   "tokens": {
+    "fur": "#8AB2DE",
+    "fur_sh": "#6890C2",
+    "fur_lt": "#F2F8FF",
+    "ear_in": "#FFD0DA",
+    "cheek": "#FF9FAE",
+    "nose": "#E27A92",
+    "iris": "#2F5687"
+   },
+   "recolor": {
+    "#A8E6CF": "#8AB2DE",
+    "#7CCBAE": "#6890C2",
+    "#D4F5E4": "#F2F8FF",
+    "#FFCCD5": "#FFD0DA",
+    "#FFB88C": "#FF9FAE",
+    "#F2899F": "#E27A92",
+    "#3E7D69": "#2F5687"
+   },
+   "overlays": [
+    {
+     "id": "ov_scarf",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_scarf.svg",
+      "offset": [
+       -46,
+       -16
+      ],
+      "size": [
+       92,
+       52
+      ]
+     },
+     "attach": {
+      "front": {
+       "parent": "body",
+       "pos": [
+        0,
+        -58
+       ],
+       "z": 7,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_scarf.svg"
+      },
+      "three_q": {
+       "parent": "body",
+       "pos": [
+        6,
+        -57
+       ],
+       "z": 7,
+       "scale": [
+        0.88,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_scarf.svg"
+      },
+      "side": {
+       "parent": "body",
+       "pos": [
+        16,
+        -54
+       ],
+       "z": 7,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_scarf_s.svg"
+      },
+      "back": {
+       "parent": "body",
+       "pos": [
+        0,
+        -58
+       ],
+       "z": 7,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_scarf_b.svg"
+      },
+      "top": {
+       "parent": "body",
+       "pos": [
+        0,
+        -16
+       ],
+       "z": 1,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_scarf_t.svg"
+      }
+     }
+    },
+    {
+     "id": "ov_snowtail",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_snowtail.svg",
+      "offset": [
+       -13,
+       -13
+      ],
+      "size": [
+       26,
+       26
+      ]
+     },
+     "attach": {
+      "front": null,
+      "three_q": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 2,
+       "scale": [
+        0.9,
+        0.9
+       ],
+       "file": "res://assets/pip/overlays/ov_snowtail.svg"
+      },
+      "side": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 2,
+       "scale": [
+        0.9,
+        0.9
+       ],
+       "file": "res://assets/pip/overlays/ov_snowtail.svg"
+      },
+      "back": {
+       "parent": "tail",
+       "pos": [
+        5,
+        -5
+       ],
+       "z": 2,
+       "scale": [
+        1.0,
+        1.0
+       ],
+       "file": "res://assets/pip/overlays/ov_snowtail.svg"
+      },
+      "top": {
+       "parent": "tail",
+       "pos": [
+        4,
+        -4
+       ],
+       "z": 2,
+       "scale": [
+        0.9,
+        0.9
+       ],
+       "file": "res://assets/pip/overlays/ov_snowtail.svg"
+      }
+     }
+    }
+   ],
+   "showcase_anim": "pose_frost",
+   "signature_anim": "sig_frost",
+   "hud": "res://assets/pip/hud/pip_hud_frost.svg",
+   "detail": "Frost-blue coat, knitted cream scarf with berry stripes and a snowflake on the tail. Signature: shivers, breathes out a frosty puff."
+  },
+  {
+   "key": "lantern",
+   "cosmetic_id": "pip_lantern",
+   "title": "Lantern Pip",
+   "tokens": {
+    "fur": "#E9A46C",
+    "fur_sh": "#C97F4C",
+    "fur_lt": "#FCE3C6",
+    "ear_in": "#FFC2B0",
+    "cheek": "#FF8F6E",
+    "nose": "#D9667A",
+    "iris": "#5B3F6E"
+   },
+   "recolor": {
+    "#A8E6CF": "#E9A46C",
+    "#7CCBAE": "#C97F4C",
+    "#D4F5E4": "#FCE3C6",
+    "#FFCCD5": "#FFC2B0",
+    "#FFB88C": "#FF8F6E",
+    "#F2899F": "#D9667A",
+    "#3E7D69": "#5B3F6E"
+   },
+   "overlays": [
+    {
+     "id": "ov_firefly",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     },
+     "attach": {
+      "front": {
+       "parent": "ear_L",
+       "pos": [
+        2,
+        -66
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_firefly.svg"
+      },
+      "three_q": {
+       "parent": "ear_L",
+       "pos": [
+        2,
+        -66
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_firefly.svg"
+      },
+      "side": {
+       "parent": "ear_L",
+       "pos": [
+        2,
+        -66
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_firefly.svg"
+      },
+      "back": {
+       "parent": "ear_L",
+       "pos": [
+        2,
+        -66
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_firefly.svg"
+      },
+      "top": {
+       "parent": "ear_L",
+       "pos": [
+        2,
+        -66
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_firefly.svg"
+      }
+     }
+    },
+    {
+     "id": "ov_lantern_tail",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_lantern_tail.svg",
+      "offset": [
+       -20,
+       -23
+      ],
+      "size": [
+       40,
+       46
+      ]
+     },
+     "attach": {
+      "front": null,
+      "three_q": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        0.85,
+        0.85
+       ],
+       "file": "res://assets/pip/overlays/ov_lantern_tail.svg"
+      },
+      "side": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        0.85,
+        0.85
+       ],
+       "file": "res://assets/pip/overlays/ov_lantern_tail.svg"
+      },
+      "back": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1.0,
+        1.0
+       ],
+       "file": "res://assets/pip/overlays/ov_lantern_tail.svg"
+      },
+      "top": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1.0,
+        1.0
+       ],
+       "file": "res://assets/pip/overlays/ov_lantern_tail.svg"
+      }
+     }
+    }
+   ],
+   "showcase_anim": "pose_lantern",
+   "signature_anim": "sig_lantern",
+   "hud": "res://assets/pip/hud/pip_hud_lantern.svg",
+   "detail": "Dusky apricot coat, a firefly on the left ear tip and a paper-lantern tail. Signature: the firefly circles Pip's head and lands on the nose."
+  },
+  {
+   "key": "acorn",
+   "cosmetic_id": "pip_acorn",
+   "title": "Acorn Pip",
+   "tokens": {
+    "fur": "#C08A5B",
+    "fur_sh": "#9C6A40",
+    "fur_lt": "#F2DCC0",
+    "ear_in": "#F7C4B0",
+    "cheek": "#F2A07A",
+    "nose": "#C9687A",
+    "iris": "#4A3220"
+   },
+   "recolor": {
+    "#A8E6CF": "#C08A5B",
+    "#7CCBAE": "#9C6A40",
+    "#D4F5E4": "#F2DCC0",
+    "#FFCCD5": "#F7C4B0",
+    "#FFB88C": "#F2A07A",
+    "#F2899F": "#C9687A",
+    "#3E7D69": "#4A3220"
+   },
+   "overlays": [
+    {
+     "id": "ov_maple",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     },
+     "attach": {
+      "front": {
+       "parent": "head",
+       "pos": [
+        0,
+        -86
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_maple.svg"
+      },
+      "three_q": {
+       "parent": "head",
+       "pos": [
+        -3,
+        -86
+       ],
+       "z": 3,
+       "scale": [
+        0.96,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_maple.svg"
+      },
+      "side": {
+       "parent": "head",
+       "pos": [
+        10,
+        -86
+       ],
+       "z": 3,
+       "scale": [
+        0.8,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_maple.svg"
+      },
+      "back": {
+       "parent": "head",
+       "pos": [
+        0,
+        -86
+       ],
+       "z": 3,
+       "scale": [
+        -1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_maple.svg"
+      },
+      "top": {
+       "parent": "head",
+       "pos": [
+        0,
+        -12
+       ],
+       "z": 4,
+       "scale": [
+        0.75,
+        1.1
+       ],
+       "file": "res://assets/pip/overlays/ov_maple.svg"
+      }
+     }
+    },
+    {
+     "id": "ov_acorn_tail",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_acorn_tail.svg",
+      "offset": [
+       -18,
+       -21
+      ],
+      "size": [
+       36,
+       42
+      ]
+     },
+     "attach": {
+      "front": null,
+      "three_q": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        0.9,
+        0.9
+       ],
+       "file": "res://assets/pip/overlays/ov_acorn_tail.svg"
+      },
+      "side": {
+       "parent": "tail",
+       "pos": [
+        -2,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        0.9,
+        0.9
+       ],
+       "file": "res://assets/pip/overlays/ov_acorn_tail.svg"
+      },
+      "back": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1.0,
+        1.0
+       ],
+       "file": "res://assets/pip/overlays/ov_acorn_tail.svg"
+      },
+      "top": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1.0,
+        1.0
+       ],
+       "file": "res://assets/pip/overlays/ov_acorn_tail.svg"
+      }
+     }
+    }
+   ],
+   "showcase_anim": "pose_acorn",
+   "signature_anim": "sig_acorn",
+   "hud": "res://assets/pip/hud/pip_hud_acorn.svg",
+   "detail": "Chestnut coat, a maple leaf worn as a hat and an acorn tail. Signature: a leaf zigzags down and Pip catches it."
+  },
+  {
+   "key": "honey",
+   "cosmetic_id": "pip_honey",
+   "title": "Honey Pip",
+   "tokens": {
+    "fur": "#E0A83A",
+    "fur_sh": "#BF8424",
+    "fur_lt": "#FFEFC2",
+    "ear_in": "#FFC9B8",
+    "cheek": "#FF9E6B",
+    "nose": "#E07A72",
+    "iris": "#5A3A12"
+   },
+   "recolor": {
+    "#A8E6CF": "#E0A83A",
+    "#7CCBAE": "#BF8424",
+    "#D4F5E4": "#FFEFC2",
+    "#FFCCD5": "#FFC9B8",
+    "#FFB88C": "#FF9E6B",
+    "#F2899F": "#E07A72",
+    "#3E7D69": "#5A3A12"
+   },
+   "overlays": [
+    {
+     "id": "ov_bee",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     },
+     "attach": {
+      "front": {
+       "parent": "ear_L",
+       "pos": [
+        8,
+        -38
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_bee.svg"
+      },
+      "three_q": {
+       "parent": "ear_L",
+       "pos": [
+        8,
+        -38
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_bee.svg"
+      },
+      "side": {
+       "parent": "ear_L",
+       "pos": [
+        8,
+        -38
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_bee.svg"
+      },
+      "back": {
+       "parent": "ear_L",
+       "pos": [
+        8,
+        -38
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_bee.svg"
+      },
+      "top": {
+       "parent": "ear_L",
+       "pos": [
+        8,
+        -38
+       ],
+       "z": 3,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_bee.svg"
+      }
+     }
+    },
+    {
+     "id": "ov_stripe_tail",
+     "file": {
+      "file": "res://assets/pip/overlays/ov_stripe_tail.svg",
+      "offset": [
+       -21,
+       -21
+      ],
+      "size": [
+       40,
+       41
+      ]
+     },
+     "attach": {
+      "front": null,
+      "three_q": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_stripe_tail.svg"
+      },
+      "side": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_stripe_tail.svg"
+      },
+      "back": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_stripe_tail.svg"
+      },
+      "top": {
+       "parent": "tail",
+       "pos": [
+        0,
+        0
+       ],
+       "z": 1,
+       "scale": [
+        1,
+        1
+       ],
+       "file": "res://assets/pip/overlays/ov_stripe_tail.svg"
+      }
+     }
+    }
+   ],
+   "showcase_anim": "pose_honey",
+   "signature_anim": "sig_honey",
+   "hud": "res://assets/pip/hud/pip_hud_honey.svg",
+   "detail": "Honey-amber coat, a little bee resting on the left ear and a striped tail. Signature: the bee circles, Pip buzzes along with two hops."
+  },
+  {
+   "key": "gardener",
+   "cosmetic_id": "pip_gardener",
+   "title": "Gardener Pip",
+   "tokens": {
+    "fur": "#B5ADA3",
+    "fur_sh": "#958C82",
+    "fur_lt": "#EAE5DE",
+    "ear_in": "#FFC9CF",
+    "cheek": "#FFA98F",
+    "nose": "#E57F92",
+    "iris": "#4E5A3A"
+   },
+   "recolor": {
+    "#A8E6CF": "#B5ADA3",
+    "#7CCBAE": "#958C82",
+    "#D4F5E4": "#EAE5DE",
+    "#FFCCD5": "#FFC9CF",
+    "#FFB88C": "#FFA98F",
+    "#F2899F": "#E57F92",
+    "#3E7D69": "#4E5A3A"
+   },
+   "overlays": [],
+   "showcase_anim": "pose_gardener",
+   "signature_anim": "sig_gardener",
+   "hud": "res://assets/pip/hud/pip_hud_gardener.svg",
+   "detail": "Warm grey coat with its own parts: straw hat with a pink flower, sage apron with a pocket and a blue watering can. Signature: waters the ground and a flower sprouts."
   }
  ]
 }

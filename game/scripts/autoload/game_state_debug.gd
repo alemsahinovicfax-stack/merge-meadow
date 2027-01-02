@@ -26,9 +26,11 @@ const DEBUG_LEFTOVER_TEST_BAG: Dictionary = {
 	"sunflower": 18,
 }
 ## Dev prekidač (user://dev_flags.cfg, [dev] leftover_test_bag): automatski test-bag na svakom
-## pokretanju i otvaranju Arene (100 sjemenki + tutorijal označen gotovim) — isključi za playtest
-## „kao novi igrač". Bez fajla = uključeno (kao do sada). Settings → Developer „Test seeds".
+## pokretanju i otvaranju Arene (100 sjemenki + tutorijal označen gotovim). Build 23: bez fajla =
+## ISKLJUČENO (ranije uključeno — testovi na čistom saveu su padali, greske-katalog #84 / #91).
+## Uključuje se ručno: Settings → Developer „Test seeds". Release build ga nikad nema.
 const DEV_FLAGS_PATH := "user://dev_flags.cfg"
+const RealSaveGuard := preload("res://scripts/autoload/real_save_guard.gd")
 ## HOME-07 P84 + HOME-09 P111 — debug skip so a free next-lock remains; can_unlock_free still works.
 const DEBUG_SKIP_FREE_ID := "lantern_meadow"
 const DEBUG_SKIP_AMBER_ID := "amber_canopy"
@@ -201,11 +203,13 @@ func apply_leftover_test_bag() -> bool:
 static func test_bag_enabled() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load(DEV_FLAGS_PATH) != OK:
-		return true
-	return bool(cfg.get_value("dev", "leftover_test_bag", true))
+		return false
+	return bool(cfg.get_value("dev", "leftover_test_bag", false))
 
 
 static func set_test_bag_enabled(on: bool) -> void:
+	if RealSaveGuard.writes_blocked():
+		return
 	var cfg := ConfigFile.new()
 	cfg.load(DEV_FLAGS_PATH)
 	cfg.set_value("dev", "leftover_test_bag", on)

@@ -86,8 +86,17 @@ static func nest_keepout(field_size: Vector2) -> Rect2:
 ## Meta leta T3 kristala — gornji desni ugao polja, gdje je stajao stash brojac.
 const CRYSTAL_EXIT_INSET := Vector2(120, 90)
 const PIP_SIZE := 150.0
-const PIP_INSET := Vector2(30, 26)  # od lijevog ruba i dna polja
+const PIP_INSET := Vector2(30, 26)  # od lijevog ruba i dna polja (ljevak: od desnog ruba)
 const PIP_KEEPOUT_GROW := Vector2(120, 97)
+
+
+## Pipov gornji lijevi ugao u polju. Build 24 · K11: ljevak → dolje desno (zrcalno, isti razmak od ruba);
+## korpa je u sredini pa ostaje gdje jeste.
+static func pip_position(field_size: Vector2, left_handed: bool) -> Vector2:
+	var y := field_size.y - PIP_INSET.y - PIP_SIZE
+	if left_handed:
+		return Vector2(field_size.x - PIP_INSET.x - PIP_SIZE, y)
+	return Vector2(PIP_INSET.x, y)
 
 # --- Rešetkasti spawn (hex) ---
 ## Polje je 1080 x 1553 (cijela hub stranica) — s keepoutima ostaje ~60 pozicija pri

@@ -31,11 +31,11 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 **Cilj:** igrači se vraćaju i ostavljaju ocjenu prije prijave za Featuring. Rok za Daily Goals je ~2027-01-07 (sedmica 3 od launcha).
 
 ### Ideje
-- [ ] **G1 Daily Goals (DG-01)** (M): 3 dnevna zadatka i bonus. Polovina backenda već postoji (skriveni Arena dnevni zadatak, `economy/arena.gd`).
-- [ ] **K1 Prozor za ocjenu unutar igre (In-App Review)** (M): poslije lijepog trenutka (npr. pređena sezona). Treba Android plugin. Dugme „Rate“ već ide u build 21 (g3).
-- [ ] **G2 Niz dana** (S–M): dnevni poklon raste kroz 7 dana. Propušten dan ne kažnjava.
-- [ ] **G3 „Pip te čeka“** (S): poklon kad se igrač vrati poslije pauze.
-- [ ] **G4 Mali dnevni poklon na tap Pipa** (S): nastavak g2 iz builda 21.
+- [x] **G1 Daily Goals (DG-01)** (M): 3 dnevna zadatka i bonus. Polovina backenda već postoji (skriveni Arena dnevni zadatak, `economy/arena.gd`). — 2026-12-25, build 23, grana `claude/daily-goals-7795df`, [[daily-goals]]
+- [x] **K1 Prozor za ocjenu unutar igre (In-App Review)** (M): poslije lijepog trenutka (npr. pređena sezona). Treba Android plugin. Dugme „Rate“ već ide u build 21 (g3). → urađeno 2026-12-25, grana `claude/in-app-review-tech-1e71f2`, [[K1-ocjena-i-tehnika]] (prozor na telefonu tek s internal testa).
+- [x] **G2 Niz dana** (S–M): dnevni poklon raste kroz 7 dana. Propušten dan ne kažnjava. — 2026-12-24, build 23, grana `claude/daily-streak-b30d57`, [[G2-G4-dnevni-pokloni]] (čeka merge)
+- [x] **G3 „Pip te čeka“** (S): poklon kad se igrač vrati poslije pauze. — isto, [[G2-G4-dnevni-pokloni]]
+- [x] **G4 Mali dnevni poklon na tap Pipa** (S): nastavak g2 iz builda 21. — isto, [[G2-G4-dnevni-pokloni]]
 - [ ] **B15 Endless cilj** (S–M): nagrade za rekorde, cilj kad se pređu svi leveli.
 - [ ] **J2 Nova rewarded mjesta** (S–M svako): ×2 dnevni poklon, ×2 škrinje na Level Pathu, ×2 berba ili „izrasti odmah“, dnevni „free coins“ u Shopu. Sve opciono i s limitom. **Samo ako 10d `ad_fail` pokaže da reklame stvarno stižu**; inače prvo medijacija (februar).
 - [ ] **C3 Tačka na Arena tabu** (S): kad ima ≥ 50 sjemenki za spajanje. Isti sistem tačaka kao 10b.
@@ -43,27 +43,28 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **F4 Brojanje coina u headeru** (S): broj se odbroji gore umjesto skoka.
 
 ### Tehnika
-- [ ] **Analitika v2** (S–M): prihod po državi i mjestu reklame (AdMob paid event), ekonomija (coini zarađeni i potrošeni, kupovine, prodaja u Campu, upgradeovi), pad i prelaz po levelu L10–L25 (za BAL-01), čitač Aptabase CSV-a za `retention_forecast.py`.
+- [ ] **Analitika v2** (S–M): prihod po državi i mjestu reklame (AdMob paid event), ekonomija (coini zarađeni i potrošeni, kupovine, prodaja u Campu, upgradeovi), pad i prelaz po levelu L10–L25 (za BAL-01), čitač Aptabase CSV-a za `retention_forecast.py`. → **u kodu za build 23** (grana `claude/analytics-v2-a41dcb`, 2026-12-24): [[build-23/analitika-v2|analitika-v2]]; događaji o greškama čekaju objavu politike.
   - + **tutorijal (T16 iz [[analiza-tutorijala]])**: prvi pad, Skip lekcije vodiča, ishod pristanka (UMP) — da se vidi gdje novi igrač odustane. Ide uz izmjenu politike privatnosti za događaje o greškama, zato ne u buildu 21 (build 21 dodaje samo prekretnicu `level_1`).
 - [ ] **Događaji o greškama** (S): jednom dnevno „prošla sesija završila nečisto“, „save vraćen iz backupa“, „save nečitljiv“ (uz 10f3). **Prvo** izmijeniti politiku privatnosti i Data safety.
-- [ ] **Save iz novije verzije igre** (S): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.
-- [ ] **Dev „test vreća“ po defaultu isključena** (S): izazvala greške #84 i #91; uz provjeru testova koji je očekuju.
-- [ ] **Testovi s mjerenjem vremena otporni na opterećenje** (S, iz P13 builda 21, [[greske-katalog]] #95).
+- [x] **Save iz novije verzije igre** (S, → [[K1-ocjena-i-tehnika]] (b)): ne prepisivati ga starijom verzijom. Bitno sad kad Auto Backup (10f4) vraća save s drugog telefona.
+- [x] **Dev „test vreća“ po defaultu isključena** (S, → [[K1-ocjena-i-tehnika]] (c)): izazvala greške #84 i #91; uz provjeru testova koji je očekuju.
+- [x] **Testovi s mjerenjem vremena otporni na opterećenje** (S, iz P13 builda 21, [[greske-katalog]] #95 → #115, [[K1-ocjena-i-tehnika]] (d)).
   - `camp_sell_sections` (skok izbora): brojač pokrenutih skokova umjesto `is_jumping()` u jednom trenutku.
   - `run_lane_swipe` (druga staza 96 ms < 120 ms) i `level_path` („hop from stone 7“): isto, ne oslanjati se na pravo vrijeme frejma.
   - `field_harvest_fast_tap`: šesti tap je ~460 ms i kad test radi sam, a ostali ~200 ms. Provjeriti šta se tad dešava (prvi komad sjemena ili bazen rasipanja?) i ima li isti zastoj na telefonu.
+    - Build 23 (d): test više ne pada od zastoja (pojedinačna granica bez najdužeg frejma); **uzrok zastoja nije istražen** — ostaje otvoreno.
 
 ---
 
-## Build 23 — ~sredina januara 2027 („Major update“ za Featuring)
+## Build 23 — ~sredina januara 2027 (Major update: Ember Fen + store)
 
-**Cilj:** prijava za Featuring Nomination do ~sredine januara (za mart). Zadnja šansa je ~sredina februara (za april).
+**Cilj:** Major update s Ember Fenom, novim screenshotovima i videom. *Ispravka 2026-12-25 (forma provjerena 2026-12-24):* Featuring Nomination **ne prima ažuriranja** („We do not accept requests for the featuring of title updates“). Igra se prijavljuje kao **nova** (do 120 dana od launcha 2026-12-17): poslati **2027-01-18** sa željenim datumom **2027-03-18**, a zadnji dan slanja je 2027-02-19 (za 2027-04-16). Build 23 je argument u prijavi, a ne razlog za nju. Detalji: [[06-production/build-23/featuring-store-paket|featuring-store-paket]] § 1.
 
-- [ ] **E1 Ember Fen, 8. sezona** (S–M): ~90 % gotova. Treba cijena, redoslijed, `"soon": false`, playtest i tekst „8 meadows“ u storeu.
-- [ ] **D3 Sezonski trofej** (S–M): nagrada ili vijenac kad svih 13 mjesta na polju izraste.
+- [x] **E1 Ember Fen, 8. sezona** (S–M): ~90 % gotova. Treba cijena, redoslijed, `"soon": false`, playtest i tekst „8 meadows“ u storeu. → 2026-12-24 urađeno na grani `claude/ember-fen-trophy-34fbdf` ([[06-production/build-23/ember-fen-trofej|ember-fen-trofej]]); store tekst je samo prijedlog.
+- [x] **D3 Sezonski trofej** (S–M): nagrada ili vijenac kad svih 13 mjesta na polju izraste. → 2026-12-24: vijenac na polju + 300 coina jednom po sezoni ([[06-production/build-23/ember-fen-trofej|ember-fen-trofej]]).
 - [ ] **K3 Novi screenshotovi** (M): iz trenutnog builda, sa snimkom „25 levels“, bez starog Home ekrana i ★.
 - [ ] **K2 Video za store** (S–M): 15–30 s.
-- [ ] **K9 Prijava za Featuring**, pitch deck, press kit stranica. Plan za Indie Games Corner (do ~2027-02-25, ocjena ≥ 3.8). Reddit.
+- [ ] **K9 Prijava za Featuring**, pitch deck, press kit stranica, Indie Games Corner, Reddit. *Ispravka 2026-12-25:* Indie Games Corner **do ~2027-01-15**, čim je ocjena ≥ 3.8; nova igra se ističe „1-2 months after the release date“, a 10 sedmica važi samo za igre koje tek izlaze. Paket je gotov kao nacrt ([[06-production/build-23/featuring-store-paket|featuring-store-paket]]), press kit u `marketing/press/`, a koraci za video u [[06-production/build-23/k2-video-movie-maker|k2-video-movie-maker]].
 - [ ] Play kartica „Major update“ (promotivni sadržaj).
 
 ---
@@ -73,12 +74,12 @@ ai_sažetak: "Sve što NE ide u build 21, zabilježeno 2026-12-18 po zahtjevu vl
 - [ ] **J5 Medijacija** (M): uključiti 2–4 od 17 adaptera koji već leže u projektu. Diže popunjenost reklama. Treba račune mreža, `app-ads.txt`, UMP listu partnera i politiku privatnosti.
 - [ ] **J6 Filter T** (S, uslovno): samo ako i s PG ima puno „no fill“. Odluka vlasnika.
 - [ ] **J4 A/B interstitiala i dnevni limit** (S).
-- [ ] **G5 Lokalne notifikacije uz pristanak** (M): max 1 dnevno („Tvoje polje je procvjetalo“).
+- [x] **G5 Lokalne notifikacije uz pristanak** (M): max 1 dnevno („Tvoje polje je procvjetalo“). → urađeno ranije, za build 24 (vlasnik 2026-12-25, grana `claude/notifications`): [[notifikacije]].
 - [ ] **B1 Zlatni grm** (S–M): jednom po runu daje sigurnu rijetku sjemenku.
 - [ ] **D2 16 sezonskih Pip interakcija** (M): podaci postoje.
 - [ ] **I1 Pravi zvukovi i muzika** (M): danas je svih 83 zvuka generisano.
-- [ ] **K4 A/B test store listinga** (S): kad bude ~100 posjeta dnevno.
-- [ ] **K5 Njemački store listing** (S–M): prvi korak lokalizacije. Lokalizacija je danas OUT v1, pa treba odluka.
+- [ ] **K4 A/B test store listinga** (S): kad bude ~100 posjeta dnevno. Plan (2026-12-25): [[06-production/build-23/k4-ab-test-plan|k4-ab-test-plan]].
+- [ ] **K5 Njemački store listing** (S–M): prvi korak lokalizacije. Lokalizacija je danas OUT v1, pa treba odluka. Nacrt teksta (2026-12-25): [[06-production/build-23/store-listing-de|store-listing-de]].
 - [ ] **BAL-01** (M): zid na L15–20 po podacima iz analitike v2 i nova simulacija (25 levela, polje, 10a).
 - [ ] **Remote config** (S): JSON na GitHub Pages za učestalost reklama bez novog builda.
 

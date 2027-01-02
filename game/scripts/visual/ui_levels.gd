@@ -47,6 +47,9 @@ const INTRO_GAP := 22.0
 const INTRO_FLY_TO := Vector2(-300.0, 24.0)
 const INTRO_FLY_SCALE := 0.36
 const S_REPLAY := "Replay"
+## Build 24 · Second wind (BAL-01): pilula uvoda kad pokušaj ima manje prepreka. #411 (vlasnik
+## 2026-12-29): tiho i toplo — bez „olakšali smo ti", ista na svakoj stepenici.
+const S_SECOND_WIND := "A gentle breeze helps you"
 
 # --- A3 · nalet (bez teksta) -------------------------------------------------------
 const GUST_TOTAL := 0.42
@@ -111,6 +114,10 @@ const S_NEW_BEST := "New best!"
 const S_ENDLESS := "Endless"
 const S_ALL_YOURS := "All yours"
 const S_QUIT_ALL_YOURS := "If you quit · all yours"
+## Build 24 #18 (B14): izbor početka Endlessa uz rekord sezone ≥ 4:00.
+const S_START_CALM := "Start: Calm"
+const S_START_BRISK := "Start: Brisk"
+const S_BRISK_SUB := "Skip the easy first 2 minutes."
 ## Dugme 236 × 124: zaključano krem + prsten napretka (pređeno / 15) + katanac; otvoreno lavanda.
 const BTN_RING := Rect2(12, 16, 92, 92)
 const BTN_RING_R := 39.0

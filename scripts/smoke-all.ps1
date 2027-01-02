@@ -1,19 +1,25 @@
 # Svi headless smoke testovi (game/scripts/dev/*_smoke.gd), paralelno.
 # Svaki radnik ima svoj APPDATA (kopija user:// foldera) — pravi save se ne dira, pa je
 # sigurno i prekinuti test koji visi. Settings u kopiji: reduce_motion = false (animacije rade).
-#   .\scripts\smoke-all.ps1                 # svi, 4 radnika
+#   .\scripts\smoke-all.ps1                 # svi; radnika po slobodnom RAM-u (1-4) ili env MM_SMOKE_WORKERS
 #   .\scripts\smoke-all.ps1 -Filter iap     # samo oni čije ime sadrži "iap"
-#   .\scripts\smoke-all.ps1 -Workers 2 -TimeoutSec 600
+#   .\scripts\smoke-all.ps1 -Workers 2 -TimeoutSec 600   # tačno 2 radnika
 #   .\scripts\smoke-all.ps1 -CleanSave       # prazan save (ne zavisi od tvog napretka)
+#   .\scripts\smoke-all.ps1 -FrameDelayMs 80 # svaki frejm 80 ms duži: opterećen laptop bez pravog tereta
 # Prolaz = exit 0 + "<ime> OK" u ispisu + nema "SCRIPT ERROR" / "Parse Error".
 
 param(
-    [int]$Workers = 4,
+    # 0 = auto (katalog #526): env MM_SMOKE_WORKERS, inače floor((slobodni MB - 400) / 600), 1-4.
+    # -Workers N radi kao prije (retry kapije ide s -Workers 1).
+    [int]$Workers = 0,
     [int]$TimeoutSec = 420,
     [string]$Filter = "",
     # Bez kopije pravog savea: testovi kreću od praznog user:// (kapija release-check.ps1).
     # S kopijom savea dio Camp testova zavisi od toga dokle je igrač stigao.
-    [switch]$CleanSave
+    [switch]$CleanSave,
+    # Build 23 (d): Godot --frame-delay <ms> — svaki frejm spava toliko (kao 100 % CPU, greske-katalog
+    # #95). Test koji čeka stanje mora proći i ovako; test koji čeka fiksno vrijeme pada.
+    [int]$FrameDelayMs = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,9 +31,19 @@ $smokes = @(Get-ChildItem (Join-Path $gameDir "scripts\dev") -Filter "*_smoke.gd
     Where-Object { -not $Filter -or $_.BaseName -match $Filter } | Sort-Object Name)
 if ($smokes.Count -eq 0) { throw "Nema smoke testova za filter '$Filter'." }
 
-$runRoot = Join-Path ([IO.Path]::GetTempPath()) ("mm_smokes_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+$plan = Get-SmokeWorkerPlan -Requested $Workers
+$Workers = $plan.Workers
+if ($plan.Source -ne "param") {
+    # Nema smisla praviti više radnika (APPDATA kopija) nego testova.
+    $capNote = ""
+    if ($Workers -gt $smokes.Count) { $Workers = $smokes.Count; $capNote = ", $($smokes.Count) smoke(s)" }
+    if ($plan.Source -eq "env") { Write-Host "smoke-all: workers = $Workers (MM_SMOKE_WORKERS=$env:MM_SMOKE_WORKERS$capNote)" }
+    else { Write-Host "smoke-all: workers auto = $Workers (free $($plan.FreeMB) MB$capNote)" }
+}
+
+# Svoj folder po krugu (ime s PID-om): dva kruga u istoj sekundi su dijelila APPDATA (katalog #241).
+$runRoot = New-SmokeRunRoot
 $userSrc = Join-Path $env:APPDATA "Godot\app_userdata\Merge Meadow"
-New-Item -ItemType Directory -Force $runRoot | Out-Null
 
 function New-WorkerAppData([int]$i) {
     $appdata = Join-Path $runRoot "appdata_$i"
@@ -53,7 +69,8 @@ $running = @{}
 $results = New-Object System.Collections.Generic.List[object]
 $started = Get-Date
 
-Write-Host "[smoke] $($smokes.Count) testova, $Workers radnika, log: $runRoot"
+$delayNote = if ($FrameDelayMs -gt 0) { ", frame delay $FrameDelayMs ms" } else { "" }
+Write-Host "[smoke] $($smokes.Count) testova, $Workers radnika$delayNote, log: $runRoot"
 while ($queue.Count -gt 0 -or $running.Count -gt 0) {
     for ($w = 0; $w -lt $Workers; $w++) {
         if ($running.ContainsKey($w) -or $queue.Count -eq 0) { continue }
@@ -66,7 +83,8 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
         $out = Join-Path $runRoot "$($smoke.BaseName).log"
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $godot
-        $psi.Arguments = "--headless --rendering-driver opengl3 --path `"$gameDir`" --script res://scripts/dev/$($smoke.Name)"
+        $delayArg = if ($FrameDelayMs -gt 0) { "--frame-delay $FrameDelayMs " } else { "" }
+        $psi.Arguments = "--headless --rendering-driver opengl3 $delayArg--path `"$gameDir`" --script res://scripts/dev/$($smoke.Name)"
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true

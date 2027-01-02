@@ -18,6 +18,11 @@ func before_each() -> void:
 	_gs.home_season_field_id = "country_bloom"
 	_gs.tutorial_complete = true
 	_gs.last_daily_chest_day = _gs._today_key()
+	# Build 23 (G4): Pipov poklon danas već uzet — ne pali tačku u ostalim testovima.
+	_gs.daily_gift.pip_day = _gs._today_key()
+	# Build 23 (G3): danas viđen, bez poklona za povratak.
+	_gs.daily_gift.last_seen_day = _gs._today_key()
+	_gs.daily_gift.comeback_days = 0
 	_gs.wallet_coins = 0
 	_gs.garden_crystal_stash = {}
 	_gs.loadout_type_id = ""
@@ -27,6 +32,8 @@ func before_each() -> void:
 	_gs.field_harvest.reset()
 	_gs.level_path_domain.reset()
 	_gs.cosmetics.mark_wardrobe_seen()
+	# Build 23 · G1: Daily Goals bez napretka (pravi save može imati nagradu koja čeka).
+	_gs.daily_goals.reset()
 
 
 func after_each() -> void:
@@ -47,10 +54,30 @@ func test_gift_lights_until_opened() -> void:
 	assert_false(HomeNews.any(), "opened today: off")
 
 
+func test_goal_reward_lights_until_claimed() -> void:
+	_gs.ensure_daily_goals()
+	var g: Dictionary = _gs.daily_goals.goals[0]
+	_gs.daily_goals.note(str(g.k), int(g.t))
+	assert_eq(HomeNews.reasons(), ["goals"] as Array[String])
+	_gs.claim_daily_goal(0)
+	assert_false(HomeNews.any(), "claimed: off")
+
+
 func test_gift_waits_for_the_tutorial() -> void:
 	_gs.last_daily_chest_day = ""
 	_gs.tutorial_complete = false
 	assert_false(HomeNews.reasons().has("gift"), "no gift dot before the tutorial is done")
+
+
+## Build 23 (G4): Pip drži poklon na polju → tačka dok ga igrač ne uzme (i ne prije tutorijala).
+func test_pip_gift_lights_until_taken() -> void:
+	_gs.daily_gift.pip_day = ""
+	assert_eq(HomeNews.reasons(), ["pip_gift"] as Array[String])
+	_gs.tutorial_complete = false
+	assert_false(HomeNews.reasons().has("pip_gift"), "no Pip gift dot before the tutorial is done")
+	_gs.tutorial_complete = true
+	_gs.claim_pip_gift()
+	assert_false(HomeNews.reasons().has("pip_gift"), "taken: off")
 
 
 func test_boost_lights_while_affordable() -> void:

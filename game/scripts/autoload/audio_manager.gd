@@ -23,6 +23,13 @@ const DEFAULT_SEASON := "country_bloom"
 const MUSIC_CACHE := 4
 ## Koliko često se provjerava aktivna sezona (s) — mijenja je više mjesta, signala nema.
 const SEASON_POLL := 0.25
+## Fanfare i nagrade: pun bazen ih prekida tek kad sviraju svih 12 (Z3, zvuk-audit-b24 § 3).
+const KEEP_CATS := ["reward", "big"]
+## S2 B: kupljena sezona — `unlock` ovoliko poslije zvuka kupovine (`coins_spend` / `purchase_ok`).
+const SEASON_UNLOCK_DELAY := 0.3
+const SEASON_UNLOCK_SFX := "unlock"
+## Koji SKU je sezona (MonetizationConfig.season_id_for_sku) — statično, bez IAPManager autoloada.
+const MONETIZATION := preload("res://scripts/monetization/monetization_config.gd")
 
 signal played(sound_id: String)
 
@@ -58,6 +65,9 @@ var _duck_db: float = 0.0
 var _duck_tween: Tween
 var _ad_paused: bool = false
 var _app_paused: bool = false
+## S2 B: `unlock` kupljene sezone čeka SEASON_UNLOCK_DELAY (serial poništi stari tajmer).
+var _season_unlock_pending: bool = false
+var _season_unlock_serial: int = 0
 
 
 func _ready() -> void:
@@ -103,14 +113,49 @@ func _connect_services() -> void:
 		iap.purchase_failed.connect(_on_purchase_failed)
 
 
-func _on_purchase_completed(_sku: String) -> void:
+func _on_purchase_completed(sku: String) -> void:
 	var iap := get_node_or_null("/root/IAPManager")
 	if iap != null and bool(iap.call("is_coin_purchase")):
 		play("coins_spend")
 		haptic(25)
+	else:
+		play("purchase_ok")
+		haptic(35)
+	if not MONETIZATION.season_id_for_sku(sku).is_empty():
+		_schedule_season_unlock()
+
+
+## S2 B (pitanja-zvuk-pokret-fps, plan-ugradnje § 6.2): plaćena sezona ne zvuči skromnije od
+## besplatne. Poslije zvuka kupovine (coini ili Play) ide `unlock` SEASON_UNLOCK_DELAY kasnije — na
+## jednom mjestu za Shop, Home i Camp. Kartica koja uz kupovinu sama pusti `unlock` (Camp) ne dobija
+## drugi: dok je fanfara zakazana, play("unlock") se ne pušta (zakazana ga zamijeni). Ako ga kartica
+## pusti prije ove veze, zakazani udari u cooldown (600 ms) — opet tačno jedan.
+## Rok je po satu (Time), ne po zbiru delte: frejm kupovine je dug (save), a tajmer koji krene usred
+## njega dobije cijeli frejm u prvoj delti i okine ranije (GUT: 131–229 ms umjesto 300).
+func _schedule_season_unlock() -> void:
+	_season_unlock_serial += 1
+	_season_unlock_pending = true
+	if not is_inside_tree():
+		_season_unlock_pending = false
 		return
-	play("purchase_ok")
-	haptic(35)
+	_wait_season_unlock(_season_unlock_serial, Time.get_ticks_msec() + int(SEASON_UNLOCK_DELAY * 1000.0))
+
+
+func _wait_season_unlock(serial: int, due_ms: int) -> void:
+	if serial != _season_unlock_serial:
+		return
+	var left := due_ms - Time.get_ticks_msec()
+	if left > 0:
+		get_tree().create_timer(float(left) / 1000.0, true).timeout.connect(
+			_wait_season_unlock.bind(serial, due_ms), CONNECT_ONE_SHOT)
+		return
+	_season_unlock_pending = false
+	play(SEASON_UNLOCK_SFX)
+
+
+## Testovi: je li fanfara kupljene sezone još na čekanju.
+func is_season_unlock_pending() -> bool:
+	return _season_unlock_pending
 
 
 ## Odustao / nije prošlo = mekan pad; razlozi koje UI sam odbije (busy, već tvoje, fale coini —
@@ -221,6 +266,9 @@ func _music_path(track_id: String) -> String:
 func play(sound_id: String, step: int = -1, pitch: float = 1.0, volume_db: float = 0.0) -> bool:
 	if not enabled:
 		return false
+	# S2 B: fanfara kupljene sezone je već zakazana — isti trenutak, jedan `unlock`.
+	if _season_unlock_pending and sound_id == SEASON_UNLOCK_SFX:
+		return true
 	var d: Dictionary = _sfx.get(sound_id, {})
 	if d.is_empty():
 		return false
@@ -240,14 +288,29 @@ func play(sound_id: String, step: int = -1, pitch: float = 1.0, volume_db: float
 	var semis := _chain_semis(sound_id, d, now, step)
 	p.stream = stream
 	p.pitch_scale = pitch * randf_range(float(pr[0]), float(pr[1])) * pow(2.0, semis / 12.0)
-	p.volume_db = float(d.get("db", 0.0)) + volume_db
+	p.volume_db = float(d.get("db", 0.0)) + volume_db + _stack_db(sound_id, d, p)
 	p.set_meta("sfx", sound_id)
+	p.set_meta("keep", str(d.get("cat", "")) in KEEP_CATS)
 	p.play()
 	if d.has("duck"):
 		var duck_def: Array = d["duck"]
 		duck(float(duck_def[0]), float(duck_def[1]))
 	_note(sound_id)
 	return true
+
+
+## Rafal istog zvuka (Z4): svaki glas koji već svira utiša novi za `stack_db` iz kataloga.
+## coin: −2 dB → prva 4 coina zajedno su +3,6 dB iznad jednog (ranije +6); u dužem rafalu novi
+## coin dođe uz 3 koja sviraju, pa ide s −6 dB i zbir je ≈ jedan coin. Rafal ≈ glasan kao fanfara.
+func _stack_db(sound_id: String, d: Dictionary, p: AudioStreamPlayer) -> float:
+	var step_db := float(d.get("stack_db", 0.0))
+	if step_db == 0.0:
+		return 0.0
+	var n := 0
+	for q in _pool:
+		if q != p and q.playing and str(q.get_meta("sfx", "")) == sound_id:
+			n += 1
+	return step_db * n
 
 
 func _chain_semis(sound_id: String, d: Dictionary, now: int, step: int) -> float:
@@ -267,11 +330,16 @@ func _chain_semis(sound_id: String, d: Dictionary, now: int, step: int) -> float
 
 
 ## Slobodan player; ako isti zvuk već svira `max` puta, uzme se najstariji od njih.
+## Pun bazen (rafal od 12 kratkih zvukova): prekine se najstariji kratki zvuk, a fanfara ili
+## nagrada (KEEP_CATS) samo kad sviraju svih 12. Ranije je išao „najstariji" glas, a to je baš
+## fanfara kupovine / otključavanja (Z3; greske-katalog #157).
 func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 	var same: Array[AudioStreamPlayer] = []
 	var free: AudioStreamPlayer = null
 	var oldest: AudioStreamPlayer = null
 	var oldest_pos := -1.0
+	var short: AudioStreamPlayer = null
+	var short_pos := -1.0
 	for p in _pool:
 		if p.playing:
 			if str(p.get_meta("sfx", "")) == sound_id:
@@ -280,6 +348,9 @@ func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 			if pos > oldest_pos:
 				oldest_pos = pos
 				oldest = p
+			if pos > short_pos and not bool(p.get_meta("keep", false)):
+				short_pos = pos
+				short = p
 		elif free == null:
 			free = p
 	if same.size() >= maxi(1, max_voices):
@@ -290,6 +361,8 @@ func _voice_for(sound_id: String, max_voices: int) -> AudioStreamPlayer:
 		return steal
 	if free != null:
 		return free
+	if short != null:
+		return short
 	return oldest if oldest != null else _pool[0]
 
 

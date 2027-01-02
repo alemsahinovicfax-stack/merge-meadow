@@ -8,7 +8,7 @@ povezano:
   - ideje-prvo-iskustvo
   - ideje-gameplay-ekonomija
   - CHECKPOINT
-ai_sažetak: "Kad agent predlaže scratch ideju iz vaulta — triggeri, format, preostali backlog (UX-02..04, MA-01, MA-01b, DG-01). HOME/ARENA/CAMP/SEZ/SEED idea-fajlovi uklonjeni 2026-09-08 — isporučeni."
+ai_sažetak: "Kad agent predlaže scratch ideju iz vaulta — triggeri, format, preostali backlog (UX-03, DG-01; UX-02, UX-04, MA-01 i MA-01b izašli — ažurirano 2026-12-25). HOME/ARENA/CAMP/SEZ/SEED idea-fajlovi uklonjeni 2026-09-08 — isporučeni."
 ---
 
 # Ideje — kad predložiti (agent + ti)
@@ -37,14 +37,14 @@ Primjeniti sada, odgoditi, ili preskočiti?
 
 | Kad radimo… | CHECKPOINT / fajl | Predloži iz… | Primjer ID |
 |-------------|-------------------|--------------|------------|
-| Camp UI, navigacija, gumbi | `camp_*`, F4–F5, F8 shop | ideje-prvo-iskustvo, roadmap F8 | **UX-04** Hub carousel |
+| Camp UI, navigacija, gumbi | `camp_*`, F4–F5, F8 shop | ideje-prvo-iskustvo, roadmap F8 | ~~**UX-04** Hub carousel~~ (izašlo) |
 | Run feel, spawn, HUD | `run_controller`, F2–F5 | [[../03-content/ideje-gameplay-ekonomija\|gameplay ekonomija]] R1–R7 | R3 zlatni grm |
 | Loot / fail / rewarded | `loot_screen`, F3 | prvo iskustvo, monetizacija M1–M2 | — |
 | Ekonomija, shop, novčići | `game_state`, F8 | [[../02-design/ekonomija-brojevi\|brojevi]], ideje §6 shop | Shop stub |
 | Tutorial, onboarding | `tutorial_*`, F6–F7 | [[../03-content/ideje-prvo-iskustvo\|prvo iskustvo]] | — |
 | Art / placeholder zamjena | CHECKPOINT C2 | roadmap F8, ideje launch scope | Pip sprite |
 | Retention, dnevni loop | poslije F7 gate | ideje T1–T4, K5 pasivni | Daily chest |
-| Merge UX, slot overflow | kamp playtest, pre-launch | [[../02-design/merge-arena-v1.1\|merge-arena-v1.1]] | **MA-01** Merge Arena |
+| Merge UX, slot overflow | kamp playtest, pre-launch | [[../02-design/merge-arena-v1.1\|merge-arena-v1.1]] | ~~**MA-01** Merge Arena~~ (izašlo) |
 | Daily retention | post-launch metrika | merge-arena-v1.1 § DG-01 | **DG-01** Daily Goals |
 
 > HOME-01…18, ARENA-01…03, CAMP-01…06, SEZ-01 i SEED-01 su svi isporučeni (v1.1 paket + CAMP-06/star-3 hub commit `7b010d7`) — njihovi scratch idea-fajlovi i prompti su uklonjeni 2026-09-08, ništa više za predložiti odatle. Backlog tablica ispod zadržava samo stavke koje su i dalje otvorene.
@@ -54,15 +54,14 @@ Primjeniti sada, odgoditi, ili preskočiti?
 | ID | Ideja | Trigger (kad ponuditi) | Effort | Milestone |
 |----|-------|------------------------|--------|-----------|
 | **UX-01** | **Main menu gumb u kampu** | Camp navigacija | **S** | ✅ M7 2026-07-05 |
-| **UX-04** | **Hub carousel** (Clash Royale swipe) — Shop · **Main Menu (centar)** · Camp · Arena · Collection | F8 shop, C2 art, meta UI | **L** | v1.1.0 |
-| **MA-01b** | **Arena Muncher** — pest jede T1/T2, freeze na T3 | MA-01 playtest | **M** | v1.1.0 |
-| UX-02 | Progress traka umjesto countdown tajmera | Run HUD / C2 art pass | M | v1.1 |
+| **UX-04** | **Hub carousel** (Clash Royale swipe) — Shop · **Main Menu (centar)** · Camp · Arena · Collection | F8 shop, C2 art, meta UI | **L** | ✅ v1.1.0 2026-07-29 · produkcija od builda 20 |
+| UX-02 | Progress traka umjesto countdown tajmera | Run HUD / C2 art pass | M | ✅ 2026-10-09 (`RunProgressRail`) · produkcija od builda 20 |
 | UX-03 | Reset tutorial (dev) u settings | Debug, QA tutoriala | S | dev only |
-| **MA-01** | **Merge Arena** (zamjena gredica) | Slot overflow, merge feel | **L** | v1.1.0 |
-| **MA-01b** | **Arena Muncher** — pest jede T1/T2, freeze na T3 | MA-01 playtest | **M** | v1.1.0 |
+| **MA-01** | **Merge Arena** (zamjena gredica) | Slot overflow, merge feel | **L** | ✅ v1.1.0 2026-07-12 · produkcija od builda 20 |
+| **MA-01b** | **Arena Muncher** — pest jede T1/T2, freeze na T3 | MA-01 playtest | **M** | ✅ v1.1.0 2026-07-29 · produkcija od builda 20 |
 | **DG-01** | **Daily Goals** (3 task + bonus) | Retention, daily loop | **M** | v1.1.1 |
 
-**Isporučeno (2026-09-08, idea-fajlovi uklonjeni):** SEZ-01 Sezone/teme · HOME-01…18 (Home polish/hit-targets/chrome/paid/glide/focus/unlock/incard/cardfit/lockflow/barfit/meadow/meadow-chrome/meadow-life/meadow-field/unlock-poster/poster-fit) · SEED-01 Seed pool · ARENA-01…03 (combo/leftover/sort+vacuum) · CAMP-01…06 (chrome/cliff/link/read/row/fill). Kod je u produkciji; `git log` ima puni prompt-po-prompt trag ako ikad zatreba arheologija.
+**Isporučeno (2026-09-08, idea-fajlovi uklonjeni):** SEZ-01 Sezone/teme · HOME-01…18 (Home polish/hit-targets/chrome/paid/glide/focus/unlock/incard/cardfit/lockflow/barfit/meadow/meadow-chrome/meadow-life/meadow-field/unlock-poster/poster-fit) · SEED-01 Seed pool · ARENA-01…03 (combo/leftover/sort+vacuum) · CAMP-01…06 (chrome/cliff/link/read/row/fill). Kod je u produkciji; `git log` ima puni prompt-po-prompt trag ako ikad zatreba arheologija. *Ažurirano 2026-12-25:* izašli su i UX-02, UX-04, MA-01 i MA-01b (✅ u tablici gore); dupli red MA-01b je uklonjen.
 
 ### UX-01 — Main menu u kampu (detalj)
 

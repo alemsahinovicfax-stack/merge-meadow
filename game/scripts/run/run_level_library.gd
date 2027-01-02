@@ -37,13 +37,123 @@ var _endless_spawn_rate: float = 1.0
 var _obstacle_rate_mult: float = 1.0
 var _loaded: bool = false
 
+## Build 24 (BAL-01, docs/06-production/build-24/tezina-levela.md): pomoć za zid levela 15–25 iz
+## levels.json "assist". Second wind je uključen (review N-28), blaža kriva isključena; isključeno = tabela.
+## Blaža kriva: get_level(15…25) vraća kopiju s manje prepreka (obstacle_scale) i parova.
+var gentle_curve_enabled: bool = false
+## Second wind: poslije N padova zaredom na kamenu na kojem Pip stoji, manje prepreka (GameState).
+## Važi na svakom levelu 1–25 (zid je od L15), samo na kamenu na kojem Pip stoji; besplatno, bez reklame.
+var second_wind_enabled: bool = false
+## #411 (vlasnik 2026-12-29: „ne želimo nikoga zarobiti … da svi pređu svih 25 levela"): stepenice iz
+## levels.json "second_wind_steps" — [{fails, cut, pairs}], rastuće. Stepenica N vrijedi od `fails`
+## padova zaredom; `cut` = dio redova prepreka koji otpada, `pairs` = množitelj šanse za par (1 = isto).
+## Zadnja stepenica je mreža: slab igrač je prelazi (model: L25 ~70 % po pokušaju). Ista tabela je
+## rezerva kad lista u JSON-u nedostaje ili nijedan red ne valja. Prije (build 24): 3 / 6 / 9 → 10 / 20 / 30 %.
+const SECOND_WIND_DEFAULT_STEPS: Array[Dictionary] = [
+	{"fails": 2, "cut": 0.25, "pairs": 1.0},
+	{"fails": 3, "cut": 0.45, "pairs": 1.0},
+	{"fails": 5, "cut": 0.7, "pairs": 0.0},
+	{"fails": 7, "cut": 0.95, "pairs": 0.0},
+]
+## Najviše otpada ovoliko prepreka — level nikad nije prazan.
+const SECOND_WIND_MAX_CUT := 0.95
+var second_wind_steps: Array[Dictionary] = []
+var _gentle_by_id: Dictionary = {}
 
+
+## Config levela za igru: s blažom krivom kad je uključena (inače isto kao base_level).
 func get_level(level_id: int):
+	_ensure_loaded()
+	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
+	if gentle_curve_enabled and _gentle_by_id.has(id):
+		return _gentle_by_id[id]
+	return base_level(id)
+
+
+## Level iz tabele, bez blaže krive (smokei težine, poređenje krivih).
+func base_level(level_id: int):
 	_ensure_loaded()
 	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
 	if _by_id.has(id):
 		return _by_id[id]
 	return _default_config(id)
+
+
+## Level blaže krive (isti kao base_level gdje kriva nema red), bez obzira na prekidač.
+func gentle_level(level_id: int):
+	_ensure_loaded()
+	var id := clampi(level_id, 1, MAX_RUN_LEVEL)
+	return _gentle_by_id[id] if _gentle_by_id.has(id) else base_level(id)
+
+
+## Prekidači iz koda (GUT, dev alati). Učita tabelu prvo, da je kasnije učitavanje ne pregazi.
+func set_assist(gentle: bool, second_wind: bool) -> void:
+	_ensure_loaded()
+	gentle_curve_enabled = gentle
+	second_wind_enabled = second_wind
+
+
+## Vraća prekidače i brojeve na vrijednosti iz levels.json (GUT after_each).
+func reload_assist() -> void:
+	_loaded = false
+	_ensure_loaded()
+
+
+## Stepenica Second winda za `fails` padova zaredom (0…second_wind_max_step()), bez obzira na
+## prekidač — analitika broji i kad je isključen (koliko bi često pomogao).
+func second_wind_step(fails: int) -> int:
+	_ensure_loaded()
+	var step := 0
+	for s in second_wind_steps:
+		if fails >= int(s.fails):
+			step += 1
+	return step
+
+
+## Koliko stepenica ima (zadnja = mreža). Build 25 formacije čitaju stepenicu runa prema ovome.
+func second_wind_max_step() -> int:
+	_ensure_loaded()
+	return second_wind_steps.size()
+
+
+## Od koliko padova zaredom vrijedi stepenica `step` (0 za stepenicu 0 ili nepostojeću).
+func second_wind_fails_for(step: int) -> int:
+	_ensure_loaded()
+	if step < 1 or step > second_wind_steps.size():
+		return 0
+	return int(second_wind_steps[step - 1].fails)
+
+
+## Dio redova prepreka koji otpada na stepenici `step` (0 = nema pomoći).
+func second_wind_step_cut(step: int) -> float:
+	_ensure_loaded()
+	if step < 1 or second_wind_steps.is_empty():
+		return 0.0
+	return float(second_wind_steps[mini(step, second_wind_steps.size()) - 1].cut)
+
+
+## Množitelj šanse za par prepreka na stepenici `step` (1 = isto).
+func second_wind_step_pairs(step: int) -> float:
+	_ensure_loaded()
+	if step < 1 or second_wind_steps.is_empty():
+		return 1.0
+	return float(second_wind_steps[mini(step, second_wind_steps.size()) - 1].pairs)
+
+
+## Koliki dio prepreka otpada u sljedećem pokušaju (0 = nema; isključen Second wind → uvijek 0).
+func second_wind_cut(fails: int) -> float:
+	if not second_wind_enabled:
+		return 0.0
+	return second_wind_step_cut(second_wind_step(fails))
+
+
+## Kopija configa na stepenici `step`: manje redova prepreka (cut) i parova (pairs). Brzina, rampa,
+## trajanje i plijen isti.
+func with_second_wind(cfg, step: int):
+	var c = cfg.copy()
+	c.obstacle_scale = cfg.obstacle_scale * (1.0 - clampf(second_wind_step_cut(step), 0.0, SECOND_WIND_MAX_CUT))
+	c.pair_chance = cfg.pair_chance * clampf(second_wind_step_pairs(step), 0.0, 1.0)
+	return c
 
 
 ## Množitelj toka prepreka (levela i Endless; tutorijal ga ne koristi).
@@ -135,6 +245,61 @@ func _ensure_loaded() -> void:
 		var mx: Variant = endless.get("max", {})
 		if mx is Dictionary:
 			_endless_max = mx
+	_load_assist(parsed.get("assist", {}))
+
+
+## levels.json "assist": prekidači i blaža kriva. Kriva nikad nije teža od tabele (scale ≤ 1, parovi ≤).
+func _load_assist(assist: Variant) -> void:
+	_gentle_by_id.clear()
+	gentle_curve_enabled = false
+	second_wind_enabled = false
+	second_wind_steps = parse_second_wind_steps(null)
+	if not assist is Dictionary:
+		return
+	var a: Dictionary = assist
+	gentle_curve_enabled = bool(a.get("gentle_curve", false))
+	second_wind_enabled = bool(a.get("second_wind", false))
+	second_wind_steps = parse_second_wind_steps(a.get("second_wind_steps", null))
+	var gentle: Variant = a.get("gentle", {})
+	if not gentle is Dictionary:
+		return
+	for key in gentle:
+		var row: Variant = gentle[key]
+		var id := int(str(key)) if str(key).is_valid_int() else 0
+		if not row is Dictionary or not _by_id.has(id):
+			continue
+		var base = _by_id[id]
+		var cfg = base.copy()
+		cfg.obstacle_scale = clampf(float(row.get("obstacle_scale", 1.0)), 0.2, 1.0)
+		cfg.pair_chance = clampf(float(row.get("pair_chance", base.pair_chance)), 0.0, base.pair_chance)
+		_gentle_by_id[id] = cfg
+
+
+## "second_wind_steps" → ispravne stepenice: fails ≥ 1 i strogo rastu, cut u (0, MAX] i ne pada,
+## pairs u [0, 1] i ne raste. Red koji krši pravilo se preskoči; bez ijednog ispravnog → rezerva.
+static func parse_second_wind_steps(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if raw is Array:
+		var last_fails := 0
+		var last_cut := 0.0
+		var last_pairs := 1.0
+		for row in raw:
+			if not row is Dictionary:
+				continue
+			var fails := int(row.get("fails", 0))
+			var cut := float(row.get("cut", 0.0))
+			var pairs := float(row.get("pairs", 1.0))
+			if fails <= last_fails or cut <= 0.0 or cut > SECOND_WIND_MAX_CUT or cut < last_cut \
+					or pairs < 0.0 or pairs > last_pairs:
+				continue
+			out.append({"fails": fails, "cut": cut, "pairs": pairs})
+			last_fails = fails
+			last_cut = cut
+			last_pairs = pairs
+	if out.is_empty():
+		for d in SECOND_WIND_DEFAULT_STEPS:
+			out.append(d.duplicate())
+	return out
 
 
 func _default_config(level_id: int):

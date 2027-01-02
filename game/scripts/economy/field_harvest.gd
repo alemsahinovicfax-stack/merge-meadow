@@ -153,9 +153,9 @@ func pick(season_id: String, spot: int, rarity: int, now: int) -> int:
 	return coins_for_rarity(rarity)
 
 
-## Mjesto danas još nije pustilo sjeme.
+## Mjesto danas još nije pustilo sjeme. Datum vraćen unazad nije novi dan (review N-16).
 func can_drop_seed(season_id: String, spot: int, today: String) -> bool:
-	return str((seed_days.get(season_id, {}) as Dictionary).get(str(spot), "")) != today
+	return ActivityLog.is_new_day(str((seed_days.get(season_id, {}) as Dictionary).get(str(spot), "")), today)
 
 
 ## Bacanje za sjeme uz berbu (poslije uspješnog pick): SEED_CHANCE, samo ako mjesto danas još
@@ -174,6 +174,16 @@ func note_seed(season_id: String, spot: int, today: String) -> void:
 	seed_days[season_id] = spots
 
 
+## Review N-46: dani sjemena poslije dana `after` (sat je bio ispred) postanu `to` — inače bi mjesto
+## čekalo da kalendar stigne do tog dana.
+func clamp_seed_days_after(after: int, to: String) -> void:
+	for season_id in seed_days.keys():
+		var days: Dictionary = seed_days[season_id]
+		for key in days.keys():
+			if ActivityLog.day_number(str(days[key])) > after:
+				days[key] = to
+
+
 ## true jednom dnevno — za oblačić „Basket full" kad sjeme nije stalo u korpu.
 func take_bag_note(today: String) -> bool:
 	if bag_note_day == today:
@@ -182,7 +192,8 @@ func take_bag_note(today: String) -> bool:
 	return true
 
 
-## Spremna mjesta se brišu iz zapisa; dani sjemena koji nisu današnji isto (save ostaje mali).
+## Spremna mjesta se brišu iz zapisa; dani sjemena prije današnjeg isto (save ostaje mali). Dan poslije
+## današnjeg (sat vraćen unazad, N-16) ostaje — inače bi mjesto opet pustilo sjeme.
 func prune(now: int, today: String = "") -> void:
 	for season_id in picked.keys():
 		var spots: Dictionary = picked[season_id]
@@ -196,7 +207,7 @@ func prune(now: int, today: String = "") -> void:
 	for season_id in seed_days.keys():
 		var days: Dictionary = seed_days[season_id]
 		for key in days.keys():
-			if str(days[key]) != today:
+			if ActivityLog.is_new_day(str(days[key]), today):
 				days.erase(key)
 		if days.is_empty():
 			seed_days.erase(season_id)

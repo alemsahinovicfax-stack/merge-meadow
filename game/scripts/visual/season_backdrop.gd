@@ -26,9 +26,15 @@ const SMOOTH_SEG := 6
 const BAND_OVERLAP := 0.6
 const CORNER_STEPS := 12
 const PCT_BOX := [Vector2(0, 0), Vector2(100, 0), Vector2(100, 100), Vector2(0, 100)]
+## U1 (FPS): komad pripreme crtanja (µs) i koliko pripremljenih veličina čuva jedna scena.
+const PREP_BUDGET_USEC := 2000
+const PREP_KEEP := 3
 
 static var _scenes: Dictionary = {}
 static var _shape_cache: Dictionary = {}
+static var _stats: Dictionary = {"hit": 0, "miss": 0, "max_step_usec": 0}
+## A/B bench (redesign_real_seasons_bench): false = staro ponašanje (bez pripreme, svako crtanje računa).
+static var prep_enabled: bool = true
 
 
 ## Mreža recepta (keš po ključu). base_w = širina za koju su zadane veličine oblika
@@ -49,52 +55,168 @@ static func field_scene(season_id: String) -> Dictionary:
 	return scene("field:" + season_id, r, UiSeasons.PAGE.x, UiSeasons.field_avoid())
 
 
+static func has_scene(key: String) -> bool:
+	return _scenes.has(key)
+
+
 static func clear_cache() -> void:
 	_scenes.clear()
 
 
 ## Crta mrežu u `rect` (lokalne koordinate platna). Isti recept na rect = stranica daje
 ## iste piksele kao polje; na rect kartice je minijatura (oblici k = w / base_w).
+## U1 (FPS): rect na (0, 0) čija je veličina pripremljena (prepare_step) crta se iz keša — samo
+## predaja gotovih nizova, bez petlje po oblicima i rezanja (prije 10–27 ms u frejmu swipea Homea).
 static func draw(canvas: CanvasItem, sc: Dictionary, rect: Rect2) -> void:
 	if sc.is_empty() or rect.size.x < 2.0 or rect.size.y < 2.0:
 		return
-	var w := rect.size.x
-	var h := rect.size.y
-	var k := w / float(sc["base_w"])
-	var pct := Vector2(w / 100.0, h / 100.0)
-	var pct_xf := Transform2D(0.0, pct, 0.0, rect.position)
 	var ci := canvas.get_canvas_item()
+	var key := _prep_key(rect) if prep_enabled else ""
+	var prep: Dictionary = sc.get("prep", {})
+	if not key.is_empty() and prep.has(key):
+		_stats["hit"] = int(_stats["hit"]) + 1
+		for out in prep[key]:
+			_submit(canvas, ci, out)
+		return
+	_stats["miss"] = int(_stats["miss"]) + 1
+	var frame := _frame(sc, rect)
+	# Priprema ove veličine je u toku: crtanje je ionako izračuna cijelu — završi je.
+	var states: Dictionary = sc.get("prep_state", {})
+	var finish := not key.is_empty() and states.has(key)
+	var outs: Array = []
 	for chunk in sc["chunks"]:
-		if bool(chunk["line"]):
-			var off: Vector2 = chunk["off"]
-			var lxf := Transform2D(0.0, pct, 0.0, rect.position + off * k)
-			canvas.draw_polyline(lxf * (chunk["pts"] as PackedVector2Array), chunk["col"], float(chunk["w"]) * k, true)
+		var out := _chunk_out(chunk, frame)
+		_submit(canvas, ci, out)
+		if finish and not out.is_empty():
+			outs.append(out)
+	if finish:
+		states.erase(key)
+		_store(sc, key, outs)
+
+
+## Priprema crtanja scene `sc` za rect (0, 0, size) u komadima od ~budget µs (pravila 12 i 14):
+## sljedeće draw() te veličine samo preda nizove. true = gotovo. Po sceni najviše PREP_KEEP veličina
+## (kartica Homea, polje, pop-up Shopa); starija se izbaci.
+static func prepare_step(sc: Dictionary, size: Vector2, budget_usec: int = PREP_BUDGET_USEC) -> bool:
+	if not prep_enabled or sc.is_empty() or size.x < 2.0 or size.y < 2.0:
+		return true
+	var rect := Rect2(Vector2.ZERO, size)
+	var key := _prep_key(rect)
+	if not sc.has("prep"):
+		sc["prep"] = {}
+	if not sc.has("prep_state"):
+		sc["prep_state"] = {}
+	if (sc["prep"] as Dictionary).has(key):
+		return true
+	var states: Dictionary = sc["prep_state"]
+	var st: Dictionary = states.get(key, {})
+	if st.is_empty():
+		st = {"i": 0, "out": []}
+		states[key] = st
+	var chunks: Array = sc["chunks"]
+	var frame := _frame(sc, rect)
+	var t0 := Time.get_ticks_usec()
+	while int(st["i"]) < chunks.size():
+		var out := _chunk_out(chunks[int(st["i"])], frame)
+		if not out.is_empty():
+			(st["out"] as Array).append(out)
+		st["i"] = int(st["i"]) + 1
+		if Time.get_ticks_usec() - t0 >= budget_usec:
+			break
+	_stats["max_step_usec"] = maxi(int(_stats["max_step_usec"]), Time.get_ticks_usec() - t0)
+	if int(st["i"]) < chunks.size():
+		return false
+	states.erase(key)
+	_store(sc, key, st["out"])
+	return true
+
+
+## Sve odjednom (testovi, rezerva).
+static func prepare(sc: Dictionary, size: Vector2) -> void:
+	while not prepare_step(sc, size, 1 << 30):
+		pass
+
+
+static func is_prepared(sc: Dictionary, size: Vector2) -> bool:
+	return not sc.is_empty() and (sc.get("prep", {}) as Dictionary).has(_prep_key(Rect2(Vector2.ZERO, size)))
+
+
+## Testovi i bench: crtanja iz keša (hit), računata (miss), najduži komad pripreme (µs).
+static func prep_stats() -> Dictionary:
+	return _stats.duplicate()
+
+
+static func reset_prep_stats() -> void:
+	_stats = {"hit": 0, "miss": 0, "max_step_usec": 0}
+
+
+static func _prep_key(rect: Rect2) -> String:
+	if rect.position != Vector2.ZERO:
+		return ""
+	return "%.3f:%.3f" % [rect.size.x, rect.size.y]
+
+
+static func _store(sc: Dictionary, key: String, outs: Array) -> void:
+	var prep: Dictionary = sc["prep"] if sc.has("prep") else {}
+	sc["prep"] = prep
+	prep[key] = outs
+	while prep.size() > PREP_KEEP:
+		prep.erase(prep.keys()[0])
+
+
+static func _frame(sc: Dictionary, rect: Rect2) -> Dictionary:
+	var pct := Vector2(rect.size.x / 100.0, rect.size.y / 100.0)
+	return {
+		"rect": rect,
+		"k": rect.size.x / float(sc["base_w"]),
+		"pct": pct,
+		"pct_xf": Transform2D(0.0, pct, 0.0, rect.position),
+	}
+
+
+## Jedan komad mreže u rectu: {"line", "pts", "col", "w"} · {"idx", "pts", "cols"} · {} (prazno).
+static func _chunk_out(chunk: Dictionary, f: Dictionary) -> Dictionary:
+	var rect: Rect2 = f["rect"]
+	var k := float(f["k"])
+	var pct: Vector2 = f["pct"]
+	if bool(chunk["line"]):
+		var off: Vector2 = chunk["off"]
+		var lxf := Transform2D(0.0, pct, 0.0, rect.position + off * k)
+		return {"line": true, "pts": lxf * (chunk["pts"] as PackedVector2Array), "col": chunk["col"], "w": float(chunk["w"]) * k}
+	# Komad bez trokuta (npr. između dva sloja linija na putu) — RenderingServer ga ne prima.
+	if (chunk["idx"] as PackedInt32Array).is_empty():
+		return {}
+	var pct_xf: Transform2D = f["pct_xf"]
+	var pts := PackedVector2Array()
+	var cross: Array = []
+	for it in chunk["items"]:
+		if bool(it["pct"]):
+			pts.append_array(pct_xf * (it["pts"] as PackedVector2Array))
 			continue
-		# Komad bez trokuta (npr. između dva sloja linija na putu) — RenderingServer ga ne prima.
-		if (chunk["idx"] as PackedInt32Array).is_empty():
-			continue
-		var pts := PackedVector2Array()
-		var cross: Array = []
-		for it in chunk["items"]:
-			if bool(it["pct"]):
-				pts.append_array(pct_xf * (it["pts"] as PackedVector2Array))
-				continue
-			var at: Vector2 = it["at"]
-			var anchor := rect.position + at * pct + (it["off"] as Vector2) * k
-			var s := float(it["size"]) * k
-			pts.append_array(Transform2D(0.0, Vector2(s, s), 0.0, anchor) * (it["pts"] as PackedVector2Array))
-			var b: Rect2 = it["bounds"]
-			if not rect.encloses(Rect2(anchor + b.position * s, b.size * s)):
-				cross.append(it)
-		if cross.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(ci, chunk["idx"], pts, chunk["cols"])
-		else:
-			_add_clipped(ci, chunk, pts, cross, rect)
+		var at: Vector2 = it["at"]
+		var anchor := rect.position + at * pct + (it["off"] as Vector2) * k
+		var s := float(it["size"]) * k
+		pts.append_array(Transform2D(0.0, Vector2(s, s), 0.0, anchor) * (it["pts"] as PackedVector2Array))
+		var b: Rect2 = it["bounds"]
+		if not rect.encloses(Rect2(anchor + b.position * s, b.size * s)):
+			cross.append(it)
+	if cross.is_empty():
+		return {"idx": chunk["idx"], "pts": pts, "cols": chunk["cols"]}
+	return _clipped(chunk, pts, cross, rect)
+
+
+static func _submit(canvas: CanvasItem, ci: RID, out: Dictionary) -> void:
+	if out.is_empty():
+		return
+	if out.has("line"):
+		canvas.draw_polyline(out["pts"], out["col"], float(out["w"]), true)
+	else:
+		RenderingServer.canvas_item_add_triangle_array(ci, out["idx"], out["pts"], out["cols"])
 
 
 ## Komad u kojem neki oblik viri preko recta: ostali trokuti idu kakvi jesu, a trokut
 ## oblika koji izlazi zamijeni se presjekom s rectom (konveksan → lepeza).
-static func _add_clipped(ci: RID, chunk: Dictionary, pts: PackedVector2Array, cross: Array, rect: Rect2) -> void:
+static func _clipped(chunk: Dictionary, pts: PackedVector2Array, cross: Array, rect: Rect2) -> Dictionary:
 	var src_idx: PackedInt32Array = chunk["idx"]
 	var src_cols: PackedColorArray = chunk["cols"]
 	var out_pts := pts.duplicate()
@@ -128,8 +250,9 @@ static func _add_clipped(ci: RID, chunk: Dictionary, pts: PackedVector2Array, cr
 					idx.append_array([base, base + v, base + v + 1])
 	if at < src_idx.size():
 		idx.append_array(src_idx.slice(at))
-	if not idx.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(ci, idx, out_pts, cols)
+	if idx.is_empty():
+		return {}
+	return {"idx": idx, "pts": out_pts, "cols": cols}
 
 
 ## Uglovi kartice: površina između kvadrata ugla i luka radiusa r, u boji stranice —
@@ -450,16 +573,30 @@ static func shape_at(shape_id: String, pal: Array, pos: Vector2, size: float, ro
 
 ## Spaja mreže u jednu (jedan draw poziv): [{pts, idx, cols}] → {pts, idx, cols}.
 static func merge_meshes(meshes: Array) -> Dictionary:
-	var pts := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var cols := PackedColorArray()
+	var acc := {"pts": PackedVector2Array(), "idx": PackedInt32Array(), "cols": PackedColorArray()}
+	merge_into(acc, meshes)
+	return acc
+
+
+## Isto spajanje, dodano na kraj postojeće mreže `acc` — postepena gradnja (LaneBackground.step_theme)
+## spaja red po red i dobije iste nizove kao merge_meshes svih redova odjednom.
+static func merge_into(acc: Dictionary, meshes: Array) -> void:
+	# Nizovi se izvade iz rječnika prije dodavanja: inače bi append kopirao cijeli dijeljeni niz (COW).
+	var pts: PackedVector2Array = acc["pts"]
+	var idx: PackedInt32Array = acc["idx"]
+	var cols: PackedColorArray = acc["cols"]
+	acc["pts"] = PackedVector2Array()
+	acc["idx"] = PackedInt32Array()
+	acc["cols"] = PackedColorArray()
 	for m in meshes:
 		var base := pts.size()
 		pts.append_array(m["pts"])
 		for v in m["idx"]:
 			idx.append(base + v)
 		cols.append_array(m["cols"])
-	return {"pts": pts, "idx": idx, "cols": cols}
+	acc["pts"] = pts
+	acc["idx"] = idx
+	acc["cols"] = cols
 
 
 ## Linija sirine w kao niz cetvorouglova (isto kao u ArenaMeadowBg).

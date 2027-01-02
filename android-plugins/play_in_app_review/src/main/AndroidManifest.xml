@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Godot Android plugin v2: Engine.get_singleton("PlayInAppReview") -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.PlayInAppReview"
+            android:value="com.mergemeadow.playinappreview.PlayInAppReviewPlugin" />
+    </application>
+
+</manifest>

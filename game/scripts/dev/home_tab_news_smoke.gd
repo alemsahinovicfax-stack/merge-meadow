@@ -5,14 +5,21 @@ extends SceneTree
 ##  · Basket: vrjednije neviđeno sjeme → otvoren picker (viđeno);
 ##  · Boosts: nadogradnja se može kupiti → nema više coina;
 ##  · Gift: dnevni poklon spreman → otvoren;
+##  · Pip: Pip na polju drži poklon (build 23 · G4) → uzet;
 ##  · berba: izrasli ★3 na polju AKTIVNE sezone (broj = cvjetovi koje polje stvarno nudi) → ubrani;
 ##    izrasli cvjetovi druge sezone ne pale tačku;
+##  · Build 24 § 8.8: sljedeća besplatna sezona spremna → tačka; otvorena kartica → ugašena;
 ##  · tačka Home taba svjetluca (pojas) kao tab Flowers; Journal tab s brojačem ★3 nagrada isto
 ##    svjetluca, brojač ostaje na vrhu.
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/home_tab_news_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const NEWS := "res://scripts/ui/home_news.gd"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
+## Hub osvježava tačke jednom u sekundi; rok je za spor računar (katalog #95), ne očekivano vrijeme.
+## Rok tačke u sekundama IGRE (hub je osvježava jednom u sekundi vremena procesa): pod opterećenjem
+## (test od 372 s) 6 s pravog vremena je bilo premalo, a vrijeme igre ostaje jednako strogo (#145).
+const DOT_SEC := 6.0
 
 var _backup := ""
 var _failed := false
@@ -31,12 +38,6 @@ func _fail(msg: String) -> void:
 	push_error("home_tab_news_smoke: %s" % msg)
 
 
-func _wait(sec: float) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < int(sec * 1000.0):
-		await process_frame
-
-
 func _home_tab() -> Node:
 	return (_hub.get("_tabs") as Array)[MetaHubPages.MAIN]
 
@@ -45,14 +46,10 @@ func _reasons() -> Array:
 	return _news.call("reasons")
 
 
-## Hub osvježava tačke jednom u sekundi — čeka do 3 s (spor frejm pod opterećenjem) da tačka dođe
-## u stanje `want`.
+## Hub osvježava tačke jednom u sekundi — čeka do DOT_SEC sekundi igre da tačka dođe u stanje `want`.
 func _expect_dot(want: bool, label: String) -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		if bool(_home_tab().call("is_badge_dot_on")) == want:
-			return
-		await process_frame
+	if await SmokeWait.until_game(func() -> bool: return bool(_home_tab().call("is_badge_dot_on")) == want, DOT_SEC):
+		return
 	var tab := _home_tab()
 	_fail("%s: Home tab dot should be %s (reasons %s, any %s, dot_on %s, count %d, gift %s)" % [label, "on" if want else "off", _reasons(),
 		_news.call("any"), tab.get("_dot_on"), int(tab.call("get_badge_count")), _gs.call("can_claim_daily_chest")])
@@ -67,12 +64,27 @@ func _expect_only(reason: String, label: String) -> void:
 
 func _all_off() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("pip_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("last_seen_day", str(_gs.call("_today_key")))
+	(_gs.get("daily_gift") as Object).set("comeback_days", 0)
 	_gs.set("wallet_coins", 0)
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("loadout_type_id", "")
 	(_gs.get("crystal_stash_domain").grown as Dictionary).clear()
 	(_gs.get("field_harvest") as Object).call("reset")
 	(_gs.get("cosmetics") as Object).call("mark_wardrobe_seen")
+	_goals_all_claimed()
+
+
+## Build 23 · G1: dnevni zadaci su ovdje sav pokupljeni, da berba / run u testu ne upali „goals"
+## (taj izvor ima svoj test: daily_goals_smoke).
+func _goals_all_claimed() -> void:
+	_gs.call("ensure_daily_goals")
+	var dg: Object = _gs.get("daily_goals")
+	for g in (dg.get("goals") as Array):
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
 
 
 func _pick_all(season_id: String) -> void:
@@ -104,12 +116,19 @@ func _run() -> void:
 	_gs.call("mark_tutorial_complete")
 	_all_off()
 	_gs.call("go_to_meta_hub", MetaHubPages.MAIN)
-	await _wait(2.5)
+	# Build 23 (d): čeka da hub stvarno bude tu (pod punim CPU-om i 20+ s), ne fiksnih 2,5 s.
+	var home: Node = await SmokeWait.hub_page(MetaHubPages.MAIN)
+	if home == null:
+		_fail("hub did not load")
+		CampSmokeUtil.restore_save(self, _backup)
+		quit(1)
+		return
 	_hub = current_scene
-	var host: Node = _hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var stage: Node = host.get_node("Page_%d" % MetaHubPages.MAIN).get_node("%SeasonStage")
+	var stage: Node = home.get_node("%SeasonStage")
 	stage.call("open_season_field", "country_bloom", false)
-	await _wait(1.0)
+	# Polje otvoreno do kraja (otkrivanje gotovo, prima tapove), pa postavka ispočetka.
+	await SmokeWait.until(func() -> bool:
+		return bool(_gs.get("home_season_field_open")) and bool(stage.get_node("%SeasonField").call("is_harvest_on")), 30.0)
 	_all_off()
 	if not _reasons().is_empty():
 		_fail("setup: nothing should wait on Home, got %s" % _reasons())
@@ -146,16 +165,28 @@ func _run() -> void:
 	_gs.set("last_daily_chest_day", str(_gs.call("_today_key")))
 	await _expect_dot(false, "gift opened")
 
-	# 4 · Berba na polju aktivne sezone.
+	# 3b · Pip drži poklon na polju (build 23 · G4) → uzet.
+	(_gs.get("daily_gift") as Object).set("pip_day", "")
+	await _expect_only("pip_gift", "pip gift")
+	_gs.call("claim_pip_gift")
+	_gs.set("wallet_coins", 0)
+	await _expect_dot(false, "pip gift taken")
+
+	# 4 · Berba na polju aktivne sezone. Stash iz Boostsa (Tulip, Sunflower) se broji kao izraslo
+	# cvijeće — bez njega Sunflower ostaje zemlja, pa livada nije puna i vijenac (build 23 · D3,
+	# meadow_trophy_smoke) ne pali svoj razlog.
+	_gs.set("garden_crystal_stash", {})
 	var grown: Dictionary = _gs.get("crystal_stash_domain").grown
 	for tp in ["clover", "daisy", "buttercup", "tulip", "pumpkin"]:
 		grown[tp] = 3
 	(_gs.get("field_harvest") as Object).call("reset")
 	stage.call("close_season_field", false)
-	await _wait(0.4)
+	await SmokeWait.until(func() -> bool: return not bool(_gs.get("home_season_field_open")), 15.0)
 	stage.call("open_season_field", "country_bloom", false)
-	await _wait(1.2)
+	# Polje gradi izrasle cvjetove poslije otvaranja: čeka dok ne ponudi koliko HomeNews broji
+	# (ako se nikad ne slože, test i dalje pada).
 	var want := int(_news.call("harvest_ready_count", "country_bloom"))
+	await SmokeWait.until(func() -> bool: return want > 0 and _field_ready_flowers(stage) == want, 30.0)
 	var shown := _field_ready_flowers(stage)
 	if want <= 0 or want != shown:
 		_fail("harvest: HomeNews counts %d ready blooms, the field offers %d" % [want, shown])
@@ -178,8 +209,9 @@ func _run() -> void:
 	var kept: Dictionary = _gs.get("collection_kept_tiers")
 	kept["clover"] = 3
 	(_gs.get("journal_t3_claimed") as Dictionary).erase("clover")
-	await _wait(1.3)
 	var jtab: Node = (_hub.get("_tabs") as Array)[MetaHubPages.COLLECTION]
+	await SmokeWait.until_game(func() -> bool:
+		return int(jtab.call("get_badge_count")) >= 1 and bool(jtab.call("is_shimmering")), DOT_SEC)
 	if int(jtab.call("get_badge_count")) < 1:
 		_fail("Journal: a ★3 reward waiting should show the counter")
 	if not bool(jtab.call("is_shimmering")):
@@ -187,14 +219,29 @@ func _run() -> void:
 	if bool(jtab.call("is_badge_dot_on")):
 		_fail("Journal: no dot next to the counter")
 
-	# 6 · Reduce motion: tačka stoji (bez pojasa i disanja).
+	# 5b · Build 24 § 8.8: sljedeća besplatna sezona (Lantern Meadow) spremna — coini + ★3 Frost
+	# Orcharda → tačka; kartica otvorena (viđena) → tačka se gasi. Stash ostaje za korak 6 (Boosts).
+	var stash_before: Dictionary = (_gs.get("garden_crystal_stash") as Dictionary).duplicate()
+	_all_off()
+	var s3_def: Object = _gs.call("get_season_def", "lantern_meadow")
+	var frost_star3 := str(_gs.get("seasons_domain").call("star3_type_id_for_season", "frost_orchard"))
+	_gs.set("garden_crystal_stash", {frost_star3: int(s3_def.get("t3_flowers_required"))})
+	_gs.set("wallet_coins", int(s3_def.get("coins_cost")))
+	await _expect_only("season_ready", "season ready")
+	(_gs.get("season_ready") as Object).call("mark_seen", "lantern_meadow")
+	await _expect_dot(false, "season card opened")
+	_gs.set("wallet_coins", 0)
+	_gs.set("garden_crystal_stash", stash_before)
+
+	# 6 · Reduce motion: tačka stoji (bez pojasa i disanja). Cvijeće za Boosts nazad (4 ga je skinuo).
+	_gs.set("garden_crystal_stash", stash)
 	_gs.set("wallet_coins", 100000)
 	await _expect_dot(true, "boosts again")
 	var ui_settings := load("res://scripts/visual/ui_settings.gd") as GDScript
 	var v: Dictionary = ui_settings.call("load_settings")
 	v["reduce_motion"] = true
 	ui_settings.call("apply", v)
-	await _wait(0.2)
+	await SmokeWait.until_game(func() -> bool: return not dot.is_moving(), 3.0)
 	if dot.is_moving():
 		_fail("Reduce motion: the Home tab dot should stand still")
 

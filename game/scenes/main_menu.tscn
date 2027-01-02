@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://c8mainmenu01"]
+[gd_scene load_steps=10 format=3 uid="uid://c8mainmenu01"]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/ui/ui_click_button.gd" id="3_uibtn"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/ui/field_basket_button.gd" id="11_basket_btn"]
 [ext_resource type="Script" path="res://scripts/ui/field_upgrades_button.gd" id="12_upgrades_btn"]
 [ext_resource type="Script" path="res://scripts/ui/popup/popup_button.gd" id="13_popup_btn"]
+[ext_resource type="Script" path="res://scripts/ui/boosts/boost_sheet_close.gd" id="14_boost_close"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -301,6 +302,6 @@ mouse_filter = 2
 
 [node name="UpgradesCloseButton" type="Control" parent="UpgradesOverlay/UpgradesPanel/UpgradesVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 132)
+custom_minimum_size = Vector2(112, 112)
 layout_mode = 2
-script = ExtResource("13_popup_btn")
+script = ExtResource("14_boost_close")

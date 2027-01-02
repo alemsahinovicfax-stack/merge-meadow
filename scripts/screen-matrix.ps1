@@ -2,10 +2,14 @@
 # Otvara kratke prozore igre (ne headless: treba pravo crtanje), save ide na kopiju.
 #   .\scripts\screen-matrix.ps1                 # sva matrica
 #   .\scripts\screen-matrix.ps1 -Only 20x9      # samo jedan omjer
+#   .\scripts\screen-matrix.ps1 -Script res://scripts/dev/<paket>_capture.gd -Offscreen
+#       # snimak paketa redizajna (plan-ugradnje § 6.2, U0b): ista matrica, APPDATA kopija, MM_OUT/MM_TAG,
+#       # druga dev skripta; -Offscreen = prozor van ekrana (-12000,-12000) i --audio-driver Dummy
 # Slike: %TEMP%\mm_matrix\<omjer>_<stranica>.png
 
 # FIX-TEL-6d: -SafeTop 110 simulira izrez kamere (px baze) - MM_SAFE_INSETS="110,0,0,0".
-param([string]$Only = "", [string]$Out = "", [int]$SafeTop = 0)
+param([string]$Only = "", [string]$Out = "", [int]$SafeTop = 0,
+    [string]$Script = "res://scripts/dev/screen_matrix_capture.gd", [switch]$Offscreen)
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
@@ -46,7 +50,10 @@ foreach ($tag in $matrix.Keys) {
     $env:MM_TAG = $tag
     Write-Host "[matrix] $tag ($w x $h) prozor $res"
     $ErrorActionPreference = "Continue"
-    & $godot --rendering-driver opengl3 --path $gameDir --resolution $res --script res://scripts/dev/screen_matrix_capture.gd 2>&1 |
+    $gargs = @("--rendering-driver", "opengl3", "--path", $gameDir, "--resolution", $res)
+    if ($Offscreen) { $gargs += @("--position", "-12000,-12000", "--audio-driver", "Dummy") }
+    $gargs += @("--script", $Script)
+    & $godot @gargs 2>&1 |
         Where-Object { $_ -match 'ERROR|captured|OK$' } | ForEach-Object { Write-Host "  $_" }
     $ErrorActionPreference = $prevEap
 }

@@ -112,10 +112,12 @@ func _step() -> void:
 		push_error("meta_hub_flow_smoke: AlmanacList should be removed from Shop")
 		_quit(1)
 		return
-	# Shop v2 (design_handoff_shop_v2): kozmetika je u Looks tabu, kartica po stavci iz kataloga.
+	# Shop v2 (design_handoff_shop_v2): kozmetika je u Looks tabu, kartica po stavci iz kataloga
+	# (5 + 10 iz paketa 2, build 24 · kozmetika 2; Trail: 4 opšta + 8 sezonskih, Trail v2 — Mushroom
+	# Rings i Bunting Flags izbačeni).
 	var cosmetic_cards := shop.find_children("CosmeticCard_*", "", true, false).size()
-	if cosmetic_cards != 5:
-		push_error("meta_hub_flow_smoke: expected 5 cosmetic cards got %d" % cosmetic_cards)
+	if cosmetic_cards != 27:
+		push_error("meta_hub_flow_smoke: expected 27 cosmetic cards got %d" % cosmetic_cards)
 		_quit(1)
 		return
 	if str(shop.call("active_tab")) != "looks":

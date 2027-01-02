@@ -251,7 +251,8 @@ func sell_all() -> Dictionary:
 		flowers += taken
 		kinds += 1
 	if coins > 0:
-		_owner._add_coins(coins)
+		_owner._add_coins(coins, "camp")
+		_owner.note_analytics("camp_sale", {"flowers": flowers, "seeds": 0})
 	mark_seen()
 	return {"coins": coins, "flowers": flowers, "kinds": kinds}
 

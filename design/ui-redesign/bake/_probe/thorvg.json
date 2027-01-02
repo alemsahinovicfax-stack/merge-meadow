@@ -1,0 +1,74 @@
+{
+	"group": "p_thorvg",
+	"about": "PROBA (U5): po jedan uzorak iz svake grupe u veličini sličice iz _sheet PNG-a (resvg), za poređenje ThorVG / pretraživač (scripts/art/redesign_thorvg_check.py).",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 1,
+	"import": "lossless",
+	"items": [
+		{
+			"tag": "season_cards",
+			"src": [
+				"season_cards/country_bloom/card.svg"
+			],
+			"width": 540,
+			"out": "season_cards.png"
+		},
+		{
+			"tag": "skin_stages",
+			"src": [
+				"skin_stages/classic/stage.svg"
+			],
+			"width": 240,
+			"out": "skin_stages.png"
+		},
+		{
+			"tag": "flower_bg",
+			"src": [
+				"flower_bg/country_bloom/_season_t1.svg"
+			],
+			"width": 200,
+			"out": "flower_bg.png"
+		},
+		{
+			"tag": "meadow_tint",
+			"src": [
+				"meadow_tint/season_colors/scene.svg"
+			],
+			"width": 180,
+			"out": "meadow_tint.png"
+		},
+		{
+			"tag": "boosters",
+			"src": [
+				"boosters/merge_hint/scene.svg"
+			],
+			"width": 340,
+			"out": "boosters.png"
+		},
+		{
+			"tag": "fx",
+			"src": [
+				"fx/bursts/confetti_purchase.svg"
+			],
+			"width": 170,
+			"out": "fx.png"
+		},
+		{
+			"tag": "ui",
+			"src": [
+				"ui/badges/badge_check.svg"
+			],
+			"width": 210,
+			"out": "ui.png"
+		},
+		{
+			"tag": "journal",
+			"src": [
+				"journal/book/corner_base.svg"
+			],
+			"width": 190,
+			"out": "journal.png"
+		}
+	]
+}

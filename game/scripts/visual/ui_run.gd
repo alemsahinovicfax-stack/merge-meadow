@@ -90,6 +90,46 @@ const FONT_TOAST := 38
 const RAIL_RECT := Rect2(24, 200, 116, 1540)
 const RAIL_FILL := Color("#A8E6CF")
 
+# --- Build 24 · K11: mod za ljevake (GameState.left_handed) ---------------------------------------
+# Pauza ide na lijevi kraj gornjeg reda; Level · Coin · Seed (i toast ispod Seed) se pomjere desno za
+# širinu pauze + razmak, isti redoslijed: pauza 40–168, Level 184 (max 648), Coin 664–844, Seed 860–1040.
+# Traka napretka (s tamnim pojasom) je zrcalna slika u desnom pojasu: staze su 170–910, simetrične oko
+# 540, pa desni pojas 912–1080 ima isto mjesta kao lijevi. Swipe, tap i staze se ne mijenjaju.
+const BASE_W := 1080.0
+const PAUSE_RECT_LEFT_HANDED := Rect2(40, 60, 128, 128)
+const LEFT_HANDED_SHIFT := 144.0   # PAUSE_RECT.size.x + 16
+
+
+static func pause_rect(left_handed: bool) -> Rect2:
+	return PAUSE_RECT_LEFT_HANDED if left_handed else PAUSE_RECT
+
+
+## Review N-21: poruka plijena. Ljevak: Seed čip je iznad zrcaljene trake (x 860–1040), pa poruka ispod
+## njega prekriva cvijet cilja (x ~964, y 312–472). Desni rub poruke = desni rub staza (TRACK_RIGHT),
+## centar toasta pada pod Coin čip.
+static func feed_rect(left_handed: bool) -> Rect2:
+	if not left_handed:
+		return FEED_RECT
+	return Rect2(Vector2(TRACK_RIGHT - FEED_RECT.size.x, FEED_RECT.position.y), FEED_RECT.size)
+
+
+## Čip gornjeg reda / toast (LEVEL_CHIP_RECT, COIN_CHIP_RECT, SEED_CHIP_RECT, FEED_RECT) u modu.
+static func hud_rect(rect: Rect2, left_handed: bool) -> Rect2:
+	if not left_handed:
+		return rect
+	return Rect2(rect.position + Vector2(LEFT_HANDED_SHIFT, 0.0), rect.size)
+
+
+## Traka napretka: položaj i skala čvora (px baze × s). Ljevak: zrcalno oko sredine ekrana
+## (scale.x < 0, lokalni x 0 → BASE_W − RAIL_RECT.position.x).
+static func rail_position(left_handed: bool, s: float) -> Vector2:
+	var x := (BASE_W - RAIL_RECT.position.x) if left_handed else RAIL_RECT.position.x
+	return Vector2(x, RAIL_RECT.position.y) * s
+
+
+static func rail_scale(left_handed: bool, s: float) -> Vector2:
+	return Vector2(-s if left_handed else s, s)
+
 # --- RewardBush (šav između staza; pravila: run_hud_export.json → bush) ----
 const BUSH_SIZE := Vector2(120, 140)
 const BUSH_PIVOT := Vector2(60, 124)
@@ -106,7 +146,8 @@ const BUSH_FRONT_TOP := 76.0
 ## i vrsta cvijeta čitaju na telefonu; hitbox (BUSH_HIT) i šav se ne mijenjaju. SVG back / front
 ## su importovani sa svg/scale 1,25 pa crtež ostaje oštar.
 const BUSH_ART_SCALE := 1.1
-## Coini 1–5: (x, y, veličina, rotacija°) — gornji red prvi (iza), pa donji (zavučen iza grudvi).
+## Coini 1–8: (x, y, veličina, rotacija°) — gornji red prvi (iza), pa donji (zavučen iza grudvi).
+## Build 24 (B2): 6–8 za kombo grm (3 → 5, 4 → 6, 5 → 8 coina) — crtež je i dalje tačna nagrada.
 const BUSH_COIN_LAYOUT := {
 	1: [Vector4(60, 44, 58, 0)],
 	2: [Vector4(41, 50, 50, -8), Vector4(79, 48, 50, 8)],
@@ -114,6 +155,12 @@ const BUSH_COIN_LAYOUT := {
 	4: [Vector4(60, 33, 44, 0), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8), Vector4(60, 63, 44, 0)],
 	5: [Vector4(45, 34, 44, -4), Vector4(75, 34, 44, 4), Vector4(31, 61, 44, -8), Vector4(89, 61, 44, 8),
 		Vector4(60, 63, 44, 0)],
+	6: [Vector4(40, 30, 40, -6), Vector4(60, 24, 40, 0), Vector4(80, 30, 40, 6), Vector4(31, 60, 42, -8),
+		Vector4(60, 63, 42, 0), Vector4(89, 60, 42, 8)],
+	7: [Vector4(46, 22, 38, -4), Vector4(74, 22, 38, 4), Vector4(30, 45, 38, -8), Vector4(60, 42, 38, 0),
+		Vector4(90, 45, 38, 8), Vector4(44, 66, 40, -4), Vector4(76, 66, 40, 4)],
+	8: [Vector4(38, 24, 36, -6), Vector4(60, 19, 36, 0), Vector4(82, 24, 36, 6), Vector4(29, 46, 38, -8),
+		Vector4(60, 43, 38, 0), Vector4(91, 46, 38, 8), Vector4(44, 67, 40, -4), Vector4(76, 67, 40, 4)],
 }
 ## Cvijet: kutija u koju stane odrezani T2 crtež; x baze stabljike i nagib (1 ili 2 cvijeta, ista vrsta).
 const BUSH_FLOWER_BOX := Vector2(66, 92)
@@ -285,9 +332,9 @@ static func bush_texture_path(season_id: String, part: String, shape: int = 0) -
 	return "res://assets/run/bush/bush_%s_%s%s.svg" % [season_id, part, suffix]
 
 
-## Raspored coina u grmu (1–5; više od 5 se crta kao 5 — iznos u čipu je uvijek pun).
+## Raspored coina u grmu (1–8; više od 8 se crta kao 8 — iznos u čipu je uvijek pun).
 static func bush_coin_layout(n: int) -> Array:
-	return BUSH_COIN_LAYOUT[clampi(n, 1, 5)]
+	return BUSH_COIN_LAYOUT[clampi(n, 1, 8)]
 
 
 ## Udio visine cvijeta sakriven iza prednjih grudvi, po obliku odrezanog crteža.

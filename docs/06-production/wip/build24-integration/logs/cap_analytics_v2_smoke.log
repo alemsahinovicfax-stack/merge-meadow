@@ -1,0 +1,4 @@
+﻿Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+analytics_v2_smoke: 3 requests, events ["err_unclean", "err_save_restored", "day", "first_fail", "guide_skip", "consent", "consent", "weekly_bloom", "look_buy", "summary"]
+analytics_v2_smoke OK

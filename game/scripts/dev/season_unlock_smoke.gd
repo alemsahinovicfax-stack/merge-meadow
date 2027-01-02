@@ -293,8 +293,9 @@ func _run() -> void:
 	if not bool(gs.call("is_free_selectable", "amber_canopy")):
 		_fail("amber_canopy should be selectable as next-lock after lantern")
 		return
-	if not bool(gs.call("is_test_locked_season", "ember_fen")):
-		_fail("ember_fen must stay test-locked")
+	# Build 23 (E1): Ember Fen je u igri — nijedna sezona nije test-zaključana.
+	if bool(gs.call("is_test_locked_season", "ember_fen")):
+		_fail("ember_fen is released in build 23 and must not be test-locked")
 		return
 	gs.set("wallet_coins", ca)
 	gs.set("garden_crystal_stash", {"midnight_lotus": fa})

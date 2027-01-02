@@ -18,6 +18,11 @@ extends PanelContainer
 ## coine — 🪙 + cijena na dugmetu (blijedo kad fali), dva tapa (prvi „✓ N" 3 s), kupovina kroz
 ## IAPManager.buy_with_coins pa isti burst i Home; bez coina pilula „Need N more coins" (nikad
 ## „Purchase cancelled").
+## Build 24 (§ 12.6 · I5): plaćena tema nosi svoj motiv odmah iza imena (kao u Journalu). Gornji desni
+## ugao drži cijena, a kartica reže sve van okvira (clip_contents), pa medaljon ne može viriti preko ugla.
+
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MOTIF_GAP := 16.0
 
 @onready var title_label: Label = %SeasonLinkTitle
 @onready var coin_icon: TextureRect = %SeasonLinkCoinIcon
@@ -56,6 +61,32 @@ var _confirm_until: int = 0
 ## Sezona + vrsta + stanje za koje je kartica zadnji put cijela postavljena. Isto = trejd u
 ## Campu mijenja samo brojeve i trake (FIX-TEL-2: pun refresh je bio ~3 ms po trejdu).
 var _look_key: String = ""
+## Build 24 (§ 8.8 · D9 + F2): tačka na Unlock dugmetu dok je sezona spremna, a igrač je još
+## nije otvorio na Homeu (GameState.season_ready); puna traka uslova dobije kvačicu na kraju.
+## Tačka je na dugmetu, ne na rubu kartice: kartica reže sadržaj (clip_contents, maska uglova).
+var _ready_dot: NotifyDot
+var _bar_checks: Array[_BarCheck] = []
+
+
+## Mint disk 36 s kvačicom tinte na desnom kraju pune trake (u traci, pa ga kartica ne reže).
+class _BarCheck:
+	extends Control
+
+	const D := 36.0
+
+	func _init() -> void:
+		name = "BarCheck"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func place(bar_size: Vector2) -> void:
+		size = Vector2(D, D)
+		position = Vector2(bar_size.x - D, (bar_size.y - D) * 0.5)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		UiHomeV3.draw_panel(self, r, UiHomeV3.MINT, D * 0.5, 3.0)
+		UiPopups.draw_check(self, size * 0.5, 24.0, UiHomeV3.INK, 4.5)
 
 
 ## Okvir cvijeta plaćene sezone: okvir po rijetkosti, tamno udubljenje, t3 cvijet 84 px.
@@ -65,6 +96,9 @@ class _FlowerTile:
 
 	var _tex: Texture2D
 	var _rarity: int = 1
+
+	func _ready() -> void:
+		add_to_group(UiPalette.RARITY_MARK_GROUP)
 
 	func set_flower(type_id: String, rarity: int) -> void:
 		_rarity = rarity
@@ -77,6 +111,8 @@ class _FlowerTile:
 		draw_style_box(UiCamp.paid_well_style(), r.grow(-float(UiCamp.PAID_WELL_INSET)))
 		if _tex != null:
 			CampPlantDraw.draw_cropped_texture(self, size * 0.5, _tex, float(UiCamp.PAID_ART))
+			# Build 24 · K10: znak rijetkosti u gornjem lijevom uglu pločice (24 — mala pločica).
+			UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_in_rect(r, UiPalette.RARITY_MARK_SMALL), _rarity, UiPalette.RARITY_MARK_SMALL)
 
 
 ## Sloj iznad cijele kartice (zadnje dijete): „Purchase cancelled" (ili v1 „Need N more coins")
@@ -167,6 +203,7 @@ func _ready() -> void:
 		UiCamp.SEASON_ART_FRAME, UiCamp.SEASON_ART_RADIUS, UiCamp.SEASON_ART_BORDER,
 		0.0, 0, 0, UiCamp.SEASON_ART
 	)
+	flower_art.mark_size = UiPalette.RARITY_MARK_SIZE
 	flower_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	flower_name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	flower_name.clip_text = false
@@ -182,8 +219,18 @@ func _ready() -> void:
 	UiCamp.style_label(coins_label, UiCamp.FONT_SEASON_VALUE, UiCamp.DARK_INK)
 	UiCamp.style_label(t3_label, UiCamp.FONT_SEASON_VALUE, UiCamp.DARK_INK)
 	title_label.custom_minimum_size.x = 1.0
+	title_label.resized.connect(queue_redraw)
 	unlock_button.set_fonts(UiCamp.FONT_UNLOCK)
 	_build_paid_offer()
+	_ready_dot = NotifyDot.attach(unlock_button, 0.0, false)
+	_ready_dot.name = "SeasonReadyDot"
+	_ready_dot.set_on(false)
+	for bar in [coins_bar, t3_bar]:
+		var chk := _BarCheck.new()
+		(bar as ProgressBar).add_child(chk)
+		(bar as ProgressBar).resized.connect(func() -> void: chk.place((bar as ProgressBar).size))
+		chk.place((bar as ProgressBar).size)
+		_bar_checks.append(chk)
 	IAPManager.purchase_completed.connect(_on_purchase_completed)
 	IAPManager.purchase_failed.connect(_on_purchase_failed)
 
@@ -262,6 +309,7 @@ func _show_numbers(def: SeasonDef, coins: int, flowers: int) -> void:
 	if t3_label.text != t3_text:
 		t3_label.text = t3_text
 		t3_bar.value = mini(flowers, def.t3_flowers_required)
+	_sync_ready_marks(def, coins, flowers)
 
 
 func _show(def: SeasonDef, coins: int, flowers: int) -> void:
@@ -292,6 +340,30 @@ func _show(def: SeasonDef, coins: int, flowers: int) -> void:
 	var ready := _state == UiCamp.SEASON_READY
 	unlock_button.disabled = not ready
 	unlock_button.mouse_filter = Control.MOUSE_FILTER_STOP if ready else Control.MOUSE_FILTER_IGNORE
+	_sync_ready_marks(def, coins, flowers)
+
+
+## F2: kvačica na kraju pune trake; D9: tačka na Unlock dok spremnu sezonu igrač nije otvorio.
+func _sync_ready_marks(def: SeasonDef, coins: int, flowers: int) -> void:
+	if _bar_checks.size() == 2:
+		_bar_checks[0].visible = def.coins_cost > 0 and coins >= def.coins_cost
+		_bar_checks[1].visible = def.t3_flowers_required > 0 and flowers >= def.t3_flowers_required
+	if _ready_dot != null:
+		var on := GameState.season_ready.dot_on(def.id)
+		if on != _ready_dot.visible:
+			_ready_dot.set_on(on)
+
+
+## Testovi: [coini, ★3] kvačice na trakama i tačka spremne sezone.
+func bar_checks_visible() -> Array[bool]:
+	var out: Array[bool] = []
+	for c in _bar_checks:
+		out.append(c.visible)
+	return out
+
+
+func has_ready_dot() -> bool:
+	return _ready_dot != null and _ready_dot.visible
 
 
 ## Recept „camp" sezone (Season Kit) ili tint, i boja teksta po njemu.
@@ -433,6 +505,10 @@ func get_toast_text() -> String:
 ## Plaćena sezona: ime + zlatno dugme s cijenom; u redu ispod potpisni ★3 cvijet sezone,
 ## „Premium season" i koliko novih cvjetova donosi. Nema coina ni ★3 — samo cijena.
 func _show_paid(def: SeasonDef) -> void:
+	for c in _bar_checks:
+		c.visible = false
+	if _ready_dot != null and _ready_dot.visible:
+		_ready_dot.set_on(false)
 	_set_free_layout(false)
 	_apply_card_look(def)
 	title_label.text = def.display_name
@@ -594,12 +670,21 @@ func _on_unlock_clicked() -> void:
 	if not is_inside_tree():
 		_finish_unlock(id)
 		return
-	_burst = 0.0
+	_play_unlock_burst(id)
+
+
+## Prsten (burst) koji se širi, kratka pauza, pa Home. Reduce motion (audit b24): bez prstena —
+## ista pauza („Unlocked" / „✓ Yours" se vidi), pa Home.
+func _play_unlock_burst(season_id: String) -> void:
 	var tw := create_tween()
-	tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if UiMotion.fx():
+		_burst = 0.0
+		tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_interval(UiCamp.T_UNLOCK_BURST)
 	tw.tween_interval(UiCamp.T_UNLOCK_LINGER)
-	tw.tween_callback(_finish_unlock.bind(id))
+	tw.tween_callback(_finish_unlock.bind(season_id))
 
 
 func _set_burst(value: float) -> void:
@@ -702,12 +787,7 @@ func _on_purchase_completed(sku: String) -> void:
 	if not is_inside_tree():
 		_finish_unlock(def.id)
 		return
-	_burst = 0.0
-	var tw := create_tween()
-	tw.tween_method(_set_burst, 0.0, 1.0, UiCamp.T_UNLOCK_BURST) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(UiCamp.T_UNLOCK_LINGER)
-	tw.tween_callback(_finish_unlock.bind(def.id))
+	_play_unlock_burst(def.id)
 
 
 func _on_purchase_failed(sku: String, reason: String) -> void:
@@ -750,12 +830,32 @@ func _go_home_paid(season_id: String) -> void:
 func _draw() -> void:
 	if has_kit():
 		_draw_kit()
+	var motif := motif_rect()
+	if motif.size.x > 0.0:
+		ThemeMotif.draw_badge(self, motif, _season_id)
 	if _burst < 0.0:
 		return
 	var radius := lerpf(0.2, 1.0, _burst) * UiCamp.BURST_SIZE * 0.5
 	var color := UiCamp.BURST
 	color.a *= 1.0 - _burst
 	draw_arc(size * 0.5, radius, 0.0, TAU, 64, color, UiCamp.BURST_BORDER, true)
+
+
+## Medaljon motiva (lokalno): odmah iza teksta imena, okomito na sredini imena; prazno za besplatnu
+## sezonu i kad iza (skraćenog) imena nema mjesta prije cijene.
+func motif_rect() -> Rect2:
+	if not _paid or not ThemeMotif.has_motif(_season_id) or title_label == null:
+		return Rect2()
+	var d := ThemeMotif.CAMP_D
+	var font := title_label.get_theme_font("font")
+	var fs := title_label.get_theme_font_size("font_size")
+	var tw := font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else 0.0
+	var to_card := get_global_transform().affine_inverse() * title_label.get_global_transform()
+	var tr := Rect2(to_card.origin, title_label.size)
+	var x := tr.position.x + minf(tw, tr.size.x) + MOTIF_GAP
+	if x + d > tr.end.x:
+		return Rect2()
+	return Rect2(Vector2(x, tr.get_center().y - d * 0.5), Vector2(d, d))
 
 
 ## Sjena (sjena minus tijelo, ne ide ispod providnog ruba) → recept unutar ruba →

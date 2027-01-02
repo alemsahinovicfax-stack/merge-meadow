@@ -11,6 +11,8 @@ tags: [hub, produkcija]
 
 - [[CHECKPOINT|CHECKPOINT]] — **dnevni operativni vodič** (otvori prvo); jedini izvor istine za fazu/milestone
 - [[stanje-sesija|stanje-sesija]] — gdje su stale paralelne sesije (build 23–25, redizajn): grane, commiti, šta je gotovo, šta ostaje
+- [[06-production/sljedeci-build/integracija|sljedeći build — integracija]] — grana `claude/next-build-integration-88396f` (bez redizajna): spojene grane build 23–24 i optimizacija, 13 popravki pregleda builda 24, testovi, šta provjeriti na telefonu
+- [[06-production/sljedeci-build/qa-kriticar|sljedeći build — QA kritičar]] — strogi QA integracije `6b9a851` prije telefona: matrica ekrana, probe dodirom, kill / Back / ponoć, smoke petlja; nalazi Q-01 … Q-15 s težinom i prijedlogom popravke, lista za telefon
 - [[plan-telefon-playtest-1111|plan-telefon-playtest-1111]] — FIX-TEL: ispravke poslije prvog playtesta na telefonu (2026-11-11)
 - [[telefon-playtest-1111-izvjestaj|telefon-playtest-1111-izvjestaj]] — FIX-TEL izvještaj: šta je popravljeno, šta nije potvrđeno, lista za telefon
 - [[plan-telefon-playtest-1112|plan-telefon-playtest-1112]] — FIX-TEL-2: drugi krug prijava s telefona (2026-11-12)
@@ -34,7 +36,7 @@ tags: [hub, produkcija]
 - [[telefon-playtest-1209-izvjestaj|telefon-playtest-1209-izvjestaj]] — FIX-TEL-7 izvještaj: analiza polja, simulacija berbe, šta provjeriti na telefonu
 - [[play-uploads|play-uploads]] — dnevnik uploada na Play (version code); čita ga kapija `release-check.ps1`
 - [[plan-arhitektura-refaktor|plan-arhitektura-refaktor]] — kod arhitektura refaktor (nakon CAMP-06)
-- [[d0-prelaunch-checklist|d0-prelaunch-checklist]] — Faza 1 checklist (prije Play $25)
+- [[_archive/d0-prelaunch-checklist|d0-prelaunch-checklist]] — Faza 1 checklist (prije Play $25), arhiviran 2026-12-25
 - [[troskovi-launcha|troskovi-launcha]] — naknade store + faze objave (Android → iOS)
 - [[procjena-igraca|procjena-igraca]] — koliko će ljudi igrati: retencija, DAU, brojač u igri, kalkulator, odluka o analitici (RET-01)
 - [[testiranje|testiranje]] — playtest prvog iskustva + protokol closed testa

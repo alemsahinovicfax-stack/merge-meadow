@@ -1,8 +1,9 @@
 extends SceneTree
 
-## Bug-021/026 — journal rows: three tier icons; lock/color; kept_tier=2 and =3.
-## 2026-10-06: redoslijed sezona (aktivna, djelimične, potpune, prazne), punjenje po 3
-## sezone pri skrolu do kraja, izlazak ostavi 3, ★3 iz Loot Bursta je u Albumu i popravka
+## Bug-021/026 — kartice Journala: tier, zaključano / u boji; kept_tier=2 i =3.
+## U4 (redizajn): knjiga ima stranicu po sezoni (besplatne po redu, pa teme), ulazna stranica po
+## spec § 3.2, ponovni ulazak ne gradi ništa iznova, Seasons ima red po sezoni, Blooms pločicu po
+## cvijetu (svih 48), novi napredak ne pravi nove čvorove. ★3 iz Loot Bursta je u Albumu i popravka
 ## starih saveova (★3 u stashu bez Albuma).
 
 
@@ -19,71 +20,13 @@ func _quit(code: int) -> void:
 	quit(code)
 
 
+func _fail(msg: String) -> void:
+	push_error("collection_journal_smoke: %s" % msg)
+	_quit(1)
+
+
 func _gs() -> Node:
 	return get_root().get_node_or_null("GameState")
-
-
-func _bloom_rows(list: Node) -> Array:
-	var out: Array = []
-	_collect_rows(list, out)
-	return out
-
-
-func _collect_rows(n: Node, out: Array) -> void:
-	for child in n.get_children():
-		if child.has_method("get_tier_icon"):
-			out.append(child)
-		else:
-			_collect_rows(child, out)
-
-
-func _assert_catalog_album(gs: Node, journal: Node, list: VBoxContainer) -> String:
-	var entries: Array = gs.call("get_collection_journal_entries")
-	var catalog_ids: Array = SeedCatalog.all_type_ids()
-	if entries.size() != catalog_ids.size():
-		return "entries %d != catalog %d" % [entries.size(), catalog_ids.size()]
-	var total := int(journal.call("total_season_count"))
-	var loaded := int(journal.call("loaded_season_count"))
-	if total != 8 or loaded != 3:
-		return "first visit should load 3 of 8 seasons, got %d of %d" % [loaded, total]
-	var rows := _bloom_rows(list)
-	if rows.size() != loaded * 6:
-		return "list rows %d != %d (3 seasons x 6)" % [rows.size(), loaded * 6]
-	var frost_state := ""
-	for entry_any in entries:
-		var entry: Dictionary = entry_any
-		if str(entry.get("type_id", "")) == "frost_snowdrop":
-			frost_state = str(entry.get("state", ""))
-			break
-	if frost_state.is_empty():
-		return "missing frost_snowdrop entry"
-	if frost_state != "locked":
-		return "frost_snowdrop state %s expected locked" % frost_state
-	return ""
-
-
-## Aktivna sezona prva, pa djelimično otključane, pa potpune, pa bez ijednog cvijeta.
-func _assert_order(gs: Node, journal: Node) -> String:
-	var entries: Array = gs.call("get_collection_journal_entries")
-	var unlocked := {}
-	var total := {}
-	for e in entries:
-		var sid := SeedCatalog.season_id_for(str(e["type_id"]))
-		total[sid] = int(total.get(sid, 0)) + 1
-		if str(e["state"]) != "locked":
-			unlocked[sid] = int(unlocked.get(sid, 0)) + 1
-	var order: Array = journal.call("season_order")
-	var active := str(gs.get("active_season_id"))
-	if order.is_empty() or str(order[0]) != active:
-		return "active season %s should be first, order %s" % [active, str(order)]
-	var last_rank := 0
-	for sid in order:
-		var u := int(unlocked.get(sid, 0))
-		var rank := 0 if sid == active else (1 if u > 0 and u < int(total[sid]) else (2 if u > 0 else 3))
-		if rank < last_rank:
-			return "season %s (rank %d) after rank %d: %s" % [sid, rank, last_rank, str(order)]
-		last_rank = rank
-	return ""
 
 
 func _wait_built(journal: Node) -> void:
@@ -95,55 +38,48 @@ func _wait_built(journal: Node) -> void:
 	await process_frame
 
 
-## Red cvijeta po tipu; ako sezona još nije učitana, skrola do kraja dok se ne pojavi.
-func _find_row(journal: Node, list: Node, type_id: String) -> Node:
-	for _round in 4:
-		for r in _bloom_rows(list):
-			if str(r.call("get_type_id")) == type_id:
-				return r
-		await _scroll_to_end(journal)
-	return null
+func _open(gs: Node) -> Control:
+	var err := change_scene_to_file("res://scenes/ui/collection_journal.tscn")
+	if err != OK:
+		return null
+	for _w in 3:
+		await process_frame
+	var journal := current_scene as Control
+	if journal != null:
+		await _wait_built(journal)
+	return journal
 
 
-func _scroll_to_end(journal: Node) -> void:
-	var scroll := journal.get_node("ListScroll") as ScrollContainer
-	await process_frame
-	scroll.scroll_vertical = 1000000
-	await process_frame
+## Kartica cvijeta: stranica njegove sezone u Albumu (bez animacije).
+func _card(journal: Node, type_id: String) -> Node:
+	var sid := SeedCatalog.season_id_for(type_id)
+	var album: Node = journal.call("album")
+	album.call("open_page", sid, "", false)
 	await _wait_built(journal)
+	return journal.call("card_for", type_id)
 
 
-func _assert_clover_tiers(row: Node, kept: int) -> String:
-	for tier in [1, 2, 3]:
-		var icon: Node = row.call("get_tier_icon", tier)
-		if icon == null:
-			return "missing TierIcon %d" % tier
-	var t1: Node = row.call("get_tier_icon", 1)
-	var t2: Node = row.call("get_tier_icon", 2)
-	var t3: Node = row.call("get_tier_icon", 3)
-	if bool(t1.get("dim_locked")):
-		return "T1 should be unlocked"
-	if kept >= 2:
-		if bool(t2.get("dim_locked")):
-			return "T2 should be unlocked for kept_tier=%d" % kept
-		if int(t2.get("plant_tier")) != 2:
-			return "T2 plant_tier expected 2"
-	else:
-		if not bool(t2.get("dim_locked")):
-			return "T2 should be locked"
-	if kept >= 3:
-		if bool(t3.get("dim_locked")):
-			return "T3 should be unlocked for kept_tier=3"
-		if int(t3.get("plant_tier")) != 3:
-			return "T3 plant_tier expected 3"
-	else:
-		if not bool(t3.get("dim_locked")):
-			return "T3 should stay locked for kept_tier=%d" % kept
-		if int(t3.get("plant_tier")) != 0:
-			return "locked T3 plant_tier should be 0"
-	if int(t1.get("plant_tier")) != 1:
-		return "T1 plant_tier expected 1"
+func _assert_tier(card: Node, kept: int) -> String:
+	if card == null:
+		return "missing card"
+	if bool(card.call("is_locked")):
+		return "a discovered flower should not be locked"
+	if int(card.call("shown_tier")) != kept:
+		return "card tier %d, want %d" % [int(card.call("shown_tier")), kept]
+	var art: TextureRect = card.call("get_art")
+	if art == null or art.texture == null:
+		return "card art missing"
+	if art.texture != FlowerAssets.get_texture(str(card.call("get_type_id")), kept):
+		return "card art should be the T%d texture" % kept
 	return ""
+
+
+func _ids(nodes: Array) -> Array[int]:
+	var out: Array[int] = []
+	for n in nodes:
+		out.append((n as Object).get_instance_id())
+	out.sort()
+	return out
 
 
 func _run() -> void:
@@ -157,70 +93,51 @@ func _run() -> void:
 	gs.set("discovered_blooms", {"clover": true})
 	gs.set("collection_kept_tiers", {"clover": 2})
 	gs.set("collection_journal_pending", {})
-	var err := change_scene_to_file("res://scenes/ui/collection_journal.tscn")
-	if err != OK:
-		push_error("collection_journal_smoke: journal load failed %d" % err)
-		_quit(1)
-		return
-	for _w in 3:
-		await process_frame
-	var journal := current_scene as Control
-	if journal != null:
-		await _wait_built(journal)
+	var journal := await _open(gs)
 	if journal == null:
-		push_error("collection_journal_smoke: journal scene missing")
-		_quit(1)
-		return
-	var list := journal.get_node_or_null("ListScroll/ListPad/List") as VBoxContainer
-	if list == null or _bloom_rows(list).is_empty():
-		push_error("collection_journal_smoke: journal list empty")
-		_quit(1)
-		return
-	var catalog_msg := _assert_catalog_album(gs, journal, list)
-	if not catalog_msg.is_empty():
-		push_error("collection_journal_smoke (catalog): %s" % catalog_msg)
-		_quit(1)
-		return
-	var order_msg := _assert_order(gs, journal)
-	if not order_msg.is_empty():
-		push_error("collection_journal_smoke (order): %s" % order_msg)
-		_quit(1)
-		return
-	var clover_row: Node = await _find_row(journal, list, "clover")
-	if clover_row == null or not clover_row.has_method("get_tier_icon"):
-		push_error("collection_journal_smoke: first row missing get_tier_icon")
-		_quit(1)
-		return
-	var msg := _assert_clover_tiers(clover_row, 2)
+		return _fail("journal load failed")
+	var entries: Array = gs.call("get_collection_journal_entries")
+	var catalog_ids: Array = SeedCatalog.all_type_ids()
+	if entries.size() != catalog_ids.size():
+		return _fail("entries %d != catalog %d" % [entries.size(), catalog_ids.size()])
+	for e in entries:
+		if str(e["type_id"]) == "frost_snowdrop" and str(e["state"]) != "locked":
+			return _fail("frost_snowdrop state %s expected locked" % str(e["state"]))
+	if int(journal.call("total_season_count")) != 8:
+		return _fail("the book should have 8 season pages, got %d" % int(journal.call("total_season_count")))
+	# Redoslijed knjige: besplatne sezone po redu, pa teme (spec § 3.1); festival samo s podacima.
+	var order: Array = journal.call("season_order")
+	var seen_paid := false
+	var last := -1
+	for sid in order:
+		var def: Object = load("res://scripts/seasons/season_catalog.gd").call("get_def", str(sid))
+		if bool(def.call("is_paid")):
+			seen_paid = true
+		elif seen_paid:
+			return _fail("free season %s after a theme pack: %s" % [str(sid), str(order)])
+		elif int(def.get("order")) < last:
+			return _fail("free seasons out of order: %s" % str(order))
+		else:
+			last = int(def.get("order"))
+	# Ulazna stranica (spec § 3.2): bez NEW i nagrada → aktivna sezona.
+	var album: Node = journal.call("album")
+	if str(album.call("current_season_id")) != str(gs.get("active_season_id")):
+		return _fail("entry page should be the active season %s, got %s" % [str(gs.get("active_season_id")), str(album.call("current_season_id"))])
+	var msg := _assert_tier(await _card(journal, "clover"), 2)
 	if not msg.is_empty():
-		push_error("collection_journal_smoke (kept=2): %s" % msg)
-		_quit(1)
-		return
+		return _fail("kept=2: %s" % msg)
+	var locked_card: Node = await _card(journal, "frost_snowdrop")
+	if locked_card == null or not bool(locked_card.call("is_locked")):
+		return _fail("frost_snowdrop card should be locked (???)")
 
-	# --- kept_tier=3: rebuild journal ---
+	# --- kept_tier=3: nova scena ---
 	gs.set("collection_kept_tiers", {"clover": 3})
-	err = change_scene_to_file("res://scenes/ui/collection_journal.tscn")
-	if err != OK:
-		push_error("collection_journal_smoke: journal reload failed %d" % err)
-		_quit(1)
-		return
-	for _w in 3:
-		await process_frame
-	journal = current_scene as Control
-	await _wait_built(journal)
-	list = journal.get_node_or_null("ListScroll/ListPad/List") as VBoxContainer
-	if list == null or _bloom_rows(list).is_empty():
-		push_error("collection_journal_smoke: journal list empty after reload")
-		_quit(1)
-		return
-	clover_row = await _find_row(journal, list, "clover")
-	msg = _assert_clover_tiers(clover_row, 3)
+	journal = await _open(gs)
+	msg = _assert_tier(await _card(journal, "clover"), 3)
 	if not msg.is_empty():
-		push_error("collection_journal_smoke (kept=3): %s" % msg)
-		_quit(1)
-		return
+		return _fail("kept=3: %s" % msg)
 
-	# --- Bug-028: stash_garden_crystal bumps kept_tier to 3 ---
+	# --- Bug-028: stash_garden_crystal diže kept_tier na 3 ---
 	gs.set("discovered_blooms", {"clover": true})
 	gs.set("collection_kept_tiers", {"clover": 2})
 	gs.set("collection_journal_pending", {})
@@ -228,96 +145,76 @@ func _run() -> void:
 	gs.call("stash_garden_crystal", "clover")
 	var kept_after: Dictionary = gs.get("collection_kept_tiers")
 	if int(kept_after.get("clover", 0)) != 3:
-		push_error(
-			"collection_journal_smoke: stash should set kept_tier=3 got %s"
-			% str(kept_after.get("clover"))
-		)
-		_quit(1)
-		return
-	err = change_scene_to_file("res://scenes/ui/collection_journal.tscn")
-	if err != OK:
-		push_error("collection_journal_smoke: journal reload after stash failed %d" % err)
-		_quit(1)
-		return
-	for _w in 3:
-		await process_frame
-	journal = current_scene as Control
-	await _wait_built(journal)
-	list = journal.get_node_or_null("ListScroll/ListPad/List") as VBoxContainer
-	if list == null or _bloom_rows(list).is_empty():
-		push_error("collection_journal_smoke: journal list empty after stash")
-		_quit(1)
-		return
-	clover_row = await _find_row(journal, list, "clover")
-	msg = _assert_clover_tiers(clover_row, 3)
+		return _fail("stash should set kept_tier=3 got %s" % str(kept_after.get("clover")))
+	journal = await _open(gs)
+	msg = _assert_tier(await _card(journal, "clover"), 3)
 	if not msg.is_empty():
-		push_error("collection_journal_smoke (stash→T3): %s" % msg)
-		_quit(1)
-		return
+		return _fail("stash→T3: %s" % msg)
+	album = journal.call("album")
 
-	# Ponovni ulazak s istim podacima NE smije rusiti i graditi prve tri sezone iznova —
-	# to je bilo steckanje pri svakom swipeu na Journal.
+	# Ponovni ulazak s istim podacima NE gradi stranicu iznova (štekanje pri svakom swipeu na Journal):
+	# ista stranica, iste kartice, gotova odmah u frejmu ulaska.
 	journal.call("on_meta_page_left")
 	await process_frame
 	journal.call("refresh_for_meta_hub")
 	await _wait_built(journal)
-	var before: Array[int] = []
-	for r in _bloom_rows(list):
-		before.append(r.get_instance_id())
+	var page: Node = album.call("current_page")
+	var before := _ids(page.call("cards"))
+	var page_id := page.get_instance_id()
 	journal.call("on_meta_page_left")
 	await process_frame
 	journal.call("refresh_for_meta_hub")
+	page = album.call("current_page")
+	if page.get_instance_id() != page_id or not bool(page.call("is_built")):
+		return _fail("revisit should find the same page already built")
+	if _ids(page.call("cards")) != before:
+		return _fail("revisit rebuilt the cards")
+	# Spec § 3.2: povratak u Journal u istoj sesiji vraća stranicu na kojoj je igrač bio.
+	var other := str(order[2])
+	album.call("open_page", other, "", false)
 	await _wait_built(journal)
-	var after: Array[int] = []
-	for r in _bloom_rows(list):
-		after.append(r.get_instance_id())
-	if before.size() != 18 or before != after:
-		push_error(
-			"collection_journal_smoke: revisit rebuilt the list (%d -> %d rows, same ids: %s)"
-			% [before.size(), after.size(), str(before == after)]
-		)
-		_quit(1)
-		return
-
-	# Skrol do kraja učitanog → sljedeće tri sezone, pa preostale dvije.
-	for want in [6, 8]:
-		await _scroll_to_end(journal)
-		if int(journal.call("loaded_season_count")) != want:
-			push_error("collection_journal_smoke: scroll to end should load %d seasons, got %d" % [want, int(journal.call("loaded_season_count"))])
-			_quit(1)
-			return
-	if _bloom_rows(list).size() != 48:
-		push_error("collection_journal_smoke: all seasons loaded should show 48 rows, got %d" % _bloom_rows(list).size())
-		_quit(1)
-		return
-	# FIX-TEL 2026-11: izlazak NE skraćuje listu (svaki ulazak je inače opet gradio = štekanje).
-	var all_rows: Array[int] = []
-	for r in _bloom_rows(list):
-		all_rows.append(r.get_instance_id())
 	journal.call("on_meta_page_left")
 	await process_frame
-	if int(journal.call("loaded_season_count")) != 8:
-		push_error("collection_journal_smoke: leaving should keep all 8 loaded seasons, got %d" % int(journal.call("loaded_season_count")))
-		_quit(1)
-		return
-	# Novi napredak (cvijet više u Albumu) mijenja brojač „kept" i zna promijeniti redoslijed
-	# sezona — redovi ostaju isti čvorovi, ništa se ne gradi iznova.
+	journal.call("refresh_for_meta_hub")
+	if str(album.call("current_season_id")) != other:
+		return _fail("coming back in the same session should keep page %s, got %s" % [other, str(album.call("current_season_id"))])
+
+	# Seasons: red po sezoni; Blooms: pločica po cvijetu.
+	journal.call("select_tab", "seasons", false)
+	await process_frame
+	var contents: Node = journal.call("contents")
+	for sid in order:
+		if contents.call("row_for", str(sid)) == null:
+			return _fail("Seasons should have a row for %s" % str(sid))
+	journal.call("select_tab", "blooms", false)
+	await process_frame
+	var index: Node = journal.call("index")
+	var tiles: Array = []
+	for id in catalog_ids:
+		var t: Node = index.call("tile_for", str(id))
+		if t == null:
+			return _fail("Blooms should have a tile for %s" % str(id))
+		tiles.append(t)
+	if tiles.size() != 48:
+		return _fail("Blooms should show 48 tiles, got %d" % tiles.size())
+	# Novi napredak (cvijet više u Albumu) mijenja brojače — pločice i redovi ostaju isti čvorovi.
+	var tiles_before := _ids(tiles)
+	journal.call("on_meta_page_left")
+	await process_frame
 	var kept_more: Dictionary = (gs.get("collection_kept_tiers") as Dictionary).duplicate()
 	kept_more["daisy"] = 3
 	gs.set("collection_kept_tiers", kept_more)
 	journal.call("prewarm")
 	await _wait_built(journal)
 	journal.call("refresh_for_meta_hub")
-	await _wait_built(journal)
-	var rows_after: Array[int] = []
-	for r in _bloom_rows(list):
-		rows_after.append(r.get_instance_id())
-	all_rows.sort()
-	rows_after.sort()
-	if all_rows.size() != 48 or all_rows != rows_after:
-		push_error("collection_journal_smoke: new progress rebuilt rows (%d -> %d, same nodes: %s)" % [all_rows.size(), rows_after.size(), str(all_rows == rows_after)])
-		_quit(1)
-		return
+	journal.call("select_tab", "blooms", false)
+	await process_frame
+	var tiles_after: Array = []
+	for id in catalog_ids:
+		tiles_after.append(index.call("tile_for", str(id)))
+	if tiles_after.has(null) or _ids(tiles_after) != tiles_before:
+		return _fail("new progress rebuilt the Blooms tiles")
+	journal.call("select_tab", "album", false)
 	journal.call("on_meta_page_left")
 	await process_frame
 
@@ -330,21 +227,15 @@ func _run() -> void:
 	var flower := str(burst.get("flower", ""))
 	var kept_burst: Dictionary = gs.get("collection_kept_tiers")
 	if flower.is_empty() or int(kept_burst.get(flower, 0)) != 3:
-		push_error("collection_journal_smoke: Loot Burst %s should be kept T3 in the Album, got %s" % [flower, str(kept_burst)])
-		_quit(1)
-		return
+		return _fail("Loot Burst %s should be kept T3 in the Album, got %s" % [flower, str(kept_burst)])
 	if not (gs.get("collection_journal_pending") as Dictionary).has(flower):
-		push_error("collection_journal_smoke: Loot Burst flower should be NEW in the Journal")
-		_quit(1)
-		return
+		return _fail("Loot Burst flower should be NEW in the Journal")
 	# Stari save: ★3 u stashu bez Albuma → popravi se pri učitavanju.
 	gs.set("collection_kept_tiers", {})
 	gs.set("garden_crystal_stash", {"crystal_peony": 5})
 	gs.call("_repair_album_from_stash")
 	if int((gs.get("collection_kept_tiers") as Dictionary).get("crystal_peony", 0)) != 3:
-		push_error("collection_journal_smoke: stash ★3 without Album should be repaired to T3")
-		_quit(1)
-		return
+		return _fail("stash ★3 without Album should be repaired to T3")
 	# ★3 potrošen na otključavanje (stash prazan): otključan Lantern znači da je igrač
 	# imao Crystal Peony (Frost ★3), a otključan Frost — Pumpkin (CB ★3).
 	var unlocked_ids: Array[String] = ["country_bloom", "frost_orchard", "lantern_meadow"]
@@ -354,9 +245,7 @@ func _run() -> void:
 	gs.call("_repair_album_from_stash")
 	var repaired: Dictionary = gs.get("collection_kept_tiers")
 	if int(repaired.get("crystal_peony", 0)) != 3 or int(repaired.get("pumpkin", 0)) != 3:
-		push_error("collection_journal_smoke: unlocked seasons should put the spent ★3 in the Album, got %s" % str(repaired))
-		_quit(1)
-		return
+		return _fail("unlocked seasons should put the spent ★3 in the Album, got %s" % str(repaired))
 
 	print("collection_journal_smoke OK")
 	_quit(0)

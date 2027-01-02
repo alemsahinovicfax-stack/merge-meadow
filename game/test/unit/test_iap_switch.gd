@@ -36,7 +36,7 @@ func test_paid_offer_only_when_on_or_owned() -> void:
 
 func test_shop_tabs_follow_switch() -> void:
 	CONFIG.iap_override = 0
-	assert_eq(UiShopV2.visible_tabs(), ["seasons", "looks", "boosters"], "no Support tab without IAP")
+	assert_eq(UiShopV2.visible_tabs(), UiShopV2.TABS, "O1: Support tab stays without IAP (Not available, no price)")
 	CONFIG.iap_override = 1
 	assert_eq(UiShopV2.visible_tabs(), UiShopV2.TABS)
 

@@ -14,6 +14,7 @@ const DEFAULT_START_PAGE := 1
 const SWIPE_AXIS_LOCK_PX := 20.0
 const SWIPE_AXIS_DOMINANCE := 1.15
 const BLOCK_HUB_SWIPE_GROUP := "block_hub_swipe"
+const DRAG_SCROLL := preload("res://scripts/ui/drag_scroll.gd")
 
 @export var page_count: int = DEFAULT_PAGE_COUNT
 @export var start_page: int = DEFAULT_START_PAGE
@@ -187,9 +188,11 @@ func should_block_hub_swipe_at(pos: Vector2) -> bool:
 		return false
 	for node in tree.get_nodes_in_group(BLOCK_HUB_SWIPE_GROUP):
 		var ctrl := node as Control
-		if ctrl == null or not ctrl.is_visible_in_tree():
+		# Ugašen čvor (stranica pod pokrovom huba stoji na mjestu trenutne) ne blokira; ni dio
+		# koji lista odsijeca (N-41).
+		if ctrl == null or not ctrl.is_visible_in_tree() or not ctrl.can_process():
 			continue
-		if ctrl.get_global_rect().has_point(pos):
+		if DRAG_SCROLL.visible_at(ctrl, pos):
 			return true
 	return false
 

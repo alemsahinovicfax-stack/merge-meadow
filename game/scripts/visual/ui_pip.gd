@@ -20,6 +20,19 @@ const HOST_LIFT := 4
 const FRAME := {
 	"front": 256.0, "three_q": 256.0, "side": 256.0, "back": 256.0, "top": 150.0,
 }
+## Build 24 #14 (B8): pletena korpa sa sličicom izabranog sjemena — samo pogled odozgo (run) i
+## spreda (mali Pip na traci). Dijete kosti `body` (ide s galopom), z relativan prema tijelu:
+## odozgo iznad tijela, repa i ogrtača Sir Pipa (svi 1, korpa je kasnije u stablu), ispod glave
+## (2); spreda iza tijela (0), iznad ogrtača (−1) i repa (−5). `origin` = gornji lijevi ugao
+## viewBoxa SVG-a (kao `offset` dijelova riga); `seed_px` = veća stranica sličice.
+const BASKET_ATTACH := {
+	"top": {"tex": "res://assets/run/basket/pip_basket_top.svg", "origin": Vector2(-26, -36),
+		"pos": Vector2(0, 12), "z": 1, "seed_at": Vector2(0, -1), "seed_px": 24.0},
+	"front": {"tex": "res://assets/run/basket/pip_basket_front.svg", "origin": Vector2(-40, -24),
+		"pos": Vector2(58, -46), "z": -1, "seed_at": Vector2(1, -21), "seed_px": 30.0},
+}
+## SVG korpe se uvozi sa svg/scale 2 (oštro na 2× DPI, kao atlas riga).
+const BASKET_RASTER := 2.0
 
 @export var view: String = "front"
 @export var skin: String = "classic"
@@ -35,6 +48,10 @@ const FRAME := {
 @export var follow_equipped: bool = true
 ## false = rig ne crta svoju sjenu (domaćin ima svoju koja ostaje na tlu dok Pip skače — traka runa).
 @export var show_shadow: bool = true
+## Sličica sjemena u korpi na leđima (null = bez korpe). Vidi BASKET_ATTACH, set_basket().
+var basket_seed: Texture2D = null
+## Čvor korpe (null kad je nema ili pogled nema mjesto za nju). Gradi se poslije svake build().
+var basket_node: Node2D = null
 
 static var _rig: Dictionary = {}
 static var _anims: Dictionary = {}
@@ -65,6 +82,21 @@ var _look := Vector3.ZERO
 var _face_left: bool = false
 var _after_pose: String = ""
 var _built: bool = false
+## Rig se ne vidi: AnimationPlayeri i IdleDetail stoje (_sync_hidden).
+var _paused_hidden: bool = false
+## Skriven rig koji prati obučeno (Level Path, Camp, Arena… dok se ne vide): novi skin se sagradi tek kad se
+## rig opet vidi. Ormar (redizajn 2027-01) oblači na svaki tap, a svaki skriven rig je ~4–6 ms gradnje.
+var _skin_stale: bool = false
+## Vidljiv rig čeka atlas novog skina (pravi se na niti) — prazno = ne čeka.
+var _skin_waiting: String = ""
+## Sagrađeni pogledi koji se sad ne vide (pogled → dijelovi, playeri, tajmer), van stabla. Polje
+## mijenja „front" ↔ „side" na svakom hodu; nova gradnja je 5–9 ms (37–41 čvor), a povratak
+## sagrađenog pogleda ~1,5 ms (FPS b24, greske-katalog #200).
+var _kept_views: Dictionary = {}
+## Build 24 · § 8.5: zvukovi iz klipa — glasnoća (dB) i koliko ih smije još (−1 = bez ograničenja).
+## Polje ih postavi za interakciju (−6 dB, jedan); tap i ostalo ostaju puni.
+var sfx_db: float = 0.0
+var sfx_budget: int = -1
 var _lib_view: String = ""
 var _lib_rm: bool = false
 ## Skin s vlastitim čvorovima (Sir Pip) ima svoju biblioteku: AnimationMixer provjerava putanje
@@ -264,8 +296,108 @@ func _ready() -> void:
 
 
 func _on_cosmetics(_slots: Array) -> void:
+	if not follow_equipped:
+		return
+	if _built and is_inside_tree() and not is_visible_in_tree():
+		_skin_stale = equipped_skin_key() != skin
+		return
+	_skin_stale = false
+	_follow_skin(equipped_skin_key())
+
+
+## Rig se opet vidi, a skin se promijenio dok je bio skriven: sagradi ga (van obavještenja o vidljivosti).
+func _apply_stale_skin() -> void:
+	if not _skin_stale or not is_inside_tree() or not is_visible_in_tree():
+		return
+	_skin_stale = false
 	if follow_equipped:
-		set_skin(equipped_skin_key())
+		_follow_skin(equipped_skin_key())
+
+
+## Vidljiv rig obuče novi skin kad mu je atlas spreman. Atlas koji fali bi se inače napravio u ovom
+## frejmu (atlas_for čeka posao na niti ili radi SVG na glavnom threadu): Pip na polju ispod Ormara
+## je pri prvom oblačenju skina bio 200–300 ms na laptopu (greske-katalog #503). Rig do tada nosi stari.
+func _follow_skin(key: String) -> void:
+	if key.is_empty():
+		key = "classic"
+	if not _built or not is_inside_tree() or (key == skin and _skin_waiting.is_empty()) or atlas_ready(key):
+		_skin_waiting = ""
+		set_skin(key)
+		return
+	request_atlas(key)
+	var waiting := not _skin_waiting.is_empty()
+	_skin_waiting = key
+	if not waiting:
+		_wait_skin_atlas()
+
+
+func _wait_skin_atlas() -> void:
+	while not _skin_waiting.is_empty():
+		if not is_inside_tree():
+			# Van stabla: ponovo kad uđe i vidi se (_sync_hidden → _apply_stale_skin).
+			_skin_waiting = ""
+			_skin_stale = true
+			return
+		await get_tree().process_frame
+		if _skin_waiting.is_empty() or not is_inside_tree():
+			continue
+		if atlas_ready(_skin_waiting):
+			var key := _skin_waiting
+			_skin_waiting = ""
+			if follow_equipped:
+				set_skin(key)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_READY or what == NOTIFICATION_ENTER_TREE:
+		_sync_hidden()
+	elif what == NOTIFICATION_PREDELETE:
+		# Pogledi van stabla nisu djeca: bez ovoga bi ostali kao siročad.
+		_drop_kept_views()
+
+
+## Skriven rig (Pip livade dok je polje zatvoreno, Pip skrivenog Level Patha, pregled u Ormaru…) ne
+## vrti AnimationPlayere ni IdleDetail: stoje na istoj fazi i nastave kad se rig opet vidi
+## (FPS b24, greske-katalog #193). Pauza ide na kraju frejma (ne usred tuđe promjene vidljivosti), a
+## jednokratni klip se prije nje odradi do kraja: ne pusti se pri sljedećem prikazu, a ko čeka
+## animation_finished (polje, _after_pose) dobije ga kao i ranije.
+func _sync_hidden() -> void:
+	if not _built or not is_inside_tree():
+		return
+	var hidden := not is_visible_in_tree()
+	if not hidden and _skin_stale:
+		call_deferred("_apply_stale_skin")
+	if hidden == _paused_hidden:
+		return
+	_paused_hidden = hidden
+	if hidden:
+		call_deferred("_pause_hidden")
+	else:
+		_set_parts_mode(Node.PROCESS_MODE_INHERIT)
+
+
+func _pause_hidden() -> void:
+	if not _paused_hidden or not is_inside_tree() or is_visible_in_tree():
+		return
+	_finish_one_shot(body)
+	_finish_one_shot(overlay)
+	_set_parts_mode(Node.PROCESS_MODE_DISABLED)
+
+
+func _finish_one_shot(p: AnimationPlayer) -> void:
+	if p == null or not p.is_playing() or not p.has_animation(p.current_animation):
+		return
+	var anim := p.get_animation(p.current_animation)
+	var speed := absf(p.get_playing_speed())
+	if anim.loop_mode != Animation.LOOP_NONE or speed <= 0.0:
+		return
+	p.advance((anim.length - p.current_animation_position) / speed + 0.01)
+
+
+func _set_parts_mode(mode: Node.ProcessMode) -> void:
+	for p: Node in [skin_layer, body, overlay, _idle_timer]:
+		if p != null and p.process_mode != mode:
+			p.process_mode = mode
 
 
 static func atlas_for(key: String) -> Dictionary:
@@ -342,6 +474,26 @@ static func _raster_on_main(key: String) -> void:
 	_job_since.erase(key)
 	_atlas.erase(key)
 	_atlas[key] = _atlas_from(_raster(key))
+	_reap_abandoned()
+
+
+## WorkerThreadPool drži callable posla (i u njemu sliku atlasa, 4–8 MB) dok ga niko ne sačeka — napušten
+## posao bi je držao do izlaska iz igre. Dok ih ima, svaki frejm se sačeka svaki koji je završio
+## (završen posao se sačeka odmah, bez blokiranja); posao koji još radi ostaje u listi za _drain_jobs.
+static func _reap_abandoned() -> void:
+	for task_id: int in _abandoned_tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task_id):
+			WorkerThreadPool.wait_for_task_completion(task_id)
+			_abandoned_tasks.erase(task_id)
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop == null:
+		return
+	var hooked := loop.process_frame.is_connected(_reap_abandoned)
+	if _abandoned_tasks.is_empty():
+		if hooked:
+			loop.process_frame.disconnect(_reap_abandoned)
+	elif not hooked:
+		loop.process_frame.connect(_reap_abandoned)
 
 
 static func _pump_jobs() -> void:
@@ -354,7 +506,12 @@ static func _pump_jobs() -> void:
 		return
 	var key: String = _job_queue.pop_front()
 	var job := {}
-	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key))
+	# Visok prioritet (FPS b24, greske-katalog #147): poslovi niskog prioriteta dijele
+	# max(1, 0,3 × jezgre) threadova — na 4 jezgre JEDAN — s pozadinskim učitavanjem
+	# (BackgroundLoad: muzika, zvukovi, cvijeće svih sezona, stranice huba). Raster je čekao
+	# iza njih duže od ATLAS_WAIT_MSEC, pa ga je atlas_ready radio na glavnom threadu: 4 frejma
+	# po 265–300 ms u prvih 25 s na Homeu (Shop traži 5 skinova). I dalje jedan posao odjednom.
+	job["task"] = WorkerThreadPool.add_task(func() -> void: job["raster"] = _raster(key), true, "pip atlas")
 	_jobs[key] = job
 	_job_since[key] = Time.get_ticks_msec()
 	# GDScript u threadu dok se skripte gase pri izlasku = pad (exit 139): sačekaj posao.
@@ -378,6 +535,43 @@ static func _finish_job(key: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(int(job["task"]))
 	_jobs.erase(key)
 	_atlas[key] = _atlas_from(job["raster"])
+
+
+## D4 / D2 (LowRamMode, optimizacija-memorija-start-paket § 8): osloboditi atlase svih skinova osim
+## `keep`. Tekstura nestane kad je ne drži nijedan AtlasTexture (pri ulasku u run je hub već obrisan).
+## Posao na niti za oslobođeni skin se napusti kao u _raster_on_main (_reap_abandoned ga sačeka čim
+## završi), red se očisti. Vraća broj oslobođenih atlasa.
+static func release_atlases_except(keep: Array[String]) -> int:
+	var released := 0
+	for key: String in _atlas.keys():
+		if not keep.has(key):
+			_atlas.erase(key)
+			released += 1
+	for key: String in _jobs.keys():
+		if not keep.has(key):
+			_abandoned_tasks.append(int(_jobs[key]["task"]))
+			_jobs.erase(key)
+	for key: String in _job_queue.duplicate():
+		if not keep.has(key):
+			_job_queue.erase(key)
+	for d: Dictionary in [_job_since, _main_raster]:
+		for key: String in d.keys():
+			if not keep.has(key):
+				d.erase(key)
+	_reap_abandoned()
+	return released
+
+
+## D2: zadržati nošeni skin i skinove živih Pipova (run: igrač, traka napretka), ostale osloboditi.
+static func release_unused_atlases() -> int:
+	var keep: Array[String] = [equipped_skin_key()]
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null:
+		for n in loop.get_nodes_in_group("ui_pip"):
+			var p := n as UiPip
+			if p != null and not p.is_queued_for_deletion() and not keep.has(p.skin):
+				keep.append(p.skin)
+	return release_atlases_except(keep)
 
 
 static func _atlas_from(raster: Dictionary) -> Dictionary:
@@ -423,20 +617,25 @@ static func _raster(key: String) -> Dictionary:
 			imgs[f] = img
 	var order: Array = imgs.keys()
 	order.sort_custom(func(a, b): return imgs[a].get_height() > imgs[b].get_height())
-	var x := 0
+	# Build 24: dio ide u prvi red u koji stane (FFDH), ne samo u zadnji — Frost (1060 px) i
+	# Gardener (1096 px) tako ostaju 1024 × 1024 umjesto 1024 × 2048 (kozmetika-2.md § 6).
+	var shelves: Array = []
 	var y := 0
-	var row := 0
 	var regions: Dictionary = {}
 	for f in order:
 		var im: Image = imgs[f]
-		if x + im.get_width() + 2 > ATLAS_W:
-			x = 0
-			y += row
-			row = 0
-		regions[f] = Rect2(x, y, im.get_width(), im.get_height())
-		x += im.get_width() + 2
-		row = maxi(row, im.get_height() + 2)
-	var h := nearest_po2(maxi(1, y + row))
+		var shelf: Array = []
+		for sh: Array in shelves:
+			if int(sh[2]) + im.get_width() + 2 <= ATLAS_W and im.get_height() + 2 <= int(sh[1]):
+				shelf = sh
+				break
+		if shelf.is_empty():
+			shelf = [y, im.get_height() + 2, 0]
+			shelves.append(shelf)
+			y += im.get_height() + 2
+		regions[f] = Rect2(int(shelf[2]), int(shelf[0]), im.get_width(), im.get_height())
+		shelf[2] = int(shelf[2]) + im.get_width() + 2
+	var h := nearest_po2(maxi(1, y))
 	var atlas := Image.create(ATLAS_W, h, false, Image.FORMAT_RGBA8)
 	atlas.fill(Color(0, 0, 0, 0))
 	for f in regions:
@@ -482,14 +681,23 @@ static func sub(key: String, sprite: Dictionary) -> AtlasTexture:
 	return t
 
 
+## Nova gradnja trenutnog pogleda. Čuvani pogledi se brišu: build() se zove kad se promijeni
+## skin, Reduce motion ili prvi put.
 func build() -> void:
+	_drop_kept_views()
+	_build_view()
+
+
+func _build_view() -> void:
 	data()
 	while get_child_count() > 0:
 		var c := get_child(0)
 		remove_child(c)
 		c.free()
-	nodes.clear()
-	sprites.clear()
+	# Novi rječnici (ne clear): čuvan pogled (_kept_views) drži svoje.
+	nodes = {}
+	sprites = {}
+	basket_node = null
 	body = null
 	overlay = null
 	skin_layer = null
@@ -545,8 +753,13 @@ func build() -> void:
 			s.scale = Vector2.ONE / RASTER
 			nd.add_child(s)
 			sprites[nd.name] = s
+			# Početni okvir: povratak čuvanog pogleda (_reset_parts) vraća ga poslije set_frame.
+			s.set_meta("tex0", s.texture)
+			s.set_meta("off0", s.offset)
 		if is_overlay and not show_overlay:
 			nd.visible = false
+		nd.set_meta("vis0", nd.visible)
+		nd.set_meta("rot0", nd.rotation)
 	_lib_view = view
 	_lib_rm = reduce_motion()
 	_lib_skin = skin if _skin_has_nodes(skin) else ""
@@ -580,6 +793,10 @@ func build() -> void:
 	set_process(false)
 	_built = true
 	_sync_skin_layer()
+	_attach_basket()
+	_sync_hidden()
+	if _paused_hidden:
+		_set_parts_mode(Node.PROCESS_MODE_DISABLED)
 
 
 ## Dodatak skina ide prije braće s istim Godot z i većim z iz paketa (Godot pri istom z
@@ -682,13 +899,36 @@ func set_facing(left: bool) -> void:
 func set_view(v: String) -> void:
 	if v == view and _built:
 		return
-	view = v
 	var cur: String = str(body.current_animation) if body != null else ""
-	build()
+	if _built:
+		_swap_view(v)
+	else:
+		view = v
+		build()
 	if not cur.is_empty():
 		play(cur)
 	elif not loop_id.is_empty():
 		play(loop_id)
+
+
+## Sagradi pogled `v` unaprijed i čuva ga van stabla, kao da je rig već bio u njemu: prvi
+## set_view(v) ga onda vrati (~1,5 ms) umjesto da gradi (5–9 ms). Prikazani pogled ostaje, ali se
+## vrati na stanje gradnje i klip krene ispočetka (kao poslije set_view), pa zovi dok je rig skriven
+## ili miruje. false = ništa nije rađeno (rig nije sagrađen, `v` je prikazan ili već čuvan).
+func prebuild_view(v: String) -> bool:
+	if not _built or v == view or not (_rig.get("views", {}) as Dictionary).has(v):
+		return false
+	if _kept_fits(_kept_views.get(v, {})):
+		return false
+	var cur: String = str(body.current_animation) if body != null else ""
+	var shown := view
+	_swap_view(v)
+	_swap_view(shown)
+	if not cur.is_empty():
+		play(cur)
+	elif not loop_id.is_empty():
+		play(loop_id)
+	return true
 
 
 func set_skin(key: String) -> void:
@@ -703,6 +943,150 @@ func set_skin(key: String) -> void:
 		play(cur)
 	elif not loop_id.is_empty():
 		play(loop_id)
+
+
+## Trenutni pogled ide van stabla (čuva se), a traženi se vrati ako je sagrađen za isti skin,
+## Reduce motion, sjenu i atlas — inače se gradi. Vraćen pogled je kao tek sagrađen: dijelovi u
+## mirovanju, početni okviri, playeri zaustavljeni, IdleDetail od početka.
+func _swap_view(v: String) -> void:
+	var old := _take_view()
+	var kept: Dictionary = _kept_views.get(v, {})
+	_kept_views.erase(v)
+	view = v
+	if _kept_fits(kept):
+		_put_view(kept)
+	else:
+		_free_view(kept)
+		_build_view()
+	_kept_views[str(old["view"])] = old
+
+
+func _take_view() -> Dictionary:
+	# Korpa (#14) ne ide u čuvan pogled: _put_view / _build_view je kače iznova.
+	if basket_node != null and is_instance_valid(basket_node):
+		basket_node.get_parent().remove_child(basket_node)
+		basket_node.queue_free()
+	basket_node = null
+	for p: AnimationPlayer in [skin_layer, body, overlay]:
+		if p != null:
+			p.stop(true)
+	var kids: Array[Node] = []
+	for c in get_children():
+		kids.append(c)
+	for c in kids:
+		remove_child(c)
+	return {
+		"view": view, "kids": kids, "nodes": nodes, "sprites": sprites, "body": body,
+		"overlay": overlay, "skin_layer": skin_layer, "idle": _idle_timer, "skin": skin,
+		"rm": _lib_rm, "lib_skin": _lib_skin, "shadow": show_shadow, "atlas": _atlas.get(skin),
+	}
+
+
+func _kept_fits(k: Dictionary) -> bool:
+	return (not k.is_empty() and str(k["skin"]) == skin and bool(k["rm"]) == reduce_motion()
+		and bool(k["shadow"]) == show_shadow and is_same(k["atlas"], _atlas.get(skin)))
+
+
+func _put_view(k: Dictionary) -> void:
+	nodes = k["nodes"]
+	sprites = k["sprites"]
+	body = k["body"]
+	overlay = k["overlay"]
+	skin_layer = k["skin_layer"]
+	_idle_timer = k["idle"]
+	_lib_view = view
+	_lib_rm = bool(k["rm"])
+	_lib_skin = str(k["lib_skin"])
+	_apply_scale()
+	_reset_parts()
+	for c: Node in k["kids"]:
+		add_child(c)
+	for p: AnimationPlayer in [skin_layer, body, overlay]:
+		if p != null:
+			p.speed_scale = 1.0
+	if _idle_timer != null:
+		_idle_timer.start(float(skin_def(skin).get("idle_detail", {}).get("first_s", 2.5)))
+	set_process(false)
+	_sync_skin_layer()
+	_attach_basket()
+	_sync_hidden()
+	_set_parts_mode(Node.PROCESS_MODE_DISABLED if _paused_hidden else Node.PROCESS_MODE_INHERIT)
+
+
+## Sve što klipovi i polje mijenjaju na dijelovima (položaj, ugao, skala, vidljivost, prozirnost,
+## okvir) nazad na stanje iz gradnje.
+func _reset_parts() -> void:
+	for id in nodes:
+		var nd := nodes[id] as Node2D
+		var rest: Array = nd.get_meta("rest")
+		nd.position = rest[0]
+		# Radijani iz gradnje: rotation_degrees iz „rest" vraćen nazad nije bit-isti.
+		nd.rotation = float(nd.get_meta("rot0", deg_to_rad(float(rest[1]))))
+		nd.scale = rest[2]
+		nd.visible = bool(nd.get_meta("vis0", true))
+		nd.modulate = Color.WHITE
+	for id in sprites:
+		var s := sprites[id] as Sprite2D
+		s.texture = s.get_meta("tex0", null) as Texture2D
+		s.offset = s.get_meta("off0", Vector2.ZERO)
+
+
+func _free_view(k: Dictionary) -> void:
+	for c: Node in k.get("kids", []):
+		if is_instance_valid(c):
+			c.free()
+
+
+func _drop_kept_views() -> void:
+	for v in _kept_views:
+		_free_view(_kept_views[v])
+	_kept_views.clear()
+
+
+## B8: korpa na leđima sa sličicom sjemena (null = skini). Preživi promjenu skina i pogleda.
+func set_basket(seed_tex: Texture2D) -> void:
+	basket_seed = seed_tex
+	if _built:
+		_attach_basket()
+
+
+func has_basket() -> bool:
+	return basket_node != null and is_instance_valid(basket_node) and basket_node.visible
+
+
+func _attach_basket() -> void:
+	if basket_node != null and is_instance_valid(basket_node):
+		basket_node.get_parent().remove_child(basket_node)
+		basket_node.queue_free()
+	basket_node = null
+	if basket_seed == null or crop_head or not BASKET_ATTACH.has(view):
+		return
+	var host := nodes.get("body") as Node2D
+	var a: Dictionary = BASKET_ATTACH[view]
+	var tex: Texture2D = load(str(a["tex"])) as Texture2D if ResourceLoader.exists(str(a["tex"])) else null
+	if host == null or tex == null:
+		return
+	var b := Node2D.new()
+	b.name = "Basket"
+	b.position = a["pos"]
+	b.z_index = int(a["z"])
+	b.z_as_relative = true
+	var art := Sprite2D.new()
+	art.name = "Art"
+	art.texture = tex
+	art.centered = false
+	art.offset = (a["origin"] as Vector2) * BASKET_RASTER
+	art.scale = Vector2.ONE / BASKET_RASTER
+	b.add_child(art)
+	var seed_spr := Sprite2D.new()
+	seed_spr.name = "Seed"
+	seed_spr.texture = basket_seed
+	var side := maxf(1.0, float(maxi(basket_seed.get_width(), basket_seed.get_height())))
+	seed_spr.scale = Vector2.ONE * (float(a["seed_px"]) / side)
+	seed_spr.position = a["seed_at"]
+	b.add_child(seed_spr)
+	host.add_child(b)
+	basket_node = b
 
 
 func place_feet_in(host: Control) -> void:
@@ -736,8 +1120,10 @@ func set_frame(id: String, frame: String) -> void:
 func emit_event(event_name: String, arg: Variant) -> void:
 	# Zvučni događaji iz animations.json (sfx:land, pop, sneeze, bonk, thump, cough, blow) →
 	# pip_* u katalogu; samo Pip koji se vidi i živi (ne poza u Shop listi).
-	if event_name.begins_with("sfx:") and not still and is_visible_in_tree():
-		Sfx.play("pip_" + event_name.substr(4))
+	if event_name.begins_with("sfx:") and not still and is_visible_in_tree() and sfx_budget != 0:
+		Sfx.play("pip_" + event_name.substr(4), -1, 1.0, sfx_db)
+		if sfx_budget > 0:
+			sfx_budget -= 1
 	pip_event.emit(event_name, arg)
 
 
@@ -911,6 +1297,9 @@ func play(id: String) -> void:
 	if still:
 		body.pause()
 	_sync_skin_layer()
+	if _paused_hidden:
+		# Klip pušten skrivenom rigu: odradi se do kraja na kraju frejma (kao da je svirao skriven).
+		call_deferred("_pause_hidden")
 
 
 func _on_body_started(anim_name: StringName) -> void:

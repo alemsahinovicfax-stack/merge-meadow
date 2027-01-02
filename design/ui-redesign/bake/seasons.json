@@ -1,0 +1,218 @@
+{
+	"group": "seasons",
+	"about": "Shop > Seasons (U1, plan-ugradnje § 6.4): pozadine bine cvijeta u pop-upu sezone (flower_bg, 320 px = 116 dp, Lossless po odluci U5). Scena kartice je iz common.json (back, front); dijelovi koji se miču su u atlasu kartice (pack_season_parts.py, seasons_card_src.json). _season_t1..3 se ne peku (mockup ih ne koristi). Korijen je seasons/flower_bg: atlasi kartica (seasons/cards, pack_season_parts.py) nisu ovog manifesta, pa ih provjera zastarjelih slika ne dira.",
+	"art": "design/ui-redesign/art",
+	"out": "game/assets/ui/redesign/seasons/flower_bg",
+	"align": 4,
+	"import": "lossless",
+	"items": [
+		{
+			"tag": "flower_bg.country_bloom",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"clover",
+					"daisy",
+					"buttercup",
+					"tulip",
+					"sunflower",
+					"pumpkin"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/country_bloom/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "country_bloom/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.frost_orchard",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"frost_snowdrop",
+					"ice_crocus",
+					"silver_aconite",
+					"winter_camellia",
+					"hoarfrost_rose",
+					"crystal_peony"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/frost_orchard/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "frost_orchard/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.lantern_meadow",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"dusk_firefly_grass",
+					"paper_lantern_bloom",
+					"evening_primrose",
+					"foxfire_lily",
+					"glow_wisteria",
+					"midnight_lotus"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/lantern_meadow/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "lantern_meadow/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.amber_canopy",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"copper_leaf",
+					"maple_aster",
+					"russet_mallow",
+					"cider_dahlia",
+					"golden_oak_bloom",
+					"amber_magnolia"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/amber_canopy/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "amber_canopy/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.moonlit_warren",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"moon_moss",
+					"nightshade_petal",
+					"silver_harebell",
+					"lunar_orchid",
+					"star_jasmine",
+					"umbral_lily"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/moonlit_warren/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "moonlit_warren/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.coral_tide",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"sea_thrift",
+					"salt_daisy",
+					"tide_anemone",
+					"coral_hibiscus",
+					"pearl_waterlily",
+					"reef_crown"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/coral_tide/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "coral_tide/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.starfall_glade",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"comet_sprig",
+					"nebula_clover",
+					"meteor_daisy",
+					"aurora_tulip",
+					"galaxy_sunburst",
+					"nova_bloom"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/starfall_glade/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "starfall_glade/{flower}_t{tier}.png"
+		},
+		{
+			"tag": "flower_bg.ember_fen",
+			"for": [
+				"flower",
+				"tier"
+			],
+			"vars": {
+				"flower": [
+					"marsh_rush",
+					"peat_violet",
+					"cinder_buttercup",
+					"flame_iris",
+					"smoke_lotus",
+					"fenfire_crown"
+				],
+				"tier": [
+					"1",
+					"2",
+					"3"
+				]
+			},
+			"src": "flower_bg/ember_fen/{flower}_t{tier}.svg",
+			"width": 320,
+			"import": "lossless",
+			"out": "ember_fen/{flower}_t{tier}.png"
+		}
+	]
+}

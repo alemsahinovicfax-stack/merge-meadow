@@ -1,0 +1,136 @@
+{
+  "_note": "Journal frame parameters (spec --jf-*). Keys map 1:1 to the art in journal/*_<frame>.svg. base = no frame. Values for gold/pressed/night start from game/data/cosmetics/cosmetics.json.",
+  "band_radius": 14,
+  "frames": {
+    "base": {
+      "title": "No frame (default)",
+      "paper": "#FFF8F0",
+      "paper_shade": "#F3E6D3",
+      "grain": "dots",
+      "grain_color": "#EBDCC6",
+      "band": "#E9DCC8",
+      "band_edge": "#CBC2B6",
+      "band_w": 6,
+      "plaque": "#FBEDD7",
+      "plaque_ink": "#2D3436",
+      "plaque_edge": "#2D3436",
+      "ribbon": "#FFB88C",
+      "ornament": "leaves",
+      "orn": "#A8E6CF",
+      "orn2": "#FFCCD5",
+      "active": "#FFB88C"
+    },
+    "gold": {
+      "title": "Golden Album",
+      "paper": "#FFF8F0",
+      "paper_shade": "#F6E7C6",
+      "grain": "flecks",
+      "grain_color": "#F0D892",
+      "band": "#E8C44A",
+      "band_edge": "#B8901E",
+      "band_w": 10,
+      "plaque": "#FFD56B",
+      "plaque_ink": "#1A1A14",
+      "plaque_edge": "#B8901E",
+      "ribbon": "#E8C44A",
+      "ornament": "filigree",
+      "orn": "#E8C44A",
+      "orn2": "#F2899F",
+      "active": "#E8C44A"
+    },
+    "pressed": {
+      "title": "Pressed Petals",
+      "paper": "#FFF7EE",
+      "paper_shade": "#F8E3DC",
+      "grain": "petals",
+      "grain_color": "#F7C9D4",
+      "band": "#F2B8C6",
+      "band_edge": "#B8607A",
+      "band_w": 10,
+      "plaque": "#F7C9D4",
+      "plaque_ink": "#2D3436",
+      "plaque_edge": "#B8607A",
+      "ribbon": "#F2899F",
+      "ornament": "petals",
+      "orn": "#F2B8C6",
+      "orn2": "#FFB88C",
+      "active": "#F2B8C6"
+    },
+    "night": {
+      "title": "Night Sky",
+      "paper": "#F7F4FF",
+      "paper_shade": "#E4E2F6",
+      "grain": "stars",
+      "grain_color": "#C9CFEF",
+      "band": "#3B5292",
+      "band_edge": "#1B2650",
+      "band_w": 10,
+      "plaque": "#2F4277",
+      "plaque_ink": "#FFF3C4",
+      "plaque_edge": "#1B2650",
+      "ribbon": "#FFD56B",
+      "ornament": "stars",
+      "orn": "#FFF3C4",
+      "orn2": "#FFD56B",
+      "active": "#3B5292"
+    }
+  },
+  "seasons": {
+    "country_bloom": {
+      "accent": "#93C27A",
+      "accent_ink": "#3E6B2A",
+      "page": "#F4F9EF",
+      "dark": false,
+      "star3": "pumpkin"
+    },
+    "frost_orchard": {
+      "accent": "#A7BDD6",
+      "accent_ink": "#3D5878",
+      "page": "#EEF4FB",
+      "dark": false,
+      "star3": "crystal_peony"
+    },
+    "lantern_meadow": {
+      "accent": "#FFB88C",
+      "accent_ink": "#FFE3B8",
+      "page": "#E9E1F5",
+      "dark": true,
+      "star3": "midnight_lotus"
+    },
+    "amber_canopy": {
+      "accent": "#E07B39",
+      "accent_ink": "#6B3410",
+      "page": "#FBF1DE",
+      "dark": false,
+      "star3": "amber_magnolia"
+    },
+    "moonlit_warren": {
+      "accent": "#4A5290",
+      "accent_ink": "#CFD3FF",
+      "page": "#DFE1FF",
+      "dark": true,
+      "star3": "umbral_lily"
+    },
+    "coral_tide": {
+      "accent": "#F59A8B",
+      "accent_ink": "#7A2E22",
+      "page": "#EAF7F6",
+      "dark": false,
+      "star3": "reef_crown"
+    },
+    "starfall_glade": {
+      "accent": "#342C5C",
+      "accent_ink": "#FFF2BF",
+      "page": "#E6E0FA",
+      "dark": true,
+      "star3": "nova_bloom"
+    },
+    "ember_fen": {
+      "accent": "#C8643A",
+      "accent_ink": "#FFB074",
+      "page": "#F7E4D8",
+      "dark": true,
+      "star3": "fenfire_crown"
+    }
+  }
+}

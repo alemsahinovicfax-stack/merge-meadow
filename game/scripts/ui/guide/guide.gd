@@ -75,7 +75,10 @@ static func rect_of(c: CanvasItem) -> Rect2:
 	if c is Control:
 		var ctl := c as Control
 		var xf := ctl.get_global_transform_with_canvas()
-		return Rect2(xf.origin, ctl.size * xf.get_scale())
+		# Build 24 · K11 (katalog #170): omeđujući pravougaonik transformisanog recta. Zrcaljen čvor
+		# (traka napretka ljevaka, scale.x < 0) — `get_scale()` tada vrati minus na Y (zrcaljenje
+		# čita kao okret 180°), pa `size * get_scale()` daje pogrešan pravougaonik.
+		return xf * Rect2(Vector2.ZERO, ctl.size)
 	var n := c as Node2D
 	if n != null:
 		return Rect2(n.get_global_transform_with_canvas().origin, Vector2.ZERO)

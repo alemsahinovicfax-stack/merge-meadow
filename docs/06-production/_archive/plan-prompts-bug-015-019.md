@@ -9,7 +9,7 @@ povezano:
 ai_sažetak: "Copy-paste Plan-mode promptovi Bug-015–019 — jedan chat + Plan mode po stavci."
 ---
 
-> **Arhivirano 2026-09-07** — svih 5 bugova (015–019) ✅ zatvoreno, vidi [[../d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
+> **Arhivirano 2026-09-07** — svih 5 bugova (015–019) ✅ zatvoreno, vidi [[d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
 
 # Plan promptovi — Bug-015 do Bug-019
 

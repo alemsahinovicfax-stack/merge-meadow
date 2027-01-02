@@ -9,6 +9,11 @@ extends HubPressable
 ## Coin cijena (design_handoff_ads_only · coin_price.json): sa `size_key` (S sezona, M Looks i
 ## Boosters) dugme je fiksne širine u svim stanjima i crta ga UiCoinPrice — potvrda = SVG kvačica
 ## umjesto novčića + traka 3 s; kupovina = mint „✓ Yours" + prsten 0,42 s (0,6 s), pa kupljeno.
+## Redizajn (U0a): stanja iz 4 speca su opt-in i samo uz `size_key` — coins.buy_flowers, home,
+## wear, wearing, take_off, yours, max, na, unlock, locked, progress, done (UiShopV2.*_STATE) i
+## `confirm_mint` (potvrda mint, kit v1: Looks / Boosters; Seasons ostaje ink). na / locked se
+## ponašaju kao coins.short (drhtaj, `ui_denied`, `short_tapped` — stranica kaže zašto).
+## Dugme čija radnja pušta svoj zvuk: `tap_sfx = ""` (ili stanje koje je već tiho).
 
 signal short_tapped
 
@@ -24,6 +29,17 @@ var price: String = ""
 var owned_label: String = "Yours"
 ## Premium Looks kartica: kupljen a nenošen skin — tap na „✓ Yours" ga obuče.
 var owned_tappable: bool = false
+## Potvrda u mint boji (kit v1) umjesto ink sa zlatnom kvačicom.
+var confirm_mint: bool = false
+## Dugme na kartici koja se tapka (ShopCard.tappable, Looks): dok dugme ništa ne radi („✓ Wearing"),
+## dodir prolazi do kartice ispod (otvori pop-up) — tap na karticu nikad nije mrtav (vlasnik 31. 12.:
+## „kad kliknem … ništa se ne dešava"). Podrazumijevano false: ostale kartice kao prije.
+var pass_when_idle: bool = false:
+	set(v):
+		pass_when_idle = v
+		_sync_pass()
+## Dodatno za lica redizajna: `flower_tex` + `flowers` (coins.buy_flowers), `done` + `total` (progress).
+var extra: Dictionary = {}
 ## UiCoinPrice veličina (S / M / L); prazno = stara širina po sadržaju (Support, samo IAP).
 var size_key: String = "":
 	set(v):
@@ -42,10 +58,13 @@ var _bar_tween: Tween
 var _ring_k: float = -1.0
 var _buying: bool = false
 var _buy_tween: Tween
+var _knob_k: float = 0.0
+var _knob_tween: Tween
 
 
 func _ready() -> void:
 	super()
+	_sync_pass()
 	_coin_tex = UiAssets.get_chrome_icon("icon_coin")
 	custom_minimum_size = Vector2(UiShopV2.BUTTON_MIN_W, UiShopV2.BUTTON_H + UiShopV2.SHADOW_BUTTON_Y)
 	_fit()
@@ -56,11 +75,15 @@ func _ready() -> void:
 func configure(p_state: String, p_price: String, p_owned_label: String = "Yours", pop: bool = true) -> void:
 	var changed := p_state != state
 	var bought := changed and state == UiShopV2.COINS_CONFIRM \
-		and p_state in [UiShopV2.OWNED_STATE, UiShopV2.PLAY_STATE]
+		and p_state in [UiShopV2.OWNED_STATE, UiShopV2.PLAY_STATE, UiShopV2.WEAR_STATE, UiShopV2.WEARING_STATE,
+			UiShopV2.YOURS_STATE, UiShopV2.MAX_STATE, UiShopV2.HOME_STATE, UiShopV2.SWITCH_OFF_STATE,
+			UiShopV2.SWITCH_ON_STATE]
+	var switch_from := state in _SWITCH and p_state in _SWITCH and changed
 	state = p_state
 	price = p_price
 	owned_label = p_owned_label
 	disabled = not is_tappable()
+	_sync_pass()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_tappable() else Control.CURSOR_ARROW
 	_fit()
 	set_process(state == UiShopV2.MONEY_BUSY)
@@ -70,7 +93,28 @@ func configure(p_state: String, p_price: String, p_owned_label: String = "Yours"
 		_play_buying()
 	if changed and pop and is_inside_tree():
 		_pop()
+	_sync_knob(switch_from)
 	queue_redraw()
+
+
+## pass_when_idle: ugašeno dugme ne hvata miš ni prst (kartica ispod ih dobije); inače kao HubPressable._ready.
+func _sync_pass() -> void:
+	if not is_inside_tree():
+		return
+	if pass_when_idle and disabled:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		mouse_filter = Control.MOUSE_FILTER_PASS if _in_scroll else Control.MOUSE_FILTER_STOP
+
+
+## Stanja redizajna koja su tap (ostala: wearing, yours, max, progress, done — ništa).
+const _TAPPABLE_V2: Array[String] = [UiShopV2.COINS_BUY_FLOWERS, UiShopV2.HOME_STATE, UiShopV2.WEAR_STATE,
+	UiShopV2.TAKE_OFF_STATE, UiShopV2.NA_STATE, UiShopV2.UNLOCK_STATE, UiShopV2.LOCKED_STATE,
+	UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE]
+## Trail v2: prekidač On / Off u dugmetu (kružić klizi UiSettings.TOGGLE_SEC; uz Reduce motion skoči).
+const _SWITCH: Array[String] = [UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE]
+## Odbijen tap (kao coins.short): drhtaj + `ui_denied` + `short_tapped`.
+const _DENIED: Array[String] = [UiShopV2.COINS_SHORT_STATE, UiShopV2.NA_STATE, UiShopV2.LOCKED_STATE]
 
 
 ## Traka potvrde: puna kad se uđe u coins.confirm, skupi se za T_CONFIRM_TIMEOUT.
@@ -92,14 +136,19 @@ func _set_bar(k: float) -> void:
 
 
 ## Kupljeno iz potvrde: 0,6 s mint „✓ Yours" + prsten (0,42 s), pa krajnje stanje.
+## Reduce motion (audit b24): bez prstena koji se širi; „✓ Yours" ostaje isto vrijeme.
 func _play_buying() -> void:
 	if _buy_tween != null and _buy_tween.is_valid():
 		_buy_tween.kill()
 	_buying = true
-	_ring_k = 0.0
 	_buy_tween = create_tween()
-	_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	if UiMotion.fx():
+		_ring_k = 0.0
+		_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	else:
+		_ring_k = -1.0
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING)
 	_buy_tween.tween_callback(func() -> void:
 		_buying = false
 		_ring_k = -1.0
@@ -116,6 +165,18 @@ func is_buying() -> bool:
 	return _buying
 
 
+## N-65: dugme dobije drugu stvar (pop-up ‹ ›) — „✓ Yours" prošle kupovine ne prelazi na nju.
+func reset_buying() -> void:
+	if _buy_tween != null and _buy_tween.is_valid():
+		_buy_tween.kill()
+	_buy_tween = null
+	_buying = false
+	_ring_k = -1.0
+	# Druga stvar: kružić prekidača stoji tamo gdje je njeno stanje (ne klizi od prošle stvari).
+	_sync_knob(false)
+	queue_redraw()
+
+
 ## Stanje lica u UiCoinPrice rječniku; "" = staro crtanje (money.busy / money.dim).
 func coin_face() -> String:
 	if _buying:
@@ -126,13 +187,39 @@ func coin_face() -> String:
 		UiShopV2.COINS_SHORT_STATE:
 			return UiCoinPrice.SHORT
 		UiShopV2.COINS_CONFIRM:
-			return UiCoinPrice.CONFIRM
+			return UiCoinPrice.CONFIRM_MINT if confirm_mint else UiCoinPrice.CONFIRM
 		UiShopV2.OWNED_STATE:
 			return UiCoinPrice.OWNED
 		UiShopV2.PLAY_STATE:
 			return UiCoinPrice.PLAY
 		UiShopV2.MONEY_BUY:
 			return UiCoinPrice.EUR
+		UiShopV2.COINS_BUY_FLOWERS:
+			return UiCoinPrice.BUY_FLOWERS
+		UiShopV2.HOME_STATE:
+			return UiCoinPrice.HOME
+		UiShopV2.WEAR_STATE:
+			return UiCoinPrice.WEAR
+		UiShopV2.WEARING_STATE:
+			return UiCoinPrice.WEARING
+		UiShopV2.TAKE_OFF_STATE:
+			return UiCoinPrice.TAKE_OFF
+		UiShopV2.SWITCH_OFF_STATE:
+			return UiCoinPrice.SWITCH_OFF
+		UiShopV2.SWITCH_ON_STATE:
+			return UiCoinPrice.SWITCH_ON
+		UiShopV2.YOURS_STATE, UiShopV2.MAX_STATE:
+			return UiCoinPrice.YOURS
+		UiShopV2.NA_STATE:
+			return UiCoinPrice.NA
+		UiShopV2.UNLOCK_STATE:
+			return UiCoinPrice.UNLOCK
+		UiShopV2.LOCKED_STATE:
+			return UiCoinPrice.LOCKED
+		UiShopV2.PROGRESS_STATE:
+			return UiCoinPrice.PROGRESS
+		UiShopV2.DONE_STATE:
+			return UiCoinPrice.DONE
 	return ""
 
 
@@ -141,7 +228,7 @@ func is_tappable() -> bool:
 	if state == UiShopV2.OWNED_STATE:
 		return owned_tappable
 	return state in [UiShopV2.COINS_BUY, UiShopV2.COINS_CONFIRM, UiShopV2.COINS_SHORT_STATE,
-		UiShopV2.MONEY_BUY, UiShopV2.PLAY_STATE]
+		UiShopV2.MONEY_BUY, UiShopV2.PLAY_STATE] or state in _TAPPABLE_V2
 
 
 func shake() -> void:
@@ -164,7 +251,7 @@ func _set_shake(x: float) -> void:
 ## coins.short: tap drhti i javi „fali coina" — istim putem kao svaki tap (HubPressable),
 ## pa u skrolu okida tek na puštanje i povlačenje preko dugmeta skrola listu.
 func _emit_clicked() -> void:
-	if state == UiShopV2.COINS_SHORT_STATE:
+	if state in _DENIED:
 		shake()
 		Sfx.play("ui_denied")
 		short_tapped.emit()
@@ -173,13 +260,40 @@ func _emit_clicked() -> void:
 
 
 ## Potvrda coin kupovine i „Owned → obuci" puštaju svoj zvuk (coins_spend / wear); Play svoj.
+## Redizajn: Open on Home = `ui_play`; Wear / Take off puštaju `wear` iz radnje; `tap_sfx = ""`
+## utiša i ostala stanja (dugme čija radnja ima svoj zvuk).
 func _tap_sound() -> String:
 	match state:
-		UiShopV2.COINS_CONFIRM, UiShopV2.OWNED_STATE:
+		UiShopV2.COINS_CONFIRM, UiShopV2.OWNED_STATE, UiShopV2.WEAR_STATE, UiShopV2.TAKE_OFF_STATE, \
+				UiShopV2.SWITCH_OFF_STATE, UiShopV2.SWITCH_ON_STATE:
 			return ""
-		UiShopV2.PLAY_STATE:
+		UiShopV2.PLAY_STATE, UiShopV2.HOME_STATE:
 			return "ui_play"
-	return "ui_tap"
+	return "ui_tap" if not tap_sfx.is_empty() else ""
+
+
+## Položaj kružića prekidača: klizi kad se prekidač prebaci (off ↔ on), inače stoji na kraju stanja.
+func _sync_knob(slide: bool) -> void:
+	var goal := 1.0 if state == UiShopV2.SWITCH_ON_STATE else 0.0
+	if _knob_tween != null and _knob_tween.is_valid():
+		_knob_tween.kill()
+	_knob_tween = null
+	if not slide or not is_inside_tree() or not UiMotion.fx():
+		_knob_k = goal
+		return
+	_knob_tween = create_tween()
+	_knob_tween.tween_method(_set_knob, _knob_k, goal, UiSettings.TOGGLE_SEC) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _set_knob(k: float) -> void:
+	_knob_k = k
+	queue_redraw()
+
+
+## Kružić prekidača (0 lijevo … 1 desno) — za testove.
+func knob_k() -> float:
+	return _knob_k
 
 
 func _apply_state() -> void:
@@ -238,7 +352,18 @@ func _draw() -> void:
 		var label := price
 		if face in [UiCoinPrice.OWNED, UiCoinPrice.BUYING]:
 			label = owned_label if face == UiCoinPrice.OWNED else UiShopV2.S_YOURS
-		UiCoinPrice.draw(self, Vector2(_shake_x, 0.0), size_key, face, label, _press_k, _bar_k, _ring_k)
+		elif state == UiShopV2.MAX_STATE:
+			label = "Max"
+		elif face in [UiCoinPrice.HOME, UiCoinPrice.WEAR, UiCoinPrice.WEARING, UiCoinPrice.TAKE_OFF,
+				UiCoinPrice.YOURS, UiCoinPrice.NA, UiCoinPrice.UNLOCK, UiCoinPrice.LOCKED, UiCoinPrice.DONE,
+				UiCoinPrice.SWITCH_OFF, UiCoinPrice.SWITCH_ON]:
+			# Podrazumijevani owned_label („Yours") = tekst lica (S_HOME, S_WEAR…); inače owned_label.
+			label = "" if owned_label == UiShopV2.S_YOURS else owned_label
+		var ex := extra
+		if face in [UiCoinPrice.SWITCH_OFF, UiCoinPrice.SWITCH_ON]:
+			ex = extra.duplicate()
+			ex["knob"] = _knob_k
+		UiCoinPrice.draw(self, Vector2(_shake_x, 0.0), size_key, face, label, _press_k, _bar_k, _ring_k, ex)
 		return
 	var w := custom_minimum_size.x
 	var flat := state in [UiShopV2.COINS_SHORT_STATE, UiShopV2.MONEY_DIM, UiShopV2.OWNED_STATE, UiShopV2.MONEY_BUSY]

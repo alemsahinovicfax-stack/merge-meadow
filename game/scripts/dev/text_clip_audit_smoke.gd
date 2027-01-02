@@ -18,6 +18,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s res://scripts/dev/text_clip_audit_smoke.gd
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 const DEBUG_GD := "res://scripts/autoload/game_state_debug.gd"
 ## Settings na zatvaranju snimi settings.cfg (i Reduce motion iz testa) — vraća se na kraju.
 const SETTINGS_CFG := "user://settings.cfg"
@@ -307,6 +308,8 @@ func _setup_state() -> void:
 			unlocked.append(id)
 	_gs.call("set_active_season", SID)
 	_gs.call("mark_tutorial_complete")
+	# Build 24 (J2): Shop se provjerava s redom „Free coins" (kako izgleda kad se mjesta uključe).
+	_gs.get("rewarded_spots").call("set_switches", true, true)
 	_gs.set("home_season_field_open", false)
 	_gs.set("wallet_coins", 2400)
 	_gs.set("seed_bag", BAG.duplicate())
@@ -320,6 +323,16 @@ func _setup_state() -> void:
 		found[tp] = true
 
 
+## Stanje, ne vrijeme (#115): sheet klizi najviše 1/30 s po frejmu (SheetSlide), pa na sporom
+## laptopu poslije „0,6 s" još putuje — tekst koji tada viri ispod ruba stranice bi se brojao
+## kao odsječen. Audit tek kad sheet stane.
+func _sheet_still(home: Node, panel_prop: String) -> void:
+	var panel := home.get(panel_prop) as Control
+	await _wait(0.1)
+	await SmokeWait.until(func() -> bool: return panel == null or not SheetSlide.is_running_on(panel), 10.0)
+	await _wait(0.1)
+
+
 func _audit_home() -> void:
 	var home := await _go(MetaHubPages.MAIN)
 	var stage: Node = home.get_node("%SeasonStage")
@@ -331,13 +344,34 @@ func _audit_home() -> void:
 	await _wait(0.8)
 	await _audit("home field")
 	home.call("_open_upgrades_sheet")
-	await _wait(0.6)
+	await _sheet_still(home, "upgrades_panel")
 	await _audit("upgrades sheet")
 	home.call("_close_upgrades_sheet")
 	home.call("_open_basket_picker")
-	await _wait(0.6)
+	await _sheet_still(home, "picker_panel")
 	await _audit("basket picker")
 	home.call("_close_basket_picker")
+	# Build 23 · G1: modal Daily goals (Claim, bonus, „New goals tomorrow", red „Added from yesterday").
+	var dg: Object = _gs.get("daily_goals")
+	_gs.call("ensure_daily_goals")
+	var goals: Array = dg.get("goals")
+	if goals.size() == 3:
+		goals[0]["p"] = int(goals[0]["t"])
+		dg.set("carry", {"coins": 60, "seeds": 3, "type": ""})
+	home.call("_open_daily_goals")
+	await _wait(0.6)
+	await _audit("daily goals")
+	for g in goals:
+		g["p"] = int(g["t"])
+		g["c"] = true
+	dg.set("bonus_claimed", true)
+	var panel: Node = home.call("get_goals_panel")
+	if panel != null:
+		panel.call("sync")
+	await _wait(0.2)
+	await _audit("daily goals all claimed")
+	home.call("close_daily_goals", false)
+	await _wait(0.3)
 	var wardrobe: Node = home.get("wardrobe_sheet")
 	if wardrobe != null:
 		wardrobe.call("open", SID, false)
@@ -354,6 +388,23 @@ func _audit_home() -> void:
 		await _wait(0.4)
 	stage.call("close_season_field", false)
 	await _wait(0.4)
+
+
+## Build 24 (§ 8.6): detalj cvijeta — najduža imena / rečenice sezone (repovi „g" u Magnolia).
+func _audit_journal_detail() -> void:
+	var journal := _page(MetaHubPages.COLLECTION)
+	if journal == null or not journal.has_method("open_flower_detail"):
+		_fail("journal detail: page or open_flower_detail missing")
+		return
+	for tp in ["amber_magnolia", "golden_oak_bloom", "copper_leaf"]:
+		journal.call("open_flower_detail", tp, false)
+		await _frames(3)
+		if not bool(journal.call("is_flower_detail_open")):
+			_fail("journal detail: %s did not open" % tp)
+			continue
+		await _audit("journal_detail_%s" % tp)
+		journal.call("close_flower_detail", false)
+		await _frames(2)
 
 
 func _audit_camp() -> void:
@@ -437,6 +488,21 @@ func _audit_update_screen() -> void:
 	await _frames(2)
 
 
+## Build 23 (b): poruka „Update the game" (save iz novije verzije) preko huba.
+func _audit_save_newer_notice() -> void:
+	var hub := _hub()
+	_gs.set("save_from_newer", true)
+	_gs.set("save_newer_notice_seen", false)
+	hub.call("_show_save_newer_notice")
+	await _wait(0.6)
+	if hub.get_node_or_null("SaveNewerNotice") == null:
+		_fail("save newer notice did not open for the audit")
+	await _audit("save newer notice")
+	hub.call("close_save_newer_notice")
+	_gs.set("save_from_newer", false)
+	await _wait(0.4)
+
+
 func _audit_run() -> void:
 	change_scene_to_file(RUN_SCENE)
 	await _wait_scene(func(sc: Node) -> bool: return sc.has_method("_on_pause_pressed"), 2.0)
@@ -475,9 +541,11 @@ func _run() -> void:
 		await _audit("arena")
 		await _go(MetaHubPages.COLLECTION)
 		await _audit("journal")
+		await _audit_journal_detail()
 		await _audit_shop()
 		await _audit_settings()
 		await _audit_update_screen()
+		await _audit_save_newer_notice()
 		await _audit_run()
 	print("text_clip_audit_smoke: %d screens, %d text nodes checked, %.0f s" % [
 		_screens, _checked, float(Time.get_ticks_msec() - t0) / 1000.0])
@@ -492,6 +560,7 @@ func _run() -> void:
 
 	_gs.set("garden_crystal_stash", {})
 	_gs.set("reduce_motion", false)
+	_gs.get("rewarded_spots").call("load_config")
 	if _had_cfg:
 		var c := FileAccess.open(SETTINGS_CFG, FileAccess.WRITE)
 		c.store_string(_cfg_backup)

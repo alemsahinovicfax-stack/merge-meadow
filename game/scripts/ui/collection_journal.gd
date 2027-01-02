@@ -1,569 +1,829 @@
 extends Control
 
-## Journal / Bloom Album — smjer 1a (design_handoff_journal).
-## PageHead 175 + lista. NEW ostaje vidljiv cijelu posjetu iako se tab badge
-## briše na otvaranje. Sezonska poglavlja i auto-scroll na prvi NEW.
-## Redoslijed (2026-10-06): aktivna sezona, pa djelimično otključane, pa potpune, pa bez
-## ijednog cvijeta (UiJournal.order_seasons). Lista se puni po 3 sezone: prve tri, a kad igrač
-## skrola do kraja učitanog, sljedeće tri — i tako dok ne ponestane sezona.
-## FIX-TEL 2026-11 (štekanje pri svakom ulasku na telefonu):
-##  · redovi se grade i dok stranica NIJE na ekranu (prewarm iz huba, tik na process_frame —
-##    process_mode stranice je tada DISABLED), pa ulazak zatekne gotovu listu;
-##  · izlazak više ne skraćuje listu, a novi napredak (kept 3 → 4, nova sezona na vrhu) ne ruši
-##    sezone: grupa se prepozna po sezoni i samo premjesti / osvježi; gradi se samo ono što fali.
+## Journal (Bloom Album) — redizajn U4 (spec `design/ui-redesign/journal/spec.md`, plan-ugradnje § 6.7).
+## Školjka: zaglavlje (pločica s trakom-oznakom „Bloom Album" + „N / M blooms kept"), segment
+## Album · Seasons · Blooms, paneli (JournalAlbum, JournalContents, JournalIndex), okvir iz Ormara
+## (JournalFrameStyle), kuke huba (U0b) i detalj cvijeta.
+##
+## Priprema (FPS pravila 6, 12, 14): `hub_prewarm_step` gradi stranicu Albuma, sljedeću stranicu, sadržaj
+## i indeks u komadima ≤ 2,5 ms dok je hub miran, pa prvo crtanje svakog dijela plati ispod pokrivača
+## huba (`draw_under_cover`, jedan dio po frejmu). Ulazak u Journal zatekne sve gotovo.
+## Stari API za testove i druge ekrane ostaje (open_flower_detail, row_for → kartica, …).
 
-const JournalRow := preload("res://scripts/ui/collection_journal_row.gd")
+const FlowerDetailSheet := preload("res://scripts/ui/flower_detail_sheet.gd")
 
-const SEASONS_PER_CHUNK := 3
-## Rad po frejmu (µs): učitavanje tekstura + gradnja redova; uvijek bar jedan red.
-## 3 ms (perf 2026-10-09; bilo 6): novi redovi se još i raspoređuju i prvi put crtaju u istom
-## frejmu, pa je 6 ms budžeta uz to prelazilo 16,7 ms dok igrač skrola.
-const FRAME_BUDGET_USEC := 3000
-## Gradnja u pozadini (igrač je na drugoj stranici): jedan red svaki N-ti frejm, da stranica
-## koju gleda (Arena, Home) ne plati Journal.
-const BACKGROUND_EVERY_N_FRAMES := 3
-## Dok igrač gleda Journal: najviše jedan red, svaki N-ti frejm (FIX-TEL-2 2026-11-12). Red se
-## gradi, raspoređuje i prvi put crta u istom frejmu — na telefonu je više njih u nizu trzalo.
-## Sezona zato odmah zauzme punu visinu, a mjesta redova drži „kostur" s natpisom Loading….
-const ACTIVE_EVERY_N_FRAMES := 2
-const ROW_FADE_SEC := 0.16
-## Sljedeće tri sezone kreću kad je do kraja učitanog ostalo manje od ovoga (px).
-const LOAD_AHEAD_PX := 400.0
+const TAB_ALBUM := "album"
+const TAB_SEASONS := "seasons"
+const TAB_BLOOMS := "blooms"
+const TABS := [TAB_ALBUM, TAB_SEASONS, TAB_BLOOMS]
+const TITLE := "Bloom Album"
+const HEAD_TOP := 4.0
+const SEG_PAD := 8.0               # 3 CSS
+const CORNER := 144.0              # 54 CSS
+const TOTAL_ICON := 69.0           # 26 CSS
+## Koraci pokrivača (pravilo 14): dio koji se crta iza pozadine huba u svom frejmu.
+const COVER_PARTS := ["album", "spare", "contents", "index", "detail"]
+const TOAST_Y := 300.0
+## Collect N (spec § 7): razmak između cvjetova i najviše novčića u zraku za cijelu sezonu.
+const COLLECT_STAGGER_SEC := 0.09
+const COLLECT_MAX_AIR := 24
 
-@onready var root_vbox: VBoxContainer = %RootVBox
-@onready var page_head: VBoxContainer = %PageHead
-@onready var title_row: HBoxContainer = %TitleRow
-@onready var title_accent: Panel = %TitleAccent
-@onready var title_label: Label = %BloomAlbumTitle
-@onready var golden_plaque: PanelContainer = %GoldenPlaque
-@onready var plaque_label: Label = %PlaqueLabel
-@onready var divider_gap: Control = %DividerGap
-@onready var list_scroll: ScrollContainer = %ListScroll
-@onready var list: VBoxContainer = %List
+
+## Stranica Albuma na kojoj je igrač bio u ovoj sesiji (spec § 3.2: povratak u Journal je vraća).
+## Statična: hub se poslije runa učita ponovo, sesija ne.
+static var _session_sid: String = ""
+
 @onready var back_button: UiClickButton = %BackButton
-@onready var golden_edge: Panel = %GoldenFrameEdge
-@onready var golden_band: Panel = %GoldenFrameGold
-## Prozor liste (design_handoff_settings_fixes · A): GL Compat ne reže crtanje, pa sve van
-## prozora pokrivaju četiri neprozirna poklopca iznad liste, pa obrub prozora (z 3 / 4).
-@onready var cap_top: ColorRect = %CapTop
-@onready var cap_bottom: ColorRect = %CapBottom
-@onready var cap_left: ColorRect = %CapLeft
-@onready var cap_right: ColorRect = %CapRight
-@onready var window_rim: Panel = %WindowRim
-@onready var grabber: Panel = %Grabber
 
-## Sezone u redoslijedu prikaza: [{sid, entries, kept, total, unlocked}].
-var _order: Array[Dictionary] = []
-## Sezone koje su na listi (ili u gradnji), istim redom:
-## [{sid, group, gap, rows, sig, entries, count_label, count_text, dead}].
-var _groups: Array[Dictionary] = []
-## Redovi koji čekaju gradnju: [{g (grupa), row (indeks u g.entries)}].
-var _work: Array[Dictionary] = []
-var _building: bool = false
-var _tick_connected: bool = false
-var _bg_frame: int = 0
-var _bottom: Control = null
-var _top: Control = null
-var _new_snapshot: Dictionary = {}
-## Build 22 (izmjena 8): ulazak ne skrola do novog cvijeta — lista uvijek počinje od vrha,
-## pa je sezona na vrhu (aktivna) cijela na ekranu. NEW oznake i zvuk ostaju.
-var _has_new: bool = false
-## Igrač je na stranici: tek tada skrol do kraja učitava sljedeće tri (posle izlaska
-## skraćivanje liste pomjeri skrol, a to ne smije odmah vratiti obrisane sezone).
+var frame_style: JournalFrameStyle = JournalFrameStyle.from_key(JournalFrameStyle.KEY_BASE)
+
+var _head: _Head
+var _seg: _Segment
+var _panels: Control
+var _album: JournalAlbum
+var _contents: JournalContents
+var _index: JournalIndex
+var _frame: _Frame
+var _tab: String = TAB_ALBUM
+var _tab_tween: Tween = null
+var _thumb_pos: float = 0.0
+var _entries: Array = []
+var _pages: Array[Dictionary] = []
 var _active: bool = false
-var _golden: bool = false
+var _has_new: bool = false
+## Cvjetovi s NEW u ovoj posjeti (type_id → true); vidi _visit_entries. Prazno van posjete.
+var _visit_new: Dictionary = {}
+var _detail: Control = null
+var _toast: PopupToast = null
+## Priprema u komadima: faza ("data" → "head" → "album" → "contents" → "index" → "cover" → "done").
+var _prep: String = "data"
+## Komadi pripreme prije knjige: ulazak u Journal dok je priprema ovdje uzme novu sliku sam.
+const PREP_DATA: Array[String] = ["data", "pages", "lists", "lists_index", "head"]
+var _cover_i: int = 0
+var _cover_item: CanvasItem = null
+var _claim_lock: bool = false
+var _page_covered: bool = false
 
 
 func _ready() -> void:
 	if not GameState.cosmetics_changed.is_connected(_on_cosmetics_changed):
 		GameState.cosmetics_changed.connect(_on_cosmetics_changed)
 	$Bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$Bg.color = UiJournal.PAGE_BG
 	back_button.clicked.connect(_on_back_pressed)
-	list_scroll.get_v_scroll_bar().value_changed.connect(_on_scrolled)
-	list_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_grabber())
-	# Build 22: ★3 kristal je dugme u listi (HubPressable pojede emulirani miš) — skrol prstom
-	# preko cijele liste, kao Shop i Settings, pa potez koji počne na kristalu skrola.
-	TouchScroller.attach(list_scroll)
-	list.resized.connect(_update_grabber)
-	grabber.add_theme_stylebox_override("panel", UiJournal.grabber_style())
-	_style_head()
+	add_to_group(UiMotion.RM_GROUP)
+	_build()
+	_apply_frame()
+	resized.connect(_layout)
+	_layout()
 	if GameState.is_meta_hub_embedded(self):
-		_apply_frame()
 		return
 	_begin_visit()
 
 
-## Sezone koje se još učitavaju (imaju kostur „Loading…") — testovi.
-func loading_season_count() -> int:
-	var n := 0
-	for g in _groups:
-		var skel: Variant = g.get("skel")
-		if skel != null and is_instance_valid(skel):
-			n += 1
-	return n
+func _build() -> void:
+	_head = _Head.new()
+	_head.shell = self
+	add_child(_head)
+	_seg = _Segment.new()
+	_seg.shell = self
+	add_child(_seg)
+	_panels = Control.new()
+	_panels.name = "Panels"
+	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panels)
+	_album = JournalAlbum.new()
+	_panels.add_child(_album)
+	_album.details_requested.connect(func(id: String, _c: JournalFlowerCard) -> void: open_flower_detail(id))
+	_album.mystery_requested.connect(func(id: String, _c: JournalFlowerCard) -> void: _show_mystery(id))
+	_album.claim_requested.connect(_on_claim)
+	_album.collect_all_requested.connect(_on_collect_all)
+	_album.navigate_requested.connect(_on_navigate)
+	_album.page_changed.connect(func(_sid: String) -> void: _head.queue_redraw())
+	_contents = JournalContents.new()
+	_contents.visible = false
+	_panels.add_child(_contents)
+	_contents.page_requested.connect(func(sid: String) -> void: open_season_page(sid))
+	_contents.rewards_requested.connect(func() -> void: select_tab(TAB_BLOOMS, true, "rewards"))
+	_index = JournalIndex.new()
+	_index.visible = false
+	_panels.add_child(_index)
+	_index.page_requested.connect(func(sid: String) -> void: open_season_page(sid))
+	_index.details_requested.connect(func(id: String, _t: Control) -> void: open_flower_detail(id))
+	_index.mystery_requested.connect(func(id: String, _t: Control) -> void: _show_mystery(id))
+	_frame = _Frame.new()
+	_frame.shell = self
+	add_child(_frame)
+	move_child(back_button, -1)
+	back_button.visibility_changed.connect(_layout)
 
 
-## Učitane sezone i redoslijed (testovi).
-func loaded_season_count() -> int:
-	return _groups.size()
-
-
-func total_season_count() -> int:
-	return _order.size()
-
-
-func is_building() -> bool:
-	return _building
-
-
-func season_order() -> Array[String]:
-	var out: Array[String] = []
-	for s in _order:
-		out.append(str(s["sid"]))
-	return out
-
-
-func _exit_tree() -> void:
-	_set_building(false)
-
-
-## Gradnja ide na SceneTree.process_frame, ne u _process: stranica van ekrana ima
-## process_mode DISABLED (hub), a lista se mora graditi baš tada.
-func _set_building(on: bool) -> void:
-	_building = on
-	var tree := get_tree() if is_inside_tree() else null
-	if tree == null:
-		_tick_connected = false
-		return
-	if on and not _tick_connected:
-		tree.process_frame.connect(_build_tick)
-		_tick_connected = true
-	elif not on and _tick_connected:
-		if tree.process_frame.is_connected(_build_tick):
-			tree.process_frame.disconnect(_build_tick)
-		_tick_connected = false
-
-
-func _build_tick() -> void:
-	if not _building or list == null:
-		_set_building(false)
-		return
-	_bg_frame += 1
-	if _bg_frame % (ACTIVE_EVERY_N_FRAMES if _active else BACKGROUND_EVERY_N_FRAMES) != 0:
-		return
-	# FIX-TEL-6c: u pozadini (Journal nije na ekranu) ne gradi red usred skrola druge stranice.
-	if not _active and UiActivity.busy():
-		return
-	var built := 0
-	while not _work.is_empty() and built == 0:
-		var item: Dictionary = _work.pop_front()
-		var g: Dictionary = item["g"]
-		if bool(g.get("dead", false)):
+## Prekidač Reduce motion promijenjen (UiMotion.RM_GROUP, Settings poslije UZ): pilule nagrada na obje
+## stranice knjige odmah pređu u mirno (ili živo) stanje; ambijent stranice prati RM sam.
+func on_reduce_motion_changed() -> void:
+	for page: JournalPage in [_album.current_page(), _album.spare_page()]:
+		if page == null:
 			continue
-		var entries: Array = g["entries"]
-		var ri := int(item["row"])
-		if ri >= entries.size():
-			continue
-		var entry: Dictionary = entries[ri]
-		# Tekstura prije reda: crtež cvijeta se učita ovdje, u budžetu, a ne u _draw.
-		var filled := UiJournal.filled_tiers(str(entry.get("state", "locked")))
-		for tier in range(1, filled + 1):
-			FlowerAssets.get_texture(str(entry.get("type_id", "")), tier)
-		var row := JournalRow.new()
-		_size_row(row)
-		var group := g["group"] as Node
-		group.add_child(row)
-		row.apply(entry)
-		(g["rows"] as Array).append(row)
-		# Kostur ostaje zadnji i kraći za jedan red: visina sezone se ne mijenja.
-		var skel := g.get("skel") as JournalSkeleton
-		if skel != null and is_instance_valid(skel):
-			var left := entries.size() - (g["rows"] as Array).size()
-			if left <= 0:
-				group.remove_child(skel)
-				skel.queue_free()
-				g["skel"] = null
-			else:
-				group.move_child(skel, -1)
-				skel.set_left(left)
-		if _active and not GameState.reduce_motion:
-			row.modulate.a = 0.0
-			row.create_tween().tween_property(row, "modulate:a", 1.0, ROW_FADE_SEC)
-		built += 1
-	if not _work.is_empty():
-		return
-	_set_building(false)
-	call_deferred("_maybe_load_more")
+		for card in page.cards():
+			var fx := card.get_claim_fx()
+			if fx != null:
+				fx.call("sync_motion")
 
 
-## Hub: stranica je učitana ali nije na ekranu — pripremi listu unaprijed (bez „viđeno",
-## bez zvuka i skrola). Ulazak poslije toga samo osvježi redove.
+# --- kuke huba (U0b) ---
+
+func hub_page_entered() -> void:
+	_album.set_active(_tab == TAB_ALBUM)
+
+
+func hub_page_left() -> void:
+	_album.set_active(false)
+
+
+## Jedan komad pripreme (≤ 2,5 ms). true = sve gotovo i nacrtano jednom iza pokrivača.
+func hub_prewarm_step() -> bool:
+	var hub := _hub()
+	match _prep:
+		# Podaci u četiri komada (U4 FPS: zajedno 8–11 ms toplo): slika knjige, knjiga + jahači, Seasons, Blooms.
+		"data":
+			_set_entries(GameState.get_collection_journal_entries())
+			_prep = "pages"
+		"pages":
+			_album.set_pages(_pages, _entry_sid(), true)
+			_prep = "lists"
+		"lists":
+			_contents.set_pages(_pages)
+			_prep = "lists_index"
+		"lists_index":
+			_index.set_pages(_pages)
+			_prep = "head"
+		"head":
+			# Zaseban frejm: prvo slaganje teksta zaglavlja u procesu je ~19 ms na laptopu (U4 FPS).
+			_apply_head()
+			_prep = "album"
+		"album":
+			# Trenutna stranica, pa susjedna (gotova unaprijed za prvi okret).
+			if _album.prewarm_step():
+				_prep = "contents"
+		"contents":
+			if _contents.step():
+				_prep = "index"
+		"index":
+			if _index.step():
+				_prep = "cover"
+				_cover_i = 0
+				get_tree().call_group("meta_hub", "prewarm_reward_burst")
+		"cover":
+			return _cover_step(hub)
+		"done":
+			return true
+	return false
+
+
+## Prvo crtanje jednog dijela iza pozadine huba (pravilo 14): dio uključen u ovom koraku, isključen u
+## sljedećem. Hub bez pokrivača (test, stara verzija) → preskoči.
+func _cover_step(hub: Node) -> bool:
+	var can := hub != null and hub.has_method("draw_under_cover") and not _active
+	if _cover_item != null:
+		# Dodir je prekinuo pokrov (hub ga je već vratio): isti dio ide ponovo.
+		var drawn := can and bool(hub.call("is_drawing_under_cover", _cover_item))
+		if hub != null and hub.has_method("draw_under_cover"):
+			hub.call("draw_under_cover", _cover_item, false)
+		if _cover_item != self:
+			_restore_cover_visibility(_cover_item)
+		if drawn and str(COVER_PARTS[_cover_i]) == "spare":
+			_album.mark_spare_drawn()
+		_cover_item = null
+		if drawn:
+			_cover_i += 1
+	if not can or _cover_i >= COVER_PARTS.size():
+		_prep = "done"
+		return true
+	var item := _cover_part(str(COVER_PARTS[_cover_i]))
+	if item == null:
+		_cover_i += 1
+		return false
+	if item != self and not item.visible:
+		item.set_meta("cover_hidden", true)
+		item.visible = true
+	_cover_item = item
+	# Dio koji je već vidljiv (panel trenutnog taba) ne smije ostati skriven poslije prekida.
+	hub.call("draw_under_cover", item, true, item.has_meta("cover_hidden"))
+	return false
+
+
+## Broj dijelova nacrtanih ispod pokrova (testovi).
+func cover_parts_done() -> int:
+	return _cover_i
+
+
+func _cover_part(part: String) -> CanvasItem:
+	match part:
+		"album":
+			return self
+		"spare":
+			var sp := _album.spare_page()
+			return sp if sp != null and sp.is_built() else null
+		"contents":
+			return _contents
+		"index":
+			return _index
+		"detail":
+			# Detalj cvijeta (U4-b): prvo crtanje ispod pokrova, ne u frejmu prvog tapa.
+			var id := _detail_prewarm_id()
+			if id.is_empty():
+				return null
+			var d := _ensure_detail()
+			return d if bool(d.call("prewarm_begin", id)) else null
+	return null
+
+
+## Prvi otkriveni cvijet ulazne sezone (inače bilo koje), za pripremu detalja; "" = nema nijednog.
+func _detail_prewarm_id() -> String:
+	var sid := _album.current_season_id()
+	var any := ""
+	for p in _pages:
+		for e in (p as Dictionary).get("entries", []):
+			var d := e as Dictionary
+			if str(d.get("state", "locked")) == "locked":
+				continue
+			if str((p as Dictionary).get("sid", "")) == sid:
+				return str(d.get("type_id", ""))
+			if any.is_empty():
+				any = str(d.get("type_id", ""))
+	return any
+
+
+func _restore_cover_visibility(item: CanvasItem) -> void:
+	if item == _detail and _detail != null:
+		_detail.call("prewarm_end")
+	if item.has_meta("cover_hidden"):
+		item.remove_meta("cover_hidden")
+		item.visible = false
+
+
+func prewarm_done() -> bool:
+	return _prep == "done"
+
+
+## Stari hub / test: priprema bez kuke (sve odjednom, bez pokrivača).
 func prewarm() -> void:
 	if _active or not is_inside_tree():
 		return
-	_order = UiJournal.order_seasons(GameState.get_collection_journal_entries(), GameState.active_season_id)
-	_sync_groups(maxi(mini(SEASONS_PER_CHUNK, _order.size()), mini(_groups.size(), _order.size())))
-	# P11-A: ★3 claim rasipa novčiće kroz hubov ScatterBurst (kao berba) — bazen unaprijed.
+	_refresh_data()
+	_album.prewarm_step()
 	get_tree().call_group("meta_hub", "prewarm_reward_burst")
-
-
-func _style_head() -> void:
-	title_accent.add_theme_stylebox_override("panel", UiJournal.flat(UiJournal.COIN_GOLD, 5))
-	UiStage.style(title_label, 900, UiJournal.TITLE_FONT, UiJournal.INK)
-	UiStage.style(plaque_label, 900, UiJournal.PLAQUE_FONT, UiJournal.INK)
-	golden_plaque.add_theme_stylebox_override("panel", UiJournal.golden_plaque_style())
-	golden_plaque.custom_minimum_size.y = UiJournal.PLAQUE_H
-
-
-func _begin_visit() -> void:
-	_active = true
-	var raw := GameState.get_collection_journal_entries()
-	GameState.mark_collection_journal_viewed()
-	_order = UiJournal.order_seasons(raw, GameState.active_season_id)
-	_new_snapshot.clear()
-	_has_new = false
-	for si in _order.size():
-		var entries: Array = _order[si]["entries"]
-		for ri in entries.size():
-			var entry: Dictionary = entries[ri]
-			if not bool(entry.get("is_new", false)):
-				continue
-			_new_snapshot[str(entry.get("type_id", ""))] = int(entry.get("new_tier", 0))
-			_has_new = true
-	_apply_frame()
-	# Prve tri sezone; već učitane ostaju (izlazak ih više ne briše).
-	var want := mini(SEASONS_PER_CHUNK, _order.size())
-	want = maxi(want, mini(_groups.size(), _order.size()))
-	_sync_groups(want)
-	if _has_new:
-		# Novo cvijeće u Albumu: šljokice pri ulasku (jednom po posjeti).
-		Sfx.play("discover")
-	list_scroll.scroll_vertical = 0
-	if is_inside_tree():
-		get_tree().call_group("meta_hub", "refresh_top_bar")
 
 
 func refresh_for_meta_hub() -> void:
 	_begin_visit()
 
 
-## Odlazak: NEW se gasi na izgrađenim redovima. Lista OSTAJE (ranije se kratila na tri sezone,
-## pa je svaki sljedeći ulazak opet gradio — štekanje); nedovršena gradnja ide dalje u pozadini.
+## Odlazak: NEW se gasi (spec § 3.4), detalj se zatvori, priprema ide ponovo (stanje se moglo promijeniti).
+## Ništa se ne gradi u frejmu swipea: nova slika (NEW je već upisan kao viđen pri ulasku) ide kroz
+## pripremu huba, koji poslije promjene stranice ponovo zove hub_prewarm_step.
 func on_meta_page_left() -> void:
 	_active = false
-	_new_snapshot.clear()
+	_session_sid = _album.current_season_id()
+	close_flower_detail(false)
+	_album.set_active(false)
 	_has_new = false
-	for s in _order:
-		for entry in s["entries"]:
-			entry["is_new"] = false
-			entry["new_tier"] = 0
-	for g in _groups:
-		var entries: Array = g["entries"]
-		var rows: Array = g["rows"]
-		for i in rows.size():
-			if i < entries.size():
-				(rows[i] as CollectionJournalRow).apply(entries[i])
+	_visit_new.clear()
+	_prep = "data"
 
 
-## Potpis sezone: ono što određuje KOJI su redovi i zaglavlje (bez brojača „kept" — on se
-## mijenja svakim novim cvijetom i samo se prepiše u labeli, ne ruši sezonu).
-func _season_signature(s: Dictionary) -> String:
-	var sid := str(s["sid"])
-	var parts := PackedStringArray([sid, str(s["total"]), str(GameState.is_season_playable(sid))])
-	for entry in s["entries"]:
-		parts.append(str(entry.get("type_id", "")))
-	return "|".join(parts)
+func set_meta_hub_mode(enabled: bool) -> void:
+	if back_button:
+		back_button.visible = not enabled
 
 
-func _count_text(s: Dictionary) -> String:
-	return "%d / %d kept" % [int(s.get("kept", 0)), int(s.get("total", 0))]
-
-
-## Lista = prvih `want` sezona iz _order. Sezona koja je već izgrađena (isti potpis) se
-## prepozna po id-u gdje god da je sada u redoslijedu: grupa se premjesti i redovi osvježe.
-## Gradi se samo sezona koje nema ili kojoj se promijenio sastav.
-func _sync_groups(want: int) -> void:
-	if list == null:
+func _begin_visit() -> void:
+	if _cover_item != null:
+		var hub := _hub()
+		if hub != null and hub.has_method("end_cover_draws"):
+			hub.call("end_cover_draws", false)
+		_restore_cover_visibility(_cover_item)
+		_cover_item = null
+	if _active:
+		_refresh_visit()
 		return
-	var old: Dictionary = {}
-	for g in _groups:
-		old[str(g["sid"])] = g
-	var next: Array[Dictionary] = []
-	for i in mini(want, _order.size()):
-		var s: Dictionary = _order[i]
-		var sid := str(s["sid"])
-		var found: Variant = old.get(sid)
-		if found != null and str(found["sig"]) == _season_signature(s):
-			var g: Dictionary = found
-			old.erase(sid)
-			g["entries"] = s["entries"]
-			var text := _count_text(s)
-			if str(g["count_text"]) != text and is_instance_valid(g["count_label"]):
-				(g["count_label"] as Label).text = text
-				g["count_text"] = text
-			var rows: Array = g["rows"]
-			var entries: Array = s["entries"]
-			for r in mini(rows.size(), entries.size()):
-				(rows[r] as CollectionJournalRow).apply(entries[r])
-			next.append(g)
+	_active = true
+	# Priprema je već uzela istu sliku knjige (ništa se nije promijenilo od tada): ulazni frejm ne gradi
+	# knjigu ponovo (U4 FPS: 4–9 ms u frejmu swipea). Inače nova slika, kao ranije.
+	var fresh := GameState.get_collection_journal_entries()
+	if PREP_DATA.has(_prep) or fresh != _entries or _entry_sid() != _album.current_season_id():
+		_set_entries(fresh)
+		_apply_pages(true)
+	else:
+		_apply_head()
+	# Priprema dok je Journal na ekranu samo dograđuje (spec § 3.4: NEW se gasi tek pri odlasku).
+	if PREP_DATA.has(_prep):
+		_prep = "album"
+	_visit_new.clear()
+	for e in _entries:
+		if bool((e as Dictionary).get("is_new", false)):
+			_visit_new[str((e as Dictionary).get("type_id", ""))] = true
+	GameState.mark_collection_journal_viewed()
+	if _has_new:
+		Sfx.play("discover")
+	_album.set_active(_tab == TAB_ALBUM)
+	if is_inside_tree():
+		get_tree().call_group("meta_hub", "refresh_top_bar")
+
+
+## N-56: hub osvježi stranicu koja je već na ekranu (swipe koji se vrati na Journal, zatvoren Settings).
+## To je ista posjeta: stranica knjige, NEW (spec § 3.4: gasi se tek pri odlasku), zvuk i brojač ostaju;
+## nova slika samo ako se nešto stvarno promijenilo, i to na stranici na kojoj je igrač.
+func _refresh_visit() -> void:
+	var fresh := _visit_entries()
+	if fresh != _entries:
+		_set_entries(fresh)
+		_refresh_in_place()
+
+
+## Unosi iz GameStatea s NEW ove posjete: GameState ga briše pri ulasku (mark_collection_journal_viewed),
+## a kartice ga drže do odlaska (claim i povratak huba usred posjete ne smiju ugasiti NEW).
+func _visit_entries() -> Array[Dictionary]:
+	var fresh := GameState.get_collection_journal_entries()
+	if _visit_new.is_empty():
+		return fresh
+	var out: Array[Dictionary] = []
+	for e in fresh:
+		if _visit_new.has(str(e.get("type_id", ""))) and not bool(e.get("is_new", false)):
+			var d := e.duplicate()
+			d["is_new"] = true
+			out.append(d)
 		else:
-			next.append(_new_group(s))
-	for sid in old:
-		_free_group(old[sid])
-	_groups = next
-	_drop_dead_work()
-	_place_groups()
-	if _groups.is_empty():
-		_clear_list()
+			out.append(e)
+	return out
 
 
-func _new_group(s: Dictionary) -> Dictionary:
-	var gap := _spacer(UiJournal.SEASON_GAP)
-	list.add_child(gap)
-	var group := VBoxContainer.new()
-	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	group.add_theme_constant_override("separation", UiJournal.SEASON_HEADER_GAP)
-	var header := _season_header(str(s["sid"]), s)
-	group.add_child(header)
-	list.add_child(group)
-	var skel := JournalSkeleton.new()
-	group.add_child(skel)
-	skel.set_left((s["entries"] as Array).size())
-	var g := {
-		"sid": s["sid"], "group": group, "gap": gap, "rows": [], "sig": _season_signature(s),
-		"entries": s["entries"], "count_label": header.get_node_or_null("Count"),
-		"count_text": _count_text(s), "dead": false, "skel": skel,
-	}
-	for ri in (s["entries"] as Array).size():
-		_work.append({"g": g, "row": ri})
-	_set_building(true)
-	return g
+## Nova slika knjige iz GameStatea. Ulazna stranica po pravilu spec § 3.2 — isto u pripremi i pri
+## ulasku, pa ulazak zatekne stranicu koju je priprema izgradila.
+## `head` = false: zaglavlje i segment se osvježe u sljedećem koraku pripreme (_apply_head).
+func _refresh_data(head: bool = true) -> void:
+	_set_entries(GameState.get_collection_journal_entries())
+	_apply_pages(head)
 
 
-func _free_group(g: Dictionary) -> void:
-	g["dead"] = true
-	for key in ["group", "gap"]:
-		var n: Node = g.get(key)
-		if n != null and is_instance_valid(n):
-			if n.get_parent() != null:
-				n.get_parent().remove_child(n)
-			n.queue_free()
+func _set_entries(entries: Array) -> void:
+	_entries = entries
+	_has_new = false
+	for e in _entries:
+		if bool((e as Dictionary).get("is_new", false)) and str((e as Dictionary).get("state", "locked")) != "locked":
+			_has_new = true
+			break
+	_pages = UiJournal.book_pages(_entries)
 
 
-func _drop_dead_work() -> void:
-	var kept: Array[Dictionary] = []
-	for item in _work:
-		if not bool((item["g"] as Dictionary).get("dead", false)):
-			kept.append(item)
-	_work = kept
-	_set_building(not _work.is_empty())
+func _apply_pages(head: bool) -> void:
+	_album.set_pages(_pages, _entry_sid(), not head)
+	_contents.set_pages(_pages)
+	_index.set_pages(_pages)
+	if head:
+		_apply_head()
 
 
-## Čvorovi liste istim redom kao _groups: vrh, [razmak] sezona, …, dno. Razmak prve je sakriven.
-func _place_groups() -> void:
-	if list == null or _groups.is_empty():
+func _entry_sid() -> String:
+	return UiJournal.entry_page(_pages, GameState.active_season_id, _session_sid)
+
+
+func _apply_head() -> void:
+	var t := UiJournal.book_totals(_pages)
+	_head.apply(t)
+	_seg.set_badges(t)
+
+
+# --- tabovi ---
+
+func current_tab() -> String:
+	return _tab
+
+
+## Segment (spec § 2.2): palac 0,2 s CUBIC OUT, panel ulazi ±48 px uz fade (RM: bez pomaka).
+func select_tab(id: String, animated: bool = true, filter: String = "") -> void:
+	if not id in TABS:
 		return
-	if _top == null or not is_instance_valid(_top):
-		_top = _spacer(UiJournal.LIST_TOP)
-		list.add_child(_top)
-	if _bottom == null or not is_instance_valid(_bottom):
-		_bottom = _spacer(UiJournal.LIST_BOTTOM)
-		list.add_child(_bottom)
-	var idx := 0
-	list.move_child(_top, idx)
-	idx += 1
-	for i in _groups.size():
-		var g: Dictionary = _groups[i]
-		var gap := g["gap"] as Control
-		gap.visible = i > 0
-		list.move_child(gap, idx)
-		idx += 1
-		list.move_child(g["group"] as Node, idx)
-		idx += 1
-	list.move_child(_bottom, list.get_child_count() - 1)
-
-
-func _add_season(index: int) -> void:
-	if list == null or index >= _order.size():
+	var old := _tab
+	_tab = id
+	if id == TAB_SEASONS:
+		_contents.finish()
+	elif id == TAB_BLOOMS:
+		_index.finish()
+		if not filter.is_empty():
+			_index.set_filter(filter)
+	_album.set_active(_active and id == TAB_ALBUM)
+	var to := float(TABS.find(id))
+	if _tab_tween != null and _tab_tween.is_valid():
+		_tab_tween.kill()
+	var inc := _panel(id)
+	var out := _panel(old)
+	for p in [_album, _contents, _index]:
+		(p as Control).visible = p == inc or (animated and old != id and p == out)
+		(p as Control).modulate.a = 1.0
+		(p as Control).position = Vector2.ZERO
+	if not animated or old == id or not is_visible_in_tree():
+		_set_thumb(to)
+		out.visible = out == inc
 		return
-	_groups.append(_new_group(_order[index]))
-	_place_groups()
+	var from := _thumb_pos
+	var dx := signf(to - float(TABS.find(old))) * UiMotion.tab_slide()
+	_tab_tween = create_tween()
+	_tab_tween.tween_method(func(e: float) -> void:
+		_set_thumb(lerpf(from, to, e))
+		out.modulate.a = 1.0 - e
+		inc.modulate.a = e
+		inc.position.x = dx * (1.0 - e), 0.0, 1.0, UiMotion.dur(UiMotion.TAB_SEC)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tab_tween.finished.connect(func() -> void:
+		out.visible = out == inc
+		out.modulate.a = 1.0
+		inc.position = Vector2.ZERO)
 
 
-## Ostavi prvih `count` sezona; ostale (i njihov nedovršen rad) se brišu.
-func _trim_groups(count: int) -> void:
-	while _groups.size() > count:
-		_free_group(_groups.pop_back())
-	_drop_dead_work()
-	if _groups.is_empty():
-		_clear_list()
+func _panel(id: String) -> Control:
+	match id:
+		TAB_SEASONS:
+			return _contents
+		TAB_BLOOMS:
+			return _index
+	return _album
 
 
-func _on_scrolled(_value: float) -> void:
-	_maybe_load_more()
+func _set_thumb(pos: float) -> void:
+	_thumb_pos = pos
+	_seg.thumb = pos
+	_seg.queue_redraw()
 
 
-## Do kraja učitanog je ostalo malo (ili lista ne puni ekran) — učitaj sljedeće tri.
-func _maybe_load_more() -> void:
-	if not _active or _building or list == null or list_scroll == null or _groups.size() >= _order.size():
+## Red sadržaja / „Open ›" u indeksu → Album na toj stranici (journal_season; ui_tab se ne svira).
+func open_season_page(sid: String) -> void:
+	var was_album := _tab == TAB_ALBUM
+	select_tab(TAB_ALBUM, false)
+	if sid == _album.current_season_id():
+		Sfx.play("journal_season")
 		return
-	if not list_scroll.is_visible_in_tree():
+	_album.open_page(sid, "journal_season", was_album)
+
+
+# --- nagrade ---
+
+func _on_claim(type_id: String, card: JournalFlowerCard) -> void:
+	if _claim_lock:
 		return
-	# Visina iz minimalne veličine, ne iz `size`: raspored kontejnera kasni frejm, a stara
-	# (mala) visina bi odmah učitala sve sezone.
-	var bottom := float(list_scroll.scroll_vertical) + list_scroll.size.y
-	if bottom < list.get_combined_minimum_size().y - LOAD_AHEAD_PX:
+	var coins := GameState.claim_journal_t3(type_id)
+	if coins <= 0:
 		return
-	var want := mini(_order.size(), _groups.size() + SEASONS_PER_CHUNK)
-	while _groups.size() < want:
-		_add_season(_groups.size())
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("play", "seed_pick")
+		audio.call("play", "gift")
+		audio.call("haptic", 18)
+	card.show_claimed()
+	_fly_coins(card.burst_origin(), coins)
+	_after_claim()
 
 
-func _season_header(season_id: String, count: Dictionary) -> HBoxContainer:
-	var header := HBoxContainer.new()
-	header.name = "SeasonHeader"
-	header.custom_minimum_size.y = UiJournal.SEASON_HEADER_H
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_theme_constant_override("separation", 18)
-	var def := SeasonCatalog.get_def(season_id)
-	var name := Label.new()
-	name.text = def.display_name if def else season_id
-	UiStage.style(name, 900, UiJournal.SEASON_NAME_FONT, UiJournal.INK)
-	header.add_child(name)
-	var rule := ColorRect.new()
-	rule.custom_minimum_size = Vector2(0, 3)
-	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rule.color = Color(UiJournal.INK, 0.14)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_child(rule)
-	if not GameState.is_season_playable(season_id):
-		var lock := TextureRect.new()
-		lock.custom_minimum_size = Vector2(UiJournal.SEASON_LOCK_ICON, UiJournal.SEASON_LOCK_ICON)
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lock.texture = UiAssets.get_chrome_icon("icon_lock_ink")
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		header.add_child(lock)
-	var kept := int(count.get("kept", 0))
-	var total := int(count.get("total", 0))
-	var num := Label.new()
-	num.name = "Count"
-	num.text = "%d / %d kept" % [kept, total]
-	UiStage.style(num, 800, UiJournal.SEASON_COUNT_FONT, UiJournal.SUB_INK)
-	header.add_child(num)
-	return header
-
-
-func _spacer(h: int) -> Control:
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(0, h)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return pad
-
-
-func _clear_list() -> void:
-	for g in _groups:
-		g["dead"] = true
-	_groups.clear()
-	_work.clear()
-	_set_building(false)
-	_bottom = null
-	_top = null
-	if list == null:
+## Collect N (odluka vlasnika 1, spec § 7): sve nagrade stranice jednim saveom
+## (`GameState.claim_journal_t3_batch`). `collect_all` jednom; svaki cvijet kao tap na pilulu (prsten,
+## novčići iz kartice), ali bez `seed_pick` / `gift`, s razmakom 90 ms; najviše 24 novčića u zraku
+## (`min(6, 24 / broj)` po cvijetu, Reduce motion: jedan).
+func _on_collect_all(sid: String) -> void:
+	if _claim_lock:
 		return
-	for child in list.get_children():
-		list.remove_child(child)
-		child.queue_free()
+	var page := _album.current_page()
+	if page == null or page.season_id() != sid:
+		return
+	var cards: Array[JournalFlowerCard] = []
+	var ids: Array = []
+	for c in page.cards():
+		if c.visible and c.is_t3_claim_waiting():
+			cards.append(c)
+			ids.append(c.get_type_id())
+	if ids.is_empty():
+		return
+	_claim_lock = true
+	var paid: Dictionary = GameState.claim_journal_t3_batch(ids)
+	_claim_lock = false
+	if paid.is_empty():
+		return
+	Sfx.play("collect_all")
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("haptic", 18)
+	var shots: Array = []
+	var amounts: Array = []
+	for c in cards:
+		var id := c.get_type_id()
+		if not paid.has(id):
+			continue
+		c.show_claimed()
+		shots.append(_visible_origin(page, c))
+		amounts.append(int(paid[id]))
+	_fly_collect(shots, amounts)
+	_after_claim()
 
+
+## Izvor novčića kartice koja je van vidljivog dijela stranice: najbliža tačka ispod trake sezone.
+func _visible_origin(page: JournalPage, card: JournalFlowerCard) -> Vector2:
+	var at := card.burst_origin()
+	var sc := page.scroll()
+	if sc == null:
+		return at
+	var r := sc.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, sc.size)
+	var top := r.position.y + (UiJournal.BAR_H if page.is_bar_stuck() else 0.0) + 40.0
+	at.y = clampf(at.y, top, maxf(top, r.end.y - 40.0))
+	return at
+
+
+## Let Collect N kroz hubov ScatterBurst (kao berba, #374). Hub dobije cijeli zbir već na tap (prvi
+## cvijet), a svaki cvijet nosi svoj dio (`show_harvest_series`). Brojač u zaglavlju stoji na stanju prije
+## tapa i raste kako koji cvijet sleti; nikad ne ide na pun novčanik pa nazad. Razmak između cvjetova vode
+## tajmeri huba. Novčanik je već upisan (save), let je samo prikaz. Najviše 24 novčića u zraku.
+func _fly_collect(shots: Array, amounts: Array) -> void:
+	var total := 0
+	for a in amounts:
+		total += int(a)
+	var hub := _hub()
+	if hub == null or not hub.has_method("show_harvest_series"):
+		JournalClaimFx.fly_coins(self, shots[shots.size() - 1] if not shots.is_empty() else size * 0.5, total)
+		return
+	var per := clampi(COLLECT_MAX_AIR / maxi(1, shots.size()), 1, ScatterBurst.MAX_PER_BURST)
+	hub.call("show_harvest_series", shots, amounts, per, COLLECT_STAGGER_SEC)
+
+
+func _fly_coins(at: Vector2, coins: int) -> void:
+	var hub := _hub()
+	if hub != null and hub.has_method("show_harvest_from"):
+		hub.call("show_harvest_from", at, coins)
+	else:
+		JournalClaimFx.fly_coins(self, at, coins)
+
+
+func _after_claim() -> void:
+	# N-56: NEW ove posjete ostaje i poslije claima; _has_new se računa iznova (_set_entries).
+	_set_entries(_visit_entries())
+	_refresh_in_place()
+	# Bez refresh_top_bar: brojač novčića huba raste tek kad novčići slete (berba, P11-A); refresh bi ga
+	# odmah gurnuo na novčanik. Badge taba hub osvježi sam (svake sekunde).
+
+
+## Nova slika na mjestu: knjiga ostaje na stranici na kojoj je igrač (set_pages bez ulazne stranice).
+func _refresh_in_place() -> void:
+	_album.set_pages(_pages)
+	_contents.set_pages(_pages)
+	_index.set_pages(_pages)
+	_apply_head()
+	if _detail != null and is_instance_valid(_detail):
+		_detail.set("pages", _pages)
+
+
+# --- navigacija iz stranice ---
+
+func _on_navigate(kind: String, sid: String) -> void:
+	var def := SeasonCatalog.get_def(sid)
+	match kind:
+		"shop":
+			_open_shop_seasons()
+		_:
+			if def != null and def.is_paid():
+				GameState.set_paid_strip_focus(sid)
+				GameState.set_home_band("paid")
+			else:
+				GameState.set_free_strip_focus(sid)
+				GameState.set_home_band("free")
+			GameState.close_home_season_field()
+			GameState.go_to_meta_page(MetaHubPages.MAIN)
+
+
+## „See in the Shop" (bez cijene): Shop › Seasons. Obrazac kao Ormar → Shop (main_menu): stranica
+## Shopa može biti tek učitana, pa se tab bira kad se pojavi.
+func _open_shop_seasons() -> void:
+	var hub := _hub()
+	if hub == null:
+		GameState.go_to_meta_page(MetaHubPages.SHOP)
+		return
+	hub.call("go_to_page", MetaHubPages.SHOP)
+	for _i in 30:
+		await get_tree().process_frame
+		var swipe := hub.get_node_or_null("RootVBox/SwipePager")
+		var host: Node = swipe.call("get_pages_host") if swipe != null and swipe.has_method("get_pages_host") else null
+		var shop := host.get_node_or_null("Page_%d" % MetaHubPages.SHOP) if host != null else null
+		if shop != null and shop.has_method("select_tab"):
+			shop.call("select_tab", "seasons", false)
+			return
+
+
+## Tap na neotkrivenu karticu: mali sheet „Not found yet" (spec § 6.6) preko stranice.
+func _show_mystery(type_id: String) -> void:
+	Sfx.play("ui_tap")
+	var d := _ensure_detail()
+	d.call("open_mystery", type_id)
+
+
+## Toast školjke (strelica detalja na neotkriven cvijet, O5): iznad detalja.
+func _show_toast(text: String) -> void:
+	if _toast == null:
+		_toast = PopupToast.new().setup(TOAST_Y, UiMotion.TOAST_HOLD_SEC, size.x * 0.5)
+		_toast.z_index = 30
+		add_child(_toast)
+	_toast.show_text(text, null, "lock")
+
+
+# --- okvir ---
 
 func _on_cosmetics_changed(slots: Array) -> void:
-	if slots.has(CosmeticCatalog.SLOT_JOURNAL_FRAME) and golden_edge != null:
+	if slots.is_empty() or slots.has(CosmeticCatalog.SLOT_JOURNAL_FRAME):
 		_apply_frame()
 
 
 func _apply_frame() -> void:
-	# Ormar: okvir dolazi iz look.frame opremljene stavke (cosmetics.json).
-	var golden := not CosmeticCatalog.get_album_frame(
-		GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_JOURNAL_FRAME)
-	).is_empty()
-	golden_edge.visible = golden
-	golden_band.visible = golden
-	if golden:
-		golden_edge.add_theme_stylebox_override("panel", UiJournal.golden_frame_style(false, 38))
-		golden_band.add_theme_stylebox_override("panel", UiJournal.golden_frame_style(true, 35))
-	title_accent.visible = not golden
-	title_label.visible = not golden
-	golden_plaque.visible = golden
-	page_head.custom_minimum_size.y = float(UiJournal.HEAD_H_GOLD if golden else UiJournal.HEAD_H)
-	var top_pad := page_head.get_node_or_null("TopPad") as Control
-	if top_pad:
-		top_pad.custom_minimum_size.y = 40.0 if golden else 30.0
-	divider_gap.custom_minimum_size.y = 14.0 if golden else 24.0
-	if root_vbox:
-		root_vbox.offset_left = 44.0 if golden else float(UiJournal.PAD_X)
-		root_vbox.offset_right = -44.0 if golden else -float(UiJournal.PAD_X)
-	window_rim.add_theme_stylebox_override("panel", UiJournal.window_rim_style(golden))
-	_golden = golden
-	_layout_window()
+	frame_style = JournalFrameStyle.for_item(GameState.get_equipped_cosmetic(CosmeticCatalog.SLOT_JOURNAL_FRAME))
+	$Bg.color = frame_style.paper
+	_album.set_frame_style(frame_style)
+	_contents.frame_style = frame_style
+	_index.frame_style = frame_style
+	_head.apply_style()
+	_seg.queue_redraw()
+	_frame.apply()
+	_layout()
 
 
-## ListScroll = rupa prozora; poklopci i obrub oko nje. Mijenja se samo pri promjeni okvira
-## ili veličine stranice — skrol pomjera samo listu i grabber.
-func _layout_window() -> void:
-	var page_h := size.y if size.y >= 600.0 else float(UiJournal.PAGE_H)
-	var win := UiJournal.list_window(_golden, page_h)
-	var hole: Rect2 = win["scroll"]
-	list_scroll.position = hole.position
-	list_scroll.size = hole.size
-	var caps: Array = win["caps"]
-	var nodes: Array[ColorRect] = [cap_top, cap_bottom, cap_left, cap_right]
-	for i in nodes.size():
-		var r: Rect2 = caps[i]
-		nodes[i].position = r.position
-		nodes[i].size = r.size
-	var rim: Rect2 = win["rim"]
-	window_rim.position = rim.position
-	window_rim.size = rim.size
-	for g in _groups:
-		for row in g["rows"]:
-			if is_instance_valid(row):
-				_size_row(row)
-	_update_grabber()
-
-
-func _size_row(row: Node) -> void:
-	row.set("row_width", list_scroll.size.x - 2.0 * UiJournal.WIN_LIST_PAD_X)
-	if _golden:
-		row.call("set_slot_size", float(UiJournal.SLOT_COMPACT), float(UiJournal.ART_COMPACT))
-	else:
-		row.call("set_slot_size", float(UiJournal.SLOT), float(UiJournal.ART))
-
-
-## Grabber 8 px, 6 px od desne ivice prozora, visina = udio vidljivog dijela; samo position.y.
-func _update_grabber() -> void:
-	if grabber == null or list_scroll == null:
+func _layout() -> void:
+	if size.x < 10.0 or _head == null:
 		return
-	var hole := Rect2(list_scroll.position, list_scroll.size)
-	var content := maxf(1.0, list.get_combined_minimum_size().y)
-	var max_scroll := content - hole.size.y
-	grabber.visible = max_scroll > 1.0
-	if not grabber.visible:
+	var pad := frame_style.pad()
+	var w := size.x - pad * 2.0
+	var y := pad + HEAD_TOP
+	# Van huba (stari ulaz iz Campa) dugme Back stoji iznad zaglavlja.
+	if back_button.visible:
+		y += back_button.position.y + back_button.size.y
+	_head.position = Vector2(pad, y)
+	_head.size = Vector2(w, UiJournal.J_HEAD_H)
+	y += UiJournal.J_HEAD_H
+	_seg.position = Vector2(pad, y)
+	_seg.size = Vector2(w, UiJournal.J_TABS_H)
+	y += UiJournal.J_TABS_H + 16.0
+	# Paneli su širi od zaglavlja (knjiga skoro do ivice); s okvirom ostaju unutar trake okvira.
+	var inset := 5.0 if frame_style.band_w <= 0.0 else JournalFrameStyle.BAND_INSET + frame_style.band_w - 11.0
+	_panels.position = Vector2(inset, y)
+	_panels.size = Vector2(size.x - inset * 2.0, size.y - y)
+	for p in [_album, _contents, _index]:
+		(p as Control).size = _panels.size
+	_frame.position = Vector2.ZERO
+	_frame.size = size
+
+
+# --- detalj cvijeta (U4-b: flower_detail_sheet.gd, spec § 6) ---
+
+func open_flower_detail(type_id: String, animated: bool = true) -> void:
+	_ensure_detail().call("open", type_id, animated)
+
+
+## Detalj (U4-b): dijete školjke, reže crtanje na nju — hub zaglavlje i donji meni ostaju i rade (#13).
+func _ensure_detail() -> Control:
+	if _detail == null or not is_instance_valid(_detail):
+		_detail = FlowerDetailSheet.new()
+		add_child(_detail)
+		_detail.connect("claim_requested", _on_detail_claim)
+		_detail.connect("toast_requested", _show_toast)
+		_detail.connect("cover_changed", _on_detail_cover)
+	if _toast != null:
+		move_child(_toast, -1)
+	# Dok je detalj otvoren, panel ispod ne prima dodir ni ne radi (sheet ga pauzira i vrati).
+	_detail.set("paused_scroller", _panel(_tab))
+	_detail.set("pages", _pages)
+	_detail.set("frame_style", frame_style)
+	# N-57: Back zatvara sheet samo dok je Journal stranica na kojoj je igrač.
+	_detail.set("shell_active", is_visit_active)
+	return _detail
+
+
+## „Collect N coins" u detalju: ista nagrada kao pilula (zvuk, novčići iz portreta u heroju).
+func _on_detail_claim(type_id: String) -> void:
+	if _claim_lock:
 		return
-	var gh := maxf(64.0, roundf(hole.size.y * hole.size.y / content))
-	var t := clampf(float(list_scroll.scroll_vertical) / max_scroll, 0.0, 1.0)
-	grabber.size = Vector2(UiJournal.WIN_GRABBER_W, gh - 20.0)
-	grabber.position = Vector2(
-		hole.end.x - UiJournal.WIN_GRABBER_W - UiJournal.WIN_GRABBER_INSET,
-		hole.position.y + 10.0 + roundf(t * (hole.size.y - gh))
-	)
+	var coins := GameState.claim_journal_t3(type_id)
+	if coins <= 0:
+		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("play", "seed_pick")
+		audio.call("play", "gift")
+		audio.call("haptic", 18)
+	_detail.call("show_claimed")
+	_fly_coins(_detail.call("burst_origin"), coins)
+	_after_claim()
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and is_node_ready():
-		_layout_window()
+## Pravilo 5: sheet preko cijele stranice → sve ispod je skriveno (ne crta se); stranica se vrati čim
+## sheet krene dolje.
+## Detalj pokriva Journal (pravilo 5): zaglavlje, segment, paneli i okvir se ne crtaju dok je sheet gore.
+## Skrivaju se u RenderingServeru, ne kroz `visible`: CanvasItem koji ponovo postane vidljiv pozove
+## queue_redraw cijelom podstablu (stranica, kartice, traka), pa je zatvaranje detalja plaćalo 10–14 ms
+## (prvi put 27–36 ms) u jednom frejmu (U4-b A/B, katalog #369). Dodir ionako hvata sheet.
+func _on_detail_cover(covered: bool) -> void:
+	_page_covered = covered
+	for n: CanvasItem in [_head, _seg, _panels, _frame]:
+		if n != null:
+			RenderingServer.canvas_item_set_visible(n.get_canvas_item(), n.visible and not covered)
+
+
+## true dok detalj pokriva stranicu (dijelovi ispod se ne crtaju; test pravila 5).
+func is_page_covered() -> bool:
+	return _page_covered
+
+
+## Zatvori detalj i „Not found yet" (N-57: odlazak donjim menijem ostavljao je „Not found yet" otvoren,
+## pa je overlay ostao u grupi flower_detail_open i prvi Back na drugoj stranici se izgubio).
+func close_flower_detail(animated: bool = true) -> void:
+	if _detail == null or not is_instance_valid(_detail):
+		return
+	if bool(_detail.call("is_mystery_open")):
+		_detail.call("close_mystery", animated)
+	if bool(_detail.call("is_open")):
+		_detail.call("close", animated)
+
+
+func flower_detail() -> Control:
+	return _detail
+
+
+## Igrač je u Journalu (posjeta huba je aktivna, ili Journal kao samostalan ekran).
+func is_visit_active() -> bool:
+	return _active
+
+
+func is_flower_detail_open() -> bool:
+	return _detail != null and is_instance_valid(_detail) and bool(_detail.call("is_open"))
+
+
+# --- upiti (testovi, drugi ekrani) ---
+
+func album() -> JournalAlbum:
+	return _album
+
+
+func contents() -> JournalContents:
+	return _contents
+
+
+func index() -> JournalIndex:
+	return _index
+
+
+func segment() -> Control:
+	return _seg
+
+
+func header() -> Control:
+	return _head
+
+
+## Kartica cvijeta na stranici Albuma (stari testovi zovu `row_for`). null ako nije na trenutnoj stranici.
+func row_for(type_id: String) -> Control:
+	var page := _album.current_page()
+	return page.card_for(type_id) if page != null else null
+
+
+func card_for(type_id: String) -> JournalFlowerCard:
+	return row_for(type_id) as JournalFlowerCard
+
+
+## Sezona čija je traka na vrhu (stari Journal: zalijepljeno zaglavlje) = stranica Albuma.
+func sticky_season_id() -> String:
+	return _album.current_season_id()
+
+
+func sticky_node() -> Control:
+	var page := _album.current_page()
+	return page.bar() if page != null else null
+
+
+func season_order() -> Array[String]:
+	var out: Array[String] = []
+	for p in _pages:
+		out.append(str(p["sid"]))
+	return out
+
+
+func total_season_count() -> int:
+	return _pages.size()
+
+
+func loaded_season_count() -> int:
+	return _pages.size() if _contents.is_built() else 0
+
+
+func loading_season_count() -> int:
+	return 0
+
+
+func is_building() -> bool:
+	var page := _album.current_page()
+	return page == null or not page.is_built()
+
+
+func _hub() -> Node:
+	return get_tree().get_first_node_in_group("meta_hub") if is_inside_tree() else null
 
 
 func _on_back_pressed() -> void:
@@ -573,52 +833,158 @@ func _on_back_pressed() -> void:
 		SceneRouter.change_to(GameState.SCENE_CAMP)
 
 
-func set_meta_hub_mode(enabled: bool) -> void:
-	if back_button:
-		back_button.visible = not enabled
-
-
-## Mjesta redova koji se još grade (FIX-TEL-2): blijedi obrisi reda 200 px + tri kruga tiera,
-## u prvom natpis „Loading…" s tačkicama. Drži punu visinu sezone od prve sekunde, pa se lista
-## ne pomjera dok redovi stižu. Crta se samo kad se promijeni broj redova ili faza tačkica.
-class JournalSkeleton extends Control:
-	const DOT_SEC := 0.3
-	const S_LOADING := "Loading"
-
-	var left: int = 0
-	var _phase: int = 0
-	var _t: float = 0.0
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+class _Head extends Control:
+	var shell: Node
+	var _t: Dictionary = {}
+	var _ribbon: Texture2D = null
 
 	func _init() -> void:
-		name = "SeasonLoading"
+		name = "JournalHead"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	func set_left(n: int) -> void:
-		left = maxi(0, n)
-		custom_minimum_size.y = float(left * UiJournal.ROW_H + maxi(0, left - 1) * UiJournal.ROW_GAP)
+	func apply(t: Dictionary) -> void:
+		_t = t
 		queue_redraw()
 
-	func _process(delta: float) -> void:
-		if GameState.reduce_motion:
-			return
-		_t += delta
-		if _t >= DOT_SEC:
-			_t = 0.0
-			_phase = (_phase + 1) % 4
-			queue_redraw()
+	func apply_style() -> void:
+		var fs: JournalFrameStyle = shell.get("frame_style")
+		var path := fs.ribbon_path()
+		_ribbon = load(path) as Texture2D if UiJournal.res_exists(path) else null
+		queue_redraw()
+
+	func plaque_rect() -> Rect2:
+		var f := UiStage.font(900, UiJournal.J_TITLE_FONT, 1.0, -0.01)
+		var w := 21.0 + UiJournal.J_RIBBON.x + 24.0 + UiStage.text_w(f, UiJournal.J_TITLE_FONT, "Bloom Album") + 37.0
+		return Rect2(Vector2(0.0, (size.y - UiJournal.J_PLAQUE_H) * 0.5), Vector2(w, UiJournal.J_PLAQUE_H))
 
 	func _draw() -> void:
-		var ink := UiJournal.INK
-		var fill := UiStage.box(Color(ink, 0.04), 26, 3, Color(ink, 0.10))
-		var ring := UiStage.box(Color(ink, 0.03), int(UiJournal.SLOT_COMPACT / 2.0), 3, Color(ink, 0.08))
-		var slot := float(UiJournal.SLOT_COMPACT)
-		for i in left:
-			var r := Rect2(0.0, float(i * (UiJournal.ROW_H + UiJournal.ROW_GAP)), size.x, float(UiJournal.ROW_H))
-			draw_style_box(fill, r)
-			for k in 3:
-				var x := r.end.x - 27.0 - slot - float(k) * (slot + 12.0)
-				draw_style_box(ring, Rect2(x, r.position.y + (r.size.y - slot) * 0.5, slot, slot))
-			if i == 0:
-				var text := S_LOADING + ".".repeat(_phase if not GameState.reduce_motion else 3)
-				UiHomeV3.draw_text(self, 800, 40, text, Vector2(31.0, r.position.y + (r.size.y - 40.0) * 0.5), Color(ink, 0.55))
+		var fs: JournalFrameStyle = shell.get("frame_style")
+		var pr := plaque_rect()
+		if not fs.is_base():
+			draw_style_box(UiJournal.plaque_shadow_style(), Rect2(pr.position + Vector2(0.0, 8.0), pr.size))
+		draw_style_box(UiJournal.plaque_style(fs.plaque, fs.plaque_edge), pr)
+		var x := pr.position.x + 21.0
+		if _ribbon != null:
+			draw_texture_rect(_ribbon, Rect2(Vector2(x, pr.position.y + 16.0), UiJournal.J_RIBBON), false)
+		x += UiJournal.J_RIBBON.x + 24.0
+		var f := UiStage.font(900, UiJournal.J_TITLE_FONT, 1.0, -0.01)
+		f.draw_string(get_canvas_item(), Vector2(x, pr.get_center().y - UiJournal.J_TITLE_FONT * 0.5 + UiStage.baseline(f, UiJournal.J_TITLE_FONT, 0.0)), "Bloom Album",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, UiJournal.J_TITLE_FONT, fs.plaque_ink)
+		var bf := UiStage.font(900, UiJournal.J_TOTAL_FONT, 1.05)
+		var sf := UiStage.font(750, UiJournal.J_TOTAL_SUB_FONT, 1.1)
+		var big := "%d / %d" % [int(_t.get("kept", 0)), int(_t.get("total", 0))]
+		var bw := UiStage.text_w(bf, UiJournal.J_TOTAL_FONT, big)
+		var sw := UiStage.text_w(sf, UiJournal.J_TOTAL_SUB_FONT, UiJournal.T_KEPT)
+		var right := size.x - 5.0
+		var cy := size.y * 0.5
+		bf.draw_string(get_canvas_item(), Vector2(right - bw, cy - 46.0 + UiStage.baseline(bf, UiJournal.J_TOTAL_FONT, 0.0)), big, HORIZONTAL_ALIGNMENT_LEFT, -1, UiJournal.J_TOTAL_FONT, UiJournal.INK)
+		sf.draw_string(get_canvas_item(), Vector2(right - sw, cy + 3.0 + UiStage.baseline(sf, UiJournal.J_TOTAL_SUB_FONT, 0.0)), UiJournal.T_KEPT, HORIZONTAL_ALIGNMENT_LEFT, -1, UiJournal.J_TOTAL_SUB_FONT, UiJournal.SUB_INK)
+		var icon := UiAssets.get_chrome_icon("icon_flower")
+		if icon != null:
+			var ix := right - maxf(bw, sw) - 19.0 - TOTAL_ICON
+			draw_texture_rect(icon, Rect2(Vector2(ix, cy - TOTAL_ICON * 0.5), Vector2.ONE * TOTAL_ICON), false)
+
+
+## Segment Album · Seasons · Blooms (kao ShopTabBar): udubljenje (well okvira), palac ispod labela,
+## podvlaka aktivnog u boji okvira. Bedž: zlatni broj nagrada (Seasons / Blooms), roza NEW na Albumu.
+class _Segment extends Control:
+	var shell: Node
+	var thumb: float = 0.0
+	var _zones: Array[HubPressable] = []
+	var _badges: Dictionary = {}
+
+	func _init() -> void:
+		name = "JournalTabs"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in 3:
+			var z := HubPressable.new()
+			z.name = "Tab_" + str(TABS[i])
+			z.tap_sfx = "ui_tab"
+			z.action_on_release = true
+			add_child(z)
+			var id := str(TABS[i])
+			z.clicked.connect(func() -> void: shell.call("select_tab", id))
+			_zones.append(z)
+
+	func zone(id: String) -> Control:
+		var i := TABS.find(id)
+		return _zones[i] if i >= 0 else null
+
+	func set_badges(t: Dictionary) -> void:
+		_badges = {
+			TAB_ALBUM: "NEW" if int(t.get("fresh", 0)) > 0 else "",
+			TAB_SEASONS: "",
+			TAB_BLOOMS: str(int(t.get("rewards", 0))) if int(t.get("rewards", 0)) > 0 else "",
+		}
+		queue_redraw()
+
+	func badge(id: String) -> String:
+		return str(_badges.get(id, ""))
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			var w := (size.x - SEG_PAD * 4.0) / 3.0
+			for i in 3:
+				_zones[i].position = Vector2(SEG_PAD + i * (w + SEG_PAD), SEG_PAD)
+				_zones[i].size = Vector2(w, size.y - SEG_PAD * 2.0)
+
+	func _draw() -> void:
+		var fs: JournalFrameStyle = shell.get("frame_style")
+		draw_style_box(UiJournal.well_style(fs.well), Rect2(Vector2.ZERO, size))
+		var w := (size.x - SEG_PAD * 4.0) / 3.0
+		var tr := Rect2(Vector2(SEG_PAD + thumb * (w + SEG_PAD), SEG_PAD), Vector2(w, size.y - SEG_PAD * 2.0))
+		draw_style_box(UiJournal.thumb_shadow_style(), Rect2(tr.position + Vector2(0.0, 8.0), tr.size))
+		draw_style_box(UiJournal.thumb_style(), tr)
+		draw_rect(Rect2(Vector2(tr.position.x + 24.0, tr.end.y - 8.0), Vector2(tr.size.x - 48.0, 8.0)), fs.active)
+		var cur := str(shell.call("current_tab"))
+		for i in 3:
+			var id := str(TABS[i])
+			var on := id == cur
+			var r := Rect2(Vector2(SEG_PAD + i * (w + SEG_PAD), SEG_PAD), Vector2(w, size.y - SEG_PAD * 2.0))
+			var f := UiStage.font(900 if on else 800, UiJournal.J_TAB_FONT)
+			var label := str(UiJournal.T_TABS[i])
+			var b := badge(id)
+			var lw := UiStage.text_w(f, UiJournal.J_TAB_FONT, label)
+			var bw := 0.0
+			if not b.is_empty():
+				bw = maxf(UiJournal.J_TAB_BADGE, UiStage.text_w(UiStage.font(900, 35), 35, b) + 27.0) + 16.0
+			var x := r.get_center().x - (lw + bw) * 0.5
+			f.draw_string(get_canvas_item(), Vector2(x, r.get_center().y - UiJournal.J_TAB_FONT * 0.5 + UiStage.baseline(f, UiJournal.J_TAB_FONT, 0.0)), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, UiJournal.J_TAB_FONT, UiJournal.INK if on else UiJournal.SUB_INK)
+			if not b.is_empty():
+				var br := Rect2(Vector2(x + lw + 16.0, r.get_center().y - UiJournal.J_TAB_BADGE * 0.5), Vector2(bw - 16.0, UiJournal.J_TAB_BADGE))
+				draw_style_box(UiJournal.badge_style(UiJournal.NEW_PINK if b == "NEW" else UiJournal.COIN_GOLD), br)
+				UiStage.draw_text_centered(self, UiStage.font(900, 35), 35, b, br, UiJournal.INK)
+
+
+## Traka okvira i uglovi (samo kad je okvir iz Ormara obučen). Iznad svega, ne hvata dodir.
+class _Frame extends Control:
+	var shell: Node
+	var _corner: Texture2D = null
+
+	func _init() -> void:
+		name = "JournalFrame"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func apply() -> void:
+		var fs: JournalFrameStyle = shell.get("frame_style")
+		visible = fs.band_w > 0.0
+		var path := fs.corner_path()
+		_corner = load(path) as Texture2D if visible and UiJournal.res_exists(path) else null
+		queue_redraw()
+
+	func _draw() -> void:
+		var fs: JournalFrameStyle = shell.get("frame_style")
+		var r := Rect2(Vector2.ONE * JournalFrameStyle.BAND_INSET, size - Vector2(JournalFrameStyle.BAND_INSET * 2.0, JournalFrameStyle.BAND_INSET * 2.0 - 3.0))
+		draw_style_box(UiJournal.band_style(fs.band_edge, JournalFrameStyle.BAND_RADIUS + 5, 3.0 + fs.band_w + 4.0), r.grow(JournalFrameStyle.EDGE_W))
+		draw_style_box(UiJournal.band_style(fs.band, JournalFrameStyle.BAND_RADIUS, fs.band_w), r)
+		if _corner == null:
+			return
+		var c := CORNER
+		for i in 4:
+			var flip := Vector2(-1.0 if i % 2 == 1 else 1.0, -1.0 if i >= 2 else 1.0)
+			var at := Vector2(3.0 if i % 2 == 0 else size.x - 3.0, 3.0 if i < 2 else size.y)
+			draw_set_transform(at, 0.0, flip)
+			draw_texture_rect(_corner, Rect2(Vector2.ZERO, Vector2(c, c)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

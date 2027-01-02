@@ -14,12 +14,16 @@ const PLATE_LIFT := 52.0
 ## Svi modali su u ovoj grupi — Auto Merge u Areni pauzira tajmer dok je bilo koji otvoren
 ## (boost-auto-merge.md § pravilo 5).
 const GROUP := "popup_modal"
+## Build 24 · § 12.6 (I5): razmak naslov → čvor na kraju ploče (motiv plaćene teme).
+const PLATE_TAIL_GAP := 16.0
 
 var title: String = ""
 var tone: String = "decision"
 ## Ikona lijevo od naslova na ploči (kraj Endlessa: prstenovi / trofej), gap 16.
 var plate_icon: Texture2D = null
 var plate_icon_size := Vector2.ZERO
+## Mali čvor desno od naslova (motiv plaćene teme na ekranu plijena); null = nema.
+var plate_tail: Control = null
 var on_run: bool = false
 var dismiss_on_scrim: bool = false
 ## Prostor za scrim i centriranje (hub: stranica, run: cijeli ekran). Prazno = cijeli roditelj.
@@ -126,10 +130,12 @@ func open(animated: bool = true) -> void:
 	box.pivot_offset = box.size * 0.5
 	box.scale = Vector2.ONE * UiMotion.from_scale(0.9)
 	box.modulate.a = 0.0
+	# Reduce motion (audit b24): ulaz ~55 % vremena, kao UiPopups.tween_modal_in.
+	var sec := UiMotion.dur(UiPopups.ANIM.modal_in)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(scrim, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
-	_tween.tween_property(box, "scale", Vector2.ONE, UiPopups.ANIM.modal_in).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(box, "modulate:a", 1.0, UiPopups.ANIM.modal_in)
+	_tween.tween_property(scrim, "modulate:a", 1.0, sec)
+	_tween.tween_property(box, "scale", Vector2.ONE, sec).set_trans(UiMotion.trans(Tween.TRANS_BACK)).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(box, "modulate:a", 1.0, sec)
 
 
 func close(animated: bool = true) -> void:
@@ -144,10 +150,12 @@ func close(animated: bool = true) -> void:
 		closed.emit()
 		return
 	box.pivot_offset = box.size * 0.5
+	# Reduce motion (audit b24): izlaz ~55 % vremena, bez skale (kao UiPopups.tween_modal_out).
+	var sec := UiMotion.dur(UiPopups.ANIM.modal_out)
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(box, "scale", Vector2.ONE * UiMotion.peak(0.96), UiPopups.ANIM.modal_out).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(box, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
-	_tween.tween_property(scrim, "modulate:a", 0.0, UiPopups.ANIM.modal_out)
+	_tween.tween_property(box, "scale", Vector2.ONE * UiMotion.from_scale(0.96), sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(box, "modulate:a", 0.0, sec)
+	_tween.tween_property(scrim, "modulate:a", 0.0, sec)
 	_tween.chain().tween_callback(func() -> void:
 		visible = false
 		closed.emit()
@@ -185,11 +193,15 @@ func _layout() -> void:
 	var pw := _plate_w()
 	plate.position = Vector2((ps.x - pw) * 0.5, -PLATE_LIFT)
 	plate.size = Vector2(pw, UiPopups.PLATE_H)
+	if plate_tail != null and is_instance_valid(plate_tail):
+		var ts := plate_tail.custom_minimum_size
+		plate_tail.size = ts
+		plate_tail.position = Vector2(roundf(pw - UiPopups.PLATE_PAD_X - ts.x), roundf((UiPopups.PLATE_H - ts.y) * 0.5))
 	plate.queue_redraw()
 
 
 func _plate_w() -> float:
-	return UiPopups.text_w(900, UiPopups.PLATE_TITLE, title) + UiPopups.PLATE_PAD_X * 2.0 + _icon_w()
+	return UiPopups.text_w(900, UiPopups.PLATE_TITLE, title) + UiPopups.PLATE_PAD_X * 2.0 + _icon_w() + _tail_w()
 
 
 func _icon_w() -> float:
@@ -203,13 +215,38 @@ func set_plate_icon(tex: Texture2D, icon_size: Vector2) -> void:
 	_layout()
 
 
+func _tail_w() -> float:
+	if plate_tail == null or not is_instance_valid(plate_tail):
+		return 0.0
+	return plate_tail.custom_minimum_size.x + PLATE_TAIL_GAP
+
+
+## Čvor na kraju ploče, desno od naslova (veličina = custom_minimum_size). Stari se oslobodi;
+## null skloni čvor.
+func set_plate_tail(node: Control) -> void:
+	if node == plate_tail:
+		_layout()
+		return
+	if plate_tail != null and is_instance_valid(plate_tail):
+		plate_tail.queue_free()
+	plate_tail = node
+	if node != null:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if node.get_parent() != plate:
+			plate.add_child(node)
+	plate.queue_redraw()
+	_layout()
+
+
 func _draw_plate() -> void:
 	if title.is_empty():
 		return
 	var r := Rect2(Vector2.ZERO, plate.size)
 	plate.draw_style_box(UiPopups.modal_plate(tone), r)
 	if plate_icon == null:
-		UiPopups.draw_text_centered(plate, 900, UiPopups.PLATE_TITLE, title, r, UiPopups.OUTLINE)
+		# Čvor na kraju (motiv) ima svoje mjesto desno — naslov se centrira u ostatku.
+		var text_r := Rect2(r.position, Vector2(r.size.x - _tail_w(), r.size.y))
+		UiPopups.draw_text_centered(plate, 900, UiPopups.PLATE_TITLE, title, text_r, UiPopups.OUTLINE)
 		return
 	var x := UiPopups.PLATE_PAD_X
 	plate.draw_texture_rect(plate_icon, Rect2(Vector2(x, r.get_center().y - plate_icon_size.y * 0.5), plate_icon_size), false)

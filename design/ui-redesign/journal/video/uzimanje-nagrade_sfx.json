@@ -1,0 +1,298 @@
+[
+ {
+  "t_ms": 0,
+  "id": "discover",
+  "played": "discover",
+  "file": "res://assets/audio/sfx/discover.wav",
+  "gain": -8.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1000,
+  "id": "seed_pick",
+  "played": "seed_pick",
+  "file": "res://assets/audio/sfx/seed_pick.wav",
+  "gain": -11.3,
+  "rate": 0.953,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1000,
+  "id": "gift",
+  "played": "gift",
+  "file": "res://assets/audio/sfx/gift.wav",
+  "gain": -9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 1560,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 1605,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 2
+ },
+ {
+  "t_ms": 1650,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 3
+ },
+ {
+  "t_ms": 1695,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 0
+ },
+ {
+  "t_ms": 1740,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 2
+ },
+ {
+  "t_ms": 1785,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 3
+ },
+ {
+  "t_ms": 3200,
+  "id": "collect_all",
+  "played": "collect_all",
+  "file": "res://assets/audio/sfx/collect_all.wav",
+  "gain": -7.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "gift",
+   "file": "res://assets/audio/sfx/gift.wav",
+   "gain": -9
+  },
+  "duck": [
+   -6,
+   1
+  ]
+ },
+ {
+  "t_ms": 3760,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 3805,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 2
+ },
+ {
+  "t_ms": 3850,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 3
+ },
+ {
+  "t_ms": 3895,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 1
+ },
+ {
+  "t_ms": 3940,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 2
+ },
+ {
+  "t_ms": 3985,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 3
+ },
+ {
+  "t_ms": 5600,
+  "id": "journal_page",
+  "played": "journal_page",
+  "file": "res://assets/audio/sfx/journal_page.wav",
+  "gain": -14.8,
+  "rate": 1.0257,
+  "semis": 0,
+  "voice": 0,
+  "pending": "ui-redesign",
+  "alt": {
+   "id": "ui_swipe",
+   "file": "res://assets/audio/sfx/ui_swipe.wav",
+   "gain": -11
+  }
+ },
+ {
+  "t_ms": 7000,
+  "id": "ui_open",
+  "played": "ui_open",
+  "file": "res://assets/audio/sfx/ui_open.wav",
+  "gain": -10,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8600,
+  "id": "seed_pick",
+  "played": "seed_pick",
+  "file": "res://assets/audio/sfx/seed_pick.wav",
+  "gain": -11.3,
+  "rate": 0.9331,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 8600,
+  "id": "gift",
+  "played": "gift",
+  "file": "res://assets/audio/sfx/gift.wav",
+  "gain": -9,
+  "rate": 1,
+  "semis": 0,
+  "voice": 1
+ },
+ {
+  "t_ms": 9160,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 9205,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.0595,
+  "semis": 1,
+  "voice": 2
+ },
+ {
+  "t_ms": 9250,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1225,
+  "semis": 2,
+  "voice": 3
+ },
+ {
+  "t_ms": 9295,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.1892,
+  "semis": 3,
+  "voice": 0
+ },
+ {
+  "t_ms": 9340,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.2599,
+  "semis": 4,
+  "voice": 2
+ },
+ {
+  "t_ms": 9385,
+  "id": "reward_tick",
+  "played": "reward_tick",
+  "file": "res://assets/audio/sfx/reward_tick.wav",
+  "gain": -5.4,
+  "rate": 1.3348,
+  "semis": 5,
+  "voice": 3
+ },
+ {
+  "t_ms": 10300,
+  "id": "ui_back",
+  "played": "ui_back",
+  "file": "res://assets/audio/sfx/ui_back.wav",
+  "gain": -10.5,
+  "rate": 0.9894,
+  "semis": 0,
+  "voice": 0
+ },
+ {
+  "t_ms": 10400,
+  "id": "ui_close",
+  "played": "ui_close",
+  "file": "res://assets/audio/sfx/ui_close.wav",
+  "gain": -10.7,
+  "rate": 1,
+  "semis": 0,
+  "voice": 0
+ }
+]

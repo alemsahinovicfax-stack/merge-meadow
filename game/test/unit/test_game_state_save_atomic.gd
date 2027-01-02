@@ -16,6 +16,8 @@ func after_each() -> void:
 	_remove_corrupt_files()
 	_gs._save_unreadable = false
 	_gs.save_lost_notice = false
+	_gs.save_newer_notice_seen = false
+	_gs._save_newer_warned = false
 	_gs.load_player_save()
 
 
@@ -143,3 +145,82 @@ func test_unreadable_save_is_quarantined_and_game_saves_again() -> void:
 	assert_false(_gs.has_save_lost_notice())
 	# Očekivani šum: dva JSON parse-a nečitljivih fajlova.
 	assert_engine_error_count(2, "corrupt json parse")
+
+
+# --- build 23 (b): save iz novije verzije igre -------------------------------------------
+
+## Ispravan save s izmijenjenim ključevima (npr. "build" novije igre).
+func _save_text_with(coins: int, extra: Dictionary) -> String:
+	var parsed: Dictionary = JSON.parse_string(_save_text_with_coins(coins))
+	parsed.merge(extra, true)
+	return JSON.stringify(parsed)
+
+
+func test_save_carries_build_code() -> void:
+	var own: int = _gs.game_build()
+	assert_gt(own, 0, "project.godot application/config/version_code")
+	var saved: Dictionary = JSON.parse_string(_gs._build_save_text())
+	assert_eq(int(saved.get("build", 0)), own)
+
+
+## Auto Backup vrati save s telefona s novijom verzijom: učita se, ali se nikad ne prepiše.
+func test_newer_build_loads_but_never_writes() -> void:
+	_remove(BAK)
+	_remove(TMP)
+	var text := _save_text_with(4321, {"build": _gs.game_build() + 1, "future_key": {"a": 1}})
+	_write(LIVE, text)
+	assert_true(_gs.load_player_save())
+	assert_true(_gs.save_from_newer)
+	assert_eq(int(_gs.save_newer_build), _gs.game_build() + 1)
+	assert_eq(int(_gs.wallet_coins), 4321, "progress is shown")
+	assert_true(_gs.has_save_newer_notice())
+	_gs.wallet_coins = 1
+	_gs.save_player_save()
+	assert_eq(_gs._build_save_text(), "", "no save text while the save is newer")
+	assert_eq(FileAccess.get_file_as_string(LIVE), text, "newer save stays byte for byte")
+	assert_false(FileAccess.file_exists(BAK), "no .bak next to it")
+	assert_false(FileAccess.file_exists(TMP), "no .tmp next to it")
+	_gs.mark_save_newer_notice_seen()
+	assert_false(_gs.has_save_newer_notice(), "notice once per launch")
+
+
+func test_newer_save_version_is_newer_too() -> void:
+	var text := _save_text_with(10, {"version": _gs.SAVE_VERSION + 1, "build": _gs.game_build()})
+	_write(LIVE, text)
+	_gs.load_player_save()
+	assert_true(_gs.save_from_newer)
+	_gs.save_player_save()
+	assert_eq(FileAccess.get_file_as_string(LIVE), text)
+
+
+## Živi fajl fali, a .bak je iz novije verzije: učita se, ali se ne vraća u živi fajl.
+func test_newer_bak_is_not_restored_over() -> void:
+	_remove(LIVE)
+	_remove(TMP)
+	var text := _save_text_with(6060, {"build": _gs.game_build() + 5})
+	_write(BAK, text)
+	assert_true(_gs.load_player_save())
+	assert_true(_gs.save_from_newer)
+	assert_eq(int(_gs.wallet_coins), 6060)
+	assert_false(FileAccess.file_exists(LIVE), "nothing written")
+	assert_eq(FileAccess.get_file_as_string(BAK), text)
+
+
+func test_same_older_and_legacy_builds_save_normally() -> void:
+	var own: int = _gs.game_build()
+	for extra in [{"build": own}, {"build": own - 1}, {"build": 0}]:
+		_write(LIVE, _save_text_with(3, extra))
+		_gs.load_player_save()
+		assert_false(_gs.save_from_newer, "build %s is not newer" % str(extra))
+		assert_false(_gs.has_save_newer_notice())
+		_gs.wallet_coins = 8
+		_gs.save_player_save()
+		var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LIVE))
+		assert_eq(int(saved["wallet_coins"]), 8)
+		assert_eq(int(saved["build"]), own)
+	# Stari save (build 22 i ranije) nema polje "build".
+	var legacy: Dictionary = JSON.parse_string(_save_text_with_coins(9))
+	legacy.erase("build")
+	_write(LIVE, JSON.stringify(legacy))
+	_gs.load_player_save()
+	assert_false(_gs.save_from_newer, "legacy save without build is ours")

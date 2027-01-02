@@ -108,12 +108,14 @@ static func hold(parent: Node, center: Vector2, p_text: String, p_icon: Texture2
 
 
 ## Potrošnja: pojavi se ispod brojača i padne 60 px uz nestajanje (600 ms).
+## Reduce motion (audit b24): ne pada — stoji ispod brojača i izblijedi isto vrijeme.
 static func spend_at(parent: Node, center: Vector2, p_text: String, p_icon: Texture2D) -> FloatPop:
 	var pop := FloatPop.new().setup(p_text, true, p_icon)
 	parent.add_child(pop)
 	pop.position = center - pop.size * 0.5
 	var t := pop.create_tween().set_parallel()
-	t.tween_property(pop, "position:y", pop.position.y + 60.0, UiPopups.ANIM.pop_spend).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if not UiMotion.on():
+		t.tween_property(pop, "position:y", pop.position.y + 60.0, UiPopups.ANIM.pop_spend).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	t.tween_property(pop, "modulate:a", 0.0, UiPopups.ANIM.pop_spend).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(pop.queue_free)
 	return pop

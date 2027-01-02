@@ -30,6 +30,11 @@ var chosen: bool = false
 var bonus_pct: int = 0
 ## Ime vrste (bez zvjezdica) — smoke testovi ga čitaju.
 var label_text: String = ""
+## Build 24 · E3: sjemenka sedmice — bedž „Week“ u donjem lijevom uglu ploče (gornji lijevi je
+## za znak rijetkosti, gornji desni za ✓).
+var week: bool = false
+const WEEK_PX := 26
+const WEEK_INSET := 10.0
 
 var _icon: Control
 
@@ -45,6 +50,7 @@ func setup(p_type: String, p_name: String, p_rarity: int, p_locked: bool, p_chos
 	name = "SeedTile_%s" % p_type
 	set_meta("seed_type_id", p_type)
 	set_meta("rarity", rarity)
+	add_to_group(UiPalette.RARITY_MARK_GROUP)
 	custom_minimum_size = Vector2(UiPopups.SEED_TILE)
 	disabled = locked
 	if _icon == null and not locked:
@@ -54,6 +60,12 @@ func setup(p_type: String, p_name: String, p_rarity: int, p_locked: bool, p_chos
 		_icon.set("type_id", p_type)
 		add_child(_icon)
 	_layout_icon()
+	queue_redraw()
+	return self
+
+
+func set_week(on: bool) -> SeedTile:
+	week = on and not locked
 	queue_redraw()
 	return self
 
@@ -104,6 +116,9 @@ func _draw() -> void:
 	draw_style_box(UiPopups.seed_tile(state), Rect2(Vector2(0, dy), size))
 	var plate := _plate_rect(dy)
 	draw_style_box(UiPopups.seed_frame(locked, rarity), plate)
+	if not locked:
+		# Build 24 · K10: znak rijetkosti u gornjem lijevom uglu ploče (crtež je u sredini, ne pokriva ga).
+		UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_in_rect(plate), rarity, UiPalette.RARITY_MARK_SIZE)
 	if locked:
 		UiPopups.draw_icon(self, UiPopups.icon("icon_lock"), plate.get_center(), 80.0)
 	var ink := UiPopups.INK_SOFT if locked else UiPopups.OUTLINE
@@ -119,6 +134,9 @@ func _draw() -> void:
 		var chip := Rect2((size.x - tw) * 0.5 - BONUS_PAD, size.y - BONUS_BOTTOM - BONUS_H + dy, tw + BONUS_PAD * 2.0, BONUS_H)
 		draw_style_box(UiPopups._box(UiPopups.MINT, int(BONUS_H / 2.0), 3), chip)
 		UiPopups.draw_text(self, 900, BONUS_PX, bonus, Vector2(chip.position.x + BONUS_PAD, chip.get_center().y - BONUS_PX * 0.5), UiPopups.OUTLINE)
+	if week:
+		var bh := WeekBadge.badge_size(WeekBadge.S_WEEK, WEEK_PX).y
+		WeekBadge.draw_at(self, Vector2(plate.position.x + WEEK_INSET, plate.end.y - bh - WEEK_INSET), WeekBadge.S_WEEK, WEEK_PX)
 	if chosen:
 		var c := Vector2(plate.end.x - 14.0, plate.position.y + 14.0)
 		draw_style_box(UiPopups._box(UiPopups.MINT, int(CHECK / 2.0), 4), Rect2(c - Vector2(CHECK, CHECK) * 0.5, Vector2(CHECK, CHECK)))

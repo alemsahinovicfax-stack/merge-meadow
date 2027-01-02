@@ -15,14 +15,15 @@ general/android/app_id="ca-app-pub-5130939300662754~6507142440"
 [application]
 
 config/name="Merge Meadow"
-config/version="1.0.3"
+config/version="1.1"
 run/main_scene="res://scenes/meta/meta_hub.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(1, 0.972549, 0.941176, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/branding/splash_pip.png"
 config/icon="res://assets/branding/icon_512.png"
-config/version_code=22
+config/version_code=23
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -35,6 +36,8 @@ AdManager="*res://scripts/monetization/ad_manager.gd"
 IAPManager="*res://scripts/monetization/iap_manager.gd"
 Analytics="*res://scripts/autoload/analytics.gd"
 AppUpdate="*res://scripts/autoload/app_update.gd"
+InAppReview="*res://scripts/autoload/in_app_review.gd"
+Reminders="*res://scripts/autoload/reminders.gd"
 
 [display]
 
@@ -47,7 +50,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/play_app_update/plugin.cfg")
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/meadow_notify/plugin.cfg", "res://addons/play_app_update/plugin.cfg", "res://addons/play_in_app_review/plugin.cfg")
 
 [layer_names]
 

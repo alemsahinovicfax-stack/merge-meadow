@@ -14,6 +14,10 @@ extends Control
 ## dugme cijene = UiCoinPrice L (buy / short / confirm + traka 3 s / buying + prsten / „✓ Yours",
 ## € u IAP režimu) i iznad njega mirna pilula štednje „4,200 / 10,000" (B3; ne u IAP režimu).
 
+## Build 24 (§ 12.6 · I5): motiv plaćene teme u gornjem desnom uglu, unutar plavog ruba.
+const ThemeMotif := preload("res://scripts/visual/ui_theme_motif.gd")
+const MOTIF_INSET := 16.0
+
 const ST_ACTIVE := "active"
 const ST_OPEN := "open"
 const ST_LOCKED := "locked"
@@ -39,6 +43,13 @@ const SAVINGS_ICON := 44
 const SAVINGS_GAP := 16.0
 ## Tier T3 cvijeća u tekstu (čip „T3 6 / 40", traka „40 T3 from …").
 const TIER_TEXT := "T3"
+## Build 24 (§ 8.8 · F2): ispunjen uslov (mint čip) dobije kvačicu 28 px u mint disku 40 (rub tinte 3)
+## na desnom kraju čipa — razlika „ima / fali" ne ovisi samo o boji. Čip je za nju širi.
+const CHECK_DISC := 40.0
+const CHECK_SIZE := 28.0
+const CHECK_GAP := 12.0
+const CHIP_PAD_R := 36.0
+const CHIP_PAD_R_CHECK := 24.0
 
 ## data: season_id, status, premium, roster [{id, name, rarity, missing}], coins,
 ## coins_need, stars, stars_need, prev_type, price, buying; v1 bez kupovina pravim novcem još
@@ -97,14 +108,20 @@ class RosterVeil extends Control:
 	var alphas := PackedFloat32Array()
 	var lock_on := false
 	var discs: Array[Rect2] = []
+	## Build 24 · K10: rijetkost po disku (0 = prazan slot); znak se crta samo bez vela.
+	var marks := PackedInt32Array()
 	var lock_rect := Rect2(UiHomeV3.ROSTER_LOCK)
 
 	func _init() -> void:
 		name = "RosterVeil"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size = UiHomeV3.CARD_RECT.size
+		add_to_group(UiPalette.RARITY_MARK_GROUP)
 
 	func _draw() -> void:
+		for i in mini(marks.size(), discs.size()):
+			if marks[i] > 0 and (i >= alphas.size() or alphas[i] <= 0.001):
+				UiPalette.draw_rarity_mark(self, UiPalette.rarity_mark_center_on_disc(discs[i]), marks[i], UiPalette.RARITY_MARK_SMALL)
 		for i in mini(alphas.size(), discs.size()):
 			if alphas[i] <= 0.001:
 				continue
@@ -249,6 +266,12 @@ func _apply_veil() -> void:
 		_veil[i] = a
 		_arts[i].visible = _slot_used[i] and a < 0.999
 	if _veil_node:
+		var roster := _roster()
+		var marks := PackedInt32Array()
+		for i in UiHomeV3.ROSTER6.size():
+			var f: Dictionary = roster[i] if i < roster.size() else {}
+			marks.append(int(f.get("rarity", 1)) if _slot_used[i] and not f.is_empty() else 0)
+		_veil_node.marks = marks
 		_veil_node.alphas = _veil
 		_veil_node.discs = _discs.duplicate()
 		_veil_node.lock_rect = _lock
@@ -372,10 +395,15 @@ func _play_buying() -> void:
 	if not is_inside_tree():
 		return
 	_buying_anim = true
-	_ring_k = 0.0
 	_buy_tween = create_tween()
-	_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	# Reduce motion (audit b24): bez prstena koji se širi; „✓ Yours" ostaje isto vrijeme.
+	if UiMotion.fx():
+		_ring_k = 0.0
+		_buy_tween.tween_method(_set_ring, 0.0, 1.0, UiCoinPrice.T_RING).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING - UiCoinPrice.T_RING)
+	else:
+		_ring_k = -1.0
+		_buy_tween.tween_interval(UiCoinPrice.T_BUYING)
 	_buy_tween.tween_callback(_stop_buying)
 
 
@@ -433,9 +461,10 @@ func _layout() -> void:
 	var cx := size.x * 0.5
 	_gate = Rect2(cx - UiHomeV3.OPEN_GATE * 0.5, mid - UiHomeV3.OPEN_GATE * 0.5, UiHomeV3.OPEN_GATE, UiHomeV3.OPEN_GATE)
 	_chips.clear()
-	var coin_w := 4.0 + 24.0 + 60.0 + 14.0 + UiHomeV3.text_w(900, 46, coin_text(), 0.0, true) + 36.0 + 4.0
+	var checks := chip_checks()
+	var coin_w := 4.0 + 24.0 + 60.0 + 14.0 + UiHomeV3.text_w(900, 46, coin_text(), 0.0, true) + _chip_tail(checks[0]) + 4.0
 	var star_w := 4.0 + 24.0 + 64.0 + 14.0 + _tier3_w() + 14.0 \
-		+ UiHomeV3.text_w(900, 46, star_text(), 0.0, true) + 36.0 + 4.0
+		+ UiHomeV3.text_w(900, 46, star_text(), 0.0, true) + _chip_tail(checks[1]) + 4.0
 	var row_w := coin_w + UiHomeV3.NEED_GAP + star_w
 	var chip_top := mid - UiHomeV3.NEED_CHIP_H * 0.5
 	_chips.append(Rect2(cx - row_w * 0.5, chip_top, coin_w, UiHomeV3.NEED_CHIP_H))
@@ -575,6 +604,18 @@ func _draw() -> void:
 			_draw_owned()
 		ST_SOON:
 			_draw_soon()
+	var motif := motif_rect()
+	if motif.size.x > 0.0:
+		ThemeMotif.draw_badge(self, motif, str(data.get("season_id", "")))
+
+
+## Medaljon motiva plaćene teme (lokalno); prazno kad sezona nema motiv.
+func motif_rect() -> Rect2:
+	if data.is_empty() or not ThemeMotif.has_motif(str(data.get("season_id", ""))):
+		return Rect2()
+	var d := ThemeMotif.HOME_D
+	var edge := UiHomeV3.PREMIUM_RIM_INSET + float(UiHomeV3.PREMIUM_RIM_WIDTH) + MOTIF_INSET
+	return Rect2(Vector2(size.x - edge - d, edge), Vector2(d, d))
 
 
 ## Ime nosi SVAKI cvijet koji se vidi, i nadjen i onaj koji fali — igrac zna
@@ -660,6 +701,23 @@ func _draw_gate() -> void:
 	draw_style_box(sb, r)
 
 
+## Koji uslov zaključane sezone je ispunjen: [coini, ★3] (F2 — kvačica u čipu).
+func chip_checks() -> Array[bool]:
+	return [_i("coins") >= _i("coins_need"), _i("stars") >= _i("stars_need")]
+
+
+func _chip_tail(checked: bool) -> float:
+	return CHECK_GAP + CHECK_DISC + CHIP_PAD_R_CHECK if checked else CHIP_PAD_R
+
+
+## Mint disk s kvačicom tinte na kraju ispunjenog čipa.
+func _draw_chip_check(chip: Rect2) -> void:
+	var c := Vector2(chip.end.x - 4.0 - CHIP_PAD_R_CHECK - CHECK_DISC * 0.5, chip.get_center().y)
+	var r := Rect2(c - Vector2(CHECK_DISC, CHECK_DISC) * 0.5, Vector2(CHECK_DISC, CHECK_DISC))
+	UiHomeV3.draw_panel(self, r, UiHomeV3.MINT, CHECK_DISC * 0.5, 3.0)
+	UiPopups.draw_check(self, c, CHECK_SIZE, UiHomeV3.INK, 5.0)
+
+
 func _draw_needs() -> void:
 	var coin_ok := _i("coins") >= _i("coins_need")
 	var star_ok := _i("stars") >= _i("stars_need")
@@ -670,6 +728,8 @@ func _draw_needs() -> void:
 	_icon("icon_coin", Vector2(x + 30.0, cy), 60.0)
 	x += 60.0 + 14.0
 	UiHomeV3.draw_text(self, 900, 46, coin_text(), Vector2(x, cy - 23.0), UiHomeV3.INK, 0.0, true)
+	if coin_ok:
+		_draw_chip_check(c)
 	var s := _chips[1]
 	UiHomeV3.draw_panel(self, s, UiHomeV3.MINT if star_ok else UiHomeV3.CREAM, 60.0, 4.0)
 	x = s.position.x + 4.0 + 24.0
@@ -678,6 +738,8 @@ func _draw_needs() -> void:
 	_draw_tier3(Vector2(x, cy - 19.0))
 	x += _tier3_w() + 14.0
 	UiHomeV3.draw_text(self, 900, 46, star_text(), Vector2(x, cy - 23.0), UiHomeV3.INK, 0.0, true)
+	if star_ok:
+		_draw_chip_check(s)
 
 
 func _draw_unlock() -> void:

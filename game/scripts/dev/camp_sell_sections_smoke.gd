@@ -18,6 +18,7 @@ extends SceneTree
 
 const SID := "country_bloom"
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _fails := 0
@@ -402,7 +403,9 @@ func _run() -> void:
 		if amount == null or amount.text != "+%s" % UiChrome.format_count(coins):
 			_fail("confirm: amount must read '+%d', got '%s'" % [coins, amount.text if amount else ""])
 		_camp.call("cancel_sell_all")
-		await _wait(0.4)
+		# Stanje, ne vrijeme (#115): modal se gasi tweenom (0,16 s) pa tek onda visible = false; tajmer
+		# ide prije tweena u istom frejmu, pa 0,4 s na dugom frejmu promaši kraj. Čekaj zatvaranje.
+		await SmokeWait.until(func() -> bool: return not bool(_camp.call("is_sell_all_open")), 5.0)
 		if bool(_camp.call("is_sell_all_open")) or int(_gs.get("wallet_coins")) != coins_before:
 			_fail("confirm: Cancel closes and sells nothing")
 		_camp.call("open_sell_all_confirm")
@@ -414,7 +417,8 @@ func _run() -> void:
 	_camp.call("open_sell_all_confirm")
 	await _wait(0.4)
 	var res: Dictionary = _camp.call("confirm_sell_all")
-	await _wait(0.4)
+	# Stanje, ne vrijeme (#115): isto zatvaranje modala kao kod Cancel — čekaj ga, ne 0,4 s.
+	await SmokeWait.until(func() -> bool: return not bool(_camp.call("is_sell_all_open")), 5.0)
 	var stash: Dictionary = _gs.get("garden_crystal_stash")
 	if int(res.get("coins", 0)) != coins or int(_gs.get("wallet_coins")) != coins_before + coins:
 		_fail("done: Sell adds %d coins, got %s (wallet %d)" % [coins, str(res), int(_gs.get("wallet_coins"))])

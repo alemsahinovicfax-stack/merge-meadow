@@ -1,0 +1,355 @@
+{
+	"group": "p_looks",
+	"about": "PROBA (U5 mjerenje): Shop > Looks (U2). Bina skina B = 2 sloja u vidljivom dijelu (1008 x 1412, 20:9). Pejzaž snimka runa (L3 A): krilo 534 x 1412, A = bez maske, B = sakriveni dio iza kadra proziran (AAB manji, VRAM isti), front isječen. C = odluka L3 A: 1 iza (maskiran, imenovani dijelovi ostaju u slici) + 1 ispred (isječen) po krilu, bez zasebnih dijelova.",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 4,
+	"import": "astc",
+	"vars": {
+		"season": [
+			"country_bloom",
+			"frost_orchard",
+			"lantern_meadow",
+			"amber_canopy",
+			"moonlit_warren",
+			"coral_tide",
+			"starfall_glade",
+			"ember_fen"
+		],
+		"skin": [
+			"classic",
+			"blossom",
+			"sky",
+			"knight",
+			"frost",
+			"lantern",
+			"acorn",
+			"honey",
+			"gardener"
+		],
+		"layer": [
+			"sky",
+			"far",
+			"mid",
+			"near",
+			"rim"
+		]
+	},
+	"items": [
+		{
+			"tag": "stage_B.back",
+			"for": "skin",
+			"src": [
+				"skin_stages/{skin}/layers/sky.svg",
+				"skin_stages/{skin}/layers/back.svg",
+				"skin_stages/{skin}/layers/ground.svg",
+				"skin_stages/{skin}/layers/side.svg"
+			],
+			"crop": [
+				95,
+				0,
+				770,
+				1080
+			],
+			"height": 1412,
+			"out": "stages/{skin}/back.png"
+		},
+		{
+			"tag": "stage_B.front",
+			"for": "skin",
+			"src": [
+				"skin_stages/{skin}/layers/front.svg"
+			],
+			"crop": [
+				95,
+				0,
+				770,
+				1080
+			],
+			"height": 1412,
+			"trim": true,
+			"out": "stages/{skin}/front.png"
+		},
+		{
+			"tag": "land_A.back",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"out": "land_A/{season}/back_L.png"
+		},
+		{
+			"tag": "land_A.back",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"out": "land_A/{season}/back_R.png"
+		},
+		{
+			"tag": "land_A.front",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"out": "land_A/{season}/front_L.png"
+		},
+		{
+			"tag": "land_A.front",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"out": "land_A/{season}/front_R.png"
+		},
+		{
+			"tag": "land_B.back_masked",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"mask": [
+				[
+					11.8,
+					56.6,
+					180.5,
+					554.8
+				],
+				[
+					-18.3,
+					86.7,
+					210.6,
+					494.6
+				]
+			],
+			"out": "land_B/{season}/back_L.png"
+		},
+		{
+			"tag": "land_B.back_masked",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"mask": [
+				[
+					887.7,
+					56.6,
+					180.5,
+					554.8
+				],
+				[
+					887.7,
+					86.7,
+					210.6,
+					494.6
+				]
+			],
+			"out": "land_B/{season}/back_R.png"
+		},
+		{
+			"tag": "land_B.front_trim",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"trim": true,
+			"out": "land_B/{season}/front_L.png"
+		},
+		{
+			"tag": "land_B.front_trim",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"cut": [
+				"cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"trim": true,
+			"out": "land_B/{season}/front_R.png"
+		},
+		{
+			"tag": "land_B.parts",
+			"for": [
+				"season",
+				"layer"
+			],
+			"src": "season_cards/{season}/layers/{layer}.svg",
+			"extract": "cloud-\\d+[^\"]*|lantern-\\d+[^\"]*|meteor-\\d+|smoke-band-\\d+|light-beams|dapples|foam|ripples|twinkles|milky-way|dew|pond-shine|moon",
+			"scale": 1.961111111111111,
+			"out": "land_B/{season}/parts/{id}.png"
+		},
+		{
+			"tag": "land_C.back_masked",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"mask": [
+				[
+					11.8,
+					56.6,
+					180.5,
+					554.8
+				],
+				[
+					-18.3,
+					86.7,
+					210.6,
+					494.6
+				]
+			],
+			"out": "land_C/{season}/back_L.png"
+		},
+		{
+			"tag": "land_C.back_masked",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/sky.svg",
+				"season_cards/{season}/layers/far.svg",
+				"season_cards/{season}/layers/mid.svg",
+				"season_cards/{season}/layers/near.svg"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"mask": [
+				[
+					887.7,
+					56.6,
+					180.5,
+					554.8
+				],
+				[
+					887.7,
+					86.7,
+					210.6,
+					494.6
+				]
+			],
+			"out": "land_C/{season}/back_R.png"
+		},
+		{
+			"tag": "land_C.front_trim",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"crop": [
+				-80,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"trim": true,
+			"out": "land_C/{season}/front_L.png"
+		},
+		{
+			"tag": "land_C.front_trim",
+			"for": "season",
+			"src": [
+				"season_cards/{season}/layers/rim.svg"
+			],
+			"crop": [
+				887.705,
+				0,
+				272.295,
+				720
+			],
+			"scale": 1.961111111111111,
+			"trim": true,
+			"out": "land_C/{season}/front_R.png"
+		}
+	]
+}

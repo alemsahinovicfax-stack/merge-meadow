@@ -95,6 +95,8 @@ Igra **nema server ni nalog**. Napredak je samo na telefonu (`user://player_save
 > **Build 20 (Aptabase, 2026-12-10):** u formularu promijeni samo *Approximate location* → dodaj svrhu **Analytics**; *App interactions* i *Diagnostics* već imaju Analytics. Aptabase obrađuje podatke za nas (service provider), pa po Googleovoj definiciji to nije „Shared“; „Shared = Yes“ ostaje zbog AdMoba. Novi tipovi podataka se ne dodaju.
 >
 > Ako kasnije dodaš crash reporting ili cloud save → ovaj formular **i** politika se moraju ažurirati.
+>
+> **Build 23 (analitika v2, 2026-12-24):** ekonomija, leveli, prihod reklama i tutorijal su već prijavljeni (*App interactions*, *Diagnostics* → Analytics). Događaji o greškama (`err_*`) traže **novi red: App info and performance → Crash logs** — Collected Yes, Shared No, Ephemeral No, Required, svrha **Analytics**. Promijeni ga **zajedno s objavom nove politike**, prije uploada builda koji ima `ERROR_EVENTS_ENABLED = true` (do tada je isključeno i ništa se ne mijenja). Detalji: [[build-23/analitika-v2|analitika-v2]] § 6.
 
 ## 5. App content → Content rating (IARC upitnik)
 
@@ -128,10 +130,10 @@ Play više nema tip „consumable" na proizvodu — igra sama odlučuje (`consum
 | `starter_pack` | Starter Pack | 1,000 coins, Pip Blossom and 10 of each first five seeds. | €1.99 | trajno, jednom |
 | `booster_merge_hint` | Merge Hint | Marks the closest match while you hold a seed in the Arena. Yours for good. | €0.99 | trajno |
 | `booster_loot_burst` | Loot Burst | +5 ★3 flowers toward the next free season. | €0.99 | **potrošno** (više puta) |
-| `season_pack_moonlit_warren` | Moonlit Warren | Unlock the Moonlit Warren theme. Cosmetic only. | €2.99 | trajno |
-| `season_pack_coral_tide` | Coral Tide Garden | Unlock the Coral Tide Garden theme. Cosmetic only. | €3.49 | trajno |
-| `season_pack_starfall_glade` | Starfall Glade | Unlock the Starfall Glade theme. Cosmetic only. | €2.99 | trajno |
-| `season_pack_ember_fen` | Ember Fen | Unlock the Ember Fen theme. Cosmetic only. | €3.49 | trajno — **aktiviraj tek kad Ember izađe** |
+| `season_pack_moonlit_warren` | Moonlit Warren | Unlock Moonlit Warren: a full season with its own seeds, level path and rewards. No extra power in runs. | €2.99 | trajno |
+| `season_pack_coral_tide` | Coral Tide Garden | Unlock Coral Tide Garden: a full season with its own seeds, level path and rewards. No extra power in runs. | €3.49 | trajno |
+| `season_pack_starfall_glade` | Starfall Glade | Unlock Starfall Glade: a full season with its own seeds, level path and rewards. No extra power in runs. | €2.99 | trajno |
+| `season_pack_ember_fen` | Ember Fen | Unlock Ember Fen: a full season with its own seeds, level path and rewards. No extra power in runs. | €3.49 | trajno — **aktiviraj tek kad Ember izađe** |
 | `pip_knight` | Sir Pip | Meadow Knight armour for Pip. Looks only — no gameplay effect. | €3.99 | trajno |
 
 Napomena (Pillar 2): bez popusta, tajmera i „limited" u opisima. Starter Pack u igri se nudi 7 dana — u Play opisu to ne piši kao pritisak.

@@ -32,6 +32,25 @@ const DISC := Color("#FFF8F0")
 const SHADOW_CARD := Color(0.102, 0.102, 0.078, 0.22)
 const SHADOW_BUTTON := Color(0.102, 0.102, 0.078, 0.28)
 
+# --- Zajednički tokeni redizajna (U0a, kit v1 · design/ui-redesign/kit/tokens.css) ---
+# Tokeni jednog ekrana idu u fajl tog paketa (ui_season_shop / ui_shop_looks / ui_shop_boosters).
+## „Not available" (Support bez kupovina, O1).
+const NA := Color("#EFE7DC")
+const CREAM := Color("#FFF8F0")
+const MINT := Color("#A8E6CF")
+const MINT_SOFT := Color("#DCF5EC")
+const OK_INK := Color("#2E7A5E")
+const PEACH := Color("#FFB88C")
+const PEACH_SOFT := Color("#FFE3CF")
+const WEAR_INK := Color("#7A3E1C")
+const GOLD_SOFT := Color("#FFE8B8")
+## Zastor ispod sheeta (kit `--veil`, plum).
+const VEIL_SHEET := Color(0.165, 0.133, 0.2, 0.48)
+const RADIUS_SHEET := 64
+const SHEET_EDGE := 6
+## Pritisak kartice / dugmeta (K5, O7): 0,08 s, skala 0,97 kao kartica Ormara.
+const PRESS_SCALE := 0.97
+
 # --- Mjere ---
 const PAGE_H := 1633
 const PAGE_PAD_X := 24
@@ -99,6 +118,11 @@ const T_HINT_OUT := 0.12
 
 # --- Tekst (strings_en iz exporta) ---
 const S_COMING_SOON := "Coming soon"
+## Build 24 (J2): red „Free coins" na vrhu Looks (iza prekidača free_coins). Bez odbrojavanja.
+const S_FREE_COINS := "Free coins"
+const S_FREE_COINS_SUB := "Watch a short video"
+const S_FREE_COINS_LEFT := "%d / %d today"
+const S_FREE_COINS_DONE := "Come back tomorrow"
 const S_PLAY := "Play"
 const S_YOURS := "Yours"
 const S_WEARING := "Wearing"
@@ -128,6 +152,21 @@ const S_TOAST_WEARS := "Pip wears %s"
 const PREMIUM_TAG_POS := Vector2(20, 20)
 
 const TABS: Array[String] = ["seasons", "looks", "boosters", "support"]
+## Stranica svakog taba (U0a): školjka ih pravi redom TABS; tab se vidi kad `tab_visible()`
+## stranice kaže da (O1 — Support i bez IAP-a — mijenja samo shop_page_support.gd).
+const PAGE_SCRIPTS: Dictionary = {
+	"seasons": "res://scripts/ui/shop/shop_page_seasons.gd",
+	"looks": "res://scripts/ui/shop/shop_page_looks.gd",
+	"boosters": "res://scripts/ui/shop/shop_page_boosters.gd",
+	"support": "res://scripts/ui/shop/shop_page_support.gd",
+}
+## UGOVOR reda „Free coins" (J2, placement free_coins; review N-52): red ima tačno JEDNOG vlasnika,
+## stranicu ovog taba. Stranica gradi red samo kad builds_free_coins_row(svoj tab_id()) kaže da —
+## nikad po imenu funkcije neke druge stranice (preimenovanje = dva reda, jedna reklama plati dvaput).
+## Od U2-a Looks red više ne gradi (izbačen), pa je vlasnik "support" (do U2 je bio "looks").
+## GUT test_free_coins_owner broji redove u pravom Shopu (ne gleda imena): uvijek tačno jedan, na
+## stranici vlasnika.
+const FREE_COINS_PAGE := "support"
 ## Build 22 (izmjena 1): Shop iz menija (donji meni / swipe) otvara Looks. Ulaz iz Ormara i dalje
 ## ide na Looks sa slotom (show_cosmetic_slot); drugih ulaza nema (boost bez resursa vodi u Camp).
 const ENTRY_TAB := "looks"
@@ -139,14 +178,27 @@ static func entry_tab() -> String:
 	return ENTRY_TAB if tabs.has(ENTRY_TAB) else tabs[0]
 
 
-## Tabovi koje igrač vidi: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1)
-## Seasons, Looks i Boosters prodaju za coine; Support (Remove Ads, Starter Pack, Restore) je samo
-## za pravi novac i ne vidi se.
+## Tabovi koje igrač vidi, redom TABS — pita stranicu taba (`ShopPage.tab_visible()`, U0a).
+## Danas: bez kupovina pravim novcem (MonetizationConfig.IAP_ENABLED = false, v1) Seasons, Looks i
+## Boosters prodaju za coine; Support (Remove Ads, Starter Pack, Restore) je samo za pravi novac.
+## Školjka i tab traka drže svoju listu (ovo je za testove i rezervu trake). `load` stranice je
+## jeftin tek kad je Shop učitan (školjka ih ima kao preload); prije toga ovo prevodi stranice na
+## main threadu — ne zovi s Homea / iz drugih stranica huba (katalog #302).
 static func visible_tabs() -> Array[String]:
-	if MonetizationConfig.iap_enabled():
-		return TABS
-	var out: Array[String] = ["seasons", "looks", "boosters"]
+	var out: Array[String] = []
+	for tab_id in TABS:
+		var page := load(str(PAGE_SCRIPTS[tab_id])) as Script
+		if page == null or bool(page.call("tab_visible")):
+			out.append(tab_id)
 	return out
+
+
+## Da li stranica taba `tab` gradi red „Free coins": prekidač free_coins uključen i ona je vlasnik
+## reda (FREE_COINS_PAGE, review N-52). Jedino pitanje koje stranice smiju postaviti za taj red.
+static func builds_free_coins_row(tab: String) -> bool:
+	if GameState.rewarded_spots == null or not GameState.rewarded_spots.free_coins_on:
+		return false
+	return tab == FREE_COINS_PAGE
 const TAB_LABELS: Array[String] = ["Seasons", "Looks", "Boosters", "Support"]
 
 
@@ -171,6 +223,23 @@ const MONEY_BUSY := "money.busy"
 const MONEY_DIM := "money.dim"
 const PLAY_STATE := "play"
 const OWNED_STATE := "owned"
+## Stanja redizajna (U0a, 4 speca) — samo uz `size_key` (UiCoinPrice crta lice). Stare kartice
+## ih ne koriste; nove (U1, U2, U3a) biraju iz ove liste.
+const COINS_BUY_FLOWERS := "coins.buy_flowers"   # `🌻 10 │ 🪙 250` (Boosters, nivo-boost)
+const HOME_STATE := "home"                       # breskva, kućica + „Open on Home" (Seasons, Loot Burst)
+const WEAR_STATE := "wear"                       # breskva „Wear" (Looks: kupljeno, nije na Pipu)
+const WEARING_STATE := "wearing"                 # breskva blijeda „✓ Wearing", bez sjene
+const TAKE_OFF_STATE := "take_off"               # krem „Take off" (pop-up Looksa)
+## Trail v2 (više ukrasa odjednom): kupljena stvar slota s više uključenih — prekidač On / Off u dugmetu.
+const SWITCH_OFF_STATE := "switch_off"           # breskva „Wear" + prekidač lijevo (isključen)
+const SWITCH_ON_STATE := "switch_on"             # breskva blijeda „Wearing" + prekidač desno (mint)
+const YOURS_STATE := "yours"                     # svijetla mint, tekst OK_INK, bez sjene (Boosters)
+const MAX_STATE := "max"                         # kao YOURS, „✓ Max"
+const NA_STATE := "na"                           # „Not available" (Support bez kupovina)
+const UNLOCK_STATE := "unlock"                   # mint „Unlock" (besplatna sezona spremna)
+const LOCKED_STATE := "locked"                   # ravno „🔒 Unlock" (napredak nije gotov)
+const PROGRESS_STATE := "progress"               # tačke napretka (Free coins: preostalo danas)
+const DONE_STATE := "done"                       # ravno sivo (Free coins: „Back tomorrow")
 
 const STARTER_AVAILABLE := "available"
 const STARTER_BUSY := "busy"

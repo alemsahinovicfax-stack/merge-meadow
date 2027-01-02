@@ -1280,6 +1280,188 @@
        47
       ]
      }
+    },
+    {
+     "id": "ov_scarf",
+     "parent": "body",
+     "pos": [
+      0,
+      -58
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "overlay": "ov_scarf",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_scarf.svg",
+      "offset": [
+       -46,
+       -16
+      ],
+      "size": [
+       92,
+       52
+      ]
+     }
+    },
+    {
+     "id": "ov_firefly",
+     "parent": "ear_L",
+     "pos": [
+      2,
+      -66
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_firefly",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     }
+    },
+    {
+     "id": "ov_maple",
+     "parent": "head",
+     "pos": [
+      0,
+      -86
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_maple",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_bee",
+     "parent": "ear_L",
+     "pos": [
+      8,
+      -38
+     ],
+     "rot_deg": 14,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_bee",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     }
+    },
+    {
+     "id": "g_apron",
+     "parent": "body",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_apron_f.svg",
+      "offset": [
+       -40,
+       -66
+      ],
+      "size": [
+       80,
+       74
+      ]
+     }
+    },
+    {
+     "id": "g_can",
+     "parent": "arm_R",
+     "pos": [
+      -8,
+      14
+     ],
+     "rot_deg": 0,
+     "scale": [
+      -1,
+      1
+     ],
+     "z": -1,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_can_f.svg",
+      "offset": [
+       -18,
+       -16
+      ],
+      "size": [
+       52,
+       38
+      ]
+     }
+    },
+    {
+     "id": "g_hat",
+     "parent": "head",
+     "pos": [
+      0,
+      -86
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_hat_f.svg",
+      "offset": [
+       -44,
+       -32
+      ],
+      "size": [
+       88,
+       44
+      ]
+     }
     }
    ]
   },
@@ -2612,6 +2794,292 @@
        47
       ]
      }
+    },
+    {
+     "id": "ov_scarf",
+     "parent": "body",
+     "pos": [
+      6,
+      -57
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.88,
+      1
+     ],
+     "z": 7,
+     "overlay": "ov_scarf",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_scarf.svg",
+      "offset": [
+       -46,
+       -16
+      ],
+      "size": [
+       92,
+       52
+      ]
+     }
+    },
+    {
+     "id": "ov_snowtail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      0.9
+     ],
+     "z": 2,
+     "overlay": "ov_snowtail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_snowtail.svg",
+      "offset": [
+       -13,
+       -13
+      ],
+      "size": [
+       26,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_firefly",
+     "parent": "ear_L",
+     "pos": [
+      2,
+      -66
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_firefly",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     }
+    },
+    {
+     "id": "ov_lantern_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.85,
+      0.85
+     ],
+     "z": 1,
+     "overlay": "ov_lantern_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_lantern_tail.svg",
+      "offset": [
+       -20,
+       -23
+      ],
+      "size": [
+       40,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_maple",
+     "parent": "head",
+     "pos": [
+      -3,
+      -86
+     ],
+     "rot_deg": -4,
+     "scale": [
+      0.96,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_maple",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_acorn_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      0.9
+     ],
+     "z": 1,
+     "overlay": "ov_acorn_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_acorn_tail.svg",
+      "offset": [
+       -18,
+       -21
+      ],
+      "size": [
+       36,
+       42
+      ]
+     }
+    },
+    {
+     "id": "ov_bee",
+     "parent": "ear_L",
+     "pos": [
+      8,
+      -38
+     ],
+     "rot_deg": 14,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_bee",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_stripe_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 1,
+     "overlay": "ov_stripe_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_stripe_tail.svg",
+      "offset": [
+       -21,
+       -21
+      ],
+      "size": [
+       40,
+       41
+      ]
+     }
+    },
+    {
+     "id": "g_apron",
+     "parent": "body",
+     "pos": [
+      5,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      1
+     ],
+     "z": 7,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_apron_f.svg",
+      "offset": [
+       -40,
+       -66
+      ],
+      "size": [
+       80,
+       74
+      ]
+     }
+    },
+    {
+     "id": "g_can",
+     "parent": "arm_R",
+     "pos": [
+      -6,
+      14
+     ],
+     "rot_deg": 0,
+     "scale": [
+      -1.05,
+      1
+     ],
+     "z": -1,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_can_f.svg",
+      "offset": [
+       -18,
+       -16
+      ],
+      "size": [
+       52,
+       38
+      ]
+     }
+    },
+    {
+     "id": "g_hat",
+     "parent": "head",
+     "pos": [
+      -2,
+      -86
+     ],
+     "rot_deg": -3,
+     "scale": [
+      0.96,
+      1
+     ],
+     "z": 3,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_hat_f.svg",
+      "offset": [
+       -44,
+       -32
+      ],
+      "size": [
+       88,
+       44
+      ]
+     }
     }
    ]
   },
@@ -3695,6 +4163,292 @@
        47
       ]
      }
+    },
+    {
+     "id": "ov_scarf",
+     "parent": "body",
+     "pos": [
+      16,
+      -54
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "overlay": "ov_scarf",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_scarf_s.svg",
+      "offset": [
+       -22,
+       -14
+      ],
+      "size": [
+       46,
+       44
+      ]
+     }
+    },
+    {
+     "id": "ov_snowtail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      0.9
+     ],
+     "z": 2,
+     "overlay": "ov_snowtail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_snowtail.svg",
+      "offset": [
+       -13,
+       -13
+      ],
+      "size": [
+       26,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_firefly",
+     "parent": "ear_L",
+     "pos": [
+      2,
+      -66
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_firefly",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     }
+    },
+    {
+     "id": "ov_lantern_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.85,
+      0.85
+     ],
+     "z": 1,
+     "overlay": "ov_lantern_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_lantern_tail.svg",
+      "offset": [
+       -20,
+       -23
+      ],
+      "size": [
+       40,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_maple",
+     "parent": "head",
+     "pos": [
+      10,
+      -86
+     ],
+     "rot_deg": 10,
+     "scale": [
+      0.8,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_maple",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_acorn_tail",
+     "parent": "tail",
+     "pos": [
+      -2,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      0.9
+     ],
+     "z": 1,
+     "overlay": "ov_acorn_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_acorn_tail.svg",
+      "offset": [
+       -18,
+       -21
+      ],
+      "size": [
+       36,
+       42
+      ]
+     }
+    },
+    {
+     "id": "ov_bee",
+     "parent": "ear_L",
+     "pos": [
+      8,
+      -38
+     ],
+     "rot_deg": 14,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_bee",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_stripe_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 1,
+     "overlay": "ov_stripe_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_stripe_tail.svg",
+      "offset": [
+       -21,
+       -21
+      ],
+      "size": [
+       40,
+       41
+      ]
+     }
+    },
+    {
+     "id": "g_apron",
+     "parent": "body",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_apron_s.svg",
+      "offset": [
+       18,
+       -62
+      ],
+      "size": [
+       36,
+       68
+      ]
+     }
+    },
+    {
+     "id": "g_can",
+     "parent": "arm_R",
+     "pos": [
+      4,
+      2
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": -1,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_can_f.svg",
+      "offset": [
+       -18,
+       -16
+      ],
+      "size": [
+       52,
+       38
+      ]
+     }
+    },
+    {
+     "id": "g_hat",
+     "parent": "head",
+     "pos": [
+      6,
+      -86
+     ],
+     "rot_deg": 6,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_hat_s.svg",
+      "offset": [
+       -44,
+       -30
+      ],
+      "size": [
+       88,
+       40
+      ]
+     }
     }
    ]
   },
@@ -4335,6 +5089,266 @@
       "size": [
        152,
        56
+      ]
+     }
+    },
+    {
+     "id": "ov_scarf",
+     "parent": "body",
+     "pos": [
+      0,
+      -58
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "overlay": "ov_scarf",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_scarf_b.svg",
+      "offset": [
+       -44,
+       -14
+      ],
+      "size": [
+       88,
+       52
+      ]
+     }
+    },
+    {
+     "id": "ov_snowtail",
+     "parent": "tail",
+     "pos": [
+      5,
+      -5
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1.0,
+      1.0
+     ],
+     "z": 2,
+     "overlay": "ov_snowtail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_snowtail.svg",
+      "offset": [
+       -13,
+       -13
+      ],
+      "size": [
+       26,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_firefly",
+     "parent": "ear_L",
+     "pos": [
+      2,
+      -66
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_firefly",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     }
+    },
+    {
+     "id": "ov_lantern_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1.0,
+      1.0
+     ],
+     "z": 1,
+     "overlay": "ov_lantern_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_lantern_tail.svg",
+      "offset": [
+       -20,
+       -23
+      ],
+      "size": [
+       40,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_maple",
+     "parent": "head",
+     "pos": [
+      0,
+      -86
+     ],
+     "rot_deg": 0,
+     "scale": [
+      -1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_maple",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_acorn_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1.0,
+      1.0
+     ],
+     "z": 1,
+     "overlay": "ov_acorn_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_acorn_tail.svg",
+      "offset": [
+       -18,
+       -21
+      ],
+      "size": [
+       36,
+       42
+      ]
+     }
+    },
+    {
+     "id": "ov_bee",
+     "parent": "ear_L",
+     "pos": [
+      8,
+      -38
+     ],
+     "rot_deg": 14,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_bee",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_stripe_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 1,
+     "overlay": "ov_stripe_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_stripe_tail.svg",
+      "offset": [
+       -21,
+       -21
+      ],
+      "size": [
+       40,
+       41
+      ]
+     }
+    },
+    {
+     "id": "g_apron",
+     "parent": "body",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 7,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_apron_b.svg",
+      "offset": [
+       -34,
+       -66
+      ],
+      "size": [
+       68,
+       40
+      ]
+     }
+    },
+    {
+     "id": "g_hat",
+     "parent": "head",
+     "pos": [
+      0,
+      -86
+     ],
+     "rot_deg": 0,
+     "scale": [
+      -1,
+      1
+     ],
+     "z": 3,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_hat_f.svg",
+      "offset": [
+       -44,
+       -32
+      ],
+      "size": [
+       88,
+       44
       ]
      }
     }
@@ -5380,6 +6394,266 @@
        41
       ]
      }
+    },
+    {
+     "id": "ov_scarf",
+     "parent": "body",
+     "pos": [
+      0,
+      -16
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 1,
+     "overlay": "ov_scarf",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_scarf_t.svg",
+      "offset": [
+       -30,
+       -10
+      ],
+      "size": [
+       60,
+       34
+      ]
+     }
+    },
+    {
+     "id": "ov_snowtail",
+     "parent": "tail",
+     "pos": [
+      4,
+      -4
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.9,
+      0.9
+     ],
+     "z": 2,
+     "overlay": "ov_snowtail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_snowtail.svg",
+      "offset": [
+       -13,
+       -13
+      ],
+      "size": [
+       26,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_firefly",
+     "parent": "ear_L",
+     "pos": [
+      2,
+      -66
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_firefly",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_firefly.svg",
+      "offset": [
+       -14,
+       -14
+      ],
+      "size": [
+       28,
+       28
+      ]
+     }
+    },
+    {
+     "id": "ov_lantern_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1.0,
+      1.0
+     ],
+     "z": 1,
+     "overlay": "ov_lantern_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_lantern_tail.svg",
+      "offset": [
+       -20,
+       -23
+      ],
+      "size": [
+       40,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_maple",
+     "parent": "head",
+     "pos": [
+      0,
+      -12
+     ],
+     "rot_deg": 0,
+     "scale": [
+      0.75,
+      1.1
+     ],
+     "z": 4,
+     "overlay": "ov_maple",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_maple.svg",
+      "offset": [
+       -25,
+       -24
+      ],
+      "size": [
+       50,
+       46
+      ]
+     }
+    },
+    {
+     "id": "ov_acorn_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1.0,
+      1.0
+     ],
+     "z": 1,
+     "overlay": "ov_acorn_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_acorn_tail.svg",
+      "offset": [
+       -18,
+       -21
+      ],
+      "size": [
+       36,
+       42
+      ]
+     }
+    },
+    {
+     "id": "ov_bee",
+     "parent": "ear_L",
+     "pos": [
+      8,
+      -38
+     ],
+     "rot_deg": 14,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 3,
+     "overlay": "ov_bee",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_bee.svg",
+      "offset": [
+       -15,
+       -13
+      ],
+      "size": [
+       30,
+       26
+      ]
+     }
+    },
+    {
+     "id": "ov_stripe_tail",
+     "parent": "tail",
+     "pos": [
+      0,
+      0
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 1,
+     "overlay": "ov_stripe_tail",
+     "sprite": {
+      "file": "res://assets/pip/overlays/ov_stripe_tail.svg",
+      "offset": [
+       -21,
+       -21
+      ],
+      "size": [
+       40,
+       41
+      ]
+     }
+    },
+    {
+     "id": "g_can",
+     "parent": "arm_R",
+     "pos": [
+      3,
+      5
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 4,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_can_t.svg",
+      "offset": [
+       -14,
+       -12
+      ],
+      "size": [
+       34,
+       26
+      ]
+     }
+    },
+    {
+     "id": "g_hat",
+     "parent": "head",
+     "pos": [
+      0,
+      -9
+     ],
+     "rot_deg": 0,
+     "scale": [
+      1,
+      1
+     ],
+     "z": 4,
+     "skin": "gardener",
+     "sprite": {
+      "file": "res://assets/pip/parts_gardener/g_hat_t.svg",
+      "offset": [
+       -30,
+       -30
+      ],
+      "size": [
+       60,
+       60
+      ]
+     }
     }
    ]
   }
@@ -5739,6 +7013,42 @@
     95
    ],
    "skin": "knight"
+  },
+  "drop": {
+   "file": "res://assets/pip/fx/drop.svg",
+   "offset": [
+    -7,
+    -9
+   ],
+   "size": [
+    14,
+    18
+   ],
+   "skin": "gardener"
+  },
+  "sprout": {
+   "file": "res://assets/pip/fx/sprout.svg",
+   "offset": [
+    -15,
+    -34
+   ],
+   "size": [
+    30,
+    36
+   ],
+   "skin": "gardener"
+  },
+  "bee": {
+   "file": "res://assets/pip/overlays/ov_bee.svg",
+   "offset": [
+    -15,
+    -13
+   ],
+   "size": [
+    30,
+    26
+   ],
+   "skin": "honey"
   }
  },
  "expressions": {

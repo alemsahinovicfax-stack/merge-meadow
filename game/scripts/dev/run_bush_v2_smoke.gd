@@ -17,6 +17,7 @@ const SEASONS := [
 	"moonlit_warren", "coral_tide", "starfall_glade", "ember_fen",
 ]
 const BASKET_SPAWNS := 1500
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _backup := ""
 var _failed := false
@@ -233,7 +234,9 @@ func _check_seed_bush(run: Node, amount: int) -> void:
 			_fail("flying piece should be the same flower art that peeked out")
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.9).timeout
+	# Stanje, ne vrijeme (#115): komadi stignu kroz tween (do ~0,8 s); tajmer istog frejma okida prije
+	# tweenova, pa čekamo stanje (rok je gornja granica).
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_seeds")) == 0, 5.0)
 	if int(run.get("_pending_seeds")) != 0:
 		_fail("seed pieces never arrived")
 	var feed: Node = run.get("pickup_feed")
@@ -268,7 +271,8 @@ func _check_coin_bush(run: Node, n: int) -> void:
 			_fail("flying coin piece should be icon_coin")
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.9).timeout
+	# Stanje, ne vrijeme (#115): isto — svih n komada sleti (tween), pa provjera.
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_coins")) == 0, 5.0)
 	if int(run.get("_pending_coins")) != 0:
 		_fail("coin pieces never arrived")
 
@@ -288,7 +292,10 @@ func _check_basket(run: Node) -> void:
 	var r3 := float(run.get("_rare3"))
 	var base := RunBalance.type_share(pool, rarities, pick, r2, r3)
 	var bonus := float((_gs.get_script() as GDScript).get_script_constant_map().get("LOADOUT_SEED_BONUS", 0.2))
-	var boosted := RunBalance.type_share(pool, rarities, pick, r2, r3, pick, 1.0 + bonus)
+	# Build 24 · E3: sjemenka sedmice (×1,5) mijenja udio vrste u grmu kao i na stazi.
+	var week: Dictionary = _gs.call("weekly_run_mults")
+	var picked_base := RunBalance.type_share(pool, rarities, pick, r2, r3, "", 1.0, week)
+	var boosted := RunBalance.type_share(pool, rarities, pick, r2, r3, pick, 1.0 + bonus, week)
 	# Šansa da grm da sjeme: bez korpe 1 − BUSH_COIN_WEIGHT, s korpom tačno za dio izabrane vrste.
 	_gs.set("loadout_type_id", "")
 	var sc_off := float(_gs.call("loadout_seed_chance", UiRun.bush_seed_chance(), r2, r3))
@@ -310,7 +317,7 @@ func _check_basket(run: Node) -> void:
 			b.free()
 		run.set("_bush", null)
 		var share := float(hits) / float(BASKET_SPAWNS)
-		var want := boosted if basket else base
+		var want := boosted if basket else picked_base
 		if absf(share - want) > 0.04:
 			_fail("basket %s: %s share %.3f, expected %.3f" % [str(basket), pick, share, want])
 		print("run_bush_v2_smoke: basket=%s %s share %.3f (expected %.3f)" % [str(basket), pick, share, want])
@@ -339,7 +346,8 @@ func _check_reduce_motion(run: Node) -> void:
 		_fail("Reduce motion: one piece should fly (got %d)" % _flying(run).size())
 	bush.free()
 	run.set("_bush", null)
-	await create_timer(0.6).timeout
+	# Stanje, ne vrijeme (#115): jedan komad (0,35 s let) sleti — čekamo stanje, ne tajmer.
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_seeds")) == 0, 5.0)
 	if int(run.get("_pending_seeds")) != 0:
 		_fail("Reduce motion: the bush reward should still arrive")
 	_gs.set("reduce_motion", false)

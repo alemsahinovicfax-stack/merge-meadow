@@ -117,16 +117,30 @@ Sistemska svojstva (svaki događaj): verzija i build (`project.godot` `config/ve
 
 **Kako radi:** samo Android s ključem `A-EU-…` / `A-US-…` u `APP_KEY` (editor, PC build iz kapije i headless testovi nikad ne šalju). Red neposlanih događaja je u `user://analytics.json` (max 200) — bez mreže čekaju; 5xx / bez mreže = ponovo za 30 s → 10 min; 4xx = odbačeno. Stari save (closed test) prvi put s analitikom samo označi već dostignute ciljeve lijevka, ne šalje ih.
 
-**Budžet:** 1 događaj po aktivnom danu + par u prvim danima → 20 000 / mj besplatno ≈ do ~500 DAU. Preko limita Aptabase pauzira do idućeg mjeseca (ili $10 / mj za 200 000).
+**Budžet:** 1 događaj po aktivnom danu + par u prvim danima → 20 000 / mj besplatno ≈ do ~500 DAU. Preko limita Aptabase pauzira do idućeg mjeseca (ili $10 / mj za 200 000). **Od builda 23** (analitika v2, dolje) ~3–4 događaja po aktivnom danu → besplatno do ~150–200 DAU.
 
 **Čitanje (Aptabase dashboard):**
 - **D1 / D7 / D30 grubo:** broj `return_d1` u periodu ÷ broj `day` s `d = 0` dan ranije (isto za d7 / d30). Tačno po kohorti: filter / export po `c`.
 - **Lijevak:** broj `tutorial_done`, `first_merge`, `level_5` … u odnosu na `day` s `d = 0`.
 - **Zid:** raspodjela `lv` na `day` događajima (gdje broj stane i ne raste).
 - **Minute i runovi po danu:** `pm`, `pr` (samo igrači koji su se vratili — sažetak stiže sa sljedećim danom; zadnji dan odlazećeg igrača se ne vidi, njegov napredak da).
-- Retencija po svojstvu u dashboardu nije provjerena (Aptabase nema javni query API) — ako filter po `d` / `c` ne postoji, CSV export + `retention_forecast.py` (dopisati čitač kad stigne prvi pravi export).
+- Retencija po svojstvu u dashboardu nije provjerena (Aptabase nema javni query API). **Čitač exporta postoji od builda 23:** Aptabase → Export → CSV, pa `python scripts/analytics/retention_forecast.py aptabase --csv export.csv --out izvjestaj.md` (retencija po kohorti `c` iz `day` s Wilson intervalom, lijevak, prihod po zemlji i mjestu, ekonomija, leveli 10–25, T16, greške, budžet; `--since` za čiste kohorte, `--forecast --installs N` za DAU).
 
 Testovi: GUT `test_analytics_events.gd` (dani, return, lijevak, stari save, reklame, red, odgovori servera, pokvaren fajl) + `analytics_send_smoke` (pravi HTTP do lokalnog servera: zaglavlja, JSON, 500 → čeka na disku, 200 → prazan red, bez servera → čeka).
+
+**Build 23 — analitika v2** ([[build-23/analitika-v2|analitika-v2]], na zahtjev vlasnika 2026-12-24):
+
+| Događaj | Kad | Svojstva |
+|---|---|---|
+| `summary` | na pauzi / izlasku najviše 2× dnevno, ostatak na prelazu dana | zbir od zadnjeg slanja: `e_<izvor>` zarada coina (run, ad, field, chest, path, camp, arena, journal, goals, streak, other), `s_<namjena>` potrošnja (season, upgrade, look, shop, seed, other), `cf` / `cx` prodani cvjetovi / sjemenke u Campu, `f10…f25` / `p10…p25` pad / prelaz levela na kojem igrač stoji, `r_<mjesto>` procijenjeni prihod u mikro jedinicama i `n_<mjesto>` broj prikaza (double_loot, revive, loot_retry), `rc` valuta, `rp` preciznost; `d` dan, `bal` novčanik |
+| `boost_up` | kupljen nivo staze boosta | `b` staza, `lv` nivo, `se` sezona, `d` |
+| `season_unlock` | nova igriva sezona (ne prva, ne stari save) | `se`, `paid` 0/1, `n` igrivih, `d`, `m` minuta igre |
+| `first_fail` (T16) | prvi pad u levelu, jednom po instalaciji | `l` level, `r` runova prije, `d`, `m` |
+| `guide_skip` (T16) | Skip u lekciji vodiča, jednom po lekciji | `g` lekcija, `st` korak, `n` koraka, `d` |
+| `consent` (T16) | ishod UMP-a kad se promijeni | `o` not_required / obtained / required / unknown, `f` forma prikazana, `ok` reklame smiju, `d` |
+| `err_unclean`, `err_save_restored`, `err_save_unreadable` | **isključeno** (`ERROR_EVENTS_ENABLED`) dok vlasnik ne objavi politiku; tada najviše 1× dnevno po vrsti | `d`, `n` slučajeva; `sb` isti build / `src` tmp ili bak / `q` u karantinu |
+
+Zemlja za prihod dolazi od Aptabasea (iz IP-a), ne od igre. Događaj stariji od 20 h dobije vrijeme slanja i `late` (sati) — Aptabase starije od 24 h tiho baca (katalog #109). Testovi: GUT `test_analytics_v2.gd`, `test_analytics_v2_hooks.gd`, `test_ad_manager.gd` (paid event, pristanak) + `analytics_v2_smoke` (pravi tok igre do lokalnog servera).
 
 Pillar 2: analitika ne mijenja igru ni monetizaciju — ne krši ga. Politika privatnosti i Data safety ažurirani 2026-12-10 ([[../05-technical/privacy-policy-draft|privacy-policy-draft]], [[play-console-sutra|play-console-sutra]] § 4).
 

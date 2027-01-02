@@ -1,0 +1,217 @@
+{
+  "_comment": "Kozmetika paket 3 (Trail): crtež i pokret po ukrasu. Pravi scripts/art/trail_decor_gen.py; pravila u docs/06-production/build-23/kozmetika-paket-3.md § 4-5.",
+  "decor": {
+    "flower_arch": {
+      "base": "res://assets/run/trail/flower_arch.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        210
+      ],
+      "anim": "none"
+    },
+    "paper_lanterns": {
+      "base": "res://assets/run/trail/paper_lanterns_base.svg",
+      "part": "res://assets/run/trail/paper_lanterns_part.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        46,
+        208
+      ],
+      "part_pivot": [
+        108,
+        46
+      ],
+      "anim": "sway",
+      "amp": 4.0,
+      "period": 2.0
+    },
+    "windmill": {
+      "base": "res://assets/run/trail/windmill_base.svg",
+      "part": "res://assets/run/trail/windmill_blades.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        86
+      ],
+      "anim": "spin",
+      "period": 3.0
+    },
+    "crystal_post": {
+      "base": "res://assets/run/trail/crystal_post_base.svg",
+      "part": "res://assets/run/trail/crystal_post_glint.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        90,
+        44
+      ],
+      "anim": "glint",
+      "period": 2.0,
+      "glint_sec": 0.6
+    },
+    "scarecrow": {
+      "base": "res://assets/run/trail/scarecrow_base.svg",
+      "part": "res://assets/run/trail/scarecrow_top.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        98
+      ],
+      "anim": "sway",
+      "amp": 3.5,
+      "period": 2.6
+    },
+    "iceberg": {
+      "base": "res://assets/run/trail/iceberg_base.svg",
+      "part": "res://assets/run/trail/iceberg_glint.svg",
+      "size": [
+        150,
+        210
+      ],
+      "foot": [
+        75,
+        198
+      ],
+      "part_pivot": [
+        80,
+        42
+      ],
+      "anim": "glint",
+      "period": 2.4,
+      "glint_sec": 0.6
+    },
+    "firefly_jar": {
+      "base": "res://assets/run/trail/firefly_jar_base.svg",
+      "part": "res://assets/run/trail/firefly_jar_blink.svg",
+      "size": [
+        150,
+        210
+      ],
+      "foot": [
+        75,
+        200
+      ],
+      "part_pivot": [
+        86,
+        104
+      ],
+      "anim": "glint",
+      "period": 1.8,
+      "glint_sec": 0.6
+    },
+    "acorn_house": {
+      "base": "res://assets/run/trail/acorn_house.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "anim": "none"
+    },
+    "moon_chimes": {
+      "base": "res://assets/run/trail/moon_chimes_base.svg",
+      "part": "res://assets/run/trail/moon_chimes_part.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        48,
+        208
+      ],
+      "part_pivot": [
+        104,
+        54
+      ],
+      "anim": "sway",
+      "amp": 5.0,
+      "period": 2.4
+    },
+    "lighthouse": {
+      "base": "res://assets/run/trail/lighthouse_base.svg",
+      "part": "res://assets/run/trail/lighthouse_light.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        65
+      ],
+      "anim": "glint",
+      "period": 2.2,
+      "glint_sec": 0.6
+    },
+    "star_pinwheel": {
+      "base": "res://assets/run/trail/star_pinwheel_base.svg",
+      "part": "res://assets/run/trail/star_pinwheel_blades.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        84
+      ],
+      "anim": "spin",
+      "period": 3.0
+    },
+    "ember_brazier": {
+      "base": "res://assets/run/trail/ember_brazier_base.svg",
+      "part": "res://assets/run/trail/ember_brazier_flame.svg",
+      "size": [
+        150,
+        220
+      ],
+      "foot": [
+        75,
+        208
+      ],
+      "part_pivot": [
+        75,
+        118
+      ],
+      "anim": "flutter",
+      "amp": 7.0,
+      "period": 0.9
+    }
+  }
+}

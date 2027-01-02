@@ -9,7 +9,7 @@ povezano:
 ai_sažetak: "Copy-paste Plan-mode promptovi Bug-029–032 — T1 unify, rarity theme, exchange balance, Garden/Flower UX."
 ---
 
-> **Arhivirano 2026-09-07** — svih 4 bugova (029–032) ✅ zatvoreno, vidi [[../d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
+> **Arhivirano 2026-09-07** — svih 4 bugova (029–032) ✅ zatvoreno, vidi [[d0-functional-audit|d0-functional-audit]]. Zadržano kao historijski zapis.
 
 # Plan promptovi — Bug-029 do Bug-032
 

@@ -48,8 +48,6 @@ offset_right = 180.0
 offset_bottom = 1050.0
 mouse_filter = 2
 script = ExtResource("3_pip")
-companion_id = "pip"
-follow_active_companion = false
 
 [node name="BottomGap" type="Control" parent="RootVBox"]
 custom_minimum_size = Vector2(0, 44)

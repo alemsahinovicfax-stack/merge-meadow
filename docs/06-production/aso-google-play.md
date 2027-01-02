@@ -96,7 +96,7 @@ Ko: **V** = vlasnik (Play Console, telefon), **A** = agent (kod, tekst, slike). 
 | W2 | **Odgovori na svaku recenziju za 1–2 dana** (šabloni u § 2.1) | Igrač dobije email i može promijeniti ocjenu (nije obavezan). Ocjena se računa iz novijih ocjena, pa rani odgovori najviše pomažu | V | S/dan |
 | W3 | **Javi testerima i poznanicima da je igra objavljena** — link s UTM oznakom (§ 2.2), molba za iskren komentar | Prve instalacije i iskrene ocjene. **Bez** nagrada, bez „daj 5 zvjezdica", **ne ocjenjuj sam** ni s naloga porodice (Google takve ocjene briše, a nalog rizikuje) | V | S |
 | W4 | **Hotfix** ako vitals ili recenzije pokažu bug. Od drugog izdanja postoji postepeno uvođenje: 20 % → 50 % → 100 %, uz praćenje vitalsa | Bolje 1.0.1 za 3 dana nego 1.1 za 3 sedmice | A + V | M |
-| W5 | **Prijava za Indie Games Corner** (Googleova forma) | Besplatno, jedini realni put do isticanja za solo developera. Uslov: tim 1–15, prosječna ocjena **≥ 3,8**; isticanje dolazi **1–2 mjeseca** poslije objave. Pošalji kad ocjena stigne do 3,8 | V | S |
+| W5 | **Prijava za Indie Games Corner** (Googleova forma) | Besplatno, jedini realni put do isticanja za solo developera. Uslov: tim 1–15, prosječna ocjena **≥ 3,8**; isticanje dolazi **1–2 mjeseca** poslije objave. Pošalji kad ocjena stigne do 3,8. *Ispravka 2026-12-24 (forma provjerena):* za nas je to ~17.1.–17.2.2027, pa poslati **do ~2027-01-15**; polja i tekst u [[06-production/build-23/featuring-store-paket\|featuring-store-paket]] § 2 | V | S |
 | W6 | **Izvještaj „Pojmovi za pretraživanje"** (Akvizicija → Google Play pretraživanje) | Jedini pravi podatak o tome koje riječi donose posjete i instalacije. Na osnovu njega ide sljedeća izmjena teksta | V gleda · A predloži izmjene | S |
 
 ### Prvih 30 dana
@@ -109,7 +109,7 @@ Ko: **V** = vlasnik (Play Console, telefon), **A** = agent (kod, tekst, slike). 
 | D4 | **Novi screenshotovi iz trenutnog builda** (bez zvjezdica, novi Home, polje s berbom, 25 levela) | Slike su iz oktobra; igra se od tada dosta promijenila | A + CD | M |
 | D5 | **Prvi A/B test** (Store listing experiments), kad listing ima bar ~100 posjeta dnevno: redoslijed screenshotova (08 „No energy. No timers." na mjesto 2–3) **ili** kratki opis A protiv B | Besplatno. Google: jedan element po testu, bar **7 dana**, najviše 2 varijante po testu. Uz malo posjeta test ne pokaže ništa korisno | V | S |
 | D6 | **Ažuriranje svake 2–3 sedmice**, iskrene bilješke o izdanju | Google savjetuje redovna ažuriranja; DG-01 ili novi dugoročni cilj treba do ~3. sedmice ([[verzije-nakon-launcha\|verzije-nakon-launcha]], [[procjena-igraca\|procjena-igraca]] § 7) | A | M–L |
-| D7 | **Promotivni sadržaj (LiveOps)** samo za stvarnu veliku novost (npr. nova livada, Daily Goals): kartica „Major update" | Dostupno svim igrama, prikazuje se na listingu i u pretrazi. Google ga pregleda, pa pošalji par dana ranije. Za nas **samo „Major update"**: bez popusta i bez odbrojavanja (Pillar 2). Isticanje kroz promotivni sadržaj traži $5M prometa, za nas ne vrijedi | V | S |
+| D7 | **Promotivni sadržaj (LiveOps)** samo za stvarnu veliku novost (npr. nova livada, Daily Goals): kartica „Major update" | Dostupno svim igrama, prikazuje se na listingu i u pretrazi. Google ga pregleda, pa pošalji par dana ranije. Za nas **samo „Major update"**: bez popusta i bez odbrojavanja (Pillar 2). Zahtjev za isticanje (featuring request) kartice traži pragove Premium growth tools (provjereno 2026-12-24: npr. ≥ 1,6 M MAU uz ≥ 1,6 M aktivnih instalacija ili ≥ $40 000 potrošnje mjesečno), pa za nas nije dostupan. Kartica se ipak vidi na našem listingu, a ako prođe smjernice kvaliteta, i drugdje na Playu. Kartica traje fiksno 28 dana. Tekst i rokovi: [[06-production/build-23/featuring-store-paket\|featuring-store-paket]] § 7 | V | S |
 
 ### Kasnije (poslije prvih 30 dana)
 
@@ -254,7 +254,7 @@ Stara lista u `store-listing-en` (*casual runner, lane runner, crystal flowers, 
 | **4.4 Analitika za ASO** | Događaj `review_prompt_shown` (Aptabase) + D1/D7 iz builda 20 | **S** | Retencija utiče na vidljivost (§ 1) |
 | **4.5 Veličina paketa** | Kompresija zvuka i tekstura, nekorišteni asseti | **M** | Poslije podataka iz Play Consolea (L3) |
 | **4.6 Play Games Services** | PGS v2 + 10+ dostignuća | **L** | Kasnije; ne treba za v1 |
-| 4.7 Deep linkovi | Nisu potrebni za v1. Deep linkovi u promotivnom sadržaju traže $5M prometa, a za kampanje je dovoljan UTM link (§ 2.2) | — | — |
+| 4.7 Deep linkovi | Nisu potrebni za v1. Deep linkovi u promotivnom sadržaju traže pragove Premium growth tools (vidi D7), a za kampanje je dovoljan UTM link (§ 2.2) | — | — |
 
 ---
 

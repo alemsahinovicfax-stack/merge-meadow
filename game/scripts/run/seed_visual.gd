@@ -21,6 +21,12 @@ var _sparks: Array[Sprite2D] = []
 var _orbit: Node2D
 var _spin: Node2D
 var _sapling_base: float = 1.0
+## Build 24 · E3: sjemenka sedmice — mali statičan zlatni odsjaj iz atlasa (ne kreće se).
+const WEEK_GLINT_AT := Vector2(30, -78)
+const WEEK_GLINT_SCALE := 1.15
+const WEEK_GLINT_TINT := Color("#FFD34D")
+var _week: bool = false
+var _glint: Sprite2D = null
 # Parametri (pickup_fx.json → idle.seed), keširani.
 var _bob_amp: float = 3.0
 var _bob_w: float = 2.4
@@ -48,11 +54,13 @@ func _ready() -> void:
 	if parent_pickup != null and "rarity" in parent_pickup:
 		_rarity = clampi(int(parent_pickup.rarity), 1, 3)
 	_ph = randf()
+	_week = GameState.is_weekly_seed(_type_id)
 	_build()
 
 
 func setup(type_id: String) -> void:
 	_type_id = type_id
+	_week = GameState.is_weekly_seed(_type_id)
 	var parent_pickup := get_parent()
 	if parent_pickup != null and "rarity" in parent_pickup:
 		_rarity = clampi(int(parent_pickup.rarity), 1, 3)
@@ -62,6 +70,10 @@ func setup(type_id: String) -> void:
 
 func get_rarity() -> int:
 	return _rarity
+
+
+func has_week_glint() -> bool:
+	return _glint != null and is_instance_valid(_glint)
 
 
 func _build() -> void:
@@ -120,6 +132,13 @@ func _build() -> void:
 		# Sidro dolje (baza stabljike), kao u paketu.
 		_sapling.offset = Vector2(0.0, -_sapling.texture.get_size().y * 0.5)
 	_dew = _sprite(PickupArt.tex("dew"))
+	_glint = null
+	if _week:
+		_glint = _sprite(PickupArt.tex("spark"))
+		_glint.name = "WeekGlint"
+		_glint.position = WEEK_GLINT_AT
+		_glint.scale = Vector2.ONE * WEEK_GLINT_SCALE
+		_glint.modulate = WEEK_GLINT_TINT
 	_orbit = null
 	_spin = null
 	var n := int(halo.get("sparks", {}).get("n", 0)) if not halo.is_empty() else 0

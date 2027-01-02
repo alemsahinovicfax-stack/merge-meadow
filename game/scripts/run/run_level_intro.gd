@@ -5,14 +5,20 @@ extends Control
 ## Krem ploča „Level 14 + pločica pojasa" (h 180) i pilula „Dash · 1:42" (h 88); za 1,12 s uleti u
 ## LevelChip (x −300, y 24, scale 0,36) i chip se trzne 1,08. Ne blokira swipe. Crta se jednom,
 ## animira se samo transform / alpha (6 čvorova u budžetu: ploča, tekst, pločica, pilula, disk, tekst).
+## Build 24 · Second wind: kad pokušaj ima manje prepreka, pilula kaže „A gentle breeze helps you"
+## (#411; disk s tri crte vjetra umjesto sata) — diskretno, bez novog čvora.
 
 var level: int = 1
 var replay: bool = false
 var duration_sec: float = 60.0
+var second_wind: bool = false
 
 var _sub: _Sub
 var _chip: Control
 var _t: float = -1.0
+## Reduce motion (audit b24): ploča bez popa (out_back), pilula bez klizanja, čip bez trzaja;
+## let u LevelChip ostaje (jedan komad, nosi informaciju gdje je level). Uzima se pri play().
+var _calm: bool = false
 
 
 func _init() -> void:
@@ -28,11 +34,13 @@ func _init() -> void:
 
 
 ## `chip` = LevelChip u TopHudu (trzaj na kraju leta).
-func play(p_level: int, p_replay: bool, p_duration: float, chip: Control) -> void:
+func play(p_level: int, p_replay: bool, p_duration: float, chip: Control, p_second_wind: bool = false) -> void:
 	level = p_level
 	replay = p_replay
 	duration_sec = p_duration
+	second_wind = p_second_wind and not p_replay
 	_chip = chip
+	_calm = UiMotion.on()
 	_sub.position = Vector2(0.0, UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP)
 	_sub.size = Vector2(size.x, UiLevels.INTRO_SUB_H)
 	_sub.pivot_offset = _sub.size * 0.5
@@ -49,6 +57,8 @@ func is_playing() -> bool:
 
 
 func sub_text() -> String:
+	if second_wind:
+		return UiLevels.S_SECOND_WIND
 	var name_txt := UiLevels.S_REPLAY if replay else str(UiLevels.band(UiLevels.band_of(level))["name"])
 	return "%s · %s" % [name_txt, _fmt_dur(duration_sec)]
 
@@ -77,7 +87,7 @@ func _process(delta: float) -> void:
 
 
 func _apply(u: float) -> void:
-	var pop := UiLevels.out_back(UiLevels.clamp01(u / UiLevels.INTRO_POP))
+	var pop := 1.0 if _calm else UiLevels.out_back(UiLevels.clamp01(u / UiLevels.INTRO_POP))
 	var sub := UiLevels.out3(UiLevels.clamp01((u - UiLevels.INTRO_SUB.x) / (UiLevels.INTRO_SUB.y - UiLevels.INTRO_SUB.x)))
 	var fly := UiLevels.io2(UiLevels.clamp01((u - UiLevels.INTRO_FLY.x) / (UiLevels.INTRO_FLY.y - UiLevels.INTRO_FLY.x)))
 	var y := UiLevels.INTRO_Y + (UiLevels.INTRO_FLY_TO.y - UiLevels.INTRO_Y) * fly
@@ -86,8 +96,8 @@ func _apply(u: float) -> void:
 	modulate.a = UiLevels.clamp01(u / 0.08) * (1.0 - UiLevels.clamp01((fly - 0.7) / 0.3))
 	visible = u < UiLevels.INTRO_TOTAL
 	_sub.modulate.a = sub * (1.0 - fly)
-	_sub.position.y = UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP - 24.0 * (1.0 - sub)
-	if is_instance_valid(_chip):
+	_sub.position.y = UiLevels.INTRO_PLATE_H + UiLevels.INTRO_GAP - (0.0 if _calm else 24.0 * (1.0 - sub))
+	if is_instance_valid(_chip) and not _calm:
 		_chip.pivot_offset = _chip.size * 0.5
 		_chip.scale = Vector2.ONE * (1.0 + 0.08 * UiLevels.bell(u, UiLevels.INTRO_CHIP_BUMP.x, UiLevels.INTRO_CHIP_BUMP.y))
 
@@ -132,7 +142,14 @@ class _Sub extends Control:
 		var dc := Vector2(r.position.x + 18.0 + disc * 0.5, r.get_center().y)
 		var fill := UiLevels.band_fill(UiLevels.band_of(intro.level))
 		draw_style_box(UiPopups._box(fill, int(disc * 0.5), 3), Rect2(dc - Vector2(disc, disc) * 0.5, Vector2(disc, disc)))
-		# Sat: krug 26 (rub 5) + kazaljka 4 × 9.
-		draw_arc(dc, 10.5, 0.0, TAU, 28, UiLevels.INK, 5.0, true)
-		draw_rect(Rect2(dc + Vector2(-2.0, -11.0), Vector2(4.0, 9.0)), UiLevels.INK)
+		if intro.second_wind:
+			# Vjetar: tri zaobljene crte različite dužine (5 px).
+			for i in 3:
+				var y := dc.y + (float(i) - 1.0) * 10.0
+				var half := 13.0 - absf(float(i) - 1.0) * 4.0
+				draw_line(Vector2(dc.x - half, y), Vector2(dc.x + half, y), UiLevels.INK, 5.0, true)
+		else:
+			# Sat: krug 26 (rub 5) + kazaljka 4 × 9.
+			draw_arc(dc, 10.5, 0.0, TAU, 28, UiLevels.INK, 5.0, true)
+			draw_rect(Rect2(dc + Vector2(-2.0, -11.0), Vector2(4.0, 9.0)), UiLevels.INK)
 		UiPopups.draw_text(self, 900, UiLevels.INTRO_SUB_FONT, txt, Vector2(dc.x + disc * 0.5 + 14.0, r.get_center().y - UiLevels.INTRO_SUB_FONT * 0.5), UiLevels.INK)

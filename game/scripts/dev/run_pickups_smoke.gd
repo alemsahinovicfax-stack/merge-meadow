@@ -17,6 +17,7 @@ extends SceneTree
 ## Pokretanje: godot --headless --path game -s scripts/dev/run_pickups_smoke.gd
 
 const RUN_SCENE := "res://scenes/run/run_scene.tscn"
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _failed: bool = false
 var _backup: String = ""
@@ -47,6 +48,44 @@ func _frames(n: int) -> void:
 
 func _wait(sec: float) -> void:
 	await create_timer(sec).timeout
+
+
+## Stanje, ne vrijeme (#115): sat PickupFx-a vrtimo ručno, korakom ≤ 1/60 s, bez frejma između
+## (obrazac muncher_rig_smoke). Let traje 0,12–0,2 s, komadi lete ~0,56 s, trzaj kruga 0,1 s — jedan
+## frejm od 60–300 ms (pun CPU) bi preskočio cijeli prozor. Pozivalac drži fx.set_process(false).
+func _tick_fx(fx: PickupFx, sec: float) -> void:
+	var n := maxi(1, ceili(sec * 60.0))
+	var dt := sec / float(n)
+	for _i in n:
+		fx._process(dt)
+
+
+## Isto, korak 1/60 s dok `cond` ne bude true (najviše `max_sec` sata PickupFx-a).
+func _tick_fx_until(fx: PickupFx, cond: Callable, max_sec: float) -> bool:
+	var n := ceili(max_sec * 60.0)
+	for _i in n:
+		if bool(cond.call()):
+			return true
+		fx._process(1.0 / 60.0)
+	return bool(cond.call())
+
+
+## Stanje, ne vrijeme (#115): tweenovi komada rasipanja ručno `sec` sekundi (odmah poslije puštanja,
+## bez frejma između) — provjera komada (_check_bare_pieces) ide na kraju lepeze (SPREAD_TIME), kad je
+## komad u punoj veličini, a ne na startnih 0,6× ni u nasumičnom frejmu.
+func _step_scatter(sc: ScatterBurst, sec: float) -> void:
+	var tws: Array = sc.get("_tweens")
+	var n := maxi(1, ceili(sec * 60.0))
+	for _i in n:
+		for tw in tws:
+			var t := tw as Tween
+			if t != null and t.is_valid() and t.is_running():
+				t.custom_step(sec / float(n))
+
+
+## Stanje, ne vrijeme (#115): komadi prethodnog koraka sletjeli (tačan broj komada se broji od nule).
+func _scatter_idle(fx: PickupFx) -> void:
+	await SmokeWait.until(func() -> bool: return fx.scatter.active_pieces() == 0, 5.0)
 
 
 func _run() -> void:
@@ -251,22 +290,29 @@ func _check_coin_flow(run: Node, fx: PickupFx, player: Node2D) -> void:
 	_arrived.clear()
 	var before := int(run.get("coin_count"))
 	var shown := _label_int(run, "coin_counter_label")
+	var sc: ScatterBurst = fx.scatter
+	await _scatter_idle(fx)
+	# Stanje, ne vrijeme (#115): let (0,12–0,2 s) i rasipanje idu po ručnom satu PickupFx-a — 0,08 s
+	# je tada zaista usred leta, a broj komada se čita u frejmu kad su pušteni.
+	fx.set_process(false)
 	_spawn_coin(run, player.position + Vector2(0, -120)).call("collect")
 	if int(run.get("coin_count")) != before + 1:
 		_fail("coin must count at collect()")
 	if _label_int(run, "coin_counter_label") != shown:
 		_fail("coin chip must not change before the reward arrives")
-	await _wait(0.08)
+	_tick_fx(fx, 0.08)
 	if not _events.is_empty():
 		_fail("event started during the magnet flight")
-	await _wait(0.2)
+	_tick_fx_until(fx, func() -> bool: return sc.active_pieces() > 0 or not _arrived.is_empty(), 1.0)
+	fx.set_process(true)
 	if _events != ["coin_n1"]:
 		_fail("single coin should play coin_n1, got %s" % str(_events))
-	var sc: ScatterBurst = fx.scatter
 	if sc.active_pieces() != 1:
 		_fail("single coin should scatter 1 piece, got %d" % sc.active_pieces())
+	_step_scatter(sc, ScatterBurst.SPREAD_TIME)
 	_check_bare_pieces(sc, PickupFx.PIECE_COIN)
-	await _wait(ScatterBurst.duration(1) + 0.1)
+	# Stanje, ne vrijeme (#115): nagrada stigla i dodir završen (tajmer bi okinuo prije tweena istog frejma).
+	await SmokeWait.until(func() -> bool: return not _arrived.is_empty() and fx.active_touches() == 0, 5.0)
 	if _arrived != ["coin_n1"]:
 		_fail("coin reward did not arrive, got %s" % str(_arrived))
 	if _label_int(run, "coin_counter_label") != shown + 1:
@@ -310,32 +356,43 @@ func _check_seeds(run: Node, fx: PickupFx, player: Node2D) -> void:
 	_events.clear()
 	_arrived.clear()
 	var at := to_global_hack(run, player.position + Vector2(0, -80))
+	await _scatter_idle(fx)
+	# Stanje, ne vrijeme (#115): komadi lete samo ~0,6 s od hud_t0 — ručni sat PickupFx-a do
+	# trenutka rasipanja, broj komada odmah poslije (bez frejma između).
+	fx.set_process(false)
 	fx.start_seed("clover", 3, 2, at)
-	await _wait(0.4)
+	_tick_fx_until(fx, func() -> bool: return fx.scatter.active_pieces() > 0 or not _arrived.is_empty(), 1.0)
+	fx.set_process(true)
 	if fx.scatter.active_pieces() != 2:
 		_fail("twin seed should scatter 2 pieces, got %d" % fx.scatter.active_pieces())
-	await _wait(0.35)
 	if _events != ["seed_r3_twin"]:
 		_fail("★3 twin should play seed_r3_twin, got %s" % str(_events))
 	_events.clear()
 	fx.start_seed("clover", 2, 1, at)
-	await _wait(0.75)
+	# Stanje, ne vrijeme (#115): dodir ★2 počeo i završio (lista događaja je tada konačna).
+	await SmokeWait.until(func() -> bool: return not _events.is_empty() and fx.active_touches() == 0, 5.0)
 	if _events != ["seed_r2"]:
 		_fail("★2 should play seed_r2, got %s" % str(_events))
 	_events.clear()
+	await _scatter_idle(fx)
 	var shown := _label_int(run, "seed_counter_label")
 	var bag_before := int(run.call("_sum_run_seeds"))
+	# Stanje, ne vrijeme (#115): isto — broj komada u trenutku rasipanja.
+	fx.set_process(false)
 	_spawn_seed(run, player.position + Vector2(0, -80), "clover").call("collect")
 	var added := int(run.call("_sum_run_seeds")) - bag_before
 	if added < 1:
 		_fail("seed must count at collect()")
 	if _label_int(run, "seed_counter_label") != shown:
 		_fail("seed chip must wait for the scattered pieces")
-	await _wait(0.3)
+	_tick_fx_until(fx, func() -> bool: return fx.scatter.active_pieces() > 0 or int(run.get("_pending_seeds")) == 0, 1.0)
+	fx.set_process(true)
 	if fx.scatter.active_pieces() != added:
 		_fail("seed +%d should scatter %d pieces, got %d" % [added, added, fx.scatter.active_pieces()])
+	_step_scatter(fx.scatter, ScatterBurst.SPREAD_TIME)
 	_check_bare_pieces(fx.scatter, PickupFx.PIECE_SEED, PickupFx.seed_piece("clover"))
-	await _wait(0.8)
+	# Stanje, ne vrijeme (#115): čip porastao kad stigne zadnji komad (rok je gornja granica).
+	await SmokeWait.until(func() -> bool: return _label_int(run, "seed_counter_label") == shown + added, 5.0)
 	if _label_int(run, "seed_counter_label") != shown + added:
 		_fail("seed chip should rise by %d after arrival" % added)
 	var toasts: PackedStringArray = (run.get("pickup_feed") as Node).call("get_toast_texts")
@@ -409,14 +466,16 @@ func _check_budget_full(run: Node, fx: PickupFx, player: Node2D) -> void:
 	var added := int(run.call("_sum_run_seeds")) - bag
 	if int(run.get("coin_count")) != coins + 1 or added < 1:
 		_fail("full budget: totals must still count at collect()")
-	await _wait(0.5)
+	# Stanje, ne vrijeme (#115): nagrada se javi na hud_t0 poslije leta (sat PickupFx-a) — čekaj je.
+	await SmokeWait.until(func() -> bool: return int(run.get("_pending_coins")) == 0 and int(run.get("_pending_seeds")) == 0, 5.0)
 	if int(run.get("_pending_coins")) != 0 or int(run.get("_pending_seeds")) != 0:
 		_fail("full budget: rewards stuck pending (%d coins, %d seeds)" % [run.get("_pending_coins"), run.get("_pending_seeds")])
 	if _label_int(run, "coin_counter_label") != int(run.get("coin_count")):
 		_fail("full budget: coin chip %d ≠ run total %d" % [_label_int(run, "coin_counter_label"), run.get("coin_count")])
 	if _label_int(run, "seed_counter_label") != int(run.call("_sum_run_seeds")):
 		_fail("full budget: seed chip ≠ run total")
-	await _wait(ScatterBurst.duration(ScatterBurst.MAX_PER_BURST) + 0.2)
+	# Stanje, ne vrijeme (#115): tajmer okida prije tweenova istog frejma — čekaj da svi komadi slete.
+	await SmokeWait.until(func() -> bool: return sc.active_pieces() == 0, 5.0)
 	if sc.active_pieces() != 0:
 		_fail("scatter pieces left after the budget run (%d)" % sc.active_pieces())
 	# Run stane usred leta: zbir je već tačan (broji se na collect), a reset (revive) prekine
@@ -438,12 +497,20 @@ func to_global_hack(run: Node, local: Vector2) -> Vector2:
 
 func _check_priority(run: Node, fx: PickupFx, player: Node2D) -> void:
 	var at := to_global_hack(run, player.position + Vector2(0, -50))
+	# Stanje, ne vrijeme (#115): rare drži prioritet 0,40 s PRAVOG sata (run_controller._pip_pickup),
+	# a dodir novčića dolazi po satu PickupFx-a. Ručni sat, bez frejma između: provjera je u trenutku
+	# kad dodir novčića počne, dok rare sigurno još traje (dug frejm bi rare „istekao" prije novčića).
+	_events.clear()
+	fx.set_process(false)
 	fx.start_seed("clover", 3, 1, at)
-	await _wait(0.2)
+	_tick_fx_until(fx, func() -> bool: return not _events.is_empty(), 1.0)
 	if int(run.get("_pip_pick_prio")) != int(PickupArt.data()["pip_priority"]["pickup_seed_rare"]):
 		_fail("★3 should play pickup_seed_rare")
 	fx.start_coin(at)
-	await _wait(0.2)
+	_tick_fx_until(fx, func() -> bool: return _events.size() >= 2, 1.0)
+	fx.set_process(true)
+	if _events.size() < 2:
+		_fail("coin touch never started (events %s)" % str(_events))
 	if int(run.get("_pip_pick_prio")) != int(PickupArt.data()["pip_priority"]["pickup_seed_rare"]):
 		_fail("coin must not interrupt pickup_seed_rare")
 	await _wait(0.8)
@@ -520,11 +587,17 @@ func _check_magnet(run: Node, fx: PickupFx, player: Node2D) -> void:
 	await _wait(0.3)
 	if is_equal_approx(ring.rotation_degrees, r0):
 		_fail("magnet ring should rotate 18°/s")
+	# Stanje, ne vrijeme (#115): trzaj traje samo dok je let < 0,1 s (sat PickupFx-a) — frejm od
+	# 100+ ms ga preskoči. Ručno jedan korak od 1/60 s, pa PickupFx stoji (trzaj ostaje) dok
+	# PipVisual u svom _process ne pročita get_pull().
+	fx.set_process(false)
 	fx.start_coin(to_global_hack(run, player.position + Vector2(0, -150)))
+	_tick_fx(fx, 1.0 / 60.0)
 	var pulsed := false
 	for _i in 6:
 		await process_frame
 		pulsed = pulsed or ring.scale.x > 1.0
+	fx.set_process(true)
 	if not pulsed:
 		print("debug pull ", fx.get_pull(), " pv fx ", pv.get("_pickup_fx"), " scale ", ring.scale)
 		_fail("magnet ring should pulse when it catches a pickup")

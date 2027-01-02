@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Meadow · UI kit selftest</title>
+<!-- Stranica za selftest.py (K2–K6): lista s TouchScrollerom, sheet s povlačenjem i Esc, tabovi koji
+     skupe samo labelu, toast iznad elementa, pritisak kartice. Može se otvoriti i rukom (?state=ts …). -->
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="components.css">
+<script src="gen/pip_data.js"></script>
+<script src="gen/ui_data.js"></script>
+<script src="gen/flower_data.js"></script>
+<script src="kit.js"></script>
+<script src="gen/audio_data.js"></script>
+<script src="motion.js"></script>
+<script src="audio.js"></script>
+<script src="phone.js"></script>
+<script src="pip.js"></script>
+<script src="flowers.js"></script>
+<script src="particles.js"></script>
+<script src="components.js"></script>
+<style>
+  .st-page { display: flex; flex-direction: column; height: 100%; }
+  .st-pad { padding: 14px var(--page-x); display: flex; flex-direction: column; gap: 14px; }
+  .st-stage { height: 160px; border-radius: var(--r-lg); border: var(--bw) solid var(--ink); background: var(--cream); }
+  .st-mid { position: absolute; left: 20px; right: 20px; top: 46%; height: 120px; border-radius: var(--r-lg);
+            border: var(--bw) solid var(--ink); background: var(--mint-soft); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  "use strict";
+  const S = MM.state, ui = MM.ui;
+  const ST = (window.ST = { clicks: [], closed: [] });
+  const phone = (o) => MM.phone.mount(Object.assign({ tab: "shop", coins: 8641, seeds: 70, flowers: 12, season: "country_bloom" }, o || {}));
+
+  function list(touch) {
+    const ph = phone();
+    const flowers = MM.Flower.list("country_bloom").slice(0, 6);
+    const sec = (title, n0) => ({
+      title, count: "6",
+      items: flowers.map((f, i) => {
+        const id = `${n0}-${i}`;
+        const b = ui.button({ label: "Get", size: "sm", onClick: () => ST.clicks.push(id) });
+        b.dataset.id = id;
+        const c = ui.card({ title: f.name || f.id, sub: "Common · Tier 3", media: ui.disc({ flower: f.id, tier: 3, d: 64 }), mediaH: 96, action: b });
+        c.classList.add("mm-press-card");
+        c.dataset.card = id;
+        return c;
+      }),
+    });
+    const l = ui.list({ sections: [sec("Spring", "a"), sec("Summer", "b"), sec("Autumn", "c")], touch });
+    MM.el("div", "st-page", ph.page).appendChild(l);
+    ST.list = l;
+    ST.ph = ph;
+  }
+  S("ts", () => list(true));
+  S("ts-native", () => list(false));
+
+  function sheet(o) {
+    const ph = phone();
+    ST.ph = ph;
+    ST.open = () => {
+      ST.sh = ui.sheet(ph, Object.assign({
+        title: "Boosters",
+        body: (b) => {
+          for (let i = 0; i < 2; i++) b.appendChild(ui.row({ title: "Row " + (i + 1), sub: "body", icon: "ui/chrome/icon_coin" }));
+        },
+        onClose: () => ST.closed.push(MM.now()),
+      }, o));
+      return ST.sh;
+    };
+    ST.open();
+  }
+  S("sheet", () => sheet({ drag: true, back: true }));
+  S("sheet-panel", () => sheet({ drag: "panel", back: true }));
+  S("sheet-plain", () => sheet({}));
+
+  S("tabs", () => {
+    const ph = phone();
+    const pad = MM.el("div", "st-pad", ph.page);
+    const items = [{ id: "a", label: "Seasons" }, { id: "b", label: "Looks" }, { id: "c", label: "Boosts" }];
+    ST.tabsOld = ui.tabs({ items, active: "a" });
+    ST.tabsNew = ui.tabs({ items, active: "a", press: "label" });
+    pad.append(ST.tabsOld, ST.tabsNew);
+  });
+
+  S("toast", () => {
+    const ph = phone();
+    ST.ph = ph;
+    ST.mid = MM.el("div", "st-mid", ph.layer);
+    ST.toastDefault = ui.toast(ph, "Saved", { shop: true, at: 0 });
+    ST.toastAbove = ui.toast(ph, "Wearing Blossom", { above: ST.mid, at: 0 });
+  });
+
+  MM.boot("ts");
+})();
+</script>
+</body>
+</html>

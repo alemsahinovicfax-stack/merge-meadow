@@ -1,0 +1,24 @@
+{
+	"group": "journal",
+	"about": "U4 Journal: dijelovi knjige po okviru (ugao, traka-oznaka, ukras sadržaja) i zaglavlja sezona (emblem jezička, ukras livade). Scena stranice je scena sezone iz common.json (U5), ne peče se ponovo; Seasons ima malu sličicu po sezoni (176 px), da tab ne drži 8 velikih scena (pravilo 7). Detalj cvijeta (U4-b) ima heroja po sezoni pečenog u 1 sloj (984 × 636, crop kao object-position 50 %), okvir portreta po rijetkosti i foto-uglove po okviru. Golden Album nije u ovom buildu (plan § 1): Golden okvir koristi boje iz JournalFrameStyle i osnovne dijelove.",
+	"art": "design/ui-redesign/art",
+	"out": "game/assets/ui/redesign/journal",
+	"align": 1,
+	"import": "lossless",
+	"vars": {
+		"frame": ["base", "pressed", "night"],
+		"season": ["country_bloom", "frost_orchard", "lantern_meadow", "amber_canopy", "moonlit_warren", "coral_tide", "starfall_glade", "ember_fen"],
+		"rarity": ["common", "rare", "epic"]
+	},
+	"items": [
+		{"tag": "book.corner", "for": "frame", "src": ["journal/book/corner_{frame}.svg"], "scale": 0.9, "out": "book/corner_{frame}.png"},
+		{"tag": "book.ribbon", "for": "frame", "src": ["journal/book/ribbon_{frame}.svg"], "scale": 0.4444, "out": "book/ribbon_{frame}.png"},
+		{"tag": "dividers.flourish", "for": "frame", "src": ["journal/dividers/divider_flourish_{frame}.svg"], "scale": 0.875, "out": "dividers/divider_flourish_{frame}.png"},
+		{"tag": "headers.emblem", "for": "season", "src": ["journal/headers/{season}/emblem.svg"], "scale": 0.7112, "out": "headers/{season}/emblem.png"},
+		{"tag": "contents.thumb", "for": "season", "src": ["season_cards/{season}/layers/sky.svg", "season_cards/{season}/layers/far.svg", "season_cards/{season}/layers/mid.svg", "season_cards/{season}/layers/near.svg", "season_cards/{season}/layers/rim.svg"], "crop": [180, 0, 720, 720], "height": 176, "align": 4, "import": "astc", "out": "thumbs/{season}.png"},
+		{"tag": "detail.hero", "for": "season", "src": ["season_cards/{season}/layers/sky.svg", "season_cards/{season}/layers/far.svg", "season_cards/{season}/layers/mid.svg", "season_cards/{season}/layers/near.svg", "season_cards/{season}/layers/rim.svg"], "crop": [-18, 0, 1116, 720], "height": 635, "align": 4, "import": "astc", "out": "hero/{season}.png"},
+		{"tag": "detail.portrait", "for": "rarity", "src": ["journal/flower/portrait_{rarity}.svg"], "scale": 0.7368, "out": "flower/portrait_{rarity}.png"},
+		{"tag": "detail.photo_corner", "for": "frame", "src": ["journal/flower/photo_corner_{frame}.svg"], "scale": 0.91, "out": "flower/photo_corner_{frame}.png"},
+		{"tag": "headers.ornament", "for": "season", "src": ["journal/headers/{season}/ornament.svg"], "scale": 0.96, "import": "astc", "align": 4, "out": "headers/{season}/ornament.png"}
+	]
+}

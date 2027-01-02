@@ -47,6 +47,8 @@ var _ads_chip: PanelContainer
 var _ads_label: Label
 var _closing := false
 var _tween: Tween
+## Audit b24 krug 3 (greske-katalog #153): braća ispod potpuno otvorenog ekrana [čvor, process_mode].
+var _below: Array = []
 ## Hub ga gradi unaprijed, korak po frejm, kad završi svoje stranice (prebuild_over).
 var prebuild := false
 ## Build 22 (izmjena 2): samo sekcija Sound (pauza u runu) — iste kontrole, isti settings.cfg.
@@ -109,6 +111,7 @@ func is_showing() -> bool:
 func reopen() -> void:
 	_finish_build()
 	values = UiSettings.load_settings()
+	_read_reminders()
 	for key in _sliders:
 		_sync_slider(key)
 	for key in _toggles:
@@ -291,6 +294,9 @@ func _build_bar() -> void:
 	if sound_only:
 		# Pauza u runu je niža od zupčanika u hubu: X ostaje iznad pauze (x), ali u traci (y).
 		_close.position.y = _inset_top + (UiSettings.BAR_H - close_rect.size.y) * 0.5
+	if close_rect.get_center().x < 540.0:
+		# Build 24 · K11: X lijevo (pauza ljevaka) — naslov počinje desno od njega, ne ispod.
+		_bar_title.position.x = close_rect.end.x + 24.0
 	_close.set_icon(_icon("icon_close_light"))
 	_close.tap_sfx = ""
 	_close.clicked.connect(_on_close_pressed)
@@ -565,7 +571,13 @@ func _sync_toggle(key: String, animated: bool) -> void:
 
 
 func _on_toggle(key: String) -> void:
+	if key == UiSettings.K_REMINDERS:
+		_on_reminders_toggle()
+		return
 	values[key] = not bool(values[key])
+	# Run tap: od sada vrijedi igračev izbor (i isključeno ostaje isključeno, UiSettings.tap_to_move_of).
+	if key == UiSettings.K_TAP:
+		values[UiSettings.K_TAP_CHOSEN] = true
 	UiSettings.apply(values)
 	_sync_toggle(key, true)
 	Sfx.play("ui_toggle_on" if bool(values[key]) else "ui_toggle_off")
@@ -581,8 +593,41 @@ func _build_gameplay() -> void:
 	var rows := _section(UiSettings.S.gameplay)
 	list.add_child(rows.get_parent().get_parent().get_parent())
 	rows.add_child(_toggle_row("reduce_motion", UiSettings.S.reduce_motion, UiSettings.S.reduce_motion_sub))
-	# Build 22 (izmjena 4): tap kontrola, po defaultu isključena (ne bije se sa swipeom dok je ne uključiš).
+	# Build 22 (izmjena 4): tap kontrola; od 2026-12-29 po defaultu uključena (swipe radi i uz nju).
 	rows.add_child(_toggle_row("tap_to_move", UiSettings.S.tap_to_move, UiSettings.S.tap_to_move_sub))
+	# Build 24 · K11: mod za ljevake (pauza / traka napretka / Pip na drugoj strani), po defaultu isključen.
+	rows.add_child(_toggle_row("left_handed", UiSettings.S.left_handed, UiSettings.S.left_handed_sub))
+	# Build 24 · K10 (Q9): rijetkost i oblikom, ne samo bojom — po defaultu uključeno.
+	rows.add_child(_toggle_row("rarity_shapes", UiSettings.S.rarity_shapes, UiSettings.S.rarity_shapes_sub))
+	# Build 24 (G5): Pipovi podsjetnici — samo na Androidu (plugin MeadowNotify); bez njega reda nema.
+	if Reminders.has_backend():
+		_read_reminders()
+		rows.add_child(_toggle_row(UiSettings.K_REMINDERS, UiSettings.S.reminders, UiSettings.S.reminders_sub))
+		if not Reminders.changed.is_connected(_on_reminders_changed):
+			Reminders.changed.connect(_on_reminders_changed)
+
+
+## Build 24 (G5): prekidač vodi Reminders (dozvola, Androidove postavke); stanje se vraća kroz
+## `Reminders.changed`. Prikaz = pristanak i Android dozvoljava (Reminders.is_on).
+func _on_reminders_toggle() -> void:
+	var want := not bool(values[UiSettings.K_REMINDERS])
+	Sfx.play("ui_toggle_on" if want else "ui_toggle_off")
+	Reminders.toggle_from_settings(want)
+	_read_reminders()
+	_sync_toggle(UiSettings.K_REMINDERS, true)
+
+
+func _on_reminders_changed(_on: bool) -> void:
+	if not _toggles.has(UiSettings.K_REMINDERS):
+		return
+	_read_reminders()
+	_sync_toggle(UiSettings.K_REMINDERS, true)
+
+
+## Prikaz prekidača: pristanak i Android dozvoljava. Ključeve u settings.cfg vodi Reminders
+## (`_save` ih ne prepisuje).
+func _read_reminders() -> void:
+	values[UiSettings.K_REMINDERS] = Reminders.is_on()
 
 
 # --- Purchases -----------------------------------------------------------------
@@ -1014,17 +1059,91 @@ func _animate_in() -> void:
 		modulate.a = 0.0
 		_tween = create_tween()
 		_tween.tween_property(self, "modulate:a", 1.0, 0.12)
+	else:
+		modulate.a = 1.0
+		position.y = 1920.0
+		_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "position:y", 0.0, UiSettings.IN_SEC)
+	_tween.tween_callback(_cover_below.bind(true))
+
+
+## Audit b24 krug 3 (greske-katalog #153): potpuno otvoren ekran je neprozirna pozadina preko cijelog
+## huba, a ispod je sve radilo punom snagom (otvoreno polje: ~1,5 ms glavnog threada i ~4 ms GPU-a
+## po frejmu). Dok je ekran gore, braća ispod (CanvasItem, niži z) stoje — process DISABLED, pa
+## tweenovi, animacije i _process ostaju na istoj fazi — i ne crtaju se (samo u RenderingServeru:
+## `visible` i VISIBILITY_CHANGED se ne mijenjaju). Vrate se prije izlaska i nastave gdje su stali.
+## CanvasLayer (vodič) i sve što je dodano poslije ekrana (iznad njega) se ne dira.
+## Krug 5 (#211): Sound preko pauze u runu (sound_only) je u PopupRoot HUD-a (CanvasLayer), a ispod je
+## run — pozadina staze je i na pauzi crtala ambijent svaki frejm (~0,8 ms glavnog threada, ~1,4 ms
+## GPU-a). Zato se ide i uz stablo: na svakom nivou braća prije pretka (isti canvas, z ne veći), a
+## preko granice CanvasLayera sva CanvasItem braća u nižem sloju. Tu se preskače podstablo s fizikom
+## (svijet runa, Pip): DISABLED bi ga izvadio iz fizike, a povratak bi ponovo okinuo preklapanja.
+func _cover_below(on: bool) -> void:
+	if not on:
+		for e in _below:
+			if not is_instance_valid(e[0]):
+				continue
+			var ci: CanvasItem = e[0]
+			ci.process_mode = e[1]
+			RenderingServer.canvas_item_set_visible(ci.get_canvas_item(), ci.visible)
+		_below.clear()
 		return
-	modulate.a = 1.0
-	position.y = 1920.0
-	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "position:y", 0.0, UiSettings.IN_SEC)
+	if _closing or not visible or not _below.is_empty() or position.y != 0.0 or modulate.a < 1.0:
+		return
+	var me: Node = self
+	var host := get_parent()
+	while host != null and not (host is Viewport):
+		var same_canvas := me is CanvasItem
+		var lower_layer := me is CanvasLayer and (me as CanvasLayer).layer > _layer_of(host)
+		var me_z: int = (me as CanvasItem).z_index if same_canvas else 0
+		for c in host.get_children():
+			if c == me:
+				if same_canvas:
+					break
+				continue
+			var ci := c as CanvasItem
+			if ci == null or not ci.visible or ci.top_level:
+				continue
+			if same_canvas and ci.z_index > me_z:
+				continue
+			if not same_canvas and (not lower_layer or _has_physics(ci)):
+				continue
+			_below.append([ci, ci.process_mode])
+			ci.process_mode = Node.PROCESS_MODE_DISABLED
+			RenderingServer.canvas_item_set_visible(ci.get_canvas_item(), false)
+		me = host
+		host = host.get_parent()
+
+
+## Sloj (CanvasLayer.layer) u kojem se crta čvor; 0 = osnovni canvas viewporta.
+static func _layer_of(n: Node) -> int:
+	var p := n
+	while p != null:
+		if p is CanvasLayer:
+			return (p as CanvasLayer).layer
+		p = p.get_parent()
+	return 0
+
+
+static func _has_physics(n: Node) -> bool:
+	if n is CollisionObject2D or n is CollisionObject3D:
+		return true
+	for c in n.get_children():
+		if _has_physics(c):
+			return true
+	return false
+
+
+## Testovi / probe: koliko čvorova ispod trenutno stoji.
+func covered_count() -> int:
+	return _below.size()
 
 
 func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	_cover_below(false)
 	_save()
 	Sfx.play("ui_close")
 	remove_from_group(GROUP)
@@ -1052,7 +1171,12 @@ func _on_close_pressed() -> void:
 
 
 func _save() -> void:
-	UiSettings.save_settings(values)
+	# Ključeve podsjetnika (G5) snima samo Reminders — ovdje ostaje ono što je on zadnji snimio.
+	var out := values.duplicate()
+	var cur := UiSettings.load_settings()
+	for k in [UiSettings.K_REMINDERS, UiSettings.K_REMINDERS_ASKED, UiSettings.K_REMINDERS_DENIED]:
+		out[k] = cur[k]
+	UiSettings.save_settings(out)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1069,7 +1193,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not _closing:
+		SceneRouter.note_back_handled()
 		_on_close_pressed()
+	elif what == NOTIFICATION_EXIT_TREE:
+		_cover_below(false)
 
 
 # --- male komponente -----------------------------------------------------------

@@ -26,6 +26,8 @@ const _SEAM_OFF := 62.0
 ## lane_inner 192) — stoji između rubova staze, od x = _LANE_EDGE.
 ## Run ambijent: zone u % artboarda 1080 x 1920.
 const _RUN_RECT := Vector2(1080.0, 1920.0)
+## step_theme: koliko jedan poziv smije raditi (µs; zadnji pod-korak može malo prebaciti).
+const THEME_STEP_USEC := 1000
 
 var _scroll_px: float = 0.0
 var _run: Dictionary = {}
@@ -35,6 +37,8 @@ var _lane_tile: Dictionary = {}
 var _amb: Array = []
 var _time: float = 0.0
 var _layers: Dictionary = {}
+## Postepena priprema sljedećeg kita (begin_theme / step_theme / finish_theme); prazno = ništa u toku.
+var _next: Dictionary = {}
 
 
 ## Sloj pozadine: crta ga `paint` jednom (i pri promjeni veličine / sezone).
@@ -58,6 +62,9 @@ func _ready() -> void:
 
 
 func apply_theme() -> void:
+	# Ovo je noviji zahtjev od pripreme u toku (begin_theme): finish_theme poslije ovoga ne vraća
+	# stariju sezonu (review N-09).
+	_next = {}
 	texture = null
 	centered = false
 	position = Vector2.ZERO
@@ -141,14 +148,25 @@ func _tile_mesh(items: Array, period: float) -> Dictionary:
 	var meshes: Array = []
 	var t := -1
 	while float(t) * period < _COVER_H + period:
-		for it in items:
-			for a in it["at"]:
-				var rot := float(a[3]) if (a as Array).size() > 3 else 0.0
-				meshes.append(SeasonBackdrop.shape_at(str(it["shape"]), it["pal"], Vector2(float(a[0]), float(a[1]) + float(t) * period), float(a[2]), rot))
+		meshes.append_array(_tile_row(items, period, t))
 		t += 1
 	var m := SeasonBackdrop.merge_meshes(meshes)
 	m["period"] = period
 	return m
+
+
+## Jedan red pločica `t` (oblici istim redom kao u _tile_mesh).
+static func _tile_row(items: Array, period: float, t: int) -> Array:
+	var meshes: Array = []
+	for it in items:
+		for a in it["at"]:
+			meshes.append(_tile_shape(it, a, period, t))
+	return meshes
+
+
+static func _tile_shape(it: Dictionary, a: Array, period: float, t: int) -> Dictionary:
+	var rot := float(a[3]) if a.size() > 3 else 0.0
+	return SeasonBackdrop.shape_at(str(it["shape"]), it["pal"], Vector2(float(a[0]), float(a[1]) + float(t) * period), float(a[2]), rot)
 
 
 ## Materijal staze: pločica kita {period, items: [{k: rect | circle, x, y, w, h, r, f}]}
@@ -161,25 +179,184 @@ static func _lane_mesh(tile: Dictionary) -> Dictionary:
 	var meshes: Array = []
 	var y0 := -period
 	while y0 < _COVER_H + period:
-		for it in items:
-			var c := UiSeasons.col(str(it["f"]))
-			var x := _LANE_EDGE + float(it["x"])
-			var pts: PackedVector2Array
-			if str(it["k"]) == "circle":
-				pts = SeasonBackdrop._ellipse(Vector2(x, y0 + float(it["y"])), float(it["r"]), float(it["r"]))
-			else:
-				pts = SeasonBackdrop._rect_points(
-					x, y0 + float(it["y"]), float(it["w"]), float(it["h"]),
-					float(it.get("r", 0.0)), SeasonBackdrop.RECT_CORNER_STEPS
-				)
-			var idx := PackedInt32Array()
-			for v in range(1, pts.size() - 1):
-				idx.append_array([0, v, v + 1])
-			meshes.append({"pts": pts, "idx": idx, "cols": SeasonBackdrop._filled(pts.size(), c)})
+		meshes.append_array(_lane_row(items, y0))
 		y0 += period
 	var m := SeasonBackdrop.merge_meshes(meshes)
 	m["period"] = period
 	return m
+
+
+## Jedan red pločice staze na visini `y0`.
+static func _lane_row(items: Array, y0: float) -> Array:
+	var meshes: Array = []
+	for it in items:
+		meshes.append(_lane_item(it, y0))
+	return meshes
+
+
+static func _lane_item(it: Dictionary, y0: float) -> Dictionary:
+	var c := UiSeasons.col(str(it["f"]))
+	var x := _LANE_EDGE + float(it["x"])
+	var pts: PackedVector2Array
+	if str(it["k"]) == "circle":
+		pts = SeasonBackdrop._ellipse(Vector2(x, y0 + float(it["y"])), float(it["r"]), float(it["r"]))
+	else:
+		pts = SeasonBackdrop._rect_points(
+			x, y0 + float(it["y"]), float(it["w"]), float(it["h"]),
+			float(it.get("r", 0.0)), SeasonBackdrop.RECT_CORNER_STEPS
+		)
+	var idx := PackedInt32Array()
+	for v in range(1, pts.size() - 1):
+		idx.append_array([0, v, v + 1])
+	return {"pts": pts, "idx": idx, "cols": SeasonBackdrop._filled(pts.size(), c)}
+
+
+## Postepena smjena sezone (FPS b24, greske-katalog #191) — za smjenu bez zastoja (redizajn:
+## snimak runa u Looksu mijenja sezonu svakih nekoliko sekundi). apply_theme gradi kit u jednom
+## pozivu (18–21 ms na laptopu); ovdje je ista gradnja po pod-koracima — jedan oblik daljine ili
+## blizine, jedna pločica staze, jedna čestica ambijenta, svaki odmah spojen istim redom kao
+## merge_meshes — koliko stane u `budget_usec` po pozivu (THEME_STEP_USEC; na telefonu isto vrijeme,
+## samo više poziva). step_theme zovi jednom po (mirnom) frejmu dok ne vrati true; finish_theme samo
+## zamijeni mreže i nacrta (nedovršeno prvo završi sam). Mreže su iste kao iz apply_theme.
+## Ne iz threada: SeasonBackdrop._shape_cache i boje UiSeasons pune se lijeno (statični rječnici).
+## Bez season_id priprema ide za aktivnu sezonu i prati je: ako se aktivna promijeni prije
+## finish_theme, gradi se nova aktivna. apply_theme u međuvremenu poništi pripremu (N-09).
+func begin_theme(season_id: String = "") -> void:
+	var id := season_id if not season_id.is_empty() else GameState.active_season_id
+	var run := UiSeasons.run_def(id)
+	_next = {"id": id, "follow": season_id.is_empty(), "run": run, "far": {}, "near": {}, "lane": {}, "amb": [], "stage": "" if run.is_empty() else "far"}
+	if not run.is_empty():
+		_begin_tiles("far", _FAR_PERIOD)
+
+
+## Pod-koraci gradnje dok ne potroše `budget_usec` (bar jedan); true kad je sve spremno za
+## finish_theme (i kad ništa nije počelo). budget_usec 0 = tačno jedan pod-korak.
+func step_theme(budget_usec: int = THEME_STEP_USEC) -> bool:
+	if _next.is_empty():
+		return true
+	var t0 := Time.get_ticks_usec()
+	while true:
+		if _theme_substep():
+			return true
+		if Time.get_ticks_usec() - t0 >= budget_usec:
+			return false
+	return false
+
+
+## Jedan pod-korak (oblik se odmah spoji, pa je i spajanje u budžetu); true kad je sve gotovo.
+func _theme_substep() -> bool:
+	var stage := str(_next["stage"])
+	match stage:
+		"far", "near", "lane":
+			var jobs: Array = _next["jobs"]
+			var i := int(_next["i"])
+			if i < jobs.size():
+				var job: Array = jobs[i]
+				var mesh := _lane_item(job[1], float(job[0])) if stage == "lane" \
+					else _tile_shape(job[1], job[2], float(_next["period"]), int(job[0]))
+				SeasonBackdrop.merge_into(_next["acc"], [mesh])
+				_next["i"] = i + 1
+				return false
+			var m: Dictionary = _next["acc"]
+			m["period"] = float(_next["period"])
+			_next[stage] = m
+			_next.erase("acc")
+			if stage == "far":
+				_begin_tiles("near", _NEAR_PERIOD)
+			elif stage == "near":
+				_begin_lane()
+			else:
+				var run: Dictionary = _next["run"]
+				_next["stage"] = "amb"
+				_next["jobs"] = SeasonAmbient.part_jobs(run.get("ambient", {}))
+				_next["i"] = 0
+			return false
+		"amb":
+			var jobs: Array = _next["jobs"]
+			var i := int(_next["i"])
+			if i < jobs.size():
+				(_next["amb"] as Array).append(SeasonAmbient.build_part(jobs[i]))
+				_next["i"] = i + 1
+				return false
+			_next.erase("jobs")
+			_next["stage"] = ""
+			return true
+	return true
+
+
+func is_theme_ready() -> bool:
+	return _next.is_empty() or str(_next["stage"]).is_empty()
+
+
+## Zamjena pripremljenog kita (isto stanje kao poslije apply_theme za tu sezonu).
+func finish_theme() -> void:
+	if _next.is_empty():
+		return
+	# Pripremljena je bivša aktivna sezona: tražena je sada druga, pa se gradi ona (N-09).
+	if bool(_next["follow"]) and str(_next["id"]) != GameState.active_season_id:
+		apply_theme()
+		return
+	while not step_theme():
+		pass
+	texture = null
+	centered = false
+	position = Vector2.ZERO
+	scale = Vector2.ONE
+	_run = _next["run"]
+	_far = _next["far"]
+	_near = _next["near"]
+	_lane_tile = _next["lane"]
+	_amb = _next["amb"]
+	_next = {}
+	set_process(not _run.is_empty())
+	_apply_meadow_cosmetic()
+	_ensure_layers()
+	_redraw_all()
+
+
+func _begin_tiles(which: String, default_period: float) -> void:
+	var run: Dictionary = _next["run"]
+	var def: Dictionary = run[which]
+	var items: Array = UiSeasons.run_items(str(_next["id"]), which)
+	var period := float(def.get("period", default_period))
+	# Isti redoslijed kao _tile_mesh: red t, pa stavka, pa pozicija.
+	var jobs: Array = []
+	var t := -1
+	while float(t) * period < _COVER_H + period:
+		for it in items:
+			for a in it["at"]:
+				jobs.append([t, it, a])
+		t += 1
+	_next["stage"] = which
+	_next["period"] = period
+	_next["jobs"] = jobs
+	_next["i"] = 0
+	_next["acc"] = {"pts": PackedVector2Array(), "idx": PackedInt32Array(), "cols": PackedColorArray()}
+
+
+func _begin_lane() -> void:
+	var tile: Dictionary = UiSeasons.lane_tile(str(_next["id"]))
+	var items: Array = tile.get("items", [])
+	var period := float(tile.get("period", 0.0))
+	if items.is_empty() or period < 1.0:
+		var run: Dictionary = _next["run"]
+		_next["lane"] = {}
+		_next["stage"] = "amb"
+		_next["jobs"] = SeasonAmbient.part_jobs(run.get("ambient", {}))
+		_next["i"] = 0
+		return
+	# Isti redoslijed i isto sabiranje y0 kao _lane_mesh.
+	var jobs: Array = []
+	var y0 := -period
+	while y0 < _COVER_H + period:
+		for it in items:
+			jobs.append([y0, it])
+		y0 += period
+	_next["stage"] = "lane"
+	_next["period"] = period
+	_next["jobs"] = jobs
+	_next["i"] = 0
+	_next["acc"] = {"pts": PackedVector2Array(), "idx": PackedInt32Array(), "cols": PackedColorArray()}
 
 
 func _ensure_layers() -> void:

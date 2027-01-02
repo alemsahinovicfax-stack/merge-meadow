@@ -7,7 +7,7 @@ povezano:
   - _index
   - scene-node-pravila
   - arhitektura
-ai_sažetak: "Komunikacija: signali prema gore, pozivi prema dolje; autoload singletoni za globalno stanje (M7)."
+ai_sažetak: "Komunikacija: signali prema gore, pozivi prema dolje; autoload singletoni (GameState i ostali, od M7) za globalno stanje."
 ---
 
 # Signali i komunikacija
@@ -59,11 +59,12 @@ player.reset_lane()
 - Za "naredbu" prema poznatom djetetu → direktan poziv je jasniji.
 - Za globalno stanje (orbovi u banci, unlockani upgradei) → **autoload**, ne lanac signala kroz pola stabla.
 
-## Autoload singletoni (M7 — ne sad)
+## Autoload singletoni ~~(M7 — ne sad)~~
 
-> ⚠️ Za M6 greybox držimo brojač **lokalno** u `run_controller.gd`. Autoloadi (`GameState`, `SaveManager`) dolaze u M7 kad postoji kamp i perzistencija. Ovdje su radi konteksta.
+> ~~⚠️ Za M6 greybox držimo brojač **lokalno** u `run_controller.gd`. Autoloadi (`GameState`, `SaveManager`) dolaze u M7 kad postoji kamp i perzistencija. Ovdje su radi konteksta.~~
+> *Ažurirano 2026-12-25:* autoloadi postoje od M7 (lista u [[../arhitektura|arhitektura]] i `game/project.godot`). `SaveManager` nikad nije napravljen — save radi `GameState` ([[resursi-save|resursi-save]]). Brojači runa su i dalje lokalni u `run_controller.gd`; na kraju runa idu jednim pozivom u `GameState.finish_run(...)`.
 
-Plan iz [[../arhitektura|arhitektura]]:
+Plan iz [[../arhitektura|arhitektura]] (*ažurirano 2026-12-25:* samo primjer obrasca — pravi `GameState` nema `total_orbs` / `add_orbs()`; njegov signal je npr. `cosmetics_changed(slots)`):
 
 ```gdscript
 # GameState.gd (autoload — Project Settings → Autoload)

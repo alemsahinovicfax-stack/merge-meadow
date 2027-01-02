@@ -40,15 +40,15 @@ Iz OUT / “kasnije” liste — **samo ako launch uspije**:
 
 | ID | Ideja | Effort | Doc |
 |----|--------|--------|-----|
-| **MA-01** | **Merge Arena** — zamjena gredica; magnet drag T1; Bloom inbox (Donate/Keep/Basket) | **L** | [[../02-design/merge-arena-v1.1|merge-arena-v1.1]] |
-| **MA-01b** | **Arena Muncher** — pest jede T1/T2, freeze 2 s na T3 | **M** | [[../02-design/merge-arena-pest|merge-arena-pest]] |
-| **UX-04** | **Hub carousel** — Shop · Main (centar) · Camp · Arena · Collection | **L** | [[../06-production/ideje-kad-predloziti|ideje-kad-predloziti]] § UX-04 |
+| **MA-01** | **Merge Arena** — zamjena gredica; magnet drag T1; Bloom inbox (Donate/Keep/Basket) | **L** | [[../02-design/merge-arena-v1.1|merge-arena-v1.1]] · ✅ **izašlo** (kod 2026-07-12; u produkciji od builda 20, 2026-12-17) |
+| **MA-01b** | **Arena Muncher** — pest jede T1/T2, freeze 2 s na T3 | **M** | [[../02-design/merge-arena-pest|merge-arena-pest]] · ✅ **izašlo** (kod 2026-07-29; u produkciji od builda 20) |
+| **UX-04** | **Hub carousel** — Shop · Main (centar) · Camp · Arena · Collection | **L** | [[../06-production/ideje-kad-predloziti|ideje-kad-predloziti]] § UX-04 · ✅ **izašlo** (kod 2026-07-29; u produkciji od builda 20) |
 | **DG-01** | **Daily Goals** — 3 dnevna zadatka + bonus (prošireni daily chest) | **M** | isti doc § Daily Goals |
 | **SEZ-01** | **Sezone / teme** — free linear (coins + T3) + paid IAP; Home Stage + Browser | **L** | **isporučeno** |
 
 **SEZ-01 status (P0 freeze, 2026-08-19):** odobreno za implementaciju. Sljedeći korak **SEZ-B**. Ne čeka store D30.
 
-Redoslijed: **SEZ-01 (B→E, sada)** može paralelno s v1.1.0 paketom (MA-01 + MA-01b + UX-04) i R-P4/R-P5. **DG-01** ostaje v1.1.1.
+Redoslijed: **SEZ-01 (B→E, sada)** može paralelno s v1.1.0 paketom (MA-01 + MA-01b + UX-04) i R-P4/R-P5. **DG-01** ostaje v1.1.1. *Ažurirano 2026-12-25:* SEZ-01, MA-01, MA-01b, UX-04, R-P4 i R-P5 su izašli (u produkciji od builda 20, 2026-12-17). DG-01 još nije izašao ([[plan-build-22]] G1).
 
 **Rok iz simulatora (RET-01, 2026-10-26):** igrači koji igraju 25+ min dnevno završe sav besplatni sadržaj za ~3–4 sedmice (average ~27, skilled ~21 dan) → DG-01 ili novi dugoročni cilj treba biti spreman **do ~3. sedmice od launcha** da D30 ne padne. Izvor: [[procjena-igraca|procjena-igraca]] § 7.
 
@@ -67,8 +67,8 @@ Redoslijed: **SEZ-01 (B→E, sada)** može paralelno s v1.1.0 paketom (MA-01 + M
 | R-P1 | Parallax pozadina (scroll s laneom ili ~80% brzine) | M | Dubina + kozmetika sa strane |
 | R-P2 | Krtica — telegraph 1 s, peek animacija, statična kolizija | M–L | Blaga prepreka, safe fantasy |
 | R-P3 | „New seed!“ toast gore (ikona + tekst) | S | `discovered_blooms` hook |
-| R-P4 | Tematske staze (proljeće, holiday…) | L | v1 = Meadow; sezone → **SEZ-01** (B–E OK) |
-| R-P5 | Unlock teme nakon završetka prethodne | M | Uz R-P4 / SEZ-01 free linear |
+| R-P4 | Tematske staze (proljeće, holiday…) | L | v1 = Meadow; sezone → **SEZ-01** (B–E OK) · ✅ **izašlo** (SEZ-D 2026-08-19: pozadina i prepreke po sezoni; u produkciji od builda 20) |
+| R-P5 | Unlock teme nakon završetka prethodne | M | Uz R-P4 / SEZ-01 free linear · ✅ **izašlo** (SEZ-B 2026-08-19: besplatne sezone se otključavaju redom; u produkciji od builda 20) |
 
 **Ne kodirati** R-P1–P3 dok M8 Sekcija D nije ✅. **SEZ-01 izuzetak:** smije se kodirati (P0 freeze).
 

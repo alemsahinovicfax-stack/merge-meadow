@@ -184,11 +184,17 @@ func _ok(step: String, expect_active: String, arena: bool = true) -> bool:
 	return true
 
 
+## Sve stranice se učitavaju u pozadini: na mirnom laptopu ~2 s, pod punim CPU-om (drugi testovi,
+## Gradle) i preko 40 s. Rok je gornja granica, ne očekivano vrijeme (build 23 (d), katalog #95).
 func _wait_hub() -> bool:
-	return await _until(func() -> bool:
+	var t0 := Time.get_ticks_msec()
+	var ok := await _until(func() -> bool:
 		var hub := _hub()
 		return hub != null and _page(MetaHubPages.MAIN) != null and _page(MetaHubPages.ARENA) != null \
-			and _page(MetaHubPages.SHOP) != null and _page(MetaHubPages.CAMP) != null, 40.0)
+			and _page(MetaHubPages.SHOP) != null and _page(MetaHubPages.CAMP) != null, 120.0)
+	if Time.get_ticks_msec() - t0 > 10000:
+		print("season_sync: hub pages took %d ms (slow frames)" % (Time.get_ticks_msec() - t0))
+	return ok
 
 
 func _buy_wait(season_id: String) -> bool:
@@ -450,7 +456,9 @@ func _run() -> void:
 
 	# 12. Settings · Developer: Reset seasons + Reset tutorial → prva sezona svuda.
 	_hub().call("_on_settings_pressed")
-	await create_timer(0.6).timeout
+	await _until(func() -> bool:
+		var sc := _hub().get_node_or_null("SettingsScreen")
+		return sc != null and bool(_hub().call("is_settings_open")), 5.0)
 	var settings: Node = _hub().get_node_or_null("SettingsScreen")
 	if settings == null:
 		_step = "12 dev reset"
@@ -459,7 +467,9 @@ func _run() -> void:
 	settings.call("_dev_reset_seasons")
 	settings.call("_dev_reset_tutorial")
 	settings.call("close")
-	await create_timer(0.6).timeout
+	await _until(func() -> bool:
+		return not bool(_hub().call("is_settings_open")) and not bool(gs.get("home_season_field_open")) \
+			and str(_stage().call("viewed_id")) == S1, 5.0)
 	var left_unlocked: Array = gs.get("unlocked_seasons")
 	if left_unlocked.size() != 1 or str(left_unlocked[0]) != S1 or not (gs.get("owned_paid_seasons") as Array).is_empty():
 		_step = "12 dev reset"

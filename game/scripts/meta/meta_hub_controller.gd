@@ -3,17 +3,44 @@ extends Control
 const MetaHubPagesScript := preload("res://scripts/meta/meta_hub_pages.gd")
 ## Build 22 P12: šta na Homeu čeka igrača (tačka na tabu Home).
 const HomeNewsScript := preload("res://scripts/ui/home_news.gd")
+## Build 23 (C3): tačka na tabu Arena dok aktivna sezona ima ≥ 50 sjemenki za spajanje.
+const ArenaNewsScript := preload("res://scripts/ui/arena_news.gd")
 const SAFE_AREA := preload("res://scripts/ui/safe_area_helper.gd")
 const TEXT_LAYOUT := preload("res://scripts/ui/ui_text_layout.gd")
 const PICKUP_ASSETS := preload("res://scripts/visual/pickup_assets.gd")
 const UI_ASSETS := preload("res://scripts/visual/ui_assets.gd")
+const GlyphTrim := preload("res://scripts/visual/glyph_cache_trim.gd")
+## Build 23 (F4): coini u headeru se odbroje naviše (docs/06-production/build-23/male-stavke.md).
+const CoinCountUpScript := preload("res://scripts/ui/coin_count_up.gd")
 
 ## Settings ekran je D0-P — do tada kratka poruka ispod headera (kao ranije na Home).
 ## Debljina prstena „fali coina" oko čipa u headeru (px baze).
 const COIN_RING_W := 6
 const JOURNAL_PREWARM_DELAY_SEC := 0.9
+## Prvo otvaranje polja u sesiji (FPS b24, greske-katalog #148): sivi shader cvijeća se kompajlira u
+## prvom mirnom trenutku poslije starta, ne u frejmu kad se polje otvori do kraja.
+const FIELD_PREWARM_DELAY_SEC := 1.5
 ## Koliko poslije odlaska s Homea stranica sigurno nije u vidu (SwipePager.SNAP_DURATION 0,28 s).
 const HOME_LEFT_DELAY_SEC := 0.35
+## Kuke huba za stranice redizajna (plan-ugradnje § 6.2; imena su fiksna, U0a i U4 ih implementiraju):
+##   page.hub_page_entered() / page.hub_page_left() — stranica postane / prestane biti trenutna;
+##   page.hub_prewarm_step() -> bool — jedan komad pripreme po frejmu dok je hub miran; true = gotovo.
+## Komad je najviše PREWARM_BUDGET_MS (pravila 12, 14, 15 u fps-budzet-godot.md § 9). Hub mjeri svaki
+## komad; skuplji komad plati pauzom (preskoči toliko frejmova), pa prosjek ostane u budžetu.
+## Stari Journal (prewarm()) ide kroz isti red, kao jedan komad.
+const PREWARM_BUDGET_MS := 2.5
+## Novoučitana stranica čeka ovoliko prije prvog komada (frejmovi gradnje stranice prođu).
+const PREWARM_LOAD_DELAY_SEC := 0.3
+## Poslije promjene stranice: dok snap (SwipePager.SNAP_DURATION 0,28 s) ne završi.
+const PREWARM_PAGE_DELAY_SEC := 0.35
+## Najviše frejmova pauze poslije jednog skupog komada.
+const PREWARM_MAX_SKIP := 30
+## Hub mora biti miran ovoliko prije komada: ne u frejmu u kojem snap stane / prst se digne (stranice
+## tada same rade). Prvi mirni frejm je u A/B-u dao +7 ms najgorem frejmu swipea (u0b-shared § FPS).
+const PREWARM_CALM_MS := 120
+## Pokrov (pravilo 14 + krug 5c, fps-budzet-godot § 14.2): prvo crtanje stranice Journala i bine
+## (180–363 ms na laptopu) plaća se iza pozadine huba. Čvor dobije apsolutni z ispod svega huba.
+const COVER_Z := -1024
 const COIN_POP_POS := Vector2(150, 132)  # design_handoff_shop · CoinSpendPop
 ## Berba na polju (FIX-TEL-8b): veličina komada rasipanja (px baze) i bazen.
 const HARVEST_COIN_PX := 64.0
@@ -52,8 +79,13 @@ var _arena_page: Control = null
 var _tabs_enabled: bool = true
 var _nav_locked: bool = false
 var _current_page: int = MetaHubPagesScript.MAIN
+## #362: stranica koju je _on_page_changed zadnji put osvježio (-1 = nijedna ili nije bila učitana).
+## Swipe koji se vrati na nju je ne osvježava ponovo.
+var _shown_page: int = -1
 var _safe_insets: Vector4 = Vector4.ZERO
 var _settings: SettingsScreen = null
+## #362: brojevi zaglavlja kad su se Settings otvorili (prazno = nisu otvoreni dugmetom huba).
+var _settings_counts: Array = []
 ## FIX-TEL-6c: poslije svih stranica i Settingsa, run i loot scena se učitaju u pozadini i ostanu
 ## u SceneRouteru — prvi Play u sesiji ne prevodi run skripte u trenutku tapa.
 const PREWARM_SCENES: Array[String] = [
@@ -65,6 +97,27 @@ var _prewarm_started: bool = false
 ## Berba (FIX-TEL-8b): rasipanje novčića / sjemena + koliko je još u zraku (brojač čeka).
 var _harvest_burst: ScatterBurst = null
 var _harvest_air: Dictionary = {"coin": 0, "seed": 0}
+## F4: broj coina koji se vidi (-1 = header još nije napunjen), cilj brojanja i tween. Isključen
+## prekidač = stari skok (FPS A/B bench).
+var coin_count_up_enabled: bool = true
+var _coins_shown: int = -1
+var _coins_target: int = -1
+var _coin_tween: Tween = null
+var _coin_icon_tween: Tween = null
+## Kuke stranica (U0b): stranica koja je dobila hub_page_entered (-1 = nijedna) i da li je boot gotov.
+var _entered_page: int = -1
+var _booted: bool = false
+## Red pripreme: indeks stranice → msec od kad smije (hub_prewarm_step ili stari prewarm()).
+var _prewarm_due: Dictionary = {}
+var _prewarm_skip: int = 0
+## Od kad je hub miran (msec), -1 = nije / red je prazan.
+var _calm_since_ms: int = -1
+var _prewarm_stats: Dictionary = {"steps": 0, "max_ms": 0.0, "over": 0, "skipped": 0, "done": 0, "by_page": {}}
+## Pokrov: instance id → {item, z, rel, hide, page_id} (page_id 0 = čvor trenutne stranice / van huba).
+var _covered: Dictionary = {}
+## Stranice pomjerene pod pokrov: id → {page, pos, z, rel, n} (n = koliko čvorova te stranice je pod
+## pokrovom; stranica se vraća kad padne na 0 — i kad su pod pokrovom i stranica i njen dio).
+var _cover_pages: Dictionary = {}
 
 
 func _ready() -> void:
@@ -83,6 +136,7 @@ func _ready() -> void:
 	GameState.meta_hub_pending_page = MetaHubPagesScript.MAIN
 	swipe_pager.start_page = start
 	swipe_pager.current_page = start
+	_request_neighbor_pages(start)
 	call_deferred("_finish_boot", start)
 	_setup_chrome()
 	if not get_viewport().size_changed.is_connected(_refresh_safe_insets):
@@ -90,6 +144,12 @@ func _ready() -> void:
 	# Android reports the cutout a frame after the window exists.
 	call_deferred("_refresh_safe_insets")
 	refresh_top_bar()
+	# N-42: Godot zove _exit_tree huba tek kad su sva djeca izašla, pa bi stranica tamo dobila
+	# hub_page_left van stabla. Djeca izlaze od zadnjeg: ovaj čvor (iza stranica) izlazi prije njih.
+	var exit_marker := Node.new()
+	exit_marker.name = "HubExitMarker"
+	exit_marker.tree_exiting.connect(_leave_pages)
+	add_child(exit_marker)
 
 
 var _guide_acc: float = 0.0
@@ -99,7 +159,9 @@ var _badge_acc: float = 0.0
 
 func _process(delta: float) -> void:
 	_sync_active_indicator()
-	_poll_background_pages()
+	# Jedan pozadinski posao po frejmu: nova stranica huba ILI komad pripreme stranice.
+	if not _poll_background_pages():
+		_poll_page_prewarm()
 	# FIX-TEL-6e: lekcije vodiča (četiri puta u sekundi dovoljno).
 	_guide_acc += delta
 	if _guide_acc >= 0.25:
@@ -114,9 +176,28 @@ func _process(delta: float) -> void:
 ## FIX-TEL-6c: svaki dodir javlja UiActivity (ne troši event) — pozadinska gradnja čeka mir.
 func _input(event: InputEvent) -> void:
 	UiActivity.note(event)
+	# Pokrov: dodir odmah vraća sve na mjesto — GUI (poslije _input) bira dugme na pravoj stranici.
+	if not _covered.is_empty() and _is_press(event):
+		end_cover_draws(true)
 	# FIX-TEL-9d: dodir bilo gdje gasi oznaku „fali za boost" (dodir i dalje radi svoje).
 	if _missing_active and _is_press(event):
 		clear_missing_highlight(true)
+
+
+## Start (2026-12-27, optimizacija-memorija-start-paket.md): susjedi početne stranice i dalje su
+## gotovi prije prvog frejma, ali se njihova scena (skripte, resursi) učitava u threadu dok glavni
+## thread gradi početnu stranicu — ranije je Journal (~1 s) i Camp (~2,5 s pod opterećenjem) išao
+## sinhrono POSLIJE Homea. _finish_boot ih preuzme preko _bg_pages (load_threaded_get čeka ostatak).
+## Hladni start samo: poslije runa su scene već u SceneRouteru.
+func _request_neighbor_pages(start: int) -> void:
+	for i: int in [start - 1, start + 1]:
+		if i < 0 or i >= MetaHubPagesScript.PAGE_COUNT or _pages_loaded[i] or _bg_pages.has(i):
+			continue
+		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
+		if SceneRouter.is_kept(path) or not ResourceLoader.exists(path):
+			continue
+		if BackgroundLoad.request(path):
+			_bg_pages.append(i)
 
 
 func _queue_background_pages() -> void:
@@ -132,33 +213,36 @@ func _queue_background_pages() -> void:
 
 
 ## Jedna gotova stranica po frejmu, samo dok pager stoji (ne usred swipea) i dok prst miruje
-## (FIX-TEL-6c: UiActivity — ne usred skrola Campa).
-func _poll_background_pages() -> void:
+## (FIX-TEL-6c: UiActivity — ne usred skrola Campa). Vraća true kad je ovaj frejm već imao težak
+## posao (nova stranica, Settings) — tada komad pripreme stranice čeka sljedeći frejm.
+func _poll_background_pages() -> bool:
 	if swipe_pager == null or swipe_pager.is_moving() or UiActivity.busy():
-		return
+		return false
 	if _bg_pages.is_empty():
 		# Sve stranice su tu: Settings se gradi skriven, dio po frejm (prvo otvaranje bez ~65 ms).
 		if _settings == null and _pages_loaded.count(false) == 0:
 			_settings = SettingsScreen.prebuild_over(self, settings_button.get_global_rect())
 			_settings.closed.connect(_on_settings_closed)
+			return true
 		elif _settings != null and not _settings.is_building():
 			_poll_scene_prewarm()
-		return
+		return _settings != null and _settings.is_building()
 	for i in _bg_pages:
 		var path: String = MetaHubPagesScript.PAGE_SCENES[i]
 		if SceneRouter.is_kept(path) and not _pages_loaded[i]:
 			_load_page(i)
 			_apply_page_activity(_current_page)
-			return
+			return true
 		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED and not _pages_loaded[i]:
 			_load_page(i)
 			_apply_page_activity(_current_page)
-		else:
-			_bg_pages.erase(i)
-		return
+			return true
+		_bg_pages.erase(i)
+		return false
+	return false
 
 
 func _setup_chrome() -> void:
@@ -248,14 +332,18 @@ func _finish_boot(start: int) -> void:
 	# sezona ide u red threadova PRIJE Shopa i Arene — red je FIFO, a kartica koja traži teksturu
 	# iz reda čeka sve ispred nje (Arena ~650 ms u probi 2026-10-10).
 	get_tree().process_frame.connect(func() -> void:
+		_prefetch_home_field()
 		FlowerAssets.prefetch_rosters()
 		_queue_background_pages()
 	, CONNECT_ONE_SHOT)
 	_prewarm_journal_soon()
+	_prewarm_field_soon()
 	swipe_pager.go_to_page(start, false)
+	_booted = true
 	_on_page_changed(start)
 	_show_swipe_hint_if_needed()
 	_show_save_lost_notice()
+	_show_save_newer_notice()
 	# P15: ima li nova verzija na Playu (bez plugina / interneta ne radi ništa).
 	AppUpdate.hub_opened()
 
@@ -326,12 +414,21 @@ func _on_page_changed(index: int) -> void:
 	_current_page = index
 	_load_neighbors(index)
 	_update_tab_highlight(index)
-	refresh_top_bar()
-	_refresh_embedded_page(index)
+	# #362: swipe koji se vrati (pager javi isti indeks) nije novi ulaz — bez refresh_top_bar (brojač
+	# novčića bi preskočio novčiće koji još lete, npr. Collect N u Journalu) i bez osvježavanja stranice
+	# (Shop bi opet prošao cijeli refresh_shop()).
+	if index != _shown_page:
+		refresh_top_bar()
+		# Ugovor kuka (N-40): ulaz = refresh_for_meta_hub, pa hub_page_entered, u istom frejmu. Stranica
+		# koja ima oba ne radi isti posao dvaput (Shop: kuka ne radi ništa kad je ulaz već bio u frejmu).
+		_refresh_embedded_page(index)
+		_shown_page = index if _page_node(index) != null else -1
 	# Journal briše "novo" tek u refresh_for_meta_hub, pa badge ide poslije.
 	_refresh_tab_badges()
 	_notify_arena_page_active(index == MetaHubPagesScript.ARENA)
+	_sync_page_hooks()
 	_prewarm_journal_soon()
+	_arm_hook_pages(PREWARM_PAGE_DELAY_SEC)
 
 
 ## Journal gradi listu dok igrač gleda drugu stranicu (FIX-TEL 2026-11): ulazak zatekne gotove
@@ -354,22 +451,264 @@ func _poll_scene_prewarm() -> void:
 		return
 
 
+## Sadnice ★1 / ★2 sezone čije se polje otvara tapom na Home kartu — u pozadinskom threadu, prve u
+## redu (polje je najčešći sljedeći korak). Polje ih traži kad se otvori do kraja (prewarm_harvest_fx):
+## sinhrono je to bilo ~70 ms u jednom frejmu. Druga sezona (igrač prebaci kartu) učita kao i prije.
+func _prefetch_home_field() -> void:
+	var def: SeasonDef = GameState.get_season_def(GameState.home_hero_center_id())
+	if def == null:
+		return
+	FlowerAssets.prefetch(def.seed_type_ids, 1)
+	FlowerAssets.prefetch(def.seed_type_ids, 2)
+
+
+func _prewarm_field_soon() -> void:
+	if not is_inside_tree():
+		return
+	get_tree().create_timer(FIELD_PREWARM_DELAY_SEC).timeout.connect(_prewarm_field)
+
+
+## Sivi shader (~50 ms kompajliranja u prvom crtežu) dok je mirno — ne dok igrač vuče ili skrola.
+func _prewarm_field() -> void:
+	if not is_inside_tree():
+		return
+	if (swipe_pager != null and swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving"))) \
+			or UiActivity.busy():
+		_prewarm_field_soon()
+		return
+	SeasonFieldFlower.prewarm_grey(self)
+
+
+## Journal kroz isti red kao kuke stranica (plan-ugradnje § 6.2): novi Journal (U4) ima
+## hub_prewarm_step i gradi se po komadima; stari prewarm() je jedan komad, kao do sada 0,9 s poslije
+## odlaska s Journala i samo dok Journal nije na ekranu.
 func _prewarm_journal_soon() -> void:
 	if not is_inside_tree() or _current_page == MetaHubPagesScript.COLLECTION:
 		return
-	get_tree().create_timer(JOURNAL_PREWARM_DELAY_SEC).timeout.connect(_prewarm_journal)
+	_arm_prewarm(MetaHubPagesScript.COLLECTION, JOURNAL_PREWARM_DELAY_SEC)
 
 
-func _prewarm_journal() -> void:
-	if _current_page == MetaHubPagesScript.COLLECTION or swipe_pager == null:
-		return
-	if (swipe_pager.has_method("is_moving") and bool(swipe_pager.call("is_moving"))) or UiActivity.busy():
-		_prewarm_journal_soon()
-		return
+# --- kuke stranica redizajna (U0b) ---------------------------------------------------------------
+
+func _page_node(index: int) -> Control:
+	if index < 0 or index >= MetaHubPagesScript.PAGE_COUNT or swipe_pager == null:
+		return null
 	var host: Control = swipe_pager.get_pages_host() as Control
-	var page := host.get_node_or_null("Page_%d" % MetaHubPagesScript.COLLECTION) if host else null
-	if page != null and page.has_method("prewarm"):
+	return host.get_node_or_null("Page_%d" % index) as Control if host else null
+
+
+## hub_page_left starom, hub_page_entered novom trenutnom (kad je učitana). Zove se na promjenu
+## stranice i kad se trenutna stranica tek učita.
+func _sync_page_hooks() -> void:
+	if not _booted or _entered_page == _current_page:
+		return
+	var old := _page_node(_entered_page)
+	_entered_page = -1
+	if old != null and old.has_method("hub_page_left"):
+		old.call("hub_page_left")
+	var cur := _page_node(_current_page)
+	if cur == null:
+		return
+	_entered_page = _current_page
+	if cur.has_method("hub_page_entered"):
+		cur.call("hub_page_entered")
+
+
+## Stranica traži pripremu (hub_prewarm_step / stari prewarm()) najranije za `delay_sec`.
+func _arm_prewarm(index: int, delay_sec: float) -> void:
+	if index < 0 or index >= MetaHubPagesScript.PAGE_COUNT:
+		return
+	_prewarm_due[index] = Time.get_ticks_msec() + int(delay_sec * 1000.0)
+
+
+## Svaka učitana stranica s hub_prewarm_step ponovo u red (stranica sama vrati true ako nema posla).
+func _arm_hook_pages(delay_sec: float) -> void:
+	for i in MetaHubPagesScript.PAGE_COUNT:
+		var page := _page_node(i)
+		if page != null and page.has_method("hub_prewarm_step"):
+			_arm_prewarm(i, delay_sec)
+
+
+## Hub je miran: pager stoji, prst miruje (UiActivity), nema obavještenja preko huba.
+func _hub_calm() -> bool:
+	if swipe_pager == null or swipe_pager.is_moving() or UiActivity.busy():
+		return false
+	return not is_notice_open()
+
+
+## Redom: trenutna stranica (npr. sheet Merge Hinta pri ulasku u Shop), pa susjedi, pa ostale.
+func _next_prewarm_page() -> int:
+	var now := Time.get_ticks_msec()
+	var best := -1
+	var best_d := 1 << 30
+	for key: int in _prewarm_due.keys():
+		if int(_prewarm_due[key]) > now:
+			continue
+		var page := _page_node(key)
+		if page == null:
+			continue
+		# Stari Journal se priprema samo dok nije na ekranu (prewarm() bez „viđeno").
+		if key == _current_page and not page.has_method("hub_prewarm_step"):
+			continue
+		var d := absi(key - _current_page)
+		if d < best_d:
+			best_d = d
+			best = key
+	return best
+
+
+## Jedan komad pripreme po frejmu, izmjeren. Skup komad (> budžeta) plati pauzom od toliko frejmova.
+func _poll_page_prewarm() -> void:
+	if _prewarm_due.is_empty():
+		_calm_since_ms = -1
+		return
+	if _prewarm_skip > 0:
+		_prewarm_skip -= 1
+		_prewarm_stats["skipped"] = int(_prewarm_stats["skipped"]) + 1
+		return
+	if not _hub_calm():
+		_calm_since_ms = -1
+		return
+	var now := Time.get_ticks_msec()
+	if _calm_since_ms < 0:
+		_calm_since_ms = now
+	if now - _calm_since_ms < PREWARM_CALM_MS:
+		return
+	var index := _next_prewarm_page()
+	if index < 0:
+		return
+	var page := _page_node(index)
+	var done := true
+	var t0 := Time.get_ticks_usec()
+	if page.has_method("hub_prewarm_step"):
+		done = bool(page.call("hub_prewarm_step"))
+	elif page.has_method("prewarm"):
 		page.call("prewarm")
+	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	_note_prewarm_step(index, ms)
+	if ms > PREWARM_BUDGET_MS:
+		_prewarm_skip = mini(PREWARM_MAX_SKIP, int(ceil(ms / PREWARM_BUDGET_MS)) - 1)
+	if done:
+		_prewarm_due.erase(index)
+		_prewarm_stats["done"] = int(_prewarm_stats["done"]) + 1
+
+
+func _note_prewarm_step(index: int, ms: float) -> void:
+	_prewarm_stats["steps"] = int(_prewarm_stats["steps"]) + 1
+	_prewarm_stats["max_ms"] = maxf(float(_prewarm_stats["max_ms"]), ms)
+	if ms > PREWARM_BUDGET_MS:
+		_prewarm_stats["over"] = int(_prewarm_stats["over"]) + 1
+	var by: Dictionary = _prewarm_stats["by_page"]
+	var rec: Dictionary = by.get(index, {"steps": 0, "max_ms": 0.0, "over": 0})
+	rec["steps"] = int(rec["steps"]) + 1
+	rec["max_ms"] = maxf(float(rec["max_ms"]), ms)
+	if ms > PREWARM_BUDGET_MS:
+		rec["over"] = int(rec["over"]) + 1
+	by[index] = rec
+
+
+## Testovi i bench: koraci, najskuplji komad (ms), komadi preko budžeta, pauze, gotove stranice.
+func prewarm_stats() -> Dictionary:
+	return _prewarm_stats.duplicate(true)
+
+
+func reset_prewarm_stats() -> void:
+	_prewarm_stats = {"steps": 0, "max_ms": 0.0, "over": 0, "skipped": 0, "done": 0, "by_page": {}}
+
+
+## Stranice koje još čekaju pripremu (indeksi).
+func prewarm_pending() -> Array:
+	return _prewarm_due.keys()
+
+
+## Pokrov za prvo crtanje (pravilo 14; krug 5c: stranica Journala 255–363 ms, bina 180–301 ms u
+## jednom frejmu). Stranica ga zove iz hub_prewarm_step za sebe ili za svoj dio, jedan dio po frejmu:
+## dok je `on`, čvor se crta IZA pozadine huba (apsolutni z COVER_Z) — GPU ga nacrta (shaderi, teksture,
+## glifovi se plate), igrač vidi samo pozadinu i trenutnu stranicu. Stranica huba koja nije na ekranu
+## pomjeri se na mjesto trenutne (crta se, ali iza pozadine; ugašena je, pa ne prima dodir).
+## Dodir bilo gdje odmah vrati sve (_input, prije GUI-ja); dio koji nije stranica tada dobije
+## visible = false ako je `hide_on_abort` (stranica ga u sljedećem koraku pokaže ponovo).
+func draw_under_cover(item: CanvasItem, on: bool, hide_on_abort: bool = true) -> void:
+	if item == null or not is_instance_valid(item):
+		return
+	var id := item.get_instance_id()
+	if not on:
+		_end_cover(id, false)
+		return
+	if _covered.has(id):
+		return
+	var page := _hub_page_of(item)
+	var pid := page.get_instance_id() if page != null else 0
+	var rec := {"item": item, "z": item.z_index, "rel": item.z_as_relative, "hide": hide_on_abort, "page_id": 0}
+	if page == item and _cover_pages.has(pid):
+		# Stranica je već pomjerena zbog svog dijela: njen z / pozicija su u _cover_pages.
+		var pr: Dictionary = _cover_pages[pid]
+		rec["z"] = int(pr["z"])
+		rec["rel"] = bool(pr["rel"])
+	if page != null and page != _page_node(_current_page):
+		if not _cover_pages.has(pid):
+			var cur := _page_node(_current_page)
+			_cover_pages[pid] = {"page": page, "pos": page.position, "z": page.z_index, "rel": page.z_as_relative, "n": 0}
+			page.position = cur.position if cur != null else Vector2(page.size.x * float(_current_page), 0.0)
+			page.z_as_relative = false
+			page.z_index = COVER_Z
+		_cover_pages[pid]["n"] = int(_cover_pages[pid]["n"]) + 1
+		rec["page_id"] = pid
+		if page == item:
+			rec["hide"] = false
+	item.z_as_relative = false
+	item.z_index = COVER_Z
+	_covered[id] = rec
+
+
+func is_drawing_under_cover(item: CanvasItem) -> bool:
+	return item != null and is_instance_valid(item) and _covered.has(item.get_instance_id())
+
+
+## Sve sa pokrova nazad (dodir, izlazak iz huba). `aborted` = prekid (dio dobije visible = false).
+func end_cover_draws(aborted: bool = false) -> void:
+	for id in _covered.keys():
+		_end_cover(id, aborted)
+
+
+func _end_cover(id: int, aborted: bool) -> void:
+	if not _covered.has(id):
+		return
+	var rec: Dictionary = _covered[id]
+	_covered.erase(id)
+	var item: Variant = rec["item"]
+	var alive := is_instance_valid(item)
+	if alive:
+		(item as CanvasItem).z_index = int(rec["z"])
+		(item as CanvasItem).z_as_relative = bool(rec["rel"])
+	var pid := int(rec["page_id"])
+	if pid != 0 and _cover_pages.has(pid):
+		var pr: Dictionary = _cover_pages[pid]
+		pr["n"] = int(pr["n"]) - 1
+		if int(pr["n"]) <= 0:
+			_cover_pages.erase(pid)
+			var page: Variant = pr["page"]
+			if is_instance_valid(page):
+				(page as Control).position = pr["pos"]
+				(page as Control).z_index = int(pr["z"])
+				(page as Control).z_as_relative = bool(pr["rel"])
+		elif alive and item == pr["page"]:
+			# Stranica izlazi, njen dio ostaje: stranica ostaje pomjerena, z drži pokrov.
+			(item as CanvasItem).z_index = COVER_Z
+			(item as CanvasItem).z_as_relative = false
+	if alive and aborted and bool(rec["hide"]):
+		(item as CanvasItem).visible = false
+
+
+## Stranica huba (Page_N u pages hostu) kojoj čvor pripada; null ako nije u hubu.
+func _hub_page_of(item: Node) -> Control:
+	var host: Control = swipe_pager.get_pages_host() as Control if swipe_pager else null
+	if host == null:
+		return null
+	var node := item
+	while node != null and node.get_parent() != host:
+		node = node.get_parent()
+	return node as Control
 
 
 ## Arena ima svoju temu; ostale stranice huba sviraju home temu aktivne sezone.
@@ -441,6 +780,11 @@ func _load_page(index: int) -> void:
 		if page.has_method("set_arena_page_active"):
 			page.call("set_arena_page_active", _current_page == MetaHubPagesScript.ARENA)
 	_configure_embedded_page(page, index)
+	# Kuke redizajna: priprema nove stranice kad hub smiri; trenutna dobije hub_page_entered.
+	if page.has_method("hub_prewarm_step"):
+		_arm_prewarm(index, PREWARM_LOAD_DELAY_SEC)
+	if index == _current_page:
+		_sync_page_hooks()
 
 
 func _configure_embedded_page(page: Control, index: int) -> void:
@@ -541,16 +885,29 @@ func _on_settings_pressed() -> void:
 		return
 	if is_instance_valid(_settings):
 		if not _settings.visible:
+			_settings_counts = _top_bar_counts()
 			_settings.reopen()
 			_settings.place_close(self, settings_button.get_global_rect())
 		return
+	_settings_counts = _top_bar_counts()
 	_settings = SettingsScreen.open_over(self, settings_button.get_global_rect())
 	_settings.closed.connect(_on_settings_closed)
 
 
+## #362: zaglavlje se osvježi samo ako su Settings promijenili brojeve (Dev dugmad, kupovine). Inače bi
+## brojač skočio na novčanik dok novčići Collect N još lete (dvostruki tap na zupčanik: X je na
+## njegovom mjestu). Stranica se osvježi uvijek.
 func _on_settings_closed() -> void:
-	refresh_top_bar()
+	if _settings_counts != _top_bar_counts():
+		refresh_top_bar()
+	else:
+		_refresh_tab_badges()
+	_settings_counts = []
 	_refresh_embedded_page(_current_page)
+
+
+func _top_bar_counts() -> Array:
+	return [GameState.wallet_coins, GameState.sum_seed_bag_only(), GameState.get_garden_crystal_total()]
 
 
 func is_settings_open() -> bool:
@@ -602,9 +959,73 @@ func close_save_lost_notice() -> void:
 	modal.close(true)
 
 
-## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15).
+## Build 23 (b): save je napisala novija verzija igre (Auto Backup s drugog telefona, vraćena
+## starija verzija). GameState ga je učitao, ali ga ne prepisuje i ništa ne snima — igrač to sazna
+## jednom po pokretanju, uz dugme Update (Play stranica igre). Igra se ne zaključava.
+const SAVE_NEWER_TITLE := "Update the game"
+const SAVE_NEWER_TEXT := "Your progress is from a newer version of Merge Meadow. Update to keep playing. Until then, nothing new is saved."
+const SAVE_NEWER_UPDATE := "Update"
+const SAVE_NEWER_OK := "OK"
+var _newer_notice: PopupModal = null
+## Testovi: otvaranje Play stranice (default OS.shell_open), vraća Error.
+var link_opener: Callable = func(uri: String) -> int: return OS.shell_open(uri)
+
+
+func _show_save_newer_notice() -> void:
+	if _newer_notice != null or not GameState.has_save_newer_notice():
+		return
+	GameState.mark_save_newer_notice_seen()
+	_newer_notice = PopupModal.new()
+	_newer_notice.name = "SaveNewerNotice"
+	_newer_notice.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_newer_notice.z_index = 60
+	add_child(_newer_notice)
+	_newer_notice.setup(SAVE_NEWER_TITLE, "decision")
+	var lab := Label.new()
+	lab.name = "SaveNewerText"
+	lab.text = SAVE_NEWER_TEXT
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.custom_minimum_size = Vector2(UiPopups.MODAL_W - 96, 0)
+	lab.add_theme_font_override("font", UiPopups.font(800, 44))
+	lab.add_theme_font_size_override("font_size", 44)
+	lab.add_theme_color_override("font_color", UiPalette.OUTLINE)
+	_newer_notice.content.add_child(lab)
+	var update := PopupButton.new()
+	update.name = "SaveNewerUpdate"
+	update.configure("primary", SAVE_NEWER_UPDATE)
+	update.clicked.connect(_on_save_newer_update)
+	_newer_notice.content.add_child(update)
+	var ok := PopupButton.new()
+	ok.name = "SaveNewerOk"
+	ok.configure("secondary", SAVE_NEWER_OK)
+	ok.clicked.connect(close_save_newer_notice)
+	_newer_notice.content.add_child(ok)
+	_newer_notice.open(true)
+
+
+## Dugme Update: Play stranica igre (na Androidu aplikacija Play, inače web).
+func _on_save_newer_update() -> void:
+	if OS.get_name() != "Android" or int(link_opener.call(UiSettings.RATE_MARKET)) != OK:
+		link_opener.call(UiSettings.RATE_WEB)
+	close_save_newer_notice()
+
+
+func close_save_newer_notice() -> void:
+	if _newer_notice == null:
+		return
+	var modal := _newer_notice
+	_newer_notice = null
+	modal.closed.connect(modal.queue_free, CONNECT_ONE_SHOT)
+	modal.close(true)
+
+
+## Lekcije vodiča čekaju dok je poruka otvorena (i dok ekran „Update needed" drži igru, P15,
+## i dok Pip pita za podsjetnike, build 24 G5).
 func is_notice_open() -> bool:
-	return (_save_notice != null and _save_notice.is_open()) or AppUpdate.is_blocking()
+	return (_save_notice != null and _save_notice.is_open()) \
+		or (_newer_notice != null and _newer_notice.is_open()) or AppUpdate.is_blocking() \
+		or Reminders.is_asking()
 
 
 func _notify_arena_page_active(active: bool) -> void:
@@ -616,9 +1037,22 @@ func _notify_arena_page_active(active: bool) -> void:
 		_arena_page.call("set_arena_page_active", active)
 
 
+## Izlazak iz huba: pokrov nazad, trenutna stranica dobije hub_page_left dok je još u stablu
+## (HubExitMarker; tween, get_tree() i zvuk tu rade). Drugi poziv (_exit_tree) ne radi ništa.
+func _leave_pages() -> void:
+	end_cover_draws(true)
+	var entered := _page_node(_entered_page)
+	_entered_page = -1
+	if entered != null and entered.has_method("hub_page_left"):
+		entered.call("hub_page_left")
+
+
 func _exit_tree() -> void:
+	_leave_pages()
 	set_nav_locked(false)
 	GameState.meta_hub_active = false
+	# Glifovi huba na 1,0 za predgrijavanje na loot ekranu (GlyphCacheTrim, katalog #195).
+	GlyphTrim.remember_hub()
 
 
 func _update_tab_highlight(index: int) -> void:
@@ -675,11 +1109,12 @@ func _sync_active_indicator() -> void:
 	active_indicator.size = Vector2(UiChrome.INDICATOR_W, UiChrome.INDICATOR_H)
 
 
+## Brojač = stanje minus ono što još leti (#362: kao _sync_harvest_labels; poziv usred berbe ili
+## claima ne gurne brojač na novčanik prije nego novčići slete).
 func refresh_top_bar() -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(GameState.wallet_coins)
+	_show_coins(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
 	if seeds_label:
-		seeds_label.text = UiChrome.format_count(GameState.sum_seed_bag_only())
+		seeds_label.text = UiChrome.format_count(maxi(0, GameState.sum_seed_bag_only() - int(_harvest_air["seed"])))
 	if flowers_label:
 		flowers_label.text = UiChrome.format_count(GameState.get_garden_crystal_total())
 	_refresh_tab_badges()
@@ -695,8 +1130,7 @@ func top_chip_center(kind: String) -> Variant:
 
 ## Brojač raste po dolasku letača (nagrada je već upisana u GameState).
 func preview_top_counts(coins: int, flowers: int) -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(coins)
+	_show_coins(coins)
 	if flowers_label:
 		flowers_label.text = UiChrome.format_count(flowers)
 
@@ -713,6 +1147,61 @@ func bump_top_chip(kind: String) -> void:
 	, 0.0, 1.0, 0.12)
 
 
+# --- F4 · brojanje coina u headeru ---
+
+## Svi putevi do broja coina (refresh_top_bar, let nagrade Level Patha, berba) idu ovuda. Rast se
+## odbroji (CoinCountUp: 0,25–0,6 s, ease-out, ikona 1 → 1,08 → 1); novi cilj usred brojanja
+## nastavi od broja koji se vidi. Skok: prvo punjenje, smanjenje (potrošnja ima svoj „−N"),
+## Reduce motion, hub van stabla / sakriven.
+func _show_coins(value: int) -> void:
+	if coins_label == null:
+		return
+	value = maxi(0, value)
+	if value == _coins_target and _coins_shown >= 0:
+		# Isti cilj: brojanje ide dalje; ako je stalo (hub je bio van stabla), dovrši skokom.
+		if _coins_shown != value and not bool(coin_count_state()["counting"]):
+			_set_coins_text(value)
+		return
+	var from := _coins_shown
+	_coins_target = value
+	if _coin_tween != null and _coin_tween.is_valid():
+		_coin_tween.kill()
+	_coin_tween = null
+	if not coin_count_up_enabled or from < 0 or value <= from or not UiMotion.fx() or not is_visible_in_tree():
+		_set_coins_text(value)
+		return
+	_pop_coin_icon()
+	_coin_tween = create_tween()
+	_coin_tween.tween_method(func(k: float) -> void:
+		_set_coins_text(CoinCountUpScript.value_at(from, value, k))
+	, 0.0, 1.0, CoinCountUpScript.duration(value - from))
+
+
+func _set_coins_text(n: int) -> void:
+	if n == _coins_shown:
+		return
+	_coins_shown = n
+	coins_label.text = UiChrome.format_count(n)
+
+
+## Broj koji header trenutno pokazuje i cilj brojanja (testovi, bench).
+func coin_count_state() -> Dictionary:
+	return {
+		"shown": _coins_shown,
+		"target": _coins_target,
+		"counting": _coin_tween != null and _coin_tween.is_valid() and _coin_tween.is_running(),
+	}
+
+
+func _pop_coin_icon() -> void:
+	if coin_icon == null or (_coin_icon_tween != null and _coin_icon_tween.is_valid() and _coin_icon_tween.is_running()):
+		return
+	coin_icon.pivot_offset = coin_icon.size * 0.5
+	_coin_icon_tween = coin_icon.create_tween()
+	_coin_icon_tween.tween_property(coin_icon, "scale", Vector2.ONE * CoinCountUpScript.ICON_PEAK, CoinCountUpScript.ICON_UP_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_coin_icon_tween.tween_property(coin_icon, "scale", Vector2.ONE, CoinCountUpScript.ICON_DOWN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 func _refresh_tab_badges() -> void:
 	if _tabs.size() <= MetaHubPagesScript.COLLECTION:
 		return
@@ -726,6 +1215,13 @@ func _refresh_tab_badges() -> void:
 	# Looks) — HomeNews, tabela u P12-automerge-tekst-tacke.md.
 	if _tabs.size() > MetaHubPagesScript.MAIN:
 		_tabs[MetaHubPagesScript.MAIN].set_badge_dot(HomeNewsScript.any())
+	if _tabs.size() > MetaHubPagesScript.ARENA:
+		_tabs[MetaHubPagesScript.ARENA].set_badge_dot(ArenaNewsScript.any())
+	# Build 24 (kozmetika 2): tačka na Shopu dok ima novih izgleda koje igrač nije vidio u Looks
+	# (Shop je upiše viđenim čim se Looks otvori). Ne za vrijeme tutorijala.
+	_tabs[MetaHubPagesScript.SHOP].set_badge_dot(
+		GameState.tutorial_complete and GameState.cosmetics.has_new_in_shop()
+	)
 
 
 ## Shop javlja potrosnju coina; pop krece ispod coin chipa (design_handoff_shop).
@@ -804,6 +1300,35 @@ func show_harvest_from(at_screen: Vector2, coins: int, seed_type: String = "", s
 		burst.play(at_screen, PickupArt.plant(seed_type, 1), seeds, seed_chip, HARVEST_SEED_PX, ["seed", seeds])
 
 
+## Journal „Collect N" (#374): niz cvjetova, svaki sa svojim iznosom (`coins[i]` leti iz `shots[i]`).
+## Cijeli zbir ide u zrak odmah, na tap: brojač stoji na stanju prije claima, pa ga ni refresh_top_bar
+## usred niza ne gurne na novčanik. Cvjetovi kreću s razmakom `stagger_sec`, na tajmerima huba, jer Journal
+## može otići usred niza, a zrak se mora isprazniti. Brojač odbroji dio cvijeta kad sleti njegov zadnji
+## komad. `pieces` je broj komada po cvijetu: najviše coina tog cvijeta, a ScatterBurst ga ograniči na
+## MAX_PER_BURST, uz Reduce motion na jedan.
+func show_harvest_series(shots: Array, coins: Array, pieces: int, stagger_sec: float) -> void:
+	var total := 0
+	for c in coins:
+		total += maxi(0, int(c))
+	if shots.is_empty() or shots.size() != coins.size() or total <= 0:
+		return
+	_harvest_air["coin"] = int(_harvest_air["coin"]) + total
+	_sync_harvest_labels()
+	for i in shots.size():
+		var at: Vector2 = shots[i]
+		var amount := maxi(0, int(coins[i]))
+		if i == 0 or stagger_sec <= 0.0 or not is_inside_tree():
+			_harvest_shot(at, amount, pieces)
+		else:
+			get_tree().create_timer(stagger_sec * i).timeout.connect(_harvest_shot.bind(at, amount, pieces))
+
+
+## Jedan cvijet niza: komadi nose iznos cvijeta, pa zadnji koji sleti skine baš toliko iz zraka.
+func _harvest_shot(at_screen: Vector2, coins: int, pieces: int) -> void:
+	var n := clampi(mini(pieces, coins), 1, ScatterBurst.MAX_PER_BURST)
+	_ensure_harvest_burst().play(at_screen, UI_ASSETS.get_chrome_icon("icon_coin"), n, coin_chip, HARVEST_COIN_PX, ["coin", coins])
+
+
 ## Polje se otvorilo: bazen komada + odrezane sadnice vrsta sezone (ne u frejmu berbe).
 func prewarm_harvest_fx(type_ids: Array) -> void:
 	_ensure_harvest_burst().prewarm(HARVEST_PREWARM)
@@ -845,8 +1370,7 @@ func _on_harvest_piece(tag: Variant, _index: int, last: bool) -> void:
 
 ## Brojač = stanje minus ono što još leti (više berbi jedna za drugom ne skače unaprijed).
 func _sync_harvest_labels() -> void:
-	if coins_label:
-		coins_label.text = UiChrome.format_count(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
+	_show_coins(maxi(0, GameState.wallet_coins - int(_harvest_air["coin"])))
 	if seeds_label:
 		seeds_label.text = UiChrome.format_count(maxi(0, GameState.sum_seed_bag_only() - int(_harvest_air["seed"])))
 

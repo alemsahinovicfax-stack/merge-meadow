@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "catalog_version": 1,
+  "catalog_version": 4,
   "surfaces": {
     "field": "Home",
     "season_card": "Home",
@@ -12,9 +12,10 @@
     "shop": "Shop"
   },
   "preview_kinds": {
-    "companion": { "args": ["subject"], "look": ["recolor"] },
+    "companion": { "args": ["subject"], "look": ["recolor", "skin"] },
     "meadow": { "args": ["scene"], "look": ["tint"] },
-    "album": { "args": [], "look": ["frame", "paper", "title_modulate"] },
+    "album": { "args": [], "look": ["frame", "paper", "title_modulate", "ornament"] },
+    "trail": { "args": ["scene"], "look": ["decor"] },
     "swatch": { "args": [], "look": ["colors"] }
   },
   "slots": [
@@ -56,7 +57,26 @@
       "default_title": "Plain Album",
       "toast": "Your Album wears {title}",
       "empty_text": "Album frames come from the Shop."
+    },
+    {
+      "id": "trail",
+      "title": "Trail",
+      "icon": "res://assets/ui/wardrobe/slot_trail.svg",
+      "order": 40,
+      "preview": "trail",
+      "preview_args": { "scene": "run" },
+      "applies_to": ["run", "shop"],
+      "allow_default": true,
+      "multi": true,
+      "default_title": "No decor",
+      "toast": "Runs show {title}",
+      "toast_off": "{title} left your runs",
+      "empty_text": "Trail decor comes from the Shop."
     }
+  ],
+  "retired": [
+    { "id": "trail_mushroom_ring", "slot": "trail", "title": "Mushroom Rings", "refund": 2500, "since": 4 },
+    { "id": "trail_bunting", "slot": "trail", "title": "Bunting Flags", "refund": 2500, "since": 4 }
   ],
   "items": [
     {
@@ -95,6 +115,61 @@
       "look": { "skin": "knight" }
     },
     {
+      "id": "pip_frost",
+      "slot": "pip_skin",
+      "title": "Frost Pip",
+      "description": "A knitted scarf for frosty runs.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 40,
+      "new_since": 2,
+      "look": { "skin": "frost" }
+    },
+    {
+      "id": "pip_lantern",
+      "slot": "pip_skin",
+      "title": "Lantern Pip",
+      "description": "A firefly rides on Pip's ear.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 50,
+      "new_since": 2,
+      "look": { "skin": "lantern" }
+    },
+    {
+      "id": "pip_acorn",
+      "slot": "pip_skin",
+      "title": "Acorn Pip",
+      "description": "Acorn tail, maple leaf hat.",
+      "coin_cost": 2500,
+      "source": "shop",
+      "order": 60,
+      "new_since": 2,
+      "look": { "skin": "acorn" }
+    },
+    {
+      "id": "pip_honey",
+      "slot": "pip_skin",
+      "title": "Honey Pip",
+      "description": "A busy bee keeps Pip company.",
+      "coin_cost": 3000,
+      "source": "shop",
+      "order": 70,
+      "new_since": 2,
+      "look": { "skin": "honey" }
+    },
+    {
+      "id": "pip_gardener",
+      "slot": "pip_skin",
+      "title": "Gardener Pip",
+      "description": "Straw hat, apron and a watering can.",
+      "coin_cost": 6000,
+      "source": "shop",
+      "order": 80,
+      "new_since": 2,
+      "look": { "skin": "gardener" }
+    },
+    {
       "id": "meadow_sunset",
       "slot": "meadow_bg",
       "title": "Sunset Meadow",
@@ -103,7 +178,7 @@
       "source": "shop",
       "order": 10,
       "new_since": null,
-      "look": { "tint": [1.08, 0.94, 0.86] }
+      "look": { "tint": [1.16, 0.88, 0.72] }
     },
     {
       "id": "meadow_lavender",
@@ -114,7 +189,40 @@
       "source": "shop",
       "order": 20,
       "new_since": null,
-      "look": { "tint": [0.94, 0.92, 1.06] }
+      "look": { "tint": [0.88, 0.84, 1.12] }
+    },
+    {
+      "id": "meadow_moon",
+      "slot": "meadow_bg",
+      "title": "Moonbeam Meadow",
+      "description": "Cool moonlight over every lane.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 30,
+      "new_since": 2,
+      "look": { "tint": [0.72, 0.86, 1.16] }
+    },
+    {
+      "id": "meadow_peach",
+      "slot": "meadow_bg",
+      "title": "Peach Haze",
+      "description": "Soft peach light on the run.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 40,
+      "new_since": 2,
+      "look": { "tint": [1.14, 0.90, 0.86] }
+    },
+    {
+      "id": "meadow_mint",
+      "slot": "meadow_bg",
+      "title": "Mint Morning",
+      "description": "Fresh mint morning colors.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 50,
+      "new_since": 2,
+      "look": { "tint": [0.84, 1.12, 0.96] }
     },
     {
       "id": "journal_gold",
@@ -126,6 +234,176 @@
       "order": 10,
       "new_since": null,
       "look": { "frame": { "color": "#E8C44A", "width": 10, "radius": 14 }, "title_modulate": [0.8, 0.8, 0.8] }
+    },
+    {
+      "id": "journal_pressed",
+      "slot": "journal_frame",
+      "title": "Pressed Petals",
+      "description": "Pressed petals around your album.",
+      "coin_cost": 1200,
+      "source": "shop",
+      "order": 20,
+      "new_since": 2,
+      "look": {
+        "frame": { "color": "#F2B8C6", "edge": "#B8607A", "plaque": "#F7C9D4", "width": 10, "radius": 14 },
+        "paper": "#FFF7EE",
+        "ornament": "petals"
+      }
+    },
+    {
+      "id": "journal_night",
+      "slot": "journal_frame",
+      "title": "Night Sky",
+      "description": "A starry night around your album.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 30,
+      "new_since": 2,
+      "look": {
+        "frame": { "color": "#3B5292", "edge": "#1B2650", "plaque": "#2F4277", "plaque_ink": "#FFF3C4", "width": 10, "radius": 14 },
+        "paper": "#F7F4FF",
+        "ornament": "stars"
+      }
+    },
+    {
+      "id": "trail_flower_arch",
+      "slot": "trail",
+      "title": "Flower Arches",
+      "description": "Little flower arches along the lane.",
+      "coin_cost": 1500,
+      "source": "shop",
+      "order": 10,
+      "new_since": 3,
+      "look": { "decor": "flower_arch" }
+    },
+    {
+      "id": "trail_paper_lanterns",
+      "slot": "trail",
+      "title": "Paper Lanterns",
+      "description": "Paper lanterns sway beside the run.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "order": 20,
+      "new_since": 3,
+      "look": { "decor": "paper_lanterns" }
+    },
+    {
+      "id": "trail_windmill",
+      "slot": "trail",
+      "title": "Little Windmills",
+      "description": "Tiny windmills spin as you pass.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "order": 30,
+      "new_since": 3,
+      "look": { "decor": "windmill" }
+    },
+    {
+      "id": "trail_crystal_post",
+      "slot": "trail",
+      "title": "Crystal Posts",
+      "description": "Glowing crystals mark the way.",
+      "coin_cost": 4000,
+      "source": "shop",
+      "order": 60,
+      "new_since": 3,
+      "look": { "decor": "crystal_post" }
+    },
+    {
+      "id": "trail_scarecrow",
+      "slot": "trail",
+      "title": "Meadow Scarecrows",
+      "description": "A friendly scarecrow sways hello.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "country_bloom",
+      "order": 110,
+      "new_since": 4,
+      "look": { "decor": "scarecrow" }
+    },
+    {
+      "id": "trail_iceberg",
+      "slot": "trail",
+      "title": "Little Icebergs",
+      "description": "Icebergs glint by the frozen lane.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "frost_orchard",
+      "order": 120,
+      "new_since": 4,
+      "look": { "decor": "iceberg" }
+    },
+    {
+      "id": "trail_firefly_jar",
+      "slot": "trail",
+      "title": "Firefly Jars",
+      "description": "Jars of fireflies glow at dusk.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "lantern_meadow",
+      "order": 130,
+      "new_since": 4,
+      "look": { "decor": "firefly_jar" }
+    },
+    {
+      "id": "trail_acorn_house",
+      "slot": "trail",
+      "title": "Acorn Birdhouses",
+      "description": "Cozy acorn homes for forest birds.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "amber_canopy",
+      "order": 140,
+      "new_since": 4,
+      "look": { "decor": "acorn_house" }
+    },
+    {
+      "id": "trail_moon_chimes",
+      "slot": "trail",
+      "title": "Moon Chimes",
+      "description": "Crescent chimes sway in the night.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "moonlit_warren",
+      "order": 150,
+      "new_since": 4,
+      "look": { "decor": "moon_chimes" }
+    },
+    {
+      "id": "trail_lighthouse",
+      "slot": "trail",
+      "title": "Tiny Lighthouses",
+      "description": "A little light by the tide.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "coral_tide",
+      "order": 160,
+      "new_since": 4,
+      "look": { "decor": "lighthouse" }
+    },
+    {
+      "id": "trail_star_pinwheel",
+      "slot": "trail",
+      "title": "Star Pinwheels",
+      "description": "Starry pinwheels spin as you pass.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "starfall_glade",
+      "order": 170,
+      "new_since": 4,
+      "look": { "decor": "star_pinwheel" }
+    },
+    {
+      "id": "trail_ember_brazier",
+      "slot": "trail",
+      "title": "Ember Braziers",
+      "description": "Warm braziers flicker by the fen.",
+      "coin_cost": 2000,
+      "source": "shop",
+      "season": "ember_fen",
+      "order": 180,
+      "new_since": 4,
+      "look": { "decor": "ember_brazier" }
     }
   ]
 }

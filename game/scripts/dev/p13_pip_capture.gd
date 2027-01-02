@@ -2,13 +2,11 @@ extends SceneTree
 
 ## Build 22 P13: slike Pipa na mjestima gdje je ostao stari crtež (pip_idle.svg), za
 ## prije / poslije. Isti fajl radi i na starom i na novom kodu (samo pozivi kroz call/get).
-##   MM_PART=rail — Pip na progress traci runa, 4 skina (classic, Blossom, Sky, Sir Pip)
-##   MM_PART=pill — Ormar: dugme „ko trči" (Pip | Mochi), 4 skina
-##   MM_PART=all (default) — oboje
+##   MM_PART=rail (default; i „all") — Pip na progress traci runa, 4 skina (classic, Blossom, Sky,
+##   Sir Pip). Dio „pill" (dugme „ko trči" u Ormaru) je izbačen 2026-12-31 s drugim pratiocem.
 ## PNG ide u $MM_OUT s prefiksom $MM_TAG (npr. prije / poslije). Pokretanje BEZ --headless,
 ## prozor van ekrana (-12000,-12000), --audio-driver Dummy.
 
-const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
 const SKINS := ["", "pip_blossom", "pip_sky", "pip_knight"]
 const SKIN_NAMES := ["classic", "blossom", "sky", "knight"]
 
@@ -81,34 +79,6 @@ func _rail_part() -> void:
 		await _capture("rail_%s_full" % SKIN_NAMES[i])
 
 
-func _pill_part() -> void:
-	_svp.size = Vector2i(1080, 1920)
-	await _clear()
-	_gs.set("tutorial_complete", true)
-	_gs.set("skip_debug_season_unlock", true)
-	_gs.call("set_active_season", "country_bloom")
-	var hub := (load("res://scenes/meta/meta_hub.tscn") as PackedScene).instantiate()
-	_svp.add_child(hub)
-	await _frames(30)
-	hub.call("go_to_page", MetaHubPages.MAIN, false)
-	await _frames(10)
-	var host: Node = hub.get_node("RootVBox/SwipePager").call("get_pages_host")
-	var home: Node = host.get_node("Page_%d" % MetaHubPages.MAIN)
-	home.call("refresh_for_meta_hub")
-	var w := home.get("wardrobe_sheet") as Node
-	for i in SKINS.size():
-		_equip(str(SKINS[i]))
-		w.call("open", "country_bloom", false)
-		await create_timer(1.0).timeout
-		var pill := w.call("runner_pill", "pip") as Control
-		var r := pill.get_global_rect().grow(24.0)
-		var crop := Rect2i(int(r.position.x) - 260, int(r.position.y), int(r.size.x) + 300, int(r.size.y))
-		crop = crop.intersection(Rect2i(Vector2i.ZERO, _svp.size))
-		await _capture("pill_%s" % SKIN_NAMES[i], crop)
-		w.call("close", false)
-		await _frames(6)
-
-
 func _run() -> void:
 	_backup = CampSmokeUtil.backup_save()
 	_out = OS.get_environment("MM_OUT")
@@ -128,8 +98,6 @@ func _run() -> void:
 		part = "all"
 	if part == "rail" or part == "all":
 		await _rail_part()
-	if part == "pill" or part == "all":
-		await _pill_part()
 	await _clear()
 	CampSmokeUtil.restore_save(self, _backup)
 	print("P13 capture done")

@@ -46,6 +46,7 @@ func _ready() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", UiCamp.trade_bar_style())
 	art.configure_frame(UiCamp.TRADE_ART, 22, 3, 0.0, 15, 2, UiCamp.TRADE_ART_SEED)
+	art.mark_size = UiPalette.RARITY_MARK_SMALL
 	for label in [selected_label, warn_label]:
 		UiTextLayout.ellipsize(label as Label)
 		(label as Label).custom_minimum_size.x = 1.0

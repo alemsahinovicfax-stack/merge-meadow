@@ -25,9 +25,11 @@
 class_name SeasonsDomain
 extends RefCounted
 
-## Pravi produkcijski lokot (ne test): Ember Fen još nije izdat — vidi se, ali se ne kupuje.
+## Pravi produkcijski lokot (ne test) za sezonu koja još nije izdata — vidi se, ali se ne kupuje.
 ## Build 21 (10f8): prije se zvalo TEST_LOCK_LAST_SEASONS / TEST_LOCK_PAID_ID.
-const LOCK_UNRELEASED_SEASONS := true
+## Build 23 (E1, 2026-12-24): Ember Fen izlazi kao 8. sezona — lokot isključen. Za sljedeću
+## sezonu: vrati true, upiši njen ID i stavi "soon": true u njen kit (seasons_kit.json).
+const LOCK_UNRELEASED_SEASONS := false
 const UNRELEASED_SEASON_ID := "ember_fen"
 
 var active_id: String = SeasonCatalog.DEFAULT_SEASON_ID
@@ -190,14 +192,16 @@ func unlock_free(season_id: String) -> bool:
 	if not can_unlock_free(season_id):
 		return false
 	var def := SeasonCatalog.get_def(season_id)
-	_owner._try_spend_coins(def.coins_cost)
+	_owner._try_spend_coins(def.coins_cost, "season")
 	spend_star3_flowers_for_unlock(season_id, def.t3_flowers_required)
 	unlocked.append(season_id)
 	set_active(season_id)
 	return true
 
 
-func set_active(season_id: String, sync_strip: bool = true) -> bool:
+## save_now = false: snimi odgođeno (save_player_save_soon — pozadinska nit, isprazni se na pauzi,
+## izlazu i promjeni scene) umjesto sinhrono u ovom frejmu.
+func set_active(season_id: String, sync_strip: bool = true, save_now: bool = true) -> bool:
 	if not is_playable(season_id):
 		return false
 	if season_id != active_id:
@@ -216,7 +220,10 @@ func set_active(season_id: String, sync_strip: bool = true) -> bool:
 			focus_season_id = season_id
 		elif def != null and def.is_paid():
 			paid_strip_focus_id = season_id
-	_owner.save_player_save()
+	if save_now:
+		_owner.save_player_save()
+	else:
+		_owner.save_player_save_soon()
 	return true
 
 
@@ -359,9 +366,13 @@ func open_home_season_field() -> bool:
 	if not can_open_home_season_field():
 		return false
 	var id := home_hero_center_id()
+	# FPS b24: polje sezone koja je već aktivna (skoro uvijek) ne mijenja ništa bitno za save
+	# (field_open / field_id se ne snimaju) — save ide odgođeno, ne sinhrono u frejmu tapa
+	# (~12 ms pod opterećenjem). Promjena aktivne sezone se i dalje snima odmah.
+	var same := id == active_id
 	field_open = true
 	field_id = id
-	set_active(id)
+	set_active(id, true, not same)
 	return true
 
 

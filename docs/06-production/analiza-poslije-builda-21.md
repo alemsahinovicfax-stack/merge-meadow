@@ -38,7 +38,7 @@ Najvažnije nalaze sam zatim lično provjerio u kodu i u AAB-u builda 20. Oni su
 2. **Rokovi se bliže:**
    - Daily Goals (DG-01) do ~7. januara;
    - prijava za Featuring do ~sredine januara;
-   - Indie Games Corner do ~25. februara;
+   - Indie Games Corner do ~15. januara (ispravka 2026-12-24: ranije je pisalo ~25. februara);
    - novi target SDK (API 37) do avgusta 2027.
 3. **Zarada je tanka po dizajnu:** samo 2 rewarded dugmeta, oba na ekranu plijena, plus rijetki interstitial. Kupovine pravim novcem su blokirane jer BiH nije merchant zemlja.
 4. **Rast:**
@@ -79,9 +79,9 @@ Najvažnije nalaze sam zatim lično provjerio u kodu i u AAB-u builda 20. Oni su
 | **ova sedmica** 👤 | Simboli za build 20 (0.5); email upozorenja za Android vitals; prvu sedmicu vitals gledati svaki dan | `aso-google-play.md:95` |
 | ~2026-12-24 | Prvi D7 podaci za grupu igrača s launcha | samo za informaciju; prvi D30 je ~2027-01-16 |
 | **~2027-01-07** (sedmica 3) | **DG-01 Daily Goals** i novi dugoročni cilj (Ember Fen ili Endless cilj) | `verzije-nakon-launcha.md:46,53`; `procjena-igraca.md:141` |
-| **~sredina januara 2027** | **Featuring Nomination** za mart; zadnja šansa je ~sredina februara (za april), a datum mora biti ≤ 120 dana od launcha (~2027-04-16) | Forma traži D1/D7/D30, ARPDAU, UA plan i pitch deck; ocjena ≥ 3.8 (`trziste-analiza-2026-12.md:357`) |
+| **~sredina januara 2027** | **Featuring Nomination** za mart; zadnja šansa je ~sredina februara (za april), a datum mora biti ≤ 120 dana od launcha (~2027-04-16) | Forma traži D1/D7/D30, ARPDAU, UA plan i pitch deck; ocjena ≥ 3.8 (`trziste-analiza-2026-12.md:357`). **Ispravka 2026-12-24:** forma ne prima ažuriranja, pa se prijavljujemo kao **nova igra**, a Major update je samo argument u tekstu. Preporuka: poslati 2027-01-18 sa željenim datumom 2027-03-18 ([[06-production/build-23/featuring-store-paket\|featuring-store-paket]] § 1) |
 | prije featuringa | **BAL-01:** zid za casual igrače na L15–20, provjeriti u Aptabaseu (`level_10 → level_15`) | `trziste-analiza-2026-12.md:408` |
-| **~2027-02-25** | **Indie Games Corner** (prozor od 10 sedmica od launcha) | ocjena ≥ 3.8 (`aso-google-play.md:99`) |
+| **~2027-01-15** | **Indie Games Corner**: poslati čim je ocjena ≥ 3.8. *Ispravka 2026-12-24:* forma kaže da se nove igre ističu „1-2 months after the release date", dakle ~17.1.–17.2.2027. Ranije je ovdje pisalo ~2027-02-25 („prozor od 10 sedmica"), ali 10 sedmica se u formi odnosi na igre koje tek izlaze | ocjena ≥ 3.8 (`aso-google-play.md:99`); [[06-production/build-23/featuring-store-paket\|featuring-store-paket]] § 2 |
 | proljeće 2027 | Godot 4.7.x zakrpa i nadogradnja templatea za **API 37** | Google svake godine diže target SDK; API 37 se očekuje do avgusta 2027 i ukida izuzetak za velike ekrane |
 
 ---
@@ -451,7 +451,7 @@ Odmah iza njih: vraćanje Mochi pickera (S), „Sell all extra“ (S, uz 10b), Z
 | **build 21** (od 2026-12-21) | FIX-TEL-10 (10a → 10f → 10d → 10e → 10c → 10b → 10g): uz §0 i Auto Backup (10f) i brze dorade (10g: Mochi, Pip tap, Rate, Sell all, Pip gleda sjemenku, Ormar → Shop, politika) — odlučeno 2026-12-18; ostalo u [[plan-build-22]] |
 | **build 22** (~početak januara, v1.1.1) | DG-01; In-App Review i Rate; niz dana i poklon za povratak; Mochi picker; analitika v2 (prihod, ekonomija, leveli, greške, uz izmjenu politike privatnosti) |
 | **build 23** (~sredina januara) | Ember Fen „Major update“; novi screenshotovi i video → **prijava za Featuring** |
-| **februar** | nova rewarded mjesta i medijacija (po `ad_fail` podacima); notifikacije; BAL-01 po pravim podacima i nova simulacija; Indie Corner |
+| **februar** | nova rewarded mjesta i medijacija (po `ad_fail` podacima); notifikacije; BAL-01 po pravim podacima i nova simulacija (Indie Corner je pomjeren na januar, vidi § 1) |
 | **mart i dalje** | Faza 8 (izvlačenje koda iz GameState); CI; performanse na jeftinom telefonu; pravi zvukovi; njemački listing; Bramble; Godot 4.7.x i API 37 |
 | **kasnije** | iOS (prvo zatvoriti „stub“); IAP (ako se riješi merchant) |
 

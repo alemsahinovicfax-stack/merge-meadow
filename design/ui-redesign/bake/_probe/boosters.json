@@ -1,0 +1,20 @@
+{
+	"group": "p_boosters",
+	"about": "PROBA (U5 mjerenje): Shop > Boosters (U3a). Merge Hint i Muncher su živi čvorovi (bez pečenja); peku se ruka, oznake i ikone Loot Bursta (1x).",
+	"art": "design/ui-redesign/art",
+	"out": "-",
+	"align": 4,
+	"import": "lossless",
+	"items": [
+		{
+			"tag": "merge_hint_motifs",
+			"glob": "boosters/merge_hint/motifs/*.svg",
+			"out": "merge_hint/{name}.png"
+		},
+		{
+			"tag": "loot_icon",
+			"glob": "boosters/loot_burst/*/icon.svg",
+			"out": "loot/{dir}.png"
+		}
+	]
+}

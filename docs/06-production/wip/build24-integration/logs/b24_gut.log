@@ -1,0 +1,1014 @@
+﻿Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+---  GUT  ---
+[1m[INFO]:  [0musing [C:/Users/Alem/AppData/Local/Temp/claude/s/278255353012/scratchpad/appdata_b24/Godot/app_userdata/Merge Meadow] for temporary output.
+Godot version:  4.7.0
+GUT version:  9.7.1
+[4m
+
+res://test/unit/test_activity_log.gd
+[0m* test_new_player_starts_on_day_zero
+* test_next_day_counts_as_d1_and_missed_day_as_zero
+* test_short_background_is_same_session
+* test_clock_jump_back_in_background_is_new_session
+* test_tick_caps_each_step
+* test_paused_log_does_not_count_time
+* test_midnight_carries_the_session_into_the_new_day
+* test_timezone_hop_back_and_forth_does_not_duplicate
+* test_clock_before_first_day_is_ignored
+* test_clock_back_marks_an_earlier_day_once
+* test_after_day_30_only_late_days_are_counted
+* test_first_merge_is_recorded_once_in_play_seconds
+* test_runs_levels_and_progress
+* test_save_round_trip_through_json
+* test_old_save_without_log_starts_today_with_unknown_past
+* test_new_game_with_first_launch_today_has_no_unknown_days
+* test_broken_save_key_gives_empty_log
+* test_csv_row_matches_header
+* test_snapshot_counts
+[1m19/19 passed.
+[0m[4m
+
+res://test/unit/test_ad_manager.gd
+[0m* test_reward_route_with_plugin_never_stubs
+* test_rewarded_grants_only_after_watching
+* test_rewarded_closed_early_gives_nothing
+Godot_v4.7-stable_win64_console.exe : WARNING: AdManager: rewarded revive failed — not_earned
+At line:12 char:1
++ & $g --headless --audio-driver Dummy --path "C:\Users\Alem\Desktop\Mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: AdMana...ed — not_earned:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] <anonymous lambda> (res://scripts/monetization/ad_manager.gd:474)
+[33m    --- Awaiting 0.7 seconds  ---
+[0m* test_rewarded_loads_when_missing_and_reports_no_fill
+WARNING: AdManager: rewarded double_loot failed — no_fill
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] <anonymous lambda> (res://scripts/monetization/ad_manager.gd:440)
+       [2] load_rewarded (res://test/unit/test_ad_manager.gd:53)
+       [3] _request_admob_rewarded (res://scripts/monetization/ad_manager.gd:433)
+       [4] request_rewarded (res://scripts/monetization/ad_manager.gd:404)
+       [5] test_rewarded_loads_when_missing_and_reports_no_fill (res://test/unit/test_ad_manager.gd:184)
+       [6] _run_test (res://addons/gut/gut.gd:622)
+       [7] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_no_consent_means_no_ad_and_no_reward
+WARNING: AdManager: rewarded double_loot failed — no_consent
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] _request_admob_rewarded (res://scripts/monetization/ad_manager.gd:421)
+       [2] request_rewarded (res://scripts/monetization/ad_manager.gd:404)
+       [3] test_no_consent_means_no_ad_and_no_reward (res://test/unit/test_ad_manager.gd:193)
+       [4] _run_test (res://addons/gut/gut.gd:622)
+       [5] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_retry_delay_steps
+* test_preload_failure_backs_off_and_success_resets
+* test_resume_retries_failed_loads_now
+* test_consent_retry_on_resume_is_rate_limited
+* test_request_without_consent_retries_start
+WARNING: AdManager: rewarded revive failed — no_consent
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] _request_admob_rewarded (res://scripts/monetization/ad_manager.gd:421)
+       [2] request_rewarded (res://scripts/monetization/ad_manager.gd:404)
+       [3] test_request_without_consent_retries_start (res://test/unit/test_ad_manager.gd:251)
+       [4] _run_test (res://addons/gut/gut.gd:622)
+       [5] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_fail_reason_from_sdk_errors
+* test_load_failure_reason_comes_from_the_sdk
+WARNING: AdManager: rewarded double_loot failed — http_403
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] <anonymous lambda> (res://scripts/monetization/ad_manager.gd:440)
+       [2] load_rewarded (res://test/unit/test_ad_manager.gd:53)
+       [3] _request_admob_rewarded (res://scripts/monetization/ad_manager.gd:433)
+       [4] request_rewarded (res://scripts/monetization/ad_manager.gd:404)
+       [5] test_load_failure_reason_comes_from_the_sdk (res://test/unit/test_ad_manager.gd:270)
+       [6] _run_test (res://addons/gut/gut.gd:622)
+       [7] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_diag_text_for_your_stats
+* test_consent_form_open_is_reported
+* test_paid_event_carries_the_placement
+WARNING: AdManager: rewarded revive failed — show_failed
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _fail_rewarded (res://scripts/monetization/ad_manager.gd:490)
+       [1] <anonymous lambda> (res://scripts/monetization/ad_manager.gd:456)
+       [2] test_paid_event_carries_the_placement (res://test/unit/test_ad_manager.gd:313)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_consent_outcome_is_reported
+* test_pacer_rules
+* test_interstitial_turn_orders_ad_when_not_loaded
+* test_remove_ads_skips_interstitial_but_keeps_rewarded
+* test_ad_ids_live_in_one_place
+[1m20/20 passed.
+[0m[4m
+
+res://test/unit/test_analytics_events.gd
+[0m* test_key_decides_region_and_enable
+* test_first_day_sends_day_zero_once
+* test_return_days_and_previous_day_summary
+* test_clock_back_or_unknown_day_sends_nothing
+* test_milestones_once_in_order
+* test_level_1_not_sent_late_for_old_installs
+* test_old_save_backfills_without_sending
+* test_ad_fail_once_per_day_per_reason
+* test_queue_batches_ack_and_cap
+* test_server_outcomes
+* test_state_survives_restart_as_json
+* test_broken_state_file_is_a_fresh_start
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_analytics_v2.gd
+[0m* test_coins_by_source_and_sink
+* test_camp_sales_counts
+* test_summary_limit_per_day_then_rollover
+* test_levels_10_to_25_only_at_the_frontier
+* test_first_fail_once_per_install
+* test_ad_revenue_by_placement
+* test_ad_revenue_currency_mix_and_junk
+* test_boost_up
+* test_season_unlock_backfills_first_then_sends_new
+* test_guide_skip_once_per_lesson
+* test_consent_only_when_it_changes
+* test_error_events_are_off_until_the_policy_is_published
+* test_error_events_once_per_day_with_count
+* test_stale_events_get_send_time_and_late
+* test_v2_state_round_trip_and_junk_tally_keys
+* test_legacy_migration_only_for_old_files
+* test_broken_v2_parts_are_ignored
+* test_golden_bushes_go_to_the_summary_also_in_endless
+* test_weekly_bloom_and_look_buy_are_categories
+* test_v2_events_carry_no_personal_data
+[1m20/20 passed.
+[0m[4m
+
+res://test/unit/test_analytics_v2_hooks.gd
+[0m* test_coin_api_reports_source_and_sink
+* test_run_end_at_the_frontier_and_revive
+* test_golden_bushes_per_run_end_without_double_count_after_revive
+* test_replay_after_the_path_is_complete_is_not_frontier
+* test_double_loot_coins_come_from_the_ad
+* test_chest_field_and_path_coin_sources
+* test_camp_sales_report_counts_and_camp_coins
+* test_boost_upgrade_reports_track_level_and_coins
+* test_season_and_look_spend_sinks
+* test_shop_coin_sink_by_sku
+* test_save_report_restored_from_backup
+WARNING: GameState: live save missing or unreadable — restored player_save.json.bak
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_save_report_restored_from_backup (res://test/unit/test_analytics_v2_hooks.gd:208)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_save_report_unreadable_is_quarantined
+ERROR: Parse JSON failed. Error at line 0: Expected key
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:446)
+       [1] test_save_report_unreadable_is_quarantined (res://test/unit/test_analytics_v2_hooks.gd:222)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: unreadable save moved to player_save.corrupt-1798197100*.json — new game
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _quarantine_unreadable_saves (res://scripts/autoload/game_state.gd:494)
+       [1] load_player_save (res://scripts/autoload/game_state.gd:468)
+       [2] test_save_report_unreadable_is_quarantined (res://test/unit/test_analytics_v2_hooks.gd:222)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+[34m[ExpectedError][0mcorrupt json parse
+* test_session_marker
+[1m13/13 passed.
+[0m[4m
+
+res://test/unit/test_app_update.gd
+[0m* test_without_plugin_nothing_happens
+* test_update_available_on_hub_opens_play_screen_after_saving
+* test_no_update_nothing_happens
+* test_immediate_not_allowed_lets_the_player_play
+* test_check_failure_offline_or_sideload_does_nothing
+* test_checks_at_most_every_30_minutes
+* test_unanswered_check_does_not_lock_checking_forever
+* test_waits_for_the_hub_during_a_run_or_arena_round
+* test_cancel_in_first_three_days_lets_the_player_play_and_asks_later
+* test_return_before_play_answer_does_not_reopen_at_once
+* test_unknown_staleness_counts_as_day_zero
+* test_cancel_from_day_three_blocks_with_update_screen
+* test_update_button_reopens_play_screen
+* test_update_button_tap_with_the_real_button
+* test_accepting_releases_and_counts
+* test_flow_error_never_blocks
+* test_blocked_player_released_by_flow_error
+* test_blocked_player_released_when_offline
+* test_blocked_player_released_when_immediate_no_longer_allowed
+* test_blocked_player_stays_blocked_while_update_still_needed
+* test_nothing_to_start_releases
+* test_update_in_progress_is_resumed_on_return
+* test_in_progress_resumes_even_off_hub
+* test_analytics_update_events_have_no_personal_data
+[1m24/24 passed.
+[0m[4m
+
+res://test/unit/test_arena_news.gd
+[0m* test_empty_bag_no_dot
+* test_threshold_is_fifty
+* test_small_stacks_do_not_count
+* test_other_season_does_not_count
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_arena_pair_buzz.gd
+[0m* test_once_per_partner_in_one_drag
+* test_new_drag_resets_partners
+* test_at_most_four_per_second
+* test_vibration_off_is_silent
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_auto_merge.gd
+[0m* test_interval_per_level
+* test_fourth_track_in_card_order
+* test_new_track_starts_at_zero
+* test_buy_all_four_levels_with_same_costs_as_other_tracks
+* test_levels_are_per_season
+* test_old_save_without_key_reads_level_zero
+* test_bad_values_clamp
+* test_save_round_trip_keeps_level
+* test_full_old_save_loads_with_auto_merge_off
+* test_camp_keeps_flowers_for_auto_merge
+* test_auto_merge_does_not_count_as_player_merge_for_activity
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_auto_merge_bughunt.gd
+[0m* test_star3_reserve_for_auto_merge_levels_3_and_4
+* test_reserve_adds_up_over_all_four_tracks
+* test_shortfall_names_the_auto_merge_flower_and_coins
+* test_buy_spends_exactly_the_price_and_saves_the_level
+* test_boost_ready_when_only_auto_merge_can_be_bought
+* test_old_rows_mixed_with_new_rows
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_auto_merge_flight.gd
+[0m* test_flight_lands_under_every_pause_reason
+* test_no_new_flight_while_paused
+* test_finish_now_lands_at_once
+* test_flying_seed_cannot_be_grabbed
+* test_lost_seed_is_the_only_cancel
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_auto_merge_hand.gd
+[0m* test_held_seed_and_its_group_are_never_picked
+* test_no_other_pair_waits_until_the_hand_is_free
+* test_grab_while_aiming_drops_the_pair_and_picks_another
+* test_grab_of_same_group_drops_the_aim_too
+* test_flight_that_started_still_always_lands
+* test_pause_while_aiming_lets_go_and_picks_again_after
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_basket_streak.gd
+[0m* test_three_in_a_row
+* test_other_seed_breaks
+* test_coins_and_bushes_do_not_break
+* test_never_without_a_basket
+* test_revive_keeps_count
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_bush_combo.gd
+[0m* test_coins_from_the_second_bush
+* test_streak_counts_and_labels
+* test_missed_bush_breaks_the_streak
+* test_revive_keeps_the_streak
+* test_seeds_are_not_multiplied
+* test_coin_layout_draws_6_to_8_inside_the_bush
+* test_combo_bush_draws_exact_coins
+[1m7/7 passed.
+[0m[4m
+
+res://test/unit/test_coin_count_up.gd
+[0m* test_duration_bounds
+* test_duration_grows_with_the_gain
+* test_value_ends
+* test_value_eases_out_and_never_overshoots
+* test_value_when_target_is_lower
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_coin_offers.gd
+[0m* test_coin_prices_cover_former_iap_items
+* test_coin_offer_only_without_iap
+* test_buy_with_enough_coins_uses_iap_grant
+* test_not_enough_coins_gives_nothing
+* test_permanent_item_bought_once
+* test_loot_burst_repeats_toward_next_free_season
+* test_loot_burst_without_target_is_refused
+* test_loot_burst_grant_without_target_gives_seeds
+* test_remove_ads_and_starter_pack_stay_hidden
+* test_ember_hidden_while_not_in_game
+* test_coin_purchase_refused_with_iap_on
+* test_iap_on_keeps_coin_items_owned
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_cosmetics_catalog.gd
+[0m* test_pack_2_items_are_coin_looks_with_short_text
+* test_old_items_are_not_new
+* test_every_pip_look_has_a_skin
+* test_pack_2_skins_are_complete
+* test_pack_2_fur_differs_from_classic
+* test_skins_json_has_no_prices
+* test_overlays_have_rig_nodes_and_art
+* test_gardener_parts_exist_only_for_gardener
+* test_new_parts_avoid_classic_colors
+* test_signatures_and_poses
+* test_meadow_tints_stay_gentle
+* test_album_frames_keep_golden_and_add_new_colors
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_daily_gift.gd
+[0m* test_ladder_grows_seven_days_then_starts_over
+* test_day_one_is_the_old_gift
+* test_every_step_pays_at_least_the_day_before
+* test_missed_days_do_not_reset_the_streak
+* test_step_back_rule_is_one_constant_away
+* test_save_round_trip_and_bad_values
+* test_chest_pays_the_streak_step_in_the_active_season
+* test_day_seven_gives_a_rare_seed_type
+* test_day_seven_never_gives_a_locked_seed
+* test_chest_still_waits_for_the_tutorial
+* test_streak_survives_save_and_load
+* test_old_chest_api_still_works
+* test_pip_gift_once_a_day
+* test_pip_gift_survives_save
+* test_claim_pip_gift_pays_into_the_active_season
+* test_pip_gift_waits_for_the_tutorial
+* test_pip_gift_is_separate_from_the_chest
+* test_days_ago_counts_calendar_days
+* test_comeback_after_three_days_away
+* test_clock_moved_back_is_not_a_comeback
+* test_comeback_replaces_todays_small_gift
+* test_comeback_waits_until_taken
+* test_comeback_survives_save_and_old_saves_use_the_last_chest_day
+* test_game_state_comeback_gift
+* test_daily_player_earns_more_than_a_returning_one
+* test_streak_strip_tomorrow_marks_today_taken
+* test_gift_bubble_moves_left_near_the_right_edge
+[1m27/27 passed.
+[0m[4m
+
+res://test/unit/test_daily_goals.gd
+[0m* test_roll_is_three_distinct_and_deterministic
+* test_roll_offers_only_what_the_player_can_do
+* test_roll_uses_every_kind_when_everything_is_open
+* test_slot_zero_is_always_a_run_goal
+* test_harvest_target_never_above_grown_spots
+* test_sell_needs_enough_extra_flowers
+* test_progress_caps_and_reports_done_once
+* test_claim_only_when_done_and_once
+* test_bonus_needs_all_three_done
+* test_new_day_pays_out_what_was_left
+* test_missed_day_without_progress_pays_nothing
+* test_revive_counts_the_run_once_and_only_new_loot
+* test_endless_goal_needs_two_minutes
+* test_save_round_trip
+* test_broken_save_starts_clean
+* test_no_goals_before_the_tutorial
+* test_claim_goal_adds_coins_and_bonus_adds_active_season_seeds
+* test_new_day_credits_wallet_and_leaves_a_note
+* test_finish_run_counts_and_emits_goal_done
+* test_arena_and_camp_hooks_count
+* test_open_event_once_per_day
+* test_analytics_goal_events
+* test_kind_icons_stay_alive_after_draw
+[1m23/23 passed.
+[0m[4m
+
+res://test/unit/test_dev_flags.gd
+[0m* test_off_keeps_new_player_state
+* test_off_by_default_without_file
+* test_off_when_key_missing
+* test_on_applies_once
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_endless_goals.gd
+[0m* test_table_is_rising_and_sums_to_950
+* test_reached_counts_the_exact_second_and_skips_done
+* test_next_goal_and_labels
+* test_domain_stores_each_goal_once_and_saves
+* test_bad_save_values_are_dropped
+* test_finish_run_pays_new_goals_once
+* test_record_from_before_goals_pays_on_next_run
+* test_revive_pays_only_the_new_goal
+* test_level_run_pays_no_goals
+[1m9/9 passed.
+[0m[4m
+
+res://test/unit/test_flower_extra.gd
+[0m* test_next_season_keeps_star3_and_the_rest_is_extra
+* test_flower_nothing_needs_is_all_extra
+* test_boosts_keep_the_next_level_of_each_track
+* test_boost_reserve_covers_every_unlocked_season
+* test_same_flower_for_season_and_boost_adds_up
+* test_extra_entries_sorted_by_value_then_name
+* test_kept_entries_boosts_first_season_last
+* test_sell_all_extra_sums_coins_and_never_touches_reserve_or_seeds
+* test_sell_all_with_nothing_extra_changes_nothing
+* test_dot_only_for_new_extra
+* test_seen_survives_a_save_round_trip
+* test_old_save_without_the_key_lights_existing_extra_once
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_flower_notes.gd
+[0m* test_every_flower_has_a_short_note
+* test_no_note_for_an_unknown_flower
+* test_notes_are_one_plain_sentence
+* test_unknown_flower_has_no_note
+* test_every_season_has_a_short_tagline
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_game_state_arena_merge.gd
+[0m* test_t1_plus_t1_becomes_t2
+* test_t2_plus_t2_becomes_crystal
+* test_different_types_do_not_merge
+* test_same_chip_does_not_merge
+* test_t3_plus_t3_does_not_merge
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_game_state_companions.gd
+[0m* test_pip_is_always_unlocked
+* test_mochi_locked_below_camp_progress
+* test_mochi_unlocked_at_camp_progress_threshold
+* test_get_active_companion_id_falls_back_to_pip_if_locked
+* test_try_set_active_companion_succeeds_when_unlocked
+* test_try_set_active_companion_rejects_when_locked
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_game_state_cosmetics.gd
+[0m* test_apply_wardrobe_changes_slots_and_emits_once
+* test_apply_wardrobe_default_erases_key
+* test_apply_wardrobe_ignores_unowned_and_wrong_slot
+* test_unequip_returns_to_default
+* test_new_flag_follows_catalog_version
+* test_save_keeps_old_format
+* test_looks_seen_is_saved_and_optional
+* test_pack_2_is_new_in_shop_until_looks_is_seen
+* test_new_in_shop_does_not_light_the_wardrobe
+* test_buy_notes_look_buy_for_analytics
+* test_buy_without_analytics_owner_still_works
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_game_state_loot_boost.gd
+[0m* test_multiplier_values_per_level
+* test_five_single_seeds_get_the_bonus
+* test_scaled_total_is_exact_and_no_type_loses
+* test_scale_is_identity_at_one
+* test_scale_ignores_empty_types
+* test_coins_round_once
+* test_finish_run_success_applies_boost_once
+* test_finish_run_fail_keeps_half_of_boosted
+* test_fail_keeps_raw_carry_for_revive
+* test_begin_fresh_run_clears_raw_carry
+* test_twin_chance_steps
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_game_state_save_atomic.gd
+[0m* test_save_replaces_live_file_and_keeps_backup
+* test_write_over_existing_live_file
+* test_missing_live_loads_tmp
+WARNING: GameState: live save missing or unreadable — restored player_save.json.tmp
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_missing_live_loads_tmp (res://test/unit/test_game_state_save_atomic.gd:85)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_missing_live_and_tmp_loads_bak
+WARNING: GameState: live save missing or unreadable — restored player_save.json.bak
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_missing_live_and_tmp_loads_bak (res://test/unit/test_game_state_save_atomic.gd:97)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_broken_tmp_falls_back_to_bak
+ERROR: Parse JSON failed. Error at line 0: Unterminated string
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:446)
+       [1] test_broken_tmp_falls_back_to_bak (res://test/unit/test_game_state_save_atomic.gd:107)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: live save missing or unreadable — restored player_save.json.bak
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_broken_tmp_falls_back_to_bak (res://test/unit/test_game_state_save_atomic.gd:107)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+[34m[ExpectedError][0mhalf-written tmp json parse
+* test_empty_live_loads_bak
+WARNING: GameState: live save missing or unreadable — restored player_save.json.bak
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_empty_live_loads_bak (res://test/unit/test_game_state_save_atomic.gd:116)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_unreadable_save_is_quarantined_and_game_saves_again
+ERROR: Parse JSON failed. Error at line 0: Expected '}'
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:446)
+       [1] test_unreadable_save_is_quarantined_and_game_saves_again 
+(res://test/unit/test_game_state_save_atomic.gd:126)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+ERROR: Parse JSON failed. Error at line 0: Expected 'true', 'false', or 'null', got 'not'
+   at: parse_string (core/io/json.cpp:629)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:446)
+       [1] test_unreadable_save_is_quarantined_and_game_saves_again 
+(res://test/unit/test_game_state_save_atomic.gd:126)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: unreadable save moved to player_save.corrupt-1798197136*.json — new game
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _quarantine_unreadable_saves (res://scripts/autoload/game_state.gd:494)
+       [1] load_player_save (res://scripts/autoload/game_state.gd:468)
+       [2] test_unreadable_save_is_quarantined_and_game_saves_again 
+(res://test/unit/test_game_state_save_atomic.gd:126)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+[34m[ExpectedError][0mcorrupt json parse
+* test_save_carries_build_code
+* test_newer_build_loads_but_never_writes
+WARNING: GameState: player_save.json was written by a newer game (build 23, save v12; this is build 22, save v12) — 
+loaded read-only, never overwritten
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _note_save_origin (res://scripts/autoload/game_state.gd:513)
+       [1] load_player_save (res://scripts/autoload/game_state.gd:454)
+       [2] test_newer_build_loads_but_never_writes (res://test/unit/test_game_state_save_atomic.gd:172)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: save blocked — written by a newer game (build 23), update to save
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _build_save_text (res://scripts/autoload/game_state.gd:735)
+       [1] save_player_save (res://scripts/autoload/game_state.gd:717)
+       [2] test_newer_build_loads_but_never_writes (res://test/unit/test_game_state_save_atomic.gd:178)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_newer_save_version_is_newer_too
+WARNING: GameState: player_save.json was written by a newer game (build 22, save v13; this is build 22, save v12) — 
+loaded read-only, never overwritten
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _note_save_origin (res://scripts/autoload/game_state.gd:513)
+       [1] load_player_save (res://scripts/autoload/game_state.gd:454)
+       [2] test_newer_save_version_is_newer_too (res://test/unit/test_game_state_save_atomic.gd:190)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: save blocked — written by a newer game (build 22), update to save
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _build_save_text (res://scripts/autoload/game_state.gd:735)
+       [1] save_player_save (res://scripts/autoload/game_state.gd:717)
+       [2] test_newer_save_version_is_newer_too (res://test/unit/test_game_state_save_atomic.gd:192)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_newer_bak_is_not_restored_over
+WARNING: GameState: player_save.json.bak was written by a newer game (build 27, save v12; this is build 22, save v12) 
+— loaded read-only, never overwritten
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _note_save_origin (res://scripts/autoload/game_state.gd:513)
+       [1] load_player_save (res://scripts/autoload/game_state.gd:454)
+       [2] test_newer_bak_is_not_restored_over (res://test/unit/test_game_state_save_atomic.gd:202)
+       [3] _run_test (res://addons/gut/gut.gd:622)
+       [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+WARNING: GameState: live save missing or unreadable — restored player_save.json.bak
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_player_save (res://scripts/autoload/game_state.gd:458)
+       [1] test_newer_bak_is_not_restored_over (res://test/unit/test_game_state_save_atomic.gd:202)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_same_older_and_legacy_builds_save_normally
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_game_state_save_migration.gd
+[0m* test_apply_save_dict_rejects_version_below_1
+* test_old_save_with_diamonds_still_loads
+* test_apply_save_dict_defaults_missing_fields
+* test_apply_save_dict_clamps_magnet_level_above_max
+* test_apply_save_dict_clears_legacy_beds_unconditionally
+* test_legacy_t2_plus_beds_migrate_to_bloom_inbox_on_old_version
+* test_legacy_t1_beds_do_not_migrate_to_bloom_inbox
+* test_apply_save_dict_does_not_migrate_when_version_is_current
+* test_save_without_activity_starts_log_with_unknown_past
+* test_activity_round_trips_through_save_dict
+[1m10/10 passed.
+[0m[4m
+
+res://test/unit/test_game_state_seed_bag.gd
+[0m* test_add_seeds_to_bag_adds_new_type
+* test_add_seeds_to_bag_has_no_limit
+* test_add_seeds_to_bag_ignores_non_positive_count
+* test_add_seeds_to_bag_unbounded_ignores_soft_cap
+* test_take_seeds_from_bag_removes_partial_amount
+* test_take_seeds_from_bag_erases_key_when_emptied
+* test_take_seeds_from_bag_fails_when_insufficient
+* test_take_seed_from_bag_is_take_one
+[1m8/8 passed.
+[0m[4m
+
+res://test/unit/test_game_state_tutorial.gd
+[0m* test_first_run_is_level_1
+* test_first_run_completes_tutorial
+* test_advance_after_run_is_noop_once_complete
+* test_old_practice_saves_go_to_level_1
+* test_old_saves_stuck_waiting_for_merge_move_on
+* test_merge_prompt_only_when_arena_gate_open
+* test_old_home_lesson_covers_new_single_cards
+* test_dev_reset_is_a_new_player
+* test_mark_tutorial_complete_sets_free_step
+* test_notify_merge_completed_finishes_tutorial_early
+* test_should_show_arena_pest_tutorial_once
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_game_state_wallet.gd
+[0m* test_try_coin_unlock_next_seed_reports_missing_funds
+* test_add_and_spend_coins
+* test_successful_coin_unlock_advances_chain
+* test_revive_clawback_does_not_go_negative
+* test_deposit_loot_moves_bag_and_clears_carry
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_golden_bush.gd
+[0m* test_level_time_is_inside_25_to_50_percent
+* test_level_plan_is_one_bush_and_never_in_the_tutorial
+* test_chance_is_one_hundred_percent
+* test_endless_schedule_45_then_every_60
+* test_plan_survives_revive_dict
+* test_rarest_type_picks_highest_rarity_among_ties
+* test_game_state_pick_follows_unlocks
+* test_never_a_locked_star3
+* test_basket_does_not_change_the_pick
+* test_reward_numbers
+* test_reward_bush_keeps_golden_fields_for_revive
+* test_golden_art_exists_for_every_shape
+* test_golden_bush_draws_golden_leaves_and_its_flower
+* test_loot_stamp_says_golden_bush
+* test_fresh_run_clears_golden_and_carry
+* test_long_stamp_drops_golden_part_first
+[1m16/16 passed.
+[0m[4m
+
+res://test/unit/test_guide_basket_gate.gd
+[0m* test_no_caught_seed_no_basket_lesson
+* test_caught_seed_of_this_season_opens_the_lesson
+* test_seed_of_another_season_does_not_count
+* test_null_game_state_is_safe
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_guide_spotlight.gd
+[0m* test_every_spotlight_is_rounded
+* test_small_target_is_a_circle
+* test_big_rectangle_never_loses_its_corner
+* test_round_target_follows_its_size
+* test_seed_pair_corner_is_concentric_with_a_seed
+* test_outline_points_match_for_glow
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_home_news.gd
+[0m* test_nothing_waiting_no_dot
+* test_gift_lights_until_opened
+* test_goal_reward_lights_until_claimed
+* test_gift_waits_for_the_tutorial
+* test_pip_gift_lights_until_taken
+* test_boost_lights_while_affordable
+* test_harvest_only_counts_the_selected_season
+* test_harvest_clears_when_picked
+[1m8/8 passed.
+[0m[4m
+
+res://test/unit/test_iap_billing_flow.gd
+[0m* test_route_matrix_with_plugin
+* test_connect_queries_catalog_and_owned_purchases
+* test_purchase_acknowledge_grants_once
+* test_purchase_before_catalog_asks_for_catalog
+* test_cancel_and_error_reasons
+* test_already_owned_syncs_instead_of_error_sound
+* test_pending_purchase_grants_only_when_paid
+* test_consumable_consumes_and_grants_once_per_token
+* test_disconnect_frees_shop_and_schedules_reconnect
+* test_restore_waits_for_acknowledge
+* test_startup_sync_does_not_claim_a_new_purchase
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_iap_grant.gd
+[0m* test_purchase_route_matrix
+* test_store_finish_action
+* test_reward_route_fails_closed_on_android_release
+* test_acknowledge_grants_remove_ads_once
+* test_acknowledge_grants_starter_once
+* test_loot_burst_token_grants_once
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_iap_switch.gd
+[0m* test_override_beats_constant
+* test_paid_offer_only_when_on_or_owned
+* test_shop_tabs_follow_switch
+* test_purchase_refused_when_off
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_in_app_review.gd
+[0m* test_without_plugin_nothing_happens
+* test_reward_asks_after_the_delay_once
+* test_asked_is_saved_even_if_play_fails
+* test_season_moment_wins_over_reward
+* test_unknown_moment_is_ignored
+WARNING: InAppReview: unknown moment 'ad_watched'
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] note_moment (res://scripts/autoload/in_app_review.gd:98)
+       [1] test_unknown_moment_is_ignored (res://test/unit/test_in_app_review.gd:131)
+       [2] _run_test (res://addons/gut/gut.gd:622)
+       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
+* test_not_during_tutorial
+* test_never_on_the_first_day
+* test_never_after_a_defeat
+* test_defeat_while_waiting_cancels
+* test_cooldown_days
+* test_cooldown_survives_restart
+* test_one_flow_at_a_time
+* test_waits_for_a_safe_moment
+* test_moment_expires
+* test_analytics_event_has_no_personal_data
+[1m15/15 passed.
+[0m[4m
+
+res://test/unit/test_level_difficulty.gd
+[0m* test_switches_are_off_in_the_data
+* test_off_means_the_game_is_as_before
+* test_gentle_curve_eases_only_levels_15_to_25
+* test_second_wind_steps_with_fails_in_a_row
+* test_second_wind_stacks_on_the_gentle_curve
+* test_revive_keeps_the_run_and_counts_one_fail
+* test_no_second_wind_in_endless_or_replay
+* test_streak_is_per_season_level_and_saved
+* test_game_notes_a_new_step_only
+* test_events_tally_and_send_second_wind
+[1m10/10 passed.
+[0m[4m
+
+res://test/unit/test_levels_endless.gd
+[0m* test_band_of_level
+* test_pace_heat_bands
+* test_endless_progress_counts_passed_levels
+* test_unlock_moment_once_and_saved
+* test_record_through_revive_compares_with_run_start
+* test_revive_counts_the_level_run_once
+* test_revive_counts_the_endless_run_once
+* test_run_counts_for_field_rule
+* test_revive_below_old_record_is_not_new_best
+[1m9/9 passed.
+[0m[4m
+
+res://test/unit/test_meadow_trophy.gd
+[0m* test_every_season_has_13_spots_covering_all_six_flowers
+* test_empty_meadow_is_not_complete
+* test_one_missing_flower_keeps_the_wreath_away
+* test_full_meadow_pays_once
+* test_each_season_has_its_own_trophy
+* test_harvest_and_selling_do_not_take_the_trophy_away
+* test_ember_fen_has_a_trophy_too
+* test_save_round_trip_and_old_save
+* test_home_tab_dot_until_claimed
+* test_home_tab_dot_waits_for_the_tutorial
+* test_trophy_is_small_next_to_the_economy
+[1m11/11 passed.
+[0m[4m
+
+res://test/unit/test_near_miss.gd
+[0m* test_window_is_0_30_s
+* test_before_the_move_is_not_close
+* test_cooldown_two_seconds
+* test_never_after_a_hit
+* test_revive_reset_forgets_the_move
+* test_strings_fit_the_sticker
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_need_bubble_page_leave.gd
+[0m* test_top_level_bubble_hides_when_its_page_is_paused
+* test_plain_bubble_hides_too
+* test_back_on_the_page_the_bubble_works_again
+* test_a_running_page_keeps_the_bubble
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+[1m4/4 passed.
+[0m[4m
+
+res://test/unit/test_pest_rescue.gd
+[0m* test_uncaught_seed_is_eaten_as_before
+* test_seed_grabbed_while_eaten_survives
+* test_held_only_seed_waits_for_release
+* test_rescue_huff_no_target
+* test_rescued_seed_back_to_finger_pose
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_pip_field_life.gd
+[0m* test_every_season_has_two_interactions_with_real_clips
+* test_pick_follows_the_open_season
+* test_first_question_only_schedules_the_gap
+* test_gap_after_a_seasonal_is_14_to_28_s
+* test_cooldown_and_never_twice_in_a_row
+* test_seasonal_sequence_never_repeats_and_respects_cooldown
+* test_idle_variants_weights_cooldown_and_no_repeat
+* test_reduce_motion_only_expr_clips
+* test_sneeze_about_30_percent
+* test_reset_forgets_everything
+* test_seasonal_prop_shows_and_tap_hides_it
+* test_reduce_motion_life_is_face_only
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_rarity_mark.gd
+[0m* test_three_different_polygons
+* test_mesh_is_one_clean_triangle_array
+* test_sizes_and_places
+* test_mark_draws_and_toggle_off_draws_nothing
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+* test_draw_function_off_returns_false
+* test_settings_toggle_default_on_and_applies_now
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+    [DEPRECATED]:  wait_frames has been replaced with wait_physics_frames which is counted in _physics_process.  wait_process_frames has also been added which is counted in _process.
+[1m6/6 passed.
+[0m[4m
+
+res://test/unit/test_reminders.gd
+[0m* test_plan_needs_consent_tutorial_and_android
+* test_plan_is_tomorrow_and_day_three_at_six_pm
+* test_never_on_the_day_played_and_never_two_a_day
+* test_next_reminder_alternates_gift_and_flowers
+* test_texts_are_warm_without_pressure
+* test_should_offer_rules
+* test_local_day_key_uses_the_time_zone
+* test_without_plugin_nothing_happens
+* test_leaving_schedules_two_and_coming_back_cancels
+* test_leaving_schedules_nothing_without_consent_tutorial_or_android
+* test_no_question_on_the_first_day
+* test_question_later_day_yes_and_android_allows
+* test_question_yes_but_android_denies_is_respected
+* test_question_yes_on_android_12_needs_no_dialog
+* test_no_thanks_and_tap_outside_are_no
+* test_settings_on_when_android_allows_and_off_cancels
+* test_settings_asks_android_once_then_opens_android_settings
+[1m17/17 passed.
+[0m[4m
+
+res://test/unit/test_run_balance.gd
+[0m* test_weighted_pick_matches_formula
+* test_star3_rarer_than_any_single_star1_type
+* test_uniform_weights_keep_old_behaviour
+* test_pick_edges
+* test_pair_lane_is_always_another_lane
+* test_endless_unlocks_after_level_15_per_season
+* test_endless_best_keeps_longest_and_saves
+* test_endless_fall_keeps_all_loot_level_fall_keeps_half
+* test_basket_type_weight_boosts_only_that_type
+* test_basket_type_picks_more_in_run_but_not_loot_burst
+* test_basket_plus_20_only_for_that_seed
+* test_loadout_seed_chance_only_with_basket_in_pool
+[1m12/12 passed.
+[0m[4m
+
+res://test/unit/test_run_news.gd
+[0m* test_unknown_species_is_new
+* test_species_in_journal_is_not_new
+* test_empty_type_is_never_new
+* test_first_pickup_ends_newness
+* test_each_season_species_counts_on_its_own
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_season_inventory.gd
+[0m* test_every_type_belongs_to_exactly_one_season
+* test_unknown_type_shows_in_the_first_season
+* test_camp_seeds_and_header_show_only_the_active_season
+* test_flowers_and_header_show_only_the_active_season
+* test_switching_seasons_loses_and_mixes_nothing
+* test_arena_pours_only_the_active_season
+* test_arena_gate_counts_only_the_active_season
+* test_sell_all_sells_only_the_active_season
+* test_extra_dot_only_for_the_active_season
+* test_daily_gift_gives_seeds_of_the_active_season
+[1m10/10 passed.
+[0m[4m
+
+res://test/unit/test_season_kit_parity.gd
+[0m* test_fixture_covers_all_seasons
+* test_ridge_y_matches_js
+* test_scatter_at_matches_js
+* test_ambient_parts_match_js
+* test_ambient_at_matches_js_for_every_motion
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_season_ready.gd
+[0m* test_requirements_match_the_design
+* test_not_ready_without_enough_coins
+* test_not_ready_without_enough_stars
+* test_ready_when_both_are_met
+* test_home_dot_waits_for_the_tutorial
+* test_opening_the_card_turns_the_dot_off
+* test_mark_seen_ignores_a_season_that_is_not_ready
+* test_dot_comes_back_after_the_state_changes
+* test_toast_once_per_season
+* test_no_toast_when_nothing_is_ready
+* test_next_season_after_an_unlock
+* test_paid_themes_are_never_ready
+* test_save_keys_round_trip
+* test_old_or_broken_save_is_empty
+[1m14/14 passed.
+[0m[4m
+
+res://test/unit/test_touch_emulated_click.gd
+[0m* test_hub_pressable_one_click_per_tap
+* test_ui_click_button_one_click_per_tap
+* test_ui_click_button_hold_one_click_and_release
+* test_field_tiles_one_click_per_tap
+* test_arena_seed_bag_one_click_per_tap
+[1m5/5 passed.
+[0m[4m
+
+res://test/unit/test_weekly_seed.gd
+[0m* test_iso_week_keys_across_new_year
+* test_index_formula_and_year_rollover
+* test_same_week_same_seed_next_week_other
+* test_only_unlocked_rare_and_epic
+* test_run_weight_one_and_a_half_and_with_basket
+* test_seed_chance_unchanged
+* test_bloom_once_per_week_in_total
+* test_bloom_reports_source_and_event
+* test_save_round_trip_and_old_save
+* test_journal_entry_flag_and_off_switch
+[1m10/10 passed.
+[0m
+
+
+
+[33m==============================================
+[0m[33m= Run Summary
+[0m[33m==============================================
+[0m
+Totals
+------
+Deprecated            6
+
+Scripts              56
+Tests               555
+Passing Tests       555
+Asserts            9887
+Time              93.504s
+
+
+[32m---- All tests passed! ----
+[0m

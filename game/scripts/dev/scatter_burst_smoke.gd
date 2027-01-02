@@ -8,6 +8,7 @@ extends SceneTree
 ##  5. Izvor i čip u različitim CanvasLayerima (čip na layeru 5, burst na 6).
 
 const BURST := preload("res://scripts/visual/scatter_burst.gd")
+const SmokeWait := preload("res://scripts/dev/smoke_wait.gd")
 
 var _failed := false
 var _arrived: Array = []
@@ -30,6 +31,14 @@ func _wait(sec: float) -> void:
 
 func _on_arrived(tag: Variant, index: int, last: bool) -> void:
 	_arrived.append([tag, index, last])
+
+
+func _lasts() -> int:
+	var lasts := 0
+	for a in _arrived:
+		if bool(a[2]):
+			lasts += 1
+	return lasts
 
 
 func _run() -> void:
@@ -56,7 +65,13 @@ func _run() -> void:
 	var n := int(burst.call("play", at, tex, 4, chip, 64.0, "coin"))
 	if n != 4 and UiMotion.fx():
 		_fail("očekivano 4 komada, pušteno %d" % n)
-	await _wait(0.12)
+	# Stanje, ne vrijeme (#115): lepeza traje 0,16 s + 0,05 s zastoj, pa jedan dug frejm (pod
+	# opterećenjem 60–380 ms) pošalje komade u let prije prvog uzorka. Umjesto „0,12 s pa gledaj":
+	# odmah poslije play (bez frejma) svaki tween ovog rasipanja se ručno pomjeri za tačno 0,12 s.
+	for t in burst.get("_tweens"):
+		var tw := t as Tween
+		if tw != null and tw.is_valid() and tw.is_running():
+			tw.custom_step(0.12)
 	if UiMotion.fx():
 		var max_dy := 0.0
 		for c in burst.get_children():
@@ -67,7 +82,9 @@ func _run() -> void:
 					_fail("komad je odmah otišao gore (y %.0f) — nema rasipanja" % s.position.y)
 		if max_dy < 10.0:
 			_fail("komadi se nisu raspršili (max dy %.1f)" % max_dy)
-	await _wait(float(BURST.duration(4)) + 0.2)
+	# Stanje, ne vrijeme (#115): čekaj da svi komadi slete (rok 8 s), ne trajanje + 0,2 s.
+	await SmokeWait.until(func() -> bool:
+		return _arrived.size() >= n and int(burst.call("active_pieces")) == 0, 8.0)
 	if _arrived.size() != n:
 		_fail("stiglo %d od %d" % [_arrived.size(), n])
 	elif not bool(_arrived[-1][2]):
@@ -81,11 +98,9 @@ func _run() -> void:
 		played += int(burst.call("play", at, tex, 6, chip, 64.0, i))
 	if int(burst.call("active_pieces")) > BURST.MAX_LIVE:
 		_fail("budžet probijen: %d" % int(burst.call("active_pieces")))
-	await _wait(float(BURST.duration(6)) + 0.3)
-	var lasts := 0
-	for a in _arrived:
-		if bool(a[2]):
-			lasts += 1
+	# Stanje, ne vrijeme (#115): čekaj zadnji komad svih 10 poziva (rok 8 s), ne trajanje + 0,3 s.
+	await SmokeWait.until(func() -> bool: return _lasts() >= 10, 8.0)
+	var lasts := _lasts()
 	if lasts != 10:
 		_fail("svaki od 10 poziva treba javiti zadnji komad, javljeno %d" % lasts)
 	# 4 prazna tekstura

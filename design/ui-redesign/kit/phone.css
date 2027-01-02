@@ -1,0 +1,158 @@
+/* Merge Meadow · UI kit · phone.css — okvir telefona, safe area, hub zaglavlje, donja navigacija.
+   Telefon je 405 CSS px širok. Visina dolazi iz ?ratio= (20x9 = 900 → 1080×2400 PNG;
+   16x9 = 720 → 1080×1920). NIŠTA unutra ne smije računati s fiksnom visinom — stranica je flex. */
+
+html, body { margin: 0; padding: 0; }
+body.mm-desk {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(1200px 600px at 20% 0%, #3a3046 0%, transparent 60%),
+    radial-gradient(900px 700px at 100% 100%, #1f2a24 0%, transparent 60%),
+    #17131c;
+  font-family: "Nunito", system-ui, sans-serif;
+}
+body.mm-bare { background: #000; overflow: hidden; }
+
+.mm-phone {
+  --phone-w: 405px;
+  --phone-h: 900px;
+  --safe-top: 0px;       /* igra je immersive (export_presets: immersive_mode) — kamera se vidi samo s cutout=1 */
+  --safe-bottom: 0px;
+  position: relative;
+  width: var(--phone-w);
+  height: var(--phone-h);
+  flex: none;
+  overflow: hidden;
+  background: var(--paper);
+  isolation: isolate;
+}
+.mm-phone[data-ratio="16x9"]   { --phone-h: 720px; }
+.mm-phone[data-ratio="19.5x9"] { --phone-h: 877.5px; }
+.mm-phone[data-ratio="20x9"]   { --phone-h: 900px; }
+.mm-phone[data-ratio="21x9"]   { --phone-h: 945px; }
+.mm-phone[data-cutout="1"] { --safe-top: 26px; --safe-bottom: 14px; }
+
+/* pregled u pregledniku: kućište + skaliranje (phone.js postavlja --fit) */
+body.mm-desk .mm-bezel {
+  padding: 10px;
+  border-radius: 46px;
+  background: linear-gradient(160deg, #3b3444, #1d1922 60%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(255, 255, 255, 0.08);
+  transform: scale(var(--fit, 1));
+  transform-origin: center center;
+}
+body.mm-desk .mm-phone { border-radius: 36px; }
+body.mm-bare .mm-bezel { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+
+.mm-cutout {
+  position: absolute; z-index: 100; left: 50%; top: 9px; width: 11px; height: 11px; margin-left: -5.5px;
+  border-radius: 50%; background: #0b0b0d; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3);
+  display: none;
+}
+.mm-phone[data-cutout="1"] .mm-cutout { display: block; }
+.mm-homebar {
+  position: absolute; z-index: 100; left: 50%; bottom: 5px; width: 120px; height: 4px; margin-left: -60px;
+  border-radius: 4px; background: rgba(255, 248, 240, 0.55); display: none;
+}
+.mm-phone[data-cutout="1"] .mm-homebar { display: block; }
+
+.mm-screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+}
+.mm-page {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+.mm-layer { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
+.mm-layer > * { pointer-events: auto; }
+
+/* ================= Hub zaglavlje (dusk plum, UiChrome v2 → v3 prijedlog) ================= */
+.mm-hub {
+  position: relative; z-index: 20; flex: none;
+  padding: calc(var(--safe-top) + 7px) 8px 9px 8px;
+  display: flex; align-items: center; gap: 6px;
+  background:
+    linear-gradient(180deg, var(--chrome-hi) 0%, var(--chrome) 55%);
+  box-shadow: 0 3px 0 var(--chrome-shadow);
+}
+/* čipka ispod trake: mali luk-zubi (ukras; isti motiv kao tenda Shopa) */
+.mm-hub::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
+  background: radial-gradient(circle at 6px -1px, var(--chrome) 5.5px, transparent 6px) repeat-x;
+  background-size: 12px 6px;
+}
+.mm-chip {
+  flex: 1 1 0; min-width: 0;
+  height: 38px;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 10px 0 5px;
+  border-radius: 12px;
+  background: var(--chrome-well);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: var(--cream);
+}
+.mm-chip img { width: 26px; height: 26px; flex: none; }
+.mm-chip b {
+  flex: 1; text-align: right;
+  font-size: 18px; font-weight: 900; letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+/* odskok / puls čipa i ikone vodi phone.js (MM.tween, kao meta_hub_controller.gd); ovdje samo prsten
+   „fali coina": 6 px igre #FFD56B oko ruba čipa, alpha 1 → 0 za 0.3 s */
+.mm-chip { position: relative; }
+.mm-chip-ring {
+  position: absolute; inset: -2.25px; border-radius: 14.25px; pointer-events: none;
+  border: 2.25px solid #FFD56B; opacity: 0;
+}
+.mm-gear {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: #3A3046; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08), 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.mm-gear img { width: 22px; height: 22px; }
+
+/* ================= Donja navigacija ================= */
+.mm-nav {
+  position: relative; z-index: 20; flex: none;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  padding: 7px 6px calc(var(--safe-bottom) + 7px);
+  background: linear-gradient(0deg, #241D2C 0%, var(--chrome) 70%);
+  box-shadow: 0 -3px 0 var(--chrome-shadow);
+}
+.mm-nav::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px;
+  background: radial-gradient(circle at 6px 7px, var(--chrome) 5.5px, transparent 6px) repeat-x;
+  background-size: 12px 6px;
+}
+.mm-tab {
+  position: relative; height: 50px; min-width: 48px;
+  display: grid; place-items: center;
+  border-radius: 14px;
+}
+/* hub_tab.gd:96–117: aktivni tab se mijenja ODMAH (bez tweena); pritisak neaktivnog = skala 0.96 */
+.mm-tab:not(.is-active):active { scale: var(--m-press-scale-tab); }
+.mm-tab img { width: 26px; height: 26px; opacity: 0.82; }
+.mm-tab.is-active {
+  background: var(--peach);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 3px 0 var(--peach-edge);
+}
+.mm-tab.is-active img { width: 30px; height: 30px; opacity: 1; transform: translateY(-1px); }
+.mm-tab.is-active::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 26px; height: 3px; margin-left: -13px;
+  border-radius: 3px; background: var(--peach);
+}
+.mm-tab .mm-badge {
+  position: absolute; top: 1px; right: 8px;
+}
+.mm-tab-label { display: none; }
+
+/* ================= Reduce motion =================
+   Kao UiMotion (ui_motion.gd): tokeni u motion.css se skrate (× 0.55, min 0.06 s), BACK → CUBIC,
+   bez drhtaja, fx-a i petlji. Beskonačne CSS petlje stanu (idle_loops() = false). */
+.mm-rm *, .mm-rm *::before, .mm-rm *::after { animation-iteration-count: 1 !important; }

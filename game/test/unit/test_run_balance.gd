@@ -120,6 +120,8 @@ func test_basket_type_picks_more_in_run_but_not_loot_burst() -> void:
 	var target: String = pool[pool.size() - 1]
 	var keep_loadout: String = _gs.loadout_type_id
 	_gs.loadout_type_id = ""
+	# Ovaj test mjeri samo korpu; sjemenka sedmice (build 24 · E3) ima svoj test_weekly_seed.
+	_gs.weekly_seed.active = false
 	seed(11)
 	var off := 0
 	for i in 4000:
@@ -137,6 +139,7 @@ func test_basket_type_picks_more_in_run_but_not_loot_burst() -> void:
 		if _gs.pick_random_run_seed_type() == target:
 			burst += 1
 	_gs.loadout_type_id = keep_loadout
+	_gs.weekly_seed.active = true
 	var typed: Array[String] = []
 	var rar: Array[int] = []
 	for t in pool:

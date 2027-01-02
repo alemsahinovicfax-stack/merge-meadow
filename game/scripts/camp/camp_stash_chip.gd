@@ -206,6 +206,7 @@ func _ensure_children() -> void:
 
 	_art = CampArtFrame.new()
 	_art.name = "ArtFrame"
+	_art.mark_size = UiPalette.RARITY_MARK_SIZE
 	_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_art)
 

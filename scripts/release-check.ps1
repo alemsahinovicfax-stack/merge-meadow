@@ -6,23 +6,38 @@
 #   .\scripts\release-check.ps1              # sve: testovi + testovi iz paketa + AAB
 #   .\scripts\release-check.ps1 -Matrix      # + slike svih stranica na 6 omjera (otvara prozore)
 #   .\scripts\release-check.ps1 -SkipSmokes  # samo za probu skripte - NE za pravi upload
+#   .\scripts\release-check.ps1 -AllowPendingSounds  # PROBNI build (internal test) sa zvukovima "pending"
+#
+# Brze provjere na početku (prije ~20 min testova): verzija (N-31), project.godot, Aptabase ključ,
+# zvukovi "pending" (N-07), feature tagovi analitike u presetima (N-33), granice veličine (N-32).
 #
 # Koraci:
 #   1. kopije SVG teksta + svg_source_smoke          (fajl koji export ne nosi)
 #   2. GUT + svi smoke testovi (tvoj save, pali ponovo na čistom)  (regresije logike)
+#   2b. smokeovi bine na PRAVOM rendereru (opengl3, prozor van ekrana; stage-render-smokes.ps1)
+#      headless ne vrti put s niti koji telefon koristi za binu (review krug 10, N-73, N-74)
 #   3. export paketa + smoke testovi IZ PAKETA       (radi u editoru, ne radi u buildu)
-#   4. version code > zadnji u play-uploads.md        (Play odbija isti code)
+#   4. version code > zadnji u play-uploads.md i > svaki AAB iz drugog commita koji je već prošao
+#      kapiju (release-history.json); ime verzije veće od prethodnog (N-31)
 #      + project.godot ista verzija, Aptabase ključ postavljen (RET-01)
-#   5. AAB + provjera sadržaja                        (SVG tekst, data JSON, bez test fajlova)
-#   6. lista "provjeri rukom na telefonu"
+#   5. AAB + provjera sadržaja                        (SVG tekst, data JSON, bez test fajlova,
+#      bez test tagova analitike (N-33), veličina: granica i rast (N-32, release-limits.json))
+#   6. lista "provjeri rukom na telefonu"             (scripts\release\phone-checklist.ps1, N-30)
+# Na RELEASE OK kapija dopiše AAB u docs\06-production\release-history.json (commitaj ga).
 
 param(
     [switch]$Matrix,
-    [switch]$SkipSmokes
+    [switch]$SkipSmokes,
+    # Review N-07: zvukovi s "pending" u data\audio\sounds.json (igra ih ne pušta, a idu u AAB) obaraju
+    # kapiju. Ova zastavica ih pušta SAMO za probni build (internal test); takav AAB ne ide u produkciju.
+    [switch]$AllowPendingSounds
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\godot-lib.ps1"
+. "$PSScriptRoot\release\android-presets.ps1"
+. "$PSScriptRoot\release\release-rules.ps1"
+. "$PSScriptRoot\release\phone-checklist.ps1"
 
 $repo = Get-RepoRoot
 $gameDir = Get-GameDir
@@ -42,8 +57,12 @@ $packSmokes = @("svg_source_smoke", "touch_scroll_smoke", "shop_open_smoke")
 
 # Brze provjere na početku (prije ~20 min testova).
 $presetsEarly = Get-Content (Join-Path $gameDir "export_presets.cfg") -Raw
-$name = ([regex]::Match($presetsEarly, '(?m)^version/name="([^"]+)"')).Groups[1].Value
-$code = ([regex]::Match($presetsEarly, '(?m)^version/code=(\d+)')).Groups[1].Value
+# Verzija iz tri Android preseta po imenu (Debug, Release AAB, Release APK); mjerni "Android
+# Phone Perf" ima svoj paket i code i ne ide na Play (review N-03). Na Play ide AAB.
+try { $gateEarly = Get-GateAndroidPresetVersions $presetsEarly } catch { Fail $_.Exception.Message }
+$aabEarly = $gateEarly | Where-Object { $_.Name -eq "Android Release AAB" }
+$name = $aabEarly.VersionName
+$code = $aabEarly.Code
 # Analitika i ekran verzije čitaju project.godot (export_presets.cfg nije u paketu) - moraju se slagati.
 $project = Get-Content (Join-Path $gameDir "project.godot") -Raw
 $projName = ([regex]::Match($project, '(?m)^config/version="([^"]+)"')).Groups[1].Value
@@ -52,6 +71,30 @@ if ($projName -ne $name -or $projCode -ne "$code") { Fail "project.godot ima ver
 # RET-01: prvi produkcijski build mora imati analitiku (prve sedmice se ne mogu izmjeriti naknadno).
 $analytics = Get-Content (Join-Path $gameDir "scripts\autoload\analytics.gd") -Raw
 if (-not [regex]::IsMatch($analytics, '(?m)^const APP_KEY := "A-(EU|US)-[A-Za-z0-9]+"')) { Fail "Nema Aptabase ključa u scripts\autoload\analytics.gd (const APP_KEY) - build bez analitike ne ide na Play." }
+# N-31: code veći od uploadanih i od AAB-ova koji su već prošli kapiju (iz drugog commita); ime veće.
+$uploadsPath = Join-Path $repo "docs\06-production\play-uploads.md"
+$historyPath = Join-Path $repo "docs\06-production\release-history.json"
+$uploadsEarly = if (Test-Path $uploadsPath) { Get-PlayUploads (Get-Content $uploadsPath -Raw -Encoding UTF8) } else { @() }
+try { $history = Read-ReleaseHistory $historyPath } catch { Fail "docs\06-production\release-history.json nije ispravan JSON: $($_.Exception.Message)" }
+$commit = Get-GateCommit $repo
+$ver = Test-ReleaseVersion $code $name $uploadsEarly $history $commit
+if ($ver.Fail) { Fail $ver.Fail }
+# N-07: zvuk s "pending" igra ne pušta, a ide u AAB; smoke ga ne traži. Pada, osim za probni build.
+$soundsPath = Join-Path $gameDir "data\audio\sounds.json"
+if (-not (Test-Path $soundsPath)) { Fail "Nema data\audio\sounds.json." }
+$pendingSounds = Get-PendingSounds (Get-Content $soundsPath -Raw -Encoding UTF8)
+if ($pendingSounds.Count -gt 0) {
+    $pendingText = "$($pendingSounds.Count) zvukova s `"pending`" u data\audio\sounds.json: $($pendingSounds -join ', ')"
+    if (-not $AllowPendingSounds) {
+        Fail "$pendingText. Igra ih ne pušta, a idu u AAB (review N-07). Ugradi ih i obriši `"pending`" (redizajn, korak UZ), ili ih izbaci iz kataloga i iz igre (npr. ambijent ako ga vlasnik ne želi); za PROBNI build (internal test, ne produkcija): -AllowPendingSounds."
+    }
+    Write-Warning "PROBNI BUILD (-AllowPendingSounds): $pendingText. Ovaj AAB je samo za internal test, NE za produkciju."
+}
+# N-33: AAB bez test tagova analitike, release APK s test_apk (inače se proba broji kao igrač).
+$featureProblems = Get-AnalyticsFeatureProblems $presetsEarly
+if ($featureProblems.Count -gt 0) { Fail "Feature tagovi analitike u export_presets.cfg: $($featureProblems -join '; ')." }
+# N-32: granice veličine AAB-a (fajl se čita sad, da pokvaren JSON padne prije testova).
+try { $limits = Get-ReleaseLimits (Join-Path $PSScriptRoot "release\release-limits.json") } catch { Fail $_.Exception.Message }
 
 # Stari AAB se brise na pocetku pravog prolaza: ako kapija padne, u folderu ne ostaje
 # merge_meadow.aab od ranije koji izgleda kao da je prosao.
@@ -68,12 +111,18 @@ if ($SkipSmokes) {
     Write-Warning "Smoke testovi PRESKOČENI (-SkipSmokes) - ovaj prolaz ne vrijedi za upload."
 } else {
     # GUT pise u user:// (test atomarnog savea) - na kopiju, ne na pravi save igraca.
+    # finally: i poslije Ctrl+C terminal opet vidi pravi APPDATA (inace igra iz njega cita kopiju).
     $realAppData = $env:APPDATA
     $gutAppData = Join-Path ([IO.Path]::GetTempPath()) "mm_release_gut_appdata"
+    # #304: folder ostaje izmedju krugova - bez brisanja drugi GUT krece sa saveom prvog.
+    if (Test-Path $gutAppData) { Remove-Item -Recurse -Force $gutAppData }
     New-Item -ItemType Directory -Force (Join-Path $gutAppData "Godot\app_userdata\Merge Meadow") | Out-Null
-    $env:APPDATA = $gutAppData
-    $gutCode = Run "gut-run.ps1"
-    $env:APPDATA = $realAppData
+    try {
+        $env:APPDATA = $gutAppData
+        $gutCode = Run "gut-run.ps1"
+    } finally {
+        $env:APPDATA = $realAppData
+    }
     if ($gutCode -ne 0) { Fail "GUT testovi padaju." }
     # Smoke testovi zavise od savea (stanje 2026-11-11): dio trazi napredak igraca, dio cist
     # save. Zato dva prolaza: kopija tvog savea, pa samo pali jos jednom na cistom saveu.
@@ -96,6 +145,16 @@ if ($SkipSmokes) {
         }
         Write-Host "  Svi pali testovi prolaze na cistom saveu (zavise od savea, nisu regresija)."
     }
+}
+
+Step "2b/6 Bina na pravom rendereru (opengl3, prozor van ekrana)"
+if ($SkipSmokes) {
+    Write-Warning "Smokeovi bine PRESKOČENI (-SkipSmokes) - ovaj prolaz ne vrijedi za upload."
+} else {
+    # Review krug 10 (2027-01-02): GUT i smoke-all su headless, a tamo bina ide starim putem
+    # (BackgroundLoad, dummy renderer). Put s niti (PriorityLoad: slike bine iz niti, atlas dijelova,
+    # dijeljeni keš, N-73 / N-74) vrti se samo s pravim rendererom, kao na telefonu.
+    if ((Run "stage-render-smokes.ps1") -ne 0) { Fail "Smokeovi bine padaju na pravom rendereru (opengl3): prazna bina, Parameter t is null ili pad Godota - na telefonu bi bina bila ista. Logovi: TEMP\mm_smokes_*." }
 }
 
 Step "3/6 Testovi iz exportovanog paketa"
@@ -121,37 +180,42 @@ if ($Matrix) {
 
 Step "4/6 Version code"
 $presets = Get-Content (Join-Path $gameDir "export_presets.cfg") -Raw
-$codes = @([regex]::Matches($presets, '(?m)^version/code=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
-if ($codes.Count -ne 1) { Fail "Android preseti imaju različit version/code: $($codes -join ', ')." }
+# Samo tri preseta po imenu (scripts\release\android-presets.ps1; proba: android-presets-test.ps1).
+try { $gatePresets = Get-GateAndroidPresetVersions $presets } catch { Fail $_.Exception.Message }
+$codes = @($gatePresets | ForEach-Object { $_.Code } | Sort-Object -Unique)
+if ($codes.Count -ne 1) { Fail "Android preseti imaju različit version/code: $(($gatePresets | ForEach-Object { "$($_.Name) $($_.Code)" }) -join ', ')." }
 $code = $codes[0]
-$name = ([regex]::Match($presets, '(?m)^version/name="([^"]+)"')).Groups[1].Value
-$uploads = Join-Path $repo "docs\06-production\play-uploads.md"
-$lastCode = 0
-if (Test-Path $uploads) {
-    foreach ($m in [regex]::Matches((Get-Content $uploads -Raw), '(?m)^\|\s*\d{4}-\d{2}-\d{2}\s*\|\s*(\d+)\s*\|')) {
-        $lastCode = [math]::Max($lastCode, [int]$m.Groups[1].Value)
-    }
-}
-if ($code -le $lastCode) { Fail "version/code $code nije veći od zadnjeg uploadanog ($lastCode, docs\06-production\play-uploads.md). Podigni ga u export_presets.cfg (sva tri Android preseta)." }
-Write-Host "  verzija $name, code $code (zadnji uploadan: $lastCode)"
+$name = ($gatePresets | Where-Object { $_.Name -eq "Android Release AAB" }).VersionName
+$uploadsNow = if (Test-Path $uploadsPath) { Get-PlayUploads (Get-Content $uploadsPath -Raw -Encoding UTF8) } else { @() }
+$ver = Test-ReleaseVersion $code $name $uploadsNow $history $commit
+if ($ver.Fail) { Fail $ver.Fail }
+Write-Host "  $($ver.Line)"
 
 Step "5/6 AAB + sadržaj"
 # android-export.ps1 pravi AAB samo uz MM_RELEASE_GATE=1 (postavlja ga jedino ova skripta).
 # Proba (-SkipSmokes) nije prosla testove, pa dobija -NoGate i ime ..._UNCHECKED.aab.
+# finally: MM_RELEASE_GATE nestaje i kad export padne ili ga prekine Ctrl+C - inace bi rucni
+# "android-export.ps1 -Preset Aab" iz istog terminala prosao kapiju bez ijednog testa.
 if ($SkipSmokes) {
     $aabArgs = @("-Preset", "Aab", "-NoGate")
     $aab = Join-Path $gameDir "export\android\merge_meadow_UNCHECKED.aab"
 } else {
     $aabArgs = @("-Preset", "Aab")
     $aab = Join-Path $gameDir "export\android\merge_meadow.aab"
-    $env:MM_RELEASE_GATE = "1"
 }
-$exportCode = Run "android-export.ps1" $aabArgs
-Remove-Item Env:MM_RELEASE_GATE -ErrorAction SilentlyContinue
+try {
+    if (-not $SkipSmokes) { $env:MM_RELEASE_GATE = "1" }
+    $exportCode = Run "android-export.ps1" $aabArgs
+} finally {
+    Remove-Item Env:MM_RELEASE_GATE -ErrorAction SilentlyContinue
+}
 if ($exportCode -ne 0) { Fail "Export AAB-a nije uspio." }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($aab)
-try { $entries = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+try {
+    $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+    $aabFeatures = Get-PackageCustomFeatures $zip
+} finally { $zip.Dispose() }
 $dataWant = @(Get-ChildItem (Join-Path $gameDir "data") -Filter "*.json" -File -Recurse | ForEach-Object {
     "data/" + $_.FullName.Substring((Join-Path $gameDir "data").Length + 1).Replace('\', '/') })
 $missing = @($dataWant | Where-Object { $rel = $_; -not ($entries | Where-Object { $_.EndsWith("/assets/$rel") }) })
@@ -161,6 +225,15 @@ if ($testFiles.Count -gt 0) { Fail "U AAB-u su test fajlovi ($($testFiles.Count)
 # Build 21 (10f5): dev skripte i alati ne idu na Play (APK preset ih zadrzava za testove iz paketa).
 $devFiles = @($entries | Where-Object { $_ -match '/assets/(scripts/dev|tools)/' })
 if ($devFiles.Count -gt 0) { Fail "U AAB-u su dev skripte / alati ($($devFiles.Count), npr. $($devFiles[0])) - exclude_filter AAB preseta mora imati scripts/dev/* i tools/*." }
+# Review N-33: paket za Play bez test tagova analitike - pravi igrači šalju kao release.
+$badFeatures = @($aabFeatures | Where-Object { (Get-AnalyticsTestFeatures) -contains $_ })
+if ($badFeatures.Count -gt 0) { Fail "AAB ima feature $($badFeatures -join ', ') (project.binary) - pravi igrači ne bi slali analitiku ili bi bili u Debug prikazu. custom_features preseta 'Android Release AAB' mora biti prazan." }
+# Review N-32: granica veličine i rast naspram prethodnog builda (scripts\release\release-limits.json).
+$aabBytes = (Get-Item $aab).Length
+$size = Test-AabSize $aabBytes $limits $history $code
+if ($size.Fail) { Fail $size.Fail }
+if ($size.Warn) { Write-Warning $size.Warn }
+Write-Host "  $($size.Line)"
 # Build 21 (10f1, 10f4): Android mora znati da je ovo IGRA (Android 16 tableti postuju zakljucanu
 # orijentaciju samo za igre) i Auto Backup mora biti ukljucen. AAB manifest je protobuf, pa se
 # cita tekstualni spojeni manifest release varijante koji je Gradle upravo napisao.
@@ -175,62 +248,29 @@ foreach ($m in $manifests) {
     if ($xml -notmatch 'android:appCategory="game"') { Fail "Manifest $($m.FullName) nema appCategory=game - package/app_category=2 u export_presets.cfg." }
     if ($xml -notmatch 'android:allowBackup="true"') { Fail "Manifest $($m.FullName) nema allowBackup=true - user_data_backup/allow=true u export_presets.cfg." }
 }
-# Build 22 P15: azuriranje s Playa (AppUpdate) radi samo ako je plugin u buildu - nasa klasa i
-# Googleova biblioteka u dexu, v2 meta-data u manifestu. Bez njega igra radi, ali nikad ne pita za update.
-foreach ($m in $manifests) {
-    if ((Get-Content $m.FullName -Raw) -notmatch 'org\.godotengine\.plugin\.v2\.PlayAppUpdate') { Fail "Manifest $($m.FullName) nema plugin PlayAppUpdate - je li addons/play_app_update ukljucen u project.godot (editor_plugins)?" }
-}
-$dexWant = @("Lcom/mergemeadow/playappupdate/PlayAppUpdatePlugin;", "Lcom/google/android/play/core/appupdate/AppUpdateManagerFactory;")
-$dexFound = @{}
-$zip = [IO.Compression.ZipFile]::OpenRead($aab)
-try {
-    foreach ($e in @($zip.Entries | Where-Object { $_.FullName -match '^base/dex/classes\d*\.dex$' })) {
-        $ms = New-Object IO.MemoryStream
-        $es = $e.Open(); $es.CopyTo($ms); $es.Dispose()
-        $text = [Text.Encoding]::GetEncoding(28591).GetString($ms.ToArray())
-        foreach ($w in $dexWant) { if ($text.Contains($w)) { $dexFound[$w] = $true } }
-    }
-} finally { $zip.Dispose() }
-$dexMissing = @($dexWant | Where-Object { -not $dexFound.ContainsKey($_) })
-if ($dexMissing.Count -gt 0) { Fail "U AAB-u (dex) fali: $($dexMissing -join ', ') - plugin za azuriranje nije u buildu (android-plugins/play_app_update/build.ps1)." }
-$mb = [math]::Round((Get-Item $aab).Length / 1MB, 1)
-Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup; plugin PlayAppUpdate (dex + manifest)"
+# Android pluginovi (scripts\release\android-plugins.ps1): nasa klasa i Googleova biblioteka u dexu,
+# v2 meta-data u manifestu. Bez plugina igra radi, ali funkcija tiho nestane: update s Playa
+# (build 22 P15), prozor za ocjenu (build 23 K1), Pipovi podsjetnici + dozvola za obavjestenja (build 24 G5).
+. "$PSScriptRoot\release\android-plugins.ps1"
+$pluginGaps = @(Get-AndroidPluginGaps -ManifestText (Get-Content $manifests[0].FullName -Raw) -PackagePath $aab)
+if ($pluginGaps.Count -gt 0) { Fail "Android plugin nije u AAB-u ($($manifests[0].FullName)): $($pluginGaps -join '; ')" }
+$pluginNames = ($ReleaseAndroidPlugins | ForEach-Object { $_.Name }) -join " + "
+$mb = Format-Mb $aabBytes
+Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup; pluginovi $pluginNames (dex + manifest)"
 
-Step "6/6 Provjeri rukom na telefonu (internal test, ~5 min)"
-@(
-    "Pokretanje: JEDAN krem ekran s 3D Pipom u okrugloj znacki dok se igra ne ucita - bez tamnog ekrana, bez druge slike (probaj i s tamnim modom telefona)",
-    "Ikona na pocetnom ekranu je nova 3D (Pip s cvijetom); u Android temama (mono) silueta zeca",
-    "Home polje: spreman cvijet ima sjaj i iskrice koje trepere i svakih par sekundi zaigra; berba ih gasi odmah; izdanak ih nema",
-    "Kraj runa: predjen level -> dugme 'Next level'; predjen level 25 -> 'Play again'; pad -> 'Retry'",
-    "Home: Pip je NOVI (rig), 'Looks' dolje desno, Basket desno ispod Boostova, Level Path do dna ekrana",
-    "Home: s otvorenog Level Patha potez lijevo / desno mijenja stranicu; povratak na Home pokazuje polje",
-    "Boosts: level 1 trazi 5 prvog ljubicastog cvijeta, level 2 10 drugog, level 3 i 4 zlatni (2 pa 5)",
-    "Boosts: dugme je ljubicasto za ljubicasti cvijet, zlatno za zlatni; portret cvijeta je velik",
-    "Update s builda 14 ili starijeg: igra krece od tutorijala (jednokratni reset); drugi put se NE resetuje",
-    "Home: roza tacka (ceka sanduk) je na uglu Play dugmeta, ne lebdi nasred polja; nema je kad su sanduci uzeti",
-    "Journal: poslije runde Arene NEW je samo na cvijecu koje je stvarno novo",
-    "Run: potez lijevo / desno daje mekan zvuk (desno visi ton)",
-    "Reduce motion ukljucen: nista ne odskace, ne trese se, Pip stoji; prelazi kraci",
-    "Poslije runa odmah skrol u Campu (i Arena -> Camp) - bez zastoja",
-    "Telefon s kamerom u sredini: brojac sjemena, Settings naslov i HUD runa ispod kamere",
-    "Settings > Reset tutorial: lekcije run / Home / Camp (oba taba) / Arena se pokazu i cekaju potez",
-    "Level Path: 25 kamenova, peti pojas Blitz 21-25, veliki sanduk i zastavica na 25; sanduci daju novo cvijece",
-    "Run: level 20-25 traje 2:00; Endless je gusci (vise prepreka i pickupa) i Pace jace steze",
-    "Ormar: skinovi cijeli u slicicama, katanac jasan; Ormar / Boosts / Basket ulaze bez trzaja",
-    "Shop > Looks: skinovi se vide; skrol prstom preko kartica i dugmadi; tap kupuje / javlja 'Need N more coins'",
-    "Run: coin / sjeme / prepreka reaguju na dodir GLAVE; nalet vjetra se osjeti; pauza > 3, 2, 1",
-    "Run u novoj sezoni: pokupi sjeme > Journal odmah pokaze tu vrstu (tier 1, NEW)",
-    "Arena: tapkaj vrecu dok sjemenke lete - bez stekanja; pilula 'N / 200'; runda stane na 200",
-    "Arena: Muncher je brzi; T3 ga zaledi 1 s; prvi T2 neke vrste otkljuca tier 2 u Journalu",
-    "Camp: lista i Trade bar do dna; klikci i drzi Trade - bez stekanja; prag sezone 40 / 45 / 50",
-    "Journal: ulazak bez zastoja; skrol do dna - 'Loading' pa redovi",
-    "Okreni kroz svih 5 tabova 3 puta - bez zastoja; zatvori i otvori igru - napredak je tu"
-) | ForEach-Object { Write-Host "  [ ] $_" }
+Step "6/6 Provjeri rukom na telefonu (internal test, ~2 h 50 min; može u 3 dijela)"
+# Lista je u scripts\release\phone-checklist.ps1 (N-30): prvo novo u ovom buildu, pa stare stavke.
+# Dio za redizajn Shopa / Journala se pokaže tek kad je redizajn u kodu.
+foreach ($sec in (Get-PhoneChecklist $gameDir)) {
+    Write-Host ""
+    Write-Host "  -- $($sec.Title) --"
+    foreach ($item in $sec.Items) { Write-Host "  [ ] $item" }
+}
 Write-Host ""
 Write-Host "Poslije uploada (Play Console):"
 @(
     "Simboli za rusenja: Godot_native_debug_symbols.4.7.stable.template_release.android.zip s https://github.com/godotengine/godot/releases/tag/4.7-stable -> scripts\symbols-trim.ps1 -Zip <zip> -> App bundle explorer -> verzija -> Downloads -> Native debug symbols -> Upload",
-    "Red u docs\06-production\play-uploads.md"
+    "Red u docs\06-production\play-uploads.md (datum, code, verzija, traka) i commit docs\06-production\release-history.json (kapija je upisala ovaj AAB)"
 ) | ForEach-Object { Write-Host "  [ ] $_" }
 
 $mins = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
@@ -239,6 +279,17 @@ if ($SkipSmokes) {
     Write-Host "PROBA GOTOVA ($mins min) - smoke testovi su preskočeni, ovo NIJE dozvola za upload." -ForegroundColor Yellow
     exit 2
 }
-Write-Host "RELEASE OK - $aab (verzija $name, code $code, $mins min)" -ForegroundColor Green
-Write-Host "Poslije uploada dodaj red u docs\06-production\play-uploads.md."
+# N-31 / N-32: ovaj AAB ulazi u istoriju (code je zauzet za drugi commit; veličina za sljedeće poređenje).
+$flags = @()
+if ($AllowPendingSounds -and $pendingSounds.Count -gt 0) { $flags += "AllowPendingSounds" }
+Add-ReleaseHistoryEntry $historyPath ([pscustomobject]@{
+    date = (Get-Date -Format "yyyy-MM-dd"); code = $code; version = $name; bytes = $aabBytes
+    sha256 = (Get-FileHash $aab -Algorithm SHA256).Hash; commit = $commit; flags = $flags; izvor = "release-check.ps1"
+})
+if ($flags -contains "AllowPendingSounds") {
+    Write-Host "RELEASE OK - PROBNI BUILD (zvukovi `"pending`") - samo internal test, NE promoviši u produkciju: $aab (verzija $name, code $code, $mins min)" -ForegroundColor Yellow
+} else {
+    Write-Host "RELEASE OK - $aab (verzija $name, code $code, $mins min)" -ForegroundColor Green
+}
+Write-Host "Poslije uploada dodaj red u docs\06-production\play-uploads.md i commitaj docs\06-production\release-history.json."
 exit 0

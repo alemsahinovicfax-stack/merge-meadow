@@ -17,11 +17,22 @@ func _init() -> void:
 	set_process(false)
 
 
+## Godot na _ready sam uključi _process (skripta ga ima), a scena drži hint skrivenim
+## (visible = false): VISIBILITY_CHANGED tada ne stigne, pa se vrtio cijelu igru i kad ga nema
+## (audit b24 krug 3, greske-katalog #152).
+func _ready() -> void:
+	_sync_process()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		# FIX-TEL-6b: Reduce motion — prsten oko Play stoji (crta se jednom), ne širi se u petlji.
-		set_process(is_visible_in_tree() and UiMotion.idle_loops())
+		_sync_process()
 		queue_redraw()
+
+
+## FIX-TEL-6b: Reduce motion — prsten oko Play stoji (crta se jednom), ne širi se u petlji.
+func _sync_process() -> void:
+	set_process(is_visible_in_tree() and UiMotion.idle_loops())
 
 
 func _process(delta: float) -> void:

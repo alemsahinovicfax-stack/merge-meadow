@@ -58,6 +58,7 @@ Zato je tekst napisan prema onome što **naša** igra stvarno radi. Za provjeru 
 - [x] Politika 2026-12-10: analitika Aptabase (RET-01) — sažetak, tabela, § 5–8, 10, 11. Ide uživo tek s pushem na master (GitHub Pages) — **prije** uploada builda 20.
 - [ ] Data safety za Aptabase: [[../06-production/play-console-sutra|play-console-sutra]] § 4 (Approximate location dobija svrhu Analytics; ostalo je već označeno).
 - [ ] Ako se ikad doda crash reporting ili cloud save — prvo ažurirati politiku i Data safety.
+- [ ] **Build 23 — analitika v2** ([[../06-production/build-23/analitika-v2|analitika-v2]] § 5–6): ekonomija, leveli, procijenjeni prihod reklama, T16 su anonimna statistika iste vrste (nova rečenica u tabeli § 2 i u sažetku). Događaji o **greškama** (`err_*`: nečist kraj sesije, save vraćen iz kopije, nečitljiv save) su novi tip → politika (tačan tekst u analitika-v2 § 5) + Data safety *Crash logs* (§ 6). U kodu su **isključeni** (`ERROR_EVENTS_ENABLED = false`) dok vlasnik ne objavi politiku i ne promijeni Data safety; tek onda jedan red `true` i novi build.
 - [ ] Objava: GitHub Pages (repo javan ili GitHub Pro), pa URL u Play Console i App Store Connect.
 
 ## Povezano
