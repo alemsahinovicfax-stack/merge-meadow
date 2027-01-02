@@ -82,6 +82,9 @@ var _ready_key: String = ""
 ## pop-up Looksa i Ormar: park() ili LRU jedne bine izbaci skin druge, a ta ga i dalje prikazuje, pa ga drži
 ## sama (#524). Prazno = nije držan (LowRamMode park): prepare() tada sprema skin iznova.
 var _ready_cache: Dictionary = {}
+## Slike i redovi spremnog skina (sky, back, front, rows). Priprema susjeda ih upiše prije kraja (uz Pipa), pa
+## ih povratak na spreman skin vraća odavde (#527).
+var _ready_art: Dictionary = {}
 var _token: int = 0
 ## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde. Nova priprema
 ## i izlazak iz stabla ga otkažu (#525).
@@ -170,12 +173,28 @@ func prepare(key: String) -> void:
 			# na kraju prepisala slike bine i Pipa preko ovog skina (#527).
 			if not _prep_key.is_empty():
 				_stop_prep()
+				_restore_ready()
 			return
 		# Spreman, ali atlas dijelova je pušten (LowRamMode park): bez ovoga bina bez oblaka i latica (#524).
 		_ready_key = ""
 	_stop_prep()
 	_prep_key = key
 	_run_prep(key, _token)
+
+
+## Vrati slike, redove i Pipa spremnog skina: priprema susjeda ih je možda već upisala prije nego je
+## stala (#527; na telefonu dok gradi poglede Pipa, headless čim je atlas Pipa u kešu).
+func _restore_ready() -> void:
+	if _ready_art.is_empty():
+		return
+	_sky = _ready_art.get("sky") as Texture2D
+	_back = _ready_art.get("back") as Texture2D
+	_front = _ready_art.get("front") as Texture2D
+	_rows = _ready_art.get("rows", {}) as Dictionary
+	if actor != null and actor.skin != _ready_key:
+		actor.set_skin(_ready_key)
+	queue_redraw()
+	_front_node.queue_redraw()
 
 
 ## Priprema u toku staje (provjera tokena), a njen posao učitavanja se otkaže: posao u redu se ne pokrene,
@@ -379,6 +398,7 @@ func _release_art() -> void:
 	_stop_prep()
 	_ready_key = ""
 	_ready_cache = {}
+	_ready_art = {}
 	_shown_key = ""
 	_sky = null
 	_back = null
@@ -396,7 +416,7 @@ func _release_art() -> void:
 
 ## Za testove: drži li bina ijednu sliku ili atlas dijelova.
 func holds_art() -> bool:
-	if _sky != null or _back != null or _front != null or not _ready_cache.is_empty():
+	if _sky != null or _back != null or _front != null or not _ready_cache.is_empty() or not _ready_art.is_empty():
 		return true
 	for pm: PartMotion in [_sky_pm, _back_pm, _fx_pm, _fall_pm]:
 		if pm.texture != null:
@@ -505,6 +525,7 @@ func _run_prep(key: String, token: int) -> void:
 	_prep_key = ""
 	_ready_key = key
 	_ready_cache = cache
+	_ready_art = {"sky": _sky, "back": _back, "front": _front, "rows": _rows}
 	if _art == art:
 		_art = null
 	prepared.emit(key)

@@ -117,3 +117,32 @@ func test_back_to_the_ready_skin_stops_the_neighbours_prep() -> void:
 	assert_eq(st.actor.skin, a, "the Pip still wears %s" % a)
 	var back := st.get("_back") as Texture2D
 	assert_true(back != null and back.resource_path.contains("/%s/" % a), "the backdrop is still %s" % a)
+
+
+## #527, kasni slučaj: susjed je već upisao svoje slike i obukao Pipa (atlas Pipa je u kešu, pa priprema stigne
+## do toga prije kraja), a tek onda ‹ nazad. Povratak mora vratiti slike i skin Pipa spremnog skina.
+func test_back_to_the_ready_skin_after_the_neighbour_dressed_the_pip() -> void:
+	if _skins.size() < 2:
+		return
+	LowRamMode.force(0)
+	var a := _skins[0]
+	var b := _skins[1]
+	UiPip.atlas_for(a)
+	UiPip.atlas_for(b)
+	var st := _stage()
+	assert_true(await _show(st, a), "shows %s" % a)
+	st.show_skin(b, 1)
+	var t0 := Time.get_ticks_msec()
+	while st.actor.skin != b and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	assert_eq(st.actor.skin, b, "the neighbour's prep dressed the Pip in %s" % b)
+	assert_eq(str(st.get("_ready_key")), a, "before %s was ready" % b)
+	st.show_skin(a, -1)
+	t0 = Time.get_ticks_msec()
+	while str(st.get("_ready_key")) == a and Time.get_ticks_msec() - t0 < 2000:
+		await get_tree().process_frame
+	assert_eq(str(st.get("_ready_key")), a, "the stage stays ready with %s" % a)
+	assert_eq(st.actor.skin, a, "the Pip wears %s again" % a)
+	var back := st.get("_back") as Texture2D
+	assert_true(back != null and back.resource_path.contains("/%s/" % a), "the backdrop is %s again" % a)
+	assert_eq(str(st.get("_shown_key")), a, "and the stage shows %s" % a)
