@@ -10,7 +10,7 @@ povezano:
   - u0a-shop-shell
   - fps-budzet-godot
   - greske-katalog
-ai_sažetak: "Garderoba (Ormar) redizajn, varijanta A, ugrađena 1. 1. 2027 na grani claude/wardrobe-redesign (spojeni U2 Looks i izbacivanje Mochija): ShopSheet do vrha stranice, meni kategorija LooksRail bez filtera, velika bina (Pip / staza / stranica Albuma / Trail koji smjenjuje uključene ukrase), samo tvoje stvari u 3 kolone, tap = obuci odmah, Trail redovi s prekidačem (šav WardrobeTrail prema trail-decor-v2), bez Close, bez All off, bez ulaza iz Campa; testovi, pravi dodir, Reduce motion i A/B FPS."
+ai_sažetak: "Garderoba (Ormar) redizajn, varijanta A, ugrađena 1. 1. 2027 na grani claude/wardrobe-redesign (spojeni U2 Looks, izbacivanje Mochija i Trail v2): ShopSheet do vrha stranice, meni kategorija LooksRail bez filtera, velika bina (Pip / staza / stranica Albuma / Trail koji smjenjuje uključene ukrase), samo tvoje stvari u 3 kolone, tap = obuci odmah, Trail redovi s prekidačem (pravi Trail v2 API, isti kao Looks; izbačeni ukrasi se ne vide), bez Close, bez All off, bez ulaza iz Campa; testovi, pravi dodir, Reduce motion i A/B FPS."
 ---
 
 # Garderoba (Ormar) — izvještaj ugradnje
@@ -18,8 +18,15 @@ ai_sažetak: "Garderoba (Ormar) redizajn, varijanta A, ugrađena 1. 1. 2027 na g
 Roditelj: [[04-experience/ui-redesign/_index|UI redizajn]] · dizajn: [[04-experience/ui-redesign/garderoba|garderoba]] ·
 plan koda: [[garderoba-plan]] · isti dijelovi kao [[u2-looks]] · sheet: [[u0a-shop-shell]].
 
-Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `78a7434` (`f77d8ea`) i
-`claude/remove-mochi` @ `0e9cecc` (`c698f77`), bez konflikta. Commitovi su u § Commitovi. Nije pushano.
+Grana `claude/wardrobe-redesign`. U nju su spojeni:
+
+- `claude/u2-looks-finish` @ `78a7434` (`f77d8ea`), pa @ `a9e79f6` (`51750fa`, popravke reviewa N-63 do N-68);
+- `claude/remove-mochi` @ `0e9cecc` (`c698f77`);
+- `claude/trail-decor-v2` @ `fcadea8` (`6cf438e`, Trail v2: više ukrasa, sezonski ukrasi, povrat izbačenih).
+  Jedini konflikt je bio u katalogu, a zadržana su oba dijela;
+- integracija sljedećeg builda @ `d370cae` (`ed192fd`: U2 s Trail v2 prekidačem u Looksu, run tap po defaultu, review N-46 do N-48), da spajanje u build bude bez iznenađenja. Konflikt je opet bio samo u katalogu.
+
+Commitovi su u § Commitovi. Nije pushano.
 
 ## Odluke koordinatora (vlasnik je dao punu autonomiju)
 
@@ -39,7 +46,8 @@ Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `7
 | „+N more in the Shop" | `wardrobe/wardrobe_more_card.gd` | Jedna kartica na kraju mreže (široka kad imaš samo osnovnu, red kod Traila). Vodi u Shop › Looks na istu kategoriju. |
 | Tap = obuci | `wardrobe_sheet.gd` | `apply_wardrobe` sa svim slotovima, kao Looks, i save „uskoro" (F3). Poruka se pojavi u Ormaru. Pauza ili izlaz snimaju odmah (Q-13). Izgled obučen u Shopu dok je Ormar otvoren pojavi se i u Ormaru (Q-04). Na zatvaranju: „viđeno" za NEW i skok Pipa na polju (ApplyMoment), bez druge poruke. |
 | Trail | `wardrobe/wardrobe_trail_row.gd`, `wardrobe/wardrobe_trail.gd` | Red po ukrasu: sličica, ime, stanje („On · shows in runs" / „On · Frost Orchard runs" / „Off") i prekidač kao u Settingsu. Tap bilo gdje na red ga prebaci. Uključen ukras odmah izađe na binu i odigra svoj pokret. |
-| Šav za trail-decor-v2 | `wardrobe/wardrobe_trail.gd` | Zove `GameState.set_trail_enabled` / `get_enabled_trail_ids` / `is_trail_enabled` / `trail_season_of` i signal `trail_enabled_changed` iza `has_method`. Imena su provjerena prema commitu `7dfce50` na `claude/trail-decor-v2` i ista su. Dok grana nije spojena, Trail radi kao slot s jednom stvari (uključi = obuci taj, isključi = skini). Poslije spajanja ništa se ne mijenja. `pick()` za druge slotove šalje `apply_wardrobe` i s trenutnim `trail`, a `apply_wardrobe` na toj grani preskače slot koji je već takav, pa uključeni ukrasi ostaju. |
+| Trail API (Trail v2) | `wardrobe/wardrobe_trail.gd` | Poslije spajanja `trail-decor-v2` šav je zamijenjen pravim API-jem: `GameState.set_trail_enabled` / `get_enabled_trail_ids` / `is_trail_enabled` / `trail_season_of`, bez `has_method` i bez lažnog API-ja. Isti prekidač koristi Shop › Looks. Ormar sluša samo `cosmetics_changed`, jer `trail_enabled_changed` uvijek ide odmah poslije njega, pa bi drugi slušalac samo udvostručio osvježavanje. `pick()` za druge slotove šalje `apply_wardrobe` i s trenutnim `trail` (zadnji uključeni). `apply_wardrobe` preskače slot koji je već takav, pa uključeni ukrasi ostaju (GUT). |
+| Izbačeni i sezonski ukrasi | `wardrobe/wardrobe_rules.gd` | Mushroom Rings i Bunting Flags su u `cosmetics.json` → `retired`: nisu u listi slota, a učitavanje ih vrati u coine. Ormar ih ne vidi ni kad ih stari save još ima (GUT), pa nema reda „no longer sold, still yours" iz mockupa. Sezonski ukrasi (8 novih) imaju red sa „On · *sezona* runs". „+N more in the Shop" broji i zaključane sezonske, jer ih Shop › Looks pokazuje s „Unlock … first.". |
 | Pravila | `wardrobe/wardrobe_rules.gd` | Prva kategorija (link iz Looksa → NEW → Pip), šta ide u mrežu, broj u Shopu, visina bine, tekstovi. Odvojeno od `UiWardrobe` (samo konstante, bez autoloada), da smokeovi smiju imenovati `UiWardrobe` (#250). |
 | Ulazi | `main_menu.gd`, `shop_page_looks.gd` | Link „Wardrobe" iz Looksa otvara Ormar na kategoriji Looksa. `open_wardrobe_from_shop` čeka da polje stane (ranije fiksno 4 frejma). |
 | Pip na bini | `shop/look_stage_pip.gd` (U2) | Novi način `contain`, uključen samo u Ormaru. Bina Ormara je široka i niska (16:9 ≈ 1032 × 425), a slika bine je skoro kvadratna, pa su Pip, oblaci i pahulje izlazili iznad bine preko menija. Sada Pip stane cijeli: slika se spusti, a Pip se smanji najviše ~7 % na 16:9. Dijelovi iznad vrha se ne crtaju, a pad kreće od vrha bine (#502). Ispod bine je traka u boji panela, iznad nje naslov sekcije i mreža. Priprema skina staje kad čvor izađe iz stabla (#501). |
@@ -50,7 +58,7 @@ Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `7
 ### Odstupanja od plana i mockupa
 
 - **Donja traka ostaje vidljiva.** Ormar je sheet na stranici Homea, kao Shop sheetovi. Kad igrač ode na drugi tab, Ormar se tiho zatvori (Q-04 ponašanje od ranije), a izbor je već snimljen. Plan je tražio modal preko cijelog ekrana. Ovako Ormar radi isto kao svi ostali sheetovi.
-- **Nema reda „Kept" u Trailu.** Spec trail-decor-v2 Mushroom Rings i Bunting Flags vraća u coine i briše iz vlasništva, pa Ormar pokazuje samo ono što imaš.
+- **Nema reda „Kept" ni natpisa „no longer sold, still yours" u Trailu.** Trail v2 Mushroom Rings i Bunting Flags vraća u coine i briše iz vlasništva, pa Ormar pokazuje samo ono što imaš. Plan i opis mockupa su označeni; slike `a04b` / `a05` pokazuju stari katalog.
 - **Bina Traila je posebna bina, ne mini-run.** Uključeni ukrasi se smjenjuju na stazi iz Shopa, što liči na run (nasumično, jedan po jedan). Pravi mini-run s Pipom nije dio ovog koraka.
 - **Mjere:** pilula 117 (LooksRail iz U2, ne 107). Bina je najmanje 420. Na 16:9 je ~425 px, da ispod stane 1,5 red kartica (plan § 5). Na 20:9 je ~877 px (stara je bila 300).
 - **Meadow na tamnoj sezoni:** bina pokazuje pravu boju runa (boja sezone × nijansa), kako kaže spec. Na Amber Canopy je Lavender zato skoro smeđa. Kartice (pečene slike iz U2) pokazuju nijansu na njenoj „kućnoj" sezoni. „Hold to compare" pokaže razliku. Ako vlasnik želi jaču nijansu na bini, to je odluka o izgledu runa, ne o Ormaru.
@@ -64,12 +72,13 @@ Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `7
 
 ## Testovi
 
-**GUT:** cijeli paket je **899 / 899** (zadnji krug, poslije svih popravki, bez SCRIPT ERROR). Četiri fajla Ormara imaju 38 testova. Novi testovi:
+**GUT:** cijeli paket je **962 / 962** na konačnom kodu (poslije spajanja integracije `d370cae`, svjež import, bez SCRIPT ERROR). Prije spajanja integracije: 930 / 930 (Trail v2 uvezan), a prije Trail v2: 899 / 899. Četiri fajla Ormara imaju 40 testova. Novi testovi:
 
-- `test_wardrobe_layout.gd` (11):
+- `test_wardrobe_layout.gd` (12):
   - prva kategorija;
   - samo tvoje + osnovna, Trail bez osnovne;
-  - broj u Shopu (izbačene stvari se ne broje);
+  - broj u Shopu = ono što nemaš;
+  - izbačeni ukrasi (Trail v2 `retired`) nisu u listi;
   - 3 kolone popune 1032;
   - izlog ima omjer pečene slike;
   - bina i ≥ 1,5 red na 1633 / 1840 / 2113 / 2400;
@@ -89,19 +98,26 @@ Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `7
   - raspored na 16:9 i 20:9;
   - ostaje samo zadnja poruka;
   - skriven Pip gradi novi skin tek kad se pokaže, a vidljiv ne gradi atlas u frejmu tapa.
-- `test_wardrobe_trail_toggle.gd` (8), s lažnim API-jem trail-decor-v2:
+- `test_wardrobe_trail_toggle.gd` (9), na pravom GameStateu (Trail v2):
   - red po tvom ukrasu;
-  - više uključenih, a broj je isti na pilulici, bini i u zaglavlju;
+  - više uključenih, a broj je isti na pilulici, bini i u zaglavlju; save „uskoro";
   - bina miješa bez ponavljanja;
   - tuđi ukras se ne uključuje;
-  - promjena izvana;
-  - sezonski ukras;
-  - šav bez API-ja;
+  - promjena izvana (isti `set_trail_enabled` kao Looks);
+  - tap na drugu kategoriju ne gasi uključene ukrase;
+  - sezonski ukras (pravi, Frost Orchard) kaže gdje se vidi;
+  - izbačeni ukras nema red ni kad ga stari save ima;
   - Reduce motion: bina miruje i pokazuje zadnji uključeni ukras.
 - `test_wardrobe_close_save.gd` ostaje (F3: save na tap je „uskoro", a pauza i izlaz snimaju odmah).
 
-**Smokeovi** (jedan po jedan, APPDATA kopija, `--audio-driver Dummy`). Svi su OK, a SCRIPT ERROR se računa kao pad.
+**Smokeovi** (jedan po jedan, APPDATA kopija, `--audio-driver Dummy`, SCRIPT ERROR se računa kao pad).
 
+- **Konačni kod** (grana poslije `ed192fd`, krug „g", 2. 1. 2027), 16 / 17 OK:
+  - Ormar: `wardrobe_smoke`, `wardrobe_touch_smoke`, `wardrobe_shop_link_smoke`, `looks_wardrobe_q04_smoke`;
+  - Trail v2: `looks_trail_switch_smoke`, `run_trail_decor_smoke`, `trail_refund_notice_smoke`;
+  - Looks / Shop / Pip: `looks_review_fixes_smoke`, `shop_looks_v3_smoke`, `look_sheet_smoke`, `premium_pip_smoke`;
+  - ostalo: `meta_hub_flow_smoke`, `notify_dots_smoke`, `iap_off_smoke`, `qa_fixes_smoke`;
+  - **`looks_no_dead_tap_smoke` pada** („X did not close the pop-up", samo miš, samo korak „tap na prozor kartice"). To nije Ormar: pada i na U2 grani `ea1dd5e` i na integraciji `d370cae` (nalaz integracije u zajedničkim bilješkama, `looks-no-dead-tap-x-pad.md`). Smoke poslije tapa čeka fiksno 0,45 s, a pop-up Looksa pod opterećenjem (16–29 FPS, `SheetSlide` korak najviše 1/30 s) još klizi nagore, pa klik promaši X i pogodi binu. Na mirnom laptopu prolazi (krug „d", prije spajanja integracije, bio je OK). Popravka pripada U0a / U2 (čekati `is_fully_open`), ne Ormaru.
 - Poslije popravki bine i tapa:
   - `wardrobe_smoke`, `wardrobe_touch_smoke`;
   - `look_sheet_smoke`, `shop_looks_v3_smoke`;
@@ -112,6 +128,10 @@ Grana `claude/wardrobe-redesign`. U nju su spojeni `claude/u2-looks-finish` @ `7
   - `looks_wardrobe_q04_smoke`, `looks_no_dead_tap_smoke`;
   - `reduce_motion_smoke`, `back_button_smoke`;
   - `iap_off_smoke`, `notify_dots_smoke`, `text_clip_audit_smoke`.
+
+**Nizak telefon (16:9):** headless smokeovi rade na osnovnoj veličini projekta, 1080 × 1920, a to je baš 16:9, najniži telefon. Zato su `wardrobe_smoke`, `wardrobe_touch_smoke` (pravi prst) i `wardrobe_shop_link_smoke` iz kruga „g" provjera konačnog koda na 16:9: sheet od vrha stranice, meni stane, bina ~425, ≥ 1,5 red, tap, skrol, Trail red, zatvaranje. GUT `test_short_stage_keeps_pip_inside` i `test_wardrobe_tap_wear` (raspored 16:9 i 20:9) provjeravaju isto bez prozora.
+
+**Još u redu za kapiju** (2. 1. 2027 ~02:40): kapija je rezervisana za pun `smoke-all` integracije (208 smokeova). Kad se oslobodi, automatski idu `back_button_smoke`, matrica na konačnom kodu (`matrix5`, sa sezonskim Scarecrowom na Trail bini), Reduce motion krug (`wardrobe_smoke`, `wardrobe_touch_smoke`, `reduce_motion_smoke` sa uključenim Reduce motion), sonda tapa i A/B krugovi 7 i 8. Rezultati ulaze u dopunu ovog izvještaja. Zadnji puni krugovi ovih provjera (matrica 6 omjera, `reduce_motion_smoke`, `back_button_smoke`, A/B) su na kodu `6efafcb`. Poslije toga Ormar ima samo pravi Trail API (jedan slušalac manje) i spajanja, bez izmjene puta tapa, bine ili rasporeda.
 
 **Matrica ekrana** (`scripts/dev/wardrobe_matrix_capture.gd`, prozor van ekrana): 6 omjera (16:9, 19,5:9, 20:9, 21:9, tablet 16:10 i 4:3), po 6 slika (Pip, Pip skrolan, Meadow, Album, Trail, novi igrač). Svaka slika ima provjeru rasporeda (sheet 24 ispod vrha, mreža završava na stranici, ≥ 1,5 red): 0 problema.
 
@@ -189,4 +209,8 @@ Sve je na grani `claude/wardrobe-redesign`, nije pushano:
 1. `afaa16b` — redizajn (varijanta A): sheet, meni, bina, tap = obuci, Trail šav, GUT.
 2. `ccbb1b0` — smokeovi, pravi dodir, A/B bench i matrica ekrana.
 3. `6efafcb` — popravke iz matrice i sonde tapa: `contain` na bini, Album, jedna poruka, cijena tapa (Shop, skriveni i vidljivi Pip).
-4. Ovaj izvještaj, `garderoba-plan` zatvoren i katalog #495–#504 (zadnji commit na grani).
+4. `dd4cc6d` — izvještaj, `garderoba-plan` zatvoren, katalog #495–#504.
+5. `51750fa` — spojen U2 @ `a9e79f6`; `6cf438e` — spojen Trail v2 @ `fcadea8`.
+6. `5de836b` — pravi Trail API umjesto šava, testovi na pravom GameStateu, izbačeni i sezonski ukrasi.
+7. `ed192fd` — spojena integracija @ `d370cae`.
+8. Ovaj izvještaj s rezultatima na konačnom kodu (GUT 962 / 962, smokeovi 16 / 17, `looks_no_dead_tap` je U2 / U0a), plan i dizajn doc usklađeni s Trail v2.

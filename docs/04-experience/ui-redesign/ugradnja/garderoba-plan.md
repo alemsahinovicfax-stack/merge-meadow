@@ -120,8 +120,12 @@ Ista formula je u mockupu, `wardrobe.js` `render()`.
   - Zove `ShopPageLooks.set_worn(id, on)`, isti šav kao Looks, pa je logika na jednom mjestu.
 - Naslov sekcije: „Your trail decor" + čip „N of M on".
   - Pilula, čip na bini i čip naslova mijenjaju se istim signalom (`flow.changed` / `cosmetics_changed`).
-- Ukras koji je izašao iz Shopa (npr. Mushroom Rings): red ostaje, uz „… · no longer sold, still yours"
-  (Pillar 2: ništa se ne oduzima). Na kraju je red „N more in the Shop · New decor arrives with the seasons".
+- ~~Ukras koji je izašao iz Shopa (npr. Mushroom Rings): red ostaje, uz „… · no longer sold, still yours".~~
+  **Promijenjeno 2027-01-01 (Trail v2):** Mushroom Rings i Bunting Flags su izbačeni iz kataloga
+  (`cosmetics.json` → `retired`) i vraćaju se u coine pri učitavanju savea, uz poruku na Homeu (Pillar 2:
+  igrač dobije pun iznos). Ormar ih zato ne vidi, pa nema ni tog natpisa. Na kraju je red „N more in the Shop ·
+  New decor arrives with the seasons". On broji i sezonske ukrase zaključane sezone, jer ih Shop › Looks
+  pokazuje s „Unlock … first.".
 - Napomena ispod: „Runs show the ones that are on, in random order beside the lane."
 
 ### 3.6 Prazno stanje

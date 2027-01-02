@@ -76,8 +76,11 @@ Ideja: Garderoba pokazuje **samo ono što imaš**, veliko i jasno, a ono što ne
   - desno od naslova („3 of 5 on");
   - na Trail pilulici.
 - Bina pokazuje stazu na kojoj se uključeni ukrasi smjenjuju nasumičnim redom, kao što će ih igra postavljati.
-- **Ukras koji izlazi iz Shopa** (npr. Mushroom Rings) ostaje tvoj, uz natpis „no longer sold, still yours".
-  Ispod je „1 more in the Shop · New decor arrives with the seasons".
+- ~~**Ukras koji izlazi iz Shopa** (npr. Mushroom Rings) ostaje tvoj, uz natpis „no longer sold, still yours".~~
+  **Zastarjelo (Trail v2, 2027-01-01):** Mushroom Rings i Bunting Flags su izbačeni i vraćeni u coine pri
+  učitavanju savea, pa ih Ormar ne pokazuje. Slike `a04b` i `a05` i kod mockupa (`RETIRED` u `wardrobe.js`)
+  pokazuju stari katalog. Igra je ugrađena po novom (vidi [[04-experience/ui-redesign/ugradnja/garderoba|ugradnja/garderoba]]).
+  Ispod je „N more in the Shop · New decor arrives with the seasons".
 
 ### Slike varijante A
 
@@ -87,8 +90,8 @@ Ideja: Garderoba pokazuje **samo ono što imaš**, veliko i jasno, a ono što ne
 | `a02_meadow.png` | Meadow: staza s nijansom Moonbeam, „Hold to compare", kartice s kružićem boje. |
 | `a03_album.png` | Album: stranica Journala s okvirom Pressed Petals. |
 | `a04_trail_3_ukljucena.png` | Trail: 3 od 5 uključena (na bini, u naslovu i na pilulici). |
-| `a04b_trail_kraj_liste.png` | Trail, kraj liste: Mushroom Rings zadržan, put u Shop. |
-| `a05_trail_ukljuci_jos_jedan.png` | Trail: uključen još jedan („Bunting Flags on · 4 on"); broj se svuda promijeni. |
+| `a04b_trail_kraj_liste.png` | Trail, kraj liste: Mushroom Rings zadržan, put u Shop. *(Stari katalog: Trail v2 ga je izbacio.)* |
+| `a05_trail_ukljuci_jos_jedan.png` | Trail: uključen još jedan („Bunting Flags on · 4 on"); broj se svuda promijeni. *(Stari katalog.)* |
 | `a06_obuci_pip_sky.png` | Tap na karticu odmah obuče (Pip Sky) i pokaže poruku. |
 | `a07_prazno_pip.png` | Prazno stanje: novi igrač ima samo Classic Pipa, plus široka kartica „8 Pip looks in the Shop · See them ›". |
 | `a08_prazno_trail.png` | Prazan Trail: „No decor on", plus kartica „5 trail decor in the Shop". |
