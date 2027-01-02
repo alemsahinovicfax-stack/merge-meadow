@@ -6,7 +6,7 @@ extends SceneTree
 ##  N-64  pop-up: tap na cijenu (potvrda), X zatvori → potvrda otkazana; jedan tap na karticu ne kupuje.
 ##  N-65  pop-up: kupi, pa odmah › → sljedeća stvar ne crta „✓ Yours" (dugme nije u „buying").
 ##  N-66  Back s otvorenim menijem filtera zatvori meni, hub ostaje na Shopu.
-##  N-67  zalijepljeni meni kategorija i meni filtera crtaju se iznad slika kartica (z), ispod sheeta.
+##  N-67  zalijepljeni meni kategorija i meni filtera crtaju se iznad slika kartica (z), ispod trake tabova i sheeta (#522).
 ##  N-68  brz prelaz kategorija pa izbor bez animacije (Ormar) → grupa potpuno vidljiva (alfa 1).
 ##  N-72  kupovina zadnje nove stvari iz mreže: Spotlight ostaje do sljedećeg izbora igrača, pa 2 brza tapa
 ##        poslije kupovine ne padnu na karticu ispod (ne otvore njen pop-up ni ne naoružaju potvrdu).
@@ -217,14 +217,23 @@ func _check_z() -> void:
 		top = maxi(top, _max_z(spot))
 	var rail_z := _abs_z(rail)
 	var menu_z := _abs_z(menu.get_node("MenuPanel") as CanvasItem)
-	var sheet_z := int((_shop.get_script() as Script).get_script_constant_map().get("SHEET_Z", 21))
+	var shop_consts: Dictionary = (_shop.get_script() as Script).get_script_constant_map()
+	var sheet_z := int(shop_consts.get("SHEET_Z", 21))
+	var tab_z := int(shop_consts.get("TAB_BAR_Z", 20))
 	if rail_z <= top:
 		_fail("N-67: category menu z %d must be above the cards (max z %d)" % [rail_z, top])
 	if menu_z <= top:
 		_fail("N-67: filter menu z %d must be above the cards (max z %d)" % [menu_z, top])
 	if rail_z >= sheet_z or menu_z >= sheet_z:
 		_fail("N-67: menus (z %d / %d) must stay under the pop-up sheet (z %d)" % [rail_z, menu_z, sheet_z])
-	print("looks_review_fixes_smoke: z cards %d, menu %d, filter %d, sheet %d" % [top, rail_z, menu_z, sheet_z])
+	# #522 (fixes_1016): traka tabova Shopa strogo iznad svega na stranici, i menija.
+	if rail_z >= tab_z or menu_z >= tab_z:
+		_fail("N-67: menus (z %d / %d) must stay under the Shop tab bar (z %d)" % [rail_z, menu_z, tab_z])
+	# Meni filtera iznad trake kategorija: veći z, ili isti z i crta se poslije (isti roditelj, kasnije dijete).
+	var after := menu.get_parent() == rail.get_parent() and menu.get_index() > rail.get_index()
+	if menu_z < rail_z or (menu_z == rail_z and not after):
+		_fail("N-67: filter menu (z %d) must draw above the category menu (z %d)" % [menu_z, rail_z])
+	print("looks_review_fixes_smoke: z cards %d, menu %d, filter %d, tab bar %d, sheet %d" % [top, rail_z, menu_z, tab_z, sheet_z])
 
 
 # --- N-68 ---

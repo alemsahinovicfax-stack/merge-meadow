@@ -10,7 +10,7 @@ povezano:
   - shop-looks
   - fps-budzet-godot
   - greske-katalog
-ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (+ review N-63–N-68 i N-72 popravljen, Trail v2 uključen: prekidač On / Off, zaključani sezonski ukrasi N-70 — 1. 1. 2027; smokeovi čekaju da pop-up stane prije tapa na X — 2. 1.) (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, pečenje 163 slike, testovi i FPS.
+ai_sažetak: U2 · Shop › Looks v3 — odobreni mockup ugrađen (+ review N-63–N-68 i N-72 popravljen, Trail v2 uključen: prekidač On / Off, zaključani sezonski ukrasi N-70 — 1. 1. 2027; smokeovi čekaju da pop-up stane prije tapa na X, meni filtera ispod trake tabova #522 — 2. 1.) (kartice s prozorom, pop-up stavke s binom i Pipom, Wear / Wearing / Take off kroz apply_wardrobe, Q-04) + završetak 31. 12. (sesija U0a): vlasnikov „klik ne radi" (stari Looks: kupljeno = ugašeno „✓ Yours", prozor bez radnje — nije bag unosa, ima ga i master), meni kategorija umjesto duge liste, Album vidljiv, nijedan mrtav tap, pečenje 163 slike, testovi i FPS.
 ---
 
 # U2 · Shop › Looks v3 — izvještaj
@@ -205,12 +205,33 @@ prije popravki pada na svih šest; poslije popravki rezultat je u § Testovi.
 | N-64 | potvrda iz pop-upa ostala poslije X; jedan tap na karticu kupio `pip_frost` | `closing` pop-upa otkaže potvrdu | `930bfcb` |
 | N-65 | poslije kupovine u pop-upu › na `pip_acorn`: dugme crta „✓ Yours", stanje `coins.buy` | `ShopBuyButton.reset_buying()`; `LookSheetButtons` ga zove kad se stvar promijeni | `1708fe2` |
 | N-66 | Back s otvorenim menijem filtera: hub na Home (stranica 2) | meni hvata `WM_GO_BACK_REQUEST` kao ShopSheet (`note_back_handled`, `close`) | `58b58c7` |
-| N-67 | meni kategorija z 0, meni filtera z 2, slike kartica do z 18 | meni z 19 (`TAG_Z + 1`), filter 20; ispod pop-upa (21) | `3fd38de` |
+| N-67 | meni kategorija z 0, meni filtera z 2, slike kartica do z 18 | meni z 19 (`TAG_Z + 1`), filter 20; ispod pop-upa (21). Filter na 20 bio je u ravni s trakom tabova: sad oba menija 19 (§ N-67 i traka tabova) | `3fd38de` · `46b8714` |
 | N-68 | brz prelaz Meadow → Trail, pa Ormar na Meadow: alfa 0,48 | `_apply_category` prekine pretapanje i vrati alfu 1 svim grupama i Spotlightu | `5a0efcd` |
 
 Test: `9989233` (`scripts/dev/looks_review_fixes_smoke.gd`). Prijedlog reviewa da se blokada tapa iz
 N-49 premjesti iz `BoostBuyButton` (U3b) u `ShopBuyButton` nisam uradio: dugme traka nije moje, a za
 Looks su dovoljne popravke iznad (kupljena kartica ostaje na mjestu, dugme ne nosi „✓" na drugu stvar).
+
+### N-67 i traka tabova (2. 1. 2027, #522)
+
+- **Simptom (pun krug integracije, 206 / 208):** `fixes_1016_smoke` pada svaki put: „Shop tab bar z 20
+  must be above looks content (max 20)" (`fixes_1016_smoke.gd:392`, provjera iz #40: štand iznad svega na
+  listi, jer GL Compat na laptopu ne reže `clip_contents`).
+- **Uzrok:** N-67 (`3fd38de`) je meni filtera stavio jedan iznad domaćina trake (`z_index = 1` → 20),
+  u ravni s `ShopScreen.TAB_BAR_Z` 20. Na ekranu se još ništa nije vidjelo: traka tabova je u stablu Shopa
+  poslije stranice (indeks 5 prema 2), pa pobijedi izjednačenje, ali je red visio samo o redoslijedu u stablu.
+- **Popravka (`46b8714`):** meni filtera nema svoj z: dijeli z 19 domaćina s trakom kategorija i crta se
+  iznad nje jer je dodan poslije nje (isti roditelj, indeks 1 prema 0). Kartice 18 · oba menija 19 ·
+  traka tabova 20 · pop-up 21 (integracija je isto probala A/B).
+- **Test (`5eb1458`):** korak N-67 u `looks_review_fixes_smoke` sad traži i menije strogo ispod
+  `TAB_BAR_Z` i meni filtera iznad trake kategorija (veći z, ili isti z i kasnije dijete). Pada na
+  `d9f4f74` („menus (z 19 / 20) must stay under the Shop tab bar"), kao i `fixes_1016`.
+- **Slike** (prozor van ekrana 414 × 900, pravi klik na Filter; meni za poređenje pomjeren kodom):
+  otvoren meni prekriva sliku kartice Frost Pip (NEW i Pip ispod njega); pomjeren na traku kategorija
+  prekriva Album / Trail / Filter; pomjeren na traku tabova je ispod Boosters / Support i tende (i prije
+  popravke, zbog redoslijeda u stablu); pop-up koji klizne preko njega ga potpuno prekrije.
+- **Provjera:** `fixes_1016`, `looks_review_fixes`, `looks_no_dead_tap`, `shop_looks_v3`, plus
+  `shop_looks_v2`, `look_sheet`, `looks_trail_switch`, `shop_shell`: 8 / 8 OK; GUT 898 / 898.
 
 ## Review krug 4: N-72 i cijena zatvaranja (N-64), 1. 1. 2027
 
@@ -481,9 +502,12 @@ sezonskih, prekidač, katanac). Redom A B A B, 2 ponavljanja u krugu → medijan
 | `4dc97b3` | N-70: zaključan sezonski ukras pokazuje razlog umjesto cijene |
 | `ea1dd5e` | Izvještaj: Trail v2 u Looksu (N-70, N-71), FPS A/B Trail |
 | `9166e9f` | Looks smokeovi čekaju da pop-up stane prije tapa na X (`ShopSheet.is_fully_open`) |
-| _(zadnji)_ | Izvještaj: X u pop-upu na sporom FPS-u, #521 |
+| `d9f4f74` | Izvještaj: X u pop-upu na sporom FPS-u, #521 |
+| `5eb1458` | `looks_review_fixes_smoke`: meniji strogo ispod trake tabova (pada na `d9f4f74`) |
+| `46b8714` | Meni filtera na z trake kategorija (19), ispod trake tabova (#522) |
+| _(zadnji)_ | Izvještaj: N-67 i traka tabova, #522 |
 
-## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, #505–512 za review, #513+ za krug 4 i Trail v2, #521+ za X-pad)
+## Za katalog (prijedlozi; brojevi koje je dao koordinator: #467–479, #505–512 za review, #513+ za krug 4 i Trail v2, #521+ za X-pad i N-67 / traku tabova)
 
 `greske-katalog.md` je zajednički fajl: unose upisuje UZ / koordinator.
 
@@ -562,6 +586,11 @@ sezonskih, prekidač, katanac). Redom A B A B, 2 ponavljanja u krugu → medijan
   duže od `T_IN` i tap padne ispod dugmeta. Smoke čeka `is_fully_open()` sheeta (`ShopSheet`,
   `SeasonSheet`), nikad `T_IN + x`. Provjera: `smoke-all -FrameDelayMs 70` (40 ms ne reproducira, jer
   ease-out do tada skoro završi). Vjerovatno i uzrok #512.
+- **#522 — „iznad X" napisano kao isti z (N-67, ponavlja #510).** Meni filtera je dobio z 20, a traka tabova
+  Shopa je 20: strogo „ispod trake" postalo je izjednačenje koje rješava samo redoslijed u stablu, pa je
+  `fixes_1016` (#40) pao. Za „iznad A, ispod B" izabrati z strogo između, a za dva sloja istog nivoa
+  (meni iznad trake kategorija) koristiti redoslijed djece istog roditelja, ne +1. Test provjerava obje
+  granice, ne samo onu koju je nalaz imenovao.
 - **#474 — Gradient id u regexu pečenja** (bilo #340 u nacrtu U2-a): `s-sun` / `g-sun` su
   `radialGradient` id-jevi, pa ih `extract` „nađe", a PNG ispadne prazan. Regex dijelova mora gađati
   samo crteže (`cloud-*`).

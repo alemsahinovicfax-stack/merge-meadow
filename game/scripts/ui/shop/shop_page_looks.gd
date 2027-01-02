@@ -195,7 +195,9 @@ func _add_rail_host() -> void:
 	_rail_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rail_host.custom_minimum_size = Vector2(UiShopV2.CARD_W, 0.0)
 	# N-67: zalijepljen meni i meni filtera crtaju se iznad slika kartica (Pip, luk, NEW do TAG_Z 18),
-	# ispod trake tabova (20) i pop-upa (21).
+	# strogo ispod trake tabova (20) i pop-upa (21). Oba menija su na 19: meni filtera nema svoj z,
+	# nego se crta iznad trake kategorija jer je dodan poslije nje (#522: sa z 20 je bio u ravni s
+	# trakom tabova, a traka mora biti iznad svega na stranici).
 	_rail_host.z_index = ShopLookCard.TAG_Z + 1
 	content.add_child(_rail_host)
 	_rail = LooksRail.new()
@@ -205,7 +207,6 @@ func _add_rail_host() -> void:
 	_rail.section_picked.connect(select_category)
 	_rail.filter_pressed.connect(_open_filter)
 	_filter_menu = LooksFilterMenu.new()
-	_filter_menu.z_index = 1
 	_rail_host.add_child(_filter_menu)
 	_filter_menu.picked.connect(set_filter)
 	get_v_scroll_bar().value_changed.connect(_on_scrolled)
