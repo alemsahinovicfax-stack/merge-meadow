@@ -2,6 +2,7 @@
 #   N-07  zvukovi s "pending" u data\audio\sounds.json (igra ih ne pušta, a idu u AAB)
 #   N-31  version code i ime verzije naspram uploadanih i već izgrađenih AAB-ova
 #   N-32  veličina AAB-a: granica i rast naspram prošlog builda
+#   bina  ocjena smokea bine na pravom rendereru (stage-render-smokes.ps1, review krug 10)
 #
 #   . "$PSScriptRoot\release\release-rules.ps1"
 #
@@ -170,4 +171,23 @@ function Test-AabSize([long]$Bytes, $Limits, $History, [int]$Code) {
         $warn = "AAB je narastao $gtxt % od builda code $($p.code) ($(Format-Mb $p.bytes) -> $(Format-Mb $Bytes) MB; upozorenje iznad $($Limits.aab_warn_growth_pct) %). Provjeri šta je ušlo (art, zvuk, biblioteke) prije uploada."
     }
     return [pscustomobject]@{ Fail = ""; Warn = $warn; Line = $line }
+}
+
+# ── Bina na pravom rendereru (review krug 10, 2027-01-02) ─────────────────
+# Ocjena jednog pokretanja smokea bine u prozoru (scripts\stage-render-smokes.ps1). Vraća { Ok; Why }.
+# Redom: ubijen (cap / timeout), tekstura iz niti bez teksture ("t" is null), pad Godota, exit kod,
+# greška skripte, bina s 0 dijelova, bez OK linije, a smoke dijelova mora javiti put s niti.
+function Test-StageRenderOutput([string]$Name, [string]$Text, [int]$ExitCode, [bool]$TimedOut = $false, [bool]$Capped = $false, [int]$CapMB = 50) {
+    $why = ""
+    $partsZero = [regex]::Matches($Text, '(?m)^' + [regex]::Escape($Name) + ':.*\bparts 0\b').Count -gt 0
+    if ($Capped) { $why = "izlaz preko $CapMB MB, proces ubijen" }
+    elseif ($TimedOut) { $why = "timeout, proces ubijen" }
+    elseif ($Text -match 'Parameter "t" is null') { $why = 'Parameter "t" is null (tekstura iz niti)' }
+    elseif ($Text -match 'CrashHandlerException|Program crashed|Segmentation fault|signal 11') { $why = "pad Godota" }
+    elseif ($ExitCode -ne 0) { $why = "exit $ExitCode" }
+    elseif ($Text -match 'SCRIPT ERROR|Parse Error') { $why = "greška skripte" }
+    elseif ($partsZero) { $why = "prazna bina (0 dijelova)" }
+    elseif ($Text -notmatch ('(?m)^(' + [regex]::Escape($Name) + '|' + [regex]::Escape(($Name -replace '_', ' ')) + ') OK\s*$')) { $why = "nema linije '$Name OK'" }
+    elseif ($Name -eq "looks_wardrobe_stage_parts_smoke" -and $Text -notmatch 'stage art PriorityLoad thread job') { $why = "bina nije išla putem s niti (PriorityLoad) - telefonski put nije provjeren" }
+    return [pscustomobject]@{ Ok = ($why -eq ""); Why = $why }
 }

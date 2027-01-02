@@ -2,7 +2,7 @@
 # bez telefona, bez pravog keystorea. Lazni paketi idu u TEMP i brisu se na kraju.
 #
 #   .\scripts\release\release-gate-test.ps1                 # sve
-#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio (plugins, env, rules)
+#   .\scripts\release\release-gate-test.ps1 -Only plugins   # samo jedan dio (plugins, env, rules, stage)
 #   .\scripts\release\release-gate-test.ps1 -Only env -From <folder>   # testiraj druge kopije
 #       release-check.ps1 / android-export.ps1 (npr. staru verziju, da se vidi da test hvata bag)
 #
@@ -11,7 +11,7 @@
 # terminala) i gleda sta je ostalo u env. Pravi APPDATA i env ovog procesa se vrate na kraju.
 
 param(
-    [ValidateSet("all", "plugins", "env", "rules")]
+    [ValidateSet("all", "plugins", "env", "rules", "stage")]
     [string]$Only = "all",
     [string]$From = (Split-Path $PSScriptRoot -Parent)
 )
@@ -222,6 +222,7 @@ version/name="1.0.4"
         Copy-Item (Join-Path $scriptsDir "release") (Join-Path $rr "scripts") -Recurse
         Write-File (Join-Path $rr "scripts\sync-svg-src.ps1") "exit 0"
         Write-File (Join-Path $rr "scripts\smoke-all.ps1") "exit 0"
+        Write-File (Join-Path $rr "scripts\stage-render-smokes.ps1") "exit 0"
         Write-File (Join-Path $rr "scripts\phone-like-run.ps1") "param([string]`$Smoke, [switch]`$NoExport)`n`"`$Smoke OK`""
         Write-File (Join-Path $rr "scripts\gut-run.ps1") "if (`$env:MM_SELFTEST_HANG -eq 'gut') { 'gut' | Set-Content `$env:MM_SELFTEST_MARKER; Start-Sleep 30 }`nexit 0"
         Write-File (Join-Path $rr "scripts\android-export.ps1") "`"gate=`$env:MM_RELEASE_GATE args=`$args`" | Set-Content `$env:MM_SELFTEST_MARKER`nif (`$env:MM_SELFTEST_HANG -eq 'export') { Start-Sleep 30 }`nexit 1"
@@ -397,6 +398,7 @@ version/name="1.0.4"
             if ($limits) { Write-File (Join-Path $dir "scripts\release\release-limits.json") $limits }
             Write-File (Join-Path $dir "scripts\sync-svg-src.ps1") "exit 0"
             Write-File (Join-Path $dir "scripts\smoke-all.ps1") "exit 0"
+            Write-File (Join-Path $dir "scripts\stage-render-smokes.ps1") "exit 0"
             Write-File (Join-Path $dir "scripts\gut-run.ps1") "exit 0"
             Write-File (Join-Path $dir "scripts\phone-like-run.ps1") "param([string]`$Smoke, [switch]`$NoExport)`n`"`$Smoke OK`""
             Write-File (Join-Path $dir "scripts\android-export.ps1") ("`"export`" | Set-Content `$env:MM_SELFTEST_MARKER`n" +
@@ -455,6 +457,11 @@ version/name="1.0.4"
         $r = Invoke-Gate $g
         Check ((& $passedEarly $r) -and $r.Code -eq 1) "PROLAZI: 23 / 1.1, bez pending, preseti u redu, istorija s buildom 22 - kapija stigne do exporta"
 
+        $g = New-RuleRepo (Join-Path $tmp "r_stage") $cfgGate $soundsClean $hist22 $limBig
+        Write-File (Join-Path $tmp "r_stage\scripts\stage-render-smokes.ps1") "Write-Host '  FAIL looks_wardrobe_stage_parts_smoke prazna bina'; exit 1"
+        $r = Invoke-Gate $g
+        Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "RELEASE BLOCKED: Smokeovi bine padaju na pravom rendereru") "PADA (bina): smokeovi bine u prozoru padaju - kapija stane prije paketa i AAB-a"
+
         $g = New-RuleRepo (Join-Path $tmp "r_pending") $cfgGate $soundsPending $hist22 $limBig
         $r = Invoke-Gate $g
         Check ($r.Code -eq 1 -and -not $r.Exported -and $r.Out -match "RELEASE BLOCKED: 1 zvukova s .pending.*sfx/journal_page.*N-07") "PADA (N-07): zvuk s pending obori kapiju prije testova"
@@ -489,6 +496,105 @@ version/name="1.0.4"
         $r = Invoke-Gate $g @() $aabClean
         Check ($r.Code -eq 1 -and $r.Out -match "narastao" -and $r.Out -match "Android manifest") "PROLAZI uz upozorenje (N-32): rast naspram prethodnog builda se ispiše, kapija ide dalje"
         Reset-TestEnv
+    }
+
+    if ($Only -in @("all", "stage")) {
+        Section "Bina na pravom rendereru (korak 2b, review krug 10)"
+        $sp = "looks_wardrobe_stage_parts_smoke"
+        $okParts = "${sp}: display Windows · stage art PriorityLoad thread job`n${sp}: first · pip_frost parts 14 · cached []`n${sp} OK`n"
+        $r = Test-StageRenderOutput $sp $okParts 0
+        Check $r.Ok "PROLAZI: smoke dijelova s putem s niti, 14 dijelova, OK linija"
+        $r = Test-StageRenderOutput $sp ("ERROR: Parameter `"t`" is null.`n   at: texture_2d_initialize`n" + $okParts) 0
+        Check (-not $r.Ok -and $r.Why -match 't.*is null') "PADA: Parameter t is null, i kad smoke javi OK"
+        $r = Test-StageRenderOutput $sp ($okParts -replace 'parts 14', 'parts 0') 0
+        Check (-not $r.Ok -and $r.Why -match 'prazna bina') "PADA: bina s 0 dijelova"
+        $r = Test-StageRenderOutput $sp ($okParts -replace 'PriorityLoad thread job', 'BackgroundLoad queue (headless)') 0
+        Check (-not $r.Ok -and $r.Why -match 'PriorityLoad') "PADA: bina nije išla putem s niti (telefonski put nije provjeren)"
+        $r = Test-StageRenderOutput $sp ("CrashHandlerException: Program crashed with signal 11`n" + $okParts) 0
+        Check (-not $r.Ok -and $r.Why -match 'pad Godota') "PADA: pad Godota (crash handler)"
+        $r = Test-StageRenderOutput $sp "${sp}: display Windows · stage art PriorityLoad thread job`n" 1
+        Check (-not $r.Ok -and $r.Why -eq 'exit 1') "PADA: smoke izađe s 1 (N-74: drugi pop-up ima manje dijelova)"
+        $r = Test-StageRenderOutput "wardrobe_smoke" "wardrobe_smoke OK`n" 0
+        Check $r.Ok "PROLAZI: wardrobe_smoke OK (put s niti se traži samo od smokea dijelova)"
+        $r = Test-StageRenderOutput "wardrobe_smoke" "SCRIPT ERROR: x`nwardrobe_smoke OK`n" 0
+        Check (-not $r.Ok -and $r.Why -match 'skripte') "PADA: SCRIPT ERROR i uz OK liniju"
+        $r = Test-StageRenderOutput "wardrobe_touch_smoke" "wardrobe_touch_smoke: phone path true`n" 0
+        Check (-not $r.Ok -and $r.Why -match 'nema linije') "PADA: bez linije OK"
+        $r = Test-StageRenderOutput "wardrobe_smoke" "" -1 $false $true 50
+        Check (-not $r.Ok -and $r.Why -match '50 MB') "PADA: izlaz preko capa"
+
+        # Prava skripta koraka s lažnim Godotom (.cmd): fajl se piše, proces se ubija na capu i timeoutu.
+        $stageScript = Join-Path $From "stage-render-smokes.ps1"
+        $sg = Join-Path $tmp "stage_game"
+        foreach ($s in "$sp", "wardrobe_smoke", "wardrobe_touch_smoke") { Write-File (Join-Path $sg "scripts\dev\$s.gd") "extends SceneTree" }
+        # Lažni Godot bira ponašanje po env varijabli; ime smokea je u argumentima (res://scripts/dev/<ime>.gd).
+        $fake = Join-Path $tmp "fake_godot.cmd"
+        $cmdLines = @(
+            '@echo off',
+            'set ARGS=%*',
+            'if "%MM_FAKE_STAGE%"=="flood" goto flood',
+            'if "%MM_FAKE_STAGE%"=="hang" goto hang',
+            'echo args %ARGS%',
+            'echo %ARGS% | findstr /c:"-12000,-12000" >nul || (echo no offscreen position & exit /b 3)',
+            'echo %ARGS% | findstr /c:"--rendering-driver opengl3" >nul || (echo not opengl3 & exit /b 3)',
+            'echo %ARGS% | findstr /c:"--audio-driver Dummy" >nul || (echo no dummy audio & exit /b 3)',
+            'echo %ARGS% | findstr /c:"--headless" >nul && (echo headless & exit /b 3)',
+            'if "%MM_FAKE_STAGE%"=="tnull" echo ERROR: Parameter "t" is null.',
+            'if "%MM_FAKE_STAGE%"=="late" type "%MM_FAKE_LATE%"',
+            'echo %ARGS% | findstr /c:"looks_wardrobe_stage_parts_smoke" >nul && echo looks_wardrobe_stage_parts_smoke: display Windows · stage art PriorityLoad thread job',
+            'echo %ARGS% | findstr /c:"looks_wardrobe_stage_parts_smoke" >nul && echo looks_wardrobe_stage_parts_smoke OK',
+            'echo %ARGS% | findstr /c:"wardrobe_smoke.gd" >nul && echo wardrobe_smoke OK',
+            'echo %ARGS% | findstr /c:"wardrobe_touch_smoke" >nul && echo wardrobe_touch_smoke OK',
+            'exit /b 0',
+            ':flood',
+            'powershell -NoProfile -Command "$s = ''x'' * 1048576; while ($true) { [Console]::Out.WriteLine($s) }"',
+            'exit /b 0',
+            ':hang',
+            'powershell -NoProfile -Command "Start-Sleep 120"',
+            'exit /b 0'
+        )
+        [IO.File]::WriteAllText($fake, ($cmdLines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($false)))
+        # 10 MB izlaza, pa t is null: ispod capa, a iza prva 4 MB koja ocjena čita u memoriju.
+        $env:MM_FAKE_LATE = Join-Path $tmp "late_output.txt"
+        $lw = New-Object IO.StreamWriter($env:MM_FAKE_LATE)
+        try { $mb = 'x' * 1048575; for ($i = 0; $i -lt 10; $i++) { $lw.WriteLine($mb) }; $lw.WriteLine('ERROR: Parameter "t" is null.') } finally { $lw.Dispose() }
+        function Invoke-Stage([string]$mode, [string[]]$extra = @()) {
+            $env:MM_FAKE_STAGE = $mode
+            # Lažni Godot ne čeka čuvara laptopa (env MM_GODOT_GATE agenata).
+            $gateEnv = $env:MM_GODOT_GATE; Remove-Item Env:\MM_GODOT_GATE -ErrorAction SilentlyContinue
+            # Folder kruga (New-SmokeRunRoot, TEMP) ide u folder ovog testa: padovi ostave log, a on se briše na kraju.
+            $tmpEnv = $env:TMP; $tempEnv = $env:TEMP; $env:TMP = $tmp; $env:TEMP = $tmp
+            try {
+                $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $stageScript -GameDir $sg -GodotExe $fake @extra 2>&1 | Out-String
+                return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+            } finally {
+                Remove-Item Env:\MM_FAKE_STAGE -ErrorAction SilentlyContinue
+                if ($gateEnv) { $env:MM_GODOT_GATE = $gateEnv }
+                $env:TMP = $tmpEnv; $env:TEMP = $tempEnv
+            }
+        }
+        function Get-OwnGodotCount { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'Start-Sleep 120|1048576' }).Count }
+
+        $r = Invoke-Stage "ok"
+        Check ($r.Code -eq 0 -and $r.Out -match '3/3 OK') "PROLAZI: 3 smokea, opengl3 u prozoru van ekrana, Dummy zvuk, bez --headless (lažni Godot provjeri argumente)"
+        $r = Invoke-Stage "tnull"
+        Check ($r.Code -eq 1 -and $r.Out -match 'FAIL looks_wardrobe_stage_parts_smoke.*is null' -and $r.Out -match '0/3 OK') "PADA: t is null u izlazu Godota obori sva 3"
+        $r = Invoke-Stage "ok" @("-Repeat", "2")
+        Check ($r.Code -eq 0 -and $r.Out -match '6/6 OK') "PROLAZI: -Repeat 2 pusti svaki smoke po dva puta"
+        $r = Invoke-Stage "late" @("-Smokes", "wardrobe_smoke")
+        Check ($r.Code -eq 1 -and $r.Out -match 'FAIL wardrobe_smoke.*is null') "PADA: t is null poslije 10 MB izlaza (ispod capa) - greška se traži kroz cijeli log"
+        Remove-Item Env:\MM_FAKE_LATE -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $sg "scripts\dev\wardrobe_touch_smoke.gd")
+        $r = Invoke-Stage "ok"
+        Check ($r.Code -eq 1 -and $r.Out -match 'FAIL wardrobe_touch_smoke - nema') "PADA: smoke koji fali u buildu (stari kod bez Garderobe)"
+        $t0 = Get-Date
+        $r = Invoke-Stage "flood" @("-Smokes", "wardrobe_smoke", "-CapMB", "5")
+        $sec = ((Get-Date) - $t0).TotalSeconds
+        Check ($r.Code -eq 1 -and $r.Out -match 'preko 5 MB' -and $sec -lt 60) "PADA: izlaz preko capa (5 MB) - proces ubijen za $([int]$sec) s, ne čeka kraj"
+        $r = Invoke-Stage "hang" @("-Smokes", "wardrobe_smoke", "-TimeoutSec", "4")
+        Check ($r.Code -eq 1 -and $r.Out -match 'timeout') "PADA: Godot koji visi - timeout"
+        Start-Sleep -Seconds 1
+        Check ((Get-OwnGodotCount) -eq 0) "poslije capa i timeouta ne ostaje nijedan proces lažnog Godota (cijelo stablo ubijeno)"
     }
 } finally {
     Reset-TestEnv
