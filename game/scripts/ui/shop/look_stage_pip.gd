@@ -78,6 +78,8 @@ var _bubble: Control
 var _prep_key: String = ""
 var _ready_key: String = ""
 var _token: int = 0
+## Slike bine i dijelova pripreme u toku (posao visokog prioriteta); _take ih uzima odavde.
+var _art: PriorityLoad = null
 var _seq: int = 0
 var _pip_x: float = 480.0
 var _walk_tween: Tween
@@ -353,12 +355,13 @@ func _run_prep(key: String, token: int) -> void:
 	var paths: Array[String] = []
 	for layer in ["sky", "back", "front"]:
 		paths.append(dir.path_join("stages/%s/%s.png" % [key, layer]))
-	for p in paths:
-		if ResourceLoader.exists(p):
-			BackgroundLoad.request(p)
 	UiPip.request_atlas(key)
 	var need_parts := not _atlas_cache.has(key)
 	var part_paths: Dictionary = {}
+	var want: Array[String] = []
+	for p in paths:
+		if ResourceLoader.exists(p):
+			want.append(p)
 	if need_parts:
 		for layer in ["sky", "back", "fx"]:
 			var rels := UiShopLooks.part_rows(key, layer)
@@ -366,9 +369,19 @@ func _run_prep(key: String, token: int) -> void:
 			for rel in rels:
 				var p := dir.path_join(rel)
 				if ResourceLoader.exists(p):
-					BackgroundLoad.request(p)
+					want.append(p)
 					full.append(p)
 			part_paths[layer] = full
+	# Slike bine u poslu visokog prioriteta, ne u redu BackgroundLoada: tamo su čekale iza run scene
+	# (prewarm huba), muzike i cvijeća ~3 s, a bina Ormara je za to vrijeme bila prazna (#517).
+	var art := PriorityLoad.start(want, "look stage art")
+	_art = art
+	while is_inside_tree() and not art.is_done():
+		await get_tree().process_frame
+		if token != _token:
+			return
+	if not is_inside_tree():
+		return
 	var tex := {}
 	for p in paths:
 		tex[p] = await _take(p)
@@ -421,6 +434,8 @@ func _run_prep(key: String, token: int) -> void:
 			return
 	_prep_key = ""
 	_ready_key = key
+	if _art == art:
+		_art = null
 	prepared.emit(key)
 
 
@@ -488,6 +503,10 @@ func _part_for(id: String, row: Dictionary, i: int) -> Dictionary:
 func _take(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
 		return null
+	if _art != null:
+		var got := _art.take(path) as Texture2D
+		if got != null:
+			return got
 	while is_inside_tree() and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
