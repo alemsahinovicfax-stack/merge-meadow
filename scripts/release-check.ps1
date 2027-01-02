@@ -14,6 +14,8 @@
 # Koraci:
 #   1. kopije SVG teksta + svg_source_smoke          (fajl koji export ne nosi)
 #   2. GUT + svi smoke testovi (tvoj save, pali ponovo na čistom)  (regresije logike)
+#   2b. smokeovi bine na PRAVOM rendereru (opengl3, prozor van ekrana; stage-render-smokes.ps1)
+#      headless ne vrti put s niti koji telefon koristi za binu (review krug 10, N-73, N-74)
 #   3. export paketa + smoke testovi IZ PAKETA       (radi u editoru, ne radi u buildu)
 #   4. version code > zadnji u play-uploads.md i > svaki AAB iz drugog commita koji je već prošao
 #      kapiju (release-history.json); ime verzije veće od prethodnog (N-31)
@@ -145,6 +147,16 @@ if ($SkipSmokes) {
     }
 }
 
+Step "2b/6 Bina na pravom rendereru (opengl3, prozor van ekrana)"
+if ($SkipSmokes) {
+    Write-Warning "Smokeovi bine PRESKOČENI (-SkipSmokes) - ovaj prolaz ne vrijedi za upload."
+} else {
+    # Review krug 10 (2027-01-02): GUT i smoke-all su headless, a tamo bina ide starim putem
+    # (BackgroundLoad, dummy renderer). Put s niti (PriorityLoad: slike bine iz niti, atlas dijelova,
+    # dijeljeni keš, N-73 / N-74) vrti se samo s pravim rendererom, kao na telefonu.
+    if ((Run "stage-render-smokes.ps1") -ne 0) { Fail "Smokeovi bine padaju na pravom rendereru (opengl3): prazna bina, Parameter t is null ili pad Godota - na telefonu bi bina bila ista. Logovi: TEMP\mm_smokes_*." }
+}
+
 Step "3/6 Testovi iz exportovanog paketa"
 $first = $true
 foreach ($smoke in $packSmokes) {
@@ -246,7 +258,7 @@ $pluginNames = ($ReleaseAndroidPlugins | ForEach-Object { $_.Name }) -join " + "
 $mb = Format-Mb $aabBytes
 Write-Host "  AAB $mb MB, data JSON $($dataWant.Count) / $($dataWant.Count), bez test fajlova i dev skripti; manifest: igra, Auto Backup; pluginovi $pluginNames (dex + manifest)"
 
-Step "6/6 Provjeri rukom na telefonu (internal test, ~45 min)"
+Step "6/6 Provjeri rukom na telefonu (internal test, ~2 h 50 min; može u 3 dijela)"
 # Lista je u scripts\release\phone-checklist.ps1 (N-30): prvo novo u ovom buildu, pa stare stavke.
 # Dio za redizajn Shopa / Journala se pokaže tek kad je redizajn u kodu.
 foreach ($sec in (Get-PhoneChecklist $gameDir)) {
