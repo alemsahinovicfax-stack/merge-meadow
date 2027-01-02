@@ -2,14 +2,14 @@
 type: produkcija
 status: aktivan
 milestone: M8
-tags: [ui-redesign, ugradnja, uz, zvuk, pending, kapija, ciscenje]
+tags: [ui-redesign, ugradnja, uz, zvuk, pending, kapija, ciscenje, journal, collect-n, brojac-coina]
 povezano:
   - plan-ugradnje
   - novi-zvukovi
   - u0b-shared
   - u4-journal
   - u1-seasons
-ai_sažetak: "UZ · završni korak redizajna, dio zvuk + čišćenje: 4 nova efekta (journal_page, journal_season, collect_all, bloom_step) ostaju kakvi su i postaju konačni, skinut im je pending; ambijent Shopa (amb_shop_seasons) izbačen iz igre i kataloga (P3); kapija više ne javlja pending zvukove; obrisane 4 mrtve dev skripte redizajna; testovi i A/B."
+ai_sažetak: "UZ · završni korak redizajna, dio zvuk + čišćenje: 4 nova efekta (journal_page, journal_season, collect_all, bloom_step) ostaju kakvi su i postaju konačni, skinut im je pending; ambijent Shopa (amb_shop_seasons) izbačen iz igre i kataloga (P3); kapija više ne javlja pending zvukove; obrisane 4 mrtve dev skripte redizajna; testovi i A/B. Dodatak #374: Collect N javlja hubu cijeli zbir na tap (show_harvest_series), brojač coina više ne skoči na novčanik pa nazad; novi journal_collect_hold_smoke."
 ---
 
 # UZ · Završni korak — zvuk i čišćenje
@@ -23,7 +23,9 @@ Roditelj: [[04-experience/ui-redesign/_index|UI redizajn]] · zvuk: [[04-experie
 |---|---|
 | `2834c13` | Zvukovi: 4 efekta bez `"pending"`, ambijent izbačen (katalog, generatori, OGG) |
 | `d6b16f3` | Čišćenje: 4 mrtve dev skripte redizajna + `ui-redesign-capture.ps1` |
-| commit s ovim izvještajem | Izvještaj, stanje u `novi-zvukovi.md` i § 6.8 plana |
+| `8798938` | Izvještaj, stanje u `novi-zvukovi.md` i § 6.8 plana |
+| `043fc3e` | #374: brojač coina tokom „Collect N" (hub drži zbir od prvog cvijeta) + `journal_collect_hold_smoke` |
+| commit s ovim dodatkom | Dodatak #374 u ovom izvještaju, review nota riješena |
 
 ## Zašto
 
@@ -155,6 +157,49 @@ Sve je isto kao u [[04-experience/ui-redesign/novi-zvukovi|novi-zvukovi]] (2026-
 
 Niko nije slušao na zvučnike. Mjereno je samo brojkama, kao i ranije.
 
+## Dodatak: #374 · brojač coina tokom „Collect N"
+
+Zadatak koordinatora poslije UZ-a, ista grana. Rupa je opisana u reviewu (`review-bug-security.md`,
+„Sitnice bez ID-a (U4)") i u #362 (`u0b-shared.md`).
+
+**Bug:** novčanik se podigne na tap. Prvi cvjetovi su letjeli bez knjigovodstva huba, a zadnji je tek
+poslije (N − 1) × 90 ms javio cijeli zbir „u zraku". Svaki `refresh_top_bar` u tom razmaku je pokazao
+pun novčanik. To rade promjena stranice, zatvaranje Settingsa i sletanje coina drugog claima. Kad krene
+zadnji cvijet, brojač padne za zbir, pa opet raste.
+
+**Popravka (`043fc3e`):**
+- `MetaHubController.show_harvest_series(shots, coins, pieces, stagger_sec)`:
+  - cijeli zbir ide u zrak odmah, na tap;
+  - svaki cvijet nosi svoj iznos (tag komada `["coin", iznos]`), pa brojač raste cvijet po cvijet,
+    kako koji sleti;
+  - razmak između cvjetova vode **tajmeri huba**: ako Journal ode usred niza, zrak se ipak isprazni.
+- Journal (`_fly_collect`) samo preda tačke i iznose. `_collect_piece` je obrisan.
+- Komada po cvijetu je najviše onoliko koliko cvijet ima coina. U zraku je najviše N × per ≤ 24
+  (stari let: 22 sa 5 cvjetova, 26 sa 6, review „usput").
+- **Izgled:** novčići lete isto (isti ScatterBurst, 64 px, „tik" po komadu). Razlika je samo u brojaču:
+  raste po cvijetu, a ne jednom na kraju.
+
+**Test `journal_collect_hold_smoke` (novo):**
+- 5 cvjetova aktivne sezone, Collect 210, pravi `InputEventScreenTouch` na dugme.
+- `refresh_top_bar()` se zove **svaki frejm** dok let traje.
+- Dva kruga: normalno i uz Reduce motion. Oba se vrte i kad prvi padne.
+- Brojač (prikaz i cilj, `coin_count_state`) nikad ne smije:
+  - pasti ispod stanja prije tapa;
+  - ići nadolje;
+  - preći novčanik.
+- Na kraju mora biti tačno novčanik, `_harvest_air` 0 i nijedan komad u letu; najviše 24 novčića u zraku.
+
+**A/B** (stari kod = `8798938`, novi = `043fc3e`; zamjena dva fajla, isti smokeovi, jedan po jedan):
+
+| smoke | stari let | novi let |
+|---|---|---|
+| `journal_collect_hold_smoke` | **PADA 4 / 4** (normalno 306 → 100, cilj 310 → 100, zrak 210; RM krug, pušten u zadnjem: 310 → 100) | **OK 4 / 4**, brojač 100 … 310 bez pada, najviše 20 u zraku (RM 4) |
+| `journal_collect_smoke` (Collect 90, RM krug) | OK 2 / 2 | OK 2 / 2 |
+| `journal_visit_smoke` | OK 2 / 2 | OK 2 / 2 |
+
+Na novom kodu prolaze i `hub_coin_hold_smoke`, `journal_claim_smoke`, `journal_detail_smoke`,
+`collection_journal_smoke` i `touch_scroll_journal_smoke`. GUT je 930 / 930.
+
 ## Za katalog (#370–379, UZ)
 
 Prijedlozi za `greske-katalog.md` (ne upisano: zajednički dokument, prenosi koordinator):
@@ -181,6 +226,13 @@ Prijedlozi za `greske-katalog.md` (ne upisano: zajednički dokument, prenosi koo
   pa ih svaki worktree napravi ponovo, svaki sa svojim UID-om. Commit bi srušio `git pull --ff-only` u
   checkoutu koji ih ima kao necommitane. Rješenje: jedan commit na masteru kad je glavni checkout čist
   (ili prvo obrisati necommitane `.uid` tamo).
+- **#374 — Niz letova s jednim knjigovodstvom na kraju.** Collect N je prvim cvjetovima slao komade bez
+  iznosa u zraku, a zbir je javljao tek zadnji cvijet. Brojač „novčanik minus zrak" je u razmaku
+  pokazivao pun novčanik, pa padao.
+  - Pravilo: cijeli iznos ide u zrak u istom frejmu u kom se upiše u novčanik, a svaki dio leta nosi
+    svoj iznos.
+  - Tajmere niza drži onaj ko drži knjigovodstvo (hub), ne ekran koji može nestati.
+  - Test: `refresh_top_bar()` svaki frejm usred leta; brojač nikad ne ide nadolje.
 
 ## Šta UZ iz § 6.8 nije radio (nije bilo u zadatku ove sesije)
 

@@ -1603,6 +1603,9 @@ Odgovori na tri pitanja koordinatora:
   - novčanik se podigne pri tapu, a hub dobije `total` „u zraku" tek kad poleti zadnji cvijet. Ako u tom razmaku sleti coin drugog claima, brojač pokaže pun iznos, padne za `total`, pa opet raste;
   - prijedlog: `hold_coins(total)` na hubu pri tapu;
   - usput: sa 6 cvjetova je u zraku do 26 coina, ne 24.
+  - **Riješeno (#374, `043fc3e`, grana `claude/redesign-uz`):** hub dobija cijeli zbir na tap
+    (`show_harvest_series`), svaki cvijet nosi svoj dio, najviše 24 u zraku; test
+    `journal_collect_hold_smoke` (stari let pada, novi prolazi, i uz Reduce motion).
 - **Prefetch odmah prati blokirajuće učitavanje:** `flower_detail_sheet.gd:910` traži T1–T3, a `apply_art` (`:1147`) i `_Tier._draw` (`:1325`) odmah zovu `FlowerAssets.get_texture`, koji čeka `load_threaded_get`. Otvaranje i svaki ‹ › mogu platiti do 3 teksture u frejmu.
 - **Dev alat zove uklonjenu funkciju:** `scripts/dev/ui_redesign_capture.gd:491` zove `UiJournal.order_seasons`, koju je U4-b uklonio. Journal dio `ui-redesign-capture.ps1` zato pada; smoke nije.
 - **Neigriva sezona** (nisko povjerenje): ★3 nagrada u sezoni koja nije igriva se u kartici i detalju ne nudi, a `count_collection_journal_news` je i dalje broji. Bedž Journala se tada ne gasi. Uslov je rijedak: tema koja je bila kupljena pa oduzeta, ili vraćen save.
