@@ -4,12 +4,12 @@ status: draft
 milestone: M8
 tags: [sljedeci-build, release, play, uputa, privatnost, store]
 povezano: [upload-build-22, play-uploads, review-bug-security, analitika-v2, featuring-store-paket, featuring-prijava, play-opis-1-1, store-listing-en, integracija]
-ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01-02 na integraciju 292922b. Unutra: sve do d370cae plus Garderoba (varijanta A), brža bina Looksa i Garderobe (PriorityLoad, N-73, N-74), UZ (0 zvukova pending, Journal Collect N), #522, hardening testova v3. Fali: verzija 1.1 / 23 (u toku), release-check.ps1 s novim korakom 2b (smokeovi bine na pravom rendereru). Prije updatea na telefonu izabrati Mochija i zapisati coine; proba ~2 h 50 min (96 stavki); politika privatnosti (N-29) bez novih događaja; release notes 491 znak; opis na Playu: verzija A (Nibbs) odmah, B na dan objave (play-opis-1-1); Featuring prema featuring-prijava."
+ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01-02 na integraciju 292922b, dopuna na c16ec3e (verzija 1.1 / 23, release pack, popravke bine N-75–N-77). Unutra: sve do d370cae plus Garderoba (varijanta A), brža bina Looksa i Garderobe (PriorityLoad, N-73, N-74), UZ (0 zvukova pending, Journal Collect N), #522, hardening testova v3, popravke bine N-75, N-76, N-77 (#527–#531). Fali: release-check.ps1 s novim korakom 2b (smokeovi bine na pravom rendereru). Prije updatea na telefonu izabrati Mochija i zapisati coine; proba ~2 h 50 min (96 stavki); politika privatnosti (N-29) bez novih događaja; release notes 491 znak; opis na Playu: verzija A (Nibbs) odmah, B na dan objave (play-opis-1-1); Featuring prema featuring-prijava."
 ---
 
 # Upload sljedećeg builda (1.1, code 23) — uputa
 
-> Za vlasnika. Pripremljeno **2026-12-29**, ažurirano **2027-01-02** na stanje integracije **`292922b`**. Prethodno: [[upload-build-22]] · dnevnik: [[play-uploads]] · review: [[review-bug-security]] § N-29 do N-33 · store i Featuring: [[featuring-store-paket]], [[featuring-prijava]] (grana `claude/featuring-next-build` @ `5852e35` dok se ne spoji) · opis na Playu: [[play-opis-1-1]] · [[06-production/_index|← Produkcija]]
+> Za vlasnika. Pripremljeno **2026-12-29**, ažurirano **2027-01-02** na stanje integracije **`292922b`**, dopuna na **`c16ec3e`** (verzija, release pack, popravke bine N-75–N-77; § Stanje). Prethodno: [[upload-build-22]] · dnevnik: [[play-uploads]] · review: [[review-bug-security]] § N-29 do N-33 · store i Featuring: [[featuring-store-paket]], [[featuring-prijava]] (grana `claude/featuring-next-build` @ `5852e35` dok se ne spoji) · opis na Playu: [[play-opis-1-1]] · [[06-production/_index|← Produkcija]]
 >
 > **Stanje:** AAB još nije napravljen. Tabelu u § 0 popuni agent kad kapija kaže `RELEASE OK`. Svi dijelovi builda su spojeni, pa oznaka **[ako uđe]** više nigdje ne stoji.
 
@@ -51,13 +51,18 @@ ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01
   - **UZ** (`043d28d` i ranije): nijedan zvuk više nema `"pending"`; Journal „Collect N" drži cijeli zbir (#374).
   - **Looks:** meni filtera ispod trake tabova Shopa (#522).
   - **Hardening testova v3** (`a871d07`): smokeovi čekaju stanje umjesto fiksnog vremena i prije izlaza sačekaju pozadinska učitavanja (#39). Samo testovi, igra je ista.
-- **Još staro:** verzija je 1.0.3 / 22. Bump na 1.1 / 23 je u toku.
+  - **Popravke bine za 1.1** (`c16ec3e`, grana `claude/wardrobe-n75-n76` `184ca1f`; review krug 11 `fbfad23`):
+    - **N-75:** brzo ‹ › u pop-upu Looksa ili brzi Wear u Ormaru više ne čeka slike svih ranijih skinova — napuštena priprema se otkaže, a u poolu je najviše jedan posao (#527);
+    - **N-76:** pod LowRamMode zatvorena bina stvarno pusti slike i teksture (#528);
+    - **› pa ‹ nazad** na spreman skin više ne ostavi tuđu pozadinu ni tuđeg Pipa (#529, **N-77** #531);
+    - headless testovi bine više ne padaju na „t is null“ (#530). Samo testovi, telefon ide istim putem kao prije.
+  - **Kapija:** `smoke-all` bira broj Godota po slobodnom RAM-u (#526, `fdb5d8f`); korak 2b i lista za telefon iz release packa (`94ca27e`).
+- **Verzija:** 1.1 / 23 (`7c291dd`): sva 4 Android preseta i `project.godot`.
 
 **Još fali:**
 
 | Šta | Gdje je | Stanje |
 |---|---|---|
-| Verzija 1.1 / 23 | `export_presets.cfg` (4 Android preseta), `project.godot` | u toku (koordinator) |
 | `release-check.ps1` → `RELEASE OK` | — | poslije verzije. Kapija sad ima i korak **2b**: 3 smokea bine na pravom rendereru (niže) |
 | Featuring paket (dokument) | `claude/featuring-next-build` @ `5852e35` | samo docs, nije spojen |
 
@@ -65,8 +70,9 @@ ai_sažetak: "Uputa za vlasnika: upload builda 1.1 (code 23), ažurirana 2027-01
 
 - Garderoba (`c7a50ec`, pa `PriorityLoad` s N-73 i N-74 u `292922b`).
 - UZ: 0 zvukova s `"pending"` na `292922b`.
-- Review: krug 9 (faza 2 integracije) našao je N-73 i N-74; oba su popravljena. Krug 10 (`b495d7c`, § 2s) ih je zatvorio i dodao dva sitna nalaza, **N-75** i **N-76**. Ništa ne blokira kapiju. N-75 ima stavku na listi za telefon.
+- Review: krug 9 (faza 2 integracije) našao je N-73 i N-74; oba su popravljena. Krug 10 (`b495d7c`, § 2s) ih je zatvorio i dodao dva sitna nalaza, **N-75** i **N-76**. Oni su ipak ušli u 1.1: popravljeni na grani Garderobe, a krug 11 (`fbfad23`) ih je zatvorio i našao **N-77**, koji je takođe popravljen (#531). Sve troje je na integraciji (`c16ec3e`). N-75 ima stavku na listi za telefon.
 - Pun `smoke-all -CleanSave`: **211 / 211** i GUT 962 / 962 na `a871d07` (hardening v3, prije `PriorityLoad`). `292922b` je dodao samo put bine, a njega headless testovi ne vrte (vidi niže). Zato kapija ima korak 2b.
+- Na `c16ec3e` (poslije popravki bine): cijeli GUT **979 / 979 (106 skripti, 14 096 provjera, 0 preskočenih, 0 „t is null“)**. Grana Garderobe: GUT 979 / 979 tri puta zaredom, smokeovi bine u prozoru 9 / 9.
 
 **Novi korak kapije 2b, bina na pravom rendereru (review krug 10):**
 
@@ -85,10 +91,10 @@ Kalendar u [[featuring-prijava]] § 5 računa da kapija prođe do **7. 1. 2027**
 
 | # | Ko | Šta | § |
 |---|---|---|---|
-| 1 | 🤖 | ✅ Garderoba, UZ i hardening v3 spojeni (`292922b`) | Stanje |
-| 2 | 🤖 | ✅ Review krug 9 i 10: N-73, N-74 popravljeni; N-75, N-76 sitni, ne blokiraju | Stanje |
+| 1 | 🤖 | ✅ Garderoba, UZ i hardening v3 spojeni (`292922b`); popravke bine N-75–N-77 (`c16ec3e`) | Stanje |
+| 2 | 🤖 | ✅ Review krug 9–11: N-73 do N-77 popravljeni (N-75–N-77 u `c16ec3e`) | Stanje |
 | 3 | 🤖 | ✅ Pun **`smoke-all -CleanSave`** (211 / 211, `a871d07`); put bine iz `292922b` provjerava korak 2b kapije | Stanje |
-| 4 | 🤖 | **Verzija 1.1 / 23**: sva 4 Android preseta i `project.godot` (u toku) | 0 |
+| 4 | 🤖 | ✅ **Verzija 1.1 / 23**: sva 4 Android preseta i `project.godot` (`7c291dd`) | 0 |
 | 5 | 🤖 | `scripts\release-check.ps1` → **`RELEASE OK`**, sa korakom 2b (bina na pravom rendereru) | 0 |
 | 6 | 👤 | Po želji: igraš kopiju builda na laptopu (agent je pripremi) | — |
 | 7 | 👤 | Odobri tekst politike privatnosti. Agent ga objavi **prije uploada** | 1 |
@@ -109,7 +115,7 @@ Agent to radi prije nego što ti išta uploaduješ:
 
 - Sve iz tabele „Još fali" (gore) je spojeno ili svjesno ostavljeno za sljedeći build.
 - Review faza 2 je gotov, a njegove popravke su spojene.
-- Verzija je podignuta na **1.1 / code 23** u `export_presets.cfg` i `project.godot`. U `export_presets.cfg` su 4 Android preseta (Debug, Release AAB, Release APK, Phone Perf) i svi dobiju 23. Kapija provjerava prva tri. Na `292922b` još piše 1.0.3 / 22 (bump je u toku). Kapija više ne pušta 22 / 1.0.3, jer je code 22 već dobio AAB iz `985565b` (`release-history.json`).
+- Verzija je podignuta na **1.1 / code 23** u `export_presets.cfg` i `project.godot`. U `export_presets.cfg` su 4 Android preseta (Debug, Release AAB, Release APK, Phone Perf) i svi dobiju 23. Kapija provjerava prva tri. Bump je na integraciji (`7c291dd`). Kapija više ne pušta 22 / 1.0.3, jer je code 22 već dobio AAB iz `985565b` (`release-history.json`).
 - Zvukovi redizajna nemaju `"pending"` (korak UZ je spojen; na `292922b` ih je 0). Kapija sa zastavicom `-AllowPendingSounds` daje samo **PROBNI** build (žuti `RELEASE OK`). Takav AAB smije na interni test, ali **nikad u produkciju**.
 - `scripts\release-check.ps1` → **`RELEASE OK`**. Bez toga nema uploada.
 
@@ -140,7 +146,7 @@ Uploaduj **samo** ovaj fajl. `merge_meadow_UNCHECKED.aab` nikad ne ide na Play.
 
 Play traži da politika opiše sve što igra skuplja ([[review-bug-security]] N-29).
 
-**Provjereno na `292922b` (2027-01-02):** od 29. 12. nije dodan nijedan novi događaj analitike koji se šalje. Od `d370cae` do `292922b` nema nijednog novog poziva analitike, a izvještaji o greškama su i dalje isključeni (`ERROR_EVENTS_ENABLED := false`).
+**Provjereno na `292922b` (2027-01-02):** od 29. 12. nije dodan nijedan novi događaj analitike koji se šalje. Od `d370cae` do `292922b` nema nijednog novog poziva analitike (ni od `292922b` do `c16ec3e`, gdje su samo popravke bine), a izvještaji o greškama su i dalje isključeni (`ERROR_EVENTS_ENABLED := false`).
 
 - Prilagodljiva težina šalje postojeći događaj `second_wind` (sa stepenicom). Njega § 1.3 već pokriva (*„how often a level is failed several times in a row and whether the game then made it easier"*).
 - Povrat coina za izbačene ukrase (Trail v2) ide u postojeći zbir coina po izvoru.
