@@ -616,6 +616,61 @@ vraćena i provjerena `cmp`).
   ne grade knjigu sinhrono (to je bio frejm od 4–9 ms, #368), a heroj pita `tex()` samo dok slika ne stigne
   (u smokeu 2 frejma).
 
+## Headless učitavanje slika (#532, build 1.1.1)
+
+Grana `claude/journal-headless-load` od `e25a47d`. Na grani Garderobe je cijeli GUT jednom pao na
+`test_journal_page_orphans` › `test_built_page_still_gets_its_scene` s „Parameter "t" is null". To je ista
+headless utrka kao kod bine (#518, #530), samo u Journalu.
+
+**Uzrok:** Journal slike traži u pozadini na tri mjesta: slike scene (`JournalPage._request_scene`), pečene
+slike (`UiJournal.tex`) i cvijeće kartica (`FlowerAssets.prefetch`, preko `BackgroundLoad`). U headlessu tako
+nit ResourceLoadera pravi teksture, dok glavni thread gradi stranicu. Spremište tekstura dummy renderera nije
+thread-safe.
+
+**Ispravka:**
+- `scripts/visual/tex_request.gd` (preload, bez class_name): u headlessu se slika učita odmah, na glavnom
+  threadu, i drži dok je zahtjev ne nađe u kešu. Zahtjev je zato odmah gotov (LOADED), bez posla u niti;
+- ugovor je isti kao na telefonu: zahtjev postoji i vlasnik ga preuzme. Zato napušteni zahtjevi (N-53) i
+  `test_journal_page_orphans` i dalje rade kao prije, a `UiJournal.tex` i dalje prvi put vrati null;
+- telefon i prozor su nepromijenjeni (posao u niti);
+- `FlowerAssets.prefetch` koriste i Shop, run i boostovi, pa i oni u headlessu više ne pune cvijeće iz niti.
+
+Ostala mjesta (sigurna i nesigurna) i prijedlog za `BackgroundLoad` su u katalogu #532.
+
+**Stari kod pada, novi prolazi** (GUT `test_journal_headless_load`, stari = `e25a47d`):
+
+| Test | Stari kod | Novi kod |
+|---|---|---|
+| `test_scene_requests_are_done_at_once` | pada: slike scene su „in progress" (u niti) odmah poslije zahtjeva | prolazi |
+| `test_ui_journal_tex_is_done_at_once_and_still_returns_null_first` | pada | prolazi |
+| `test_flower_prefetch_is_done_at_once` | pada | prolazi |
+| `test_the_helper_request_finds_the_image_in_the_cache` | prolazi (pomoćnik postoji) | prolazi |
+
+Slika mora biti neučitana prije provjere, jer je inače i stari zahtjev odmah gotov iz keša. Test to sam
+traži, a ako je sve već učitano, test je „pending".
+
+**Sonda utrke** (`scripts/dev/journal_load_race_probe.gd`, headless): 400 stranica Journala zaredom. Glavni
+thread pravi male teksture dok su slike stranice u niti, kao atlas bine ili cvijeća.
+
+| Put | „t is null" u 400 stranica | Stranice gdje je glavni thread pravio teksture dok je slika bila u niti |
+|---|---|---|
+| Stari (slike u niti, `MM_TEX_THREADS=1`), 3 kruga | **134, 79, 78** | 399, 397, 400 |
+| Novi (headless bez niti), 2 kruga | **0, 0** | 0, 0 |
+
+- Stari put utrku izaziva pouzdano, ~80–130 puta na 400 stranica, pa ispravka nije nagađanje.
+- Na novom putu nijedna slika nije u niti, pa glavni thread nema s čim da se sudari. Ostalih grešaka nema
+  ni na jednom putu.
+- Sonda učitava klase Journala tek u toku rada. Kad ih `--script` skripta zove po imenu, kompajliraju se prije
+  autoloada, pa zavisnosti (`hub_pressable.gd` → `SceneRouter`) padnu i stranica se ne sagradi. Prvi krug
+  sonde je zato imao 2805 drugih grešaka, i taj krug ne računam.
+
+**Ostale provjere** (novi kod, poslije kapije 1.1):
+- testovi Journala 10 / 10, `test_flower_assets_cache` 4 / 4;
+- headless smokeovi 14 / 14: `journal_visit`, `journal_detail`, `journal_collect`, `journal_book`,
+  `journal_claim`, `journal_collect_hold`, `journal_new_snapshot`, `collection_journal`,
+  `touch_scroll_journal`, `season_ready`, `season_sheet`, `home_layout`, `hub_prewarm`, `plant_frame_fit`;
+- **cijeli GUT 976 / 976 tri puta zaredom**, bez „t is null", „Invalid Task ID" i SCRIPT ERROR.
+
 ## Za katalog (rezervisano #360–369)
 
 - **#360 · Nebo kita je niz, ne boja.** `palette.sky` u kitu sezone je 4 tačke gradijenta (vrh → horizont).
