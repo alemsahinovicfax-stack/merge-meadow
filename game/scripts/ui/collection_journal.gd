@@ -510,15 +510,15 @@ func _on_collect_all(sid: String) -> void:
 	if audio != null:
 		audio.call("haptic", 18)
 	var shots: Array = []
-	var total := 0
+	var amounts: Array = []
 	for c in cards:
 		var id := c.get_type_id()
 		if not paid.has(id):
 			continue
 		c.show_claimed()
 		shots.append(_visible_origin(page, c))
-		total += int(paid[id])
-	_fly_collect(shots, total)
+		amounts.append(int(paid[id]))
+	_fly_collect(shots, amounts)
 	_after_claim()
 
 
@@ -534,37 +534,20 @@ func _visible_origin(page: JournalPage, card: JournalFlowerCard) -> Vector2:
 	return at
 
 
-## Let Collect N kroz hubov ScatterBurst (kao berba). Prvi cvjetovi lete bez knjigovodstva huba, zadnji
-## nosi cijeli iznos (`show_harvest_from`): brojač u zaglavlju stoji dok ne krene zadnji cvijet i odbroji
-## kad njegovi novčići slete — bez skoka unaprijed. Novčanik je već upisan (save), let je samo prikaz.
-func _fly_collect(shots: Array, total: int) -> void:
+## Let Collect N kroz hubov ScatterBurst (kao berba, #374). Hub dobije cijeli zbir već na tap (prvi
+## cvijet), a svaki cvijet nosi svoj dio (`show_harvest_series`). Brojač u zaglavlju stoji na stanju prije
+## tapa i raste kako koji cvijet sleti; nikad ne ide na pun novčanik pa nazad. Razmak između cvjetova vode
+## tajmeri huba. Novčanik je već upisan (save), let je samo prikaz. Najviše 24 novčića u zraku.
+func _fly_collect(shots: Array, amounts: Array) -> void:
+	var total := 0
+	for a in amounts:
+		total += int(a)
 	var hub := _hub()
-	if hub == null or not hub.has_method("show_harvest_from") or not hub.has_method("get_harvest_burst"):
+	if hub == null or not hub.has_method("show_harvest_series"):
 		JournalClaimFx.fly_coins(self, shots[shots.size() - 1] if not shots.is_empty() else size * 0.5, total)
 		return
 	var per := clampi(COLLECT_MAX_AIR / maxi(1, shots.size()), 1, ScatterBurst.MAX_PER_BURST)
-	for i in shots.size():
-		var last := i == shots.size() - 1
-		var at: Vector2 = shots[i]
-		if i == 0 and last:
-			hub.call("show_harvest_from", at, total)
-		elif i == 0:
-			_collect_piece(hub, at, per)
-		else:
-			get_tree().create_timer(COLLECT_STAGGER_SEC * i).timeout.connect(func() -> void:
-				if not is_instance_valid(hub):
-					return
-				if last:
-					hub.call("show_harvest_from", at, total)
-				else:
-					_collect_piece(hub, at, per))
-
-
-func _collect_piece(hub: Node, at: Vector2, count: int) -> void:
-	var burst: ScatterBurst = hub.call("get_harvest_burst")
-	if burst == null:
-		return
-	burst.play(at, UiAssets.get_chrome_icon("icon_coin"), count, hub.get("coin_chip") as Control, 64.0)
+	hub.call("show_harvest_series", shots, amounts, per, COLLECT_STAGGER_SEC)
 
 
 func _fly_coins(at: Vector2, coins: int) -> void:

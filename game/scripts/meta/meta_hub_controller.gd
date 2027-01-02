@@ -1300,6 +1300,35 @@ func show_harvest_from(at_screen: Vector2, coins: int, seed_type: String = "", s
 		burst.play(at_screen, PickupArt.plant(seed_type, 1), seeds, seed_chip, HARVEST_SEED_PX, ["seed", seeds])
 
 
+## Journal „Collect N" (#374): niz cvjetova, svaki sa svojim iznosom (`coins[i]` leti iz `shots[i]`).
+## Cijeli zbir ide u zrak odmah, na tap: brojač stoji na stanju prije claima, pa ga ni refresh_top_bar
+## usred niza ne gurne na novčanik. Cvjetovi kreću s razmakom `stagger_sec`, na tajmerima huba, jer Journal
+## može otići usred niza, a zrak se mora isprazniti. Brojač odbroji dio cvijeta kad sleti njegov zadnji
+## komad. `pieces` je broj komada po cvijetu: najviše coina tog cvijeta, a ScatterBurst ga ograniči na
+## MAX_PER_BURST, uz Reduce motion na jedan.
+func show_harvest_series(shots: Array, coins: Array, pieces: int, stagger_sec: float) -> void:
+	var total := 0
+	for c in coins:
+		total += maxi(0, int(c))
+	if shots.is_empty() or shots.size() != coins.size() or total <= 0:
+		return
+	_harvest_air["coin"] = int(_harvest_air["coin"]) + total
+	_sync_harvest_labels()
+	for i in shots.size():
+		var at: Vector2 = shots[i]
+		var amount := maxi(0, int(coins[i]))
+		if i == 0 or stagger_sec <= 0.0 or not is_inside_tree():
+			_harvest_shot(at, amount, pieces)
+		else:
+			get_tree().create_timer(stagger_sec * i).timeout.connect(_harvest_shot.bind(at, amount, pieces))
+
+
+## Jedan cvijet niza: komadi nose iznos cvijeta, pa zadnji koji sleti skine baš toliko iz zraka.
+func _harvest_shot(at_screen: Vector2, coins: int, pieces: int) -> void:
+	var n := clampi(mini(pieces, coins), 1, ScatterBurst.MAX_PER_BURST)
+	_ensure_harvest_burst().play(at_screen, UI_ASSETS.get_chrome_icon("icon_coin"), n, coin_chip, HARVEST_COIN_PX, ["coin", coins])
+
+
 ## Polje se otvorilo: bazen komada + odrezane sadnice vrsta sezone (ne u frejmu berbe).
 func prewarm_harvest_fx(type_ids: Array) -> void:
 	_ensure_harvest_burst().prewarm(HARVEST_PREWARM)
