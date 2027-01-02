@@ -2972,6 +2972,43 @@ Stari Ormar je to plaćao jednom, na zatvaranju.
 **Uzrok:** GUT nije pušten na WIP grani (Trail commit bez testova je lomio svoje testove).
 **Pravilo:** poslije spajanja grane s API-jem pusti cijeli GUT prije prenošenja UI commitova; test šava u poruci kaže koja grana ga otvara.
 
+## #517 — slike bine čekaju u redu pozadinskog učitavanja iza prewarma run scene (prazna Pip bina ~3,4 s)
+
+**Datum:** 2027-01-02 (Garderoba na konačnom kodu, grana `claude/wardrobe-redesign` `12d4101`)
+**Simptom:** u matrici ekrana bina plaćenog skina (Frost Pip) u Ormaru je prazna, i tako ostaje ~3,4 s poslije otvaranja. Ista stvar je i u pop-upu Shop › Looks. Na brzom računaru se ne vidi, a provjera rasporeda u matrici prolazi.
+**Uzrok:** LookStagePip je slike bine (`stages/<key>/sky|back|front.png` i dijelove) tražio kroz `BackgroundLoad.request`, tj. `load_threaded_request`. To su poslovi **niskog** prioriteta u WorkerThreadPoolu, a njih na 4 jezgre radi jedan thread (`0,3 × jezgre`). Hub poslije izgradnje stranica učitava run i loot scenu (prewarm, FIX-TEL-6c), pa muziku i cvijeće, i to drži taj thread 2,6–3,2 s. Slike bine čekaju iza toga. Sonda `scripts/dev/wardrobe_stage_ready_probe.gd`: spremno poslije 3 389 / 3 339 / 3 427 ms, a `run_scene.tscn` i `loot_screen.tscn` su se učitavali u trenutku otvaranja.
+**Rješenje:** `scripts/visual/priority_load.gd` (`PriorityLoad`) učitava slike bine jednim poslom **visokog** prioriteta (`WorkerThreadPool.add_task(…, true)`), kao atlas Pipa (#147). Poslovi idu jedan po jedan, a headless ide starim putem (#518). Sada je bina spremna za 0,27–0,42 s, a prewarm ide dalje. Cijena: priprema bine sada ide za vrijeme prewarma, pa run scena bude gotova ~0,2–0,6 s kasnije. Play u prve ~3 s poslije otvaranja Ormara na hladnom hubu kasni jednom (izvještaj Garderobe, § Mjerenje).
+**Pravilo:** ono što igrač čeka na ekranu ne ide u red pozadinskog učitavanja. Taj red je za prewarm i ima jedan thread. Poslije izmjene prewarma huba provjeri i ko još čeka iza njega.
+
+## #518 — headless (dummy) renderer: teksture iz više niti odjednom daju „Parameter "t" is null"
+
+**Datum:** 2027-01-02 (isti posao kao #517)
+**Simptom:** s `PriorityLoad` GUT povremeno pada u `test_wardrobe_tap_wear` ili `test_hidden_pip_builds_the_new_skin_when_shown`: „Parameter "t" is null" (`texture_2d_initialize`, dummy `texture_storage.h:85`). To je 3 puta u ~14 pokretanja, a na starom kodu 0 od ~15. Backtrace pokazuje poziv RenderingServera na glavnom threadu (`set_shader_parameter`, `UiPip._apply_scale`), koji prvo izvrši komande na čekanju.
+**Pogrešan prvi trag:** „tekstura oslobođena prije nego je RenderingServer napravi". Rezultati su zato držani do `RenderingServer.force_sync()`, i to je samo slučajno prošlo par krugova. Red komandi ide po redu (poziv s glavnog threada prvo izvrši red), pa oslobađanje ne može preteći inicijalizaciju.
+**Uzrok:** headless renderer nije siguran kad teksture pravi više niti odjednom (dodjela RID-a teksture ide direktno u niti). Sonda `scripts/dev/priority_load_race_probe.gd` (40 krugova: učitavanje slika bina dok glavni thread pravi i oslobađa teksture):
+- dva PriorityLoad posla odjednom: 12 grešaka;
+- jedan posao: 0–2;
+- **BackgroundLoad (stari put): 0–3**;
+- s pravim rendererom (opengl3, prozor): **0 u svim načinima**.
+
+Greška je dakle stara i postoji samo headless. Posao visokog prioriteta je kreće odmah, baš dok glavni thread gradi Ormar, a dva posla odjednom (zatvori pa odmah otvori) je čine još češćom.
+**Rješenje:** PriorityLoad poslovi idu jedan po jedan (mutex), a headless ide kroz red BackgroundLoada kao prije (`PriorityLoad.use_threads`, kao `GameState.save_async_enabled`). Test loadera uključuje niti, a zadnji test provjerava i headless put. `force_sync` i držanje rezultata su izbačeni.
+**Pravilo:** greška u dummy rendereru nije dokaz da je isto na telefonu. Pusti istu sondu s prozorom (opengl3) prije nego što mijenjaš kod za uređaj. Kad popravka prođe 2–3 kruga, ponovi je još nekoliko puta prije nego što je proglasiš rješenjem.
+
+## #519 — provjera rasporeda u matrici ne vidi šta je na bini
+
+**Datum:** 2027-01-02 (isti posao kao #517)
+**Simptom:** `matrix5` je imala 0 problema rasporeda, a Pip bina je bila prazna na svih 6 omjera. To je našao tek pregled slika.
+**Uzrok:** provjera mjeri okvire (sheet, mreža, redovi), a ne sadržaj bine. Prazna bina ima isti okvir kao puna.
+**Pravilo:** poslije svake matrice pogledaj slike. Za stvari koje se učitavaju, sonda koja mjeri „spremno poslije N ms" je pouzdanija od slike u fiksnom trenutku.
+
+## #520 — test preko lažnog API-ja prolazi i kad se pravi prekidač pokvari
+
+**Datum:** 2027-01-02 (review Garderobe, krug 7)
+**Simptom:** `test_wardrobe_trail_toggle` je koristio šav (lažni Trail API) dok Trail v2 nije bio spojen. Kad je pravi `GameState.set_trail_enabled` stigao, test bi prolazio i da prekidač ne radi.
+**Rješenje:** test ide kroz pravi `GameState.set_trail_enabled` / `get_enabled_trail_ids()` na scratch saveu. Mutacijska proba potvrđuje da hvata kvar: 3 mutacije (prekidač ne gasi, Ormar vidi samo jedan ukras, redovi ne prate stanje) obore 2, 4 i 3 testa, a bez mutacije je zeleno.
+**Pravilo:** kad stigne pravi API, test sa šavom se prebacuje na njega u istom commitu. Poslije toga mutacija bar jednom, da se vidi da test pada kad kod pukne.
+
 ## Brza dijagnostika (kad nešto "ne radi")
 
 1. **Otvori Debugger/Output panel** u Godotu — greška je skoro uvijek tu.
