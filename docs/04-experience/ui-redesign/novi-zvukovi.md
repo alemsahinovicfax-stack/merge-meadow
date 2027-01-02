@@ -1,6 +1,6 @@
 ---
 type: iskustvo
-status: draft
+status: zatvoreno
 milestone: M8
 tags: [ui, redizajn, zvuk, sfx, shop, journal, ambijent]
 povezano:
@@ -9,12 +9,20 @@ povezano:
   - plan-zvuka
   - vizuelni-jezik
   - pokret-i-zvuk
-ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Journal): svaka interakcija iz 4 mockupa → postojeći zvuk igre (s mjestom u kodu) ili nov; 4 nova efekta (journal_page, journal_season, collect_all, bloom_step) i 1 opcionalni ambijent (amb_shop_seasons, za odluku vlasnika), sintetizovani istim generatorom, izmjereni uz srodne zvukove; look_try = postojeći wear; tačne putanje za mockupe, oznaka pending u katalogu, kako se kasnije uveže i zamijeni pravim zvukom."
+ai_sažetak: "Zvuk UI redizajna (Shop Seasons / Looks / Boosters + Support, Journal): svaka interakcija iz 4 mockupa → postojeći zvuk igre (s mjestom u kodu) ili nov; 4 nova efekta (journal_page, journal_season, collect_all, bloom_step) i 1 opcionalni ambijent (amb_shop_seasons, za odluku vlasnika), sintetizovani istim generatorom, izmjereni uz srodne zvukove; look_try = postojeći wear; tačne putanje za mockupe, oznaka pending u katalogu, kako se kasnije uveže i zamijeni pravim zvukom. Stanje UZ (2027-01-02): 4 efekta su konačna i uvezana, bez pending; ambijent isključen (P3) i izbačen iz igre i kataloga."
 ---
 
 # Novi zvukovi za redizajn Shopa i Journala
 
 > Roditelj: [[04-experience/_index|04-experience]] · sistem zvuka: [[04-experience/audio-direction|audio-direction]] · mjerenje: [[04-experience/zvuk-izvjestaj|zvuk-izvjestaj]] · pokret i zvuk u kitu: [[pokret-i-zvuk]] (sesija ui-kit) · grana `claude/redesign-sfx-dc426e` · 2026-12-27
+
+> **Stanje poslije koraka UZ (2027-01-02, grana `claude/redesign-uz`):** `journal_page`, `journal_season`,
+> `collect_all` i `bloom_step` su **konačni** (ovi sintetizovani zvukovi, bez izmjene) i uvezani u Journal
+> (U4) i Shop › Seasons (U1); `"pending"` je skinut, pa kapija (`release-check.ps1`, N-07) više ne traži
+> `-AllowPendingSounds`. `amb_shop_seasons` je **izbačen**: vlasnik je isključio ambijent Shopa (P3), pa
+> ga nema u katalogu ni u `game/` (`ambience_gen.py --with-off` ga i dalje napravi, s `"pending"`, za
+> slušanje ili mockup `?amb=1`). Odgovori na pitanja 1–6 i mjerenja: [[04-experience/ui-redesign/ugradnja/uz-zavrsni|uz-zavrsni]].
+> Tekst niže je stanje iz 2026-12-27.
 
 ## Ukratko
 
