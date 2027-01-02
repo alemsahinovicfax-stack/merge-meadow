@@ -78,7 +78,10 @@ func test_low_ram_close_and_reopen_the_same_skin_has_parts() -> void:
 	var parts := st.part_count()
 	assert_gt(parts, 0, "%s has parts" % x)
 	st.park()
+	# Sheet se sakrije na kraju zatvaranja; tek tada bina pusti sve (#526).
+	st.visible = false
 	assert_true(LookStagePip.cached_skins().is_empty(), "LowRamMode: closing keeps no part atlas")
 	assert_false(st.is_prepared(x), "and the stage knows it must prepare again")
+	st.visible = true
 	assert_true(await _show(st, x), "the same skin opens again")
 	assert_eq(st.part_count(), parts, "with all its parts")

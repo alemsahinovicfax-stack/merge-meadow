@@ -4,6 +4,7 @@ extends SceneTree
 ## statičkim kešom atlasa dijelova. Tok: Shop › Looks pop-up Frost Pipa → zatvori → Ormar (nošen Blossom) →
 ## zatvori → opet pop-up Frost Pipa: bina mora imati oblake / pahulje (part_count kao prvi put), a ne samo
 ## pozadinu i Pipa. Pa isto uz LowRamMode (zatvaranje pusti sve, i svoj skin): isti pop-up, isti skin.
+## N-76 (#526): pod LowRamMode zatvorena bina (pop-up Looksa i Ormar) ne drži nijednu sliku ni atlas dijelova.
 ## Bez statičkih tipova za klase koje vide GameState (-s skripta se kompajlira prije autoloada).
 
 const MetaHubPages := preload("res://scripts/meta/meta_hub_pages.gd")
@@ -99,7 +100,7 @@ func _looks_pop_up(label: String) -> int:
 	return n
 
 
-func _wardrobe() -> void:
+func _wardrobe() -> Node:
 	_hub.call("go_to_page", MetaHubPages.MAIN, false)
 	await create_timer(0.8).timeout
 	var page := _hub.find_child("Page_%d" % MetaHubPages.MAIN, true, false) as Control
@@ -122,6 +123,15 @@ func _wardrobe() -> void:
 	await create_timer(0.5).timeout
 	field.call("close_season_field", false)
 	await create_timer(0.3).timeout
+	return ws.get("_stage_pip")
+
+
+## N-76: pod LowRamMode zatvorena bina ne drži slike bine ni atlase dijelova.
+func _check_released(stage: Node, label: String) -> void:
+	var holds := stage == null or not stage.has_method("holds_art") or bool(stage.call("holds_art"))
+	print("looks_wardrobe_stage_parts_smoke: LowRamMode · %s closed · holds art %s" % [label, str(holds)])
+	if holds:
+		_fail("LowRamMode: the closed %s stage still holds its images / part atlases (N-76)" % label)
 
 
 func _run() -> void:
@@ -129,10 +139,10 @@ func _run() -> void:
 	_lrm = load("res://scripts/visual/low_ram_mode.gd") as Script
 	_lsp = load("res://scripts/ui/shop/look_stage_pip.gd") as Script
 	_usl = load("res://scripts/visual/ui_shop_looks.gd") as Script
-	# Koji put učitavanja bine radi: prozor / telefon = PriorityLoad u niti, headless = red BackgroundLoada (#518).
+	# Koji put učitavanja bine radi: prozor / telefon = PriorityLoad u niti, headless = odmah, bez niti (#518).
 	var pl := load("res://scripts/visual/priority_load.gd") as Script
 	print("looks_wardrobe_stage_parts_smoke: display %s · stage art %s" % [DisplayServer.get_name(),
-		"PriorityLoad thread job" if bool(pl.get("use_threads")) else "BackgroundLoad queue (headless)"])
+		"PriorityLoad thread job" if bool(pl.get("use_threads")) else "main thread, no thread job (headless)"])
 	_lrm.call("force", 0)
 	_gs.set("tutorial_complete", true)
 	_gs.set("reduce_motion", false)
@@ -165,7 +175,10 @@ func _run() -> void:
 	var low_1 := await _looks_pop_up("LowRamMode 1")
 	if not _cached().is_empty():
 		_fail("LowRamMode: closing should keep no part atlas, kept %s" % str(_cached()))
+	var looks := await _looks_page()
+	_check_released((looks.call("get_sheet") as Node).get("stage") if looks != null else null, "Looks pop-up")
 	var low_2 := await _looks_pop_up("LowRamMode 2")
 	if low_1 <= 0 or low_2 != low_1:
 		_fail("LowRamMode: the same skin reopened has %d parts, before %d (N-74)" % [low_2, low_1])
+	_check_released(await _wardrobe(), "Wardrobe")
 	_finish()

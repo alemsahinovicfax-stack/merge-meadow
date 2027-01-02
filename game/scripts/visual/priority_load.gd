@@ -9,32 +9,42 @@ extends RefCounted
 ## Vlasnik drži objekat dok mu trebaju slike: `_out` drži resurse, pa `load()` iste putanje vraća keš.
 ## Posao koji još radi pri izlasku se sačeka (GDScript u threadu dok se skripte gase = pad, #31).
 ##
-## Poslovi idu jedan po jedan (`_lock`): najviše jedna dodatna nit uz prewarm run scene (#517).
+## Jedan posao u poolu u isto vrijeme, ostali čekaju u redu na glavnom threadu (kao UiPip._job_queue).
+## Ranije je svaki start() odmah dobio nit, a niti su čekale jedna drugu na mutexu (#525): brzi ‹ › je
+## zauzeo sve niti poola, „pip atlas" je čekao pa se rasterizovao na glavnom threadu, a zadnji skin je
+## čekao sve ranije (mutex nije FIFO). Vlasnik koji odustane zove `cancel()`: posao u redu se ne pokrene,
+## a posao koji radi se ne prekida, ali se njegovi rezultati puste čim se sačeka. Dok ima posla, pumpa
+## radi svaki frejm (kao UiPip._reap_abandoned), pa gotov posao ne čeka sljedeći start().
 ##
 ## Headless (dummy renderer) nije siguran kad teksture pravi više niti odjednom: nit koja učitava i glavni
 ## thread koji pravi svoje teksture povremeno daju „Parameter "t" is null" u texture_2d_initialize (#518;
-## sonda `scripts/dev/priority_load_race_probe.gd`: isto i sa BackgroundLoadom, a s pravim rendererom 0).
-## Posao visokog prioriteta kreće odmah, baš dok se Ormar gradi, pa je GUT padao češće. Zato headless ide
-## starim putem, kroz red BackgroundLoada (kao `GameState.save_async_enabled`). Testovi loadera uključe
-## `use_threads` da provjere i put s niti.
+## `RID_PtrOwner<DummyTexture>` nije thread-safe, a RID se pravi na niti; GLES3 ima thread-safe
+## `RID_Owner<Texture, true>`). Zato headless učitava odmah, na glavnom threadu, bez ijedne niti (kao
+## `GameState.save_async_enabled`). Kroz red BackgroundLoada je i dalje padalo (1 od 14 punih GUT-ova, #528:
+## slike napuštene pripreme se još učitavaju u niti dok sljedeći test gradi atlas dijelova). Testovi loadera
+## uključe `use_threads` da provjere i put s niti.
 
-## Put s niti (uređaj, prozor). Headless: BackgroundLoad (vidi gore). Testovi ga mijenjaju.
+enum State { QUEUED, RUNNING, DONE, CANCELLED }
+
+## Put s niti (uređaj, prozor). Headless: učitavanje odmah, na glavnom threadu (vidi gore). Testovi ga mijenjaju.
 static var use_threads: bool = DisplayServer.get_name() != "headless"
-## Pokrenuti poslovi (i oni čiji je vlasnik odustao): sačekaju se kad su gotovi ili na izlazu.
-static var _running: Array[int] = []
-## Jedan posao u isto vrijeme (vidi gore).
-static var _lock := Mutex.new()
+## Posao u poolu (najviše jedan) i njegov vlasnik.
+static var _active_task := -1
+static var _active: PriorityLoad = null
+## Poslovi koji čekaju nit (glavni thread, redom).
+static var _queue: Array[PriorityLoad] = []
+## Za testove: koliko je poslova dobilo nit.
+static var _started := 0
 
-var _task := -1
-## Headless: putanje tražene kroz BackgroundLoad dok ih posao ne preuzme.
-var _queued: Array[String] = []
+var _state := State.DONE
+var _paths: Array[String] = []
+var _label := ""
 var _out: Dictionary = {}
 
 
 ## Pokreni učitavanje `paths`. Pozivalac daje samo putanje koje postoje (`ResourceLoader.exists` je već
 ## pitao; drugi krug istih provjera je bio u frejmu tapa). Prazna lista = odmah gotovo.
 static func start(paths: Array[String], label: String = "priority load") -> PriorityLoad:
-	_reap_done()
 	var job := PriorityLoad.new()
 	var list: Array[String] = []
 	for p in paths:
@@ -44,89 +54,104 @@ static func start(paths: Array[String], label: String = "priority load") -> Prio
 		return job
 	if not use_threads:
 		for p in list:
-			BackgroundLoad.request(p)
-		job._queued = list
+			job._out[p] = ResourceLoader.load(p)
 		return job
-	var out := job._out
-	var lock := _lock
-	var work := func() -> void:
-		lock.lock()
-		for p in list:
-			out[p] = ResourceLoader.load(p)
-		lock.unlock()
-	job._task = WorkerThreadPool.add_task(work, true, label)
-	_running.append(job._task)
-	var loop := Engine.get_main_loop() as SceneTree
-	if loop != null and loop.root != null and not loop.root.tree_exiting.is_connected(_drain):
-		loop.root.tree_exiting.connect(_drain)
+	job._paths = list
+	job._label = label
+	job._state = State.QUEUED
+	_queue.append(job)
+	_pump()
 	return job
 
 
 func is_done() -> bool:
-	if not _queued.is_empty():
-		return _collect_queued()
-	if _task < 0:
-		return true
-	if not _running.has(_task):
-		# Već sačekan (`_reap_done` nekog drugog start()-a): rezultati su u `_out`. Pitati pool za taj ID
-		# bi ispisalo „Invalid Task ID" i vraćalo false zauvijek: bina bi ostala prazna (#523).
-		_task = -1
-		return true
-	if not WorkerThreadPool.is_task_completed(_task):
-		return false
-	_join([_task])
-	_task = -1
-	return true
+	if _state == State.QUEUED or _state == State.RUNNING:
+		_pump()
+	return _state == State.DONE or _state == State.CANCELLED
 
 
-## Resurs putanje `path` kad je posao gotov (null dok nije, ili ako ga nema).
+## Resurs putanje `path` kad je posao gotov (null dok nije, ako ga nema, ili je posao otkazan).
 func take(path: String) -> Resource:
-	if not is_done():
+	if not is_done() or _state == State.CANCELLED:
 		return null
 	return _out.get(path) as Resource
 
 
-## Headless: kad nijedna putanja više nije u toku, preuzmi sve. Već preuzeta (drugi posao iste putanje)
-## dolazi iz keša, dok je onaj drugi drži; inače se učita ovdje.
-func _collect_queued() -> bool:
-	for p in _queued:
-		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return false
-	for p in _queued:
-		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-			_out[p] = ResourceLoader.load_threaded_get(p)
-		else:
-			_out[p] = ResourceLoader.load(p)
-	_queued.clear()
-	return true
+## Vlasniku slike više ne trebaju (nova priprema, bina van stabla). Posao u redu se nikad ne pokrene;
+## posao koji radi završi svoje, ali nit piše u rječnik koji više niko ne čita, pa se resursi puste kad
+## ga pumpa sačeka.
+func cancel() -> void:
+	if _state == State.QUEUED:
+		_queue.erase(self)
+	_state = State.CANCELLED
+	_out = {}
 
 
-## Sačekaj gotove poslove (svaki tačno jednom).
-static func _join(tasks: Array[int]) -> void:
-	for task_id in tasks:
-		WorkerThreadPool.wait_for_task_completion(task_id)
-		_running.erase(task_id)
+## Sačekaj gotov posao (tačno jednom, bez blokiranja) i daj nit sljedećem u redu. Dok ima posla, zove se i
+## svaki frejm.
+static func _pump() -> void:
+	if _active_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_active_task):
+			_hook(true)
+			return
+		WorkerThreadPool.wait_for_task_completion(_active_task)
+		_active_task = -1
+		if _active != null and _active._state == State.RUNNING:
+			_active._state = State.DONE
+		_active = null
+	while _active_task < 0 and not _queue.is_empty():
+		var job: PriorityLoad = _queue.pop_front()
+		if job._state != State.QUEUED:
+			continue
+		var out := job._out
+		var list := job._paths
+		var work := func() -> void:
+			for p in list:
+				out[p] = ResourceLoader.load(p)
+		job._state = State.RUNNING
+		_active = job
+		_active_task = WorkerThreadPool.add_task(work, true, job._label)
+		_started += 1
+		var loop := Engine.get_main_loop() as SceneTree
+		if loop != null and loop.root != null and not loop.root.tree_exiting.is_connected(_drain):
+			loop.root.tree_exiting.connect(_drain)
+	_hook(_active_task >= 0)
 
 
-## Pusti rezultate gotovih poslova koje vlasnik više ne drži (otkazana priprema bine: ~2,4 MB po skinu
-## dok ih pool drži). Bina ovo zove kad se zatvori ili izađe iz stabla; inače tek sljedeći start().
-static func release_finished() -> void:
-	_reap_done()
-
-
-## Sačekaj gotove poslove (i one čiji vlasnik još nije pitao: njegov is_done() to zna, #523).
-static func _reap_done() -> void:
-	var done: Array[int] = []
-	for task_id: int in _running:
-		if WorkerThreadPool.is_task_completed(task_id):
-			done.append(task_id)
-	_join(done)
+static func _hook(on: bool) -> void:
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop == null:
+		return
+	var hooked := loop.process_frame.is_connected(_pump)
+	if on and not hooked:
+		loop.process_frame.connect(_pump)
+	elif not on and hooked:
+		loop.process_frame.disconnect(_pump)
 
 
 static func _drain() -> void:
-	_join(_running.duplicate())
+	for job in _queue:
+		job._state = State.CANCELLED
+	_queue.clear()
+	if _active_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_active_task)
+		_active_task = -1
+		if _active != null and _active._state == State.RUNNING:
+			_active._state = State.DONE
+		_active = null
+	_hook(false)
 
 
-## Za testove: koliko poslova još nije sačekano.
+## Za testove: koliko poslova je u poolu a nije sačekano (najviše 1).
 static func running_count() -> int:
-	return _running.size()
+	return 1 if _active_task >= 0 else 0
+
+
+## Za testove: koliko poslova čeka nit.
+static func queued_count() -> int:
+	return _queue.size()
+
+
+## Za testove: koliko je poslova dobilo nit od pokretanja igre.
+static func started_count() -> int:
+	return _started
